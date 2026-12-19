@@ -12,7 +12,7 @@ int,Abyss_03,Shell Shard Fossil Tiny Front (1),personal,currency
 bool,Abyss_04,Abyss Crawler Large,world,default
 bool,Abyss_04,Collectable Item Pickup,personal,pickup
 bool,Abyss_05,Abyss Crawler Large (1),world,default
-bool,Abyss_05,Abyss Dive Cutscene,unsure,cutscene
+bool,Abyss_05,Abyss Dive Cutscene,personal,cutscene
 bool,Abyss_05,Remasker New Sharp Ultra,personal,visual
 int,Abyss_05,Shell Shard Fossil Mid Variant,personal,currency
 int,Abyss_05,Shell Shard Fossil Tiny Bumpy,personal,currency
@@ -32,11 +32,11 @@ bool,Abyss_08,Collectable Item Pickup,personal,pickup
 int,Abyss_08,Inspect Region - Void Tendrils,personal,visual
 bool,Abyss_08,Power Chamber Read,personal,visual
 bool,Abyss_08,Weaver Servitor Broken,world,default
-bool,Abyss_08,break_spool_upright_weaver,unsure,loot_breakable
+bool,Abyss_08,break_spool_upright_weaver,personal,loot_breakable
 bool,Abyss_09,Abyss_Collapse_Wall,world,gate
 int,Abyss_09,Thread Spinner Weaver,personal,npc
-bool,Abyss_09,break_spool_upright_weaver,unsure,loot_breakable
-bool,Abyss_09,break_spool_upright_weaver (1),unsure,loot_breakable
+bool,Abyss_09,break_spool_upright_weaver,personal,loot_breakable
+bool,Abyss_09,break_spool_upright_weaver (1),personal,loot_breakable
 bool,Abyss_09,explode_wall (3),world,gate
 bool,Abyss_09,explode_wall (4),world,gate
 bool,Abyss_09,explode_wall 4,world,gate
@@ -44,8 +44,8 @@ bool,Abyss_11,Abyss_Collapse_Wall (1),world,gate
 bool,Abyss_12,Power Chamber Read,personal,visual
 bool,Abyss_13,Abyss_Collapse_Wall,world,gate
 bool,Abyss_13,Power Chamber Read,personal,visual
-bool,Abyss_13,break_spool_upright_weaver,unsure,loot_breakable
-bool,Abyss_13,break_spool_upright_weaver (1),unsure,loot_breakable
+bool,Abyss_13,break_spool_upright_weaver,personal,loot_breakable
+bool,Abyss_13,break_spool_upright_weaver (1),personal,loot_breakable
 bool,Abyss_Cocoon,glow_rim_Remasker,personal,visual
 bool,Ant_02,Battle Scene,world,arena
 bool,Ant_02,Bone Hunter Throw,world,default
@@ -318,10 +318,10 @@ bool,Arborium_07,Remasker New Sharp,personal,visual
 bool,Arborium_08,One Way Wall,world,gate
 bool,Arborium_08,Remasker New (1),personal,visual
 bool,Arborium_08,Remasker New Inverse,personal,visual
-bool,Arborium_08,break_spool_upright,unsure,loot_breakable
-bool,Arborium_08,break_spool_upright (1),unsure,loot_breakable
-bool,Arborium_08,break_spool_upright (2),unsure,loot_breakable
-bool,Arborium_08,break_spool_upright (3),unsure,loot_breakable
+bool,Arborium_08,break_spool_upright,personal,loot_breakable
+bool,Arborium_08,break_spool_upright (1),personal,loot_breakable
+bool,Arborium_08,break_spool_upright (2),personal,loot_breakable
+bool,Arborium_08,break_spool_upright (3),personal,loot_breakable
 bool,Arborium_09,Breakable Window,world,gate
 bool,Arborium_09,Grouped Remasker_Large (1),personal,visual
 bool,Arborium_09,Grouped Remasker_Large (2),personal,visual
@@ -367,7 +367,7 @@ bool,Belltown,Mapper Sit NPC,personal,npc
 int,Belltown,Pilgrim Fisher NPC Walker,personal,npc
 int,Belltown,Pin Pilgrim,personal,npc
 bool,Belltown,Remasker New Sharp Ultra,personal,visual
-bool,Belltown,craw_court_summons_pin,unsure,pin
+bool,Belltown,craw_court_summons_pin,personal,pin
 bool,Belltown_04,Bell Wall Tall,world,gate
 bool,Belltown_04,Bell Wall Tall (1),world,gate
 bool,Belltown_04,Bell Wall Tall (2),world,gate
@@ -417,11 +417,11 @@ bool,Bellway_03,Secret Mask New (1),personal,visual
 bool,Bellway_03,Wind Rock,world,default
 bool,Bellway_03,Wind Rock (1),world,default
 bool,Bellway_03,bell_toll_machine,world,gate
-bool,Bellway_03,craw_court_summons_pin,unsure,pin
+bool,Bellway_03,craw_court_summons_pin,personal,pin
 bool,Bellway_04,Remasker New Sharp,personal,visual
-bool,Bellway_04,break_spool_side,unsure,loot_breakable
-bool,Bellway_04,break_spool_upright,unsure,loot_breakable
-bool,Bellway_04,break_spool_upright (1),unsure,loot_breakable
+bool,Bellway_04,break_spool_side,personal,loot_breakable
+bool,Bellway_04,break_spool_upright,personal,loot_breakable
+bool,Bellway_04,break_spool_upright (1),personal,loot_breakable
 bool,Bellway_04,plank_wall_cluster,world,gate
 bool,Bellway_08,Sherma BellBench NPC,personal,npc
 bool,Bellway_08,bell_toll_machine,world,gate
@@ -430,8 +430,8 @@ bool,Bellway_Aqueduct,Collapser Small,world,gate
 bool,Bellway_Aqueduct,Remasker New Sharp Ultra,personal,visual
 bool,Bellway_Aqueduct,bell_toll_machine,world,gate
 bool,Bellway_City,Collectable Item Pickup,personal,pickup
-bool,Bellway_City,GG_Breakable_Junk_Pile_red,unsure,loot_breakable
-bool,Bellway_City,GG_Breakable_Junk_Pile_red (1),unsure,loot_breakable
+bool,Bellway_City,GG_Breakable_Junk_Pile_red,personal,loot_breakable
+bool,Bellway_City,GG_Breakable_Junk_Pile_red (1),personal,loot_breakable
 bool,Bellway_City,Remasker New,personal,visual
 bool,Bellway_City,Remasker New (1),personal,visual
 bool,Bellway_City,Understore Lever,world,gate
@@ -449,12 +449,12 @@ bool,Bellway_Peak_02,Geo Small Persistent (3),personal,currency
 bool,Bellway_Peak_02,One Way Wall Crystal (2),world,gate
 bool,Bellway_Peak_02,Remasker New,personal,visual
 bool,Bellway_Peak_02,Remasker New(Clone),personal,visual
-bool,Bellway_Peak_02,break_spool_upright_weaver,unsure,loot_breakable
-bool,Bellway_Peak_02,break_spool_upright_weaver (1),unsure,loot_breakable
+bool,Bellway_Peak_02,break_spool_upright_weaver,personal,loot_breakable
+bool,Bellway_Peak_02,break_spool_upright_weaver (1),personal,loot_breakable
 bool,Bellway_Peak_02,charm_break_wall,world,gate
 int,Bellway_Peak_02,rosary_cache_hang,personal,currency
 bool,Bellway_Shadow,bell_toll_machine,world,gate
-bool,Bellway_Shadow,craw_court_summons_pin,unsure,pin
+bool,Bellway_Shadow,craw_court_summons_pin,personal,pin
 bool,Bone_01,Battle Scene,world,arena
 bool,Bone_01,Bone Goomba Large,world,default
 bool,Bone_01,Bone Goomba Large (1),world,default
@@ -557,7 +557,7 @@ bool,Bone_09,Dock Worker (2),world,default
 bool,Bone_09,Garmond Fighter,world,default
 bool,Bone_09,Pilgrim 01,world,default
 bool,Bone_09,Remasker New,personal,visual
-bool,Bone_09,sack_breakable_single,unsure,loot_breakable
+bool,Bone_09,sack_breakable_single,personal,loot_breakable
 bool,Bone_10,Breakable Wall,world,gate
 bool,Bone_10,Caravan Lech,personal,npc
 int,Bone_10,Caravan Troup Member Short,personal,npc
@@ -745,9 +745,9 @@ bool,Bone_East_10,toll door interactible,world,gate
 bool,Bone_East_10_Church,Inverse Remasker,personal,visual
 bool,Bone_East_10_Church,Song_Gate_small (1),world,gate
 bool,Bone_East_10_Church,Song_lever_side,world,gate
-bool,Bone_East_10_Church,break_spool_side,unsure,loot_breakable
-bool,Bone_East_10_Church,break_spool_upright,unsure,loot_breakable
-bool,Bone_East_10_Church,break_spool_upright (1),unsure,loot_breakable
+bool,Bone_East_10_Church,break_spool_side,personal,loot_breakable
+bool,Bone_East_10_Church,break_spool_upright,personal,loot_breakable
+bool,Bone_East_10_Church,break_spool_upright (1),personal,loot_breakable
 bool,Bone_East_10_Room,Geo Small Persistent,personal,currency
 bool,Bone_East_10_Room,Geo Small Persistent (1),personal,currency
 bool,Bone_East_10_Room,Geo Small Persistent (3),personal,currency
@@ -900,7 +900,7 @@ bool,Bone_East_26,Bone Hunter,world,default
 bool,Bone_East_26,Bone Hunter Fly,world,default
 bool,Bone_East_26,Silkcatcher Plant,personal,silk
 bool,Bone_East_26,Silkcatcher Plant (1),personal,silk
-bool,Bone_East_27,craw_court_summons_pin,unsure,pin
+bool,Bone_East_27,craw_court_summons_pin,personal,pin
 bool,Bone_East_LavaChallenge,Bone Circler Vicious,world,default
 bool,Bone_East_LavaChallenge,Bone Circler Vicious (1),world,default
 bool,Bone_East_LavaChallenge,Heart Piece (1),personal,pickup
@@ -919,8 +919,8 @@ bool,Bone_East_Weavehome,Weaver Servitor (3),world,default
 bool,Bone_East_Weavehome,Weaver Servitor Broken,world,default
 bool,Bone_East_Weavehome,Weaver Servitor Broken (1),world,default
 bool,Bone_East_Weavehome,Weaver Servitor Broken (2),world,default
-bool,Bone_East_Weavehome,break_spool_upright_weaver,unsure,loot_breakable
-bool,Bone_East_Weavehome,break_spool_upright_weaver (1),unsure,loot_breakable
+bool,Bone_East_Weavehome,break_spool_upright_weaver,personal,loot_breakable
+bool,Bone_East_Weavehome,break_spool_upright_weaver (1),personal,loot_breakable
 bool,Bonegrave,Act3 Pilgrim 05,world,default
 bool,Bonegrave,Act3 Pilgrim BellThrower,world,default
 bool,Bonegrave,Col_Glow_Remasker,personal,visual
@@ -967,7 +967,7 @@ bool,Bonetown,Rosary Thief,world,default
 bool,Bonetown,Rosary Thief (1),world,default
 bool,Bonetown,Rosary Thief Group,world,default
 int,Bonetown,Shell Shard Fossil Big,personal,currency
-bool,Bonetown,Weakness Scene,unsure,cutscene
+bool,Bonetown,Weakness Scene,personal,cutscene
 int,Bonetown,rosary_shrine_small,personal,currency
 int,Bonetown,rosary_string_medium,personal,currency
 int,Bonetown,rosary_string_small_half,personal,currency
@@ -1078,7 +1078,7 @@ bool,Cog_09,Cog_Choir_Cylinder,world,default
 bool,Cog_09,Cog_Choir_Cylinder (1),world,default
 bool,Cog_09,Cog_Choir_Cylinder (2),world,default
 bool,Cog_09,Cog_Choir_Cylinder (3),world,default
-bool,Cog_09_Destroyed,Weakness Cog Drop Scene,unsure,cutscene
+bool,Cog_09_Destroyed,Weakness Cog Drop Scene,personal,cutscene
 bool,Cog_10,Active,world,default
 bool,Cog_10,Collectable Item Pickup,personal,pickup
 bool,Cog_10,Silkfly Ambient,personal,silk
@@ -1094,7 +1094,7 @@ bool,Cog_10_Destroyed,Understore Heavy (1),world,default
 bool,Cog_10_Destroyed,Understore Poker,world,default
 bool,Cog_10_Destroyed,Understore Small,world,default
 bool,Cog_10_Destroyed,Understore Thrower,world,default
-bool,Cog_10_Destroyed,Wake Scene,unsure,cutscene
+bool,Cog_10_Destroyed,Wake Scene,personal,cutscene
 int,Cog_10_Destroyed,jail_gate_breakable,world,gate
 bool,Cog_10_Destroyed,plank_wall_cluster_metal,world,gate
 bool,Cog_10_Destroyed,plank_wall_cluster_metal (1),world,gate
@@ -1687,8 +1687,8 @@ bool,Dust_04,Roachfeeder Tall (1),world,default
 bool,Dust_04,Roachfeeder Tall (2),world,default
 int,Dust_04,Shell Shard Fossil Tiny Bumpy (1),personal,currency
 int,Dust_04,Shell Shard Fossil Tiny Front,personal,currency
-bool,Dust_04,break_spool_upright,unsure,loot_breakable
-bool,Dust_04,break_spool_upright (1),unsure,loot_breakable
+bool,Dust_04,break_spool_upright,personal,loot_breakable
+bool,Dust_04,break_spool_upright (1),personal,loot_breakable
 bool,Dust_04,gate,world,gate
 bool,Dust_04,greymoor_lever_simple,world,gate
 bool,Dust_05,Breakable Wall,world,gate
@@ -1706,10 +1706,10 @@ bool,Dust_05,Roachkeeper (2),world,default
 bool,Dust_05,Roachkeeper - Garmond Target,world,default
 int,Dust_05,Shell Shard Fossil Tiny Egg,personal,currency
 int,Dust_05,Shell Shard Fossil Tiny Front,personal,currency
-bool,Dust_05,break_spool_upright (1),unsure,loot_breakable
-bool,Dust_05,break_spool_upright (2),unsure,loot_breakable
-bool,Dust_05,break_spool_upright (3),unsure,loot_breakable
-bool,Dust_05,break_spool_upright (5),unsure,loot_breakable
+bool,Dust_05,break_spool_upright (1),personal,loot_breakable
+bool,Dust_05,break_spool_upright (2),personal,loot_breakable
+bool,Dust_05,break_spool_upright (3),personal,loot_breakable
+bool,Dust_05,break_spool_upright (5),personal,loot_breakable
 bool,Dust_05,greymoor_lever_simple,world,gate
 bool,Dust_06,Breakable Wall,world,gate
 bool,Dust_06,Collectable Item Pickup,personal,pickup
@@ -1719,7 +1719,7 @@ bool,Dust_06,Remasker New,personal,visual
 bool,Dust_06,Roachfeeder Tall,world,default
 bool,Dust_06,Roachfeeder Tall (1),world,default
 bool,Dust_06,Secret Mask New,personal,visual
-bool,Dust_06,break_spool_side,unsure,loot_breakable
+bool,Dust_06,break_spool_side,personal,loot_breakable
 int,Dust_06,rosary_string_medium,personal,currency
 int,Dust_06,rosary_string_small,personal,currency
 int,Dust_06,rosary_string_small_half,personal,currency
@@ -1734,9 +1734,9 @@ bool,Dust_10,Mapper Sit NPC,personal,npc
 bool,Dust_10,One Way Wall,world,gate
 bool,Dust_10,Secret Mask New,personal,visual
 bool,Dust_10,bell_toll_machine,world,gate
-bool,Dust_10,break_spool_side,unsure,loot_breakable
-bool,Dust_10,break_spool_upright (2),unsure,loot_breakable
-bool,Dust_10,craw_court_summons_pin,unsure,pin
+bool,Dust_10,break_spool_side,personal,loot_breakable
+bool,Dust_10,break_spool_upright (2),personal,loot_breakable
+bool,Dust_10,craw_court_summons_pin,personal,pin
 bool,Dust_11,Battle Scene 1,world,default
 bool,Dust_11,Battle Scene Act3,world,default
 bool,Dust_11,Black_Thread_Core,world,black_thread
@@ -1752,8 +1752,8 @@ bool,Dust_11,Remasker New (1),personal,visual
 bool,Dust_11,Remasker New (2),personal,visual
 bool,Dust_11,Remasker New Sharp Ultra,personal,visual
 bool,Dust_11,Roachfeeder Tall,world,default
-bool,Dust_11,craw_court_summons_pin,unsure,pin
-bool,Dust_11,craw_court_summons_pin (1),unsure,pin
+bool,Dust_11,craw_court_summons_pin,personal,pin
+bool,Dust_11,craw_court_summons_pin (1),personal,pin
 bool,Dust_11,thread_memory,personal,collectible
 bool,Dust_12,Break Wall Dustpen Cage,world,gate
 bool,Dust_12,Dustroach,world,default
@@ -1771,32 +1771,32 @@ bool,Dust_Chef,Remasker New (1),personal,visual
 bool,Dust_Chef,Return Pickup,world,default
 bool,Dust_Chef,greymoor_lever_simple,world,gate
 bool,Dust_Chef,thread_memory,personal,collectible
-bool,Dust_Maze_01,break_spool_side (1),unsure,loot_breakable
-bool,Dust_Maze_01,break_spool_upright (2),unsure,loot_breakable
-bool,Dust_Maze_02,break_spool_upright,unsure,loot_breakable
-bool,Dust_Maze_02,break_spool_upright (1),unsure,loot_breakable
-bool,Dust_Maze_02,break_spool_upright (4),unsure,loot_breakable
-bool,Dust_Maze_04,break_spool_side,unsure,loot_breakable
-bool,Dust_Maze_04,break_spool_upright,unsure,loot_breakable
-bool,Dust_Maze_04,break_spool_upright (1),unsure,loot_breakable
-bool,Dust_Maze_05,break_spool_side,unsure,loot_breakable
-bool,Dust_Maze_05,break_spool_upright,unsure,loot_breakable
-bool,Dust_Maze_07,break_spool_side,unsure,loot_breakable
-bool,Dust_Maze_07,break_spool_side (1),unsure,loot_breakable
-bool,Dust_Maze_07,break_spool_upright,unsure,loot_breakable
-bool,Dust_Maze_07,break_spool_upright (1),unsure,loot_breakable
-bool,Dust_Maze_08,break_spool_side,unsure,loot_breakable
-bool,Dust_Maze_08,break_spool_side (1),unsure,loot_breakable
-bool,Dust_Maze_08,break_spool_upright,unsure,loot_breakable
-bool,Dust_Maze_08,break_spool_upright (1),unsure,loot_breakable
+bool,Dust_Maze_01,break_spool_side (1),personal,loot_breakable
+bool,Dust_Maze_01,break_spool_upright (2),personal,loot_breakable
+bool,Dust_Maze_02,break_spool_upright,personal,loot_breakable
+bool,Dust_Maze_02,break_spool_upright (1),personal,loot_breakable
+bool,Dust_Maze_02,break_spool_upright (4),personal,loot_breakable
+bool,Dust_Maze_04,break_spool_side,personal,loot_breakable
+bool,Dust_Maze_04,break_spool_upright,personal,loot_breakable
+bool,Dust_Maze_04,break_spool_upright (1),personal,loot_breakable
+bool,Dust_Maze_05,break_spool_side,personal,loot_breakable
+bool,Dust_Maze_05,break_spool_upright,personal,loot_breakable
+bool,Dust_Maze_07,break_spool_side,personal,loot_breakable
+bool,Dust_Maze_07,break_spool_side (1),personal,loot_breakable
+bool,Dust_Maze_07,break_spool_upright,personal,loot_breakable
+bool,Dust_Maze_07,break_spool_upright (1),personal,loot_breakable
+bool,Dust_Maze_08,break_spool_side,personal,loot_breakable
+bool,Dust_Maze_08,break_spool_side (1),personal,loot_breakable
+bool,Dust_Maze_08,break_spool_upright,personal,loot_breakable
+bool,Dust_Maze_08,break_spool_upright (1),personal,loot_breakable
 bool,Dust_Maze_08_completed,Breakable Wall,world,gate
 bool,Dust_Maze_08_completed,Plat Collider,world,gate
-bool,Dust_Maze_crossing,break_spool_side,unsure,loot_breakable
-bool,Dust_Maze_crossing,break_spool_side (1),unsure,loot_breakable
-bool,Dust_Maze_crossing,break_spool_side (2),unsure,loot_breakable
-bool,Dust_Maze_crossing,break_spool_upright,unsure,loot_breakable
-bool,Dust_Maze_crossing,break_spool_upright (1),unsure,loot_breakable
-bool,Dust_Maze_crossing,break_spool_upright (2),unsure,loot_breakable
+bool,Dust_Maze_crossing,break_spool_side,personal,loot_breakable
+bool,Dust_Maze_crossing,break_spool_side (1),personal,loot_breakable
+bool,Dust_Maze_crossing,break_spool_side (2),personal,loot_breakable
+bool,Dust_Maze_crossing,break_spool_upright,personal,loot_breakable
+bool,Dust_Maze_crossing,break_spool_upright (1),personal,loot_breakable
+bool,Dust_Maze_crossing,break_spool_upright (2),personal,loot_breakable
 bool,Dust_Shack,Collectable Item Dustpilo,personal,pickup
 bool,Dust_Shack,Collectable Item Extractor Pins,personal,pickup
 int,Dust_Shack,Dust Traders,personal,npc
@@ -1827,13 +1827,13 @@ bool,Greymoor_03,Farmer Catcher (4),world,default
 bool,Greymoor_03,Grey Door,world,gate
 bool,Greymoor_03,Hornet_cage_rect_lift_greymoor,world,gate
 int,Greymoor_03,Hornet_cage_rect_lift_greymoor,world,gate
-bool,Greymoor_03,break_spool_side,unsure,loot_breakable
-bool,Greymoor_03,break_spool_upright,unsure,loot_breakable
-bool,Greymoor_03,break_spool_upright (1),unsure,loot_breakable
-bool,Greymoor_03,break_spool_upright (2),unsure,loot_breakable
-bool,Greymoor_03,break_spool_upright (3),unsure,loot_breakable
-bool,Greymoor_03,break_spool_upright (4),unsure,loot_breakable
-bool,Greymoor_03,break_spool_upright (5),unsure,loot_breakable
+bool,Greymoor_03,break_spool_side,personal,loot_breakable
+bool,Greymoor_03,break_spool_upright,personal,loot_breakable
+bool,Greymoor_03,break_spool_upright (1),personal,loot_breakable
+bool,Greymoor_03,break_spool_upright (2),personal,loot_breakable
+bool,Greymoor_03,break_spool_upright (3),personal,loot_breakable
+bool,Greymoor_03,break_spool_upright (4),personal,loot_breakable
+bool,Greymoor_03,break_spool_upright (5),personal,loot_breakable
 int,Greymoor_03,rosary_string_small,personal,currency
 int,Greymoor_03,rosary_string_small_half,personal,currency
 bool,Greymoor_04,Battle Scene,world,arena
@@ -1856,12 +1856,12 @@ bool,Greymoor_04,Roachfeeder Short,world,default
 bool,Greymoor_04,Silk Grub Large Cocoon,personal,silk
 bool,Greymoor_04,Silk Grub Small Cocoon 1 (1),personal,silk
 bool,Greymoor_04,Silk Grub Small Cocoon 2,personal,silk
-bool,Greymoor_04,break_spool_side (1),unsure,loot_breakable
-bool,Greymoor_04,break_spool_side (2),unsure,loot_breakable
-bool,Greymoor_04,break_spool_upright,unsure,loot_breakable
-bool,Greymoor_04,break_spool_upright (1),unsure,loot_breakable
-bool,Greymoor_04,break_spool_upright (2),unsure,loot_breakable
-bool,Greymoor_04,break_spool_upright (4),unsure,loot_breakable
+bool,Greymoor_04,break_spool_side (1),personal,loot_breakable
+bool,Greymoor_04,break_spool_side (2),personal,loot_breakable
+bool,Greymoor_04,break_spool_upright,personal,loot_breakable
+bool,Greymoor_04,break_spool_upright (1),personal,loot_breakable
+bool,Greymoor_04,break_spool_upright (2),personal,loot_breakable
+bool,Greymoor_04,break_spool_upright (4),personal,loot_breakable
 bool,Greymoor_04,propeller (1),world,gate
 bool,Greymoor_04,propeller (2),world,gate
 bool,Greymoor_04,propeller (3),world,gate
@@ -1876,8 +1876,8 @@ bool,Greymoor_05,Garmond Fighter,world,default
 int,Greymoor_05,Garmond Sleep NPC,personal,npc
 geoRock,Greymoor_05,Geo Rock Deepnest,personal,currency
 bool,Greymoor_05,Slab Fly Large Cage,world,gate
-bool,Greymoor_05,break_spool_upright,unsure,loot_breakable
-bool,Greymoor_05,break_spool_upright (1),unsure,loot_breakable
+bool,Greymoor_05,break_spool_upright,personal,loot_breakable
+bool,Greymoor_05,break_spool_upright (1),personal,loot_breakable
 bool,Greymoor_05,cage_main,world,gate
 bool,Greymoor_05,cage_tentacle_top,world,gate
 bool,Greymoor_05,fly corpse,world,default
@@ -1896,13 +1896,13 @@ bool,Greymoor_06,Farmer Scissors (1),world,default
 geoRock,Greymoor_06,Geo Rock Deepnest,personal,currency
 bool,Greymoor_06,Remasker New,personal,visual
 bool,Greymoor_06,belltown_lever_drop_plat,world,gate
-bool,Greymoor_06,break_spool_side,unsure,loot_breakable
-bool,Greymoor_06,break_spool_side (1),unsure,loot_breakable
-bool,Greymoor_06,break_spool_upright,unsure,loot_breakable
-bool,Greymoor_06,break_spool_upright (1),unsure,loot_breakable
-bool,Greymoor_06,break_spool_upright (2),unsure,loot_breakable
-bool,Greymoor_06,break_spool_upright (3),unsure,loot_breakable
-bool,Greymoor_06,break_spool_upright (4),unsure,loot_breakable
+bool,Greymoor_06,break_spool_side,personal,loot_breakable
+bool,Greymoor_06,break_spool_side (1),personal,loot_breakable
+bool,Greymoor_06,break_spool_upright,personal,loot_breakable
+bool,Greymoor_06,break_spool_upright (1),personal,loot_breakable
+bool,Greymoor_06,break_spool_upright (2),personal,loot_breakable
+bool,Greymoor_06,break_spool_upright (3),personal,loot_breakable
+bool,Greymoor_06,break_spool_upright (4),personal,loot_breakable
 bool,Greymoor_07,Black_Thread_Core,world,black_thread
 bool,Greymoor_07,Farmer Catcher (1),world,default
 bool,Greymoor_07,Farmer Scissors,world,default
@@ -1913,10 +1913,10 @@ bool,Greymoor_07,Garmond Aid NPC,personal,npc
 geoRock,Greymoor_07,Geo Rock Deepnest,personal,currency
 bool,Greymoor_07,One Way Wall,world,gate
 bool,Greymoor_07,Roachfeeder Short,world,default
-bool,Greymoor_07,break_spool_side,unsure,loot_breakable
-bool,Greymoor_07,break_spool_upright,unsure,loot_breakable
-bool,Greymoor_07,break_spool_upright (5),unsure,loot_breakable
-bool,Greymoor_07,break_spool_upright (6),unsure,loot_breakable
+bool,Greymoor_07,break_spool_side,personal,loot_breakable
+bool,Greymoor_07,break_spool_upright,personal,loot_breakable
+bool,Greymoor_07,break_spool_upright (5),personal,loot_breakable
+bool,Greymoor_07,break_spool_upright (6),personal,loot_breakable
 bool,Greymoor_07,greymoor_lever_simple,world,gate
 int,Greymoor_07,rosary_shrine_small,personal,currency
 int,Greymoor_07,rosary_string_small,personal,currency
@@ -1939,8 +1939,8 @@ geoRock,Greymoor_11,Geo Rock Deepnest (1),personal,currency
 bool,Greymoor_11,Geo Small Persistent,personal,currency
 bool,Greymoor_11,Geo Small Persistent (1),personal,currency
 bool,Greymoor_11,Roachfeeder Short,world,default
-bool,Greymoor_11,break_spool_side,unsure,loot_breakable
-bool,Greymoor_11,break_spool_upright,unsure,loot_breakable
+bool,Greymoor_11,break_spool_side,personal,loot_breakable
+bool,Greymoor_11,break_spool_upright,personal,loot_breakable
 bool,Greymoor_11,propeller,world,gate
 bool,Greymoor_11,propeller (1),world,gate
 int,Greymoor_11,rosary_string_small,personal,currency
@@ -1952,7 +1952,7 @@ bool,Greymoor_12,Roachfeeder Short,world,default
 bool,Greymoor_12,Roachfeeder Short (1),world,default
 bool,Greymoor_12,Roachfeeder Short (2),world,default
 bool,Greymoor_12,Roachfeeder Short (3),world,default
-bool,Greymoor_12,break_spool_upright (1),unsure,loot_breakable
+bool,Greymoor_12,break_spool_upright (1),personal,loot_breakable
 bool,Greymoor_13,Pilgrim 01 (4),world,default
 bool,Greymoor_13,Pilgrim 01 (5),world,default
 bool,Greymoor_13,Pilgrim 03,world,default
@@ -1967,8 +1967,8 @@ bool,Greymoor_15,Craw_home_right,world,default
 geoRock,Greymoor_15,Geo Rock 1,personal,currency
 bool,Greymoor_15,Geo Small Persistent,personal,currency
 bool,Greymoor_15,Geo Small Persistent (1),personal,currency
-bool,Greymoor_15,break_spool_side,unsure,loot_breakable
-bool,Greymoor_15,break_spool_upright (3),unsure,loot_breakable
+bool,Greymoor_15,break_spool_side,personal,loot_breakable
+bool,Greymoor_15,break_spool_upright (3),personal,loot_breakable
 bool,Greymoor_15,greymoor_lever_simple,world,gate
 bool,Greymoor_15b,Collectable Item Pickup,personal,pickup
 bool,Greymoor_15b,Collectable Item Pickup (1),personal,pickup
@@ -1989,10 +1989,10 @@ bool,Greymoor_15b,Memory Orb Challenge,personal,collectible
 bool,Greymoor_15b,Needolin Memory,personal,collectible
 bool,Greymoor_15b,Remasker New Sharp Ultra,personal,visual
 bool,Greymoor_15b,Remasker New Sharp Ultra (1),personal,visual
-bool,Greymoor_15b,break_spool_upright (1),unsure,loot_breakable
-bool,Greymoor_15b,break_spool_upright (2),unsure,loot_breakable
-bool,Greymoor_15b,break_spool_upright (3),unsure,loot_breakable
-bool,Greymoor_15b,break_spool_upright (4),unsure,loot_breakable
+bool,Greymoor_15b,break_spool_upright (1),personal,loot_breakable
+bool,Greymoor_15b,break_spool_upright (2),personal,loot_breakable
+bool,Greymoor_15b,break_spool_upright (3),personal,loot_breakable
+bool,Greymoor_15b,break_spool_upright (4),personal,loot_breakable
 int,Greymoor_15b,rosary_string_small,personal,currency
 int,Greymoor_15b,rosary_string_small_half (1),personal,currency
 int,Greymoor_15b,rosary_string_small_half (2),personal,currency
@@ -2015,19 +2015,19 @@ bool,Greymoor_16,Remasker New Sharp,personal,visual
 bool,Greymoor_16,Remasker New Sharp (1),personal,visual
 int,Greymoor_16,Shell Shard Fossil Tiny Bumpy,personal,currency
 int,Greymoor_16,Shell Shard Fossil Tiny Egg (1),personal,currency
-bool,Greymoor_16,break_spool_side,unsure,loot_breakable
-bool,Greymoor_16,break_spool_side (1),unsure,loot_breakable
-bool,Greymoor_16,break_spool_upright (1),unsure,loot_breakable
-bool,Greymoor_16,break_spool_upright (10),unsure,loot_breakable
-bool,Greymoor_16,break_spool_upright (11),unsure,loot_breakable
-bool,Greymoor_16,break_spool_upright (2),unsure,loot_breakable
-bool,Greymoor_16,break_spool_upright (3),unsure,loot_breakable
-bool,Greymoor_16,break_spool_upright (4),unsure,loot_breakable
-bool,Greymoor_16,break_spool_upright (5),unsure,loot_breakable
-bool,Greymoor_16,break_spool_upright (6),unsure,loot_breakable
-bool,Greymoor_16,break_spool_upright (7),unsure,loot_breakable
-bool,Greymoor_16,break_spool_upright (8),unsure,loot_breakable
-bool,Greymoor_16,break_spool_upright (9),unsure,loot_breakable
+bool,Greymoor_16,break_spool_side,personal,loot_breakable
+bool,Greymoor_16,break_spool_side (1),personal,loot_breakable
+bool,Greymoor_16,break_spool_upright (1),personal,loot_breakable
+bool,Greymoor_16,break_spool_upright (10),personal,loot_breakable
+bool,Greymoor_16,break_spool_upright (11),personal,loot_breakable
+bool,Greymoor_16,break_spool_upright (2),personal,loot_breakable
+bool,Greymoor_16,break_spool_upright (3),personal,loot_breakable
+bool,Greymoor_16,break_spool_upright (4),personal,loot_breakable
+bool,Greymoor_16,break_spool_upright (5),personal,loot_breakable
+bool,Greymoor_16,break_spool_upright (6),personal,loot_breakable
+bool,Greymoor_16,break_spool_upright (7),personal,loot_breakable
+bool,Greymoor_16,break_spool_upright (8),personal,loot_breakable
+bool,Greymoor_16,break_spool_upright (9),personal,loot_breakable
 bool,Greymoor_16,greystore_floor_shortcut (1),world,gate
 bool,Greymoor_16,plank_wall_cluster,world,gate
 int,Greymoor_16,rosary_string_medium,personal,currency
@@ -2041,8 +2041,8 @@ int,Greymoor_17,Shell Shard Fossil Tiny Front,personal,currency
 int,Greymoor_17,Shell Shard Fossil Tiny Front (1),personal,currency
 int,Greymoor_17,Shell Shard Fossil Tiny Front (2),personal,currency
 bool,Greymoor_17,plank_wall_cluster,world,gate
-bool,Greymoor_20b,break_spool_upright (2),unsure,loot_breakable
-bool,Greymoor_20b,break_spool_upright (7),unsure,loot_breakable
+bool,Greymoor_20b,break_spool_upright (2),personal,loot_breakable
+bool,Greymoor_20b,break_spool_upright (7),personal,loot_breakable
 int,Greymoor_20b,scissor_string (4),personal,currency
 int,Greymoor_20b,scissor_string (5),personal,currency
 int,Greymoor_20b,scissor_string (6),personal,currency
@@ -2056,12 +2056,12 @@ bool,Greymoor_20c,Farmer Scissors (1),world,default
 bool,Greymoor_20c,Inverse Remasker,personal,visual
 bool,Greymoor_20c,Inverse Remasker (5),personal,visual
 bool,Greymoor_20c,Inverse Remasker (6),personal,visual
-bool,Greymoor_20c,break_spool_upright (1),unsure,loot_breakable
-bool,Greymoor_20c,break_spool_upright (2),unsure,loot_breakable
-bool,Greymoor_20c,break_spool_upright (3),unsure,loot_breakable
-bool,Greymoor_20c,break_spool_upright (4),unsure,loot_breakable
-bool,Greymoor_20c,break_spool_upright (5),unsure,loot_breakable
-bool,Greymoor_20c,break_spool_upright (6),unsure,loot_breakable
+bool,Greymoor_20c,break_spool_upright (1),personal,loot_breakable
+bool,Greymoor_20c,break_spool_upright (2),personal,loot_breakable
+bool,Greymoor_20c,break_spool_upright (3),personal,loot_breakable
+bool,Greymoor_20c,break_spool_upright (4),personal,loot_breakable
+bool,Greymoor_20c,break_spool_upright (5),personal,loot_breakable
+bool,Greymoor_20c,break_spool_upright (6),personal,loot_breakable
 bool,Greymoor_20c,greystore_floor_shortcut,world,gate
 int,Greymoor_20c,scissor_string (1),personal,currency
 int,Greymoor_20c,scissor_string (2),personal,currency
@@ -2189,8 +2189,8 @@ bool,Hang_10,Breakable Wall (1),world,gate
 bool,Hang_10,Breakable Window (1),world,gate
 bool,Hang_10,Collectable Item Pickup,personal,pickup
 bool,Hang_12,Collectable Item Pickup,personal,pickup
-bool,Hang_12,break_spool_upright,unsure,loot_breakable
-bool,Hang_12,break_spool_upright (1),unsure,loot_breakable
+bool,Hang_12,break_spool_upright,personal,loot_breakable
+bool,Hang_12,break_spool_upright (1),personal,loot_breakable
 bool,Hang_13,Black_Thread_Core,world,black_thread
 bool,Hang_13,Breakable Window (1),world,gate
 bool,Hang_13,Song Administrator (2),world,default
@@ -2326,8 +2326,8 @@ bool,Library_06,Song Scholar Acolyte (5),world,default
 int,Library_06,rosary_bucket_library,personal,currency
 int,Library_06,rosary_string_small,personal,currency
 int,Library_06,rosary_string_small_half,personal,currency
-bool,Library_07,GG_Breakable_Junk_Pile_gold,unsure,loot_breakable
-bool,Library_07,GG_Breakable_Junk_Pile_gold (1),unsure,loot_breakable
+bool,Library_07,GG_Breakable_Junk_Pile_gold,personal,loot_breakable
+bool,Library_07,GG_Breakable_Junk_Pile_gold (1),personal,loot_breakable
 bool,Library_07,Plate,world,gate
 bool,Library_07,Remasker New,personal,visual
 bool,Library_07,Remasker New (1),personal,visual
@@ -2447,7 +2447,7 @@ bool,Memory_Ant_Queen,Bone Hunter Child,world,default
 bool,Memory_Ant_Queen,Bone Hunter Child (1),world,default
 bool,Memory_Ant_Queen,Bone Hunter Fly,world,default
 bool,Memory_Ant_Queen,Col_Glow_Remasker,personal,visual
-bool,Memory_Ant_Queen,door_wakeInMemory,unsure,cutscene
+bool,Memory_Ant_Queen,door_wakeInMemory,personal,cutscene
 bool,Memory_Coral_Tower,Coral Brawler,world,default
 bool,Memory_Coral_Tower,Coral Brawler (1),world,default
 bool,Memory_Coral_Tower,Coral Conch Driller,world,default
@@ -2463,7 +2463,7 @@ bool,Memory_Coral_Tower,Coral Warrior (1),world,default
 bool,Memory_Coral_Tower,Remasker New (1),personal,visual
 bool,Memory_Coral_Tower,Remasker New Top,personal,visual
 bool,Memory_Coral_Tower,Stalactite Group,world,default
-bool,Memory_Coral_Tower,door_wakeInMemory,unsure,cutscene
+bool,Memory_Coral_Tower,door_wakeInMemory,personal,cutscene
 bool,Memory_Needolin,Reminder Needolin - Memory,personal,visual
 bool,Memory_Silk_Heart_BellBeast,glow_rim_Remasker,personal,visual
 bool,Memory_Silk_Heart_LaceTower,glow_rim_Remasker,personal,visual
@@ -2512,7 +2512,7 @@ int,Mosstown_03,Shell Shard Fossil Tiny Bumpy,personal,currency
 int,Mosstown_03,Shell Shard Fossil Tiny Egg,personal,currency
 int,Mosstown_03,Shell Shard Fossil Tiny Front,personal,currency
 bool,Mosstown_03,Shellwood Twig Wall,world,gate
-bool,Mosstown_03,craw_court_summons_pin,unsure,pin
+bool,Mosstown_03,craw_court_summons_pin,personal,pin
 bool,Mosstown_03,explode_wall,world,gate
 bool,Organ_01,Hornet_cage_rect_lift_organ (1),world,gate
 int,Organ_01,Hornet_cage_rect_lift_organ (1),world,gate
@@ -2525,31 +2525,31 @@ bool,Organ_01,Remasker New Sharp Ultra,personal,visual
 bool,Organ_01,Silk Grub Large Cocoon,personal,silk
 bool,Organ_01,Silk Grub Small Cocoon 1,personal,silk
 bool,Organ_01,Silk Grub Small Cocoon 2,personal,silk
-bool,Organ_01,break_spool_side,unsure,loot_breakable
-bool,Organ_01,break_spool_side (1),unsure,loot_breakable
-bool,Organ_01,break_spool_side (2),unsure,loot_breakable
-bool,Organ_01,break_spool_upright,unsure,loot_breakable
-bool,Organ_01,break_spool_upright (1),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (10),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (11),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (12),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (13),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (14),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (15),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (16),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (17),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (19),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (2),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (20),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (21),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (22),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (23),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (4),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (5),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (6),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (7),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (8),unsure,loot_breakable
-bool,Organ_01,break_spool_upright (9),unsure,loot_breakable
+bool,Organ_01,break_spool_side,personal,loot_breakable
+bool,Organ_01,break_spool_side (1),personal,loot_breakable
+bool,Organ_01,break_spool_side (2),personal,loot_breakable
+bool,Organ_01,break_spool_upright,personal,loot_breakable
+bool,Organ_01,break_spool_upright (1),personal,loot_breakable
+bool,Organ_01,break_spool_upright (10),personal,loot_breakable
+bool,Organ_01,break_spool_upright (11),personal,loot_breakable
+bool,Organ_01,break_spool_upright (12),personal,loot_breakable
+bool,Organ_01,break_spool_upright (13),personal,loot_breakable
+bool,Organ_01,break_spool_upright (14),personal,loot_breakable
+bool,Organ_01,break_spool_upright (15),personal,loot_breakable
+bool,Organ_01,break_spool_upright (16),personal,loot_breakable
+bool,Organ_01,break_spool_upright (17),personal,loot_breakable
+bool,Organ_01,break_spool_upright (19),personal,loot_breakable
+bool,Organ_01,break_spool_upright (2),personal,loot_breakable
+bool,Organ_01,break_spool_upright (20),personal,loot_breakable
+bool,Organ_01,break_spool_upright (21),personal,loot_breakable
+bool,Organ_01,break_spool_upright (22),personal,loot_breakable
+bool,Organ_01,break_spool_upright (23),personal,loot_breakable
+bool,Organ_01,break_spool_upright (4),personal,loot_breakable
+bool,Organ_01,break_spool_upright (5),personal,loot_breakable
+bool,Organ_01,break_spool_upright (6),personal,loot_breakable
+bool,Organ_01,break_spool_upright (7),personal,loot_breakable
+bool,Organ_01,break_spool_upright (8),personal,loot_breakable
+bool,Organ_01,break_spool_upright (9),personal,loot_breakable
 bool,Organ_01,organ_lift_broken_drop,world,gate
 bool,Organ_01,thread_memory_tank,personal,collectible
 bool,Peak_01,Geo Small Persistent,personal,currency
@@ -2564,16 +2564,16 @@ int,Peak_01,Shell Shard Fossil Tiny Egg,personal,currency
 bool,Peak_01,Silk Spool,personal,pickup
 bool,Peak_01,Silkcatcher Plant Peak Variant,personal,silk
 bool,Peak_01,Silkcatcher Plant Peak Variant (2),personal,silk
-bool,Peak_01,break_spool_side,unsure,loot_breakable
-bool,Peak_01,break_spool_upright,unsure,loot_breakable
+bool,Peak_01,break_spool_side,personal,loot_breakable
+bool,Peak_01,break_spool_upright,personal,loot_breakable
 bool,Peak_02,Crystal Break Chunk (11),world,gate
 bool,Peak_02,Crystal Break Chunk (12),world,gate
 int,Peak_02,Mapper NPC,personal,npc
 bool,Peak_02,Weaver Servitor Broken,world,default
 bool,Peak_02,Weaver Servitor Large,world,default
-bool,Peak_02,break_spool_upright_weaver,unsure,loot_breakable
-bool,Peak_02,break_spool_upright_weaver (1),unsure,loot_breakable
-bool,Peak_02,break_spool_upright_weaver (2),unsure,loot_breakable
+bool,Peak_02,break_spool_upright_weaver,personal,loot_breakable
+bool,Peak_02,break_spool_upright_weaver (1),personal,loot_breakable
+bool,Peak_02,break_spool_upright_weaver (2),personal,loot_breakable
 bool,Peak_04,drop pillar_chunk (1),world,gate
 bool,Peak_04,drop pillar_chunk (2),world,gate
 bool,Peak_04c,Heart Piece,personal,pickup
@@ -2618,12 +2618,12 @@ bool,Peak_08,Weaver_Servitor_Large_Breakable_Inert (1),world,gate
 bool,Peak_08b,Remasker New,personal,visual
 bool,Peak_08b,Silkcatcher Plant Peak Variant,personal,silk
 bool,Peak_08b,Weaver Servitor Broken,world,default
-bool,Peak_08b,break_spool_upright_weaver,unsure,loot_breakable
-bool,Peak_08b,break_spool_upright_weaver (1),unsure,loot_breakable
-bool,Peak_08b,break_spool_upright_weaver (2),unsure,loot_breakable
-bool,Peak_08b,break_spool_upright_weaver (3),unsure,loot_breakable
+bool,Peak_08b,break_spool_upright_weaver,personal,loot_breakable
+bool,Peak_08b,break_spool_upright_weaver (1),personal,loot_breakable
+bool,Peak_08b,break_spool_upright_weaver (2),personal,loot_breakable
+bool,Peak_08b,break_spool_upright_weaver (3),personal,loot_breakable
 bool,Peak_10,Weaver Servitor Broken,world,default
-bool,Peak_10,break_spool_upright_weaver,unsure,loot_breakable
+bool,Peak_10,break_spool_upright_weaver,personal,loot_breakable
 bool,Peak_Mask_Maker,Peak Mask Maker,world,default
 int,Room_Caravan_Interior,Caravan Troup Member Tall,personal,npc
 bool,Room_CrowCourt,Battle Scene,world,arena
@@ -2711,11 +2711,11 @@ bool,Shadow_05,Swamp Muckman FG,world,default
 bool,Shadow_05,cage_mid_small_long_sway drop (2),world,gate
 bool,Shadow_05,cage_mid_small_long_sway drop (3),world,gate
 int,Shadow_05,rosary_string_small_half,personal,currency
-bool,Shadow_08,Breakable Hang Sack 2,unsure,loot_breakable
-bool,Shadow_08,Breakable Hang Sack 2 (1),unsure,loot_breakable
-bool,Shadow_08,Breakable Hang Sack 2 (2),unsure,loot_breakable
-bool,Shadow_08,Breakable Hang Sack 2 (3),unsure,loot_breakable
-bool,Shadow_08,Breakable Hang Sack 2 (4),unsure,loot_breakable
+bool,Shadow_08,Breakable Hang Sack 2,personal,loot_breakable
+bool,Shadow_08,Breakable Hang Sack 2 (1),personal,loot_breakable
+bool,Shadow_08,Breakable Hang Sack 2 (2),personal,loot_breakable
+bool,Shadow_08,Breakable Hang Sack 2 (3),personal,loot_breakable
+bool,Shadow_08,Breakable Hang Sack 2 (4),personal,loot_breakable
 bool,Shadow_08,Breakable Wall,world,gate
 bool,Shadow_08,Breakable Wall Swamp Shortcut,world,gate
 bool,Shadow_08,Remasker New Sharp Ultra,personal,visual
@@ -2800,8 +2800,8 @@ int,Shadow_25,Shell Shard Fossil Mid Variant,personal,currency
 int,Shadow_25,Shell Shard Fossil Tiny Egg,personal,currency
 int,Shadow_25,Shell Shard Fossil Tiny Front,personal,currency
 bool,Shadow_26,gloom_lift_destroy,world,gate
-bool,Shadow_27,Breakable Hang Sack 2,unsure,loot_breakable
-bool,Shadow_27,Breakable Hang Sack Memory Locket,unsure,loot_breakable
+bool,Shadow_27,Breakable Hang Sack 2,personal,loot_breakable
+bool,Shadow_27,Breakable Hang Sack Memory Locket,personal,loot_breakable
 bool,Shadow_27,Sack Corpse Pickup,world,default
 bool,Shadow_27,shortcut,world,gate
 bool,Shadow_28,Rosary Thief,world,default
@@ -2854,7 +2854,7 @@ bool,Shellwood_01b,Remasker New (1),personal,visual
 bool,Shellwood_01b,Stick Insect,world,default
 bool,Shellwood_01b,Stick Insect Charger,world,default
 bool,Shellwood_01b,bell_toll_machine,world,gate
-bool,Shellwood_01b,craw_court_summons_pin,unsure,pin
+bool,Shellwood_01b,craw_court_summons_pin,personal,pin
 bool,Shellwood_02,Big Flower,world,default
 bool,Shellwood_02,Black_Thread_Core,world,black_thread
 bool,Shellwood_02,Gate Parent,world,gate
@@ -2887,7 +2887,7 @@ bool,Shellwood_04c,Pilgrim Fly,world,default
 bool,Shellwood_04c,Pilgrim Fly (1),world,default
 bool,Shellwood_08c,Shellwood Twig Wall,world,gate
 bool,Shellwood_08c,bell_toll_machine,world,gate
-bool,Shellwood_08c,craw_court_summons_pin,unsure,pin
+bool,Shellwood_08c,craw_court_summons_pin,personal,pin
 bool,Shellwood_10,Big Flower,world,default
 bool,Shellwood_10,Nectar Pickup,personal,pickup
 bool,Shellwood_10,Silkfly Ambient,personal,silk
@@ -2908,7 +2908,7 @@ bool,Shellwood_11,Shellwood Twig Wall top,world,gate
 bool,Shellwood_11b,Collectable Item Pickup,personal,pickup
 bool,Shellwood_11b,thread_memory,personal,collectible
 bool,Shellwood_11b_Memory,Remasker New,personal,visual
-bool,Shellwood_11b_Memory,door_wakeInMemory,unsure,cutscene
+bool,Shellwood_11b_Memory,door_wakeInMemory,personal,cutscene
 bool,Shellwood_13,Bell Wall Tall,world,gate
 bool,Shellwood_13,Bell Wall Tall (1),world,gate
 bool,Shellwood_13,Bell Wall Tall (2),world,gate
@@ -3091,7 +3091,7 @@ bool,Slab_20,Remasker New Sharp Ultra,personal,visual
 int,Slab_20,Thief NPC Slab Saferoom,personal,npc
 bool,Slab_21,Breakable Wall,world,gate
 bool,Slab_21,Slab Lock,world,gate
-bool,Slab_21,break_spool_upright,unsure,loot_breakable
+bool,Slab_21,break_spool_upright,personal,loot_breakable
 bool,Slab_22,Collapser Small (1),world,gate
 bool,Slab_22,Collapser Small (2),world,gate
 bool,Slab_22,Collectable Item Pickup,personal,pickup
@@ -3104,7 +3104,7 @@ bool,Slab_23,Remasker New,personal,visual
 bool,Slab_23,Slab Fly Mid,world,default
 bool,Slab_23,Slab Fly Mid (1),world,default
 bool,Slab_23,Slab Lock L,world,gate
-bool,Slab_23,break_spool_side,unsure,loot_breakable
+bool,Slab_23,break_spool_side,personal,loot_breakable
 int,Slab_Cell_Creature,Slab Prisoner,world,default
 bool,Slab_Cell_Quiet,Breakable Wall,world,gate
 bool,Slab_Cell_Quiet,Collectable Item Pickup,personal,pickup
@@ -3179,7 +3179,7 @@ bool,Song_04,Song Handmaiden,world,default
 bool,Song_04,Song Pilgrim 03,world,default
 bool,Song_04,Song Reed,world,default
 bool,Song_04,Song Reed (1),world,default
-bool,Song_04,Wake Scene,unsure,cutscene
+bool,Song_04,Wake Scene,personal,cutscene
 bool,Song_05,Black_Thread_Core_Citadel,world,black_thread
 bool,Song_05,Breakable Window,world,gate
 bool,Song_05,Breakable Window (1),world,gate
@@ -3227,10 +3227,10 @@ bool,Song_09,Secret Mask New,personal,visual
 int,Song_09,rosary_string_small,personal,currency
 int,Song_09,rosary_string_small_half,personal,currency
 int,Song_09,rosary_string_small_half (1),personal,currency
-bool,Song_09b,Breakable Restaurant Sack Small,unsure,loot_breakable
-bool,Song_09b,Breakable Restaurant Sack Small (1),unsure,loot_breakable
-bool,Song_09b,Breakable Restaurant Sack Small (3),unsure,loot_breakable
-bool,Song_09b,Breakable Restaurant Sack Tall Variant,unsure,loot_breakable
+bool,Song_09b,Breakable Restaurant Sack Small,personal,loot_breakable
+bool,Song_09b,Breakable Restaurant Sack Small (1),personal,loot_breakable
+bool,Song_09b,Breakable Restaurant Sack Small (3),personal,loot_breakable
+bool,Song_09b,Breakable Restaurant Sack Tall Variant,personal,loot_breakable
 bool,Song_09b,Grouped Remasker_Large,personal,visual
 bool,Song_09b,Inverse Remasker,personal,visual
 bool,Song_09b,Inverse Remasker (1),personal,visual
@@ -3278,8 +3278,8 @@ bool,Song_11,Remasker New,personal,visual
 bool,Song_11,Remasker New (1),personal,visual
 bool,Song_11,Remasker New Inverse,personal,visual
 bool,Song_11,Song_lever_side,world,gate
-bool,Song_11,break_spool_upright,unsure,loot_breakable
-bool,Song_11,break_spool_upright (1),unsure,loot_breakable
+bool,Song_11,break_spool_upright,personal,loot_breakable
+bool,Song_11,break_spool_upright (1),personal,loot_breakable
 bool,Song_11,propeller understore propeller,world,gate
 int,Song_11,rosary_string_small,personal,currency
 int,Song_11,rosary_string_small_half,personal,currency
@@ -3299,10 +3299,10 @@ bool,Song_15,Remasker New,personal,visual
 bool,Song_15,Remasker New Sharp,personal,visual
 bool,Song_15,Song Pilgrim Scene,world,default
 bool,Song_15,Song Reed,world,default
-bool,Song_15,break_spool_side,unsure,loot_breakable
-bool,Song_15,break_spool_upright,unsure,loot_breakable
-bool,Song_15,break_spool_upright (1),unsure,loot_breakable
-bool,Song_15,break_spool_upright (2),unsure,loot_breakable
+bool,Song_15,break_spool_side,personal,loot_breakable
+bool,Song_15,break_spool_upright,personal,loot_breakable
+bool,Song_15,break_spool_upright (1),personal,loot_breakable
+bool,Song_15,break_spool_upright (2),personal,loot_breakable
 int,Song_15,rosary_string_medium,personal,currency
 int,Song_15,rosary_string_small,personal,currency
 int,Song_15,rosary_string_small_half,personal,currency
@@ -3344,8 +3344,8 @@ bool,Song_20b,Remasker New,personal,visual
 bool,Song_20b,Remasker New Sharp Ultra,personal,visual
 bool,Song_20b,Song Reed (4),world,default
 bool,Song_20b,Song_lever_side,world,gate
-bool,Song_20b,break_spool_side,unsure,loot_breakable
-bool,Song_20b,break_spool_upright,unsure,loot_breakable
+bool,Song_20b,break_spool_side,personal,loot_breakable
+bool,Song_20b,break_spool_upright,personal,loot_breakable
 bool,Song_24,Chest,personal,pickup
 bool,Song_24,Rosary Thief,world,default
 bool,Song_24,Rosary Thief (1),world,default
@@ -3362,7 +3362,7 @@ bool,Song_25,Remasker New Sharp Drapes,personal,visual
 bool,Song_25,Song Reed Grand,world,default
 bool,Song_25,Song Reed Grand (1),world,default
 bool,Song_25,Song Reed Grand (2),world,default
-bool,Song_25,Weakness Scene Act3 Final,unsure,cutscene
+bool,Song_25,Weakness Scene Act3 Final,personal,cutscene
 bool,Song_26,Collectable Item Pickup,personal,pickup
 int,Song_26,Music Box Sequence - EDITED,world,gate
 bool,Song_27,Black_Thread_Core_Citadel,world,black_thread
@@ -3412,15 +3412,15 @@ bool,Tube_Hub,Remasker Pre Hub Right,personal,visual
 bool,Tube_Hub,Silk Grub Large Cocoon,personal,silk
 bool,Tube_Hub,Silk Grub Small Cocoon 2,personal,silk
 bool,Tube_Hub,Understore Lever,world,gate
-bool,Tube_Hub,break_spool_side,unsure,loot_breakable
-bool,Tube_Hub,break_spool_side (1),unsure,loot_breakable
-bool,Tube_Hub,break_spool_upright,unsure,loot_breakable
-bool,Tube_Hub,break_spool_upright (1),unsure,loot_breakable
-bool,Tube_Hub,break_spool_upright (3),unsure,loot_breakable
-bool,Tube_Hub,break_spool_upright (4),unsure,loot_breakable
-bool,Tube_Hub,break_spool_upright_weaver,unsure,loot_breakable
-bool,Tube_Hub,break_spool_upright_weaver (1),unsure,loot_breakable
-bool,Tube_Hub,break_spool_upright_weaver (2),unsure,loot_breakable
+bool,Tube_Hub,break_spool_side,personal,loot_breakable
+bool,Tube_Hub,break_spool_side (1),personal,loot_breakable
+bool,Tube_Hub,break_spool_upright,personal,loot_breakable
+bool,Tube_Hub,break_spool_upright (1),personal,loot_breakable
+bool,Tube_Hub,break_spool_upright (3),personal,loot_breakable
+bool,Tube_Hub,break_spool_upright (4),personal,loot_breakable
+bool,Tube_Hub,break_spool_upright_weaver,personal,loot_breakable
+bool,Tube_Hub,break_spool_upright_weaver (1),personal,loot_breakable
+bool,Tube_Hub,break_spool_upright_weaver (2),personal,loot_breakable
 bool,Tube_Hub,cradle_pipe_trapdoor,world,gate
 bool,Tube_Hub,thread_memory,personal,collectible
 bool,Tut_01,Bone Chest,personal,pickup
@@ -3446,7 +3446,7 @@ bool,Tut_01,Silkfly Ambient (1),personal,silk
 bool,Tut_01,Silkfly Ambient (2),personal,silk
 bool,Tut_01,Silkfly Ambient (3),personal,silk
 bool,Tut_01,Sound Control,world,default
-bool,Tut_01,Weakness Scene,unsure,cutscene
+bool,Tut_01,Weakness Scene,personal,cutscene
 bool,Tut_01b,Bone Thumper,world,default
 int,Tut_01b,Shell Shard Fossil Mid (1),personal,currency
 int,Tut_01b,Shell Shard Fossil Tiny Egg,personal,currency
@@ -3476,7 +3476,7 @@ bool,Tut_03,MossBone Cocoon (13),world,default
 bool,Tut_03,MossBone Cocoon (14),world,default
 bool,Tut_03,MossBone Cocoon (15),world,default
 bool,Tut_03,Silkfly Ambient,personal,silk
-bool,Tut_03,Weakness Scene,unsure,cutscene
+bool,Tut_03,Weakness Scene,personal,cutscene
 bool,Tut_04,Remasker New Sharp Ultra,personal,visual
 int,Tut_04,Snail Shamans Set,personal,npc
 bool,Tut_04,bell_necklace,world,default
@@ -3632,7 +3632,7 @@ bool,Under_11,Understore Small,world,default
 bool,Under_12,Collectable Item Pickup,personal,pickup
 bool,Under_12,Understore Small,world,default
 bool,Under_12,Understore Thrower,world,default
-bool,Under_12,break_spool_upright,unsure,loot_breakable
+bool,Under_12,break_spool_upright,personal,loot_breakable
 bool,Under_13,Coal Bucket Plat (1),world,gate
 bool,Under_13,Coal Bucket Plat (10),world,gate
 bool,Under_13,Coal Bucket Plat (2),world,gate
@@ -3658,11 +3658,11 @@ bool,Under_13,Understore Automaton (8),world,default
 bool,Under_13,Understore Automaton (9),world,default
 bool,Under_13,Understore Automaton EX,world,default
 bool,Under_13,Understore Automaton EX (1),world,default
-bool,Under_13,break_spool_side,unsure,loot_breakable
-bool,Under_13,break_spool_upright,unsure,loot_breakable
-bool,Under_13,break_spool_upright (1),unsure,loot_breakable
-bool,Under_13,break_spool_upright (3),unsure,loot_breakable
-bool,Under_13,break_spool_upright (4),unsure,loot_breakable
+bool,Under_13,break_spool_side,personal,loot_breakable
+bool,Under_13,break_spool_upright,personal,loot_breakable
+bool,Under_13,break_spool_upright (1),personal,loot_breakable
+bool,Under_13,break_spool_upright (3),personal,loot_breakable
+bool,Under_13,break_spool_upright (4),personal,loot_breakable
 bool,Under_14,Breakable Wall (1),world,gate
 bool,Under_14,Collectable Item Pickup,personal,pickup
 bool,Under_14,Remasker New Sharp,personal,visual
@@ -3705,12 +3705,12 @@ bool,Under_18,Understore Heavy,world,default
 bool,Under_18,Understore Poker,world,default
 bool,Under_18,Understore Poker (1),world,default
 bool,Under_18,Understore Thrower,world,default
-bool,Under_18,break_spool_side (1),unsure,loot_breakable
-bool,Under_18,break_spool_upright (1),unsure,loot_breakable
-bool,Under_18,break_spool_upright (10),unsure,loot_breakable
-bool,Under_18,break_spool_upright (7),unsure,loot_breakable
-bool,Under_18,break_spool_upright (8),unsure,loot_breakable
-bool,Under_18,break_spool_upright (9),unsure,loot_breakable
+bool,Under_18,break_spool_side (1),personal,loot_breakable
+bool,Under_18,break_spool_upright (1),personal,loot_breakable
+bool,Under_18,break_spool_upright (10),personal,loot_breakable
+bool,Under_18,break_spool_upright (7),personal,loot_breakable
+bool,Under_18,break_spool_upright (8),personal,loot_breakable
+bool,Under_18,break_spool_upright (9),personal,loot_breakable
 bool,Under_19,Pilgrim 03 Understore (1),world,default
 bool,Under_19,Pilgrim Staff Understore,world,default
 bool,Under_19,Understore Automaton,world,default
@@ -3724,9 +3724,9 @@ bool,Under_19b,Understore Thrower,world,default
 bool,Under_19b,tool_metal_deposit,personal,pickup
 bool,Under_19c,Understore Automaton (1),world,default
 bool,Under_19c,Understore Automaton (2),world,default
-bool,Under_19c,break_spool_side,unsure,loot_breakable
-bool,Under_19c,break_spool_upright,unsure,loot_breakable
-bool,Under_19c,break_spool_upright (1),unsure,loot_breakable
+bool,Under_19c,break_spool_side,personal,loot_breakable
+bool,Under_19c,break_spool_upright,personal,loot_breakable
+bool,Under_19c,break_spool_upright (1),personal,loot_breakable
 bool,Under_20,Breakable Wall,world,gate
 bool,Under_20,Remasker New Sharp Ultra,personal,visual
 bool,Under_20,Silk Grub Large Cocoon,personal,silk
@@ -3752,8 +3752,8 @@ bool,Under_27,Shellwood Twig Wall,world,gate
 bool,Under_27,Shellwood Twig Wall (1),world,gate
 bool,Under_27,Shellwood Twig Wall (2),world,gate
 int,Under_27,Song Shard Barrel,personal,currency
-bool,Under_27,break_spool_upright (2),unsure,loot_breakable
-bool,Under_27,break_spool_upright (3),unsure,loot_breakable
+bool,Under_27,break_spool_upright (2),personal,loot_breakable
+bool,Under_27,break_spool_upright (3),personal,loot_breakable
 bool,Ward_01,Breakable Wall,world,gate
 bool,Ward_01,Breakable Wall (1),world,gate
 bool,Ward_01,Remasker New - Centre,personal,visual
@@ -3773,8 +3773,8 @@ bool,Ward_02,Pipe_Vent_Hatch,world,gate
 bool,Ward_02,Remasker New Sharp,personal,visual
 bool,Ward_02,Slasher 1,world,default
 bool,Ward_02,Slasher 2,world,default
-bool,Ward_02,break_spool_side,unsure,loot_breakable
-bool,Ward_02,break_spool_upright,unsure,loot_breakable
+bool,Ward_02,break_spool_side,personal,loot_breakable
+bool,Ward_02,break_spool_upright,personal,loot_breakable
 bool,Ward_02,lock_machine,world,gate
 bool,Ward_02_boss,Remasker New,personal,visual
 bool,Ward_02_boss,Slasher 1,world,default
@@ -3817,7 +3817,7 @@ bool,Ward_06,Remasker New Sharp Ultra,personal,visual
 int,Ward_06,rosary_string_medium,personal,currency
 int,Ward_06,rosary_string_small_half,personal,currency
 bool,Ward_07,Collectable Item Pickup,personal,pickup
-bool,Ward_07,GG_Breakable_Junk_Pile_red,unsure,loot_breakable
+bool,Ward_07,GG_Breakable_Junk_Pile_red,personal,loot_breakable
 bool,Ward_07,Junk Hatch,world,gate
 bool,Ward_07,Remasker New Sharp Ultra,personal,visual
 bool,Ward_07,Song Threaded Husk,world,default
@@ -3852,13 +3852,13 @@ bool,Weave_03,moss_berry_fruit,personal,pickup
 bool,Weave_04,Power Chamber Read,personal,visual
 bool,Weave_04,Remasker New Sharp,personal,visual
 bool,Weave_04,Weaver Servitor (2),world,default
-bool,Weave_04,break_spool_upright_weaver (9),unsure,loot_breakable
+bool,Weave_04,break_spool_upright_weaver (9),personal,loot_breakable
 bool,Weave_04,loom_break_lamp_weave (2),world,gate
 bool,Weave_04,loom_break_lamp_weave (3),world,gate
 bool,Weave_04,loom_break_lamp_weave (4),world,gate
 bool,Weave_05b,Heart Piece,personal,pickup
 bool,Weave_05b,Power Chamber Read,personal,visual
-bool,Weave_05b,break_spool_upright_weaver,unsure,loot_breakable
+bool,Weave_05b,break_spool_upright_weaver,personal,loot_breakable
 bool,Weave_07,Power Chamber Read,personal,visual
 bool,Weave_07,Remasker New Sharp Ultra,personal,visual
 bool,Weave_08,Breakable Wall,world,gate
@@ -3877,23 +3877,23 @@ bool,Weave_11,Bone Thumper (1),world,default
 bool,Weave_11,Power Chamber Read,personal,visual
 bool,Weave_11,Remasker New Sharp Ultra,personal,visual
 bool,Weave_11,Silk Spool,personal,pickup
-bool,Weave_11,break_spool_upright_weaver,unsure,loot_breakable
-bool,Weave_11,break_spool_upright_weaver (1),unsure,loot_breakable
-bool,Weave_11,break_spool_upright_weaver (2),unsure,loot_breakable
-bool,Weave_11,break_spool_upright_weaver (3),unsure,loot_breakable
-bool,Weave_11,break_spool_upright_weaver (4),unsure,loot_breakable
-bool,Weave_11,break_spool_upright_weaver (5),unsure,loot_breakable
-bool,Weave_11,break_spool_upright_weaver (6),unsure,loot_breakable
-bool,Weave_11,break_spool_upright_weaver (7),unsure,loot_breakable
-bool,Weave_11,break_spool_upright_weaver (8),unsure,loot_breakable
-bool,Weave_11,break_spool_upright_weaver (9),unsure,loot_breakable
+bool,Weave_11,break_spool_upright_weaver,personal,loot_breakable
+bool,Weave_11,break_spool_upright_weaver (1),personal,loot_breakable
+bool,Weave_11,break_spool_upright_weaver (2),personal,loot_breakable
+bool,Weave_11,break_spool_upright_weaver (3),personal,loot_breakable
+bool,Weave_11,break_spool_upright_weaver (4),personal,loot_breakable
+bool,Weave_11,break_spool_upright_weaver (5),personal,loot_breakable
+bool,Weave_11,break_spool_upright_weaver (6),personal,loot_breakable
+bool,Weave_11,break_spool_upright_weaver (7),personal,loot_breakable
+bool,Weave_11,break_spool_upright_weaver (8),personal,loot_breakable
+bool,Weave_11,break_spool_upright_weaver (9),personal,loot_breakable
 bool,Weave_12,Power Chamber Read,personal,visual
 bool,Weave_12,weaver_lift_power_chamber,world,gate
 bool,Weave_13,Weaver Servitor,world,default
 bool,Weave_14,Collectable Item Pickup (1),personal,pickup
 bool,Weave_14,Power Chamber Read,personal,visual
 bool,Weave_14,thread_memory,personal,collectible
-bool,Wisp_02,Breakable Hang Sack 3 (1),unsure,loot_breakable
+bool,Wisp_02,Breakable Hang Sack 3 (1),personal,loot_breakable
 bool,Wisp_02,Collectable Item Pickup,personal,pickup
 bool,Wisp_02,Farmer Wisp,world,default
 bool,Wisp_02,Farmer Wisp (1),world,default
@@ -3908,8 +3908,8 @@ bool,Wisp_03,Collectable Item Pickup,personal,pickup
 bool,Wisp_03,Farmer Catcher,world,default
 bool,Wisp_03,Remasker New Sharp,personal,visual
 bool,Wisp_03,plank_wall_cluster,world,gate
-bool,Wisp_04,Breakable Hang Sack 3,unsure,loot_breakable
-bool,Wisp_04,craw_court_summons_pin,unsure,pin
+bool,Wisp_04,Breakable Hang Sack 3,personal,loot_breakable
+bool,Wisp_04,craw_court_summons_pin,personal,pin
 bool,Wisp_05,Breakable Wall,world,gate
 bool,Wisp_05,Collectable Item Pickup - Tool Metal,personal,pickup
 bool,Wisp_05,thread_memory,personal,collectible

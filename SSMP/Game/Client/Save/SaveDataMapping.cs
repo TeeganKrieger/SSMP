@@ -146,6 +146,62 @@ internal class SaveDataMapping {
     [JsonProperty("intListVariables")] public readonly List<string?> IntListVariables;
 
     /// <summary>
+    /// The class of a geo rock: always personal (decision D3).
+    /// </summary>
+    public const SaveClass GeoRockClass = SaveClass.Personal;
+
+    /// <summary>
+    /// Whether the save data index belongs to a world value (PlayerData, persistent item), as opposed to personal
+    /// values and geo rocks.
+    /// </summary>
+    /// <param name="index">The save data index.</param>
+    /// <returns>True if the index is known and world.</returns>
+    public bool IsWorldIndex(ushort index) {
+        if (PlayerDataIndices.TryGetValue(index, out var name)) {
+            return name != null && PlayerDataVarProperties.TryGetValue(name, out var pd) && pd.Class == SaveClass.World;
+        }
+
+        if (PersistentBoolIndices.TryGetValue(index, out var boolKey)) {
+            return PersistentBoolVarProperties.TryGetValue(boolKey, out var b) && b.Class == SaveClass.World;
+        }
+
+        if (PersistentIntIndices.TryGetValue(index, out var intKey)) {
+            return PersistentIntVarProperties.TryGetValue(intKey, out var i) && i.Class == SaveClass.World;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Log the test event <c>save_class_table</c> with the number of values per class.
+    /// </summary>
+    /// <param name="side">"client" or "server".</param>
+    /// <param name="extra">Additional fields to append.</param>
+    public void LogClassTable(string side, params (string Key, object? Value)[] extra) {
+        static int Count<T>(IEnumerable<T> props, Func<T, bool> predicate) => props.Count(predicate);
+
+        var pd = PlayerDataVarProperties.Values;
+        var items = PersistentBoolVarProperties.Values.Concat(PersistentIntVarProperties.Values).ToList();
+
+        var fields = new List<(string Key, object? Value)> {
+            ("side", side),
+            ("world", Count(pd, p => p.Class == SaveClass.World)),
+            ("personal", Count(pd, p => p.Class == SaveClass.Personal)),
+            ("unsure", 0),
+            ("storyBundle", Count(pd, p => p.StoryBundle) + Count(items, p => p.StoryBundle)),
+            ("items", new {
+                world = Count(items, p => p.Class == SaveClass.World),
+                personal = Count(items, p => p.Class == SaveClass.Personal),
+                geoRocks = GeoRockBools.Count
+            }),
+            ("unclassified", Count(pd, p => p.ClassValue == null) + Count(items, p => p.ClassValue == null))
+        };
+        fields.AddRange(extra);
+
+        TestEventLog.Log("save_class_table", fields.ToArray());
+    }
+
+    /// <summary>
     /// Initializes the class by converting the deserialized data fields into the various dictionaries and lookups.
     /// </summary>
     private void Initialize() {
@@ -243,6 +299,44 @@ internal class SaveDataMapping {
         /// The initial value of the variable if it is not the default for the type. Otherwise, it will be null.
         /// </summary>
         public object? InitialValue { get; set; }
+
+        /// <summary>
+        /// The class of this value in the own saves/world sync model: whether it is world state (shared, the host's
+        /// world is authoritative while connected) or personal (never synced). See
+        /// <c>docs/design/own-saves-world-sync.md</c>.
+        /// </summary>
+        [JsonIgnore]
+        public SaveClass Class {
+            get => ClassValue ?? SaveClass.World;
+            set => ClassValue = value;
+        }
+
+        /// <summary>
+        /// The class as read from the JSON, null if the entry has none (unclassified, treated as world).
+        /// </summary>
+        [JsonProperty("Class")]
+        public SaveClass? ClassValue { get; set; }
+
+        /// <summary>
+        /// For world PlayerData: how the session value is merged into the joiner's own save (or, max, union,
+        /// session, bundle). Null for personal values and persistent items.
+        /// </summary>
+        public string? Merge { get; set; }
+
+        /// <summary>
+        /// Whether this value belongs to the story bundle (act flags, act-gate bosses, black thread items), which is
+        /// world while connected but only merged into the joiner's save as a whole (decision D1).
+        /// </summary>
+        public bool StoryBundle { get; set; }
+    }
+
+    /// <summary>
+    /// The class of a save value: world state or personal state.
+    /// </summary>
+    [JsonConverter(typeof(StringEnumConverter), true)]
+    internal enum SaveClass {
+        World,
+        Personal
     }
 
     /// <summary>

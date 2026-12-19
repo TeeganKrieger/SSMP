@@ -548,6 +548,8 @@ internal abstract class ServerManager : IServerManager {
 
             FullSynchronisation = fullSynchronisation;
 
+            SaveDataMapping.Instance.LogClassTable("server");
+
             RegisterCommands();
             RegisterPacketHandlers();
 

@@ -200,9 +200,9 @@ ITEM_RULES = [
  ('any', r'(?i)^(thread_memory|Memory Orb|Memory Group|Needolin Memory)', 'personal', 'collectible', 'memory orb / needolin memory collectible'),
  ('any', r'(?i)remasker|^Secret Mask|^Unmasker|Secret Sound Region|Col_Glow|glow_rim|^Reminder |^Interact Reminder|^Hornet Hint Dlg|^Inspect Region|^Power Chamber Read|^Chef_Meat_React|^Tension Tone', 'personal', 'visual', 'Remasker/Unmasker/hint/reminder: per-player visual reveal or prompt state'),
  ('any', r'^(Silk Grub (Small|Large) Cocoon|Silkcatcher Plant|Silkfly Ambient|Clover_Silk_Pod|Health Cocoon|Silk Spool|Bell Shrine Silk|Toll_machine_silk_ration)', 'personal', 'silk', 'SilkGrubCocoon / SilkcatcherPlant / HealthCocoon / silk machine: silk or item drop, personal'),
- ('any', r'^(break_spool_|Breakable Hang Sack|Breakable Restaurant Sack|sack_breakable|GG_Breakable_Junk_Pile)', 'unsure', 'loot_breakable', 'looks like a loot breakable (drops currency); verify Breakable drop fields at runtime'),
- ('any', r'(?i)craw_court_summons_pin', 'unsure', 'pin', 'map/notice pin, likely personal'),
- ('any', r'(?i)^(Weakness Scene|Weakness Cog Drop Scene|Wake Scene|Abyss Dive Cutscene|door_wakeInMemory)', 'unsure', 'cutscene', 'cutscene/one-shot scene trigger'),
+ ('any', r'^(break_spool_|Breakable Hang Sack|Breakable Restaurant Sack|sack_breakable|GG_Breakable_Junk_Pile)', 'personal', 'loot_breakable', 'loot breakable (drops currency): personal, decision D3; the runtime probe checks the Breakable drop fields'),
+ ('any', r'(?i)craw_court_summons_pin', 'personal', 'pin', 'map/notice pin: personal (D3)'),
+ ('any', r'(?i)^(Weakness Scene|Weakness Cog Drop Scene|Wake Scene|Abyss Dive Cutscene|door_wakeInMemory)', 'personal', 'cutscene', 'cutscene/one-shot scene trigger: personal (D3)'),
  ('any', r'(?i)NPC|^Gilly$|^Caravan |^Seth |^Garmond (Aid|Sleep)|^Mapper |^Sherma|^Green Prince|^Blue Assistant|^Thief |^Courier|^Fixer|^HH |^Enclave |^Belltown |^Snail Shamans|^Dust Traders|^Churchkeeper|^Library Statue|^Pin Pilgrim|^Pin Challenge|^Ballow|^Forge Worker|^Sprintmaster|^Generic Pilgrim|^Bellway Pilgrim|^Thread Spinner|^Caravan Troup|^Understore Large Worker', 'personal', 'npc', 'NPC dialogue / shop / position state (BasicNPC, RandomSpeechNPC, ThreadSpinner)'),
  ('bool', r'(?i)^(Battle Scene|Battle Scene [A-Za-z]+)$', 'world', 'arena', 'BattleScene: arena completed (boss/arena gate)'),
  ('bool', r'(?i)^Black_Thread_Core|^black_thread_impacter|^pustule_set', 'world', 'black_thread', 'BlackThreadCore / impacter / pustules: Act 3 world state'),
@@ -222,6 +222,7 @@ def items():
         for e in sd[key]:
             k = e['Key']
             cls, cat, reason, rx = classify_item(kind, k['id'])
+            if cls == 'unsure': cls = 'personal'   # owner decision D3: loot breakables, pins, cutscene triggers
             out.append((kind, k['sceneName'], k['id'], cls, cat, reason))
     for e in sd['geoRocks']:
         k = e['Key']
@@ -246,7 +247,7 @@ def write_outputs(rows):
         'gameBuild': '1.1.33404',
         'classes': {'world': 'host authoritative while connected, merged into the joiner save (OR / increase)',
                     'personal': 'never synced, never overwritten by the host',
-                    'unsure': 'owner decision needed; see recommend'},
+                    'unsure': 'no longer used: all former unsure rows were decided (D1/D3/D5/D9), see the decision column'},
         'summary': {'playerDataInSaveData': dict(c), 'playerDataTotalInGame': len(rows),
                     'playerDataNotInSaveData': dict(cn), 'unsureRecommendations': dict(cu), 'playerDataByCategory': dict(sorted(cc.items())), 'worldMergeRules': dict(cm),
                     'sceneItems': dict(ci), 'sceneItemsByCategory': {f'{a}/{b}': n for (a, b), n in sorted(ccat.items())}},
@@ -271,10 +272,20 @@ def write_outputs(rows):
         for i in sorted(its, key=lambda x: (x[1], x[2], x[0])): w.writerow(i[:5])
     print(json.dumps(doc['summary'], indent=1))
 
+# D1 (decided): the story bundle. World while connected; at save time the whole bundle is merged into the joiner's
+# save together (all-or-nothing, setting "adopt host's story progress") or not at all (default). Names are taken from the
+# PlayerData fields of build 1.1.33404; the act-gate boss list is a candidate list that the harness confirms by logging
+# which flags flip together with act2Started/blackThreadWorld (see docs).
+STORY_BUNDLE = '''blackThreadWorld act2Started act3_wokeUp act3_enclaveWakeSceneCompleted
+ completedAbyssAscent CompletedRedMemory completedCog10_abyssBattle EncounteredLostLace
+ encounteredSilk encounteredPharloomEdgeAct3
+ encounteredLastJudge defeatedLastJudge encounteredPhantom defeatedPhantom
+ encounteredLaceTower defeatedLaceTower'''.split()
+
 def merge_rule(row):
     """How the joiner's own save is merged with the session value when saving (world rows only)."""
     if row['class'] != 'world': return None
-    if row['category'] == 'act': return 'session_only'   # decision D1: act flags must not leak into the own save
+    if row.get('storyBundle'): return 'bundle'   # decision D1: all-or-nothing with the other story bundle keys
     t = row['type']
     if t == 'bool': return 'session' if row['category'] in ('arena', 'world_event') else 'or'
     if t == 'int': return 'max'
@@ -294,7 +305,17 @@ def main():
                      'inSaveData': p is not None,
                      'currentSyncType': p['SyncType'] if p else None,
                      'currentSync': p['Sync'] if p else None})
-    for r in rows: r['merge'] = merge_rule(r)
+    for r in rows:
+        r['decision'] = None
+        if r['class'] == 'unsure':   # owner decisions D5/D9: take the recommendation
+            r['class'] = r['recommend'] or 'personal'
+            r['decision'] = 'D5' if r['category'] == 'mode' else 'D9'
+        if r['name'] in STORY_BUNDLE:
+            r['class'] = 'world'; r['storyBundle'] = True; r['decision'] = 'D1'
+            if r['category'] in ('story', 'unclassified'): r['category'] = 'act'
+        else:
+            r['storyBundle'] = False
+        r['merge'] = merge_rule(r)
     return rows
 
 if __name__ == '__main__':

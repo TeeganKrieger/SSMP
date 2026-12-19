@@ -116,6 +116,7 @@ internal class SaveManager {
         .GetFields()
         .Where(field => field.FieldType != typeof(byte[]) &&
                         SaveDataMapping.PlayerDataVarProperties.TryGetValue(field.Name, out var varProps) &&
+                        varProps.Sync &&
                         varProps.VarType == "System.Byte[]"
         )
         .ToDictionary(field => field.Name);
@@ -182,6 +183,8 @@ internal class SaveManager {
     public void Initialize() {
         _netClient.ConnectEvent += OnConnect;
 
+        LogClassTable();
+
         foreach (var field in typeof(PlayerData).GetFields()) {
             var fieldName = field.Name;
 
@@ -203,6 +206,21 @@ internal class SaveManager {
                 _playerDataSimpleSyncFields.Add(field);
             }
         }
+    }
+
+    /// <summary>
+    /// Log the test event <c>save_class_table</c>: how many save values are world, personal or unclassified, and
+    /// which PlayerData fields of the game are missing from the mapping.
+    /// </summary>
+    private static void LogClassTable() {
+        var missing = PlayerDataFields.Keys
+                                      .Where(name => !SaveDataMapping.PlayerDataVarProperties.ContainsKey(name))
+                                      .ToList();
+        SaveDataMapping.LogClassTable(
+            "client",
+            ("missingFromGame", missing.Count),
+            ("missing", missing.Take(10).ToList())
+        );
     }
 
     /// <summary>
