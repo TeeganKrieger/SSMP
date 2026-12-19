@@ -135,4 +135,9 @@ public interface IServerSettings {
     /// The number of masks of damage that Tacks deal.
     /// </summary>
     byte TacksDamage { get; }
+
+    /// <summary>
+    /// Whether players that are not authorized may change their own difficulty (assist) profile.
+    /// </summary>
+    bool AllowSelfDifficulty { get; }
 }

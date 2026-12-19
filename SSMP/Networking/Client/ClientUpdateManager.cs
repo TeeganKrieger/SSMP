@@ -321,6 +321,18 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     }
 
     /// <summary>
+    /// Set a single (non-collection) packet data instance for the given packet ID in the current packet, replacing
+    /// any existing data for that ID.
+    /// </summary>
+    /// <param name="packetId">The ID of the packet data.</param>
+    /// <param name="packetData">The packet data instance.</param>
+    public void SetPacketData(ServerUpdatePacketId packetId, IPacketData packetData) {
+        lock (Lock) {
+            CurrentUpdatePacket.SetSendingPacketData(packetId, packetData);
+        }
+    }
+
+    /// <summary>
     /// Set that the player has disconnected in the current packet.
     /// </summary>
     public void SetPlayerDisconnect() {

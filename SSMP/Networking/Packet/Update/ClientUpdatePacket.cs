@@ -47,6 +47,8 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
                 return new PacketDataCollection<ChatMessage>();
             case ClientUpdatePacketId.SaveUpdate:
                 return new PacketDataCollection<SaveUpdate>();
+            case ClientUpdatePacketId.DifficultyProfile:
+                return new DifficultyProfileUpdate();
             default:
                 return new EmptyData();
         }

@@ -1,0 +1,395 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using GlobalEnums;
+using MonoMod.RuntimeDetour;
+using SSMP.Game.Settings;
+using SSMP.Hooks;
+using SSMP.Networking.Packet;
+using SSMP.Networking.Packet.Data;
+using SSMP.Networking.Packet.Update;
+using SSMP.Ui;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.Difficulty;
+
+/// <summary>
+/// Client-side manager that applies the local player's difficulty (assist) profile received from the server.
+/// Only the local character is affected:
+/// <list type="bullet">
+/// <item>Damage taken: <see cref="HeroController.TakeDamage"/> is detoured to scale the damage amount.</item>
+/// <item>Hazard protection: while a protected hazard hit is processed, <see cref="PlayerData.TakeHealth"/> is skipped
+/// and <see cref="HeroController.WillDamageCauseDeath"/> returns false, so the game still performs its hazard
+/// respawn but no health is lost.</item>
+/// <item>Invulnerability: <see cref="HeroController.INVUL_TIME"/> is multiplied.</item>
+/// <item>Damage dealt: <see cref="HealthManager.TakeDamage"/> is detoured to scale damage of hits from the local
+/// hero. Since entity sync applies damage on the attacker's machine (to the host entity when scene host, to the
+/// client copy otherwise) and then syncs the HP change, this is correct for both host and non-host.</item>
+/// </list>
+/// </summary>
+internal class ClientDifficultyManager {
+    /// <summary>
+    /// Binding flags for finding methods to hook.
+    /// </summary>
+    private const BindingFlags HookFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+    /// <summary>
+    /// How long after a protected hazard hit health loss is still suppressed, for game code that applies the health
+    /// loss in a coroutine instead of synchronously. Any new non-hazard hit ends this window immediately.
+    /// </summary>
+    private const float HazardProtectionWindowSeconds = 1f;
+
+    /// <summary>
+    /// The hazard types that are considered environmental hazards that respawn the player, and thus are covered by
+    /// <see cref="DifficultyProfile.HazardProtection"/>.
+    /// </summary>
+    private static readonly HashSet<HazardType> ProtectedHazards = [
+        HazardType.SPIKES,
+        HazardType.ACID,
+        HazardType.LAVA,
+        HazardType.PIT,
+        HazardType.SINK,
+        HazardType.RESPAWN_PIT,
+        HazardType.COAL_SPIKES
+    ];
+
+    /// <summary>
+    /// Function to obtain the username of the local player for logging.
+    /// </summary>
+    private readonly Func<string?> _usernameFunc;
+
+    /// <summary>
+    /// The hooks that are registered while connected.
+    /// </summary>
+    private readonly List<Hook> _hooks = [];
+
+    /// <summary>
+    /// The currently active profile.
+    /// </summary>
+    private DifficultyProfile _profile = new();
+
+    /// <summary>
+    /// Whether a protected hazard hit is currently being processed synchronously.
+    /// </summary>
+    private bool _inProtectedHazardHit;
+
+    /// <summary>
+    /// Unscaled time until which health loss is still suppressed after a protected hazard hit.
+    /// </summary>
+    private float _hazardProtectionUntil;
+
+    /// <summary>
+    /// The hero controller instance for which <see cref="_baseInvulnerabilityTime"/> was recorded.
+    /// </summary>
+    private HeroController? _invulnerabilityOwner;
+
+    /// <summary>
+    /// The original value of <see cref="HeroController.INVUL_TIME"/> of <see cref="_invulnerabilityOwner"/>.
+    /// </summary>
+    private float _baseInvulnerabilityTime;
+
+    /// <summary>
+    /// The currently active profile (read-only copy semantics; do not modify).
+    /// </summary>
+    public DifficultyProfile Profile => _profile;
+
+    public ClientDifficultyManager(Func<string?> usernameFunc) {
+        _usernameFunc = usernameFunc;
+    }
+
+    /// <summary>
+    /// Register the packet handler for difficulty profile updates.
+    /// </summary>
+    /// <param name="packetManager">The packet manager to register on.</param>
+    public void RegisterPacketHandlers(PacketManager packetManager) {
+        packetManager.RegisterClientUpdatePacketHandler<DifficultyProfileUpdate>(
+            ClientUpdatePacketId.DifficultyProfile,
+            OnDifficultyProfileUpdate
+        );
+    }
+
+    /// <summary>
+    /// Deregister the packet handler for difficulty profile updates.
+    /// </summary>
+    /// <param name="packetManager">The packet manager to deregister from.</param>
+    public void DeregisterPacketHandlers(PacketManager packetManager) {
+        packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.DifficultyProfile);
+    }
+
+    /// <summary>
+    /// Register the game hooks. Called when connecting to a server.
+    /// </summary>
+    public void RegisterHooks() {
+        AddHook(
+            typeof(HeroController),
+            nameof(HeroController.TakeDamage),
+            HeroControllerOnTakeDamage,
+            typeof(GameObject), typeof(CollisionSide), typeof(int), typeof(HazardType), typeof(DamagePropertyFlags),
+            typeof(bool)
+        );
+        AddHook(
+            typeof(HeroController),
+            nameof(HeroController.WillDamageCauseDeath),
+            HeroControllerOnWillDamageCauseDeath,
+            typeof(int)
+        );
+        AddHook(
+            typeof(PlayerData),
+            nameof(PlayerData.TakeHealth),
+            PlayerDataOnTakeHealth,
+            typeof(int), typeof(bool), typeof(bool)
+        );
+        AddHook(
+            typeof(HealthManager),
+            nameof(HealthManager.TakeDamage),
+            HealthManagerOnTakeDamage,
+            typeof(HitInstance)
+        );
+
+        CustomHooks.HeroControllerStartAction += ApplyInvulnerabilityTime;
+    }
+
+    /// <summary>
+    /// Deregister the game hooks and reset the profile to default. Called when disconnecting from a server, so that
+    /// single player is never affected.
+    /// </summary>
+    public void DeregisterHooks() {
+        foreach (var hook in _hooks) {
+            hook.Dispose();
+        }
+
+        _hooks.Clear();
+
+        CustomHooks.HeroControllerStartAction -= ApplyInvulnerabilityTime;
+
+        _profile = new DifficultyProfile();
+        _inProtectedHazardHit = false;
+        _hazardProtectionUntil = 0f;
+        RestoreInvulnerabilityTime();
+    }
+
+    /// <summary>
+    /// Callback for when a new difficulty profile is received from the server.
+    /// </summary>
+    /// <param name="update">The packet data with the profile.</param>
+    private void OnDifficultyProfileUpdate(DifficultyProfileUpdate update) {
+        var changed = !update.Profile.Equals(_profile);
+        _profile = update.Profile;
+
+        ApplyInvulnerabilityTime();
+
+        Logger.Info($"Applied difficulty profile: {_profile.ToDisplayString()}");
+        TestEventLog.Log(
+            "difficulty_applied",
+            ("player", _usernameFunc()),
+            ("profile", _profile.ToLogObject())
+        );
+
+        if (changed) {
+            UiManager.InternalChatBox.AddMessage($"Your difficulty is now: {_profile.Preset}");
+        }
+    }
+
+    /// <summary>
+    /// Apply the invulnerability multiplier to the current hero controller, recording the base value the first time
+    /// a hero controller instance is seen.
+    /// </summary>
+    private void ApplyInvulnerabilityTime() {
+        var heroController = HeroController.SilentInstance;
+        if (heroController == null) {
+            return;
+        }
+
+        if (_invulnerabilityOwner != heroController) {
+            _invulnerabilityOwner = heroController;
+            _baseInvulnerabilityTime = heroController.INVUL_TIME;
+        }
+
+        heroController.INVUL_TIME = _baseInvulnerabilityTime * _profile.InvulnerabilityMultiplier;
+    }
+
+    /// <summary>
+    /// Restore the original invulnerability time on the hero controller, if we changed it.
+    /// </summary>
+    private void RestoreInvulnerabilityTime() {
+        if (_invulnerabilityOwner != null) {
+            _invulnerabilityOwner.INVUL_TIME = _baseInvulnerabilityTime;
+        }
+
+        _invulnerabilityOwner = null;
+    }
+
+    /// <summary>
+    /// Detour for <see cref="HeroController.TakeDamage"/> that applies damage scaling and hazard protection.
+    /// </summary>
+    private void HeroControllerOnTakeDamage(
+        Action<HeroController, GameObject, CollisionSide, int, HazardType, DamagePropertyFlags, bool> orig,
+        HeroController self,
+        GameObject go,
+        CollisionSide damageSide,
+        int damageAmount,
+        HazardType hazardType,
+        DamagePropertyFlags damagePropertyFlags,
+        bool playWoundAudio
+    ) {
+        if (_profile.IsDefault) {
+            orig(self, go, damageSide, damageAmount, hazardType, damagePropertyFlags, playWoundAudio);
+            return;
+        }
+
+        // Make sure the invulnerability time is applied before the game starts the invulnerability coroutine
+        if (_invulnerabilityOwner != self) {
+            ApplyInvulnerabilityTime();
+        }
+
+        var playerData = PlayerData.instance;
+        var hpBefore = playerData?.health ?? -1;
+        var canTakeDamage = self.CanTakeDamage();
+
+        var isProtectedHazard = _profile.HazardProtection && ProtectedHazards.Contains(hazardType);
+        var appliedDamage = _profile.ApplyDamageTaken(damageAmount);
+
+        if (isProtectedHazard) {
+            // Still pass a positive damage amount, since the game skips hits of zero damage entirely (including the
+            // hazard respawn), and suppress the actual health loss instead
+            _inProtectedHazardHit = true;
+            _hazardProtectionUntil = Time.unscaledTime + HazardProtectionWindowSeconds;
+        } else {
+            _hazardProtectionUntil = 0f;
+        }
+
+        try {
+            orig(self, go, damageSide, appliedDamage, hazardType, damagePropertyFlags, playWoundAudio);
+        } finally {
+            _inProtectedHazardHit = false;
+        }
+
+        if (!canTakeDamage || damageAmount <= 0) {
+            return;
+        }
+
+        TestEventLog.Log(
+            "damage_taken",
+            ("raw", damageAmount),
+            ("applied", isProtectedHazard ? 0 : appliedDamage),
+            ("hazard", hazardType.ToString()),
+            ("protected", isProtectedHazard),
+            ("hpBefore", hpBefore),
+            ("hpAfter", playerData?.health ?? -1)
+        );
+    }
+
+    /// <summary>
+    /// Detour for <see cref="HeroController.WillDamageCauseDeath"/> that prevents a protected hazard hit from being
+    /// treated as lethal.
+    /// </summary>
+    private bool HeroControllerOnWillDamageCauseDeath(
+        Func<HeroController, int, bool> orig,
+        HeroController self,
+        int damageAmount
+    ) {
+        if (IsHazardProtectionActive()) {
+            return false;
+        }
+
+        return orig(self, damageAmount);
+    }
+
+    /// <summary>
+    /// Detour for <see cref="PlayerData.TakeHealth"/> that skips health loss during a protected hazard hit.
+    /// </summary>
+    private void PlayerDataOnTakeHealth(
+        Action<PlayerData, int, bool, bool> orig,
+        PlayerData self,
+        int amount,
+        bool hasBlueHealth,
+        bool allowFracturedMaskBreak
+    ) {
+        if (amount > 0 && IsHazardProtectionActive()) {
+            Logger.Debug($"Hazard protection prevented loss of {amount} health");
+            return;
+        }
+
+        orig(self, amount, hasBlueHealth, allowFracturedMaskBreak);
+    }
+
+    /// <summary>
+    /// Whether hazard protection should currently suppress health loss.
+    /// </summary>
+    private bool IsHazardProtectionActive() {
+        if (!_profile.HazardProtection) {
+            return false;
+        }
+
+        return _inProtectedHazardHit || Time.unscaledTime < _hazardProtectionUntil;
+    }
+
+    /// <summary>
+    /// Detour for <see cref="HealthManager.TakeDamage"/> that scales damage dealt by the local hero.
+    /// </summary>
+    private void HealthManagerOnTakeDamage(
+        Action<HealthManager, HitInstance> orig,
+        HealthManager self,
+        HitInstance hitInstance
+    ) {
+        if (System.Math.Abs(_profile.DamageDealtMultiplier - 1f) < 0.0001f ||
+            hitInstance.DamageDealt <= 0 ||
+            !IsLocalHeroHit(hitInstance)) {
+            orig(self, hitInstance);
+            return;
+        }
+
+        var rawDamage = hitInstance.DamageDealt;
+        var hpBefore = self.hp;
+        hitInstance.DamageDealt = _profile.ApplyDamageDealt(rawDamage);
+
+        orig(self, hitInstance);
+
+        TestEventLog.Log(
+            "damage_dealt",
+            ("target", self.gameObject.name),
+            ("raw", rawDamage),
+            ("applied", hitInstance.DamageDealt),
+            ("hpBefore", hpBefore),
+            ("hpAfter", self.hp)
+        );
+    }
+
+    /// <summary>
+    /// Whether the given hit was caused by the local hero (and not by a replicated attack of a remote player).
+    /// </summary>
+    /// <param name="hitInstance">The hit instance.</param>
+    /// <returns>True if the hit is from the local hero, false otherwise.</returns>
+    private static bool IsLocalHeroHit(HitInstance hitInstance) {
+        if (RemoteAttackComponent.IsRemoteAttack(hitInstance.Source)) {
+            return false;
+        }
+
+        if (hitInstance.IsHeroDamage) {
+            return true;
+        }
+
+        var heroController = HeroController.SilentInstance;
+        var root = hitInstance.Source.GetHitSourceRoot();
+        return heroController != null && root != null && root.gameObject == heroController.gameObject;
+    }
+
+    /// <summary>
+    /// Create a hook for the given method and store it so that it can be disposed later.
+    /// </summary>
+    private void AddHook(Type type, string methodName, Delegate detour, params Type[] parameterTypes) {
+        var method = type.GetMethod(methodName, HookFlags, null, parameterTypes, null);
+        if (method == null) {
+            Logger.Error($"Could not find {type.FullName}#{methodName} for difficulty hooks");
+            return;
+        }
+
+        try {
+            _hooks.Add(new Hook(method, detour));
+        } catch (Exception e) {
+            Logger.Error($"Could not hook {type.FullName}#{methodName} for difficulty:\n{e}");
+        }
+    }
+}

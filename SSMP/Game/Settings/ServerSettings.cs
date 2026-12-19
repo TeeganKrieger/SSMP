@@ -318,6 +318,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
         }
     } = 1;
 
+    /// <inheritdoc />
+    [SettingAlias("selfdifficulty", "selfassist")]
+    [ModMenuSetting("Self Difficulty", "Whether non-authorized players may change their own difficulty profile")]
+    public bool AllowSelfDifficulty {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(AllowSelfDifficulty));
+        }
+    }
+
     /// <summary>
     /// Set all properties in this <see cref="ServerSettings"/> instance to the values from the given
     /// <see cref="ServerSettings"/> instance.

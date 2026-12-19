@@ -98,4 +98,9 @@ internal enum ClientUpdatePacketId {
     /// Value in the save file has updated.
     /// </summary>
     SaveUpdate = 18,
+
+    /// <summary>
+    /// The difficulty (assist) profile of the local player has changed.
+    /// </summary>
+    DifficultyProfile = 19,
 }

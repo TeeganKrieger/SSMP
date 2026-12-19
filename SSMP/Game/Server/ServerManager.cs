@@ -12,6 +12,7 @@ using SSMP.Eventing;
 using SSMP.Eventing.ServerEvents;
 using SSMP.Game.Client.Entity.Component;
 using SSMP.Game.Command.Server;
+using SSMP.Game.Server.Difficulty;
 using SSMP.Game.Server.Auth;
 using SSMP.Game.Settings;
 using SSMP.Logging;
@@ -172,6 +173,16 @@ internal abstract class ServerManager : IServerManager {
     /// </summary>
     private readonly IServerCommand _copySaveCommand;
 
+    /// <summary>
+    /// The difficulty (assist) profile command.
+    /// </summary>
+    private readonly IServerCommand _difficultyCommand;
+
+    /// <summary>
+    /// The server-side manager of per-player difficulty profiles.
+    /// </summary>
+    internal readonly ServerDifficultyManager DifficultyManager;
+
     #endregion
 
     #region IServerManager properties
@@ -246,6 +257,9 @@ internal abstract class ServerManager : IServerManager {
         _skinCommand = new SkinCommand(this);
         _helpCommand = new HelpCommand(this);
         _copySaveCommand = new CopySaveCommand(this, ServerSaveData);
+
+        DifficultyManager = new ServerDifficultyManager(this, NetServer);
+        _difficultyCommand = new DifficultyCommand(this, DifficultyManager, InternalServerSettings);
     }
 
     /// <summary>
@@ -302,6 +316,7 @@ internal abstract class ServerManager : IServerManager {
         CommandManager.RegisterCommand(_teamCommand);
         CommandManager.RegisterCommand(_skinCommand);
         CommandManager.RegisterCommand(_helpCommand);
+        CommandManager.RegisterCommand(_difficultyCommand);
 
         if (FullSynchronisation) {
             CommandManager.RegisterCommand(_copySaveCommand);
@@ -321,6 +336,7 @@ internal abstract class ServerManager : IServerManager {
         CommandManager.DeregisterCommand(_teamCommand);
         CommandManager.DeregisterCommand(_skinCommand);
         CommandManager.DeregisterCommand(_helpCommand);
+        CommandManager.DeregisterCommand(_difficultyCommand);
 
         if (FullSynchronisation) {
             CommandManager.DeregisterCommand(_copySaveCommand);
