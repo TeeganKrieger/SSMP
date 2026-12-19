@@ -124,6 +124,11 @@ internal class ClientManager : IClientManager {
     private readonly ClientTeleportManager _teleportManager;
 
     /// <summary>
+    /// The enemy health scaler instance.
+    /// </summary>
+    private readonly EnemyHealthScaler _enemyHealthScaler;
+
+    /// <summary>
     /// The client command manager instance.
     /// </summary>
     private readonly ClientCommandManager _commandManager;
@@ -260,6 +265,7 @@ internal class ClientManager : IClientManager {
         _fsmPatcher = new FsmPatcher();
         _difficultyManager = new ClientDifficultyManager(() => _username);
         _teleportManager = new ClientTeleportManager(netClient, _entityManager, _playerData, () => _fullSynchronisation);
+        _enemyHealthScaler = new EnemyHealthScaler(_entityManager, serverSettings, _playerData);
 
         _commandManager = new ClientCommandManager();
         var eventAggregator = new EventAggregator();
@@ -335,6 +341,7 @@ internal class ClientManager : IClientManager {
         if (_fullSynchronisation) {
             _entityManager.RegisterHooks();
             _saveManager.RegisterHooks();
+            _enemyHealthScaler.RegisterHooks();
         }
 
         // Register handlers for various things
@@ -365,6 +372,7 @@ internal class ClientManager : IClientManager {
         if (_fullSynchronisation) {
             _entityManager.DeregisterHooks();
             _saveManager.DeregisterHooks();
+            _enemyHealthScaler.DeregisterHooks();
         }
 
         // Deregister handlers for various things
@@ -388,6 +396,7 @@ internal class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new AddonCommand(_addonManager, _netClient));
         _commandManager.RegisterCommand(new DebugCommand());
         _commandManager.RegisterCommand(new InviteCommand());
+        _commandManager.RegisterCommand(new EnemyHealthCommand(_enemyHealthScaler.ReportState));
     }
 
     /// <summary>

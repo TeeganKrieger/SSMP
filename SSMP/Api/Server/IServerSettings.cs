@@ -146,4 +146,29 @@ public interface IServerSettings {
     /// allows it can always teleport.
     /// </summary>
     bool AllowTeleport { get; }
+
+    /// <summary>
+    /// Whether enemy health is scaled by the number of players in the scene.
+    /// </summary>
+    bool EnemyHealthScaling { get; }
+
+    /// <summary>
+    /// The percentage of extra health that normal enemies get per additional player in the scene.
+    /// </summary>
+    byte EnemyHealthScalingPercent { get; }
+
+    /// <summary>
+    /// The percentage of extra health that bosses get per additional player in the scene.
+    /// </summary>
+    byte BossHealthScalingPercent { get; }
+
+    /// <summary>
+    /// The maximum number of players that is taken into account for enemy health scaling. 0 means no cap.
+    /// </summary>
+    byte EnemyHealthScalingMaxPlayers { get; }
+
+    /// <summary>
+    /// Whether enemy health is scaled down again (preserving the current/max ratio) when players leave the scene.
+    /// </summary>
+    bool EnemyHealthScaleDown { get; }
 }

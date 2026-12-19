@@ -342,6 +342,66 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
         }
     }
 
+    /// <inheritdoc />
+    [SettingAlias("enemyhpscaling", "hpscaling")]
+    [ModMenuSetting("Enemy Health Scaling", "Scale enemy health by the number of players in the scene")]
+    public bool EnemyHealthScaling {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(EnemyHealthScaling));
+        }
+    }
+
+    /// <inheritdoc />
+    [SettingAlias("enemyhppercent", "enemyhpscale")]
+    [ModMenuSetting("Enemy Health Per Player (%)", "Extra health percentage for normal enemies per additional player")]
+    public byte EnemyHealthScalingPercent {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(EnemyHealthScalingPercent));
+        }
+    } = 50;
+
+    /// <inheritdoc />
+    [SettingAlias("bosshppercent", "bosshpscale")]
+    [ModMenuSetting("Boss Health Per Player (%)", "Extra health percentage for bosses per additional player")]
+    public byte BossHealthScalingPercent {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(BossHealthScalingPercent));
+        }
+    } = 75;
+
+    /// <inheritdoc />
+    [SettingAlias("hpscalingmaxplayers", "hpscalingcap")]
+    [ModMenuSetting("Health Scaling Player Cap", "Maximum number of players counted for health scaling (0 = no cap)")]
+    public byte EnemyHealthScalingMaxPlayers {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(EnemyHealthScalingMaxPlayers));
+        }
+    } = 4;
+
+    /// <inheritdoc />
+    [SettingAlias("hpscaledown")]
+    [ModMenuSetting("Health Scale Down", "Scale enemy health down again when players leave the scene")]
+    public bool EnemyHealthScaleDown {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(EnemyHealthScaleDown));
+        }
+    } = true;
+
     /// <summary>
     /// Set all properties in this <see cref="ServerSettings"/> instance to the values from the given
     /// <see cref="ServerSettings"/> instance.

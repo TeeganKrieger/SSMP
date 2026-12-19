@@ -99,12 +99,51 @@ Boss arena detection: every second the client checks whether any registered enti
 ever considered to be in a boss fight. Note this is "living boss present in the scene", so it also triggers before a
 boss is engaged if the boss object is already active.
 
+### `/enemyhp` (alias `/hpscale`) — client command
+
+Processed locally (not sent to the server). Writes a one-line summary to chat and logs a `health_scale_state` event
+with the scaling state of every tracked entity in the current scene.
+
+### Enemy health scaling
+
+Requires full synchronisation (entity sync). Each client tracks the HP factor applied to every registered entity
+that has a `HealthManager` on both its host and client object (damage proxies with `sendDamageTo` are skipped):
+
+```
+factor = 1 + percent / 100 * (min(playersInScene, cap) - 1)
+```
+
+`percent` is `BossHealthScalingPercent` for entity types in `BossRegistry`, otherwise `EnemyHealthScalingPercent`;
+`cap` is `EnemyHealthScalingMaxPlayers` (0 = no cap). `playersInScene` counts the local player plus every remote
+player currently in the local scene, as seen by that client.
+
+Only the scene host changes HP (`hp = max(1, round(hp * newFactor / oldFactor))`, so the current/max ratio is kept;
+`initHp` is set to `round(originalInitHp * factor)`); the change reaches the other clients through the normal
+entity health sync. Non-host clients only track the factor, so after a host transfer the new host does not scale
+again. Changes are checked every 0.25 s.
+
+* Player enters the scene: the host scales up (`reason:"players_changed"`).
+* Entity registered/spawned while several players are present: the host scales it from 1 (`reason:"register"`).
+* Player leaves (including dying and respawning elsewhere): scaled down with the ratio preserved, minimum 1 HP,
+  if `EnemyHealthScaleDown` is `true` (default). With `false` the factor never decreases while the entity lives.
+* `EnemyHealthScaling` turned off: everything is scaled back to factor 1 (`reason:"disabled"`).
+* Dead entities (HP ≤ 0) are never changed.
+
+Boss phase thresholds: the HP-related FSM actions `SetHP`, `AddHP`, `SubtractHP`, `GetHP`, `GetHPEveryFrame`,
+`CompareHP` and `CompareHPBool` are hooked so that FSMs operate in unscaled HP space (writes ×factor, reads ÷factor,
+compare thresholds ×factor). Thresholds checked in C# boss scripts or through other actions are NOT handled.
+
 ### Server settings (via `/set <name> <value>`, authorized only)
 
 | Setting (aliases) | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `AllowSelfDifficulty` (`selfdifficulty`, `selfassist`) | bool | `false` | Non-authorized players may change their own difficulty. |
 | `AllowTeleport` (`teleport`, `tp`) | bool | `false` | All players may use `/tp`. Off by default (false-safe); authorized players and players with the profile flag can always teleport. |
+| `EnemyHealthScaling` (`enemyhpscaling`, `hpscaling`) | bool | `false` | Scale enemy HP by the number of players in the scene. |
+| `EnemyHealthScalingPercent` (`enemyhppercent`, `enemyhpscale`) | byte | `50` | Extra HP % per additional player for normal enemies. |
+| `BossHealthScalingPercent` (`bosshppercent`, `bosshpscale`) | byte | `75` | Extra HP % per additional player for bosses. |
+| `EnemyHealthScalingMaxPlayers` (`hpscalingmaxplayers`, `hpscalingcap`) | byte | `4` | Max players counted (0 = no cap). With defaults the max factor is 2.5 (enemies) / 3.25 (bosses). |
+| `EnemyHealthScaleDown` (`hpscaledown`) | bool | `true` | Scale HP down again (ratio preserved) when players leave. |
 
 ## Events
 
@@ -215,3 +254,49 @@ Logged when the client's "in boss fight" status changes (also re-sent when the s
 | --- | --- | --- |
 | `scene` | string | Active scene. |
 | `inBossFight` | bool | Whether a living, active boss entity is registered in the scene. |
+
+### `health_scaled` (client, scene host only)
+
+Logged by the scene host whenever it changes an entity's HP because of scaling.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `entity` | int | Entity ID (same on all clients in the scene). |
+| `type` | string | `EntityType` name. |
+| `scene` | string | Active scene. |
+| `players` | int | Players counted in the scene (before the cap). |
+| `boss` | bool | Whether the boss percentage was used. |
+| `oldFactor` | float | Factor applied before. |
+| `factor` | float | Factor applied now. |
+| `baseHp` | int | Original (unscaled) `initHp` of the host health manager when registered. |
+| `oldHp` | int | HP before scaling. |
+| `newHp` | int | HP after scaling. |
+| `reason` | string | `"register"`, `"players_changed"` or `"disabled"`. |
+
+### `health_fsm_scaled` (client)
+
+Logged when an FSM `SetHP` action on a scaled health manager was translated (the FSM value multiplied by the factor).
+Reads/compares are translated silently (they can run every frame).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `action` | string | `"SetHP"`. |
+| `target` | string | Game object name of the health manager. |
+| `fsmValue` | int | HP value the FSM wanted to set. |
+| `factor` | float | Applied factor. |
+| `hp` | int | Resulting real HP. |
+
+### `health_scale_state` (client)
+
+Logged by the `/enemyhp` command.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `scene` | string | Active scene. |
+| `isHost` | bool | Whether this client is the scene host. |
+| `roleDetermined` | bool | Whether the scene host role is known yet (no scaling happens before). |
+| `players` | int | Players counted in the scene. |
+| `enabled` | bool | `EnemyHealthScaling` setting. |
+| `enemyFactor` | float | Target factor for normal enemies with the current player count. |
+| `bossFactor` | float | Target factor for bosses with the current player count. |
+| `entities` | array | `[{"entity":id,"type":"...","boss":bool,"factor":float,"hp":int,"initHp":int}]` for every tracked entity with health (HP of the locally active object). |

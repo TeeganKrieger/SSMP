@@ -1,0 +1,34 @@
+using System;
+using SSMP.Api.Command;
+using SSMP.Api.Command.Client;
+
+namespace SSMP.Game.Command.Client;
+
+/// <summary>
+/// Client command that reports the enemy health scaling state of the current scene to chat and the log
+/// (test event <c>health_scale_state</c>).
+/// </summary>
+internal class EnemyHealthCommand : IClientCommand, ICommandWithDescription {
+    /// <inheritdoc />
+    public string Trigger => "/enemyhp";
+
+    /// <inheritdoc />
+    public string[] Aliases => ["/hpscale"];
+
+    /// <inheritdoc />
+    public string Description => "Show the enemy health scaling state of the current scene.";
+
+    /// <summary>
+    /// The action that reports the state.
+    /// </summary>
+    private readonly Action _reportAction;
+
+    public EnemyHealthCommand(Action reportAction) {
+        _reportAction = reportAction;
+    }
+
+    /// <inheritdoc />
+    public void Execute(string[] arguments) {
+        _reportAction();
+    }
+}

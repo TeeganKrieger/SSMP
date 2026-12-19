@@ -63,6 +63,11 @@ internal class EntityManager {
     private bool _sceneRoleDetermined;
 
     /// <summary>
+    /// Whether the client's role (host vs client) has been determined for the current scene.
+    /// </summary>
+    public bool IsSceneRoleDetermined => _sceneRoleDetermined;
+
+    /// <summary>
     /// Gets all currently registered active entities.
     /// </summary>
     public Dictionary<ushort, Entity>.ValueCollection ActiveEntities => _entities.Values;
