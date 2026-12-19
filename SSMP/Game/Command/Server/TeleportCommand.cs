@@ -63,12 +63,18 @@ internal class TeleportCommand : IServerCommand, ICommandWithDescription {
 
         if (args.Length == 3) {
             if (!commandSender.IsAuthorized) {
-                commandSender.SendMessage("You are not authorized to teleport other players");
+                Refuse(
+                    commandSender, args[1], args[2], requestedBy, "not authorized",
+                    "You are not authorized to teleport other players"
+                );
                 return;
             }
 
             if (!CommandUtil.TryGetPlayerByName(_serverManager.Players, args[1], out var otherPlayer)) {
-                commandSender.SendMessage($"Could not find player '{args[1]}'");
+                Refuse(
+                    commandSender, args[1], args[2], requestedBy, "player not found",
+                    $"Cannot teleport: there is no online player named '{args[1]}'"
+                );
                 return;
             }
 
@@ -81,14 +87,9 @@ internal class TeleportCommand : IServerCommand, ICommandWithDescription {
             }
 
             if (!_teleportManager.MayTeleport(senderPlayer)) {
-                commandSender.SendMessage("Teleporting is disabled on this server");
-                TestEventLog.Log(
-                    "teleport_refused",
-                    ("player", senderPlayer.Username),
-                    ("target", args[1]),
-                    ("by", requestedBy),
-                    ("side", "server"),
-                    ("reason", "Teleporting is disabled on this server")
+                Refuse(
+                    commandSender, senderPlayer.Username, args[1], requestedBy,
+                    "Teleporting is disabled on this server", "Teleporting is disabled on this server"
                 );
                 return;
             }
@@ -98,7 +99,10 @@ internal class TeleportCommand : IServerCommand, ICommandWithDescription {
         }
 
         if (!CommandUtil.TryGetPlayerByName(_serverManager.Players, targetName, out var target)) {
-            commandSender.SendMessage($"Could not find player '{targetName}'");
+            Refuse(
+                commandSender, player.Username, targetName, requestedBy, "player not found",
+                $"Cannot teleport: there is no online player named '{targetName}'"
+            );
             return;
         }
 
@@ -108,6 +112,34 @@ internal class TeleportCommand : IServerCommand, ICommandWithDescription {
         }
 
         commandSender.SendMessage($"Teleporting '{player.Username}' to '{target.Username}'");
+    }
+
+    /// <summary>
+    /// Refuse a teleport command: send the message to the command sender and log a <c>teleport_refused</c> event.
+    /// </summary>
+    /// <param name="commandSender">The command sender to inform.</param>
+    /// <param name="player">The (typed) name of the player that would be teleported.</param>
+    /// <param name="target">The (typed) name of the target player.</param>
+    /// <param name="requestedBy">Who ran the command.</param>
+    /// <param name="reason">The reason for the event log.</param>
+    /// <param name="message">The chat message for the command sender.</param>
+    private static void Refuse(
+        ICommandSender commandSender,
+        string player,
+        string target,
+        string requestedBy,
+        string reason,
+        string message
+    ) {
+        commandSender.SendMessage(message);
+        TestEventLog.Log(
+            "teleport_refused",
+            ("player", player),
+            ("target", target),
+            ("by", requestedBy),
+            ("side", "server"),
+            ("reason", reason)
+        );
     }
 
     /// <summary>
