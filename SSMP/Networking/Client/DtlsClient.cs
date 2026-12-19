@@ -199,6 +199,23 @@ internal class DtlsClient {
     /// </summary>
     /// <param name="cancellationToken">The cancellation token to cancel the loop.</param>
     private void SocketReceiveLoop(CancellationToken cancellationToken) {
+        // An exception escaping a background thread terminates the process
+        try {
+            SocketReceiveLoopUnguarded(cancellationToken);
+        } catch (Exception e) {
+            if (cancellationToken.IsCancellationRequested) {
+                Logger.Debug($"Socket receive loop stopped during disconnect: {e.GetType().Name}");
+            } else {
+                Logger.Error($"Unexpected exception in socket receive loop:\n{e}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The body of <see cref="SocketReceiveLoop"/>.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token to cancel the loop.</param>
+    private void SocketReceiveLoopUnguarded(CancellationToken cancellationToken) {
         if (_socket == null) {
             Logger.Error("Socket was null when starting receive loop");
             return;
@@ -255,11 +272,26 @@ internal class DtlsClient {
     /// Continuously tries to receive data from the DTLS transport until cancellation is requested.
     /// </summary>
     private void DtlsReceiveLoop(CancellationToken cancellationToken) {
-        while (!cancellationToken.IsCancellationRequested && DtlsTransport != null) {
-            var buffer = new byte[MaxPacketSize];
-            var length = DtlsTransport.Receive(buffer, 0, buffer.Length, 5);
-            if (length >= 0) {
-                DataReceivedEvent?.Invoke(buffer, length);
+        // An exception escaping a background thread terminates the process, and the transport can be closed from
+        // another thread at any time (disconnect, application quit), so everything in this loop is guarded
+        try {
+            while (!cancellationToken.IsCancellationRequested) {
+                var transport = DtlsTransport;
+                if (transport == null) {
+                    break;
+                }
+
+                var buffer = new byte[MaxPacketSize];
+                var length = transport.Receive(buffer, 0, buffer.Length, 5);
+                if (length >= 0) {
+                    DataReceivedEvent?.Invoke(buffer, length);
+                }
+            }
+        } catch (Exception e) {
+            if (cancellationToken.IsCancellationRequested) {
+                Logger.Debug($"DTLS receive loop stopped during disconnect: {e.GetType().Name}");
+            } else {
+                Logger.Error($"Unexpected exception in DTLS receive loop:\n{e}");
             }
         }
     }

@@ -242,8 +242,10 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         }
 
         // Wait for thread to finish before disposing shared resources
-        if (Thread.CurrentThread != _sendThread)
-            _sendThread?.Join();
+        // Bounded, so that a send blocked in the transport cannot hang a disconnect or the application quit
+        if (Thread.CurrentThread != _sendThread && _sendThread != null && !_sendThread.Join(1000)) {
+            Logger.Warn("Send thread did not stop within 1 s, continuing");
+        }
 
         _sendThread = null;
         _cancellationTokenSource?.Dispose();

@@ -588,6 +588,25 @@ internal class ClientManager : IClientManager {
     }
 
     /// <summary>
+    /// Disconnect from the server while the application is quitting: tell the server that we disconnect and stop
+    /// the network client, but skip the Unity-side cleanup (UI, player objects, hooks, events), since game objects
+    /// may already be destroyed and coroutines can no longer run. Never throws.
+    /// </summary>
+    public void DisconnectForQuit() {
+        try {
+            if (!_netClient.IsConnected) {
+                return;
+            }
+
+            Logger.Info("Application quitting, disconnecting from server");
+            _netClient.UpdateManager.SetPlayerDisconnect();
+            _netClient.Disconnect();
+        } catch (Exception e) {
+            Logger.Warn($"Error while disconnecting on application quit: {e.GetType().Name}: {e.Message}");
+        }
+    }
+
+    /// <summary>
     /// Internal logic for disconnecting from the server.
     /// </summary>
     private void InternalDisconnect() {

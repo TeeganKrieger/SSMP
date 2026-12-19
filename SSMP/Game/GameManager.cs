@@ -114,15 +114,35 @@ internal class GameManager {
     public void Shutdown() {
         Logging.Logger.Info("GameManager: Shutting down...");
 
-        // Stop client first to disconnect from any server
-        _clientManager.Disconnect();
+        // Every step is guarded, since an exception in the quit handler must never abort the remaining cleanup.
+        // Only network resources are released; Unity-side cleanup is skipped because the game is being torn down.
 
-        // Stop server if hosting
-        _serverManager.Stop();
-        
+        // Stop client first to disconnect from any server
+        RunShutdownStep("disconnect client", _clientManager.DisconnectForQuit);
+
+        // Stop server if hosting (remote players receive a shutdown disconnect)
+        RunShutdownStep("stop server", _serverManager.Stop);
+
         // Clean up Steam if initialized
-        if (SteamManager.IsInitialized) {
-            SteamManager.Shutdown();
+        RunShutdownStep("shut down Steam", () => {
+            if (SteamManager.IsInitialized) {
+                SteamManager.Shutdown();
+            }
+        });
+
+        RunShutdownStep("release instance slot", InstanceSlot.Release);
+    }
+
+    /// <summary>
+    /// Run a shutdown step, logging instead of throwing on failure.
+    /// </summary>
+    /// <param name="name">The name of the step for logging.</param>
+    /// <param name="step">The step.</param>
+    private static void RunShutdownStep(string name, System.Action step) {
+        try {
+            step();
+        } catch (System.Exception e) {
+            Logging.Logger.Warn($"GameManager: could not {name} on shutdown: {e.GetType().Name}: {e.Message}");
         }
     }
 }

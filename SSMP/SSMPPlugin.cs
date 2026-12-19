@@ -47,7 +47,20 @@ public partial class SSMPPlugin : BaseUnityPlugin {
         _gameManager.Initialize();
     }
 
+    /// <summary>
+    /// Called by Unity when the application quits. Disconnects and stops networking; never throws.
+    /// </summary>
     private void OnApplicationQuit() {
-        _gameManager?.Shutdown();
+        try {
+            TestEventLog.Log("app_quit", ("initialized", _gameManager != null));
+        } catch (System.Exception) {
+            // Logging must not prevent the shutdown
+        }
+
+        try {
+            _gameManager?.Shutdown();
+        } catch (System.Exception e) {
+            Logging.Logger.Warn($"Error during shutdown: {e}");
+        }
     }
 }

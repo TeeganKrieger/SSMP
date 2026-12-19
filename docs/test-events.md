@@ -643,3 +643,18 @@ respawn (`GameManager.PlayerDead`) waits for the save callback and for a scaled-
 | `respawnScene`, `respawnMarker` | string | Where the game will respawn the hero. |
 | `hp` | int | `PlayerData.health`. |
 
+## Application quit (new)
+
+On `Application.Quit` (including closing the window), SSMP logs `app_quit` first and then, with every step guarded
+so that nothing can throw out of the quit handler: tells the server that the client disconnects and stops the
+network client (no UI/player-object cleanup, since the game is being torn down), stops a locally hosted server
+(remote players get a `Shutdown` disconnect), shuts down Steam if initialised, and releases the instance slot mutex.
+Waiting for the network send thread is limited to 1 s. The client's network receive threads no longer let an
+exception escape when the connection is closed underneath them (an exception escaping a background thread
+terminates the process). The save folder is not swapped during quit.
+
+### `app_quit` (client, new)
+
+`{"event":"app_quit","initialized":true}` — `initialized` is false if SSMP was never initialised (quit before the
+main menu).
+

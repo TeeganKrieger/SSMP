@@ -123,6 +123,30 @@ internal static class InstanceSlot {
     }
 
     /// <summary>
+    /// Release the mutex of the claimed slot. Called on application quit from the main thread (which created the
+    /// mutex, so it owns it); the operating system would release it at process exit anyway. Never throws.
+    /// </summary>
+    public static void Release() {
+        var mutex = _mutex;
+        _mutex = null;
+        if (mutex == null) {
+            return;
+        }
+
+        try {
+            mutex.ReleaseMutex();
+        } catch (Exception e) {
+            Logger.Debug($"Could not release instance mutex: {e.GetType().Name}");
+        }
+
+        try {
+            mutex.Dispose();
+        } catch (Exception) {
+            // Ignored, the process is exiting
+        }
+    }
+
+    /// <summary>
     /// Try to claim the mutex of the given slot.
     /// </summary>
     /// <param name="slot">The slot.</param>
