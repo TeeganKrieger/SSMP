@@ -43,6 +43,22 @@ internal class ClientTeleportManager {
     private const float TeleportTimeoutSeconds = 30f;
 
     /// <summary>
+    /// Seconds without progress to a next stage before a teleport that has not reached the target scene is aborted
+    /// and the transition recovered.
+    /// </summary>
+    private const float StallAbortSeconds = 12f;
+
+    /// <summary>
+    /// Seconds after which a transition that never started at all (game ignored the request) is aborted.
+    /// </summary>
+    private const float NotStartedAbortSeconds = 3f;
+
+    /// <summary>
+    /// Interval in seconds at which a stalled teleport logs its state.
+    /// </summary>
+    private const float StallLogIntervalSeconds = 4f;
+
+    /// <summary>
     /// Time in seconds after the hero is in position in the new scene, after which we force the game to finish
     /// entering the scene if it has not done so itself.
     /// </summary>
@@ -253,7 +269,7 @@ internal class ClientTeleportManager {
         UiManager.InternalChatBox.AddMessage($"Teleporting to '{data.TargetUsername}'...");
 
         try {
-            gameManager.BeginSceneTransition(new global::GameManager.SceneLoadInfo {
+            var info = new TeleportSceneLoadInfo(this) {
                 SceneName = data.SceneName,
                 EntryGateName = DreamGateEntryName,
                 HeroLeaveDirection = GatePosition.unknown,
@@ -263,10 +279,14 @@ internal class ClientTeleportManager {
                 Visualization = global::GameManager.SceneLoadVisualizations.Default,
                 AlwaysUnloadUnusedAssets = false,
                 IsFirstLevelForPlayer = false
-            });
+            };
+            _pending.Info = info;
+            EnterStage(Stage.Requested, "requested");
+            gameManager.BeginSceneTransition(info);
+            EnterStage(Stage.BeginCalled, "begin_called");
         } catch (Exception e) {
             Logger.Error($"Could not start scene transition for teleport:\n{e}");
-            Fail("Could not start scene transition");
+            Abort("begin_exception", e.GetType().Name + ": " + e.Message);
         }
     }
 
@@ -449,8 +469,13 @@ internal class ClientTeleportManager {
         }
 
         var now = Time.unscaledTime;
+        TrackStage(now);
+        if (_pending == null) {
+            return;
+        }
+
         if (now - _pending.StartTime > TeleportTimeoutSeconds) {
-            Fail("Timed out while changing scene");
+            Abort("timeout", "Timed out while changing scene");
             return;
         }
 
@@ -488,6 +513,7 @@ internal class ClientTeleportManager {
         var position = GetLiveTargetPosition(_pending.TargetUsername) ?? _pending.Position;
         PlaceHero(position);
 
+        EnterStage(Stage.Finished, "finished");
         var pending = _pending;
         _pending = null;
 
@@ -562,9 +588,166 @@ internal class ClientTeleportManager {
     }
 
     /// <summary>
+    /// The stages of a cross-scene teleport, in the order the game normally passes them.
+    /// </summary>
+    private enum Stage {
+        Requested,
+        BeginCalled,
+        TransitionRunning,
+        FadedOut,
+        FetchAllowed,
+        FetchComplete,
+        ActivationAllowed,
+        SceneActive,
+        HeroInPosition,
+        Finished
+    }
+
+    /// <summary>
+    /// Record that the pending teleport reached a stage and log it.
+    /// </summary>
+    private void EnterStage(Stage stage, string name) {
+        if (_pending == null || stage <= _pending.Stage && _pending.StageName != "") {
+            return;
+        }
+
+        var now = Time.unscaledTime;
+        _pending.Stage = stage;
+        _pending.StageName = name;
+        _pending.StageTime = now;
+        _pending.LastStallLog = now;
+
+        var fields = new List<(string, object?)> {
+            ("requestId", _pending.RequestId),
+            ("stage", name),
+            ("elapsedMs", (int) ((now - _pending.StartTime) * 1000f))
+        };
+        fields.AddRange(TeleportRecovery.Snapshot());
+        TestEventLog.Log("teleport_stage", fields.ToArray());
+    }
+
+    /// <summary>
+    /// Derive the current stage from the game state, log stage changes and stalls and abort a stalled teleport.
+    /// </summary>
+    private void TrackStage(float now) {
+        var pending = _pending;
+        if (pending == null || pending.Info == null) {
+            return;
+        }
+
+        var gameManager = global::GameManager.SilentInstance;
+        var load = TeleportRecovery.GetSceneLoad();
+        if (gameManager != null && pending.Stage >= Stage.BeginCalled) {
+            if (gameManager.IsInSceneTransition && load != null) {
+                EnterStage(Stage.TransitionRunning, "transition_running");
+            }
+
+            if (load != null && load.TargetSceneName == pending.SceneName) {
+                if (pending.Info.FadedOut) EnterStage(Stage.FadedOut, "faded_out");
+                if (load.IsFetchAllowed) EnterStage(Stage.FetchAllowed, "fetch_allowed");
+                if (pending.Info.FetchCompleted) EnterStage(Stage.FetchComplete, "fetch_complete");
+                if (load.IsActivationAllowed) EnterStage(Stage.ActivationAllowed, "activation_allowed");
+            }
+        }
+
+        if (pending.SceneActive) EnterStage(Stage.SceneActive, "scene_active");
+        if (pending.InPositionTime.HasValue) EnterStage(Stage.HeroInPosition, "hero_in_position");
+        if (pending != _pending) {
+            return;
+        }
+
+        if (pending.Stage >= Stage.SceneActive) {
+            return;
+        }
+
+        var sinceStage = now - pending.StageTime;
+        if (pending.Stage <= Stage.BeginCalled && sinceStage > NotStartedAbortSeconds) {
+            Abort("transition_not_started", "Game did not start the scene transition");
+        } else if (sinceStage > StallAbortSeconds) {
+            Abort("stalled_" + pending.StageName, "Scene transition stalled at " + pending.StageName);
+        } else if (now - pending.LastStallLog > StallLogIntervalSeconds) {
+            pending.LastStallLog = now;
+            var fields = new List<(string, object?)> {
+                ("requestId", pending.RequestId),
+                ("stage", pending.StageName),
+                ("stalledMs", (int) (sinceStage * 1000f))
+            };
+            fields.AddRange(TeleportRecovery.Snapshot());
+            TestEventLog.Log("teleport_stage", fields.ToArray());
+        }
+    }
+
+    /// <summary>
+    /// Abort the pending teleport: log <c>teleport_aborted</c>, recover the game's transition state so that the
+    /// player is not stuck, and report the teleport as failed.
+    /// </summary>
+    private void Abort(string reason, string message) {
+        var pending = _pending;
+        if (pending == null) {
+            return;
+        }
+
+        if (pending.Info != null) {
+            pending.Info.Aborted = true;
+        }
+
+        TestEventLog.Log(
+            "teleport_aborted",
+            ("requestId", pending.RequestId),
+            ("stage", pending.StageName),
+            ("reason", reason),
+            ("elapsedMs", (int) ((Time.unscaledTime - pending.StartTime) * 1000f)),
+            ("state", TeleportRecovery.ToDictionary(TeleportRecovery.Snapshot()))
+        );
+
+        bool recovered;
+        try {
+            recovered = TeleportRecovery.Recover(reason, "watchdog");
+        } catch (Exception e) {
+            Logger.Error($"Teleport recovery failed:\n{e}");
+            recovered = false;
+        }
+
+        Fail(message, recovered);
+    }
+
+    /// <summary>
+    /// The scene load info of a teleport. Reports the game's progress callbacks as teleport stages and holds back
+    /// the activation of the target scene once the teleport was aborted.
+    /// </summary>
+    private class TeleportSceneLoadInfo : global::GameManager.SceneLoadInfo {
+        private readonly ClientTeleportManager _manager;
+
+        public TeleportSceneLoadInfo(ClientTeleportManager manager) {
+            _manager = manager;
+        }
+
+        /// <summary>Whether the teleport was aborted, which blocks activating the scene.</summary>
+        public bool Aborted { get; set; }
+
+        /// <summary>Whether the game reported the camera fade as finished.</summary>
+        public bool FadedOut { get; private set; }
+
+        /// <summary>Whether the game reported the scene fetch as complete.</summary>
+        public bool FetchCompleted { get; private set; }
+
+        public override void NotifyFadedOut() {
+            FadedOut = true;
+        }
+
+        public override void NotifyFetchComplete() {
+            FetchCompleted = true;
+        }
+
+        public override bool IsReadyToActivate() {
+            return !Aborted;
+        }
+    }
+
+    /// <summary>
     /// Fail the pending teleport with the given reason.
     /// </summary>
-    private void Fail(string reason) {
+    private void Fail(string reason, bool? recovered = null) {
         if (_pending == null) {
             return;
         }
@@ -581,6 +764,7 @@ internal class ClientTeleportManager {
             ("mode", "scene_transition"),
             ("ok", false),
             ("reason", reason),
+            ("recovered", recovered),
             ("from", pending.From)
         );
     }
@@ -612,6 +796,21 @@ internal class ClientTeleportManager {
 
         /// <summary>Unscaled time at which the hero was in position in the target scene.</summary>
         public float? InPositionTime { get; set; }
+
+        /// <summary>The scene load info passed to the game.</summary>
+        public TeleportSceneLoadInfo? Info { get; set; }
+
+        /// <summary>The last stage reached.</summary>
+        public Stage Stage { get; set; }
+
+        /// <summary>The name of the last stage reached.</summary>
+        public string StageName { get; set; } = "";
+
+        /// <summary>Unscaled time at which the last stage was reached.</summary>
+        public float StageTime { get; set; }
+
+        /// <summary>Unscaled time of the last stall log.</summary>
+        public float LastStallLog { get; set; }
 
         /// <summary>Whether we had to force the game to finish entering the scene.</summary>
         public bool ForcedFinish { get; set; }

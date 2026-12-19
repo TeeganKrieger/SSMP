@@ -395,6 +395,30 @@ Logged by the teleported client when a teleport finished, failed or was refused 
 | `from` | position or null | Scene/position before teleporting (null for local refusals). |
 | `to` | position | Only when `ok` is true: final scene/position the hero was placed at. |
 
+### `teleport_stage`, `teleport_aborted`, `transition_recovered` and `/unstick` (client, new)
+
+A cross-scene teleport is watched stage by stage (`requested`, `begin_called`, `transition_running`, `faded_out`,
+`fetch_allowed`, `fetch_complete`, `activation_allowed`, `scene_active`, `hero_in_position`, `finished`). Each stage
+logs `teleport_stage` with `requestId`, `stage`, `elapsedMs` and a state snapshot (`scene`, `timeScale`, `gameState`,
+`inTransition`, `isLoading`, `waitManual`, `collectingGarbage`, `paused`, `checkpointSprite`, `heroTransition`,
+`heroNoInput`, `heroRelinquished`, `bossTransitioning`, `sceneLoad`, `fetchAllowed`, `activationAllowed`,
+`waitForFade`, `loadFinished`, `handleValid/Done/Status/Percent`). While a stage is not left, `teleport_stage` is
+repeated every 4 s with `stalledMs`.
+
+Watchdog: if the game did not start the transition within 3 s (`transition_not_started`), or a stage before
+`scene_active` is not left within 12 s (`stalled_<stage>`), or the teleport takes longer than 30 s (`timeout`), the
+client logs `teleport_aborted` (`requestId`, `stage`, `reason`, `elapsedMs`, `state`), blocks the activation of the
+target scene, runs the recovery and logs `teleport` with `ok:false`, `reason` and `recovered`.
+
+`transition_recovered` (`reason`, `source` = `watchdog`/`command`, `scene`, `targetScene`, `steps`, `before`, `after`)
+is logged by the recovery: it releases a fetched but not activated scene, clears the game's transition flags
+(`sceneLoad`, `IsInSceneTransition`, `isLoading`, `waitForManualLevelStart`, `IsWaitingForSceneReady`,
+`IsCollectingGarbage`), restores `Time.timeScale` if it is 0 while not paused, runs the game's own
+`OnNextLevelReady`/`FinishedEnteringScene` and gives the hero control back in the scene it is still in.
+The client command `/unstick` runs the same recovery on demand (harness: send `/unstick` when `teleport` fails or the
+hero is stuck in `EXITING_LEVEL`); it says "No stuck scene transition" and logs nothing if the game is not in a
+transition state.
+
 ### `boss_status` (client)
 
 Logged when the client's "in boss fight" status changes (also re-sent when the scene changes while true).

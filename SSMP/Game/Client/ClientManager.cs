@@ -422,6 +422,7 @@ internal class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new SsmpInfoCommand(_modSettings));
         _commandManager.RegisterCommand(new JoinSlotCommand(_modSettings));
         _commandManager.RegisterCommand(new AdoptStoryCommand(_modSettings));
+        _commandManager.RegisterCommand(new UnstickCommand());
         _commandManager.RegisterCommand(new NetStatsCommand(_netStatsReporter.Report));
     }
 
