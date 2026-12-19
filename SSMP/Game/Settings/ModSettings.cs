@@ -122,6 +122,13 @@ internal class ModSettings : IModSettings {
     public bool AdoptStoryProgress { get; set; }
 
     /// <summary>
+    /// Whether clients create entities that the scene host spawned (summons, projectiles that are entities) by
+    /// resolving the prefab from the spawning entity's FSM actions. Default on. Off keeps only the Grass Ball case.
+    /// See docs/design/summon-sync.md.
+    /// </summary>
+    public bool GenericEntitySpawn { get; set; } = true;
+
+    /// <summary>
     /// Whether the player adopts the host's story progress: the setting or the launch option.
     /// </summary>
     [Newtonsoft.Json.JsonIgnore]

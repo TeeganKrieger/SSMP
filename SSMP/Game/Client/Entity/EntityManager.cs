@@ -191,12 +191,35 @@ internal class EntityManager {
             return;
         }
 
-        var spawnedObject = EntitySpawner.SpawnEntityGameObject(
-            spawningType,
-            spawnedType,
-            templateEntity.Object.Client,
-            templateEntity.GetClientFsms()
-        );
+        GameObject? spawnedObject = null;
+        string mechanism;
+        string reason;
+        try {
+            spawnedObject = EntitySpawner.SpawnEntityGameObject(
+                spawningType,
+                spawnedType,
+                templateEntity.Object.Client,
+                templateEntity.GetClientFsms(),
+                out mechanism,
+                out reason
+            );
+        } catch (Exception e) {
+            mechanism = "none";
+            reason = $"exception:{e.GetType().Name}";
+            Logger.Warn($"Exception while resolving spawned entity {id}: {e}");
+        }
+
+        if (spawnedObject == null) {
+            TestEventLog.Log(
+                "entity_spawn_failed",
+                ("id", id),
+                ("spawner", spawningType.ToString()),
+                ("spawned", spawnedType.ToString()),
+                ("mechanism", mechanism),
+                ("reason", reason)
+            );
+            return;
+        }
 
         var processor = new EntityProcessor {
             GameObject = spawnedObject,
@@ -208,7 +231,25 @@ internal class EntityManager {
 
         if (!processor.Success) {
             Logger.Warn($"Could not process game object of spawned entity: {spawnedObject.name}");
+            TestEventLog.Log(
+                "entity_spawn_failed",
+                ("id", id),
+                ("spawner", spawningType.ToString()),
+                ("spawned", spawnedType.ToString()),
+                ("mechanism", mechanism),
+                ("reason", "not_in_registry_after_spawn")
+            );
+            return;
         }
+
+        TestEventLog.Log(
+            "entity_spawn_applied",
+            ("id", id),
+            ("spawner", spawningType.ToString()),
+            ("spawned", spawnedType.ToString()),
+            ("mechanism", mechanism),
+            ("object", spawnedObject.name)
+        );
     }
 
     /// <summary>
@@ -284,6 +325,7 @@ internal class EntityManager {
     /// <param name="newScene">The new scene.</param>
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
         Logger.Info("Scene changed, clearing registered entities");
+        EntitySpawner.ClearCache();
         ClearEntities();
 
         if (!_netClient.IsConnected) return;
@@ -454,6 +496,16 @@ internal class EntityManager {
             $"Notifying server of entity ({spawningGameObject.name}, {entry.Type}) spawning entity ({details.GameObject.name}, {topLevel.Type}) with ID {topLevel.Id}"
         );
         _netClient.UpdateManager.SetEntitySpawn(topLevel.Id, entry.Type, topLevel.Type);
+        TestEventLog.Log(
+            "entity_spawn_sent",
+            ("id", topLevel.Id),
+            ("spawner", entry.Type.ToString()),
+            ("spawned", topLevel.Type.ToString()),
+            ("mechanism", details.Type == EntitySpawnType.FsmAction
+                ? details.Action?.GetType().Name ?? "FsmAction"
+                : "EnemySpawner"),
+            ("object", details.GameObject.name)
+        );
 
         return true;
     }

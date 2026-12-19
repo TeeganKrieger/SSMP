@@ -267,6 +267,7 @@ internal class ClientManager : IClientManager {
         _mapManager = new MapManager(netClient, serverSettings);
 
         _entityManager = new EntityManager(netClient);
+        Entity.EntitySpawner.GenericSpawnEnabled = () => modSettings.GenericEntitySpawn;
 
         _saveManager = new SaveManager(netClient, _entityManager);
 

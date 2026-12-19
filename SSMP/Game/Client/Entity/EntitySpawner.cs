@@ -1,60 +1,225 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using UnityEngine;
+using Logger = SSMP.Logging.Logger;
 
-namespace SSMP.Game.Client.Entity; 
+namespace SSMP.Game.Client.Entity;
+
+#nullable enable
+
 
 /// <summary>
 /// Static class that has implementations for spawning entities that are usually spawned by other entities in-game.
 /// </summary>
 internal static class EntitySpawner {
     /// <summary>
+    /// Provider for the setting that enables the generic spawn resolution (<c>ModSettings.GenericEntitySpawn</c>).
+    /// Defaults to enabled until the client manager sets it.
+    /// </summary>
+    public static Func<bool> GenericSpawnEnabled { get; set; } = () => true;
+
+    /// <summary>
+    /// Cache of resolved prefabs per (spawning type, spawned type). Cleared on scene change since prefab references
+    /// of destroyed scene FSMs are not valid anymore.
+    /// </summary>
+    private static readonly Dictionary<(EntityType, EntityType), (GameObject Prefab, string Mechanism)> PrefabCache =
+        new();
+
+    /// <summary>
+    /// Fields that can hold the prefab(s) of a spawning FSM action, per action type.
+    /// </summary>
+    private static readonly Dictionary<Type, FieldInfo[]> PrefabFields = new();
+
+    /// <summary>Names of the action fields (case-insensitive) that hold a prefab or an array of prefabs.</summary>
+    private static readonly string[] PrefabFieldNames = ["gameobject", "prefab", "gameobjects", "prefabs"];
+
+    /// <summary>
+    /// Clear the resolved prefab cache.
+    /// </summary>
+    public static void ClearCache() => PrefabCache.Clear();
+
+    /// <summary>
     /// Spawn the game object for an entity with the given type that is spawned from the other given type.
+    /// Generic mechanism: the prefab is resolved from the spawning entity's own FSM actions (any action with a
+    /// prefab field whose prefab matches the registry entry of the spawned type), and spawned in the same way as the
+    /// action does (global pool or plain instantiate). No per-type cases are needed.
     /// </summary>
     /// <param name="spawningType">The type of the entity that spawns the new entity.</param>
     /// <param name="spawnedType">The type of the spawned entity.</param>
     /// <param name="clientObject">The client game object from the spawning entity.</param>
     /// <param name="clientFsms">The list of client FSMs from the spawning entity.</param>
-    /// <returns>The game object for the spawned entity.</returns>
-    public static GameObject SpawnEntityGameObject(
-        EntityType spawningType, 
+    /// <param name="mechanism">The name of the action type or mechanism that was used.</param>
+    /// <param name="reason">The reason of the failure if the result is null.</param>
+    /// <returns>The game object for the spawned entity or null if it could not be created.</returns>
+    public static GameObject? SpawnEntityGameObject(
+        EntityType spawningType,
         EntityType spawnedType,
-        GameObject clientObject,
-        List<PlayMakerFSM> clientFsms
+        GameObject? clientObject,
+        List<PlayMakerFSM> clientFsms,
+        out string mechanism,
+        out string reason
     ) {
-        if (spawnedType == EntityType.GrassBall) {
+        mechanism = "none";
+        reason = "";
+
+        if (!GenericSpawnEnabled()) {
+            if (spawnedType == EntityType.GrassBall) {
+                mechanism = "grass_ball_legacy";
+                var legacy = SpawnGrassBall(clientObject, clientFsms);
+                if (legacy == null) reason = "grass_ball_prefab_not_found";
+                return legacy;
+            }
+
+            reason = "generic_spawn_disabled";
+            return null;
+        }
+
+        if (!PrefabCache.TryGetValue((spawningType, spawnedType), out var resolved) || resolved.Prefab == null) {
             IEnumerable<PlayMakerFSM> sourceFsms = clientObject != null
                 ? clientObject.GetComponentsInChildren<PlayMakerFSM>(true)
                 : clientFsms;
 
-            foreach (var fsm in sourceFsms) {
-                foreach (var state in fsm.FsmStates) {
-                    foreach (var action in state.Actions) {
-                        var prefab = action switch {
-                            SpawnObjectFromGlobalPool spawnAction => spawnAction.gameObject?.Value,
-                            FlingObjectsFromGlobalPool flingAction => flingAction.gameObject?.Value,
-                            FlingObjectsFromGlobalPoolVel flingAction => flingAction.gameObject?.Value,
-                            FlingObjectsFromGlobalPoolTime flingAction => flingAction.gameObject?.Value,
-                            _ => null
-                        };
+            if (!TryResolvePrefab(sourceFsms, spawnedType, out resolved)) {
+                if (spawnedType == EntityType.GrassBall) {
+                    mechanism = "grass_ball_fallback";
+                    var fallback = SpawnGrassBall(clientObject, clientFsms);
+                    if (fallback == null) reason = "prefab_not_found";
+                    return fallback;
+                }
 
-                        if (prefab != null && prefab.name.Equals("Grass Ball", StringComparison.OrdinalIgnoreCase)) {
-                            return prefab.Spawn(Vector3.zero, Quaternion.identity);
+                reason = "prefab_not_found_in_spawner_fsms";
+                return null;
+            }
+
+            PrefabCache[(spawningType, spawnedType)] = resolved;
+        }
+
+        mechanism = resolved.Mechanism;
+        try {
+            return IsPoolMechanism(resolved.Mechanism)
+                ? resolved.Prefab.Spawn(Vector3.zero, Quaternion.identity)
+                : UnityEngine.Object.Instantiate(resolved.Prefab);
+        } catch (Exception e) {
+            reason = $"spawn_exception:{e.GetType().Name}";
+            Logger.Warn($"Exception while spawning '{resolved.Prefab.name}' ({resolved.Mechanism}): {e}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Whether the given spawning action type spawns from the global object pool (as opposed to instantiating).
+    /// </summary>
+    private static bool IsPoolMechanism(string actionTypeName) =>
+        actionTypeName.Contains("Pool", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Find the prefab for the spawned type in the actions of the given FSMs.
+    /// </summary>
+    private static bool TryResolvePrefab(
+        IEnumerable<PlayMakerFSM> fsms,
+        EntityType spawnedType,
+        out (GameObject Prefab, string Mechanism) resolved
+    ) {
+        resolved = default;
+
+        foreach (var fsm in fsms) {
+            foreach (var state in fsm.FsmStates) {
+                foreach (var action in state.Actions) {
+                    var fields = GetPrefabFields(action.GetType());
+                    if (fields.Length == 0) continue;
+
+                    foreach (var field in fields) {
+                        foreach (var prefab in GetPrefabs(field.GetValue(action))) {
+                            if (prefab == null) continue;
+                            if (!EntityRegistry.TryGetEntry(prefab, out var entry) || entry.Type != spawnedType) {
+                                continue;
+                            }
+
+                            resolved = (prefab, action.GetType().Name);
+                            return true;
                         }
                     }
                 }
             }
+        }
 
-            foreach (var prefab in Resources.FindObjectsOfTypeAll<GameObject>()) {
-                if (prefab.scene.IsValid() || !prefab.name.Equals("Grass Ball", StringComparison.OrdinalIgnoreCase)) {
-                    continue;
+        return false;
+    }
+
+    /// <summary>
+    /// Get the (cached) fields of an action type that can hold prefab references.
+    /// </summary>
+    private static FieldInfo[] GetPrefabFields(Type actionType) {
+        if (PrefabFields.TryGetValue(actionType, out var cached)) return cached;
+
+        var list = new List<FieldInfo>();
+        foreach (var field in actionType.GetFields(BindingFlags.Public | BindingFlags.Instance)) {
+            if (Array.IndexOf(PrefabFieldNames, field.Name.ToLowerInvariant()) < 0) continue;
+            if (field.FieldType == typeof(FsmGameObject) || field.FieldType == typeof(FsmArray)) list.Add(field);
+        }
+
+        return PrefabFields[actionType] = list.ToArray();
+    }
+
+    /// <summary>
+    /// Get the prefabs held by an FSM variable value.
+    /// </summary>
+    private static IEnumerable<GameObject?> GetPrefabs(object? value) {
+        switch (value) {
+            case FsmGameObject fsmGameObject:
+                yield return fsmGameObject.Value;
+                break;
+            case FsmArray { Values: { } values }:
+                foreach (var item in values) {
+                    if (item is GameObject go) yield return go;
                 }
 
-                return prefab.Spawn(Vector3.zero, Quaternion.identity);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Original GrassBall spawning that looks up the prefab by name. Used as fallback.
+    /// </summary>
+    private static GameObject? SpawnGrassBall(GameObject? clientObject, List<PlayMakerFSM> clientFsms) {
+        IEnumerable<PlayMakerFSM> sourceFsms = clientObject != null
+            ? clientObject.GetComponentsInChildren<PlayMakerFSM>(true)
+            : clientFsms;
+
+        foreach (var fsm in sourceFsms) {
+            foreach (var state in fsm.FsmStates) {
+                foreach (var action in state.Actions) {
+                    var prefab = action switch {
+                        SpawnObjectFromGlobalPool spawnAction => spawnAction.gameObject?.Value,
+                        FlingObjectsFromGlobalPool flingAction => flingAction.gameObject?.Value,
+                        FlingObjectsFromGlobalPoolVel flingAction => flingAction.gameObject?.Value,
+                        FlingObjectsFromGlobalPoolTime flingAction => flingAction.gameObject?.Value,
+                        _ => null
+                    };
+
+                    if (prefab != null && prefab.name.Equals("Grass Ball", StringComparison.OrdinalIgnoreCase)) {
+                        return prefab.Spawn(Vector3.zero, Quaternion.identity);
+                    }
+                }
             }
         }
 
+        foreach (var prefab in Resources.FindObjectsOfTypeAll<GameObject>()) {
+            if (prefab.scene.IsValid() || !prefab.name.Equals("Grass Ball", StringComparison.OrdinalIgnoreCase)) {
+                continue;
+            }
+
+            return prefab.Spawn(Vector3.zero, Quaternion.identity);
+        }
+
+        return null;
+    }
+
+    // Legacy Hollow Knight per-type cases, kept for reference of the original mechanisms. Superseded by the generic
+    // resolution above (see docs/design/summon-sync.md).
         // Logger.Info($"Trying to spawn entity game object for: {spawningType}, {spawnedType}");
         //
         // if (spawningType == EntityType.ElderBaldur && spawnedType == EntityType.Baldur) {
@@ -188,11 +353,7 @@ internal static class EntitySpawner {
         //     return SpawnWingedNoskGlobDropper(clientFsms[0]);
         // }
         //
-        // Logger.Warn($"No implementation for spawning entity game object: {spawningType}, {spawnedType}");
-        //
-        // return null;
-        throw new NotImplementedException();
-    }
+
 
     // private static GameObject SpawnFromCreateObject(CreateObject action) {
     //     var gameObject = action.gameObject.Value;

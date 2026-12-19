@@ -1265,3 +1265,12 @@ message "Username already in use") instead of timing out. The client logs the ev
 error in the connect menu and writes a chat line. A reconnect with the same auth key still replaces the old session
 (`player_disconnect` reason `replaced_session`); the transport identifier (IP) no longer counts as the same player, so two
 players on one machine or NAT are not kicked off each other.
+
+#### `entity_spawn_sent`, `entity_spawn_applied`, `entity_spawn_failed` (new)
+
+Generic spawned entity sync, see `docs/design/summon-sync.md`. `entity_spawn_sent` (scene host): `id`, `spawner`,
+`spawned` (entity types), `mechanism` (spawning action type, or `EnemySpawner`), `object`. `entity_spawn_applied` (scene
+client that created the object): same fields, `mechanism` is the action type the prefab was resolved from.
+`entity_spawn_failed` (scene client): `id`, `spawner`, `spawned`, `mechanism`, `reason` (`prefab_not_found_in_spawner_fsms`,
+`generic_spawn_disabled`, `not_in_registry_after_spawn`, `spawn_exception:*`, `exception:*`). Setting `GenericEntitySpawn`
+in `modsettings*.json`, default true.
