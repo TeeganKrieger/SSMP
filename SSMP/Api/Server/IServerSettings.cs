@@ -147,14 +147,14 @@ public interface IServerSettings {
     bool EnemyHealthScaling { get; }
 
     /// <summary>
-    /// The percentage of extra health that normal enemies get per additional player in the scene.
+    /// The percentage of extra health that normal enemies get per additional player in the scene (0-1000).
     /// </summary>
-    byte EnemyHealthScalingPercent { get; }
+    ushort EnemyHealthScalingPercent { get; }
 
     /// <summary>
-    /// The percentage of extra health that bosses get per additional player in the scene.
+    /// The percentage of extra health that bosses get per additional player in the scene (0-1000).
     /// </summary>
-    byte BossHealthScalingPercent { get; }
+    ushort BossHealthScalingPercent { get; }
 
     /// <summary>
     /// The maximum number of players that is taken into account for enemy health scaling. 0 means no cap.

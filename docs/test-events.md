@@ -158,14 +158,16 @@ compare thresholds ×factor). Thresholds checked in C# boss scripts or through o
 
 ### Server settings (via `/set <name> <value>`, authorized only)
 
-(The `AllowSelfDifficulty` setting was removed in the client-owned difficulty redesign.)
+(The `AllowSelfDifficulty` setting was removed in the client-owned difficulty redesign.) All settings are persisted:
+the standalone server writes them to `serversettings.json` after every `/set`; an in-game host keeps them in the
+`ServerSettings` section of `modsettings.json`.
 
 | Setting (aliases) | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `AllowTeleport` (`teleport`, `tp`) | bool | `false` | All players may use `/tp`. Off by default (false-safe); authorized players can always teleport. |
 | `EnemyHealthScaling` (`enemyhpscaling`, `hpscaling`) | bool | `false` | Scale enemy HP by the number of players in the scene. |
-| `EnemyHealthScalingPercent` (`enemyhppercent`, `enemyhpscale`) | byte | `50` | Extra HP % per additional player for normal enemies. |
-| `BossHealthScalingPercent` (`bosshppercent`, `bosshpscale`) | byte | `75` | Extra HP % per additional player for bosses. |
+| `EnemyHealthScalingPercent` (`enemyhppercent`, `enemyhpscale`) | ushort 0–1000 (changed, was byte) | `50` | Extra HP % per additional player for normal enemies. Larger values are clamped to 1000. |
+| `BossHealthScalingPercent` (`bosshppercent`, `bosshpscale`) | ushort 0–1000 (changed, was byte) | `75` | Extra HP % per additional player for bosses. Larger values are clamped to 1000. |
 | `EnemyHealthScalingMaxPlayers` (`hpscalingmaxplayers`, `hpscalingcap`) | byte | `4` | Max players counted (0 = no cap). With defaults the max factor is 2.5 (enemies) / 3.25 (bosses). |
 | `EnemyHealthScaleDown` (`hpscaledown`) | bool | `true` | Scale HP down again (ratio preserved) when players leave. |
 

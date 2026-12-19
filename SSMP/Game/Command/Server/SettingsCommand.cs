@@ -105,6 +105,13 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
             }
 
             newValueObject = newValueByte;
+        } else if (settingProperty.PropertyType == typeof(ushort)) {
+            if (!ushort.TryParse(newValueString, out var newValueUShort)) {
+                commandSender.SendMessage("Please provide a whole number value (>= 0 and <= 65535) for this setting");
+                return;
+            }
+
+            newValueObject = newValueUShort;
         } else {
             commandSender.SendMessage(
                 $"Could not change value of setting with name: {propName} (unhandled type)");
@@ -117,6 +124,9 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
         }
 
         settingProperty.SetValue(ServerSettings, newValueObject, null);
+
+        // Setters may clamp the value, so report the value that was actually stored
+        newValueObject = settingProperty.GetValue(ServerSettings);
 
         commandSender.SendMessage($"Changed setting '{propName}' to: {newValueObject}");
 

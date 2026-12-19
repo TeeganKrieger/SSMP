@@ -342,12 +342,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
         }
     }
 
+    /// <summary>
+    /// The maximum value for <see cref="EnemyHealthScalingPercent"/> and <see cref="BossHealthScalingPercent"/>.
+    /// </summary>
+    public const ushort MaxHealthScalingPercent = 1000;
+
     /// <inheritdoc />
     [SettingAlias("enemyhppercent", "enemyhpscale")]
     [ModMenuSetting("Enemy Health Per Player (%)", "Extra health percentage for normal enemies per additional player")]
-    public byte EnemyHealthScalingPercent {
+    public ushort EnemyHealthScalingPercent {
         get;
         set {
+            value = System.Math.Min(value, MaxHealthScalingPercent);
             if (field == value) return;
             field = value;
             ChangeEvent?.Invoke(nameof(EnemyHealthScalingPercent));
@@ -357,9 +363,10 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
     /// <inheritdoc />
     [SettingAlias("bosshppercent", "bosshpscale")]
     [ModMenuSetting("Boss Health Per Player (%)", "Extra health percentage for bosses per additional player")]
-    public byte BossHealthScalingPercent {
+    public ushort BossHealthScalingPercent {
         get;
         set {
+            value = System.Math.Min(value, MaxHealthScalingPercent);
             if (field == value) return;
             field = value;
             ChangeEvent?.Invoke(nameof(BossHealthScalingPercent));
