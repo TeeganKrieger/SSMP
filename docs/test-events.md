@@ -1081,3 +1081,50 @@ ignored with a warning. Without the option the slot screen is shown (the host pa
 
 `slot` (the `GameManager.profileID`, 1-4), `newGame` (bool), `source` (`ui` or `argument`). Logged when the slot's game
 start was triggered (the save itself is loaded asynchronously). `ssmp_info` has the new field `profileID`.
+
+### World snapshot overlay (step 3)
+
+World PlayerData (class `world`) is now `SyncType: Server` (stored in the server's global save data, synced to everybody;
+set in `SaveDataMapping.Initialize` from the class: `IgnoreSceneHost` unless the merge rule is `session`). The server's
+`CurrentSave` in `ServerInfo` is the **world snapshot**: global save data restricted to world keys. A joining client
+(`BeginJoin`) records the snapshot, holds back its own change sending and ignores live world updates (they are recorded)
+until its own save slot is loaded. Then it captures its own world values (`world_baseline_captured`), applies the
+host's world on top (`world_overlay_applied`, items the host has no value for are left alone: decision D4), resets its
+change baseline, and repeats the overlay at the first non-menu scene (a new game resets the values in between).
+Host-wins while connected. The save-time merge (own progress is not lost when the file is written) is step 6, **not
+implemented**: until then a joiner's save file contains the host's world values.
+
+#### `world_baseline_captured` (client, new)
+
+`slot` (profileID), `newGame`, `playerData` (world PlayerData fields recorded), `items` (world items of the snapshot that
+the own save has a value for).
+
+#### `world_overlay_applied` (client, new)
+
+`phase` (`slot_loaded` or `first_scene`), `applied` (world values written), `differs` (own value differed from the
+host's), `ownExtra` (own value was further along: bool true vs false, larger int, i.e. progress that is hidden while
+connected).
+
+#### `world_overlay_diff` (client, new, rate limited)
+
+`key` (PlayerData name or item id), `scene` (items), `own`, `host`, `storyBundle`.
+
+#### `story_bundle_overlay` (client, new)
+
+Same moment as `world_overlay_applied`, only for the story bundle keys (decision D1): `phase`, `keys` (bundle keys the
+host has a value for), `differs`, `ownExtra`, `adoptStory` (the player's "adopt host's story progress" option). The
+bundle is world while connected (like other world state); what is merged into the save later is step 6.
+
+#### `world_snapshot_sent` (server, new)
+
+`player` (username), `count` (values in the snapshot), `personalExcluded` (stored values left out because they are not
+world; 0 once step 4 is in).
+
+#### `save_current_received` (client, changed)
+
+Now `count` (values in the snapshot) and `world` (the world keys of it that were recorded).
+
+#### `boss_defeat_shared` (server, changed)
+
+`defeated*` flags are world state: logged when a `defeated*` flag becomes true and is broadcast, `to` is every other
+player (not only the scene), `world: true`.

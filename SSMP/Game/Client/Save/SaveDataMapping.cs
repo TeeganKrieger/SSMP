@@ -173,6 +173,24 @@ internal class SaveDataMapping {
     }
 
     /// <summary>
+    /// Whether the save data index belongs to the story bundle (decision D1).
+    /// </summary>
+    /// <param name="index">The save data index.</param>
+    /// <returns>True if the index is part of the story bundle.</returns>
+    public bool IsStoryBundleIndex(ushort index) {
+        if (PlayerDataIndices.TryGetValue(index, out var name)) {
+            return name != null && PlayerDataVarProperties.TryGetValue(name, out var pd) && pd.StoryBundle;
+        }
+
+        if (PersistentBoolIndices.TryGetValue(index, out var boolKey)) {
+            return PersistentBoolVarProperties.TryGetValue(boolKey, out var b) && b.StoryBundle;
+        }
+
+        return PersistentIntIndices.TryGetValue(index, out var intKey) &&
+               PersistentIntVarProperties.TryGetValue(intKey, out var i) && i.StoryBundle;
+    }
+
+    /// <summary>
     /// Log the test event <c>save_class_table</c> with the number of values per class.
     /// </summary>
     /// <param name="side">"client" or "server".</param>
@@ -249,6 +267,8 @@ internal class SaveDataMapping {
             PersistentIntIndices.Add(persistentIntData, index++);
         }
 
+        ApplyClassPolicy();
+
         // Process special "InitialValue" values in the PlayerData variable properties
         // These values can only be string lists or integers, but are read by the JSON deserializer, which means that
         // they'll be of type JArray or Int64 (long), so we convert them to their proper values
@@ -263,6 +283,25 @@ internal class SaveDataMapping {
     }
 
     /// <summary>
+    /// Derive how values are synced from their class (own saves design): world PlayerData is shared state, so it is
+    /// stored globally on the server (<see cref="SyncType.Server"/>) and synced. Merge rules that can only go one way
+    /// (<c>or</c>, <c>max</c>, <c>bundle</c>) may be set by any player, the others (<c>session</c>, arena or respawn
+    /// state) only by the scene host (players that are not scene host can only send progress).
+    /// </summary>
+    private void ApplyClassPolicy() {
+        foreach (var varProps in PlayerDataVarProperties.Values) {
+            if (varProps.Class != SaveClass.World) {
+                continue;
+            }
+
+            varProps.Sync = true;
+            varProps.SyncType = SyncType.Server;
+            varProps.Additive = false;
+            varProps.IgnoreSceneHost = varProps.Merge != "session";
+        }
+    }
+
+    /// <summary>
     /// Properties for save data variables that denote things like whether to synchronise the values.
     /// </summary>
     internal class VarProperties {
@@ -270,18 +309,18 @@ internal class SaveDataMapping {
         /// Whether to sync this value. If true, the variable <seealso cref="SyncType"/> indicates where to store
         /// the synced values.
         /// </summary>
-        public bool Sync { get; init; }
+        public bool Sync { get; set; }
 
         /// <summary>
         /// The sync type of this value. Type Player is used for player specific values and Server is used for
         /// global world specific values.
         /// </summary>
-        public SyncType SyncType { get; init; }
+        public SyncType SyncType { get; set; }
 
         /// <summary>
         /// Whether to ignore the check for scene host when sending/processing a save data for this value.
         /// </summary>
-        public bool IgnoreSceneHost { get; init; }
+        public bool IgnoreSceneHost { get; set; }
 
         /// <summary>
         /// The type of the variable that holds this value.

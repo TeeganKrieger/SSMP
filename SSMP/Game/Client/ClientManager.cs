@@ -771,6 +771,7 @@ internal class ClientManager : IClientManager {
                 // This was not an auto-connect and full synchronisation is enabled: the player chooses their own save
                 // slot (or the launch option does) and plays with their own save. The world state of the server is
                 // applied on top of it once the slot is loaded.
+                _saveManager.BeginJoin(serverInfo.CurrentSave);
                 _uiManager.OpenJoinSaveSlot((selected, _, newGame, _) => {
                         if (!selected) {
                             // Back was pressed: we are not entering the world
@@ -778,7 +779,7 @@ internal class ClientManager : IClientManager {
                             return;
                         }
 
-                        _saveManager.OnJoinSlotLoaded(serverInfo.CurrentSave, newGame);
+                        _saveManager.OnJoinSlotLoaded(newGame);
                         _netClient.UpdateManager.AddPlayerSettingUpdate(
                             crestType: CrestTypeExt.FromInternal(PlayerData.instance.CurrentCrestID)
                         );

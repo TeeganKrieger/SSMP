@@ -41,29 +41,26 @@ internal class ServerSaveData {
     }
 
     /// <summary>
-    /// Get save data that contains global save data and player specific save data for the player with the given auth
-    /// key. 
+    /// Get the world snapshot for a joining player: the global save data restricted to world values. Personal values
+    /// are never sent, the player has them in their own save. <see cref="CurrentSave.NewForPlayer"/> is not used any
+    /// more (it stays in the packet for protocol stability).
     /// </summary>
-    /// <param name="authKey">The auth key that corresponds to the player for the player specific data.</param>
-    /// <returns>A dictionary mapping save data indices to byte encoded values.</returns>
-    public CurrentSave GetCurrentSaveData(string authKey) {
-        var currentSave = new CurrentSave();
-
-        if (!PlayerSaveData.TryGetValue(authKey, out var playerSaveData)) {
-            playerSaveData = new Dictionary<ushort, byte[]>();
-            currentSave.NewForPlayer = true;
-
-            Logger.Debug("No save data for player yet, marking in CurrentSave");
+    /// <param name="personalExcluded">The number of stored values that were left out because they are not world
+    /// values (0 unless the server holds personal data).</param>
+    /// <returns>A snapshot with mapped indices and byte encoded values.</returns>
+    public CurrentSave GetCurrentSaveData(out int personalExcluded) {
+        var mapping = SaveDataMapping.Instance;
+        var saveData = new Dictionary<ushort, byte[]>();
+        personalExcluded = 0;
+        foreach (var data in GlobalSaveData) {
+            if (mapping.IsWorldIndex(data.Key)) {
+                saveData[data.Key] = data.Value;
+            } else {
+                personalExcluded++;
+            }
         }
 
-        var saveData = new Dictionary<ushort, byte[]>(GlobalSaveData);
-        foreach (var data in playerSaveData) {
-            saveData[data.Key] = data.Value;
-        }
-
-        currentSave.SaveData = saveData;
-
-        return currentSave;
+        return new CurrentSave { SaveData = saveData };
     }
 
     /// <summary>

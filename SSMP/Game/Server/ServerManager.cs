@@ -1436,6 +1436,9 @@ internal abstract class ServerManager : IServerManager {
 
         Logger.Info($"Received PlayerDeath data from ({id}, {playerData.Username})");
 
+        // TODO(own saves, D5): permadeathMode is personal now, so it is not in the global save data and this wipe never
+        // runs; the per-player data it wiped is not stored on the server any more either. A Steel Soul joiner that dies
+        // loses their own save on their own client; the server side rules need rethinking (step 8).
         if (ServerSaveData.IsSteelSoul()) {
             // We are running a Steel Soul save file, so we wipe the player-specific data for the player
             ServerSaveData.PlayerSaveData.Remove(playerData.AuthKey);
@@ -1773,7 +1776,13 @@ internal abstract class ServerManager : IServerManager {
 
         if (FullSynchronisation) {
             // Obtain the save data for the connecting client and add it to the server info
-            serverInfo.CurrentSave = ServerSaveData.GetCurrentSaveData(clientInfo.AuthKey);
+            serverInfo.CurrentSave = ServerSaveData.GetCurrentSaveData(out var personalExcluded);
+            TestEventLog.Log(
+                "world_snapshot_sent",
+                ("player", clientInfo.Username),
+                ("count", serverInfo.CurrentSave.SaveData.Count),
+                ("personalExcluded", personalExcluded)
+            );
         }
 
         // Create new player data and store it
@@ -2177,6 +2186,7 @@ internal abstract class ServerManager : IServerManager {
             ServerSaveData.GlobalSaveData[packet.SaveDataIndex] = packet.Value;
 
             var recipients = 0;
+            var recipientIds = new List<ushort>();
             foreach (var idPlayerDataPair in _playerData) {
                 var otherId = idPlayerDataPair.Key;
                 // For additive properties, it might happen (due to race conditions) that the resulting value needs to
@@ -2187,6 +2197,19 @@ internal abstract class ServerManager : IServerManager {
 
                 NetServer.GetUpdateManagerForClient(otherId)?.SetSaveUpdate(packet.SaveDataIndex, packet.Value);
                 recipients++;
+                recipientIds.Add(otherId);
+            }
+
+            // Boss defeat flags are world state now: everyone gets them (kept as the old test event)
+            if (SaveDataMapping.IsSharedDefeatFlag(pdVarName) && packet.Value.Length == 1 && packet.Value[0] == 1) {
+                TestEventLog.Log(
+                    "boss_defeat_shared",
+                    ("flag", pdVarName),
+                    ("from", id),
+                    ("scene", playerData.CurrentScene),
+                    ("to", recipientIds),
+                    ("world", true)
+                );
             }
 
             LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "broadcast", recipients);

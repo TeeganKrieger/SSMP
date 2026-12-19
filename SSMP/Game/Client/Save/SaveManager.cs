@@ -145,11 +145,6 @@ internal class SaveManager {
     private float _nextPlayerDataCheckTime;
 
     /// <summary>
-    /// The save data of a player that is starting a new game, which is applied again once the game has started.
-    /// </summary>
-    private CurrentSave? _newGameSave;
-
-    /// <summary>
     /// List of HashSet variables in PlayerData.
     /// </summary>
     private static readonly List<string> HashSetVariables = [
@@ -239,6 +234,10 @@ internal class SaveManager {
     /// Deregister the relevant hooks for save-related operations.
     /// </summary>
     public void DeregisterHooks() {
+        _joinPending = false;
+        _overlayFirstScenePending = false;
+        _ownBaseline.Clear();
+
         SceneManager.activeSceneChanged -= OnSceneChanged;
 
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdatePlayerDataChecks;
@@ -288,6 +287,10 @@ internal class SaveManager {
 
         _nextPlayerDataCheckTime = Time.unscaledTime + PlayerDataCheckInterval;
 
+        if (_joinPending) {
+            return;
+        }
+
         OnUpdatePlayerData();
         OnUpdateCompounds();
     }
@@ -306,7 +309,7 @@ internal class SaveManager {
             return;
         }
 
-        if (gm.GameState == GameState.MAIN_MENU) {
+        if (gm.GameState == GameState.MAIN_MENU || _joinPending) {
             return;
         }
 
@@ -488,9 +491,14 @@ internal class SaveManager {
             _persistentFsmData.Add(persistentFsmData);
         }
 
-        if (_newGameSave != null && newScene.name != "Menu_Title") {
-            ApplySaveData(_newGameSave);
-            _newGameSave = null;
+        if (_overlayFirstScenePending && !IsMenuScene(newScene.name)) {
+            // Starting a new game resets the PlayerData and SceneData that were overlaid when the slot was loaded, and
+            // scene items read their saved state around now, so the host's world is applied again
+            _overlayFirstScenePending = false;
+            ApplyHostWorld("first_scene");
+            ResetLastPlayerData();
+            _jsonValues.Clear();
+            _joinPending = false;
         }
     }
 
@@ -987,7 +995,7 @@ internal class SaveManager {
         _nextJsonCheckTime = Time.unscaledTime + 1f;
 
         var gm = global::GameManager.instance;
-        if (!gm || gm.GameState == GameState.MAIN_MENU) {
+        if (!gm || gm.GameState == GameState.MAIN_MENU || _joinPending) {
             return;
         }
 
@@ -1021,38 +1029,315 @@ internal class SaveManager {
     }
 
     /// <summary>
-    /// Called when a joining client has loaded (or created) its own save slot. The values of the loaded save are the
-    /// baseline for change detection, so they are not sent to the server as changes.
+    /// Whether the joining client waits for its own save to be loaded and the host's world to be applied. While
+    /// pending, received world updates are only recorded (they are applied with the overlay) and changes are not sent.
     /// </summary>
-    /// <param name="currentSave">The world snapshot that the server sent when the connection was accepted.</param>
-    /// <param name="newGame">Whether the slot is a new game.</param>
-    public void OnJoinSlotLoaded(CurrentSave currentSave, bool newGame) {
+    private bool _joinPending;
+
+    /// <summary>
+    /// Whether the host's world is applied by <see cref="UpdateSaveWithData(ushort, byte[], bool)"/> as part of the
+    /// overlay, even though a join is pending.
+    /// </summary>
+    private bool _applyingOverlay;
+
+    /// <summary>
+    /// Whether the host's world should be applied again at the first scene that is not a menu scene.
+    /// </summary>
+    private bool _overlayFirstScenePending;
+
+    /// <summary>
+    /// The joining player's own values (encoded, null if absent) of the world keys, captured before the host's world
+    /// was applied. Used to tell what the overlay hides, and for merging into the own save when it is written.
+    /// </summary>
+    private readonly Dictionary<ushort, byte[]?> _ownBaseline = new();
+
+    /// <summary>
+    /// Whether the player wants to adopt the host's story progress (the story bundle) into the own save (decision D1).
+    /// </summary>
+    public bool AdoptStoryProgress { get; set; }
+
+    /// <summary>
+    /// Rate limited test event for world values where the own value differs from the host's.
+    /// </summary>
+    private static readonly RateLimitedEventLog OverlayDiffLog = new("world_overlay_diff", 30);
+
+    /// <summary>
+    /// Called when a joining client (full synchronisation, not hosting) was accepted by the server, before it chooses a
+    /// save slot. Stores the world snapshot of the server and starts holding back live changes until the own save is
+    /// loaded and overlaid.
+    /// </summary>
+    /// <param name="snapshot">The world snapshot that the server sent.</param>
+    public void BeginJoin(CurrentSave snapshot) {
         if (IsHostingServer) {
-            Logger.Info("Joined slot loaded, but player is hosting, not updating");
+            return;
+        }
+
+        _joinPending = true;
+        _overlayFirstScenePending = false;
+        _ownBaseline.Clear();
+
+        var world = 0;
+        foreach (var (index, value) in snapshot.SaveData) {
+            if (SaveDataMapping.IsWorldIndex(index)) {
+                _knownServerValues[index] = value;
+                world++;
+            }
+        }
+
+        TestEventLog.Log("save_current_received", ("count", snapshot.SaveData.Count), ("world", world));
+    }
+
+    /// <summary>
+    /// Called when a joining client has loaded (or created) its own save slot: captures the own world values, applies
+    /// the host's world on top of them, and uses the loaded values as the baseline for change detection.
+    /// </summary>
+    /// <param name="newGame">Whether the slot is a new game.</param>
+    public void OnJoinSlotLoaded(bool newGame) {
+        if (IsHostingServer || !_joinPending) {
             return;
         }
 
         Logger.Info($"Joined with own save slot ({(newGame ? "new game" : "existing save")})");
 
+        CaptureOwnWorld(newGame);
+        ApplyHostWorld("slot_loaded");
         ResetLastPlayerData();
         _jsonValues.Clear();
+        _overlayFirstScenePending = true;
     }
 
     /// <summary>
-    /// Update the local save with all values in the given save data.
+    /// Whether the given scene name is a menu scene.
     /// </summary>
-    /// <param name="currentSave">The save data to apply.</param>
-    private void ApplySaveData(CurrentSave currentSave) {
-        TestEventLog.Log("save_current_received", ("count", currentSave.SaveData.Count));
+    private static bool IsMenuScene(string sceneName) {
+        return sceneName.StartsWith("Menu_", StringComparison.Ordinal) ||
+               sceneName is "Quit_To_Menu" or "Pre_Menu_Intro" or "Cinematic_Stag_travel";
+    }
 
-        foreach (var (index, value) in currentSave.SaveData) {
-            // A single invalid value should not stop the player from entering the game
-            try {
-                UpdateSaveWithData(index, value, false);
-            } catch (Exception e) {
-                Logger.Warn($"Could not apply save data with index {index}, skipping:\n{e}");
+    /// <summary>
+    /// Record the own values of all world values (PlayerData and the items that the host has a value for) before the
+    /// host's world overwrites them. Logs <c>world_baseline_captured</c>.
+    /// </summary>
+    private void CaptureOwnWorld(bool newGame) {
+        _ownBaseline.Clear();
+        var playerData = 0;
+        var items = 0;
+
+        foreach (var (name, index) in SaveDataMapping.PlayerDataIndices) {
+            if (name == null || !SaveDataMapping.PlayerDataVarProperties.TryGetValue(name, out var props) ||
+                props.Class != SaveDataMapping.SaveClass.World || !props.Sync) {
+                continue;
+            }
+
+            var own = GetOwnBytes(index);
+            if (own != null) {
+                _ownBaseline[index] = own;
+                playerData++;
             }
         }
+
+        foreach (var index in _knownServerValues.Keys) {
+            if (!SaveDataMapping.IsWorldIndex(index) || SaveDataMapping.PlayerDataIndices.ContainsSecond(index)) {
+                continue;
+            }
+
+            var own = GetOwnBytes(index);
+            _ownBaseline[index] = own;
+            if (own != null) {
+                items++;
+            }
+        }
+
+        TestEventLog.Log(
+            "world_baseline_captured",
+            ("slot", global::GameManager.instance ? global::GameManager.instance.profileID : -1),
+            ("newGame", newGame),
+            ("playerData", playerData),
+            ("items", items)
+        );
+    }
+
+    /// <summary>
+    /// Apply the known world values of the host (the snapshot and the updates received since) to the live PlayerData and
+    /// SceneData. World items that the host has no value for are not touched (decision D4). Logs
+    /// <c>world_overlay_applied</c>, <c>world_overlay_diff</c> and <c>story_bundle_overlay</c>.
+    /// </summary>
+    /// <param name="phase">"slot_loaded" or "first_scene".</param>
+    private void ApplyHostWorld(string phase) {
+        var applied = 0;
+        var differs = 0;
+        var ownExtra = 0;
+        var bundleKeys = 0;
+        var bundleDiffers = 0;
+        var bundleOwnExtra = 0;
+
+        _applyingOverlay = true;
+        try {
+            foreach (var (index, hostValue) in _knownServerValues.ToList()) {
+                if (!SaveDataMapping.IsWorldIndex(index)) {
+                    continue;
+                }
+
+                var isBundle = SaveDataMapping.IsStoryBundleIndex(index);
+                byte[]? own = null;
+                try {
+                    own = GetOwnBytes(index);
+                } catch (Exception e) {
+                    Logger.Debug($"Could not read own value of save data index {index}: {e.Message}");
+                }
+
+                var differ = own != null && !own.SequenceEqual(hostValue);
+                var ahead = false;
+                if (differ) {
+                    differs++;
+                    ahead = IsAhead(DecodeForLog(index, own!), DecodeForLog(index, hostValue));
+                    if (ahead) {
+                        ownExtra++;
+                    }
+
+                    LogOverlayDiff(index, own!, hostValue);
+                }
+
+                if (isBundle) {
+                    bundleKeys++;
+                    if (differ) {
+                        bundleDiffers++;
+                        if (ahead) {
+                            bundleOwnExtra++;
+                        }
+                    }
+                }
+
+                // A single invalid value should not stop the player from entering the game
+                try {
+                    UpdateSaveWithData(index, hostValue, false);
+                    applied++;
+                } catch (Exception e) {
+                    Logger.Warn($"Could not apply save data with index {index}, skipping:\n{e}");
+                }
+            }
+        } finally {
+            _applyingOverlay = false;
+        }
+
+        TestEventLog.Log(
+            "world_overlay_applied",
+            ("phase", phase),
+            ("applied", applied),
+            ("differs", differs),
+            ("ownExtra", ownExtra)
+        );
+        TestEventLog.Log(
+            "story_bundle_overlay",
+            ("phase", phase),
+            ("keys", bundleKeys),
+            ("differs", bundleDiffers),
+            ("ownExtra", bundleOwnExtra),
+            ("adoptStory", AdoptStoryProgress)
+        );
+    }
+
+    /// <summary>
+    /// Log the rate limited test event <c>world_overlay_diff</c> for a world value that the host's value replaces.
+    /// </summary>
+    private void LogOverlayDiff(ushort index, byte[] own, byte[] host) {
+        string key;
+        string? scene = null;
+        if (SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var name)) {
+            key = name ?? "";
+        } else if (TryGetItemKey(index, out var itemKey)) {
+            key = itemKey.Id;
+            scene = itemKey.SceneName;
+        } else {
+            return;
+        }
+
+        OverlayDiffLog.Log(
+            ("key", key),
+            ("scene", scene),
+            ("own", SaveUpdateEventLog.FormatValue(DecodeForLog(index, own))),
+            ("host", SaveUpdateEventLog.FormatValue(DecodeForLog(index, host))),
+            ("storyBundle", SaveDataMapping.IsStoryBundleIndex(index))
+        );
+    }
+
+    /// <summary>
+    /// Whether the own value is further along than the host's: a bool that is true while the host's is false, or a
+    /// larger int.
+    /// </summary>
+    private static bool IsAhead(object? own, object? host) {
+        return (own, host) switch {
+            (bool ownBool, bool hostBool) => ownBool && !hostBool,
+            (int ownInt, int hostInt) => ownInt > hostInt,
+            _ => false
+        };
+    }
+
+    /// <summary>
+    /// Decode an encoded value of the given save data index for comparison and logging.
+    /// </summary>
+    private static object? DecodeForLog(ushort index, byte[] encoded) {
+        try {
+            if (SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var name)) {
+                return DecodeSaveDataValue(name, encoded);
+            }
+
+            if (SaveDataMapping.PersistentBoolIndices.ContainsSecond(index)) {
+                return encoded.Length > 0 && encoded[0] == 1;
+            }
+
+            if (SaveDataMapping.PersistentIntIndices.ContainsSecond(index) && encoded.Length > 0) {
+                return encoded[0] == 255 ? -1 : encoded[0];
+            }
+        } catch (Exception) {
+            // Falls through to the raw value
+        }
+
+        return encoded;
+    }
+
+    /// <summary>
+    /// Get the key of a persistent item or geo rock by its save data index.
+    /// </summary>
+    private static bool TryGetItemKey(ushort index, out PersistentItemKey itemKey) {
+        return SaveDataMapping.PersistentBoolIndices.TryGetValue(index, out itemKey) ||
+               SaveDataMapping.PersistentIntIndices.TryGetValue(index, out itemKey) ||
+               SaveDataMapping.GeoRockIndices.TryGetValue(index, out itemKey);
+    }
+
+    /// <summary>
+    /// Get the current own value of a PlayerData field or persistent item as encoded bytes.
+    /// </summary>
+    /// <param name="index">The save data index.</param>
+    /// <returns>The encoded value, or null if the value does not exist in the loaded save (an item that the save never
+    /// stored).</returns>
+    private static byte[]? GetOwnBytes(ushort index) {
+        if (SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var name)) {
+            if (name == null || !PlayerDataFields.TryGetValue(name, out var field)) {
+                return null;
+            }
+
+            return EncodeSaveDataValue(name, field.GetValue(PlayerData.instance));
+        }
+
+        var sceneData = SceneData.instance;
+        if (sceneData == null) {
+            return null;
+        }
+
+        if (SaveDataMapping.PersistentBoolIndices.TryGetValue(index, out var boolKey)) {
+            return sceneData.persistentBools.TryGetValue(boolKey.SceneName, boolKey.Id, out var b) && b != null
+                ? BitConverter.GetBytes(b.Value)
+                : null;
+        }
+
+        if (SaveDataMapping.PersistentIntIndices.TryGetValue(index, out var intKey)) {
+            return sceneData.persistentInts.TryGetValue(intKey.SceneName, intKey.Id, out var i) && i != null
+                ? [unchecked((byte) i.Value)]
+                : null;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -1066,6 +1351,12 @@ internal class SaveManager {
     /// due to a missing implementation.</exception>
     private void UpdateSaveWithData(ushort index, byte[] encodedValue, bool logEvent) {
         _knownServerValues[index] = encodedValue;
+
+        // A joining client has not loaded its own save yet (or the overlay is not final): the value is applied with
+        // the overlay, not to whatever save is currently loaded
+        if (_joinPending && !_applyingOverlay) {
+            return;
+        }
 
         var pd = PlayerData.instance;
         var sceneData = SceneData.instance;
