@@ -4,6 +4,7 @@ using SSMP.Api.Command;
 using SSMP.Api.Command.Client;
 using SSMP.Game.Settings;
 using SSMP.Ui;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Client;
 
@@ -88,7 +89,14 @@ internal class DifficultyCommand : IClientCommand, ICommandWithDescription {
 
         // Not a keyword or preset, so treat it as a player name and let the server answer with their profile
         var message = $"{Trigger} {string.Join(" ", arguments.Skip(1))}";
-        if (!_sendToServer(message)) {
+        var sent = _sendToServer(message);
+        TestEventLog.Log(
+            "difficulty_view_request",
+            ("target", string.Join(" ", arguments.Skip(1))),
+            ("sent", sent)
+        );
+
+        if (!sent) {
             Reply(
                 $"Unknown preset '{arguments[1]}'. Presets: {string.Join(", ", DifficultyProfile.PresetNames)}. " +
                 "Viewing other players' profiles requires being connected."

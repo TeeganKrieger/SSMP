@@ -3,6 +3,7 @@ using SSMP.Api.Command;
 using SSMP.Api.Command.Server;
 using SSMP.Game.Server;
 using SSMP.Game.Server.Difficulty;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Server;
 
@@ -60,6 +61,14 @@ internal class DifficultyCommand : IServerCommand, ICommandWithDescription {
         }
 
         var target = _difficultyManager.FindPlayer(args[1]);
+        TestEventLog.Log(
+            "difficulty_view",
+            ("by", GetSenderName(commandSender)),
+            ("target", target?.Username ?? args[1]),
+            ("found", target != null),
+            ("profile", target?.Difficulty.ToLogObject())
+        );
+
         if (target == null) {
             commandSender.SendMessage(
                 $"Could not find online player '{args[1]}'. Players change their own difficulty with the " +
@@ -69,6 +78,19 @@ internal class DifficultyCommand : IServerCommand, ICommandWithDescription {
         }
 
         SendProfile(commandSender, target);
+    }
+
+    /// <summary>
+    /// Get the name of the command sender for logging: the username of the player, or "console".
+    /// </summary>
+    private string GetSenderName(ICommandSender commandSender) {
+        if (commandSender is not IPlayerCommandSender playerCommandSender) {
+            return "console";
+        }
+
+        return _serverManager.Players
+                             .Cast<ServerPlayerData>()
+                             .FirstOrDefault(p => p.Id == playerCommandSender.Id)?.Username ?? "unknown";
     }
 
     /// <summary>

@@ -64,6 +64,10 @@ disconnect the client stops applying it, so single player is never affected.
 | `/difficulty` | List the profile of every online player (useful from the standalone server console). From an in-game client, this form is handled by the client command instead. |
 | `/difficulty <player>` | Show the profile of the online player `<player>` (case-insensitive). |
 
+The reply comes back as normal server chat lines (`Difficulty of '<player>': preset: ...` and the setting lines).
+**New:** the server logs `difficulty_view` for `/difficulty <player>`, and the client command logs
+`difficulty_view_request` when it forwards the request.
+
 The server only knows a profile after the client sent it (right after connecting); until then it shows `normal`.
 Profiles are kept on the player's session data only.
 
@@ -118,7 +122,11 @@ sends a `Teleport` packet to the player being teleported. That client re-checks 
   Logs `teleport` (`mode:"same_scene"`) immediately.
 * Different scene: logs `teleport_started`, then runs `GameManager.BeginSceneTransition` into the target scene with
   the special entry gate `dreamGate` (no transition point is used), places the hero at the target position when the
-  scene becomes active, when the hero is "in position", and finally once the transition finished. Logs `teleport`
+  scene becomes active, when the hero is "in position", and finally once the transition finished. **Changed:** the
+  game's initial placement at the scene entrance (`GameManager.PositionHeroAtSceneEntrance`) is replaced by the
+  target position while the teleport is pending, so the game no longer logs `Couldn't find transition point
+  "dreamGate", falling back to first available` and never puts the hero at an arbitrary gate. When the hero is in
+  position, the hazard respawn point is also set to the target position. Logs `teleport`
   (`mode:"scene_transition"`) on completion, or with `ok:false` on failure/timeout (30 s).
 
 Client-side refusal reasons: dead/respawning, in a scene transition, not in `GameState.PLAYING` or paused, at a bench,
@@ -533,3 +541,37 @@ Logged when the host intercepts a native game save but does **not** write remote
 | `slot` | int | The save slot of the intercepted save. |
 | `reason` | string | `"default_save_folder_active"`. |
 | `path` | string | The active save folder. |
+
+### `difficulty_view` (server, new)
+
+Logged when `/difficulty <player>` is executed on the server.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `by` | string | Username of the requesting player, or `"console"`. |
+| `target` | string | Username of the viewed player (as typed if not found). |
+| `found` | bool | Whether the player is online. |
+| `profile` | object/null | The viewed profile, see *Profile object*; null if not found. |
+
+### `difficulty_view_request` (client, new)
+
+Logged by the client command when `/difficulty <player>` is forwarded to the server.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `target` | string | The typed player name. |
+| `sent` | bool | False if not connected (then an error is shown in chat instead). |
+
+## Other behaviour changes
+
+* Entity sync: a scene client no longer registers entities for objects that were spawned locally (by an FSM or
+  spawner running on the client). Only the scene host's `EntitySpawn` decides about spawned entities; previously the
+  client registered them with a locally chosen ID (which could collide with the host's IDs) and logged the warning
+  `Game object was spawned while not scene host, this shouldn't happen`. Now this is a debug log
+  `Ignoring local spawn of '<object>' by <spawner> while not scene host (<n> so far)`.
+* Entity registry: `Song Automaton Tiny` and `Aspid Hatchling` are now synchronised (their types were missing).
+  `Mapper Spar NPC` (an NPC with dialogue) is still ignored at startup with a warning. Black Thread enemies (objects
+  with the game's `BlackThreadState`, e.g. `Black_Thread_Core` in `Black Thread States ...`) are not supported: they
+  have no registry entry, so they run unsynchronised on each client.
+* Name tags reset their world rotation and make their world scale positive in `LateUpdate`, so they are no longer
+  mirrored while the hero sits on a bench or lies down.
