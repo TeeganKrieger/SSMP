@@ -1010,3 +1010,13 @@ no longer synced (`"Sync": false` in `save-data.json`).
 
 `damage_taken` is now also logged when the difficulty profile does not modify anything (then `raw == applied`), and
 every `damage_taken` has a `preset` field with the active profile's preset name (`normal`, `custom`, ...).
+
+## Joining clients and save slot 0 (behaviour, new)
+
+With full synchronisation a joining client does not select a save slot: it enters the game directly with the save
+data the server sends (`SetSaveWithData` + `EnterGameFromMultiplayerMenu`), so `GameManager.profileID` stays 0. The
+"slots 0/1/2" of the harness are SSMP instance slots (`--ssmp-instance`), not save slots. A joining client's progress
+is stored by the server (per auth key in the host's `user<slot>.modsav`, written when the host saves) and sent back
+on the next join, so the local slot 0 file was only a copy that the next join overwrites. That is why
+`save_slot0_blocked` fires for a joining client (e.g. from `ReturnToMainMenu`); nothing is lost by skipping it.
+Not changed.
