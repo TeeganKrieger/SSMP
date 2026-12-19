@@ -494,6 +494,7 @@ internal class ChatBox : IChatBox {
 
         _messages[MaxMessages - 1]?.Destroy();
         Logger.Debug($"[ChatLine] {messageText}");
+        TestEventLog.Log("chat", ("text", messageText));
 
         ShiftMessagesUp();
 

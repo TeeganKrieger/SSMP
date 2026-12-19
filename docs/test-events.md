@@ -575,3 +575,29 @@ Logged by the client command when `/difficulty <player>` is forwarded to the ser
   have no registry entry, so they run unsynchronised on each client.
 * Name tags reset their world rotation and make their world scale positive in `LateUpdate`, so they are no longer
   mirrored while the hero sits on a bench or lies down.
+* Scene host transfer: when a client becomes scene host while in the scene, a host object that sits inside a
+  container that is inactive on that client (e.g. `Pilgrims/Pilgrim Folder`, activated by game logic that only ran
+  on the previous host) is moved to the scene root before it takes over from its clone, so it is actually active.
+  The new host also reports the resulting active state of every entity. A client that is demoted while staying in
+  the scene now hands each entity back to its clone (position, scale, animation, active state) instead of keeping
+  its host objects running. The same bug exists in upstream `entity-sync` (identical `Entity.MakeHost`).
+
+### `scene_host_transfer` (client, new)
+
+Logged after a scene host transfer packet was applied (becoming host or being demoted in the current scene).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `scene` | string | The scene. |
+| `becameHost` | bool | True if this client became the scene host, false if it was demoted. |
+| `entities` | array | One object per registered entity: `{"id":<int>,"type":"<EntityType>","activeHost":<bool>,"activeClient":<bool>}` (active in hierarchy). After becoming host, active enemies should have `activeHost:true, activeClient:false`; after demotion the opposite. |
+
+### `chat` (client, new)
+
+Logged for every line added to the local chat box (command replies, server messages, player chat), since the
+existing `[ChatLine]` log is Debug level.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `text` | string | The line as shown (may contain Unity rich text tags). |
+
