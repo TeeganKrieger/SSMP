@@ -68,6 +68,11 @@ internal class HealthManagerComponent : EntityComponent {
     private int _hostDieCount;
 
     /// <summary>
+    /// Rate limited test event for health updates from other players that the scene host applied or dropped.
+    /// </summary>
+    private static readonly RateLimitedEventLog RemoteHealthLog = new("entity_health_remote", 20);
+
+    /// <summary>
     /// The number of host deaths after which <c>entity_repeated_death</c> is logged (once).
     /// </summary>
     private const int RepeatedDeathThreshold = 10;
@@ -493,6 +498,10 @@ internal class HealthManagerComponent : EntityComponent {
             var isControlled = IsControlled;
 
             if (healthEpoch < _lastReceivedHealthEpoch) {
+                if (!isControlled) {
+                    LogRemoteHealth(previousHp, newHp, healthEpoch, "dropped_stale_epoch", GetCurrentHp());
+                }
+
                 return;
             }
 
@@ -517,7 +526,26 @@ internal class HealthManagerComponent : EntityComponent {
             }
 
             ApplyHp(targetHp, triggerHostDeath: true);
+
+            if (!isControlled) {
+                LogRemoteHealth(previousHp, newHp, healthEpoch, "applied", targetHp);
+            }
         }
+    }
+
+    /// <summary>
+    /// Log the rate limited test event <c>entity_health_remote</c> on the scene host.
+    /// </summary>
+    private void LogRemoteHealth(int previousHp, int newHp, uint healthEpoch, string result, int hp) {
+        RemoteHealthLog.Log(
+            ("object", GameObject.Host != null ? GameObject.Host.name : null),
+            ("previousHp", previousHp),
+            ("newHp", newHp),
+            ("epoch", healthEpoch),
+            ("localEpoch", _lastReceivedHealthEpoch),
+            ("result", result),
+            ("hp", hp)
+        );
     }
 
     /// <summary>

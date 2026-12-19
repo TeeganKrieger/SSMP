@@ -914,3 +914,14 @@ behaviour analysed), and the host-only IDs in Dock_03.
 ### `entity_id_collision` (client, new)
 
 `stableId` (hash), `id` (used), `existing` (object that has the hash), `object`.
+
+## Remote damage diagnostics (new)
+
+Not reproduced from code: a client's 1-damage hit reached its client object (60 → 59) but not the scene host (60).
+The damage-dealt multiplier never rounds a hit to 0 (minimum 1), the server forwards non-healing health updates from
+any player, and the host applies the delta. The only drop path is a stale health epoch, so the host now logs:
+
+### `entity_health_remote` (client, scene host, rate limited 20/s, new)
+
+Health update from another player: `object`, `previousHp`, `newHp`, `epoch` (sender's), `localEpoch`, `result`
+(`applied` or `dropped_stale_epoch`), `hp` (host HP after applying, or current HP when dropped).
