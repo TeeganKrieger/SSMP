@@ -961,3 +961,42 @@ watchdog) and once when it finishes (`ongoing:false`). Fields: `durationMs`, `on
 ### `net_loop_stall` (client and server, new)
 
 `durationMs`, `side` (`ClientUpdateManager` / `ServerUpdateManager`): a send loop did not run for that long.
+
+## Stale local world values (new)
+
+A persistent value that equals what the game's own scene data stores for the item was loaded from the local save,
+not changed by gameplay: the game writes scene data only when the scene is saved or left, so a gameplay change
+differs from it at the moment it happens. Such values are no longer sent, also after the 1.5 s load window (items
+that load late, e.g. arenas). If the server has another value (e.g. reset with `/worlddata`), the server value is
+applied to the item and the scene data again (`save_stale_local_value`). `/worlddata set` already sends the new value
+to every connected player; players that join later get it with the full save.
+
+### `save_stale_local_value` (client, new)
+
+`key`, `scene`, `local` (the stale local value that was replaced by the server value).
+
+### `save_update_skipped` (client, rate limited 20/s, new)
+
+A persistent item changed after the scene loaded but was not sent: `key`, `scene`, `value`, `reason` (`not scene host
+and not progress`, `loaded from local scene data`), `isSceneHost`. Use it with `save_update_sent` to see whether an
+arena's `Battle Scene` item changed at all on the scene host.
+
+## Arena completion (investigation, new)
+
+Not resolved from code. A `BattleScene` reports its persistent value as its `completed` flag, set when its waves are
+empty; waves count their enemies as **child objects of the wave**. Arenas that set a PlayerData bool on completion
+(`setPDBoolOnEnd`) destroy their persistent item, so it never changes (SSMP skips destroyed items). Boss arenas driven
+by an FSM use the FSM bool `Activated`. One SSMP bug found on this path: when a client took over as scene host, a host
+enemy inside an inactive parent was moved to the scene root; inside a battle wave that removed it from the wave's
+children and could end the wave early. Enemies in battle waves now stay in the wave and the inactive parents are
+activated instead. `save_update_skipped`/`save_update_sent` on the scene host show whether the arena item changed.
+
+## Boss and battle gating in co-op (behaviour, new)
+
+Enemies, bosses and their FSMs run on the scene host, using the scene host's PlayerData (e.g. `encountered*`,
+`defeated*`, quest and story flags) to decide whether a fight starts, is skipped or plays its first-encounter intro.
+These flags are per player (`SyncType: Player`). So the fight follows the scene host's progress: a host with a fresh
+save may see a different intro or trigger path than a host that already fought the boss, and a boss that the scene host
+defeated does not appear even if another player has not defeated it. Not changed: making these flags world state
+would change single-player-save semantics for everyone; a per-arena override would need each boss's FSM conditions.
+Shared defeat flags (see "Boss defeat flags in co-op") keep the players who fought together consistent.

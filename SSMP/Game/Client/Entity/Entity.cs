@@ -1213,6 +1213,23 @@ internal class Entity {
             return;
         }
 
+        // Battle scenes count the enemies of a wave by the children of the wave object, so moving an enemy out of
+        // its wave would end the wave early. Activate the inactive parents instead.
+        if (parent.GetComponentInParent<BattleWave>(true) != null) {
+            Logger.Info(
+                $"Host object of entity ({Id}, {Type}) is inside inactive battle wave '{parent.name}', activating " +
+                "its parents to take over as scene host"
+            );
+
+            for (var current = parent; current != null; current = current.parent) {
+                if (!current.gameObject.activeSelf) {
+                    current.gameObject.SetActive(true);
+                }
+            }
+
+            return;
+        }
+
         Logger.Info(
             $"Host object of entity ({Id}, {Type}) is inside inactive parent '{parent.name}', moving it to the " +
             "scene root to take over as scene host"

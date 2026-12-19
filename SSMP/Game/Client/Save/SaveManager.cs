@@ -710,6 +710,45 @@ internal class SaveManager {
     }
 
     /// <summary>
+    /// Rate limited test event for persistent item changes after the scene loaded that were not sent.
+    /// </summary>
+    private static readonly RateLimitedEventLog PersistentSkipLog = new("save_update_skipped", 20);
+
+    /// <summary>
+    /// Log the rate limited test event <c>save_update_skipped</c>.
+    /// </summary>
+    private void LogPersistentChangeSkipped(PersistentItemKey itemData, object value, string reason) {
+        PersistentSkipLog.Log(
+            ("key", itemData.Id),
+            ("scene", itemData.SceneName),
+            ("value", SaveUpdateEventLog.FormatValue(value)),
+            ("reason", reason),
+            ("isSceneHost", IsDeterminedSceneHost)
+        );
+    }
+
+    /// <summary>
+    /// Whether the game's scene data stores the given value for the persistent bool or int item.
+    /// </summary>
+    /// <param name="itemData">The item.</param>
+    /// <param name="value">The value (bool or int).</param>
+    /// <returns>True if the scene data has this exact value for the item.</returns>
+    private static bool IsStoredInSceneData(PersistentItemKey itemData, object value) {
+        var sceneData = SceneData.instance;
+        if (sceneData == null) {
+            return false;
+        }
+
+        return value switch {
+            bool boolValue => sceneData.persistentBools.TryGetValue(itemData.SceneName, itemData.Id, out var b) &&
+                              b != null && b.Value == boolValue,
+            int intValue => sceneData.persistentInts.TryGetValue(itemData.SceneName, itemData.Id, out var i) &&
+                            i != null && i.Value == intValue,
+            _ => false
+        };
+    }
+
+    /// <summary>
     /// Whether this client is the scene host of the current scene according to the server. False while the role in
     /// the current scene is not yet determined.
     /// </summary>
@@ -740,6 +779,29 @@ internal class SaveManager {
             return;
         }
 
+        // A value that equals what this game's scene data stores for the item was loaded from the local save, not
+        // changed by gameplay (the game writes scene data only when the scene is saved or left). If the server has
+        // another value, the local one is stale (e.g. reset on the server), so the server value is applied again.
+        if (IsStoredInSceneData(itemData, value)) {
+            if (known != null) {
+                Logger.Debug($"Stale local value of {itemData} ({value}), applying the server value again");
+                TestEventLog.Log(
+                    "save_stale_local_value",
+                    ("key", itemData.Id),
+                    ("scene", itemData.SceneName),
+                    ("local", SaveUpdateEventLog.FormatValue(value))
+                );
+                UpdateSaveWithData(index, known, false);
+                return;
+            }
+
+            if (!isLoading) {
+                Logger.Debug($"Value of {itemData} ({value}) was loaded from the local scene data, not sending");
+                LogPersistentChangeSkipped(itemData, value, "loaded from local scene data");
+                return;
+            }
+        }
+
         var isHost = IsDeterminedSceneHost;
         string? skipReason = null;
         if (isLoading) {
@@ -754,6 +816,10 @@ internal class SaveManager {
 
         if (skipReason != null) {
             Logger.Debug($"Not sending persistent save update {itemData} = {value}: {skipReason}");
+            if (!isLoading) {
+                LogPersistentChangeSkipped(itemData, value, skipReason);
+            }
+
             return;
         }
 
