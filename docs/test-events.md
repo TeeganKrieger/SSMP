@@ -677,3 +677,45 @@ that off the main thread it only unregisters the instance without touching Unity
 | `timeScale` | float | `quit` only: `Time.timeScale` at that moment. |
 | `scale`, `type` | float, string | `finalizer` only: the instance's time scale and control type. |
 
+
+## Scene host on disconnect and with several players (new)
+
+When a player leaves a scene, disconnects or times out while being scene host (full synchronisation), the server
+transfers the scene host to one of the remaining players in that scene: the new host gets a promote transfer and every
+other remaining player a demote transfer (a no-op for them). The departed player is not sent anything. This was
+already upstream behaviour; it is now logged. With several remaining players the new host is the one with the
+**lowest player ID** (before: whatever the dictionary enumerated first). The same choice is used when the host dies.
+
+Safety net: if a player enters a scene that has players but none of them is scene host (should not happen), the
+entering player becomes host (`reason:"no_host_in_scene"`, warning in the log) instead of nobody simulating the
+scene.
+
+Enemy health scaling (`factor = 1 + pct/100 * (min(players, cap) - 1)`) and the boss-fight teleport block (per
+target player) do not assume two players; no change needed.
+
+### `scene_host_transfer` (server, new)
+
+Same event name as the client event, distinguished by `side:"server"`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `side` | string | Always `"server"`. |
+| `scene` | string | The scene. |
+| `newHostId`, `newHostName` | int, string | The new scene host. |
+| `previousHostId` | int or null | The previous host (null for `first_in_scene` / `no_host_in_scene`). |
+| `epoch` | int | Scene host epoch after the transfer. |
+| `reason` | string | `first_in_scene`, `previous_host_returned`, `leave_scene`, `disconnect`, `timeout`, `death`, `no_host_in_scene`. |
+| `scenePlayers` | int | Players currently in that scene according to the server. |
+
+### `player_disconnect` (server, new)
+
+Logged after the server processed a player's disconnect (after the host transfer).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id`, `name` | int, string | The player. |
+| `reason` | string | `disconnect` (client said so), `timeout`, `replaced_session` (same player connected again), or `server:<DisconnectReason>` (kick/ban/shutdown by the server). |
+| `scene` | string | The player's scene at that moment (empty if loading). |
+| `wasSceneHost` | bool | Whether the player was scene host of that scene. |
+| `newHostId` | int or null | The player that took over as scene host, null if none (not host or scene empty). |
+| `remainingPlayers` | int | Players still connected. |

@@ -285,6 +285,70 @@ internal abstract class ServerManager : IServerManager {
         return _sceneHostEpochs.AddOrUpdate(sceneName, 1, (_, current) => current + 1);
     }
 
+    /// <summary>
+    /// Transfer the scene host role in the given scene to one of the given remaining players. The player with the
+    /// lowest ID is chosen so the choice is deterministic when several players remain. The new host receives a
+    /// promote transfer and every other given player receives a demote transfer. The previous host is not sent
+    /// anything here.
+    /// </summary>
+    /// <param name="sceneName">The name of the scene.</param>
+    /// <param name="scenePlayers">The players remaining in the scene that are candidates for the host role.</param>
+    /// <param name="previousHostId">The ID of the previous scene host.</param>
+    /// <param name="reason">The reason for the transfer, used for logging.</param>
+    /// <param name="epoch">The new scene host epoch.</param>
+    /// <returns>The ID of the new scene host.</returns>
+    private ushort TransferSceneHost(
+        string sceneName,
+        List<KeyValuePair<ushort, ServerPlayerData>> scenePlayers,
+        ushort previousHostId,
+        string reason,
+        out uint epoch
+    ) {
+        epoch = GetNextSceneHostEpoch(sceneName);
+        var newHostPair = scenePlayers.OrderBy(pair => pair.Key).First();
+
+        foreach (var pair in scenePlayers) {
+            var isNewHost = pair.Key == newHostPair.Key;
+            pair.Value.IsSceneHost = isNewHost;
+
+            NetServer.GetUpdateManagerForClient(pair.Key)?.SetSceneHostTransfer(sceneName, epoch, demote: !isNewHost);
+        }
+
+        LogServerSceneHostTransfer(sceneName, newHostPair.Key, newHostPair.Value.Username, previousHostId, epoch, reason);
+
+        return newHostPair.Key;
+    }
+
+    /// <summary>
+    /// Log the server-side test event <c>scene_host_transfer</c>.
+    /// </summary>
+    /// <param name="sceneName">The name of the scene.</param>
+    /// <param name="newHostId">The ID of the new scene host.</param>
+    /// <param name="newHostName">The username of the new scene host.</param>
+    /// <param name="previousHostId">The ID of the previous scene host, or null if there was none.</param>
+    /// <param name="epoch">The scene host epoch after the transfer.</param>
+    /// <param name="reason">The reason for the transfer.</param>
+    private void LogServerSceneHostTransfer(
+        string sceneName,
+        ushort newHostId,
+        string newHostName,
+        ushort? previousHostId,
+        uint epoch,
+        string reason
+    ) {
+        TestEventLog.Log(
+            "scene_host_transfer",
+            ("side", "server"),
+            ("scene", sceneName),
+            ("newHostId", newHostId),
+            ("newHostName", newHostName),
+            ("previousHostId", previousHostId),
+            ("epoch", epoch),
+            ("reason", reason),
+            ("scenePlayers", _playerData.Values.Count(p => p.CurrentScene == sceneName))
+        );
+    }
+
     #region Internal server manager methods
 
     /// <summary>
@@ -559,6 +623,7 @@ internal abstract class ServerManager : IServerManager {
     private void OnClientEnterScene(ServerPlayerData playerData) {
         var enterSceneList = new List<ClientPlayerEnterScene>();
         var alreadyPlayersInScene = false;
+        var hostAlreadyInScene = false;
 
         foreach (var (key, otherPlayerData) in _playerData) {
             // Skip source player
@@ -581,6 +646,7 @@ internal abstract class ServerManager : IServerManager {
                 Logger.Debug($"Sending that {key} is already in scene to {playerData.Id}");
 
                 alreadyPlayersInScene = true;
+                hostAlreadyInScene |= otherPlayerData.IsSceneHost;
 
                 // Also send a packet to the client that switched scenes,
                 // notifying that these players are already in this new scene.
@@ -678,8 +744,28 @@ internal abstract class ServerManager : IServerManager {
             var shouldDemoteCurrentHost = alreadyPlayersInScene && isReturningPreviousHost;
             makeEnteringPlayerHost = !alreadyPlayersInScene || isReturningPreviousHost;
 
+            // Safety net: if the scene has players but none of them is scene host (e.g. the host left while the
+            // others were still loading), the entering player takes over instead of leaving the scene without host
+            var claimOrphanedScene = alreadyPlayersInScene && !hostAlreadyInScene && !isReturningPreviousHost;
+            if (claimOrphanedScene) {
+                makeEnteringPlayerHost = true;
+                Logger.Warn(
+                    $"Scene {playerData.CurrentScene} has players but no scene host, making {playerData.Id} host"
+                );
+            }
+
             if (shouldDemoteCurrentHost) {
                 var epoch = GetNextSceneHostEpoch(playerData.CurrentScene);
+                LogServerSceneHostTransfer(
+                    playerData.CurrentScene,
+                    playerData.Id,
+                    playerData.Username,
+                    _playerData.Values.FirstOrDefault(p =>
+                        p.Id != playerData.Id && p.CurrentScene == playerData.CurrentScene && p.IsSceneHost
+                    )?.Id,
+                    epoch,
+                    "previous_host_returned"
+                );
                 foreach (var (key, otherPlayerData) in _playerData) {
                     if (key == playerData.Id) continue;
                     if (otherPlayerData.CurrentScene != playerData.CurrentScene) continue;
@@ -705,6 +791,17 @@ internal abstract class ServerManager : IServerManager {
             if (makeEnteringPlayerHost) {
                 Logger.Debug($"Making {playerData.Id} the scene host");
                 playerData.IsSceneHost = true;
+
+                if (!alreadyPlayersInScene || claimOrphanedScene) {
+                    LogServerSceneHostTransfer(
+                        playerData.CurrentScene,
+                        playerData.Id,
+                        playerData.Username,
+                        null,
+                        _sceneHostEpochs.GetOrAdd(playerData.CurrentScene, 0u),
+                        claimOrphanedScene ? "no_host_in_scene" : "first_in_scene"
+                    );
+                }
             }
 
             playerData.LastHostedScene = null;
@@ -1150,7 +1247,7 @@ internal abstract class ServerManager : IServerManager {
     public void InternalDisconnectPlayer(ushort id, DisconnectReason reason) {
         NetServer.GetUpdateManagerForClient(id)?.SetDisconnect(reason);
 
-        ProcessPlayerDisconnect(id);
+        ProcessPlayerDisconnect(id, reason: $"server:{reason}");
     }
 
     /// <summary>
@@ -1161,18 +1258,27 @@ internal abstract class ServerManager : IServerManager {
     /// <param name="timeout">Whether the disconnect was due to connection timeout.</param>
     /// <param name="sceneName">The name of the scene that the player left (if known from a received packet), or null
     /// if no such name is known.</param>
-    private void HandlePlayerLeaveScene(ushort id, bool disconnected, bool timeout = false, string? sceneName = null) {
+    /// <returns>The ID of the player that became scene host because of this, or null if the host did not change.
+    /// </returns>
+    private ushort? HandlePlayerLeaveScene(
+        ushort id,
+        bool disconnected,
+        bool timeout = false,
+        string? sceneName = null
+    ) {
         if (!_playerData.TryGetValue(id, out var playerData)) {
             Logger.Warn($"Handling player leave scene (dc: {disconnected}) for ID {id}, but player is not in mapping");
-            return;
+            return null;
         }
 
         sceneName ??= playerData.CurrentScene;
 
         if (!disconnected && sceneName.Length == 0) {
             Logger.Warn($"Handling player leave scene for ID {id}, but there was no last scene registered");
-            return;
+            return null;
         }
+
+        ushort? newHostId = null;
 
         Logger.Info($"Handling player leave scene (dc: {disconnected}) for ID {id}, left scene: {sceneName}");
 
@@ -1190,20 +1296,19 @@ internal abstract class ServerManager : IServerManager {
         var isSceneNowEmpty = scenePlayers.Count == 0;
 
         if (FullSynchronisation && playerData.IsSceneHost && scenePlayers.Count > 0) {
-            var epoch = GetNextSceneHostEpoch(sceneName);
-            var newHostPair = scenePlayers[0];
-            newHostPair.Value.IsSceneHost = true;
+            // The departing player is not sent a demote: it has left the scene (or the server)
             playerData.IsSceneHost = false;
-
-            Logger.Info(
-                $"Player {id} left scene. Host transferred to {newHostPair.Key} in scene {sceneName} (epoch {epoch})"
+            newHostId = TransferSceneHost(
+                sceneName,
+                scenePlayers,
+                id,
+                disconnected ? timeout ? "timeout" : "disconnect" : "leave_scene",
+                out var epoch
             );
 
-            foreach (var pair in scenePlayers) {
-                var updateManager = NetServer.GetUpdateManagerForClient(pair.Key);
-                bool isNewHost = (pair.Key == newHostPair.Key);
-                updateManager?.SetSceneHostTransfer(sceneName, epoch, demote: !isNewHost);
-            }
+            Logger.Info(
+                $"Player {id} left scene. Host transferred to {newHostId} in scene {sceneName} (epoch {epoch})"
+            );
         }
 
         foreach (var pair in scenePlayers) {
@@ -1235,6 +1340,8 @@ internal abstract class ServerManager : IServerManager {
             // Now remove the client from the player data mapping
             _playerData.TryRemove(id, out _);
         }
+
+        return newHostId;
     }
 
     /// <summary>
@@ -1242,7 +1349,9 @@ internal abstract class ServerManager : IServerManager {
     /// </summary>
     /// <param name="id">The ID of the player.</param>
     /// <param name="timeout">Whether this player timed out or disconnected normally.</param>
-    private void ProcessPlayerDisconnect(ushort id, bool timeout = false) {
+    /// <param name="reason">The reason for the disconnect used for logging, or null to derive it from the timeout
+    /// flag.</param>
+    private void ProcessPlayerDisconnect(ushort id, bool timeout = false, string? reason = null) {
         if (!timeout) {
             // If this isn't a timeout, then we need to propagate this packet to the NetServer
             NetServer.OnClientDisconnect(id);
@@ -1266,10 +1375,24 @@ internal abstract class ServerManager : IServerManager {
             );
         }
 
-        HandlePlayerLeaveScene(id, true, timeout);
+        var scene = playerData.CurrentScene;
+        var wasSceneHost = playerData.IsSceneHost;
+
+        var newHostId = HandlePlayerLeaveScene(id, true, timeout);
 
         // Now remove the client from the player data mapping
         _playerData.TryRemove(id, out _);
+
+        TestEventLog.Log(
+            "player_disconnect",
+            ("id", id),
+            ("name", username),
+            ("reason", reason ?? (timeout ? "timeout" : "disconnect")),
+            ("scene", scene),
+            ("wasSceneHost", wasSceneHost),
+            ("newHostId", newHostId),
+            ("remainingPlayers", _playerData.Count)
+        );
 
         try {
             PlayerDisconnectEvent?.Invoke(playerData);
@@ -1301,21 +1424,14 @@ internal abstract class ServerManager : IServerManager {
             var scenePlayers = GetOtherScenePlayers(id, sceneName);
 
             if (scenePlayers.Count > 0) {
-                var epoch = GetNextSceneHostEpoch(sceneName);
-                var newHostPair = scenePlayers[0];
-                newHostPair.Value.IsSceneHost = true;
                 playerData.IsSceneHost = false;
                 playerData.LastHostedScene = sceneName;
 
-                Logger.Info(
-                    $"Player {id} ({playerData.Username}) died. Host transferred to {newHostPair.Key} ({newHostPair.Value.Username}) in scene {sceneName} (epoch {epoch})"
-                );
+                var newHostId = TransferSceneHost(sceneName, scenePlayers, id, "death", out var epoch);
 
-                foreach (var pair in scenePlayers) {
-                    var updateManager = NetServer.GetUpdateManagerForClient(pair.Key);
-                    var isNewHost = (pair.Key == newHostPair.Key);
-                    updateManager?.SetSceneHostTransfer(sceneName, epoch, demote: !isNewHost);
-                }
+                Logger.Info(
+                    $"Player {id} ({playerData.Username}) died. Host transferred to {newHostId} in scene {sceneName} (epoch {epoch})"
+                );
 
                 // The dead player is still in the scene until the game respawns them elsewhere, so it must stop
                 // simulating the scene's entities as well, otherwise two clients act as scene host
@@ -1679,7 +1795,7 @@ internal abstract class ServerManager : IServerManager {
             $"(ID {existingPlayer.Id}) with new connection from {uniqueIdentifier}"
         );
 
-        ProcessPlayerDisconnect(existingPlayer.Id);
+        ProcessPlayerDisconnect(existingPlayer.Id, reason: "replaced_session");
     }
 
     /// <summary>
