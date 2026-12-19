@@ -86,6 +86,23 @@ internal class SaveManager {
     private const float FloatSendInterval = 1f;
 
     /// <summary>
+    /// Seconds after the scene role was determined during which persistent value changes count as the scene loading
+    /// its saved state.
+    /// </summary>
+    private const float PersistentLoadWindowSeconds = 1.5f;
+
+    /// <summary>
+    /// Unscaled time until which persistent value changes count as loading, or negative if the window has not
+    /// started yet in the current scene.
+    /// </summary>
+    private float _persistentLoadWindowEnd = -1f;
+
+    /// <summary>
+    /// The last encoded value per save data index that the server has (received from it or sent to it).
+    /// </summary>
+    private readonly Dictionary<ushort, byte[]> _knownServerValues = new();
+
+    /// <summary>
     /// The unscaled time at which each float field may next be sent as a save update.
     /// </summary>
     private readonly Dictionary<string, float> _nextFloatSendTimes = new();
@@ -192,6 +209,7 @@ internal class SaveManager {
     /// Register the relevant hooks for save-related operations.
     /// </summary>
     public void RegisterHooks() {
+        _knownServerValues.Clear();
         SceneManager.activeSceneChanged += OnSceneChanged;
 
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdatePlayerDataChecks;
@@ -320,6 +338,7 @@ internal class SaveManager {
     /// <param name="newScene">The new scene.</param>
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
         _persistentFsmData.Clear();
+        _persistentLoadWindowEnd = -1f;
 
         foreach (var geoRock in Object.FindObjectsByType<GeoRock>(FindObjectsSortMode.None)) {
             var geoRockObject = geoRock.gameObject;
@@ -485,7 +504,9 @@ internal class SaveManager {
         }
 
         // If we should do the scene host check and the player is not scene host, skip sending
-        if (!varProps.IgnoreSceneHost && !_entityManager.IsSceneHost) {
+        // Other players may send a flag that became true (e.g. a world event they triggered); the server only
+        // accepts that if it is new for the server
+        if (!varProps.IgnoreSceneHost && !IsDeterminedSceneHost && value is not true) {
             Logger.Debug($"Not scene host, but required, not sending save update ({name})");
             return;
         }
@@ -539,7 +560,7 @@ internal class SaveManager {
             ("value", SaveUpdateEventLog.FormatValue(value)),
             ("syncType", syncType.ToString()),
             ("additive", additive),
-            ("isSceneHost", _entityManager.IsSceneHost)
+            ("isSceneHost", IsDeterminedSceneHost)
         );
     }
 
@@ -573,23 +594,35 @@ internal class SaveManager {
     /// Called every unity update. Used to check for changes in the GeoRock/PersistentInt/PersistentBool FSMs.
     /// </summary>
     private void OnUpdatePersistents() {
-        using var enumerator = _persistentFsmData.GetEnumerator();
+        // Wait until the server told us our role in this scene, so the values that the scene loads are not compared
+        // against a stale scene host flag from the previous scene
+        if (_netClient.IsConnected && !_entityManager.IsSceneRoleDetermined) {
+            return;
+        }
 
-        while (enumerator.MoveNext()) {
-            var persistentFsmData = enumerator.Current;
+        var now = Time.unscaledTime;
+        if (_netClient.IsConnected && _persistentLoadWindowEnd < 0f) {
+            _persistentLoadWindowEnd = now + PersistentLoadWindowSeconds;
+        }
+
+        // Changes seen until shortly after the role was determined are the scene loading its saved state
+        var isLoading = now <= _persistentLoadWindowEnd;
+
+        foreach (var persistentFsmData in _persistentFsmData) {
             if (persistentFsmData == null) {
                 continue;
             }
 
+            var itemData = persistentFsmData.PersistentItemKey;
+
             if (persistentFsmData.IsInt) {
                 var value = persistentFsmData.GetCurrentInt.Invoke();
-                if (value == persistentFsmData.LastIntValue) {
+                var oldValue = persistentFsmData.LastIntValue;
+                if (value == oldValue) {
                     continue;
                 }
 
                 persistentFsmData.LastIntValue = value;
-
-                var itemData = persistentFsmData.PersistentItemKey;
 
                 Logger.Debug($"Value for {itemData} changed to: {value}");
 
@@ -598,62 +631,29 @@ internal class SaveManager {
                 }
 
                 if (SaveDataMapping.GeoRockBools.TryGetValue(itemData, out var shouldSync) && shouldSync) {
-                    if (!_entityManager.IsSceneHost) {
-                        Logger.Debug(
-                            $"Not scene host, not sending geo rock save update ({itemData.Id}, {itemData.SceneName})"
-                        );
-                        continue;
-                    }
-
                     if (!SaveDataMapping.GeoRockIndices.TryGetValue(itemData, out var index)) {
-                        Logger.Debug(
-                            $"Cannot find geo rock save data index, not sending save update ({itemData.Id}, {itemData.SceneName})"
-                        );
+                        Logger.Debug($"Cannot find geo rock save data index, not sending save update {itemData}");
                         continue;
                     }
 
-                    Logger.Debug($"Sending geo rock ({itemData.Id}, {itemData.SceneName}) as save update");
-
-                    _netClient.UpdateManager.SetSaveUpdate(
-                        index,
-                        [(byte) value]
-                    );
-
-                    LogSaveUpdateSent(
-                        index,
-                        itemData.Id,
-                        itemData.SceneName,
-                        value,
-                        SaveDataMapping.SyncType.Server,
-                        false
+                    // Fewer hits left is progress
+                    TrySendPersistentUpdate(
+                        index, itemData, value, [(byte) value], SaveDataMapping.SyncType.Server, false,
+                        value < oldValue, isLoading
                     );
                 } else if (
                     SaveDataMapping.PersistentIntVarProperties.TryGetValue(itemData, out var varProps) &&
                     varProps.Sync
                 ) {
-                    // If we should do the scene host check and the player is not scene host, skip sending
-                    if (!varProps.IgnoreSceneHost && !_entityManager.IsSceneHost) {
-                        Logger.Debug(
-                            $"Not scene host, not sending persistent int save update ({itemData.Id}, {itemData.SceneName})"
-                        );
-                        continue;
-                    }
-
                     if (!SaveDataMapping.PersistentIntIndices.TryGetValue(itemData, out var index)) {
-                        Logger.Debug(
-                            $"Cannot find persistent int save data index, not sending save update ({itemData.Id}, {itemData.SceneName})"
-                        );
+                        Logger.Debug($"Cannot find persistent int save data index, not sending save update {itemData}");
                         continue;
                     }
 
-                    Logger.Debug($"Sending persistent int ({itemData.Id}, {itemData.SceneName}) as save update");
-
-                    _netClient.UpdateManager.SetSaveUpdate(
-                        index,
-                        [(byte) value]
+                    TrySendPersistentUpdate(
+                        index, itemData, value, [(byte) value], varProps.SyncType, varProps.IgnoreSceneHost,
+                        value > oldValue, isLoading
                     );
-
-                    LogSaveUpdateSent(index, itemData.Id, itemData.SceneName, value, varProps.SyncType, false);
                 } else {
                     Logger.Debug("Cannot find persistent int/geo rock data bool, not sending save update");
                 }
@@ -665,8 +665,6 @@ internal class SaveManager {
 
                 persistentFsmData.LastBoolValue = value;
 
-                var itemData = persistentFsmData.PersistentItemKey;
-
                 Logger.Debug($"Value for {itemData} changed to: {value}");
 
                 if (!_netClient.IsConnected) {
@@ -675,37 +673,76 @@ internal class SaveManager {
 
                 if (!SaveDataMapping.PersistentBoolVarProperties.TryGetValue(itemData, out var varProps) ||
                     !varProps.Sync) {
-                    Logger.Debug(
-                        $"Not in persistent bool save data values or false in sync props, not sending save update ({itemData.Id}, {itemData.SceneName})"
-                    );
-                    continue;
-                }
-
-                // If we should do the scene host check and the player is not scene host, skip sending
-                if (!varProps.IgnoreSceneHost && !_entityManager.IsSceneHost) {
-                    Logger.Debug(
-                        $"Not scene host, not sending persistent bool save update ({itemData.Id}, {itemData.SceneName})"
-                    );
+                    Logger.Debug($"Persistent bool not synced, not sending save update {itemData}");
                     continue;
                 }
 
                 if (!SaveDataMapping.PersistentBoolIndices.TryGetValue(itemData, out var index)) {
-                    Logger.Debug(
-                        $"Cannot find persistent bool save data index, not sending save update ({itemData.Id}, {itemData.SceneName})"
-                    );
+                    Logger.Debug($"Cannot find persistent bool save data index, not sending save update {itemData}");
                     continue;
                 }
 
-                Logger.Debug($"Sending persistent bool ({itemData.Id}, {itemData.SceneName}) as save update");
-
-                _netClient.UpdateManager.SetSaveUpdate(
-                    index,
-                    BitConverter.GetBytes(value)
+                // Activated, broken or picked up is progress
+                TrySendPersistentUpdate(
+                    index, itemData, value, BitConverter.GetBytes(value), varProps.SyncType, varProps.IgnoreSceneHost,
+                    value, isLoading
                 );
-
-                LogSaveUpdateSent(index, itemData.Id, itemData.SceneName, value, varProps.SyncType, false);
             }
         }
+    }
+
+    /// <summary>
+    /// Whether this client is the scene host of the current scene according to the server. False while the role in
+    /// the current scene is not yet determined.
+    /// </summary>
+    private bool IsDeterminedSceneHost => _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
+
+    /// <summary>
+    /// Send a changed persistent item value if it should be sent.
+    /// <list type="bullet">
+    /// <item>Values equal to the last value known from the server are never sent.</item>
+    /// <item>While the scene loads its saved state, only the scene host sends, and only values the server does not
+    /// know yet (the first visit shares the host's state, the bulk of unchanged values is not sent).</item>
+    /// <item>Afterwards the scene host sends every change, other players send changes that are progress (lever
+    /// pulled, wall broken, item picked up); the server accepts those from any player in the scene.</item>
+    /// </list>
+    /// </summary>
+    private void TrySendPersistentUpdate(
+        ushort index,
+        PersistentItemKey itemData,
+        object value,
+        byte[] encoded,
+        SaveDataMapping.SyncType syncType,
+        bool ignoreSceneHost,
+        bool isProgress,
+        bool isLoading
+    ) {
+        if (_knownServerValues.TryGetValue(index, out var known) && known.SequenceEqual(encoded)) {
+            Logger.Debug($"Value of {itemData} equals the server value, not sending");
+            return;
+        }
+
+        var isHost = IsDeterminedSceneHost;
+        string? skipReason = null;
+        if (isLoading) {
+            if (!isHost && !ignoreSceneHost) {
+                skipReason = "loading, not scene host";
+            } else if (known != null) {
+                skipReason = "loading, server has a value";
+            }
+        } else if (!isHost && !ignoreSceneHost && !isProgress) {
+            skipReason = "not scene host and not progress";
+        }
+
+        if (skipReason != null) {
+            Logger.Debug($"Not sending persistent save update {itemData} = {value}: {skipReason}");
+            return;
+        }
+
+        _netClient.UpdateManager.SetSaveUpdate(index, encoded);
+        _knownServerValues[index] = encoded;
+
+        LogSaveUpdateSent(index, itemData.Id, itemData.SceneName, value, syncType, false);
     }
 
     /// <summary>
@@ -926,11 +963,16 @@ internal class SaveManager {
     /// <exception cref="NotImplementedException">Thrown when the type belonging to the save data cannot be decoded
     /// due to a missing implementation.</exception>
     private void UpdateSaveWithData(ushort index, byte[] encodedValue, bool logEvent) {
+        _knownServerValues[index] = encodedValue;
+
         var pd = PlayerData.instance;
         var sceneData = SceneData.instance;
 
         if (SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var name)) {
-            if (CheckPlayerSpecificHosting(SaveDataMapping.PlayerDataVarProperties, name)) {
+            // A boss defeat flag shared by the server (we were in the scene of the kill) is applied even when hosting
+            var isSharedDefeat = SaveDataMapping.IsSharedDefeatFlag(name) &&
+                                 encodedValue.Length == 1 && encodedValue[0] == 1;
+            if (!isSharedDefeat && CheckPlayerSpecificHosting(SaveDataMapping.PlayerDataVarProperties, name)) {
                 return;
             }
 

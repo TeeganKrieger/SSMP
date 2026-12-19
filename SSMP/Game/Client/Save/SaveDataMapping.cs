@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -28,6 +29,16 @@ internal class SaveDataMapping {
     /// The static instance of the mapping.
     /// </summary>
     [JsonIgnore] private static SaveDataMapping _instance;
+
+    /// <summary>
+    /// Whether the given PlayerData variable is a boss defeat flag (<c>defeated*</c>). These are player specific, but
+    /// the server shares them with the players in the scene of the kill, since in co-op they fought together.
+    /// </summary>
+    /// <param name="name">The PlayerData variable name.</param>
+    /// <returns>True if the variable is a boss defeat flag.</returns>
+    public static bool IsSharedDefeatFlag(string? name) {
+        return name != null && name.StartsWith("defeated", StringComparison.Ordinal);
+    }
 
     /// <inheritdoc cref="_instance"/>
     [JsonIgnore]

@@ -831,3 +831,48 @@ The visual black thread state and its attacks are still not synced.
 ### `black_thread_hp_kept` (client, new)
 
 Logged when the multiplier was undone: `object`, `hp` (kept), `gameHp` (what the game set), `isFirst`.
+
+## World state changes by any player (new)
+
+- **Players that are not scene host** can now change the world. The client sends a persistent item change that is
+  progress (bool becomes true: lever pulled, wall broken, item picked up; persistent int increases; geo rock has fewer
+  hits left) and a PlayerData bool that becomes true. The server accepts such an update from a player that is not
+  scene host if the player is in the item's scene and the value is new for the server (stored value absent or less
+  progressed). Other non-host updates are still rejected (`save_update_relayed` `outcome:"rejected_not_scene_host"`).
+- **No bulk send on scene entry.** Persistent item changes are only evaluated after the server told the client its
+  role in the scene (the scene host flag of the previous scene was used before, which caused rejected sends). Changes
+  in the first 1.5 s after that are the scene loading its saved state: only the scene host sends them, and only for
+  items the server has no value for yet (the first visit still shares the host's state). A value equal to the last
+  value known from the server (received or sent) is never sent.
+
+## Boss defeat flags in co-op (new)
+
+`defeated*` PlayerData flags are per player (`SyncType: Player`), and only the scene host runs the boss logic that
+sets them, so the player who was scene host got the defeat and the others did not. Now, when a player reports a
+`defeated*` flag becoming true, the server also stores it for every other player in the same scene at that moment and
+sends it to them (a hosting player's game applies it too, although it otherwise ignores player-specific data from its
+own server). Arena state (`Battle Scene` persistent bools, `SyncType: Server`) is shared world state; a non-host
+player's arena completion is now accepted as progress (see above), so the arena stays cleared for everyone.
+
+### `boss_defeat_shared` (server, new)
+
+`flag`, `from` (reporting player ID), `scene`, `to` (IDs that newly got the flag; empty if all had it).
+
+## `/worlddata` (alias `/wd`) — server command, authorized only (new)
+
+Reads and changes the world state stored by the server, for tests. IDs with spaces must be quoted.
+
+- `/worlddata get <scene> <id>` / `/worlddata set <scene> <id> <value>` — persistent items by base scene name and
+  object name: bools (`true`/`false`), ints (-1 to 254), geo rocks (hits left). Stored and sent to all clients (Player
+  items: to every online player).
+- `/worlddata get pd <name> [player]` / `/worlddata set pd <name> <value> [player]` — PlayerData (bool, int, float,
+  string). Per player variables such as `defeated*` need the player name. Note: the hosting player's game ignores
+  player-specific values from its own server (except a shared defeat flag becoming true), so setting such a value
+  for the hosting player only changes the server's copy.
+
+Example: `/worlddata set Bone_04 "Bone Lever" false`, `/worlddata set pd defeatedMossMother false Saltymate8`.
+
+### `world_data` (server, new)
+
+`action` (`get`/`set`), `kind` (`persistent`/`playerData`), `scene`, `id`, `value`, `previous` (set only), `syncType`,
+`player` (PlayerData per player), `by`, `ok`, `message`.

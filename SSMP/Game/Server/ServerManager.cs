@@ -195,6 +195,11 @@ internal abstract class ServerManager : IServerManager {
     private readonly IServerCommand _teleportCommand;
 
     /// <summary>
+    /// The world data command (test tool for server world state).
+    /// </summary>
+    private readonly IServerCommand _worldDataCommand;
+
+    /// <summary>
     /// The server-side manager for teleporting players.
     /// </summary>
     private readonly ServerTeleportManager _teleportManager;
@@ -284,6 +289,7 @@ internal abstract class ServerManager : IServerManager {
 
         _teleportManager = new ServerTeleportManager(this, NetServer, InternalServerSettings);
         _teleportCommand = new TeleportCommand(this, _teleportManager);
+        _worldDataCommand = new WorldDataCommand(this);
     }
 
     /// <summary>
@@ -406,6 +412,7 @@ internal abstract class ServerManager : IServerManager {
         CommandManager.RegisterCommand(_helpCommand);
         CommandManager.RegisterCommand(_difficultyCommand);
         CommandManager.RegisterCommand(_teleportCommand);
+        CommandManager.RegisterCommand(_worldDataCommand);
 
         if (FullSynchronisation) {
             CommandManager.RegisterCommand(_copySaveCommand);
@@ -427,6 +434,7 @@ internal abstract class ServerManager : IServerManager {
         CommandManager.DeregisterCommand(_helpCommand);
         CommandManager.DeregisterCommand(_difficultyCommand);
         CommandManager.DeregisterCommand(_teleportCommand);
+        CommandManager.DeregisterCommand(_worldDataCommand);
 
         if (FullSynchronisation) {
             CommandManager.DeregisterCommand(_copySaveCommand);
@@ -2063,13 +2071,6 @@ internal abstract class ServerManager : IServerManager {
             return;
         }
 
-        // Check whether this save update requires the player to be scene host and do the check for it
-        if (!varProps.IgnoreSceneHost && !playerData.IsSceneHost) {
-            Logger.Debug("  Player is not scene host, but should be for update, not broadcasting");
-            LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "rejected_not_scene_host", 0);
-            return;
-        }
-
         // Validate and normalize the packet value by decoding and re-encoding it
         var normalizedValue = ValidateAndNormalizeSaveData(packet.SaveDataIndex, packet.Value, pdVarName);
         if (normalizedValue == null) {
@@ -2078,6 +2079,22 @@ internal abstract class ServerManager : IServerManager {
         }
 
         packet.Value = normalizedValue;
+
+        // Check whether this save update requires the player to be scene host and do the check for it. Players that
+        // are not scene host may still make progress in the world (pull a lever, break a wall, pick up an item): such
+        // changes are accepted from a player in the item's scene if they are new for the server.
+        if (!varProps.IgnoreSceneHost && !playerData.IsSceneHost) {
+            var isProgress = IsProgressUpdate(packet, pdVarName, persistentItemData, playerData, varProps);
+            if (!isProgress) {
+                Logger.Debug("  Player is not scene host, but should be for update, not broadcasting");
+                LogSaveUpdateRelayed(
+                    id, packet, pdVarName, persistentItemData, varProps, "rejected_not_scene_host", 0
+                );
+                return;
+            }
+
+            Logger.Debug("  Player is not scene host, but the update is progress, accepting");
+        }
 
         if (varProps.SyncType == SaveDataMapping.SyncType.Player) {
             Logger.Debug("  SyncType is Player");
@@ -2092,7 +2109,11 @@ internal abstract class ServerManager : IServerManager {
 
             playerSaveData[packet.SaveDataIndex] = packet.Value;
 
-            LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "stored_for_player", 0);
+            var sharedWith = ShareDefeatFlag(playerData, packet, pdVarName);
+
+            LogSaveUpdateRelayed(
+                id, packet, pdVarName, persistentItemData, varProps, "stored_for_player", sharedWith
+            );
         } else if (varProps.SyncType == SaveDataMapping.SyncType.Server) {
             if (varProps.Additive) {
                 if (pdVarName == null) {
@@ -2168,6 +2189,493 @@ internal abstract class ServerManager : IServerManager {
 
             LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "broadcast", recipients);
         }
+    }
+
+    #region World data (test command)
+
+    /// <summary>
+    /// Get the value the server stores for a persistent item (persistent bool/int or geo rock).
+    /// </summary>
+    /// <param name="scene">The base scene name of the item.</param>
+    /// <param name="id">The ID (game object name) of the item.</param>
+    /// <param name="message">A description of the result.</param>
+    /// <returns>True if the item is known.</returns>
+    internal bool TryGetPersistentWorldData(string scene, string id, out string message) {
+        if (!TryResolvePersistentItem(scene, id, out var index, out var kind, out var syncType, out message)) {
+            LogWorldData("get", "persistent", scene, id, null, null, null, null, false, message);
+            return false;
+        }
+
+        object? value = null;
+        if (syncType == SaveDataMapping.SyncType.Server) {
+            if (ServerSaveData.GlobalSaveData.TryGetValue(index, out var stored)) {
+                value = DecodePersistent(kind, stored);
+            }
+
+            message = $"{kind} {scene}/{id} (Server) = {FormatWorldValue(value)}";
+        } else {
+            var values = _playerData.Values
+                                    .Select(p => ServerSaveData.PlayerSaveData.TryGetValue(p.AuthKey, out var save) &&
+                                                 save.TryGetValue(index, out var stored)
+                                        ? $"{p.Username}={FormatWorldValue(DecodePersistent(kind, stored))}"
+                                        : $"{p.Username}=unset");
+            message = $"{kind} {scene}/{id} (Player): {string.Join(", ", values)}";
+        }
+
+        LogWorldData("get", "persistent", scene, id, value, null, syncType.ToString(), null, true, message);
+        return true;
+    }
+
+    /// <summary>
+    /// Set the value the server stores for a persistent item and send it to the clients (all players for a Server
+    /// item, every online player for a Player item).
+    /// </summary>
+    /// <param name="scene">The base scene name of the item.</param>
+    /// <param name="id">The ID (game object name) of the item.</param>
+    /// <param name="valueText">The value: true/false for bools, an integer for ints and geo rocks.</param>
+    /// <param name="by">Who requested the change, for logging.</param>
+    /// <param name="message">A description of the result.</param>
+    /// <returns>True if the value was set.</returns>
+    internal bool TrySetPersistentWorldData(string scene, string id, string valueText, string by, out string message) {
+        if (!TryResolvePersistentItem(scene, id, out var index, out var kind, out var syncType, out message)) {
+            LogWorldData("set", "persistent", scene, id, valueText, null, null, by, false, message);
+            return false;
+        }
+
+        byte encoded;
+        if (kind == "bool") {
+            if (!TryParseBool(valueText, out var boolValue)) {
+                message = $"'{valueText}' is not a bool (true/false)";
+                LogWorldData("set", "persistent", scene, id, valueText, null, syncType.ToString(), by, false, message);
+                return false;
+            }
+
+            encoded = (byte) (boolValue ? 1 : 0);
+        } else {
+            var min = kind == "int" ? -1 : 0;
+            var max = kind == "int" ? 254 : 255;
+            if (!int.TryParse(valueText, out var intValue) || intValue < min || intValue > max) {
+                message = $"'{valueText}' is not an integer from {min} to {max}";
+                LogWorldData("set", "persistent", scene, id, valueText, null, syncType.ToString(), by, false, message);
+                return false;
+            }
+
+            encoded = intValue == -1 ? (byte) 255 : (byte) intValue;
+        }
+
+        byte[] value = [encoded];
+        object? previous = null;
+
+        if (syncType == SaveDataMapping.SyncType.Server) {
+            if (ServerSaveData.GlobalSaveData.TryGetValue(index, out var stored)) {
+                previous = DecodePersistent(kind, stored);
+            }
+
+            ServerSaveData.GlobalSaveData[index] = value;
+            foreach (var playerId in _playerData.Keys) {
+                NetServer.GetUpdateManagerForClient(playerId)?.SetSaveUpdate(index, value);
+            }
+        } else {
+            foreach (var player in _playerData.Values) {
+                SetPlayerSaveValue(player, index, value);
+            }
+        }
+
+        var decoded = DecodePersistent(kind, value);
+        message = $"Set {kind} {scene}/{id} ({syncType}) to {FormatWorldValue(decoded)}";
+        LogWorldData("set", "persistent", scene, id, decoded, previous, syncType.ToString(), by, true, message);
+        return true;
+    }
+
+    /// <summary>
+    /// Get the value the server stores for a PlayerData variable (globally, or for the given player for Player
+    /// variables).
+    /// </summary>
+    /// <param name="name">The PlayerData variable name.</param>
+    /// <param name="player">The player for Player variables, or null.</param>
+    /// <param name="message">A description of the result.</param>
+    /// <returns>True if the variable is known.</returns>
+    internal bool TryGetPlayerDataWorldData(string name, ServerPlayerData? player, out string message) {
+        if (!TryResolvePlayerData(name, player, out var index, out var varProps, out message)) {
+            LogWorldData("get", "playerData", null, name, null, null, null, null, false, message);
+            return false;
+        }
+
+        var stored = GetStoredPlayerDataValue(index, varProps, player);
+        var value = stored != null ? EncodeUtil.DecodeSaveDataValue(name, stored) : null;
+        var owner = varProps.SyncType == SaveDataMapping.SyncType.Player ? $" for {player!.Username}" : "";
+        message = $"PlayerData {name} ({varProps.SyncType}){owner} = {FormatWorldValue(value)}";
+
+        LogWorldData(
+            "get", "playerData", null, name, FormatWorldValue(value), null, varProps.SyncType.ToString(), null, true,
+            message, player?.Id
+        );
+        return true;
+    }
+
+    /// <summary>
+    /// Set the value the server stores for a PlayerData variable and send it to the affected clients. Supports bool,
+    /// int, float and string variables.
+    /// </summary>
+    /// <param name="name">The PlayerData variable name.</param>
+    /// <param name="valueText">The value.</param>
+    /// <param name="player">The player for Player variables, or null.</param>
+    /// <param name="by">Who requested the change, for logging.</param>
+    /// <param name="message">A description of the result.</param>
+    /// <returns>True if the value was set.</returns>
+    internal bool TrySetPlayerDataWorldData(
+        string name,
+        string valueText,
+        ServerPlayerData? player,
+        string by,
+        out string message
+    ) {
+        if (!TryResolvePlayerData(name, player, out var index, out var varProps, out message)) {
+            LogWorldData("set", "playerData", null, name, valueText, null, null, by, false, message);
+            return false;
+        }
+
+        object? value = null;
+        switch (varProps.VarType) {
+            case "System.Boolean" when TryParseBool(valueText, out var boolValue):
+                value = boolValue;
+                break;
+            case "System.Int32" when int.TryParse(valueText, out var intValue):
+                value = intValue;
+                break;
+            case "System.Single" when float.TryParse(
+                valueText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
+                out var floatValue
+            ):
+                value = floatValue;
+                break;
+            case "System.String":
+                value = valueText;
+                break;
+        }
+
+        if (value == null) {
+            message = $"Cannot set {name} ({varProps.VarType}) to '{valueText}'";
+            LogWorldData(
+                "set", "playerData", null, name, valueText, null, varProps.SyncType.ToString(), by, false, message
+            );
+            return false;
+        }
+
+        var stored = GetStoredPlayerDataValue(index, varProps, player);
+        var previous = stored != null ? FormatWorldValue(EncodeUtil.DecodeSaveDataValue(name, stored)) : null;
+        var encoded = EncodeUtil.EncodeSaveDataValue(value, name);
+
+        if (varProps.SyncType == SaveDataMapping.SyncType.Server) {
+            ServerSaveData.GlobalSaveData[index] = encoded;
+            foreach (var playerId in _playerData.Keys) {
+                NetServer.GetUpdateManagerForClient(playerId)?.SetSaveUpdate(index, encoded);
+            }
+        } else {
+            SetPlayerSaveValue(player!, index, encoded);
+        }
+
+        var owner = varProps.SyncType == SaveDataMapping.SyncType.Player ? $" for {player!.Username}" : "";
+        message = $"Set PlayerData {name} ({varProps.SyncType}){owner} to {FormatWorldValue(value)}";
+        LogWorldData(
+            "set", "playerData", null, name, FormatWorldValue(value), previous, varProps.SyncType.ToString(), by,
+            true, message, player?.Id
+        );
+        return true;
+    }
+
+    /// <summary>
+    /// Find the save data index and kind of a persistent item.
+    /// </summary>
+    private bool TryResolvePersistentItem(
+        string scene,
+        string id,
+        out ushort index,
+        out string kind,
+        out SaveDataMapping.SyncType syncType,
+        out string message
+    ) {
+        var mapping = SaveDataMapping.Instance;
+        var key = new PersistentItemKey { Id = id, SceneName = scene };
+        message = "";
+        syncType = SaveDataMapping.SyncType.Server;
+
+        if (mapping.PersistentBoolIndices.TryGetValue(key, out index)) {
+            kind = "bool";
+            if (mapping.PersistentBoolVarProperties.TryGetValue(key, out var props)) {
+                syncType = props.SyncType;
+            }
+
+            return true;
+        }
+
+        if (mapping.PersistentIntIndices.TryGetValue(key, out index)) {
+            kind = "int";
+            if (mapping.PersistentIntVarProperties.TryGetValue(key, out var props)) {
+                syncType = props.SyncType;
+            }
+
+            return true;
+        }
+
+        if (mapping.GeoRockIndices.TryGetValue(key, out index)) {
+            kind = "geoRock";
+            return true;
+        }
+
+        kind = "";
+        message = $"No synced persistent item '{id}' in scene '{scene}'";
+        return false;
+    }
+
+    /// <summary>
+    /// Find the save data index and properties of a PlayerData variable; Player variables need a player.
+    /// </summary>
+    private bool TryResolvePlayerData(
+        string name,
+        ServerPlayerData? player,
+        out ushort index,
+        out SaveDataMapping.VarProperties varProps,
+        out string message
+    ) {
+        var mapping = SaveDataMapping.Instance;
+        message = "";
+        index = 0;
+
+        if (!mapping.PlayerDataVarProperties.TryGetValue(name, out varProps!) ||
+            !mapping.PlayerDataIndices.TryGetValue(name, out index)) {
+            message = $"No synced PlayerData variable '{name}'";
+            return false;
+        }
+
+        if (varProps.SyncType == SaveDataMapping.SyncType.Player && player == null) {
+            message = $"PlayerData '{name}' is per player, give a player name";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Get the stored encoded value of a PlayerData variable, or null if the server has none.
+    /// </summary>
+    private byte[]? GetStoredPlayerDataValue(
+        ushort index,
+        SaveDataMapping.VarProperties varProps,
+        ServerPlayerData? player
+    ) {
+        if (varProps.SyncType == SaveDataMapping.SyncType.Server) {
+            return ServerSaveData.GlobalSaveData.TryGetValue(index, out var stored) ? stored : null;
+        }
+
+        return player != null &&
+               ServerSaveData.PlayerSaveData.TryGetValue(player.AuthKey, out var save) &&
+               save.TryGetValue(index, out var playerStored)
+            ? playerStored
+            : null;
+    }
+
+    /// <summary>
+    /// Store a player specific value and send it to that player.
+    /// </summary>
+    private void SetPlayerSaveValue(ServerPlayerData player, ushort index, byte[] value) {
+        if (!ServerSaveData.PlayerSaveData.TryGetValue(player.AuthKey, out var save)) {
+            save = new Dictionary<ushort, byte[]>();
+            ServerSaveData.PlayerSaveData[player.AuthKey] = save;
+        }
+
+        save[index] = value;
+        NetServer.GetUpdateManagerForClient(player.Id)?.SetSaveUpdate(index, value);
+    }
+
+    /// <summary>
+    /// Decode an encoded persistent item value.
+    /// </summary>
+    private static object? DecodePersistent(string kind, byte[] value) {
+        if (value.Length == 0) {
+            return null;
+        }
+
+        return kind switch {
+            "bool" => value[0] == 1,
+            "int" => value[0] == 255 ? -1 : value[0],
+            _ => (int) value[0]
+        };
+    }
+
+    /// <summary>
+    /// Format a value for command replies and events.
+    /// </summary>
+    private static object? FormatWorldValue(object? value) {
+        return value == null ? "unset" : SaveUpdateEventLog.FormatValue(value);
+    }
+
+    /// <summary>
+    /// Parse a bool from true/false, 1/0, on/off or yes/no.
+    /// </summary>
+    private static bool TryParseBool(string text, out bool value) {
+        switch (text.ToLowerInvariant()) {
+            case "true" or "1" or "on" or "yes":
+                value = true;
+                return true;
+            case "false" or "0" or "off" or "no":
+                value = false;
+                return true;
+            default:
+                value = false;
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Log the test event <c>world_data</c>.
+    /// </summary>
+    private static void LogWorldData(
+        string action,
+        string kind,
+        string? scene,
+        string id,
+        object? value,
+        object? previous,
+        string? syncType,
+        string? by,
+        bool ok,
+        string message,
+        ushort? player = null
+    ) {
+        TestEventLog.Log(
+            "world_data",
+            ("action", action),
+            ("kind", kind),
+            ("scene", scene),
+            ("id", id),
+            ("value", value),
+            ("previous", previous),
+            ("syncType", syncType),
+            ("player", player),
+            ("by", by),
+            ("ok", ok),
+            ("message", message)
+        );
+    }
+
+    #endregion
+
+    /// <summary>
+    /// Share a boss defeat flag (<c>defeated*</c> becoming true) with the other players in the same scene as the
+    /// player that reported it: in co-op the players in the arena fought the boss together, but only the scene host
+    /// runs the boss logic that sets the flag. Logs the test event <c>boss_defeat_shared</c>.
+    /// </summary>
+    /// <param name="playerData">The player that reported the flag.</param>
+    /// <param name="packet">The save update.</param>
+    /// <param name="pdVarName">The PlayerData variable name, or null for persistent items.</param>
+    /// <returns>The number of players the flag was shared with.</returns>
+    private int ShareDefeatFlag(ServerPlayerData playerData, SaveUpdate packet, string? pdVarName) {
+        if (!SaveDataMapping.IsSharedDefeatFlag(pdVarName) ||
+            packet.Value.Length != 1 || packet.Value[0] != 1 ||
+            string.IsNullOrEmpty(playerData.CurrentScene)) {
+            return 0;
+        }
+
+        var sharedWith = new List<ushort>();
+        foreach (var other in GetOtherScenePlayers(playerData.Id, playerData.CurrentScene)) {
+            if (!ServerSaveData.PlayerSaveData.TryGetValue(other.Value.AuthKey, out var otherSave)) {
+                otherSave = new Dictionary<ushort, byte[]>();
+                ServerSaveData.PlayerSaveData[other.Value.AuthKey] = otherSave;
+            }
+
+            if (otherSave.TryGetValue(packet.SaveDataIndex, out var existing) &&
+                existing.Length == 1 && existing[0] == 1) {
+                continue;
+            }
+
+            otherSave[packet.SaveDataIndex] = packet.Value;
+            NetServer.GetUpdateManagerForClient(other.Key)?.SetSaveUpdate(packet.SaveDataIndex, packet.Value);
+            sharedWith.Add(other.Key);
+        }
+
+        TestEventLog.Log(
+            "boss_defeat_shared",
+            ("flag", pdVarName),
+            ("from", playerData.Id),
+            ("scene", playerData.CurrentScene),
+            ("to", sharedWith)
+        );
+
+        return sharedWith.Count;
+    }
+
+    /// <summary>
+    /// Whether a save update from a player that is not scene host is progress that should be accepted: a persistent
+    /// bool that becomes true, a persistent int that increases, a geo rock with fewer hits left, or a PlayerData bool
+    /// that becomes true, compared to the value the server has. Persistent items are only accepted from a player in
+    /// the item's scene.
+    /// </summary>
+    /// <param name="packet">The save update with the normalized value.</param>
+    /// <param name="pdVarName">The PlayerData variable name, or null for persistent items.</param>
+    /// <param name="persistentItemData">The persistent item key, or null for PlayerData.</param>
+    /// <param name="playerData">The sending player.</param>
+    /// <param name="varProps">The sync properties.</param>
+    /// <returns>True if the update is progress.</returns>
+    private bool IsProgressUpdate(
+        SaveUpdate packet,
+        string? pdVarName,
+        PersistentItemKey? persistentItemData,
+        ServerPlayerData playerData,
+        SaveDataMapping.VarProperties varProps
+    ) {
+        var index = packet.SaveDataIndex;
+        var value = packet.Value;
+        if (value.Length == 0) {
+            return false;
+        }
+
+        byte[]? stored = null;
+        if (varProps.SyncType == SaveDataMapping.SyncType.Server) {
+            ServerSaveData.GlobalSaveData.TryGetValue(index, out stored);
+        } else if (ServerSaveData.PlayerSaveData.TryGetValue(playerData.AuthKey, out var playerSave)) {
+            playerSave.TryGetValue(index, out stored);
+        }
+
+        if (pdVarName != null) {
+            object? decoded;
+            object? storedDecoded = null;
+            try {
+                decoded = EncodeUtil.DecodeSaveDataValue(pdVarName, value);
+                if (stored != null) {
+                    storedDecoded = EncodeUtil.DecodeSaveDataValue(pdVarName, stored);
+                }
+            } catch (Exception) {
+                return false;
+            }
+
+            return decoded is true && storedDecoded is not true;
+        }
+
+        // The item's scene is the base scene name; the player's scene may have a sub scene suffix
+        var playerScene = playerData.CurrentScene;
+        if (persistentItemData is null ||
+            (playerScene != persistentItemData.SceneName &&
+             !playerScene.StartsWith(persistentItemData.SceneName + "_", StringComparison.OrdinalIgnoreCase))) {
+            return false;
+        }
+
+        if (SaveDataMapping.Instance.PersistentBoolIndices.ContainsSecond(index)) {
+            return value[0] == 1 && (stored == null || stored.Length == 0 || stored[0] != 1);
+        }
+
+        // Persistent ints use 255 for -1
+        static int ToInt(byte b) => b == 255 ? -1 : b;
+
+        if (SaveDataMapping.Instance.GeoRockIndices.ContainsSecond(index)) {
+            return stored == null || stored.Length == 0 || value[0] < stored[0];
+        }
+
+        if (SaveDataMapping.Instance.PersistentIntIndices.ContainsSecond(index)) {
+            return stored == null || stored.Length == 0 || ToInt(value[0]) > ToInt(stored[0]);
+        }
+
+        return false;
     }
 
     /// <summary>
