@@ -224,9 +224,9 @@ internal class HealthManagerComponent : EntityComponent {
 
         if (self == _healthManager.Client) {
             if (!_allowDeath) {
-                Logger.Info("HealthManager Die was called on client entity");
+                Logger.Debug("HealthManager Die was called on client entity");
             } else {
-                Logger.Info("HealthManager Die was called on client entity, but it is allowed death");
+                Logger.Debug("HealthManager Die was called on client entity, but it is allowed death");
 
                 InvokeOrig();
 
@@ -236,7 +236,7 @@ internal class HealthManagerComponent : EntityComponent {
             return;
         }
 
-        Logger.Info("HealthManager Die was called on host entity");
+        Logger.Debug("HealthManager Die was called on host entity");
 
         _hostCorpse = null;
         InvokeOrig();
@@ -344,13 +344,35 @@ internal class HealthManagerComponent : EntityComponent {
     /// <inheritdoc />
     public override void InitializeHost(uint sceneHostEpoch) {
         ResetHealthOrderingForEpoch(sceneHostEpoch);
+
+        // The client objects (here and on the other clients) still have the HP they were created with. If the host
+        // object's HP changed before we became host (e.g. the black thread multiplier in its Start), no update was
+        // sent for it, so send the difference now. After a host transfer both objects already have the synced HP.
+        var clientHp = _healthManager.Client != null ? _healthManager.Client.hp : (int?) null;
         var currentHp = GetCurrentHp();
         ApplyHp(currentHp, triggerHostDeath: false);
+
+        if (clientHp.HasValue && clientHp.Value != currentHp && currentHp > 0) {
+            var hpData = ObjectPool<EntityNetworkData>.Get();
+            hpData.Type = EntityComponentType.Health;
+            hpData.Packet.Write(clientHp.Value);
+            hpData.Packet.Write(currentHp);
+            hpData.Packet.Write(_currentHealthEpoch);
+            SendData(hpData);
+
+            Logger.Debug($"Sent initial host HP {currentHp} (client object had {clientHp.Value}) for {GameObject.Host.name}");
+        }
     }
 
     /// <inheritdoc />
     public override void InitializeClient(uint sceneHostEpoch) {
         ResetHealthOrderingForEpoch(sceneHostEpoch);
+
+        // The HP of both objects now comes from the scene host. The host object has not started on this client, so
+        // if we become scene host later, its start must not apply the black thread multiplier to the synced HP again
+        BlackThreadHpGuard.Protect(_healthManager.Host, once: true);
+        BlackThreadHpGuard.Protect(_healthManager.Client, once: false);
+
         var currentHp = GetCurrentHp();
         ApplyHp(currentHp, triggerHostDeath: false);
     }
@@ -520,6 +542,9 @@ internal class HealthManagerComponent : EntityComponent {
 
         _healthManagerDieHook?.Dispose();
         _healthManagerDieHook = null;
+
+        BlackThreadHpGuard.Unprotect(_healthManager.Host);
+        BlackThreadHpGuard.Unprotect(_healthManager.Client);
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
     }
 }

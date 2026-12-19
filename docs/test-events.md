@@ -811,3 +811,23 @@ Logged every 5 s while the server runs (also by the server inside a hosting game
 | `role` | string | Always `server`. |
 | `players` | int | Number of players in `clients`. |
 | `clients` | array | Per player: `id`, `name`, `scene`, `isSceneHost`, `rtt` (ms), `pktIn`, `pktOut`, `bytesIn`, `bytesOut`, `entityIn`, `entityOut` (per second from the server's view of that connection, null in the first report for a player), `sceneEntities` (entities the server stores for the player's scene). |
+
+## Black thread HP (new)
+
+In the black thread world (act 3) the game's `BlackThreadState.SetupThreaded` multiplies an enemy's HP by 2 (or a
+per-enemy custom multiplier such as 4) when the enemy starts. Two problems are fixed:
+
+- **Takeover:** a scene client never starts its host objects. When it became scene host, the host object started
+  then and the game multiplied the synced HP (which already had the multiplier) again (80 → 320). HP that came from
+  the network is now kept across `SetupThreaded` (once for host objects, always for client objects).
+- **Initial HP:** if the host object's HP changed before the scene host was determined (the multiplier at start),
+  no health update was sent, so clients kept the unmultiplied HP (200 vs 100). On becoming scene host, the difference
+  between the client object (still at its created HP) and the host object is now sent as a health update.
+
+The visual black thread state and its attacks are still not synced.
+
+`HealthManager Die was called on host/client entity` is now Debug.
+
+### `black_thread_hp_kept` (client, new)
+
+Logged when the multiplier was undone: `object`, `hp` (kept), `gameHp` (what the game set), `isFirst`.
