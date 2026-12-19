@@ -971,7 +971,7 @@ internal class Entity {
     /// Initializes the entity when the client user is the scene host.
     /// </summary>
     public void InitializeHost(uint sceneHostEpoch = 0) {
-        Object.Host.SetActive(_originalIsActive);
+        ActivateObject(Object.Host, _originalIsActive);
 
         // Also update the last active variable to account for this potential change
         // Otherwise we might trigger the update sending of activity twice
@@ -1182,7 +1182,7 @@ internal class Entity {
 
         var clientActive = Object.Client.activeSelf;
         Object.Client.SetActive(false);
-        Object.Host.SetActive(clientActive);
+        ActivateObject(Object.Host, clientActive);
 
         // shortcut: FSMs still inactive here keep RestartOnEnable off, so a later re-enable by the game won't reset
         // them; restore it on their enable if an enemy ever relies on that reset
@@ -1254,7 +1254,7 @@ internal class Entity {
         }
 
         Object.Host.SetActive(false);
-        Object.Client.SetActive(hostActive);
+        ActivateObject(Object.Client, hostActive);
     }
 
     /// <summary>
@@ -1420,12 +1420,48 @@ internal class Entity {
     }
 
     /// <summary>
+    /// Set the active state of an entity object. When activating, the behaviours in its hierarchy are enabled only
+    /// after the object is active: some enemies detach child objects (patrol points, home positions, alert ranges)
+    /// with <c>SetParent</c> in <c>OnEnable</c> or in an FSM start state, which Unity refuses ("Cannot set the parent
+    /// of the GameObject ... while activating or deactivating the parent") inside the <c>SetActive</c> call, leaving
+    /// the child attached. Enabling a behaviour on an active object runs its <c>OnEnable</c> outside of that call.
+    /// </summary>
+    /// <param name="gameObject">The object.</param>
+    /// <param name="active">The new active state.</param>
+    private static void ActivateObject(GameObject gameObject, bool active) {
+        if (!active || gameObject.activeSelf) {
+            gameObject.SetActive(active);
+            return;
+        }
+
+        // Disabling behaviours of an inactive object does not call OnDisable
+        var behaviours = gameObject.GetComponentsInChildren<Behaviour>(true);
+        var disabled = new List<Behaviour>(behaviours.Length);
+        foreach (var behaviour in behaviours) {
+            if (behaviour != null && behaviour.enabled && behaviour.gameObject.activeSelf) {
+                behaviour.enabled = false;
+                disabled.Add(behaviour);
+            }
+        }
+
+        try {
+            gameObject.SetActive(true);
+        } finally {
+            foreach (var behaviour in disabled) {
+                if (behaviour != null) {
+                    behaviour.enabled = true;
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// Updates whether the game object for the client entity is active.
     /// </summary>
     /// <param name="active">The new value for active.</param>
     public void UpdateIsActive(bool active) {
         if (Object.Client != null) {
-            Object.Client.SetActive(active);
+            ActivateObject(Object.Client, active);
         }
     }
 

@@ -890,3 +890,27 @@ leave it first`, `Cannot teleport into a memory`).
 
 Diagnostics. Logged once when `Die` was called 10 times on the same host entity object (the per-call log is Debug):
 `object`, `count`, `hp`, `isDead`, `active`, `y`.
+
+## Coverage sweep fixes (new)
+
+- **`NullReferenceException ... PersistentBoolItem.LookForMyFSM`**: SSMP read the value of persistent items every
+  frame, also after the item was destroyed (broken wall, collected pickup); the game's `GetCurrentValue` then threw,
+  every frame, and the exception stopped the check of all following items in the scene. Destroyed items are now
+  skipped (also when applying received values) and one failing item no longer stops the others.
+- **`Stable entity ID collision`**: the 16-bit scene ID hash can collide (also two objects with the same name and
+  position, e.g. spawned clones). The second object now gets the next free ID instead of not being synced; every
+  client processes the scene in the same order, so they agree on it. Logged as `entity_id_collision` (Info).
+- **`Cannot set the parent of the GameObject 'X' while activating or deactivating the parent GameObject 'Enemy'`**:
+  SSMP deactivates entity objects when registering them and activates them again when the scene role is known.
+  Enemies that detach a child (patrol point, home, alert range) in `OnEnable`/FSM start did that inside the
+  `SetActive` call, which Unity refuses, so the child stayed attached and moved with the enemy. Entity objects are
+  now activated with their behaviours disabled, and the behaviours are enabled right after, outside of the
+  activation. This may also explain position differences of flyers that return to a "home" child.
+- hp ×2 differences (Roachkeeper, Song Creeper) are the black thread multiplier, see "Black thread HP".
+
+Not done: syncing `Black_Thread_Core`, `MossBone Cocoon` and the `Shellwood Wasp` in Shellwood_01 (needs their
+behaviour analysed), and the host-only IDs in Dock_03.
+
+### `entity_id_collision` (client, new)
+
+`stableId` (hash), `id` (used), `existing` (object that has the hash), `object`.

@@ -364,6 +364,7 @@ internal class SaveManager {
 
             var persistentFsmData = new PersistentFsmData {
                 PersistentItemKey = persistentItemData,
+                Owner = fsm,
                 GetCurrentInt = () => fsmInt.Value,
                 SetCurrentInt = value => fsmInt.Value = value,
                 LastIntValue = fsmInt.Value
@@ -427,6 +428,7 @@ internal class SaveManager {
 
             var persistentFsmData = new PersistentFsmData {
                 PersistentItemKey = persistentItemData,
+                Owner = persistentBoolItem,
                 GetCurrentBool = getCurrentBoolFunc,
                 SetCurrentBool = setCurrentBoolAction,
                 LastBoolValue = getCurrentBoolFunc.Invoke()
@@ -459,6 +461,7 @@ internal class SaveManager {
 
             var persistentFsmData = new PersistentFsmData {
                 PersistentItemKey = persistentItemData,
+                Owner = persistentIntItem,
                 GetCurrentInt = () => fsmInt.Value,
                 SetCurrentInt = value => fsmInt.Value = value,
                 LastIntValue = fsmInt.Value
@@ -609,85 +612,100 @@ internal class SaveManager {
         var isLoading = now <= _persistentLoadWindowEnd;
 
         foreach (var persistentFsmData in _persistentFsmData) {
-            if (persistentFsmData == null) {
+            // Destroyed items (broken, collected) cannot be read anymore; reading them threw every frame and stopped
+            // the check of all following items
+            if (persistentFsmData == null || persistentFsmData.Owner == null) {
                 continue;
             }
 
-            var itemData = persistentFsmData.PersistentItemKey;
-
-            if (persistentFsmData.IsInt) {
-                var value = persistentFsmData.GetCurrentInt.Invoke();
-                var oldValue = persistentFsmData.LastIntValue;
-                if (value == oldValue) {
-                    continue;
-                }
-
-                persistentFsmData.LastIntValue = value;
-
-                Logger.Debug($"Value for {itemData} changed to: {value}");
-
-                if (!_netClient.IsConnected) {
-                    continue;
-                }
-
-                if (SaveDataMapping.GeoRockBools.TryGetValue(itemData, out var shouldSync) && shouldSync) {
-                    if (!SaveDataMapping.GeoRockIndices.TryGetValue(itemData, out var index)) {
-                        Logger.Debug($"Cannot find geo rock save data index, not sending save update {itemData}");
-                        continue;
-                    }
-
-                    // Fewer hits left is progress
-                    TrySendPersistentUpdate(
-                        index, itemData, value, [(byte) value], SaveDataMapping.SyncType.Server, false,
-                        value < oldValue, isLoading
-                    );
-                } else if (
-                    SaveDataMapping.PersistentIntVarProperties.TryGetValue(itemData, out var varProps) &&
-                    varProps.Sync
-                ) {
-                    if (!SaveDataMapping.PersistentIntIndices.TryGetValue(itemData, out var index)) {
-                        Logger.Debug($"Cannot find persistent int save data index, not sending save update {itemData}");
-                        continue;
-                    }
-
-                    TrySendPersistentUpdate(
-                        index, itemData, value, [(byte) value], varProps.SyncType, varProps.IgnoreSceneHost,
-                        value > oldValue, isLoading
-                    );
-                } else {
-                    Logger.Debug("Cannot find persistent int/geo rock data bool, not sending save update");
-                }
-            } else {
-                var value = persistentFsmData.GetCurrentBool.Invoke();
-                if (value == persistentFsmData.LastBoolValue) {
-                    continue;
-                }
-
-                persistentFsmData.LastBoolValue = value;
-
-                Logger.Debug($"Value for {itemData} changed to: {value}");
-
-                if (!_netClient.IsConnected) {
-                    continue;
-                }
-
-                if (!SaveDataMapping.PersistentBoolVarProperties.TryGetValue(itemData, out var varProps) ||
-                    !varProps.Sync) {
-                    Logger.Debug($"Persistent bool not synced, not sending save update {itemData}");
-                    continue;
-                }
-
-                if (!SaveDataMapping.PersistentBoolIndices.TryGetValue(itemData, out var index)) {
-                    Logger.Debug($"Cannot find persistent bool save data index, not sending save update {itemData}");
-                    continue;
-                }
-
-                // Activated, broken or picked up is progress
-                TrySendPersistentUpdate(
-                    index, itemData, value, BitConverter.GetBytes(value), varProps.SyncType, varProps.IgnoreSceneHost,
-                    value, isLoading
-                );
+            try {
+                CheckPersistentItem(persistentFsmData, isLoading);
+            } catch (Exception e) {
+                Logger.Debug($"Could not check persistent item {persistentFsmData.PersistentItemKey}: {e.Message}");
             }
+        }
+    }
+
+    /// <summary>
+    /// Check a single persistent item for a changed value and send it if it should be sent.
+    /// </summary>
+    /// <param name="persistentFsmData">The persistent item.</param>
+    /// <param name="isLoading">Whether the scene is still loading its saved state.</param>
+    private void CheckPersistentItem(PersistentFsmData persistentFsmData, bool isLoading) {
+        var itemData = persistentFsmData.PersistentItemKey;
+
+        if (persistentFsmData.IsInt) {
+            var value = persistentFsmData.GetCurrentInt.Invoke();
+            var oldValue = persistentFsmData.LastIntValue;
+            if (value == oldValue) {
+                return;
+            }
+
+            persistentFsmData.LastIntValue = value;
+
+            Logger.Debug($"Value for {itemData} changed to: {value}");
+
+            if (!_netClient.IsConnected) {
+                return;
+            }
+
+            if (SaveDataMapping.GeoRockBools.TryGetValue(itemData, out var shouldSync) && shouldSync) {
+                if (!SaveDataMapping.GeoRockIndices.TryGetValue(itemData, out var index)) {
+                    Logger.Debug($"Cannot find geo rock save data index, not sending save update {itemData}");
+                    return;
+                }
+
+                // Fewer hits left is progress
+                TrySendPersistentUpdate(
+                    index, itemData, value, [(byte) value], SaveDataMapping.SyncType.Server, false,
+                    value < oldValue, isLoading
+                );
+            } else if (
+                SaveDataMapping.PersistentIntVarProperties.TryGetValue(itemData, out var varProps) &&
+                varProps.Sync
+            ) {
+                if (!SaveDataMapping.PersistentIntIndices.TryGetValue(itemData, out var index)) {
+                    Logger.Debug($"Cannot find persistent int save data index, not sending save update {itemData}");
+                    return;
+                }
+
+                TrySendPersistentUpdate(
+                    index, itemData, value, [(byte) value], varProps.SyncType, varProps.IgnoreSceneHost,
+                    value > oldValue, isLoading
+                );
+            } else {
+                Logger.Debug("Cannot find persistent int/geo rock data bool, not sending save update");
+            }
+        } else {
+            var value = persistentFsmData.GetCurrentBool.Invoke();
+            if (value == persistentFsmData.LastBoolValue) {
+                return;
+            }
+
+            persistentFsmData.LastBoolValue = value;
+
+            Logger.Debug($"Value for {itemData} changed to: {value}");
+
+            if (!_netClient.IsConnected) {
+                return;
+            }
+
+            if (!SaveDataMapping.PersistentBoolVarProperties.TryGetValue(itemData, out var varProps) ||
+                !varProps.Sync) {
+                Logger.Debug($"Persistent bool not synced, not sending save update {itemData}");
+                return;
+            }
+
+            if (!SaveDataMapping.PersistentBoolIndices.TryGetValue(itemData, out var index)) {
+                Logger.Debug($"Cannot find persistent bool save data index, not sending save update {itemData}");
+                return;
+            }
+
+            // Activated, broken or picked up is progress
+            TrySendPersistentUpdate(
+                index, itemData, value, BitConverter.GetBytes(value), varProps.SyncType, varProps.IgnoreSceneHost,
+                value, isLoading
+            );
         }
     }
 
@@ -1124,6 +1142,10 @@ internal class SaveManager {
             }
 
             foreach (var persistentFsmData in _persistentFsmData) {
+                if (persistentFsmData.Owner == null) {
+                    continue;
+                }
+
                 var existingItemData = persistentFsmData.PersistentItemKey;
 
                 if (existingItemData.Id == itemData.Id && existingItemData.SceneName == itemData.SceneName) {
@@ -1161,6 +1183,10 @@ internal class SaveManager {
             }
 
             foreach (var persistentFsmData in _persistentFsmData) {
+                if (persistentFsmData.Owner == null) {
+                    continue;
+                }
+
                 var existingItemData = persistentFsmData.PersistentItemKey;
 
                 if (existingItemData.Id == itemData.Id && existingItemData.SceneName == itemData.SceneName) {
@@ -1201,6 +1227,10 @@ internal class SaveManager {
             }
 
             foreach (var persistentFsmData in _persistentFsmData) {
+                if (persistentFsmData.Owner == null) {
+                    continue;
+                }
+
                 var existingItemData = persistentFsmData.PersistentItemKey;
 
                 if (existingItemData.Id == itemData.Id && existingItemData.SceneName == itemData.SceneName) {

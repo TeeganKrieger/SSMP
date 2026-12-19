@@ -12,6 +12,12 @@ internal class PersistentFsmData {
     /// The persistent item key with the ID and scene name.
     /// </summary>
     public PersistentItemKey PersistentItemKey { get; init; }
+
+    /// <summary>
+    /// The component that owns the value. When it is destroyed (e.g. a broken or collected item), the value can no
+    /// longer be read and the item is skipped.
+    /// </summary>
+    public UnityEngine.Object Owner { get; init; }
     
     /// <summary>
     /// Function to get the current integer value. Could be null if a boolean is used instead.

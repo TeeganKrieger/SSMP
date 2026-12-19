@@ -142,13 +142,34 @@ internal class EntityProcessor {
             id = GetStableSceneId(gameObject);
 
             if (_entities.TryGetValue(id, out var existingEntity)) {
-                if (existingEntity.Object.Host != gameObject) {
-                    Logger.Error(
-                        $"Stable entity ID collision ({id}) between '{existingEntity.Object.Host.name}' and '{gameObject.name}'"
-                    );
+                if (existingEntity.Object.Host == gameObject) {
+                    return;
                 }
 
-                return;
+                // A 16-bit hash collides now and then (two objects with the same name and position, or simply the
+                // hash). Probe for the next free ID; every client processes the scene in the same order, so they
+                // resolve the collision the same way.
+                var stableId = id;
+                var otherName = existingEntity.Object.Host != null ? existingEntity.Object.Host.name : "destroyed";
+                do {
+                    id++;
+                } while (_entities.ContainsKey(id) && id != stableId);
+
+                if (id == stableId) {
+                    Logger.Error("Could not register entity because ID space is full!");
+                    return;
+                }
+
+                Logger.Info(
+                    $"Stable entity ID collision ({stableId}) between '{otherName}' and '{gameObject.name}', using {id}"
+                );
+                TestEventLog.Log(
+                    "entity_id_collision",
+                    ("stableId", stableId),
+                    ("id", id),
+                    ("existing", otherName),
+                    ("object", gameObject.name)
+                );
             }
         } else {
             if (_entities.Count >= ushort.MaxValue) {
