@@ -40,7 +40,7 @@ Processed locally by the client (not sent to the server), except for the read-on
 | `/difficulty presets` (or `list`, `help`) | List presets, settings and usage. |
 | `/difficulty <preset>` | Apply a preset (`normal`, `easy`, `assist`, `story`). |
 | `/difficulty reset` | Same as preset `normal`. |
-| `/difficulty set <setting> <value>` | Change one setting. The preset name becomes the matching preset, or `custom`. |
+| `/difficulty set <setting> <value>` | Change one setting. The preset name becomes the matching preset, or `custom`. The chat echoes the resulting value, e.g. `damagedealt set to 200% (2x)`, and mentions when the value was clamped (`(requested 2000% (20x), clamped to the allowed range)`). |
 | `/difficulty <player>` | Read-only view of another online player's profile. Anything that is not a keyword or preset is forwarded as is to the server command below (requires being connected). Keywords and preset names take precedence over player names. |
 
 Every change is saved to `modsettings.json` immediately (logs `difficulty_set` with `source:"command"`) and works
@@ -49,6 +49,9 @@ client, `difficulty_synced` on the server), and the chat shows "Your difficulty 
 
 The same profile can be edited in the main menu: **Multiplayer menu → `DIFFICULTY` button** (next to the username
 input). Saving there logs `difficulty_set` with `source:"ui"`.
+The panel (and the save import dialog) stays on top while tab content finishes loading in the background (e.g. the
+matchmaking version check right after opening the menu); the tab content is updated underneath and shown once the
+panel or dialog closes.
 
 On connect the client applies the stored profile (logs `difficulty_set` with `source:"connect"` and
 `difficulty_applied`) and sends it to the server in a `DifficultyProfile` packet (server-bound packet ID 16). On
@@ -64,15 +67,20 @@ disconnect the client stops applying it, so single player is never affected.
 The server only knows a profile after the client sent it (right after connecting); until then it shows `normal`.
 Profiles are kept on the player's session data only.
 
-Settings (names are case-insensitive, `_`/`-` ignored; floats accept `0.5` or `50%`; values are clamped):
+Settings (names are case-insensitive, `_`/`-` ignored; values are clamped).
+
+**Changed:** multiplier settings (`damagetaken`, `damagedealt`, `invuln`) take **percentages** like the UI shows
+them: `200` and `200%` both mean 200 % (2x). An explicit multiplier needs an `x` suffix: `2x`, `0.5x`. (Previously a
+plain number was a multiplier, so `200` was clamped to the maximum.) The chat profile view also shows percentages.
+Profile objects in events still contain multipliers (`"damageDealt":2.0`).
 
 | Setting (aliases) | Type / range | Meaning |
 | --- | --- | --- |
-| `damagetaken` (`taken`, `damagetakenmultiplier`) | float 0.1–4 | Multiplier for damage taken ("damage resistance"; shown as "Damage taken" in %). Rounded **down**, minimum 1 mask for any hit that would deal damage. |
+| `damagetaken` (`taken`, `damagetakenmultiplier`) | percent 10–400 (0.1x–4x) | Multiplier for damage taken ("damage resistance"; shown as "Damage taken" in %). Rounded **down**, minimum 1 mask for any hit that would deal damage. |
 | `maxhit` (`maxdamage`, `maxdamageperhit`) | int 0–10 | Cap on masks lost per hit after the multiplier. `0` = no cap. |
-| `damagedealt` (`dealt`) | float 0.1–10 | Multiplier for damage of the player's own hits on enemies. Rounded to nearest, minimum 1. |
+| `damagedealt` (`dealt`) | percent 10–1000 (0.1x–10x) | Multiplier for damage of the player's own hits on enemies. Rounded to nearest, minimum 1. |
 | `hazardprotection` (`hazard`, `hazards`) | bool | Spikes/acid/lava/pits/sink/coal spikes still respawn the player but cost no health. |
-| `invuln` (`invulnerability`, `iframes`) | float 0.5–10 | Multiplier for invulnerability time after being hit (`HeroController.INVUL_TIME`). |
+| `invuln` (`invulnerability`, `iframes`) | percent 50–1000 (0.5x–10x) | Multiplier for invulnerability time after being hit (`HeroController.INVUL_TIME`). |
 
 Presets:
 
@@ -235,7 +243,8 @@ the standalone server writes them to `serversettings.json` after every `/set`; a
 ### `difficulty_synced` (server, new)
 
 Logged by the server whenever it receives a client's profile (after connecting and after every change while
-connected).
+connected). **Changed:** a profile identical to the one the server already has for that player is ignored (it can
+only be a duplicate delivery of the same update, e.g. resent reliable data), so each change is logged once.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -259,7 +268,10 @@ connected (changed: previously on receipt from the server).
 ### `damage_taken` (client)
 
 Logged when the local hero is hit through `HeroController.TakeDamage` while the profile is **not** `normal`-equivalent
-and the hero could take damage at that moment (`HeroController.CanTakeDamage()` was true before the hit). With a
+and the hero could take damage at that moment (`HeroController.CanTakeDamage()` was true before the hit).
+**Changed:** a hazard hit absorbed by hazard protection is also logged (`protected:true`, `applied:0`) when the hero
+was invulnerable from an earlier hit, since the game still processes hazards then; it is only skipped if a hazard
+death/respawn was already in progress. With a
 default profile nothing is logged (the hook passes through untouched).
 
 | Field | Type | Meaning |
@@ -270,6 +282,18 @@ default profile nothing is logged (the hook passes through untouched).
 | `protected` | bool | Whether hazard protection suppressed the health loss. |
 | `hpBefore` | int | `PlayerData.health` before the hit. |
 | `hpAfter` | int | `PlayerData.health` right after `TakeDamage` returned (synchronous; a deferred health loss would not be reflected). |
+
+### `hazard_protected` (client, new)
+
+Logged whenever hazard protection actually suppresses a health loss (`PlayerData.TakeHealth`) after a protected
+hazard hit, in addition to `damage_taken`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `hazard` | string | `HazardType` of the protected hit. |
+| `amount` | int | Health that the game tried to take. |
+| `deferred` | bool | `false` if suppressed during the `TakeDamage` call, `true` if within the short window after it. |
+| `hp` | int | `PlayerData.health` (unchanged). |
 
 ### `damage_dealt` (client)
 
@@ -297,7 +321,9 @@ Logged when the server accepted a teleport and sent it to the client.
 
 ### `teleport_refused` (server)
 
-Logged when the server refuses a teleport.
+Logged when the server refuses a teleport. **Changed:** now also logged for an unknown player or target (`reason`
+`"player not found"`, chat: `Cannot teleport: there is no online player named '<name>'`) and for an unauthorized
+`/tp <player> <target>` (`reason` `"not authorized"`).
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -305,7 +331,7 @@ Logged when the server refuses a teleport.
 | `target` | string | Target username (as typed if permission was denied before lookup). |
 | `by` | string | Who ran the command. |
 | `side` | string | Always `"server"`. |
-| `reason` | string | Human-readable reason (same text as sent in chat). |
+| `reason` | string | Reason: `"player not found"`, `"not authorized"`, or otherwise the human-readable text sent in chat. |
 
 ### `teleport_started` (client)
 
