@@ -146,6 +146,20 @@ internal class EntityManager {
     }
 
     /// <summary>
+    /// Log the test event <c>scene_host_transfer</c> with the active state of all registered entities.
+    /// </summary>
+    /// <param name="scene">The name of the scene.</param>
+    /// <param name="becameHost">Whether this client became the scene host (false: demoted).</param>
+    public void LogSceneHostTransfer(string scene, bool becameHost) {
+        TestEventLog.Log(
+            "scene_host_transfer",
+            ("scene", scene),
+            ("becameHost", becameHost),
+            ("entities", _entities.Values.OrderBy(e => e.Id).Select(e => e.ToLogObject()).ToList())
+        );
+    }
+
+    /// <summary>
     /// Updates the entity manager if we become the scene host.
     /// </summary>
     public void BecomeSceneHost(uint sceneHostEpoch = 0) {

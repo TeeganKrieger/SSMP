@@ -14,6 +14,7 @@ using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
 using UnityEngine;
+using Logger = SSMP.Logging.Logger;
 using Math_Vector2 = SSMP.Math.Vector2;
 
 //using Logger = SSMP.Logging.Logger;
@@ -996,6 +997,12 @@ internal class Entity {
     /// host has been determined.
     /// </summary>
     public void InitializeClient(uint sceneHostEpoch = 0) {
+        // Demoted while staying in the scene: hand the simulation over to the client object
+        if (_isSceneHostDetermined && !_isControlled) {
+            Logger.Info($"Making entity ({Id}, {Type}) a client entity after demotion");
+            MakeClient();
+        }
+
         _isSceneHostDetermined = true;
 
         // Deregister the hook for updating the active value of the host object
@@ -1026,6 +1033,14 @@ internal class Entity {
             }
 
             return;
+        }
+
+        // The client object lives at the scene root, but the host object can be inside a container (e.g. "Pilgrims/
+        // Pilgrim Folder") that is inactive on this client, because the game logic that activates it only ran on the
+        // previous scene host. Enabling the host object would then leave it inactive in the hierarchy, so neither
+        // object would be visible or simulated. Move the host object out of the inactive container instead.
+        if (!_hasParent && Object.Client.activeSelf) {
+            DetachFromInactiveParent();
         }
 
         if (_hasParent) {
@@ -1180,9 +1195,79 @@ internal class Entity {
 
         _lastIsActive = _hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy;
 
+        // Report the resulting state, so the server and the other players match what this new scene host simulates
+        _netClient.UpdateManager.UpdateEntityIsActive(Id, _lastIsActive);
+
         foreach (var component in _components.Values) {
             component.InitializeHost(sceneHostEpoch);
         }
+    }
+
+    /// <summary>
+    /// If the host object is inside an inactive parent hierarchy, move it to the scene root (keeping its world
+    /// transform), so that activating it actually makes it active in the hierarchy.
+    /// </summary>
+    private void DetachFromInactiveParent() {
+        var parent = Object.Host.transform.parent;
+        if (parent == null || parent.gameObject.activeInHierarchy) {
+            return;
+        }
+
+        Logger.Info(
+            $"Host object of entity ({Id}, {Type}) is inside inactive parent '{parent.name}', moving it to the " +
+            "scene root to take over as scene host"
+        );
+        Object.Host.transform.SetParent(null, true);
+    }
+
+    /// <summary>
+    /// Makes a host-controlled entity a client entity again when this client is demoted while staying in the scene:
+    /// the client object takes over the host object's transform, animation and active state, and the host object is
+    /// disabled and controlled by updates from the new scene host.
+    /// </summary>
+    private void MakeClient() {
+        if (Object.Host == null || Object.Client == null) {
+            _isControlled = true;
+            return;
+        }
+
+        var hostActive = _hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy;
+
+        if (_hasParent) {
+            Object.Client.transform.localPosition = Object.Host.transform.localPosition;
+            Object.Client.transform.localScale = Object.Host.transform.localScale;
+        } else {
+            Object.Client.transform.position = Object.Host.transform.position;
+            Object.Client.transform.localScale = Object.Host.transform.lossyScale;
+        }
+
+        if (_animator.Host != null && _animator.Client != null) {
+            var currentClip = _animator.Host.CurrentClip;
+            if (currentClip != null) {
+                LateUpdateAnimation(_animator.Client, currentClip.name, currentClip.wrapMode);
+            }
+        }
+
+        _isControlled = true;
+        foreach (var component in _components.Values) {
+            component.IsControlled = true;
+        }
+
+        Object.Host.SetActive(false);
+        Object.Client.SetActive(hostActive);
+    }
+
+    /// <summary>
+    /// Get an object describing the active state of the host and client object for structured logging.
+    /// </summary>
+    /// <returns>An anonymous object with the ID, type and active states.</returns>
+    public object ToLogObject() {
+        return new {
+            id = Id,
+            type = Type.ToString(),
+            activeHost = Object.Host != null && Object.Host.activeInHierarchy,
+            activeClient = Object.Client != null && Object.Client.activeInHierarchy
+        };
     }
 
     /// <summary>
