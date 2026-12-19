@@ -367,6 +367,11 @@ internal class EntityManager {
     }
 
     /// <summary>
+    /// The number of local spawns of entity objects that were ignored because this client is not the scene host.
+    /// </summary>
+    private int _ignoredClientSpawns;
+
+    /// <summary>
     /// Callback method for when a game object is spawned from an existing entity.
     /// </summary>
     /// <param name="details">The entity spawn details containing how the entity was spawned.</param>
@@ -375,6 +380,25 @@ internal class EntityManager {
         if (_entities.Values.Any(e => e.Object.Host == details.GameObject)) {
             Logger.Debug("Spawned object was already a registered entity");
             return true;
+        }
+
+        // A scene client must not register entities for objects spawned locally: only the scene host decides on
+        // spawned entities and sends them with their ID (see SpawnEntity). Registering here would take a locally
+        // chosen ID that can collide with the ID the scene host sends for its own spawn. This happens when a spawning
+        // FSM or spawner that is not (or not yet) controlled by the entity system runs locally on a scene client.
+        if (_sceneRoleDetermined && !IsSceneHost) {
+            if (EntityRegistry.TryGetEntry(details.GameObject, out _)) {
+                _ignoredClientSpawns++;
+                var spawner = details.Type == EntitySpawnType.FsmAction
+                    ? $"FSM '{details.Action?.Fsm?.Name}' on '{details.Action?.Fsm?.GameObject?.name}'"
+                    : $"spawner '{details.SpawningGameObject?.name}'";
+                Logger.Debug(
+                    $"Ignoring local spawn of '{details.GameObject.name}' by {spawner} while not scene host " +
+                    $"({_ignoredClientSpawns} so far)"
+                );
+            }
+
+            return false;
         }
 
         var processor = new EntityProcessor {
@@ -387,7 +411,9 @@ internal class EntityManager {
         if (!processor.Success) return false;
 
         if (!IsSceneHost) {
-            Logger.Warn("Game object was spawned while not scene host, this shouldn't happen");
+            // Scene role not determined yet: keep the entity registered so that it is initialized correctly once
+            // the role is known
+            Logger.Debug("Game object was spawned before the scene role was determined");
             return false;
         }
 
