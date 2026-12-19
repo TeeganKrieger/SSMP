@@ -420,6 +420,8 @@ internal class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new DifficultyCommand(_modSettings, SendChatToServer));
         _commandManager.RegisterCommand(new MultiplayerSavesCommand(_modSettings));
         _commandManager.RegisterCommand(new SsmpInfoCommand(_modSettings));
+        _commandManager.RegisterCommand(new JoinSlotCommand(_modSettings));
+        _commandManager.RegisterCommand(new AdoptStoryCommand(_modSettings));
         _commandManager.RegisterCommand(new NetStatsCommand(_netStatsReporter.Report));
     }
 

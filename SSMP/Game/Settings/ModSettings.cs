@@ -128,6 +128,21 @@ internal class ModSettings : IModSettings {
     public bool EffectiveAdoptStory => AdoptStoryProgress || Util.LaunchOptions.AdoptStory;
 
     /// <summary>
+    /// The save slot (1-4) a joining client uses without showing the slot screen, or null to ask (show the slot
+    /// screen). Set with <c>/joinslot</c>; the launch argument <c>--ssmp-join-slot</c> still wins. Slot 0 is invalid.
+    /// </summary>
+    public int? JoinSlot { get; set; }
+
+    /// <summary>
+    /// The join slot in effect and where it comes from ("argument" for the launch option, "setting" for
+    /// <see cref="JoinSlot"/>), or null slot to show the slot screen.
+    /// </summary>
+    [Newtonsoft.Json.JsonIgnore]
+    public (int? Slot, string Source) EffectiveJoinSlot =>
+        Util.LaunchOptions.JoinSlot != null ? (Util.LaunchOptions.JoinSlot, "argument") :
+        JoinSlot is >= 1 and <= 4 ? (JoinSlot, "setting") : (null, "ui");
+
+    /// <summary>
     /// Whether the one-time prompt to copy single-player saves into the multiplayer save folder was handled.
     /// </summary>
     public bool MultiplayerSaveImportPrompted { get; set; }

@@ -843,11 +843,10 @@ internal class UiManager : IUiManager {
     /// launch option <c>--ssmp-join-slot</c> is set. Logs <c>join_slot_selected</c> when a slot was chosen.
     /// </summary>
     /// <param name="callback">Called with whether a slot was selected (false: back was pressed or the override failed,
-    /// the caller should disconnect), the slot, whether it is a new game and how it was chosen ("ui"/"argument").
+    /// the caller should disconnect), the slot, whether it is a new game and how it was chosen ("ui"/"argument"/"setting").
     /// </param>
     public void OpenJoinSaveSlot(Action<bool, int, bool, string> callback) {
-        var overrideSlot = LaunchOptions.JoinSlot;
-        var source = overrideSlot != null ? "argument" : "ui";
+        var (overrideSlot, source) = _modSettings.EffectiveJoinSlot;
 
         void OnResult(bool selected) {
             if (!selected) {

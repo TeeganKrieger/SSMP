@@ -1079,8 +1079,26 @@ ignored with a warning. Without the option the slot screen is shown (the host pa
 
 #### `join_slot_selected` (client, new)
 
-`slot` (the `GameManager.profileID`, 1-4), `newGame` (bool), `source` (`ui` or `argument`). Logged when the slot's game
+`slot` (the `GameManager.profileID`, 1-4), `newGame` (bool), `source` (`ui`, `argument` or `setting`, see `/joinslot`). Logged when the slot's game
 start was triggered (the save itself is loaded asynchronously). `ssmp_info` has the new field `profileID`.
+
+#### `/joinslot` and `/adoptstory` — client commands, work offline (main menu)
+
+For when the game is started through a mod manager and no launch argument can be set.
+
+| Command | Effect |
+| --- | --- |
+| `/joinslot` | Show the join slot setting (also logs `join_slot_set`, `changed:false`). |
+| `/joinslot <1-4>` | Join with that save slot without the slot screen. Stored per instance in `modsettings*.json` (`JoinSlot`), survives restarts. Slot 0 and anything else is refused (usage message, no event). |
+| `/joinslot ask` | Clear the setting: the slot screen is shown after connecting. |
+| `/adoptstory [on\|off]` | Show or set `AdoptStoryProgress`; logs `adopt_story_set` with `source:"command"`. |
+
+The launch argument `--ssmp-join-slot` / `SSMP_JOIN_SLOT` still wins over the setting.
+
+##### `join_slot_set` (client, new)
+
+`slot` (effective slot 1-4, or null for ask), `source` (`argument` launch option, `setting`, or `ui` = ask), `setting` (the
+stored value, null for ask), `changed` (false when the command only showed the state).
 
 ### World snapshot overlay (step 3)
 
