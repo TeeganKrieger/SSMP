@@ -658,3 +658,22 @@ terminates the process). The save folder is not swapped during quit.
 `{"event":"app_quit","initialized":true}` — `initialized` is false if SSMP was never initialised (quit before the
 main menu).
 
+### Time control leak guard (new)
+
+The game's `TimeManager.TimeControlInstance` (created by `GameManager.FreezeMoment` and `BattleScene.EndBattle`,
+released in the `finally` block of those coroutines) stays registered if its coroutine is stopped, e.g. when the
+`GameManager` is destroyed on quit during a hit-stop. Its finalizer then sets `Time.timeScale` from the GC finalizer
+thread during shutdown, which crashes the player (`Crash!!!` with `TimeControlInstance:Finalize` on the stack). This
+is vanilla behaviour that a quit at the wrong moment triggers; SSMP does not create time controls. SSMP now releases
+all remaining time controls on the main thread at the start of quit (after `app_quit`), and detours the finalizer so
+that off the main thread it only unregisters the instance without touching Unity.
+
+### `time_control_leak` (client, new)
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `when` | string | `"quit"` (released at quit) or `"finalizer"` (an unreleased instance was finalized while the game was running). |
+| `count` | int | `quit` only: number of released instances. |
+| `timeScale` | float | `quit` only: `Time.timeScale` at that moment. |
+| `scale`, `type` | float, string | `finalizer` only: the instance's time scale and control type. |
+

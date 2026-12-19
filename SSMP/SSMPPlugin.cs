@@ -23,6 +23,7 @@ public partial class SSMPPlugin : BaseUnityPlugin {
 
         EventHooks.Initialize();
         CustomHooks.Initialize();
+        TimeControlGuard.Initialize();
     }
 
     private void Awake() {
@@ -56,6 +57,10 @@ public partial class SSMPPlugin : BaseUnityPlugin {
         } catch (System.Exception) {
             // Logging must not prevent the shutdown
         }
+
+        // Release the game's remaining time controls on the main thread, since their finalizers would otherwise
+        // set Time.timeScale from the finalizer thread during shutdown and crash the player
+        TimeControlGuard.ReleaseAllOnQuit();
 
         try {
             _gameManager?.Shutdown();
