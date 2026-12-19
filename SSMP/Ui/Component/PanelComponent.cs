@@ -1,4 +1,6 @@
+using System;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace SSMP.Ui.Component;
 
@@ -78,4 +80,88 @@ internal abstract class PanelComponent : IComponent {
 
     /// <inheritdoc />
     public Vector2 GetSize() => GameObject.GetComponent<RectTransform>().sizeDelta;
+
+    /// <summary>
+    /// Creates a text object anchored to the top-center of its parent.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="pos">The position of the top of the text relative to the parent's top-center.</param>
+    /// <param name="width">The width.</param>
+    /// <param name="height">The height.</param>
+    /// <param name="fontSize">The font size.</param>
+    /// <param name="color">The text color.</param>
+    /// <param name="alignment">The text alignment.</param>
+    /// <returns>The created GameObject, not yet parented.</returns>
+    protected static GameObject CreateText(
+        string text,
+        Vector2 pos,
+        float width,
+        float height,
+        int fontSize,
+        Color color,
+        TextAnchor alignment = TextAnchor.MiddleCenter
+    ) {
+        var go = new GameObject("Text");
+        var rect = go.AddComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(pos.x, pos.y - height / 2f);
+        rect.sizeDelta = new Vector2(width, height);
+
+        var txt = go.AddComponent<Text>();
+        txt.text = text;
+        txt.font = Resources.FontManager.UIFontRegular;
+        txt.fontSize = fontSize;
+        txt.alignment = alignment;
+        txt.color = color;
+
+        return go;
+    }
+
+    /// <summary>
+    /// Creates a simple button with a colored background and centered text.
+    /// </summary>
+    /// <param name="text">The button text.</param>
+    /// <param name="pos">The position of the center relative to the parent's center.</param>
+    /// <param name="size">The size.</param>
+    /// <param name="onClick">The click callback.</param>
+    /// <param name="bgColor">The background color, or null for the default.</param>
+    /// <returns>The created GameObject, not yet parented.</returns>
+    protected static GameObject CreateButton(
+        string text,
+        Vector2 pos,
+        Vector2 size,
+        Action onClick,
+        Color? bgColor = null
+    ) {
+        var go = new GameObject("Button");
+        var rect = go.AddComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = pos;
+        rect.sizeDelta = size;
+
+        var bg = go.AddComponent<Image>();
+        bg.color = bgColor ?? new Color(0.25f, 0.25f, 0.28f, 1f);
+
+        var textGo = new GameObject("Text");
+        var textRect = textGo.AddComponent<RectTransform>();
+        textRect.anchorMin = Vector2.zero;
+        textRect.anchorMax = Vector2.one;
+        textRect.offsetMin = Vector2.zero;
+        textRect.offsetMax = Vector2.zero;
+        var txt = textGo.AddComponent<Text>();
+        txt.text = text;
+        txt.font = Resources.FontManager.UIFontRegular;
+        txt.fontSize = 14;
+        txt.color = Color.white;
+        txt.alignment = TextAnchor.MiddleCenter;
+        textGo.transform.SetParent(go.transform, false);
+
+        var btn = go.AddComponent<Button>();
+        btn.targetGraphic = bg;
+        btn.onClick.AddListener(onClick.Invoke);
+
+        return go;
+    }
 }

@@ -82,5 +82,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// Gameplay status flags of the player (such as being in a boss fight) have changed.
     /// </summary>
-    PlayerStatus = 15
+    PlayerStatus = 15,
+
+    /// <summary>
+    /// The player's self-chosen difficulty (assist) profile, sent after connecting and whenever it changes.
+    /// </summary>
+    DifficultyProfile = 16
 }

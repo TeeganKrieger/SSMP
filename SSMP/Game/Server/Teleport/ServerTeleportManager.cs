@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using SSMP.Api.Server;
-using SSMP.Game.Server.Difficulty;
 using SSMP.Game.Settings;
 using SSMP.Logging;
 using SSMP.Networking.Packet;
@@ -37,11 +36,6 @@ internal class ServerTeleportManager {
     private readonly ServerSettings _serverSettings;
 
     /// <summary>
-    /// The difficulty manager, for the per-player teleport permission.
-    /// </summary>
-    private readonly ServerDifficultyManager _difficultyManager;
-
-    /// <summary>
     /// Dictionary mapping player IDs to the scene name in which they reported being in an active boss arena.
     /// A player is in a boss fight if the stored scene equals their current scene.
     /// </summary>
@@ -55,13 +49,11 @@ internal class ServerTeleportManager {
     public ServerTeleportManager(
         ServerManager serverManager,
         NetServer netServer,
-        ServerSettings serverSettings,
-        ServerDifficultyManager difficultyManager
+        ServerSettings serverSettings
     ) {
         _serverManager = serverManager;
         _netServer = netServer;
         _serverSettings = serverSettings;
-        _difficultyManager = difficultyManager;
 
         _serverManager.PlayerDisconnectEvent += player => _bossFightScenes.TryRemove(player.Id, out _);
         _serverManager.ServerShutdownEvent += () => _bossFightScenes.Clear();
@@ -92,9 +84,7 @@ internal class ServerTeleportManager {
     /// <param name="player">The player.</param>
     /// <returns>True if the player may teleport.</returns>
     public bool MayTeleport(ServerPlayerData player) {
-        return player.IsAuthorized ||
-               _serverSettings.AllowTeleport ||
-               _difficultyManager.GetProfile(player.AuthKey).AllowTeleport;
+        return player.IsAuthorized || _serverSettings.AllowTeleport;
     }
 
     /// <summary>

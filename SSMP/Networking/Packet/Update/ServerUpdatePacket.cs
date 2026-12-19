@@ -37,6 +37,8 @@ internal class ServerUpdatePacket : UpdatePacket<ServerUpdatePacketId> {
                 return new ServerPlayerSettingUpdate();
             case ServerUpdatePacketId.PlayerStatus:
                 return new PlayerStatusUpdate();
+            case ServerUpdatePacketId.DifficultyProfile:
+                return new DifficultyProfileUpdate();
             default:
                 return new EmptyData();
         }

@@ -3,7 +3,8 @@ using SSMP.Game.Settings;
 namespace SSMP.Networking.Packet.Data;
 
 /// <summary>
-/// Client-bound packet data containing the difficulty (assist) profile for the receiving player.
+/// Server-bound packet data containing the difficulty (assist) profile that the sending player chose for themselves.
+/// The server trusts this profile; it only stores it for the session so others can view it.
 /// </summary>
 internal class DifficultyProfileUpdate : IPacketData {
     /// <inheritdoc />
@@ -13,7 +14,7 @@ internal class DifficultyProfileUpdate : IPacketData {
     public bool DropReliableDataIfNewerExists => true;
 
     /// <summary>
-    /// The difficulty profile for the receiving player.
+    /// The difficulty profile of the sending player.
     /// </summary>
     public DifficultyProfile Profile { get; set; } = new();
 

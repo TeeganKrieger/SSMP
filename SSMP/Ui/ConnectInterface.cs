@@ -42,6 +42,21 @@ internal class ConnectInterface {
     private const float UniformHeight = 50f;
 
     /// <summary>
+    /// Width of the difficulty button next to the username input.
+    /// </summary>
+    private const float DifficultyButtonWidth = 120f;
+
+    /// <summary>
+    /// Gap between the username input and the difficulty button.
+    /// </summary>
+    private const float DifficultyButtonGap = 10f;
+
+    /// <summary>
+    /// Text of the button that opens the difficulty panel.
+    /// </summary>
+    private const string DifficultyButtonText = "DIFFICULTY";
+
+    /// <summary>
     /// Initial X position for the UI panel (centered at 1920x1080).
     /// </summary>
     private const float InitialX = 960f;
@@ -389,6 +404,11 @@ internal class ConnectInterface {
     private readonly ITextComponent _feedbackText;
 
     /// <summary>
+    /// Panel for choosing the local player's own difficulty (assist) profile.
+    /// </summary>
+    private readonly DifficultyPanel _difficultyPanel;
+
+    /// <summary>
     /// Main background panel of the interface.
     /// </summary>
     private readonly GameObject _backgroundPanel;
@@ -676,6 +696,15 @@ internal class ConnectInterface {
         );
         _lobbyConfigPanel.SetOnCancel(() => ReturnFromPanel(_lobbyConfigPanel, _matchmakingGroup));
 
+        // Create difficulty panel, shown in place of the tab content
+        _difficultyPanel = new DifficultyPanel(
+            _backgroundGroup,
+            new Vector2(InitialX, currentY),
+            new Vector2(ContentWidth, DifficultyPanel.RequiredHeight)
+        );
+        _difficultyPanel.SetOnSave(OnDifficultySaved);
+        _difficultyPanel.SetOnCancel(() => SwitchTab(_activeTab));
+
         var directIpComponents = CreateDirectIpTab(currentY);
         _directIpGroup = directIpComponents.group;
         _addressInput = directIpComponents.addressInput;
@@ -744,10 +773,24 @@ internal class ConnectInterface {
 
         currentY -= LabelToInputSpacing / UiManager.ScreenHeightRatio;
 
+        // The username input shares its row with the difficulty button, laid out like CreateButtonPair
+        var usernameWidth = ContentWidth - DifficultyButtonWidth - DifficultyButtonGap;
+        var ratioSquared = (float) System.Math.Pow(UiManager.ScreenHeightRatio, 2);
+        var usernameOffset = (DifficultyButtonWidth + DifficultyButtonGap) / 2f / ratioSquared;
+        var difficultyOffset = (usernameWidth + DifficultyButtonGap) / 2f / ratioSquared;
+
+        CreateActionButton(
+            _backgroundGroup,
+            new Vector2(InitialX + difficultyOffset, currentY),
+            new Vector2(DifficultyButtonWidth, UniformHeight),
+            DifficultyButtonText,
+            OnDifficultyButtonPressed
+        );
+
         var usernameInput = new InputComponent(
             _backgroundGroup,
-            new Vector2(InitialX, currentY),
-            new Vector2(ContentWidth, UniformHeight),
+            new Vector2(InitialX - usernameOffset, currentY),
+            new Vector2(usernameWidth, UniformHeight),
             _modSettings.Username,
             UsernamePlaceholder,
             characterLimit: 32,
@@ -1139,6 +1182,7 @@ internal class ConnectInterface {
         _steamLobbyBrowserPanel?.Hide();
         _lobbyConfigPanel.Hide();
         _steamLobbyConfigPanel?.Hide();
+        _difficultyPanel.Hide();
         // Update tab button visual states
         _matchmakingTab.SetTabActive(tab == Tab.Matchmaking);
         _steamTab?.SetTabActive(tab == Tab.Steam);
@@ -1154,6 +1198,40 @@ internal class ConnectInterface {
         _steamGroup?.SetActive(tab == Tab.Steam);
         _directIpGroup.SetActive(tab == Tab.DirectIp);
         RefreshMatchmakingStatusFeedback();
+    }
+
+    /// <summary>
+    /// Opens the difficulty panel in place of the tab content, or closes it if it is already open.
+    /// </summary>
+    private void OnDifficultyButtonPressed() {
+        if (_difficultyPanel.IsOpen) {
+            SwitchTab(_activeTab);
+            return;
+        }
+
+        _lobbyBrowserPanel.Hide();
+        _steamLobbyBrowserPanel?.Hide();
+        _lobbyConfigPanel.Hide();
+        _steamLobbyConfigPanel?.Hide();
+
+        _matchmakingGroup.SetActive(false);
+        _steamGroup?.SetActive(false);
+        _directIpGroup.SetActive(false);
+        _feedbackText.SetActive(false);
+
+        _difficultyPanel.SetProfile(_modSettings.Difficulty);
+        _difficultyPanel.Show();
+    }
+
+    /// <summary>
+    /// Callback for when the difficulty panel's save button is pressed. Persists the profile and closes the panel.
+    /// </summary>
+    /// <param name="profile">The chosen profile.</param>
+    private void OnDifficultySaved(DifficultyProfile profile) {
+        _modSettings.SetDifficulty(profile, "ui");
+
+        SwitchTab(_activeTab);
+        ShowFeedback(Color.green, $"Difficulty set to: {_modSettings.Difficulty.Preset}");
     }
 
     /// <summary>

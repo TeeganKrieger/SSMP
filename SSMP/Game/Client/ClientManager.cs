@@ -263,7 +263,7 @@ internal class ClientManager : IClientManager {
         _pauseManager = new PauseManager(netClient);
         _gamePatcher = new GamePatcher(netClient, _entityManager);
         _fsmPatcher = new FsmPatcher();
-        _difficultyManager = new ClientDifficultyManager(() => _username);
+        _difficultyManager = new ClientDifficultyManager(() => _username, modSettings, netClient);
         _teleportManager = new ClientTeleportManager(netClient, _entityManager, _playerData, () => _fullSynchronisation);
         _enemyHealthScaler = new EnemyHealthScaler(_entityManager, serverSettings, _playerData);
 
@@ -397,6 +397,7 @@ internal class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new DebugCommand());
         _commandManager.RegisterCommand(new InviteCommand());
         _commandManager.RegisterCommand(new EnemyHealthCommand(_enemyHealthScaler.ReportState));
+        _commandManager.RegisterCommand(new DifficultyCommand(_modSettings, SendChatToServer));
     }
 
     /// <summary>
@@ -447,7 +448,6 @@ internal class ClientManager : IClientManager {
             ClientUpdatePacketId.PlayerSetting,
             OnPlayerSettingUpdate
         );
-        _difficultyManager.RegisterPacketHandlers(_packetManager);
         _teleportManager.RegisterPacketHandlers(_packetManager);
 
         // Register packet handlers related to full synchronisation
@@ -490,7 +490,6 @@ internal class ClientManager : IClientManager {
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ServerSettingsUpdated);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ChatMessage);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerSetting);
-        _difficultyManager.DeregisterPacketHandlers(_packetManager);
         _teleportManager.DeregisterPacketHandlers(_packetManager);
 
         if (_fullSynchronisation) {
@@ -684,6 +683,20 @@ internal class ClientManager : IClientManager {
         }
 
         _netClient.UpdateManager.SetChatMessage(message);
+    }
+
+    /// <summary>
+    /// Send a chat message to the server without processing it as a local command.
+    /// </summary>
+    /// <param name="message">The message to send.</param>
+    /// <returns>True if the message was sent, false if not connected.</returns>
+    private bool SendChatToServer(string message) {
+        if (!_netClient.IsConnected) {
+            return false;
+        }
+
+        _netClient.UpdateManager.SetChatMessage(message);
+        return true;
     }
 
     /// <summary>

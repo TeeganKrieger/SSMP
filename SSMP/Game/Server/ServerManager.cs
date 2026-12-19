@@ -182,7 +182,7 @@ internal abstract class ServerManager : IServerManager {
     /// <summary>
     /// The server-side manager of per-player difficulty profiles.
     /// </summary>
-    internal readonly ServerDifficultyManager DifficultyManager;
+    private readonly ServerDifficultyManager _difficultyManager;
 
     /// <summary>
     /// The teleport command.
@@ -269,10 +269,10 @@ internal abstract class ServerManager : IServerManager {
         _helpCommand = new HelpCommand(this);
         _copySaveCommand = new CopySaveCommand(this, ServerSaveData);
 
-        DifficultyManager = new ServerDifficultyManager(this, NetServer);
-        _difficultyCommand = new DifficultyCommand(this, DifficultyManager, InternalServerSettings);
+        _difficultyManager = new ServerDifficultyManager(this);
+        _difficultyCommand = new DifficultyCommand(this, _difficultyManager);
 
-        _teleportManager = new ServerTeleportManager(this, NetServer, InternalServerSettings, DifficultyManager);
+        _teleportManager = new ServerTeleportManager(this, NetServer, InternalServerSettings);
         _teleportCommand = new TeleportCommand(this, _teleportManager);
     }
 
@@ -402,6 +402,7 @@ internal abstract class ServerManager : IServerManager {
             OnPlayerSettingUpdate
         );
         _teleportManager.RegisterPacketHandlers(_packetManager);
+        _difficultyManager.RegisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
             _packetManager.RegisterServerUpdatePacketHandler<EntitySpawn>(
@@ -439,6 +440,7 @@ internal abstract class ServerManager : IServerManager {
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.ServerSettings);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerSetting);
         _teleportManager.DeregisterPacketHandlers(_packetManager);
+        _difficultyManager.DeregisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
             _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.EntitySpawn);

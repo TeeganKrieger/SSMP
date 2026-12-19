@@ -10,7 +10,8 @@ namespace SSMP.Game.Settings;
 /// <summary>
 /// Per-player difficulty (assist) profile. Only affects the local character of the player that the profile belongs
 /// to: damage taken, damage dealt by their own attacks, hazard damage and invulnerability time after a hit.
-/// Profiles are stored on the server keyed by authentication key and sent to the corresponding client.
+/// Each player chooses their own profile on the client (stored in the mod settings); the client applies it locally and
+/// sends it to the server, which keeps it for the session so that it can be viewed by others.
 /// This class does not touch any Unity or game types, so it can be used by the standalone server.
 /// </summary>
 internal class DifficultyProfile : IEquatable<DifficultyProfile> {
@@ -87,15 +88,7 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
     public float InvulnerabilityMultiplier { get; set; } = 1f;
 
     /// <summary>
-    /// Whether this player is allowed to use the teleport command even if teleporting is disabled server-wide.
-    /// Not changed by applying presets.
-    /// </summary>
-    [JsonProperty("allowTeleport")]
-    public bool AllowTeleport { get; set; }
-
-    /// <summary>
-    /// Dictionary of preset names to a function that creates the preset (excluding <see cref="AllowTeleport"/>,
-    /// which presets do not change).
+    /// Dictionary of preset names to a function that creates the preset.
     /// </summary>
     private static readonly Dictionary<string, Func<DifficultyProfile>> PresetFactories = new() {
         {
@@ -143,9 +136,20 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
         ("maxhit", "max masks of damage per hit (0-10, 0 = no cap)"),
         ("damagedealt", "multiplier for damage dealt to enemies (0.1-10)"),
         ("hazardprotection", "hazards respawn without damage (true/false)"),
-        ("invuln", "multiplier for invulnerability time after a hit (0.5-10)"),
-        ("teleport", "allow this player to teleport even if server-wide teleport is off (true/false)")
+        ("invuln", "multiplier for invulnerability time after a hit (0.5-10)")
     ];
+
+    /// <summary>Values offered by the UI for <see cref="DamageTakenMultiplier"/>.</summary>
+    public static readonly float[] DamageTakenSteps = [0.1f, 0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f, 4f];
+
+    /// <summary>Values offered by the UI for <see cref="MaxDamagePerHit"/>.</summary>
+    public static readonly float[] MaxDamagePerHitSteps = [0f, 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f, 9f, 10f];
+
+    /// <summary>Values offered by the UI for <see cref="DamageDealtMultiplier"/>.</summary>
+    public static readonly float[] DamageDealtSteps = [0.1f, 0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f, 5f, 10f];
+
+    /// <summary>Values offered by the UI for <see cref="InvulnerabilityMultiplier"/>.</summary>
+    public static readonly float[] InvulnerabilitySteps = [0.5f, 0.75f, 1f, 1.5f, 2f, 3f, 5f, 10f];
 
     /// <summary>
     /// Whether this profile changes any game behaviour compared to normal.
@@ -158,27 +162,135 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
                              System.Math.Abs(InvulnerabilityMultiplier - 1f) < 0.0001f;
 
     /// <summary>
-    /// Try to create a profile from the preset with the given name. The <see cref="AllowTeleport"/> value is copied
-    /// from the given current profile.
+    /// Try to create a profile from the preset with the given name.
     /// </summary>
     /// <param name="name">The name of the preset (case-insensitive).</param>
-    /// <param name="current">The current profile to keep non-preset values from.</param>
     /// <param name="profile">The resulting profile if the preset exists.</param>
     /// <returns>True if the preset exists, false otherwise.</returns>
-    public static bool TryCreateFromPreset(string name, DifficultyProfile current, out DifficultyProfile profile) {
+    public static bool TryCreateFromPreset(string name, out DifficultyProfile profile) {
         if (!PresetFactories.TryGetValue(name.ToLowerInvariant(), out var factory)) {
             profile = null!;
             return false;
         }
 
         profile = factory();
-        profile.AllowTeleport = current.AllowTeleport;
         return true;
     }
 
     /// <summary>
+    /// Whether a preset with the given name exists.
+    /// </summary>
+    /// <param name="name">The name (case-insensitive).</param>
+    /// <returns>True if the preset exists.</returns>
+    public static bool IsPreset(string name) {
+        return PresetFactories.ContainsKey(name.ToLowerInvariant());
+    }
+
+    /// <summary>
+    /// Get the next value from a list of steps in the given direction, relative to a current value that may lie
+    /// between steps (e.g. when it was set by command). The result is clamped to the first/last step.
+    /// </summary>
+    /// <param name="steps">The ascending list of steps.</param>
+    /// <param name="current">The current value.</param>
+    /// <param name="direction">+1 for the next higher step, -1 for the next lower step.</param>
+    /// <returns>The new value.</returns>
+    public static float Step(float[] steps, float current, int direction) {
+        const float epsilon = 0.0001f;
+
+        if (direction > 0) {
+            foreach (var step in steps) {
+                if (step > current + epsilon) {
+                    return step;
+                }
+            }
+
+            return steps[steps.Length - 1];
+        }
+
+        for (var i = steps.Length - 1; i >= 0; i--) {
+            if (steps[i] < current - epsilon) {
+                return steps[i];
+            }
+        }
+
+        return steps[0];
+    }
+
+    /// <summary>
+    /// Set <see cref="DamageTakenMultiplier"/> (clamped) and update the preset name.
+    /// </summary>
+    /// <param name="value">The new value.</param>
+    public void SetDamageTaken(float value) {
+        DamageTakenMultiplier = Clamp(value, MinDamageTakenMultiplier, MaxDamageTakenMultiplier);
+        UpdatePresetName();
+    }
+
+    /// <summary>
+    /// Set <see cref="MaxDamagePerHit"/> (clamped) and update the preset name.
+    /// </summary>
+    /// <param name="value">The new value, 0 for no cap.</param>
+    public void SetMaxDamagePerHit(int value) {
+        MaxDamagePerHit = (byte) System.Math.Max(0, System.Math.Min(MaxMaxDamagePerHit, value));
+        UpdatePresetName();
+    }
+
+    /// <summary>
+    /// Set <see cref="DamageDealtMultiplier"/> (clamped) and update the preset name.
+    /// </summary>
+    /// <param name="value">The new value.</param>
+    public void SetDamageDealt(float value) {
+        DamageDealtMultiplier = Clamp(value, MinDamageDealtMultiplier, MaxDamageDealtMultiplier);
+        UpdatePresetName();
+    }
+
+    /// <summary>
+    /// Set <see cref="HazardProtection"/> and update the preset name.
+    /// </summary>
+    /// <param name="value">The new value.</param>
+    public void SetHazardProtection(bool value) {
+        HazardProtection = value;
+        UpdatePresetName();
+    }
+
+    /// <summary>
+    /// Set <see cref="InvulnerabilityMultiplier"/> (clamped) and update the preset name.
+    /// </summary>
+    /// <param name="value">The new value.</param>
+    public void SetInvulnerability(float value) {
+        InvulnerabilityMultiplier = Clamp(value, MinInvulnerabilityMultiplier, MaxInvulnerabilityMultiplier);
+        UpdatePresetName();
+    }
+
+    /// <summary>
+    /// Set <see cref="Preset"/> to the name of the preset that matches all values of this profile, or to
+    /// <see cref="CustomPresetName"/> if none matches.
+    /// </summary>
+    public void UpdatePresetName() {
+        foreach (var pair in PresetFactories) {
+            var preset = pair.Value();
+            if (SameValues(preset)) {
+                Preset = pair.Key;
+                return;
+            }
+        }
+
+        Preset = CustomPresetName;
+    }
+
+    /// <summary>
+    /// Whether this profile has the same setting values as the given profile, ignoring the preset name.
+    /// </summary>
+    private bool SameValues(DifficultyProfile other) {
+        return System.Math.Abs(DamageTakenMultiplier - other.DamageTakenMultiplier) < 0.0001f &&
+               MaxDamagePerHit == other.MaxDamagePerHit &&
+               System.Math.Abs(DamageDealtMultiplier - other.DamageDealtMultiplier) < 0.0001f &&
+               HazardProtection == other.HazardProtection &&
+               System.Math.Abs(InvulnerabilityMultiplier - other.InvulnerabilityMultiplier) < 0.0001f;
+    }
+
+    /// <summary>
     /// Try to set an individual setting by name from a string value. Values are clamped to valid ranges.
-    /// On success, <see cref="Preset"/> becomes <see cref="CustomPresetName"/>.
+    /// On success, <see cref="Preset"/> becomes the name of the matching preset or <see cref="CustomPresetName"/>.
     /// </summary>
     /// <param name="name">The name of the setting (case-insensitive, see <see cref="SettingDescriptions"/>).</param>
     /// <param name="value">The string value.</param>
@@ -236,23 +348,13 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
 
                 InvulnerabilityMultiplier = Clamp(invuln, MinInvulnerabilityMultiplier, MaxInvulnerabilityMultiplier);
                 break;
-            case "teleport":
-            case "allowteleport":
-            case "tp":
-                if (!TryParseBool(value, out var teleport, out error)) {
-                    return false;
-                }
-
-                AllowTeleport = teleport;
-                // Teleport permission is not part of the presets, so changing it keeps the preset name
-                return true;
             default:
                 error = $"Unknown setting '{name}'. Valid settings: " +
                         string.Join(", ", SettingDescriptions.Select(s => s.Name));
                 return false;
         }
 
-        Preset = CustomPresetName;
+        UpdatePresetName();
         return true;
     }
 
@@ -310,8 +412,7 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
             maxHit = MaxDamagePerHit,
             damageDealt = DamageDealtMultiplier,
             hazardProtection = HazardProtection,
-            invuln = InvulnerabilityMultiplier,
-            allowTeleport = AllowTeleport
+            invuln = InvulnerabilityMultiplier
         };
     }
 
@@ -324,7 +425,7 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
                $"  damagetaken: {Format(DamageTakenMultiplier)}x, maxhit: " +
                $"{(MaxDamagePerHit == 0 ? "none" : MaxDamagePerHit.ToString())}\n" +
                $"  damagedealt: {Format(DamageDealtMultiplier)}x, invuln: {Format(InvulnerabilityMultiplier)}x\n" +
-               $"  hazardprotection: {HazardProtection}, teleport: {AllowTeleport}";
+               $"  hazardprotection: {HazardProtection}";
     }
 
     /// <summary>
@@ -338,7 +439,6 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
         packet.Write(DamageDealtMultiplier);
         packet.Write(HazardProtection);
         packet.Write(InvulnerabilityMultiplier);
-        packet.Write(AllowTeleport);
     }
 
     /// <summary>
@@ -347,6 +447,10 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
     /// <param name="packet">The packet to read from.</param>
     public void ReadData(IPacket packet) {
         Preset = packet.ReadString();
+        if (Preset.Length > 32) {
+            Preset = Preset.Substring(0, 32);
+        }
+
         DamageTakenMultiplier = Clamp(packet.ReadFloat(), MinDamageTakenMultiplier, MaxDamageTakenMultiplier);
         MaxDamagePerHit = System.Math.Min(packet.ReadByte(), MaxMaxDamagePerHit);
         DamageDealtMultiplier = Clamp(packet.ReadFloat(), MinDamageDealtMultiplier, MaxDamageDealtMultiplier);
@@ -354,14 +458,18 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
         InvulnerabilityMultiplier = Clamp(
             packet.ReadFloat(), MinInvulnerabilityMultiplier, MaxInvulnerabilityMultiplier
         );
-        AllowTeleport = packet.ReadBool();
     }
 
     /// <summary>
     /// Clamp all values to their valid ranges. Used after loading from file, since the file may be edited by hand.
     /// </summary>
     public void Sanitize() {
+        // ReSharper disable once ConstantNullCoalescingCondition
         Preset ??= CustomPresetName;
+        if (Preset.Length > 32) {
+            Preset = Preset.Substring(0, 32);
+        }
+
         DamageTakenMultiplier = Clamp(DamageTakenMultiplier, MinDamageTakenMultiplier, MaxDamageTakenMultiplier);
         MaxDamagePerHit = System.Math.Min(MaxDamagePerHit, MaxMaxDamagePerHit);
         DamageDealtMultiplier = Clamp(DamageDealtMultiplier, MinDamageDealtMultiplier, MaxDamageDealtMultiplier);
@@ -384,7 +492,9 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
     /// <summary>
     /// Format a float compactly with invariant culture.
     /// </summary>
-    private static string Format(float value) {
+    /// <param name="value">The value.</param>
+    /// <returns>The formatted value.</returns>
+    public static string Format(float value) {
         return value.ToString("0.##", CultureInfo.InvariantCulture);
     }
 
@@ -449,8 +559,7 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
                MaxDamagePerHit == other.MaxDamagePerHit &&
                DamageDealtMultiplier.Equals(other.DamageDealtMultiplier) &&
                HazardProtection == other.HazardProtection &&
-               InvulnerabilityMultiplier.Equals(other.InvulnerabilityMultiplier) &&
-               AllowTeleport == other.AllowTeleport;
+               InvulnerabilityMultiplier.Equals(other.InvulnerabilityMultiplier);
     }
 
     /// <inheritdoc />
@@ -467,7 +576,6 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
             hashCode = (hashCode * 397) ^ DamageDealtMultiplier.GetHashCode();
             hashCode = (hashCode * 397) ^ HazardProtection.GetHashCode();
             hashCode = (hashCode * 397) ^ InvulnerabilityMultiplier.GetHashCode();
-            hashCode = (hashCode * 397) ^ AllowTeleport.GetHashCode();
             return hashCode;
         }
     }

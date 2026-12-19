@@ -14,7 +14,7 @@ namespace SSMP.Game.Command.Server;
 /// <c>/tp &lt;player&gt; &lt;target&gt;</c> teleports another player to the target (authorized only).
 /// </para>
 /// A player may teleport themselves if they are authorized, if the server setting
-/// <see cref="Settings.ServerSettings.AllowTeleport"/> is enabled, or if their difficulty profile allows it.
+/// <see cref="Settings.ServerSettings.AllowTeleport"/> is enabled.
 /// The server refuses teleports into another scene while the target is in an active boss arena; the client of the
 /// teleported player refuses while it is dead, in a scene transition, in a cutscene, at a bench or paused.
 /// </summary>

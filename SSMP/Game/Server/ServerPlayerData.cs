@@ -1,5 +1,6 @@
 using SSMP.Api.Server;
 using SSMP.Game.Server.Auth;
+using SSMP.Game.Settings;
 using SSMP.Internals;
 using SSMP.Math;
 
@@ -58,6 +59,12 @@ internal class ServerPlayerData : IServerPlayer {
     /// The name of the scene this player last hosted before dying or leaving.
     /// </summary>
     public string? LastHostedScene { get; set; }
+
+    /// <summary>
+    /// The difficulty (assist) profile that this player chose for themselves, as last reported by their client.
+    /// Only kept for the session. Replaced as a whole (never mutated), so it can be read from other threads.
+    /// </summary>
+    public DifficultyProfile Difficulty { get; set; } = new();
 
     /// <summary>
     /// Reference of the authorized list for checking whether this player is authorized.

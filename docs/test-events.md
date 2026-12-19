@@ -25,34 +25,54 @@ server, server and client events of the host end up in the same log (BepInEx `Lo
 All commands are typed in the SSMP chat (or submitted to SSMP's chat input handler, which is what a harness should
 do). Server commands are sent to the server as chat and executed there; the replies come back as chat messages.
 
-### `/difficulty` (aliases `/diff`, `/assist`) — server command
+### `/difficulty` (aliases `/diff`, `/assist`) — client command (changed)
+
+> **Changed in the client-owned difficulty redesign:** the profile is now chosen by each player for themselves on
+> the client and stored in the client's `modsettings.json` (property `Difficulty`). The server no longer owns,
+> persists (`difficulty.json` is gone) or changes profiles. The admin forms `/difficulty <player> <preset|reset|set>`,
+> the `AllowSelfDifficulty` server setting and the per-player `teleport` setting were removed.
+
+Processed locally by the client (not sent to the server), except for the read-only player view:
 
 | Syntax | Effect |
 | --- | --- |
 | `/difficulty` | Show your own profile. |
 | `/difficulty presets` (or `list`, `help`) | List presets, settings and usage. |
-| `/difficulty <player>` | Show the profile of `<player>`. |
-| `/difficulty <player> <preset>` | Apply a preset (`normal`, `easy`, `assist`, `story`). |
-| `/difficulty <player> reset` | Same as preset `normal`. |
-| `/difficulty <player> set <setting> <value>` | Change one setting (the preset becomes `custom`). |
-| `/difficulty <preset>` / `/difficulty set <setting> <value>` | Shorthand for the sender themselves. |
+| `/difficulty <preset>` | Apply a preset (`normal`, `easy`, `assist`, `story`). |
+| `/difficulty reset` | Same as preset `normal`. |
+| `/difficulty set <setting> <value>` | Change one setting. The preset name becomes the matching preset, or `custom`. |
+| `/difficulty <player>` | Read-only view of another online player's profile. Anything that is not a keyword or preset is forwarded as is to the server command below (requires being connected). Keywords and preset names take precedence over player names. |
 
-`<player>` is an online username (case-insensitive), `me`/`self`, or an auth key (works for offline players too).
+Every change is saved to `modsettings.json` immediately (logs `difficulty_set` with `source:"command"`) and works
+offline too. While connected, it is applied right away and re-sent to the server (`difficulty_applied` on the
+client, `difficulty_synced` on the server), and the chat shows "Your difficulty is now: <preset>".
 
-Permissions: viewing or changing someone else's profile requires being authorized (`/auth`). A non-authorized
-player may view their own profile, and may change it only if the server setting `AllowSelfDifficulty` is `true`;
-they can never grant themselves `teleport`.
+The same profile can be edited in the main menu: **Multiplayer menu → `DIFFICULTY` button** (next to the username
+input). Saving there logs `difficulty_set` with `source:"ui"`.
+
+On connect the client applies the stored profile (logs `difficulty_set` with `source:"connect"` and
+`difficulty_applied`) and sends it to the server in a `DifficultyProfile` packet (server-bound packet ID 16). On
+disconnect the client stops applying it, so single player is never affected.
+
+### `/difficulty` (aliases `/diff`, `/assist`) — server command (read-only, changed)
+
+| Syntax | Effect |
+| --- | --- |
+| `/difficulty` | List the profile of every online player (useful from the standalone server console). From an in-game client, this form is handled by the client command instead. |
+| `/difficulty <player>` | Show the profile of the online player `<player>` (case-insensitive). |
+
+The server only knows a profile after the client sent it (right after connecting); until then it shows `normal`.
+Profiles are kept on the player's session data only.
 
 Settings (names are case-insensitive, `_`/`-` ignored; floats accept `0.5` or `50%`; values are clamped):
 
 | Setting (aliases) | Type / range | Meaning |
 | --- | --- | --- |
-| `damagetaken` (`taken`, `damagetakenmultiplier`) | float 0.1–4 | Multiplier for damage taken. Rounded **down**, minimum 1 mask for any hit that would deal damage. |
+| `damagetaken` (`taken`, `damagetakenmultiplier`) | float 0.1–4 | Multiplier for damage taken ("damage resistance"; shown as "Damage taken" in %). Rounded **down**, minimum 1 mask for any hit that would deal damage. |
 | `maxhit` (`maxdamage`, `maxdamageperhit`) | int 0–10 | Cap on masks lost per hit after the multiplier. `0` = no cap. |
 | `damagedealt` (`dealt`) | float 0.1–10 | Multiplier for damage of the player's own hits on enemies. Rounded to nearest, minimum 1. |
 | `hazardprotection` (`hazard`, `hazards`) | bool | Spikes/acid/lava/pits/sink/coal spikes still respawn the player but cost no health. |
 | `invuln` (`invulnerability`, `iframes`) | float 0.5–10 | Multiplier for invulnerability time after being hit (`HeroController.INVUL_TIME`). |
-| `teleport` (`allowteleport`, `tp`) | bool | Allow this player to `/tp` even when server-wide teleport is off. Not changed by presets. |
 
 Presets:
 
@@ -63,9 +83,12 @@ Presets:
 | `assist` | 0.5 | 1 | 1.5 | true | 2 |
 | `story` | 0.5 | 1 | 2 | true | 3 |
 
-Profiles are persisted on the server in `difficulty.json` (next to `authorized.json`), keyed by auth key. A profile
-is sent to the player the first time they enter a scene after connecting, and immediately whenever it changes.
-On disconnect the client resets to the `normal` profile, so single player is never affected.
+Difficulty panel (main menu UI): a preset selector (`< Normal >`, cycles through the presets and replaces all
+values) and one `< value >` stepper per setting: Damage taken (10–400 %), Max damage per hit (No cap, 1–10 masks),
+Damage dealt (10–1000 %), Hazard protection (On/Off), Invulnerability time (50–1000 %). Steppers only offer values
+from fixed lists, so invalid input is impossible; values set by command that lie between steps step to the next
+listed value. Values that differ from normal are shown in green. Buttons: `RESET` (normal values, not saved yet),
+`CANCEL` (discard), `SAVE` (persist).
 
 ### `/tp` (aliases `/goto`, `/teleport`) — server command
 
@@ -74,8 +97,8 @@ On disconnect the client resets to the `normal` profile, so single player is nev
 | `/tp <target>` | Teleport yourself to the online player `<target>` (username, case-insensitive). |
 | `/tp <player> <target>` | Teleport `<player>` to `<target>`. Authorized only. Also usable from the standalone server console. |
 
-Who may teleport themselves: authorized players always; everyone if the server setting `AllowTeleport` is `true`;
-otherwise only players whose difficulty profile has `teleport` = `true` (`/difficulty <player> set teleport true`).
+Who may teleport themselves (changed): authorized players always, everyone else only if the server setting
+`AllowTeleport` is `true`. The per-player profile flag was removed because profiles are now self-assigned.
 
 Flow: the server checks permissions and its own knowledge (both players are in a scene, target position known, and
 the target is not in an active boss arena unless both are already in the same scene), logs `teleport_request` and
@@ -135,10 +158,11 @@ compare thresholds ×factor). Thresholds checked in C# boss scripts or through o
 
 ### Server settings (via `/set <name> <value>`, authorized only)
 
+(The `AllowSelfDifficulty` setting was removed in the client-owned difficulty redesign.)
+
 | Setting (aliases) | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `AllowSelfDifficulty` (`selfdifficulty`, `selfassist`) | bool | `false` | Non-authorized players may change their own difficulty. |
-| `AllowTeleport` (`teleport`, `tp`) | bool | `false` | All players may use `/tp`. Off by default (false-safe); authorized players and players with the profile flag can always teleport. |
+| `AllowTeleport` (`teleport`, `tp`) | bool | `false` | All players may use `/tp`. Off by default (false-safe); authorized players can always teleport. |
 | `EnemyHealthScaling` (`enemyhpscaling`, `hpscaling`) | bool | `false` | Scale enemy HP by the number of players in the scene. |
 | `EnemyHealthScalingPercent` (`enemyhppercent`, `enemyhpscale`) | byte | `50` | Extra HP % per additional player for normal enemies. |
 | `BossHealthScalingPercent` (`bosshppercent`, `bosshpscale`) | byte | `75` | Extra HP % per additional player for bosses. |
@@ -147,27 +171,39 @@ compare thresholds ×factor). Thresholds checked in C# boss scripts or through o
 
 ## Events
 
-### `difficulty_set` (server)
+### `difficulty_set` (client, changed)
 
-Logged when a profile is changed through `/difficulty`.
+> **Changed:** was a server event with a `by` field; now logged by the client whose profile changed.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `player` | string | Username of the target (or `"offline player"` if set by auth key for an offline player). |
-| `by` | string | Username of the player who ran the command, or `"console"`. |
-| `profile` | object | The new profile, see *Profile object*. |
+| `player` | string | Local username (from the mod settings). |
+| `source` | string | `"ui"` (saved in the difficulty panel), `"command"` (`/difficulty` client command) or `"connect"` (stored profile applied when connecting to a server). |
+| `profile` | object | The profile, see *Profile object*. |
+
+### `difficulty_synced` (server, new)
+
+Logged by the server whenever it receives a client's profile (after connecting and after every change while
+connected).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `player` | string | Username of the sending player. |
+| `id` | int | Player ID. |
+| `profile` | object | The received (clamped) profile, see *Profile object*. |
 
 ### `difficulty_applied` (client)
 
-Logged by the affected client whenever it receives its profile (first scene entered after connecting, and on every
-change).
+Logged by the client whenever it applies its profile locally: when connecting, and after every change while
+connected (changed: previously on receipt from the server).
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `player` | string | Local username. |
 | `profile` | object | The applied profile, see *Profile object*. |
 
-*Profile object*: `{"preset":"assist","damageTaken":0.5,"maxHit":1,"damageDealt":1.5,"hazardProtection":true,"invuln":2.0,"allowTeleport":false}`
+*Profile object* (changed: `allowTeleport` was removed):
+`{"preset":"assist","damageTaken":0.5,"maxHit":1,"damageDealt":1.5,"hazardProtection":true,"invuln":2.0}`
 
 ### `damage_taken` (client)
 

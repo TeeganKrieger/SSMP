@@ -5,7 +5,7 @@ using GlobalEnums;
 using MonoMod.RuntimeDetour;
 using SSMP.Game.Settings;
 using SSMP.Hooks;
-using SSMP.Networking.Packet;
+using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Packet.Update;
 using SSMP.Ui;
@@ -16,8 +16,9 @@ using Logger = SSMP.Logging.Logger;
 namespace SSMP.Game.Client.Difficulty;
 
 /// <summary>
-/// Client-side manager that applies the local player's difficulty (assist) profile received from the server.
-/// Only the local character is affected:
+/// Client-side manager that applies the local player's self-chosen difficulty (assist) profile, which is stored in
+/// <see cref="ModSettings.Difficulty"/>. The profile is applied only while connected to a server, and sent to the
+/// server after connecting and whenever it changes while connected. Only the local character is affected:
 /// <list type="bullet">
 /// <item>Damage taken: <see cref="HeroController.TakeDamage"/> is detoured to scale the damage amount.</item>
 /// <item>Hazard protection: while a protected hazard hit is processed, <see cref="PlayerData.TakeHealth"/> is skipped
@@ -61,6 +62,21 @@ internal class ClientDifficultyManager {
     private readonly Func<string?> _usernameFunc;
 
     /// <summary>
+    /// The mod settings that store the profile.
+    /// </summary>
+    private readonly ModSettings _modSettings;
+
+    /// <summary>
+    /// The net client for sending the profile to the server.
+    /// </summary>
+    private readonly NetClient _netClient;
+
+    /// <summary>
+    /// Whether the hooks are registered, i.e. we are connected to a server and the profile is applied.
+    /// </summary>
+    private bool _active;
+
+    /// <summary>
     /// The hooks that are registered while connected.
     /// </summary>
     private readonly List<Hook> _hooks = [];
@@ -90,36 +106,17 @@ internal class ClientDifficultyManager {
     /// </summary>
     private float _baseInvulnerabilityTime;
 
-    /// <summary>
-    /// The currently active profile (read-only copy semantics; do not modify).
-    /// </summary>
-    public DifficultyProfile Profile => _profile;
-
-    public ClientDifficultyManager(Func<string?> usernameFunc) {
+    public ClientDifficultyManager(Func<string?> usernameFunc, ModSettings modSettings, NetClient netClient) {
         _usernameFunc = usernameFunc;
+        _modSettings = modSettings;
+        _netClient = netClient;
+
+        _modSettings.ChangedEvent += OnModSettingsChanged;
     }
 
     /// <summary>
-    /// Register the packet handler for difficulty profile updates.
-    /// </summary>
-    /// <param name="packetManager">The packet manager to register on.</param>
-    public void RegisterPacketHandlers(PacketManager packetManager) {
-        packetManager.RegisterClientUpdatePacketHandler<DifficultyProfileUpdate>(
-            ClientUpdatePacketId.DifficultyProfile,
-            OnDifficultyProfileUpdate
-        );
-    }
-
-    /// <summary>
-    /// Deregister the packet handler for difficulty profile updates.
-    /// </summary>
-    /// <param name="packetManager">The packet manager to deregister from.</param>
-    public void DeregisterPacketHandlers(PacketManager packetManager) {
-        packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.DifficultyProfile);
-    }
-
-    /// <summary>
-    /// Register the game hooks. Called when connecting to a server.
+    /// Register the game hooks, apply the profile from the mod settings and send it to the server. Called after
+    /// connecting to a server.
     /// </summary>
     public void RegisterHooks() {
         AddHook(
@@ -149,6 +146,16 @@ internal class ClientDifficultyManager {
         );
 
         CustomHooks.HeroControllerStartAction += ApplyInvulnerabilityTime;
+
+        _active = true;
+
+        TestEventLog.Log(
+            "difficulty_set",
+            ("player", _usernameFunc()),
+            ("source", "connect"),
+            ("profile", _modSettings.Difficulty.ToLogObject())
+        );
+        ApplyProfile(false);
     }
 
     /// <summary>
@@ -164,6 +171,7 @@ internal class ClientDifficultyManager {
 
         CustomHooks.HeroControllerStartAction -= ApplyInvulnerabilityTime;
 
+        _active = false;
         _profile = new DifficultyProfile();
         _inProtectedHazardHit = false;
         _hazardProtectionUntil = 0f;
@@ -171,12 +179,23 @@ internal class ClientDifficultyManager {
     }
 
     /// <summary>
-    /// Callback for when a new difficulty profile is received from the server.
+    /// Callback for when a mod setting changed. Applies and re-sends the difficulty profile while connected.
     /// </summary>
-    /// <param name="update">The packet data with the profile.</param>
-    private void OnDifficultyProfileUpdate(DifficultyProfileUpdate update) {
-        var changed = !update.Profile.Equals(_profile);
-        _profile = update.Profile;
+    /// <param name="name">The name of the changed setting.</param>
+    private void OnModSettingsChanged(string name) {
+        if (name != nameof(ModSettings.Difficulty) || !_active) {
+            return;
+        }
+
+        ApplyProfile(true);
+    }
+
+    /// <summary>
+    /// Apply the profile from the mod settings locally and send it to the server.
+    /// </summary>
+    /// <param name="announce">Whether to announce the change in chat.</param>
+    private void ApplyProfile(bool announce) {
+        _profile = _modSettings.Difficulty.Clone();
 
         ApplyInvulnerabilityTime();
 
@@ -187,8 +206,15 @@ internal class ClientDifficultyManager {
             ("profile", _profile.ToLogObject())
         );
 
-        if (changed) {
+        if (announce) {
             UiManager.InternalChatBox.AddMessage($"Your difficulty is now: {_profile.Preset}");
+        }
+
+        if (_netClient.IsConnected) {
+            _netClient.UpdateManager.SetPacketData(
+                ServerUpdatePacketId.DifficultyProfile,
+                new DifficultyProfileUpdate { Profile = _profile.Clone() }
+            );
         }
     }
 

@@ -5,6 +5,7 @@ using SSMP.Api.Client;
 using SSMP.Serialization;
 using SSMP.Ui.Menu;
 using SSMP.Util;
+using Logger = SSMP.Logging.Logger;
 
 namespace SSMP.Game.Settings;
 
@@ -97,6 +98,42 @@ internal class ModSettings : IModSettings {
     /// The settings for the MatchMaking Server (MMS).
     /// </summary>
     public MmsSettings MmsSettings { get; set; } = new();
+
+    /// <summary>
+    /// The difficulty (assist) profile that the local player chose for themselves. Applied locally while connected
+    /// to a server and sent to the server. Use <see cref="SetDifficulty"/> to change it from code, so that the change
+    /// is persisted and logged. Setting a different profile invokes <see cref="ChangedEvent"/>.
+    /// </summary>
+    public DifficultyProfile Difficulty {
+        get;
+        set {
+            value ??= new DifficultyProfile();
+            if (value.Equals(field)) return;
+            field = value;
+            ChangedEvent?.Invoke(nameof(Difficulty));
+        }
+    } = new();
+
+    /// <summary>
+    /// Change the difficulty profile, save the mod settings and log the change as a test event.
+    /// </summary>
+    /// <param name="profile">The new profile. A copy is stored.</param>
+    /// <param name="source">Where the change came from, for logging (e.g. "ui" or "command").</param>
+    public void SetDifficulty(DifficultyProfile profile, string source) {
+        var copy = profile.Clone();
+        copy.Sanitize();
+
+        Logger.Info($"Difficulty profile set from {source}: {copy.ToDisplayString()}");
+        TestEventLog.Log(
+            "difficulty_set",
+            ("player", Username),
+            ("source", source),
+            ("profile", copy.ToLogObject())
+        );
+
+        Difficulty = copy;
+        Save();
+    }
     
     /// <summary>
     /// Load the mod settings from file or create a new instance.
@@ -111,8 +148,16 @@ internal class ModSettings : IModSettings {
 
         // Try to load the mod settings from the file or construct a new instance if the util returns null
         var modSettings = FileUtil.LoadObjectFromJsonFile<ModSettings>(filePath);
+        if (modSettings == null) {
+            return New();
+        }
 
-        return modSettings ?? New();
+        // The file may have been edited by hand, so make sure the difficulty profile is valid
+        // ReSharper disable once ConstantNullCoalescingCondition
+        modSettings.Difficulty ??= new DifficultyProfile();
+        modSettings.Difficulty.Sanitize();
+
+        return modSettings;
 
         ModSettings New() {
             var newModSettings = new ModSettings();
