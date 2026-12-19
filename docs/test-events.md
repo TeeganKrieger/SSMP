@@ -1005,3 +1005,8 @@ Shared defeat flags (see "Boss defeat flags in co-op") keep the players who foug
 
 The PlayerData fields `isInvincible` and `infiniteAirJump` (set by debug/cheat tools such as the harness godmode) are
 no longer synced (`"Sync": false` in `save-data.json`).
+
+## `damage_taken` with the normal profile (changed)
+
+`damage_taken` is now also logged when the difficulty profile does not modify anything (then `raw == applied`), and
+every `damage_taken` has a `preset` field with the active profile's preset name (`normal`, `custom`, ...).

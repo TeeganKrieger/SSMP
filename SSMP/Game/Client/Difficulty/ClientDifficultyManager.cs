@@ -266,7 +266,19 @@ internal class ClientDifficultyManager {
         bool playWoundAudio
     ) {
         if (_profile.IsDefault) {
+            // No modification, but still log the hit so tests can check normal damage too
+            var defaultPlayerData = PlayerData.instance;
+            var defaultHpBefore = defaultPlayerData?.health ?? -1;
+            var defaultCanTakeDamage = self.CanTakeDamage();
+
             orig(self, go, damageSide, damageAmount, hazardType, damagePropertyFlags, playWoundAudio);
+
+            if (damageAmount > 0 && defaultCanTakeDamage) {
+                LogDamageTaken(
+                    damageAmount, damageAmount, hazardType, false, defaultHpBefore, defaultPlayerData?.health ?? -1
+                );
+            }
+
             return;
         }
 
@@ -309,14 +321,29 @@ internal class ClientDifficultyManager {
             return;
         }
 
+        LogDamageTaken(
+            damageAmount,
+            isProtectedHazard ? 0 : appliedDamage,
+            hazardType,
+            isProtectedHazard,
+            hpBefore,
+            playerData?.health ?? -1
+        );
+    }
+
+    /// <summary>
+    /// Log the test event <c>damage_taken</c>.
+    /// </summary>
+    private void LogDamageTaken(int raw, int applied, HazardType hazardType, bool isProtected, int hpBefore, int hpAfter) {
         TestEventLog.Log(
             "damage_taken",
-            ("raw", damageAmount),
-            ("applied", isProtectedHazard ? 0 : appliedDamage),
+            ("raw", raw),
+            ("applied", applied),
             ("hazard", hazardType.ToString()),
-            ("protected", isProtectedHazard),
+            ("protected", isProtected),
             ("hpBefore", hpBefore),
-            ("hpAfter", playerData?.health ?? -1)
+            ("hpAfter", hpAfter),
+            ("preset", _profile.Preset)
         );
     }
 
