@@ -6633,7 +6633,7 @@
       "Additive": false
     },
     "infiniteAirJump": {
-      "Sync": true,
+      "Sync": false,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -6648,7 +6648,7 @@
       "InitialValue": true
     },
     "isInvincible": {
-      "Sync": true,
+      "Sync": false,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",

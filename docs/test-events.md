@@ -1000,3 +1000,8 @@ save may see a different intro or trigger path than a host that already fought t
 defeated does not appear even if another player has not defeated it. Not changed: making these flags world state
 would change single-player-save semantics for everyone; a per-arena override would need each boss's FSM conditions.
 Shared defeat flags (see "Boss defeat flags in co-op") keep the players who fought together consistent.
+
+## Cheat fields not synced (new)
+
+The PlayerData fields `isInvincible` and `infiniteAirJump` (set by debug/cheat tools such as the harness godmode) are
+no longer synced (`"Sync": false` in `save-data.json`).
