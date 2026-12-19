@@ -97,6 +97,11 @@ internal class ClientDifficultyManager {
     private float _hazardProtectionUntil;
 
     /// <summary>
+    /// The hazard type of the last protected hazard hit, for logging suppressed health loss.
+    /// </summary>
+    private HazardType _lastProtectedHazard;
+
+    /// <summary>
     /// The hero controller instance for which <see cref="_baseInvulnerabilityTime"/> was recorded.
     /// </summary>
     private HeroController? _invulnerabilityOwner;
@@ -273,6 +278,9 @@ internal class ClientDifficultyManager {
         var playerData = PlayerData.instance;
         var hpBefore = playerData?.health ?? -1;
         var canTakeDamage = self.CanTakeDamage();
+        // Hazards are processed by the game even while the hero is invulnerable (e.g. right after another hit), as
+        // long as no hazard death/respawn is already in progress
+        var wasInHazardDeath = self.cState.hazardDeath;
 
         var isProtectedHazard = _profile.HazardProtection && ProtectedHazards.Contains(hazardType);
         var appliedDamage = _profile.ApplyDamageTaken(damageAmount);
@@ -282,6 +290,7 @@ internal class ClientDifficultyManager {
             // hazard respawn), and suppress the actual health loss instead
             _inProtectedHazardHit = true;
             _hazardProtectionUntil = Time.unscaledTime + HazardProtectionWindowSeconds;
+            _lastProtectedHazard = hazardType;
         } else {
             _hazardProtectionUntil = 0f;
         }
@@ -292,7 +301,11 @@ internal class ClientDifficultyManager {
             _inProtectedHazardHit = false;
         }
 
-        if (!canTakeDamage || damageAmount <= 0) {
+        if (damageAmount <= 0) {
+            return;
+        }
+
+        if (!canTakeDamage && !(isProtectedHazard && !wasInHazardDeath)) {
             return;
         }
 
@@ -335,6 +348,13 @@ internal class ClientDifficultyManager {
     ) {
         if (amount > 0 && IsHazardProtectionActive()) {
             Logger.Debug($"Hazard protection prevented loss of {amount} health");
+            TestEventLog.Log(
+                "hazard_protected",
+                ("hazard", _lastProtectedHazard.ToString()),
+                ("amount", amount),
+                ("deferred", !_inProtectedHazardHit),
+                ("hp", self.health)
+            );
             return;
         }
 
