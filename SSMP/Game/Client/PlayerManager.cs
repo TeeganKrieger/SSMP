@@ -545,6 +545,8 @@ internal class PlayerManager : IPlayerManager {
 
         if (!nameObject) {
             nameObject = CreateUsername(playerContainer);
+        } else if (nameObject.GetComponent<UprightNameTag>() == null) {
+            nameObject.AddComponent<UprightNameTag>();
         }
 
         var textMeshObject = nameObject.GetComponent<TextMeshPro>();
@@ -823,6 +825,9 @@ internal class PlayerManager : IPlayerManager {
         nameObject.transform.localScale = new Vector3(0.25f, 0.25f, nameObject.transform.localScale.z);
 
         nameObject.AddComponent<KeepWorldScalePositive>();
+        // Also correct the orientation at the end of every frame, since the player can be flipped or rotated after
+        // KeepWorldScalePositive ran (e.g. on a bench or while lying down)
+        nameObject.AddComponent<UprightNameTag>();
 
         // Add a TextMeshPro component to it, so we can render text
         var textMeshObject = nameObject.AddComponent<TextMeshPro>();
