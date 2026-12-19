@@ -1212,6 +1212,8 @@ internal class SaveManager {
         var bundleDiffers = 0;
         var bundleOwnExtra = 0;
 
+        var diffEntries = new List<(ushort Index, byte[] Own, byte[] Host, bool Bundle)>();
+
         _applyingOverlay = true;
         try {
             foreach (var (index, hostValue) in _knownServerValues.ToList()) {
@@ -1227,7 +1229,7 @@ internal class SaveManager {
                     Logger.Debug($"Could not read own value of save data index {index}: {e.Message}");
                 }
 
-                var differ = own != null && !own.SequenceEqual(hostValue);
+                var differ = own != null && !OverlayValuesEqual(index, own, hostValue);
                 var ahead = false;
                 if (differ) {
                     differs++;
@@ -1236,7 +1238,7 @@ internal class SaveManager {
                         ownExtra++;
                     }
 
-                    LogOverlayDiff(index, own!, hostValue);
+                    diffEntries.Add((index, own!, hostValue, isBundle));
                 }
 
                 if (isBundle) {
@@ -1259,6 +1261,11 @@ internal class SaveManager {
             }
         } finally {
             _applyingOverlay = false;
+        }
+
+        // The story bundle diffs first, so that the rate limit only drops ordinary diffs. One line per counted diff
+        foreach (var entry in diffEntries.Where(e => e.Bundle).Concat(diffEntries.Where(e => !e.Bundle))) {
+            LogOverlayDiff(entry.Index, entry.Own, entry.Host);
         }
 
         TestEventLog.Log(
@@ -1300,6 +1307,28 @@ internal class SaveManager {
             ("host", SaveUpdateEventLog.FormatValue(DecodeForLog(index, host))),
             ("storyBundle", SaveDataMapping.IsStoryBundleIndex(index))
         );
+    }
+
+    /// <summary>
+    /// Whether the own and the host's value of a world key are the same value. The encoded bytes of persistent ints
+    /// may differ in length between the server and the own save, so scalar values are compared decoded.
+    /// </summary>
+    private static bool OverlayValuesEqual(ushort index, byte[] own, byte[] host) {
+        if (own.SequenceEqual(host)) {
+            return true;
+        }
+
+        var ownValue = DecodeForLog(index, own);
+        var hostValue = DecodeForLog(index, host);
+        if (ownValue is byte[] || hostValue is byte[]) {
+            return false;
+        }
+
+        if (ownValue is null || hostValue is null) {
+            return ownValue is null && hostValue is null;
+        }
+
+        return ownValue is bool or int or float or string or Enum && ownValue.Equals(hostValue);
     }
 
     /// <summary>

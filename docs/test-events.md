@@ -1149,7 +1149,10 @@ connected).
 
 #### `world_overlay_diff` (client, new, rate limited)
 
-`key` (PlayerData name or item id), `scene` (items), `own`, `host`, `storyBundle`.
+`key` (PlayerData name or item id), `scene` (items), `own`, `host`, `storyBundle`. **Changed:** one line per counted
+difference (`differs` of `world_overlay_applied` = number of lines before rate limiting), story bundle diffs are
+logged first so the rate limit only drops ordinary ones, and values are compared decoded (an int item with the same
+value but a different byte encoding is no difference any more, no `51->51` lines).
 
 #### `story_bundle_overlay` (client, new)
 
