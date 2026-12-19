@@ -3357,5 +3357,233 @@
     "fsm_names": [
       "Control"
     ]
+  },
+  {
+    "base_object_name": "Bay Jelly Tiny",
+    "type": "BayJellyTiny",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Jelly Tiny",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Prawn Kelp",
+    "type": "BayPrawnKelp",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Prawn Kelp",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Hookshot",
+    "type": "BayPirateHookshot",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Hookshot",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Prawn",
+    "type": "BayPrawn",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Prawn",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Cannon",
+    "type": "BayPirateCannon",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Cannon",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Gull Small",
+    "type": "BayGullSmall",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Gull Small",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Squid",
+    "type": "BaySquid",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Squid",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Hook Fly Variant",
+    "type": "BayPirateHookFly",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Hook Fly Variant",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Bomber",
+    "type": "BayPirateBomber",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Bomber",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Jelly Giant",
+    "type": "BayJellyGiant",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Jelly Giant",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Gull Small Call Variant",
+    "type": "BayGullSmallCall",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Gull Small Call Variant",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Crab",
+    "type": "BayPirateCrab",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Crab",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Gull Large",
+    "type": "BayGullLarge",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Gull Large",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Hook Fly Kelp Variant",
+    "type": "BayPirateHookFlyKelp",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Hook Fly Kelp Variant",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Cannon Kelp Variant",
+    "type": "BayPirateCannonKelp",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Cannon Kelp Variant",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Hookshot Kelp Variant",
+    "type": "BayPirateHookshotKelp",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Hookshot Kelp Variant",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Clam Goomba",
+    "type": "ClamGoomba",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Clam Goomba",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Cannon Return",
+    "type": "BayPirateCannonReturn",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Cannon Return",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Hookshot Return",
+    "type": "BayPirateHookshotReturn",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Hookshot Return",
+    "fsm_names": [
+      "Control"
+    ]
   }
 ]

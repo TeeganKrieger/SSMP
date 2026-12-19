@@ -2183,6 +2183,7 @@ internal class ConnectInterface {
             ConnectionFailedReason.SocketException or
                 ConnectionFailedReason.IOException => ErrorInternal,
             ConnectionFailedReason.TimedOut => ErrorTimeout,
+            ConnectionFailedReason.UsernameTaken => "Username already in use by another connected player.\nChoose a different username.",
             ConnectionFailedReason.Other =>
                 $"Failed to connect:\n{((ConnectionFailedMessageResult) result).Message}",
             _ => ErrorUnknown

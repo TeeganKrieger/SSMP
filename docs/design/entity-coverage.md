@@ -40,6 +40,26 @@ the types without a registry entry.
 - Entity types `SlabAlarmPrisoner`, `SlabAlarmPrisonerFly`, `LilypadEnemy`, `ShellwoodHive` (appended to `EntityType`,
   numbering of existing types unchanged) and their registry entries. No registered type was changed.
 
+### DLC Bay enemies (second census, 605 scenes)
+
+The second census (558 scenes ok) found 19 more active unregistered types in `Bay_*`; all have `Control` as FSM and a
+`HealthManager`/`DamageHero` object, they are registered like the other enemies (base name, FSM `Control`, component
+`Rotation`; the longest base name wins so `Bay Gull Small Call Variant` beats `Bay Gull Small`): `BayJellyTiny` (51),
+`BayJellyGiant`, `BayPrawn`, `BayPrawnKelp`, `BayGullSmall`, `BayGullSmallCall`, `BayGullLarge`, `BaySquid`,
+`BayPirateHookshot`, `BayPirateHookFly` (`Bay Pirate Hook Fly Variant`), `BayPirateCannon`, `BayPirateBomber`,
+`BayPirateCrab`, the Kelp variants `BayPirateHookFlyKelp`/`BayPirateCannonKelp`/`BayPirateHookshotKelp`, `ClamGoomba`,
+`BayPirateCannonReturn`, `BayPirateHookshotReturn`. Inactive only variants (`Bay Pirate Hulk`, `Hulk Kelp Variant`,
+`Crab Kelp Variant`, `Cannon - Shard Reactor`, `Jelly Tiny EggHatch Variant`) are not registered on their own: Crab, Cannon
+and Jelly Tiny match through the substring rule, Hulk has no entry yet (it is the wave boss like pirate, needs its own
+check once active).
+
+Re-check of the earlier registrations against the census data: the `Lilypad Fly` objects (34, 15 active) are
+already `LeafGlider` (name `Lilypad Fly`, FSM `Control`), `LilypadEnemy` requires the base name `Enemy` and the parent
+`Lilypad Plat`, so the fly cannot match it (its name has no `Enemy`). `Slab Alarm Prisoner` and `... Fly` appear only
+inactive (`Slab Prisoner Set (1)`), FSMs `Control` and `Chain In Place`; the entries match name plus `Control` and the
+longer `... Fly` name wins over the plain one. The census build predates these entries (`registryType` empty), so no rule
+had to change.
+
 ## Follow ups (need a live scene)
 
 - Late activation rescan for scene objects that are active only after the black thread world state switches (the 2

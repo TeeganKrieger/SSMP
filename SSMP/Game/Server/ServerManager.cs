@@ -1678,8 +1678,14 @@ internal abstract class ServerManager : IServerManager {
             if (existingPlayerData.Username.ToLower().Equals(clientInfo.Username.ToLower())) {
                 Logger.Debug("  Client username is already in use, rejected connection");
 
-                serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
+                serverInfo.ConnectionResult = ServerConnectionResult.UsernameTaken;
                 serverInfo.ConnectionRejectedMessage = "Username already in use";
+                TestEventLog.Log(
+                    "connect_rejected",
+                    ("reason", "username_taken"),
+                    ("name", clientInfo.Username),
+                    ("side", "server")
+                );
                 return;
             }
         }
@@ -1816,8 +1822,9 @@ internal abstract class ServerManager : IServerManager {
     ) {
         var existingPlayer = _playerData.Values.FirstOrDefault(playerData =>
             playerData.Id != netServerClient.Id
-            && (string.Equals(playerData.UniqueClientIdentifier, uniqueIdentifier, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(playerData.AuthKey, clientInfo.AuthKey, StringComparison.OrdinalIgnoreCase))
+            // Only the same auth key is the same player. Matching on the transport identifier alone would kick a
+            // different player that shares an IP address (same machine or NAT) instead of rejecting a duplicate name.
+            && string.Equals(playerData.AuthKey, clientInfo.AuthKey, StringComparison.OrdinalIgnoreCase)
         );
 
         if (existingPlayer is null)

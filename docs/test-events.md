@@ -1256,3 +1256,12 @@ See the overlay section above: logged with every `world_overlay_applied` (`phase
 #### `adopt_story_set` (client, new)
 
 `player`, `adoptStory`, `source` (`ui`). Logged when the setting is changed in the difficulty panel.
+
+#### `connect_rejected` (server and client, new)
+
+`reason` (`username_taken`), `side` (`server` or `client`), server also `name`. A second player that connects with the
+username (case-insensitive) of a connected player is rejected in the server info (`ServerConnectionResult.UsernameTaken`,
+message "Username already in use") instead of timing out. The client logs the event when the response arrives, shows the
+error in the connect menu and writes a chat line. A reconnect with the same auth key still replaces the old session
+(`player_disconnect` reason `replaced_session`); the transport identifier (IP) no longer counts as the same player, so two
+players on one machine or NAT are not kicked off each other.

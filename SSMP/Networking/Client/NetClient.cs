@@ -352,6 +352,12 @@ internal class NetClient : INetClient {
         }
 
         // Connection rejected
+        if (serverInfo.ConnectionResult == ServerConnectionResult.UsernameTaken) {
+            TestEventLog.Log("connect_rejected", ("reason", "username_taken"), ("side", "client"));
+            HandleConnectFailed(new ConnectionFailedResult { Reason = ConnectionFailedReason.UsernameTaken });
+            return;
+        }
+
         ConnectionFailedResult result = serverInfo.ConnectionResult == ServerConnectionResult.InvalidAddons
             ? new ConnectionInvalidAddonsResult {
                 Reason = ConnectionFailedReason.InvalidAddons,

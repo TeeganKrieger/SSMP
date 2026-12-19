@@ -15,5 +15,10 @@ internal enum ServerConnectionResult {
     /// <summary>
     /// The client was rejected for other reasons.
     /// </summary>
-    RejectedOther
+    RejectedOther,
+
+    /// <summary>
+    /// The connection was rejected because another connected player already uses the username.
+    /// </summary>
+    UsernameTaken
 }

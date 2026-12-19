@@ -687,6 +687,13 @@ internal class ClientManager : IClientManager {
     private void OnConnectFailed(ConnectionFailedResult result) {
         _uiManager.OnFailedConnect(result, _lastFallbackAddress);
 
+        if (result.Reason == ConnectionFailedReason.UsernameTaken) {
+            UiManager.InternalChatBox.AddMessage(
+                $"Could not connect: the username '{_username}' is already in use by another connected player"
+            );
+            return;
+        }
+
         if (result.Reason != ConnectionFailedReason.InvalidAddons) {
             return;
         }

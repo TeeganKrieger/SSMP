@@ -57,4 +57,8 @@ internal enum ConnectionFailedReason {
     /// The reason is miscellaneous.
     /// </summary>
     Other,
+    /// <summary>
+    /// Another connected player already uses the requested username.
+    /// </summary>
+    UsernameTaken,
 }
