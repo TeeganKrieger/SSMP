@@ -7,13 +7,13 @@
  },
  "summary": {
   "playerDataInSaveData": {
-   "personal": 1011,
-   "world": 316
+   "personal": 1016,
+   "world": 311
   },
   "playerDataTotalInGame": 1521,
   "playerDataNotInSaveData": {
-   "personal": 153,
-   "world": 41
+   "personal": 154,
+   "world": 40
   },
   "unsureRecommendations": {},
   "playerDataByCategory": {
@@ -30,15 +30,16 @@
    "personal/shop": 9,
    "personal/stats": 14,
    "personal/story": 2,
+   "personal/transient": 5,
    "personal/ui": 133,
    "world/act": 8,
-   "world/arena": 54,
+   "world/arena": 53,
    "world/boss": 98,
    "world/breakable": 16,
    "world/fast_travel": 30,
    "world/gate": 71,
-   "world/story": 15,
-   "world/world_event": 24
+   "world/story": 12,
+   "world/world_event": 23
   },
   "worldMergeRules": {
    "or": 251,
@@ -593,7 +594,7 @@
   {"name": "antBenchTrapDefused", "type": "bool", "class": "world", "category": "fast_travel", "reason": "bellway/ventrica/tube/lift/bell bench unlocked: fast travel network", "merge": "or", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "ant04_battleCompleted", "type": "bool", "class": "world", "category": "arena", "reason": "arena/battle/ambush state", "merge": "session", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "ant04_enemiesReturn", "type": "bool", "class": "world", "category": "arena", "reason": "arena/battle/ambush state", "merge": "session", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
-  {"name": "enemyGroupAnt04", "type": "int", "class": "world", "category": "arena", "reason": "arena / enemy respawn state: enemy logic runs on the scene host", "merge": "max", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
+  {"name": "enemyGroupAnt04", "type": "int", "class": "personal", "category": "transient", "reason": "transient state (timer / counter / toggling flag), never synced", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": "transient", "storyBundle": false},
   {"name": "antMerchantKilled", "type": "bool", "class": "world", "category": "story", "reason": "world progress that is also a personal reward trigger", "merge": "or", "recommend": "world", "recommendReason": "NPC killed: removes the shop for everyone in the host world; shop state personal", "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": "D9", "storyBundle": false},
   {"name": "ant21_InitBattleCompleted", "type": "bool", "class": "world", "category": "arena", "reason": "arena/battle/ambush state", "merge": "session", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "ant21_ExtraBattleAdded", "type": "bool", "class": "world", "category": "arena", "reason": "arena/battle/ambush state", "merge": "session", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
@@ -741,7 +742,7 @@
   {"name": "shellwoodTwigShortcut", "type": "bool", "class": "world", "category": "gate", "reason": "shortcut opened", "merge": "or", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "encounteredSplinterQueen", "type": "bool", "class": "world", "category": "boss", "reason": "boss encounter flag; boss gating runs on the scene host with its flags, so it has to be consistent", "merge": "or", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "defeatedSplinterQueen", "type": "bool", "class": "world", "category": "boss", "reason": "boss/enemy kill: shared, a boss killed by anyone stays dead", "merge": "or", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
-  {"name": "splinterQueenSproutTimer", "type": "int", "class": "world", "category": "world_event", "reason": "world-wide scripted event / area state", "merge": "max", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
+  {"name": "splinterQueenSproutTimer", "type": "int", "class": "personal", "category": "transient", "reason": "transient state (timer / counter / toggling flag), never synced", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": "transient", "storyBundle": false},
   {"name": "splinterQueenSproutGrewLarge", "type": "bool", "class": "world", "category": "world_event", "reason": "world-wide scripted event / area state", "merge": "session", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "splinterQueenSproutCut", "type": "bool", "class": "world", "category": "gate", "reason": "door/gate/passage state", "merge": "or", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "shellwood13_BellWall", "type": "bool", "class": "world", "category": "gate", "reason": "gate/door/bridge/lift/platform state", "merge": "or", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
@@ -904,10 +905,10 @@
   {"name": "BelltownFurnishingGramaphone", "type": "bool", "class": "personal", "category": "npc", "reason": "NPC/quest/dialogue/shop state", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "BelltownHousePlayingInfo", "type": "CollectionGramaphone/PlayingInfo", "class": "personal", "category": "npc", "reason": "NPC/quest/dialogue/shop state", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "CrawbellInstalled", "type": "bool", "class": "world", "category": "story", "reason": "world progress that is also a personal reward trigger", "merge": "or", "recommend": "world", "recommendReason": "installed world object", "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": "D9", "storyBundle": false},
-  {"name": "CrawbellTimer", "type": "float", "class": "world", "category": "story", "reason": "world progress that is also a personal reward trigger", "merge": "session", "recommend": "world", "recommendReason": "timer of installed object", "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": "D9", "storyBundle": false},
+  {"name": "CrawbellTimer", "type": "float", "class": "personal", "category": "transient", "reason": "transient state (timer / counter / toggling flag), never synced", "merge": null, "recommend": "world", "recommendReason": "timer of installed object", "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": "transient", "storyBundle": false},
   {"name": "CrawbellCurrency", "type": "Int32[]", "class": "personal", "category": "inventory", "reason": "inventory/collection data", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "CrawbellCurrencyCaps", "type": "Int32[]", "class": "personal", "category": "inventory", "reason": "inventory/collection data", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
-  {"name": "CrawbellCrawsInside", "type": "bool", "class": "world", "category": "story", "reason": "world progress that is also a personal reward trigger", "merge": "or", "recommend": "world", "recommendReason": "state of installed object", "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": "D9", "storyBundle": false},
+  {"name": "CrawbellCrawsInside", "type": "bool", "class": "personal", "category": "transient", "reason": "transient state (timer / counter / toggling flag), never synced", "merge": null, "recommend": "world", "recommendReason": "state of installed object", "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": "transient", "storyBundle": false},
   {"name": "BelltownHouseFlagInstalled", "type": "bool", "class": "personal", "category": "npc", "reason": "NPC/quest/dialogue/shop state", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
   {"name": "DeskPlacedRelicList", "type": "bool", "class": "personal", "category": "inventory", "reason": "inventory/collection data", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "DeskPlacedLibrarianList", "type": "bool", "class": "personal", "category": "inventory", "reason": "inventory/collection data", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
@@ -968,7 +969,7 @@
   {"name": "EncounteredSummonedSaviour", "type": "bool", "class": "world", "category": "boss", "reason": "boss or world enemy killed", "merge": "or", "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "SteelQuestSpots", "type": "SteelSoulQuestSpot/Spot[]", "class": "personal", "category": "inventory", "reason": "inventory/collection data", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "GrowstoneState", "type": "int", "class": "world", "category": "story", "reason": "world progress that is also a personal reward trigger", "merge": "max", "recommend": "world", "recommendReason": "world growth state", "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": "D9", "storyBundle": false},
-  {"name": "GrowstoneTimer", "type": "float", "class": "world", "category": "story", "reason": "world progress that is also a personal reward trigger", "merge": "session", "recommend": "world", "recommendReason": "world growth timer", "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": "D9", "storyBundle": false},
+  {"name": "GrowstoneTimer", "type": "float", "class": "personal", "category": "transient", "reason": "transient state (timer / counter / toggling flag), never synced", "merge": null, "recommend": "world", "recommendReason": "world growth timer", "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": "transient", "storyBundle": false},
   {"name": "SeenGrindleShop", "type": "bool", "class": "personal", "category": "ui", "reason": "dialogue/cutscene/NPC seen flag", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "grindleShopEnemyIntro", "type": "bool", "class": "personal", "category": "npc", "reason": "NPC/quest/dialogue/shop state", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
   {"name": "purchasedGrindleSimpleKey", "type": "bool", "class": "personal", "category": "shop", "reason": "shop purchase of this player", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": true, "currentSyncType": "Player", "currentSync": true, "decision": null, "storyBundle": false},
@@ -1360,7 +1361,7 @@
   {"name": "BayMansionAttendantGaveMemento", "type": "bool", "class": "personal", "category": "npc", "reason": "DLC (Bay) NPC/dialogue/quest/minigame state", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
   {"name": "BayMansionAttendantGaveKey", "type": "bool", "class": "personal", "category": "npc", "reason": "DLC (Bay) NPC/dialogue/quest/minigame state", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
   {"name": "BayMansionAttendantKeyAfterConvo", "type": "bool", "class": "personal", "category": "npc", "reason": "DLC (Bay) NPC/dialogue/quest/minigame state", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
-  {"name": "Bay_Fort_06_shortcut_progress", "type": "float", "class": "world", "category": "gate", "reason": "bay area gate/shortcut/platform state", "merge": "session", "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
+  {"name": "Bay_Fort_06_shortcut_progress", "type": "float", "class": "personal", "category": "transient", "reason": "transient state (timer / counter / toggling flag), never synced", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": "transient", "storyBundle": false},
   {"name": "visitedBayTown", "type": "bool", "class": "personal", "category": "map", "reason": "area visited/entered (exploration)", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
   {"name": "visitedBayTwins", "type": "bool", "class": "personal", "category": "map", "reason": "area visited/entered (exploration)", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
   {"name": "visitedBayClam", "type": "bool", "class": "personal", "category": "map", "reason": "area visited/entered (exploration)", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},

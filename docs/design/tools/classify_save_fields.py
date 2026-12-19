@@ -282,6 +282,12 @@ STORY_BUNDLE = '''blackThreadWorld act2Started act3_wokeUp act3_enclaveWakeScene
  encounteredLastJudge defeatedLastJudge encounteredPhantom defeatedPhantom
  encounteredLaceTower defeatedLaceTower'''.split()
 
+# Transient state (timers, float counters, per-tick enemy counters, toggling flags): changes every few seconds in a
+# running world, so it is never synced (host-authoritative world = durable progress only). It stays in each player's own
+# save. Applied after the D9 decisions.
+TRANSIENT = S('CrawbellTimer', 'GrowstoneTimer', 'splinterQueenSproutTimer', 'CrawbellCrawsInside', 'enemyGroupAnt04',
+              'Bay_Fort_06_shortcut_progress')
+
 def merge_rule(row):
     """How the joiner's own save is merged with the session value when saving (world rows only)."""
     if row['class'] != 'world': return None
@@ -310,6 +316,10 @@ def main():
         if r['class'] == 'unsure':   # owner decisions D5/D9: take the recommendation
             r['class'] = r['recommend'] or 'personal'
             r['decision'] = 'D5' if r['category'] == 'mode' else 'D9'
+        if r['name'] in TRANSIENT:
+            r['class'] = 'personal'; r['category'] = 'transient'
+            r['reason'] = 'transient state (timer / counter / toggling flag), never synced'
+            r['decision'] = 'transient'
         if r['name'] in STORY_BUNDLE:
             r['class'] = 'world'; r['storyBundle'] = True; r['decision'] = 'D1'
             if r['category'] in ('story', 'unclassified'): r['category'] = 'act'

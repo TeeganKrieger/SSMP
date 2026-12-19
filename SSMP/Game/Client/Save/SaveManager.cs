@@ -545,6 +545,14 @@ internal class SaveManager {
             return;
         }
 
+        // Host-authoritative world: only the hosting player may change world values arbitrarily. Everybody else
+        // sends monotonic progress only (a flag that became true, an int that increased, a set that grew)
+        if (varProps.Class == SaveDataMapping.SaveClass.World && !IsHostingServer &&
+            !IsMonotonicProgress(name, varProps, value, index)) {
+            Logger.Debug($"Not the host and not monotonic progress, not sending save update ({name})");
+            return;
+        }
+
         Func<byte[]> toUseEncodeFunc;
         var additive = varProps.Additive && deltaEncodeFunc != null;
         if (additive) {
@@ -563,6 +571,34 @@ internal class SaveManager {
         );
 
         LogSaveUpdateSent(index, name, null, value, varProps.SyncType, additive);
+    }
+
+    /// <summary>
+    /// Whether a new value of a world PlayerData field is monotonic progress compared to the last value known from
+    /// the server (a bool that became true, an int that increased, a collection that may only grow).
+    /// </summary>
+    private bool IsMonotonicProgress(string name, SaveDataMapping.VarProperties varProps, object? value, ushort index) {
+        switch (value) {
+            case bool b:
+                return b;
+            case int i:
+                if (varProps.Merge != "max") {
+                    return false;
+                }
+
+                if (!_knownServerValues.TryGetValue(index, out var known)) {
+                    return i > 0;
+                }
+
+                try {
+                    return EncodeUtil.DecodeSaveDataValue(name, known) is not int knownInt || i > knownInt;
+                } catch (Exception) {
+                    return false;
+                }
+            default:
+                // Floats, enums, strings (timers, positions) are not progress; collections only grow
+                return varProps.Merge == "union";
+        }
     }
 
     /// <summary>

@@ -1035,8 +1035,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "CrawbellCurrency": {
       "Sync": true,
@@ -1069,8 +1068,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Single",
       "Additive": false,
-      "Class": "world",
-      "Merge": "session"
+      "Class": "personal"
     },
     "CrestPreUpgradeAdditional": {
       "Sync": true,
@@ -1609,8 +1607,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Single",
       "Additive": false,
-      "Class": "world",
-      "Merge": "session"
+      "Class": "personal"
     },
     "GrubFarmerMimicValueList": {
       "Sync": true,
@@ -6591,8 +6588,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
       "Additive": false,
-      "Class": "world",
-      "Merge": "max"
+      "Class": "personal"
     },
     "enteredCoral_10": {
       "Sync": true,
@@ -10394,8 +10390,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
       "Additive": false,
-      "Class": "world",
-      "Merge": "max"
+      "Class": "personal"
     },
     "summonedLakeOrbs": {
       "Sync": true,
@@ -11428,8 +11423,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Single",
       "Additive": false,
-      "Class": "world",
-      "Merge": "session"
+      "Class": "personal"
     },
     "visitedBayTown": {
       "Sync": false,
