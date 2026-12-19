@@ -281,6 +281,13 @@ internal class NetServer : INetServer {
                 continue;
             }
 
+            client.UpdateManager.Stats.AddReceivedBytes(packet.Length);
+            client.UpdateManager.Stats.AddReceivedPacket(
+                serverUpdatePacket.TryGetSendingPacketData(ServerUpdatePacketId.EntitySpawn, out _) ||
+                serverUpdatePacket.TryGetSendingPacketData(ServerUpdatePacketId.EntityUpdate, out _) ||
+                serverUpdatePacket.TryGetSendingPacketData(ServerUpdatePacketId.ReliableEntityUpdate, out _)
+            );
+
             // Route all transports through UpdateManager for sequence/ACK tracking
             // UpdateManager will skip UDP-specific logic for Steam transports
             client.UpdateManager.OnReceivePacket<ServerUpdatePacket, ServerUpdatePacketId>(serverUpdatePacket);

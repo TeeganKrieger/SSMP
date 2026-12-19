@@ -134,6 +134,11 @@ internal class ClientManager : IClientManager {
     private readonly EnemyHealthScaler _enemyHealthScaler;
 
     /// <summary>
+    /// Periodic logger of the client-side <c>net_stats</c> test event, also used by <c>/netstats</c>.
+    /// </summary>
+    private readonly NetStatsReporter _netStatsReporter;
+
+    /// <summary>
     /// The client command manager instance.
     /// </summary>
     private readonly ClientCommandManager _commandManager;
@@ -271,6 +276,12 @@ internal class ClientManager : IClientManager {
         _difficultyManager = new ClientDifficultyManager(() => _username, modSettings, netClient);
         _teleportManager = new ClientTeleportManager(netClient, _entityManager, _playerData, () => _fullSynchronisation);
         _enemyHealthScaler = new EnemyHealthScaler(_entityManager, serverSettings, _playerData);
+        _netStatsReporter = new NetStatsReporter(
+            _netClient,
+            _entityManager,
+            _playerData,
+            () => _saveManager.IsHostingServer
+        );
 
         _commandManager = new ClientCommandManager();
         var eventAggregator = new EventAggregator();
@@ -339,6 +350,7 @@ internal class ClientManager : IClientManager {
         _mapManager.RegisterHooks();
         _pauseManager.RegisterHooks();
         _deathWatchdog.RegisterHooks();
+        _netStatsReporter.RegisterHooks();
         _gamePatcher.RegisterHooks();
         _fsmPatcher.RegisterHooks();
         _difficultyManager.RegisterHooks();
@@ -371,6 +383,7 @@ internal class ClientManager : IClientManager {
         _mapManager.DeregisterHooks();
         _pauseManager.DeregisterHooks();
         _deathWatchdog.DeregisterHooks();
+        _netStatsReporter.DeregisterHooks();
         _gamePatcher.DeregisterHooks();
         _fsmPatcher.DeregisterHooks();
         _difficultyManager.DeregisterHooks();
@@ -407,6 +420,7 @@ internal class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new DifficultyCommand(_modSettings, SendChatToServer));
         _commandManager.RegisterCommand(new MultiplayerSavesCommand(_modSettings));
         _commandManager.RegisterCommand(new SsmpInfoCommand(_modSettings));
+        _commandManager.RegisterCommand(new NetStatsCommand(_netStatsReporter.Report));
     }
 
     /// <summary>

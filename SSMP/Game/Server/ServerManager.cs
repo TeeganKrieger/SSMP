@@ -70,6 +70,11 @@ internal abstract class ServerManager : IServerManager {
     private readonly ConcurrentDictionary<ServerEntityKey, ServerEntityData> _entityData;
 
     /// <summary>
+    /// Periodic logger of the server-side <c>net_stats</c> test event.
+    /// </summary>
+    private readonly ServerNetStatsReporter _netStatsReporter;
+
+    /// <summary>
     /// Dictionary mapping scene names to their current scene host epochs.
     /// </summary>
     private readonly ConcurrentDictionary<string, uint> _sceneHostEpochs;
@@ -243,6 +248,11 @@ internal abstract class ServerManager : IServerManager {
         InternalServerSettings = serverSettings;
         _playerData = new ConcurrentDictionary<ushort, ServerPlayerData>();
         _entityData = new ConcurrentDictionary<ServerEntityKey, ServerEntityData>();
+        _netStatsReporter = new ServerNetStatsReporter(
+            () => _playerData.Values,
+            id => NetServer.GetUpdateManagerForClient(id),
+            scene => _entityData.Keys.Count(key => key.Scene == scene)
+        );
         _sceneHostEpochs = new ConcurrentDictionary<string, uint>();
 
         CommandManager = new ServerCommandManager();
@@ -535,6 +545,8 @@ internal abstract class ServerManager : IServerManager {
 
             // Start server again with given port
             NetServer.Start(port, transportServer);
+
+            _netStatsReporter.Start();
         }
     }
 
@@ -552,6 +564,8 @@ internal abstract class ServerManager : IServerManager {
     /// </summary>
     private void StopInternal() {
         if (!NetServer.IsStarted) return;
+
+        _netStatsReporter.Stop();
 
         // Before shutting down, send TCP packets to all clients indicating
         // that the server is shutting down

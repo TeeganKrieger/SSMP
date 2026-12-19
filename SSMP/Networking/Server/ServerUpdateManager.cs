@@ -17,6 +17,18 @@ namespace SSMP.Networking.Server;
 /// </summary>
 internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpdatePacketId> {
     /// <summary>
+    /// Entity packet IDs whose presence marks a sent packet as an entity update packet.
+    /// </summary>
+    private static readonly ClientUpdatePacketId[] EntityIds = [
+        ClientUpdatePacketId.EntitySpawn,
+        ClientUpdatePacketId.EntityUpdate,
+        ClientUpdatePacketId.ReliableEntityUpdate
+    ];
+
+    /// <inheritdoc />
+    protected override ClientUpdatePacketId[] EntityPacketIds => EntityIds;
+
+    /// <summary>
     /// The outgoing packet currently indexed by <see cref="_entityUpdatesById"/>.
     /// </summary>
     private ClientUpdatePacket? _entityUpdateIndexPacket;

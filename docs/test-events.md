@@ -770,3 +770,44 @@ Fields `index`, `key`, `scene`, `value`, `syncType` as above, plus:
 
 `name` (the event that was limited), `rateLimited` (dropped over the limit), `duplicates` (dropped as identical),
 `maxPerSecond`.
+
+## Network statistics (new)
+
+Every connection counts its traffic with a few interlocked increments per datagram (sent datagrams and bytes in the
+update manager's send path, received update packets and bytes in the receive path, plus whether an update packet
+carried entity data: `EntitySpawn`, `EntityUpdate` or `ReliableEntityUpdate`). Rates are computed from the
+difference between two reports. RTT is the update manager's smoothed RTT.
+
+### `/netstats` (alias `/net`) — client command (new)
+
+Prints RTT, send interval, packets/bytes per second in and out, entity update packets per second, the number of
+synced entities in the current scene, the scene host role and the player counts, and logs `net_stats` with
+`trigger:"command"`. Rates are measured since the last periodic report (none in the first 5 s after connecting).
+
+### `net_stats` (client, new)
+
+Logged every 5 s (unscaled) while connected (`trigger:"timer"`) and by `/netstats` (`trigger:"command"`).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `role` | string | `host` (this game also hosts the server) or `client`. |
+| `trigger` | string | `timer` or `command`. |
+| `rtt` | int | Smoothed RTT to the server in ms. |
+| `pktIn`, `pktOut` | float or null | Update packets received / datagrams sent per second (null in the first report). |
+| `bytesIn`, `bytesOut` | float or null | Bytes per second. |
+| `entityIn`, `entityOut` | float or null | Update packets with entity data per second. |
+| `scene` | string | Active scene. |
+| `entities` | int | Synced entities registered in the current scene. |
+| `isSceneHost` | bool | Whether this client is scene host. |
+| `players`, `scenePlayers` | int | Connected players including this one / players in the current scene including this one. |
+| `sendRateMs` | int | Current interval between sent update packets (congestion control). |
+
+### `net_stats` (server, new)
+
+Logged every 5 s while the server runs (also by the server inside a hosting game).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `role` | string | Always `server`. |
+| `players` | int | Number of players in `clients`. |
+| `clients` | array | Per player: `id`, `name`, `scene`, `isSceneHost`, `rtt` (ms), `pktIn`, `pktOut`, `bytesIn`, `bytesOut`, `entityIn`, `entityOut` (per second from the server's view of that connection, null in the first report for a player), `sceneEntities` (entities the server stores for the player's scene). |

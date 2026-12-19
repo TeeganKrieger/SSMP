@@ -183,6 +183,17 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     public int AverageRtt => _rttTracker != null ? (int) System.Math.Round(_rttTracker.AverageRtt) : 0;
 
     /// <summary>
+    /// Traffic counters of this connection. Sent datagrams are counted here, received data is counted by the owner
+    /// of this update manager.
+    /// </summary>
+    public NetStats Stats { get; } = new();
+
+    /// <summary>
+    /// The packet IDs of entity data in outgoing packets, for counting entity update packets in <see cref="Stats"/>.
+    /// </summary>
+    protected virtual TPacketId[] EntityPacketIds => [];
+
+    /// <summary>
     /// Event that is called when the client times out.
     /// </summary>
     public event Action? TimeoutEvent;
@@ -348,6 +359,13 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         // For Steam: increment sequence for RTT tracking purposes only
         lock (Lock) {
             _localSequence++;
+        }
+
+        foreach (var entityPacketId in EntityPacketIds) {
+            if (packetToSend.TryGetSendingPacketData(entityPacketId, out _)) {
+                Stats.AddEntityPacketSent();
+                break;
+            }
         }
 
         SendWithFragmentation(rawPacket, packetToSend.ContainsReliableData);
@@ -541,6 +559,8 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     private void SendPacket(Packet.Packet packet, bool isReliable) {
         var buffer = packet.ToArray();
         var length = buffer.Length;
+
+        Stats.AddSent(length);
 
         lock (_transportSendLock) {
             switch (_transportSender) {

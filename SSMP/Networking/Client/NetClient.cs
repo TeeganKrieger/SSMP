@@ -281,6 +281,8 @@ internal class NetClient : INetClient {
             return;
         }
 
+        UpdateManager.Stats.AddReceivedBytes(length);
+
         var packets = PacketManager.HandleReceivedData(buffer, length, ref _leftoverData);
 
         foreach (var packet in packets) {
@@ -290,6 +292,12 @@ internal class NetClient : INetClient {
                     // If ReadPacket returns false, we received a malformed packet, which we simply ignore for now
                     continue;
                 }
+
+                UpdateManager.Stats.AddReceivedPacket(
+                    clientUpdatePacket.TryGetSendingPacketData(ClientUpdatePacketId.EntitySpawn, out _) ||
+                    clientUpdatePacket.TryGetSendingPacketData(ClientUpdatePacketId.EntityUpdate, out _) ||
+                    clientUpdatePacket.TryGetSendingPacketData(ClientUpdatePacketId.ReliableEntityUpdate, out _)
+                );
 
                 // Route all transports through UpdateManager for sequence/ACK tracking
                 // UpdateManager will skip UDP-specific logic for Steam transports
