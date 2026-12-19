@@ -132,11 +132,11 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
     /// The names of the individually settable settings, with a short description of each.
     /// </summary>
     public static readonly IReadOnlyList<(string Name, string Description)> SettingDescriptions = [
-        ("damagetaken", "multiplier for damage taken (0.1-4, rounded down, min 1 mask)"),
+        ("damagetaken", "damage taken in % (10-400, or 0.1x-4x; rounded down, min 1 mask)"),
         ("maxhit", "max masks of damage per hit (0-10, 0 = no cap)"),
-        ("damagedealt", "multiplier for damage dealt to enemies (0.1-10)"),
+        ("damagedealt", "damage dealt to enemies in % (10-1000, or 0.1x-10x)"),
         ("hazardprotection", "hazards respawn without damage (true/false)"),
-        ("invuln", "multiplier for invulnerability time after a hit (0.5-10)")
+        ("invuln", "invulnerability time after a hit in % (50-1000, or 0.5x-10x)")
     ];
 
     /// <summary>Values offered by the UI for <see cref="DamageTakenMultiplier"/>.</summary>
@@ -290,25 +290,63 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
 
     /// <summary>
     /// Try to set an individual setting by name from a string value. Values are clamped to valid ranges.
+    /// Multiplier settings take a percentage (<c>200</c> or <c>200%</c>) or an explicit multiplier (<c>2x</c>).
     /// On success, <see cref="Preset"/> becomes the name of the matching preset or <see cref="CustomPresetName"/>.
     /// </summary>
     /// <param name="name">The name of the setting (case-insensitive, see <see cref="SettingDescriptions"/>).</param>
     /// <param name="value">The string value.</param>
+    /// <param name="message">On success, a description of the resulting value (mentioning clamping); otherwise the
+    /// error message.</param>
+    /// <returns>True if the setting was set, false otherwise.</returns>
+    public bool TrySetSetting(string name, string value, out string message) {
+        if (!TrySetSettingValue(name, value, out var settingName, out var requested, out var applied, out message)) {
+            return false;
+        }
+
+        message = $"{settingName} set to {applied}";
+        if (requested != null) {
+            message += $" (requested {requested}, clamped to the allowed range)";
+        }
+
+        UpdatePresetName();
+        return true;
+    }
+
+    /// <summary>
+    /// Set an individual setting from a string value, see <see cref="TrySetSetting"/>.
+    /// </summary>
+    /// <param name="name">The name of the setting.</param>
+    /// <param name="value">The string value.</param>
+    /// <param name="settingName">The canonical name of the setting that was set.</param>
+    /// <param name="requested">The requested value for display if it was clamped, null otherwise.</param>
+    /// <param name="applied">The resulting value for display.</param>
     /// <param name="error">The error message if the setting could not be set.</param>
     /// <returns>True if the setting was set, false otherwise.</returns>
-    public bool TrySetSetting(string name, string value, out string error) {
+    private bool TrySetSettingValue(
+        string name,
+        string value,
+        out string settingName,
+        out string? requested,
+        out string applied,
+        out string error
+    ) {
         error = "";
+        settingName = "";
+        requested = null;
+        applied = "";
         var normalized = name.ToLowerInvariant().Replace("_", "").Replace("-", "");
 
         switch (normalized) {
             case "damagetaken":
             case "damagetakenmultiplier":
             case "taken":
-                if (!TryParseFloat(value, out var taken, out error)) {
+                if (!TryParseMultiplier(value, out var taken, out error)) {
                     return false;
                 }
 
+                settingName = "damagetaken";
                 DamageTakenMultiplier = Clamp(taken, MinDamageTakenMultiplier, MaxDamageTakenMultiplier);
+                DescribeMultiplier(taken, DamageTakenMultiplier, out requested, out applied);
                 break;
             case "maxhit":
             case "maxdamage":
@@ -318,16 +356,21 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
                     return false;
                 }
 
+                settingName = "maxhit";
                 MaxDamagePerHit = System.Math.Min(maxHit, MaxMaxDamagePerHit);
+                requested = maxHit == MaxDamagePerHit ? null : maxHit.ToString(CultureInfo.InvariantCulture);
+                applied = MaxDamagePerHit == 0 ? "no cap" : $"{MaxDamagePerHit} mask(s)";
                 break;
             case "damagedealt":
             case "damagedealtmultiplier":
             case "dealt":
-                if (!TryParseFloat(value, out var dealt, out error)) {
+                if (!TryParseMultiplier(value, out var dealt, out error)) {
                     return false;
                 }
 
+                settingName = "damagedealt";
                 DamageDealtMultiplier = Clamp(dealt, MinDamageDealtMultiplier, MaxDamageDealtMultiplier);
+                DescribeMultiplier(dealt, DamageDealtMultiplier, out requested, out applied);
                 break;
             case "hazardprotection":
             case "hazard":
@@ -336,17 +379,21 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
                     return false;
                 }
 
+                settingName = "hazardprotection";
                 HazardProtection = hazard;
+                applied = hazard ? "on" : "off";
                 break;
             case "invuln":
             case "invulnerability":
             case "invulnerabilitymultiplier":
             case "iframes":
-                if (!TryParseFloat(value, out var invuln, out error)) {
+                if (!TryParseMultiplier(value, out var invuln, out error)) {
                     return false;
                 }
 
+                settingName = "invuln";
                 InvulnerabilityMultiplier = Clamp(invuln, MinInvulnerabilityMultiplier, MaxInvulnerabilityMultiplier);
+                DescribeMultiplier(invuln, InvulnerabilityMultiplier, out requested, out applied);
                 break;
             default:
                 error = $"Unknown setting '{name}'. Valid settings: " +
@@ -354,8 +401,33 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
                 return false;
         }
 
-        UpdatePresetName();
         return true;
+    }
+
+    /// <summary>
+    /// Describe a multiplier value that was set, as a percentage with the multiplier.
+    /// </summary>
+    /// <param name="requested">The requested multiplier before clamping.</param>
+    /// <param name="applied">The multiplier after clamping.</param>
+    /// <param name="requestedText">The requested value for display if it was clamped, null otherwise.</param>
+    /// <param name="appliedText">The applied value for display.</param>
+    private static void DescribeMultiplier(
+        float requested,
+        float applied,
+        out string? requestedText,
+        out string appliedText
+    ) {
+        appliedText = FormatPercent(applied);
+        requestedText = System.Math.Abs(requested - applied) < 0.0001f ? null : FormatPercent(requested);
+    }
+
+    /// <summary>
+    /// Format a multiplier as a percentage with the multiplier, e.g. "200% (2x)".
+    /// </summary>
+    /// <param name="multiplier">The multiplier.</param>
+    /// <returns>The formatted value.</returns>
+    public static string FormatPercent(float multiplier) {
+        return $"{Format(multiplier * 100f)}% ({Format(multiplier)}x)";
     }
 
     /// <summary>
@@ -422,9 +494,10 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
     /// <returns>The description.</returns>
     public string ToDisplayString() {
         return $"preset: {Preset}\n" +
-               $"  damagetaken: {Format(DamageTakenMultiplier)}x, maxhit: " +
+               $"  damagetaken: {Format(DamageTakenMultiplier * 100f)}%, maxhit: " +
                $"{(MaxDamagePerHit == 0 ? "none" : MaxDamagePerHit.ToString())}\n" +
-               $"  damagedealt: {Format(DamageDealtMultiplier)}x, invuln: {Format(InvulnerabilityMultiplier)}x\n" +
+               $"  damagedealt: {Format(DamageDealtMultiplier * 100f)}%, " +
+               $"invuln: {Format(InvulnerabilityMultiplier * 100f)}%\n" +
                $"  hazardprotection: {HazardProtection}";
     }
 
@@ -499,20 +572,27 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
     }
 
     /// <summary>
-    /// Try to parse a float with invariant culture, also accepting percentages such as "50%".
+    /// Try to parse a multiplier with invariant culture. Plain numbers and numbers ending in "%" are percentages
+    /// (<c>200</c> and <c>200%</c> both mean 2x, matching the percentages shown in the UI); numbers ending in "x" are
+    /// explicit multipliers (<c>2x</c>).
     /// </summary>
-    private static bool TryParseFloat(string value, out float result, out string error) {
+    /// <param name="value">The string value.</param>
+    /// <param name="result">The parsed multiplier.</param>
+    /// <param name="error">The error message if parsing failed.</param>
+    /// <returns>True if the value could be parsed.</returns>
+    public static bool TryParseMultiplier(string value, out float result, out string error) {
         error = "";
-        var isPercentage = value.EndsWith("%");
-        var toParse = isPercentage ? value.TrimEnd('%') : value;
+        var trimmed = value.Trim();
+        var isMultiplier = trimmed.EndsWith("x", StringComparison.OrdinalIgnoreCase);
+        var toParse = isMultiplier ? trimmed.Substring(0, trimmed.Length - 1) : trimmed.TrimEnd('%');
 
-        if (!float.TryParse(toParse, NumberStyles.Float, CultureInfo.InvariantCulture, out result) ||
+        if (!float.TryParse(toParse.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out result) ||
             float.IsNaN(result) || float.IsInfinity(result)) {
-            error = "Please provide a number such as 0.5 or 50%";
+            error = "Please provide a percentage such as 50 or 50%, or a multiplier such as 0.5x";
             return false;
         }
 
-        if (isPercentage) {
+        if (!isMultiplier) {
             result /= 100f;
         }
 

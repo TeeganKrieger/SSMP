@@ -16,7 +16,8 @@ namespace SSMP.Game.Command.Client;
 /// <c>/difficulty presets</c> (list presets and settings),
 /// <c>/difficulty &lt;preset&gt;</c>,
 /// <c>/difficulty reset</c>,
-/// <c>/difficulty set &lt;setting&gt; &lt;value&gt;</c>,
+/// <c>/difficulty set &lt;setting&gt; &lt;value&gt;</c> (multipliers as percentage <c>200</c>/<c>200%</c> or
+/// multiplier <c>2x</c>),
 /// <c>/difficulty &lt;player&gt;</c> (read-only view of another player's profile; forwarded to the server).
 /// </para>
 /// </summary>
@@ -70,11 +71,12 @@ internal class DifficultyCommand : IClientCommand, ICommandWithDescription {
                 }
 
                 var profile = _modSettings.Difficulty.Clone();
-                if (!profile.TrySetSetting(arguments[2], arguments[3], out var error)) {
-                    Reply(error);
+                if (!profile.TrySetSetting(arguments[2], arguments[3], out var result)) {
+                    Reply(result);
                     return;
                 }
 
+                Reply(result);
                 SetProfile(profile);
                 return;
         }
