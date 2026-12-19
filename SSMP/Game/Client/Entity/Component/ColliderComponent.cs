@@ -62,10 +62,10 @@ internal class ColliderComponent : EntityComponent {
     /// <inheritdoc />
     public override void Update(EntityNetworkData data, bool alreadyInSceneUpdate) {
         var clientName = GameObject?.Client != null ? GameObject.Client.name : "Unknown";
-        Logger.Info($"Received collider update for {clientName}");
+        Logger.Debug($"Received collider update for {clientName}");
 
         if (!IsControlled) {
-            Logger.Info("  Entity was not controlled");
+            Logger.Debug("  Entity was not controlled");
             return;
         }
 

@@ -366,10 +366,10 @@ internal class HealthManagerComponent : EntityComponent {
 
     /// <inheritdoc />
     public override void Update(EntityNetworkData data, bool alreadyInSceneUpdate) {
-        Logger.Info("Received health manager update");
+        Logger.Debug("Received health manager update");
 
         if (!IsControlled && data.Type != EntityComponentType.Health) {
-            Logger.Info("  Entity was not controlled");
+            Logger.Debug("  Entity was not controlled");
             return;
         }
 

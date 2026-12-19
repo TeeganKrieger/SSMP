@@ -1316,6 +1316,10 @@ internal abstract class ServerManager : IServerManager {
                     var isNewHost = (pair.Key == newHostPair.Key);
                     updateManager?.SetSceneHostTransfer(sceneName, epoch, demote: !isNewHost);
                 }
+
+                // The dead player is still in the scene until the game respawns them elsewhere, so it must stop
+                // simulating the scene's entities as well, otherwise two clients act as scene host
+                NetServer.GetUpdateManagerForClient(id)?.SetSceneHostTransfer(sceneName, epoch, demote: true);
             }
         }
 
