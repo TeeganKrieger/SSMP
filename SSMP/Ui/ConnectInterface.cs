@@ -1191,9 +1191,7 @@ internal class ConnectInterface {
 
         // A modal dialog stays on top until it is answered, only the tab selection is remembered
         if (_confirmDialogPanel.IsOpen) {
-            _matchmakingTab.SetTabActive(tab == Tab.Matchmaking);
-            _steamTab?.SetTabActive(tab == Tab.Steam);
-            _directIpTab.SetTabActive(tab == Tab.DirectIp);
+            UpdateTabButtons();
             return;
         }
 
@@ -1204,9 +1202,7 @@ internal class ConnectInterface {
         _steamLobbyConfigPanel?.Hide();
         _difficultyPanel.Hide();
         // Update tab button visual states
-        _matchmakingTab.SetTabActive(tab == Tab.Matchmaking);
-        _steamTab?.SetTabActive(tab == Tab.Steam);
-        _directIpTab.SetTabActive(tab == Tab.DirectIp);
+        UpdateTabButtons();
 
         // Show only the active tab's content
         _matchmakingGroup.SetActive(
@@ -1218,6 +1214,31 @@ internal class ConnectInterface {
         _steamGroup?.SetActive(tab == Tab.Steam);
         _directIpGroup.SetActive(tab == Tab.DirectIp);
         RefreshMatchmakingStatusFeedback();
+    }
+
+    /// <summary>
+    /// Updates the visual state of the tab buttons to match the active tab.
+    /// </summary>
+    private void UpdateTabButtons() {
+        _matchmakingTab.SetTabActive(_activeTab == Tab.Matchmaking);
+        _steamTab?.SetTabActive(_activeTab == Tab.Steam);
+        _directIpTab.SetTabActive(_activeTab == Tab.DirectIp);
+    }
+
+    /// <summary>
+    /// Refreshes the content of the active tab after an asynchronous state change (e.g. the matchmaking version
+    /// check finishing). Unlike <see cref="SwitchTab"/>, this leaves an open difficulty panel or confirmation dialog
+    /// on top: only the tab selection is updated, and the content is shown once the panel or dialog closes.
+    /// </summary>
+    /// <param name="tab">The tab to make active.</param>
+    private void RefreshTab(Tab tab) {
+        if (IsAnyDialogOpen) {
+            _activeTab = tab;
+            UpdateTabButtons();
+            return;
+        }
+
+        SwitchTab(tab);
     }
 
     /// <summary>
@@ -1664,6 +1685,10 @@ internal class ConnectInterface {
 
         // Update panel with lobbies and show
         _lobbyBrowserPanel.SetLobbies(lobbies);
+        if (IsAnyDialogOpen) {
+            yield break;
+        }
+
         _lobbyBrowserPanel.Show();
 
         ShowLobbyCountFeedback(lobbies.Count);
@@ -2037,7 +2062,7 @@ internal class ConnectInterface {
         _isMatchmakingVersionBlocked = true;
         _lobbyBrowserPanel.Hide();
         _lobbyConfigPanel.Hide();
-        SwitchTab(Tab.Matchmaking);
+        RefreshTab(Tab.Matchmaking);
     }
 
     /// <summary>
@@ -2050,7 +2075,7 @@ internal class ConnectInterface {
 
         _isMatchmakingReady = false;
         _isCheckingMatchmakingVersion = true;
-        SwitchTab(_activeTab);
+        RefreshTab(_activeTab);
         MonoBehaviourUtil.Instance.StartCoroutine(CheckMatchmakingVersionCoroutine());
     }
 
@@ -2068,7 +2093,7 @@ internal class ConnectInterface {
 
         _isCheckingMatchmakingVersion = false;
         _isMatchmakingReady = task.Result == true;
-        SwitchTab(_activeTab);
+        RefreshTab(_activeTab);
     }
 
     /// <summary>
