@@ -67,6 +67,11 @@ internal class ServerPlayerData : IServerPlayer {
     public DifficultyProfile Difficulty { get; set; } = new();
 
     /// <summary>
+    /// Whether the client of this player has sent its difficulty profile at least once in this session.
+    /// </summary>
+    public bool HasReceivedDifficulty { get; set; }
+
+    /// <summary>
     /// Reference of the authorized list for checking whether this player is authorized.
     /// </summary>
     private readonly AuthKeyList _authorizedList;

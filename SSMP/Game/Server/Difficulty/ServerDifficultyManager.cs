@@ -74,6 +74,15 @@ internal class ServerDifficultyManager {
         // Values are already clamped on read, Sanitize also limits the preset name
         var profile = update.Profile;
         profile.Sanitize();
+
+        // The client only sends its profile on connect and when it changed, so an identical profile is a duplicate
+        // delivery of the same update (e.g. reliable data that was resent after a delayed acknowledgement)
+        if (player.HasReceivedDifficulty && profile.Equals(player.Difficulty)) {
+            Logger.Debug($"Ignoring duplicate difficulty profile of '{player.Username}'");
+            return;
+        }
+
+        player.HasReceivedDifficulty = true;
         player.Difficulty = profile;
 
         Logger.Info($"Received difficulty profile of '{player.Username}': {profile.ToDisplayString()}");
