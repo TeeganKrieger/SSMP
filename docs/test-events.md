@@ -1185,9 +1185,11 @@ written), `errors`.
 
 `death_respawn_scene_changed` (client): `from`, `to`, `seconds` while waiting for a respawn.
 
-`menu_return` (client): `stage` (`ui_return_hook`, `start`, `skipped_already_returning`, `game_manager_returned`, `main_menu_reached`, `main_menu_timeout`) plus `gameState`, `uiState`, `isLoading`, `inSceneTransition`, `saveQueued`, `saveTaskRunning`, `saveTaskQueue`, `saveFolder`, `connection`, `timeScale`. Only one return to the menu runs at a time.
+`menu_return` (client): `stage` (`gm_return_hook` = start of every `GameManager.ReturnToMainMenu`, `ui_return_hook`, `start`, `skipped_already_returning`, `game_manager_returned`, `main_menu_reached`, `main_menu_timeout`) plus `gameState`, `uiState`, `isLoading`, `inSceneTransition`, `saveQueued`, `saveTaskRunning`, `saveTaskQueue`, `saveFolder`, `connection`, `timeScale`. Only one return to the menu runs at a time.
 
-`world_finalize_skipped` (client): merge/finalize/save-merge not applied; `what` (`save`, `disconnect`, `host_left`, `quit`), `reason` (`no_baseline`, `no_save_objects`, `profile_id_0`, `slot_mismatch` = live profileID is not the slot the baseline was captured for, `default_save_folder` = SSMP's save folder swap is not active), `slot`, `baselineSlot`. Finalize runs once per session (the baseline is dropped after it).
+`world_finalize_skipped` (client): merge/finalize/save-merge not applied; `what` (`save`, `disconnect`, `host_left`, `quit`, `menu_return`), `reason` (`no_baseline`, `no_save_objects`, `profile_id_0`, `slot_mismatch` = live profileID is not the slot the baseline was captured for, `default_save_folder` = SSMP's save folder swap is not active), `slot`, `baselineSlot`. Finalize runs once per session (the baseline is dropped after it) and now also at the start of `GameManager.ReturnToMainMenu` (`what`/reason `menu_return`), before the game resets the profile ID.
+
+`world_seeded_from_host` (host): at the first non-menu scene of the host's save, the server's world store is overwritten with the host's live save; `count` values, `changed` = values that differed from the store (sent to remote players).
 
 Rules: bool `or`, int `max`, collections `union`; `session` keys: live only if changed by the player (differs from the
 last server value); story bundle keys (PlayerData and `black_thread` items): own value unless adopt is on. Scene items

@@ -161,6 +161,14 @@ internal class SaveManager {
     /// </summary>
     public bool IsHostingServer { get; set; }
 
+    /// <summary>
+    /// Raised once per hosting session at the first non-menu scene of the host's loaded save, so that the server can
+    /// seed its world store from the host's live save (the host is the source of truth).
+    /// </summary>
+    public static event Action? HostWorldSeedNeeded;
+
+    private bool _hostSeeded;
+
     public SaveManager(NetClient netClient, EntityManager entityManager) {
         _netClient = netClient;
         _entityManager = entityManager;
@@ -239,6 +247,7 @@ internal class SaveManager {
     public void DeregisterHooks() {
         // Write the session's world into the live save objects before the baseline goes away
         FinalizeWorld("disconnect");
+        _hostSeeded = false;
         _saveGameDataHook?.Dispose();
         _saveGameDataHook = null;
 
@@ -366,6 +375,15 @@ internal class SaveManager {
     /// <param name="oldScene">The old scene.</param>
     /// <param name="newScene">The new scene.</param>
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
+        if (IsHostingServer && !_hostSeeded && !IsMenuScene(newScene.name) && PlayerData.instance?.profileID > 0) {
+            _hostSeeded = true;
+            try {
+                HostWorldSeedNeeded?.Invoke();
+            } catch (Exception e) {
+                Logger.Error($"Could not seed the server world from the host's save:\n{e}");
+            }
+        }
+
         _persistentFsmData.Clear();
         _persistentLoadWindowEnd = -1f;
 
@@ -1957,6 +1975,8 @@ internal class SaveManager {
             List<Vector3> l => l.Select(v => (Math.Vector3) v).ToList(),
             _ when name != null && JsonFields.TryGetValue(name, out var field) =>
                 System.Text.Encoding.UTF8.GetBytes(JsonUtil.ToJson(value, field.FieldType)),
+            FastTravelLocationData locations =>
+                System.Text.Encoding.UTF8.GetBytes(JsonUtil.ToJson(locations, typeof(FastTravelLocationData))),
             _ => value
         };
 
@@ -1982,6 +2002,8 @@ internal class SaveManager {
             List<Math.Vector3> l => l.Select(v => (Vector3) v).ToList(),
             byte[] b when name != null && JsonFields.TryGetValue(name, out var field) =>
                 JsonUtil.FromJson(System.Text.Encoding.UTF8.GetString(b), field.FieldType),
+            byte[] b when name == "DiscoveredLocations" =>
+                JsonUtil.FromJson(System.Text.Encoding.UTF8.GetString(b), typeof(FastTravelLocationData)),
             int i when name != null && PlayerDataFields.TryGetValue(name, out var enumField) &&
                        enumField.FieldType.IsEnum => Enum.ToObject(enumField.FieldType, i),
             _ => val

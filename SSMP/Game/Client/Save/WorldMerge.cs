@@ -116,7 +116,13 @@ internal static class WorldMerge {
     }
 
     private static byte[] Encode(object? value, string name) {
-        if (value != null && JsonTypes.TryGetValue(name, out var type)) {
+        // Game types are always JSON, whatever the mapping says for the field (fast travel data has no encoder)
+        Type? type = null;
+        if (value != null && !JsonTypes.TryGetValue(name, out type) && value is FastTravelLocationData) {
+            type = typeof(FastTravelLocationData);
+        }
+
+        if (value != null && type != null) {
             return EncodeUtil.EncodeSaveDataValue(
                 System.Text.Encoding.UTF8.GetBytes(JsonUtil.ToJson(value, type)),
                 name
@@ -128,7 +134,11 @@ internal static class WorldMerge {
 
     private static object? Decode(string name, byte[] bytes) {
         var value = EncodeUtil.DecodeSaveDataValue(name, bytes);
-        return value is byte[] json && JsonTypes.TryGetValue(name, out var type)
+        if (!JsonTypes.TryGetValue(name, out var type) && name == "DiscoveredLocations") {
+            type = typeof(FastTravelLocationData);
+        }
+
+        return value is byte[] json && type != null
             ? JsonUtil.FromJson(System.Text.Encoding.UTF8.GetString(json), type)
             : value;
     }

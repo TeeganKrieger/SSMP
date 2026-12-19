@@ -73,6 +73,7 @@ internal class ModServerManager : ServerManager {
         _uiManager.RequestServerStartHostEvent += (_, port, _, transportType, _) =>
             OnRequestServerStartHost(port, _modSettings.FullSynchronisation, transportType);
         _uiManager.RequestServerStopHostEvent += Stop;
+        SaveManager.HostWorldSeedNeeded += SeedWorldFromHost;
         PlayerConnectEvent += _ => UpdateMatchmakingRemotePlayerCount();
         PlayerDisconnectEvent += _ => UpdateMatchmakingRemotePlayerCount();
         ServerShutdownEvent += () => UpdateMatchmakingRemotePlayerCount(0);
@@ -125,6 +126,40 @@ internal class ModServerManager : ServerManager {
         );
 
         _uiManager.RequestServerStop();
+    }
+
+    /// <summary>
+    /// Overwrite the server's world store with the values of the host's live save (the host is the source of truth,
+    /// stale values from before the save was loaded or from tests are replaced) and send changed values to the
+    /// remote players. Logs <c>world_seeded_from_host</c>.
+    /// </summary>
+    private void SeedWorldFromHost() {
+        if (!NetServer.IsStarted || !_modSettings.FullSynchronisation) {
+            return;
+        }
+
+        var current = SaveManager.GetCurrentSaveData(true);
+        var changedIndices = new List<ushort>();
+        foreach (var (index, value) in current) {
+            if (!ServerSaveData.GlobalSaveData.TryGetValue(index, out var old) || !old.SequenceEqual(value)) {
+                changedIndices.Add(index);
+            }
+
+            ServerSaveData.GlobalSaveData[index] = value;
+        }
+
+        foreach (var player in Players) {
+            if (player.AuthKey == _modSettings.AuthKey) {
+                continue;
+            }
+
+            var updateManager = NetServer.GetUpdateManagerForClient(player.Id);
+            foreach (var index in changedIndices) {
+                updateManager?.SetSaveUpdate(index, current[index]);
+            }
+        }
+
+        TestEventLog.Log("world_seeded_from_host", ("count", current.Count), ("changed", changedIndices.Count));
     }
 
     /// <summary>

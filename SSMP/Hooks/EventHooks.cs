@@ -70,6 +70,11 @@ public static class EventHooks {
     private static Hook? _gameManagerQuitGameHook;
 
     /// <summary>
+    /// Hook for GameManager.ReturnToMainMenu.
+    /// </summary>
+    private static Hook? _gameManagerReturnToMainMenuHook;
+
+    /// <summary>
     /// Hook for GameManager.SaveGame.
     /// </summary>
     private static Hook? _gameManagerSaveGameHook;
@@ -183,6 +188,12 @@ public static class EventHooks {
     /// Event that is called before GameManager.QuitGame is called.
     /// </summary>
     public static event Action? GameManagerQuitGame;
+
+    /// <summary>
+    /// Event that is called at the start of GameManager.ReturnToMainMenu (every path back to the menu), before the
+    /// game resets its save state.
+    /// </summary>
+    public static event Action? GameManagerReturnToMainMenu;
 
     /// <summary>
     /// Event that is called when GameManager.SaveGame is called.
@@ -323,6 +334,10 @@ public static class EventHooks {
         _gameManagerQuitGameHook = new Hook(
             typeof(GameManager).GetMethod(nameof(GameManager.QuitGame)),
             OnGameManagerQuitGame
+        );
+        _gameManagerReturnToMainMenuHook = new Hook(
+            typeof(GameManager).GetMethod(nameof(GameManager.ReturnToMainMenu)),
+            OnGameManagerReturnToMainMenu
         );
         _gameManagerSaveGameHook = new Hook(
             typeof(GameManager).GetMethod(
@@ -500,6 +515,23 @@ public static class EventHooks {
         GameManagerQuitGame?.Invoke();
 
         return orig(self);
+    }
+
+    private static IEnumerator OnGameManagerReturnToMainMenu(
+        Func<GameManager, bool, Action<bool>, bool, bool, IEnumerator> orig,
+        GameManager self,
+        bool willSave,
+        Action<bool> callback,
+        bool isEndGame,
+        bool forceMainMenu
+    ) {
+        try {
+            GameManagerReturnToMainMenu?.Invoke();
+        } catch (Exception e) {
+            Logger.Error($"Error in GameManagerReturnToMainMenu handler:\n{e}");
+        }
+
+        return orig(self, willSave, callback, isEndGame, forceMainMenu);
     }
 
     private static void OnGameManagerSaveGame(

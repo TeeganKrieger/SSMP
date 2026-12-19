@@ -328,6 +328,14 @@ internal class ClientManager : IClientManager {
         _uiManager.RequestServerStartHostEvent += (_, _, _, _, _) => { _saveManager.IsHostingServer = true; };
         _uiManager.RequestServerStopHostEvent += () => { _saveManager.IsHostingServer = false; };
 
+        // Every way back to the menu goes through GameManager.ReturnToMainMenu, which resets the profile ID, so the
+        // world must be finalized at its start
+        EventHooks.GameManagerReturnToMainMenu += () => {
+            if (_fullSynchronisation) {
+                _saveManager.FinalizeWorld("menu_return");
+            }
+        };
+
         UiManager.ChatInputEvent += OnChatInput;
 
         _netClient.ConnectEvent += _ => _uiManager.OnSuccessfulConnect();

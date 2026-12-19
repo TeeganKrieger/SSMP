@@ -381,6 +381,7 @@ internal class UiManager : IUiManager {
     private void RegisterMenuHooks() {
         EventHooks.UIManagerUIGoToMainMenu += TryAddMultiplayerScreen;
         EventHooks.UIManagerReturnToMainMenu += OnReturnToMainMenu;
+        EventHooks.GameManagerReturnToMainMenu += () => LogMenuReturn("gm_return_hook");
     }
 
     #endregion
@@ -526,6 +527,29 @@ internal class UiManager : IUiManager {
 
         eventSystemObj.AddComponent<StandaloneInputModule>();
         Object.DontDestroyOnLoad(eventSystemObj);
+    }
+
+    /// <summary>
+    /// Keep exactly one active EventSystem: the game creates its own when the menu scene loads, so SSMP's one is only
+    /// active while no other is. Called whenever the menu is (re)built or the multiplayer menu opens.
+    /// </summary>
+    private void RefreshEventSystem() {
+        if (_eventSystem == null) {
+            CreateEventSystem();
+            return;
+        }
+
+        var otherActive = false;
+        foreach (var other in Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None)) {
+            if (other != _eventSystem && other.isActiveAndEnabled) {
+                otherActive = true;
+                break;
+            }
+        }
+
+        if (_eventSystem.gameObject.activeSelf == otherActive) {
+            _eventSystem.gameObject.SetActive(!otherActive);
+        }
     }
 
     /// <summary>
@@ -981,6 +1005,7 @@ internal class UiManager : IUiManager {
     /// Does nothing if button already exists.
     /// </summary>
     private void TryAddMultiplayerScreen() {
+        RefreshEventSystem();
         if (!ValidateMainMenuExists()) return;
 
         var existingButton = FindMultiplayerButton();
@@ -1134,9 +1159,21 @@ internal class UiManager : IUiManager {
     private IEnumerator FadeOutCurrentMenu() {
         switch (UM.menuState) {
             case MainMenuState.MAIN_MENU:
-                UM.StartCoroutine(UM.FadeOutSprite(UM.gameTitle));
-                UM.subtitleFSM.SendEvent("FADE OUT");
-                yield return UM.StartCoroutine(UM.FadeOutCanvasGroup(UM.mainMenuScreen));
+                // The menu objects are recreated when the menu scene reloads (after returning from a game), so every
+                // reference is read from the current UIManager and checked
+                if (UM.gameTitle != null) {
+                    UM.StartCoroutine(UM.FadeOutSprite(UM.gameTitle));
+                }
+
+                if (UM.subtitleFSM != null) {
+                    UM.subtitleFSM.SendEvent("FADE OUT");
+                } else {
+                    Logger.Warn("Subtitle FSM not found, skipping its fade out");
+                }
+
+                if (UM.mainMenuScreen != null) {
+                    yield return UM.StartCoroutine(UM.FadeOutCanvasGroup(UM.mainMenuScreen));
+                }
                 break;
             
             case MainMenuState.SAVE_PROFILES:
@@ -1149,6 +1186,8 @@ internal class UiManager : IUiManager {
     /// Shows the multiplayer connection interface.
     /// </summary>
     private void ShowMultiplayerMenu() {
+        RefreshEventSystem();
+
         // Switch to the multiplayer save folder before any save slot selection or preview can happen
         MultiplayerSaveLocation.RequestMultiplayer("multiplayer_menu");
 
