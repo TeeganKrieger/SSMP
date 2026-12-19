@@ -1155,3 +1155,21 @@ New `outcome` value `rejected_personal`.
 #### `remote_save_skipped` (retired)
 
 No longer logged: the host does not write `.modsav` files.
+
+### Story bundle and "Adopt host's story progress" (decision D1)
+
+The story bundle (act flags, act transition events, act-gate bosses, black thread items; list and reasons in
+`docs/design/own-saves-world-sync.md`, flag `StoryBundle` in `save-data.json`) is world state while connected like
+other world keys. The per-player setting `AdoptStoryProgress` (`modsettings*.json`, default false) decides whether the
+bundle is merged into the joiner's save at save time (step 6, **not implemented yet**): off keeps her own values for the
+whole bundle, on merges all of it together. Turn it on with the checkbox-style row "Adopt host's story" in the
+difficulty panel of the multiplayer menu, `--ssmp-adopt-story` (launch argument) or `SSMP_ADOPT_STORY=1`.
+
+#### `story_bundle_overlay` (client, new)
+
+See the overlay section above: logged with every `world_overlay_applied` (`phase`, `keys`, `differs`, `ownExtra`,
+`adoptStory`). `adoptStory` is the effective setting (file or launch option) at join.
+
+#### `adopt_story_set` (client, new)
+
+`player`, `adoptStory`, `source` (`ui`). Logged when the setting is changed in the difficulty panel.

@@ -1312,7 +1312,7 @@ internal class ConnectInterface {
 
         HideTabContent();
 
-        _difficultyPanel.SetProfile(_modSettings.Difficulty);
+        _difficultyPanel.SetProfile(_modSettings.Difficulty, _modSettings.AdoptStoryProgress);
         _difficultyPanel.Show();
     }
 
@@ -1322,6 +1322,16 @@ internal class ConnectInterface {
     /// <param name="profile">The chosen profile.</param>
     private void OnDifficultySaved(DifficultyProfile profile) {
         _modSettings.SetDifficulty(profile, "ui");
+        if (_modSettings.AdoptStoryProgress != _difficultyPanel.AdoptStory) {
+            _modSettings.AdoptStoryProgress = _difficultyPanel.AdoptStory;
+            TestEventLog.Log(
+                "adopt_story_set",
+                ("player", _modSettings.Username),
+                ("adoptStory", _modSettings.AdoptStoryProgress),
+                ("source", "ui")
+            );
+            _modSettings.Save();
+        }
 
         SwitchTab(_activeTab);
         ShowFeedback(Color.green, $"Difficulty set to: {_modSettings.Difficulty.Preset}");

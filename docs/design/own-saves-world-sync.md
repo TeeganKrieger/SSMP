@@ -1,6 +1,7 @@
 # Own saves and host-authoritative world sync (design, phase 1)
 
-Status: design only, no feature code. Decided by the project owner: every player keeps and loads their own save slot;
+Status: steps 1-4 implemented (class table, own slot at join, world overlay, personal data no longer synced); steps 5-10
+not yet. Decided by the project owner: every player keeps and loads their own save slot;
 the world state is synced and the host's world is the source of truth while connected; personal progress is never
 synced; world changes made in a session are written into each player's own save; on conflict the host wins while
 connected, but a player's own save never loses world progress.
@@ -123,7 +124,7 @@ Scene items (3938 in `save-data.json`; `save-item-classes.csv`):
 | unsure | 236 | loot breakables (`break_spool_*`, sacks, junk piles) 214, summons pins 11, cutscene triggers 11 |
 
 World PlayerData merge rules in the JSON (`merge`): `or` 240 (bool), `session` 82 (non-monotonic: arena/respawn flags,
-floats, enums, strings: the value of the session wins), `max` 3, `session_only` 13 (act flags, see 5.2).
+floats, enums, strings: the value of the session wins), `max` 3, `bundle` (story bundle, D1).
 
 Notable consequences of the new classes: all 297 world PlayerData flags change from per-player (`Player`) to shared
 (`Server`); the 4 `scenes*` sets, `FisherWalkerDirection`... become personal / not synced (map exploration is personal);
@@ -260,7 +261,7 @@ without a gameplay change (the load case above), the host value is re-applied.
 | `max` | world ints where larger = progress | `max(own, session)` |
 | `union` | string lists, hash sets, int lists | union |
 | `session` | non-monotonic world values (arena respawn flags, positions, enums) | the session value if it was changed during the session, otherwise own |
-| `session_only` | act flags (D1) | `own` (never persisted from the host) |
+| `bundle` | story bundle (D1) | `own` unless "Adopt host's story progress" is on, then `own || session` for all bundle keys together |
 | personal | everything else | the live value (unchanged by the host) |
 
   Scene items: bool `own || session`, int `max` (persistent ints encode `-1` as 255, use the decoded value). Items that
@@ -300,23 +301,55 @@ merge into existing slots.
 
 ## 5. Decisions and edge cases
 
-### 5.1 Decision points for the owner (with recommendation)
+### 5.1 Decisions of the owner
 
-| # | Question | Recommendation |
+All decisions are made; the class table (`save-field-classes.json`, `Class`/`Merge`/`StoryBundle` in `save-data.json`)
+reflects them and has no `unsure` rows any more.
+
+| # | Question | Decision |
 | --- | --- | --- |
-| D1 | Host in Act 3 (`blackThreadWorld`, `act2Started`, `act3_*`), joiner in Act 1: act flags are world, so the joiner sees Act 3 while connected. Persist into her save? | **Session only**: act flags (and the `Black_Thread_*` items) are shown while connected but the saved value is her own (`session_only`). Persisting would silently convert her Act 1 save to Act 3 and skip content. Alternative if the owner wants "act is world, full stop": persist (OR), simplest, but irreversible for the joiner. |
-| D2 | Boss `encountered*` flags (34) are classified world (needed for consistent gating on the scene host) - the joiner then skips the first-encounter intro. | Accept. Intro cutscenes are not shared state worth keeping personal. |
-| D3 | Loot breakables (`break_spool_*`, sacks, junk piles, 214 items), enemy kill flags (default world, 1151) and geo rocks (33, personal): personal or world? | Loot breakables **personal** (each player gets the drops once, no impact on gates); enemy flags **world** (host owns the entity); geo rocks **personal**. The runtime probe (2.3) decides new items by their drop fields. |
-| D4 | Host lacks an entry for a world item that the joiner's save has changed (scene never visited by the host): strict host-wins (reset to default) or lenient (own value stays)? | **Lenient**: the host only knows scenes it visited; strict needs per item default values and makes her lose sight of her own progress in unvisited areas. Her extra progress in host-visited scenes is hidden as specified. |
-| D5 | `permadeathMode`/`bossRushMode`/boss statue fields (8) | **Personal**. A save keeps its own mode. `ServerSaveData.IsSteelSoul`, the death wipe in `ServerManager.OnPlayerDeath` and the `permadeathMode == 2` send guard lose their purpose or must be rethought per client (a Steel Soul joiner dying loses her own save, not shared state). |
-| D6 | Legacy `.modsav` | Ignore (4.3); optional import later. |
-| D7 | Soft-lock protection (6 below) | `/home` style command plus reverting the saved respawn to the pre-session one when it is in a scene the own save had not visited. |
-| D8 | Standalone `SSMPServer` has no world persistence today | Out of scope for this design; it keeps an in-memory world. |
-| D9 | The 29 `unsure` PlayerData fields | Take the `recommend` column of the JSON (17 world, 12 personal). |
+| D1 | Host in Act 3, joiner in Act 1 | **Story bundle** (below): world while connected (overlay), but at save time the bundle is **not** merged into the joiner's save unless she turns on "Adopt host's story progress", and then the whole bundle is merged together (all-or-nothing). Save-time behaviour is step 6; the class table flag, the setting, the UI toggle and the overlay event are implemented. |
+| D2 | Boss `encountered*` flags | **World** (shared). The joiner skips the first-encounter intro. (The area intro flags `encounteredPharloomEdge`, `encounteredSurfaceEdge` are personal, D9; `encounteredSilk` and `encounteredPharloomEdgeAct3` are in the story bundle.) |
+| D3 | Loot breakables, enemy kill flags, geo rocks | Loot breakables (`break_spool_*`, sacks, junk piles, 214 items), summons pins and cutscene triggers **personal**; persistent enemy kill flags **world**; geo/rosary rocks **personal** (all 33 geo rocks). The runtime probe (2.3, step 7) decides new items by their drop fields. |
+| D4 | Host lacks an entry for an item | **Lenient**: the joiner keeps her own value (the overlay only writes keys the host has a value for). |
+| D5 | `permadeathMode`/`bossRushMode`/boss statue fields | **Personal**. `ServerSaveData.IsSteelSoul`, the death wipe in `ServerManager.OnPlayerDeath` and the `permadeathMode == 2` send guard lose their purpose. TODO in code (step 8): the server wipe can no longer trigger (the field is not on the server); a Steel Soul joiner who dies loses her own save on her own client. Nothing was removed that would break it. |
+| D6 | Legacy `.modsav` | **Ignored**, no import now (`legacy_modsav_ignored`). The file is left untouched. |
+| D7 | Soft-lock protection | `/return` command and safe respawn, **later (step 10)**, not in this round. |
+| D8 | Standalone `SSMPServer` world persistence | **Out of scope.** |
+| D9 | The 29 `unsure` PlayerData fields | The `recommend` column was taken (17 world, 12 personal; the story ones that belong to the bundle are world, see below). |
+
+#### The story bundle (D1)
+
+The bundle is a small explicit set of story-critical keys (`StoryBundle: true`, merge rule `bundle`):
+
+* PlayerData, act flags (verified in the game build 1.1.33404): `blackThreadWorld`, `act2Started`, `act3_wokeUp`,
+  `act3_enclaveWakeSceneCompleted`. These are the only `act*`/`blackThread*` world-phase fields of `PlayerData`.
+* Act transition story events: `completedAbyssAscent`, `CompletedRedMemory`, `completedCog10_abyssBattle`,
+  `EncounteredLostLace`.
+* Act-gate bosses and their encounter flags, so that the gate boss is never dead without the act change:
+  `encounteredSilk` (the Silk Mother encounter, the fight that leads into Act 3), `encounteredPharloomEdgeAct3`,
+  `encounteredLastJudge`/`defeatedLastJudge`, `encounteredPhantom`/`defeatedPhantom`,
+  `encounteredLaceTower`/`defeatedLaceTower`.
+* Scene items: all 68 `black_thread` items (`Black_Thread_Core*`, `black_thread_impacter*`, `pustule_set*`), Act 3 world state.
+
+**This list is derived from the PlayerData names and the owner's description, not from running the game.** There is no
+`defeatedSilk` field in the game build (the final Silk Mother fight and the endings are tracked through scene items and
+`CompletedEndings`, which is personal). The act-2 transition boss and the act-3 start flag therefore need a confirmation
+with the harness: play the transition and check with `story_bundle_overlay`/`/worlddata` which keys flip together with
+`act2Started`/`blackThreadWorld`, then adjust `STORY_BUNDLE` in `docs/design/tools/classify_save_fields.py` and re-run
+`apply_class_table.py` (the list lives in the script only; the mapping reads the flag).
+
+Behaviour: while connected the bundle is world state like the rest (host overlay, host wins, synced both ways).
+At save time (step 6): by default `FinalizeWorld` and the save-time merge keep the joiner's **own value for every bundle
+key**; with the per-player setting **Adopt host's story progress** (`ModSettings.AdoptStoryProgress`, default off;
+checkbox row in the difficulty panel of the multiplayer connect menu, launch argument `--ssmp-adopt-story` or
+`SSMP_ADOPT_STORY=1` for the harness) the whole bundle is merged (`or`) into her save together. Never partially. In this
+round only the overlay while connected exists (`story_bundle_overlay`); nothing of the bundle is persisted or reverted yet,
+so until step 6 the joiner's save file contains the overlaid bundle values like all other world values.
 
 ### 5.2 Edge cases
 
-* **Different act**: see D1. Overlay applies in memory; `blackThreadWorld`-dependent persistent items follow the host.
+* **Different act**: see D1 (story bundle). Overlay applies in memory; `blackThreadWorld`-dependent persistent items follow the host.
 * **Joiner lacks abilities** to reach places the host is in: no gating is added (she travels with the existing teleport
   feature to a player, which does not check abilities). She can be placed where she cannot leave (no wall climb/dash).
   Mitigation (D7): a self-service return command that uses her own respawn point and does not count as death; the
@@ -360,7 +393,7 @@ screenshots, status checks by log events.
 | 5 | **World propagation semantics.** World PlayerData keys become `Server` sync with per-key `IgnoreSceneHost` from the merge rule; additive/union handling for sets; `ShareDefeatFlag` replaced by plain world sync. Host-wins re-assert for PlayerData keys. | `OnSaveUpdate`, `IsProgressUpdate`, `SaveManager` | `save_update_relayed outcome:"broadcast"` for `defeated*`, `boss_defeat_world` (`flag`, `from`, `to`: everyone online), `world_item_overridden` (`key`,`scene`,`own`,`host`). Test: boss killed by the scene host stays dead for a player in another scene and for a late joiner. |
 | 6 | **Save-time merge and finalize.** Hook of `SaveGameData(PlayerData, SceneData)` building a merged clone; `FinalizeWorld` on disconnect. Verify the constructor callers with `ilcheck`. | new `WorldMerge` in `Game/Client/Save`, hook in `EventHooks` | `save_world_merged` (`slot`, `orKept`, `maxKept`, `unionAdded`, `sessionOnlyReverted`, `total`), `world_finalized` (`reason`: `disconnect`/`quit`/`host_left`). Test: join (door closed on host, open in her save), play, quit: the file has the door open; boss killed together is dead in a solo reload. |
 | 7 | **Scene entry application and class probe.** Component probe and `persistent_item_class` / `scene_items_classified` audit; scene-entry overwrite for items the host has; late-join consistency. | `SaveManager.OnSceneChanged` | `scene_items_classified` (`scene`, `world`, `personal`, `unsure`, `unknown`), `persistent_item_class` (`basis:"table"/"probe"/"name"/"default"`). Test: harness walks scenes, `unknown` drops to 0 in the table. |
-| 8 | **Act and mode handling (D1, D5).** `session_only` for acts, personal modes, Steel Soul rules. | `WorldMerge`, `ServerManager.OnPlayerDeath` | `save_world_merged.sessionOnlyReverted > 0` when host is in another act; Steel Soul joiner death does not touch the server. |
+| 8 | **Act and mode handling (D1, D5).** Bundle handling in the save-time merge (done in step 6), Steel Soul rules. | `WorldMerge`, `ServerManager.OnPlayerDeath` | `save_world_merged.bundleKept`/`bundleAdopted` when host is in another act; Steel Soul joiner death does not touch the server. |
 | 9 | **Legacy import (optional).** Server offers legacy blob, client new-slot dialog. | `ServerManager`, `UiManager` | `legacy_import_offered`, `legacy_import_applied` (`keys`). |
 | 10 | **Soft-lock mitigations (D7).** Return command and respawn revert. | commands, `WorldMerge` | `respawn_reverted` (`from`, `to`), `home_used`. |
 
@@ -404,3 +437,13 @@ Steps 1-4 can ship as one release (the minimum for "own saves"); 5-6 are the wor
 | Join and slot UI | `SSMP/Game/Client/ClientManager.cs` (`OnClientConnect` l.753), `SSMP/Ui/UiManager.cs` (`OpenSaveSlotSelection` l.778, `EnterGameFromMultiplayerMenu` l.704, `OnStartHostRequested` l.580) |
 | Save folder | `SSMP/Game/Client/Save/MultiplayerSaveLocation.cs`, `SSMP/Hooks/EventHooks.cs` (`OnGameManagerSaveGame`) |
 | Game types used above | `GameManager.SaveGame/LoadGameFromUI/ContinueGame/CreateSaveGameData/PreparePlayerDataForSave`, `SaveGameData(PlayerData, SceneData)`, `SceneData.persistentBools/persistentInts/geoRocks`, `PersistentItem<T>`, `CollectableItemPickup`, `CurrencyObjectBase`, `RosaryCache`, `Breakable`, `BreakableHolder`, `BattleScene`, `Lever`, `Gate`, `HealthManager` |
+
+## 8. Implementation status (steps 1-4)
+
+| Step | Status | Notes |
+| --- | --- | --- |
+| 1 | done | `Class`/`Merge`/`StoryBundle` in `save-data.json` (generated by `tools/classify_save_fields.py` + `tools/apply_class_table.py`), 194 missing fields added (`Sync: false`, world ones become synced by the class policy), `save_class_table`. |
+| 2 | done | `UiManager.OpenJoinSaveSlot`, `--ssmp-join-slot` / `SSMP_JOIN_SLOT`, `join_slot_selected`. Real slot 0 saves in the multiplayer folder stay blocked. |
+| 3 | done | `SaveManager.BeginJoin/OnJoinSlotLoaded/CaptureOwnWorld/ApplyHostWorld`; world PlayerData is `Server` sync, class-derived in `SaveDataMapping.ApplyClassPolicy`. No save-time merge yet (step 6). |
+| 4 | done | Personal keys are not synced by clients and rejected by the server (`rejected_personal`); no `PlayerSaveData`, no `.modsav` writing. |
+| D1 setting | done | `ModSettings.AdoptStoryProgress`, difficulty panel row, `--ssmp-adopt-story`, `story_bundle_overlay`. Persisting is step 6. |
