@@ -14,9 +14,17 @@ namespace SSMP.Game.Settings;
 /// </summary>
 internal class ModSettings : IModSettings {
     /// <summary>
-    /// The name of the file containing the mod settings.
+    /// The name of the file containing the mod settings of this process, which depends on the SSMP instance slot
+    /// (see <see cref="InstanceSlot"/>).
     /// </summary>
-    private const string ModSettingsFileName = "modsettings.json";
+    private static string ModSettingsFileName => InstanceSlot.SettingsFileName;
+
+    /// <summary>
+    /// Whether the settings file of this (non-zero) instance slot was created during <see cref="Load"/> by copying
+    /// the settings of slot 0.
+    /// </summary>
+    [JsonIgnore]
+    public bool CreatedFromDefaultInstance { get; private set; }
 
     /// <inheritdoc/>
     public event System.Action<string>? ChangedEvent;
@@ -158,7 +166,11 @@ internal class ModSettings : IModSettings {
         }
 
         // Try to load the mod settings from the file or construct a new instance if the util returns null
-        var modSettings = FileUtil.LoadObjectFromJsonFile<ModSettings>(filePath);
+        var modSettings = File.Exists(filePath) ? FileUtil.LoadObjectFromJsonFile<ModSettings>(filePath) : null;
+        if (modSettings == null && InstanceSlot.Slot != 0) {
+            modSettings = CreateFromDefaultInstance(path);
+        }
+
         if (modSettings == null) {
             return New();
         }
@@ -175,6 +187,34 @@ internal class ModSettings : IModSettings {
             newModSettings.Save();
             return newModSettings;
         }
+    }
+
+    /// <summary>
+    /// Create the settings of a non-zero instance slot by copying the settings of slot 0 (if they exist) with a
+    /// freshly generated auth key, so that servers see this instance as a different player.
+    /// </summary>
+    /// <param name="path">The SSMP config folder.</param>
+    /// <returns>The new settings, already saved, or null if slot 0 has no settings file.</returns>
+    private static ModSettings? CreateFromDefaultInstance(string path) {
+        var defaultFilePath = Path.Combine(path, InstanceSlot.DefaultSettingsFileName);
+        if (!File.Exists(defaultFilePath)) {
+            return null;
+        }
+
+        var modSettings = FileUtil.LoadObjectFromJsonFile<ModSettings>(defaultFilePath);
+        if (modSettings == null) {
+            return null;
+        }
+
+        modSettings.AuthKey = AuthUtil.GenerateAuthKey();
+        modSettings.CreatedFromDefaultInstance = true;
+        modSettings.Save();
+
+        Logger.Info(
+            $"Created settings for SSMP instance slot {InstanceSlot.Slot} from {InstanceSlot.DefaultSettingsFileName}" +
+            " with a new auth key"
+        );
+        return modSettings;
     }
 
     /// <summary>

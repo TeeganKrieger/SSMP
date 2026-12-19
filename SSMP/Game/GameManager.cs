@@ -1,4 +1,5 @@
-﻿using SSMP.Game.Client;
+﻿using System.IO;
+using SSMP.Game.Client;
 using SSMP.Game.Server;
 using SSMP.Game.Settings;
 using SSMP.Networking.Client;
@@ -33,7 +34,16 @@ internal class GameManager {
     /// Constructs this GameManager instance by instantiating all other necessary classes.
     /// </summary>
     public GameManager() {
+        // Claim the per-process instance slot first, since it determines which settings file is used
+        InstanceSlot.Initialize();
         var modSettings = ModSettings.Load();
+        TestEventLog.Log(
+            "ssmp_instance",
+            ("slot", InstanceSlot.Slot),
+            ("source", InstanceSlot.Source),
+            ("settingsFile", Path.Combine(FileUtil.GetConfigPath(), InstanceSlot.SettingsFileName)),
+            ("createdFromDefault", modSettings.CreatedFromDefaultInstance)
+        );
 
         var packetManager = new PacketManager();
 

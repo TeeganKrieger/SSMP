@@ -399,6 +399,7 @@ internal class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new EnemyHealthCommand(_enemyHealthScaler.ReportState));
         _commandManager.RegisterCommand(new DifficultyCommand(_modSettings, SendChatToServer));
         _commandManager.RegisterCommand(new MultiplayerSavesCommand(_modSettings));
+        _commandManager.RegisterCommand(new SsmpInfoCommand(_modSettings));
     }
 
     /// <summary>

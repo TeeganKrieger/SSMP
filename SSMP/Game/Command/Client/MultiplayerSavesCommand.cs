@@ -52,13 +52,15 @@ internal class MultiplayerSavesCommand : IClientCommand, ICommandWithDescription
         Reply($"Active save folder ({active}): {activePath}");
         Reply($"Multiplayer save folder: {MultiplayerSaveLocation.MultiplayerSaveDirPath ?? "unsupported platform"}");
         Reply($"Separate multiplayer saves: {(_modSettings.SeparateMultiplayerSaves ? "on" : "off")}");
+        Reply($"SSMP instance slot: {InstanceSlot.Slot} (settings: {InstanceSlot.SettingsFileName})");
 
         TestEventLog.Log(
             "save_location",
             ("active", active),
             ("path", activePath),
             ("multiplayerPath", MultiplayerSaveLocation.MultiplayerSaveDirPath),
-            ("separate", _modSettings.SeparateMultiplayerSaves)
+            ("separate", _modSettings.SeparateMultiplayerSaves),
+            ("instanceSlot", InstanceSlot.Slot)
         );
     }
 
