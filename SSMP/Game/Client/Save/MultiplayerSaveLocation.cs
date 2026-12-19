@@ -79,6 +79,14 @@ internal static class MultiplayerSaveLocation {
     private static bool _loggedUnsupported;
 
     /// <summary>
+    /// Predicate that tells whether the player is currently in the multiplayer flow (multiplayer menu or SSMP's slot
+    /// selection open, connecting or connected, or a connect/host waiting for the swap). Re-evaluated every frame
+    /// while at the main menu, so that the requested folder follows any state change (e.g. a disconnect while
+    /// sitting in the main menu). Not evaluated outside the main menu, where the folder never changes.
+    /// </summary>
+    public static Func<bool>? MultiplayerFlowActive { get; set; }
+
+    /// <summary>
     /// Whether the multiplayer save folder is currently active.
     /// </summary>
     public static bool IsMultiplayerActive { get; private set; }
@@ -271,6 +279,21 @@ internal static class MultiplayerSaveLocation {
     /// Retry pending swap requests every frame.
     /// </summary>
     private static void OnUpdate() {
+        if (MultiplayerFlowActive != null && IsAtMainMenu) {
+            bool inFlow;
+            try {
+                inFlow = MultiplayerFlowActive();
+            } catch (Exception e) {
+                Logger.Warn($"Could not evaluate multiplayer flow state: {e.Message}");
+                inFlow = _wantMultiplayer;
+            }
+
+            var want = inFlow && IsRequired;
+            if (want != _wantMultiplayer) {
+                Request(want, want ? "multiplayer_flow" : "multiplayer_flow_ended");
+            }
+        }
+
         if (_wantMultiplayer != IsMultiplayerActive) {
             TryApply();
         }

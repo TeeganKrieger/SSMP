@@ -76,6 +76,16 @@ internal class UiManager : IUiManager {
     private const float SaveSwapTimeoutSeconds = 15f;
 
     /// <summary>
+    /// Number of connect/host actions that are waiting for the multiplayer save folder.
+    /// </summary>
+    private int _pendingSaveSwapActions;
+
+    /// <summary>
+    /// Whether the transition to the multiplayer menu is running (the menu is not visible yet).
+    /// </summary>
+    private bool _isGoingToMultiplayerMenu;
+
+    /// <summary>
     /// Ratio for scaling UI elements based on screen height.
     /// Calculated as (actual screen height) / 1080, where 1080 is the reference resolution.
     /// </summary>
@@ -293,6 +303,7 @@ internal class UiManager : IUiManager {
         SetupUi();
 
         MultiplayerSaveLocation.Initialize(_modSettings);
+        MultiplayerSaveLocation.MultiplayerFlowActive = IsInMultiplayerFlow;
         
         MonoBehaviourUtil.Instance.OnUpdateEvent += CheckKeyBinds;
         
@@ -369,7 +380,6 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void RegisterMenuHooks() {
         EventHooks.UIManagerUIGoToMainMenu += TryAddMultiplayerScreen;
-        EventHooks.UIManagerUIGoToMainMenu += OnUiGoToMainMenu;
         EventHooks.UIManagerReturnToMainMenu += OnReturnToMainMenu;
     }
 
@@ -391,10 +401,9 @@ internal class UiManager : IUiManager {
     private void OnSceneChanged(UnityEngine.SceneManagement.Scene oldScene, UnityEngine.SceneManagement.Scene newScene) {
         var isNonGameplayScene = SceneUtil.IsNonGameplayScene(newScene.name);
 
-        // Back in the main menu after playing (e.g. after disconnecting): use the single-player saves again. The swap
-        // itself waits until the game is in the main menu state with no save in progress.
-        if (newScene.name == MenuTitleSceneName && !_netClient.IsConnected) {
-            MultiplayerSaveLocation.RequestDefault("returned_to_main_menu_scene");
+        // The multiplayer menu only belongs in the main menu scene
+        if (newScene.name != MenuTitleSceneName) {
+            HideMultiplayerUi("left_main_menu");
         }
 
         if (_eventSystem != null) {
@@ -423,15 +432,32 @@ internal class UiManager : IUiManager {
         key == MultiplayerButtonKey && sheet == MainMenuSheet;
 
     /// <summary>
-    /// Handles the main menu being shown: if we are not in the multiplayer flow anymore, switch back to the
-    /// single-player save folder.
+    /// Whether the player is in the multiplayer flow, which requires the multiplayer save folder while at the main
+    /// menu: the multiplayer menu or SSMP's slot selection is open, the client is connecting or connected, or a
+    /// connect/host is waiting for the swap. Evaluated every frame by <see cref="MultiplayerSaveLocation"/>.
+    /// A hosted server without a connected local client does not count.
     /// </summary>
-    private void OnUiGoToMainMenu() {
-        if (_netClient.IsConnected || _connectGroup.IsActive() || _isSlotSelectionActive) {
+    private bool IsInMultiplayerFlow() {
+        return _connectGroup.IsActive() ||
+               _isGoingToMultiplayerMenu ||
+               _isSlotSelectionActive ||
+               _pendingSaveSwapActions > 0 ||
+               _netClient.ConnectionStatus != ClientConnectionStatus.NotConnected;
+    }
+
+    /// <summary>
+    /// Hides the multiplayer menu (including an unanswered dialog, without answering it) if it is visible. Called
+    /// whenever a session starts or the game leaves the main menu, regardless of how that happened.
+    /// </summary>
+    /// <param name="reason">The reason, for logging.</param>
+    private void HideMultiplayerUi(string reason) {
+        if (!_connectGroup.IsActive() && !_connectInterface.IsAnyDialogOpen) {
             return;
         }
 
-        MultiplayerSaveLocation.RequestDefault("main_menu");
+        Logger.Info($"Hiding multiplayer menu ({reason})");
+        _connectInterface.CloseDialogs();
+        HideMultiplayerMenu();
     }
 
     /// <summary>
@@ -603,6 +629,7 @@ internal class UiManager : IUiManager {
         }
 
         Logger.Info($"Waiting for the multiplayer save folder before {action}");
+        _pendingSaveSwapActions++;
         UM.StartCoroutine(WaitForMultiplayerSaves(action, transportType, proceed));
     }
 
@@ -617,6 +644,8 @@ internal class UiManager : IUiManager {
                Time.unscaledTime < deadline) {
             yield return null;
         }
+
+        _pendingSaveSwapActions--;
 
         if (!MultiplayerSaveLocation.IsMultiplayerActive) {
             RefuseWithoutMultiplayerSaves(
@@ -702,6 +731,10 @@ internal class UiManager : IUiManager {
     public void OnSuccessfulConnect() {
         _connectInterface.OnSuccessfulConnect();
         _pingInterface.SetEnabled(true);
+
+        // A session started (by any path: button, Steam invite, API), so the multiplayer menu must not stay visible.
+        // Flows that still need a menu (save slot selection) open it themselves.
+        HideMultiplayerUi("session_started");
     }
 
     /// <summary>
@@ -933,10 +966,15 @@ internal class UiManager : IUiManager {
     /// Coroutine to transition from main menu to multiplayer connection menu.
     /// </summary>
     private IEnumerator GoToMultiplayerMenu() {
-        IH.StopUIInput();
-        yield return FadeOutCurrentMenu();
-        IH.StartUIInput();
-        ShowMultiplayerMenu();
+        _isGoingToMultiplayerMenu = true;
+        try {
+            IH.StopUIInput();
+            yield return FadeOutCurrentMenu();
+            IH.StartUIInput();
+            ShowMultiplayerMenu();
+        } finally {
+            _isGoingToMultiplayerMenu = false;
+        }
     }
 
     /// <summary>
@@ -1126,6 +1164,13 @@ internal class UiManager : IUiManager {
     /// Called every frame by Unity's update system.
     /// </summary>
     private void CheckKeyBinds() {
+        // Safety net: never draw the multiplayer menu outside the main menu scene (e.g. if a session was started
+        // without going through the menu's own buttons)
+        if (_connectGroup.IsActive() && SceneUtil.GetCurrentSceneName() != MenuTitleSceneName) {
+            HideMultiplayerUi("not_in_main_menu");
+            return;
+        }
+
         if (_connectGroup.IsActive() && InputHandler.Instance.inputActions.Pause.IsPressed) {
             HandlePauseKey();
         }

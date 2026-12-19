@@ -174,9 +174,13 @@ version backups), then clears the main menu's cached slot previews.
 
 * Swap to multiplayer (`reason:"multiplayer_menu"`): when the multiplayer menu is shown (from the main menu, or
   coming back from the save slot screen), i.e. before any save slot selection for hosting or joining.
-* Swap back (`reason`): `"left_multiplayer_menu"` (pause/escape from the multiplayer menu), `"main_menu"` (the game
-  shows the main menu while not connected and not in the multiplayer menu or SSMP's slot selection), or
-  `"returned_to_main_menu_scene"` (the `Menu_Title` scene loads while not connected, e.g. after disconnecting).
+* Swap back: the requested folder is re-evaluated every frame while the game is at the main menu (changed). The
+  player is in the multiplayer flow while the multiplayer menu is open or opening, SSMP's save slot selection is
+  active, the client is connecting or connected, or a connect/host waits for the swap; otherwise the default folder
+  is requested (`reason:"multiplayer_flow_ended"`, or `"multiplayer_flow"` when it becomes required again). This
+  covers e.g. disconnecting while sitting in the main menu. Leaving the multiplayer menu with pause/escape still
+  requests it immediately (`"left_multiplayer_menu"`). A hosted server that keeps running without a connected local
+  client does not keep the multiplayer folder active. Outside the main menu the folder never changes.
 * Swaps are only applied in `GameState.MAIN_MENU` with no scene load, no queued/visible save and no running
   asynchronous save task; otherwise they stay pending and are retried every frame (logged once as "postponed").
 * Every connect and host is gated on the swap (all paths end in `UiManager`'s connect/host handlers, including
@@ -185,6 +189,10 @@ version backups), then clears the main menu's cached slot previews.
   the main menu (e.g. a Steam invite accepted during a single-player game), the request is refused with "Return to
   the main menu to join multiplayer." (chat and connect menu feedback), a joined Steam lobby is left again, and no
   swap stays pending. Logs `save_swap_required`.
+* The multiplayer menu (with any open dialog or difficulty panel) is hidden whenever a session starts (client
+  connected, by any path) and whenever the active scene is not `Menu_Title`. An unanswered import dialog is closed
+  without answering (no `save_import_prompt` answer is logged and the flag stays unset, so it is shown again the next
+  time the multiplayer menu opens).
 * SSMP's save slot selection (hosting, and joining without full sync) waits with the menus hidden until the
   multiplayer folder is active before showing the slots; after 15 s it aborts back to the multiplayer menu.
 * Client mod setting `SeparateMultiplayerSaves` (`modsettings.json`, default `true`): `false` disables the swap and

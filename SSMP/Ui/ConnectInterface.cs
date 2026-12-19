@@ -1240,6 +1240,28 @@ internal class ConnectInterface {
     }
 
     /// <summary>
+    /// Whether a modal dialog or the difficulty panel is open.
+    /// </summary>
+    public bool IsAnyDialogOpen => _confirmDialogPanel.IsOpen || _difficultyPanel.IsOpen;
+
+    /// <summary>
+    /// Closes an open confirmation dialog (without answering it, so its callback is not invoked) and the difficulty
+    /// panel (discarding unsaved changes), and shows the active tab's content again.
+    /// </summary>
+    public void CloseDialogs() {
+        if (!IsAnyDialogOpen) {
+            return;
+        }
+
+        if (_confirmDialogPanel.IsOpen) {
+            Logger.Info("Closing unanswered dialog");
+            _confirmDialogPanel.Hide();
+        }
+
+        SwitchTab(_activeTab);
+    }
+
+    /// <summary>
     /// Hides all tab content groups, their overlay panels and the feedback text.
     /// </summary>
     private void HideTabContent() {
