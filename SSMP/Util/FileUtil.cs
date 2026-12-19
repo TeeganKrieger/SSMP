@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using Newtonsoft.Json;
+using SSMP.Game.Client.Save;
 using SSMP.Logging;
 using UnityEngine.Device;
 
@@ -89,12 +90,13 @@ internal static class FileUtil {
 
     /// <summary>
     /// Get the path of the SSMP config directory within Silksong's config directory. If we are on desktop, this uses
-    /// the save directory from the 'platform', which includes an intermediate directory for the "UserId".
+    /// the save directory from the 'platform', which includes an intermediate directory for the "UserId". While the
+    /// multiplayer save folder is active, the original save directory is used, so the config folder does not move.
     /// </summary>
     /// <returns>The path as a string.</returns>
     public static string GetConfigPath() {
         if (Platform.Current is DesktopPlatform desktopPlatform) {
-            return Path.Combine(desktopPlatform.saveDirPath, "ssmp");
+            return Path.Combine(MultiplayerSaveLocation.GetUnswappedSaveDirPath(desktopPlatform), "ssmp");
         }
 
         return Path.Combine(Application.persistentDataPath, "ssmp");

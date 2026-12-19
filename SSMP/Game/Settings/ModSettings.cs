@@ -100,6 +100,17 @@ internal class ModSettings : IModSettings {
     public MmsSettings MmsSettings { get; set; } = new();
 
     /// <summary>
+    /// Whether the game's save slots are redirected to a separate folder (<c>ssmp</c> inside the save directory)
+    /// while in the multiplayer flow, so that multiplayer never touches single-player saves.
+    /// </summary>
+    public bool SeparateMultiplayerSaves { get; set; } = true;
+
+    /// <summary>
+    /// Whether the one-time prompt to copy single-player saves into the multiplayer save folder was handled.
+    /// </summary>
+    public bool MultiplayerSaveImportPrompted { get; set; }
+
+    /// <summary>
     /// The difficulty (assist) profile that the local player chose for themselves. Applied locally while connected
     /// to a server and sent to the server. Use <see cref="SetDifficulty"/> to change it from code, so that the change
     /// is persisted and logged. Setting a different profile invokes <see cref="ChangedEvent"/>.

@@ -156,6 +156,38 @@ Boss phase thresholds: the HP-related FSM actions `SetHP`, `AddHP`, `SubtractHP`
 `CompareHP` and `CompareHPBool` are hooked so that FSMs operate in unscaled HP space (writes ×factor, reads ÷factor,
 compare thresholds ×factor). Thresholds checked in C# boss scripts or through other actions are NOT handled.
 
+### `/mpsaves` (alias `/mpsave`) — client command (new)
+
+| Syntax | Effect |
+| --- | --- |
+| `/mpsaves` | Show the active save folder (`multiplayer` or `default`), the multiplayer folder path and the `SeparateMultiplayerSaves` option in chat; logs `save_location`. |
+| `/mpsaves import` | Copy every existing single-player save slot into the multiplayer folder, never overwriting files that already exist there; logs `save_import` with `source:"command"`. |
+
+### Separate multiplayer save folder (new)
+
+While in SSMP's multiplayer flow, the game's save slots live in `<save dir>/ssmp` (the folder that already holds
+SSMP's `modsettings.json`; slot file names do not collide). On Windows/Steam the save dir is typically
+`%USERPROFILE%\AppData\LocalLow\Team Cherry\Hollow Knight Silksong\<steam user id>`, so multiplayer slots are
+in `...\<steam user id>\ssmp\`. `SSMP/Game/Client/Save/MultiplayerSaveLocation.cs` swaps
+`DesktopPlatform.saveDirPath` and installs a second `DesktopSaveRestoreHandler` for that folder (restore points and
+version backups), then clears the main menu's cached slot previews.
+
+* Swap to multiplayer (`reason:"multiplayer_menu"`): when the multiplayer menu is shown (from the main menu, or
+  coming back from the save slot screen), i.e. before any save slot selection for hosting or joining.
+* Swap back (`reason`): `"left_multiplayer_menu"` (pause/escape from the multiplayer menu), `"main_menu"` (the game
+  shows the main menu while not connected and not in the multiplayer menu or SSMP's slot selection), or
+  `"returned_to_main_menu_scene"` (the `Menu_Title` scene loads while not connected, e.g. after disconnecting).
+* Swaps are only applied in `GameState.MAIN_MENU` with no scene load, no queued/visible save and no running
+  asynchronous save task; otherwise they stay pending and are retried every frame (logged once as "postponed").
+* Client mod setting `SeparateMultiplayerSaves` (`modsettings.json`, default `true`): `false` disables the swap.
+* One-time import prompt: the first time the multiplayer menu is opened (`MultiplayerSaveImportPrompted` is
+  `false`) and single-player slot files exist, a Yes/No dialog asks "Copy your existing save files for use in
+  multiplayer? Your single-player saves will not be changed." Either answer sets the flag. Without single-player
+  saves the flag is set without a dialog. Closing the menu without answering shows the dialog again next time.
+* Import copies, per valid slot index: the primary slot file and its `.bak` backup (names from the game's
+  `GetSaveSlotPath`), plus the slot's restore point folder and version backup (from the restore handlers). Never
+  overwrites; existing targets are reported as `skipped`.
+
 ### Server settings (via `/set <name> <value>`, authorized only)
 
 (The `AllowSelfDifficulty` setting was removed in the client-owned difficulty redesign.) All settings are persisted:
@@ -338,3 +370,42 @@ Logged by the `/enemyhp` command.
 | `enemyFactor` | float | Target factor for normal enemies with the current player count. |
 | `bossFactor` | float | Target factor for bosses with the current player count. |
 | `entities` | array | `[{"entity":id,"type":"...","boss":bool,"factor":float,"hp":int,"initHp":int}]` for every tracked entity with health (HP of the locally active object). |
+
+### `save_location_changed` (client, new)
+
+Logged whenever the save folder is actually swapped.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `active` | string | `"multiplayer"` or `"default"`. |
+| `path` | string | The now active save directory. |
+| `reason` | string | Why the swap was requested (see *Separate multiplayer save folder*). |
+
+### `save_location` (client, new)
+
+Logged by `/mpsaves`.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `active` | string | `"multiplayer"` or `"default"`. |
+| `path` | string | The active save directory. |
+| `multiplayerPath` | string | The multiplayer save directory. |
+| `separate` | bool | The `SeparateMultiplayerSaves` option. |
+
+### `save_import` (client, new)
+
+Logged after copying single-player saves into the multiplayer folder.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `source` | string | `"prompt"` (Yes in the dialog) or `"command"` (`/mpsaves import`). |
+| `copied` | string[] | Copied files, relative to the default save dir (e.g. `"user1.dat"`; restore point files keep their folder). |
+| `skipped` | string[] | Files not copied because the target already exists. |
+| `ok` | bool | False if any required copy failed or the platform is unsupported. |
+
+### `save_import_prompt` (client, new)
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `shown` | bool | Whether the dialog was shown (false: no single-player saves, flag set silently). |
+| `answer` | string or null | `null` when the dialog is shown (first line) or skipped; `"yes"`/`"no"` when answered (second line). |

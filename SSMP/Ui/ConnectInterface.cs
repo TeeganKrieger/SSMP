@@ -409,6 +409,11 @@ internal class ConnectInterface {
     private readonly DifficultyPanel _difficultyPanel;
 
     /// <summary>
+    /// Modal Yes/No dialog panel, shown in place of the tab content.
+    /// </summary>
+    private readonly ConfirmDialogPanel _confirmDialogPanel;
+
+    /// <summary>
     /// Main background panel of the interface.
     /// </summary>
     private readonly GameObject _backgroundPanel;
@@ -704,6 +709,13 @@ internal class ConnectInterface {
         );
         _difficultyPanel.SetOnSave(OnDifficultySaved);
         _difficultyPanel.SetOnCancel(() => SwitchTab(_activeTab));
+
+        // Create the modal confirmation dialog, shown in place of the tab content
+        _confirmDialogPanel = new ConfirmDialogPanel(
+            _backgroundGroup,
+            new Vector2(InitialX, currentY),
+            new Vector2(ContentWidth, ConfirmDialogPanel.RequiredHeight)
+        );
 
         var directIpComponents = CreateDirectIpTab(currentY);
         _directIpGroup = directIpComponents.group;
@@ -1177,6 +1189,14 @@ internal class ConnectInterface {
     private void SwitchTab(Tab tab) {
         _activeTab = tab;
 
+        // A modal dialog stays on top until it is answered, only the tab selection is remembered
+        if (_confirmDialogPanel.IsOpen) {
+            _matchmakingTab.SetTabActive(tab == Tab.Matchmaking);
+            _steamTab?.SetTabActive(tab == Tab.Steam);
+            _directIpTab.SetTabActive(tab == Tab.DirectIp);
+            return;
+        }
+
         // Hide lobby browsers and config panels if visible
         _lobbyBrowserPanel.Hide();
         _steamLobbyBrowserPanel?.Hide();
@@ -1201,14 +1221,28 @@ internal class ConnectInterface {
     }
 
     /// <summary>
-    /// Opens the difficulty panel in place of the tab content, or closes it if it is already open.
+    /// Shows a modal Yes/No dialog in place of the tab content. The dialog stays open until it is answered, then the
+    /// active tab is shown again and the callback is invoked.
     /// </summary>
-    private void OnDifficultyButtonPressed() {
-        if (_difficultyPanel.IsOpen) {
+    /// <param name="title">The title of the dialog.</param>
+    /// <param name="message">The message of the dialog.</param>
+    /// <param name="onAnswer">Callback with true for Yes and false for No.</param>
+    public void ShowConfirmDialog(string title, string message, Action<bool> onAnswer) {
+        _confirmDialogPanel.SetContent(title, message, answer => {
+            _confirmDialogPanel.Hide();
             SwitchTab(_activeTab);
-            return;
-        }
+            onAnswer(answer);
+        });
 
+        HideTabContent();
+        _difficultyPanel.Hide();
+        _confirmDialogPanel.Show();
+    }
+
+    /// <summary>
+    /// Hides all tab content groups, their overlay panels and the feedback text.
+    /// </summary>
+    private void HideTabContent() {
         _lobbyBrowserPanel.Hide();
         _steamLobbyBrowserPanel?.Hide();
         _lobbyConfigPanel.Hide();
@@ -1218,6 +1252,22 @@ internal class ConnectInterface {
         _steamGroup?.SetActive(false);
         _directIpGroup.SetActive(false);
         _feedbackText.SetActive(false);
+    }
+
+    /// <summary>
+    /// Opens the difficulty panel in place of the tab content, or closes it if it is already open.
+    /// </summary>
+    private void OnDifficultyButtonPressed() {
+        if (_confirmDialogPanel.IsOpen) {
+            return;
+        }
+
+        if (_difficultyPanel.IsOpen) {
+            SwitchTab(_activeTab);
+            return;
+        }
+
+        HideTabContent();
 
         _difficultyPanel.SetProfile(_modSettings.Difficulty);
         _difficultyPanel.Show();

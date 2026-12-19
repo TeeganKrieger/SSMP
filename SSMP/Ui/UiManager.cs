@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using GlobalEnums;
 using SSMP.Api.Client;
+using SSMP.Game.Client.Save;
 using SSMP.Game.Settings;
 using SSMP.Hooks;
 using SSMP.Networking.Client;
@@ -63,6 +64,11 @@ internal class UiManager : IUiManager {
     /// Name of the back button in save profile menu.
     /// </summary>
     private const string BackButtonName = "BackButton";
+
+    /// <summary>
+    /// Name of the main menu scene.
+    /// </summary>
+    private const string MenuTitleSceneName = "Menu_Title";
 
     /// <summary>
     /// Ratio for scaling UI elements based on screen height.
@@ -280,6 +286,8 @@ internal class UiManager : IUiManager {
     public void Initialize() {
         RegisterEventHooks();
         SetupUi();
+
+        MultiplayerSaveLocation.Initialize(_modSettings);
         
         MonoBehaviourUtil.Instance.OnUpdateEvent += CheckKeyBinds;
         
@@ -356,6 +364,7 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void RegisterMenuHooks() {
         EventHooks.UIManagerUIGoToMainMenu += TryAddMultiplayerScreen;
+        EventHooks.UIManagerUIGoToMainMenu += OnUiGoToMainMenu;
         EventHooks.UIManagerReturnToMainMenu += OnReturnToMainMenu;
     }
 
@@ -376,6 +385,12 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void OnSceneChanged(UnityEngine.SceneManagement.Scene oldScene, UnityEngine.SceneManagement.Scene newScene) {
         var isNonGameplayScene = SceneUtil.IsNonGameplayScene(newScene.name);
+
+        // Back in the main menu after playing (e.g. after disconnecting): use the single-player saves again. The swap
+        // itself waits until the game is in the main menu state with no save in progress.
+        if (newScene.name == MenuTitleSceneName && !_netClient.IsConnected) {
+            MultiplayerSaveLocation.RequestDefault("returned_to_main_menu_scene");
+        }
 
         if (_eventSystem != null) {
             _eventSystem.enabled = !isNonGameplayScene;
@@ -401,6 +416,18 @@ internal class UiManager : IUiManager {
     /// </summary>
     private static bool IsMultiplayerButtonKey(string key, string sheet) =>
         key == MultiplayerButtonKey && sheet == MainMenuSheet;
+
+    /// <summary>
+    /// Handles the main menu being shown: if we are not in the multiplayer flow anymore, switch back to the
+    /// single-player save folder.
+    /// </summary>
+    private void OnUiGoToMainMenu() {
+        if (_netClient.IsConnected || _connectGroup.IsActive() || _isSlotSelectionActive) {
+            return;
+        }
+
+        MultiplayerSaveLocation.RequestDefault("main_menu");
+    }
 
     /// <summary>
     /// Handles return to main menu by disconnecting from server.
@@ -836,8 +863,46 @@ internal class UiManager : IUiManager {
     /// Shows the multiplayer connection interface.
     /// </summary>
     private void ShowMultiplayerMenu() {
+        // Switch to the multiplayer save folder before any save slot selection or preview can happen
+        MultiplayerSaveLocation.RequestMultiplayer("multiplayer_menu");
+
         _connectGroup.SetActive(true);
         _connectInterface.SetMenuActive(true);
+
+        TryShowSaveImportPrompt();
+    }
+
+    /// <summary>
+    /// The first time the multiplayer menu is opened, offer to copy the single-player saves into the multiplayer
+    /// save folder (only if separate multiplayer saves are enabled and single-player saves exist).
+    /// </summary>
+    private void TryShowSaveImportPrompt() {
+        if (_modSettings.MultiplayerSaveImportPrompted || !_modSettings.SeparateMultiplayerSaves) {
+            return;
+        }
+
+        if (!MultiplayerSaveLocation.HasDefaultSaves()) {
+            _modSettings.MultiplayerSaveImportPrompted = true;
+            Logger.Info("No single-player saves found, skipping multiplayer save import prompt");
+            TestEventLog.Log("save_import_prompt", ("shown", false), ("answer", null));
+            _modSettings.Save();
+            return;
+        }
+
+        TestEventLog.Log("save_import_prompt", ("shown", true), ("answer", null));
+        _connectInterface.ShowConfirmDialog(
+            "MULTIPLAYER SAVES",
+            "Copy your existing save files for use in multiplayer?\nYour single-player saves will not be changed.",
+            answer => {
+                TestEventLog.Log("save_import_prompt", ("shown", true), ("answer", answer ? "yes" : "no"));
+                _modSettings.MultiplayerSaveImportPrompted = true;
+                if (answer) {
+                    MultiplayerSaveLocation.ImportDefaultSaves("prompt", out _, out _);
+                }
+
+                _modSettings.Save();
+            }
+        );
     }
 
     /// <summary>
@@ -953,6 +1018,8 @@ internal class UiManager : IUiManager {
         UM.StartCoroutine(UM.HideCurrentMenu());
         UM.UIGoToMainMenu();
         HideMultiplayerMenu();
+
+        MultiplayerSaveLocation.RequestDefault("left_multiplayer_menu");
     }
 
     #endregion
