@@ -811,16 +811,110 @@ internal class UiManager : IUiManager {
     /// Registers event hooks for save slot selection.
     /// </summary>
     private void RegisterSaveSlotHooks() {
-        EventHooks.GameManagerStartNewGame += OnSaveSlotSelected;
-        EventHooks.GameManagerContinueGame += OnSaveSlotSelected;
+        EventHooks.GameManagerStartNewGame += OnSaveSlotNewGame;
+        EventHooks.GameManagerContinueGame += OnSaveSlotContinue;
     }
 
     /// <summary>
     /// Removes save slot event hooks.
     /// </summary>
     private void UnregisterSaveSlotHooks() {
-        EventHooks.GameManagerStartNewGame -= OnSaveSlotSelected;
-        EventHooks.GameManagerContinueGame -= OnSaveSlotSelected;
+        EventHooks.GameManagerStartNewGame -= OnSaveSlotNewGame;
+        EventHooks.GameManagerContinueGame -= OnSaveSlotContinue;
+    }
+
+    /// <summary>
+    /// Whether the last selected save slot was a new game (as opposed to a continued one).
+    /// </summary>
+    private bool _lastSlotWasNewGame;
+
+    private void OnSaveSlotNewGame() {
+        _lastSlotWasNewGame = true;
+        OnSaveSlotSelected();
+    }
+
+    private void OnSaveSlotContinue() {
+        _lastSlotWasNewGame = false;
+        OnSaveSlotSelected();
+    }
+
+    /// <summary>
+    /// Let a joining client choose its own save slot, with the game's own slot screen, or without any UI if the
+    /// launch option <c>--ssmp-join-slot</c> is set. Logs <c>join_slot_selected</c> when a slot was chosen.
+    /// </summary>
+    /// <param name="callback">Called with whether a slot was selected (false: back was pressed or the override failed,
+    /// the caller should disconnect), the slot, whether it is a new game and how it was chosen ("ui"/"argument").
+    /// </param>
+    public void OpenJoinSaveSlot(Action<bool, int, bool, string> callback) {
+        var overrideSlot = LaunchOptions.JoinSlot;
+        var source = overrideSlot != null ? "argument" : "ui";
+
+        void OnResult(bool selected) {
+            if (!selected) {
+                callback(false, 0, false, source);
+                return;
+            }
+
+            var slot = GM.profileID;
+            TestEventLog.Log(
+                "join_slot_selected",
+                ("slot", slot),
+                ("newGame", _lastSlotWasNewGame),
+                ("source", source)
+            );
+            callback(true, slot, _lastSlotWasNewGame, source);
+        }
+
+        if (overrideSlot == null) {
+            OpenSaveSlotSelection(OnResult);
+            return;
+        }
+
+        if (_isSlotSelectionActive) {
+            Logger.Info("Save slot selection already active, ignoring request");
+            return;
+        }
+
+        _isSlotSelectionActive = true;
+        _saveSlotSelectedAction = CreateSaveSlotCallback(OnResult);
+        UnregisterSaveSlotHooks();
+        RegisterSaveSlotHooks();
+        UM.StartCoroutine(JoinWithSlotOverride(overrideSlot.Value));
+    }
+
+    /// <summary>
+    /// Load the given save slot (or start a new game in it if the slot is empty) like the game's slot screen does.
+    /// </summary>
+    private IEnumerator JoinWithSlotOverride(int slot) {
+        bool? exists = null;
+        GM.HasSaveFile(slot, hasSave => exists = hasSave);
+
+        var deadline = Time.unscaledTime + 5f;
+        while (exists == null && Time.unscaledTime < deadline) {
+            yield return null;
+        }
+
+        if (exists == null) {
+            Logger.Warn($"Could not determine whether save slot {slot} exists, aborting join");
+            UnregisterSaveSlotHooks();
+            _isSlotSelectionActive = false;
+            _saveSlotSelectedAction?.Invoke(false);
+            yield break;
+        }
+
+        IH.StopUIInput();
+        HideMultiplayerMenu();
+        yield return UM.HideCurrentMenu();
+        PlayMenuTransitionAudio();
+
+        Logger.Info($"Join slot override: {(exists.Value ? "continuing" : "starting a new game in")} slot {slot}");
+
+        if (exists.Value) {
+            UM.UIContinueGame(slot);
+        } else {
+            GM.profileID = slot;
+            UM.StartNewGame();
+        }
     }
 
     /// <summary>

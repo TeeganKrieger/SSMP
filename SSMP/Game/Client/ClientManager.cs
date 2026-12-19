@@ -768,11 +768,22 @@ internal class ClientManager : IClientManager {
 
         if (!_autoConnect) {
             if (_fullSynchronisation) {
-                // This was not an auto-connect and full synchronisation is enabled, so we set save data.
-                // Otherwise, with hosting we already have the save data, or with no full synchronisation, we don't
-                // need it.
-                _saveManager.SetSaveWithData(serverInfo.CurrentSave);
-                _uiManager.EnterGameFromMultiplayerMenu(serverInfo.CurrentSave.NewForPlayer);
+                // This was not an auto-connect and full synchronisation is enabled: the player chooses their own save
+                // slot (or the launch option does) and plays with their own save. The world state of the server is
+                // applied on top of it once the slot is loaded.
+                _uiManager.OpenJoinSaveSlot((selected, _, newGame, _) => {
+                        if (!selected) {
+                            // Back was pressed: we are not entering the world
+                            Disconnect();
+                            return;
+                        }
+
+                        _saveManager.OnJoinSlotLoaded(serverInfo.CurrentSave, newGame);
+                        _netClient.UpdateManager.AddPlayerSettingUpdate(
+                            crestType: CrestTypeExt.FromInternal(PlayerData.instance.CurrentCrestID)
+                        );
+                    }
+                );
             } else {
                 // This was not an auto-connect and full synchronisation is disabled, so we need to prompt the user
                 // with a local save file that they want to use

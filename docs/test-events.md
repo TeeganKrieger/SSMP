@@ -1011,6 +1011,33 @@ no longer synced (`"Sync": false` in `save-data.json`).
 `damage_taken` is now also logged when the difficulty profile does not modify anything (then `raw == applied`), and
 every `damage_taken` has a `preset` field with the active profile's preset name (`normal`, `custom`, ...).
 
+## Joining clients and save slot 0 (behaviour, changed by own saves)
+
+Joining clients (full synchronisation) now choose their own save slot 1-4, see "Own saves" below. The game saves into
+that slot of the multiplayer save folder (`<save dir>/ssmp/user<n>.dat`), so `GameManager.profileID` is 1-4 and
+`save_slot0_blocked` (a save to real slot 0 in the multiplayer folder, which stays blocked) is not expected for
+joiners any more. The "slots 0/1/2" of the harness are SSMP instances (`--ssmp-instance`), not save slots.
+
+## Boss and battle gating in co-op (behaviour, new)
+
+Enemies, bosses and their FSMs run on the scene host, using the scene host's PlayerData (e.g. `encountered*`,
+`defeated*`, quest and story flags) to decide whether a fight starts, is skipped or plays its first-encounter intro.
+These flags are per player (`SyncType: Player`). So the fight follows the scene host's progress: a host with a fresh
+save may see a different intro or trigger path than a host that already fought the boss, and a boss that the scene host
+defeated does not appear even if another player has not defeated it. Not changed: making these flags world state
+would change single-player-save semantics for everyone; a per-arena override would need each boss's FSM conditions.
+Shared defeat flags (see "Boss defeat flags in co-op") keep the players who fought together consistent.
+
+## Cheat fields not synced (new)
+
+The PlayerData fields `isInvincible` and `infiniteAirJump` (set by debug/cheat tools such as the harness godmode) are
+no longer synced (`"Sync": false` in `save-data.json`).
+
+## `damage_taken` with the normal profile (changed)
+
+`damage_taken` is now also logged when the difficulty profile does not modify anything (then `raw == applied`), and
+every `damage_taken` has a `preset` field with the active profile's preset name (`normal`, `custom`, ...).
+
 ## Joining clients and save slot 0 (behaviour, new)
 
 With full synchronisation a joining client does not select a save slot: it enters the game directly with the save
@@ -1038,3 +1065,19 @@ decided), `storyBundle` (PlayerData + items in the story bundle), `items` (`worl
 that are not in the mapping, must be 0) and `missing` (first 10 names).
 
 The `PlayerData` JSON-typed fields (`System.Byte[]`) are only polled for changes when they are synced.
+
+### Joining with an own save slot (step 2)
+
+After the connection is accepted, a joining client (not the host's own client, not without full synchronisation) opens
+the game's slot screen (`UiManager.OpenJoinSaveSlot`, reads the multiplayer save folder), loads or creates the slot and
+enters the game with its own save. The server's save is no longer applied.
+
+Harness: set `--ssmp-join-slot=<1-4>` (launch argument) or the environment variable `SSMP_JOIN_SLOT`. Then no slot
+screen is shown after the connect: an existing slot is continued, an empty slot starts a new game (like pressing the
+slot button). Works with the multiplayer menu join (Direct IP -> CONNECT) without extra clicks. Invalid values are
+ignored with a warning. Without the option the slot screen is shown (the host path through the slot screen is unchanged).
+
+#### `join_slot_selected` (client, new)
+
+`slot` (the `GameManager.profileID`, 1-4), `newGame` (bool), `source` (`ui` or `argument`). Logged when the slot's game
+start was triggered (the save itself is loaded asynchronously). `ssmp_info` has the new field `profileID`.

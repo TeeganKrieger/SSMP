@@ -1021,21 +1021,21 @@ internal class SaveManager {
     }
 
     /// <summary>
-    /// Set the save data from the given CurrentSave by overriding all values.
+    /// Called when a joining client has loaded (or created) its own save slot. The values of the loaded save are the
+    /// baseline for change detection, so they are not sent to the server as changes.
     /// </summary>
-    /// <param name="currentSave">The save data to set.</param>
-    public void SetSaveWithData(CurrentSave currentSave) {
+    /// <param name="currentSave">The world snapshot that the server sent when the connection was accepted.</param>
+    /// <param name="newGame">Whether the slot is a new game.</param>
+    public void OnJoinSlotLoaded(CurrentSave currentSave, bool newGame) {
         if (IsHostingServer) {
-            Logger.Info("Received current save, but player is hosting, not updating");
+            Logger.Info("Joined slot loaded, but player is hosting, not updating");
             return;
         }
 
-        Logger.Info("Received current save, updating...");
+        Logger.Info($"Joined with own save slot ({(newGame ? "new game" : "existing save")})");
 
-        ApplySaveData(currentSave);
-
-        // Starting a new game can reset the save data that we have just applied
-        _newGameSave = currentSave.NewForPlayer ? currentSave : null;
+        ResetLastPlayerData();
+        _jsonValues.Clear();
     }
 
     /// <summary>

@@ -47,7 +47,8 @@ internal class SsmpInfoCommand : IClientCommand, ICommandWithDescription {
             ("source", InstanceSlot.Source),
             ("settingsFile", settingsFile),
             ("username", _modSettings.Username),
-            ("saveFolder", active)
+            ("saveFolder", active),
+            ("profileID", global::GameManager.SilentInstance?.profileID)
         );
     }
 
