@@ -299,6 +299,7 @@ internal class SaveManager {
             if (field.FieldType == typeof(int)) {
                 CheckSendSaveUpdate(
                     field.Name,
+                    currentValue,
                     () => EncodeSaveDataValue(field.Name, currentValue),
                     () => {
                         var delta = (int) currentValue - (int) lastValue;
@@ -306,7 +307,7 @@ internal class SaveManager {
                     }
                 );
             } else {
-                CheckSendSaveUpdate(field.Name, () => EncodeSaveDataValue(field.Name, currentValue));
+                CheckSendSaveUpdate(field.Name, currentValue, () => EncodeSaveDataValue(field.Name, currentValue));
             }
         }
     }
@@ -332,11 +333,11 @@ internal class SaveManager {
                 SceneName = global::GameManager.GetBaseSceneName(geoRockObject.scene.name)
             };
 
-            Logger.Info($"Found Geo Rock in scene: {persistentItemData}");
+            Logger.Debug($"Found Geo Rock in scene: {persistentItemData}");
 
             var fsm = geoRock.GetComponent<PlayMakerFSM>();
             if (!fsm) {
-                Logger.Info("  Could not find FSM belonging to Geo Rock object, skipping");
+                Logger.Debug("  Could not find FSM belonging to Geo Rock object, skipping");
                 continue;
             }
 
@@ -364,7 +365,7 @@ internal class SaveManager {
                 SceneName = global::GameManager.GetBaseSceneName(itemObject.scene.name)
             };
 
-            Logger.Info($"Found persistent bool in scene: {persistentItemData}");
+            Logger.Debug($"Found persistent bool in scene: {persistentItemData}");
 
             Func<bool>? getCurrentBoolFunc = null;
             Action<bool>? setCurrentBoolAction = null;
@@ -427,11 +428,11 @@ internal class SaveManager {
                 SceneName = global::GameManager.GetBaseSceneName(itemObject.scene.name)
             };
 
-            Logger.Info($"Found persistent int in scene: {persistentItemData}");
+            Logger.Debug($"Found persistent int in scene: {persistentItemData}");
 
             var fsm = FSMUtility.FindFSMWithPersistentBool(itemObject.GetComponents<PlayMakerFSM>());
             if (!fsm) {
-                Logger.Info("  Could not find FSM belonging to persistent int object, skipping");
+                Logger.Debug("  Could not find FSM belonging to persistent int object, skipping");
                 continue;
             }
 
@@ -458,39 +459,46 @@ internal class SaveManager {
     /// changed variable.
     /// </summary>
     /// <param name="name">The name of the variable that was changed.</param>
+    /// <param name="value">The new value of the variable, used for logging.</param>
     /// <param name="encodeFunc">Function to encode the value of the variable to a byte array.</param>
     /// <param name="deltaEncodeFunc">Function to encode the delta value of the variable of the type is applicable.
     /// </param>
-    private void CheckSendSaveUpdate(string name, Func<byte[]> encodeFunc, Func<byte[]>? deltaEncodeFunc = null) {
+    private void CheckSendSaveUpdate(
+        string name,
+        object? value,
+        Func<byte[]> encodeFunc,
+        Func<byte[]>? deltaEncodeFunc = null
+    ) {
         // If we are not connected or the 'permadeathMode' is 2, meaning we have broken/lost Steel Soul
         if (!_netClient.IsConnected || PlayerData.instance.GetInt("permadeathMode") == 2) {
             return;
         }
 
         if (!SaveDataMapping.PlayerDataVarProperties.TryGetValue(name, out var varProps)) {
-            Logger.Info($"Not in save data values, not sending save update ({name})");
+            Logger.Debug($"Not in save data values, not sending save update ({name})");
             return;
         }
 
         if (!varProps.Sync) {
-            Logger.Info($"Value should not sync, not sending save update ({name})");
+            Logger.Debug($"Value should not sync, not sending save update ({name})");
             return;
         }
 
         // If we should do the scene host check and the player is not scene host, skip sending
         if (!varProps.IgnoreSceneHost && !_entityManager.IsSceneHost) {
-            Logger.Info($"Not scene host, but required, not sending save update ({name})");
+            Logger.Debug($"Not scene host, but required, not sending save update ({name})");
             return;
         }
 
         if (!SaveDataMapping.PlayerDataIndices.TryGetValue(name, out var index)) {
-            Logger.Info($"Cannot find save data index, not sending save update ({name})");
+            Logger.Debug($"Cannot find save data index, not sending save update ({name})");
             return;
         }
 
         Func<byte[]> toUseEncodeFunc;
-        if (varProps.Additive && deltaEncodeFunc != null) {
-            toUseEncodeFunc = deltaEncodeFunc;
+        var additive = varProps.Additive && deltaEncodeFunc != null;
+        if (additive) {
+            toUseEncodeFunc = deltaEncodeFunc!;
 
             Logger.Debug($"Sending \"{name}\" as save update (additive)");
         } else {
@@ -502,6 +510,62 @@ internal class SaveManager {
         _netClient.UpdateManager.SetSaveUpdate(
             index,
             toUseEncodeFunc.Invoke()
+        );
+
+        LogSaveUpdateSent(index, name, null, value, varProps.SyncType, additive);
+    }
+
+    /// <summary>
+    /// Log the rate limited test event <c>save_update_sent</c>.
+    /// </summary>
+    /// <param name="index">The save data index.</param>
+    /// <param name="key">The PlayerData variable name or persistent item ID.</param>
+    /// <param name="scene">The scene of a persistent item, or null for PlayerData.</param>
+    /// <param name="value">The new value.</param>
+    /// <param name="syncType">The sync type of the value.</param>
+    /// <param name="additive">Whether the value was sent as a delta.</param>
+    private void LogSaveUpdateSent(
+        ushort index,
+        string key,
+        string? scene,
+        object? value,
+        SaveDataMapping.SyncType syncType,
+        bool additive
+    ) {
+        SaveUpdateEventLog.Sent.Log(
+            ("index", index),
+            ("key", key),
+            ("scene", scene),
+            ("value", SaveUpdateEventLog.FormatValue(value)),
+            ("syncType", syncType.ToString()),
+            ("additive", additive),
+            ("isSceneHost", _entityManager.IsSceneHost)
+        );
+    }
+
+    /// <summary>
+    /// Log the rate limited test event <c>save_update_received</c>. The packet does not carry the sender, so
+    /// <c>from</c> is null (the server logs <c>save_update_relayed</c> with the sender).
+    /// </summary>
+    /// <param name="index">The save data index.</param>
+    /// <param name="key">The PlayerData variable name or persistent item ID.</param>
+    /// <param name="scene">The scene of a persistent item, or null for PlayerData.</param>
+    /// <param name="value">The received value.</param>
+    /// <param name="syncType">The sync type of the value, or null if unknown.</param>
+    private static void LogSaveUpdateReceived(
+        ushort index,
+        string key,
+        string? scene,
+        object? value,
+        SaveDataMapping.SyncType? syncType
+    ) {
+        SaveUpdateEventLog.Received.Log(
+            ("index", index),
+            ("key", key),
+            ("scene", scene),
+            ("value", SaveUpdateEventLog.FormatValue(value)),
+            ("from", null),
+            ("syncType", syncType?.ToString())
         );
     }
 
@@ -527,7 +591,7 @@ internal class SaveManager {
 
                 var itemData = persistentFsmData.PersistentItemKey;
 
-                Logger.Info($"Value for {itemData} changed to: {value}");
+                Logger.Debug($"Value for {itemData} changed to: {value}");
 
                 if (!_netClient.IsConnected) {
                     continue;
@@ -535,24 +599,33 @@ internal class SaveManager {
 
                 if (SaveDataMapping.GeoRockBools.TryGetValue(itemData, out var shouldSync) && shouldSync) {
                     if (!_entityManager.IsSceneHost) {
-                        Logger.Info(
+                        Logger.Debug(
                             $"Not scene host, not sending geo rock save update ({itemData.Id}, {itemData.SceneName})"
                         );
                         continue;
                     }
 
                     if (!SaveDataMapping.GeoRockIndices.TryGetValue(itemData, out var index)) {
-                        Logger.Info(
+                        Logger.Debug(
                             $"Cannot find geo rock save data index, not sending save update ({itemData.Id}, {itemData.SceneName})"
                         );
                         continue;
                     }
 
-                    Logger.Info($"Sending geo rock ({itemData.Id}, {itemData.SceneName}) as save update");
+                    Logger.Debug($"Sending geo rock ({itemData.Id}, {itemData.SceneName}) as save update");
 
                     _netClient.UpdateManager.SetSaveUpdate(
                         index,
                         [(byte) value]
+                    );
+
+                    LogSaveUpdateSent(
+                        index,
+                        itemData.Id,
+                        itemData.SceneName,
+                        value,
+                        SaveDataMapping.SyncType.Server,
+                        false
                     );
                 } else if (
                     SaveDataMapping.PersistentIntVarProperties.TryGetValue(itemData, out var varProps) &&
@@ -560,27 +633,29 @@ internal class SaveManager {
                 ) {
                     // If we should do the scene host check and the player is not scene host, skip sending
                     if (!varProps.IgnoreSceneHost && !_entityManager.IsSceneHost) {
-                        Logger.Info(
+                        Logger.Debug(
                             $"Not scene host, not sending persistent int save update ({itemData.Id}, {itemData.SceneName})"
                         );
                         continue;
                     }
 
                     if (!SaveDataMapping.PersistentIntIndices.TryGetValue(itemData, out var index)) {
-                        Logger.Info(
+                        Logger.Debug(
                             $"Cannot find persistent int save data index, not sending save update ({itemData.Id}, {itemData.SceneName})"
                         );
                         continue;
                     }
 
-                    Logger.Info($"Sending persistent int ({itemData.Id}, {itemData.SceneName}) as save update");
+                    Logger.Debug($"Sending persistent int ({itemData.Id}, {itemData.SceneName}) as save update");
 
                     _netClient.UpdateManager.SetSaveUpdate(
                         index,
                         [(byte) value]
                     );
+
+                    LogSaveUpdateSent(index, itemData.Id, itemData.SceneName, value, varProps.SyncType, false);
                 } else {
-                    Logger.Info("Cannot find persistent int/geo rock data bool, not sending save update");
+                    Logger.Debug("Cannot find persistent int/geo rock data bool, not sending save update");
                 }
             } else {
                 var value = persistentFsmData.GetCurrentBool.Invoke();
@@ -592,7 +667,7 @@ internal class SaveManager {
 
                 var itemData = persistentFsmData.PersistentItemKey;
 
-                Logger.Info($"Value for {itemData} changed to: {value}");
+                Logger.Debug($"Value for {itemData} changed to: {value}");
 
                 if (!_netClient.IsConnected) {
                     continue;
@@ -600,7 +675,7 @@ internal class SaveManager {
 
                 if (!SaveDataMapping.PersistentBoolVarProperties.TryGetValue(itemData, out var varProps) ||
                     !varProps.Sync) {
-                    Logger.Info(
+                    Logger.Debug(
                         $"Not in persistent bool save data values or false in sync props, not sending save update ({itemData.Id}, {itemData.SceneName})"
                     );
                     continue;
@@ -608,25 +683,27 @@ internal class SaveManager {
 
                 // If we should do the scene host check and the player is not scene host, skip sending
                 if (!varProps.IgnoreSceneHost && !_entityManager.IsSceneHost) {
-                    Logger.Info(
+                    Logger.Debug(
                         $"Not scene host, not sending persistent bool save update ({itemData.Id}, {itemData.SceneName})"
                     );
                     continue;
                 }
 
                 if (!SaveDataMapping.PersistentBoolIndices.TryGetValue(itemData, out var index)) {
-                    Logger.Info(
+                    Logger.Debug(
                         $"Cannot find persistent bool save data index, not sending save update ({itemData.Id}, {itemData.SceneName})"
                     );
                     continue;
                 }
 
-                Logger.Info($"Sending persistent bool ({itemData.Id}, {itemData.SceneName}) as save update");
+                Logger.Debug($"Sending persistent bool ({itemData.Id}, {itemData.SceneName}) as save update");
 
                 _netClient.UpdateManager.SetSaveUpdate(
                     index,
                     BitConverter.GetBytes(value)
                 );
+
+                LogSaveUpdateSent(index, itemData.Id, itemData.SceneName, value, varProps.SyncType, false);
             }
         }
     }
@@ -745,6 +822,7 @@ internal class SaveManager {
 
             CheckSendSaveUpdate(
                 varName,
+                currentValue,
                 () => EncodeSaveDataValue(varName, currentValue),
                 () => deltaEncodeFunc.Invoke(currentValue, lastValue)
             );
@@ -783,7 +861,7 @@ internal class SaveManager {
             if (_jsonValues.TryGetValue(name, out var lastJson) && lastJson != json) {
                 Logger.Debug($"JSON variable ({name}) changed value");
 
-                CheckSendSaveUpdate(name, () => EncodeSaveDataValue(name, value));
+                CheckSendSaveUpdate(name, value, () => EncodeSaveDataValue(name, value));
             }
 
             _jsonValues[name] = json;
@@ -795,12 +873,12 @@ internal class SaveManager {
     /// </summary>
     /// <param name="saveUpdate">The save update that was received.</param>
     public void UpdateSaveWithData(SaveUpdate saveUpdate) {
-        Logger.Info($"Received save update for index: {saveUpdate.SaveDataIndex}");
+        Logger.Debug($"Received save update for index: {saveUpdate.SaveDataIndex}");
 
         var index = saveUpdate.SaveDataIndex;
         var value = saveUpdate.Value;
 
-        UpdateSaveWithData(index, value);
+        UpdateSaveWithData(index, value, true);
     }
 
     /// <summary>
@@ -826,10 +904,12 @@ internal class SaveManager {
     /// </summary>
     /// <param name="currentSave">The save data to apply.</param>
     private void ApplySaveData(CurrentSave currentSave) {
+        TestEventLog.Log("save_current_received", ("count", currentSave.SaveData.Count));
+
         foreach (var (index, value) in currentSave.SaveData) {
             // A single invalid value should not stop the player from entering the game
             try {
-                UpdateSaveWithData(index, value);
+                UpdateSaveWithData(index, value, false);
             } catch (Exception e) {
                 Logger.Warn($"Could not apply save data with index {index}, skipping:\n{e}");
             }
@@ -841,9 +921,11 @@ internal class SaveManager {
     /// </summary>
     /// <param name="index">The index of the save data.</param>
     /// <param name="encodedValue">A byte array containing the encoded value of the save data.</param>
+    /// <param name="logEvent">Whether to log the <c>save_update_received</c> test event (false for the full save
+    /// that is applied when joining).</param>
     /// <exception cref="NotImplementedException">Thrown when the type belonging to the save data cannot be decoded
     /// due to a missing implementation.</exception>
-    private void UpdateSaveWithData(ushort index, byte[] encodedValue) {
+    private void UpdateSaveWithData(ushort index, byte[] encodedValue, bool logEvent) {
         var pd = PlayerData.instance;
         var sceneData = SceneData.instance;
 
@@ -852,9 +934,21 @@ internal class SaveManager {
                 return;
             }
 
-            Logger.Info($"Received save update ({index}, {name})");
+            Logger.Debug($"Received save update ({index}, {name})");
 
             var decodedObject = DecodeSaveDataValue(name, encodedValue);
+
+            if (logEvent) {
+                LogSaveUpdateReceived(
+                    index,
+                    name,
+                    null,
+                    decodedObject,
+                    SaveDataMapping.PlayerDataVarProperties.TryGetValue(name, out var receivedVarProps)
+                        ? receivedVarProps.SyncType
+                        : null
+                );
+            }
 
             if (JsonFields.TryGetValue(name, out var jsonField)) {
                 // An empty value would wipe the field, so it is ignored
@@ -981,7 +1075,11 @@ internal class SaveManager {
         if (SaveDataMapping.GeoRockIndices.TryGetValue(index, out var itemData)) {
             var value = encodedValue[0];
 
-            Logger.Info($"Received geo rock save update: {itemData.Id}, {itemData.SceneName}, {value}");
+            Logger.Debug($"Received geo rock save update: {itemData.Id}, {itemData.SceneName}, {value}");
+
+            if (logEvent) {
+                LogSaveUpdateReceived(index, itemData.Id, itemData.SceneName, value, SaveDataMapping.SyncType.Server);
+            }
 
             foreach (var persistentFsmData in _persistentFsmData) {
                 var existingItemData = persistentFsmData.PersistentItemKey;
@@ -1006,7 +1104,19 @@ internal class SaveManager {
 
             var value = encodedValue[0] == 1;
 
-            Logger.Info($"Received persistent bool save update: {itemData.Id}, {itemData.SceneName}, {value}");
+            Logger.Debug($"Received persistent bool save update: {itemData.Id}, {itemData.SceneName}, {value}");
+
+            if (logEvent) {
+                LogSaveUpdateReceived(
+                    index,
+                    itemData.Id,
+                    itemData.SceneName,
+                    value,
+                    SaveDataMapping.PersistentBoolVarProperties.TryGetValue(itemData, out var boolVarProps)
+                        ? boolVarProps.SyncType
+                        : null
+                );
+            }
 
             foreach (var persistentFsmData in _persistentFsmData) {
                 var existingItemData = persistentFsmData.PersistentItemKey;
@@ -1034,7 +1144,19 @@ internal class SaveManager {
                 value = -1;
             }
 
-            Logger.Info($"Received persistent int save update: {itemData.Id}, {itemData.SceneName}, {value}");
+            Logger.Debug($"Received persistent int save update: {itemData.Id}, {itemData.SceneName}, {value}");
+
+            if (logEvent) {
+                LogSaveUpdateReceived(
+                    index,
+                    itemData.Id,
+                    itemData.SceneName,
+                    value,
+                    SaveDataMapping.PersistentIntVarProperties.TryGetValue(itemData, out var intVarProps)
+                        ? intVarProps.SyncType
+                        : null
+                );
+            }
 
             foreach (var persistentFsmData in _persistentFsmData) {
                 var existingItemData = persistentFsmData.PersistentItemKey;
@@ -1094,7 +1216,7 @@ internal class SaveManager {
             return false;
         }
 
-        Logger.Info($"Received player specific save update ({value}), but player is hosting");
+        Logger.Debug($"Received player specific save update ({value}), but player is hosting");
         return true;
     }
 

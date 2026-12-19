@@ -44,6 +44,18 @@ internal static class TestEventLog {
     }
 
     /// <summary>
+    /// Log an event line that was already built with <see cref="Build"/>.
+    /// </summary>
+    /// <param name="eventJson">The JSON object string of the event.</param>
+    public static void LogBuilt(string eventJson) {
+        try {
+            Logger.Info(Prefix + eventJson);
+        } catch (Exception e) {
+            Logger.Warn($"Could not write test event: {e.Message}");
+        }
+    }
+
+    /// <summary>
     /// Build the compact JSON object string for an event without logging it.
     /// </summary>
     /// <param name="eventName">The name of the event.</param>

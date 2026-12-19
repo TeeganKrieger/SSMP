@@ -2052,6 +2052,7 @@ internal abstract class ServerManager : IServerManager {
         // Check whether this save update requires the player to be scene host and do the check for it
         if (!varProps.IgnoreSceneHost && !playerData.IsSceneHost) {
             Logger.Debug("  Player is not scene host, but should be for update, not broadcasting");
+            LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "rejected_not_scene_host", 0);
             return;
         }
 
@@ -2076,6 +2077,8 @@ internal abstract class ServerManager : IServerManager {
             Logger.Debug("  Storing player data");
 
             playerSaveData[packet.SaveDataIndex] = packet.Value;
+
+            LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "stored_for_player", 0);
         } else if (varProps.SyncType == SaveDataMapping.SyncType.Server) {
             if (varProps.Additive) {
                 if (pdVarName == null) {
@@ -2136,6 +2139,7 @@ internal abstract class ServerManager : IServerManager {
 
             ServerSaveData.GlobalSaveData[packet.SaveDataIndex] = packet.Value;
 
+            var recipients = 0;
             foreach (var idPlayerDataPair in _playerData) {
                 var otherId = idPlayerDataPair.Key;
                 // For additive properties, it might happen (due to race conditions) that the resulting value needs to
@@ -2145,8 +2149,55 @@ internal abstract class ServerManager : IServerManager {
                 }
 
                 NetServer.GetUpdateManagerForClient(otherId)?.SetSaveUpdate(packet.SaveDataIndex, packet.Value);
+                recipients++;
             }
+
+            LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "broadcast", recipients);
         }
+    }
+
+    /// <summary>
+    /// Log the rate limited test event <c>save_update_relayed</c> for a processed save update.
+    /// </summary>
+    /// <param name="id">The ID of the player that sent the update.</param>
+    /// <param name="packet">The save update packet (with the normalized value if it was accepted).</param>
+    /// <param name="pdVarName">The PlayerData variable name, or null for persistent items.</param>
+    /// <param name="persistentItemData">The persistent item key, or null for PlayerData.</param>
+    /// <param name="varProps">The sync properties of the value.</param>
+    /// <param name="outcome">What the server did with the update.</param>
+    /// <param name="recipients">The number of clients the update was sent to.</param>
+    private void LogSaveUpdateRelayed(
+        ushort id,
+        SaveUpdate packet,
+        string? pdVarName,
+        PersistentItemKey? persistentItemData,
+        SaveDataMapping.VarProperties varProps,
+        string outcome,
+        int recipients
+    ) {
+        object? value;
+        if (pdVarName != null) {
+            try {
+                value = packet.Value.Length <= 32
+                    ? SaveUpdateEventLog.FormatValue(EncodeUtil.DecodeSaveDataValue(pdVarName, packet.Value))
+                    : $"byte[{packet.Value.Length}]";
+            } catch (Exception) {
+                value = $"byte[{packet.Value.Length}]";
+            }
+        } else {
+            value = packet.Value.Length > 0 ? packet.Value[0] : null;
+        }
+
+        SaveUpdateEventLog.Relayed.Log(
+            ("index", packet.SaveDataIndex),
+            ("key", pdVarName ?? persistentItemData?.Id),
+            ("scene", persistentItemData?.SceneName),
+            ("value", value),
+            ("from", id),
+            ("syncType", varProps.SyncType.ToString()),
+            ("outcome", outcome),
+            ("recipients", recipients)
+        );
     }
 
     /// <summary>

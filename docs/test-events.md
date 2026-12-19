@@ -719,3 +719,54 @@ Logged after the server processed a player's disconnect (after the host transfer
 | `wasSceneHost` | bool | Whether the player was scene host of that scene. |
 | `newHostId` | int or null | The player that took over as scene host, null if none (not host or scene empty). |
 | `remainingPlayers` | int | Players still connected. |
+
+## World state sync observability (new)
+
+Save (world state) updates are logged as rate limited test events: at most **20 per second per event name**, and
+an event identical to the previous one within the same second is dropped. When events were dropped, a summary
+`test_events_suppressed` is written at the end of that second. The per-item Info logs (`Received persistent int/bool
+save update`, `Received geo rock save update`, `Received save update (...)`, `Found persistent ... in scene`,
+`Value for ... changed to`, `Sending persistent ... as save update`, the "not sending" reasons) are now Debug, so
+joining no longer floods the log. The full save that is applied on joining is not logged per item; it logs one
+`save_current_received` instead.
+
+A world change made by one client (breakable, lever, pickup, geo rock, PlayerData flag) shows up as
+`save_update_sent` on that client, `save_update_relayed` with `outcome:"broadcast"` on the server, and
+`save_update_received` with the same `key`/`scene` on the other clients. Persistent items (`scene` set) and most
+world flags are only sent by the scene host (`isSceneHost`).
+
+### `save_update_sent` (client, new)
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `index` | int | Save data index. |
+| `key` | string | PlayerData variable name, or the persistent item ID (game object name). |
+| `scene` | string or null | Scene of a persistent item; null for PlayerData. |
+| `value` | any | The new value (collections as `"TypeName[count]"`, long strings truncated). For additive values the full value, although a delta is sent. |
+| `syncType` | string | `Server` (shared world state) or `Player` (per player). |
+| `additive` | bool | Whether a delta was sent. |
+| `isSceneHost` | bool | Whether this client is scene host. |
+
+### `save_update_received` (client, new)
+
+Fields `index`, `key`, `scene`, `value`, `syncType` as above, and `from`, which is always null: the packet does not
+carry the sender (see `save_update_relayed`).
+
+### `save_update_relayed` (server, new)
+
+Fields `index`, `key`, `scene`, `value`, `syncType` as above, plus:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `from` | int | ID of the player that sent the update. |
+| `outcome` | string | `broadcast` (stored globally and sent to the others), `stored_for_player` (`Player` sync type), `rejected_not_scene_host`. |
+| `recipients` | int | Number of clients it was sent to. |
+
+### `save_current_received` (client, new)
+
+`count`: number of values in the full save received when joining.
+
+### `test_events_suppressed` (client/server, new)
+
+`name` (the event that was limited), `rateLimited` (dropped over the limit), `duplicates` (dropped as identical),
+`maxPerSecond`.
