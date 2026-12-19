@@ -630,8 +630,8 @@ internal class SaveManager {
                 }
 
                 try {
-                    return DecodeSaveDataValue(name, knownLocations) is not FastTravelLocationData known ||
-                           Grows(known, locations);
+                    return DecodeSaveDataValue(name, knownLocations) is not FastTravelLocationData knownData ||
+                           Grows(knownData, locations);
                 } catch (Exception) {
                     return false;
                 }
