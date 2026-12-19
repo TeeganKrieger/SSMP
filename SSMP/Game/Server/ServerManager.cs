@@ -2171,6 +2171,13 @@ internal abstract class ServerManager : IServerManager {
                 }
             }
 
+            // Fast travel discoveries only grow: union with what the server has (the server cannot decode the type,
+            // so this works on the JSON)
+            if (pdVarName == "DiscoveredLocations" &&
+                ServerSaveData.GlobalSaveData.TryGetValue(packet.SaveDataIndex, out var storedLocations)) {
+                packet.Value = FastTravelJson.Union(storedLocations, packet.Value);
+            }
+
             Logger.Debug("  SyncType is Server, broadcasting save update");
 
             ServerSaveData.GlobalSaveData[packet.SaveDataIndex] = packet.Value;

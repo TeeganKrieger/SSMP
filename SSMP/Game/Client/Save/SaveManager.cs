@@ -582,6 +582,26 @@ internal class SaveManager {
     }
 
     /// <summary>
+    /// Whether the new fast travel data keeps everything of the known data and adds something.
+    /// </summary>
+    private static bool Grows(FastTravelLocationData known, FastTravelLocationData value) {
+        var grew = false;
+        foreach (var (name, data) in known.Enumerate()) {
+            var now = value.GetData(name);
+            if ((data.HasAppeared && !now.HasAppeared) || (data.IsSeen && !now.IsSeen)) {
+                return false;
+            }
+        }
+
+        foreach (var (name, data) in value.Enumerate()) {
+            var was = known.GetData(name);
+            grew |= (data.HasAppeared && !was.HasAppeared) || (data.IsSeen && !was.IsSeen);
+        }
+
+        return grew;
+    }
+
+    /// <summary>
     /// Whether a new value of a world PlayerData field is monotonic progress compared to the last value known from
     /// the server (a bool that became true, an int that increased, a collection that may only grow).
     /// </summary>
@@ -600,6 +620,18 @@ internal class SaveManager {
 
                 try {
                     return EncodeUtil.DecodeSaveDataValue(name, known) is not int knownInt || i > knownInt;
+                } catch (Exception) {
+                    return false;
+                }
+            case FastTravelLocationData locations:
+                // Fast travel: only new locations or flags that became true count
+                if (!_knownServerValues.TryGetValue(index, out var knownLocations)) {
+                    return true;
+                }
+
+                try {
+                    return DecodeSaveDataValue(name, knownLocations) is not FastTravelLocationData known ||
+                           Grows(known, locations);
                 } catch (Exception) {
                     return false;
                 }

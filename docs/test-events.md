@@ -1177,7 +1177,7 @@ of the host's), `bundleAdopted` (bundle keys written with the host's progress be
 together), `adoptStory`, `changedPlayerData`/`changedItems` (values that differ between the live objects and what was
 written), `errors`.
 
-`world_merge_error` (client, rate limited): one per key whose merge threw (`during` = the merge event it happened in, `index`, `key`, `type`, `message`); `errors` counts them. `DiscoveredLocations` (`FastTravelLocationData`, JSON bytes) now merges as `union` (HasAppeared/IsSeen or'd per location).
+`world_merge_error` (client, rate limited): one per key whose merge threw (`during` = the merge event it happened in, `index`, `key`, `type`, `message`); `errors` counts them. `DiscoveredLocations` (`FastTravelLocationData`, JSON bytes) is world, synced and `union`: non-hosts send only grown data (new locations or flags that became true), the server unions it with the stored value before relaying; it merges as `union` (HasAppeared/IsSeen or'd per location).
 
 `world_field_unencodable` (client, once at startup): `key`, `type` of a world PlayerData field whose type the merge cannot encode.
 

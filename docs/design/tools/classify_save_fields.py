@@ -295,6 +295,7 @@ def merge_rule(row):
     t = row['type']
     if t == 'bool': return 'session' if row['category'] in ('arena', 'world_event') else 'or'
     if t == 'int': return 'max'
+    if t == 'FastTravelLocationData': return 'union'
     if t in ('String[]', 'List`1', 'HashSet`1') or t.endswith('>'): return 'union'
     return 'session'
 
