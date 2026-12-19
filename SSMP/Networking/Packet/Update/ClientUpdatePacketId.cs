@@ -103,4 +103,9 @@ internal enum ClientUpdatePacketId {
     /// The difficulty (assist) profile of the local player has changed.
     /// </summary>
     DifficultyProfile = 19,
+
+    /// <summary>
+    /// The local player should teleport to a given scene and position.
+    /// </summary>
+    Teleport = 20,
 }

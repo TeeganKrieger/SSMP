@@ -330,6 +330,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
         }
     }
 
+    /// <inheritdoc />
+    [SettingAlias("teleport", "tp")]
+    [ModMenuSetting("Teleport", "Whether all players may teleport to other players with /tp")]
+    public bool AllowTeleport {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(AllowTeleport));
+        }
+    }
+
     /// <summary>
     /// Set all properties in this <see cref="ServerSettings"/> instance to the values from the given
     /// <see cref="ServerSettings"/> instance.

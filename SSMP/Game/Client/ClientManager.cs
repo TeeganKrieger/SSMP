@@ -11,6 +11,7 @@ using SSMP.Fsm;
 using SSMP.Game.Client.Difficulty;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Client.Save;
+using SSMP.Game.Client.Teleport;
 using SSMP.Game.Command.Client;
 using SSMP.Game.Server;
 using SSMP.Game.Settings;
@@ -116,6 +117,11 @@ internal class ClientManager : IClientManager {
     /// The client difficulty (assist) manager instance.
     /// </summary>
     private readonly ClientDifficultyManager _difficultyManager;
+
+    /// <summary>
+    /// The client teleport manager instance.
+    /// </summary>
+    private readonly ClientTeleportManager _teleportManager;
 
     /// <summary>
     /// The client command manager instance.
@@ -253,6 +259,7 @@ internal class ClientManager : IClientManager {
         _gamePatcher = new GamePatcher(netClient, _entityManager);
         _fsmPatcher = new FsmPatcher();
         _difficultyManager = new ClientDifficultyManager(() => _username);
+        _teleportManager = new ClientTeleportManager(netClient, _entityManager, _playerData, () => _fullSynchronisation);
 
         _commandManager = new ClientCommandManager();
         var eventAggregator = new EventAggregator();
@@ -323,6 +330,7 @@ internal class ClientManager : IClientManager {
         _gamePatcher.RegisterHooks();
         _fsmPatcher.RegisterHooks();
         _difficultyManager.RegisterHooks();
+        _teleportManager.RegisterHooks();
 
         if (_fullSynchronisation) {
             _entityManager.RegisterHooks();
@@ -352,6 +360,7 @@ internal class ClientManager : IClientManager {
         _gamePatcher.DeregisterHooks();
         _fsmPatcher.DeregisterHooks();
         _difficultyManager.DeregisterHooks();
+        _teleportManager.DeregisterHooks();
 
         if (_fullSynchronisation) {
             _entityManager.DeregisterHooks();
@@ -430,6 +439,7 @@ internal class ClientManager : IClientManager {
             OnPlayerSettingUpdate
         );
         _difficultyManager.RegisterPacketHandlers(_packetManager);
+        _teleportManager.RegisterPacketHandlers(_packetManager);
 
         // Register packet handlers related to full synchronisation
         if (_fullSynchronisation) {
@@ -472,6 +482,7 @@ internal class ClientManager : IClientManager {
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ChatMessage);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerSetting);
         _difficultyManager.DeregisterPacketHandlers(_packetManager);
+        _teleportManager.DeregisterPacketHandlers(_packetManager);
 
         if (_fullSynchronisation) {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.EntitySpawn);

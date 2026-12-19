@@ -77,5 +77,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// Player settings are update for the local player.
     /// </summary>
-    PlayerSetting = 14
+    PlayerSetting = 14,
+
+    /// <summary>
+    /// Gameplay status flags of the player (such as being in a boss fight) have changed.
+    /// </summary>
+    PlayerStatus = 15
 }

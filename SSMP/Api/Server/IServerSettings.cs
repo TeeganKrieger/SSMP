@@ -140,4 +140,10 @@ public interface IServerSettings {
     /// Whether players that are not authorized may change their own difficulty (assist) profile.
     /// </summary>
     bool AllowSelfDifficulty { get; }
+
+    /// <summary>
+    /// Whether all players may teleport to other players. Authorized players and players whose difficulty profile
+    /// allows it can always teleport.
+    /// </summary>
+    bool AllowTeleport { get; }
 }

@@ -67,11 +67,44 @@ Profiles are persisted on the server in `difficulty.json` (next to `authorized.j
 is sent to the player the first time they enter a scene after connecting, and immediately whenever it changes.
 On disconnect the client resets to the `normal` profile, so single player is never affected.
 
+### `/tp` (aliases `/goto`, `/teleport`) — server command
+
+| Syntax | Effect |
+| --- | --- |
+| `/tp <target>` | Teleport yourself to the online player `<target>` (username, case-insensitive). |
+| `/tp <player> <target>` | Teleport `<player>` to `<target>`. Authorized only. Also usable from the standalone server console. |
+
+Who may teleport themselves: authorized players always; everyone if the server setting `AllowTeleport` is `true`;
+otherwise only players whose difficulty profile has `teleport` = `true` (`/difficulty <player> set teleport true`).
+
+Flow: the server checks permissions and its own knowledge (both players are in a scene, target position known, and
+the target is not in an active boss arena unless both are already in the same scene), logs `teleport_request` and
+sends a `Teleport` packet to the player being teleported. That client re-checks its local state and either refuses
+(`teleport` with `ok:false`) or teleports:
+
+* Same scene: the hero is moved to the target's position (the live position of the target's player object if it
+  is visible, otherwise the server's last known position), velocity is cleared and the camera snapped.
+  Logs `teleport` (`mode:"same_scene"`) immediately.
+* Different scene: logs `teleport_started`, then runs `GameManager.BeginSceneTransition` into the target scene with
+  the special entry gate `dreamGate` (no transition point is used), places the hero at the target position when the
+  scene becomes active, when the hero is "in position", and finally once the transition finished. Logs `teleport`
+  (`mode:"scene_transition"`) on completion, or with `ok:false` on failure/timeout (30 s).
+
+Client-side refusal reasons: dead/respawning, in a scene transition, not in `GameState.PLAYING` or paused, at a bench,
+not accepting input (cutscene, dialogue, other interaction), recoiling from a hit, another teleport in progress.
+
+Boss arena detection: every second the client checks whether any registered entity of a boss type (see
+`SSMP/Game/Client/Entity/BossRegistry.cs`) is active with HP > 0 in its scene, and reports changes to the server
+(`PlayerStatus` packet, `boss_status` event). This needs full synchronisation (entity sync); without it nobody is
+ever considered to be in a boss fight. Note this is "living boss present in the scene", so it also triggers before a
+boss is engaged if the boss object is already active.
+
 ### Server settings (via `/set <name> <value>`, authorized only)
 
 | Setting (aliases) | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `AllowSelfDifficulty` (`selfdifficulty`, `selfassist`) | bool | `false` | Non-authorized players may change their own difficulty. |
+| `AllowTeleport` (`teleport`, `tp`) | bool | `false` | All players may use `/tp`. Off by default (false-safe); authorized players and players with the profile flag can always teleport. |
 
 ## Events
 
@@ -123,3 +156,62 @@ Logged for every hit of the local hero on an enemy `HealthManager` while `damage
 | `applied` | int | Damage after the multiplier. |
 | `hpBefore` | int | Enemy HP before the hit. |
 | `hpAfter` | int | Enemy HP after the hit. |
+
+### `teleport_request` (server)
+
+Logged when the server accepted a teleport and sent it to the client.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `requestId` | int | Server-assigned request ID, also in the client events. |
+| `player` | string | Username of the player being teleported. |
+| `target` | string | Username of the player teleported to. |
+| `by` | string | Who ran the command (username or `"console"`). |
+| `to` | position | Target scene and last known position on the server. |
+
+### `teleport_refused` (server)
+
+Logged when the server refuses a teleport.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `player` | string | Username of the player that would be teleported. |
+| `target` | string | Target username (as typed if permission was denied before lookup). |
+| `by` | string | Who ran the command. |
+| `side` | string | Always `"server"`. |
+| `reason` | string | Human-readable reason (same text as sent in chat). |
+
+### `teleport_started` (client)
+
+Logged by the teleported client when a cross-scene teleport starts the scene transition.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `requestId` | int | Request ID. |
+| `target` | string | Target username. |
+| `from` | position | Scene and hero position before teleporting. |
+| `to` | position | Target scene and position as sent by the server. |
+
+### `teleport` (client)
+
+Logged by the teleported client when a teleport finished, failed or was refused locally.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `requestId` | int | Request ID. |
+| `target` | string | Target username. |
+| `mode` | string | `"same_scene"`, `"scene_transition"` or `"none"` (refused before starting). |
+| `ok` | bool | Whether the hero was teleported. |
+| `reason` | string | Only when `ok` is false. |
+| `forcedFinish` | bool | Only for successful `scene_transition`: whether `HeroController.FinishedEnteringScene` had to be forced because the game did not finish entering the scene by itself within 3 s. |
+| `from` | position or null | Scene/position before teleporting (null for local refusals). |
+| `to` | position | Only when `ok` is true: final scene/position the hero was placed at. |
+
+### `boss_status` (client)
+
+Logged when the client's "in boss fight" status changes (also re-sent when the scene changes while true).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `scene` | string | Active scene. |
+| `inBossFight` | bool | Whether a living, active boss entity is registered in the scene. |

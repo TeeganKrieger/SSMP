@@ -13,6 +13,7 @@ using SSMP.Eventing.ServerEvents;
 using SSMP.Game.Client.Entity.Component;
 using SSMP.Game.Command.Server;
 using SSMP.Game.Server.Difficulty;
+using SSMP.Game.Server.Teleport;
 using SSMP.Game.Server.Auth;
 using SSMP.Game.Settings;
 using SSMP.Logging;
@@ -183,6 +184,16 @@ internal abstract class ServerManager : IServerManager {
     /// </summary>
     internal readonly ServerDifficultyManager DifficultyManager;
 
+    /// <summary>
+    /// The teleport command.
+    /// </summary>
+    private readonly IServerCommand _teleportCommand;
+
+    /// <summary>
+    /// The server-side manager for teleporting players.
+    /// </summary>
+    private readonly ServerTeleportManager _teleportManager;
+
     #endregion
 
     #region IServerManager properties
@@ -260,6 +271,9 @@ internal abstract class ServerManager : IServerManager {
 
         DifficultyManager = new ServerDifficultyManager(this, NetServer);
         _difficultyCommand = new DifficultyCommand(this, DifficultyManager, InternalServerSettings);
+
+        _teleportManager = new ServerTeleportManager(this, NetServer, InternalServerSettings, DifficultyManager);
+        _teleportCommand = new TeleportCommand(this, _teleportManager);
     }
 
     /// <summary>
@@ -317,6 +331,7 @@ internal abstract class ServerManager : IServerManager {
         CommandManager.RegisterCommand(_skinCommand);
         CommandManager.RegisterCommand(_helpCommand);
         CommandManager.RegisterCommand(_difficultyCommand);
+        CommandManager.RegisterCommand(_teleportCommand);
 
         if (FullSynchronisation) {
             CommandManager.RegisterCommand(_copySaveCommand);
@@ -337,6 +352,7 @@ internal abstract class ServerManager : IServerManager {
         CommandManager.DeregisterCommand(_skinCommand);
         CommandManager.DeregisterCommand(_helpCommand);
         CommandManager.DeregisterCommand(_difficultyCommand);
+        CommandManager.DeregisterCommand(_teleportCommand);
 
         if (FullSynchronisation) {
             CommandManager.DeregisterCommand(_copySaveCommand);
@@ -385,6 +401,7 @@ internal abstract class ServerManager : IServerManager {
             ServerUpdatePacketId.PlayerSetting,
             OnPlayerSettingUpdate
         );
+        _teleportManager.RegisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
             _packetManager.RegisterServerUpdatePacketHandler<EntitySpawn>(
@@ -421,6 +438,7 @@ internal abstract class ServerManager : IServerManager {
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.ChatMessage);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.ServerSettings);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerSetting);
+        _teleportManager.DeregisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
             _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.EntitySpawn);

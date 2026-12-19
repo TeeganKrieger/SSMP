@@ -1,0 +1,93 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SSMP.Game.Client.Entity;
+
+/// <summary>
+/// Curated registry of which <see cref="EntityType"/>s are bosses. The entity registry and the game's
+/// <see cref="HealthManager"/> have no reliable "is boss" flag, so this list is maintained by hand from the canonical
+/// boss names in <see cref="EntityType"/>. Multi-part bosses (e.g. <see cref="EntityType.GreatConchflies"/>) count each
+/// registered part as a boss. Entity types that are not in the entity registry yet are simply never matched.
+/// </summary>
+internal static class BossRegistry {
+    /// <summary>
+    /// The set of entity types that are bosses.
+    /// </summary>
+    private static readonly HashSet<EntityType> BossTypes = [
+        EntityType.MossMother,
+        EntityType.BellBeast,
+        EntityType.SavageBeastfly,
+        EntityType.ForebrothersSignisAndGron,
+        EntityType.FourthChorus,
+        EntityType.SkullTyrant,
+        EntityType.GurrTheOutcast,
+        EntityType.LastClaw,
+        EntityType.SkarrsingerKarmelita,
+        EntityType.Moorwing,
+        EntityType.FatherOfTheFlame,
+        EntityType.Crawfather,
+        EntityType.DisgracedChefLugoli,
+        EntityType.GroalTheGreat,
+        EntityType.SisterSplinter,
+        EntityType.ShrineGuardianSeth,
+        EntityType.Nyleth,
+        EntityType.LastJudge,
+        EntityType.GreatConchflies,
+        EntityType.RagingConchfly,
+        EntityType.CrustKingKhann,
+        EntityType.WatcherAtTheEdge,
+        EntityType.Voltvyrm,
+        EntityType.SecondSentinel,
+        EntityType.TheUnravelled,
+        EntityType.CogworkDancers,
+        EntityType.Trobbio,
+        EntityType.TormentedTrobbio,
+        EntityType.Broodmother,
+        EntityType.PlasmifiedZango,
+        EntityType.Palestag,
+        EntityType.CloverDancers,
+        EntityType.GargantGloom,
+        EntityType.SummonedSaviour,
+        EntityType.BellEater,
+        EntityType.Shakra,
+        EntityType.GarmondAndZaza,
+        EntityType.LostGarmond,
+        EntityType.Pinstress,
+        EntityType.Widow,
+        EntityType.FirstSinner,
+        EntityType.Phantom,
+        EntityType.Lace,
+        EntityType.GrandMotherSilk,
+        EntityType.LostLace
+    ];
+
+    /// <summary>
+    /// Whether the given entity type is a boss.
+    /// </summary>
+    /// <param name="type">The entity type.</param>
+    /// <returns>True if the type is a boss, false otherwise.</returns>
+    public static bool IsBoss(EntityType type) {
+        return BossTypes.Contains(type);
+    }
+
+    /// <summary>
+    /// Whether the given entity is a boss that is currently alive and active in the scene, from the perspective of
+    /// the local client (host object when scene host, client copy otherwise).
+    /// </summary>
+    /// <param name="entity">The entity to check.</param>
+    /// <param name="isSceneHost">Whether the local player is the scene host.</param>
+    /// <returns>True if the entity is a living, active boss.</returns>
+    public static bool IsLivingActiveBoss(Entity entity, bool isSceneHost) {
+        if (!IsBoss(entity.Type)) {
+            return false;
+        }
+
+        var gameObject = isSceneHost ? entity.Object.Host : entity.Object.Client;
+        if (gameObject == null || !gameObject.activeInHierarchy) {
+            return false;
+        }
+
+        var healthManager = gameObject.GetComponent<HealthManager>();
+        return healthManager != null && healthManager.hp > 0 && !healthManager.isDead;
+    }
+}

@@ -49,6 +49,8 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
                 return new PacketDataCollection<SaveUpdate>();
             case ClientUpdatePacketId.DifficultyProfile:
                 return new DifficultyProfileUpdate();
+            case ClientUpdatePacketId.Teleport:
+                return new TeleportData();
             default:
                 return new EmptyData();
         }
