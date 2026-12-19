@@ -1,0 +1,373 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.Save;
+
+/// <summary>
+/// The save-time merge of own saves and the host's world (design step 6). While connected the live PlayerData and
+/// SceneData show the host's world; what is written to the player's own save is <c>f(own baseline, live value)</c> per
+/// world key:
+/// <list type="bullet">
+/// <item><c>or</c>: own || live; <c>max</c>: larger of both; <c>union</c>: both collections together.</item>
+/// <item><c>session</c>: the live value only if the player changed it during the session (it differs from the last
+/// value the server has), otherwise the own value.</item>
+/// <item>story bundle: the own value, unless "adopt host's story progress" is on, then or/max for all bundle keys
+/// together.</item>
+/// </list>
+/// Scene items: bool or, int max. Items the own save did not have and that are not adopted are left out. The merge is
+/// computed on a snapshot of the live objects and applied either to shallow clones (for saving, the live objects are not
+/// touched) or to the live objects (<see cref="Apply"/>, when the session ends).
+/// </summary>
+internal static class WorldMerge {
+    private static readonly Dictionary<string, FieldInfo> PlayerDataFields =
+        typeof(PlayerData).GetFields().ToDictionary(field => field.Name);
+
+    private const BindingFlags NonPublic = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    private static readonly FieldInfo? BoolsField = typeof(SceneData).GetField("persistentBools", NonPublic);
+    private static readonly FieldInfo? IntsField = typeof(SceneData).GetField("persistentInts", NonPublic);
+
+    private static readonly MethodInfo? MemberwiseClone = typeof(object).GetMethod("MemberwiseClone", NonPublic);
+
+    /// <summary>A PlayerData value that the merge changes.</summary>
+    internal record PlayerDataChange(string Name, object? Value);
+
+    /// <summary>A persistent item that the merge changes (<c>Remove</c> removes it).</summary>
+    internal record ItemChange(PersistentItemKey Key, bool IsBool, object? Value, bool Remove);
+
+    /// <summary>The outcome of a merge computation.</summary>
+    internal class Result {
+        public readonly List<PlayerDataChange> PlayerData = [];
+        public readonly List<ItemChange> Items = [];
+        public int Keys;
+        public int Unchanged;
+        public int FromHost;
+        public int KeptOwn;
+        public int Mixed;
+        public int OrKept;
+        public int MaxKept;
+        public int UnionAdded;
+        public int SessionOnlyReverted;
+        public int BundleKept;
+        public int BundleAdopted;
+        public int Errors;
+
+        public bool HasChanges => PlayerData.Count > 0 || Items.Count > 0;
+    }
+
+    /// <summary>
+    /// Compute the merge of the live values against the own baseline.
+    /// </summary>
+    internal static Result Compute(
+        PlayerData pd,
+        SceneData sd,
+        IReadOnlyDictionary<ushort, byte[]?> ownBaseline,
+        IReadOnlyDictionary<ushort, byte[]> known,
+        bool adoptStory
+    ) {
+        var mapping = SaveDataMapping.Instance;
+        var result = new Result();
+
+        foreach (var index in ownBaseline.Keys.Concat(known.Keys).Distinct()) {
+            try {
+                if (!mapping.IsWorldIndex(index)) {
+                    continue;
+                }
+
+                ownBaseline.TryGetValue(index, out var ownBytes);
+                known.TryGetValue(index, out var knownBytes);
+                var isBundle = mapping.IsStoryBundleIndex(index);
+
+                if (mapping.PlayerDataIndices.TryGetValue(index, out var name)) {
+                    MergePlayerData(result, pd, name, index, ownBytes, knownBytes, isBundle, adoptStory);
+                } else if (mapping.PersistentBoolIndices.TryGetValue(index, out var boolKey)) {
+                    MergeItem(result, sd, boolKey, true, ownBytes, isBundle, adoptStory);
+                } else if (mapping.PersistentIntIndices.TryGetValue(index, out var intKey)) {
+                    MergeItem(result, sd, intKey, false, ownBytes, isBundle, adoptStory);
+                }
+            } catch (Exception e) {
+                result.Errors++;
+                Logger.Debug($"World merge failed for save data index {index}: {e.Message}");
+            }
+        }
+
+        return result;
+    }
+
+    private static void MergePlayerData(
+        Result result,
+        PlayerData pd,
+        string? name,
+        ushort index,
+        byte[]? ownBytes,
+        byte[]? knownBytes,
+        bool isBundle,
+        bool adoptStory
+    ) {
+        if (name == null || ownBytes == null || !PlayerDataFields.TryGetValue(name, out var field) ||
+            !SaveDataMapping.Instance.PlayerDataVarProperties.TryGetValue(name, out var props)) {
+            return;
+        }
+
+        var own = EncodeUtil.DecodeSaveDataValue(name, ownBytes);
+        var live = field.GetValue(pd);
+        var liveBytes = EncodeUtil.EncodeSaveDataValue(live, name);
+        result.Keys++;
+
+        object? written;
+        var rule = props.Merge;
+        if (isBundle) {
+            if (adoptStory) {
+                written = OrMax(own, live) ?? live;
+                if (!ownBytes.SequenceEqual(liveBytes)) {
+                    result.BundleAdopted++;
+                }
+            } else {
+                written = own;
+                if (!ownBytes.SequenceEqual(liveBytes)) {
+                    result.BundleKept++;
+                }
+            }
+        } else {
+            switch (rule) {
+                case "or" or "max":
+                    written = OrMax(own, live) ?? live;
+                    break;
+                case "union":
+                    written = Union(own, live) ?? live;
+                    break;
+                case "session":
+                    // Only a value that the player changed herself in the session (it differs from what the server
+                    // last had) is part of her progress, otherwise it is the host's session state
+                    var changed = knownBytes == null || !knownBytes.SequenceEqual(liveBytes);
+                    written = changed ? live : own;
+                    if (!changed && !ownBytes.SequenceEqual(liveBytes)) {
+                        result.SessionOnlyReverted++;
+                    }
+
+                    break;
+                default:
+                    written = live;
+                    break;
+            }
+        }
+
+        Classify(result, name, own, live, written, ownBytes, liveBytes, isBundle, rule);
+        if (!EncodeUtil.EncodeSaveDataValue(written, name).SequenceEqual(liveBytes)) {
+            result.PlayerData.Add(new PlayerDataChange(name, written));
+        }
+    }
+
+    private static void Classify(
+        Result result,
+        string name,
+        object? own,
+        object? live,
+        object? written,
+        byte[] ownBytes,
+        byte[] liveBytes,
+        bool isBundle,
+        string? rule
+    ) {
+        var writtenBytes = EncodeUtil.EncodeSaveDataValue(written, name);
+        if (ownBytes.SequenceEqual(liveBytes)) {
+            result.Unchanged++;
+            return;
+        }
+
+        if (writtenBytes.SequenceEqual(liveBytes)) {
+            result.FromHost++;
+            if (!isBundle && rule == "or") result.OrKept++;
+            if (!isBundle && rule == "max") result.MaxKept++;
+        } else if (writtenBytes.SequenceEqual(ownBytes)) {
+            result.KeptOwn++;
+            if (!isBundle && rule == "or") result.OrKept++;
+            if (!isBundle && rule == "max") result.MaxKept++;
+        } else {
+            result.Mixed++;
+            if (rule == "union") result.UnionAdded++;
+        }
+    }
+
+    private static void MergeItem(
+        Result result,
+        SceneData sd,
+        PersistentItemKey key,
+        bool isBool,
+        byte[]? ownBytes,
+        bool isBundle,
+        bool adoptStory
+    ) {
+        object? live;
+        if (isBool) {
+            live = sd.PersistentBools.TryGetValue(key.SceneName, key.Id, out var b) && b != null ? b.Value : null;
+        } else {
+            live = sd.PersistentInts.TryGetValue(key.SceneName, key.Id, out var i) && i != null ? i.Value : null;
+        }
+
+        object? own = null;
+        if (ownBytes is { Length: > 0 }) {
+            own = isBool ? ownBytes[0] == 1 : (ownBytes[0] == 255 ? -1 : (int) ownBytes[0]);
+        }
+
+        result.Keys++;
+        if (Equals(own, live)) {
+            result.Unchanged++;
+            return;
+        }
+
+        object? written;
+        if (isBundle && !adoptStory) {
+            written = own;
+            result.BundleKept++;
+        } else {
+            written = live == null ? own : own == null ? live : OrMax(own, live);
+            if (isBundle) {
+                result.BundleAdopted++;
+            }
+        }
+
+        if (Equals(written, live)) {
+            result.FromHost++;
+            return;
+        }
+
+        if (Equals(written, own)) {
+            result.KeptOwn++;
+            if (!isBundle) {
+                if (isBool) result.OrKept++;
+                else result.MaxKept++;
+            }
+        } else {
+            result.Mixed++;
+        }
+
+        result.Items.Add(new ItemChange(key, isBool, written, written == null));
+    }
+
+    /// <summary>
+    /// OR for bools, max for ints, null if the type has no monotonic rule.
+    /// </summary>
+    private static object? OrMax(object? own, object? live) {
+        return (own, live) switch {
+            (bool a, bool b) => a || b,
+            (int a, int b) => System.Math.Max(a, b),
+            _ => null
+        };
+    }
+
+    /// <summary>
+    /// Union of two collections (own elements first), null for other types.
+    /// </summary>
+    private static object? Union(object? own, object? live) {
+        switch (own, live) {
+            case (List<string> a, List<string> b):
+                return a.Concat(b).Distinct().ToList();
+            case (List<int> a, List<int> b):
+                return a.Concat(b).Distinct().ToList();
+            case (List<Vector3> a, List<Vector3> b):
+                return a.Concat(b).Distinct().ToList();
+            case (HashSet<string> a, HashSet<string> b): {
+                var set = new HashSet<string>(a);
+                set.UnionWith(b);
+                return set;
+            }
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// Create copies of PlayerData and SceneData with the merge applied; the given live objects are not changed.
+    /// Returns the originals when the merge changes nothing of the respective object.
+    /// </summary>
+    internal static (PlayerData, SceneData) CreateMergedCopies(PlayerData pd, SceneData sd, Result result) {
+        var mergedPd = pd;
+        var mergedSd = sd;
+
+        if (result.PlayerData.Count > 0 && MemberwiseClone != null) {
+            mergedPd = (PlayerData) MemberwiseClone.Invoke(pd, null);
+            foreach (var change in result.PlayerData) {
+                PlayerDataFields[change.Name].SetValue(mergedPd, change.Value);
+            }
+        }
+
+        if (result.Items.Count > 0 && MemberwiseClone != null && BoolsField != null && IntsField != null) {
+            mergedSd = (SceneData) MemberwiseClone.Invoke(sd, null);
+            BoolsField.SetValue(mergedSd, CopyCollection(sd.PersistentBools, BoolsField.FieldType));
+            IntsField.SetValue(mergedSd, CopyCollection(sd.PersistentInts, IntsField.FieldType));
+            Apply(mergedSd, result.Items);
+        }
+
+        return (mergedPd, mergedSd);
+    }
+
+    private static object CopyCollection<T, TContainer>(
+        SceneData.PersistentItemDataCollection<T, TContainer> source,
+        Type collectionType
+    ) where TContainer : SceneData.SerializableItemData<T>, new() {
+        var copy = (SceneData.PersistentItemDataCollection<T, TContainer>) Activator.CreateInstance(
+            collectionType,
+            true
+        )!;
+        source.Mutate(item => copy.SetValue(new PersistentItemData<T> {
+            ID = item.ID,
+            SceneName = item.SceneName,
+            IsSemiPersistent = item.IsSemiPersistent,
+            Value = item.Value,
+            Mutator = item.Mutator
+        }));
+        return copy;
+    }
+
+    /// <summary>
+    /// Write the merge into the live objects (end of the session).
+    /// </summary>
+    internal static void Apply(PlayerData pd, SceneData sd, Result result) {
+        foreach (var change in result.PlayerData) {
+            PlayerDataFields[change.Name].SetValue(pd, change.Value);
+        }
+
+        Apply(sd, result.Items);
+    }
+
+    private static void Apply(SceneData sd, List<ItemChange> items) {
+        foreach (var change in items) {
+            var key = change.Key;
+            if (change.IsBool) {
+                if (change.Remove) {
+                    sd.PersistentBools.Remove(key.SceneName, key.Id);
+                    continue;
+                }
+
+                sd.PersistentBools.TryGetValue(key.SceneName, key.Id, out var existing);
+                sd.PersistentBools.SetValue(new PersistentItemData<bool> {
+                    ID = key.Id,
+                    SceneName = key.SceneName,
+                    Value = (bool) change.Value!,
+                    IsSemiPersistent = existing?.IsSemiPersistent ?? false,
+                    Mutator = existing?.Mutator ?? default
+                });
+            } else {
+                if (change.Remove) {
+                    sd.PersistentInts.Remove(key.SceneName, key.Id);
+                    continue;
+                }
+
+                sd.PersistentInts.TryGetValue(key.SceneName, key.Id, out var existing);
+                sd.PersistentInts.SetValue(new PersistentItemData<int> {
+                    ID = key.Id,
+                    SceneName = key.SceneName,
+                    Value = (int) change.Value!,
+                    IsSemiPersistent = existing?.IsSemiPersistent ?? false,
+                    Mutator = existing?.Mutator ?? default
+                });
+            }
+        }
+    }
+}

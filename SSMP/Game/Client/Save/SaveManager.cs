@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using GlobalEnums;
+using MonoMod.RuntimeDetour;
 using SSMP.Collection;
 using SSMP.Game.Client.Entity;
 using SSMP.Networking.Client;
@@ -223,6 +224,7 @@ internal class SaveManager {
     /// </summary>
     public void RegisterHooks() {
         _knownServerValues.Clear();
+        RegisterSaveMergeHook();
         SceneManager.activeSceneChanged += OnSceneChanged;
 
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdatePlayerDataChecks;
@@ -234,6 +236,11 @@ internal class SaveManager {
     /// Deregister the relevant hooks for save-related operations.
     /// </summary>
     public void DeregisterHooks() {
+        // Write the session's world into the live save objects before the baseline goes away
+        FinalizeWorld("disconnect");
+        _saveGameDataHook?.Dispose();
+        _saveGameDataHook = null;
+
         _joinPending = false;
         _overlayFirstScenePending = false;
         _ownBaseline.Clear();
@@ -1306,6 +1313,124 @@ internal class SaveManager {
             ("own", SaveUpdateEventLog.FormatValue(DecodeForLog(index, own))),
             ("host", SaveUpdateEventLog.FormatValue(DecodeForLog(index, host))),
             ("storyBundle", SaveDataMapping.IsStoryBundleIndex(index))
+        );
+    }
+
+    /// <summary>
+    /// Hook on the <c>SaveGameData(PlayerData, SceneData)</c> constructor, the sink of every save path (autosave,
+    /// manual saves, restore points, return to menu), or null if not registered.
+    /// </summary>
+    private Hook? _saveGameDataHook;
+
+    /// <summary>
+    /// Register the hook that merges the host's world with the own save when a save is written.
+    /// </summary>
+    private void RegisterSaveMergeHook() {
+        _saveGameDataHook?.Dispose();
+        _saveGameDataHook = null;
+
+        try {
+            var constructor = typeof(SaveGameData).GetConstructor([typeof(PlayerData), typeof(SceneData)]);
+            if (constructor == null) {
+                Logger.Warn("Could not find the SaveGameData(PlayerData, SceneData) constructor, saves are not merged");
+                return;
+            }
+
+            _saveGameDataHook = new Hook(
+                constructor,
+                (Action<Action<SaveGameData, PlayerData, SceneData>, SaveGameData, PlayerData, SceneData>)
+                OnSaveGameDataConstructed
+            );
+        } catch (Exception e) {
+            Logger.Error($"Could not hook the SaveGameData constructor, saves are not merged:\n{e}");
+        }
+    }
+
+    /// <summary>
+    /// Detour for the <c>SaveGameData(PlayerData, SceneData)</c> constructor: while connected as a joiner, the save
+    /// gets merged clones (own world progress kept, see <see cref="WorldMerge"/>) and the live objects keep showing the
+    /// host's world. Logs <c>save_world_merged</c>.
+    /// </summary>
+    private void OnSaveGameDataConstructed(
+        Action<SaveGameData, PlayerData, SceneData> orig,
+        SaveGameData self,
+        PlayerData playerData,
+        SceneData sceneData
+    ) {
+        if (IsHostingServer || _ownBaseline.Count == 0 || playerData == null || sceneData == null) {
+            orig(self, playerData, sceneData);
+            return;
+        }
+
+        if (!ReferenceEquals(playerData, PlayerData.instance)) {
+            Logger.Warn("SaveGameData was built from a PlayerData that is not the live instance, not merging");
+            orig(self, playerData, sceneData);
+            return;
+        }
+
+        try {
+            var result = WorldMerge.Compute(playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress);
+            var (mergedPlayerData, mergedSceneData) = WorldMerge.CreateMergedCopies(playerData, sceneData, result);
+            LogWorldMerge("save_world_merged", playerData.profileID, "save", result);
+            orig(self, mergedPlayerData, mergedSceneData);
+        } catch (Exception e) {
+            Logger.Error($"World merge failed, saving the unmerged world:\n{e}");
+            orig(self, playerData, sceneData);
+        }
+    }
+
+    /// <summary>
+    /// End of the session (disconnect, host left, quit): writes the merge of the own world and the session's world
+    /// into the live PlayerData and SceneData, so that the player keeps the session's world progress, her own extras
+    /// are back (bundle keys unless adopted), and every later save is correct. Clears the own baseline. Logs
+    /// <c>world_finalized</c>.
+    /// </summary>
+    /// <param name="reason"><c>disconnect</c>, <c>host_left</c> or <c>quit</c>.</param>
+    public void FinalizeWorld(string reason) {
+        if (IsHostingServer || _ownBaseline.Count == 0) {
+            return;
+        }
+
+        try {
+            var playerData = PlayerData.instance;
+            var sceneData = SceneData.instance;
+            if (playerData == null || sceneData == null) {
+                return;
+            }
+
+            var result = WorldMerge.Compute(playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress);
+            WorldMerge.Apply(playerData, sceneData, result);
+            LogWorldMerge("world_finalized", playerData.profileID, reason, result);
+        } catch (Exception e) {
+            Logger.Error($"Could not finalize the world:\n{e}");
+        } finally {
+            _ownBaseline.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Log <c>save_world_merged</c> or <c>world_finalized</c>.
+    /// </summary>
+    private void LogWorldMerge(string eventName, int slot, string reason, WorldMerge.Result result) {
+        TestEventLog.Log(
+            eventName,
+            ("slot", slot),
+            ("reason", reason),
+            ("keys", result.Keys),
+            ("unchanged", result.Unchanged),
+            ("fromHost", result.FromHost),
+            ("keptOwn", result.KeptOwn),
+            ("mixed", result.Mixed),
+            ("orKept", result.OrKept),
+            ("maxKept", result.MaxKept),
+            ("unionAdded", result.UnionAdded),
+            ("sessionOnlyReverted", result.SessionOnlyReverted),
+            ("bundleKept", result.BundleKept),
+            ("bundleAdopted", result.BundleAdopted),
+            ("adoptStory", AdoptStoryProgress),
+            ("changedPlayerData", result.PlayerData.Count),
+            ("changedItems", result.Items.Count),
+            ("errors", result.Errors)
         );
     }
 

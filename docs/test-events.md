@@ -1133,8 +1133,8 @@ set in `SaveDataMapping.Initialize` from the class: `IgnoreSceneHost` unless the
 until its own save slot is loaded. Then it captures its own world values (`world_baseline_captured`), applies the
 host's world on top (`world_overlay_applied`, items the host has no value for are left alone: decision D4), resets its
 change baseline, and repeats the overlay at the first non-menu scene (a new game resets the values in between).
-Host-wins while connected. The save-time merge (own progress is not lost when the file is written) is step 6, **not
-implemented**: until then a joiner's save file contains the host's world values.
+Host-wins while connected. The save-time merge (own progress is not lost when the file is written) is step 6, see
+`save_world_merged` / `world_finalized` below.
 
 #### `world_baseline_captured` (client, new)
 
@@ -1159,6 +1159,28 @@ value but a different byte encoding is no difference any more, no `51->51` lines
 Same moment as `world_overlay_applied`, only for the story bundle keys (decision D1): `phase`, `keys` (bundle keys the
 host has a value for), `differs`, `ownExtra`, `adoptStory` (the player's "adopt host's story progress" option). The
 bundle is world while connected (like other world state); what is merged into the save later is step 6.
+
+#### `save_world_merged` and `world_finalized` (client, new, design step 6)
+
+While connected as a joiner (own slot, not hosting) every save goes through the `SaveGameData(PlayerData,
+SceneData)` constructor hook, which writes merged clones: the live objects keep the host's world. `save_world_merged`
+is logged per save (autosave, manual save, restore point, return to menu). `world_finalized` is logged once when the
+session ends (`reason`: `disconnect`, `host_left` = server shutdown, `quit`) and writes the same merge into the live
+objects (the baseline is dropped afterwards, so later saves are plain).
+
+Fields (both events): `slot`, `reason` (`save` for `save_world_merged`), `keys` (world keys examined), `unchanged`
+(own = live), `fromHost` (written value is the live/session value although the own one differed), `keptOwn` (written
+value is the own value although the live one differed), `mixed` (neither, e.g. unions), `orKept`/`maxKept` (bool or /
+int max cases where the value differed), `unionAdded`, `sessionOnlyReverted` (non-monotonic `session` keys that the
+player did not change herself: own value written), `bundleKept` (story bundle keys whose own value was written instead
+of the host's), `bundleAdopted` (bundle keys written with the host's progress because `AdoptStoryProgress` is on, all
+together), `adoptStory`, `changedPlayerData`/`changedItems` (values that differ between the live objects and what was
+written), `errors`.
+
+Rules: bool `or`, int `max`, collections `union`; `session` keys: live only if changed by the player (differs from the
+last server value); story bundle keys (PlayerData and `black_thread` items): own value unless adopt is on. Scene items
+the own save did not have are written (host world) except bundle items when not adopting. Items not in the host's
+snapshot are not touched.
 
 #### `world_snapshot_sent` (server, new)
 

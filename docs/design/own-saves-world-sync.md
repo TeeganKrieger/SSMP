@@ -1,6 +1,6 @@
 # Own saves and host-authoritative world sync (design, phase 1)
 
-Status: steps 1-4 implemented (class table, own slot at join, world overlay, personal data no longer synced); steps 5-10
+Status: steps 1-4 and 6 implemented (class table, own slot at join, world overlay, personal data no longer synced); steps 5-10
 not yet. Decided by the project owner: every player keeps and loads their own save slot;
 the world state is synced and the host's world is the source of truth while connected; personal progress is never
 synced; world changes made in a session are written into each player's own save; on conflict the host wins while
@@ -452,4 +452,5 @@ Steps 1-4 can ship as one release (the minimum for "own saves"); 5-6 are the wor
 | 2 | done | `UiManager.OpenJoinSaveSlot`, `--ssmp-join-slot` / `SSMP_JOIN_SLOT`, `/joinslot <1-4|ask>` (`ModSettings.JoinSlot`, `join_slot_set`), `/adoptstory on|off`, `join_slot_selected`. Real slot 0 saves in the multiplayer folder stay blocked. |
 | 3 | done | `SaveManager.BeginJoin/OnJoinSlotLoaded/CaptureOwnWorld/ApplyHostWorld`; world PlayerData is `Server` sync, class-derived in `SaveDataMapping.ApplyClassPolicy`. No save-time merge yet (step 6). |
 | 4 | done | Personal keys are not synced by clients and rejected by the server (`rejected_personal`); no `PlayerSaveData`, no `.modsav` writing. |
-| D1 setting | done | `ModSettings.AdoptStoryProgress`, difficulty panel row, `--ssmp-adopt-story`, `story_bundle_overlay`. Persisting is step 6. |
+| 6 | done (needs live test) | `WorldMerge` (merge computation, clones, apply), `SaveManager.OnSaveGameDataConstructed` (hook of the `SaveGameData(PlayerData, SceneData)` constructor, the only constructor call used by `SaveGame`, `GetSaveGameData`, `CreateSaveGameData`), `SaveManager.FinalizeWorld` (disconnect, host left, quit). Events `save_world_merged`, `world_finalized`. The story bundle is kept own unless `AdoptStoryProgress`, then merged whole. Items that the own save lacked and that the server announced after the join are written with the session value (no baseline exists for them). |
+| D1 setting | done | `ModSettings.AdoptStoryProgress`, difficulty panel row, `--ssmp-adopt-story`, `story_bundle_overlay`; persisting (own kept unless adopted) is step 6, done. |

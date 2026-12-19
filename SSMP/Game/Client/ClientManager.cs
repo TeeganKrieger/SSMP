@@ -616,6 +616,10 @@ internal class ClientManager : IClientManager {
             }
 
             Logger.Info("Application quitting, disconnecting from server");
+            if (_fullSynchronisation) {
+                _saveManager.FinalizeWorld("quit");
+            }
+
             _netClient.UpdateManager.SetPlayerDisconnect();
             _netClient.Disconnect();
         } catch (Exception e) {
@@ -880,6 +884,10 @@ internal class ClientManager : IClientManager {
                 break;
             default:
                 throw new ArgumentOutOfRangeException();
+        }
+
+        if (_fullSynchronisation) {
+            _saveManager.FinalizeWorld(disconnect.Reason == DisconnectReason.Shutdown ? "host_left" : "disconnect");
         }
 
         _uiManager.ReturnToMainMenuFromGame();
