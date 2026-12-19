@@ -601,3 +601,45 @@ existing `[ChatLine]` log is Debug level.
 | --- | --- | --- |
 | `text` | string | The line as shown (may contain Unity rich text tags). |
 
+## Death of the scene host (new)
+
+When the scene host dies while other players are in the scene (full synchronisation), the server transfers the
+scene host to another player in that scene immediately (upstream behaviour) and now **also demotes the dead player**,
+who is still in the scene until the game respawns them elsewhere. Before, the dead player kept simulating the
+scene's entities as well, so two clients acted as scene host. The dead player logs `scene_host_transfer` with
+`becameHost:false` and hands every entity back to its clone. When the dead player re-enters the same scene later,
+the usual "returning previous host" rule applies (it becomes host again and the other player is demoted).
+
+Other players in the scene now handle the forwarded `PlayerDeath` packet (previously an error
+`There is no client update packet handler registered for ID: PlayerDeath`); the death itself is shown through the
+player's death animation as before.
+
+The entity log lines `Received health manager update`, `Received collider update for ...` and `Entity was not
+controlled` are now Debug level.
+
+### `player_death` (client, new)
+
+Logged when another player in the same scene died: `id`, `player` (username).
+
+### `local_death` (client, new)
+
+Logged when the local hero dies while connected: `scene`, `nonLethal`, `deathType`, `respawnScene`,
+`respawnMarker`, `timeScale`.
+
+### `death_respawn_stuck` (client, new)
+
+Diagnostics only. Logged if the game is still in the death scene 20 s (unscaled) after a lethal death. The game's
+respawn (`GameManager.PlayerDead`) waits for the save callback and for a scaled-time delay before loading
+`respawnScene`, so this logs what it could be waiting on:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `scene` | string | The scene of the death. |
+| `seconds` | float | The timeout (20). |
+| `timeScale` | float | `Time.timeScale` (0 blocks the scaled delay). |
+| `gameState`, `uiState` | string | `GameManager.GameState`, `UIManager.uiState`. |
+| `isPaused` | bool | `GameManager.isPaused`. |
+| `saveRunning`, `saveQueue` | bool, int | Whether a save task is still running / queued (the respawn waits for the save). |
+| `respawnScene`, `respawnMarker` | string | Where the game will respawn the hero. |
+| `hp` | int | `PlayerData.health`. |
+

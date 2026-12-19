@@ -99,6 +99,11 @@ internal class ClientManager : IClientManager {
     private readonly PauseManager _pauseManager;
 
     /// <summary>
+    /// Diagnostics for respawns after the local hero's death.
+    /// </summary>
+    private readonly DeathWatchdog _deathWatchdog = new();
+
+    /// <summary>
     /// The game patcher instance.
     /// </summary>
     private readonly GamePatcher _gamePatcher;
@@ -333,6 +338,7 @@ internal class ClientManager : IClientManager {
         _animationManager.RegisterHooks();
         _mapManager.RegisterHooks();
         _pauseManager.RegisterHooks();
+        _deathWatchdog.RegisterHooks();
         _gamePatcher.RegisterHooks();
         _fsmPatcher.RegisterHooks();
         _difficultyManager.RegisterHooks();
@@ -364,6 +370,7 @@ internal class ClientManager : IClientManager {
         _animationManager.DeregisterHooks();
         _mapManager.DeregisterHooks();
         _pauseManager.DeregisterHooks();
+        _deathWatchdog.DeregisterHooks();
         _gamePatcher.DeregisterHooks();
         _fsmPatcher.DeregisterHooks();
         _difficultyManager.DeregisterHooks();
@@ -417,6 +424,10 @@ internal class ClientManager : IClientManager {
         _packetManager.RegisterClientUpdatePacketHandler<ClientPlayerDisconnect>(
             ClientUpdatePacketId.PlayerDisconnect,
             OnPlayerDisconnect
+        );
+        _packetManager.RegisterClientUpdatePacketHandler<GenericClientData>(
+            ClientUpdatePacketId.PlayerDeath,
+            OnPlayerDeath
         );
         _packetManager.RegisterClientUpdatePacketHandler<ClientPlayerEnterScene>(
             ClientUpdatePacketId.PlayerEnterScene,
@@ -491,6 +502,7 @@ internal class ClientManager : IClientManager {
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerMapUpdate);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ServerSettingsUpdated);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ChatMessage);
+        _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerDeath);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerSetting);
         _teleportManager.DeregisterPacketHandlers(_packetManager);
 
@@ -1373,6 +1385,17 @@ internal class ClientManager : IClientManager {
     private void OnChatMessage(ChatMessage chatMessage) {
         // Convert &-codes to Unity Rich Text so the client renders colors/bold/italic.
         UiManager.InternalChatBox.AddMessage(ColorCodeParser.ParseToUnityRichText(chatMessage.Message));
+    }
+
+    /// <summary>
+    /// Callback method for when another player in the same scene died. The death itself is already shown through
+    /// the player's death animation, so this only logs it.
+    /// </summary>
+    /// <param name="data">The data with the ID of the player.</param>
+    private void OnPlayerDeath(GenericClientData data) {
+        var username = _playerData.TryGetValue(data.Id, out var playerData) ? playerData.Username : "unknown";
+        Logger.Info($"Player {data.Id} ({username}) died");
+        TestEventLog.Log("player_death", ("id", data.Id), ("player", username));
     }
 
     /// <summary>
