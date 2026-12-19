@@ -71,6 +71,11 @@ internal class UiManager : IUiManager {
     private const string MenuTitleSceneName = "Menu_Title";
 
     /// <summary>
+    /// Maximum time in seconds to wait for a pending swap to the multiplayer save folder.
+    /// </summary>
+    private const float SaveSwapTimeoutSeconds = 15f;
+
+    /// <summary>
     /// Ratio for scaling UI elements based on screen height.
     /// Calculated as (actual screen height) / 1080, where 1080 is the reference resolution.
     /// </summary>
@@ -539,12 +544,12 @@ internal class UiManager : IUiManager {
         TransportType transportType,
         string? fallbackAddress
     ) {
-        OpenSaveSlotSelection(saveSelected => {
+        RunWithMultiplayerSaves("host", transportType, () => OpenSaveSlotSelection(saveSelected => {
             if (!saveSelected) return;
 
             RequestServerStartHostEvent?.Invoke(address, port, username, transportType, fallbackAddress);
             RequestClientConnectEvent?.Invoke(LocalhostAddress, port, username, transportType, true, null);
-        });
+        }));
     }
 
     /// <summary>
@@ -557,7 +562,99 @@ internal class UiManager : IUiManager {
         TransportType transportType,
         string? fallbackAddress
     ) =>
-        RequestClientConnectEvent?.Invoke(address, port, username, transportType, false, fallbackAddress);
+        RunWithMultiplayerSaves(
+            "connect",
+            transportType,
+            () => RequestClientConnectEvent?.Invoke(address, port, username, transportType, false, fallbackAddress)
+        );
+
+    /// <summary>
+    /// Run a connect or host action only once the multiplayer save folder is active, so that a session can never
+    /// use the single-player saves (this covers every path, including Steam invites and rich presence joins, which
+    /// do not go through the multiplayer menu). If separate multiplayer saves do not apply, the action runs
+    /// immediately. If the game is not at the main menu (e.g. in a single-player game), the swap can not be applied
+    /// safely and the action is refused. Otherwise the action waits until the pending swap is applied.
+    /// </summary>
+    /// <param name="action">The kind of action ("connect" or "host"), for messages and logging.</param>
+    /// <param name="transportType">The transport type, to leave a joined Steam lobby on refusal.</param>
+    /// <param name="proceed">The action to run.</param>
+    private void RunWithMultiplayerSaves(string action, TransportType transportType, Action proceed) {
+        if (!MultiplayerSaveLocation.IsRequired) {
+            proceed();
+            return;
+        }
+
+        if (!MultiplayerSaveLocation.IsMultiplayerActive && !MultiplayerSaveLocation.IsAtMainMenu) {
+            RefuseWithoutMultiplayerSaves(
+                action,
+                transportType,
+                $"Return to the main menu to {(action == "host" ? "host" : "join")} multiplayer.",
+                "not_at_main_menu"
+            );
+            return;
+        }
+
+        MultiplayerSaveLocation.RequestMultiplayer($"{action}_request");
+
+        if (MultiplayerSaveLocation.IsMultiplayerActive) {
+            TestEventLog.Log("save_swap_required", ("action", action), ("ok", true), ("waited", false));
+            proceed();
+            return;
+        }
+
+        Logger.Info($"Waiting for the multiplayer save folder before {action}");
+        UM.StartCoroutine(WaitForMultiplayerSaves(action, transportType, proceed));
+    }
+
+    /// <summary>
+    /// Wait until the multiplayer save folder is active and then run the action, or refuse it after a timeout or if
+    /// the game left the main menu in the meantime.
+    /// </summary>
+    private IEnumerator WaitForMultiplayerSaves(string action, TransportType transportType, Action proceed) {
+        var deadline = Time.unscaledTime + SaveSwapTimeoutSeconds;
+        while (!MultiplayerSaveLocation.IsMultiplayerActive &&
+               MultiplayerSaveLocation.IsAtMainMenu &&
+               Time.unscaledTime < deadline) {
+            yield return null;
+        }
+
+        if (!MultiplayerSaveLocation.IsMultiplayerActive) {
+            RefuseWithoutMultiplayerSaves(
+                action,
+                transportType,
+                "Could not switch to the multiplayer save folder, please try again from the main menu.",
+                MultiplayerSaveLocation.IsAtMainMenu ? "timeout" : "not_at_main_menu"
+            );
+            yield break;
+        }
+
+        TestEventLog.Log("save_swap_required", ("action", action), ("ok", true), ("waited", true));
+        proceed();
+    }
+
+    /// <summary>
+    /// Refuse a connect or host action because the multiplayer save folder is not active.
+    /// </summary>
+    private void RefuseWithoutMultiplayerSaves(
+        string action,
+        TransportType transportType,
+        string message,
+        string reason
+    ) {
+        Logger.Warn($"Refusing {action}: multiplayer save folder not active ({reason})");
+        TestEventLog.Log("save_swap_required", ("action", action), ("ok", false), ("reason", reason));
+
+        // Do not leave a pending swap behind, it would apply the next time the main menu is reached
+        MultiplayerSaveLocation.RequestDefault($"{action}_refused");
+
+        // A Steam invite or rich presence join has already joined the lobby, so leave it again
+        if (transportType == TransportType.Steam && SSMP.Game.SteamManager.IsInitialized) {
+            SSMP.Game.SteamManager.LeaveLobby();
+        }
+
+        InternalChatBox?.AddMessage(message);
+        _connectInterface.OnConnectRefused(message);
+    }
 
     #endregion
 
@@ -919,6 +1016,29 @@ internal class UiManager : IUiManager {
     private IEnumerator GoToSaveMenu() {
         HideMultiplayerMenu();
         yield return UM.HideCurrentMenu();
+
+        // The slots must be read from the multiplayer save folder. If the swap is still pending, wait without showing
+        // anything selectable, and give up if it does not happen.
+        if (MultiplayerSaveLocation.IsRequired) {
+            MultiplayerSaveLocation.RequestMultiplayer("save_slot_selection");
+
+            var deadline = Time.unscaledTime + SaveSwapTimeoutSeconds;
+            while (!MultiplayerSaveLocation.IsMultiplayerActive && Time.unscaledTime < deadline) {
+                yield return null;
+            }
+
+            if (!MultiplayerSaveLocation.IsMultiplayerActive) {
+                Logger.Warn("Multiplayer save folder not active, aborting save slot selection");
+                TestEventLog.Log("save_swap_required", ("action", "save_slot_selection"), ("ok", false),
+                    ("reason", "timeout"));
+
+                UnregisterSaveSlotHooks();
+                _isSlotSelectionActive = false;
+                _saveSlotSelectedAction?.Invoke(false);
+                UM.StartCoroutine(GoToMultiplayerMenu());
+                yield break;
+            }
+        }
         
         // Safety check before verifying game UI state
         if (UM != null) {

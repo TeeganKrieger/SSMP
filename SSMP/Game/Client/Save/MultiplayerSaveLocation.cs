@@ -84,6 +84,24 @@ internal static class MultiplayerSaveLocation {
     public static bool IsMultiplayerActive { get; private set; }
 
     /// <summary>
+    /// Whether separate multiplayer saves apply: the option is enabled and the platform supports it. If false, the
+    /// multiplayer flow never needs to wait for a swap.
+    /// </summary>
+    public static bool IsRequired =>
+        _modSettings is not { SeparateMultiplayerSaves: false } && Platform.Current is DesktopPlatform;
+
+    /// <summary>
+    /// Whether the game is at the main menu (or no game manager exists yet), which is the only state in which the
+    /// save folder can be swapped.
+    /// </summary>
+    public static bool IsAtMainMenu {
+        get {
+            var gameManager = global::GameManager.SilentInstance;
+            return gameManager == null || gameManager.GameState == GameState.MAIN_MENU;
+        }
+    }
+
+    /// <summary>
     /// Initialize with the mod settings and start processing pending swap requests.
     /// </summary>
     /// <param name="modSettings">The mod settings.</param>

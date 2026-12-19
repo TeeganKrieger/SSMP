@@ -179,7 +179,16 @@ version backups), then clears the main menu's cached slot previews.
   `"returned_to_main_menu_scene"` (the `Menu_Title` scene loads while not connected, e.g. after disconnecting).
 * Swaps are only applied in `GameState.MAIN_MENU` with no scene load, no queued/visible save and no running
   asynchronous save task; otherwise they stay pending and are retried every frame (logged once as "postponed").
-* Client mod setting `SeparateMultiplayerSaves` (`modsettings.json`, default `true`): `false` disables the swap.
+* Every connect and host is gated on the swap (all paths end in `UiManager`'s connect/host handlers, including
+  Steam invites and rich presence joins that never open the multiplayer menu): the multiplayer folder is requested
+  and the connect/host only proceeds once it is active (waiting up to 15 s for a pending swap). If the game is not at
+  the main menu (e.g. a Steam invite accepted during a single-player game), the request is refused with "Return to
+  the main menu to join multiplayer." (chat and connect menu feedback), a joined Steam lobby is left again, and no
+  swap stays pending. Logs `save_swap_required`.
+* SSMP's save slot selection (hosting, and joining without full sync) waits with the menus hidden until the
+  multiplayer folder is active before showing the slots; after 15 s it aborts back to the multiplayer menu.
+* Client mod setting `SeparateMultiplayerSaves` (`modsettings.json`, default `true`): `false` disables the swap and
+  all of the gating above (as does an unsupported, non-desktop platform).
 * One-time import prompt: the first time the multiplayer menu is opened (`MultiplayerSaveImportPrompted` is
   `false`) and single-player slot files exist, a Yes/No dialog asks "Copy your existing save files for use in
   multiplayer? Your single-player saves will not be changed." Either answer sets the flag. Without single-player
@@ -409,3 +418,15 @@ Logged after copying single-player saves into the multiplayer folder.
 | --- | --- | --- |
 | `shown` | bool | Whether the dialog was shown (false: no single-player saves, flag set silently). |
 | `answer` | string or null | `null` when the dialog is shown (first line) or skipped; `"yes"`/`"no"` when answered (second line). |
+
+### `save_swap_required` (client, new)
+
+Logged when a connect, host or save slot selection needed the multiplayer save folder (only while
+`SeparateMultiplayerSaves` is on).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `action` | string | `"connect"`, `"host"` or `"save_slot_selection"`. |
+| `ok` | bool | True if the action proceeded with the multiplayer folder active, false if it was refused/aborted. |
+| `waited` | bool | Only when `ok` is true: whether it had to wait for a pending swap. |
+| `reason` | string | Only when `ok` is false: `"not_at_main_menu"` or `"timeout"`. |

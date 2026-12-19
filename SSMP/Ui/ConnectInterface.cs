@@ -1891,6 +1891,17 @@ internal class ConnectInterface {
     }
 
     /// <summary>
+    /// Called when a connect or host attempt was refused before connecting (e.g. because the multiplayer save
+    /// folder could not be activated). Resets the connection buttons and shows the message.
+    /// </summary>
+    /// <param name="message">The message to show.</param>
+    public void OnConnectRefused(string message) {
+        ResetConnectionButtons();
+        _pendingHolePunchRetryLobbyId = null;
+        ShowFeedback(Color.red, message);
+    }
+
+    /// <summary>
     /// Called when a connection attempt fails.
     /// Displays an appropriate error message based on the failure reason.
     /// </summary>
