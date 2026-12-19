@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
@@ -88,6 +89,15 @@ internal class ServerTeleportManager {
     }
 
     /// <summary>
+    /// Whether the given scene is a memory scene, which are entered and left through the game's own sequences.
+    /// </summary>
+    /// <param name="sceneName">The scene name.</param>
+    /// <returns>True if the scene name starts with <c>Memory_</c>.</returns>
+    private static bool IsMemoryScene(string? sceneName) {
+        return sceneName != null && sceneName.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Whether the given player reported being in an active boss arena in their current scene.
     /// </summary>
     /// <param name="player">The player.</param>
@@ -122,6 +132,10 @@ internal class ServerTeleportManager {
             reason = $"'{target.Username}' is not in a scene (loading or in a menu)";
         } else if (player.CurrentScene != target.CurrentScene && IsInBossFight(target)) {
             reason = $"'{target.Username}' is in a boss fight, joining boss fights is not supported";
+        } else if (IsMemoryScene(player.CurrentScene)) {
+            reason = $"'{player.Username}' is in a memory, teleporting out of memories is not supported";
+        } else if (IsMemoryScene(target.CurrentScene)) {
+            reason = $"'{target.Username}' is in a memory, teleporting into memories is not supported";
         }
 
         if (reason != null) {

@@ -201,6 +201,13 @@ internal class ClientTeleportManager {
             return;
         }
 
+        // Memory scenes are left through the game's own memory exit sequence; a plain scene load from or into one
+        // leaves the game stuck in EXITING_LEVEL
+        if (IsMemoryScene(data.SceneName)) {
+            Refuse(data, "Cannot teleport into a memory", null);
+            return;
+        }
+
         var heroController = HeroController.instance;
         var currentScene = SceneManager.GetActiveScene().name;
         var heroPosition = heroController.transform.position;
@@ -294,12 +301,25 @@ internal class ClientTeleportManager {
             reason = "Cannot teleport right now (cutscene, dialogue or other interaction)";
         } else if (state.recoiling || state.recoilFrozen) {
             reason = "Cannot teleport while recoiling from a hit, try again";
+        } else if (gameManager.GetCurrentMapZoneEnum() == MapZone.MEMORY ||
+                   IsMemoryScene(SceneManager.GetActiveScene().name)) {
+            reason = "Cannot teleport out of a memory, leave it first";
         } else {
             reason = "";
             return true;
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Whether the given scene is a memory scene (by name, since the map zone of a scene that is not loaded is not
+    /// known).
+    /// </summary>
+    /// <param name="sceneName">The scene name.</param>
+    /// <returns>True if the scene is a memory scene.</returns>
+    internal static bool IsMemoryScene(string? sceneName) {
+        return sceneName != null && sceneName.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

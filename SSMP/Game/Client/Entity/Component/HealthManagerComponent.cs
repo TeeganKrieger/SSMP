@@ -63,6 +63,16 @@ internal class HealthManagerComponent : EntityComponent {
     private int _lastHp;
 
     /// <summary>
+    /// How often Die was called on the host object, to detect entities that die repeatedly.
+    /// </summary>
+    private int _hostDieCount;
+
+    /// <summary>
+    /// The number of host deaths after which <c>entity_repeated_death</c> is logged (once).
+    /// </summary>
+    private const int RepeatedDeathThreshold = 10;
+
+    /// <summary>
     /// The last value for the "invincibleFromDirection" variable of the health manager.
     /// </summary>
     private int _lastInvincibleFromDirection;
@@ -237,6 +247,18 @@ internal class HealthManagerComponent : EntityComponent {
         }
 
         Logger.Debug("HealthManager Die was called on host entity");
+
+        if (++_hostDieCount == RepeatedDeathThreshold) {
+            TestEventLog.Log(
+                "entity_repeated_death",
+                ("object", self.gameObject.name),
+                ("count", _hostDieCount),
+                ("hp", self.hp),
+                ("isDead", self.isDead),
+                ("active", self.gameObject.activeInHierarchy),
+                ("y", System.Math.Round(self.transform.position.y, 1))
+            );
+        }
 
         _hostCorpse = null;
         InvokeOrig();

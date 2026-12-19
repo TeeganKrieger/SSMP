@@ -876,3 +876,17 @@ Example: `/worlddata set Bone_04 "Bone Lever" false`, `/worlddata set pd defeate
 
 `action` (`get`/`set`), `kind` (`persistent`/`playerData`), `scene`, `id`, `value`, `previous` (set only), `syncType`,
 `player` (PlayerData per player), `by`, `ok`, `message`.
+
+## Teleport and memory scenes (new)
+
+Memory scenes (`Memory_*`) are entered and left through the game's own memory sequences; a plain scene load out of
+one left the game stuck in `EXITING_LEVEL`. Teleports are now refused when the teleported player is in a memory
+(server: by scene name; client: also by `MapZone.MEMORY`) and when the target is in a memory
+(`teleport_refused` reasons `'<player>' is in a memory, teleporting out of memories is not supported`,
+`'<target>' is in a memory, teleporting into memories is not supported`, client: `Cannot teleport out of a memory,
+leave it first`, `Cannot teleport into a memory`).
+
+### `entity_repeated_death` (client, new)
+
+Diagnostics. Logged once when `Die` was called 10 times on the same host entity object (the per-call log is Debug):
+`object`, `count`, `hp`, `isDead`, `active`, `y`.
