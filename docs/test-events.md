@@ -1128,3 +1128,30 @@ Now `count` (values in the snapshot) and `world` (the world keys of it that were
 
 `defeated*` flags are world state: logged when a `defeated*` flag becomes true and is broadcast, `to` is every other
 player (not only the scene), `world: true`.
+
+### Personal data is not synced any more (step 4)
+
+* `SaveDataMapping.Initialize` sets `Sync = false` for every personal PlayerData field and persistent item, and for all
+  geo rocks (personal, decision D3). Clients therefore never send them (`save_update_sent` has no personal key: not a
+  pickup, not `geo`), and their change polling (also of JSON fields and string lists) is skipped.
+* The server rejects a save update for a personal key (an old or modified client): `save_update_relayed` with
+  `outcome: "rejected_personal"`; nothing is stored or relayed. `ServerSaveData.PlayerSaveData` is no longer written
+  (the `SyncType.Player` branch and `ShareDefeatFlag` are gone; `defeated*` are world flags, see `boss_defeat_shared`).
+  `/copysave` finds no stored data any more and is obsolete. `/worlddata` refuses personal PlayerData variables.
+* The host does not read or write `<config>/user<slot>.modsav` any more (decision D6, no import). If the file exists
+  when hosting starts, it is left untouched and `legacy_modsav_ignored` is logged once.
+* Steel Soul (decision D5): `permadeathMode`, `bossRushMode` and the boss statue fields are personal. The server side
+  wipe of per-player data on death (`ServerSaveData.IsSteelSoul`) can no longer trigger and has a TODO (step 8).
+
+#### `save_update_relayed` (server, changed)
+
+New `outcome` value `rejected_personal`.
+
+#### `legacy_modsav_ignored` (server side of the host, new)
+
+`slot` (save slot of the hosted save), `players` (number of players with data in the file, -1 if it could not be read),
+`path`.
+
+#### `remote_save_skipped` (retired)
+
+No longer logged: the host does not write `.modsav` files.

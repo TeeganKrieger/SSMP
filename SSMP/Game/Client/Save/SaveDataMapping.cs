@@ -284,11 +284,24 @@ internal class SaveDataMapping {
 
     /// <summary>
     /// Derive how values are synced from their class (own saves design): world PlayerData is shared state, so it is
-    /// stored globally on the server (<see cref="SyncType.Server"/>) and synced. Merge rules that can only go one way
+    /// stored globally on the server (<see cref="SyncType.Server"/>) and synced; personal values (and all geo rocks,
+    /// decision D3) are not synced. Merge rules that can only go one way
     /// (<c>or</c>, <c>max</c>, <c>bundle</c>) may be set by any player, the others (<c>session</c>, arena or respawn
     /// state) only by the scene host (players that are not scene host can only send progress).
     /// </summary>
     private void ApplyClassPolicy() {
+        // Personal values are never synced: they live in the player's own save
+        foreach (var varProps in PlayerDataVarProperties.Values.Concat(PersistentBoolVarProperties.Values)
+                                                        .Concat(PersistentIntVarProperties.Values)) {
+            if (varProps.Class == SaveClass.Personal) {
+                varProps.Sync = false;
+            }
+        }
+
+        foreach (var geoRock in GeoRockBools.Keys.ToList()) {
+            GeoRockBools[geoRock] = false;
+        }
+
         foreach (var varProps in PlayerDataVarProperties.Values) {
             if (varProps.Class != SaveClass.World) {
                 continue;

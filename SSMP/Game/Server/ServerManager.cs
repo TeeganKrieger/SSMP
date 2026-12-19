@@ -2049,7 +2049,8 @@ internal abstract class ServerManager : IServerManager {
             varProps = new SaveDataMapping.VarProperties {
                 Sync = true,
                 SyncType = SaveDataMapping.SyncType.Server,
-                IgnoreSceneHost = false
+                IgnoreSceneHost = false,
+                Class = SaveDataMapping.SaveClass.Personal
             };
         } else if (SaveDataMapping.Instance.PlayerDataIndices.TryGetValue(packet.SaveDataIndex, out pdVarName)) {
             Logger.Debug($"  Found PlayerData: {pdVarName}");
@@ -2082,6 +2083,13 @@ internal abstract class ServerManager : IServerManager {
             return;
         }
 
+        // Personal values live in the player's own save and are never stored or relayed
+        if (varProps.Class == SaveDataMapping.SaveClass.Personal) {
+            Logger.Debug("  Value is personal, not storing or broadcasting");
+            LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "rejected_personal", 0);
+            return;
+        }
+
         // Validate and normalize the packet value by decoding and re-encoding it
         var normalizedValue = ValidateAndNormalizeSaveData(packet.SaveDataIndex, packet.Value, pdVarName);
         if (normalizedValue == null) {
@@ -2107,25 +2115,7 @@ internal abstract class ServerManager : IServerManager {
             Logger.Debug("  Player is not scene host, but the update is progress, accepting");
         }
 
-        if (varProps.SyncType == SaveDataMapping.SyncType.Player) {
-            Logger.Debug("  SyncType is Player");
-
-            if (!ServerSaveData.PlayerSaveData.TryGetValue(playerData.AuthKey, out var playerSaveData)) {
-                Logger.Debug("  No PlayerSaveData for player yet, creating one");
-                playerSaveData = new Dictionary<ushort, byte[]>();
-                ServerSaveData.PlayerSaveData[playerData.AuthKey] = playerSaveData;
-            }
-
-            Logger.Debug("  Storing player data");
-
-            playerSaveData[packet.SaveDataIndex] = packet.Value;
-
-            var sharedWith = ShareDefeatFlag(playerData, packet, pdVarName);
-
-            LogSaveUpdateRelayed(
-                id, packet, pdVarName, persistentItemData, varProps, "stored_for_player", sharedWith
-            );
-        } else if (varProps.SyncType == SaveDataMapping.SyncType.Server) {
+        if (varProps.SyncType == SaveDataMapping.SyncType.Server) {
             if (varProps.Additive) {
                 if (pdVarName == null) {
                     Logger.Debug("  Cannot decode value, name for variable is null");
@@ -2473,6 +2463,11 @@ internal abstract class ServerManager : IServerManager {
             return false;
         }
 
+        if (varProps.Class == SaveDataMapping.SaveClass.Personal) {
+            message = $"PlayerData '{name}' is personal ({varProps.Class}): it is not synced or stored by the server";
+            return false;
+        }
+
         if (varProps.SyncType == SaveDataMapping.SyncType.Player && player == null) {
             message = $"PlayerData '{name}' is per player, give a player name";
             return false;
@@ -2585,50 +2580,6 @@ internal abstract class ServerManager : IServerManager {
     }
 
     #endregion
-
-    /// <summary>
-    /// Share a boss defeat flag (<c>defeated*</c> becoming true) with the other players in the same scene as the
-    /// player that reported it: in co-op the players in the arena fought the boss together, but only the scene host
-    /// runs the boss logic that sets the flag. Logs the test event <c>boss_defeat_shared</c>.
-    /// </summary>
-    /// <param name="playerData">The player that reported the flag.</param>
-    /// <param name="packet">The save update.</param>
-    /// <param name="pdVarName">The PlayerData variable name, or null for persistent items.</param>
-    /// <returns>The number of players the flag was shared with.</returns>
-    private int ShareDefeatFlag(ServerPlayerData playerData, SaveUpdate packet, string? pdVarName) {
-        if (!SaveDataMapping.IsSharedDefeatFlag(pdVarName) ||
-            packet.Value.Length != 1 || packet.Value[0] != 1 ||
-            string.IsNullOrEmpty(playerData.CurrentScene)) {
-            return 0;
-        }
-
-        var sharedWith = new List<ushort>();
-        foreach (var other in GetOtherScenePlayers(playerData.Id, playerData.CurrentScene)) {
-            if (!ServerSaveData.PlayerSaveData.TryGetValue(other.Value.AuthKey, out var otherSave)) {
-                otherSave = new Dictionary<ushort, byte[]>();
-                ServerSaveData.PlayerSaveData[other.Value.AuthKey] = otherSave;
-            }
-
-            if (otherSave.TryGetValue(packet.SaveDataIndex, out var existing) &&
-                existing.Length == 1 && existing[0] == 1) {
-                continue;
-            }
-
-            otherSave[packet.SaveDataIndex] = packet.Value;
-            NetServer.GetUpdateManagerForClient(other.Key)?.SetSaveUpdate(packet.SaveDataIndex, packet.Value);
-            sharedWith.Add(other.Key);
-        }
-
-        TestEventLog.Log(
-            "boss_defeat_shared",
-            ("flag", pdVarName),
-            ("from", playerData.Id),
-            ("scene", playerData.CurrentScene),
-            ("to", sharedWith)
-        );
-
-        return sharedWith.Count;
-    }
 
     /// <summary>
     /// Whether a save update from a player that is not scene host is progress that should be accepted: a persistent

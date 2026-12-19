@@ -945,6 +945,11 @@ internal class SaveManager {
         Func<object, object, byte[]> deltaEncodeFunc
     ) {
         foreach (var varName in variableNames) {
+            // Values that are not synced (personal) are not watched
+            if (!SaveDataMapping.PlayerDataVarProperties.TryGetValue(varName, out var syncProps) || !syncProps.Sync) {
+                continue;
+            }
+
             // Get current value from player data based on the variable name
             var currentValue = (TVar) PlayerDataFields[varName].GetValue(PlayerData.instance);
             var currentHash = hashFunc.Invoke(currentValue);

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using SSMP.Game.Command.Server;
 using SSMP.Game.Settings;
 using SSMP.Networking.Packet;
@@ -76,8 +77,6 @@ internal class ModServerManager : ServerManager {
         PlayerDisconnectEvent += _ => UpdateMatchmakingRemotePlayerCount();
         ServerShutdownEvent += () => UpdateMatchmakingRemotePlayerCount(0);
 
-        EventHooks.GameManagerSaveGame += OnGameSave;
-
         // Register application quit handler
         // ModHooks.ApplicationQuitHook += Stop;
     }
@@ -140,39 +139,10 @@ internal class ModServerManager : ServerManager {
             // save file that the user selected
             ServerSaveData.GlobalSaveData = SaveManager.GetCurrentSaveData(true);
 
-            // Load remote players' player-specific data from disk for the current profile ID
-            var modSavePath = GetModSavePath(global::GameManager.instance.profileID);
-            if (File.Exists(modSavePath)) {
-                try {
-                    var json = File.ReadAllText(modSavePath);
-                    var modSaveFile = JsonConvert.DeserializeObject<ModSaveFile>(json);
-                    if (modSaveFile != null) {
-                        var serverSave = modSaveFile.ToServerSaveData();
-                        ServerSaveData.PlayerSaveData = serverSave.PlayerSaveData;
-
-                        // Merged, because the file can be missing values that are present in the loaded save
-                        foreach (var (index, value) in serverSave.GlobalSaveData) {
-                            ServerSaveData.GlobalSaveData[index] = value;
-                        }
-
-                        Logger.Info($"Loaded remote players' save data from: {modSavePath}");
-                    }
-                } catch (Exception e) {
-                    Logger.Error($"Could not load remote players' save data: {e}");
-
-                    // Keep a copy, because the next game save overwrites the file
-                    File.Copy(modSavePath, $"{modSavePath}.bak", true);
-                }
-            } else {
-                ServerSaveData.PlayerSaveData = new Dictionary<string, Dictionary<ushort, byte[]>>();
-                Logger.Info(
-                    $"No remote player save file found at: {modSavePath}, initialized empty player save data."
-                );
-            }
-
-            // Lastly, we get the player save data from the save manager, which obtains the player save data from the
-            // loaded save file that the user selected. We add this data to the server save as the local player
-            ServerSaveData.PlayerSaveData[_modSettings.AuthKey!] = SaveManager.GetCurrentSaveData(false);
+            // Personal data is never stored by the server any more (every player has their own save), so the
+            // per-player data of the old <config>/user<slot>.modsav is ignored (decision D6), and not rewritten
+            ServerSaveData.PlayerSaveData = new Dictionary<string, Dictionary<ushort, byte[]>>();
+            LogLegacyModSaveIgnored(global::GameManager.instance.profileID);
         }
 
         IEncryptedTransportServer transportServer = transportType switch {
@@ -235,54 +205,25 @@ internal class ModServerManager : ServerManager {
     }
 
     /// <summary>
-    /// Intercepts native save events to serialize remote player-specific save data to disk.
+    /// Log the test event <c>legacy_modsav_ignored</c> once per server start if an old <c>user&lt;slot&gt;.modsav</c>
+    /// with per-player data exists. The file is neither read into the server nor changed or deleted.
     /// </summary>
-    /// <param name="saveSlot">The save slot index.</param>
-    private void OnGameSave(int saveSlot) {
-        if (!NetServer.IsStarted || !FullSynchronisation) {
+    /// <param name="saveSlot">The save slot of the hosted save.</param>
+    private static void LogLegacyModSaveIgnored(int saveSlot) {
+        var path = GetModSavePath(saveSlot);
+        if (!File.Exists(path)) {
             return;
         }
 
-        // Never associate remote players' data with a single-player save: with separate multiplayer saves, the game
-        // only saves into the multiplayer folder while in a multiplayer session
-        if (MultiplayerSaveLocation.IsRequired && !MultiplayerSaveLocation.IsMultiplayerActive) {
-            Logger.Warn(
-                $"Not saving remote players' save data for slot {saveSlot}: the active save folder is the default " +
-                "(single-player) folder"
-            );
-            TestEventLog.Log(
-                "remote_save_skipped",
-                ("slot", saveSlot),
-                ("reason", "default_save_folder_active"),
-                ("path", MultiplayerSaveLocation.ActiveSaveDirPath)
-            );
-            return;
-        }
-
+        var players = -1;
         try {
-            Logger.Info($"Intercepted native save for slot {saveSlot}. Saving remote players' save data...");
-
-            // Create a copy of ServerSaveData for serialization
-            var modSaveFile = ModSaveFile.FromServerSaveData(ServerSaveData);
-
-            // Filter out the host player's auth key to avoid duplicate/redundant data in the remote players' file
-            var hostAuthKey = _modSettings.AuthKey;
-            if (hostAuthKey != null) {
-                modSaveFile.PlayerSaveData.Remove(hostAuthKey);
-            }
-
-            var configPath = FileUtil.GetConfigPath();
-            if (!Directory.Exists(configPath)) {
-                Directory.CreateDirectory(configPath);
-            }
-
-            var modSavePath = GetModSavePath(saveSlot);
-            var json = JsonConvert.SerializeObject(modSaveFile, Formatting.Indented);
-            File.WriteAllText(modSavePath, json);
-
-            Logger.Info($"Remote players' save data successfully written to {modSavePath}");
+            var parsed = JObject.Parse(File.ReadAllText(path));
+            players = (parsed["playerSaveData"] as JObject)?.Count ?? 0;
         } catch (Exception e) {
-            Logger.Error($"Could not save remote players' save data to disk: {e}");
+            Logger.Debug($"Could not count the players of the legacy mod save: {e.Message}");
         }
+
+        Logger.Info($"Ignoring legacy remote player save data in {path}");
+        TestEventLog.Log("legacy_modsav_ignored", ("slot", saveSlot), ("players", players), ("path", path));
     }
 }
