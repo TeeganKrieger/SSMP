@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -17,6 +18,8 @@ using SSMP.Hooks;
 using SSMP.Logging;
 using SSMP.Ui;
 using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
 
 namespace SSMP.Game.Server;
 
@@ -39,6 +42,11 @@ internal class ModServerManager : ServerManager {
     /// The settings command.
     /// </summary>
     private readonly SettingsCommand _settingsCommand;
+
+    /// <summary>
+    /// The coroutine that waits for the main menu to stop the local server after the local client left, or null.
+    /// </summary>
+    private Coroutine? _orphanStopCoroutine;
 
     public ModServerManager(
         NetServer netServer,
@@ -72,6 +80,52 @@ internal class ModServerManager : ServerManager {
 
         // Register application quit handler
         // ModHooks.ApplicationQuitHook += Stop;
+    }
+
+    /// <summary>
+    /// Callback for when the local client left the session for any reason (timeout, kick, ban, shutdown, session
+    /// replaced, error or a normal disconnect). If this game hosts a server, the server is stopped once the game is
+    /// back at the main menu (after the game's own return-to-menu save, so that remote players' save data is still
+    /// written), the same as when quitting to the menu normally. Remote players receive a shutdown disconnect.
+    /// </summary>
+    /// <param name="isClientConnected">Function that returns whether the local client is connected (again).</param>
+    public void OnLocalClientDisconnected(Func<bool> isClientConnected) {
+        if (!NetServer.IsStarted) {
+            return;
+        }
+
+        if (_orphanStopCoroutine != null) {
+            MonoBehaviourUtil.Instance.StopCoroutine(_orphanStopCoroutine);
+        }
+
+        Logger.Info("Local client left the session while hosting, stopping the server once at the main menu");
+        _orphanStopCoroutine = MonoBehaviourUtil.Instance.StartCoroutine(StopWhenAtMainMenu(isClientConnected));
+    }
+
+    /// <summary>
+    /// Wait until the game is at the main menu and stop the local server, unless the local client connected again.
+    /// </summary>
+    private IEnumerator StopWhenAtMainMenu(Func<bool> isClientConnected) {
+        yield return new WaitUntil(() => {
+            var gameManager = global::GameManager.SilentInstance;
+            return gameManager == null || gameManager.GameState == GlobalEnums.GameState.MAIN_MENU;
+        });
+
+        _orphanStopCoroutine = null;
+
+        if (!NetServer.IsStarted || isClientConnected()) {
+            yield break;
+        }
+
+        var remotePlayers = Players.Count(player => player.AuthKey != _modSettings.AuthKey);
+        Logger.Info($"Stopping the local server, local client left the session ({remotePlayers} remote player(s))");
+        TestEventLog.Log(
+            "local_server_stopped",
+            ("reason", "local_client_left"),
+            ("remotePlayers", remotePlayers)
+        );
+
+        _uiManager.RequestServerStop();
     }
 
     /// <summary>
@@ -186,6 +240,22 @@ internal class ModServerManager : ServerManager {
     /// <param name="saveSlot">The save slot index.</param>
     private void OnGameSave(int saveSlot) {
         if (!NetServer.IsStarted || !FullSynchronisation) {
+            return;
+        }
+
+        // Never associate remote players' data with a single-player save: with separate multiplayer saves, the game
+        // only saves into the multiplayer folder while in a multiplayer session
+        if (MultiplayerSaveLocation.IsRequired && !MultiplayerSaveLocation.IsMultiplayerActive) {
+            Logger.Warn(
+                $"Not saving remote players' save data for slot {saveSlot}: the active save folder is the default " +
+                "(single-player) folder"
+            );
+            TestEventLog.Log(
+                "remote_save_skipped",
+                ("slot", saveSlot),
+                ("reason", "default_save_folder_active"),
+                ("path", MultiplayerSaveLocation.ActiveSaveDirPath)
+            );
             return;
         }
 

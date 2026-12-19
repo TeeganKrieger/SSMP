@@ -76,6 +76,12 @@ internal class GameManager {
             clientServerSettings,
             modSettings
         );
+
+        // Stop a locally hosted server whenever the local client leaves the session and the game is back at the
+        // main menu, so that no orphaned server keeps running with remote players connected
+        _clientManager.DisconnectEvent += () => _serverManager.OnLocalClientDisconnected(
+            () => netClient.ConnectionStatus != ClientConnectionStatus.NotConnected
+        );
     }
 
     /// <summary>

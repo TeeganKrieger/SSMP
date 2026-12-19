@@ -461,6 +461,13 @@ internal class UiManager : IUiManager {
     }
 
     /// <summary>
+    /// Request the locally hosted server to be stopped, the same way as when returning to the main menu.
+    /// </summary>
+    public void RequestServerStop() {
+        RequestServerStopHostEvent?.Invoke();
+    }
+
+    /// <summary>
     /// Handles return to main menu by disconnecting from server.
     /// </summary>
     private void OnReturnToMainMenu() {
