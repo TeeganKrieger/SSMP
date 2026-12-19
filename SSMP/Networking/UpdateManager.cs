@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
+using SSMP.Util;
 using SSMP.Logging;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
@@ -187,6 +188,15 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     /// of this update manager.
     /// </summary>
     public NetStats Stats { get; } = new();
+
+    /// <summary>
+    /// Mark that data from the remote end arrived, which resets the connection timeout. Called as soon as data is
+    /// received, before it is processed, so a stall in processing (e.g. the server's processing thread being busy)
+    /// does not time out connections that are still sending.
+    /// </summary>
+    public void MarkDataReceived() {
+        _lastReceiveTime = DateTime.UtcNow;
+    }
 
     /// <summary>
     /// The packet IDs of entity data in outgoing packets, for counting entity update packets in <see cref="Stats"/>.
@@ -489,6 +499,11 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         // Safety constant: how many ms can we fall behind before giving up?
         const long maxLagMS = 500;
 
+        // If this loop itself did not run for this long, the whole process was stalled (e.g. a long garbage
+        // collection or the machine being overloaded), not the connection
+        const long processStallMs = 1000;
+        var lastLoopTime = stopwatch.ElapsedMilliseconds;
+
         while (!token.IsCancellationRequested) {
             try {
                 var currentTime = stopwatch.ElapsedMilliseconds;
@@ -505,6 +520,15 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
                     } catch (OperationCanceledException) {
                         break;
                     }
+                }
+
+                // After a process-wide stall the receive threads have not caught up yet, so give the connection the
+                // full timeout again instead of timing it out right away
+                var loopGap = stopwatch.ElapsedMilliseconds - lastLoopTime;
+                lastLoopTime = stopwatch.ElapsedMilliseconds;
+                if (loopGap > processStallMs) {
+                    _lastReceiveTime = DateTime.UtcNow;
+                    TestEventLog.Log("net_loop_stall", ("durationMs", loopGap), ("side", GetType().Name));
                 }
 
                 // Check for connection timeout

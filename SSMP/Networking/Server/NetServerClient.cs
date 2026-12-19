@@ -11,6 +11,11 @@ namespace SSMP.Networking.Server;
 /// </summary>
 internal class NetServerClient : IDisposable {
     /// <summary>
+    /// Leftover bytes of a packet that was split over received datagrams, used by the server's processing thread.
+    /// </summary>
+    public byte[]? LeftoverData;
+
+    /// <summary>
     /// Lock object for atomic static ID generation.
     /// </summary>
     private static readonly object IdLock = new();

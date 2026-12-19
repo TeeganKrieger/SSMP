@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Threading;
+using SSMP.Util;
 using SSMP.Api.Server;
 using SSMP.Api.Server.Networking;
 using SSMP.Logging;
@@ -41,6 +42,31 @@ internal class NetServer : INetServer {
     private readonly ConcurrentDictionary<ushort, NetServerClient> _clientsById;
 
     /// <summary>
+    /// Time in milliseconds after which processing a single received datagram counts as a stall.
+    /// </summary>
+    private const long StallThresholdMs = 1000;
+
+    /// <summary>
+    /// <see cref="Stopwatch"/> timestamp at which processing of the current datagram started, or 0 when idle.
+    /// </summary>
+    private long _processingStartTicks;
+
+    /// <summary>
+    /// Description of what the processing thread is handling, for stall reports.
+    /// </summary>
+    private volatile string _processingActivity = "";
+
+    /// <summary>
+    /// Whether the current stall has already been reported by the watchdog.
+    /// </summary>
+    private volatile bool _stallReported;
+
+    /// <summary>
+    /// Timer that checks whether the processing thread is stuck.
+    /// </summary>
+    private Timer? _stallWatchdog;
+
+    /// <summary>
     /// Dictionary for throttling clients by their endpoint.
     /// Maps endpoint to a stopwatch tracking their last connection attempt.
     /// Steam clients (which return null ThrottleKey) are not throttled.
@@ -56,11 +82,6 @@ internal class NetServer : INetServer {
     /// Wait handle for inter-thread signaling when new data is ready to be processed.
     /// </summary>
     private readonly AutoResetEvent _processingWaitHandle;
-
-    /// <summary>
-    /// Byte array containing leftover data that was not processed as a packet yet.
-    /// </summary>
-    private byte[]? _leftoverData;
 
     /// <summary>
     /// Cancellation token source for all threads of the server.
@@ -136,6 +157,8 @@ internal class NetServer : INetServer {
         _processingThread = new Thread(() => StartProcessing(_taskTokenSource.Token)) { IsBackground = true };
         _processingThread.Start();
 
+        _stallWatchdog = new Timer(_ => CheckProcessingStall(), null, 500, 500);
+
         _transportServer.ClientConnectedEvent += OnClientConnected;
     }
 
@@ -145,6 +168,14 @@ internal class NetServer : INetServer {
     /// </summary>
     private void OnClientConnected(IEncryptedTransportClient transportClient) {
         transportClient.DataReceivedEvent += (buffer, length) => {
+            // Reset the timeout of the connection on arrival, independent of how long processing takes
+            foreach (var client in _clientsById.Values) {
+                if (client.TransportClient == transportClient) {
+                    client.UpdateManager.MarkDataReceived();
+                    break;
+                }
+            }
+
             _receivedQueue.Enqueue(
                 new ReceivedData {
                     TransportClient = transportClient,
@@ -170,44 +201,113 @@ internal class NetServer : INetServer {
             while (_receivedQueue.TryDequeue(out var receivedData)) {
                 if (token.IsCancellationRequested) break;
 
-                var packets = PacketManager.HandleReceivedData(
-                    receivedData.Buffer,
-                    receivedData.NumReceived,
-                    ref _leftoverData
-                );
-
-                var transportClient = receivedData.TransportClient;
-
-                // Try to find existing client by transport client reference
-                var client = _clientsById.Values.FirstOrDefault(c => c.TransportClient == transportClient);
-
-                if (client == null) {
-                    // Extract throttle key for throttling
-                    var throttleKey = transportClient.EndPoint;
-
-                    if (throttleKey != null && _throttledClients.TryGetValue(throttleKey, out var clientStopwatch)) {
-                        if (clientStopwatch.ElapsedMilliseconds < ThrottleTime) {
-                            // Reset stopwatch and ignore packets so the client times out
-                            clientStopwatch.Restart();
-                            continue;
-                        }
-
-                        // Stopwatch exceeds max throttle time so we remove the client from the dict
-                        _throttledClients.TryRemove(throttleKey, out _);
-                    }
-
-                    Logger.Info(
-                        $"Received packet from unknown client: {transportClient.ToDisplayString()}, creating new client"
-                    );
-
-                    // We didn't find a client with the given identifier, so we assume it is a new client
-                    // that wants to connect
-                    client = CreateNewClient(transportClient);
+                // An exception escaping here would end the processing thread, after which every connection times
+                // out at once
+                _processingStartTicks = Stopwatch.GetTimestamp();
+                try {
+                    ProcessReceivedData(receivedData);
+                } catch (Exception e) {
+                    Logger.Error($"Exception while processing received data:\n{e}");
+                } finally {
+                    EndProcessingStallCheck();
                 }
-
-                HandleClientPackets(client, packets);
             }
         }
+    }
+
+    /// <summary>
+    /// Watchdog: log <c>server_tick_stall</c> (once per stall) while the processing thread has been busy with one
+    /// datagram for longer than the threshold. While it is stuck no client data is handled.
+    /// </summary>
+    private void CheckProcessingStall() {
+        try {
+            var start = Interlocked.Read(ref _processingStartTicks);
+            if (start == 0 || _stallReported) {
+                return;
+            }
+
+            var elapsedMs = (Stopwatch.GetTimestamp() - start) * 1000 / Stopwatch.Frequency;
+            if (elapsedMs < StallThresholdMs) {
+                return;
+            }
+
+            _stallReported = true;
+            TestEventLog.Log(
+                "server_tick_stall",
+                ("durationMs", elapsedMs),
+                ("ongoing", true),
+                ("activity", _processingActivity),
+                ("queued", _receivedQueue.Count)
+            );
+        } catch (Exception e) {
+            Logger.Debug($"Stall check failed: {e.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Called when the processing of a datagram finished: log <c>server_tick_stall</c> if it took longer than the
+    /// threshold and reset the stall state.
+    /// </summary>
+    private void EndProcessingStallCheck() {
+        var start = Interlocked.Exchange(ref _processingStartTicks, 0);
+        var elapsedMs = (Stopwatch.GetTimestamp() - start) * 1000 / Stopwatch.Frequency;
+
+        if (start != 0 && elapsedMs >= StallThresholdMs) {
+            TestEventLog.Log(
+                "server_tick_stall",
+                ("durationMs", elapsedMs),
+                ("ongoing", false),
+                ("activity", _processingActivity),
+                ("queued", _receivedQueue.Count)
+            );
+        }
+
+        _stallReported = false;
+        _processingActivity = "";
+    }
+
+    /// <summary>
+    /// Process a single received datagram: split it into packets, find or create the client and handle its packets.
+    /// </summary>
+    /// <param name="receivedData">The received data.</param>
+    private void ProcessReceivedData(ReceivedData receivedData) {
+        var transportClient = receivedData.TransportClient;
+
+        // Try to find existing client by transport client reference
+        var client = _clientsById.Values.FirstOrDefault(c => c.TransportClient == transportClient);
+
+        if (client == null) {
+            // Extract throttle key for throttling
+            var throttleKey = transportClient.EndPoint;
+
+            if (throttleKey != null && _throttledClients.TryGetValue(throttleKey, out var clientStopwatch)) {
+                if (clientStopwatch.ElapsedMilliseconds < ThrottleTime) {
+                    // Reset stopwatch and ignore packets so the client times out
+                    clientStopwatch.Restart();
+                    return;
+                }
+
+                // Stopwatch exceeds max throttle time so we remove the client from the dict
+                _throttledClients.TryRemove(throttleKey, out _);
+            }
+
+            Logger.Info(
+                $"Received packet from unknown client: {transportClient.ToDisplayString()}, creating new client"
+            );
+
+            // We didn't find a client with the given identifier, so we assume it is a new client
+            // that wants to connect
+            client = CreateNewClient(transportClient);
+        }
+
+        // Partial packet data is kept per client, so data of different clients is never joined
+        var packets = PacketManager.HandleReceivedData(
+            receivedData.Buffer,
+            receivedData.NumReceived,
+            ref client.LeftoverData
+        );
+
+        HandleClientPackets(client, packets);
     }
 
     /// <summary>
@@ -280,6 +380,8 @@ internal class NetServer : INetServer {
 
                 continue;
             }
+
+            _processingActivity = $"client {id}: {string.Join(",", serverUpdatePacket.GetPacketData().Keys)}";
 
             client.UpdateManager.Stats.AddReceivedBytes(packet.Length);
             client.UpdateManager.Stats.AddReceivedPacket(
@@ -394,6 +496,9 @@ internal class NetServer : INetServer {
         // Request cancellation for the processing thread
         _taskTokenSource?.Cancel();
 
+        _stallWatchdog?.Dispose();
+        _stallWatchdog = null;
+
         // Wait for processing thread to exit gracefully (with timeout)
         if (_processingThread is { IsAlive: true }) {
             if (!_processingThread.Join(1000)) {
@@ -408,9 +513,6 @@ internal class NetServer : INetServer {
         // Dispose and clear task token source
         _taskTokenSource?.Dispose();
         _taskTokenSource = null;
-
-        // Clear leftover data
-        _leftoverData = null;
 
         // Deregister the client info handler to prevent leaks when restarting the server
         _packetManager.DeregisterServerConnectionPacketHandler(ServerConnectionPacketId.ClientInfo);

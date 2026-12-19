@@ -936,3 +936,28 @@ to slot 0 is now skipped (its callback reports success, so e.g. the death sequen
 ### `save_slot0_blocked` (client, new)
 
 `slot`, `scene`, `gameState`, `autoSave`, `stack` (short call stack, to find the caller).
+
+## Server stall and simultaneous timeouts (new)
+
+All server connections share one processing thread (packet parsing and all server packet handlers), and a
+connection's timeout (5 s) was only reset when that thread processed a packet. So if that thread was stuck or ended
+(an exception outside the packet handlers ended it for good), every player timed out at the same moment, the
+hosting game's own client included. The root cause of the stall in the Song_05 case is not known from code; changes:
+
+- The timeout of a server connection is reset when data **arrives** (transport receive thread), not when it is
+  processed, so a busy processing thread no longer times out connections that are still sending.
+- The processing loop catches and logs exceptions per datagram instead of ending.
+- If a send loop itself did not run for over 1 s (process-wide stall: long GC, overloaded machine), the connection
+  gets the full timeout again instead of being timed out before the receive threads catch up (`net_loop_stall`).
+- Partial packet data is now kept per client; before, the server joined leftover bytes of one client with the next
+  datagram of any client (a source of `Invalid packet length read` warnings).
+
+### `server_tick_stall` (server, new)
+
+Logged when processing a single received datagram takes over 1 s: once while it is still stuck (`ongoing:true`, from a
+watchdog) and once when it finishes (`ongoing:false`). Fields: `durationMs`, `ongoing`, `activity` (`client <id>:
+<packet ids>` being handled), `queued` (datagrams waiting).
+
+### `net_loop_stall` (client and server, new)
+
+`durationMs`, `side` (`ClientUpdateManager` / `ServerUpdateManager`): a send loop did not run for that long.
