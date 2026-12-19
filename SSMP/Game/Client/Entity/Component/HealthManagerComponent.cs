@@ -68,6 +68,11 @@ internal class HealthManagerComponent : EntityComponent {
     private int _hostDieCount;
 
     /// <summary>
+    /// Rate limited log for suppressed Die calls on client entities.
+    /// </summary>
+    private static readonly RateLimitedEventLog ClientDieLog = new("entity_client_die_suppressed", 2);
+
+    /// <summary>
     /// Rate limited test event for health updates from other players that the scene host applied or dropped.
     /// </summary>
     private static readonly RateLimitedEventLog RemoteHealthLog = new("entity_health_remote", 20);
@@ -239,7 +244,8 @@ internal class HealthManagerComponent : EntityComponent {
 
         if (self == _healthManager.Client) {
             if (!_allowDeath) {
-                Logger.Debug("HealthManager Die was called on client entity");
+                // The game can call Die every frame on a client entity whose synced health is 0; rate limit the log
+                ClientDieLog.Log(("object", self.gameObject.name), ("scene", self.gameObject.scene.name));
             } else {
                 Logger.Debug("HealthManager Die was called on client entity, but it is allowed death");
 

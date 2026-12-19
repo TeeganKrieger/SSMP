@@ -223,6 +223,7 @@ internal class SaveManager {
     /// Register the relevant hooks for save-related operations.
     /// </summary>
     public void RegisterHooks() {
+        WorldMerge.AuditEncodable();
         _knownServerValues.Clear();
         RegisterSaveMergeHook();
         SceneManager.activeSceneChanged += OnSceneChanged;
@@ -1453,7 +1454,7 @@ internal class SaveManager {
     private void LogWorldMerge(string eventName, int slot, string reason, WorldMerge.Result result) {
         foreach (var (index, key, type, message) in result.ErrorDetails) {
             MergeErrorLog.Log(
-                ("event", eventName), ("index", index), ("key", key), ("type", type), ("message", message)
+                ("during", eventName), ("index", index), ("key", key), ("type", type), ("message", message)
             );
         }
 

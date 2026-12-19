@@ -471,6 +471,7 @@ internal class UiManager : IUiManager {
     /// Handles return to main menu by disconnecting from server.
     /// </summary>
     private void OnReturnToMainMenu() {
+        LogMenuReturn("ui_return_hook");
         RequestClientDisconnectEvent?.Invoke();
         RequestServerStopHostEvent?.Invoke();
     }
@@ -728,8 +729,58 @@ internal class UiManager : IUiManager {
     /// Used when player disconnects from the current server.
     /// </summary>
     /// <param name="save">Whether to save the game before returning to menu</param>
-    public void ReturnToMainMenuFromGame(bool save = true) =>
-        GM.StartCoroutine(GM.ReturnToMainMenu(save));
+    public void ReturnToMainMenuFromGame(bool save = true) {
+        // A second concurrent GameManager.ReturnToMainMenu (e.g. host left and a timeout following) would leave the
+        // menu black and the game manager hung, so only one return runs at a time
+        if (_returningToMenu) {
+            LogMenuReturn("skipped_already_returning");
+            return;
+        }
+
+        _returningToMenu = true;
+        GM.StartCoroutine(ReturnToMainMenuRoutine(save));
+    }
+
+    /// <summary>
+    /// Whether a return to the main menu started by <see cref="ReturnToMainMenuFromGame"/> is in progress.
+    /// </summary>
+    private bool _returningToMenu;
+
+    /// <summary>
+    /// Log a <c>menu_return</c> stage with the state of the game manager, UI manager, save folder and connection.
+    /// </summary>
+    private void LogMenuReturn(string stage, params (string Key, object? Value)[] extra) {
+        var gm = global::GameManager.SilentInstance;
+        var fields = new List<(string Key, object? Value)> {
+            ("stage", stage),
+            ("gameState", gm != null ? gm.GameState.ToString() : null),
+            ("uiState", UIManager.instance != null ? UIManager.instance.uiState.ToString() : null),
+            ("isLoading", gm != null && gm.isLoading),
+            ("inSceneTransition", gm != null && gm.IsInSceneTransition),
+            ("saveQueued", gm != null && (gm.isSaveGameQueued || gm.isAutoSaveQueued)),
+            ("saveTaskRunning", SaveDataUtility._runningSaveTask is { IsCompleted: false }),
+            ("saveTaskQueue", SaveDataUtility._saveTaskQueue?.Count ?? 0),
+            ("saveFolder", MultiplayerSaveLocation.IsMultiplayerActive ? "multiplayer" : "default"),
+            ("connection", _netClient.ConnectionStatus.ToString()),
+            ("timeScale", Time.timeScale)
+        };
+        fields.AddRange(extra);
+        TestEventLog.Log("menu_return", fields.ToArray());
+    }
+
+    private IEnumerator ReturnToMainMenuRoutine(bool save) {
+        LogMenuReturn("start", ("save", save));
+        yield return GM.ReturnToMainMenu(save);
+        LogMenuReturn("game_manager_returned");
+
+        var deadline = Time.unscaledTime + 30f;
+        while (GM.GameState != GlobalEnums.GameState.MAIN_MENU && Time.unscaledTime < deadline) {
+            yield return null;
+        }
+
+        LogMenuReturn(GM.GameState == GlobalEnums.GameState.MAIN_MENU ? "main_menu_reached" : "main_menu_timeout");
+        _returningToMenu = false;
+    }
 
     /// <summary>
     /// Callback invoked when client successfully connects to a server.

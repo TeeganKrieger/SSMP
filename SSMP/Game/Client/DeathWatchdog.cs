@@ -72,34 +72,62 @@ internal class DeathWatchdog {
     }
 
     /// <summary>
-    /// Wait for the scene to change after death and log the respawn state if it does not.
+    /// Wait for the respawn (the hero has health again) and log the respawn state if it does not happen. The scene
+    /// changing does not end the watch, because a respawn that stalls halfway through loading must be reported too.
     /// </summary>
     private IEnumerator Watch(string deathScene) {
         var start = Time.unscaledTime;
-        while (Time.unscaledTime - start < StuckSeconds) {
-            if (SceneManager.GetActiveScene().name != deathScene) {
+        var lastScene = deathScene;
+        var stage = 0;
+        float[] reportAt = [StuckSeconds, 3 * StuckSeconds];
+
+        while (stage < reportAt.Length) {
+            yield return null;
+
+            var scene = SceneManager.GetActiveScene().name;
+            if (scene != lastScene) {
+                TestEventLog.Log(
+                    "death_respawn_scene_changed",
+                    ("from", lastScene),
+                    ("to", scene),
+                    ("seconds", Time.unscaledTime - start)
+                );
+                lastScene = scene;
+            }
+
+            var playerData = PlayerData.instance;
+            if (playerData != null && playerData.health > 0 && scene != deathScene) {
                 _coroutine = null;
                 yield break;
             }
 
-            yield return null;
+            if (Time.unscaledTime - start >= reportAt[stage]) {
+                ReportStuck(deathScene, scene, reportAt[stage]);
+                stage++;
+            }
         }
 
         _coroutine = null;
+    }
 
+    private static void ReportStuck(string deathScene, string scene, float seconds) {
         var gameManager = global::GameManager.SilentInstance;
         var playerData = PlayerData.instance;
         var runningSave = SaveDataUtility._runningSaveTask;
+        var hero = HeroController.SilentInstance;
 
-        Logger.Warn($"Respawn after death in {deathScene} did not start within {StuckSeconds} s");
+        Logger.Warn($"Respawn after death in {deathScene} did not complete within {seconds} s (now in {scene})");
         TestEventLog.Log(
             "death_respawn_stuck",
             ("scene", deathScene),
-            ("seconds", StuckSeconds),
+            ("activeScene", scene),
+            ("seconds", seconds),
             ("timeScale", Time.timeScale),
             ("gameState", gameManager != null ? gameManager.GameState.ToString() : null),
             ("uiState", UIManager.instance != null ? UIManager.instance.uiState.ToString() : null),
             ("isPaused", gameManager != null && gameManager.isPaused),
+            ("inSceneTransition", gameManager != null && gameManager.IsInSceneTransition),
+            ("heroDead", hero != null && hero.cState.dead),
             ("saveRunning", runningSave is { IsCompleted: false }),
             ("saveQueue", SaveDataUtility._saveTaskQueue?.Count ?? 0),
             ("respawnScene", playerData?.respawnScene),

@@ -12355,7 +12355,7 @@
       "VarType": "System.Byte[]",
       "Additive": false,
       "Class": "world",
-      "Merge": "session"
+      "Merge": "union"
     },
     "tavernBartender_met": {
       "Sync": false,

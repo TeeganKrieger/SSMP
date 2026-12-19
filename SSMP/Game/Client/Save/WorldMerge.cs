@@ -27,6 +27,18 @@ internal static class WorldMerge {
     private static readonly Dictionary<string, FieldInfo> PlayerDataFields =
         typeof(PlayerData).GetFields().ToDictionary(field => field.Name);
 
+    /// <summary>
+    /// PlayerData fields that the save data maps as byte arrays but whose actual type is a game type; they are
+    /// encoded as JSON like in <see cref="SaveManager"/>.
+    /// </summary>
+    private static readonly Dictionary<string, Type> JsonTypes = PlayerDataFields.Values
+        .Where(field => field.FieldType != typeof(byte[]) &&
+                        SaveDataMapping.Instance.PlayerDataVarProperties.TryGetValue(field.Name, out var props) &&
+                        props.VarType == "System.Byte[]")
+        .ToDictionary(field => field.Name, field => field.FieldType);
+
+    private static bool _audited;
+
     private const BindingFlags NonPublic = BindingFlags.Instance | BindingFlags.NonPublic;
 
     private static readonly FieldInfo? BoolsField = typeof(SceneData).GetField("persistentBools", NonPublic);
@@ -103,6 +115,49 @@ internal static class WorldMerge {
         return result;
     }
 
+    private static byte[] Encode(object? value, string name) {
+        if (value != null && JsonTypes.TryGetValue(name, out var type)) {
+            return EncodeUtil.EncodeSaveDataValue(
+                System.Text.Encoding.UTF8.GetBytes(JsonUtil.ToJson(value, type)),
+                name
+            );
+        }
+
+        return EncodeUtil.EncodeSaveDataValue(value, name);
+    }
+
+    private static object? Decode(string name, byte[] bytes) {
+        var value = EncodeUtil.DecodeSaveDataValue(name, bytes);
+        return value is byte[] json && JsonTypes.TryGetValue(name, out var type)
+            ? JsonUtil.FromJson(System.Text.Encoding.UTF8.GetString(json), type)
+            : value;
+    }
+
+    /// <summary>
+    /// Log <c>world_field_unencodable</c> once for every world PlayerData field whose type the merge cannot encode.
+    /// </summary>
+    internal static void AuditEncodable() {
+        if (_audited) {
+            return;
+        }
+
+        _audited = true;
+        foreach (var (name, props) in SaveDataMapping.Instance.PlayerDataVarProperties) {
+            if (props.Class != SaveDataMapping.SaveClass.World || !PlayerDataFields.TryGetValue(name, out var field)) {
+                continue;
+            }
+
+            var type = field.FieldType;
+            var ok = type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(byte[]) ||
+                     type == typeof(UnityEngine.Vector2) || type == typeof(UnityEngine.Vector3) ||
+                     type == typeof(List<string>) || type == typeof(HashSet<string>) || type == typeof(List<int>) ||
+                     type == typeof(List<UnityEngine.Vector3>) || type == typeof(FastTravelLocationData);
+            if (!ok) {
+                TestEventLog.Log("world_field_unencodable", ("key", name), ("type", type.FullName));
+            }
+        }
+    }
+
     private static void MergePlayerData(
         Result result,
         PlayerData pd,
@@ -118,9 +173,9 @@ internal static class WorldMerge {
             return;
         }
 
-        var own = EncodeUtil.DecodeSaveDataValue(name, ownBytes);
+        var own = Decode(name, ownBytes);
         var live = field.GetValue(pd);
-        var liveBytes = EncodeUtil.EncodeSaveDataValue(live, name);
+        var liveBytes = Encode(live, name);
         result.Keys++;
 
         object? written;
@@ -162,7 +217,7 @@ internal static class WorldMerge {
         }
 
         Classify(result, name, own, live, written, ownBytes, liveBytes, isBundle, rule);
-        if (!EncodeUtil.EncodeSaveDataValue(written, name).SequenceEqual(liveBytes)) {
+        if (!Encode(written, name).SequenceEqual(liveBytes)) {
             result.PlayerData.Add(new PlayerDataChange(name, written));
         }
     }
@@ -178,7 +233,7 @@ internal static class WorldMerge {
         bool isBundle,
         string? rule
     ) {
-        var writtenBytes = EncodeUtil.EncodeSaveDataValue(written, name);
+        var writtenBytes = Encode(written, name);
         if (ownBytes.SequenceEqual(liveBytes)) {
             result.Unchanged++;
             return;
@@ -276,6 +331,22 @@ internal static class WorldMerge {
                 return a.Concat(b).Distinct().ToList();
             case (List<Vector3> a, List<Vector3> b):
                 return a.Concat(b).Distinct().ToList();
+            case (FastTravelLocationData a, FastTravelLocationData b): {
+                var merged = new FastTravelLocationData();
+                foreach (var (key, data) in a.Enumerate()) {
+                    merged.SetData(key, data);
+                }
+
+                foreach (var (key, data) in b.Enumerate()) {
+                    var cur = merged.GetData(key);
+                    merged.SetData(key, new FastTravelLocationData.Data {
+                        HasAppeared = cur.HasAppeared || data.HasAppeared,
+                        IsSeen = cur.IsSeen || data.IsSeen
+                    });
+                }
+
+                return merged;
+            }
             case (HashSet<string> a, HashSet<string> b): {
                 var set = new HashSet<string>(a);
                 set.UnionWith(b);

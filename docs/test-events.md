@@ -652,7 +652,7 @@ Logged when the local hero dies while connected: `scene`, `nonLethal`, `deathTyp
 
 ### `death_respawn_stuck` (client, new)
 
-Diagnostics only. Logged if the game is still in the death scene 20 s (unscaled) after a lethal death. The game's
+Diagnostics only. Logged 20 s and 60 s (unscaled) after a lethal death if the hero still has no health or is still in the death scene (a scene change no longer ends the watch); extra fields `activeScene`, `inSceneTransition`, `heroDead`. The game's
 respawn (`GameManager.PlayerDead`) waits for the save callback and for a scaled-time delay before loading
 `respawnScene`, so this logs what it could be waiting on:
 
@@ -1177,7 +1177,15 @@ of the host's), `bundleAdopted` (bundle keys written with the host's progress be
 together), `adoptStory`, `changedPlayerData`/`changedItems` (values that differ between the live objects and what was
 written), `errors`.
 
-`world_merge_error` (client, rate limited): one per key whose merge threw (`event`, `index`, `key`, `type`, `message`); `errors` counts them.
+`world_merge_error` (client, rate limited): one per key whose merge threw (`during` = the merge event it happened in, `index`, `key`, `type`, `message`); `errors` counts them. `DiscoveredLocations` (`FastTravelLocationData`, JSON bytes) now merges as `union` (HasAppeared/IsSeen or'd per location).
+
+`world_field_unencodable` (client, once at startup): `key`, `type` of a world PlayerData field whose type the merge cannot encode.
+
+`entity_client_die_suppressed` (client, rate limited): `object`, `scene`; the game called Die on a client entity (replaces the debug log flood).
+
+`death_respawn_scene_changed` (client): `from`, `to`, `seconds` while waiting for a respawn.
+
+`menu_return` (client): `stage` (`ui_return_hook`, `start`, `skipped_already_returning`, `game_manager_returned`, `main_menu_reached`, `main_menu_timeout`) plus `gameState`, `uiState`, `isLoading`, `inSceneTransition`, `saveQueued`, `saveTaskRunning`, `saveTaskQueue`, `saveFolder`, `connection`, `timeScale`. Only one return to the menu runs at a time.
 
 `world_finalize_skipped` (client): merge/finalize/save-merge not applied; `what` (`save`, `disconnect`, `host_left`, `quit`), `reason` (`no_baseline`, `no_save_objects`, `profile_id_0`, `slot_mismatch` = live profileID is not the slot the baseline was captured for, `default_save_folder` = SSMP's save folder swap is not active), `slot`, `baselineSlot`. Finalize runs once per session (the baseline is dropped after it).
 
