@@ -48,7 +48,7 @@ internal partial class GamePatcher {
     /// <summary>
     /// IL hook for suppressing local-only tink feedback and correcting remote-hit tink effects.
     /// </summary>
-    private ILHook? _tinkEffectOnTriggerEnter2DHook;
+    private ILHook? _tinkEffectTryDoTinkReactionNoDamagerHook;
 
     /// <summary>
     /// IL hook for suppressing local-only invincibility feedback caused by remote player hits.
@@ -120,10 +120,10 @@ internal partial class GamePatcher {
     /// Registers all gameplay hooks owned by this patcher.
     /// </summary>
     public void RegisterHooks() {
-        _tinkEffectOnTriggerEnter2DHook = TryCreateILHook(
+        _tinkEffectTryDoTinkReactionNoDamagerHook = TryCreateILHook(
             typeof(TinkEffect),
             "TryDoTinkReactionNoDamager",
-            TinkEffectOnTriggerEnter2D,
+            TinkEffectOnTryDoTinkReactionNoDamager,
             parameterTypes: [
                 typeof(GameObject), typeof(bool), typeof(bool), typeof(bool), typeof(Vector2).MakeByRefType()
             ]
@@ -280,8 +280,8 @@ internal partial class GamePatcher {
     /// Deregisters and disposes all gameplay hooks owned by this patcher.
     /// </summary>
     public void DeregisterHooks() {
-        _tinkEffectOnTriggerEnter2DHook?.Dispose();
-        _tinkEffectOnTriggerEnter2DHook = null;
+        _tinkEffectTryDoTinkReactionNoDamagerHook?.Dispose();
+        _tinkEffectTryDoTinkReactionNoDamagerHook = null;
 
         _healthManagerInvincibleHook?.Dispose();
         _healthManagerInvincibleHook = null;
@@ -576,96 +576,168 @@ internal partial class GamePatcher {
     }
 
     /// <summary>
-    /// IL hook to change the tink reaction flow so remote player hits do not trigger local-only feedback.
+    /// IL hook for <c>TinkEffect.TryDoTinkReactionNoDamager</c> so that remote player hits on tink surfaces do not
+    /// trigger local-only feedback: the tink effect is spawned at the remote player instead of the local hero, and
+    /// the camera shake, the local hero recoil, the spikes damage to the local hero and the optional FSM event are
+    /// skipped for remote hits.
+    /// <para>
+    /// All anchors are located before anything is emitted, and locals are found by pattern instead of by index, so
+    /// a game update that changes the method fails with a clear log and leaves the method unpatched instead of
+    /// producing invalid IL.
+    /// </para>
     /// </summary>
-    private void TinkEffectOnTriggerEnter2D(ILContext il) {
+    private void TinkEffectOnTryDoTinkReactionNoDamager(ILContext il) {
+        const string name = "TinkEffect#TryDoTinkReactionNoDamager";
+
         try {
             var c = new ILCursor(il);
-            c.Emit(OpCodes.Ldarg_1);
 
-            var isLocalPlayer = true;
-            c.EmitDelegate<Action<GameObject>>(source => { isLocalPlayer = IsLocalHitSource(source); });
+            // Phase 1: locate all anchors without modifying the method
 
-            // Replace the local-hero position with the remote player's root position for spawned tink effects.
-            c.GotoNext(
-                MoveType.After,
-                i => i.MatchStloc(6)
-            );
-
-            var afterRemotePositionLabel = c.DefineLabel();
-            c.EmitDelegate(() => isLocalPlayer);
-            c.Emit(OpCodes.Brtrue, afterRemotePositionLabel);
-            c.Emit(OpCodes.Ldarg_1);
-            c.EmitDelegate<Func<GameObject, Vector3>>(GetHitSourcePosition);
-            c.Emit(OpCodes.Stloc, 6);
-            c.MarkLabel(afterRemotePositionLabel);
-
-            // Skip the camera shake block for remote hits.
-            c.GotoNext(
-                MoveType.After,
-                i => i.MatchLdarg(2),
-                i => i.MatchLdloc(1),
-                i => i.MatchAnd(),
-                i => i.MatchBrfalse(out _)
-            );
-
-            var afterCameraShakeLabel = c.DefineLabel();
-            c.EmitDelegate(() => isLocalPlayer);
-            c.Emit(OpCodes.Brfalse, afterCameraShakeLabel);
-
-            c.GotoNext(
-                MoveType.Before,
-                i => i.MatchLdloca(13)
-            );
-
-            c.MarkLabel(afterCameraShakeLabel);
-
-            // Skip local recoil feedback for remote hits.
-            foreach (var recoilMethod in new[] { "RecoilLeft", "RecoilDown", "RecoilRight" }) {
-                c.GotoNext(
-                    MoveType.Before,
-                    inst => inst.MatchLdloc(4),
-                    inst => inst.MatchCallvirt(typeof(HeroController), recoilMethod)
-                );
-
-                var afterRecoilLabel = c.DefineLabel();
-                c.EmitDelegate(() => isLocalPlayer);
-                c.Emit(OpCodes.Brfalse, afterRecoilLabel);
-                c.GotoNext(
-                    MoveType.After,
-                    inst => inst.MatchLdloc(4),
-                    inst => inst.MatchCallvirt(typeof(HeroController), recoilMethod)
-                );
-                c.MarkLabel(afterRecoilLabel);
+            // HeroController instance = HeroController.instance;
+            var heroLocal = -1;
+            if (!c.TryGotoNext(
+                    i => i.MatchCall(typeof(HeroController), "get_instance"),
+                    i => i.MatchStloc(out heroLocal)
+                )) {
+                throw new InvalidOperationException("could not find the HeroController.instance local");
             }
 
-            // Skip the optional FSM event for remote hits.
-            c.GotoNext(
-                MoveType.Before,
-                i => i.MatchLdarg(0),
-                i => i.MatchLdfld(typeof(TinkEffect), "sendFSMEvent"),
-                i => i.MatchBrfalse(out _),
-                i => i.MatchLdarg(0),
-                i => i.MatchLdfld(typeof(TinkEffect), "fsm"),
-                i => i.MatchCall(typeof(UnityEngine.Object), "op_Implicit"),
-                i => i.MatchBrfalse(out _)
-            );
+            // Vector3 val = isNailAttack && ... ? instance.transform.position : position;
+            var heroPositionLocal = -1;
+            if (!c.TryGotoNext(
+                    MoveType.After,
+                    i => i.MatchLdloc(heroLocal),
+                    i => i.MatchCallvirt(typeof(Component), "get_transform"),
+                    i => i.MatchCallvirt(typeof(Transform), "get_position"),
+                    i => i.MatchStloc(out heroPositionLocal)
+                )) {
+                throw new InvalidOperationException("could not find the hero position local");
+            }
 
-            var afterSendEventLabel = c.DefineLabel();
-            c.EmitDelegate(() => isLocalPlayer);
-            c.Emit(OpCodes.Brfalse, afterSendEventLabel);
-            c.GotoNext(
-                MoveType.After,
-                i => i.MatchLdarg(0),
-                i => i.MatchLdfld(typeof(TinkEffect), "fsm"),
-                i => i.MatchLdarg(0),
-                i => i.MatchLdfld(typeof(TinkEffect), "FSMEvent"),
-                i => i.MatchCallvirt(typeof(PlayMakerFSM), "SendEvent")
-            );
-            c.MarkLabel(afterSendEventLabel);
+            if (il.Body.Variables[heroPositionLocal].VariableType.FullName != typeof(Vector3).FullName) {
+                throw new InvalidOperationException(
+                    $"hero position local {heroPositionLocal} is not a Vector3 but " +
+                    il.Body.Variables[heroPositionLocal].VariableType.FullName
+                );
+            }
+
+            var heroPositionStore = c.Prev;
+
+            // Optional (newer game versions): instance.TakeDamage(heroDamager, ..., HazardType.SPIKES, ...); return false;
+            Instruction? spikesDamageStart = null;
+            Instruction? afterSpikesDamage = null;
+            var spikesCursor = c.Clone();
+            if (spikesCursor.TryGotoNext(i => i.MatchCallvirt(typeof(HeroController), "TakeDamage"))) {
+                afterSpikesDamage = spikesCursor.Next;
+                // Walk back to the load of the hero instance that starts the call
+                var instr = spikesCursor.Prev;
+                while (instr != null && !instr.MatchLdloc(heroLocal)) {
+                    instr = instr.Previous;
+                }
+
+                spikesDamageStart = instr;
+            }
+
+            // if (doCamShake & flag2 && ...) { camera shake }
+            ILLabel? afterCameraShake = null;
+            if (!c.TryGotoNext(
+                    MoveType.After,
+                    i => i.MatchLdarg(2),
+                    i => i.MatchLdloc(out _),
+                    i => i.MatchAnd(),
+                    i => i.MatchBrfalse(out afterCameraShake)
+                )) {
+                throw new InvalidOperationException("could not find the camera shake condition");
+            }
+
+            var cameraShakeStart = c.Next;
+
+            // instance.RecoilLeft/RecoilDown/RecoilRight()
+            var recoilCalls = new List<(Instruction Load, Instruction Call)>();
+            foreach (var recoilMethod in new[] { "RecoilLeft", "RecoilDown", "RecoilRight" }) {
+                var recoilCursor = c.Clone();
+                if (!recoilCursor.TryGotoNext(
+                        i => i.MatchLdloc(heroLocal),
+                        i => i.MatchCallvirt(typeof(HeroController), recoilMethod)
+                    )) {
+                    throw new InvalidOperationException($"could not find the {recoilMethod} call");
+                }
+
+                recoilCalls.Add((recoilCursor.Next, recoilCursor.Next.Next));
+            }
+
+            // if (sendFSMEvent && fsm) { fsm.SendEvent(FSMEvent); }
+            ILLabel? afterSendEvent = null;
+            if (!c.TryGotoNext(
+                    i => i.MatchLdarg(0),
+                    i => i.MatchLdfld(typeof(TinkEffect), "sendFSMEvent"),
+                    i => i.MatchBrfalse(out afterSendEvent)
+                )) {
+                throw new InvalidOperationException("could not find the sendFSMEvent condition");
+            }
+
+            var sendEventStart = c.Next;
+
+            // Phase 2: emit
+
+            var isLocalVariable = new VariableDefinition(il.Module.TypeSystem.Boolean);
+            il.Body.Variables.Add(isLocalVariable);
+
+            // bool isLocal = IsLocalHitSource(obj);
+            c.Goto(0);
+            c.Emit(OpCodes.Ldarg_1);
+            c.EmitDelegate<Func<GameObject, bool>>(source => IsLocalHitSource(source));
+            c.Emit(OpCodes.Stloc, isLocalVariable);
+
+            // if (!isLocal) val = GetHitSourcePosition(obj);
+            c.Goto(heroPositionStore, MoveType.After);
+            var afterRemotePosition = c.DefineLabel();
+            afterRemotePosition.Target = heroPositionStore.Next;
+            c.Emit(OpCodes.Ldloc, isLocalVariable);
+            c.Emit(OpCodes.Brtrue, afterRemotePosition);
+            c.Emit(OpCodes.Ldarg_1);
+            c.EmitDelegate<Func<GameObject, Vector3>>(source => GetHitSourcePosition(source));
+            c.Emit(OpCodes.Stloc, heroPositionLocal);
+
+            EmitSkipIfRemote(c, isLocalVariable, cameraShakeStart, afterCameraShake!);
+
+            foreach (var (load, call) in recoilCalls) {
+                var afterRecoil = c.DefineLabel();
+                afterRecoil.Target = call.Next;
+                EmitSkipIfRemote(c, isLocalVariable, load, afterRecoil);
+            }
+
+            if (spikesDamageStart != null && afterSpikesDamage != null) {
+                var afterSpikes = c.DefineLabel();
+                afterSpikes.Target = afterSpikesDamage;
+                EmitSkipIfRemote(c, isLocalVariable, spikesDamageStart, afterSpikes);
+            } else {
+                Logger.Debug($"{name}: no spikes damage call found, not patching it");
+            }
+
+            EmitSkipIfRemote(c, isLocalVariable, sendEventStart, afterSendEvent!);
         } catch (Exception e) {
-            Logger.Error($"Could not change TinkEffect#OnTriggerEnter2D IL:\n{e}");
+            // Rethrow so that MonoMod does not apply a partially modified body; TryCreateILHook logs the failure and
+            // the method stays unpatched
+            Logger.Error($"Could not change {name} IL, remote tinks will behave like local ones: {e.Message}");
+            throw;
         }
+    }
+
+    /// <summary>
+    /// Emit a branch to <paramref name="skipTarget"/> before <paramref name="before"/> that is taken if the hit is
+    /// not from the local player. Branches that targeted <paramref name="before"/> are redirected to the check.
+    /// </summary>
+    private static void EmitSkipIfRemote(
+        ILCursor c,
+        VariableDefinition isLocalVariable,
+        Instruction before,
+        ILLabel skipTarget
+    ) {
+        c.Goto(before, MoveType.AfterLabel);
+        c.Emit(OpCodes.Ldloc, isLocalVariable);
+        c.Emit(OpCodes.Brfalse, skipTarget);
     }
 
     private void HealthManagerOnInvincible(ILContext il) {
