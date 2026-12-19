@@ -3309,5 +3309,53 @@
     "fsm_names": [
       "grass ball control"
     ]
+  },
+  {
+    "base_object_name": "Slab Alarm Prisoner Fly",
+    "type": "SlabAlarmPrisonerFly",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Slab Alarm Prisoner Fly",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Slab Alarm Prisoner",
+    "type": "SlabAlarmPrisoner",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Slab Alarm Prisoner",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Enemy",
+    "type": "LilypadEnemy",
+    "parent_name": "Lilypad Plat",
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Lilypad Plat Enemy",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Control",
+    "type": "ShellwoodHive",
+    "parent_name": "Shellwood Hive",
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Shellwood Hive",
+    "fsm_names": [
+      "Control"
+    ]
   }
 ]

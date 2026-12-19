@@ -1,4 +1,5 @@
 using System;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace SSMP.Util;
@@ -19,6 +20,12 @@ internal static class JsonUtil {
             return "";
         }
 
+        // Fast travel data is serialised with Newtonsoft like the game's own saves do (its list is filled by an
+        // OnSerializing callback); the layout is the same as JsonUtility's: {"value":{"savedData":[...]}}
+        if (type == typeof(FastTravelLocationData)) {
+            return new JObject { ["value"] = JObject.FromObject(value) }.ToString(Newtonsoft.Json.Formatting.None);
+        }
+
         var box = Activator.CreateInstance(typeof(JsonBox<>).MakeGenericType(type));
         box.GetType().GetField(nameof(JsonBox<object>.value)).SetValue(box, value);
         return JsonUtility.ToJson(box);
@@ -33,6 +40,10 @@ internal static class JsonUtil {
     public static object? FromJson(string json, Type type) {
         if (json.Length == 0) {
             return null;
+        }
+
+        if (type == typeof(FastTravelLocationData)) {
+            return JObject.Parse(json)["value"]?.ToObject<FastTravelLocationData>() ?? new FastTravelLocationData();
         }
 
         var box = JsonUtility.FromJson(json, typeof(JsonBox<>).MakeGenericType(type));

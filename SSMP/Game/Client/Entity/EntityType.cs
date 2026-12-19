@@ -245,5 +245,9 @@ internal enum EntityType {
     LostLace,
     GrassBall,
     SongAutomatonTiny,
-    AspidHatchling
+    AspidHatchling,
+    SlabAlarmPrisoner,
+    SlabAlarmPrisonerFly,
+    LilypadEnemy,
+    ShellwoodHive
 }

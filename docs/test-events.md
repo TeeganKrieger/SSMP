@@ -1179,6 +1179,8 @@ written), `errors`.
 
 `world_merge_error` (client, rate limited): one per key whose merge threw (`during` = the merge event it happened in, `index`, `key`, `type`, `message`); `errors` counts them. `DiscoveredLocations` (`FastTravelLocationData`, JSON bytes) is world, synced and `union`: non-hosts send only grown data (new locations or flags that became true), the server unions it with the stored value before relaying; it merges as `union` (HasAppeared/IsSeen or'd per location).
 
+`fast_travel_state` (host and client, one per stage): where fast travel (`DiscoveredLocations`) gets lost. `stage` = `host_seeded` (server world seeded from the host's save), `snapshot_received` (joiner got the world snapshot), `overlay_slot_loaded` / `overlay_first_scene` (host world applied to the joiner's save). Fields: `index`, `inValues` (the value is part of the values at that stage), `hostLocations` (number of locations in the host's value, -1 if absent), `ownLocations` (client: the live `PlayerData.DiscoveredLocations` count), `sync` (the mapping's Sync flag after the class policy), `jsonField` (registered as JSON field). `FastTravelLocationData` is always serialised with Newtonsoft (the serialiser the game's own saves use; its list is filled by an `OnSerializing` callback) in the same `{"value":{"savedData":[...]}}` layout, never with JsonUtility.
+
 `world_field_unencodable` (client, once at startup): `key`, `type` of a world PlayerData field whose type the merge cannot encode.
 
 `entity_client_die_suppressed` (client, rate limited): `object`, `scene`; the game called Die on a client entity (replaces the debug log flood).

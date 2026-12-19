@@ -159,6 +159,19 @@ internal class ModServerManager : ServerManager {
             }
         }
 
+        var fastTravelIndex = SaveDataMapping.Instance.PlayerDataIndices.TryGetValue("DiscoveredLocations", out var ftIndex)
+            ? (int) ftIndex
+            : -1;
+        TestEventLog.Log(
+            "fast_travel_state",
+            ("stage", "host_seeded"),
+            ("index", fastTravelIndex),
+            ("inValues", fastTravelIndex >= 0 && current.ContainsKey((ushort) fastTravelIndex)),
+            ("hostLocations",
+                fastTravelIndex >= 0 && current.TryGetValue((ushort) fastTravelIndex, out var ftValue)
+                    ? SSMP.Util.FastTravelJson.Count(ftValue)
+                    : -1)
+        );
         TestEventLog.Log("world_seeded_from_host", ("count", current.Count), ("changed", changedIndices.Count));
     }
 

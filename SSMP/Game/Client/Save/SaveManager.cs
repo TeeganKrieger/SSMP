@@ -1219,6 +1219,7 @@ internal class SaveManager {
         }
 
         TestEventLog.Log("save_current_received", ("count", snapshot.SaveData.Count), ("world", world));
+        LogFastTravel("snapshot_received", snapshot.SaveData);
     }
 
     /// <summary>
@@ -1362,6 +1363,7 @@ internal class SaveManager {
             LogOverlayDiff(entry.Index, entry.Own, entry.Host);
         }
 
+        LogFastTravel("overlay_" + phase, _knownServerValues);
         TestEventLog.Log(
             "world_overlay_applied",
             ("phase", phase),
@@ -1377,6 +1379,31 @@ internal class SaveManager {
             ("ownExtra", bundleOwnExtra),
             ("adoptStory", AdoptStoryProgress)
         );
+    }
+
+    /// <summary>
+    /// Log the test event <c>fast_travel_state</c>: the number of fast travel locations of the host's value in the
+    /// given values (-1 if absent) and of the own live value, so that a missing or empty transfer can be told apart.
+    /// </summary>
+    private static void LogFastTravel(string stage, IReadOnlyDictionary<ushort, byte[]> values) {
+        try {
+            var index = SaveDataMapping.PlayerDataIndices.TryGetValue("DiscoveredLocations", out var i) ? (int) i : -1;
+            byte[]? host = null;
+            var present = index >= 0 && values.TryGetValue((ushort) index, out host);
+            var own = PlayerData.instance?.DiscoveredLocations?.GetValidNames().Count ?? -1;
+            TestEventLog.Log(
+                "fast_travel_state",
+                ("stage", stage),
+                ("index", index),
+                ("inValues", present),
+                ("hostLocations", present ? FastTravelJson.Count(host) : -1),
+                ("ownLocations", own),
+                ("sync", SaveDataMapping.PlayerDataVarProperties.TryGetValue("DiscoveredLocations", out var p) && p.Sync),
+                ("jsonField", JsonFields.ContainsKey("DiscoveredLocations"))
+            );
+        } catch (Exception e) {
+            Logger.Debug($"Could not log fast travel state: {e.Message}");
+        }
     }
 
     /// <summary>

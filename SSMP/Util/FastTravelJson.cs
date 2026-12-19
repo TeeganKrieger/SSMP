@@ -43,6 +43,24 @@ internal static class FastTravelJson {
         }
     }
 
+    /// <summary>
+    /// The number of locations in an encoded value (a byte array with its two byte length prefix), -1 if it cannot
+    /// be read.
+    /// </summary>
+    public static int Count(byte[]? encoded) {
+        try {
+            if (encoded == null || encoded.Length < 2) {
+                return -1;
+            }
+
+            var json = new byte[encoded.Length - 2];
+            Array.Copy(encoded, 2, json, 0, json.Length);
+            return Parse(json)?["value"]?["savedData"] is JArray list ? list.Count : -1;
+        } catch (Exception) {
+            return -1;
+        }
+    }
+
     private static JObject? Parse(byte[] bytes) {
         if (bytes.Length == 0) {
             return null;

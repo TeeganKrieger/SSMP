@@ -1,0 +1,48 @@
+# Entity coverage (500-scene census)
+
+Source: harness census of 500 scenes (492 ok, 8 failed to load), 6524 entities, 6234 registered, 290 unregistered
+(51 of them active). All census scenes had SSMP connected and the census instance as scene host.
+
+How candidates are found (`EntityManager.CollectEntityCandidates`): objects with an active `EnemyDeathEffects`, every
+object with a `PlayMakerFSM` (inactive included) plus its children, and `Climber`/`Walker`/`BigCentipede`/
+`CameraLockArea`/`DreamPlatform`. A candidate becomes an entity when `EntityRegistry` has a matching entry (name
+substring, FSM names, parent name). Objects spawned later are only registered through the spawn hooks (FSM spawn
+actions, `EnemySpawnerComponent`).
+
+## Result
+
+239 of the 290 unregistered objects are inactive: pool prewarm clones (`GlobalPool(Clone)`, `(Clone)` at the scene
+root) and the inactive variant branches of the black thread / normal world switch. They are not a gap, they become
+entities when the game spawns or activates them through a hooked path. The real gaps are the 51 active objects and
+the types without a registry entry.
+
+| Type | Count (active) | Scenes | Cause | Action |
+| --- | --- | --- | --- | --- |
+| Brushflit (`Fields Flock Flyer`) | 82 (2) | Bone_East_02/02b/07/14/14b/15/17/24 | no FSM and no registered ancestor; 68 sit in the inactive black thread variant, 12 are pool clones; the 2 active ones were activated by the black thread world state after the scene scan | not a gap for the inactive ones. The 2 active ones need a late activation rescan (not done, see follow ups) |
+| ShellwoodGnat | 22 (0) | Arborium_05, Mosstown_03, Shellwood_* | inactive pool clones | none |
+| Gloomsac | 8 (0) | Abyss_02b/05/13 | inactive pool clones | none |
+| Mossgrub, Marrowmaw | 6 + 2 (0) | Arborium_04 | inactive clones in `GlobalPool(Clone)` | none |
+| Choristor | 1 (0) | Library_09 | `Song Pilgrim Target`, scripted target dummy (5 HP, no FSM) | ignore |
+| SongAutomatonTiny | 9 (9) | Hang_02, Hang_13 | active clones stacked at one position: spawned by code that is not an FSM spawn action or `EnemySpawnerComponent`, so no spawn hook fired | follow up: needs the spawning component identified in the live scene |
+| WoodWasp | 2 (2) | Shellwood_02, Shellwood_26 | clones spawned by the Shellwood Hive, which was not an entity, so the spawn hook found no spawning entry (`Could not find registry entry for spawning type`) | hive registered (below), re-check live |
+| Clawmaiden | 1 (1) | Song_17 | clone parked at x=-100 under `Rest Pivot` (inactive pool slot that is active) | ignore |
+| ?Enemy (`Lilypad Plat*/Enemy`) | 36 (0) | Arborium_09, Clover_* | real enemy (70 HP, `Control` FSM) with no registry entry; ambiguous name, matched with the parent | registered as `LilypadEnemy` (parent `Lilypad Plat`) |
+| ?Control (`Shellwood Hive*/Control`) | 3 (0) | Shellwood_01/02/26 | armoured hive (50 HP, `Control` + `DAMAGE EFFECTS`) that spawns the wasps, no registry entry | registered as `ShellwoodHive` (parent `Shellwood Hive`) |
+| ?Slab Alarm Prisoner | 7 (0) | Slab_14, Slab_15 | normal enemy (12 HP, `Control`, `Chain In Place`), no registry entry | registered as `SlabAlarmPrisoner` |
+| ?Slab Alarm Prisoner Fly | 4 (0) | Slab_14, Slab_15 | normal enemy (9 HP), no registry entry | registered as `SlabAlarmPrisonerFly` |
+| ?Black_Thread_Core | 37 (26) | 36 scenes | black thread shade (190 HP, `DamageHero`, `BlackThreadCore`), `PersistentBoolItem`; HealthManager object but a world switch, not an enemy | world state. The 47 persistent bool items (`Black_Thread_Core`, per scene) are world class and part of the story bundle, so the destroyed state is shared. No entity: live HP sync would need a boss-like fight sync for an optional object |
+| ?Black_Thread_Core_Citadel | 10 (1) | Bone_East_26, Hang_03, Library_04/06, Song_* | same as above | world state, no entity |
+| ?MossBone Cocoon | 39 (10) | Arborium_04, Tut_02, Tut_03, Weave_03 | 1 HP breakable, no death effects, `PersistentBoolItem` (14 world, 31 personal items); the active ones in Arborium_04 are `(Clone)`s of an `Enemy Respawner` | no entity: persistent bool covers the world ones, the clones reset by design (`PersistentFolderReset`) |
+| ?Music Box Bell 1-7, Music Box Bell | 14 + 7 (0) | Arborium_10, Library_16, Song_26 | 0 HP puzzle bells (`BouncePod`, `HarpoonHook`, `TagDamageTaker`), not enemies | ignore here; the music box puzzle state is a separate world sync topic |
+
+## Implemented
+
+- Entity types `SlabAlarmPrisoner`, `SlabAlarmPrisonerFly`, `LilypadEnemy`, `ShellwoodHive` (appended to `EntityType`,
+  numbering of existing types unchanged) and their registry entries. No registered type was changed.
+
+## Follow ups (need a live scene)
+
+- Late activation rescan for scene objects that are active only after the black thread world state switches (the 2
+  Brushflit); must skip pool clones and only register objects with a stable scene id.
+- Song Automaton Tiny clones (Hang_02, Hang_13): find the spawner and hook it.
+- Verify that hive spawned wasps in Shellwood_02/26 register through the spawn hook now that the hive is an entity.
