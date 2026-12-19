@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using GlobalEnums;
 using SSMP.Game.Client.Entity;
 using SSMP.Hooks;
+using MonoMod.RuntimeDetour;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
@@ -22,9 +24,11 @@ namespace SSMP.Game.Client.Teleport;
 /// <para>
 /// Same scene: the hero is placed at the target position directly, with velocity cleared.
 /// Different scene: a regular scene transition is started with the special "dreamGate" entry gate (the game then
-/// does not search for a transition point and leaves the hero where it is), and the hero is placed at the target
-/// position as soon as the new scene becomes active, again when the hero is "in position", and a final time once
-/// the transition has finished.
+/// does not enter through a transition point and leaves the hero where it is). The game's initial placement of the
+/// hero at the scene entrance is replaced by placing the hero at the target position (otherwise the game falls back
+/// to the first transition point of the scene), and the hero is placed again when the new scene becomes active, when
+/// the hero is "in position", and a final time once the transition has finished. The hazard respawn point is moved
+/// to the target position as well.
 /// </para>
 /// </summary>
 internal class ClientTeleportManager {
@@ -94,6 +98,11 @@ internal class ClientTeleportManager {
     /// </summary>
     private float _nextStatusCheck;
 
+    /// <summary>
+    /// Hook on <c>GameManager.PositionHeroAtSceneEntrance</c>, or null if not registered.
+    /// </summary>
+    private Hook? _positionHeroAtSceneEntranceHook;
+
     public ClientTeleportManager(
         NetClient netClient,
         EntityManager entityManager,
@@ -129,6 +138,23 @@ internal class ClientTeleportManager {
         SceneManager.activeSceneChanged += OnActiveSceneChanged;
         CustomHooks.AfterEnterSceneHeroTransformed += OnAfterEnterSceneHeroTransformed;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+
+        try {
+            var method = typeof(global::GameManager).GetMethod(
+                "PositionHeroAtSceneEntrance",
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
+            );
+            if (method == null) {
+                Logger.Warn("Could not find GameManager#PositionHeroAtSceneEntrance, teleports enter at a gate");
+            } else {
+                _positionHeroAtSceneEntranceHook = new Hook(
+                    method,
+                    (Action<Action<global::GameManager>, global::GameManager>) OnPositionHeroAtSceneEntrance
+                );
+            }
+        } catch (Exception e) {
+            Logger.Error($"Could not hook GameManager#PositionHeroAtSceneEntrance:\n{e}");
+        }
     }
 
     /// <summary>
@@ -138,6 +164,9 @@ internal class ClientTeleportManager {
         SceneManager.activeSceneChanged -= OnActiveSceneChanged;
         CustomHooks.AfterEnterSceneHeroTransformed -= OnAfterEnterSceneHeroTransformed;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+
+        _positionHeroAtSceneEntranceHook?.Dispose();
+        _positionHeroAtSceneEntranceHook = null;
 
         _pending = null;
         _lastRequestId = null;
@@ -335,6 +364,23 @@ internal class ClientTeleportManager {
     }
 
     /// <summary>
+    /// Detour for <c>GameManager.PositionHeroAtSceneEntrance</c>. While a cross-scene teleport into the loaded scene
+    /// is pending, the hero is placed at the target position instead of at the entry gate, since the "dreamGate"
+    /// entry does not exist and the game would otherwise fall back to the first transition point of the scene.
+    /// </summary>
+    private void OnPositionHeroAtSceneEntrance(Action<global::GameManager> orig, global::GameManager self) {
+        if (_pending == null ||
+            self.entryGateName != DreamGateEntryName ||
+            SceneManager.GetActiveScene().name != _pending.SceneName) {
+            orig(self);
+            return;
+        }
+
+        Logger.Debug($"Placing hero at teleport target instead of scene entrance in {_pending.SceneName}");
+        PlaceHero(_pending.Position);
+    }
+
+    /// <summary>
     /// Callback for when the hero is in position after entering a scene.
     /// </summary>
     private void OnAfterEnterSceneHeroTransformed() {
@@ -344,6 +390,26 @@ internal class ClientTeleportManager {
 
         _pending.InPositionTime = Time.unscaledTime;
         PlaceHero(_pending.Position);
+        SetHazardRespawn(_pending.Position);
+    }
+
+    /// <summary>
+    /// Move the hazard respawn point to the given position, so that a hazard right after a cross-scene teleport
+    /// does not respawn the hero at a position from the previous scene.
+    /// </summary>
+    /// <param name="position">The position.</param>
+    private static void SetHazardRespawn(Vector2 position) {
+        var heroController = HeroController.SilentInstance;
+        var playerData = PlayerData.instance;
+        if (heroController == null || playerData == null) {
+            return;
+        }
+
+        try {
+            playerData.SetHazardRespawn(new Vector3(position.x, position.y, 0f), heroController.cState.facingRight);
+        } catch (Exception e) {
+            Logger.Debug($"Could not set hazard respawn after teleport: {e.Message}");
+        }
     }
 
     /// <summary>
