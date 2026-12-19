@@ -1100,6 +1100,41 @@ internal class SaveManager {
     private readonly Dictionary<ushort, byte[]?> _ownBaseline = new();
 
     /// <summary>
+    /// The save slot (profile ID) that the own baseline was captured for, 0 if none.
+    /// </summary>
+    private int _baselineSlot;
+
+    private static readonly RateLimitedEventLog MergeErrorLog = new("world_merge_error", 20);
+
+    /// <summary>
+    /// Whether world merging and writing may happen: not hosting, SSMP's save folder swap is active (if it is
+    /// required), the baseline exists and the live save is the slot that the baseline belongs to. Logs
+    /// <c>world_finalize_skipped</c> otherwise (for <paramref name="log"/>).
+    /// </summary>
+    private bool CanMerge(PlayerData? playerData, string what, bool log, out string reason) {
+        reason = "";
+        if (_ownBaseline.Count == 0) reason = "no_baseline";
+        else if (playerData == null || SceneData.instance == null) reason = "no_save_objects";
+        else if (playerData.profileID == 0 || _baselineSlot == 0) reason = "profile_id_0";
+        else if (playerData.profileID != _baselineSlot) reason = "slot_mismatch";
+        else if (MultiplayerSaveLocation.IsRequired && !MultiplayerSaveLocation.IsMultiplayerActive) {
+            reason = "default_save_folder";
+        }
+
+        if (reason != "" && log) {
+            TestEventLog.Log(
+                "world_finalize_skipped",
+                ("what", what),
+                ("reason", reason),
+                ("slot", playerData?.profileID ?? -1),
+                ("baselineSlot", _baselineSlot)
+            );
+        }
+
+        return reason == "";
+    }
+
+    /// <summary>
     /// Whether the player wants to adopt the host's story progress (the story bundle) into the own save (decision D1).
     /// </summary>
     public bool AdoptStoryProgress { get; set; }
@@ -1168,6 +1203,7 @@ internal class SaveManager {
     /// </summary>
     private void CaptureOwnWorld(bool newGame) {
         _ownBaseline.Clear();
+        _baselineSlot = PlayerData.instance?.profileID ?? 0;
         var playerData = 0;
         var items = 0;
 
@@ -1357,7 +1393,8 @@ internal class SaveManager {
         PlayerData playerData,
         SceneData sceneData
     ) {
-        if (IsHostingServer || _ownBaseline.Count == 0 || playerData == null || sceneData == null) {
+        if (IsHostingServer || _ownBaseline.Count == 0 || playerData == null || sceneData == null ||
+            !CanMerge(playerData, "save", true, out _)) {
             orig(self, playerData, sceneData);
             return;
         }
@@ -1394,7 +1431,7 @@ internal class SaveManager {
         try {
             var playerData = PlayerData.instance;
             var sceneData = SceneData.instance;
-            if (playerData == null || sceneData == null) {
+            if (!CanMerge(playerData, reason, true, out _)) {
                 return;
             }
 
@@ -1404,7 +1441,9 @@ internal class SaveManager {
         } catch (Exception e) {
             Logger.Error($"Could not finalize the world:\n{e}");
         } finally {
+            // Once per session: the baseline is gone after the first finalize
             _ownBaseline.Clear();
+            _baselineSlot = 0;
         }
     }
 
@@ -1412,6 +1451,12 @@ internal class SaveManager {
     /// Log <c>save_world_merged</c> or <c>world_finalized</c>.
     /// </summary>
     private void LogWorldMerge(string eventName, int slot, string reason, WorldMerge.Result result) {
+        foreach (var (index, key, type, message) in result.ErrorDetails) {
+            MergeErrorLog.Log(
+                ("event", eventName), ("index", index), ("key", key), ("type", type), ("message", message)
+            );
+        }
+
         TestEventLog.Log(
             eventName,
             ("slot", slot),

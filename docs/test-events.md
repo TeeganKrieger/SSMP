@@ -1177,6 +1177,10 @@ of the host's), `bundleAdopted` (bundle keys written with the host's progress be
 together), `adoptStory`, `changedPlayerData`/`changedItems` (values that differ between the live objects and what was
 written), `errors`.
 
+`world_merge_error` (client, rate limited): one per key whose merge threw (`event`, `index`, `key`, `type`, `message`); `errors` counts them.
+
+`world_finalize_skipped` (client): merge/finalize/save-merge not applied; `what` (`save`, `disconnect`, `host_left`, `quit`), `reason` (`no_baseline`, `no_save_objects`, `profile_id_0`, `slot_mismatch` = live profileID is not the slot the baseline was captured for, `default_save_folder` = SSMP's save folder swap is not active), `slot`, `baselineSlot`. Finalize runs once per session (the baseline is dropped after it).
+
 Rules: bool `or`, int `max`, collections `union`; `session` keys: live only if changed by the player (differs from the
 last server value); story bundle keys (PlayerData and `black_thread` items): own value unless adopt is on. Scene items
 the own save did not have are written (host world) except bundle items when not adopting. Items not in the host's

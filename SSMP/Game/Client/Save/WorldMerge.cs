@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using SSMP.Util;
-using UnityEngine;
+using Vector3 = SSMP.Math.Vector3;
 using Logger = SSMP.Logging.Logger;
 
 namespace SSMP.Game.Client.Save;
@@ -56,6 +56,7 @@ internal static class WorldMerge {
         public int BundleKept;
         public int BundleAdopted;
         public int Errors;
+        public readonly List<(ushort Index, string? Key, string Type, string Message)> ErrorDetails = [];
 
         public bool HasChanges => PlayerData.Count > 0 || Items.Count > 0;
     }
@@ -92,7 +93,10 @@ internal static class WorldMerge {
                 }
             } catch (Exception e) {
                 result.Errors++;
-                Logger.Debug($"World merge failed for save data index {index}: {e.Message}");
+                var key = mapping.PlayerDataIndices.TryGetValue(index, out var pdName) ? pdName :
+                    mapping.PersistentBoolIndices.TryGetValue(index, out var bk) ? $"{bk.SceneName}/{bk.Id}" :
+                    mapping.PersistentIntIndices.TryGetValue(index, out var ik) ? $"{ik.SceneName}/{ik.Id}" : null;
+                result.ErrorDetails.Add((index, key, e.GetType().Name, e.Message));
             }
         }
 
