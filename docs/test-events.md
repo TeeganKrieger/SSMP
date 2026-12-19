@@ -213,6 +213,34 @@ version backups), then clears the main menu's cached slot previews.
   `GetSaveSlotPath`), plus the slot's restore point folder and version backup (from the restore handlers). Never
   overwrites; existing targets are reported as `skipped`.
 
+### Multiple game instances on one machine (new)
+
+Every game process claims an **SSMP instance slot** at startup by creating the named mutex
+`Local\SSMP_Instance_<n>` (held until the process exits); the lowest free slot 0–15 is used. The slot can be forced
+with the launch argument `--ssmp-instance=<n>` or the environment variable `SSMP_INSTANCE=<n>` (0–99; the argument
+wins). If named mutexes are unavailable, slot 0 is used (`source:"fallback"`).
+
+* Slot 0 uses `<config>/ssmp/modsettings.json`, exactly as before.
+* Slot n > 0 uses `<config>/ssmp/modsettings.instance<n>.json`. If that file does not exist, it is created from slot
+  0's `modsettings.json` (username, keybinds, difficulty, save import flag, ... are carried over) with a **freshly
+  generated `AuthKey`**, so servers treat each instance as a different player. All client settings of that process
+  (auth key, difficulty, username, flags) are saved to its own file from then on.
+
+`/ssmpinfo` (alias `/instance`, client command) shows the slot, the settings file, the username and the active save
+folder, and logs `ssmp_info`. `/mpsaves` also shows the slot.
+
+Files that are still shared between instances (concurrency notes):
+
+* `whitelist.json`, `banned.json`, `authorized.json` and the TLS `key.pem`/`cert.cer` in the plugin folder: every
+  instance adds its own auth key to the authorized list (and writes the file) at startup, and hosting instances may
+  write the lists. Writes are whole-file and last-writer-wins, so a key written by one instance can be dropped from
+  the file by another; each process keeps its own key in memory, so hosting is not affected.
+* The multiplayer save folder (`<save dir>/ssmp`, which also holds the settings files) and `user<slot>.modsav`: shared. Only the
+  hosting instance writes `.modsav`, but if two instances play the same save slot number locally, the game's own
+  saves of both go to the same file. Use different slots per instance.
+* The BepInEx config and log are BepInEx's business; BepInEx 5 normally switches to a numbered log file when
+  `LogOutput.log` is locked by another process.
+
 ### Server settings (via `/set <name> <value>`, authorized only)
 
 (The `AllowSelfDifficulty` setting was removed in the client-owned difficulty redesign.) All settings are persisted:
@@ -464,3 +492,44 @@ Logged when a connect, host or save slot selection needed the multiplayer save f
 | `ok` | bool | True if the action proceeded with the multiplayer folder active, false if it was refused/aborted. |
 | `waited` | bool | Only when `ok` is true: whether it had to wait for a pending swap. |
 | `reason` | string | Only when `ok` is false: `"not_at_main_menu"` or `"timeout"`. |
+
+### `ssmp_instance` (client, new)
+
+Logged once at startup, after the instance slot was claimed and the settings were loaded.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `slot` | int | The instance slot of this process. |
+| `source` | string | `"auto"` (mutex), `"arg"` (`--ssmp-instance`), `"env"` (`SSMP_INSTANCE`) or `"fallback"`. |
+| `settingsFile` | string | Full path of the settings file of this process. |
+| `createdFromDefault` | bool | Whether the settings file was just created from slot 0's settings (with a new auth key). |
+
+### `ssmp_info` (client, new)
+
+Logged by `/ssmpinfo`: `slot`, `source`, `settingsFile` as above, `username` and `saveFolder` (`"multiplayer"` or
+`"default"`). `save_location` (from `/mpsaves`) now also has `instanceSlot`.
+
+### `local_server_stopped` (server side of the host, new)
+
+Logged when a hosting game stops its local server because its own client left the session for any reason other than
+the normal quit-to-menu (timeout, kick, ban, shutdown, session replaced by another connection with the same auth
+key, error) and the game reached the main menu. The server is stopped the same way as when quitting to the menu
+(remote players get a `Shutdown` disconnect); this happens after the game's return-to-menu save, so remote players'
+save data is still written. Not logged if the local client connected again in the meantime.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `reason` | string | `"local_client_left"`. |
+| `remotePlayers` | int | Number of other players still connected when the server was stopped. |
+
+### `remote_save_skipped` (server side of the host, new)
+
+Logged when the host intercepts a native game save but does **not** write remote players' save data
+(`user<slot>.modsav`), because separate multiplayer saves are on and the active save folder is the default
+(single-player) one.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `slot` | int | The save slot of the intercepted save. |
+| `reason` | string | `"default_save_folder_active"`. |
+| `path` | string | The active save folder. |
