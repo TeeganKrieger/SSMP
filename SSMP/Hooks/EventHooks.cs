@@ -510,6 +510,23 @@ public static class EventHooks {
         bool withAutoSave,
         AutoSaveName autoSaveName
     ) {
+        // Save slot 0 ("user.dat") is never a profile the player loaded (profiles are 1-4); a save to it means the game
+        // saves without a loaded profile (e.g. after a failed return to the menu). In the multiplayer save folder this
+        // created user.dat, user.dat.bak1 and user0_<version>.dat, so it is skipped there.
+        if (saveSlot <= 0 && Game.Client.Save.MultiplayerSaveLocation.IsMultiplayerActive) {
+            Util.TestEventLog.Log(
+                "save_slot0_blocked",
+                ("slot", saveSlot),
+                ("scene", self.sceneName),
+                ("gameState", self.GameState.ToString()),
+                ("autoSave", withAutoSave),
+                ("stack", Util.SaveSlotDiagnostics.ShortStackTrace())
+            );
+
+            ogCallback?.Invoke(true);
+            return;
+        }
+
         orig(self, saveSlot, ogCallback, withAutoSave, autoSaveName);
 
         try {

@@ -925,3 +925,14 @@ any player, and the host applies the delta. The only drop path is a stale health
 
 Health update from another player: `object`, `previousHp`, `newHp`, `epoch` (sender's), `localEpoch`, `result`
 (`applied` or `dropped_stale_epoch`), `hp` (host HP after applying, or current HP when dropped).
+
+## Save slot 0 (new)
+
+`user.dat`, `user.dat.bak1` and `user0_<version>.dat` are the game's files for save slot 0 (`GameManager.profileID`
+0), which is never a loaded profile (profiles are 1-4): the game saved without a loaded profile, e.g. while stuck
+after the memory-scene teleport or a failed return to the menu. While the multiplayer save folder is active, a save
+to slot 0 is now skipped (its callback reports success, so e.g. the death sequence continues) and logged.
+
+### `save_slot0_blocked` (client, new)
+
+`slot`, `scene`, `gameState`, `autoSave`, `stack` (short call stack, to find the caller).
