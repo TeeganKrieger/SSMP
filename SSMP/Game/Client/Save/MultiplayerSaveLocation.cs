@@ -17,6 +17,9 @@ namespace SSMP.Game.Client.Save;
 /// restore points/version backups through <see cref="DesktopPlatform.desktopSaveRestoreHandler"/>, whose folder
 /// (<see cref="DesktopSaveRestoreHandler.DATA_PATH"/>) is fixed at construction. Swapping to multiplayer replaces both:
 /// the save dir becomes <c>&lt;saveDirPath&gt;/ssmp</c> and a second restore handler for that folder is installed.
+/// The game's roaming shared data (<c>shared.dat</c>: achievement flags, unlocked menu styles, map pin setting,
+/// Steel Soul/Boss Rush unlock records) is written on every save and is fixed to the original folder at construction,
+/// so it is swapped to <c>&lt;saveDirPath&gt;/ssmp/shared.dat</c> as well (seeded from the default one on first use).
 /// Swapping back restores the original values. After each swap the cached save slot previews of the main menu are
 /// cleared, so the slot UI reloads from the active folder.
 /// </para>
@@ -34,6 +37,11 @@ internal static class MultiplayerSaveLocation {
     private const string FolderName = "ssmp";
 
     /// <summary>
+    /// The file name of the game's roaming shared data (see <see cref="DesktopPlatform"/>).
+    /// </summary>
+    private const string SharedDataFileName = "shared.dat";
+
+    /// <summary>
     /// The mod settings with the <see cref="ModSettings.SeparateMultiplayerSaves"/> option.
     /// </summary>
     private static ModSettings? _modSettings;
@@ -47,6 +55,21 @@ internal static class MultiplayerSaveLocation {
     /// The original restore handler of the platform, captured when swapping to multiplayer.
     /// </summary>
     private static DesktopSaveRestoreHandler? _defaultRestoreHandler;
+
+    /// <summary>
+    /// The original roaming shared data (<c>shared.dat</c>) of the platform, captured when swapping to multiplayer.
+    /// </summary>
+    private static Platform.ISharedData? _defaultSharedData;
+
+    /// <summary>
+    /// The roaming shared data for the multiplayer folder, created on first use.
+    /// </summary>
+    private static JsonSharedData? _multiplayerSharedData;
+
+    /// <summary>
+    /// The multiplayer folder for which <see cref="_multiplayerSharedData"/> was created.
+    /// </summary>
+    private static string? _multiplayerSharedDataFor;
 
     /// <summary>
     /// The restore handler for the multiplayer folder, created on first use.
@@ -349,6 +372,7 @@ internal static class MultiplayerSaveLocation {
         // Capture the current (default) values; they may have changed since the last swap (e.g. user switch)
         _defaultSaveDirPath = platform.saveDirPath;
         _defaultRestoreHandler = platform.desktopSaveRestoreHandler;
+        _defaultSharedData = platform.roamingSharedData;
 
         var multiplayerDir = Path.Combine(_defaultSaveDirPath, FolderName);
         Directory.CreateDirectory(multiplayerDir);
@@ -358,6 +382,11 @@ internal static class MultiplayerSaveLocation {
         platform.saveDirPath = multiplayerDir;
         if (multiplayerHandler != null) {
             platform.desktopSaveRestoreHandler = multiplayerHandler;
+        }
+
+        var multiplayerSharedData = GetMultiplayerSharedData(multiplayerDir);
+        if (multiplayerSharedData != null) {
+            platform.roamingSharedData = multiplayerSharedData;
         }
 
         IsMultiplayerActive = true;
@@ -381,6 +410,10 @@ internal static class MultiplayerSaveLocation {
 
         if (_defaultRestoreHandler != null) {
             platform.desktopSaveRestoreHandler = _defaultRestoreHandler;
+        }
+
+        if (_defaultSharedData != null) {
+            platform.roamingSharedData = _defaultSharedData;
         }
 
         IsMultiplayerActive = false;
@@ -428,6 +461,31 @@ internal static class MultiplayerSaveLocation {
         _multiplayerRestoreHandler = new DesktopSaveRestoreHandler(dataPath);
         _multiplayerRestoreHandlerFor = defaultSaveDir;
         return _multiplayerRestoreHandler;
+    }
+
+    /// <summary>
+    /// Get (or create) the roaming shared data for the multiplayer folder. If <c>shared.dat</c> does not exist there
+    /// yet, the default one is copied first, so that unlocks (e.g. Steel Soul, menu styles) carry over.
+    /// </summary>
+    private static JsonSharedData? GetMultiplayerSharedData(string multiplayerDir) {
+        if (_multiplayerSharedData != null && _multiplayerSharedDataFor == multiplayerDir) {
+            return _multiplayerSharedData;
+        }
+
+        try {
+            var target = Path.Combine(multiplayerDir, SharedDataFileName);
+            var source = Path.Combine(Path.GetDirectoryName(multiplayerDir) ?? multiplayerDir, SharedDataFileName);
+            if (!File.Exists(target) && File.Exists(source)) {
+                File.Copy(source, target, false);
+            }
+
+            _multiplayerSharedData = new JsonSharedData(multiplayerDir, SharedDataFileName, true);
+            _multiplayerSharedDataFor = multiplayerDir;
+            return _multiplayerSharedData;
+        } catch (Exception e) {
+            Logger.Warn($"Could not create multiplayer shared data, it stays in the default folder: {e.Message}");
+            return null;
+        }
     }
 
     /// <summary>
