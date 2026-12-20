@@ -49,6 +49,8 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
                 return new PacketDataCollection<SaveUpdate>();
             case ClientUpdatePacketId.Teleport:
                 return new TeleportData();
+            case ClientUpdatePacketId.BossReward:
+                return new PacketDataCollection<BossRewardData>();
             default:
                 return new EmptyData();
         }

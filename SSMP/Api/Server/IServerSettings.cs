@@ -177,4 +177,11 @@ public interface IServerSettings {
     /// player that hit it.
     /// </summary>
     byte AggroLastHitSeconds { get; }
+
+    /// <summary>
+    /// Whether rewards that a boss defeat gives directly (abilities, tools, crests, bound by the defeat or bind
+    /// sequence) are given to all players, also those that are not in the arena or join later. Default on.
+    /// See docs/design/boss-rewards.md.
+    /// </summary>
+    bool ShareBossRewards { get; }
 }

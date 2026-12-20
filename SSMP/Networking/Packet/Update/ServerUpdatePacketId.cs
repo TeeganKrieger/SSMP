@@ -87,5 +87,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// The player's self-chosen difficulty (assist) profile, sent after connecting and whenever it changes.
     /// </summary>
-    DifficultyProfile = 16
+    DifficultyProfile = 16,
+
+    /// <summary>
+    /// A direct boss reward the scene host received (shared with all players).
+    /// </summary>
+    BossReward = 17
 }

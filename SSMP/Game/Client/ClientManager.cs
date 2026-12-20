@@ -11,6 +11,7 @@ using SSMP.Fsm;
 using SSMP.Game.Client.Difficulty;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Client.Save;
+using SSMP.Game.Client.Reward;
 using SSMP.Game.Client.Teleport;
 using SSMP.Game.Command.Client;
 using SSMP.Game.Server;
@@ -127,6 +128,11 @@ internal class ClientManager : IClientManager {
     /// The client teleport manager instance.
     /// </summary>
     private readonly ClientTeleportManager _teleportManager;
+
+    /// <summary>
+    /// Shares direct boss rewards (docs/design/boss-rewards.md).
+    /// </summary>
+    private readonly BossRewardManager _bossRewardManager;
 
     /// <summary>
     /// The enemy health scaler instance.
@@ -278,6 +284,7 @@ internal class ClientManager : IClientManager {
         _fsmPatcher = new FsmPatcher();
         _difficultyManager = new ClientDifficultyManager(() => _username, modSettings, netClient);
         _teleportManager = new ClientTeleportManager(netClient, _entityManager, _playerData, () => _fullSynchronisation);
+        _bossRewardManager = new BossRewardManager(netClient, _entityManager, serverSettings, () => _username ?? "");
         _enemyHealthScaler = new EnemyHealthScaler(_entityManager, serverSettings, _playerData);
         _netStatsReporter = new NetStatsReporter(
             _netClient,
@@ -370,6 +377,7 @@ internal class ClientManager : IClientManager {
         if (_fullSynchronisation) {
             _entityManager.RegisterHooks();
             _saveManager.RegisterHooks();
+            _bossRewardManager.RegisterHooks();
             _enemyHealthScaler.RegisterHooks();
         }
 
@@ -403,6 +411,7 @@ internal class ClientManager : IClientManager {
         if (_fullSynchronisation) {
             _entityManager.DeregisterHooks();
             _saveManager.DeregisterHooks();
+            _bossRewardManager.DeregisterHooks();
             _enemyHealthScaler.DeregisterHooks();
         }
 
@@ -513,6 +522,10 @@ internal class ClientManager : IClientManager {
                 ClientUpdatePacketId.SaveUpdate,
                 OnSaveUpdate
             );
+            _packetManager.RegisterClientUpdatePacketHandler<BossRewardData>(
+                ClientUpdatePacketId.BossReward,
+                _bossRewardManager.OnBossReward
+            );
         }
     }
 
@@ -540,6 +553,7 @@ internal class ClientManager : IClientManager {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ReliableEntityUpdate);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SceneHostTransfer);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SaveUpdate);
+            _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.BossReward);
         }
     }
 

@@ -32,6 +32,13 @@ internal class ServerSaveData {
     public Dictionary<string, Dictionary<ushort, byte[]>> PlayerSaveData { get; set; } = new();
 
     /// <summary>
+    /// The direct boss rewards granted in this world (defeat flag -> reward IDs), sent to players that join later. Kept
+    /// for the lifetime of the server like the rest of the world store; a restarted server relies on the client side
+    /// catch-up from the reward table (see docs/design/boss-rewards.md).
+    /// </summary>
+    public Dictionary<string, List<string>> BossRewards { get; } = new();
+
+    /// <summary>
     /// Static constructor for initializing the indices for the Steel Soul variable.
     /// </summary>
     static ServerSaveData() {

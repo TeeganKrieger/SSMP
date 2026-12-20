@@ -421,6 +421,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
         }
     } = 4;
 
+    /// <inheritdoc />
+    [SettingAlias("bossrewards", "sharerewards")]
+    [ModMenuSetting("Share Boss Rewards", "Abilities and items that a boss defeat gives directly are given to all players")]
+    public bool ShareBossRewards {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(ShareBossRewards));
+        }
+    } = true;
+
     /// <summary>
     /// Set all properties in this <see cref="ServerSettings"/> instance to the values from the given
     /// <see cref="ServerSettings"/> instance.

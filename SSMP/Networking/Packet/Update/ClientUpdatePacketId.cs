@@ -103,4 +103,9 @@ internal enum ClientUpdatePacketId {
     /// The local player should teleport to a given scene and position.
     /// </summary>
     Teleport = 19,
+
+    /// <summary>
+    /// A direct boss reward that every player gets (live or as catch-up).
+    /// </summary>
+    BossReward = 20,
 }

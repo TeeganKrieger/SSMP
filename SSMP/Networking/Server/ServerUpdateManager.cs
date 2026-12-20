@@ -604,6 +604,21 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     }
 
     /// <summary>
+    /// Send a boss reward to the player.
+    /// </summary>
+    /// <param name="data">The reward data (copied).</param>
+    public void AddBossReward(BossRewardData data) {
+        lock (Lock) {
+            var collection = GetOrCreateCollection<BossRewardData>(ClientUpdatePacketId.BossReward);
+            collection.DataInstances.Add(
+                new BossRewardData {
+                    Flag = data.Flag, Rewards = [..data.Rewards], Reason = data.Reason, Player = data.Player
+                }
+            );
+        }
+    }
+
+    /// <summary>
     /// Set save update data.
     /// </summary>
     /// <param name="index">The index of the save data entry.</param>

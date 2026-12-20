@@ -13,6 +13,7 @@ using SSMP.Eventing.ServerEvents;
 using SSMP.Game.Client.Entity.Component;
 using SSMP.Game.Command.Server;
 using SSMP.Game.Server.Difficulty;
+using SSMP.Game.Server.Reward;
 using SSMP.Game.Server.Teleport;
 using SSMP.Game.Server.Auth;
 using SSMP.Game.Settings;
@@ -204,6 +205,11 @@ internal abstract class ServerManager : IServerManager {
     /// </summary>
     private readonly ServerTeleportManager _teleportManager;
 
+    /// <summary>
+    /// Stores and relays shared boss rewards.
+    /// </summary>
+    private readonly ServerBossRewardManager _bossRewardManager;
+
     #endregion
 
     #region IServerManager properties
@@ -288,6 +294,7 @@ internal abstract class ServerManager : IServerManager {
         _difficultyCommand = new DifficultyCommand(this, _difficultyManager);
 
         _teleportManager = new ServerTeleportManager(this, NetServer, InternalServerSettings);
+        _bossRewardManager = new ServerBossRewardManager(this, NetServer, InternalServerSettings, ServerSaveData);
         _teleportCommand = new TeleportCommand(this, _teleportManager);
         _worldDataCommand = new WorldDataCommand(this);
     }
@@ -484,6 +491,7 @@ internal abstract class ServerManager : IServerManager {
             OnPlayerSettingUpdate
         );
         _teleportManager.RegisterPacketHandlers(_packetManager);
+        _bossRewardManager.RegisterPacketHandlers(_packetManager);
         _difficultyManager.RegisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
@@ -522,6 +530,7 @@ internal abstract class ServerManager : IServerManager {
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.ServerSettings);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerSetting);
         _teleportManager.DeregisterPacketHandlers(_packetManager);
+        _bossRewardManager.DeregisterPacketHandlers(_packetManager);
         _difficultyManager.DeregisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
@@ -588,6 +597,7 @@ internal abstract class ServerManager : IServerManager {
 
         _playerData.Clear();
         _entityData.Clear();
+        _bossRewardManager.Reset();
     }
 
     /// <summary>

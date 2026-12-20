@@ -404,6 +404,18 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     }
 
     /// <summary>
+    /// Send a direct boss reward of the scene host to the server.
+    /// </summary>
+    /// <param name="flag">The defeat flag of the boss.</param>
+    /// <param name="rewards">The reward IDs.</param>
+    public void AddBossReward(string flag, IEnumerable<string> rewards) {
+        lock (Lock) {
+            var collection = GetOrCreateCollection<BossRewardData>(ServerUpdatePacketId.BossReward);
+            collection.DataInstances.Add(new BossRewardData { Flag = flag, Rewards = [..rewards] });
+        }
+    }
+
+    /// <summary>
     /// Set save update data.
     /// </summary>
     /// <param name="index">The index of the save data entry.</param>

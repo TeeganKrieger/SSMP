@@ -1,0 +1,83 @@
+{
+  "_comment": "Direct boss rewards (granted by the defeat/bind sequence itself, not dropped as a pickup). Keyed by the world defeat flag (PlayerData field). Only entries with enabled=true are shared; the rest are only logged as boss_reward_candidate when detected. A file named boss-rewards.json in the SSMP config folder replaces this table (no rebuild needed to confirm/enable an entry). Reward ids: pd:<bool PlayerData field>, tool:<ToolItem name>, crest:<ToolCrest name>, item:<CollectableItem name>. Detection-only ids (unsupported to grant): pdint:<int field>.",
+  "bosses": [
+    {
+      "flag": "spinnerDefeated",
+      "boss": "Widow",
+      "scene": "Belltown_Shrine",
+      "rewards": [
+        {
+          "id": "pd:hasNeedolin",
+          "enabled": true,
+          "confidence": "confirmed",
+          "note": "Needolin is awarded by the bind sequence after Widow (owner live observation; wiki guides agree). Needolin is granted by FSM actions in the scene, no C# code sets hasNeedolin."
+        }
+      ]
+    },
+    {
+      "flag": "defeatedPhantom",
+      "boss": "Phantom",
+      "scene": "Organ_01",
+      "rewards": [
+        {
+          "id": "pd:hasParry",
+          "enabled": false,
+          "confidence": "inferred",
+          "note": "Cross Stitch; guide-based guess, field and directness unverified. Enable after a live before/after snapshot."
+        }
+      ]
+    },
+    {
+      "flag": "defeatedFirstWeaver",
+      "boss": "First Sinner",
+      "scene": "Slab_10b",
+      "rewards": [
+        {
+          "id": "pd:hasSilkBomb",
+          "enabled": false,
+          "confidence": "inferred",
+          "note": "Rune Rage; guide-based guess, unverified."
+        }
+      ]
+    },
+    {
+      "flag": "defeatedBellBeast",
+      "boss": "Bell Beast",
+      "scene": "Bone_05",
+      "rewards": [
+        {
+          "id": "pdint:silkRegenMax",
+          "enabled": false,
+          "confidence": "inferred",
+          "note": "Silk Heart; additive int, grant not supported yet (needs an applied-ledger). Detection only."
+        }
+      ]
+    },
+    {
+      "flag": "defeatedLaceTower",
+      "boss": "Lace (Tower)",
+      "scene": "Song_Tower_01",
+      "rewards": [
+        {
+          "id": "pdint:silkRegenMax",
+          "enabled": false,
+          "confidence": "inferred",
+          "note": "Silk Heart; detection only."
+        }
+      ]
+    },
+    {
+      "flag": "wardBossDefeated",
+      "boss": "The Unravelled",
+      "scene": "Ward_02",
+      "rewards": [
+        {
+          "id": "pdint:silkRegenMax",
+          "enabled": false,
+          "confidence": "inferred",
+          "note": "Silk Heart; detection only."
+        }
+      ]
+    }
+  ]
+}
