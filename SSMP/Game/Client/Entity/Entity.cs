@@ -1473,7 +1473,7 @@ internal class Entity {
     /// </summary>
     /// <param name="gameObject">The object.</param>
     /// <param name="active">The new active state.</param>
-    private static void ActivateObject(GameObject gameObject, bool active) {
+    internal static void ActivateObject(GameObject gameObject, bool active) {
         if (!active || gameObject.activeSelf) {
             gameObject.SetActive(active);
             return;

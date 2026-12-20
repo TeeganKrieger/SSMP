@@ -78,6 +78,22 @@ internal class HealthManagerComponent : EntityComponent {
     private bool _deferredDieLogged;
 
     /// <summary>
+    /// Whether a Death packet was sent for the host object and no revive was sent since. While set, the host object
+    /// coming back alive (isDead false, hp above zero, object active) is a revive that the clients are told about.
+    /// </summary>
+    private bool _deathSent;
+
+    /// <summary>
+    /// Rate limited test event for host entities that came back alive after their death was synced.
+    /// </summary>
+    private static readonly RateLimitedEventLog RevivedLog = new("entity_revived", 20);
+
+    /// <summary>
+    /// Rate limited test event for revives applied to the client copy.
+    /// </summary>
+    private static readonly RateLimitedEventLog ReviveAppliedLog = new("entity_revive_applied", 20);
+
+    /// <summary>
     /// Minimum time between two Die calls that reach the game while the entity is only hit by a special death
     /// (<c>ZERO HP</c> is sent to the FSM each time and would restart the death sequence).
     /// </summary>
@@ -346,6 +362,9 @@ internal class HealthManagerComponent : EntityComponent {
             var data = ObjectPool<EntityNetworkData>.Get();
             data.Type = EntityComponentType.Death;
 
+            // Not a revive
+            data.Packet.Write(false);
+
             if (attackDirection.HasValue) {
                 data.Packet.Write(true);
                 data.Packet.Write(attackDirection.Value);
@@ -371,6 +390,7 @@ internal class HealthManagerComponent : EntityComponent {
 
             _hostCorpse = null;
 
+            _deathSent = true;
             SendData(data);
         }
 
@@ -424,6 +444,10 @@ internal class HealthManagerComponent : EntityComponent {
             SendData(hpData);
         }
 
+        if (!IsControlled) {
+            CheckHostRevive();
+        }
+
         var newInvincible = _healthManager.Host.IsInvincible;
         var newInvincibleFromDir = _healthManager.Host.InvincibleFromDirection;
 
@@ -443,8 +467,73 @@ internal class HealthManagerComponent : EntityComponent {
         }
     }
 
+    /// <summary>
+    /// Detects that the host object came back alive after its death was synced (the FSM of Slubberlug, Wraith,
+    /// Pond Skipper or a wisp refills the health: isDead false, hp above zero, object active again) and tells the
+    /// clients. Runs after the HP check of the same frame, so the HP delta packet precedes the absolute HP here.
+    /// A special death in progress is not a revive: no Death packet was sent for it yet.
+    /// </summary>
+    private void CheckHostRevive() {
+        if (!_deathSent) {
+            return;
+        }
+
+        var host = _healthManager.Host;
+        if (host == null || host.isDead || host.hp <= 0 || !host.gameObject.activeInHierarchy) {
+            return;
+        }
+
+        _deathSent = false;
+        _hostDieCount = 0;
+
+        var data = ObjectPool<EntityNetworkData>.Get();
+        data.Type = EntityComponentType.Death;
+        data.Packet.Write(true);
+        data.Packet.Write(host.hp);
+        SendData(data);
+
+        RevivedLog.Log(("object", host.gameObject.name), ("ssmpId", EntityId), ("hp", host.hp));
+    }
+
+    /// <summary>
+    /// Restores the client copy after the host revived its entity.
+    /// </summary>
+    private void ApplyRevive(int hp) {
+        _lastHp = hp;
+        _hasPendingControlledHealCorrection = false;
+
+        var host = _healthManager.Host;
+        if (host != null) {
+            host.hp = hp;
+            host.isDead = false;
+        }
+
+        var client = _healthManager.Client;
+        if (client == null) {
+            return;
+        }
+
+        client.hp = hp;
+        client.isDead = false;
+        _allowDeath = false;
+
+        // The death deactivated the client copy; the host object is active, so is the copy
+        var clientObject = GameObject.Client;
+        if (clientObject != null) {
+            Entity.ActivateObject(clientObject, true);
+        }
+
+        ReviveAppliedLog.Log(
+            ("object", client.gameObject.name),
+            ("ssmpId", EntityId),
+            ("hp", hp),
+            ("active", client.gameObject.activeInHierarchy)
+        );
+    }
+
     /// <inheritdoc />
     public override void InitializeHost(uint sceneHostEpoch) {
+        _deathSent = false;
         ResetHealthOrderingForEpoch(sceneHostEpoch);
 
         // The client objects (here and on the other clients) still have the HP they were created with. If the host
@@ -468,6 +557,7 @@ internal class HealthManagerComponent : EntityComponent {
 
     /// <inheritdoc />
     public override void InitializeClient(uint sceneHostEpoch) {
+        _deathSent = false;
         ResetHealthOrderingForEpoch(sceneHostEpoch);
 
         // The HP of both objects now comes from the scene host. The host object has not started on this client, so
@@ -499,6 +589,11 @@ internal class HealthManagerComponent : EntityComponent {
 
         switch (data.Type) {
             case EntityComponentType.Death: {
+                if (data.Packet.ReadBool()) {
+                    ApplyRevive(data.Packet.ReadInt());
+                    break;
+                }
+
                 var attackDirection = new float?();
                 if (data.Packet.ReadBool()) {
                     attackDirection = data.Packet.ReadFloat();

@@ -910,6 +910,12 @@ one left the game stuck in `EXITING_LEVEL`. Teleports are now refused when the t
 `'<target>' is in a memory, teleporting into memories is not supported`, client: `Cannot teleport out of a memory,
 leave it first`, `Cannot teleport into a memory`).
 
+### `entity_revived` and `entity_revive_applied` (new, rate limited 20/s)
+
+Enemy revive sync, see `docs/design/death-sync.md`. `entity_revived` (scene host): `object`, `ssmpId`, `hp`; the host
+object came back alive (isDead false, hp > 0, active) after its Death packet was sent. `entity_revive_applied` (scene
+client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
+
 ### `entity_repeated_death` (client, new)
 
 Diagnostics. Logged once when `Die` was called 10 times on the same host entity object (the per-call log is Debug):

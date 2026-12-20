@@ -38,3 +38,26 @@ request up to 3 rescans per scene (2 s apart, scene clients only) that register 
 registered entity yet, then replay the buffered updates (`entity_late_rescan` event). If the missing entity is
 registered by the host under an ID derived from another position than the late joiner computes, the IDs still differ;
 check `entity_late_rescan` live.
+
+## Revives
+
+Some enemies come back after a real death: Slubberlug and the Wraith (FSM runs `SetHP`/`RefillHP`/`HealToMax`, object
+is re-enabled, e.g. hp 33/68 again), Pond Skipper (Death then Emerge), wisp-type enemies. The Death packet already made
+the client copy dead (`isDead` true, object deactivated), and the active update alone did not clear that state, so the
+client no longer saw an enemy the host had alive.
+
+- Detection (host, `HealthManagerComponent.CheckHostRevive`, each frame after the HP check): a Death packet was sent
+  (`_deathSent`) and the host object now has `isDead` false, `hp > 0` and is active in the hierarchy. It stays pending
+  while the object is still inactive. The special death flow cannot trigger it: no Death packet is sent while
+  `isDead` is false, so `_deathSent` is not set.
+- Packet: no new packet type. The `Death` component data now starts with a bool; `true` is a revive followed by the
+  host hp (int), `false` is the unchanged death payload. The HP delta packet of the same frame is sent first, the
+  absolute hp in the revive packet then wins on the client.
+- Client (`ApplyRevive`): sets hp and `isDead = false` on both copies, resets the pending heal correction and reactivates
+  the client copy. Position, animation and FSM sync resume as for any active controlled entity (the normal Active
+  update from the host is idempotent with it).
+- No spawn is involved, so a pooled or reset object cannot double-spawn: the revive only touches the existing client copy.
+  Scene reloads destroy the component (and `_deathSent`); host transfer clears `_deathSent` in `InitializeHost/Client`.
+- Late joiners: the Death/revive packet is not stored by the server. Its stored state is Active plus Health (hp), which
+  after a revive is active with hp > 0, so a fresh copy is correct without the packet.
+- Test events: `entity_revived` (host), `entity_revive_applied` (client), see `docs/test-events.md`.

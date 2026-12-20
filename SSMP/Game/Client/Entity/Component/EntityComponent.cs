@@ -21,6 +21,11 @@ internal abstract class EntityComponent {
     private readonly ushort _entityId;
 
     /// <summary>
+    /// The ID of the entity.
+    /// </summary>
+    protected ushort EntityId => _entityId;
+
+    /// <summary>
     /// Host-client pair of the game objects of the entity.
     /// </summary>
     protected readonly HostClientPair<GameObject> GameObject;
