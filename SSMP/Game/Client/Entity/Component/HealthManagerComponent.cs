@@ -299,67 +299,80 @@ internal class HealthManagerComponent : EntityComponent {
 
         Logger.Debug("HealthManager Die was called on host entity");
 
-        _hostCorpse = null;
-        InvokeOrig();
-
-        // Count real deaths only: a special death enemy gets several non-fatal Die calls while its death sequence runs
-        if (self.isDead && ++_hostDieCount == RepeatedDeathThreshold) {
-            TestEventLog.Log(
-                "entity_repeated_death",
-                ("object", self.gameObject.name),
-                ("count", _hostDieCount),
-                ("hp", self.hp),
-                ("isDead", self.isDead),
-                ("active", self.gameObject.activeInHierarchy),
-                ("y", System.Math.Round(self.transform.position.y, 1))
-            );
+        try {
+            HandleHostDie();
+        } catch (Exception e) {
+            // Die is called from inside the game's Hit/TakeDamage, so an exception here surfaces as an exception of
+            // the hit itself (seen as NullReferenceException of entities/damage in the entity checks) without any
+            // stack trace. Log it, then let it propagate unchanged.
+            Logger.Error($"Exception in host Die handling of entity {GameObject.Host?.name}:\n{e}");
+            throw;
         }
 
-        if (!self.isDead) {
-            // Non-fatal: the FSM of the entity decides when it dies. The client copy only gets the death once it is
-            // real (its FSMs are disabled, so a ZERO HP there does nothing), so no packet is sent.
-            if (!_deferredDieLogged) {
-                _deferredDieLogged = true;
-                DeferredDieLog.Log(
+        return;
+
+        void HandleHostDie() {
+            _hostCorpse = null;
+            InvokeOrig();
+
+            // Count real deaths only: a special death enemy gets several non-fatal Die calls while its death sequence runs
+            if (self.isDead && ++_hostDieCount == RepeatedDeathThreshold) {
+                TestEventLog.Log(
+                    "entity_repeated_death",
                     ("object", self.gameObject.name),
+                    ("count", _hostDieCount),
                     ("hp", self.hp),
-                    ("hasSpecialDeath", self.hasSpecialDeath)
+                    ("isDead", self.isDead),
+                    ("active", self.gameObject.activeInHierarchy),
+                    ("y", System.Math.Round(self.transform.position.y, 1))
                 );
             }
 
-            return;
+            if (!self.isDead) {
+                // Non-fatal: the FSM of the entity decides when it dies. The client copy only gets the death once it is
+                // real (its FSMs are disabled, so a ZERO HP there does nothing), so no packet is sent.
+                if (!_deferredDieLogged) {
+                    _deferredDieLogged = true;
+                    DeferredDieLog.Log(
+                        ("object", self.gameObject.name),
+                        ("hp", self.hp),
+                        ("hasSpecialDeath", self.hasSpecialDeath)
+                    );
+                }
+
+                return;
+            }
+
+            var data = ObjectPool<EntityNetworkData>.Get();
+            data.Type = EntityComponentType.Death;
+
+            if (attackDirection.HasValue) {
+                data.Packet.Write(true);
+                data.Packet.Write(attackDirection.Value);
+            } else {
+                data.Packet.Write(false);
+            }
+
+            data.Packet.Write((byte) attackType);
+
+            data.Packet.Write(ignoreEvasion);
+
+            data.Packet.Write(_hostCorpse != null);
+            if (_hostCorpse != null) {
+                var corpsePosition = _hostCorpse.transform.position;
+                var corpseRigidbody = _hostCorpse.GetComponent<Rigidbody2D>();
+
+                data.Packet.Write(corpsePosition.x);
+                data.Packet.Write(corpsePosition.y);
+                data.Packet.Write(_hostCorpse.transform.eulerAngles.z);
+                data.Packet.Write(corpseRigidbody?.linearVelocity.x ?? 0f);
+                data.Packet.Write(corpseRigidbody?.linearVelocity.y ?? 0f);
+            }
+
+            _hostCorpse = null;
+
+            SendData(data);
         }
-
-        var data = ObjectPool<EntityNetworkData>.Get();
-        data.Type = EntityComponentType.Death;
-
-        if (attackDirection.HasValue) {
-            data.Packet.Write(true);
-            data.Packet.Write(attackDirection.Value);
-        } else {
-            data.Packet.Write(false);
-        }
-
-        data.Packet.Write((byte) attackType);
-
-        data.Packet.Write(ignoreEvasion);
-
-        data.Packet.Write(_hostCorpse != null);
-        if (_hostCorpse != null) {
-            var corpsePosition = _hostCorpse.transform.position;
-            var corpseRigidbody = _hostCorpse.GetComponent<Rigidbody2D>();
-
-            data.Packet.Write(corpsePosition.x);
-            data.Packet.Write(corpsePosition.y);
-            data.Packet.Write(_hostCorpse.transform.eulerAngles.z);
-            data.Packet.Write(corpseRigidbody?.linearVelocity.x ?? 0f);
-            data.Packet.Write(corpseRigidbody?.linearVelocity.y ?? 0f);
-        }
-
-        _hostCorpse = null;
-
-        SendData(data);
-        return;
 
         // Utility method to invoke the original method with all the original arguments
         void InvokeOrig() {
