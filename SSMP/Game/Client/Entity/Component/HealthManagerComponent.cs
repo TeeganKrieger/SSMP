@@ -299,7 +299,11 @@ internal class HealthManagerComponent : EntityComponent {
 
         Logger.Debug("HealthManager Die was called on host entity");
 
-        if (++_hostDieCount == RepeatedDeathThreshold) {
+        _hostCorpse = null;
+        InvokeOrig();
+
+        // Count real deaths only: a special death enemy gets several non-fatal Die calls while its death sequence runs
+        if (self.isDead && ++_hostDieCount == RepeatedDeathThreshold) {
             TestEventLog.Log(
                 "entity_repeated_death",
                 ("object", self.gameObject.name),
@@ -310,9 +314,6 @@ internal class HealthManagerComponent : EntityComponent {
                 ("y", System.Math.Round(self.transform.position.y, 1))
             );
         }
-
-        _hostCorpse = null;
-        InvokeOrig();
 
         if (!self.isDead) {
             // Non-fatal: the FSM of the entity decides when it dies. The client copy only gets the death once it is
