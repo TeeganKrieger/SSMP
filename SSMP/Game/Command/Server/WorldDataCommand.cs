@@ -13,6 +13,7 @@ namespace SSMP.Game.Command.Server;
 /// for persistent items (bool: true/false, int: -1 to 254, geo rock: hits left).
 /// <c>/worlddata get pd &lt;name&gt; [player]</c> and <c>/worlddata set pd &lt;name&gt; &lt;value&gt; [player]</c>
 /// for PlayerData (bool, int, float, string); per player variables (e.g. <c>defeated*</c>) need the player.
+/// <c>/worlddata reset entities &lt;scene|all&gt;</c> clears the stored entity state (hp etc.) of a scene.
 /// Changes are stored and sent to the clients. IDs with spaces must be quoted.
 /// </para>
 /// </summary>
@@ -43,6 +44,12 @@ internal class WorldDataCommand : IServerCommand, ICommandWithDescription {
         var by = commandSender is IPlayerCommandSender playerSender
             ? _serverManager.Players.FirstOrDefault(p => p.Id == playerSender.Id)?.Username ?? "player"
             : "console";
+
+        if (args.Length == 4 && args[1] == "reset" && args[2] == "entities") {
+            _serverManager.TryResetEntityData(args[3], by, out var message);
+            commandSender.SendMessage(message);
+            return;
+        }
 
         if (args.Length >= 2 && args[1] == "get" && args.Length >= 4 && args[2] == "pd") {
             if (!TryGetOptionalPlayer(commandSender, args, 4, out var player)) {
@@ -77,7 +84,7 @@ internal class WorldDataCommand : IServerCommand, ICommandWithDescription {
         }
 
         commandSender.SendMessage(
-            $"Usage: {Trigger} get|set <scene> <id> [value] or {Trigger} get|set pd <name> [value] [player]"
+            $"Usage: {Trigger} get|set <scene> <id> [value] or {Trigger} get|set pd <name> [value] [player] or {Trigger} reset entities <scene|all>"
         );
     }
 

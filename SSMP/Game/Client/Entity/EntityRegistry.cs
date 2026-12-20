@@ -134,6 +134,23 @@ internal static class EntityRegistry {
     }
 
     /// <summary>
+    /// Gets the entity type of a matched entry for the given object. Some prefabs share names between scenes: the
+    /// "Dancer A/B" of the Cogwork Dancers (<c>Cog_Dancers*</c> scenes) and the Clover Dancers (<c>Clover_10</c>) are
+    /// registered once, as <see cref="EntityType.CloverDancers"/>, and the Cogwork Dancers are told apart by scene.
+    /// </summary>
+    /// <param name="entry">The matched entry.</param>
+    /// <param name="gameObject">The game object that matched.</param>
+    /// <returns>The entity type for the object.</returns>
+    public static EntityType ResolveType(EntityRegistryEntry entry, GameObject gameObject) {
+        if (entry.Type == EntityType.CloverDancers &&
+            gameObject.scene.name.StartsWith("Cog_Dancers", StringComparison.Ordinal)) {
+            return EntityType.CogworkDancers;
+        }
+
+        return entry.Type;
+    }
+
+    /// <summary>
     /// Returns true if any FSM in <paramref name="fsms"/> matches the entry's FSM name filter.
     /// Avoids LINQ and closure allocations; uses the entry's pre-built hash set for O(1) lookup.
     /// </summary>

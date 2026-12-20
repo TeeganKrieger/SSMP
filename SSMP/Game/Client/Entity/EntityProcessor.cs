@@ -202,22 +202,23 @@ internal class EntityProcessor {
 
         // Get the array of component types for the entity or create an empty one if it is null
         var componentTypes = foundEntry.ComponentTypes ?? [];
+        var entityType = EntityRegistry.ResolveType(foundEntry, gameObject);
 
         // Depending on whether a parent object was given we create the entity with this parent object
         Entity entity;
         if (parentClientObject == null) {
-            Logger.Info($"Registering entity ({foundEntry.Type}) '{gameObject.name}' with ID '{id}'");
+            Logger.Info($"Registering entity ({entityType}) '{gameObject.name}' with ID '{id}'");
 
             entity = new Entity(
                 _netClient,
                 id,
-                foundEntry.Type,
+                entityType,
                 gameObject,
                 types: componentTypes
             );
         } else {
             Logger.Info(
-                $"Registering entity ({foundEntry.Type}) '{gameObject.name}' with ID '{id}' with parent: {parentClientObject.name}"
+                $"Registering entity ({entityType}) '{gameObject.name}' with ID '{id}' with parent: {parentClientObject.name}"
             );
 
             // Find the correct child of the client object of the parent entity
@@ -244,7 +245,7 @@ internal class EntityProcessor {
             entity = new Entity(
                 _netClient,
                 id,
-                foundEntry.Type,
+                entityType,
                 gameObject,
                 clientObject,
                 componentTypes

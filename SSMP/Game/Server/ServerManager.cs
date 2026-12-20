@@ -2178,6 +2178,11 @@ internal abstract class ServerManager : IServerManager {
 
             Logger.Debug("  SyncType is Server, broadcasting save update");
 
+            // A defeat flag counts as a new kill only when the server did not have it as defeated yet
+            var wasDefeated = pdVarName != null &&
+                              ServerSaveData.GlobalSaveData.TryGetValue(packet.SaveDataIndex, out var previousValue) &&
+                              SaveDataMapping.IsSharedDefeatValue(pdVarName, previousValue);
+
             ServerSaveData.GlobalSaveData[packet.SaveDataIndex] = packet.Value;
 
             var recipients = 0;
@@ -2196,22 +2201,97 @@ internal abstract class ServerManager : IServerManager {
             }
 
             // Boss defeat flags are world state now: everyone gets them (kept as the old test event)
-            if (SaveDataMapping.IsSharedDefeatValue(pdVarName, packet.Value)) {
-                TestEventLog.Log(
-                    "boss_defeat_shared",
-                    ("flag", pdVarName),
-                    ("from", id),
-                    ("scene", playerData.CurrentScene),
-                    ("to", recipientIds),
-                    ("world", true)
-                );
+            if (!wasDefeated && SaveDataMapping.IsSharedDefeatValue(pdVarName, packet.Value)) {
+                QueueBossDefeatShared(pdVarName!, id, playerData.CurrentScene, recipientIds);
             }
 
             LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "broadcast", recipients);
         }
     }
 
+    #region Boss defeat events
+
+    /// <summary>
+    /// How long a defeat flag is held back to see whether it is part of a bulk update.
+    /// </summary>
+    private const int BossDefeatBurstWindowMs = 400;
+
+    /// <summary>
+    /// The most defeat flags from one player inside the window that still count as real kills. A save restore or
+    /// reset (e.g. by the test harness) flips dozens of flags at once; those are not boss deaths.
+    /// </summary>
+    private const int BossDefeatBurstLimit = 3;
+
+    /// <summary>
+    /// Pending <c>boss_defeat_shared</c> events per sending player.
+    /// </summary>
+    private readonly Dictionary<ushort, List<(string Flag, string Scene, List<ushort> To)>> _pendingBossDefeats = new();
+
+    /// <summary>
+    /// Queue the <c>boss_defeat_shared</c> test event for a defeat flag that went from not defeated to defeated. The
+    /// event is held back briefly: when more than <see cref="BossDefeatBurstLimit"/> flags of one player arrive
+    /// inside the window it was a bulk update (save restore/reset), and none of them is logged.
+    /// </summary>
+    private void QueueBossDefeatShared(string flag, ushort from, string scene, List<ushort> to) {
+        lock (_pendingBossDefeats) {
+            if (!_pendingBossDefeats.TryGetValue(from, out var list)) {
+                list = [];
+                _pendingBossDefeats[from] = list;
+
+                System.Threading.Tasks.Task.Delay(BossDefeatBurstWindowMs).ContinueWith(_ => {
+                    List<(string Flag, string Scene, List<ushort> To)> batch;
+                    lock (_pendingBossDefeats) {
+                        batch = _pendingBossDefeats[from];
+                        _pendingBossDefeats.Remove(from);
+                    }
+
+                    if (batch.Count > BossDefeatBurstLimit) {
+                        Logger.Debug($"Ignoring bulk update of {batch.Count} boss defeat flags from {from}");
+                        return;
+                    }
+
+                    foreach (var (batchFlag, batchScene, batchTo) in batch) {
+                        TestEventLog.Log(
+                            "boss_defeat_shared",
+                            ("flag", batchFlag),
+                            ("from", from),
+                            ("scene", batchScene),
+                            ("to", batchTo),
+                            ("world", true)
+                        );
+                    }
+                });
+            }
+
+            list.Add((flag, scene, to));
+        }
+    }
+
+    #endregion
+
     #region World data (test command)
+
+    /// <summary>
+    /// Remove the entity state (hp, last known status) the server stores for a scene. The server normally keeps it
+    /// while anyone is in the scene, so a fight that is restarted in the same scene would start with the old state
+    /// (e.g. a dead boss). Players in the scene keep their live objects, only the stored state is dropped.
+    /// </summary>
+    /// <param name="scene">The scene name, or "all" for every scene.</param>
+    /// <param name="by">Who requested the reset, for logging.</param>
+    /// <param name="message">A description of the result.</param>
+    /// <returns>True if the command was valid.</returns>
+    internal bool TryResetEntityData(string scene, string by, out string message) {
+        var removed = 0;
+        foreach (var key in _entityData.Keys) {
+            if ((scene == "all" || key.Scene == scene) && _entityData.TryRemove(key, out _)) {
+                removed++;
+            }
+        }
+
+        message = $"Cleared stored entity state of {removed} entit{(removed == 1 ? "y" : "ies")} in {scene}";
+        LogWorldData("reset", "entities", scene, scene, removed, null, null, by, true, message);
+        return true;
+    }
 
     /// <summary>
     /// Get the value the server stores for a persistent item (persistent bool/int or geo rock).

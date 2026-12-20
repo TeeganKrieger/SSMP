@@ -1309,3 +1309,37 @@ the marker now has an event to wait for.
 the server has none (`IsMonotonicProgress`), the host's value wins at save time, the own value stays if the host has none
 (`WorldMerge`, counted as `fromHost`/`keptOwn`/`mixed` in `save_world_merged`). The 40 DLC PlayerData rows that were
 `Sync: false` in `save-data.json` are `Sync: true` now (no runtime change, the class policy already synced them).
+
+## Session 15 fixes
+
+#### `boss_defeat_shared` (server, changed: only real defeats)
+
+Logged only when the flag goes from not defeated to defeated on the server (a flag the server already had as defeated is
+stored and relayed as before, but not logged again), and not for a bulk update: the event is held back 400 ms, and when
+more than 3 defeat flags from the same player arrive inside that window (a save restore/reset, e.g. the harness
+`playerdata/restore`, flips dozens at once) none of them is logged (`Debug` line `Ignoring bulk update of N boss defeat
+flags`). Delay of the event: about 0.4 s.
+
+#### `/worlddata reset entities <scene|all>` (server command, new)
+
+Clears the entity state (hp, last status) the server stores for the entities of a scene (exact scene name) or of all
+scenes. The server keeps it while anybody is in the scene, so a fight restarted in the same scene would otherwise start
+with the old state (e.g. Captain Blueblood at -650 hp). Players in the scene keep their live objects; the cleared state
+applies to the next player that enters (or to the scene host after everybody left). `world_data` event with
+`action: "reset"`, `kind: "entities"`, `scene`, `value` = number of cleared entities.
+
+#### `entity_die_deferred` (client, new, rate limited)
+
+Host `HealthManager.Die` ran but the entity is not dead afterwards (`object`, `hp`, `hasSpecialDeath`). Enemies with a
+special death only get a `ZERO HP` event and their FSM decides when they die (candidates for the Slubberlug, Clam, Wraith,
+Bell Eater kills that never completed).
+
+#### Client FSMs stay disabled
+
+An entity copy on a non-scene-host client re-disables any of its FSMs that the game enabled again (logged once per entity:
+`Client FSM '<name>' of entity (...) was enabled by the game, disabled`).
+
+#### Cogwork Dancers vs Clover Dancers
+
+The registry has one `Dancer A/B` entry (type `CloverDancers`); objects in a `Cog_Dancers*` scene are registered as
+`CogworkDancers` (`EntityRegistry.ResolveType`).

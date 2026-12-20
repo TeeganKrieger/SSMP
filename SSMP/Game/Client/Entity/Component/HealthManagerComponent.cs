@@ -73,6 +73,11 @@ internal class HealthManagerComponent : EntityComponent {
     private static readonly RateLimitedEventLog ClientDieLog = new("entity_client_die_suppressed", 2);
 
     /// <summary>
+    /// Rate limited test event for host Die calls that did not kill the entity (special death).
+    /// </summary>
+    private static readonly RateLimitedEventLog DeferredDieLog = new("entity_die_deferred", 5);
+
+    /// <summary>
     /// Rate limited test event for health updates from other players that the scene host applied or dropped.
     /// </summary>
     private static readonly RateLimitedEventLog RemoteHealthLog = new("entity_health_remote", 20);
@@ -273,6 +278,16 @@ internal class HealthManagerComponent : EntityComponent {
 
         _hostCorpse = null;
         InvokeOrig();
+
+        // Enemies with a special death (hasSpecialDeath) only get a "ZERO HP" event: their FSM decides when and how
+        // they die, so the hit that took the hp to 0 does not kill them yet
+        if (!self.isDead) {
+            DeferredDieLog.Log(
+                ("object", self.gameObject.name),
+                ("hp", self.hp),
+                ("hasSpecialDeath", self.hasSpecialDeath)
+            );
+        }
 
         var data = ObjectPool<EntityNetworkData>.Get();
         data.Type = EntityComponentType.Death;

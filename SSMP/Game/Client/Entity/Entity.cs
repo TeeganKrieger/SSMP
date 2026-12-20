@@ -355,6 +355,29 @@ internal class Entity {
     }
 
     /// <summary>
+    /// Disables the FSMs of the client object again if the game enabled them: the client object only shows the synced
+    /// state of the scene host, so its FSMs must not run.
+    /// </summary>
+    private void DisableClientFsms() {
+        var clientFsms = _fsms.Client;
+        for (var i = 0; i < clientFsms.Count; i++) {
+            var fsm = clientFsms[i];
+            if (fsm != null && fsm.enabled) {
+                fsm.enabled = false;
+                _clientFsmReenabled++;
+                if (_clientFsmReenabled == 1) {
+                    Logger.Info($"Client FSM '{fsm.FsmName}' of entity ({Id}, {Type}) was enabled by the game, disabled");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Number of times a client FSM had to be disabled again, for logging only the first time.
+    /// </summary>
+    private int _clientFsmReenabled;
+
+    /// <summary>
     /// Processes the given FSM for the host entity by hooking supported FSM actions.
     /// </summary>
     /// <param name="fsm">The Playmaker FSM to process.</param>
@@ -646,6 +669,10 @@ internal class Entity {
 
                 Object.Host.SetActive(false);
             }
+
+            // Some enemies re-enable their own FSMs (a script or FSM action sets enabled) and the client copy would
+            // then simulate the enemy a second time, next to the synced state from the scene host
+            DisableClientFsms();
 
             // Unscaled, because snapshot arrival times are unscaled
             if (_interpolation != null) {
