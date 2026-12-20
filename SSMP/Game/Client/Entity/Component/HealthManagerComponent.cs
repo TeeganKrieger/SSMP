@@ -423,7 +423,7 @@ internal class HealthManagerComponent : EntityComponent {
             var follow = FollowNone;
             var corpse = _hostCorpse;
             if (_isBoss) {
-                if (self.gameObject.activeInHierarchy && !EndsObjectOnDeath(self)) {
+                if (self.gameObject.activeInHierarchy && (!EndsObjectOnDeath(self) || StaysAfterDeath(self))) {
                     follow = FollowObject;
                 } else if (corpse != null && corpse.activeInHierarchy && HasInteraction(corpse)) {
                     follow = FollowCorpse;
@@ -533,9 +533,40 @@ internal class HealthManagerComponent : EntityComponent {
     /// to the end of the frame, so the object still looks active right after Die).
     /// </summary>
     private static bool EndsObjectOnDeath(HealthManager healthManager) {
+        // A death reset does not end the object: the FSM gets "CENTIPEDE DEATH" and decides (Widow's bind sequence)
+        if (healthManager.deathReset) {
+            return false;
+        }
+
         var effects = healthManager.GetComponent<EnemyDeathEffects>();
         return effects != null && DeathTypeField != null && Convert.ToInt32(DeathTypeField.GetValue(effects)) != 2;
     }
+
+    /// <summary>
+    /// Makes the death effects of the client copy deactivate the object at the end of the death instead of destroying
+    /// it (recycled objects are kept by the pool hook already), so the copy can come back when the host revives.
+    /// </summary>
+    private void KeepClientCopyOnDeath() {
+        if (_clientDeathEffects == null || DeathTypeField == null) {
+            return;
+        }
+
+        if (Convert.ToInt32(DeathTypeField.GetValue(_clientDeathEffects)) == 0) {
+            DeathTypeField.SetValue(_clientDeathEffects, Enum.ToObject(DeathTypeField.FieldType, 2));
+        }
+    }
+
+    /// <summary>
+    /// Bosses whose object stays for their death sequence although their death effects destroy it by default (the
+    /// FSM runs the bind sequence on the object itself).
+    /// </summary>
+    private static readonly string[] StayingBosses = ["Spinner Boss"];
+
+    /// <summary>
+    /// Whether the boss object is known to stay for its death sequence, see <see cref="StayingBosses"/>.
+    /// </summary>
+    private static bool StaysAfterDeath(HealthManager healthManager) =>
+        Array.IndexOf(StayingBosses, healthManager.gameObject.name) >= 0;
 
     /// <summary>
     /// Whether a corpse contains something that acts on its own: an interaction (prompt) or a PlayMaker FSM.
@@ -845,6 +876,12 @@ internal class HealthManagerComponent : EntityComponent {
                 // Set a boolean to indicate that the client health manager is allowed to execute the Die method
                 _allowDeath = true;
                 _clientCorpse = null;
+                // Revivers (Stilkin, Driftlin, Slubberlug, ...) come back on the host, so their copy must survive the
+                // death: it is deactivated instead of destroyed, ApplyRevive reactivates it
+                if (!_isBoss) {
+                    KeepClientCopyOnDeath();
+                }
+
                 // The host copy is dead for real. A special death client copy must skip its own ZERO HP path (its
                 // FSMs are disabled, so Die would only return), so the death runs directly
                 var client = _healthManager.Client;
