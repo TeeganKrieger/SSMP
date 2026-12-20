@@ -268,5 +268,16 @@ internal enum EntityType {
     BayPirateHookshotKelp,
     ClamGoomba,
     BayPirateCannonReturn,
-    BayPirateHookshotReturn
+    BayPirateHookshotReturn,
+    BayFisherTall,
+    BayFisherFly,
+    BayFisherLong,
+    BayPirateHulkKelp,
+    BayPirateHulk,
+    BayPirateBoss,
+    BayGullHuge,
+    ClamAir,
+    ClamGround,
+    WoodtockAdult,
+    WoodtockChild
 }

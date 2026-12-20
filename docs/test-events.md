@@ -1274,3 +1274,19 @@ client that created the object): same fields, `mechanism` is the action type the
 `entity_spawn_failed` (scene client): `id`, `spawner`, `spawned`, `mechanism`, `reason` (`prefab_not_found_in_spawner_fsms`,
 `generic_spawn_disabled`, `not_in_registry_after_spawn`, `spawn_exception:*`, `exception:*`). Setting `GenericEntitySpawn`
 in `modsettings*.json`, default true.
+
+Update (ObjectPool.Spawn hook): `entity_spawn_sent` now also fires for pooled spawns of every Silksong action (V1, V2,
+V3) and code. Extra fields: `spawnerId` (entity ID of the spawner, or `none` when a plain scene script / director
+spawned it; then `spawner` is `none:<fsm object name>`), `childIds` (IDs of child entities, sent in the packet), `pool`
+(true when detected at the pool choke point), `prefab`. `mechanism` is the spawning action type (e.g.
+`SpawnRandomObjectsRadialV2`), the action found through `FsmExecutionStack.ExecutingAction`. `entity_spawn_applied` has
+`spawnerId` and `childIds` as well. New `entity_spawn_failed` reasons: `no_spawner_template_and_no_prefab_name`,
+`prefab_not_found_by_name`.
+
+#### `client_spawn_suppressed` (new)
+
+Scene client: an entity-type object (matches the entity registry) was spawned from the global pool by a local script
+and was recycled immediately, because the scene host's copy arrives through `EntitySpawn`. Fields: `prefab`, `object`,
+`fsm`, `fsmObject`, `action`, `total`. Setting `SuppressClientSummons` (default true) turns it off. Expect it on clients
+during a battle whose director FSM is not an entity (Moss Mother summons, Bay waves); if a fight stalls on a client,
+turn the setting off to compare.

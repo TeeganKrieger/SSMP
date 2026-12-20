@@ -58,7 +58,9 @@ internal static class BossRegistry {
         EntityType.Phantom,
         EntityType.Lace,
         EntityType.GrandMotherSilk,
-        EntityType.LostLace
+        EntityType.LostLace,
+        EntityType.BayPirateBoss,
+        EntityType.BayGullHuge
     ];
 
     /// <summary>

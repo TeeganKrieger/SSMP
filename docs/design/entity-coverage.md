@@ -66,3 +66,33 @@ had to change.
   Brushflit); must skip pool clones and only register objects with a stable scene id.
 - Song Automaton Tiny clones (Hang_02, Hang_13): find the spawner and hook it.
 - Verify that hive spawned wasps in Shellwood_02/26 register through the spawn hook now that the hive is an entity.
+
+### Third pass (census2, 614 scenes): registered types and decisions
+
+Registered (Control or Behaviour FSM, `HealthManager`, `DamageHero`, 25 to 1600 HP): `BayFisherTall`, `BayFisherFly`,
+`BayFisherLong` (64/55/64 HP), `BayPirateHulk` (170), `BayPirateHulkKelp` (1100 wave boss, FSMs `Control`,
+`Spawn Bombs`, spawns bombs), `BayPirateBoss` (1600, boss), `BayGullHuge` (1000, boss), `ClamAir`, `ClamGround`
+(`Behaviour`, 50/25), `WoodtockAdult`, `WoodtockChild` (80/43, `Behaviour`). `BayPirateBoss` and `BayGullHuge` are in
+`BossRegistry`. The longest base name wins, so `Bay Pirate Hulk Kelp Variant` beats `Bay Pirate Hulk`.
+
+Already matched by an existing entry, the census build only predates it: `Bay Gull Small Summon Variant`
+(`BayGullSmall`), `Bay Jelly Tiny Recycle Variant` (`BayJellyTiny`), the Hulk summoner objects.
+
+Skipped:
+
+| Object | Why |
+| --- | --- |
+| `Black_Thread_Core`, `Black_Thread_Core_Citadel` | world switch (190 HP shade, `BlackThreadCore`, `PersistentBoolItem`), not an enemy; the destroyed state is a world bool item |
+| `MossBone Cocoon` | 1 HP breakable, `EnemyDeathEffectsNoEffect`, persistent bool covers it; the active ones are `Enemy Respawner` clones that reset by design |
+| `Brushflit`, `Gloomsac`, `Mossgrub`, `ShellwoodGnat`, `Marrowmaw` | the registry already has them; the unregistered instances are inactive pool clones or sit in the inactive black thread variant; Brushflit has no FSM and is only found through a registered ancestor |
+| `Music Box Bell *`, `barnacle_hammocks__*` | 0 HP puzzle objects, not enemies |
+| `Blue Angel`, `Blue Angel Bubble` | inactive in the census (Bay_Cave_10 boss), needs a live check of its FSM before registering |
+
+### Stable scene ID (Wraith, Splinter, Cogworker, Slubberlug, Bell Eater)
+
+The entity checks showed different IDs on host and client for five moving enemies (Wraith 48215 vs 2740). The stable
+ID hashed the exact bits of every local position in the hierarchy; an enemy that flies or walks from the first frame
+sits at a slightly different place when each client registers it, so the hash differed and the client had no entity
+with the host's ID (every later check on that type then failed: hp, damage, kill). Positions are now rounded to a 4
+unit grid before hashing (`EntityProcessor.StableIdPositionStep`). An enemy that is exactly on a grid boundary can
+still differ; objects that move further than the grid between registrations are not covered.

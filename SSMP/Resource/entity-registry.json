@@ -3585,5 +3585,137 @@
     "fsm_names": [
       "Control"
     ]
+  },
+  {
+    "base_object_name": "Bay Fisher Tall",
+    "type": "BayFisherTall",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Fisher Tall",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Fisher Fly",
+    "type": "BayFisherFly",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Fisher Fly",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Fisher Long",
+    "type": "BayFisherLong",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Fisher Long",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Hulk Kelp Variant",
+    "type": "BayPirateHulkKelp",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Hulk Kelp Variant",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Hulk",
+    "type": "BayPirateHulk",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Hulk",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Pirate Boss",
+    "type": "BayPirateBoss",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Pirate Boss",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Gull Huge",
+    "type": "BayGullHuge",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Gull Huge",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Clam Air",
+    "type": "ClamAir",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Clam Air",
+    "fsm_names": [
+      "Behaviour"
+    ]
+  },
+  {
+    "base_object_name": "Clam Ground",
+    "type": "ClamGround",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Clam Ground",
+    "fsm_names": [
+      "Behaviour"
+    ]
+  },
+  {
+    "base_object_name": "Woodtock Adult",
+    "type": "WoodtockAdult",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Woodtock Adult",
+    "fsm_names": [
+      "Behaviour"
+    ]
+  },
+  {
+    "base_object_name": "Woodtock Child",
+    "type": "WoodtockChild",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Woodtock Child",
+    "fsm_names": [
+      "Behaviour"
+    ]
   }
 ]

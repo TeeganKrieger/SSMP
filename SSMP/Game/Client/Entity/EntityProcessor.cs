@@ -274,6 +274,11 @@ internal class EntityProcessor {
     }
 
     /// <summary>
+    /// Grid size (world units) the object positions are rounded to when deriving a stable scene ID.
+    /// </summary>
+    private const float StableIdPositionStep = 4f;
+
+    /// <summary>
     /// Creates the same ID for a static scene object even when another client has a different set or discovery order.
     /// </summary>
     private static ushort GetStableSceneId(GameObject gameObject) {
@@ -290,13 +295,18 @@ internal class EntityProcessor {
         while (hierarchy.Count > 0) {
             var current = hierarchy.Pop();
             AddString(current.name);
+            // Quantised: enemies that fly or walk from the moment the scene loads sit at slightly different
+            // positions when each client registers them, so exact bits gave different IDs per client (Wraith,
+            // Splinter, Cogworker, Slubberlug, Bell Eater in the entity checks)
             var position = current.localPosition;
-            AddInt(BitConverter.SingleToInt32Bits(position.x));
-            AddInt(BitConverter.SingleToInt32Bits(position.y));
-            AddInt(BitConverter.SingleToInt32Bits(position.z));
+            AddInt(Quantise(position.x));
+            AddInt(Quantise(position.y));
+            AddInt(Quantise(position.z));
         }
 
         return (ushort) (hash ^ hash >> 16);
+
+        static int Quantise(float value) => (int) System.Math.Round(value / StableIdPositionStep);
 
         void AddString(string value) {
             foreach (var character in value) {

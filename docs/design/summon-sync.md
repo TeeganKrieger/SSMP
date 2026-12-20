@@ -124,3 +124,30 @@ objects), and spawn actions without an `EntitySpawnEvent` (see the table above).
 
 Next steps in order: live run of the three targets with the three events; the `ObjectPool.Spawn` choke point hook;
 spawner ID, position and rotation in `EntitySpawn`; child ID derivation; despawn on destroy.
+
+
+## Implemented: ObjectPool.Spawn hook and packet v2
+
+`EntityManager` hooks `ObjectPool.Spawn(prefab, parent, position, rotation, stealActiveSpawned)`, the one method every
+pooled spawn passes through (`ObjectPoolExtensions.Spawn`, all `*GlobalPool*`/`SpawnRandomObjects*`/`Fling*` V1-V3
+actions, code). After the original runs:
+
+- prefab ID in the negative cache -> return (effects, chunks and projectiles cost one set lookup);
+- `EntityRegistry.TryGetEntry(result)` fails -> add to the negative cache (cleared per scene), return;
+- scene host: `OnGameObjectSpawned` with `EntitySpawnType.ObjectPool`; the spawner is the entity that owns the FSM of
+  `FsmExecutionStack.ExecutingAction` (or a child of it), otherwise none (battle director FSMs, scene scripts);
+- scene client: when `SuppressClientSummons` is on, a not yet registered entity-type object is recycled and
+  `client_spawn_suppressed` logged (client entity FSMs are disabled anyway; this catches non-entity scripts running on
+  every machine, the Moss Mother and Bay wave directors).
+
+`EntitySpawn` packet (reliable, also in `PlayerEnterScene.EntitySpawnList`, server stores the whole packet per entity):
+`Id, SpawningType, SpawnedType` (unchanged) + `SpawnerId` (ushort, `0xFFFF` none) + `Position` (Vector3) + `RotationZ` +
+`PrefabName` (string) + `ChildIds` (byte count + ushorts, registration order of child entities). The format changed,
+so host, server and clients must run the same build (the addon version check already enforces this).
+
+Client (`EntityManager.SpawnEntity`): prefab is found by `PrefabName` (global pool prefabs, then loaded prefab assets),
+falling back to the spawner entity's FSM actions (`SpawnerId` picks the exact instance), spawned at the sent position
+under `EntitySpawner.IsSpawning` (so the hook ignores it), registered with the sent ID and child IDs
+(`EntityProcessor.SpawnedChildIds`). The "child IDs diverge", "spawner ID missing" and "position not sent" weak spots
+above are fixed. Not done: destroy/despawn of host objects that are `Object.Destroy`ed, `Object.Instantiate` summons
+from code.
