@@ -2926,6 +2926,30 @@
   },
   {
     "base_object_name": "Driller A",
+    "type": "RagingConchfly",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Coral Conch Driller",
+    "fsm_names": [
+      "Death Checker"
+    ]
+  },
+  {
+    "base_object_name": "Driller B",
+    "type": "RagingConchfly",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Coral Conch Driller",
+    "fsm_names": [
+      "Death Checker"
+    ]
+  },
+  {
+    "base_object_name": "Driller A",
     "type": "Conchfly",
     "parent_name": null,
     "components": [
@@ -3086,7 +3110,7 @@
   },
   {
     "base_object_name": "Dancer A",
-    "type": "CogworkDancers",
+    "type": "CloverDancers",
     "parent_name": null,
     "components": [
       "Rotation"
@@ -3100,7 +3124,7 @@
   },
   {
     "base_object_name": "Dancer B",
-    "type": "CogworkDancers",
+    "type": "CloverDancers",
     "parent_name": null,
     "components": [
       "Rotation"
@@ -3716,6 +3740,19 @@
     "internal_name": "Woodtock Child",
     "fsm_names": [
       "Behaviour"
+    ]
+  },
+  {
+    "base_object_name": "Blue Angel",
+    "type": "BlueAngel",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Blue Angel",
+    "fsm_names": [
+      "Control",
+      "Stun Control"
     ]
   }
 ]

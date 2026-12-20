@@ -11318,7 +11318,7 @@
       "Class": "personal"
     },
     "bay04_brokeReturnWall": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11327,7 +11327,7 @@
       "Merge": "or"
     },
     "shadow23_rosaryPilgrimAppeared": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11344,7 +11344,7 @@
       "Class": "personal"
     },
     "bay_05_lowerBreakWall_L": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11353,7 +11353,7 @@
       "Merge": "or"
     },
     "bay_05_lowerBreakWall_R": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11514,7 +11514,7 @@
       "Class": "personal"
     },
     "bayIntroSequenceCompleted": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11675,7 +11675,7 @@
       "Class": "personal"
     },
     "enemiesReturnedToBay_Cave_08": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11684,7 +11684,7 @@
       "Merge": "session"
     },
     "bayFort08_battleCompleted": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11709,7 +11709,7 @@
       "Class": "personal"
     },
     "UnlockedBaySubmersible": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11718,7 +11718,7 @@
       "Merge": "or"
     },
     "BaySubmersibleDidFirstTravel": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11727,7 +11727,7 @@
       "Merge": "or"
     },
     "SubmersibleInstalledShells": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11736,7 +11736,7 @@
       "Merge": "or"
     },
     "BayTownAssaultIsActive": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11745,7 +11745,7 @@
       "Merge": "or"
     },
     "defeatedBayTownAssault": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11754,7 +11754,7 @@
       "Merge": "or"
     },
     "Bay_Fort_04_completedBattle": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11763,7 +11763,7 @@
       "Merge": "session"
     },
     "Bay_Fort_04_enemiesReturned": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11772,7 +11772,7 @@
       "Merge": "session"
     },
     "bayCrashedAirshipBattleCompleted": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11781,7 +11781,7 @@
       "Merge": "session"
     },
     "bayHugeGullAttackingTavern": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11790,7 +11790,7 @@
       "Merge": "or"
     },
     "bayHugeGullChasedFromTavern": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11799,7 +11799,7 @@
       "Merge": "or"
     },
     "bayTavernUpperGuardrailBroken": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11808,7 +11808,7 @@
       "Merge": "or"
     },
     "bayTavernLowerPlatBroken": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11817,7 +11817,7 @@
       "Merge": "or"
     },
     "bayTavernMiddlePlatBroken": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11826,7 +11826,7 @@
       "Merge": "or"
     },
     "bayTavernUpperPlatBroken": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11899,7 +11899,7 @@
       "Class": "personal"
     },
     "armadaDepartedFort": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11908,7 +11908,7 @@
       "Merge": "or"
     },
     "defeatedBayGull": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11925,7 +11925,7 @@
       "Class": "personal"
     },
     "hugeGullPlumeState": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
@@ -11934,7 +11934,7 @@
       "Merge": "max"
     },
     "encounteredKelpPirateCrew": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11943,7 +11943,7 @@
       "Merge": "or"
     },
     "defeatedKelpPirateCrew": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11968,7 +11968,7 @@
       "Class": "personal"
     },
     "destroyedBayGalleonEngine": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11977,7 +11977,7 @@
       "Merge": "or"
     },
     "bayPirateBossFinalEncountered": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -11986,13 +11986,13 @@
       "Merge": "or"
     },
     "bayPirateBossDefeated_posX": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Single",
       "Additive": false,
       "Class": "world",
-      "Merge": "session"
+      "Merge": "setonce"
     },
     "upgradedSeafarerCrest": {
       "Sync": false,
@@ -12003,7 +12003,7 @@
       "Class": "personal"
     },
     "encounteredBlueAngel": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -12012,7 +12012,7 @@
       "Merge": "or"
     },
     "defeatedBlueAngel": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -12277,7 +12277,7 @@
       "Class": "personal"
     },
     "DiscoveredLocation_Reef": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -12286,7 +12286,7 @@
       "Merge": "or"
     },
     "DiscoveredLocation_Blue": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -12295,7 +12295,7 @@
       "Merge": "or"
     },
     "DiscoveredLocation_Raft": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -12304,7 +12304,7 @@
       "Merge": "or"
     },
     "DiscoveredLocation_Fort": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -12313,7 +12313,7 @@
       "Merge": "or"
     },
     "DiscoveredLocation_Mansion": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -12322,7 +12322,7 @@
       "Merge": "or"
     },
     "DiscoveredLocation_DeepCave": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -12331,7 +12331,7 @@
       "Merge": "or"
     },
     "DiscoveredLocation_Pillars": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -12340,7 +12340,7 @@
       "Merge": "or"
     },
     "DiscoveredLocation_Armada": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
@@ -12349,7 +12349,7 @@
       "Merge": "or"
     },
     "DiscoveredLocations": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Byte[]",

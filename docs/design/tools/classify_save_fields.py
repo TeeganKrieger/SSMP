@@ -138,7 +138,8 @@ ov('world', 'gate', 'door/gate/passage state', 'PilgrimsRestDoorBroken bonegrave
 ov('world', 'arena', 'arena / enemy respawn state: enemy logic runs on the scene host', 'creaturesReturnedToBone10 enemyGroupAnt04 aspid06_cloverStagsReturned aspid07_cloverStagsReturned aspid_04b_wildlifeReturned silkFarmBattle1_complete silkFarmAbyssCoresCleared thievesReturnedToShadow28 coralDrillerSoloReady under07_heavyWorkerReturned citadel_encounteredFencers cog7_automaton_defeated cog7_automatonRepairing cog7_automatonRepairingComplete shellwoodSlabflyDefeated lavaSpittersEmerge cloverDancerRegrowth tinyBroodMotherAppeared hunterInfestationBoneForest swampMuckmanTallInvades')
 ov('world', 'world_event', 'world-wide scripted event / area state', 'crashingIntoGreymoor crashedIntoGreymoor greymoor_05_centipedeArrives song05MarchGroupReady bellCentipedeAppeared splinterQueenSproutTimer splinterQueenSproutGrewLarge whiteCloverPos greyWarriorDeathX laceCorpseScaleX laceCorpsePosX laceCorpseAddedEffects flowerQueenHeartAppeared coralKingHeartAppeared skullKingAwake skullKingWillInvade skullKingInvaded collectorEggsHatched')
 ov('world', 'fast_travel', 'fast travel network (bellway / lift / bell shrine)', 'UnlockedBaySubmersible BaySubmersibleDidFirstTravel DiscoveredLocation_Reef DiscoveredLocation_Blue DiscoveredLocation_Raft DiscoveredLocation_Fort DiscoveredLocation_Mansion DiscoveredLocation_DeepCave DiscoveredLocation_Pillars DiscoveredLocation_Armada DiscoveredLocations')
-ov('world', 'act', 'story act / DLC story progress of the world', 'bayIntroSequenceCompleted BayTownAssaultIsActive armadaDepartedFort bayHugeGullAttackingTavern bayHugeGullChasedFromTavern hugeGullPlumeState bayPirateBossFinalEncountered bayPirateBossDefeated_posX shadow23_rosaryPilgrimAppeared')
+ov('world', 'act', 'story act / DLC story progress of the world', 'bayIntroSequenceCompleted BayTownAssaultIsActive armadaDepartedFort bayHugeGullAttackingTavern bayHugeGullChasedFromTavern hugeGullPlumeState bayPirateBossFinalEncountered shadow23_rosaryPilgrimAppeared')
+ov('world', 'boss', 'DLC final boss (Captain Blueblood) defeat marker: the x position of the kill, 0 until defeated; set once, host wins', 'bayPirateBossDefeated_posX')
 ov('world', 'gate', 'bay area gate/shortcut/platform state', 'Bay_Fort_06_shortcut_progress SubmersibleInstalledShells')
 
 # unsure: need an owner decision
@@ -288,6 +289,10 @@ STORY_BUNDLE = '''blackThreadWorld act2Started act3_wokeUp act3_enclaveWakeScene
 TRANSIENT = S('CrawbellTimer', 'GrowstoneTimer', 'splinterQueenSproutTimer', 'CrawbellCrawsInside', 'enemyGroupAnt04',
               'Bay_Fort_06_shortcut_progress')
 
+# Float markers that are written once when a world event happens (0 = not yet): the DLC final boss defeat marker holds the
+# x position of the kill. Set once, host wins when both sides have a value (a position has no meaningful max).
+SET_ONCE = ['bayPirateBossDefeated_posX']
+
 def merge_rule(row):
     """How the joiner's own save is merged with the session value when saving (world rows only)."""
     if row['class'] != 'world': return None
@@ -295,6 +300,7 @@ def merge_rule(row):
     t = row['type']
     if t == 'bool': return 'session' if row['category'] in ('arena', 'world_event') else 'or'
     if t == 'int': return 'max'
+    if t == 'float' and row['name'] in SET_ONCE: return 'setonce'
     if t == 'FastTravelLocationData': return 'union'
     if t in ('String[]', 'List`1', 'HashSet`1') or t.endswith('>'): return 'union'
     return 'session'

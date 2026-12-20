@@ -279,5 +279,6 @@ internal enum EntityType {
     ClamAir,
     ClamGround,
     WoodtockAdult,
-    WoodtockChild
+    WoodtockChild,
+    BlueAngel
 }

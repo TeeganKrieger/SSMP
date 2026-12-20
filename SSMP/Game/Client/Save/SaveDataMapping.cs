@@ -31,13 +31,58 @@ internal class SaveDataMapping {
     [JsonIgnore] private static SaveDataMapping _instance;
 
     /// <summary>
-    /// Whether the given PlayerData variable is a boss defeat flag (<c>defeated*</c>). These are player specific, but
-    /// the server shares them with the players in the scene of the kill, since in co-op they fought together.
+    /// PlayerData variables that mark a boss or mini boss as defeated. Copied from the boss table of the test harness
+    /// (<c>defeatedFlags</c>); most start with <c>defeated</c>, the others (Skull Tyrant, Widow, Groal, The Unravelled,
+    /// Bonetown boss, rock rollers, guards, jailers, ...) have their own names. The Captain Blueblood marker
+    /// <c>bayPirateBossDefeated_posX</c> is a float: the x position of the kill, 0 until he is defeated.
+    /// </summary>
+    private static readonly HashSet<string> BossDefeatFlags = [
+        "ant02GuardDefeated", "bayPirateBossDefeated_posX", "boneEastJailerKilled", "bonegraveRosaryPilgrimDefeated",
+        "churchRhinoKilled", "defeatedAntQueen", "defeatedAntQueenAfterRedMemory", "defeatedAntTrapper",
+        "defeatedBayGull", "defeatedBayTownAssault", "defeatedBellBeast", "defeatedBlueAngel",
+        "defeatedBoneFlyerGiant", "defeatedBoneFlyerGiantGolemScene", "DefeatedBonetownBoss", "defeatedBroodMother",
+        "defeatedCloverDancers", "defeatedCogworkDancers", "defeatedCoralBridgeGuard1", "defeatedCoralBridgeGuard2",
+        "defeatedCoralDrillers", "defeatedCoralDrillerSolo", "defeatedCoralKing", "defeatedCrowCourt",
+        "defeatedDockForemen", "defeatedFirstWeaver", "defeatedFlowerQueen", "defeatedGreyWarrior",
+        "defeatedGuardBoneEast25", "defeatedKelpPirateCrew", "defeatedLace1", "defeatedLaceTower",
+        "defeatedLastJudge", "defeatedMossEvolver", "defeatedMossMother", "defeatedPhantom",
+        "defeatedRoachkeeperChef", "defeatedSeth", "defeatedShellwoodRosaryPilgrim", "defeatedSongChevalierBoss",
+        "defeatedSongGolem", "defeatedSplinterQueen", "DefeatedSwampShaman", "defeatedTormentedTrobbio",
+        "defeatedTrobbio", "defeatedVampireGnatBoss", "defeatedWhiteCloverstag", "defeatedWispPyreEffigy",
+        "defeatedZapCoreEnemy", "defeatedZapGuard1", "dicePilgrimDefeated", "garmondBlackThreadDefeated",
+        "greymoor05_killedJailer", "killedRoostingCrowman", "rockRollerDefeated_bone01", "rockRollerDefeated_bone06",
+        "rockRollerDefeated_bone07", "roofCrabDefeated", "skullKingDefeated", "skullKingDefeatedBlackThreaded",
+        "spinnerDefeated", "wardBossDefeated"
+    ];
+
+    /// <summary>
+    /// Whether the given PlayerData variable is a boss defeat flag: in <see cref="BossDefeatFlags"/>, or (fallback for
+    /// flags not in the list) named <c>defeated*</c>. These are world state, and the server logs a kill and shares it
+    /// with the players.
     /// </summary>
     /// <param name="name">The PlayerData variable name.</param>
     /// <returns>True if the variable is a boss defeat flag.</returns>
     public static bool IsSharedDefeatFlag(string? name) {
-        return name != null && name.StartsWith("defeated", StringComparison.Ordinal);
+        return name != null && (BossDefeatFlags.Contains(name) || name.StartsWith("defeated", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Whether an encoded value of a boss defeat flag means the boss is defeated: a bool that is true, or for the float
+    /// marker (<c>bayPirateBossDefeated_posX</c>) a value that is not 0.
+    /// </summary>
+    /// <param name="name">The PlayerData variable name.</param>
+    /// <param name="value">The encoded value.</param>
+    /// <returns>True if the variable is a boss defeat flag and the value marks the boss as defeated.</returns>
+    public static bool IsSharedDefeatValue(string? name, byte[] value) {
+        if (!IsSharedDefeatFlag(name)) {
+            return false;
+        }
+
+        return value.Length switch {
+            1 => value[0] == 1,
+            sizeof(float) => BitConverter.ToSingle(value, 0) != 0f,
+            _ => false
+        };
     }
 
     /// <inheritdoc cref="_instance"/>

@@ -2196,7 +2196,7 @@ internal abstract class ServerManager : IServerManager {
             }
 
             // Boss defeat flags are world state now: everyone gets them (kept as the old test event)
-            if (SaveDataMapping.IsSharedDefeatFlag(pdVarName) && packet.Value.Length == 1 && packet.Value[0] == 1) {
+            if (SaveDataMapping.IsSharedDefeatValue(pdVarName, packet.Value)) {
                 TestEventLog.Log(
                     "boss_defeat_shared",
                     ("flag", pdVarName),

@@ -3,8 +3,8 @@
 
 Usage: apply_class_table.py <save-data.json> <design-dir>
 * every playerData entry gets "Class" (world|personal), "Merge" (world only) and "StoryBundle" (only when true);
-* PlayerData fields of the game that the mapping lacked are appended (Sync false: no behaviour change, the sync
-  decision is taken from the class when the mapping is loaded, see SaveDataMapping.Initialize);
+* PlayerData fields of the game that the mapping lacked are appended; world rows get Sync true (the sync decision is
+  taken from the class when the mapping is loaded anyway, see SaveDataMapping.ApplyClassPolicy), personal rows keep false;
 * persistent bool/int items get "Class" (and "StoryBundle" for the black thread items), geo rocks stay personal.
 Idempotent; the file keeps its BOM and 2 space indentation.
 """
@@ -24,6 +24,7 @@ for r in rows:
              'VarType': VARTYPE.get(r['type'], 'System.Byte[]'), 'Additive': False}
         sd['playerData'][r['name']] = p
     p['Class'] = r['class']
+    if r['class'] == 'world': p['Sync'] = True   # the loader derives it from the class anyway; keeps the file honest
     if r['merge']: p['Merge'] = r['merge']
     else: p.pop('Merge', None)
     if r['storyBundle']: p['StoryBundle'] = True

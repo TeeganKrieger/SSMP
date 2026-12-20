@@ -96,3 +96,36 @@ sits at a slightly different place when each client registers it, so the hash di
 with the host's ID (every later check on that type then failed: hp, damage, kill). Positions are now rounded to a 4
 unit grid before hashing (`EntityProcessor.StableIdPositionStep`). An enemy that is exactly on a grid boundary can
 still differ; objects that move further than the grid between registrations are not covered.
+
+### Boss sync gaps pass (harness boss table)
+
+Registry fixes:
+
+- `Dancer A`/`Dancer B` were typed `CogworkDancers`. The census puts them in `Clover_10` (`Boss Scene/Dancer Control/Dancer A`,
+  580 HP, FSMs `Control`, `Check Corner`, `Check Height`), so they are `CloverDancers` now. `CogworkDancers` has no
+  registry entry: `Cog_Dancers` / `Cog_Dancers_boss` are not in the census (no entity list), and the object names are not
+  known. Needs a live look at `Cog_Dancers_boss`.
+- `RagingConchfly`: entries `Driller A`/`Driller B` with FSM `Death Checker` (placed before the `Conchfly` entries of the
+  same name, which win ties otherwise). Coral_11 `Boss Scene/Driller A` (400 HP, `Control` + `Death Checker`) is the
+  boss; the Coral_27 drillers (45 HP, only `Control`) stay `Conchfly`. Moderate confidence: the flag (`defeatedCoralDrillers`)
+  is inferred from the name, check live in Coral_11.
+- `BlueAngel` (new type, appended to `EntityType`): `Blue Angel` (1750 HP, `Control`, `Stun Control`, `Ambient Heatseekers`,
+  Bay_Cave_10 `Boss Scene`). The `Blue Angel Bubble` (100 HP, only FSM `Zero HP`) does not match (the entry needs `Control`).
+- `BossRegistry` gained `BayPirateHulkKelp` (Kelp Pirate Crew wave boss, `defeatedKelpPirateCrew`, Bay_Cave_11) and `BlueAngel`.
+
+Mini bosses are not new types: their flags are kills of normal enemies that are already registered (Rock Roller =
+`Flintbeetle`, Roof Crab = `Craggler`, Rosary Pilgrim = `CovetousPilgrim`, Rhino = `Rhinogrund`, Crowman = `Tallcraw`). The
+kill flags sync as world state (and fire `boss_defeat_shared`), the entities already sync as ordinary enemies. Not
+registered (not identifiable from the census): Bay town assault (`Bay_01_boss` is not in the census), Bay Island Basement
+boss (`Bay_Island_Basement_boss` is not in the census; the basement `Woodtock` enemies are registered), Bonetown boss, the
+jailers (Greymoor_05, Bone East), Bone_East_25 / Ant_02 guards, the coral bridge guards, the zap guard, Moss Evolver, dice
+pilgrim, roosting crowman (scene and object unknown, or only inactive pool clones). They need a live scene check.
+Kelp Pirate Crew has no own type: it is the already registered `BayPirateHulkKelp`.
+
+Flags: all 62 boss defeat flags of the harness table are world class (`Merge: or`, except the marker below); the 4 DLC flags
+and the 36 other DLC fields were already class world but `Sync: false` in `save-data.json` (corrected; the loader synced
+them anyway). Captain Blueblood's `bayPirateBossDefeated_posX` is a world float with merge `setonce`, category boss.
+Story bundle: unchanged. The bundle holds act gates (flags that decide which world variant loads: Last Judge, Phantom, Lace
+tower, black thread). The DLC bosses (including Blueblood) gate no act or world variant of the base game, and Mother Silk
+(the base game final boss) has no defeat flag and is not in the bundle either, so Blueblood stays plain world state:
+a joiner who has not beaten him gets his defeat as the host's world while connected, merged into the save as set once.

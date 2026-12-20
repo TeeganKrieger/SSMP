@@ -43,7 +43,8 @@
   },
   "worldMergeRules": {
    "or": 251,
-   "session": 85,
+   "session": 84,
+   "setonce": 1,
    "max": 5,
    "bundle": 16
   },
@@ -1429,7 +1430,7 @@
   {"name": "collectedBayKelpPsalmCylinder", "type": "bool", "class": "personal", "category": "collectible", "reason": "collected item/key", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
   {"name": "destroyedBayGalleonEngine", "type": "bool", "class": "world", "category": "breakable", "reason": "breakable/destroyed/collapsed world object", "merge": "or", "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
   {"name": "bayPirateBossFinalEncountered", "type": "bool", "class": "world", "category": "act", "reason": "story act / DLC story progress of the world", "merge": "or", "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
-  {"name": "bayPirateBossDefeated_posX", "type": "float", "class": "world", "category": "act", "reason": "story act / DLC story progress of the world", "merge": "session", "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
+  {"name": "bayPirateBossDefeated_posX", "type": "float", "class": "world", "category": "boss", "reason": "DLC final boss (Captain Blueblood) defeat marker: the x position of the kill, 0 until defeated; set once, host wins", "merge": "setonce", "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
   {"name": "upgradedSeafarerCrest", "type": "bool", "class": "personal", "category": "collectible", "reason": "item the player holds", "merge": null, "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
   {"name": "encounteredBlueAngel", "type": "bool", "class": "world", "category": "boss", "reason": "boss encounter flag; boss gating runs on the scene host with its flags, so it has to be consistent", "merge": "or", "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},
   {"name": "defeatedBlueAngel", "type": "bool", "class": "world", "category": "boss", "reason": "boss/enemy kill: shared, a boss killed by anyone stays dead", "merge": "or", "recommend": null, "recommendReason": null, "inSaveData": false, "currentSyncType": null, "currentSync": null, "decision": null, "storyBundle": false},

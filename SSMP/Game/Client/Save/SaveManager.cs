@@ -653,8 +653,25 @@ internal class SaveManager {
                 } catch (Exception) {
                     return false;
                 }
+            case float f:
+                // A set once marker (Captain Blueblood's defeat position): progress when it is set and the server has
+                // no value for it yet
+                if (varProps.Merge != "setonce" || f == 0f) {
+                    return false;
+                }
+
+                if (!_knownServerValues.TryGetValue(index, out var knownFloat)) {
+                    return true;
+                }
+
+                try {
+                    return EncodeUtil.DecodeSaveDataValue(name, knownFloat) is not float knownSingle ||
+                           knownSingle == 0f;
+                } catch (Exception) {
+                    return false;
+                }
             default:
-                // Floats, enums, strings (timers, positions) are not progress; collections only grow
+                // Enums, strings and other floats (timers, positions) are not progress; collections only grow
                 return varProps.Merge == "union";
         }
     }
@@ -1681,8 +1698,7 @@ internal class SaveManager {
 
         if (SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var name)) {
             // A boss defeat flag shared by the server (we were in the scene of the kill) is applied even when hosting
-            var isSharedDefeat = SaveDataMapping.IsSharedDefeatFlag(name) &&
-                                 encodedValue.Length == 1 && encodedValue[0] == 1;
+            var isSharedDefeat = SaveDataMapping.IsSharedDefeatValue(name, encodedValue);
             if (!isSharedDefeat && CheckPlayerSpecificHosting(SaveDataMapping.PlayerDataVarProperties, name)) {
                 return;
             }

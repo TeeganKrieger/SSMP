@@ -14,6 +14,7 @@ namespace SSMP.Game.Client.Save;
 /// world key:
 /// <list type="bullet">
 /// <item><c>or</c>: own || live; <c>max</c>: larger of both; <c>union</c>: both collections together.</item>
+/// <item><c>setonce</c> (float marker, 0 = not yet): the live (host) value, the own one if the host has none.</item>
 /// <item><c>session</c>: the live value only if the player changed it during the session (it differs from the last
 /// value the server has), otherwise the own value.</item>
 /// <item>story bundle: the own value, unless "adopt host's story progress" is on, then or/max for all bundle keys
@@ -209,6 +210,10 @@ internal static class WorldMerge {
                     break;
                 case "union":
                     written = Union(own, live) ?? live;
+                    break;
+                case "setonce":
+                    // A marker that is set once (0 = not yet): the host's value wins, the own one stays if the host has none
+                    written = live is float liveSingle && liveSingle == 0f && own is float ownSingle ? ownSingle : live;
                     break;
                 case "session":
                     // Only a value that the player changed herself in the session (it differs from what the server

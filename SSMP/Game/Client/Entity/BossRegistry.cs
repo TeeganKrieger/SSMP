@@ -60,7 +60,9 @@ internal static class BossRegistry {
         EntityType.GrandMotherSilk,
         EntityType.LostLace,
         EntityType.BayPirateBoss,
-        EntityType.BayGullHuge
+        EntityType.BayGullHuge,
+        EntityType.BayPirateHulkKelp,
+        EntityType.BlueAngel
     ];
 
     /// <summary>

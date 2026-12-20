@@ -1290,3 +1290,22 @@ and was recycled immediately, because the scene host's copy arrives through `Ent
 `fsm`, `fsmObject`, `action`, `total`. Setting `SuppressClientSummons` (default true) turns it off. Expect it on clients
 during a battle whose director FSM is not an entity (Moss Mother summons, Bay waves); if a fight stalls on a client,
 turn the setting off to compare.
+
+#### `boss_defeat_shared` (server, changed again: boss flag list)
+
+Fires for every boss defeat flag, not only `defeated*`: `SaveDataMapping.BossDefeatFlags` is a list copied from the
+harness boss table (`defeatedFlags` of `data/bosses.json`, 62 flags) and contains the irregular names (`skullKingDefeated`,
+`skullKingDefeatedBlackThreaded`, `spinnerDefeated` (Widow), `DefeatedSwampShaman` (Groal), `wardBossDefeated` (The
+Unravelled), `DefeatedBonetownBoss`, `garmondBlackThreadDefeated`, the rock roller, jailer, guard, pilgrim and roof crab
+flags). The `defeated*` prefix rule stays as a fallback for flags not in the list. A float flag counts when its value is
+not 0: `bayPirateBossDefeated_posX` (Captain Blueblood, the x position of the kill) logs `flag: bayPirateBossDefeated_posX`
+when it is set. Same fields as before (`flag`, `from`, `scene`, `to`, `world`). The harness `boss-defeat-shared` check
+for the 4 DLC flags (`defeatedBayTownAssault`, `defeatedBayGull`, `defeatedBlueAngel`, `defeatedKelpPirateCrew`) and
+the marker now has an event to wait for.
+
+#### `setonce` merge rule (new, save-field-classes.json)
+
+`bayPirateBossDefeated_posX` (float) has merge `setonce`: any player may send it once when it goes from 0 to a value and
+the server has none (`IsMonotonicProgress`), the host's value wins at save time, the own value stays if the host has none
+(`WorldMerge`, counted as `fromHost`/`keptOwn`/`mixed` in `save_world_merged`). The 40 DLC PlayerData rows that were
+`Sync: false` in `save-data.json` are `Sync: true` now (no runtime change, the class policy already synced them).
