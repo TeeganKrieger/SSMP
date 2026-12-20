@@ -810,5 +810,6 @@ internal enum AnimationClip {
     WitchTentacles,
     ShamanCancel,
     BindInterrupt,
-    Bench
+    Bench,
+    ToolDustpilo
 }

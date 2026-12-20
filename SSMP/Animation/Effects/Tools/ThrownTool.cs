@@ -30,17 +30,41 @@ internal class ThrownTool : BaseAttackTool {
         _toolName = toolName;
     }
 
+    /// <summary>
+    /// Find a tool by name. Falls back to a case and whitespace insensitive search through all tools.
+    /// </summary>
+    /// <param name="name">The name of the tool.</param>
+    /// <returns>The tool, or null if no tool matches.</returns>
+    private static ToolItem? FindTool(string name) {
+        var tool = ToolItemManager.GetToolByName(name);
+        if (tool) return tool;
+
+        var wanted = Normalize(name);
+        foreach (var candidate in ToolItemManager.GetAllTools()) {
+            if (candidate && Normalize(candidate.name) == wanted) return candidate;
+        }
+
+        return null;
+    }
+
+    private static string Normalize(string name) =>
+        name.Replace(" ", "").Replace("_", "").Replace("-", "").ToLowerInvariant();
+
     /// <inheritdoc/>
     public override void Play(GameObject playerObject, CrestType crestType, byte[]? effectInfo) {
-        var tool = ToolItemManager.GetToolByName(_toolName);
-        if (tool == null) return;
+        var tool = FindTool(_toolName);
+        if (tool == null) {
+            if (Prefabs.TryAdd(_toolName, null)) {
+                Logger.Warn($"Tool '{_toolName}' was not found, no remote replica is spawned");
+            }
+
+            return;
+        }
 
         var usage = tool.Usage;
         if (!usage.ThrowPrefab) {
-            if (Prefabs.TryAdd(_toolName, null)) {
-                Logger.Debug($"Tool '{_toolName}' has no throw prefab, no remote replica is spawned");
-            }
-
+            // Tools without a throw prefab are driven by the hero's tool FSM
+            FsmToolReplica.Play(tool, playerObject, EffectIsOnWall(effectInfo));
             return;
         }
 

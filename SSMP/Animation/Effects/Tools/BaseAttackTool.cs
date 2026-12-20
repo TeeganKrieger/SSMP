@@ -25,19 +25,37 @@ internal abstract class BaseAttackTool : DamageAnimationEffect {
         { "Cogwork Saw", AnimationClip.ToolCogworkWheel } ,
         { "Cogwork Flier", AnimationClip.ToolCogfly } ,
 
-         //These are in the tool FSM. They might be handled differently
-        //{ "WebShot Weaver", AnimationClip.ToolSilkshotOriginal } ,
-        //{ "WebShot Architect", AnimationClip.ToolSilkshotArchitect } ,
-        //{ "WebShot Forge", AnimationClip.ToolSilkshotForge } ,
-        //{ "Screw Attack", AnimationClip.ToolDelversDrill } ,
-        //{ "Rosary Cannon", AnimationClip.ToolRosaryCannon } ,
-        //{ "Lightning Rod", AnimationClip.ToolVoltvesselSpear } ,
-        //{ "Flintstone", AnimationClip.ToolFlintslate } ,
-        //{ "Silk Snare", AnimationClip.ToolSnareSetter } ,
-        //{ "Flea Brew", AnimationClip.ToolFleaBrew },
-        //{ "Lifeblood Syringe", AnimationClip.ToolPlasmiumPhial },
-        //{ "Extractor", AnimationClip.ToolNeedlePhial }
+        // These are run by the hero's tool FSM, the remote replica follows that FSM (see FsmToolReplica)
+        { "WebShot Weaver", AnimationClip.ToolSilkshotOriginal } ,
+        { "WebShot Architect", AnimationClip.ToolSilkshotArchitect } ,
+        { "WebShot Forge", AnimationClip.ToolSilkshotForge } ,
+        { "Screw Attack", AnimationClip.ToolDelversDrill } ,
+        { "Rosary Cannon", AnimationClip.ToolRosaryCannon } ,
+        { "Lightning Rod", AnimationClip.ToolVoltvesselSpear } ,
+        { "Flintstone", AnimationClip.ToolFlintslate } ,
+        { "Silk Snare", AnimationClip.ToolSnareSetter } ,
+        { "Lifeblood Syringe", AnimationClip.ToolPlasmiumPhial } ,
+        { "Extractor", AnimationClip.ToolNeedlePhial } ,
+        { "Dustpilo", AnimationClip.ToolDustpilo }
     };
+
+    /// <summary>
+    /// Look up the animation clip of an attack tool by its name.
+    /// </summary>
+    /// <param name="toolName">The name of the tool.</param>
+    /// <param name="clip">The clip of the tool.</param>
+    /// <returns>True if the tool has a clip.</returns>
+    public static bool TryGetToolClip(string toolName, out AnimationClip clip) {
+        if (ToolNameMap.TryGetValue(toolName, out clip)) return true;
+
+        // The exact name of Dustpilo is not known, so match it loosely
+        if (toolName.Replace(" ", "").Replace("_", "").ToLowerInvariant().Contains("dustpilo")) {
+            clip = AnimationClip.ToolDustpilo;
+            return true;
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Gets important tool information, such as poison status and the tool being used.

@@ -721,7 +721,18 @@ internal class AnimationManager {
         { AnimationClip.ToolPimpillo, new ThrownTool("Pimpilo") },
         { AnimationClip.ToolConchcutter, new ThrownTool("Conch Drill") },
         { AnimationClip.ToolCogworkWheel, new ThrownTool("Cogwork Saw") },
-        { AnimationClip.ToolCogfly, new ThrownTool("Cogwork Flier") }
+        { AnimationClip.ToolCogfly, new ThrownTool("Cogwork Flier") },
+        { AnimationClip.ToolSilkshotOriginal, new ThrownTool("WebShot Weaver") },
+        { AnimationClip.ToolSilkshotArchitect, new ThrownTool("WebShot Architect") },
+        { AnimationClip.ToolSilkshotForge, new ThrownTool("WebShot Forge") },
+        { AnimationClip.ToolDelversDrill, new ThrownTool("Screw Attack") },
+        { AnimationClip.ToolRosaryCannon, new ThrownTool("Rosary Cannon") },
+        { AnimationClip.ToolVoltvesselSpear, new ThrownTool("Lightning Rod") },
+        { AnimationClip.ToolFlintslate, new ThrownTool("Flintstone") },
+        { AnimationClip.ToolSnareSetter, new ThrownTool("Silk Snare") },
+        { AnimationClip.ToolPlasmiumPhial, new ThrownTool("Lifeblood Syringe") },
+        { AnimationClip.ToolNeedlePhial, new ThrownTool("Extractor") },
+        { AnimationClip.ToolDustpilo, new ThrownTool("Dustpilo") }
     };
 
     #endregion
@@ -1534,7 +1545,7 @@ internal class AnimationManager {
         }
 
         var tool = ToolItemManager.GetBoundAttackTool(binding, ToolEquippedReadSource.Active);
-        if (tool == null || !BaseAttackTool.ToolNameMap.TryGetValue(tool.name, out var toolClip)) {
+        if (tool == null || !BaseAttackTool.TryGetToolClip(tool.name, out var toolClip)) {
             return;
         }
 
