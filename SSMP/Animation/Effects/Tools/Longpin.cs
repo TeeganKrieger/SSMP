@@ -137,6 +137,7 @@ internal class Longpin : BaseAttackTool {
         body.linearVelocity = new Vector2(x, y);
 
         // Set damage settings
+        FixRemoteAttack(pin);
         SetDamageHeroState(pin, ServerSettings.LongpinDamage);
 
         // Set poison settings and deflection

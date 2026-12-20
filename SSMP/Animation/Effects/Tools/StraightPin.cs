@@ -42,6 +42,7 @@ internal class StraightPin : BaseAttackTool {
         pin.transform.localScale = new Vector3(scale, 1, 1);
 
         // Set damage settings
+        FixRemoteAttack(pin);
         SetDamageHeroState(pin, ServerSettings.StraightPinDamage);
 
         // Set initial velocity

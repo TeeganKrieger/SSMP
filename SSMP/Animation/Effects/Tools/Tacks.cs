@@ -72,6 +72,7 @@ internal class Tacks : BaseAttackTool {
             var tack = prefab.Spawn(group.transform);
 
             // Set damage settings
+            FixRemoteAttack(tack);
             SetDamageHeroState(tack, ServerSettings.TacksDamage);
 
             // Set spawn position
