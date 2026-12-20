@@ -123,45 +123,50 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, FireAtTarget action) {
-        var target = action.target;
+        // The action finishes without doing anything if it has no target, owner or rigidbody
+        if (action.target == null || action.target.Value == null) {
+            return false;
+        }
 
-        var position = target.Value.transform.position;
-        data.Packet.Write(position.x);
-        data.Packet.Write(position.y);
+        var self = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (self == null) {
+            return false;
+        }
+
+        var rigidBody = self.GetComponent<Rigidbody2D>();
+        if (rigidBody == null) {
+            return false;
+        }
+
+        // Send the velocity that the action just set instead of the target position: the action rolls a random
+        // spread, which would differ per client if the clients computed the angle themselves
+        var velocity = rigidBody.velocity;
+        data.Packet.Write(velocity.x);
+        data.Packet.Write(velocity.y);
 
         return true;
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, FireAtTarget action) {
-        var posX = data.Packet.ReadFloat();
-        var posY = data.Packet.ReadFloat();
+        if (data == null) {
+            return;
+        }
+
+        var velocityX = data.Packet.ReadFloat();
+        var velocityY = data.Packet.ReadFloat();
 
         var selfGameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
         if (selfGameObject == null) {
             return;
         }
 
-        var selfPosition = selfGameObject.transform.position;
-
         var rigidBody = selfGameObject.GetComponent<Rigidbody2D>();
         if (rigidBody == null) {
             return;
         }
 
-        var num = Mathf.Atan2(
-            posY + action.position.Value.y - selfPosition.y,
-            posX + action.position.Value.x - selfPosition.x
-        ) * 57.295776f;
-
-        if (!action.spread.IsNone) {
-            num += Random.Range(-action.spread.Value, action.spread.Value);
-        }
-
-        rigidBody.velocity = new Vector2(
-            action.speed.Value * Mathf.Cos(num * ((float) System.Math.PI / 180f)),
-            action.speed.Value * Mathf.Sin(num * ((float) System.Math.PI / 180f))
-        );
+        rigidBody.velocity = new Vector2(velocityX, velocityY);
     }
 
     #endregion

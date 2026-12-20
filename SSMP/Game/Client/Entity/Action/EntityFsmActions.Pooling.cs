@@ -33,7 +33,7 @@ internal static partial class EntityFsmActions {
         }
 
         var position = Vector3.zero;
-        var euler = Vector3.up;
+        var euler = Vector3.zero;
 
         var spawnPoint = action.spawnPoint.Value;
         if (spawnPoint != null) {
@@ -63,6 +63,10 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SpawnObjectFromGlobalPool action) {
+        if (data == null) {
+            return;
+        }
+
         var position = new Vector3(
             data.Packet.ReadFloat(),
             data.Packet.ReadFloat(),
@@ -74,7 +78,7 @@ internal static partial class EntityFsmActions {
             data.Packet.ReadFloat()
         );
 
-        if (action.gameObject == null) {
+        if (action.gameObject == null || action.gameObject.Value == null) {
             return;
         }
 
@@ -172,39 +176,48 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPool action) {
+        if (data == null) {
+            return;
+        }
+
         var position = new Vector3(
             data.Packet.ReadFloat(),
             data.Packet.ReadFloat(),
             data.Packet.ReadFloat()
         );
 
+        var prefab = action.gameObject.Value;
         var numSpawns = data.Packet.ReadByte();
         for (var i = 0; i < numSpawns; i++) {
-            var go = action.gameObject.Value.Spawn(position, Quaternion.Euler(Vector3.zero));
-
+            // Always read all values of this spawn first so a skipped spawn does not shift the following ones
             var originVariationX = data.Packet.ReadFloat();
-            position.x += originVariationX;
-
             var originVariationY = data.Packet.ReadFloat();
-            position.y += originVariationY;
-
-            go.transform.position = position;
-
             var speed = data.Packet.ReadFloat();
             var angle = data.Packet.ReadFloat();
+
+            if (prefab == null) {
+                continue;
+            }
+
+            // The variation is relative to the base position for every spawn (it does not accumulate)
+            var go = prefab.Spawn(
+                new Vector3(position.x + originVariationX, position.y + originVariationY, position.z),
+                Quaternion.Euler(Vector3.zero)
+            );
 
             var x = speed * Mathf.Cos(angle * ((float) System.Math.PI / 180f));
             var y = speed * Mathf.Sin(angle * ((float) System.Math.PI / 180f));
 
             var rigidBody = go.GetComponent<Rigidbody2D>();
-            if (rigidBody == null) {
-                return;
+            if (rigidBody != null) {
+                rigidBody.velocity = new Vector2(x, y);
             }
 
-            rigidBody.velocity = new Vector2(x, y);
-
-            if (!action.FSM.IsNone) {
-                FSMUtility.LocateFSM(go, action.FSM.Value).SendEvent(action.FSMEvent.Value);
+            if (!action.FSM.IsNone && !string.IsNullOrEmpty(action.FSM.Value)) {
+                var fsm = FSMUtility.LocateFSM(go, action.FSM.Value);
+                if (fsm != null) {
+                    fsm.SendEvent(action.FSMEvent.Value);
+                }
             }
         }
     }
@@ -299,33 +312,37 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolVel action) {
+        if (data == null) {
+            return;
+        }
+
         var position = new Vector3(
             data.Packet.ReadFloat(),
             data.Packet.ReadFloat(),
             data.Packet.ReadFloat()
         );
 
+        var prefab = action.gameObject.Value;
         var numSpawns = data.Packet.ReadByte();
         for (var i = 0; i < numSpawns; i++) {
-            var go = action.gameObject.Value.Spawn(position, Quaternion.Euler(Vector3.zero));
-
             var originVariationX = data.Packet.ReadFloat();
-            position.x += originVariationX;
-
             var originVariationY = data.Packet.ReadFloat();
-            position.y += originVariationY;
-
-            go.transform.position = position;
-
             var speedX = data.Packet.ReadFloat();
             var speedY = data.Packet.ReadFloat();
 
-            var rigidBody = go.GetComponent<Rigidbody2D>();
-            if (rigidBody == null) {
-                return;
+            if (prefab == null) {
+                continue;
             }
 
-            rigidBody.velocity = new Vector2(speedX, speedY);
+            var go = prefab.Spawn(
+                new Vector3(position.x + originVariationX, position.y + originVariationY, position.z),
+                Quaternion.Euler(Vector3.zero)
+            );
+
+            var rigidBody = go.GetComponent<Rigidbody2D>();
+            if (rigidBody != null) {
+                rigidBody.velocity = new Vector2(speedX, speedY);
+            }
         }
     }
 
@@ -350,8 +367,12 @@ internal static partial class EntityFsmActions {
         return;
 
         IEnumerator Behaviour() {
+            if (action.startDelay != null && action.startDelay.Value > 0f) {
+                yield return new WaitForSeconds(action.startDelay.Value);
+            }
+
             while (true) {
-                yield return new WaitForSeconds(action.frequency.Value);
+                yield return new WaitForSeconds(Mathf.Max(action.frequency.Value, 0.01f));
 
                 if (action.gameObject.Value == null) {
                     break;
@@ -373,15 +394,16 @@ internal static partial class EntityFsmActions {
                 for (var i = 0; i < numSpawns; i++) {
                     var gameObject = action.gameObject.Value.Spawn(position, Quaternion.Euler(Vector3.zero));
 
+                    var spawnPosition = position;
                     if (action.originVariationX != null) {
-                        position.x += Random.Range(-action.originVariationX.Value, action.originVariationX.Value);
+                        spawnPosition.x += Random.Range(-action.originVariationX.Value, action.originVariationX.Value);
                     }
 
                     if (action.originVariationY != null) {
-                        position.y += Random.Range(-action.originVariationY.Value, action.originVariationY.Value);
+                        spawnPosition.y += Random.Range(-action.originVariationY.Value, action.originVariationY.Value);
                     }
 
-                    gameObject.transform.position = position;
+                    gameObject.transform.position = spawnPosition;
 
                     var rigidBody = gameObject.GetComponent<Rigidbody2D>();
                     if (rigidBody == null) {

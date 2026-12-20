@@ -186,6 +186,7 @@ internal static partial class EntityFsmActions {
             )!,
             EmitNop
         );
+        RegisterSpawnRandomHooks();
         return;
 
         // Register the IL hooks for modifying FSM action methods
