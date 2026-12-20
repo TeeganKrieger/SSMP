@@ -3937,3 +3937,318 @@ int,Wisp_09,Shell Shard Fossil Tiny Egg,personal,currency
 int,Wisp_09,Shell Shard Fossil Tiny Egg (1),personal,currency
 int,Wisp_09,Shell Shard Fossil Tiny Egg (2),personal,currency
 int,Wisp_09,Shell Shard Fossil Tiny Egg (3),personal,currency
+int,Abyss_09,Lava Box (14),world,default
+int,Abyss_09,Lava Box (9),world,default
+int,Abyss_09,Lava Box (8),world,default
+int,Abyss_09,Lava Box (20),world,default
+int,Abyss_09,Lava Box (1),world,default
+int,Abyss_09,Lava Box (13),world,default
+int,Abyss_09,Lava Box (11),world,default
+int,Abyss_09,Lava Box (16),world,default
+int,Abyss_09,Lava Box (10),world,default
+int,Abyss_09,Lava Box (18),world,default
+int,Abyss_09,Lava Box (6),world,default
+int,Abyss_09,Lava Box (19),world,default
+int,Abyss_09,Lava Box (12),world,default
+int,Abyss_09,Lava Box (15),world,default
+int,Abyss_09,Lava Box (17),world,default
+int,Abyss_09,Lava Box (7),world,default
+bool,Abyss_11,Abyss_Collapse_Wall_bot,world,gate
+bool,Aqueduct_05,Breakable Wall,world,gate
+bool,Arborium_04,MossBone Cocoon (2)(Clone),world,default
+bool,Arborium_04,MossBone Cocoon (1)(Clone),world,default
+bool,Arborium_04,Bone Thumper(Clone),world,default
+bool,Arborium_04,MossBone Cocoon(Clone),world,default
+bool,Arborium_04,MossBone Cocoon (3)(Clone),world,default
+bool,Bay_01,breakable boat 3,world,gate
+bool,Bay_01,breakable boat 2,world,gate
+bool,Bay_01,Remasker New,personal,visual
+int,Bay_01,barnacle_shell_net_break Small Rosary Variant (1),world,gate
+int,Bay_01,barnacle_shell_net_break Small Rosary Variant,world,gate
+int,Bay_01,barnacle_shell_net_break Small Rosary Variant (2),world,gate
+int,Bay_01,Hermit Man,world,default
+int,Bay_01,Seth Bay NPC,personal,npc
+bool,Bay_02,Bay Prawn (1),world,default
+bool,Bay_02,Bay Prawn,world,default
+bool,Bay_02,nest_rosary_pile_small (1),personal,currency
+bool,Bay_02,Bay Prawn (2),world,default
+bool,Bay_02,Collectable Item Pickup Egg (5),personal,pickup
+bool,Bay_02,Collectable Item Pickup Egg (2),personal,pickup
+bool,Bay_02,Remasker New,personal,visual
+bool,Bay_02,Collectable Item Pickup Egg (4),personal,pickup
+bool,Bay_02,nest_rosary_pile (2),personal,currency
+bool,Bay_02,Collectable Item Pickup Egg (3),personal,pickup
+bool,Bay_02,Bay Gull Large,world,default
+bool,Bay_02,Collectable Item Pickup,personal,pickup
+bool,Bay_02,Bay Prawn (4),world,default
+bool,Bay_02,nest_rosary_pile_small,personal,currency
+bool,Bay_02,Breakable Wall,world,gate
+bool,Bay_02,Collectable Item Pickup Egg,personal,pickup
+bool,Bay_02,nest_rosary_pile,personal,currency
+bool,Bay_02,Collectable Item Pickup Egg (1),personal,pickup
+bool,Bay_02,Remasker New (1),personal,visual
+bool,Bay_02,Bay Prawn (3),world,default
+bool,Bay_02,Bay Gull Large (1),world,default
+bool,Bay_02,nest_rosary_pile_small (7),personal,currency
+int,Bay_02,ant_rosary_string,personal,currency
+int,Bay_02,ant_rosary_string (1),personal,currency
+int,Bay_02,ant_rosary_string (2),personal,currency
+int,Bay_02,rosary_nest_piles,personal,currency
+int,Bay_02,ant_rosary_string (3),personal,currency
+bool,Bay_03,Bay Prawn,world,default
+bool,Bay_03,Bay Squid (1),world,default
+int,Bay_03,Shell Shard Fossil Barnacle (1),personal,currency
+int,Bay_03,Shell Shard Fossil Barnacle,personal,currency
+bool,Bay_04,Bay Squid,world,default
+bool,Bay_04,Bay Prawn,world,default
+bool,Bay_04,BayReturnOnewayWall,world,gate
+bool,Bay_04,Bay Prawn (1),world,default
+bool,Bay_05,Breakable Wall (2),world,gate
+bool,Bay_05,Breakable Wall,world,gate
+bool,Bay_05,Collapser Small,world,gate
+bool,Bay_05,Collapser Small (1),world,gate
+bool,Bay_05,Remasker New,personal,visual
+bool,Bay_05,Collapser Small (3),world,gate
+bool,Bay_05,Collapser Small (2),world,gate
+bool,Bay_05,Breakable Wall (1),world,gate
+int,Bay_05,Shell Shard Fossil Dustpen Tall (3),personal,currency
+int,Bay_05,rosary_cache_hang,personal,currency
+bool,Bay_06,Collectable Item Pickup,personal,pickup
+bool,Bay_Cave_01,Bay Prawn Kelp,world,default
+bool,Bay_Cave_01,Silk_Pod_Kelp_Variant Variant,world,default
+bool,Bay_Cave_01,Silk_Pod_Kelp_Variant Variant (1),world,default
+int,Bay_Cave_01,Shell Shard Fossil Barnacle Variant,personal,currency
+int,Bay_Cave_01,Shell Shard Fossil Barnacle large Variant,personal,currency
+bool,Bay_Cave_02,Bay Jelly Giant,world,default
+bool,Bay_Cave_02,Silk_Pod_Kelp_Smaller (2),world,default
+bool,Bay_Cave_02,Bay Jelly Giant (1),world,default
+bool,Bay_Cave_02,Silk_Pod_Kelp_Smaller (3),world,default
+bool,Bay_Cave_02,Bay Jelly Giant (2),world,default
+bool,Bay_Cave_03,Silk_Pod_Kelp_Variant Variant (1),world,default
+bool,Bay_Cave_03,Bay Prawn Kelp (1),world,default
+bool,Bay_Cave_03,Silk_Pod_Kelp_Variant Variant,world,default
+bool,Bay_Cave_04,Silk_Pod_Kelp_Smaller,world,default
+bool,Bay_Cave_04,Bay Prawn Kelp (1),world,default
+bool,Bay_Cave_04,Bay Prawn Kelp (3),world,default
+bool,Bay_Cave_04,Silk_Pod_Kelp_Variant Variant (1),world,default
+bool,Bay_Cave_04,Silk_Pod_Kelp_Variant Variant,world,default
+int,Bay_Cave_04,Shell Shard Fossil Barnacle Variant,personal,currency
+int,Bay_Cave_04,Shell Shard Fossil Barnacle large Variant,personal,currency
+bool,Bay_Cave_05,Clam Goomba,world,default
+bool,Bay_Cave_05,Crust Wall Clam Tall,world,gate
+bool,Bay_Cave_05,Crust Wall Clam Mid (3),world,gate
+bool,Bay_Cave_05,Silk_Pod_Kelp_Smaller (1),world,default
+bool,Bay_Cave_05,Crust Wall Clam Tall (2),world,gate
+bool,Bay_Cave_05,Crust Wall Clam Mid (1),world,gate
+bool,Bay_Cave_05,Silk_Pod_Kelp_Variant,world,default
+bool,Bay_Cave_05,Silk_Pod_Kelp_Variant Variant (1),world,default
+bool,Bay_Cave_05,Remasker New Sharp,personal,visual
+bool,Bay_Cave_05,BayCave05BreakWall,world,gate
+bool,Bay_Cave_05,Crust Wall Clam Mid,world,gate
+bool,Bay_Cave_05,Collectable Item Pickup,personal,pickup
+bool,Bay_Cave_05,Breakable Wall,world,gate
+bool,Bay_Cave_05,Silk_Pod_Kelp_Smaller,world,default
+bool,Bay_Cave_05,Clam Goomba (1),world,default
+bool,Bay_Cave_05,Bay Prawn Kelp (1),world,default
+bool,Bay_Cave_05,Inverse Remasker,personal,visual
+bool,Bay_Cave_05,Remasker New Sharp (1),personal,visual
+bool,Bay_Cave_05,Bay Prawn Kelp,world,default
+bool,Bay_Cave_05,Silk_Pod_Kelp_Variant Variant (2),world,default
+bool,Bay_Cave_05,Silk_Pod_Kelp_Smaller (2),world,default
+bool,Bay_Cave_05,Crust Wall Clam Tall (1),world,gate
+bool,Bay_Cave_05,Silk_Pod_Kelp_Smaller (3),world,default
+bool,Bay_Cave_05,Crust Wall Clam Mid (2),world,gate
+bool,Bay_Cave_05,Silk_Pod_Kelp_Variant Variant,world,default
+bool,Bay_Cave_05,Remasker New Sharp Ultra,personal,visual
+bool,Bay_Cave_06,Silk_Pod_Kelp_Variant Variant (2),world,default
+bool,Bay_Cave_06,Silk_Pod_Kelp_Smaller,world,default
+bool,Bay_Cave_06,Silk_Pod_Kelp_Variant Variant (1),world,default
+bool,Bay_Cave_06,Silk_Pod_Kelp_Variant Variant (3),world,default
+bool,Bay_Cave_06,Bay Jelly Giant (1),world,default
+bool,Bay_Cave_06,Bay Jelly Giant (2),world,default
+bool,Bay_Cave_06,Bay Jelly Giant (3),world,default
+bool,Bay_Cave_06,Silk_Pod_Kelp_Variant Variant (4),world,default
+bool,Bay_Cave_06,Silk_Pod_Kelp_Variant Variant,world,default
+bool,Bay_Cave_06,Bay Prawn Kelp (1),world,default
+bool,Bay_Cave_06,Bay Jelly Giant (4),world,default
+bool,Bay_Cave_07,Silk_Pod_Kelp_Smaller,world,default
+bool,Bay_Cave_07,Silk_Pod_Kelp_Smaller (2),world,default
+bool,Bay_Cave_07,Silk_Pod_Kelp_Variant Variant (1),world,default
+bool,Bay_Cave_07,Silk_Pod_Kelp_Smaller (3),world,default
+bool,Bay_Cave_07,Silk_Pod_Kelp_Variant Variant,world,default
+bool,Bay_Cave_07,Silk_Pod_Kelp_Smaller (1),world,default
+bool,Bay_Cave_07,Bay Prawn Kelp,world,default
+int,Bay_Cave_07,kelp_camp_pirate_shell_bench,world,default
+bool,Bay_Cave_08,Bay Pirate Cannon Kelp Variant,world,default
+bool,Bay_Cave_08,Bay Pirate Hookshot Kelp Variant (1),world,default
+bool,Bay_Cave_08,Bay Pirate Hookshot Kelp Variant,world,default
+bool,Bay_Cave_08,Silk_Pod_Kelp_Smaller (2),world,default
+bool,Bay_Cave_08,Bay Prawn Kelp (1),world,default
+bool,Bay_Cave_08,Bay Pirate Hook Fly Kelp Variant,world,default
+bool,Bay_Cave_08,Silk_Pod_Kelp_Variant Variant (3),world,default
+bool,Bay_Cave_09,Silk_Pod_Kelp_Variant Variant,world,default
+bool,Bay_Cave_10,Silk_Pod_Kelp_Variant Variant,world,default
+bool,Bay_Cave_10,Silk_Pod_Kelp_Smaller,world,default
+bool,Bay_Cave_11,Silk_Pod_Kelp_Smaller (4),world,default
+bool,Bay_Cave_11,Silk_Pod_Kelp_Smaller (5),world,default
+bool,Bay_Cave_11,Remasker New Sharp,personal,visual
+bool,Bay_Cave_11,Bay Prawn Kelp (2),world,default
+bool,Bay_Cave_11,Collectable Item Pickup Return,personal,pickup
+bool,Bay_Cave_11,Silk_Pod_Kelp_Smaller (7),world,default
+bool,Bay_Cave_11,Breakable Wall,world,gate
+bool,Bay_Cave_11,Silk_Pod_Kelp_Smaller (8),world,default
+bool,Bay_Cave_12,Bay Jelly Giant (2),world,default
+bool,Bay_Cave_12,Silk_Pod_Kelp_Variant Variant (2),world,default
+bool,Bay_Cave_12,Remasker New Sharp,personal,visual
+bool,Bay_Cave_12,Silk_Pod_Kelp_Variant Variant (1),world,default
+bool,Bay_Cave_12,Bay Jelly Giant,world,default
+bool,Bay_Cave_12,Silk_Pod_Kelp_Variant Variant (3),world,default
+bool,Bay_Cave_12,Silk_Pod_Kelp_Variant Variant (4),world,default
+bool,Bay_Cave_12,Breakable Wall,world,gate
+bool,Bay_Cave_12,Silk_Pod_Kelp_Variant Variant (5),world,default
+bool,Bay_Cave_12,Bay Jelly Giant (4),world,default
+bool,Bay_Cave_12,Silk_Pod_Kelp_Smaller,world,default
+bool,Bay_Cave_12,Silk_Pod_Kelp_Variant Variant,world,default
+bool,Bay_Cave_12,Bay Jelly Giant (1),world,default
+bool,Bay_Fort_01,FortEntranceBreakWall,world,gate
+bool,Bay_Fort_02,Bay Prawn (8),world,default
+bool,Bay_Fort_02,Bay Prawn (5),world,default
+bool,Bay_Fort_02,Bay Prawn,world,default
+bool,Bay_Fort_02,Bay Pirate Hook Fly Variant,world,default
+bool,Bay_Fort_02,Bay Squid,world,default
+bool,Bay_Fort_02,Bay Squid (1),world,default
+bool,Bay_Fort_02,Bay Pirate Hookshot,world,default
+bool,Bay_Fort_02,Bay Prawn (9),world,default
+bool,Bay_Fort_02,Bay Pirate Hookshot (2),world,default
+bool,Bay_Fort_03,Bay Pirate Cannon (2),world,default
+bool,Bay_Fort_03,Bay Pirate Bomber,world,default
+bool,Bay_Fort_04,Silk Grub Small Cocoon 1 (1),personal,silk
+bool,Bay_Fort_04,Silk Grub Large Cocoon,personal,silk
+bool,Bay_Fort_04,Silk Grub Small Cocoon 1,personal,silk
+bool,Bay_Fort_04,Remasker New Sharp Ultra,personal,visual
+bool,Bay_Fort_04,Bay Pirate Hookshot Return,world,default
+bool,Bay_Fort_04,Bay Pirate Cannon Return,world,default
+bool,Bay_Fort_05,Bay Pirate Hookshot (2),world,default
+bool,Bay_Fort_05,Bay Pirate Hookshot (3),world,default
+bool,Bay_Fort_05,Bay Pirate Bomber,world,default
+bool,Bay_Fort_05,Bay Pirate Hook Fly Variant (1),world,default
+bool,Bay_Fort_07,Bay Prawn (2),world,default
+bool,Bay_Fort_07,Bay Squid,world,default
+bool,Bay_Fort_07,Bay Prawn (1),world,default
+bool,Bay_Fort_07,Bay Prawn,world,default
+bool,Bay_Fort_07,Bay Pirate Hook Fly Variant,world,default
+int,Bay_Fort_07,Bay Shard Barrel,world,default
+bool,Bay_Fort_08,One Way Wall,world,gate
+bool,Bay_Fort_08,bay_simple_key_gate,world,gate
+bool,Bay_Fort_08,plank_wall_cluster_swamp (1),world,gate
+bool,Bay_Fort_09,Bay Pirate Crab,world,default
+bool,Bay_Fort_09,Bay Pirate Crab (1),world,default
+bool,Bay_Fort_09,Bay Pirate Hookshot,world,default
+bool,Bay_Fort_10,Collectable Item Pickup,personal,pickup
+bool,Bay_Fort_10,Bay Gull Large,world,default
+bool,Bay_Fort_10,Bay Pirate Lever,world,gate
+bool,Bay_Fort_10,Bay Pirate Bomber,world,default
+bool,Bay_Fort_10,Remasker New,personal,visual
+int,Bay_Fort_10,barnacle_shell_net_break Small Rosary Variant (1),world,gate
+int,Bay_Fort_10,barnacle_shell_net_break Silk Variant (1),world,gate
+int,Bay_Fort_10,barnacle_shell_net_break Silk Variant,world,gate
+int,Bay_Fort_10,barnacle_shell_net_break Small Rosary Variant,world,gate
+bool,Bay_Fort_11,FortStoreroomBreakWall,world,gate
+bool,Bay_Fort_11,Bay Pirate Cannon,world,default
+bool,Bay_Fort_11,Bay Pirate Crab,world,default
+int,Bay_Fort_11,Boatbug Cell,world,default
+bool,Bay_Fort_12,Geo Small Persistent (3),personal,currency
+bool,Bay_Fort_12,worktable,world,default
+bool,Bay_Fort_12,Geo Small Persistent (1),personal,currency
+bool,Bay_Fort_12,Geo Small Persistent,personal,currency
+bool,Bay_Fort_12,Shell Shard 01 Persistent,personal,currency
+bool,Bay_Fort_12,Shell Shard 01 Persistent (1),personal,currency
+bool,Bay_Fort_12,Geo Small Persistent (2),personal,currency
+bool,Bay_Fort_13,Bay Pirate Hook Fly Variant,world,default
+bool,Bay_Fort_13,FortRoofBreakWall,world,gate
+bool,Bay_Fort_13,Bay Pirate Hookshot,world,default
+int,Bay_Fort_13,Shell Shard Fossil Barnacle large Variant,personal,currency
+int,Bay_Fort_13,barnacle_shell_net_break Silk Variant (1),world,gate
+bool,Bay_Fort_14,Bay Chest,personal,pickup
+bool,Bay_Fort_14,Harpoon Ring Pull Switch,world,gate
+bool,Bay_Fort_15,thread_memory,personal,collectible
+bool,Bay_Ship_01,plank_wall_cluster_ship_pipes (1),world,gate
+bool,Bay_Ship_01,Bay Pirate Hookshot,world,default
+bool,Bay_Ship_01,Remasker New Sharp Ultra (3),personal,visual
+bool,Bay_Ship_01,Collapser Small,world,gate
+bool,Bay_Ship_01,One Way Wall (3),world,gate
+bool,Bay_Ship_02,Remasker New Sharp Ultra (2),personal,visual
+bool,Bay_Ship_02,Bay Pirate Cannon,world,default
+bool,Bay_Ship_02,Remasker New Sharp,personal,visual
+bool,Bay_Ship_02,Remasker New Sharp (1),personal,visual
+bool,Bay_Ship_02,Remasker New Sharp Ultra (1),personal,visual
+bool,Bay_Ship_02,Bay Pirate Hookshot (1),world,default
+bool,Bay_Ship_02,plank_wall_cluster_ship_pipes (1),world,gate
+bool,Bay_Ship_02,plank_wall_cluster_ship_pipes (3),world,gate
+bool,Bay_Ship_02,plank_wall_cluster_ship_pipes (2),world,gate
+bool,Bay_Ship_02,Remasker New Sharp Ultra,personal,visual
+int,Bay_Ship_02,Bay Shard Barrel Variant,world,default
+bool,Bay_Ship_03,Bay Pirate Cannon,world,default
+bool,Bay_Ship_03,plank_wall_cluster_ship_pipes (4),world,gate
+bool,Bay_Ship_04,plank_wall_cluster_ship_pipes (3),world,gate
+bool,Bay_Ship_04,plank_wall_cluster_ship_pipes,world,gate
+bool,Bay_Ship_04,Collapser Small,world,gate
+bool,Bay_Ship_05,One Way Wall (2),world,gate
+bool,Bay_Ship_05,Remasker New Sharp Ultra,personal,visual
+bool,Bay_Ship_05,Remasker New Sharp,personal,visual
+int,Bay_Ship_05,Bay Shard Barrel Variant (2),world,default
+bool,Bay_Ship_06,Battle Scene,world,arena
+bool,Bay_Ship_06,Bay Pirate Crab,world,default
+bool,Bay_Ship_06,Bay Pirate Hookshot (1),world,default
+bool,Bay_Ship_06,Bay Pirate Hookshot,world,default
+bool,Bay_Ship_06,Bay Pirate Cannon,world,default
+bool,Bay_Ship_06,Bay Pirate Bomber,world,default
+bool,Bay_Ship_06,Bay Pirate Hook Fly Variant,world,default
+bool,Bay_Ship_07,Inverse Remasker,personal,visual
+bool,Bay_Ship_07,Inverse Remasker (1),personal,visual
+int,Bay_Ship_07,barnacle_barrel_break Silk Variant (1),world,gate
+int,Bay_Ship_07,barnacle_barrel_break Silk Variant (2),world,gate
+int,Bay_Ship_07,barnacle_barrel_break Silk Variant,world,gate
+bool,Bay_Ship_08,Remasker New Sharp (2),personal,visual
+bool,Bay_Ship_08,Breakable Wall B,world,gate
+bool,Bay_Ship_08,Shell Shard 03 Persistent (1),personal,currency
+bool,Bay_Ship_08,Shell Shard 03 Persistent,personal,currency
+bool,Bay_Ship_08,Remasker New,personal,visual
+bool,Bay_Ship_08,Bay Pirate Hookshot,world,default
+bool,Bay_Ship_08,Remasker New Sharp (1),personal,visual
+bool,Bay_Ship_08,Shell Shard 01 Persistent,personal,currency
+bool,Bay_Ship_08,Remasker New Sharp Ultra,personal,visual
+bool,Bay_Ship_08,plank_wall_cluster_ship_pipes (5),world,gate
+bool,Bay_Ship_08,Collapser Small (1),world,gate
+bool,Bay_Ship_08,Remasker New Sharp,personal,visual
+bool,Bay_Ship_08,One Way Wall (4),world,gate
+bool,Bay_Ship_08,Remasker New (1),personal,visual
+bool,Bay_Ship_08,Collapser Small,world,gate
+bool,Bay_Ship_08,One Way Wall (1),world,gate
+bool,Bay_Ship_08,Breakable Wall A,world,gate
+bool,Bellway_01,Act3_Bellway_01_Breakable_wall,world,gate
+bool,Bone_09,grave_marker_break_grey,world,gate
+bool,Bone_East_14b,Lava Box (1),world,default
+bool,Bonegrave,Surface Water Region,world,default
+bool,Bonegrave,grave_marker_break_grey (2),world,gate
+bool,Coral_10,Coral10rightsidegate,world,gate
+bool,Dust_02,Dust_02Gate,world,gate
+bool,Greymoor_15,Surface Water Region,world,default
+bool,Greymoor_16,Surface Water Region,world,default
+bool,Hang_01,Surface Water Region,world,default
+bool,Hang_09,Surface Water Region,world,default
+bool,Library_04,Top Shortcut,world,gate
+bool,Library_06,Lightbearer(Clone),world,default
+bool,Mosstown_01,Trapdoor Lever,world,gate
+bool,Room_Forge,Lava Box,world,default
+bool,Shadow_08,BreakableWallSwampBenchShortcut,world,gate
+bool,Shadow_22,Surface Water Region,world,default
+bool,Shadow_27,Surface Water Region (2),world,default
+bool,Shellwood_11,grave_marker_break_grey,world,gate
+bool,Song_03,Song Handmaiden(Clone),world,default
+bool,Song_17,Song Handmaiden(Clone),world,default
+int,Sprintmaster_Cave,Ankle Drip Region,world,default
+bool,Under_07b,Surface Water Region,world,default
+bool,Under_18,Lava Box,world,default
+int,Under_19,Lava Box (1),world,default
+int,Under_19b,Lava Box (1),world,default
