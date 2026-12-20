@@ -943,12 +943,20 @@ internal class HealthManagerComponent : EntityComponent {
             // Cache once; avoids re-evaluating the IsControlled check twice below on every packet
             var isControlled = IsControlled;
 
-            if (healthEpoch < _lastReceivedHealthEpoch) {
-                if (!isControlled) {
-                    LogRemoteHealth(previousHp, newHp, healthEpoch, "dropped_stale_epoch", GetCurrentHp());
-                }
+            var staleEpoch = healthEpoch < _lastReceivedHealthEpoch;
+            if (staleEpoch) {
+                // A scene client that has not learned the newest scene host epoch yet (it entered or reloaded the
+                // scene while the host role changed hands) still sends real hits. The scene host must not drop
+                // those: the damage is only a delta and silently losing it left the entity untouched on the host while
+                // the client copy died. Everything else that is stale (heals, absolute values, anything a client
+                // receives) is dropped like before.
+                if (isControlled || previousHp <= newHp) {
+                    if (!isControlled) {
+                        LogRemoteHealth(previousHp, newHp, healthEpoch, "dropped_stale_epoch", GetCurrentHp());
+                    }
 
-                return;
+                    return;
+                }
             }
 
             if (healthEpoch > _lastReceivedHealthEpoch) {
@@ -987,7 +995,7 @@ internal class HealthManagerComponent : EntityComponent {
             }
 
             if (!isControlled) {
-                LogRemoteHealth(previousHp, newHp, healthEpoch, "applied", targetHp);
+                LogRemoteHealth(previousHp, newHp, healthEpoch, staleEpoch ? "applied_stale_epoch" : "applied", targetHp);
             }
         }
     }
