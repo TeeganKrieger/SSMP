@@ -36,6 +36,12 @@ internal class EntityProcessor {
     private static ushort _lastId;
 
     /// <summary>
+    /// The scene host epoch most recently assigned to this client by the server, used to initialize late-loaded
+    /// entities (which are registered after the role was determined) with the current epoch instead of 0.
+    /// </summary>
+    public static uint CurrentSceneHostEpoch { get; set; }
+
+    /// <summary>
     /// The game object to process.
     /// </summary>
     public GameObject GameObject { get; init; }
@@ -266,7 +272,7 @@ internal class EntityProcessor {
         if (LateLoad && IsSceneHostDetermined) {
             if (IsSceneHost) {
                 // Since this is a late load it needs to be initialized as host if we are the scene host
-                entity.InitializeHost();
+                entity.InitializeHost(CurrentSceneHostEpoch);
             } else {
                 // Since this is a late load we need to update the 'active' state of the entity
                 entity.UpdateIsActive(true);

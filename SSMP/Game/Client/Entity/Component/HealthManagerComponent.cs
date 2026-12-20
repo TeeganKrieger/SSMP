@@ -937,7 +937,14 @@ internal class HealthManagerComponent : EntityComponent {
         var healthEpoch = data.Packet.ReadUInt();
 
         if (alreadyInSceneUpdate) {
-            ResetHealthOrderingForEpoch(healthEpoch);
+            // The snapshot's epoch is the one the last HP update of this entity was stamped with, which can be many
+            // scene host transfers old. The current epoch was already assigned by the scene entry packet (via
+            // InitializeHost/InitializeClient), so the snapshot may only raise it, never lower it. Resetting to the
+            // stale value made every later client hit carry an old epoch.
+            if (healthEpoch > _lastReceivedHealthEpoch) {
+                ResetHealthOrderingForEpoch(healthEpoch);
+            }
+
             ApplyHp(newHp, triggerHostDeath: false);
         } else {
             // Cache once; avoids re-evaluating the IsControlled check twice below on every packet

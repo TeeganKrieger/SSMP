@@ -203,6 +203,7 @@ internal class EntityManager {
     public void InitializeSceneHost(uint sceneHostEpoch = 0) {
         Logger.Info($"We are scene host, releasing control of all registered entities (epoch {sceneHostEpoch})");
         IsSceneHost = true;
+        EntityProcessor.CurrentSceneHostEpoch = sceneHostEpoch;
         foreach (var entity in _entities.Values.ToList()) {
             try {
                 entity.InitializeHost(sceneHostEpoch);
@@ -220,6 +221,7 @@ internal class EntityManager {
     public void InitializeSceneClient(uint sceneHostEpoch = 0) {
         Logger.Info($"We are scene client, taking control of all registered entities (epoch {sceneHostEpoch})");
         IsSceneHost = false;
+        EntityProcessor.CurrentSceneHostEpoch = sceneHostEpoch;
         foreach (var entity in _entities.Values.ToList()) {
             try {
                 entity.InitializeClient(sceneHostEpoch);
@@ -251,6 +253,7 @@ internal class EntityManager {
     public void BecomeSceneHost(uint sceneHostEpoch = 0) {
         Logger.Info($"Becoming scene host (epoch {sceneHostEpoch})");
         IsSceneHost = true;
+        EntityProcessor.CurrentSceneHostEpoch = sceneHostEpoch;
         foreach (var entity in _entities.Values.ToList()) {
             try {
                 entity.MakeHost(sceneHostEpoch);
