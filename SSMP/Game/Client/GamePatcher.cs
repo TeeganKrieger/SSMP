@@ -356,7 +356,7 @@ internal partial class GamePatcher {
     /// the boss death enables near the boss is not activated. See <see cref="BossDeathTracker"/>.
     /// </summary>
     private static void InteractableBaseOnActivate(Action<InteractableBase> orig, InteractableBase self) {
-        if (BossDeathTracker.IsBlocked(self.transform.position, self.gameObject.name)) {
+        if (BossDeathTracker.IsBlocked(self.transform)) {
             return;
         }
 

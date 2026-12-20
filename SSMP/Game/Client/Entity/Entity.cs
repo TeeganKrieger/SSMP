@@ -297,9 +297,15 @@ internal class Entity {
         }
 
         // Remove all components that (re-)activate FSMs
-        foreach (var fsmActivator in Object.Client.GetComponents<FSMActivator>()) {
-            fsmActivator.StopAllCoroutines();
-            UnityEngine.Object.Destroy(fsmActivator);
+        _localFsm = EntityRegistry.IsLocalFsm(type);
+        if (_localFsm) {
+            BossDeathTracker.AddExempt(Object.Client.transform);
+        }
+        if (!_localFsm) {
+            foreach (var fsmActivator in Object.Client.GetComponents<FSMActivator>()) {
+                fsmActivator.StopAllCoroutines();
+                UnityEngine.Object.Destroy(fsmActivator);
+            }
         }
 
         foreach (var fsm in _fsms.Client) {
@@ -359,6 +365,10 @@ internal class Entity {
     /// state of the scene host, so its FSMs must not run.
     /// </summary>
     private void DisableClientFsms() {
+        if (_localFsm) {
+            return;
+        }
+
         var clientFsms = _fsms.Client;
         for (var i = 0; i < clientFsms.Count; i++) {
             var fsm = clientFsms[i];
@@ -377,6 +387,12 @@ internal class Entity {
     /// Number of times a client FSM had to be disabled again, for logging only the first time.
     /// </summary>
     private int _clientFsmReenabled;
+
+    /// <summary>
+    /// Whether the client copy keeps its own FSMs enabled and only mirrors the activation of the host object
+    /// (<see cref="EntityRegistryEntry.LocalFsm"/>): NPCs that every player has to be able to talk to.
+    /// </summary>
+    private bool _localFsm;
 
     /// <summary>
     /// Processes the given FSM for the host entity by hooking supported FSM actions.
@@ -436,6 +452,12 @@ internal class Entity {
     /// <param name="fsm">The Playmaker FSM to process.</param>
     private void ProcessClientFsm(PlayMakerFSM fsm) {
         EntityInitializer.InitializeFsm(fsm);
+
+        // Local FSM entities (NPCs) keep running their own FSMs on every client: the player talks to the copy
+        if (_localFsm) {
+            return;
+        }
+
         fsm.enabled = false;
     }
 
@@ -1000,11 +1022,16 @@ internal class Entity {
     /// Initializes the entity when the client user is the scene host.
     /// </summary>
     public void InitializeHost(uint sceneHostEpoch = 0) {
-        ActivateObject(Object.Host, _originalIsActive);
+        var host = Object.Host;
+        if (host == null) {
+            Logger.Warn($"Host object of entity ({Id}, {Type}) was destroyed before the scene host was initialized");
+        } else {
+            ActivateObject(host, _originalIsActive);
 
-        // Also update the last active variable to account for this potential change
-        // Otherwise we might trigger the update sending of activity twice
-        _lastIsActive = _hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy;
+            // Also update the last active variable to account for this potential change
+            // Otherwise we might trigger the update sending of activity twice
+            _lastIsActive = _hasParent ? host.activeSelf : host.activeInHierarchy;
+        }
 
         _netClient.UpdateManager.UpdateEntityIsActive(Id, _lastIsActive);
 
@@ -1299,7 +1326,10 @@ internal class Entity {
             component.IsControlled = true;
         }
 
-        Object.Host.SetActive(false);
+        if (Object.Host != null) {
+            Object.Host.SetActive(false);
+        }
+
         ActivateObject(Object.Client, hostActive);
     }
 
@@ -1321,6 +1351,10 @@ internal class Entity {
     /// </summary>
     /// <param name="position">The new position.</param>
     public void UpdatePosition(Math_Vector2 position) {
+        if (_localFsm) {
+            return;
+        }
+
         if (Object.Client == null || Object.Host == null) {
             //.Warn($"Cannot update position for entity ({Id}, {Type}), client or host object is null");
             return;
@@ -1344,7 +1378,7 @@ internal class Entity {
     /// </summary>
     /// <param name="scale">The new scale data.</param>
     public void UpdateScale(EntityUpdate.ScaleData scale) {
-        if (Object.Client == null) {
+        if (_localFsm || Object.Client == null) {
             return;
         }
 
@@ -1407,7 +1441,7 @@ internal class Entity {
         tk2dSpriteAnimationClip.WrapMode wrapMode,
         bool alreadyInSceneUpdate
     ) {
-        if (_animator.Client == null) {
+        if (_localFsm || _animator.Client == null) {
             return;
         }
 
@@ -1475,6 +1509,12 @@ internal class Entity {
     /// <param name="gameObject">The object.</param>
     /// <param name="active">The new active state.</param>
     internal static void ActivateObject(GameObject gameObject, bool active) {
+        // Unity null check: the object may have been destroyed by the game (scene cleanup, Destroy in an FSM)
+        if (gameObject == null) {
+            Logger.Warn($"ActivateObject({active}) called on a destroyed or null game object, ignoring");
+            return;
+        }
+
         if (!active || gameObject.activeSelf) {
             gameObject.SetActive(active);
             return;
@@ -1506,6 +1546,12 @@ internal class Entity {
     /// </summary>
     /// <param name="active">The new value for active.</param>
     public void UpdateIsActive(bool active) {
+        // A local FSM copy is only activated by the host: the copy deactivates itself when the player is done
+        // (the host talking to the NPC must not end the conversation of a client)
+        if (_localFsm && !active) {
+            return;
+        }
+
         if (Object.Client != null) {
             ActivateObject(Object.Client, active);
         }
@@ -1584,6 +1630,10 @@ internal class Entity {
     /// </summary>
     /// <param name="hostFsmData">Dictionary mapping FSM index to data.</param>
     public void UpdateHostFsmData(Dictionary<byte, EntityHostFsmData> hostFsmData) {
+        if (_localFsm) {
+            return;
+        }
+
         foreach (var (fsmIndex, data) in hostFsmData) {
             if (_fsms.Host.Count <= fsmIndex) {
                 continue;

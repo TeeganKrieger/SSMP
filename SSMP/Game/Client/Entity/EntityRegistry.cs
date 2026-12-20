@@ -33,6 +33,11 @@ internal static class EntityRegistry {
                             ?? throw new InvalidDataException("Could not deserialize entries from embedded JSON.");
 
         Entries = GetValidEntries(loadedEntries);
+        foreach (var entry in Entries) {
+            if (entry.LocalFsm) {
+                LocalFsmTypes.Add(entry.Type);
+            }
+        }
     }
 
     /// <summary>
@@ -61,6 +66,15 @@ internal static class EntityRegistry {
 
         return validEntries;
     }
+
+    /// <summary>
+    /// Whether entities of the given type keep their own FSMs enabled on clients (<c>local_fsm</c> in the registry).
+    /// </summary>
+    /// <param name="type">The entity type.</param>
+    /// <returns>True if the type is a local FSM entity.</returns>
+    public static bool IsLocalFsm(EntityType type) => LocalFsmTypes.Contains(type);
+
+    private static readonly HashSet<EntityType> LocalFsmTypes = [];
 
     /// <summary>
     /// Finds the best-matching entry for <paramref name="gameObject"/> within the top-level registry.
@@ -200,6 +214,13 @@ internal class EntityRegistryEntry {
     /// </summary>
     [JsonProperty("fsm_names")]
     public List<string>? FsmNames { get; set; }
+
+    /// <summary>
+    /// If true, the client copy of this entity keeps its own FSMs enabled and only mirrors the activation of the
+    /// host object; position, scale and animation are not synced. For NPCs each player has to talk to.
+    /// </summary>
+    [JsonProperty("local_fsm")]
+    public bool LocalFsm { get; set; }
 
     /// <summary>
     /// Required parent name substring, or null if the parent is not part of the match criteria.

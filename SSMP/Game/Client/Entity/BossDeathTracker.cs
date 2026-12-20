@@ -34,6 +34,27 @@ internal static class BossDeathTracker {
         _scene = SceneManager.GetActiveScene().name;
     }
 
+    private static readonly System.Collections.Generic.List<Transform> Exempt = [];
+
+    /// <summary>
+    /// Exempt the interactions below the given object from blocking: NPCs (local FSM entities) that every player
+    /// talks to for a personal reward.
+    /// </summary>
+    public static void AddExempt(Transform root) => Exempt.Add(root);
+
+    /// <summary>
+    /// Whether an interactable at the given position must not be enabled on this client.
+    /// </summary>
+    public static bool IsBlocked(Transform interactable) {
+        foreach (var root in Exempt) {
+            if (root != null && interactable.IsChildOf(root)) {
+                return false;
+            }
+        }
+
+        return IsBlocked(interactable.position, interactable.gameObject.name);
+    }
+
     /// <summary>
     /// Whether an interactable at the given position must not be enabled on this client.
     /// </summary>
@@ -60,5 +81,6 @@ internal static class BossDeathTracker {
     /// </summary>
     public static void Reset() {
         _until = -1f;
+        Exempt.Clear();
     }
 }

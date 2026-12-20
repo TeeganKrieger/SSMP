@@ -3757,6 +3757,7 @@
   },
   {
     "base_object_name": "Bay Defeat NPC",
+    "local_fsm": true,
     "type": "BayPirateBossDefeatNpc",
     "parent_name": "Bay Pirate Boss",
     "components": [],
@@ -3767,6 +3768,7 @@
   },
   {
     "base_object_name": "Final Defeat NPC",
+    "local_fsm": true,
     "type": "BayPirateBossFinalDefeatNpc",
     "parent_name": "Bay Pirate Boss",
     "components": [],

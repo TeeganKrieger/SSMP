@@ -203,7 +203,13 @@ internal class EntityManager {
     public void InitializeSceneHost(uint sceneHostEpoch = 0) {
         Logger.Info($"We are scene host, releasing control of all registered entities (epoch {sceneHostEpoch})");
         IsSceneHost = true;
-        foreach (var entity in _entities.Values) entity.InitializeHost(sceneHostEpoch);
+        foreach (var entity in _entities.Values.ToList()) {
+            try {
+                entity.InitializeHost(sceneHostEpoch);
+            } catch (Exception e) {
+                Logger.Error($"Entity ({entity.Id}, {entity.Type}) failed in InitializeHost: {e}");
+            }
+        }
         _sceneRoleDetermined = true;
         DrainPendingUpdates();
     }
@@ -214,7 +220,13 @@ internal class EntityManager {
     public void InitializeSceneClient(uint sceneHostEpoch = 0) {
         Logger.Info($"We are scene client, taking control of all registered entities (epoch {sceneHostEpoch})");
         IsSceneHost = false;
-        foreach (var entity in _entities.Values) entity.InitializeClient(sceneHostEpoch);
+        foreach (var entity in _entities.Values.ToList()) {
+            try {
+                entity.InitializeClient(sceneHostEpoch);
+            } catch (Exception e) {
+                Logger.Error($"Entity ({entity.Id}, {entity.Type}) failed in InitializeClient: {e}");
+            }
+        }
         _sceneRoleDetermined = true;
         DrainPendingUpdates();
     }
@@ -239,7 +251,13 @@ internal class EntityManager {
     public void BecomeSceneHost(uint sceneHostEpoch = 0) {
         Logger.Info($"Becoming scene host (epoch {sceneHostEpoch})");
         IsSceneHost = true;
-        foreach (var entity in _entities.Values) entity.MakeHost(sceneHostEpoch);
+        foreach (var entity in _entities.Values.ToList()) {
+            try {
+                entity.MakeHost(sceneHostEpoch);
+            } catch (Exception e) {
+                Logger.Error($"Entity ({entity.Id}, {entity.Type}) failed in MakeHost: {e}");
+            }
+        }
 
         // Immediately refresh targeting fields for all active enemies
         GamePatcher.ForceImmediateRetarget();

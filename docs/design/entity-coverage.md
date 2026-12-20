@@ -77,8 +77,11 @@ Registered (Control or Behaviour FSM, `HealthManager`, `DamageHero`, 25 to 1600 
 
 `Bay Defeat NPC` and `Final Defeat NPC` (children of `Bay Pirate Boss`, FSM `Control`, no health) are registered as
 `BayPirateBossDefeatNpc` / `BayPirateBossFinalDefeatNpc`, so that their active state (set by the host's boss FSM at the
-end of the fight) and animation reach the clients, whose FSMs are disabled. Without this the client copy of the boss
-stayed in its fight pose after the defeat.
+end of the fight) reaches the clients. They are `"local_fsm": true` entries: the client copy keeps its own FSMs enabled
+(the player must be able to talk to Captain Blueblood and get the Seafarer Crest upgrade and the ending cutscene
+themselves), only the activation of the host object is mirrored (never the deactivation, the copy ends its own
+conversation), and position, scale, animation and host FSM data are not synced. The boss death interaction block
+(`BossDeathTracker`) exempts interactions below such objects.
 
 Already matched by an existing entry, the census build only predates it: `Bay Gull Small Summon Variant`
 (`BayGullSmall`), `Bay Jelly Tiny Recycle Variant` (`BayJellyTiny`), the Hulk summoner objects.
