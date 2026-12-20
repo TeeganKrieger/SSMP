@@ -136,6 +136,15 @@ internal static class EntityInitializer {
                     behaviour.enabled = false;
                 }
 
+                // Crawler.Awake (ambient idle enemies such as Mossgrub) subscribes EndAmbientIdle to the TookDamage event
+                // of the HealthManager. The destroyed Crawler stays subscribed, so every hit on the client copy threw an
+                // ArgumentNullException out of HealthManager.Hit (StartCoroutine on the destroyed component).
+                if (component is Crawler crawler) {
+                    foreach (var healthManager in crawler.GetComponents<HealthManager>()) {
+                        healthManager.TookDamage -= crawler.EndAmbientIdle;
+                    }
+                }
+
                 UnityEngine.Object.Destroy(component);
             }
         }
