@@ -282,5 +282,8 @@ internal enum EntityType {
     WoodtockChild,
     BlueAngel,
     BayPirateBossDefeatNpc,
-    BayPirateBossFinalDefeatNpc
+    BayPirateBossFinalDefeatNpc,
+    BayGullSmallSummon,
+    BayJellyTinyRecycle,
+    BlueAngelBubble
 }

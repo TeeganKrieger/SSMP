@@ -3776,5 +3776,41 @@
     "fsm_names": [
       "Control"
     ]
+  },
+  {
+    "base_object_name": "Bay Gull Small Summon Variant",
+    "type": "BayGullSmallSummon",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Gull Small Summon Variant",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Bay Jelly Tiny Recycle Variant",
+    "type": "BayJellyTinyRecycle",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bay Jelly Tiny Recycle Variant",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Blue Angel Bubble",
+    "type": "BlueAngelBubble",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Blue Angel Bubble",
+    "fsm_names": [
+      "Zero HP"
+    ]
   }
 ]
