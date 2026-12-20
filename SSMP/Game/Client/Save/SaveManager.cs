@@ -1285,6 +1285,20 @@ internal class SaveManager {
     /// is closed again in the host's world, so she could be trapped), the respawn point is moved to another bench
     /// she has sat at. Runs before the game respawns the hero. Logs <c>safe_respawn</c>.
     /// </summary>
+    /// <summary>
+    /// Whether a persistent item can block the way (gate, door, wall, lever, bridge...). Only those make a respawn scene
+    /// unsafe: an enemy killed or a breakable broken in the own save but not in the host's world traps nobody.
+    /// </summary>
+    private static bool IsPassageItem(string? id) {
+        if (string.IsNullOrEmpty(id)) return false;
+        var lower = id!.ToLowerInvariant();
+        foreach (var word in new[] { "gate", "door", "wall", "lever", "bridge", "shortcut", "collapse", "blocker", "lift", "elevator", "switch", "unlock" }) {
+            if (lower.Contains(word)) return true;
+        }
+
+        return false;
+    }
+
     private void EnsureSafeRespawn() {
         try {
             var playerData = PlayerData.instance;
@@ -1431,7 +1445,8 @@ internal class SaveManager {
                     ahead = IsAhead(DecodeForLog(index, own!), DecodeForLog(index, hostValue));
                     if (ahead) {
                         ownExtra++;
-                        if (SaveDataMapping.Instance.PersistentBoolIndices.TryGetValue(index, out var aheadKey)) {
+                        if (SaveDataMapping.Instance.PersistentBoolIndices.TryGetValue(index, out var aheadKey) &&
+                            IsPassageItem(aheadKey.Id)) {
                             _overlayAheadScenes.Add(global::GameManager.GetBaseSceneName(aheadKey.SceneName));
                         }
                     }
