@@ -573,6 +573,11 @@ internal class Entity {
             }
         }
 
+        // Z is not part of the position updates, but several enemies change it at runtime (for example moving from
+        // the background to the foreground), so sync it for every entity. It is only sent when it changes.
+        if (!_components.ContainsKey(EntityComponentType.ZPosition)) {
+            _components[EntityComponentType.ZPosition] = new ZPositionComponent(_netClient, Id, Object);
+        }
     }
 
     /// <summary>
