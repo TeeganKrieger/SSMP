@@ -1166,6 +1166,12 @@ internal class SaveManager {
     private bool _overlayFirstScenePending;
 
     /// <summary>
+    /// Base names of the scenes in which the last overlay found a persistent item that the own save has ahead of the
+    /// host's world (e.g. a gate the player opened that is still closed for the host). Input of the safe respawn.
+    /// </summary>
+    private readonly HashSet<string> _overlayAheadScenes = [];
+
+    /// <summary>
     /// The joining player's own values (encoded, null if absent) of the world keys, captured before the host's world
     /// was applied. Used to tell what the overlay hides, and for merging into the own save when it is written.
     /// </summary>
@@ -1263,9 +1269,75 @@ internal class SaveManager {
 
         CaptureOwnWorld(newGame);
         ApplyHostWorld("slot_loaded");
+        if (!newGame) {
+            EnsureSafeRespawn();
+        }
+
         ResetLastPlayerData();
         _jsonValues.Clear();
         _overlayFirstScenePending = true;
+    }
+
+    /// <summary>
+    /// Safe respawn (D7): the joiner's own save puts her at her respawn bench, but the host's world was just applied
+    /// on top of her save. If that bench's scene is not a valid respawn point (the game would send her to the start of
+    /// the game), or the overlay found state in that scene that the own save has ahead of the host (a gate she opened
+    /// is closed again in the host's world, so she could be trapped), the respawn point is moved to another bench
+    /// she has sat at. Runs before the game respawns the hero. Logs <c>safe_respawn</c>.
+    /// </summary>
+    private void EnsureSafeRespawn() {
+        try {
+            var playerData = PlayerData.instance;
+            if (playerData == null) {
+                return;
+            }
+
+            var (scene, marker) = Teleport.RespawnHelper.GetCurrentRespawn(playerData);
+            var baseScene = string.IsNullOrEmpty(scene) ? "" : global::GameManager.GetBaseSceneName(scene);
+            string? reason = null;
+            if (!Teleport.RespawnHelper.IsValidRespawn(scene, marker)) {
+                reason = "invalid_respawn";
+            } else if (_overlayAheadScenes.Contains(baseScene)) {
+                reason = "host_state_differs";
+            }
+
+            if (reason == null) {
+                TestEventLog.Log(
+                    "safe_respawn",
+                    ("outcome", "ok"), ("reason", ""), ("scene", scene), ("marker", marker),
+                    ("candidates", 0), ("to", null)
+                );
+                return;
+            }
+
+            var excluded = new HashSet<string>(_overlayAheadScenes);
+            if (!string.IsNullOrEmpty(scene)) {
+                excluded.Add(scene);
+            }
+
+            if (!Teleport.RespawnHelper.TryFindBench(
+                    playerData, excluded, out var benchScene, out var benchMarker, out var candidates
+                )) {
+                TestEventLog.Log(
+                    "safe_respawn",
+                    ("outcome", "no_alternative"), ("reason", reason), ("scene", scene), ("marker", marker),
+                    ("candidates", candidates), ("to", null)
+                );
+                return;
+            }
+
+            playerData.ResetTempRespawn();
+            playerData.respawnScene = benchScene;
+            playerData.respawnMarkerName = benchMarker;
+            playerData.respawnType = Teleport.RespawnHelper.RespawnTypeFor(benchMarker);
+            TestEventLog.Log(
+                "safe_respawn",
+                ("outcome", "moved"), ("reason", reason), ("scene", scene), ("marker", marker),
+                ("candidates", candidates), ("to", new { scene = benchScene, marker = benchMarker })
+            );
+        } catch (Exception e) {
+            Logger.Error($"Could not check the respawn point:\n{e}");
+        }
     }
 
     /// <summary>
@@ -1335,6 +1407,7 @@ internal class SaveManager {
         var bundleOwnExtra = 0;
 
         var diffEntries = new List<(ushort Index, byte[] Own, byte[] Host, bool Bundle)>();
+        _overlayAheadScenes.Clear();
 
         _applyingOverlay = true;
         try {
@@ -1358,6 +1431,9 @@ internal class SaveManager {
                     ahead = IsAhead(DecodeForLog(index, own!), DecodeForLog(index, hostValue));
                     if (ahead) {
                         ownExtra++;
+                        if (SaveDataMapping.Instance.PersistentBoolIndices.TryGetValue(index, out var aheadKey)) {
+                            _overlayAheadScenes.Add(global::GameManager.GetBaseSceneName(aheadKey.SceneName));
+                        }
                     }
 
                     diffEntries.Add((index, own!, hostValue, isBundle));

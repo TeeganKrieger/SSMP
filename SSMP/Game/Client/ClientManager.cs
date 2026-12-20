@@ -443,6 +443,9 @@ internal class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new JoinSlotCommand(_modSettings));
         _commandManager.RegisterCommand(new AdoptStoryCommand(_modSettings));
         _commandManager.RegisterCommand(new UnstickCommand());
+        _commandManager.RegisterCommand(new ReturnCommand(new ClientReturnManager(
+            _serverSettings, () => _saveManager.IsHostingServer, () => _teleportManager.IsInBossFight
+        )));
         _commandManager.RegisterCommand(new NetStatsCommand(_netStatsReporter.Report));
     }
 

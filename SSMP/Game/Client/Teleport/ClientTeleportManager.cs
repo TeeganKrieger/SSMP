@@ -105,6 +105,11 @@ internal class ClientTeleportManager {
     private bool _lastReportedBossFight;
 
     /// <summary>
+    /// Whether the local player is currently in an active boss arena, as reported to the server.
+    /// </summary>
+    public bool IsInBossFight => _lastReportedBossFight && _lastReportedScene == SceneManager.GetActiveScene().name;
+
+    /// <summary>
     /// The scene of the last reported boss fight status.
     /// </summary>
     private string _lastReportedScene = "";

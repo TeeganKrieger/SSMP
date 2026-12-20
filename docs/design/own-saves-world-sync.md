@@ -326,7 +326,7 @@ reflects them and has no `unsure` rows any more.
 | D4 | Host lacks an entry for an item | **Lenient**: the joiner keeps her own value (the overlay only writes keys the host has a value for). |
 | D5 | `permadeathMode`/`bossRushMode`/boss statue fields | **Personal**. `ServerSaveData.IsSteelSoul`, the death wipe in `ServerManager.OnPlayerDeath` and the `permadeathMode == 2` send guard lose their purpose. TODO in code (step 8): the server wipe can no longer trigger (the field is not on the server); a Steel Soul joiner who dies loses her own save on her own client. Nothing was removed that would break it. |
 | D6 | Legacy `.modsav` | **Ignored**, no import now (`legacy_modsav_ignored`). The file is left untouched. |
-| D7 | Soft-lock protection | `/return` command and safe respawn, **later (step 10)**, not in this round. |
+| D7 | Soft-lock protection | `/return` command and safe respawn (step 10, **implemented**, see 5.3). |
 | D8 | Standalone `SSMPServer` world persistence | **Out of scope.** |
 | D9 | The 29 `unsure` PlayerData fields | The `recommend` column was taken (17 world, 12 personal; the story ones that belong to the bundle are world, see below). |
 
@@ -390,6 +390,33 @@ so until step 6 the joiner's save file contains the overlaid bundle values like 
   names).
 * **Cheat/debug fields** (`isInvincible`, `infiniteAirJump`) stay `Sync:false`.
 
+### 5.3 Soft-lock mitigations: `/return` and safe respawn (D7, step 10, implemented)
+
+The design was thin, so the following was decided.
+
+* **`/return`** (alias `/home`, `/return force`): a **client** command (`ClientReturnManager`), because everything it needs
+  is local and it must also work for the host. It uses the game's own `GameManager.ReadyForRespawn(false)`, the
+  scene transition that the death sequence makes after the hero died, towards the respawn point (temporary respawn
+  if set, otherwise the saved bench). The hero is alive, so no death handling runs: geo, silk and health are kept,
+  nothing is saved, the death counter and corpse (`HeroCorpse*`) are untouched. If the saved respawn point is invalid
+  a bench from `scenesEncounteredBench` is written to the respawn fields first (the game would send her to `Tut_01`).
+* **Permission**: server setting `AllowReturn` (default true, synced to the clients with the other settings); the host
+  is always allowed. Authorized players are not exempt (the client does not know the flag), which is acceptable
+  because the default is on.
+* **Safety**: 15 s cooldown; refused in scene transitions (hint: `/unstick`), memories, at a bench and while dead or
+  respawning; refused in a boss fight (the client's reported `InBossFight`, the same flag the server uses for `/tp`),
+  in cutscenes, dialogue and while paused. `/return force` skips the boss fight/cutscene/pause checks and also works
+  when dead (stuck death) so a player stuck in a locked arena can leave; every use is logged (`reason:"force_boss_fight"`).
+* **Safe respawn** (`SaveManager.EnsureSafeRespawn`): in `OnJoinSlotLoaded`, after the host's world was overlaid and
+  before the game respawns the hero (existing saves only). Unsafe if the respawn point is not valid for the game
+  (empty, memory, not in the scene teleport map), or the overlay found a persistent world bool in that scene that the
+  own save had ahead of the host (a gate she opened that is closed in the host's world, "own extra"). Then the respawn
+  moves to another bench from `scenesEncounteredBench` (sorted by name, excluding conflicting scenes; the marker is
+  the scene's first respawn point with `bench` in its name, otherwise the first respawn point). If none exists the
+  respawn is left and logged `no_alternative`. Limits: only persistent bools are compared by scene (world PlayerData
+  flags have no scene), and a host-closed gate in a scene other than the bench's is not detected; `/return` remains the
+  general escape. The respawn at `FinalizeWorld` (rule in 5.2, restore the baseline respawn) is still not implemented.
+
 ## 6. Implementation plan
 
 Each step is independently testable and keeps the Release build at 0 errors. New events are documented in
@@ -407,7 +434,7 @@ screenshots, status checks by log events.
 | 7 | **Scene entry application and class probe.** Component probe and `persistent_item_class` / `scene_items_classified` audit; scene-entry overwrite for items the host has; late-join consistency. | `SaveManager.OnSceneChanged` | `scene_items_classified` (`scene`, `world`, `personal`, `unsure`, `unknown`), `persistent_item_class` (`basis:"table"/"probe"/"name"/"default"`). Test: harness walks scenes, `unknown` drops to 0 in the table. |
 | 8 | **Act and mode handling (D1, D5).** Bundle handling in the save-time merge (done in step 6), Steel Soul rules. | `WorldMerge`, `ServerManager.OnPlayerDeath` | `save_world_merged.bundleKept`/`bundleAdopted` when host is in another act; Steel Soul joiner death does not touch the server. |
 | 9 | **Legacy import (optional).** Server offers legacy blob, client new-slot dialog. | `ServerManager`, `UiManager` | `legacy_import_offered`, `legacy_import_applied` (`keys`). |
-| 10 | **Soft-lock mitigations (D7).** Return command and respawn revert. | commands, `WorldMerge` | `respawn_reverted` (`from`, `to`), `home_used`. |
+| 10 | **Soft-lock mitigations (D7).** `/return` command and safe respawn (implemented, see 5.3). | `ClientReturnManager`, `RespawnHelper`, `SaveManager.EnsureSafeRespawn` | `player_return` (`from`, `to`, `reason`), `player_return_refused`, `safe_respawn` (`outcome`, `reason`, `to`). The planned `respawn_reverted` (restore of the baseline respawn at `FinalizeWorld`) is not part of this step. |
 
 Steps 1-4 can ship as one release (the minimum for "own saves"); 5-6 are the world semantics; 7-10 are hardening.
 

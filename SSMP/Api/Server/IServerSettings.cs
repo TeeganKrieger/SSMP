@@ -142,6 +142,11 @@ public interface IServerSettings {
     bool AllowTeleport { get; }
 
     /// <summary>
+    /// Whether all players may use <c>/return</c> to go back to their last bench. The host can always use it.
+    /// </summary>
+    bool AllowReturn { get; }
+
+    /// <summary>
     /// Whether enemy health is scaled by the number of players in the scene.
     /// </summary>
     bool EnemyHealthScaling { get; }

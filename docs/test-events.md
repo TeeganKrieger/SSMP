@@ -138,6 +138,23 @@ Boss arena detection: every second the client checks whether any registered enti
 ever considered to be in a boss fight. Note this is "living boss present in the scene", so it also triggers before a
 boss is engaged if the boss object is already active.
 
+### `/return` (alias `/home`) — client command (new, D7)
+
+Sends the local player back to their last bench (their respawn point: temporary respawn if set, otherwise the saved
+bench) without a death: the game's own `ReadyForRespawn` scene transition is used, the hero is alive, so no
+currency, silk or health is lost and nothing is written to the save. Processed locally, so it also works for the
+host and, apart from the setting, without a server round trip. Used when stuck (desync, scene state that differs
+from the host, behind a door closed by the host world).
+
+| Syntax | Effect |
+| --- | --- |
+| `/return` | Return to the last bench. Refused during a boss fight (arena locked), a cutscene/dialogue, a pause, at a bench, in a scene transition, in a memory, while dead/respawning, and for 15 s after the last return. |
+| `/return force` | Skips the boss fight, pause and cutscene checks, and also works when dead or `RespawningHero` is stuck. Still obeys `AllowReturn`, the cooldown, memory and transition checks. |
+
+Permission: the server setting `AllowReturn` (default `true`, `/set AllowReturn false`); the host may always use it.
+(Authorized non-host players are not exempt, the client does not know it.) If the saved respawn point is invalid, a
+bench from `scenesEncounteredBench` is used, otherwise the game's start (`Tut_01`).
+
 ### `/enemyhp` (alias `/hpscale`) — client command
 
 Processed locally (not sent to the server). Writes a one-line summary to chat and logs a `health_scale_state` event
@@ -258,6 +275,7 @@ the standalone server writes them to `serversettings.json` after every `/set`; a
 | Setting (aliases) | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `AllowTeleport` (`teleport`, `tp`) | bool | `false` | All players may use `/tp`. Off by default (false-safe); authorized players can always teleport. |
+| `AllowReturn` (`return`, `allowreturn`) | bool | `true` | All players may use `/return`. The host can always use it. See `/return` below. |
 | `EnemyHealthScaling` (`enemyhpscaling`, `hpscaling`) | bool | `false` | Scale enemy HP by the number of players in the scene. |
 | `EnemyHealthScalingPercent` (`enemyhppercent`, `enemyhpscale`) | ushort 0–1000 (changed, was byte) | `50` | Extra HP % per additional player for normal enemies. Larger values are clamped to 1000. |
 | `BossHealthScalingPercent` (`bosshppercent`, `bosshpscale`) | ushort 0–1000 (changed, was byte) | `75` | Extra HP % per additional player for bosses. Larger values are clamped to 1000. |
@@ -1390,3 +1408,32 @@ An entity copy on a non-scene-host client re-disables any of its FSMs that the g
 
 The registry has one `Dancer A/B` entry (type `CloverDancers`); objects in a `Cog_Dancers*` scene are registered as
 `CogworkDancers` (`EntityRegistry.ResolveType`).
+
+## `/return` and safe respawn (new, D7)
+
+### `player_return` (client, new)
+
+The player was sent back to their respawn point. Fields: `from` (position object `scene`,`x`,`y`), `to`
+(`{"scene","marker"}` of the respawn point), `reason` (`command`, `force`, `force_boss_fight` or `dead`), `host`
+(bool), `geo`, `silk`, `health` (values at the time of the command, they must be unchanged after arriving; the
+chat shows `Returning to your last bench (<scene>)`). The scene transition itself shows as the usual scene change
+events.
+
+### `player_return_refused` (client, new)
+
+`/return` was refused. Fields: `reason` (`disabled`, `not_in_game`, `cooldown`, `respawning`, `transition`, `memory`,
+`not_playing`, `at_bench`, `boss_fight`, `busy`), `from` (position).
+
+### `safe_respawn` (client, new)
+
+Once per join with an existing save (not for new games), after the host's world was applied on top of the own save
+and before the game respawns the hero. Fields: `outcome`, `reason`, `scene`/`marker` (the own respawn point),
+`candidates` (alternative benches considered), `to` (`{"scene","marker"}` or null).
+
+* `outcome:"ok"`: the respawn point is valid and the overlay changed nothing in its scene.
+* `outcome:"moved"`: unsafe, `to` is the alternative bench (from `scenesEncounteredBench`, not in a scene with
+  conflicts). `reason` is `invalid_respawn` (empty, a memory, or not in the game's scene teleport map: the game would
+  fall back to the start of the game) or `host_state_differs` (the overlay found a persistent world item in the
+  respawn scene that the own save has ahead of the host, e.g. a gate she opened that is closed in the host's world).
+* `outcome:"no_alternative"`: unsafe but no other bench known; the respawn point is left as it is (`/return` and
+  `/unstick` remain).

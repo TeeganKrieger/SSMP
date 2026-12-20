@@ -331,6 +331,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
     }
 
     /// <inheritdoc />
+    [SettingAlias("return", "allowreturn")]
+    [ModMenuSetting("Return", "Whether players may use /return to go back to their last bench")]
+    public bool AllowReturn {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(AllowReturn));
+        }
+    } = true;
+
+    /// <inheritdoc />
     [SettingAlias("enemyhpscaling", "hpscaling")]
     [ModMenuSetting("Enemy Health Scaling", "Scale enemy health by the number of players in the scene")]
     public bool EnemyHealthScaling {
