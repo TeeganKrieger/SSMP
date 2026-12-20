@@ -129,6 +129,13 @@ internal class ModSettings : IModSettings {
     public bool GenericEntitySpawn { get; set; } = true;
 
     /// <summary>
+    /// Whether a scene client deactivates entity-type objects (enemies, summons) that its own scripts spawn from the
+    /// global pool, because the scene host spawns them and sends them with an EntitySpawn packet. Without this the
+    /// client would run a second, unsynchronised copy. Default on. See docs/design/summon-sync.md.
+    /// </summary>
+    public bool SuppressClientSummons { get; set; } = true;
+
+    /// <summary>
     /// Whether the player adopts the host's story progress: the setting or the launch option.
     /// </summary>
     [Newtonsoft.Json.JsonIgnore]

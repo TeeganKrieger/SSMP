@@ -703,13 +703,9 @@ internal abstract class ServerManager : IServerManager {
                         $"Sending that entity '{entityKey.EntityId}' has spawned in the scene to '{playerData.Id}'"
                     );
 
-                    var entitySpawn = new EntitySpawn {
-                        Id = entityKey.EntityId,
-                        SpawningType = entityData.SpawningType,
-                        SpawnedType = entityData.SpawnedType
-                    };
-
-                    entitySpawnList.Add(entitySpawn);
+                    if (entityData.SpawnData != null) {
+                        entitySpawnList.Add(entityData.SpawnData.Clone());
+                    }
                 }
 
                 Logger.Info($"Sending that entity '{entityKey.EntityId}' is already in scene to '{playerData.Id}'");
@@ -1032,18 +1028,13 @@ internal abstract class ServerManager : IServerManager {
         );
 
         entityData.Spawned = true;
-        entityData.SpawningType = entitySpawn.SpawningType;
-        entityData.SpawnedType = entitySpawn.SpawnedType;
+        entityData.SpawnData = entitySpawn.Clone();
 
         SendDataInSameScene(
             id,
             playerData.CurrentScene,
             otherId => {
-                NetServer.GetUpdateManagerForClient(otherId)?.SetEntitySpawn(
-                    entitySpawn.Id,
-                    entitySpawn.SpawningType,
-                    entitySpawn.SpawnedType
-                );
+                NetServer.GetUpdateManagerForClient(otherId)?.SetEntitySpawn(entitySpawn);
             }
         );
     }

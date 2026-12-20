@@ -14,13 +14,9 @@ internal class ServerEntityData {
     /// </summary>
     public bool Spawned { get; set; }
     /// <summary>
-    /// The type of the entity that spawned the new entity.
+    /// The spawn data as last received from the scene host (replayed for players entering the scene later).
     /// </summary>
-    public EntityType SpawningType { get; set; }
-    /// <summary>
-    /// The type of the entity that was spawned.
-    /// </summary>
-    public EntityType SpawnedType { get; set; }
+    public EntitySpawn? SpawnData { get; set; }
 
     /// <summary>
     /// The last position of the entity.

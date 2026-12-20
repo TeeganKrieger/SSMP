@@ -27,6 +27,16 @@ internal class EntitySpawnDetails {
     /// The game object that was spawned.
     /// </summary>
     public GameObject GameObject { get; init; }
+
+    /// <summary>
+    /// The prefab the object was spawned from (global pool spawns only).
+    /// </summary>
+    public GameObject? Prefab { get; init; }
+
+    /// <summary>
+    /// The world position at spawn time (global pool spawns only, otherwise read from the object).
+    /// </summary>
+    public Vector3? Position { get; init; }
 }
 
 /// <summary>
@@ -34,5 +44,11 @@ internal class EntitySpawnDetails {
 /// </summary>
 internal enum EntitySpawnType {
     FsmAction,
-    EnemySpawnerComponent
+    EnemySpawnerComponent,
+
+    /// <summary>
+    /// Detected at the <c>ObjectPool.Spawn</c> choke point; the spawner (if any) is the executing FSM action.
+    /// </summary>
+    ObjectPool
+
 }

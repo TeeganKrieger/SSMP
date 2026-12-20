@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using SSMP.Util;
+using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Client.Entity.Action;
 using SSMP.Game.Client.Entity.Component;
@@ -53,6 +54,36 @@ internal class EntityManager {
     /// Detour hook for intercepting FSM queries targeting inactive game objects.
     /// </summary>
     private Hook? _findGameObjectHook;
+
+    /// <summary>
+    /// Provider for the setting that makes a scene client deactivate locally spawned entity objects
+    /// (<c>ModSettings.SuppressClientSummons</c>).
+    /// </summary>
+    public static Func<bool> SuppressClientSummons { get; set; } = () => true;
+
+    /// <summary>
+    /// Detour hook on <c>ObjectPool.Spawn</c>, the choke point of all global pool spawns of FSM actions (V1, V2, V3).
+    /// </summary>
+    private Hook? _poolSpawnHook;
+
+    /// <summary>
+    /// Instance IDs of prefabs that are known not to be entity types (effects, chunks, projectiles), so the hot
+    /// spawn path costs a set lookup only. Cleared on scene change.
+    /// </summary>
+    private readonly HashSet<int> _nonEntityPrefabs = [];
+
+    /// <summary>
+    /// Number of local entity spawns deactivated on this scene client.
+    /// </summary>
+    private int _suppressedClientSpawns;
+
+    private delegate GameObject PoolSpawnOrig(
+        GameObject prefab,
+        Transform parent,
+        Vector3 position,
+        Quaternion rotation,
+        bool stealActiveSpawned
+    );
 
     // Both flags are set together in InitializeSceneHost / InitializeSceneClient.
     public bool IsSceneHost { get; private set; }
@@ -105,6 +136,17 @@ internal class EntityManager {
             ),
             OnFindGameObject
         );
+
+        _poolSpawnHook = new Hook(
+            typeof(ObjectPool).GetMethod(
+                nameof(ObjectPool.Spawn),
+                BindingFlags.Public | BindingFlags.Static,
+                null,
+                [typeof(GameObject), typeof(Transform), typeof(Vector3), typeof(Quaternion), typeof(bool)],
+                null
+            ),
+            OnPoolSpawn
+        );
     }
 
     /// <summary>
@@ -121,6 +163,9 @@ internal class EntityManager {
 
         _findGameObjectHook?.Dispose();
         _findGameObjectHook = null;
+
+        _poolSpawnHook?.Dispose();
+        _poolSpawnHook = null;
 
         ClearEntities();
     }
@@ -176,18 +221,41 @@ internal class EntityManager {
     /// <summary>
     /// Attempts to spawn a networked entity. No-ops if the ID is already registered (assumed spawned by action).
     /// </summary>
-    public void SpawnEntity(ushort id, EntityType spawningType, EntityType spawnedType) {
-        Logger.Info($"Trying to spawn entity with ID {id} with types: {spawningType}, {spawnedType}");
+    public void SpawnEntity(EntitySpawn spawn) {
+        var id = spawn.Id;
+        var spawningType = spawn.SpawningType;
+        var spawnedType = spawn.SpawnedType;
+        var spawnerName = spawn.SpawnerId == EntitySpawn.NoSpawner ? "none" : spawningType.ToString();
+        Logger.Info(
+            $"Trying to spawn entity with ID {id} with types: {spawningType}, {spawnedType} " +
+            $"(spawner id {spawn.SpawnerId}, prefab '{spawn.PrefabName}')"
+        );
 
         if (_entities.ContainsKey(id)) {
             Logger.Info($"  Entity with ID {id} already exists, assuming it has been spawned by action");
             return;
         }
 
-        // Any entity of the same type works as a template - FSMs and components are identical across instances.
-        var templateEntity = _entities.Values.FirstOrDefault(e => e.Type == spawningType);
-        if (templateEntity == null) {
+        // The spawner instance is the template (its FSMs hold the prefab references). Without a spawner ID (older
+        // sender) any entity of the same type works, because FSMs and components are identical across instances.
+        // A spawner that is not an entity has no template, the prefab is found by name then.
+        Entity? templateEntity = null;
+        if (spawn.SpawnerId != EntitySpawn.NoSpawner) {
+            if (!_entities.TryGetValue(spawn.SpawnerId, out templateEntity)) {
+                templateEntity = _entities.Values.FirstOrDefault(e => e.Type == spawningType);
+            }
+        }
+
+        if (templateEntity == null && string.IsNullOrEmpty(spawn.PrefabName)) {
             Logger.Warn("Could not find entity with same type for spawning");
+            TestEventLog.Log(
+                "entity_spawn_failed",
+                ("id", id),
+                ("spawner", spawnerName),
+                ("spawned", spawnedType.ToString()),
+                ("mechanism", "none"),
+                ("reason", "no_spawner_template_and_no_prefab_name")
+            );
             return;
         }
 
@@ -198,8 +266,11 @@ internal class EntityManager {
             spawnedObject = EntitySpawner.SpawnEntityGameObject(
                 spawningType,
                 spawnedType,
-                templateEntity.Object.Client,
-                templateEntity.GetClientFsms(),
+                templateEntity?.Object.Client,
+                templateEntity?.GetClientFsms(),
+                spawn.PrefabName,
+                new Vector3(spawn.Position.X, spawn.Position.Y, spawn.Position.Z),
+                spawn.RotationZ,
                 out mechanism,
                 out reason
             );
@@ -213,7 +284,7 @@ internal class EntityManager {
             TestEventLog.Log(
                 "entity_spawn_failed",
                 ("id", id),
-                ("spawner", spawningType.ToString()),
+                ("spawner", spawnerName),
                 ("spawned", spawnedType.ToString()),
                 ("mechanism", mechanism),
                 ("reason", reason)
@@ -226,7 +297,8 @@ internal class EntityManager {
             IsSceneHost = IsSceneHost,
             IsSceneHostDetermined = _sceneRoleDetermined,
             LateLoad = true,
-            SpawnedId = id
+            SpawnedId = id,
+            SpawnedChildIds = spawn.ChildIds
         }.Process();
 
         if (!processor.Success) {
@@ -234,7 +306,7 @@ internal class EntityManager {
             TestEventLog.Log(
                 "entity_spawn_failed",
                 ("id", id),
-                ("spawner", spawningType.ToString()),
+                ("spawner", spawnerName),
                 ("spawned", spawnedType.ToString()),
                 ("mechanism", mechanism),
                 ("reason", "not_in_registry_after_spawn")
@@ -245,8 +317,10 @@ internal class EntityManager {
         TestEventLog.Log(
             "entity_spawn_applied",
             ("id", id),
-            ("spawner", spawningType.ToString()),
+            ("spawner", spawnerName),
             ("spawned", spawnedType.ToString()),
+            ("spawnerId", spawn.SpawnerId == EntitySpawn.NoSpawner ? (object) "none" : spawn.SpawnerId),
+            ("childIds", spawn.ChildIds),
             ("mechanism", mechanism),
             ("object", spawnedObject.name)
         );
@@ -326,6 +400,7 @@ internal class EntityManager {
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
         Logger.Info("Scene changed, clearing registered entities");
         EntitySpawner.ClearCache();
+        _nonEntityPrefabs.Clear();
         ClearEntities();
 
         if (!_netClient.IsConnected) return;
@@ -430,12 +505,104 @@ internal class EntityManager {
     private int _ignoredClientSpawns;
 
     /// <summary>
-    /// Callback method for when a game object is spawned from an existing entity.
+    /// Hook on <c>ObjectPool.Spawn</c>. Runs after the original spawn and forwards entity-type objects to
+    /// <see cref="HandlePooledSpawn"/>. Never throws into the game.
+    /// </summary>
+    private GameObject OnPoolSpawn(
+        PoolSpawnOrig orig,
+        GameObject prefab,
+        Transform parent,
+        Vector3 position,
+        Quaternion rotation,
+        bool stealActiveSpawned
+    ) {
+        var result = orig(prefab, parent, position, rotation, stealActiveSpawned);
+
+        if (result == null || prefab == null || !_sceneRoleDetermined || EntitySpawner.IsSpawning ||
+            !_netClient.IsConnected) {
+            return result;
+        }
+
+        try {
+            HandlePooledSpawn(prefab, result, position, rotation);
+        } catch (Exception e) {
+            Logger.Warn($"Exception in pool spawn hook for '{prefab.name}': {e}");
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Handle a global pool spawn of the given prefab. Scene host: register and announce entity types. Scene client:
+    /// deactivate entity types spawned by local scripts (the host's copy arrives through EntitySpawn).
+    /// </summary>
+    private void HandlePooledSpawn(GameObject prefab, GameObject result, Vector3 position, Quaternion rotation) {
+        var prefabId = prefab.GetInstanceID();
+        if (_nonEntityPrefabs.Contains(prefabId)) return;
+
+        if (!EntityRegistry.TryGetEntry(result, out _)) {
+            _nonEntityPrefabs.Add(prefabId);
+            return;
+        }
+
+        var action = FsmExecutionStack.ExecutingAction;
+
+        if (IsSceneHost) {
+            OnGameObjectSpawned(
+                new EntitySpawnDetails {
+                    Type = EntitySpawnType.ObjectPool,
+                    Action = action,
+                    GameObject = result,
+                    Prefab = prefab,
+                    Position = position
+                }
+            );
+            return;
+        }
+
+        if (!SuppressClientSummons()) return;
+
+        // Already an entity (reused pool object that we created from an EntitySpawn): leave it alone
+        foreach (var entity in _entities.Values) {
+            if (entity.Object.Host == result || entity.Object.Client == result) return;
+        }
+
+        _suppressedClientSpawns++;
+        TestEventLog.Log(
+            "client_spawn_suppressed",
+            ("prefab", prefab.name),
+            ("object", result.name),
+            ("fsm", action?.Fsm?.Name ?? "none"),
+            ("fsmObject", action?.Fsm?.GameObject?.name ?? "none"),
+            ("action", action?.GetType().Name ?? "none"),
+            ("total", _suppressedClientSpawns)
+        );
+        ObjectPool.Recycle(result);
+    }
+
+    /// <summary>
+    /// Find the entity that owns the given spawning object (the object itself or one of its children).
+    /// </summary>
+    private Entity? FindEntityOfObject(GameObject? spawningObject) {
+        if (spawningObject == null) return null;
+
+        foreach (var entity in _entities.Values) {
+            var host = entity.Object.Host;
+            if (host != null && (host == spawningObject || spawningObject.transform.IsChildOf(host.transform))) {
+                return entity;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Callback method for when a game object is spawned from an existing entity or script.
     /// </summary>
     /// <param name="details">The entity spawn details containing how the entity was spawned.</param>
     /// <returns>Whether an entity was registered from this spawn.</returns>
     private bool OnGameObjectSpawned(EntitySpawnDetails details) {
-        if (_entities.Values.Any(e => e.Object.Host == details.GameObject)) {
+        if (details.GameObject != null && _entities.Values.Any(e => e.Object.Host == details.GameObject)) {
             Logger.Debug("Spawned object was already a registered entity");
             return true;
         }
@@ -445,11 +612,11 @@ internal class EntityManager {
         // chosen ID that can collide with the ID the scene host sends for its own spawn. This happens when a spawning
         // FSM or spawner that is not (or not yet) controlled by the entity system runs locally on a scene client.
         if (_sceneRoleDetermined && !IsSceneHost) {
-            if (EntityRegistry.TryGetEntry(details.GameObject, out _)) {
+            if (details.GameObject != null && EntityRegistry.TryGetEntry(details.GameObject, out _)) {
                 _ignoredClientSpawns++;
-                var spawner = details.Type == EntitySpawnType.FsmAction
-                    ? $"FSM '{details.Action?.Fsm?.Name}' on '{details.Action?.Fsm?.GameObject?.name}'"
-                    : $"spawner '{details.SpawningGameObject?.name}'";
+                var spawner = details.Type == EntitySpawnType.EnemySpawnerComponent
+                    ? $"spawner '{details.SpawningGameObject?.name}'"
+                    : $"FSM '{details.Action?.Fsm?.Name}' on '{details.Action?.Fsm?.GameObject?.name}'";
                 Logger.Debug(
                     $"Ignoring local spawn of '{details.GameObject.name}' by {spawner} while not scene host " +
                     $"({_ignoredClientSpawns} so far)"
@@ -476,38 +643,65 @@ internal class EntityManager {
         }
 
         var spawningGameObject = details.Type switch {
-            EntitySpawnType.FsmAction => details.Action?.Fsm?.GameObject,
             EntitySpawnType.EnemySpawnerComponent => details.SpawningGameObject,
-            _ => null
+            _ => details.Action?.Fsm?.GameObject
         };
 
-        if (spawningGameObject == null) {
-            Logger.Error($"Invalid EntitySpawnDetails for type: {details.Type}");
-            return false;
-        }
-
-        if (!EntityRegistry.TryGetEntry(spawningGameObject, out var entry)) {
-            Logger.Warn("Could not find registry entry for spawning type of object");
-            return false;
-        }
+        // The spawner is an entity (type and ID are sent so clients use that instance as template) or a plain
+        // script/director, then the client finds the prefab by name
+        var spawnerEntity = FindEntityOfObject(spawningGameObject);
 
         var topLevel = processor.Entities[0];
+        var spawnData = new EntitySpawn {
+            Id = topLevel.Id,
+            SpawningType = spawnerEntity?.Type ?? topLevel.Type,
+            SpawnedType = topLevel.Type,
+            SpawnerId = spawnerEntity?.Id ?? EntitySpawn.NoSpawner,
+            Position = new Math.Vector3(
+                (details.Position ?? details.GameObject.transform.position).x,
+                (details.Position ?? details.GameObject.transform.position).y,
+                (details.Position ?? details.GameObject.transform.position).z
+            ),
+            RotationZ = details.GameObject.transform.eulerAngles.z,
+            PrefabName = details.Prefab != null ? details.Prefab.name : StripClone(details.GameObject.name)
+        };
+        for (var i = 1; i < processor.Entities.Count; i++) {
+            spawnData.ChildIds.Add(processor.Entities[i].Id);
+        }
+
+        var spawnerLabel = spawnerEntity != null
+            ? spawnerEntity.Type.ToString()
+            : $"none:{spawningGameObject?.name ?? "code"}";
         Logger.Info(
-            $"Notifying server of entity ({spawningGameObject.name}, {entry.Type}) spawning entity ({details.GameObject.name}, {topLevel.Type}) with ID {topLevel.Id}"
+            $"Notifying server of spawner ({spawnerLabel}) spawning entity ({details.GameObject.name}, " +
+            $"{topLevel.Type}) with ID {topLevel.Id}"
         );
-        _netClient.UpdateManager.SetEntitySpawn(topLevel.Id, entry.Type, topLevel.Type);
+        _netClient.UpdateManager.SetEntitySpawn(spawnData);
         TestEventLog.Log(
             "entity_spawn_sent",
             ("id", topLevel.Id),
-            ("spawner", entry.Type.ToString()),
+            ("spawner", spawnerLabel),
+            ("spawnerId", spawnerEntity != null ? (object) spawnerEntity.Id : "none"),
             ("spawned", topLevel.Type.ToString()),
-            ("mechanism", details.Type == EntitySpawnType.FsmAction
-                ? details.Action?.GetType().Name ?? "FsmAction"
-                : "EnemySpawner"),
+            ("childIds", spawnData.ChildIds),
+            ("mechanism", details.Type switch {
+                EntitySpawnType.EnemySpawnerComponent => "EnemySpawner",
+                _ => details.Action?.GetType().Name ?? details.Type.ToString()
+            }),
+            ("pool", details.Type == EntitySpawnType.ObjectPool),
+            ("prefab", spawnData.PrefabName),
             ("object", details.GameObject.name)
         );
 
         return true;
+    }
+
+    /// <summary>
+    /// Remove the "(Clone)" suffix the game adds to pooled copies.
+    /// </summary>
+    private static string StripClone(string name) {
+        const string suffix = "(Clone)";
+        return name.EndsWith(suffix, StringComparison.Ordinal) ? name.Substring(0, name.Length - suffix.Length) : name;
     }
 
     /// <summary>

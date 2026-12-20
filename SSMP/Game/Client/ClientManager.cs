@@ -268,6 +268,7 @@ internal class ClientManager : IClientManager {
 
         _entityManager = new EntityManager(netClient);
         Entity.EntitySpawner.GenericSpawnEnabled = () => modSettings.GenericEntitySpawn;
+        Entity.EntityManager.SuppressClientSummons = () => modSettings.SuppressClientSummons;
 
         _saveManager = new SaveManager(netClient, _entityManager);
 
@@ -1005,7 +1006,7 @@ internal class ClientManager : IClientManager {
                 Logger.Info(
                     $"Updating already in scene spawned entity with ID: {entitySpawn.Id}, types: {entitySpawn.SpawningType}, {entitySpawn.SpawnedType}"
                 );
-                _entityManager.SpawnEntity(entitySpawn.Id, entitySpawn.SpawningType, entitySpawn.SpawnedType);
+                _entityManager.SpawnEntity(entitySpawn);
             }
 
             foreach (var entityUpdate in alreadyInScene.EntityUpdateList) {
@@ -1151,7 +1152,7 @@ internal class ClientManager : IClientManager {
             return;
         }
 
-        _entityManager.SpawnEntity(entitySpawn.Id, entitySpawn.SpawningType, entitySpawn.SpawnedType);
+        _entityManager.SpawnEntity(entitySpawn);
     }
 
     /// <summary>

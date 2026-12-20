@@ -37,20 +37,39 @@ internal static class EntitySpawner {
     private static readonly string[] PrefabFieldNames = ["gameobject", "prefab", "gameobjects", "prefabs"];
 
     /// <summary>
+    /// Whether this class is currently creating a spawned entity object. The pool spawn hook ignores spawns made
+    /// while this is true, so our own spawns are not treated as local spawns of the client.
+    /// </summary>
+    public static bool IsSpawning { get; private set; }
+
+    /// <summary>
+    /// Cache of prefabs found by name (the prefab name sent by the scene host). Cleared on scene change.
+    /// </summary>
+    private static readonly Dictionary<string, GameObject> PrefabByNameCache = new();
+
+    /// <summary>
     /// Clear the resolved prefab cache.
     /// </summary>
-    public static void ClearCache() => PrefabCache.Clear();
+    public static void ClearCache() {
+        PrefabCache.Clear();
+        PrefabByNameCache.Clear();
+    }
 
     /// <summary>
     /// Spawn the game object for an entity with the given type that is spawned from the other given type.
-    /// Generic mechanism: the prefab is resolved from the spawning entity's own FSM actions (any action with a
-    /// prefab field whose prefab matches the registry entry of the spawned type), and spawned in the same way as the
-    /// action does (global pool or plain instantiate). No per-type cases are needed.
+    /// The prefab is found by the name the scene host sent (global pool prefabs and loaded prefab assets), or, if
+    /// that fails, resolved from the spawning entity's own FSM actions (any action with a prefab field whose prefab
+    /// matches the registry entry of the spawned type). The object is spawned in the same way as the action does
+    /// (global pool or plain instantiate). No per-type cases are needed.
     /// </summary>
     /// <param name="spawningType">The type of the entity that spawns the new entity.</param>
     /// <param name="spawnedType">The type of the spawned entity.</param>
-    /// <param name="clientObject">The client game object from the spawning entity.</param>
+    /// <param name="clientObject">The client game object from the spawning entity, or null if the spawner is not an
+    /// entity.</param>
     /// <param name="clientFsms">The list of client FSMs from the spawning entity.</param>
+    /// <param name="prefabName">The name of the prefab as sent by the scene host, or empty.</param>
+    /// <param name="position">The world position to spawn at.</param>
+    /// <param name="rotationZ">The Z rotation in degrees to spawn with.</param>
     /// <param name="mechanism">The name of the action type or mechanism that was used.</param>
     /// <param name="reason">The reason of the failure if the result is null.</param>
     /// <returns>The game object for the spawned entity or null if it could not be created.</returns>
@@ -58,7 +77,10 @@ internal static class EntitySpawner {
         EntityType spawningType,
         EntityType spawnedType,
         GameObject? clientObject,
-        List<PlayMakerFSM> clientFsms,
+        List<PlayMakerFSM>? clientFsms,
+        string prefabName,
+        Vector3 position,
+        float rotationZ,
         out string mechanism,
         out string reason
     ) {
@@ -68,7 +90,7 @@ internal static class EntitySpawner {
         if (!GenericSpawnEnabled()) {
             if (spawnedType == EntityType.GrassBall) {
                 mechanism = "grass_ball_legacy";
-                var legacy = SpawnGrassBall(clientObject, clientFsms);
+                var legacy = SpawnGrassBall(clientObject, clientFsms ?? []);
                 if (legacy == null) reason = "grass_ball_prefab_not_found";
                 return legacy;
             }
@@ -77,36 +99,88 @@ internal static class EntitySpawner {
             return null;
         }
 
-        if (!PrefabCache.TryGetValue((spawningType, spawnedType), out var resolved) || resolved.Prefab == null) {
+        (GameObject Prefab, string Mechanism) resolved = default;
+        var found = false;
+
+        if (!string.IsNullOrEmpty(prefabName) && TryFindPrefabByName(prefabName, out var byName)) {
+            resolved = (byName, "ObjectPool");
+            found = true;
+        }
+
+        if (!found && PrefabCache.TryGetValue((spawningType, spawnedType), out resolved) && resolved.Prefab != null) {
+            found = true;
+        }
+
+        if (!found && (clientObject != null || clientFsms != null)) {
             IEnumerable<PlayMakerFSM> sourceFsms = clientObject != null
                 ? clientObject.GetComponentsInChildren<PlayMakerFSM>(true)
-                : clientFsms;
+                : clientFsms!;
 
-            if (!TryResolvePrefab(sourceFsms, spawnedType, out resolved)) {
-                if (spawnedType == EntityType.GrassBall) {
-                    mechanism = "grass_ball_fallback";
-                    var fallback = SpawnGrassBall(clientObject, clientFsms);
-                    if (fallback == null) reason = "prefab_not_found";
-                    return fallback;
-                }
+            if (TryResolvePrefab(sourceFsms, spawnedType, out resolved)) {
+                PrefabCache[(spawningType, spawnedType)] = resolved;
+                found = true;
+            }
+        }
 
-                reason = "prefab_not_found_in_spawner_fsms";
-                return null;
+        if (!found) {
+            if (spawnedType == EntityType.GrassBall) {
+                mechanism = "grass_ball_fallback";
+                var fallback = SpawnGrassBall(clientObject, clientFsms ?? []);
+                if (fallback == null) reason = "prefab_not_found";
+                return fallback;
             }
 
-            PrefabCache[(spawningType, spawnedType)] = resolved;
+            reason = clientObject == null && clientFsms == null
+                ? "prefab_not_found_by_name"
+                : "prefab_not_found_in_spawner_fsms";
+            return null;
         }
 
         mechanism = resolved.Mechanism;
+        IsSpawning = true;
         try {
+            var rotation = Quaternion.Euler(0, 0, rotationZ);
             return IsPoolMechanism(resolved.Mechanism)
-                ? resolved.Prefab.Spawn(Vector3.zero, Quaternion.identity)
-                : UnityEngine.Object.Instantiate(resolved.Prefab);
+                ? resolved.Prefab.Spawn(position, rotation)
+                : UnityEngine.Object.Instantiate(resolved.Prefab, position, rotation);
         } catch (Exception e) {
             reason = $"spawn_exception:{e.GetType().Name}";
             Logger.Warn($"Exception while spawning '{resolved.Prefab.name}' ({resolved.Mechanism}): {e}");
             return null;
+        } finally {
+            IsSpawning = false;
         }
+    }
+
+    /// <summary>
+    /// Find a prefab (not a scene object) by exact name among the global pool prefabs and the loaded assets.
+    /// </summary>
+    private static bool TryFindPrefabByName(string name, out GameObject prefab) {
+        if (PrefabByNameCache.TryGetValue(name, out prefab) && prefab != null) return true;
+
+        prefab = null!;
+        var pool = ObjectPool.instance;
+        if (pool != null && pool.pooledObjects != null) {
+            foreach (var key in pool.pooledObjects.Keys) {
+                if (key != null && key.name == name) {
+                    prefab = key;
+                    break;
+                }
+            }
+        }
+
+        if (prefab == null) {
+            foreach (var candidate in Resources.FindObjectsOfTypeAll<GameObject>()) {
+                if (candidate.scene.IsValid() || candidate.name != name) continue;
+                prefab = candidate;
+                break;
+            }
+        }
+
+        if (prefab == null) return false;
+
+        PrefabByNameCache[name] = prefab;
+        return true;
     }
 
     /// <summary>

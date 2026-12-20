@@ -67,6 +67,17 @@ internal class EntityProcessor {
     public ushort? SpawnedId { get; init; }
 
     /// <summary>
+    /// The IDs the scene host assigned to the child entities of a spawned entity, in registration order. When set,
+    /// children take these IDs instead of the local counter so both sides agree.
+    /// </summary>
+    public IReadOnlyList<ushort>? SpawnedChildIds { get; init; }
+
+    /// <summary>
+    /// Index of the next entry of <see cref="SpawnedChildIds"/> to use.
+    /// </summary>
+    private int _childIdIndex;
+
+    /// <summary>
     /// The list of entities that were created during the processing.
     /// </summary>
     public List<Entity> Entities { get; } = new();
@@ -138,6 +149,9 @@ internal class EntityProcessor {
                 );
                 return;
             }
+        } else if (SpawnedChildIds != null && _childIdIndex < SpawnedChildIds.Count &&
+                   !_entities.ContainsKey(SpawnedChildIds[_childIdIndex])) {
+            id = SpawnedChildIds[_childIdIndex++];
         } else if (UseStableSceneId) {
             id = GetStableSceneId(gameObject);
 

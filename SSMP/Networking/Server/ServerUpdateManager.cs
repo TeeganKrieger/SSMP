@@ -321,19 +321,11 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     /// <summary>
     /// Set entity spawn data for an entity that spawned.
     /// </summary>
-    /// <param name="id">The ID of the entity.</param>
-    /// <param name="spawningType">The type of the entity that spawned the new entity.</param>
-    /// <param name="spawnedType">The type of the entity that was spawned.</param>
-    public void SetEntitySpawn(ushort id, EntityType spawningType, EntityType spawnedType) {
+    /// <param name="entitySpawn">The spawn data (copied).</param>
+    public void SetEntitySpawn(EntitySpawn entitySpawn) {
         lock (Lock) {
             var entitySpawnCollection = GetOrCreateCollection<EntitySpawn>(ClientUpdatePacketId.EntitySpawn);
-            entitySpawnCollection.DataInstances.Add(
-                new EntitySpawn {
-                    Id = id,
-                    SpawningType = spawningType,
-                    SpawnedType = spawnedType
-                }
-            );
+            entitySpawnCollection.DataInstances.Add(entitySpawn.Clone());
         }
     }
 
