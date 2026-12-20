@@ -183,7 +183,7 @@ internal partial class GamePatcher {
         var approvedTargetIsValid = IsValidTargetForAlertRange(self, approvedTarget);
         if (candidateTarget != null &&
             HasLineOfSightToAlertRangeTarget(self, candidateTarget) &&
-            (approvedTarget == null || !approvedTargetIsValid ||
+            (approvedTarget == null || (!approvedTargetIsValid && !IsPinnedByLastHit(owner, approvedTarget)) ||
              ShouldSwitchApprovedTarget(owner, approvedTarget, candidateTarget))) {
             ApproveEnemyTarget(owner, candidateTarget);
             return true;

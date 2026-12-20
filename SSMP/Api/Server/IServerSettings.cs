@@ -165,4 +165,16 @@ public interface IServerSettings {
     /// Whether enemy health is scaled down again (preserving the current/max ratio) when players leave the scene.
     /// </summary>
     bool EnemyHealthScaleDown { get; }
+
+    /// <summary>
+    /// How enemies choose which player to target (see <c>SSMP.Game.Settings.AggroMode</c>): 0 = Hybrid (default),
+    /// 1 = Closest, 2 = LastAttacker, 3 = Vanilla.
+    /// </summary>
+    byte EnemyAggroMode { get; }
+
+    /// <summary>
+    /// In Hybrid aggro mode, the number of seconds after a hit during which an enemy keeps targeting the last
+    /// player that hit it.
+    /// </summary>
+    byte AggroLastHitSeconds { get; }
 }

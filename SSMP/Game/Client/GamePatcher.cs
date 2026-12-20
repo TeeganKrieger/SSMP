@@ -795,6 +795,12 @@ internal partial class GamePatcher {
             c.Emit(OpCodes.Ldarg_1);
             c.EmitDelegate<Func<HitInstance, bool>>(hitInstance => !IsLocalHitSource(hitInstance));
             c.Emit(OpCodes.Brtrue, targetLabel);
+
+            // Remember local hits for the enemy aggro logic
+            c.Index = 0;
+            c.Emit(OpCodes.Ldarg_0);
+            c.Emit(OpCodes.Ldarg_1);
+            c.EmitDelegate<Action<HealthManager, HitInstance>>(NoteLocalEnemyHit);
         } catch (Exception e) {
             Logger.Error($"Could not change HealthManager#TakeDamage IL:\n{e}");
         }

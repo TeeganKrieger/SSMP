@@ -397,6 +397,30 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
         }
     } = true;
 
+    /// <inheritdoc />
+    [SettingAlias("aggro", "aggromode")]
+    [ModMenuSetting("Enemy Aggro Mode", "Who enemies target: 0 = Hybrid, 1 = Closest, 2 = LastAttacker, 3 = Vanilla")]
+    public byte EnemyAggroMode {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(EnemyAggroMode));
+        }
+    } = (byte) AggroMode.Hybrid;
+
+    /// <inheritdoc />
+    [SettingAlias("aggrolasthit", "aggroseconds")]
+    [ModMenuSetting("Aggro Last Hit Seconds", "Hybrid mode: seconds after a hit during which the enemy keeps targeting the last attacker")]
+    public byte AggroLastHitSeconds {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(AggroLastHitSeconds));
+        }
+    } = 4;
+
     /// <summary>
     /// Set all properties in this <see cref="ServerSettings"/> instance to the values from the given
     /// <see cref="ServerSettings"/> instance.

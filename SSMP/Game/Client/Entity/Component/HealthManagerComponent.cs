@@ -703,6 +703,10 @@ internal class HealthManagerComponent : EntityComponent {
 
             ApplyHp(targetHp, triggerHostDeath: true);
 
+            if (!isControlled && damage > 0) {
+                GamePatcher.NoteRemoteEnemyHit(GameObject.Host, data.SenderId);
+            }
+
             if (!isControlled) {
                 LogRemoteHealth(previousHp, newHp, healthEpoch, "applied", targetHp);
             }

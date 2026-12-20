@@ -499,7 +499,7 @@ internal class PlayerManager : IPlayerManager {
             }
         }
 
-        PlayerTargetRegistry.RegisterRemotePlayer(playerObject);
+        PlayerTargetRegistry.RegisterRemotePlayer(playerObject, playerData.Id, playerData.Username);
     }
 
     /// <summary>

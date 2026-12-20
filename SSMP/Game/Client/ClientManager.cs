@@ -274,6 +274,7 @@ internal class ClientManager : IClientManager {
 
         _pauseManager = new PauseManager(netClient);
         _gamePatcher = new GamePatcher(netClient, _entityManager);
+        GamePatcher.ConfigureAggro(serverSettings, () => _username);
         _fsmPatcher = new FsmPatcher();
         _difficultyManager = new ClientDifficultyManager(() => _username, modSettings, netClient);
         _teleportManager = new ClientTeleportManager(netClient, _entityManager, _playerData, () => _fullSynchronisation);
@@ -1469,6 +1470,7 @@ internal class ClientManager : IClientManager {
     private void OnPlayerDeath(GenericClientData data) {
         var username = _playerData.TryGetValue(data.Id, out var playerData) ? playerData.Username : "unknown";
         Logger.Info($"Player {data.Id} ({username}) died");
+        PlayerTargetRegistry.MarkRemotePlayerDead(data.Id);
         TestEventLog.Log("player_death", ("id", data.Id), ("player", username));
     }
 

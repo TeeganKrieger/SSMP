@@ -19,8 +19,20 @@ internal static class PlayerTargetRegistry {
     /// Registers a spawned remote player root object for targeting.
     /// </summary>
     /// <param name="playerObject">The remote player root object.</param>
-    public static void RegisterRemotePlayer(GameObject playerObject) {
+    /// <param name="playerId">The ID of the remote player, or <see cref="ushort.MaxValue"/> if unknown.</param>
+    /// <param name="username">The name of the remote player.</param>
+    public static void RegisterRemotePlayer(
+        GameObject playerObject,
+        ushort playerId = ushort.MaxValue,
+        string username = ""
+    ) {
         RemotePlayerObjects.Add(playerObject);
+        RemotePlayerInfo[playerObject] = (playerId, username);
+        if (playerId != ushort.MaxValue) {
+            RemotePlayerById[playerId] = playerObject;
+            RemotePlayerDeathTimes.Remove(playerId);
+        }
+
         PlayerCollidersCache[playerObject] = playerObject.GetComponentsInChildren<Collider2D>(true);
     }
 
@@ -35,6 +47,10 @@ internal static class PlayerTargetRegistry {
 
         RemotePlayerObjects.Remove(playerObject);
         PlayerCollidersCache.Remove(playerObject);
+        if (RemotePlayerInfo.Remove(playerObject, out var info) &&
+            RemotePlayerById.TryGetValue(info.Id, out var byId) && byId == playerObject) {
+            RemotePlayerById.Remove(info.Id);
+        }
     }
 
     /// <summary>
@@ -43,6 +59,74 @@ internal static class PlayerTargetRegistry {
     public static void ClearRemotePlayers() {
         RemotePlayerObjects.Clear();
         PlayerCollidersCache.Clear();
+        RemotePlayerInfo.Clear();
+        RemotePlayerById.Clear();
+        RemotePlayerDeathTimes.Clear();
+    }
+
+    /// <summary>
+    /// ID and name per registered remote player root object.
+    /// </summary>
+    private static readonly Dictionary<GameObject, (ushort Id, string Name)> RemotePlayerInfo = new();
+
+    /// <summary>
+    /// Registered remote player root object per player ID.
+    /// </summary>
+    private static readonly Dictionary<ushort, GameObject> RemotePlayerById = new();
+
+    /// <summary>
+    /// Unscaled time at which a remote player was last reported dead, per player ID.
+    /// </summary>
+    private static readonly Dictionary<ushort, float> RemotePlayerDeathTimes = new();
+
+    /// <summary>
+    /// How long a remote player is considered dead (and thus not targeted by aggro logic) after a death report.
+    /// </summary>
+    private const float RemoteDeathIgnoreSeconds = 5f;
+
+    /// <summary>
+    /// Gets the registered root object of a remote player in the local scene.
+    /// </summary>
+    /// <param name="playerId">The ID of the remote player.</param>
+    /// <returns>The root object, or null if the player is not registered (not in the local scene).</returns>
+    public static GameObject? GetRemotePlayerObject(ushort playerId) {
+        return RemotePlayerById.TryGetValue(playerId, out var obj) && obj != null ? obj : null;
+    }
+
+    /// <summary>
+    /// Tries to get the ID and name of a remote player root object.
+    /// </summary>
+    public static bool TryGetRemotePlayerInfo(GameObject? playerObject, out ushort id, out string name) {
+        if (playerObject != null && RemotePlayerInfo.TryGetValue(playerObject, out var info)) {
+            id = info.Id;
+            name = info.Name;
+            return true;
+        }
+
+        id = ushort.MaxValue;
+        name = "";
+        return false;
+    }
+
+    /// <summary>
+    /// Records that a remote player died, so that aggro logic stops preferring that player for a short time.
+    /// </summary>
+    public static void MarkRemotePlayerDead(ushort playerId) {
+        RemotePlayerDeathTimes[playerId] = Time.unscaledTime;
+    }
+
+    /// <summary>
+    /// Whether the given tracked player root is known to be dead (local hero state or a recent remote death report).
+    /// </summary>
+    public static bool IsPlayerDead(GameObject player) {
+        var hero = HeroController.instance;
+        if (hero != null && hero.gameObject == player) {
+            return hero.cState != null && hero.cState.dead;
+        }
+
+        return TryGetRemotePlayerInfo(player, out var id, out _) &&
+               RemotePlayerDeathTimes.TryGetValue(id, out var time) &&
+               Time.unscaledTime - time < RemoteDeathIgnoreSeconds;
     }
 
     /// <summary>

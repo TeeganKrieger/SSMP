@@ -8,6 +8,7 @@ using MonoMod.Cil;
 using Mono.Cecil.Cil;
 using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Entity.Action;
+using SSMP.Game.Settings;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -156,7 +157,7 @@ internal partial class GamePatcher {
             return;
         }
 
-        EnemyApprovedTargets[owner.GetInstanceID()] = target;
+        SetApprovedEnemyTarget(owner, target, null);
     }
 
     /// <summary>
@@ -217,6 +218,8 @@ internal partial class GamePatcher {
     private static void ClearTargetCaches() {
         EnemyApprovedTargets.Clear();
         TargetOwnerCache.Clear();
+        EnemyLastHits.Clear();
+        EnemyAlertRanges.Clear();
     }
 
     /// <summary>
@@ -375,6 +378,7 @@ internal partial class GamePatcher {
 
         _nextEnemyRetargetTime = Time.unscaledTime + EnemyRetargetIntervalSeconds;
 
+        RefreshEnemyAggroTargets();
         UpdateTargetedFsmActions();
         UpdateCachedTargetField<WalkerV2>(WalkerV2HeroField);
         UpdateCachedTargetField<ScuttlerControl>(ScuttlerControlHeroField);
@@ -665,6 +669,13 @@ internal partial class GamePatcher {
             return false;
         }
 
+        var mode = GetAggroMode();
+        if (mode != AggroMode.Vanilla && IsAggroSceneHost() &&
+            TryGetValidLastAttacker(owner, mode, out var lastAttacker)) {
+            // The last attacker is pinned; the periodic refresh moves the enemy to it
+            return candidateTarget == lastAttacker;
+        }
+
         if (!PlayerTargetRegistry.IsHeroLikeObject(approvedTarget)) {
             return true;
         }
@@ -785,5 +796,7 @@ internal partial class GamePatcher {
         var instanceId = obj.GetInstanceID();
         EnemyApprovedTargets.Remove(instanceId);
         TargetOwnerCache.Remove(instanceId);
+        EnemyLastHits.Remove(instanceId);
+        EnemyAlertRanges.Remove(instanceId);
     }
 }

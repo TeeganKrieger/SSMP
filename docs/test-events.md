@@ -263,6 +263,8 @@ the standalone server writes them to `serversettings.json` after every `/set`; a
 | `BossHealthScalingPercent` (`bosshppercent`, `bosshpscale`) | ushort 0–1000 (changed, was byte) | `75` | Extra HP % per additional player for bosses. Larger values are clamped to 1000. |
 | `EnemyHealthScalingMaxPlayers` (`hpscalingmaxplayers`, `hpscalingcap`) | byte | `4` | Max players counted (0 = no cap). With defaults the max factor is 2.5 (enemies) / 3.25 (bosses). |
 | `EnemyHealthScaleDown` (`hpscaledown`) | bool | `true` | Scale HP down again (ratio preserved) when players leave. |
+| `EnemyAggroMode` (`aggro`, `aggromode`) | byte | `0` | Enemy/boss targeting: `0` Hybrid, `1` Closest, `2` LastAttacker, `3` Vanilla. See `docs/design/aggro.md`. |
+| `AggroLastHitSeconds` (`aggrolasthit`, `aggroseconds`) | byte | `4` | Hybrid mode: seconds after a hit during which the enemy targets the last attacker. |
 
 ## Events
 
@@ -473,6 +475,21 @@ Logged by the `/enemyhp` command.
 | `enemyFactor` | float | Target factor for normal enemies with the current player count. |
 | `bossFactor` | float | Target factor for bosses with the current player count. |
 | `entities` | array | `[{"entity":id,"type":"...","boss":bool,"factor":float,"hp":int,"initHp":int}]` for every tracked entity with health (HP of the locally active object). |
+
+### `enemy_target_changed` (client, scene host, new)
+
+Logged on the scene host when the approved target of an enemy or boss changes (see `docs/design/aggro.md`).
+Rate limited (20 per second) and deduplicated.
+
+```
+[SSMP-TEST] {"event":"enemy_target_changed","object":"Crawler","ssmpId":12,"newTargetPlayer":"Bob","newTargetId":3,"previousTargetPlayer":"Alice","reason":"lastHit","mode":"Hybrid","distance":4.2}
+```
+
+`newTargetId` is the player ID, or `-1` for the local (host) player, whose `newTargetPlayer` is the local username.
+`reason` is `acquire` (no previous target; alert range, line of sight or an enemy without alert ranges),
+`closest` (closest valid player, with hysteresis, or previous target became invalid) or `lastHit` (the last player
+that hit the enemy within `AggroLastHitSeconds`). Not logged in `Vanilla` mode except for acquisitions by the
+vanilla hooks.
 
 ### `save_location_changed` (client, new)
 
