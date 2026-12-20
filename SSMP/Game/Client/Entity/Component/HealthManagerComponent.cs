@@ -934,7 +934,16 @@ internal class HealthManagerComponent : EntityComponent {
                 targetHp += healing;
             }
 
+            var deliverHit = !isControlled && damage > 0 && _healthManager.Host != null;
+            if (deliverHit) {
+                DeliverRemoteHitEvents(_healthManager.Host!, afterDeath: false);
+            }
+
             ApplyHp(targetHp, triggerHostDeath: true);
+
+            if (deliverHit) {
+                DeliverRemoteHitEvents(_healthManager.Host!, afterDeath: true);
+            }
 
             if (!isControlled && damage > 0) {
                 GamePatcher.NoteRemoteEnemyHit(GameObject.Host, data.SenderId);
@@ -944,6 +953,36 @@ internal class HealthManagerComponent : EntityComponent {
                 LogRemoteHealth(previousHp, newHp, healthEpoch, "applied", targetHp);
             }
         }
+    }
+
+    /// <summary>
+    /// Scene host: reproduces the FSM events the game sends from <c>HealthManager.TakeDamage</c> for a hit of a remote
+    /// player. The remote hit only changes the HP, so the FSMs of the host object never see the hit and e.g. a
+    /// special death FSM that waits in a "Death Hit" state for <c>TOOK DAMAGE</c> stays there forever.
+    /// </summary>
+    /// <param name="host">The host health manager.</param>
+    /// <param name="afterDeath">
+    /// False before the HP is applied (vanilla order: events first, then HP and Die). True after the HP was applied:
+    /// only for a special death enemy that is at or below zero HP but not dead, whose FSM entered its death state on
+    /// <c>ZERO HP</c> in between and waits for the hit event there.
+    /// </param>
+    private static void DeliverRemoteHitEvents(HealthManager host, bool afterDeath) {
+        var go = host.gameObject;
+        if (go == null) {
+            return;
+        }
+
+        if (afterDeath) {
+            if (host.hp <= 0 && host.hasSpecialDeath && !host.isDead) {
+                FSMUtility.SendEventToGameObject(go, "TOOK DAMAGE");
+            }
+
+            return;
+        }
+
+        FSMUtility.SendEventToGameObject(go, "HIT");
+        FSMUtility.SendEventToGameObject(go, "TOOK DAMAGE");
+        FSMUtility.SendEventToGameObject(go, "SING DURATION END");
     }
 
     /// <summary>
