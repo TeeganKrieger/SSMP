@@ -69,3 +69,13 @@ payload carries a follow mode (`none`, `object`, `corpse`): the client copy stay
 corpse is frozen and mirrored, and interactions of the dying boss are blocked on scene clients. See
 `docs/design/boss-rewards.md` sections 3 and 4. The Death payload starts with a kind byte now (0 death, 1 revive,
 2 corpse state).
+
+## Hit events of remote hits (special death FSMs)
+
+A remote hit reaches the scene host as an HP delta only, so the FSMs of the host object never got the events that
+`HealthManager.TakeDamage` sends (`HIT`, `TOOK DAMAGE`, `SING DURATION END`). Special death FSMs (Savage Beastfly, Bell
+Eater, Volt Vyrm "Death Hit", Groal, Lost Lace, Grandmother Silk, Phantom, Immolater) wait for such a hit event after
+`ZERO HP` and stayed at hp <= 0 with `isDead` false. `HealthManagerComponent.DeliverRemoteHitEvents` now sends them on
+the host object (before the HP is applied, like vanilla) for every remote hit with damage, and sends `TOOK DAMAGE` once
+more after `Die` for a special death enemy at or below zero HP that is not dead yet (the FSM entered its death state on
+`ZERO HP` in between). The repeated `Die` per further hit (1b45c73) stays: it is what vanilla does for hits on hp <= 0.
