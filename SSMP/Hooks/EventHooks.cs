@@ -534,13 +534,13 @@ public static class EventHooks {
         // A second GameManager.ReturnToMainMenu while one is running (e.g. the host left just as the player pressed quit)
         // loads Quit_To_Menu twice and leaves the game hung in that scene, so duplicates are dropped. The guard expires
         // so that an abandoned coroutine (stopped by StopAllCoroutines) cannot block the way back to the menu forever.
-        if (Time.realtimeSinceStartup < _returnToMainMenuUntil) {
+        if (UnityEngine.Time.realtimeSinceStartup < _returnToMainMenuUntil) {
             Logger.Warn("GameManager.ReturnToMainMenu already running, ignoring duplicate call");
             callback?.Invoke(false);
             return EmptyEnumerator();
         }
 
-        _returnToMainMenuUntil = Time.realtimeSinceStartup + ReturnToMainMenuGuardSeconds;
+        _returnToMainMenuUntil = UnityEngine.Time.realtimeSinceStartup + ReturnToMainMenuGuardSeconds;
         return GuardReturnToMainMenu(orig(self, willSave, callback, isEndGame, forceMainMenu));
     }
 
@@ -550,7 +550,7 @@ public static class EventHooks {
     private const float ReturnToMainMenuGuardSeconds = 30f;
 
     /// <summary>
-    /// Value of <see cref="Time.realtimeSinceStartup"/> until which a started <c>GameManager.ReturnToMainMenu</c>
+    /// Value of <see cref="UnityEngine.Time.realtimeSinceStartup"/> until which a started <c>GameManager.ReturnToMainMenu</c>
     /// blocks further calls.
     /// </summary>
     private static float _returnToMainMenuUntil;
