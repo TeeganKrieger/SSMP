@@ -1330,7 +1330,13 @@ applies to the next player that enters (or to the scene host after everybody lef
 
 #### `entity_die_deferred` (client, new, rate limited)
 
-Host `HealthManager.Die` ran but the entity is not dead afterwards (`object`, `hp`, `hasSpecialDeath`). Enemies with a
+Host `HealthManager.Die` ran but the entity is not dead afterwards (`object`, `hp`, `hasSpecialDeath`). Once per entity;
+repeated non-fatal calls are throttled to one per 0.25 s and send no packet (see `docs/design/death-sync.md`).
+
+#### `entity_late_rescan` (client, new)
+
+A scene client got updates for unknown entity IDs and rescanned the scene (`scene`, `attempt` 1-3, `registered` = newly
+registered entities, `unknownPending` = buffered updates still waiting). Enemies with a
 special death only get a `ZERO HP` event and their FSM decides when they die (candidates for the Slubberlug, Clam, Wraith,
 Bell Eater kills that never completed).
 

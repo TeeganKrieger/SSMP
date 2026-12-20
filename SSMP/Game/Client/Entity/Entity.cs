@@ -362,7 +362,8 @@ internal class Entity {
         var clientFsms = _fsms.Client;
         for (var i = 0; i < clientFsms.Count; i++) {
             var fsm = clientFsms[i];
-            if (fsm != null && fsm.enabled) {
+            // Never touch the FSMs of the host object (they run the real enemy, including its death sequence)
+            if (fsm != null && fsm.enabled && fsm.gameObject != Object.Host && !_fsms.Host.Contains(fsm)) {
                 fsm.enabled = false;
                 _clientFsmReenabled++;
                 if (_clientFsmReenabled == 1) {

@@ -68,6 +68,22 @@ internal class HealthManagerComponent : EntityComponent {
     private int _hostDieCount;
 
     /// <summary>
+    /// Unscaled time of the last non-fatal (special death) Die call on the host object that reached the game.
+    /// </summary>
+    private float _lastNonFatalDieTime = float.NegativeInfinity;
+
+    /// <summary>
+    /// Whether the <c>entity_die_deferred</c> test event was logged for this entity already.
+    /// </summary>
+    private bool _deferredDieLogged;
+
+    /// <summary>
+    /// Minimum time between two Die calls that reach the game while the entity is only hit by a special death
+    /// (<c>ZERO HP</c> is sent to the FSM each time and would restart the death sequence).
+    /// </summary>
+    private const float NonFatalDieIntervalSeconds = 0.25f;
+
+    /// <summary>
     /// Rate limited log for suppressed Die calls on client entities.
     /// </summary>
     private static readonly RateLimitedEventLog ClientDieLog = new("entity_client_die_suppressed", 2);
@@ -75,7 +91,7 @@ internal class HealthManagerComponent : EntityComponent {
     /// <summary>
     /// Rate limited test event for host Die calls that did not kill the entity (special death).
     /// </summary>
-    private static readonly RateLimitedEventLog DeferredDieLog = new("entity_die_deferred", 5);
+    private static readonly RateLimitedEventLog DeferredDieLog = new("entity_die_deferred", 20);
 
     /// <summary>
     /// Rate limited test event for health updates from other players that the scene host applied or dropped.
@@ -262,6 +278,25 @@ internal class HealthManagerComponent : EntityComponent {
             return;
         }
 
+        // The game ignores Die on a dead entity; nothing to sync either
+        if (self.isDead) {
+            InvokeOrig();
+            return;
+        }
+
+        // Special death enemies (hasSpecialDeath) do not die in Die: it sends "ZERO HP" to their FSM and returns, the
+        // FSM later calls Die again with overrideSpecialDeath (InstaDeath action) which is the real death. Some
+        // callers keep calling Die every frame while hp <= 0 (HealthManager.Update below y -400, repeated hits), and
+        // every ZERO HP restarts the death sequence of the FSM, so those repeats are not forwarded.
+        if (self.hasSpecialDeath && !overrideSpecialDeath) {
+            var now = Time.unscaledTime;
+            if (now - _lastNonFatalDieTime < NonFatalDieIntervalSeconds) {
+                return;
+            }
+
+            _lastNonFatalDieTime = now;
+        }
+
         Logger.Debug("HealthManager Die was called on host entity");
 
         if (++_hostDieCount == RepeatedDeathThreshold) {
@@ -279,14 +314,19 @@ internal class HealthManagerComponent : EntityComponent {
         _hostCorpse = null;
         InvokeOrig();
 
-        // Enemies with a special death (hasSpecialDeath) only get a "ZERO HP" event: their FSM decides when and how
-        // they die, so the hit that took the hp to 0 does not kill them yet
         if (!self.isDead) {
-            DeferredDieLog.Log(
-                ("object", self.gameObject.name),
-                ("hp", self.hp),
-                ("hasSpecialDeath", self.hasSpecialDeath)
-            );
+            // Non-fatal: the FSM of the entity decides when it dies. The client copy only gets the death once it is
+            // real (its FSMs are disabled, so a ZERO HP there does nothing), so no packet is sent.
+            if (!_deferredDieLogged) {
+                _deferredDieLogged = true;
+                DeferredDieLog.Log(
+                    ("object", self.gameObject.name),
+                    ("hp", self.hp),
+                    ("hasSpecialDeath", self.hasSpecialDeath)
+                );
+            }
+
+            return;
         }
 
         var data = ObjectPool<EntityNetworkData>.Get();
@@ -467,7 +507,13 @@ internal class HealthManagerComponent : EntityComponent {
                 // Set a boolean to indicate that the client health manager is allowed to execute the Die method
                 _allowDeath = true;
                 _clientCorpse = null;
-                _healthManager.Client.Die(attackDirection, attackType, ignoreEvasion);
+                // The host copy is dead for real. A special death client copy must skip its own ZERO HP path (its
+                // FSMs are disabled, so Die would only return), so the death runs directly
+                var client = _healthManager.Client;
+                client.Die(
+                    attackDirection, attackType, NailElements.None, null, ignoreEvasion, 1f,
+                    overrideSpecialDeath: client.hasSpecialDeath
+                );
 
                 if (hasCorpseSnapshot && _clientCorpse != null) {
                     ApplyCorpseSnapshot(_clientCorpse, corpsePosition, corpseRotation, corpseVelocity);

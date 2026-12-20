@@ -94,6 +94,31 @@ internal class EntityManager {
     private bool _sceneRoleDetermined;
 
     /// <summary>
+    /// Maximum number of rescans for unregistered entities per scene.
+    /// </summary>
+    private const int MaxLateRescans = 3;
+
+    /// <summary>
+    /// Minimum time between two rescans, in unscaled seconds.
+    /// </summary>
+    private const float LateRescanIntervalSeconds = 2f;
+
+    /// <summary>
+    /// Whether an update for an unregistered entity ID arrived and a rescan of the scene is wanted.
+    /// </summary>
+    private bool _lateRescanWanted;
+
+    /// <summary>
+    /// Number of rescans done in the current scene.
+    /// </summary>
+    private int _lateRescanCount;
+
+    /// <summary>
+    /// Unscaled time of the earliest next rescan.
+    /// </summary>
+    private float _nextLateRescanTime;
+
+    /// <summary>
     /// Whether the client's role (host vs client) has been determined for the current scene.
     /// </summary>
     public bool IsSceneRoleDetermined => _sceneRoleDetermined;
@@ -128,6 +153,7 @@ internal class EntityManager {
         EntityFsmActions.EntitySpawnEvent += OnGameObjectSpawned;
         SceneManager.sceneLoaded += OnSceneLoaded;
         SceneManager.activeSceneChanged += OnSceneChanged;
+        if (MonoBehaviourUtil.Instance != null) MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdateLateRescan;
 
         _findGameObjectHook = new Hook(
             typeof(FindGameObject).GetMethod(
@@ -160,6 +186,7 @@ internal class EntityManager {
         EntityFsmActions.EntitySpawnEvent -= OnGameObjectSpawned;
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.activeSceneChanged -= OnSceneChanged;
+        if (MonoBehaviourUtil.Instance != null) MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdateLateRescan;
 
         _findGameObjectHook?.Dispose();
         _findGameObjectHook = null;
@@ -335,6 +362,7 @@ internal class EntityManager {
         if (IsSceneHost) return true;
 
         if (!_entities.TryGetValue(update.Id, out var entity) || !_sceneRoleDetermined) {
+            _lateRescanWanted |= _sceneRoleDetermined;
             BufferEntityUpdate(update);
             return false;
         }
@@ -364,6 +392,7 @@ internal class EntityManager {
     /// </summary>
     public bool HandleReliableEntityUpdate(ReliableEntityUpdate update, bool alreadyInSceneUpdate = false) {
         if (!_entities.TryGetValue(update.Id, out var entity) || !_sceneRoleDetermined) {
+            _lateRescanWanted |= _sceneRoleDetermined;
             if (_pendingReliableUpdates.Count >= MaxPendingReliableUpdates) {
                 Logger.Error(
                     $"Could not buffer reliable entity update for unknown or undetermined entity {update.Id}: " +
@@ -406,6 +435,9 @@ internal class EntityManager {
         if (!_netClient.IsConnected) return;
 
         _sceneRoleDetermined = false;
+        _lateRescanWanted = false;
+        _lateRescanCount = 0;
+        _nextLateRescanTime = 0f;
         FindEntitiesInScene(newScene, lateLoad: false);
         DrainPendingUpdates();
     }
@@ -424,6 +456,66 @@ internal class EntityManager {
         Logger.Info($"Additional scene loaded ({scene.name}), looking for entities");
         FindEntitiesInScene(scene, lateLoad: true);
         DrainPendingUpdates();
+    }
+
+    /// <summary>
+    /// Registers entity objects that were not registered when the scene was entered. A client that enters a scene
+    /// while its fight is running gets updates for entity IDs it does not know (the object was not a registered
+    /// entity when the scene loaded, e.g. a boss that the fight created or reconfigured since), so those updates
+    /// request a bounded number of rescans. Objects that are (part of) a registered entity are skipped.
+    /// </summary>
+    private void OnUpdateLateRescan() {
+        if (!_lateRescanWanted || !_sceneRoleDetermined || IsSceneHost || Time.unscaledTime < _nextLateRescanTime) {
+            return;
+        }
+
+        _lateRescanWanted = false;
+        if (_lateRescanCount >= MaxLateRescans) {
+            return;
+        }
+
+        _lateRescanCount++;
+        _nextLateRescanTime = Time.unscaledTime + LateRescanIntervalSeconds;
+
+        var registered = new HashSet<GameObject>();
+        foreach (var entity in _entities.Values) {
+            if (entity.Object.Host != null) registered.Add(entity.Object.Host);
+            if (entity.Object.Client != null) registered.Add(entity.Object.Client);
+        }
+
+        var before = _entities.Count;
+        foreach (var obj in CollectEntityCandidates(SceneManager.GetActiveScene())) {
+            if (obj == null || IsPartOfRegistered(obj, registered)) continue;
+
+            new EntityProcessor {
+                GameObject = obj,
+                IsSceneHost = IsSceneHost,
+                IsSceneHostDetermined = _sceneRoleDetermined,
+                LateLoad = true,
+                UseStableSceneId = true
+            }.Process();
+        }
+
+        var added = _entities.Count - before;
+        TestEventLog.Log(
+            "entity_late_rescan",
+            ("scene", SceneManager.GetActiveScene().name),
+            ("attempt", _lateRescanCount),
+            ("registered", added),
+            ("unknownPending", _pendingEntityUpdates.Count + _pendingReliableUpdates.Count)
+        );
+
+        if (added > 0) {
+            DrainPendingUpdates();
+        }
+    }
+
+    private static bool IsPartOfRegistered(GameObject obj, HashSet<GameObject> registered) {
+        for (var t = obj.transform; t != null; t = t.parent) {
+            if (registered.Contains(t.gameObject)) return true;
+        }
+
+        return false;
     }
 
     /// <summary>
