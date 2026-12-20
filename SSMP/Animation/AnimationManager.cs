@@ -945,13 +945,49 @@ internal class AnimationManager {
 
         clip ??= spriteAnimator.GetClipByName(clipName);
 
+        // The hero can play clips of libraries that the remote player object does not have (cutscene or sequence
+        // libraries swapped in by FSMs), so look in every loaded library before giving up
+        clip ??= FindClipInAnyLibrary(clipName);
+
         if (clip == null) {
             Logger.Warn($"Could not find clip '{clipName}' in the base library or the crest's override libraries");
+            TestEventLog.Log("hero_anim_clip_missing", ("clip", clipName), ("crest", crestType.ToString()));
             return;
         }
 
         LogTrace($"  playing clip: {clipName}");
         spriteAnimator.PlayFromFrame(clip, frame);
+    }
+
+    private static readonly Dictionary<string, tk2dSpriteAnimationClip?> AnyLibraryCache = new();
+
+    /// <summary>
+    /// Find a clip by name in all loaded sprite animation libraries (cached per name, also negative results).
+    /// </summary>
+    private static tk2dSpriteAnimationClip? FindClipInAnyLibrary(string clipName) {
+        if (AnyLibraryCache.TryGetValue(clipName, out var cached) && cached != null) {
+            return cached;
+        }
+
+        tk2dSpriteAnimationClip? found = null;
+        foreach (var library in Resources.FindObjectsOfTypeAll<tk2dSpriteAnimation>()) {
+            if (library == null || library.clips == null) continue;
+            foreach (var candidate in library.clips) {
+                if (candidate != null && candidate.name == clipName && candidate.frames is { Length: > 0 }) {
+                    found = candidate;
+                    break;
+                }
+            }
+
+            if (found != null) break;
+        }
+
+        AnyLibraryCache[clipName] = found;
+        if (found != null) {
+            TestEventLog.Log("hero_anim_clip_fallback", ("clip", clipName), ("library", "any"));
+        }
+
+        return found;
     }
 
     /// <summary>
@@ -1029,6 +1065,7 @@ internal class AnimationManager {
         }
 
         if (clip.wrapMode is not (ClipWrapMode.Loop or ClipWrapMode.LoopSection or ClipWrapMode.Once)) {
+            LogUnmappedClip(clipName, "wrap_mode", clip.wrapMode.ToString(), clip.frames?.Length ?? 0);
             return;
         }
 
@@ -1040,6 +1077,7 @@ internal class AnimationManager {
 
         if (!ClipEnumNames.ContainsFirst(clipName)) {
             Logger.Warn($"Player sprite animator played unknown clip, name: {clipName}");
+            LogUnmappedClip(clipName, "not_mapped", clip.wrapMode.ToString(), clip.frames?.Length ?? 0);
             return;
         }
 
@@ -1049,6 +1087,37 @@ internal class AnimationManager {
         _netClient.UpdateManager.UpdatePlayerAnimation(animationClip, 0, FindEffect(animationClip)?.GetEffectInfo());
 
         _lastAnimationClip = clipName;
+    }
+
+    /// <summary>
+    /// Clips for which <c>hero_anim_unmapped</c> was logged, with the number of occurrences since.
+    /// </summary>
+    private static readonly Dictionary<string, int> UnmappedClipCounts = new();
+
+    /// <summary>
+    /// Log the test event <c>hero_anim_unmapped</c> for a clip of the local hero that is not sent to the other players
+    /// (not in the clip map, or a wrap mode that is not synced). Logged once per clip and reason, then again every
+    /// 50th time (a count field).
+    /// </summary>
+    private static void LogUnmappedClip(string clipName, string reason, string wrapMode, int frames) {
+        var key = reason + ":" + clipName;
+        UnmappedClipCounts.TryGetValue(key, out var count);
+        UnmappedClipCounts[key] = ++count;
+        if (count != 1 && count % 50 != 0) {
+            return;
+        }
+
+        var hero = HeroController.SilentInstance;
+        TestEventLog.Log(
+            "hero_anim_unmapped",
+            ("clip", clipName),
+            ("reason", reason),
+            ("wrapMode", wrapMode),
+            ("frames", frames),
+            ("count", count),
+            ("relinquished", hero != null && hero.controlReqlinquished),
+            ("scene", SceneManager.GetActiveScene().name)
+        );
     }
 
     /// <summary>
