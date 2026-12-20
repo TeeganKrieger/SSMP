@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using SSMP.Game.Client.Save;
 using SSMP.Logging;
 using SSMP.Networking.Packet.Data;
@@ -30,6 +31,13 @@ internal class ServerSaveData {
     /// The player specific save data mapped to player's auth keys.
     /// </summary>
     public Dictionary<string, Dictionary<ushort, byte[]>> PlayerSaveData { get; set; } = new();
+
+    /// <summary>
+    /// The indices of <see cref="GlobalSaveData"/> that are semi-persistent scene items (respawning enemies, cages,
+    /// breakables). They stay in the shared world until a player rests at a bench, which removes them for everyone
+    /// (<see cref="RemoveSemiPersistent"/>).
+    /// </summary>
+    public HashSet<ushort> SemiPersistentIndices { get; set; } = [];
 
     /// <summary>
     /// The direct boss rewards granted in this world (defeat flag -> reward IDs), sent to players that join later. Kept
@@ -67,7 +75,24 @@ internal class ServerSaveData {
             }
         }
 
-        return new CurrentSave { SaveData = saveData };
+        var semi = new HashSet<ushort>(SemiPersistentIndices.Where(saveData.ContainsKey));
+        return new CurrentSave { SaveData = saveData, SemiPersistentIndices = semi };
+    }
+
+    /// <summary>
+    /// Remove all semi-persistent scene items from the stored world (a player rested at a bench).
+    /// </summary>
+    /// <returns>The number of values that were removed.</returns>
+    public int RemoveSemiPersistent() {
+        var removed = 0;
+        foreach (var index in SemiPersistentIndices) {
+            if (GlobalSaveData.Remove(index)) {
+                removed++;
+            }
+        }
+
+        SemiPersistentIndices.Clear();
+        return removed;
     }
 
     /// <summary>

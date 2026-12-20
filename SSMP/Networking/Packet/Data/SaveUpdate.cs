@@ -14,9 +14,21 @@ internal class SaveUpdate : IPacketData {
     public bool DropReliableDataIfNewerExists => false;
     
     /// <summary>
+    /// Bit of the written index that marks a semi-persistent scene item (reset when a player rests at a bench). Save
+    /// data indices stay far below 0x8000 (about 5300 entries), so the flag costs no extra byte.
+    /// </summary>
+    internal const ushort SemiPersistentFlag = 0x8000;
+
+    /// <summary>
     /// The index of the save data entry that got updated.
     /// </summary>
     public ushort SaveDataIndex { get; set; }
+
+    /// <summary>
+    /// Whether the updated entry is a semi-persistent scene item. The sender knows this from the component or its
+    /// scene data entry; the server stores it with the item (see docs/design/own-saves-world-sync.md).
+    /// </summary>
+    public bool IsSemiPersistent { get; set; }
 
     /// <summary>
     /// The encoded value of the save data in a byte array.
@@ -25,7 +37,7 @@ internal class SaveUpdate : IPacketData {
 
     /// <inheritdoc />
     public void WriteData(IPacket packet) {
-        packet.Write(SaveDataIndex);
+        packet.Write((ushort) (IsSemiPersistent ? SaveDataIndex | SemiPersistentFlag : SaveDataIndex));
 
         if (Value.Length > ushort.MaxValue) {
             throw new Exception($"Number of bytes exceeds ushort max value: {Value.Length}");
@@ -40,7 +52,9 @@ internal class SaveUpdate : IPacketData {
 
     /// <inheritdoc />
     public void ReadData(IPacket packet) {
-        SaveDataIndex = packet.ReadUShort();
+        var rawIndex = packet.ReadUShort();
+        IsSemiPersistent = (rawIndex & SemiPersistentFlag) != 0;
+        SaveDataIndex = (ushort) (rawIndex & ~SemiPersistentFlag);
 
         var length = packet.ReadUShort();
         Value = new byte[length];
@@ -70,6 +84,12 @@ internal class CurrentSave : IPacketData {
     /// </summary>
     public Dictionary<ushort, byte[]> SaveData { get; set; }
 
+    /// <summary>
+    /// The indices in <see cref="SaveData"/> that are semi-persistent scene items, so the joining client treats them
+    /// as such before it has visited their scenes.
+    /// </summary>
+    public HashSet<ushort> SemiPersistentIndices { get; set; } = [];
+
     public CurrentSave() {
         SaveData = new Dictionary<ushort, byte[]>();
     }
@@ -79,6 +99,17 @@ internal class CurrentSave : IPacketData {
         packet.Write(NewForPlayer);
 
         WriteSaveDataDict(SaveData, packet);
+
+        var semiCount = (ushort) System.Math.Min(SemiPersistentIndices.Count, ushort.MaxValue);
+        packet.Write(semiCount);
+        var written = 0;
+        foreach (var index in SemiPersistentIndices) {
+            if (written++ >= semiCount) {
+                break;
+            }
+
+            packet.Write(index);
+        }
     }
 
     /// <inheritdoc />
@@ -86,6 +117,12 @@ internal class CurrentSave : IPacketData {
         NewForPlayer = packet.ReadBool();
 
         SaveData = ReadSaveDataDict(packet);
+
+        var semiCount = packet.ReadUShort();
+        SemiPersistentIndices = [];
+        for (var i = 0; i < semiCount; i++) {
+            SemiPersistentIndices.Add(packet.ReadUShort());
+        }
     }
 
     /// <summary>

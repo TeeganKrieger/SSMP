@@ -138,7 +138,7 @@ internal class ModServerManager : ServerManager {
             return;
         }
 
-        var current = SaveManager.GetCurrentSaveData(true);
+        var current = SaveManager.GetCurrentSaveData(true, out var semiIndices);
         var changedIndices = new List<ushort>();
         foreach (var (index, value) in current) {
             if (!ServerSaveData.GlobalSaveData.TryGetValue(index, out var old) || !old.SequenceEqual(value)) {
@@ -148,6 +148,15 @@ internal class ModServerManager : ServerManager {
             ServerSaveData.GlobalSaveData[index] = value;
         }
 
+        // The host's live save decides which of the values it has are semi-persistent
+        foreach (var index in current.Keys) {
+            if (semiIndices.Contains(index)) {
+                ServerSaveData.SemiPersistentIndices.Add(index);
+            } else {
+                ServerSaveData.SemiPersistentIndices.Remove(index);
+            }
+        }
+
         foreach (var player in Players) {
             if (player.AuthKey == _modSettings.AuthKey) {
                 continue;
@@ -155,7 +164,7 @@ internal class ModServerManager : ServerManager {
 
             var updateManager = NetServer.GetUpdateManagerForClient(player.Id);
             foreach (var index in changedIndices) {
-                updateManager?.SetSaveUpdate(index, current[index]);
+                updateManager?.SetSaveUpdate(index, current[index], semiIndices.Contains(index));
             }
         }
 
@@ -185,7 +194,8 @@ internal class ModServerManager : ServerManager {
         if (fullSynchronisation) {
             // Get the global save data from the save manager, which obtains the global save data from the loaded
             // save file that the user selected
-            ServerSaveData.GlobalSaveData = SaveManager.GetCurrentSaveData(true);
+            ServerSaveData.GlobalSaveData = SaveManager.GetCurrentSaveData(true, out var semiIndices);
+            ServerSaveData.SemiPersistentIndices = semiIndices;
 
             // Personal data is never stored by the server any more (every player has their own save), so the
             // per-player data of the old <config>/user<slot>.modsav is ignored (decision D6), and not rewritten

@@ -41,6 +41,8 @@ internal class ServerUpdatePacket : UpdatePacket<ServerUpdatePacketId> {
                 return new DifficultyProfileUpdate();
             case ServerUpdatePacketId.BossReward:
                 return new PacketDataCollection<BossRewardData>();
+            case ServerUpdatePacketId.SemiReset:
+                return new PacketDataCollection<SemiResetData>();
             default:
                 return new EmptyData();
         }

@@ -525,6 +525,10 @@ internal class ClientManager : IClientManager {
                 ClientUpdatePacketId.SaveUpdate,
                 OnSaveUpdate
             );
+            _packetManager.RegisterClientUpdatePacketHandler<SemiResetData>(
+                ClientUpdatePacketId.SemiReset,
+                OnSemiReset
+            );
             _packetManager.RegisterClientUpdatePacketHandler<BossRewardData>(
                 ClientUpdatePacketId.BossReward,
                 _bossRewardManager.OnBossReward
@@ -556,6 +560,7 @@ internal class ClientManager : IClientManager {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ReliableEntityUpdate);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SceneHostTransfer);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SaveUpdate);
+            _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SemiReset);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.BossReward);
         }
     }
@@ -1532,6 +1537,18 @@ internal class ClientManager : IClientManager {
         }
 
         _saveManager.UpdateSaveWithData(saveUpdate);
+    }
+
+    /// <summary>
+    /// Callback method for when another player rested at a bench: reset the semi-persistent items locally.
+    /// </summary>
+    /// <param name="data">The SemiReset packet data.</param>
+    private void OnSemiReset(SemiResetData data) {
+        if (!_fullSynchronisation) {
+            return;
+        }
+
+        _saveManager.ApplyRemoteSemiReset(data.Removed);
     }
 
     /// <summary>

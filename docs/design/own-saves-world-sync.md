@@ -417,6 +417,34 @@ The design was thin, so the following was decided.
   flags have no scene), and a host-closed gate in a scene other than the bench's is not detected; `/return` remains the
   general escape. The respawn at `FinalizeWorld` (rule in 5.2, restore the baseline respawn) is still not implemented.
 
+### 5.4 Semi-persistent items: shared, reset by any bench rest (decision of the owner)
+
+Scene items the game flags `isSemiPersistent` (respawning enemies, cages, breakables) stay in the shared,
+host-authoritative world. When any player rests at a bench they are reset for everyone.
+
+* Flag: `SaveUpdate` carries it in bit 15 of the written index (indices are below 0x8000, no extra byte). The sender knows it
+  from the component (`GetIsSemiPersistent`, `SemiPersistentKeys`) or its scene data entry. The server keeps
+  `ServerSaveData.SemiPersistentIndices`, relays the flag, and sends it with the join snapshot (`CurrentSave.SemiPersistentIndices`,
+  appended after the value dictionary) so a joiner flags the items before she visited their scenes. `ModSaveFile` items have an
+  optional `"semi": true` (missing = false).
+* Trigger: `GameManager.ResetSemiPersistentItems` (hooked in `SaveManager`). The DLL calls it only from `GameManager.PlayerDead` (twice:
+  at death start and after the respawn wait); the bench rest calls it from an FSM action in the scene (not visible in the DLL).
+  Scene transitions never call it. Deaths are told apart by a wrapper around the `PlayerDead` coroutine and `cState.dead`; a death reset
+  stays local (event `semi_reset_skipped`, reason `death`).
+* Packet: `SemiReset` (server update id 18, client update id 21, a `ushort` removed count). The server removes all semi items
+  from its world store, sends the reset to every other player in any scene (`semi_reset_server`: player, scene, removed, recipients).
+* Receiver (`SaveManager.ApplyRemoteSemiReset`): runs `GameManager.ResetSemiPersistentItems` under a guard flag, so it is not sent
+  again; no healing or respawn point change (those are other FSM actions of the bench). Every client does the full reset including
+  loaded components; enemies are followed through entity sync as for a rest in the same scene, and the reset happens at
+  once everywhere, so what the scene host respawns is what the others see. Event `semi_reset_applied` (scene, items, removedOnServer).
+* The resting client sends `semi_reset_sent` (scene, items). The component reset sets items back to their default; a semi item going
+  back to default is never sent as a value.
+* Late joiners: the removed items are gone from the snapshot. The own save's semi entries are stale and are reset when the slot is
+  loaded (`ResetOwnSemiPersistent`), otherwise a scene host would upload them as loaded values. The own world baseline and merge never
+  contain semi items, the host seed (`SeedWorldFromHost`, server start) does and flags them.
+* Edge cases: a death resets only the dying player's own scene data (the server still has the items; the other players keep them).
+  A reset while a join is pending only clears local data and the known values.
+
 ## 6. Implementation plan
 
 Each step is independently testable and keeps the Release build at 0 errors. New events are documented in

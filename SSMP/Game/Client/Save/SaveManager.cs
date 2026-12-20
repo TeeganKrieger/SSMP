@@ -235,6 +235,7 @@ internal class SaveManager {
         _knownServerValues.Clear();
         RegisterSaveMergeHook();
         SceneManager.activeSceneChanged += OnSceneChanged;
+        RegisterSemiResetHooks();
 
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdatePlayerDataChecks;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdatePersistents;
@@ -256,6 +257,7 @@ internal class SaveManager {
         _ownBaseline.Clear();
 
         SceneManager.activeSceneChanged -= OnSceneChanged;
+        DeregisterSemiResetHooks();
 
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdatePlayerDataChecks;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdatePersistents;
@@ -803,6 +805,11 @@ internal class SaveManager {
                 SaveDataMapping.PersistentIntVarProperties.TryGetValue(itemData, out var varProps) &&
                 varProps.Sync
             ) {
+                if (value == 0 && IsSemiPersistentItem(itemData)) {
+                    Logger.Debug($"Semi-persistent int {itemData} was reset, not sending");
+                    return;
+                }
+
                 if (!SaveDataMapping.PersistentIntIndices.TryGetValue(itemData, out var index)) {
                     Logger.Debug($"Cannot find persistent int save data index, not sending save update {itemData}");
                     return;
@@ -832,6 +839,13 @@ internal class SaveManager {
             if (!SaveDataMapping.PersistentBoolVarProperties.TryGetValue(itemData, out var varProps) ||
                 !varProps.Sync) {
                 Logger.Debug($"Persistent bool not synced, not sending save update {itemData}");
+                return;
+            }
+
+            // A semi-persistent item going back to its default is the bench reset, which is shared as a reset
+            // packet, never as a value (the server removes semi-persistent items itself)
+            if (!value && IsSemiPersistentItem(itemData)) {
+                Logger.Debug($"Semi-persistent bool {itemData} was reset, not sending");
                 return;
             }
 
@@ -966,7 +980,7 @@ internal class SaveManager {
             return;
         }
 
-        _netClient.UpdateManager.SetSaveUpdate(index, encoded);
+        _netClient.UpdateManager.SetSaveUpdate(index, encoded, IsSemiPersistentItem(itemData));
         _knownServerValues[index] = encoded;
 
         LogSaveUpdateSent(index, itemData.Id, itemData.SceneName, value, syncType, false);
@@ -1147,6 +1161,10 @@ internal class SaveManager {
         var index = saveUpdate.SaveDataIndex;
         var value = saveUpdate.Value;
 
+        if (saveUpdate.IsSemiPersistent) {
+            NoteSemiPersistentIndex(index);
+        }
+
         UpdateSaveWithData(index, value, true);
     }
 
@@ -1253,6 +1271,10 @@ internal class SaveManager {
             }
         }
 
+        foreach (var semiIndex in snapshot.SemiPersistentIndices) {
+            NoteSemiPersistentIndex(semiIndex);
+        }
+
         TestEventLog.Log("save_current_received", ("count", snapshot.SaveData.Count), ("world", world));
         LogFastTravel("snapshot_received", snapshot.SaveData);
     }
@@ -1270,6 +1292,11 @@ internal class SaveManager {
         Logger.Info($"Joined with own save slot ({(newGame ? "new game" : "existing save")})");
 
         CaptureOwnWorld(newGame);
+
+        // Semi-persistent items in the own save are from an earlier session and may be stale (the world store resets
+        // them whenever a player rests). Only the shared world's semi items count: they come with the host world.
+        // Uploading the stale ones as loaded values would bring back what a bench rest reset.
+        ResetOwnSemiPersistent("join");
         ApplyHostWorld("slot_loaded");
         if (!newGame) {
             EnsureSafeRespawn();
@@ -2064,6 +2091,248 @@ internal class SaveManager {
         }
     }
 
+    #region Semi-persistent reset
+
+    /// <summary>
+    /// Hook for <c>GameManager.ResetSemiPersistentItems</c>, which the bench rest calls (and nothing else but the
+    /// death sequence, see <see cref="_deathSequenceDepth"/>).
+    /// </summary>
+    private Hook? _semiResetHook;
+
+    /// <summary>
+    /// Hook for <c>GameManager.PlayerDead</c>, whose coroutine resets the semi-persistent items of the local player
+    /// (twice) as part of dying. That is local only: one player dying does not respawn the enemies of the others.
+    /// </summary>
+    private Hook? _playerDeadHook;
+
+    /// <summary>
+    /// The number of running death sequences (PlayerDead coroutines), during which a semi reset is not a bench rest.
+    /// </summary>
+    private static int _deathSequenceDepth;
+
+    /// <summary>
+    /// Whether the semi reset in progress was received from another player, so it is not sent again.
+    /// </summary>
+    private bool _applyingRemoteSemiReset;
+
+    private void RegisterSemiResetHooks() {
+        DeregisterSemiResetHooks();
+        _deathSequenceDepth = 0;
+
+        try {
+            _semiResetHook = new Hook(
+                typeof(global::GameManager).GetMethod(nameof(global::GameManager.ResetSemiPersistentItems)),
+                (Action<Action<global::GameManager>, global::GameManager>) OnResetSemiPersistentItems
+            );
+            _playerDeadHook = new Hook(
+                typeof(global::GameManager).GetMethod(nameof(global::GameManager.PlayerDead)),
+                (Func<Func<global::GameManager, float, System.Collections.IEnumerator>, global::GameManager, float,
+                    System.Collections.IEnumerator>) OnPlayerDead
+            );
+        } catch (Exception e) {
+            Logger.Error($"Could not hook the semi-persistent reset, bench resets are not shared:\n{e}");
+        }
+    }
+
+    private void DeregisterSemiResetHooks() {
+        _semiResetHook?.Dispose();
+        _semiResetHook = null;
+        _playerDeadHook?.Dispose();
+        _playerDeadHook = null;
+        _deathSequenceDepth = 0;
+    }
+
+    /// <summary>
+    /// Detour for <c>GameManager.PlayerDead</c>: marks the coroutine as a death sequence for its whole duration.
+    /// </summary>
+    private static System.Collections.IEnumerator OnPlayerDead(
+        Func<global::GameManager, float, System.Collections.IEnumerator> orig,
+        global::GameManager self,
+        float waitTime
+    ) {
+        return TrackDeathSequence(orig(self, waitTime));
+    }
+
+    private static System.Collections.IEnumerator TrackDeathSequence(System.Collections.IEnumerator inner) {
+        _deathSequenceDepth++;
+        try {
+            while (inner.MoveNext()) {
+                yield return inner.Current;
+            }
+        } finally {
+            _deathSequenceDepth = System.Math.Max(0, _deathSequenceDepth - 1);
+        }
+    }
+
+    /// <summary>
+    /// Detour for <c>GameManager.ResetSemiPersistentItems</c>. The game does the reset first; if this was a bench
+    /// rest of the local player, the server is told so it resets the items for everyone. Logs
+    /// <c>semi_reset_sent</c>.
+    /// </summary>
+    /// <remarks>
+    /// The method is called by the bench rest (an FSM action in the scene, outside the DLL's C# code) and by
+    /// <c>GameManager.PlayerDead</c> only; scene transitions never call it. Deaths are recognised by the running
+    /// PlayerDead coroutine and the hero's dead state and stay local.
+    /// </remarks>
+    private void OnResetSemiPersistentItems(Action<global::GameManager> orig, global::GameManager self) {
+        var itemsBefore = CountSemiPersistentItems();
+        orig(self);
+
+        if (_applyingRemoteSemiReset || !_netClient.IsConnected || _joinPending || _worldFinalized) {
+            return;
+        }
+
+        var hero = HeroController.SilentInstance;
+        if (_deathSequenceDepth > 0 || (hero != null && hero.cState.dead)) {
+            TestEventLog.Log("semi_reset_skipped", ("reason", "death"), ("items", itemsBefore));
+            return;
+        }
+
+        ForgetSemiPersistentKnownValues();
+        _netClient.UpdateManager.SetSemiReset();
+        Logger.Info($"Bench rest reset {itemsBefore} semi-persistent item(s), sharing the reset");
+        TestEventLog.Log(
+            "semi_reset_sent",
+            ("scene", SceneManager.GetActiveScene().name),
+            ("items", itemsBefore)
+        );
+    }
+
+    /// <summary>
+    /// Another player rested at a bench: run the game's semi reset (scene data and the loaded semi-persistent
+    /// components, like the bench does) without sending it again, healing or touching the respawn point. Logs
+    /// <c>semi_reset_applied</c>.
+    /// </summary>
+    /// <remarks>
+    /// Every client does the full reset, also for the scene it is in. Enemies of the scene are owned by the scene
+    /// host and followed by the other clients through entity sync; the reset reaches all of them at the same time and
+    /// does the same thing in each, so what the scene host respawns is what the others see as well (a client's
+    /// local copy of an entity is driven by the host's data anyway). Doing it only on the host would leave
+    /// breakables and cages of the other clients standing in their old state until they re-enter the scene.
+    /// </remarks>
+    /// <param name="removedOnServer">The number of items the server removed from its world store.</param>
+    public void ApplyRemoteSemiReset(ushort removedOnServer) {
+        ForgetSemiPersistentKnownValues();
+
+        var gm = global::GameManager.SilentInstance;
+        var itemsBefore = CountSemiPersistentItems();
+        var applied = false;
+        if (_joinPending) {
+            // Not in a save yet: the joining overlay only applies what the server has now
+            ResetOwnSemiPersistent("join_pending");
+        } else if (gm != null && SceneData.instance != null && !IsMenuScene(SceneManager.GetActiveScene().name)) {
+            _applyingRemoteSemiReset = true;
+            try {
+                gm.ResetSemiPersistentItems();
+                applied = true;
+            } catch (Exception e) {
+                Logger.Error($"Could not apply the semi-persistent reset:\n{e}");
+            } finally {
+                _applyingRemoteSemiReset = false;
+            }
+        } else {
+            ResetOwnSemiPersistent("menu");
+        }
+
+        // The components were reset, so what they show is the new baseline (their resets are not sent either way)
+        foreach (var data in _persistentFsmData) {
+            if (data?.Owner == null || !SemiPersistentKeys.Contains(data.PersistentItemKey)) {
+                continue;
+            }
+
+            try {
+                if (data.IsInt) {
+                    data.LastIntValue = data.GetCurrentInt.Invoke();
+                } else {
+                    data.LastBoolValue = data.GetCurrentBool.Invoke();
+                }
+            } catch (Exception) {
+                // Destroyed in the meantime
+            }
+        }
+
+        TestEventLog.Log(
+            "semi_reset_applied",
+            ("scene", SceneManager.GetActiveScene().name),
+            ("items", itemsBefore),
+            ("removedOnServer", removedOnServer),
+            ("components", applied)
+        );
+    }
+
+    /// <summary>
+    /// Reset the semi-persistent items of the scene data only (nothing is loaded that could react).
+    /// </summary>
+    private void ResetOwnSemiPersistent(string reason) {
+        var sceneData = SceneData.instance;
+        if (sceneData == null) {
+            return;
+        }
+
+        var before = CountSemiPersistentItems();
+        sceneData.ResetSemiPersistentItems();
+        if (before > 0) {
+            Logger.Debug($"Reset {before} stale semi-persistent scene data item(s) ({reason})");
+        }
+    }
+
+    /// <summary>
+    /// The number of semi-persistent items in the scene data of the game.
+    /// </summary>
+    private static int CountSemiPersistentItems() {
+        var sceneData = SceneData.instance;
+        if (sceneData == null) {
+            return 0;
+        }
+
+        return sceneData.persistentBools.scenes.Values.Sum(scene => scene.Values.Count(item => item.IsSemiPersistent)) +
+               sceneData.persistentInts.scenes.Values.Sum(scene => scene.Values.Count(item => item.IsSemiPersistent));
+    }
+
+    /// <summary>
+    /// Forget the server values of semi-persistent items: the server removed them with the reset.
+    /// </summary>
+    private void ForgetSemiPersistentKnownValues() {
+        foreach (var index in _knownServerValues.Keys.ToList()) {
+            if (IsSemiPersistentIndex(index)) {
+                _knownServerValues.Remove(index);
+            }
+        }
+    }
+
+    private static bool IsSemiPersistentIndex(ushort index) {
+        return (SaveDataMapping.PersistentBoolIndices.TryGetValue(index, out var key) ||
+                SaveDataMapping.PersistentIntIndices.TryGetValue(index, out key)) &&
+               SemiPersistentKeys.Contains(key);
+    }
+
+    /// <summary>
+    /// Remember that the persistent item with the given save data index is semi-persistent, as told by the server.
+    /// </summary>
+    private static void NoteSemiPersistentIndex(ushort index) {
+        if (SaveDataMapping.PersistentBoolIndices.TryGetValue(index, out var key) ||
+            SaveDataMapping.PersistentIntIndices.TryGetValue(index, out key)) {
+            SemiPersistentKeys.Add(key);
+        }
+    }
+
+    /// <summary>
+    /// Whether the persistent item is semi-persistent: seen as such in a loaded scene, told by the server, or flagged
+    /// in the scene data.
+    /// </summary>
+    private static bool IsSemiPersistentItem(PersistentItemKey key) {
+        if (SemiPersistentKeys.Contains(key)) {
+            return true;
+        }
+
+        var sceneData = SceneData.instance;
+        return sceneData != null &&
+               ((sceneData.persistentBools.TryGetValue(key.SceneName, key.Id, out var b) && b?.IsSemiPersistent == true) ||
+                (sceneData.persistentInts.TryGetValue(key.SceneName, key.Id, out var i) && i?.IsSemiPersistent == true));
+    }
+
+    #endregion
+
     /// <summary>
     /// Keys of the persistent items that were seen as semi-persistent in a loaded scene. Semi-persistent items are
     /// reset by the game at a bench, but a received value for an item we have no entry for would be created without
@@ -2109,7 +2378,7 @@ internal class SaveManager {
         PersistentItemKey itemKey,
         T value
     ) {
-        var isSemiPersistent = existingItem?.IsSemiPersistent ?? SemiPersistentKeys.Contains(itemKey);
+        var isSemiPersistent = existingItem?.IsSemiPersistent == true || SemiPersistentKeys.Contains(itemKey);
 
         return new PersistentItemData<T> {
             ID = itemKey.Id,
@@ -2202,6 +2471,16 @@ internal class SaveManager {
     /// </summary>
     /// <returns>A dictionary with mapped indices and byte-encoded values.</returns>
     public static Dictionary<ushort, byte[]> GetCurrentSaveData(bool server) {
+        return GetCurrentSaveData(server, out _);
+    }
+
+    /// <inheritdoc cref="GetCurrentSaveData(bool)"/>
+    /// <param name="server">Whether to get the global save data instead of the player save data.</param>
+    /// <param name="semiIndices">The indices of the returned scene items that are semi-persistent. Semi-persistent
+    /// items are part of the shared world, so they are included for the global save data only; the own world
+    /// (player save data) never includes them.</param>
+    public static Dictionary<ushort, byte[]> GetCurrentSaveData(bool server, out HashSet<ushort> semiIndices) {
+        semiIndices = [];
         var pd = PlayerData.instance;
         var sd = SceneData.instance;
 
@@ -2221,21 +2500,24 @@ internal class SaveManager {
             sd.geoRocks.scenes,
             // All geo rocks are server data, so they are only added when we are getting server data
             key => server && SaveDataMapping.GeoRockBools.TryGetValue(key, out var sync) && sync,
-            SaveDataMapping.GeoRockIndices
+            SaveDataMapping.GeoRockIndices,
+            null
         );
 
         AddSceneData(
             saveData,
             sd.persistentBools.scenes,
             ShouldSync(SaveDataMapping.PersistentBoolVarProperties, server),
-            SaveDataMapping.PersistentBoolIndices
+            SaveDataMapping.PersistentBoolIndices,
+            server ? semiIndices : null
         );
 
         AddSceneData(
             saveData,
             sd.persistentInts.scenes,
             ShouldSync(SaveDataMapping.PersistentIntVarProperties, server),
-            SaveDataMapping.PersistentIntIndices
+            SaveDataMapping.PersistentIntIndices,
+            server ? semiIndices : null
         );
 
         return saveData;
@@ -2292,7 +2574,8 @@ internal class SaveManager {
 
     /// <summary>
     /// Add the persistent items of all scenes in a <see cref="SceneData"/> collection to the given save data.
-    /// Semi-persistent items are left out, because they reset by themselves and the receiver has no flag for them.
+    /// Semi-persistent items are only included (and their indices collected) when <paramref name="semiIndices"/> is
+    /// given: they are part of the shared world until a player rests at a bench.
     /// </summary>
     /// <param name="saveData">The dictionary of indices and byte-encoded values to add to.</param>
     /// <param name="scenes">The items of the collection, mapped by scene name and then by item ID.</param>
@@ -2303,16 +2586,32 @@ internal class SaveManager {
         Dictionary<ushort, byte[]> saveData,
         Dictionary<string, Dictionary<string, PersistentItemData<T>>> scenes,
         Func<PersistentItemKey, bool> shouldSync,
-        BiLookup<PersistentItemKey, ushort> indexMapping
+        BiLookup<PersistentItemKey, ushort> indexMapping,
+        HashSet<ushort>? semiIndices
     ) where T : struct {
+        var items = scenes.Values.SelectMany(scene => scene.Values)
+                          .Where(item => semiIndices != null || !item.IsSemiPersistent)
+                          .ToList();
         AddToSaveData(
             saveData,
-            scenes.Values.SelectMany(scene => scene.Values).Where(item => !item.IsSemiPersistent),
+            items,
             item => new PersistentItemKey { Id = item.ID, SceneName = item.SceneName },
             shouldSync,
             indexMapping,
             item => item.Value
         );
+
+        if (semiIndices == null) {
+            return;
+        }
+
+        foreach (var item in items) {
+            if (item.IsSemiPersistent &&
+                indexMapping.TryGetValue(new PersistentItemKey { Id = item.ID, SceneName = item.SceneName }, out var index) &&
+                saveData.ContainsKey(index)) {
+                semiIndices.Add(index);
+            }
+        }
     }
 
     /// <summary>

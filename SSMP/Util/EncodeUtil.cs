@@ -190,6 +190,17 @@ public static class EncodeUtil {
     /// <param name="saveData">The save data to convert.</param>
     /// <returns>A dictionary of raw values.</returns>
     internal static Dictionary<ushort, byte[]> ConvertToServerSaveData(ModSaveFile.SaveData saveData) {
+        return ConvertToServerSaveData(saveData, out _);
+    }
+
+    /// <inheritdoc cref="ConvertToServerSaveData(ModSaveFile.SaveData)"/>
+    /// <param name="saveData">The save data to convert.</param>
+    /// <param name="semiIndices">The indices of the items that are flagged semi-persistent.</param>
+    internal static Dictionary<ushort, byte[]> ConvertToServerSaveData(
+        ModSaveFile.SaveData saveData,
+        out HashSet<ushort> semiIndices
+    ) {
+        semiIndices = [];
         // Create new dictionary for this player's specific save data
         var encodedSaveData = new Dictionary<ushort, byte[]>();
 
@@ -218,6 +229,11 @@ public static class EncodeUtil {
                 SaveDataMapping.Instance.PersistentBoolIndices,
                 persistentBoolData.Activated
             );
+
+            if (persistentBoolData.IsSemiPersistent &&
+                SaveDataMapping.Instance.PersistentBoolIndices.TryGetValue(persistentBoolData.GetKey(), out var boolIndex)) {
+                semiIndices.Add(boolIndex);
+            }
         }
 
         foreach (var persistentIntData in sceneData.PersistentIntData) {
@@ -227,6 +243,11 @@ public static class EncodeUtil {
                 SaveDataMapping.Instance.PersistentIntIndices,
                 persistentIntData.Value
             );
+
+            if (persistentIntData.IsSemiPersistent &&
+                SaveDataMapping.Instance.PersistentIntIndices.TryGetValue(persistentIntData.GetKey(), out var intIndex)) {
+                semiIndices.Add(intIndex);
+            }
         }
 
         return encodedSaveData;
@@ -266,7 +287,10 @@ public static class EncodeUtil {
     /// </summary>
     /// <param name="encodedSaveData">The dictionary containing raw values.</param>
     /// <returns>An instance of save data with the converted values.</returns>
-    internal static ModSaveFile.SaveData ConvertFromServerSaveData(Dictionary<ushort, byte[]> encodedSaveData) {
+    internal static ModSaveFile.SaveData ConvertFromServerSaveData(
+        Dictionary<ushort, byte[]> encodedSaveData,
+        HashSet<ushort>? semiIndices = null
+    ) {
         var mapping = SaveDataMapping.Instance;
         var saveData = new ModSaveFile.SaveData();
         var sceneData = saveData.SceneData;
@@ -293,7 +317,8 @@ public static class EncodeUtil {
                         new ModSaveFile.PersistentBoolData {
                             Id = itemKey.Id,
                             SceneName = itemKey.SceneName,
-                            Activated = encodedValue[0] == 1
+                            Activated = encodedValue[0] == 1,
+                            IsSemiPersistent = semiIndices?.Contains(index) == true
                         }
                     );
                 } else if (mapping.PersistentIntIndices.TryGetValue(index, out itemKey)) {
@@ -301,7 +326,8 @@ public static class EncodeUtil {
                         new ModSaveFile.PersistentIntData {
                             Id = itemKey.Id,
                             SceneName = itemKey.SceneName,
-                            Value = encodedValue[0]
+                            Value = encodedValue[0],
+                            IsSemiPersistent = semiIndices?.Contains(index) == true
                         }
                     );
                 } else {

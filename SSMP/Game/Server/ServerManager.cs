@@ -511,6 +511,10 @@ internal abstract class ServerManager : IServerManager {
                 ServerUpdatePacketId.SaveUpdate,
                 OnSaveUpdate
             );
+            _packetManager.RegisterServerUpdatePacketHandler<SemiResetData>(
+                ServerUpdatePacketId.SemiReset,
+                OnSemiReset
+            );
         }
     }
 
@@ -538,6 +542,7 @@ internal abstract class ServerManager : IServerManager {
             _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.EntityUpdate);
             _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.ReliableEntityUpdate);
             _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.SaveUpdate);
+            _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.SemiReset);
         }
     }
 
@@ -2195,6 +2200,14 @@ internal abstract class ServerManager : IServerManager {
 
             ServerSaveData.GlobalSaveData[packet.SaveDataIndex] = packet.Value;
 
+            // A semi-persistent scene item stays in the shared world until a player rests at a bench
+            var isSemi = packet.IsSemiPersistent && pdVarName == null && persistentItemData != null;
+            if (isSemi) {
+                ServerSaveData.SemiPersistentIndices.Add(packet.SaveDataIndex);
+            } else if (pdVarName == null && ServerSaveData.SemiPersistentIndices.Contains(packet.SaveDataIndex)) {
+                isSemi = true;
+            }
+
             var recipients = 0;
             var recipientIds = new List<ushort>();
             foreach (var idPlayerDataPair in _playerData) {
@@ -2205,7 +2218,7 @@ internal abstract class ServerManager : IServerManager {
                     continue;
                 }
 
-                NetServer.GetUpdateManagerForClient(otherId)?.SetSaveUpdate(packet.SaveDataIndex, packet.Value);
+                NetServer.GetUpdateManagerForClient(otherId)?.SetSaveUpdate(packet.SaveDataIndex, packet.Value, isSemi);
                 recipients++;
                 recipientIds.Add(otherId);
             }
@@ -2217,6 +2230,44 @@ internal abstract class ServerManager : IServerManager {
 
             LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "broadcast", recipients);
         }
+    }
+
+    /// <summary>
+    /// Callback for when a player rested at a bench: the semi-persistent scene items (respawning enemies, cages,
+    /// breakables) are removed from the stored world and reset for every other player, in any scene. Logs the
+    /// test event <c>semi_reset_server</c>.
+    /// </summary>
+    /// <param name="id">The ID of the player that rested.</param>
+    /// <param name="packet">The packet data.</param>
+    protected virtual void OnSemiReset(ushort id, SemiResetData packet) {
+        if (!FullSynchronisation) {
+            return;
+        }
+
+        if (!_playerData.TryGetValue(id, out var playerData)) {
+            Logger.Debug($"Could not process semi reset from unknown player ID: {id}");
+            return;
+        }
+
+        var removed = ServerSaveData.RemoveSemiPersistent();
+        var recipients = 0;
+        foreach (var otherId in _playerData.Keys) {
+            if (otherId == id) {
+                continue;
+            }
+
+            NetServer.GetUpdateManagerForClient(otherId)?.SetSemiReset((ushort) System.Math.Min(removed, ushort.MaxValue));
+            recipients++;
+        }
+
+        Logger.Info($"Player {playerData.Username} rested at a bench, reset {removed} semi-persistent item(s) for {recipients} player(s)");
+        TestEventLog.Log(
+            "semi_reset_server",
+            ("player", playerData.Username),
+            ("scene", playerData.CurrentScene),
+            ("removed", removed),
+            ("recipients", recipients)
+        );
     }
 
     #region Boss defeat events

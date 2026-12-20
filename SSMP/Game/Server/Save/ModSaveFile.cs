@@ -33,7 +33,8 @@ internal class ModSaveFile {
     public virtual ServerSaveData ToServerSaveData() {
         // Create new instance of server save data, which we return at the end
         var serverSaveData = new ServerSaveData {
-            GlobalSaveData = EncodeUtil.ConvertToServerSaveData(GlobalSaveData)
+            GlobalSaveData = EncodeUtil.ConvertToServerSaveData(GlobalSaveData, out var semiIndices),
+            SemiPersistentIndices = semiIndices
         };
 
         foreach (var authKey in PlayerSaveData.Keys) {
@@ -51,7 +52,10 @@ internal class ModSaveFile {
     public static ModSaveFile FromServerSaveData(ServerSaveData serverSaveData) {
         // Create new instance of this class, which we return at the end
         var modSaveFile = new ModSaveFile {
-            GlobalSaveData = EncodeUtil.ConvertFromServerSaveData(serverSaveData.GlobalSaveData)
+            GlobalSaveData = EncodeUtil.ConvertFromServerSaveData(
+                serverSaveData.GlobalSaveData,
+                serverSaveData.SemiPersistentIndices
+            )
         };
 
         var playerSaveData = serverSaveData.PlayerSaveData;
@@ -156,6 +160,12 @@ internal class ModSaveFile {
         /// </summary>
         [JsonProperty("activated")]
         public bool Activated { get; set; }
+
+        /// <summary>
+        /// Whether the item is semi-persistent (reset when a player rests at a bench). Missing in older files = false.
+        /// </summary>
+        [JsonProperty("semi", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public bool IsSemiPersistent { get; set; }
     }
 
     /// <summary>
@@ -167,6 +177,12 @@ internal class ModSaveFile {
         /// </summary>
         [JsonProperty("value")]
         public int Value { get; set; }
+
+        /// <summary>
+        /// Whether the item is semi-persistent (reset when a player rests at a bench). Missing in older files = false.
+        /// </summary>
+        [JsonProperty("semi", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public bool IsSemiPersistent { get; set; }
     }
 
     /// <summary>

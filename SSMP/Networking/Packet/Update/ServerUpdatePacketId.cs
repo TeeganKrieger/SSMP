@@ -92,5 +92,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// A direct boss reward the scene host received (shared with all players).
     /// </summary>
-    BossReward = 17
+    BossReward = 17,
+
+    /// <summary>
+    /// The player rested at a bench: the semi-persistent scene items reset for everyone.
+    /// </summary>
+    SemiReset = 18
 }

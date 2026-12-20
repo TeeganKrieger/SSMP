@@ -422,15 +422,27 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     /// </summary>
     /// <param name="index">The index of the save data entry.</param>
     /// <param name="value">The array of bytes that represents the changed value.</param>
-    public void SetSaveUpdate(ushort index, byte[] value) {
+    /// <param name="isSemiPersistent">Whether the entry is a semi-persistent scene item.</param>
+    public void SetSaveUpdate(ushort index, byte[] value, bool isSemiPersistent = false) {
         lock (Lock) {
             var saveUpdateCollection = GetOrCreateCollection<SaveUpdate>(ServerUpdatePacketId.SaveUpdate);
             saveUpdateCollection.DataInstances.Add(
                 new SaveUpdate {
                     SaveDataIndex = index,
-                    Value = value
+                    Value = value,
+                    IsSemiPersistent = isSemiPersistent
                 }
             );
+        }
+    }
+
+    /// <summary>
+    /// Tell the server that the local player rested at a bench, so the semi-persistent items reset for everyone.
+    /// </summary>
+    public void SetSemiReset() {
+        lock (Lock) {
+            var collection = GetOrCreateCollection<SemiResetData>(ServerUpdatePacketId.SemiReset);
+            collection.DataInstances.Add(new SemiResetData());
         }
     }
 

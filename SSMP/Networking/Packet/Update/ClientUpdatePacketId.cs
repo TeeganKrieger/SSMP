@@ -108,4 +108,9 @@ internal enum ClientUpdatePacketId {
     /// A direct boss reward that every player gets (live or as catch-up).
     /// </summary>
     BossReward = 20,
+
+    /// <summary>
+    /// A player rested at a bench: reset the semi-persistent scene items.
+    /// </summary>
+    SemiReset = 21,
 }
