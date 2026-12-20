@@ -713,7 +713,15 @@ internal class AnimationManager {
         { AnimationClip.ToolStraightPin, new StraightPin() },
         { AnimationClip.ToolThreefoldPin, new ThreefoldPin() },
         { AnimationClip.ToolLongpin, new Longpin() },
-        { AnimationClip.ToolTacks, new Tacks() }
+        { AnimationClip.ToolTacks, new Tacks() },
+        { AnimationClip.ToolStingShard, new ThrownTool("Sting Shard") },
+        { AnimationClip.ToolCurveclaw, new ThrownTool("Curve Claws") },
+        { AnimationClip.ToolCurvesickle, new ThrownTool("Curve Claws Upgraded") },
+        { AnimationClip.ToolThrowingRing, new ThrownTool("Shakra Ring") },
+        { AnimationClip.ToolPimpillo, new ThrownTool("Pimpilo") },
+        { AnimationClip.ToolConchcutter, new ThrownTool("Conch Drill") },
+        { AnimationClip.ToolCogworkWheel, new ThrownTool("Cogwork Saw") },
+        { AnimationClip.ToolCogfly, new ThrownTool("Cogwork Flier") }
     };
 
     #endregion
