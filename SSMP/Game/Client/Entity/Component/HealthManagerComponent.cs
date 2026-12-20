@@ -656,8 +656,17 @@ internal class HealthManagerComponent : EntityComponent {
             _healthManager.Client.hp = newHp;
         }
 
-        if (triggerHostDeath && !IsControlled && wasAlive && newHp <= 0 && _healthManager.Host != null) {
-            _healthManager.Host.Die(null, AttackTypes.Generic, true);
+        if (!triggerHostDeath || IsControlled || newHp > 0 || _healthManager.Host == null) {
+            return;
+        }
+
+        // A special death enemy that is below zero HP but not dead yet gets Die again on every further hit, like the
+        // game does for hits on a host enemy with hp <= 0 (each call re-sends ZERO HP): the first one can arrive while
+        // its FSM is in a state that ignores ZERO HP, and the remote lethal hit would otherwise never be repeated.
+        // Die calls that reach the game are throttled in HealthManagerOnDie.
+        var host = _healthManager.Host;
+        if (wasAlive || (host.hasSpecialDeath && !host.isDead)) {
+            host.Die(null, AttackTypes.Generic, true);
         }
     }
 
