@@ -153,7 +153,7 @@ internal class EntityProcessor {
                    !_entities.ContainsKey(SpawnedChildIds[_childIdIndex])) {
             id = SpawnedChildIds[_childIdIndex++];
         } else if (UseStableSceneId) {
-            id = GetStableSceneId(gameObject);
+            id = GetStableSceneId(gameObject, !PositionlessIdTypes.Contains(foundEntry.Type));
 
             if (_entities.TryGetValue(id, out var existingEntity)) {
                 if (existingEntity.Object.Host == gameObject) {
@@ -280,9 +280,17 @@ internal class EntityProcessor {
     private const float StableIdPositionStep = 4f;
 
     /// <summary>
+    /// Types whose objects move away from their start position before every client has registered them (the flock
+    /// flyers of Brushflit scatter at random as soon as the scene loads), so the quantised position gave each client a
+    /// different ID and the client had no copy of the host's entity. Their scene names are unique ("Fields Flock Flyer
+    /// (2)"), so the hierarchy names alone identify them.
+    /// </summary>
+    private static readonly HashSet<EntityType> PositionlessIdTypes = [EntityType.Brushflit];
+
+    /// <summary>
     /// Creates the same ID for a static scene object even when another client has a different set or discovery order.
     /// </summary>
-    private static ushort GetStableSceneId(GameObject gameObject) {
+    private static ushort GetStableSceneId(GameObject gameObject, bool includePosition = true) {
         const uint offset = 2166136261;
         const uint prime = 16777619;
         var hash = offset;
@@ -299,6 +307,10 @@ internal class EntityProcessor {
             // Quantised: enemies that fly or walk from the moment the scene loads sit at slightly different
             // positions when each client registers them, so exact bits gave different IDs per client (Wraith,
             // Splinter, Cogworker, Slubberlug, Bell Eater in the entity checks)
+            if (!includePosition) {
+                continue;
+            }
+
             var position = current.localPosition;
             AddInt(Quantise(position.x));
             AddInt(Quantise(position.y));
