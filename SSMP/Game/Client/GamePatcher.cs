@@ -193,6 +193,7 @@ internal partial class GamePatcher {
 
         RegisterAggressionHooks();
 
+        AddHook(typeof(InteractableBase), nameof(InteractableBase.Activate), InteractableBaseOnActivate);
         AddHook(typeof(DamageEnemies), nameof(DamageEnemies.LateFixedUpdate), DamageEnemiesOnLateFixedUpdate);
         AddHook(typeof(HeroController), nameof(HeroController.CanRecoil), HeroControllerOnCanRecoil);
         AddHook(typeof(HeroController), nameof(HeroController.RecoilDown), HeroControllerOnRecoilDown);
@@ -280,6 +281,7 @@ internal partial class GamePatcher {
     /// Deregisters and disposes all gameplay hooks owned by this patcher.
     /// </summary>
     public void DeregisterHooks() {
+        BossDeathTracker.Reset();
         _tinkEffectTryDoTinkReactionNoDamagerHook?.Dispose();
         _tinkEffectTryDoTinkReactionNoDamagerHook = null;
 
@@ -347,6 +349,18 @@ internal partial class GamePatcher {
         }
 
         _hooks.Add(new Hook(method, detour));
+    }
+
+    /// <summary>
+    /// Only the scene host may interact with a dying boss (Widow's bind prompt): on a scene client the interaction that
+    /// the boss death enables near the boss is not activated. See <see cref="BossDeathTracker"/>.
+    /// </summary>
+    private static void InteractableBaseOnActivate(Action<InteractableBase> orig, InteractableBase self) {
+        if (BossDeathTracker.IsBlocked(self.transform.position, self.gameObject.name)) {
+            return;
+        }
+
+        orig(self);
     }
 
     /// <summary>

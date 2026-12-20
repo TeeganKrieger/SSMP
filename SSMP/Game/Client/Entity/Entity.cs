@@ -457,7 +457,8 @@ internal class Entity {
                 _netClient,
                 Id,
                 Object,
-                healthManager
+                healthManager,
+                BossRegistry.IsBoss(Type)
             );
             _components[EntityComponentType.Death] = hmComponent;
             _components[EntityComponentType.Health] = hmComponent;

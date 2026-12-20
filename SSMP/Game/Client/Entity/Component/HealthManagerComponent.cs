@@ -78,6 +78,35 @@ internal class HealthManagerComponent : EntityComponent {
     private bool _deferredDieLogged;
 
     /// <summary>
+    /// Whether the entity is a boss (see <see cref="BossRegistry"/>); only bosses follow their death sequence.
+    /// </summary>
+    private readonly bool _isBoss;
+
+    /// <summary>Death follow mode: the death ends the object as usual.</summary>
+    private const byte FollowNone = 0;
+
+    /// <summary>Death follow mode: the host emitted a corpse that stays and acts (bind/interaction), mirror it.</summary>
+    private const byte FollowCorpse = 1;
+
+    /// <summary>Death follow mode: the host object itself stays active after its death, keep the client copy.</summary>
+    private const byte FollowObject = 2;
+
+    /// <summary>Packet kinds at the start of a Death component payload.</summary>
+    private const byte KindDeath = 0, KindRevive = 1, KindCorpseState = 2;
+
+    /// <summary>Seconds between corpse state packets and the longest time a corpse is followed.</summary>
+    private const float CorpseStateInterval = 0.1f, CorpseFollowMaxSeconds = 300f;
+
+    /// <summary>The host corpse that is mirrored to the clients (host side).</summary>
+    private GameObject? _followHostCorpse;
+
+    private float _followStart, _nextCorpseState;
+    private string _lastCorpseSignature = "";
+
+    /// <summary>The client corpse that mirrors the host corpse (client side).</summary>
+    private GameObject? _followClientCorpse;
+
+    /// <summary>
     /// Whether a Death packet was sent for the host object and no revive was sent since. While set, the host object
     /// coming back alive (isDead false, hp above zero, object active) is a revive that the clients are told about.
     /// </summary>
@@ -148,9 +177,11 @@ internal class HealthManagerComponent : EntityComponent {
         NetClient netClient,
         ushort entityId,
         HostClientPair<GameObject> gameObject,
-        HostClientPair<HealthManager> healthManager
+        HostClientPair<HealthManager> healthManager,
+        bool isBoss = false
     ) : base(netClient, entityId, gameObject) {
         _healthManager = healthManager;
+        _isBoss = isBoss;
 
         _hostDeathEffects = gameObject.Host.GetComponent<EnemyDeathEffects>();
         if (_hostDeathEffects != null) {
@@ -362,8 +393,7 @@ internal class HealthManagerComponent : EntityComponent {
             var data = ObjectPool<EntityNetworkData>.Get();
             data.Type = EntityComponentType.Death;
 
-            // Not a revive
-            data.Packet.Write(false);
+            data.Packet.Write(KindDeath);
 
             if (attackDirection.HasValue) {
                 data.Packet.Write(true);
@@ -386,6 +416,33 @@ internal class HealthManagerComponent : EntityComponent {
                 data.Packet.Write(_hostCorpse.transform.eulerAngles.z);
                 data.Packet.Write(corpseRigidbody?.linearVelocity.x ?? 0f);
                 data.Packet.Write(corpseRigidbody?.linearVelocity.y ?? 0f);
+            }
+
+            // A boss whose death leads to an interaction (Widow's bind) does not vanish: the host object or its corpse
+            // stays and runs the sequence. The clients keep following it instead of ending their copy.
+            var follow = FollowNone;
+            var corpse = _hostCorpse;
+            if (_isBoss) {
+                if (self.gameObject.activeInHierarchy && !EndsObjectOnDeath(self)) {
+                    follow = FollowObject;
+                } else if (corpse != null && corpse.activeInHierarchy && HasInteraction(corpse)) {
+                    follow = FollowCorpse;
+                }
+
+                TestEventLog.Log(
+                    "boss_death_follow",
+                    ("object", self.gameObject.name),
+                    ("mode", follow == FollowCorpse ? "corpse" : follow == FollowObject ? "object" : "none"),
+                    ("corpse", corpse != null ? corpse.name : null),
+                    ("corpseInteraction", corpse != null && HasInteraction(corpse))
+                );
+            }
+
+            data.Packet.Write(follow);
+            if (follow == FollowCorpse) {
+                _followHostCorpse = corpse;
+                _followStart = Time.unscaledTime;
+                _lastCorpseSignature = "";
             }
 
             _hostCorpse = null;
@@ -446,6 +503,7 @@ internal class HealthManagerComponent : EntityComponent {
 
         if (!IsControlled) {
             CheckHostRevive();
+            SendCorpseState();
         }
 
         var newInvincible = _healthManager.Host.IsInvincible;
@@ -464,6 +522,159 @@ internal class HealthManagerComponent : EntityComponent {
             invincibilityData.Packet.Write((byte) newInvincibleFromDir);
 
             SendData(invincibilityData);
+        }
+    }
+
+    private static readonly FieldInfo? DeathTypeField =
+        typeof(EnemyDeathEffects).GetField("deathType", BindingFlags.NonPublic | BindingFlags.Instance);
+
+    /// <summary>
+    /// Whether the death effects of the object destroy or recycle it at the end of the death (destroying is deferred
+    /// to the end of the frame, so the object still looks active right after Die).
+    /// </summary>
+    private static bool EndsObjectOnDeath(HealthManager healthManager) {
+        var effects = healthManager.GetComponent<EnemyDeathEffects>();
+        return effects != null && DeathTypeField != null && Convert.ToInt32(DeathTypeField.GetValue(effects)) != 2;
+    }
+
+    /// <summary>
+    /// Whether a corpse contains something that acts on its own: an interaction (prompt) or a PlayMaker FSM.
+    /// </summary>
+    private static bool HasInteraction(GameObject corpse) =>
+        corpse.GetComponentInChildren<InteractableBase>(true) != null ||
+        corpse.GetComponentInChildren<PlayMakerFSM>(true) != null;
+
+    /// <summary>
+    /// Host: mirror the state of the followed corpse (position, facing, active children, animation clips) while it
+    /// changes, at most every <see cref="CorpseStateInterval"/> seconds.
+    /// </summary>
+    private void SendCorpseState() {
+        if (_followHostCorpse == null && _followStart == 0f) {
+            return;
+        }
+
+        var now = Time.unscaledTime;
+        if (now < _nextCorpseState) {
+            return;
+        }
+
+        _nextCorpseState = now + CorpseStateInterval;
+
+        var corpse = _followHostCorpse;
+        var alive = corpse != null && corpse.activeInHierarchy && now - _followStart < CorpseFollowMaxSeconds;
+        var position = alive ? corpse!.transform.position : Vector3.zero;
+        var facing = alive && corpse!.transform.localScale.x < 0f;
+        ushort mask = 0;
+        var clips = new System.Collections.Generic.List<string>();
+        if (alive) {
+            var tr = corpse!.transform;
+            for (var i = 0; i < System.Math.Min(tr.childCount, 16); i++) {
+                if (tr.GetChild(i).gameObject.activeSelf) mask |= (ushort) (1 << i);
+            }
+
+            foreach (var animator in corpse.GetComponentsInChildren<tk2dSpriteAnimator>(true)) {
+                if (clips.Count >= 4) break;
+                clips.Add(animator.CurrentClip != null ? animator.CurrentClip.name : "");
+            }
+        }
+
+        var signature = $"{alive}|{position.x:F2}|{position.y:F2}|{facing}|{mask}|{string.Join(",", clips)}";
+        if (signature == _lastCorpseSignature) {
+            return;
+        }
+
+        _lastCorpseSignature = signature;
+
+        var data = ObjectPool<EntityNetworkData>.Get();
+        data.Type = EntityComponentType.Death;
+        data.Packet.Write(KindCorpseState);
+        data.Packet.Write(alive);
+        data.Packet.Write(position.x);
+        data.Packet.Write(position.y);
+        data.Packet.Write(facing);
+        data.Packet.Write(mask);
+        data.Packet.Write((byte) clips.Count);
+        foreach (var clip in clips) {
+            data.Packet.Write(clip);
+        }
+
+        SendData(data);
+
+        if (!alive) {
+            _followHostCorpse = null;
+            _followStart = 0f;
+        }
+    }
+
+    /// <summary>
+    /// Client: the corpse follows the host corpse, so its own FSMs and interactions must not run (only the scene host
+    /// may interact with the dying boss).
+    /// </summary>
+    private void FreezeClientCorpse(GameObject corpse) {
+        var fsms = 0;
+        var interactions = 0;
+        foreach (var interactable in corpse.GetComponentsInChildren<InteractableBase>(true)) {
+            interactable.enabled = false;
+            interactions++;
+        }
+
+        foreach (var fsm in corpse.GetComponentsInChildren<PlayMakerFSM>(true)) {
+            fsm.enabled = false;
+            fsms++;
+        }
+
+        _followClientCorpse = corpse;
+        BossDeathTracker.NoteDying(corpse.transform.position);
+        TestEventLog.Log(
+            "boss_death_follow_applied",
+            ("object", GameObject.Client.name), ("mode", "corpse"), ("corpse", corpse.name),
+            ("fsmsDisabled", fsms), ("interactionsDisabled", interactions)
+        );
+    }
+
+    /// <summary>
+    /// Client: apply a corpse state of the host.
+    /// </summary>
+    private void ApplyCorpseState(EntityNetworkData data) {
+        var alive = data.Packet.ReadBool();
+        var x = data.Packet.ReadFloat();
+        var y = data.Packet.ReadFloat();
+        var facing = data.Packet.ReadBool();
+        var mask = data.Packet.ReadUShort();
+        var clipCount = data.Packet.ReadByte();
+        var clips = new string[clipCount];
+        for (var i = 0; i < clipCount; i++) {
+            clips[i] = data.Packet.ReadString();
+        }
+
+        var corpse = _followClientCorpse;
+        if (corpse == null) {
+            return;
+        }
+
+        if (!alive) {
+            corpse.SetActive(false);
+            _followClientCorpse = null;
+            return;
+        }
+
+        var tr = corpse.transform;
+        tr.position = new Vector3(x, y, tr.position.z);
+        var scale = tr.localScale;
+        var wantNegative = facing;
+        if ((scale.x < 0f) != wantNegative) {
+            tr.localScale = new Vector3(-scale.x, scale.y, scale.z);
+        }
+
+        for (var i = 0; i < System.Math.Min(tr.childCount, 16); i++) {
+            tr.GetChild(i).gameObject.SetActive((mask & (1 << i)) != 0);
+        }
+
+        var animators = corpse.GetComponentsInChildren<tk2dSpriteAnimator>(true);
+        for (var i = 0; i < System.Math.Min(animators.Length, clips.Length); i++) {
+            if (string.IsNullOrEmpty(clips[i]) || animators[i].CurrentClip?.name == clips[i]) continue;
+            var clip = animators[i].GetClipByName(clips[i]);
+            if (clip != null) animators[i].Play(clip);
         }
     }
 
@@ -488,7 +699,7 @@ internal class HealthManagerComponent : EntityComponent {
 
         var data = ObjectPool<EntityNetworkData>.Get();
         data.Type = EntityComponentType.Death;
-        data.Packet.Write(true);
+        data.Packet.Write(KindRevive);
         data.Packet.Write(host.hp);
         SendData(data);
 
@@ -589,8 +800,14 @@ internal class HealthManagerComponent : EntityComponent {
 
         switch (data.Type) {
             case EntityComponentType.Death: {
-                if (data.Packet.ReadBool()) {
+                var kind = data.Packet.ReadByte();
+                if (kind == KindRevive) {
                     ApplyRevive(data.Packet.ReadInt());
+                    break;
+                }
+
+                if (kind == KindCorpseState) {
+                    ApplyCorpseState(data);
                     break;
                 }
 
@@ -613,6 +830,18 @@ internal class HealthManagerComponent : EntityComponent {
                     corpseVelocity = new Vector2(data.Packet.ReadFloat(), data.Packet.ReadFloat());
                 }
 
+                var follow = data.Packet.ReadByte();
+                if (follow == FollowObject) {
+                    // The host object stays active (bind sequence): keep the client copy alive and visible, the entity
+                    // sync mirrors it until the host object ends. No interaction of its own on this client.
+                    BossDeathTracker.NoteDying(GameObject.Client.transform.position);
+                    TestEventLog.Log(
+                        "boss_death_follow_applied",
+                        ("object", GameObject.Client.name), ("mode", "object")
+                    );
+                    break;
+                }
+
                 // Set a boolean to indicate that the client health manager is allowed to execute the Die method
                 _allowDeath = true;
                 _clientCorpse = null;
@@ -626,6 +855,10 @@ internal class HealthManagerComponent : EntityComponent {
 
                 if (hasCorpseSnapshot && _clientCorpse != null) {
                     ApplyCorpseSnapshot(_clientCorpse, corpsePosition, corpseRotation, corpseVelocity);
+                }
+
+                if (follow == FollowCorpse && _clientCorpse != null) {
+                    FreezeClientCorpse(_clientCorpse);
                 }
 
                 break;
