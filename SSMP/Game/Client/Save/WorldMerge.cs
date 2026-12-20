@@ -440,7 +440,7 @@ internal static class WorldMerge {
                     ID = key.Id,
                     SceneName = key.SceneName,
                     Value = (bool) change.Value!,
-                    IsSemiPersistent = existing?.IsSemiPersistent ?? false,
+                    IsSemiPersistent = existing?.IsSemiPersistent ?? SaveManager.SemiPersistentKeys.Contains(key),
                     Mutator = existing?.Mutator ?? default
                 });
             } else {
@@ -454,7 +454,7 @@ internal static class WorldMerge {
                     ID = key.Id,
                     SceneName = key.SceneName,
                     Value = (int) change.Value!,
-                    IsSemiPersistent = existing?.IsSemiPersistent ?? false,
+                    IsSemiPersistent = existing?.IsSemiPersistent ?? SaveManager.SemiPersistentKeys.Contains(key),
                     Mutator = existing?.Mutator ?? default
                 });
             }

@@ -433,6 +433,7 @@ internal class SaveManager {
             };
 
             Logger.Debug($"Found persistent bool in scene: {persistentItemData}");
+            NoteSemiPersistent(persistentItemData, persistentBoolItem.GetIsSemiPersistent(), true);
 
             Func<bool>? getCurrentBoolFunc = null;
             Action<bool>? setCurrentBoolAction = null;
@@ -497,6 +498,7 @@ internal class SaveManager {
             };
 
             Logger.Debug($"Found persistent int in scene: {persistentItemData}");
+            NoteSemiPersistent(persistentItemData, persistentIntItem.GetIsSemiPersistent(), false);
 
             var fsm = FSMUtility.FindFSMWithPersistentBool(itemObject.GetComponents<PlayMakerFSM>());
             if (!fsm) {
@@ -2063,6 +2065,38 @@ internal class SaveManager {
     }
 
     /// <summary>
+    /// Keys of the persistent items that were seen as semi-persistent in a loaded scene. Semi-persistent items are
+    /// reset by the game at a bench, but a received value for an item we have no entry for would be created without
+    /// the flag, so it would never reset for this player.
+    /// </summary>
+    internal static readonly HashSet<PersistentItemKey> SemiPersistentKeys = [];
+
+    /// <summary>
+    /// Remember that a persistent item in the loaded scene is semi-persistent and repair a scene data entry that
+    /// lost the flag (it was created from a received value before the scene was visited).
+    /// </summary>
+    private static void NoteSemiPersistent(PersistentItemKey key, bool isSemiPersistent, bool isBool) {
+        if (!isSemiPersistent) {
+            return;
+        }
+
+        SemiPersistentKeys.Add(key);
+
+        var sceneData = SceneData.instance;
+        if (sceneData == null) {
+            return;
+        }
+
+        if (isBool) {
+            if (sceneData.persistentBools.TryGetValue(key.SceneName, key.Id, out var boolItem) && boolItem != null) {
+                boolItem.IsSemiPersistent = true;
+            }
+        } else if (sceneData.persistentInts.TryGetValue(key.SceneName, key.Id, out var intItem) && intItem != null) {
+            intItem.IsSemiPersistent = true;
+        }
+    }
+
+    /// <summary>
     /// Create the scene data item for a received value, keeping how the game handles the item if it is already known.
     /// </summary>
     /// <param name="existingItem">The item currently in the scene data, or null if there is none.</param>
@@ -2075,11 +2109,13 @@ internal class SaveManager {
         PersistentItemKey itemKey,
         T value
     ) {
+        var isSemiPersistent = existingItem?.IsSemiPersistent ?? SemiPersistentKeys.Contains(itemKey);
+
         return new PersistentItemData<T> {
             ID = itemKey.Id,
             SceneName = itemKey.SceneName,
             Value = value,
-            IsSemiPersistent = existingItem?.IsSemiPersistent ?? false,
+            IsSemiPersistent = isSemiPersistent,
             Mutator = existingItem?.Mutator ?? default
         };
     }
