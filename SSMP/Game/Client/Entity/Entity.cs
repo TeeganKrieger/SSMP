@@ -234,9 +234,13 @@ internal class Entity {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         _animator = new HostClientPair<tk2dSpriteAnimator> {
-            Host = Object.Host.GetComponent<tk2dSpriteAnimator>(),
-            Client = Object.Client.GetComponent<tk2dSpriteAnimator>()
+            Host = FindAnimator(Object.Host),
+            Client = FindAnimator(Object.Client)
         };
+        if (_animator.Host != null && _animator.Host.Library == null) {
+            _animator = new HostClientPair<tk2dSpriteAnimator>();
+        }
+
         if (_animator.Host != null) {
             _animationClipNameIds = new BiLookup<string, byte>();
 
@@ -932,6 +936,16 @@ internal class Entity {
                 ObjectPool<EntityHostFsmData>.Return(data);
             }
         }
+    }
+
+    /// <summary>
+    /// Finds the sprite animator that drives the entity: the one on the object itself, or (many enemies keep their
+    /// sprite on a child object) the first one in its children, active or not. The host and client copy have the same
+    /// hierarchy, so both resolve to the matching animator.
+    /// </summary>
+    private static tk2dSpriteAnimator? FindAnimator(GameObject gameObject) {
+        var animator = gameObject.GetComponent<tk2dSpriteAnimator>();
+        return animator != null ? animator : gameObject.GetComponentInChildren<tk2dSpriteAnimator>(true);
     }
 
     /// <summary>
