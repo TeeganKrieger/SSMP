@@ -87,12 +87,34 @@ internal class Entity {
     /// <summary>
     /// Host-client pair for the sprite animators.
     /// </summary>
-    private readonly HostClientPair<tk2dSpriteAnimator> _animator;
+    private HostClientPair<tk2dSpriteAnimator> _animator = new();
 
     /// <summary>
     /// Bi-directional lookup for animation clip names to IDs.
     /// </summary>
-    private readonly BiLookup<string, byte> _animationClipNameIds;
+    private BiLookup<string, byte> _animationClipNameIds = new();
+
+    /// <summary>
+    /// Whether the host has an animator whose clip library was not assigned yet when the entity was created, so
+    /// the animator sync is set up later (see <see cref="TryInitializeAnimator"/>).
+    /// </summary>
+    private bool _animatorPending;
+
+    /// <summary>
+    /// Number of times the pending animator setup was attempted.
+    /// </summary>
+    private int _animatorInitAttempts;
+
+    /// <summary>
+    /// Time of the next attempt to set up a pending animator.
+    /// </summary>
+    private float _nextAnimatorInitTime;
+
+    /// <summary>
+    /// The last clip of the host animator that was sent (or deliberately matched) to the other players. Used to
+    /// detect clip changes that did not go through the hooked play method, and the initial clip.
+    /// </summary>
+    private tk2dSpriteAnimationClip? _lastSentClip;
 
     /// <summary>
     /// Host-client pair for the lists of FSMs on the entity.
@@ -233,38 +255,7 @@ internal class Entity {
         // Register an update event to send position updates and check for certain value changes
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
-        _animator = new HostClientPair<tk2dSpriteAnimator> {
-            Host = FindAnimator(Object.Host),
-            Client = FindAnimator(Object.Client)
-        };
-        if (_animator.Host != null && _animator.Host.Library == null) {
-            _animator = new HostClientPair<tk2dSpriteAnimator>();
-        }
-
-        if (_animator.Host != null) {
-            _animationClipNameIds = new BiLookup<string, byte>();
-
-            var index = 0;
-            foreach (var animationClip in _animator.Host.Library.clips) {
-                if (_animationClipNameIds.ContainsFirst(animationClip.name)) {
-                    continue;
-                }
-
-                _animationClipNameIds.Add(animationClip.name, (byte) index++);
-
-                if (index > byte.MaxValue) {
-                    break;
-                }
-            }
-
-            _spriteAnimatorPlayHook = new Hook(
-                typeof(tk2dSpriteAnimator).GetMethod(
-                    nameof(tk2dSpriteAnimator.Play),
-                    [typeof(tk2dSpriteAnimationClip), typeof(float), typeof(float)]
-                ),
-                OnAnimationPlayed
-            );
-        }
+        TryInitializeAnimator();
 
         // Always disallow the client object from being recycled, because it will simply be destroyed
         _objectPoolRecycleHook = new Hook(
@@ -689,6 +680,15 @@ internal class Entity {
 
         var hostObjectActive = Object.Host.activeSelf;
 
+        if (_animatorPending && Time.unscaledTime >= _nextAnimatorInitTime) {
+            _nextAnimatorInitTime = Time.unscaledTime + 1f;
+            if (++_animatorInitAttempts > 30) {
+                _animatorPending = false;
+            } else {
+                TryInitializeAnimator();
+            }
+        }
+
         if (_isControlled) {
             if (hostObjectActive) {
                 if (!_isSceneHostDetermined) {
@@ -714,6 +714,8 @@ internal class Entity {
         foreach (var entityComponent in _updatableComponents) {
             entityComponent.OnUpdate();
         }
+
+        SyncAnimatorClip();
 
         var transform = Object.Host.transform;
 
@@ -940,12 +942,113 @@ internal class Entity {
 
     /// <summary>
     /// Finds the sprite animator that drives the entity: the one on the object itself, or (many enemies keep their
-    /// sprite on a child object) the first one in its children, active or not. The host and client copy have the same
-    /// hierarchy, so both resolve to the matching animator.
+    /// sprite on a child object) one in its children. Children often also hold effect animators (emerge, spit,
+    /// hit effects) that are inactive and never show the entity's own animation, so the first animator on a
+    /// child that is active is preferred over inactive ones. The host and client copy have the same hierarchy, so
+    /// the index of the animator in the hierarchy identifies the matching animator on the other copy.
     /// </summary>
-    private static tk2dSpriteAnimator? FindAnimator(GameObject gameObject) {
-        var animator = gameObject.GetComponent<tk2dSpriteAnimator>();
-        return animator != null ? animator : gameObject.GetComponentInChildren<tk2dSpriteAnimator>(true);
+    /// <param name="gameObject">The entity object.</param>
+    /// <param name="index">The index in the hierarchy of the animator to use, or -1 to pick one.</param>
+    /// <returns>The animator, or null if there is none.</returns>
+    private static tk2dSpriteAnimator? FindAnimator(GameObject gameObject, ref int index) {
+        if (gameObject == null) {
+            return null;
+        }
+
+        var animators = gameObject.GetComponentsInChildren<tk2dSpriteAnimator>(true);
+        if (animators.Length == 0) {
+            return null;
+        }
+
+        if (index >= 0) {
+            return index < animators.Length ? animators[index] : null;
+        }
+
+        for (var i = 0; i < animators.Length; i++) {
+            // The animator on the root itself (always first) or on a child that is active on its own
+            if (animators[i].gameObject == gameObject || animators[i].gameObject.activeSelf) {
+                index = i;
+                return animators[i];
+            }
+        }
+
+        index = 0;
+        return animators[0];
+    }
+
+    /// <summary>
+    /// Finds the sprite animators of the host and client object and sets up the clip name lookup and the play hook.
+    /// An animator whose library is not assigned yet is retried later from the update loop.
+    /// </summary>
+    private void TryInitializeAnimator() {
+        var index = -1;
+        var host = FindAnimator(Object.Host, ref index);
+        if (host == null) {
+            _animatorPending = false;
+            return;
+        }
+
+        if (host.Library == null) {
+            // Some entities assign their library when they start, which can be after the entity was registered
+            _animatorPending = true;
+            return;
+        }
+
+        _animatorPending = false;
+
+        var client = FindAnimator(Object.Client, ref index);
+        _animator = new HostClientPair<tk2dSpriteAnimator> {
+            Host = host,
+            Client = client!
+        };
+
+        _animationClipNameIds = new BiLookup<string, byte>();
+
+        var clipIndex = 0;
+        foreach (var animationClip in host.Library.clips) {
+            if (_animationClipNameIds.ContainsFirst(animationClip.name)) {
+                continue;
+            }
+
+            _animationClipNameIds.Add(animationClip.name, (byte) clipIndex++);
+
+            if (clipIndex > byte.MaxValue) {
+                break;
+            }
+        }
+
+        _spriteAnimatorPlayHook = new Hook(
+            typeof(tk2dSpriteAnimator).GetMethod(
+                nameof(tk2dSpriteAnimator.Play),
+                [typeof(tk2dSpriteAnimationClip), typeof(float), typeof(float)]
+            ),
+            OnAnimationPlayed
+        );
+    }
+
+    /// <summary>
+    /// Sends the current clip of the host animator when it differs from the last one that was sent. The play hook
+    /// covers clip changes made through the animator's play method, but not the clip the animator already had when
+    /// the entity became active, nor changes made while the entity was controlled by another player.
+    /// </summary>
+    private void SyncAnimatorClip() {
+        var animator = _animator.Host;
+        if (animator == null) {
+            return;
+        }
+
+        var clip = animator.CurrentClip;
+        if (clip == null || ReferenceEquals(clip, _lastSentClip)) {
+            return;
+        }
+
+        _lastSentClip = clip;
+
+        if (!_animationClipNameIds.TryGetValue(clip.name, out var animationId)) {
+            return;
+        }
+
+        _netClient.UpdateManager.UpdateEntityAnimation(Id, animationId, (byte) clip.wrapMode);
     }
 
     /// <summary>
@@ -982,6 +1085,8 @@ internal class Entity {
         if (_isControlled) {
             return;
         }
+
+        _lastSentClip = clip;
 
         if (!_animationClipNameIds.TryGetValue(clip.name, out var animationId)) {
             return;
