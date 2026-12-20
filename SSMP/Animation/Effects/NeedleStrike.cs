@@ -124,6 +124,7 @@ internal class NeedleStrike : DamageAnimationEffect {
             return;
         }
 
+        ValidateLocalCaches();
         _localAttacks ??= HeroController.instance.gameObject.FindGameObjectInChildren("Attacks");
         if (_localAttacks == null) {
             Logger.Warn("Could not find local Attacks object in hero object");
@@ -387,6 +388,45 @@ internal class NeedleStrike : DamageAnimationEffect {
     /// <inheritdoc/>
     public override byte[] GetEffectInfo() {
         return SlashBase.GetSlashEffectInfo();
+    }
+
+    /// <summary>
+    /// The hero game object that the static caches were built from.
+    /// </summary>
+    private static GameObject? _cachedHeroObject;
+
+    /// <summary>
+    /// Reset the static caches of local hero objects if the hero was re-created or the cache was destroyed.
+    /// Unity's overloaded == treats destroyed objects as null, but ??= does not.
+    /// </summary>
+    private static void ValidateLocalCaches() {
+        var heroObject = HeroController.instance.gameObject;
+        if (_localAttacks != null && _cachedHeroObject == heroObject) {
+            return;
+        }
+
+        if (_cachedHeroObject != null || _localAttacks != null) {
+            Logger.Debug("NeedleStrike: hero object changed or cache destroyed, rebuilding local caches");
+        }
+
+        _cachedHeroObject = heroObject;
+        _localAttacks = null;
+        _chargeSlashBasic = null;
+        _chargeSlashScythe = null;
+        _chargeSlashWitch = null;
+        _chargeSlashWanderer = null;
+        _chargeSlashArchitect = null;
+        _chargeSlashSeafarer = null;
+        _chargeSlashShaman = null;
+        _chargeSlashBeast = null;
+        _chargeSlashBeastRage = null;
+        _nailArtsFsm = null;
+        _reaperAudioEvent = null;
+        _witchAudioEvent = null;
+        _wandererAudioEvent = null;
+        _architectAudioEvent = null;
+        _beastLeapAudioEvent = null;
+        _beastSlashAudioEvent = null;
     }
 
     /// <summary>

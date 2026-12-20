@@ -39,12 +39,17 @@ internal class DashSlash : SlashBase {
         if (crestType.IsHunter() || crestType is CrestType.Witch or CrestType.Cursed or CrestType.Cloakless) {
             DashStabNailAttack? dashStabNailAttackPrefab;
 
+            // Cursed has no dash stab of its own and reuses the Witch config
+            var configCrest = crestType == CrestType.Cursed ? CrestType.Witch : crestType;
+            if (!AnimationUtil.GetConfigsFromCrestType(configCrest, out var configGroup, out _) ||
+                configGroup == null) {
+                Logger.Warn($"Could not get config group for DashSlash animation effect, crest: {crestType}");
+                return;
+            }
+
             if (crestType.IsHunter() || crestType is CrestType.Cloakless) {
-                // Index 0 in the configs is for Hunter, 1 is for Cloakless
-                var configGroup = HeroController.instance.configs[crestType.IsHunter() ? 0 : 1];
-                dashStabNailAttackPrefab = configGroup.DashStab.GetComponent<DashStabNailAttack>();
+                dashStabNailAttackPrefab = configGroup.DashStab?.GetComponent<DashStabNailAttack>();
             } else {
-                var configGroup = HeroController.instance.configs[6];
                 var dashStabParent = configGroup.DashStab;
                 if (dashStabParent == null) {
                     Logger.Warn("Dash Stab Parent is null for DashSlash animation effect for Witch crest");

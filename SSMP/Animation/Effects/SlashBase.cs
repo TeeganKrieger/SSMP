@@ -29,7 +29,7 @@ internal abstract class SlashBase : ParryableEffect {
     /// </summary>
     /// <returns>A byte array containing effect info.</returns>
     public static byte[] GetSlashEffectInfo() {
-        var crestType = CrestTypeExt.FromInternal(PlayerData.instance.CurrentCrestID);
+        var crestType = CrestTypeExt.TryFromInternal(PlayerData.instance.CurrentCrestID);
         var slashEffects = new HashSet<SlashEffect>();
         if (crestType == CrestType.Beast && HeroController.instance.warriorState.IsInRageMode) {
             slashEffects.Add(SlashEffect.BeastRageMode);

@@ -26,6 +26,11 @@ public static class AnimationUtil {
     }
     
     /// <summary>
+    /// Crests for which the missing config warning was already logged.
+    /// </summary>
+    private static readonly System.Collections.Generic.HashSet<CrestType> MissingConfigWarned = new();
+
+    /// <summary>
     /// Get the hero controller config for the given parameters.
     /// </summary>
     /// <param name="crestType">The type of the crest used.</param>
@@ -58,6 +63,14 @@ public static class AnimationUtil {
         }
 
         if (configGroup == null) {
+            if (MissingConfigWarned.Add(crestType)) {
+                Logger.Warn(
+                    $"No HeroController config found for crest {crestType} ({crestType.ToInternal()}), " +
+                    "falling back to Hunter config"
+                );
+                TestEventLog.Log("hero_crest_config_missing", ("crest", crestType.ToString()));
+            }
+
             configGroup = HeroController.instance.configs[0];
             if (configGroup == null) {
                 Logger.Error("HeroController ConfigGroup array has null at position '0'!");

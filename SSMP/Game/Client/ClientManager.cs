@@ -824,7 +824,7 @@ internal class ClientManager : IClientManager {
 
                         _saveManager.OnJoinSlotLoaded(newGame);
                         _netClient.UpdateManager.AddPlayerSettingUpdate(
-                            crestType: CrestTypeExt.FromInternal(PlayerData.instance.CurrentCrestID)
+                            crestType: CrestTypeExt.TryFromInternal(PlayerData.instance.CurrentCrestID)
                         );
                     }
                 );
@@ -837,7 +837,7 @@ internal class ClientManager : IClientManager {
                         // entering the world
                         if (saveSelected) {
                             _netClient.UpdateManager.AddPlayerSettingUpdate(
-                                crestType: CrestTypeExt.FromInternal(PlayerData.instance.CurrentCrestID)
+                                crestType: CrestTypeExt.TryFromInternal(PlayerData.instance.CurrentCrestID)
                             );
                             return;
                         }
@@ -848,7 +848,7 @@ internal class ClientManager : IClientManager {
             }
         } else {
             _netClient.UpdateManager.AddPlayerSettingUpdate(
-                crestType: CrestTypeExt.FromInternal(PlayerData.instance.CurrentCrestID)
+                crestType: CrestTypeExt.TryFromInternal(PlayerData.instance.CurrentCrestID)
             );
         }
 
@@ -1575,8 +1575,14 @@ internal class ClientManager : IClientManager {
 
         Logger.Info($"Player's Crest has changed from '{currentCrestId}' to '{crestId}', networking to server");
 
-        var crestType = CrestTypeExt.FromInternal(crestId);
-        _netClient.UpdateManager.AddPlayerSettingUpdate(crestType: crestType);
+        try {
+            // An empty ID makes the game substitute its first crest, so use the crest that is now equipped
+            var effectiveId = string.IsNullOrEmpty(crestId) ? PlayerData.instance.CurrentCrestID : crestId;
+            var crestType = CrestTypeExt.TryFromInternal(effectiveId);
+            _netClient.UpdateManager.AddPlayerSettingUpdate(crestType: crestType);
+        } catch (Exception e) {
+            Logger.Error($"Could not network crest change to '{crestId}': {e}");
+        }
     }
 
     #endregion

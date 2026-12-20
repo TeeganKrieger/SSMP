@@ -939,7 +939,7 @@ internal abstract class ServerManager : IServerManager {
                 // Find the last animation clip that is not a custom clip to set as the players animation ID
                 // Since that is the last clip that the player updated
                 for (var i = animationInfos.Count - 1; i >= 0; i--) {
-                    var clipId = animationInfos[i].ClipId;
+                    var clipId = (ushort) (animationInfos[i].ClipId & ~Animation.AnimationManager.BeastRageClipFlag);
                     if (clipId < (ushort) AnimationClip.DashEnd) {
                         playerData.AnimationId = clipId;
                         break;

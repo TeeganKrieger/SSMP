@@ -182,7 +182,9 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
             playerUpdate.UpdateTypes.Add(PlayerUpdateType.Animation);
             playerUpdate.AnimationInfos.Add(
                 new AnimationInfo {
-                    ClipId = (ushort) clip,
+                    ClipId = (ushort) ((ushort) clip | (Animation.AnimationManager.IsLocalInBeastRage()
+                        ? Animation.AnimationManager.BeastRageClipFlag
+                        : 0)),
                     Frame = (byte) frame,
                     EffectInfo = effectInfo
                 }

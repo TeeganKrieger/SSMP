@@ -66,6 +66,21 @@ public static class CrestTypeExt {
     }
 
     /// <summary>
+    /// Get the crest type from the given internal name without throwing. Unknown or empty IDs log a warning and
+    /// resolve to <see cref="CrestType.Hunter"/>.
+    /// </summary>
+    /// <param name="crestId">The internal crest ID as a string.</param>
+    /// <returns>The corresponding crest type, or Hunter if the ID is unknown.</returns>
+    public static CrestType TryFromInternal(string? crestId) {
+        try {
+            return FromInternal(crestId ?? "");
+        } catch (InvalidOperationException) {
+            Logging.Logger.Warn($"Unknown crest ID \"{crestId}\", falling back to Hunter");
+            return CrestType.Hunter;
+        }
+    }
+
+    /// <summary>
     /// Get the crest type from the given internal name.
     /// </summary>
     /// <param name="crestId">The internal crest ID as a string.</param>

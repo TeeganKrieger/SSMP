@@ -866,6 +866,22 @@ internal class AnimationManager {
     #region Receiving
 
     /// <summary>
+    /// Flag in the top bit of the animation clip ID that is set when the sending player is using the Beast crest and
+    /// is in rage mode. Clip IDs are far below this value, so the flag does not change the packet layout.
+    /// </summary>
+    public const int BeastRageClipFlag = 0x8000;
+
+    /// <summary>
+    /// Whether the local hero is using the Beast crest and is currently in rage mode.
+    /// </summary>
+    public static bool IsLocalInBeastRage() {
+        var hero = HeroController.SilentInstance;
+        return hero != null &&
+               PlayerData.instance.CurrentCrestID == CrestType.Beast.ToInternal() &&
+               hero.warriorState.IsInRageMode;
+    }
+
+    /// <summary>
     /// Callback for a received player animation update. Plays the clip and its effect, if any, on the player object.
     /// </summary>
     /// <param name="id">The ID of the player.</param>
@@ -879,9 +895,11 @@ internal class AnimationManager {
         }
 
         var crestType = _playerManager.GetPlayerCrestType(id);
-        var animationClip = (AnimationClip) clipId;
+        // The top bit of the clip ID carries whether the sender is in Beast rage mode
+        var beastRage = (clipId & BeastRageClipFlag) != 0 && crestType == CrestType.Beast;
+        var animationClip = (AnimationClip) (clipId & ~BeastRageClipFlag);
 
-        PlayClip(playerObject, animationClip, frame, crestType);
+        PlayClip(playerObject, animationClip, frame, crestType, beastRage);
 
         if (FindEffect(animationClip) is not { } effect) {
             return;
@@ -912,7 +930,13 @@ internal class AnimationManager {
     /// <summary>
     /// Play a clip on a player's sprite animator, preferring the crest's override libraries over the base library.
     /// </summary>
-    private static void PlayClip(GameObject playerObject, AnimationClip animationClip, int frame, CrestType crestType) {
+    private static void PlayClip(
+        GameObject playerObject,
+        AnimationClip animationClip,
+        int frame,
+        CrestType crestType,
+        bool beastRage = false
+    ) {
         LogTrace($"Received PlayerAnimationUpdate: {animationClip}");
 
         // Sub-animations only carry an effect; there is no sprite clip to play
@@ -926,7 +950,9 @@ internal class AnimationManager {
             return;
         }
 
-        if (!AnimationUtil.GetConfigsFromCrestType(crestType, out var configGroup, out var overrideGroup)) {
+        if (!AnimationUtil.GetConfigsFromCrestType(
+                crestType, out var configGroup, out var overrideGroup, beastRage
+            )) {
             Logger.Warn($"Could not get configs from crest type: {crestType}");
             return;
         }
