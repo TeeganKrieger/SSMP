@@ -544,7 +544,7 @@ internal class SaveManager {
         Func<byte[]>? deltaEncodeFunc = null
     ) {
         // If we are not connected or the 'permadeathMode' is 2, meaning we have broken/lost Steel Soul
-        if (!_netClient.IsConnected || PlayerData.instance.GetInt("permadeathMode") == 2) {
+        if (!_netClient.IsConnected || _worldFinalized || PlayerData.instance.GetInt("permadeathMode") == 2) {
             return;
         }
 
@@ -911,6 +911,10 @@ internal class SaveManager {
         bool isProgress,
         bool isLoading
     ) {
+        if (_worldFinalized) {
+            return;
+        }
+
         if (_knownServerValues.TryGetValue(index, out var known) && known.SequenceEqual(encoded)) {
             Logger.Debug($"Value of {itemData} equals the server value, not sending");
             return;
@@ -1172,6 +1176,11 @@ internal class SaveManager {
     /// </summary>
     private int _baselineSlot;
 
+    /// <summary>
+    /// Whether the world was finalized for the end of the session: changes of world values are no longer sent.
+    /// </summary>
+    private bool _worldFinalized;
+
     private static readonly RateLimitedEventLog MergeErrorLog = new("world_merge_error", 20);
 
     /// <summary>
@@ -1224,6 +1233,7 @@ internal class SaveManager {
         }
 
         _joinPending = true;
+        _worldFinalized = false;
         _overlayFirstScenePending = false;
         _ownBaseline.Clear();
 
@@ -1531,7 +1541,13 @@ internal class SaveManager {
             }
 
             var result = WorldMerge.Compute(playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress);
+            // The merge writes the player's own extras (e.g. flags that are False in the session) back into the live
+            // objects. That is not gameplay: it must not be sent as progress to the server (the game keeps running
+            // until the menu is reached), or the session world would take the own extras and show them to late joiners
+            _worldFinalized = true;
             WorldMerge.Apply(playerData, sceneData, result);
+            ResetLastPlayerData();
+            _jsonValues.Clear();
             LogWorldMerge("world_finalized", playerData.profileID, reason, result);
         } catch (Exception e) {
             Logger.Error($"Could not finalize the world:\n{e}");
