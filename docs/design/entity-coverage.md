@@ -75,6 +75,11 @@ Registered (Control or Behaviour FSM, `HealthManager`, `DamageHero`, 25 to 1600 
 (`Behaviour`, 50/25), `WoodtockAdult`, `WoodtockChild` (80/43, `Behaviour`). `BayPirateBoss` and `BayGullHuge` are in
 `BossRegistry`. The longest base name wins, so `Bay Pirate Hulk Kelp Variant` beats `Bay Pirate Hulk`.
 
+`Bay Defeat NPC` and `Final Defeat NPC` (children of `Bay Pirate Boss`, FSM `Control`, no health) are registered as
+`BayPirateBossDefeatNpc` / `BayPirateBossFinalDefeatNpc`, so that their active state (set by the host's boss FSM at the
+end of the fight) and animation reach the clients, whose FSMs are disabled. Without this the client copy of the boss
+stayed in its fight pose after the defeat.
+
 Already matched by an existing entry, the census build only predates it: `Bay Gull Small Summon Variant`
 (`BayGullSmall`), `Bay Jelly Tiny Recycle Variant` (`BayJellyTiny`), the Hulk summoner objects.
 

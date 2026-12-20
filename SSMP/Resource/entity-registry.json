@@ -3754,5 +3754,25 @@
       "Control",
       "Stun Control"
     ]
+  },
+  {
+    "base_object_name": "Bay Defeat NPC",
+    "type": "BayPirateBossDefeatNpc",
+    "parent_name": "Bay Pirate Boss",
+    "components": [],
+    "internal_name": "Bay Pirate Boss Defeat NPC",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Final Defeat NPC",
+    "type": "BayPirateBossFinalDefeatNpc",
+    "parent_name": "Bay Pirate Boss",
+    "components": [],
+    "internal_name": "Bay Pirate Boss Final Defeat NPC",
+    "fsm_names": [
+      "Control"
+    ]
   }
 ]

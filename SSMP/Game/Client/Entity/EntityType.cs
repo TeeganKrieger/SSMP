@@ -280,5 +280,7 @@ internal enum EntityType {
     ClamGround,
     WoodtockAdult,
     WoodtockChild,
-    BlueAngel
+    BlueAngel,
+    BayPirateBossDefeatNpc,
+    BayPirateBossFinalDefeatNpc
 }
