@@ -265,6 +265,7 @@ the standalone server writes them to `serversettings.json` after every `/set`; a
 | `EnemyHealthScaleDown` (`hpscaledown`) | bool | `true` | Scale HP down again (ratio preserved) when players leave. |
 | `EnemyAggroMode` (`aggro`, `aggromode`) | byte | `0` | Enemy/boss targeting: `0` Hybrid, `1` Closest, `2` LastAttacker, `3` Vanilla. See `docs/design/aggro.md`. |
 | `AggroLastHitSeconds` (`aggrolasthit`, `aggroseconds`) | byte | `4` | Hybrid mode: seconds after a hit during which the enemy targets the last attacker. |
+| `ShareBossRewards` (`bossrewards`, `sharerewards`) | bool | `true` | Direct boss rewards (Needolin from Widow's bind, ...) go to all players, also later joiners. See `docs/design/boss-rewards.md`. |
 
 ## Events
 
@@ -932,6 +933,23 @@ leave it first`, `Cannot teleport into a memory`).
 Enemy revive sync, see `docs/design/death-sync.md`. `entity_revived` (scene host): `object`, `ssmpId`, `hp`; the host
 object came back alive (isDead false, hp > 0, active) after its Death packet was sent. `entity_revive_applied` (scene
 client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
+
+### Boss rewards and dying bosses (new, `docs/design/boss-rewards.md`)
+
+* `boss_reward_table` (client): `source` (`embedded` or the config file path), `bosses`, `enabled`.
+* `boss_reward_window` (scene host): `flag`, `state` `open`|`closed`, on close `reported`.
+* `boss_reward_candidate` (scene host): a personal grant in a defeat window: `flag`, `reward`, `inTable`, `enabled`,
+  `shared`, `scene`, `secondsAfterFlag`.
+* `boss_reward_sent` (scene host): `flag`, `reward`, `boss`.
+* `boss_reward_relayed` (server): `flag`, `rewards`, `from`, `to`. `boss_reward_catchup_sent` (server): `player`, `flags`.
+* `boss_reward_granted` (every client that applies one): `flag`, `reward`, `player`, `reason` `live`|`catchup`
+  (`table` as player for the table catch-up), `applied`, `alreadyOwned` when it was owned. `boss_reward_unsupported`: id
+  that cannot be granted.
+* `hero_anim_unmapped` (client): `clip`, `reason` `not_mapped`|`wrap_mode`, `wrapMode`, `frames`, `count`, `relinquished`,
+  `scene`. `hero_anim_clip_missing` / `hero_anim_clip_fallback`: remote player object lacks a clip / found in another library.
+* `boss_death_follow` (scene host): `object`, `mode` `none`|`object`|`corpse`, `corpse`, `corpseInteraction`.
+  `boss_death_follow_applied` (client): `object`, `mode`, and for corpse `corpse`, `fsmsDisabled`, `interactionsDisabled`.
+  `boss_interaction_blocked` (scene client): `object`, `scene`, `distance`.
 
 ### `entity_repeated_death` (client, new)
 

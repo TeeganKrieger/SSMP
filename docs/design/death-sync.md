@@ -61,3 +61,11 @@ client no longer saw an enemy the host had alive.
 - Late joiners: the Death/revive packet is not stored by the server. Its stored state is Active plus Health (hp), which
   after a revive is active with hp > 0, so a fresh copy is correct without the packet.
 - Test events: `entity_revived` (host), `entity_revive_applied` (client), see `docs/test-events.md`.
+
+## Bosses that stay after their death (follow mode)
+
+A boss whose death leads to an interaction (Widow's bind) must not end the client copy at the Death packet. The Death
+payload carries a follow mode (`none`, `object`, `corpse`): the client copy stays and mirrors the host object, or its
+corpse is frozen and mirrored, and interactions of the dying boss are blocked on scene clients. See
+`docs/design/boss-rewards.md` sections 3 and 4. The Death payload starts with a kind byte now (0 death, 1 revive,
+2 corpse state).

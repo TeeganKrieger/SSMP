@@ -243,6 +243,12 @@ after a boss is a `CollectableItemPickup`, personal) and abilities must be picke
 Splinter dies for everyone; `hasWalljump` and the pickup scene are personal, so every player has to collect the wall climb
 herself). The unlocking of the area is the shared world state, collecting the ability is not.
 
+Exception (decision after the Widow test): a reward that the defeat or bind sequence grants **directly** (no pickup on
+the ground, e.g. Needolin from Widow's bind) is given to all players, also those not in the arena or offline at that
+time, because the defeat flag is world state and the reward would otherwise be unobtainable. Only the scene host can
+bind/interact with the dying boss (killing-blow player would be nicer but needs a host transfer, possible later); the
+others see the sequence. Pickups stay personal. See `docs/design/boss-rewards.md`.
+
 ### 3.5 Host-wins while connected (live)
 
 Receiving a world update always applies it (existing). A player's own write to a world key is sent only if it is progress

@@ -1,0 +1,140 @@
+# Boss rewards (shared direct rewards, bind sequence, dying bosses)
+
+Status: implemented, not yet verified live. Companion of `own-saves-world-sync.md` 3.4 and `death-sync.md`.
+
+## Problem (owner observation, Widow)
+
+Widow (internal `Spinner Boss`, flag `spinnerDefeated`, scene `Belltown_Shrine`) dies into a bind sequence: one player gets
+the bind prompt, binds her and receives Needolin. For the other player she just disappears and the binder floats in
+place. Because `defeated*` flags are world state, a player who was not there would never get the reward (soft-lock).
+
+## Decisions (owner)
+
+* Only the **scene host** may interact with the dying boss (the FSM runs there). Possible later improvement: the player
+  who landed the killing blow (needs a host transfer).
+* The others **see** the sequence: the dying boss stays visible on clients and the binder's hero animation is synced.
+* Rewards a boss gives **directly** (ability, skill, tool, crest, item granted by the death/bind sequence) go to **all
+  players**, also those not in the arena or not online. Ground pickups stay personal (3.4).
+
+## 1. Shared direct rewards
+
+Code: `Game/Client/Reward/BossRewardManager.cs`, `BossRewardTable.cs`, `Game/Server/Reward/ServerBossRewardManager.cs`,
+packet `BossRewardData` (`ServerUpdatePacketId.BossReward` 17, `ClientUpdatePacketId.BossReward` 20), setting
+`ShareBossRewards` (default on, alias `bossrewards`, `sharerewards`).
+
+### Detection (scene host only)
+
+Every 0.25 s (game PLAYING, connected) the manager diffs the personal state against a baseline:
+
+* PlayerData bool fields with a reward-like prefix (`has`, `Collected`, `unlocked`, `upgraded`, `got`), minus map pins,
+  markers, journal, seen/visited/... prefixes; a few int fields (`silkRegenMax`, `silkMax`, `heartPieces`,
+  `maxHealthBase`; detection only);
+* unlocked tools and crests (`ToolItemManager`), collected items and amounts (`CollectableItemManager`).
+
+A **window** opens for a defeat flag (any `defeated*`/`*Defeated` bool and every table flag) when it turns true on the
+scene host (more than 3 flags at once is a save restore/overlay and ignored). The window lasts 90 s, is extended by 30 s
+every poll in which the hero is in relinquished control (the bind sequence), at most 300 s in total. Grants up to 60 s
+**before** the flag count too (the reward may come first). Each grant in a window is reported:
+
+* in the table and `enabled`: sent to the server (`boss_reward_sent`), everybody gets it;
+* otherwise only logged as `boss_reward_candidate` (`inTable`, `enabled`, `shared`, seconds after the flag). Nothing
+  unknown is ever granted.
+
+The baseline is rebuilt when the PlayerData instance or profile changes (loading a slot is not a grant). Rewards that the
+manager applied itself are removed from the grants, so a received reward is never re-reported.
+
+### Table (`SSMP/Resource/boss-rewards.json`, data driven)
+
+Keyed by the defeat flag. Reward ids: `pd:<bool PlayerData field>`, `tool:<name>`, `crest:<name>`, `item:<name>`;
+`pdint:<field>` is detection only (additive, no ledger yet). Per reward: `enabled`, `confidence`, `note`. **A file
+`boss-rewards.json` in the SSMP config folder replaces the embedded table**, so a live session can confirm and enable
+entries without a rebuild (`boss_reward_table` logs the source). Seed (see also `data-exports/boss-rewards-wiki.md`):
+
+| flag | boss | reward | enabled | confidence |
+| --- | --- | --- | --- | --- |
+| `spinnerDefeated` | Widow | `pd:hasNeedolin` | yes | confirmed (owner observation, guides agree; no C# sets `hasNeedolin`, the bind FSM does) |
+| `defeatedPhantom` | Phantom | `pd:hasParry` (Cross Stitch) | no | inferred, field guessed |
+| `defeatedFirstWeaver` | First Sinner | `pd:hasSilkBomb` (Rune Rage) | no | inferred, field guessed |
+| `defeatedBellBeast` | Bell Beast | `pdint:silkRegenMax` (Silk Heart) | no | inferred, detection only |
+| `defeatedLaceTower` | Lace (Tower) | `pdint:silkRegenMax` | no | inferred, detection only |
+| `wardBossDefeated` | The Unravelled | `pdint:silkRegenMax` | no | inferred, detection only |
+
+Not seeded: Captain Blueblood's Seafarer crest (`upgradedSeafarerCrest`, the defeat flag is unknown: only
+`bayPirateBossDefeated_pos*` floats exist), hearts (`CollectedHeart*`, very likely ground pickups, personal), tools of
+Trobbio, Voltvyrm, Father of the Flame, etc. (id and directness unknown). Game code research: `hasNeedolin` is only read
+in C# (`HeroController.HasNeedolin`, `PlayerData`), the grant is an FSM `SetPlayerDataBool` (+ `PowerUpGetMsg`
+popup, an enum of Sprint, WallJump, HarpoonDash, Needolin, SuperJump, EvaHeal); the harness should dump the FSM actions.
+
+### Server
+
+`ServerBossRewardManager`: on `BossReward` from a client (only when `ShareBossRewards`), stores `flag -> reward ids` in
+`ServerSaveData.BossRewards` (in memory for the server session, like the world store, which is re-seeded from the host's
+save; not written to a file), relays only new ids to every other player (`reason live`, `boss_reward_relayed`) and sends
+the whole store to a player once after they entered their first scene (`reason catchup`, `boss_reward_catchup_sent`).
+A restarted server has an empty store; the client side table catch-up covers that.
+
+### Client apply
+
+Received rewards queue until the game is PLAYING with a hero. Apply uses the game's API: `PlayerData.SetBool` (+
+`InvPaneHasNew`), `ToolItem.Get()`, `ToolCrest.Unlock()`, `CollectableItem.Get()`; a chat line announces it. Already owned
+rewards are skipped (`alreadyOwned`). The player's own save keeps it (personal field). **Table catch-up**: every 2 s each
+**enabled** table entry whose defeat flag the player has (own save or world overlay) but whose reward is missing is
+queued with `reason catchup`; this fixes a joiner whose save lacks the ability although the world says the boss is gone.
+Event `boss_reward_granted`: `flag`, `reward`, `player`, `reason` (`live`|`catchup`), `applied`.
+No `PowerUpGetMsg` popup is shown (prefab only reachable through the FSM): verify live whether it is needed.
+
+## 2. Binder hero animation
+
+Reading the code, the hero clip hook (`AnimationManager.OnSpriteAnimatorWarpClipToLocalTime`) and the position update
+(`ClientManager.OnHeroControllerUpdate`) do not depend on relinquished control or cutscenes, so those are not the cause.
+Candidates: clips that are not in `ClipEnumNames`, clips with another wrap mode than Loop/LoopSection/Once (dropped), or
+clips of a library the remote player object does not have. Instrumented:
+
+* `hero_anim_unmapped`: `clip`, `reason` (`not_mapped`|`wrap_mode`), `wrapMode`, `frames`, `count`, `relinquished`,
+  `scene`; once per clip and reason, then every 50th time. Run the bind and read the clip names, then add them to the
+  `AnimationClip` enum and `ClipEnumNames`.
+* Receiving side: a clip missing in the player's libraries is now searched in every loaded `tk2dSpriteAnimation`
+  (`hero_anim_clip_fallback`); if none has it, `hero_anim_clip_missing`.
+
+Existing mapping already has Needolin (Prompted) clips, `Bind*`, `Collect*`, `Weaver Pray*`; no bind-specific clip of
+this sequence could be identified from game code (the clips live in assets/FSMs), hence the events.
+
+## 3. Dying boss stays visible, 4. no duplicate interaction
+
+Cause (hypothesis, by code reading): a special death boss dies for real when its FSM calls `Die(override)`; the client
+copy then ran `Die` and its `EnemyDeathEffects` ended the copy, while on the host the sequence continues either in the
+host object itself (death effects do not disable it) or in the corpse that the death effects emitted (the corpse prefab
+runs the bind FSM and prompt). `HealthManagerComponent` now sends a **follow mode** byte with the Death packet (bosses
+only, `BossRegistry`):
+
+* `object`: the host object is still active after `Die` (not Destroy/Recycle death type): the client copy is not killed,
+  the normal entity sync (active, position, animation, children) mirrors it until the host ends it;
+* `corpse`: the emitted host corpse is active and contains an `InteractableBase` or a PlayMaker FSM: the client corpse is
+  frozen (its FSMs and interactables are disabled) and mirrors the host corpse (position, facing, first 16 child
+  active flags, up to 4 animator clips) at 10 Hz while it changes, at most 300 s;
+* `none`: unchanged.
+
+Death payload kinds are now a byte (0 death, 1 revive, 2 corpse state). Events: `boss_death_follow` (host: `mode`,
+`corpse`, `corpseInteraction`), `boss_death_follow_applied` (client), `boss_interaction_blocked`.
+
+Interactions: while a follow is active a scene client blocks `InteractableBase.Activate` of any interactable within 40
+units of the dying boss for 300 s (`BossDeathTracker`, hook in `GamePatcher`), so only the scene host gets the prompt.
+Not covered: a prompt that is not an `InteractableBase` (a plain FSM waiting for a button) on a scene object; client
+FSMs of the boss never run (its Host copy is inactive on clients), so only objects spawned by client side death
+effects or event broadcasts could produce one.
+
+## What needs live verification
+
+1. Widow: does the client copy stay now, which `boss_death_follow.mode` is logged, is the mirrored corpse correct.
+2. `hero_anim_unmapped` names during the bind; do they explain the floating binder.
+3. `boss_reward_candidate` lines of the Widow window: which fields turned on (`hasNeedolin` expected), anything else.
+4. Needolin on the other player without the popup: is the ability usable at once, inventory marker, tutorial.
+5. Join catch-up with a fresh save into a world where `spinnerDefeated` is set.
+6. Whether the bind prompt on a client is an `InteractableBase` (`boss_interaction_blocked`).
+
+## Harness probes to complete the table
+
+For every boss with a reward in the guides: snapshot PlayerData bool/int fields, Tools, Crests, Collectables before and
+after the kill and bind, with the scene host `boss_reward_candidate` events; dump the FSM actions (`SetPlayerDataBool`,
+`SetPlayerDataInt`, `GetToolItem`/`GiveItem`/`AddCollectable` style actions, `PowerUpGetMsg` spawns) in the boss death
+and bind states and the corpse prefab FSMs. Then set `enabled: true` in the config folder copy of the table.
