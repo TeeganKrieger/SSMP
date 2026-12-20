@@ -531,7 +531,45 @@ public static class EventHooks {
             Logger.Error($"Error in GameManagerReturnToMainMenu handler:\n{e}");
         }
 
-        return orig(self, willSave, callback, isEndGame, forceMainMenu);
+        // A second GameManager.ReturnToMainMenu while one is running (e.g. the host left just as the player pressed quit)
+        // loads Quit_To_Menu twice and leaves the game hung in that scene, so duplicates are dropped. The guard expires
+        // so that an abandoned coroutine (stopped by StopAllCoroutines) cannot block the way back to the menu forever.
+        if (Time.realtimeSinceStartup < _returnToMainMenuUntil) {
+            Logger.Warn("GameManager.ReturnToMainMenu already running, ignoring duplicate call");
+            callback?.Invoke(false);
+            return EmptyEnumerator();
+        }
+
+        _returnToMainMenuUntil = Time.realtimeSinceStartup + ReturnToMainMenuGuardSeconds;
+        return GuardReturnToMainMenu(orig(self, willSave, callback, isEndGame, forceMainMenu));
+    }
+
+    /// <summary>
+    /// Seconds after which a <c>GameManager.ReturnToMainMenu</c> is no longer considered to be running.
+    /// </summary>
+    private const float ReturnToMainMenuGuardSeconds = 30f;
+
+    /// <summary>
+    /// Value of <see cref="Time.realtimeSinceStartup"/> until which a started <c>GameManager.ReturnToMainMenu</c>
+    /// blocks further calls.
+    /// </summary>
+    private static float _returnToMainMenuUntil;
+
+    private static IEnumerator EmptyEnumerator() {
+        yield break;
+    }
+
+    /// <summary>
+    /// Run the original return to menu routine and release the duplicate guard when it ends (also if it ends early).
+    /// </summary>
+    private static IEnumerator GuardReturnToMainMenu(IEnumerator inner) {
+        try {
+            while (inner.MoveNext()) {
+                yield return inner.Current;
+            }
+        } finally {
+            _returnToMainMenuUntil = 0f;
+        }
     }
 
     private static void OnGameManagerSaveGame(
