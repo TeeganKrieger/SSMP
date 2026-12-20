@@ -64825,6 +64825,2274 @@
         "Additive": false,
         "Class": "world"
       }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile_small (4)",
+        "sceneName": "Bay_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile_small (2)",
+        "sceneName": "Bay_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Bomber",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (4)",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Cannon",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Bomber (1)",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (2) Ring",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hook Fly Variant",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (9)",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Crab",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hulk",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (1)",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (8)",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (6)",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hook Fly Variant Ring",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (3)",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (5)",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Dreadclaw_galleon_wheel",
+        "sceneName": "Bay_Cave_Sub"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Lever (1)",
+        "sceneName": "Bay_Cave_Sub"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Lever",
+        "sceneName": "Bay_Cave_Sub"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "BayCaveSubOneWayWall",
+        "sceneName": "Bay_Cave_Sub"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Wheel",
+        "sceneName": "Bay_Fort_Sub"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "BayFortMemoryLocket",
+        "sceneName": "Bay_Fort_Sub"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collapser Small (1)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Gull Small Blue Call Variant",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "cog_lever_3",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Squid BlueBlood",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Woodtock Adult",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Squid BlueBlood (2)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "cog_lever_2",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Woodtock Adult (3)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Squid BlueBlood (3)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Gull Small Blue Variant (1)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Health Cocoon",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Gull Small Blue Variant",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Woodtock Adult (1)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "cog_lever_1",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Squid BlueBlood (1)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collapser Small",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New (1)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Gull Small Blue Call Variant (1)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New Sharp Ultra",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Gull Small Blue Variant (2)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Inverse Remasker",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "door_control",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New (2)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Inverse Remasker (1)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Gull Small Blue Call Variant (2)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Squid BlueBlood (4)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Interactable Parent",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Tension Tone Single",
+        "sceneName": "Bay_Island_Basement"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Health Cocoon (1)",
+        "sceneName": "Bay_Island_Basement"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Health Cocoon (2)",
+        "sceneName": "Bay_Island_Basement_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "CollapseWall BlueWhale Escape Last",
+        "sceneName": "Bay_Island_Basement_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New (1)",
+        "sceneName": "Bay_Island_Basement_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "CollapseWall BlueWhale Escape (6)",
+        "sceneName": "Bay_Island_Basement_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "CollapseWall BlueWhale Escape (2)",
+        "sceneName": "Bay_Island_Basement_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "CollapseWall BlueWhale Escape (5)",
+        "sceneName": "Bay_Island_Basement_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn (1)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Inverse Remasker",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "telescope poo Variant",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Clam Goomba (4)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Crust Wall Clam Tall",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Crust Wall Clam Tall (5)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Coral Crust Mask",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Crust Wall Clam Mid",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Clam Goomba (5)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Crust Wall Clam Tall (4)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Clam Goomba",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New (1)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Clam Goomba (3)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Crust Wall Clam Tall (2)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Clam Goomba (2)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collapser Small",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Crust Wall Clam Tall (1)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Gull Large",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Crust Wall Clam Tall (3)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Crust Wall Clam Mid (1)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New (2)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Coral Crust Mask (1)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup",
+        "sceneName": "Bay_Island_Lab"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup",
+        "sceneName": "Bay_Island_Pillars"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile_small (9)",
+        "sceneName": "Bay_Island_Pillars"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile",
+        "sceneName": "Bay_Island_Pillars"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Gull Large",
+        "sceneName": "Bay_Island_Pillars"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Tall (3)",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Tall (4)",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Tall (1)",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn (1)",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Long",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Tall (2)",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Fly",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Chime Sequence",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Fishing Hook",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Tall",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Fly (1)",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Long (1)",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Gull Large",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Squid (2)",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Breakable Wall",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collapser Small",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn (5)",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Geo Small Persistent (2)",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn (4)",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Squid (3)",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New Sharp (1)",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Gull Large",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn (3)",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Geo Small Persistent (1)",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn (1)",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Geo Small Persistent",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New Sharp",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn (2)",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "One Way Wall",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Breakable Window Arborium",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Squid",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New (2)",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile (5)",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New (1)",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile_small Variant",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Gull Large",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "break_spool_side",
+        "sceneName": "Bay_Mansion_Basement"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "break_spool_upright (2)",
+        "sceneName": "Bay_Mansion_Basement"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "plank_wall_cluster_swamp",
+        "sceneName": "Bay_Mansion_Basement"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Breakable Wall",
+        "sceneName": "Bay_Mansion_Interior"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New",
+        "sceneName": "Bay_Mansion_Interior"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Hornet_pressure_plate_small_persistent Left Gate",
+        "sceneName": "Bay_Mansion_Interior"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New Sharp Ultra",
+        "sceneName": "Bay_Mansion_Interior"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "ReelbugRoomOneWay",
+        "sceneName": "Bay_Mansion_Interior"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New (1)",
+        "sceneName": "Bay_Mansion_Interior"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Hornet_pressure_plate_small_persistent Top Door",
+        "sceneName": "Bay_Mansion_Interior"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn",
+        "sceneName": "Bay_Mansion_Interior"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "thread_memory",
+        "sceneName": "Bay_Mansion_Interior_top"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New Sharp Ultra",
+        "sceneName": "Bay_Mansion_Interior_top"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Hornet_pressure_plate_small_persistent Paint",
+        "sceneName": "Bay_Mansion_Interior_top"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "bay_mansion_key_gate",
+        "sceneName": "Bay_Mansion_Interior_top"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup (1)",
+        "sceneName": "Bay_Mansion_Interior_top"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "thread_memory (1)",
+        "sceneName": "Bay_Mansion_Interior_top"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New Sharp Ultra (1)",
+        "sceneName": "Bay_Mansion_Interior_top"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Tall (2)",
+        "sceneName": "Bay_Raft"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Squid",
+        "sceneName": "Bay_Raft"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Fly",
+        "sceneName": "Bay_Raft"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Inspect Region",
+        "sceneName": "Bay_Raft"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Long",
+        "sceneName": "Bay_Raft"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Fisher Tall (1)",
+        "sceneName": "Bay_Raft"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Battle Scene",
+        "sceneName": "Bay_Raft"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New",
+        "sceneName": "Bay_Ship_01"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New Sharp Ultra",
+        "sceneName": "Bay_Ship_01"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New Sharp Ultra (1)",
+        "sceneName": "Bay_Ship_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Cannon A",
+        "sceneName": "Bay_Treasure_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Cannon B",
+        "sceneName": "Bay_Treasure_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
     }
   ],
   "persistentIntItems": [
@@ -72028,6 +74296,244 @@
       "Key": {
         "id": "Lava Box (1)",
         "sceneName": "Under_19b"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "barnacle_shell_net_break Silk Variant (1)",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "barnacle_shell_net_break Silk Variant (2)",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "barnacle_shell_net_break Silk Variant",
+        "sceneName": "Bay_Armada"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Hermit Crab Cell",
+        "sceneName": "Bay_Fort_11"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Shell Shard Fossil Tiny Front",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Shell Shard Fossil Tiny Egg",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Shell Shard Fossil Tiny Egg (1)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "pearl_clam_break_large",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "pearl_clam_break_large (1)",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Shell Shard Fossil Clam Small Variant",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Shell Shard Fossil Clam Large Variant",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Shell Shard Fossil Clam Small Front Variant",
+        "sceneName": "Bay_Island_Clam"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "rosary_nest_piles",
+        "sceneName": "Bay_Island_Pillars"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Tavern Bartender NPC",
+        "sceneName": "Bay_Island_Tavern_Interior"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "ant_item_string",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "barnacle_shell_net_break Small Rosary Variant (3)",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "barnacle_shell_net_break Large Rosary Variant",
+        "sceneName": "Bay_Island_Twins"
       },
       "Value": {
         "Sync": true,

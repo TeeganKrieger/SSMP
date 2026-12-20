@@ -4252,3 +4252,182 @@ bool,Under_07b,Surface Water Region,world,default
 bool,Under_18,Lava Box,world,default
 int,Under_19,Lava Box (1),world,default
 int,Under_19b,Lava Box (1),world,default
+bool,Bay_02,nest_rosary_pile_small (4),personal,currency
+bool,Bay_02,nest_rosary_pile_small (2),personal,currency
+bool,Bay_Armada,Bay Pirate Bomber,world,default
+bool,Bay_Armada,Bay Pirate Hookshot (4),world,default
+bool,Bay_Armada,Bay Pirate Cannon,world,default
+bool,Bay_Armada,Bay Pirate Bomber (1),world,default
+bool,Bay_Armada,Bay Pirate Hookshot (2) Ring,world,default
+bool,Bay_Armada,Bay Pirate Hook Fly Variant,world,default
+bool,Bay_Armada,Bay Pirate Hookshot (9),world,default
+bool,Bay_Armada,Bay Pirate Hookshot,world,default
+bool,Bay_Armada,Bay Pirate Crab,world,default
+bool,Bay_Armada,Bay Pirate Hulk,world,default
+bool,Bay_Armada,Bay Pirate Hookshot (1),world,default
+bool,Bay_Armada,Bay Pirate Hookshot (8),world,default
+bool,Bay_Armada,Bay Pirate Hookshot (6),world,default
+bool,Bay_Armada,Bay Pirate Hook Fly Variant Ring,world,default
+bool,Bay_Armada,Bay Pirate Hookshot (3),world,default
+bool,Bay_Armada,Bay Pirate Hookshot (5),world,default
+int,Bay_Armada,barnacle_shell_net_break Silk Variant (1),world,gate
+int,Bay_Armada,barnacle_shell_net_break Silk Variant (2),world,gate
+int,Bay_Armada,barnacle_shell_net_break Silk Variant,world,gate
+bool,Bay_Cave_Sub,Dreadclaw_galleon_wheel,world,default
+bool,Bay_Cave_Sub,Bay Pirate Lever (1),world,gate
+bool,Bay_Cave_Sub,Bay Pirate Lever,world,gate
+bool,Bay_Cave_Sub,BayCaveSubOneWayWall,world,gate
+int,Bay_Fort_11,Hermit Crab Cell,world,default
+bool,Bay_Fort_Sub,Wheel,world,default
+bool,Bay_Fort_Sub,BayFortMemoryLocket,world,gate
+bool,Bay_Island,Collapser Small (1),world,gate
+bool,Bay_Island,Bay Gull Small Blue Call Variant,world,default
+bool,Bay_Island,Remasker New,personal,visual
+bool,Bay_Island,cog_lever_3,world,gate
+bool,Bay_Island,Bay Squid BlueBlood,world,default
+bool,Bay_Island,Woodtock Adult,world,default
+bool,Bay_Island,Bay Squid BlueBlood (2),world,default
+bool,Bay_Island,cog_lever_2,world,gate
+bool,Bay_Island,Woodtock Adult (3),world,default
+bool,Bay_Island,Bay Squid BlueBlood (3),world,default
+bool,Bay_Island,Bay Gull Small Blue Variant (1),world,default
+bool,Bay_Island,Health Cocoon,personal,silk
+bool,Bay_Island,Bay Gull Small Blue Variant,world,default
+bool,Bay_Island,Woodtock Adult (1),world,default
+bool,Bay_Island,cog_lever_1,world,gate
+bool,Bay_Island,Bay Squid BlueBlood (1),world,default
+bool,Bay_Island,Collapser Small,world,gate
+bool,Bay_Island,Remasker New (1),personal,visual
+bool,Bay_Island,Bay Gull Small Blue Call Variant (1),world,default
+bool,Bay_Island,Remasker New Sharp Ultra,personal,visual
+bool,Bay_Island,Bay Gull Small Blue Variant (2),world,default
+bool,Bay_Island,Inverse Remasker,personal,visual
+bool,Bay_Island,Collectable Item Pickup,personal,pickup
+bool,Bay_Island,door_control,world,gate
+bool,Bay_Island,Remasker New (2),personal,visual
+bool,Bay_Island,Inverse Remasker (1),personal,visual
+bool,Bay_Island,Bay Gull Small Blue Call Variant (2),world,default
+bool,Bay_Island,Bay Squid BlueBlood (4),world,default
+bool,Bay_Island,Interactable Parent,world,default
+int,Bay_Island,Shell Shard Fossil Tiny Front,personal,currency
+int,Bay_Island,Shell Shard Fossil Tiny Egg,personal,currency
+int,Bay_Island,Shell Shard Fossil Tiny Egg (1),personal,currency
+bool,Bay_Island_Basement,Tension Tone Single,personal,visual
+bool,Bay_Island_Basement,Health Cocoon (1),personal,silk
+bool,Bay_Island_Basement_03,Health Cocoon (2),personal,silk
+bool,Bay_Island_Basement_03,CollapseWall BlueWhale Escape Last,world,gate
+bool,Bay_Island_Basement_03,Remasker New (1),personal,visual
+bool,Bay_Island_Basement_03,CollapseWall BlueWhale Escape (6),world,gate
+bool,Bay_Island_Basement_03,CollapseWall BlueWhale Escape (2),world,gate
+bool,Bay_Island_Basement_03,CollapseWall BlueWhale Escape (5),world,gate
+bool,Bay_Island_Clam,Bay Prawn (1),world,default
+bool,Bay_Island_Clam,Inverse Remasker,personal,visual
+bool,Bay_Island_Clam,Collectable Item Pickup,personal,pickup
+bool,Bay_Island_Clam,telescope poo Variant,world,default
+bool,Bay_Island_Clam,Clam Goomba (4),world,default
+bool,Bay_Island_Clam,Crust Wall Clam Tall,world,gate
+bool,Bay_Island_Clam,Crust Wall Clam Tall (5),world,gate
+bool,Bay_Island_Clam,Coral Crust Mask,world,default
+bool,Bay_Island_Clam,Crust Wall Clam Mid,world,gate
+bool,Bay_Island_Clam,Remasker New,personal,visual
+bool,Bay_Island_Clam,Clam Goomba (5),world,default
+bool,Bay_Island_Clam,Crust Wall Clam Tall (4),world,gate
+bool,Bay_Island_Clam,Clam Goomba,world,default
+bool,Bay_Island_Clam,Remasker New (1),personal,visual
+bool,Bay_Island_Clam,Clam Goomba (3),world,default
+bool,Bay_Island_Clam,Bay Prawn,world,default
+bool,Bay_Island_Clam,Crust Wall Clam Tall (2),world,gate
+bool,Bay_Island_Clam,Clam Goomba (2),world,default
+bool,Bay_Island_Clam,Collapser Small,world,gate
+bool,Bay_Island_Clam,Crust Wall Clam Tall (1),world,gate
+bool,Bay_Island_Clam,Bay Gull Large,world,default
+bool,Bay_Island_Clam,Crust Wall Clam Tall (3),world,gate
+bool,Bay_Island_Clam,Crust Wall Clam Mid (1),world,gate
+bool,Bay_Island_Clam,Remasker New (2),personal,visual
+bool,Bay_Island_Clam,Coral Crust Mask (1),world,default
+int,Bay_Island_Clam,pearl_clam_break_large,world,gate
+int,Bay_Island_Clam,pearl_clam_break_large (1),world,gate
+int,Bay_Island_Clam,Shell Shard Fossil Clam Small Variant,personal,currency
+int,Bay_Island_Clam,Shell Shard Fossil Clam Large Variant,personal,currency
+int,Bay_Island_Clam,Shell Shard Fossil Clam Small Front Variant,personal,currency
+bool,Bay_Island_Lab,Collectable Item Pickup,personal,pickup
+bool,Bay_Island_Pillars,Collectable Item Pickup,personal,pickup
+bool,Bay_Island_Pillars,nest_rosary_pile_small (9),personal,currency
+bool,Bay_Island_Pillars,nest_rosary_pile,personal,currency
+bool,Bay_Island_Pillars,Bay Gull Large,world,default
+int,Bay_Island_Pillars,rosary_nest_piles,personal,currency
+int,Bay_Island_Tavern_Interior,Tavern Bartender NPC,personal,npc
+bool,Bay_Island_Test,Bay Fisher Tall (3),world,default
+bool,Bay_Island_Test,Bay Fisher Tall (4),world,default
+bool,Bay_Island_Test,Remasker New,personal,visual
+bool,Bay_Island_Test,Bay Fisher Tall (1),world,default
+bool,Bay_Island_Test,Bay Prawn (1),world,default
+bool,Bay_Island_Test,Bay Fisher Long,world,default
+bool,Bay_Island_Test,Bay Fisher Tall (2),world,default
+bool,Bay_Island_Test,Bay Fisher Fly,world,default
+bool,Bay_Island_Test,Chime Sequence,world,gate
+bool,Bay_Island_Test,Collectable Item Pickup Fishing Hook,personal,pickup
+bool,Bay_Island_Test,Bay Fisher Tall,world,default
+bool,Bay_Island_Test,Bay Fisher Fly (1),world,default
+bool,Bay_Island_Test,Bay Fisher Long (1),world,default
+bool,Bay_Island_Test,Bay Gull Large,world,default
+int,Bay_Island_Test,ant_item_string,personal,currency
+bool,Bay_Island_Twins,Bay Squid (2),world,default
+bool,Bay_Island_Twins,Breakable Wall,world,gate
+bool,Bay_Island_Twins,Collapser Small,world,gate
+bool,Bay_Island_Twins,Bay Prawn (5),world,default
+bool,Bay_Island_Twins,Geo Small Persistent (2),personal,currency
+bool,Bay_Island_Twins,Bay Prawn (4),world,default
+bool,Bay_Island_Twins,Collectable Item Pickup,personal,pickup
+bool,Bay_Island_Twins,Bay Prawn,world,default
+bool,Bay_Island_Twins,Bay Squid (3),world,default
+bool,Bay_Island_Twins,Remasker New Sharp (1),personal,visual
+bool,Bay_Island_Twins,Bay Gull Large,world,default
+bool,Bay_Island_Twins,Bay Prawn (3),world,default
+bool,Bay_Island_Twins,Geo Small Persistent (1),personal,currency
+bool,Bay_Island_Twins,Bay Prawn (1),world,default
+bool,Bay_Island_Twins,Geo Small Persistent,personal,currency
+bool,Bay_Island_Twins,Remasker New Sharp,personal,visual
+bool,Bay_Island_Twins,Bay Prawn (2),world,default
+int,Bay_Island_Twins,barnacle_shell_net_break Small Rosary Variant (3),world,gate
+int,Bay_Island_Twins,barnacle_shell_net_break Large Rosary Variant,world,gate
+bool,Bay_Mansion,One Way Wall,world,gate
+bool,Bay_Mansion,Breakable Window Arborium,world,gate
+bool,Bay_Mansion,Bay Squid,world,default
+bool,Bay_Mansion,Remasker New (2),personal,visual
+bool,Bay_Mansion,nest_rosary_pile (5),personal,currency
+bool,Bay_Mansion,Remasker New (1),personal,visual
+bool,Bay_Mansion,nest_rosary_pile_small Variant,personal,currency
+bool,Bay_Mansion,Remasker New,personal,visual
+bool,Bay_Mansion,Bay Gull Large,world,default
+bool,Bay_Mansion,Collectable Item Pickup,personal,pickup
+bool,Bay_Mansion_Basement,break_spool_side,personal,loot_breakable
+bool,Bay_Mansion_Basement,break_spool_upright (2),personal,loot_breakable
+bool,Bay_Mansion_Basement,plank_wall_cluster_swamp,world,gate
+bool,Bay_Mansion_Interior,Breakable Wall,world,gate
+bool,Bay_Mansion_Interior,Remasker New,personal,visual
+bool,Bay_Mansion_Interior,Hornet_pressure_plate_small_persistent Left Gate,world,gate
+bool,Bay_Mansion_Interior,Remasker New Sharp Ultra,personal,visual
+bool,Bay_Mansion_Interior,ReelbugRoomOneWay,world,default
+bool,Bay_Mansion_Interior,Remasker New (1),personal,visual
+bool,Bay_Mansion_Interior,Hornet_pressure_plate_small_persistent Top Door,world,gate
+bool,Bay_Mansion_Interior,Bay Prawn,world,default
+bool,Bay_Mansion_Interior_top,thread_memory,personal,collectible
+bool,Bay_Mansion_Interior_top,Remasker New Sharp Ultra,personal,visual
+bool,Bay_Mansion_Interior_top,Hornet_pressure_plate_small_persistent Paint,world,gate
+bool,Bay_Mansion_Interior_top,bay_mansion_key_gate,world,gate
+bool,Bay_Mansion_Interior_top,Collectable Item Pickup (1),personal,pickup
+bool,Bay_Mansion_Interior_top,thread_memory (1),personal,collectible
+bool,Bay_Mansion_Interior_top,Remasker New Sharp Ultra (1),personal,visual
+bool,Bay_Raft,Bay Fisher Tall (2),world,default
+bool,Bay_Raft,Bay Squid,world,default
+bool,Bay_Raft,Bay Fisher Fly,world,default
+bool,Bay_Raft,Inspect Region,personal,visual
+bool,Bay_Raft,Bay Fisher Long,world,default
+bool,Bay_Raft,Bay Fisher Tall (1),world,default
+bool,Bay_Raft,Battle Scene,world,arena
+bool,Bay_Ship_01,Remasker New,personal,visual
+bool,Bay_Ship_01,Remasker New Sharp Ultra,personal,visual
+bool,Bay_Ship_08,Remasker New Sharp Ultra (1),personal,visual
+bool,Bay_Treasure_Island,Bay Pirate Cannon A,world,default
+bool,Bay_Treasure_Island,Bay Pirate Cannon B,world,default
