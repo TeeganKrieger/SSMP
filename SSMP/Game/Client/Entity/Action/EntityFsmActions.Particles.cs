@@ -1,0 +1,683 @@
+using System.Collections;
+using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
+using SSMP.Networking.Packet.Data;
+using SSMP.Util;
+using UnityEngine;
+
+// ReSharper disable UnusedMember.Local
+// ReSharper disable UnusedParameter.Local
+#pragma warning disable CS0618
+#pragma warning disable CS8600
+#pragma warning disable CS8602
+#pragma warning disable CS8618
+
+namespace SSMP.Game.Client.Entity.Action;
+
+/// <summary>
+/// Replay of the particle actions that were not handled before. Effects that last while the state is active are
+/// tracked by <see cref="EffectReplay"/> and ended when the host leaves the state, the object dies or is
+/// deactivated, on a scene change and when this client becomes the scene host. A client entity copy runs no FSM of
+/// its own, so these particles only exist on a client when they are replayed. StopParticleEmitterOnExit has no
+/// OnEnter and cannot be hooked, it stays unsynced.
+/// </summary>
+internal static partial class EntityFsmActions {
+    /// <summary>
+    /// Get the target object of a particle action or null.
+    /// </summary>
+    private static GameObject ParticleTarget(FsmStateAction action, FsmOwnerDefault target) {
+        return target == null ? null : action.Fsm.GetOwnerDefaultTarget(target);
+    }
+
+    /// <summary>
+    /// Call the given function for the particle system on each direct child of the object.
+    /// </summary>
+    private static void ForChildSystems(GameObject go, System.Action<ParticleSystem> act) {
+        foreach (Transform child in go.transform) {
+            var system = child.GetComponent<ParticleSystem>();
+            if (system != null) {
+                act(system);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Track a particle effect that ends with the state. No time limit: a particle that stays is only cosmetic.
+    /// </summary>
+    private static void TrackParticles(FsmStateAction action, System.Action stop) {
+        TrackEffect(action, true, 0f, reason => stop());
+    }
+
+    #region PlayParticleEmitterChildren
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterChildren action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterChildren action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.gameObject);
+        if (go == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        ForChildSystems(go, system => {
+            system.Play();
+            if (action.resetTimeIfPlaying) {
+                system.time = 0f;
+            }
+        });
+
+        if (action.stopOnStateExit) {
+            TrackParticles(action, () => {
+                if (go != null) {
+                    ForChildSystems(go, system => system.Stop());
+                }
+            });
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region PlayParticleEmitterChildrenConditional
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterChildrenConditional action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterChildrenConditional action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.gameObject);
+        if (go == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        var emitting = false;
+
+        void DoEmit() {
+            if (go == null) {
+                return;
+            }
+
+            var active = BoolValue(action.isActive);
+            if (!emitting && active) {
+                ForChildSystems(go, system => {
+                    system.Play();
+                    if (action.resetTimeIfPlaying) {
+                        system.time = 0f;
+                    }
+                });
+                emitting = true;
+            } else if (emitting && !active) {
+                ForChildSystems(go, system => system.Stop());
+                emitting = false;
+            }
+        }
+
+        DoEmit();
+
+        if (action.checkEveryFrame || action.stopOnStateExit) {
+            var tracked = TrackEffect(action, true, 0f, reason => {
+                if (action.stopOnStateExit && go != null) {
+                    ForChildSystems(go, system => system.Stop());
+                }
+            });
+
+            if (action.checkEveryFrame) {
+                IEnumerator Poll() {
+                    while (true) {
+                        yield return null;
+                        DoEmit();
+                    }
+                }
+
+                EffectReplay.StartRoutine(tracked, Poll());
+            }
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region PlayParticleEmitterBool
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterBool action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterBool action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.gameObject);
+        var system = go == null ? null : go.GetComponent<ParticleSystem>();
+        if (system == null || !BoolValue(action.CheckBool)) {
+            EffectReplay.LogReplayed(action, "skipped_condition");
+            return;
+        }
+
+        var emit = action.emit == null ? 0 : action.emit.Value;
+        if (emit <= 0) {
+            if (action.resetIfPlaying && system.isPlaying) {
+                system.Stop();
+            }
+
+            system.Play();
+        } else {
+            system.Emit(emit);
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region PlayParticleEmitterConditional
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterConditional action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterConditional action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.gameObject);
+        var system = go == null ? null : go.GetComponent<ParticleSystem>();
+        if (system == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        var tracked = TrackEffect(action, true, 0f, reason => {
+            if (action.stopOnExit && system != null) {
+                system.Stop();
+            }
+        });
+
+        IEnumerator Poll() {
+            while (system != null) {
+                var playing = system.isPlaying;
+                var wanted = BoolValue(action.conditionalBool);
+                if (!playing && wanted) {
+                    system.Play();
+                } else if (playing && !wanted) {
+                    system.Stop();
+                }
+
+                yield return null;
+            }
+        }
+
+        EffectReplay.StartRoutine(tracked, Poll());
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region PlayParticleEmitterInStateV2
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterInStateV2 action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterInStateV2 action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.gameObject);
+        var system = go == null ? null : go.GetComponent<ParticleSystem>();
+        if (system == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        system.Play();
+        TrackParticles(action, () => {
+            if (system != null && system.isPlaying) {
+                var behaviour = action.stopAction == null || action.stopAction.IsNone
+                    ? ParticleSystemStopBehavior.StopEmitting
+                    : (ParticleSystemStopBehavior) action.stopAction.Value;
+                system.Stop(BoolValue(action.withChildren), behaviour);
+            }
+        });
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region ParticleSystemPlay
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, ParticleSystemPlay action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, ParticleSystemPlay action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.gameObject);
+        var system = go == null ? null : go.GetComponent<ParticleSystem>();
+        if (system == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        // destroyOnFinish is not replayed: the client copy of an entity is never destroyed by a particle
+        var withChildren = BoolValue(action.withChildren);
+        system.Play(withChildren);
+
+        if (BoolValue(action.stopOnExit)) {
+            TrackParticles(action, () => {
+                if (system != null) {
+                    system.Stop(withChildren);
+                }
+            });
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region PlayParticleEffectsInState
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleEffectsInState action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayParticleEffectsInState action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.Target);
+        var effects = go == null ? null : go.GetComponent<PlayParticleEffects>();
+        if (effects == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        var delay = FloatValue(action.StartDelay);
+        var tracked = TrackEffect(action, true, 0f, reason => {
+            if (effects != null) {
+                effects.StopParticleSystems();
+            }
+        });
+
+        IEnumerator Run() {
+            if (delay > 0f) {
+                yield return new WaitForSeconds(delay);
+            }
+
+            if (effects != null) {
+                effects.PlayParticleSystems();
+            }
+        }
+
+        EffectReplay.StartRoutine(tracked, Run());
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region PlayParticleSystemPool
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleSystemPool action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayParticleSystemPool action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.Target);
+        var pool = go == null ? null : go.GetComponent<ParticleSystemPool>();
+        if (pool == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        pool.PlayParticles();
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region StopParticleSystemPool
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, StopParticleSystemPool action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StopParticleSystemPool action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.Target);
+        var pool = go == null ? null : go.GetComponent<ParticleSystemPool>();
+        if (pool == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        pool.StopParticles();
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region StopParticleEmittersInChildren
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, StopParticleEmittersInChildren action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StopParticleEmittersInChildren action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.gameObject);
+        if (go == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        foreach (var system in go.GetComponentsInChildren<ParticleSystem>()) {
+            if (system.isPlaying) {
+                system.Stop();
+            }
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region StopParticleEmittersInChildrenV2
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, StopParticleEmittersInChildrenV2 action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StopParticleEmittersInChildrenV2 action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.Target);
+        if (go == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        foreach (var system in go.GetComponentsInChildren<ParticleSystem>()) {
+            if (system.isPlaying) {
+                system.Stop(true, action.StopBehaviour);
+            }
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region StopPlayParticleEffectsInChildren
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, StopPlayParticleEffectsInChildren action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StopPlayParticleEffectsInChildren action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.Target);
+        if (go == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        foreach (var effects in go.GetComponentsInChildren<PlayParticleEffects>()) {
+            effects.StopParticleSystems();
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region SetParticleEmissionChildren
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetParticleEmissionChildren action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetParticleEmissionChildren action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.Target);
+        if (go == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        var systems = go.GetComponentsInChildren<ParticleSystem>(true);
+
+        void Set(bool enabled) {
+            foreach (var system in systems) {
+                if (system != null) {
+                    var emission = system.emission;
+                    emission.enabled = enabled;
+                }
+            }
+        }
+
+        Set(BoolValue(action.SetEmission));
+
+        if (action.EveryFrame || action.stopOnExit) {
+            var tracked = TrackEffect(action, true, 0f, reason => {
+                if (action.stopOnExit) {
+                    Set(false);
+                }
+            });
+
+            if (action.EveryFrame) {
+                IEnumerator Poll() {
+                    while (true) {
+                        yield return null;
+                        Set(BoolValue(action.SetEmission));
+                    }
+                }
+
+                EffectReplay.StartRoutine(tracked, Poll());
+            }
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region SetParticleEmissionTemp
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetParticleEmissionTemp action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetParticleEmissionTemp action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.gameObject);
+        var system = go == null ? null : go.GetComponent<ParticleSystem>();
+        if (system == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        var value = BoolValue(action.emission);
+        var time = FloatValue(action.time);
+
+        void Set(bool enabled) {
+            if (system != null) {
+                var emission = system.emission;
+                emission.enabled = enabled;
+            }
+        }
+
+        Set(value);
+
+        var tracked = TrackEffect(action, true, 0f, reason => {
+            if (reason != "done") {
+                Set(!value);
+            }
+        });
+
+        IEnumerator Run() {
+            yield return new WaitForSeconds(time);
+            Set(!value);
+            tracked.End("done");
+        }
+
+        EffectReplay.StartRoutine(tracked, Run());
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region SetParticleColour
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetParticleColour action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetParticleColour action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.gameObject);
+        var system = go == null ? null : go.GetComponent<ParticleSystem>();
+        if (system == null || action.colour == null) {
+            return;
+        }
+
+        var main = system.main;
+        main.startColor = action.colour.Value;
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region SetParticleForceOverTime
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetParticleForceOverTime action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetParticleForceOverTime action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.gameObject);
+        var system = go == null ? null : go.GetComponent<ParticleSystem>();
+        if (system == null) {
+            return;
+        }
+
+        var value = BoolValue(action.enabled);
+        var force = system.forceOverLifetime;
+        force.enabled = value;
+
+        if (action.resetOnExit) {
+            TrackParticles(action, () => {
+                if (system != null) {
+                    var f = system.forceOverLifetime;
+                    f.enabled = !value;
+                }
+            });
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region SetParticleMaterial
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetParticleMaterial action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetParticleMaterial action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.gameObject);
+        var particleRenderer = go == null ? null : go.GetComponent<ParticleSystemRenderer>();
+        if (particleRenderer == null || action.material == null) {
+            return;
+        }
+
+        particleRenderer.material = action.material.Value;
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+
+    #region SetParticleEmitterUVFlip
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetParticleEmitterUVFlip action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetParticleEmitterUVFlip action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var go = ParticleTarget(action, action.gameObject);
+        var system = go == null ? null : go.GetComponent<ParticleSystem>();
+        if (system == null) {
+            return;
+        }
+
+        var sheet = system.textureSheetAnimation;
+        if (action.flipU != null && !action.flipU.IsNone) {
+            sheet.flipU = action.flipU.Value;
+        }
+
+        if (action.flipV != null && !action.flipV.IsNone) {
+            sheet.flipV = action.flipV.Value;
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", go.name);
+    }
+
+    #endregion
+}

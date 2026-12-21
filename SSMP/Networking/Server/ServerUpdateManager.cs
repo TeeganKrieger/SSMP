@@ -604,6 +604,18 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     }
 
     /// <summary>
+    /// Send a one-time scene effect (boss title card) to the player.
+    /// </summary>
+    public void AddSceneEffect(SceneEffectData data) {
+        lock (Lock) {
+            var collection = GetOrCreateCollection<SceneEffectData>(ClientUpdatePacketId.SceneEffect);
+            collection.DataInstances.Add(
+                new SceneEffectData { Kind = data.Kind, Scene = data.Scene, Key = data.Key, Flag = data.Flag }
+            );
+        }
+    }
+
+    /// <summary>
     /// Send a boss reward to the player.
     /// </summary>
     /// <param name="data">The reward data (copied).</param>

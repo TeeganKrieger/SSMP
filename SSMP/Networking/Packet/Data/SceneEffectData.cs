@@ -1,0 +1,56 @@
+namespace SSMP.Networking.Packet.Data;
+
+/// <summary>
+/// Packet data for a one-time effect of the scene host's scene that every player in the same scene at that moment
+/// should see, and that does not belong to a synced entity (for now: the boss title card). Sent by the scene host to
+/// the server, and from the server to the other players of the scene. Not stored, so later joiners never get it.
+/// </summary>
+internal class SceneEffectData : IPacketData {
+    /// <summary>
+    /// Kind value for a boss title card (the DisplayBossTitle action).
+    /// </summary>
+    public const byte KindBossTitle = 0;
+
+    /// <inheritdoc />
+    public bool IsReliable => true;
+
+    /// <inheritdoc />
+    public bool DropReliableDataIfNewerExists => false;
+
+    /// <summary>
+    /// The kind of effect.
+    /// </summary>
+    public byte Kind { get; set; }
+
+    /// <summary>
+    /// The scene the effect belongs to (the server sets it to the scene of the sender). Receivers ignore the effect
+    /// when they are not in this scene any more.
+    /// </summary>
+    public string Scene { get; set; } = "";
+
+    /// <summary>
+    /// For a boss title: the language key (not the translated text, every player sees their own language).
+    /// </summary>
+    public string Key { get; set; } = "";
+
+    /// <summary>
+    /// For a boss title: whether the title is displayed on the right.
+    /// </summary>
+    public bool Flag { get; set; }
+
+    /// <inheritdoc />
+    public void WriteData(IPacket packet) {
+        packet.Write(Kind);
+        packet.Write(Scene);
+        packet.Write(Key);
+        packet.Write(Flag);
+    }
+
+    /// <inheritdoc />
+    public void ReadData(IPacket packet) {
+        Kind = packet.ReadByte();
+        Scene = packet.ReadString();
+        Key = packet.ReadString();
+        Flag = packet.ReadBool();
+    }
+}

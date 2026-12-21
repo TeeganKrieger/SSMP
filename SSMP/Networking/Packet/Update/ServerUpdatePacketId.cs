@@ -97,5 +97,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// The player rested at a bench: the semi-persistent scene items reset for everyone.
     /// </summary>
-    SemiReset = 18
+    SemiReset = 18,
+
+    /// <summary>
+    /// A one-time effect of the scene host's scene (boss title card) for the other players of the scene.
+    /// </summary>
+    SceneEffect = 19
 }

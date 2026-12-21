@@ -1573,3 +1573,68 @@ connect menu and a chat line. Server setting `EnforceVersion` (default true, ali
 `promoted_boss_trace`: movement of a promoted boss for 1.5 s after its takeover, a resume or a recovery: `reason`, `samples` (`seconds:x,y vX,Y gGravity tTouchingTerrain`), `states`, `behaviours` (enabled components of the boss object), `parent`.
 
 `entity_client_body_kinematic`: the rigidbody of a client copy had become dynamic (gravity would pull it away from the host's position) and was made kinematic again (`ssmpId`, `type`, `object`, `gravityScale`; once per entity).
+
+## Effect sync: camera shake, vibration, particles (new)
+
+The scene host sends the OnEnter of camera shake, world force, vibration and particle FSM actions of synced entities
+(no payload, once per action entry, never per frame); a client in the same scene replays them through the game's own
+camera / vibration / particle API (`EntityFsmActions.Effects.cs`, `EntityFsmActions.Particles.cs`,
+`EffectReplay.cs`). Hit stop (freeze frames) is never replayed. All events below are rate limited (20/s, duplicates
+dropped; every event carries a running `seq`).
+
+### `effect_sent` (scene host, rate limited, new)
+
+`kind` (`camera_shake`, `camera_shake_repeating`, `camera_shake_cancel`, `camera_rumble`, `world_force`,
+`world_rumble`, `vibration`, `vibration_stop`, `particle`, `particle_stop`, `particle_setting`), `action` (type name),
+`entity` (id), `fsm`, `state`, `object`, `seq`.
+
+### `effect_replayed` (client, rate limited, new)
+
+Same `kind`/`action`/`fsm`/`state`/`object`/`seq`, plus `outcome`: `replayed` or `skipped_<reason>` (`no_profile`,
+`not_visible` = the action's own VisibleRenderer is not visible for the local camera, `no_target`, `condition`,
+`local_fsm` = the FSM runs on this client itself, so replaying would double it, `no_manager`, `no_data`, `no_camera`)
+and `detail` (profile / object name, `range` when the game's own range check against the local camera applies,
+`delayed`, `repeating`, `loop`). Compare the `seq`-less counts per `action`+`state` with `effect_sent` of the host.
+
+### `effect_stopped` (client, rate limited, new)
+
+A replayed effect that lasts (repeating shake, looping rumble, particles while a state is active) ended: `kind`,
+`action`, `reason` (`state_exit`, `owner_gone`, `owner_inactive`, `owner_dead`, `scene_change`, `became_host`,
+`disconnect`, `entity_destroyed`, `restarted`, `timeout` = 120 s safety limit for shakes and rumble, `done`),
+`object`, `ageMs`, `seq`. After the host leaves the state, `state_exit` must follow; an effect without a stop event
+is still running.
+
+### `camera_shake_started` (host and client, rate limited, new)
+
+Every shake a camera manager starts, whatever the source (FSM action, script, animation event, damage): `profile`,
+`source`, `sourceType`, `freeze`, `vibrate`, `canFinish`, `replayed` (true when it came from an effect replay).
+Host and client logs can be compared: a shake that is on the host but missing on the client is unsynced; `replayed:true`
+shakes must not be followed by a locally produced one of the same profile (double effect).
+
+### `vibration_started` (host and client, rate limited, new)
+
+Every controller vibration that starts: `data` (gamepad / high fidelity asset name), `tag`, `loop`, `replayed`.
+
+## Boss title card sync (new)
+
+The `DisplayBossTitle` action (boss intro title) is hooked on every client (`SceneEffectSync`). The scene host sends the
+language key and the side in a `SceneEffect` packet (server-bound id 19, client-bound id 22, reliable); the server
+relays it only to the players in the sender's scene at that moment and stores nothing. A title is shown at most once per
+scene visit of a player.
+
+### `boss_title_sent` (scene host, new)
+
+`scene`, `key` (language key, for example `SKULL_KING`), `displayRight`, `source` (object name), `fsm`, `seq`.
+
+### `boss_title_shown` (host and client, new)
+
+`scene`, `key`, `displayRight`, `via` (`local` = the player's own FSM action showed it, `remote` = shown because of the
+scene host's message), `seq`; local also `source`, `fsm`, `sceneHost`. In a test, every player in the scene must log
+exactly one `boss_title_shown` per title (host `via:local`, others `via:remote`, or `via:local` for scene FSMs that run
+on every client).
+
+### `boss_title_skipped` (host and client, new)
+
+The title was not shown: `reason` `already_shown` (second time in this scene visit: own FSM and message, or a new scene
+host running the boss state again), `other_scene` (the player left the scene before the message arrived; also
+`sentScene`), `is_scene_host`, `no_area_title`.

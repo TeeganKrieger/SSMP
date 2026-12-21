@@ -495,6 +495,10 @@ internal abstract class ServerManager : IServerManager {
         _difficultyManager.RegisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
+            _packetManager.RegisterServerUpdatePacketHandler<SceneEffectData>(
+                ServerUpdatePacketId.SceneEffect,
+                OnSceneEffect
+            );
             _packetManager.RegisterServerUpdatePacketHandler<EntitySpawn>(
                 ServerUpdatePacketId.EntitySpawn,
                 OnEntitySpawn
@@ -538,6 +542,7 @@ internal abstract class ServerManager : IServerManager {
         _difficultyManager.DeregisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
+            _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.SceneEffect);
             _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.EntitySpawn);
             _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.EntityUpdate);
             _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.ReliableEntityUpdate);
@@ -1003,6 +1008,25 @@ internal abstract class ServerManager : IServerManager {
                     .UpdatePlayerMapPosition(id, playerData.MapPosition);
             }
         }
+    }
+
+    /// <summary>
+    /// Callback method for when a one-time scene effect (boss title card) is received from the scene host. It is
+    /// relayed to the other players that are in the scene right now and not stored.
+    /// </summary>
+    private void OnSceneEffect(ushort id, SceneEffectData effect) {
+        if (!FullSynchronisation || !_playerData.TryGetValue(id, out var playerData) || !playerData.IsSceneHost) {
+            return;
+        }
+
+        effect.Scene = playerData.CurrentScene;
+        Logger.Info($"Relaying scene effect {effect.Kind} '{effect.Key}' of {id} in scene {effect.Scene}");
+
+        SendDataInSameScene(
+            id,
+            playerData.CurrentScene,
+            otherId => NetServer.GetUpdateManagerForClient(otherId)?.AddSceneEffect(effect)
+        );
     }
 
     /// <summary>

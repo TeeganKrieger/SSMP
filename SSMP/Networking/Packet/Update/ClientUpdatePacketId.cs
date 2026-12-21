@@ -113,4 +113,9 @@ internal enum ClientUpdatePacketId {
     /// A player rested at a bench: reset the semi-persistent scene items.
     /// </summary>
     SemiReset = 21,
+
+    /// <summary>
+    /// A one-time effect of the scene host's scene (boss title card).
+    /// </summary>
+    SceneEffect = 22,
 }
