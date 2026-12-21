@@ -1250,8 +1250,11 @@ internal class Entity {
             Time.unscaledTime - _clientDeactivatedAt <= HostLeaveDeactivationWindow) {
             // The previous host deactivated this boss right before it left (its scene teardown deactivates objects).
             // A boss that is still alive was fighting, so it keeps fighting on this host. A dead boss stays inactive.
+            // The death of a boss may so far only be applied to the client copy, so check both objects.
             var hostHealth = Object.Host.GetComponent<HealthManager>();
-            if (hostHealth != null && !hostHealth.isDead && hostHealth.hp > 0) {
+            var clientHealth = Object.Client.GetComponent<HealthManager>();
+            if (hostHealth != null && !hostHealth.isDead && hostHealth.hp > 0 &&
+                (clientHealth == null || (!clientHealth.isDead && clientHealth.hp > 0))) {
                 clientActive = true;
                 restoredActive = true;
             }
