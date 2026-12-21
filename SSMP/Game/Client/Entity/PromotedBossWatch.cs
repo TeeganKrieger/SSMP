@@ -38,7 +38,7 @@ internal class PromotedBossWatch {
     private const float WaitingStuckLogSeconds = 6f;
 
     /// <summary>Seconds in a state that waits for an animation to complete, with the clip stopped, before the completion is sent.</summary>
-    private const float AnimationRecoverySeconds = 3f;
+    private const float AnimationRecoverySeconds = 0.75f;
 
     /// <summary>Seconds in a state that waits for a landing or an animation before the FSM resumes in a resting state.</summary>
     private const float ResumeSeconds = 8f;
@@ -103,6 +103,67 @@ internal class PromotedBossWatch {
         _lastMoved = Time.unscaledTime;
     }
 
+    /// <summary>
+    /// Seconds between the samples of the movement trace, and the number of samples.
+    /// </summary>
+    private const float TraceInterval = 0.05f;
+    private const int TraceSamples = 30;
+
+    private readonly List<string> _trace = [];
+    private float _traceStart = -1f;
+    private float _nextTrace;
+    private string _traceReason = "";
+    private int _traces;
+
+    /// <summary>
+    /// Record the movement of the body for a moment after the FSM was moved on: a body that jumps and is put back at
+    /// once is held by something, one that never leaves the ground got no velocity. Logs <c>promoted_boss_trace</c>.
+    /// </summary>
+    private void StartTrace(string reason) {
+        if (_traceStart >= 0f || _traces >= 4) {
+            return;
+        }
+
+        _traces++;
+        _trace.Clear();
+        _traceStart = Time.unscaledTime;
+        _nextTrace = 0f;
+        _traceReason = reason;
+    }
+
+    private void TickTrace() {
+        var now = Time.unscaledTime;
+        if (_traceStart < 0f || now < _nextTrace) {
+            return;
+        }
+
+        _nextTrace = now + TraceInterval;
+        var body = _host.GetComponent<Rigidbody2D>();
+        var position = _host.transform.position;
+        var velocity = body != null ? body.linearVelocity : Vector2.zero;
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        _trace.Add(string.Format(
+            culture, "{0:0.00}:{1:0.00},{2:0.00} v{3:0.0},{4:0.0} g{5:0.0} t{6}",
+            now - _traceStart, position.x, position.y, velocity.x, velocity.y,
+            body != null ? body.gravityScale : 0f,
+            body != null && body.IsTouchingLayers(TerrainMask) ? 1 : 0
+        ));
+        if (_trace.Count < TraceSamples) {
+            return;
+        }
+
+        _traceStart = -1f;
+        TestEventLog.Log(
+            "promoted_boss_trace",
+            ("object", (object?) _host.name), ("ssmpId", _id), ("reason", _traceReason),
+            ("samples", string.Join(";", _trace)),
+            ("states", string.Join(",", _fsms.Where(f => f != null).Select(f => $"{f.FsmName}:{f.ActiveStateName}"))),
+            ("behaviours", string.Join(",", _host.GetComponents<Behaviour>()
+                .Where(b => b != null && b.enabled).Select(b => b.GetType().Name))),
+            ("parent", _host.transform.parent != null ? _host.transform.parent.name : null)
+        );
+    }
+
     private Vector3 _lastPosition;
     private float _lastMoved;
     private int _lastFixedCycle = -1;
@@ -113,6 +174,8 @@ internal class PromotedBossWatch {
         if (_host == null || !_host.activeInHierarchy) {
             return;
         }
+
+        TickTrace();
 
         var now = Time.unscaledTime;
         if (now < _nextCheck) {
@@ -194,6 +257,7 @@ internal class PromotedBossWatch {
             return;
         }
 
+        StartTrace("promotion");
         for (var i = 0; i < _fsms.Count; i++) {
             var fsm = _fsms[i];
             if (fsm == null || !fsm.enabled || !fsm.Fsm.Started) {
@@ -276,6 +340,7 @@ internal class PromotedBossWatch {
         }
 
         fsm.SetState(target);
+        StartTrace("resume");
         return true;
     }
 
@@ -408,6 +473,7 @@ internal class PromotedBossWatch {
             _recoveries++;
             LogRecovery(fsm, "reenter_state", state.Name, inState, restFor, grounded);
             fsm.SetState(state.Name);
+            StartTrace("reenter");
         }
     }
 

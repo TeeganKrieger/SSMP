@@ -1535,3 +1535,5 @@ answers with `ServerConnectionResult.InvalidVersion` plus its own version. The c
 connect menu and a chat line. Server setting `EnforceVersion` (default true, alias `enforceversion`) turns the check off.
 
 `semi_reset_recovered`: one object threw during a semi-persistent reset (bench rest); the reset was finished for the others (`handlers`, `failed`, `fieldFound`).
+
+`promoted_boss_trace`: movement of a promoted boss for 1.5 s after its takeover, a resume or a recovery: `reason`, `samples` (`seconds:x,y vX,Y gGravity tTouchingTerrain`), `states`, `behaviours` (enabled components of the boss object), `parent`.
