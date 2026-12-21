@@ -793,6 +793,40 @@ internal class HealthManagerComponent : EntityComponent {
         );
     }
 
+    /// <summary>
+    /// Test event <c>client_corpse_probe</c>: 0.3 s and 1.5 s after the client emitted the corpse of a death whose host
+    /// emitted one, the physics state of the client corpse (a client corpse that falls through the floor ends up far
+    /// from the entity and is not found by a corpse count near it).
+    /// </summary>
+    private static System.Collections.IEnumerator ProbeClientCorpse(GameObject? corpse, string owner, float hostY) {
+        foreach (var delay in new[] { 0.3f, 1.2f }) {
+            yield return new WaitForSeconds(delay);
+            if (corpse == null) {
+                TestEventLog.Log("client_corpse_probe", ("object", owner), ("corpse", null), ("destroyed", true));
+                yield break;
+            }
+
+            var body = corpse.GetComponent<Rigidbody2D>();
+            var colliders = corpse.GetComponentsInChildren<Collider2D>(true)
+                                  .Select(c => $"{c.name}:{(c.enabled ? "on" : "off")}{(c.isTrigger ? ":trigger" : "")}:L{c.gameObject.layer}")
+                                  .ToArray();
+            TestEventLog.Log(
+                "client_corpse_probe",
+                ("object", owner),
+                ("corpse", corpse.name),
+                ("active", corpse.activeInHierarchy),
+                ("y", System.Math.Round(corpse.transform.position.y, 1)),
+                ("hostY", System.Math.Round(hostY, 1)),
+                ("bodyType", body != null ? body.bodyType.ToString() : null),
+                ("simulated", body != null ? body.simulated : null),
+                ("gravityScale", body != null ? body.gravityScale : null),
+                ("vy", body != null ? System.Math.Round(body.linearVelocity.y, 1) : null),
+                ("colliders", string.Join(" ", colliders)),
+                ("components", string.Join(",", corpse.GetComponents<MonoBehaviour>().Select(c => c != null ? c.GetType().Name : "null")))
+            );
+        }
+    }
+
     private static readonly FieldInfo? DeathEffectsDidFireField =
         typeof(EnemyDeathEffects).GetField("didFire", BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -1083,6 +1117,20 @@ internal class HealthManagerComponent : EntityComponent {
                 // A boss whose host emitted a corpse (or a corpse that stays) must leave one on this client too
                 var expectCorpse = _isBoss && _clientDeathEffects != null && (follow == FollowCorpse || hasCorpseSnapshot);
                 EnsureCorpsePreInstantiated(_clientDeathEffects);
+                // The corpse object of the copy's set can be gone although the set exists (the entity registry matches
+                // by name part, so Entity's DestroyManagedChildren destroyed a corpse child such as "Corpse Tar Slug
+                // Expl(Clone)" as a "registered child entity"): rebuild it for every enemy, not only bosses
+                if (!expectCorpse && hasCorpseSnapshot && _clientDeathEffects != null) {
+                    var rebuilt = EnemyDeathEffectsAccess.EnsureUsableSet(_clientDeathEffects);
+                    if (rebuilt) {
+                        TestEventLog.Log(
+                            "client_corpse_set_rebuilt",
+                            ("object", GameObject.Client.name),
+                            ("hostCorpse", true)
+                        );
+                    }
+                }
+
                 if (expectCorpse) {
                     PrepareClientCorpse(_clientDeathEffects!);
                 }
@@ -1111,6 +1159,13 @@ internal class HealthManagerComponent : EntityComponent {
 
                 if (follow == FollowCorpse && _clientCorpse != null) {
                     FreezeClientCorpse(_clientCorpse);
+                }
+
+                if (hasCorpseSnapshot) {
+                    var probed = _clientCorpse;
+                    var probeObject = client.gameObject.name;
+                    var probeHostY = corpsePosition.y;
+                    MonoBehaviourUtil.Instance.StartCoroutine(ProbeClientCorpse(probed, probeObject, probeHostY));
                 }
 
                 // Only an emission between two death calls counts as "earlier" for the next one (revivers)
