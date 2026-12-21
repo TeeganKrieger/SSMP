@@ -453,6 +453,21 @@ internal class Entity {
             return;
         }
 
+        // Crawlers (Mossgrub, ...) are removed from the client copy, but disabling a StartCrawler FSM stops it, and the
+        // vanilla stop path calls Crawler.EndAmbientIdle, which starts the crawl coroutine on a Crawler whose Awake
+        // never ran (inactive copy: no animator) and throws a NullReferenceException. Stop the crawlers first and
+        // tolerate whatever the stop path still throws, the FSM is disabled either way.
+        foreach (var crawler in fsm.GetComponents<Crawler>()) {
+            if (crawler != null) {
+                crawler.enabled = false;
+            }
+        }
+
+        try {
+            fsm.enabled = false;
+        } catch (Exception e) {
+            Logger.Debug($"Exception while disabling client FSM '{fsm.FsmName}' of {fsm.name}: {e.GetType().Name}");
+        }
         fsm.enabled = false;
     }
 
