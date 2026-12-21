@@ -84,6 +84,15 @@ internal class HealthManagerComponent : EntityComponent {
     private const float RemoteKillRetryIntervalSeconds = 0.5f;
 
     /// <summary>
+    /// Maximum number of remote kill retries. A special death entity is never marked dead by Die (its FSM runs the death
+    /// itself), so the retries cannot wait for isDead alone: they stop after this many attempts (10 s), like a
+    /// player who keeps hitting a dying boss for a while.
+    /// </summary>
+    private const int RemoteKillMaxRetries = 20;
+
+    private int _remoteKillRetries;
+
+    /// <summary>
     /// Whether the <c>entity_die_deferred</c> test event was logged for this entity already.
     /// </summary>
     private bool _deferredDieLogged;
@@ -1107,6 +1116,7 @@ internal class HealthManagerComponent : EntityComponent {
             host.Die(null, AttackTypes.Generic, true);
             if (host.hasSpecialDeath && !host.isDead) {
                 _remoteKillPending = true;
+                _remoteKillRetries = 0;
                 _nextRemoteKillRetry = Time.unscaledTime + RemoteKillRetryIntervalSeconds;
             }
         }
@@ -1119,7 +1129,19 @@ internal class HealthManagerComponent : EntityComponent {
     /// </summary>
     private void RetryRemoteKill() {
         var host = _healthManager.Host;
-        if (host == null || IsControlled || host.isDead || host.hp > 0 || !host.hasSpecialDeath) {
+        if (host == null || IsControlled || host.isDead || host.hp > 0 || !host.hasSpecialDeath ||
+            _remoteKillRetries >= RemoteKillMaxRetries) {
+            if (host != null) {
+                TestEventLog.Log(
+                    "remote_kill_retry_end",
+                    ("object", host.gameObject.name),
+                    ("retries", _remoteKillRetries),
+                    ("isDead", host.isDead),
+                    ("invincible", host.IsInvincible),
+                    ("hp", host.hp)
+                );
+            }
+
             _remoteKillPending = false;
             return;
         }
@@ -1129,6 +1151,7 @@ internal class HealthManagerComponent : EntityComponent {
         }
 
         _nextRemoteKillRetry = Time.unscaledTime + RemoteKillRetryIntervalSeconds;
+        _remoteKillRetries++;
         DeliverRemoteHitEvents(host, afterDeath: false);
         host.Die(null, AttackTypes.Generic, true);
         DeliverRemoteHitEvents(host, afterDeath: true);
