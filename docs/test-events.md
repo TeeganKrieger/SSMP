@@ -1342,6 +1342,15 @@ spawned it; then `spawner` is `none:<fsm object name>`), `childIds` (IDs of chil
 `spawnerId` and `childIds` as well. New `entity_spawn_failed` reasons: `no_spawner_template_and_no_prefab_name`,
 `prefab_not_found_by_name`.
 
+#### `fsm_loop_limit` (new)
+
+Written when PlayMaker disables an FSM for entering more than 1000 states in one frame (Unity log "<object> : <fsm> :
+Loop count exceeded limit: 1000"), at most 6 times per run. Fields: `message` (the Unity log line), `fsm`, `object`,
+`activeState`, `ringEntries` (state entries of this FSM still in the 256 entry ring buffer), `frames` ([oldest, newest
+entry, current frame]), `distinctStates` (state name -> number of entries in the ring), `lastTransitions` (the last 30
+`EVENT -> State` entries, chronological; `-` when no event), `floats` (the FSM's float variables, max 40), `hero` (hero
+position or null). The ring buffer is filled for every state entry of every FSM (a few stores, no allocation).
+
 #### `client_spawn_suppressed` (new)
 
 Scene client: an entity-type object (matches the entity registry) was spawned from the global pool by a local script
