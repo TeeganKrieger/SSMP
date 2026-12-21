@@ -737,6 +737,10 @@ internal class Entity {
             entityComponent.OnUpdate();
         }
 
+        if (_promotedAt >= 0f) {
+            WatchPromotedBossFsms();
+        }
+
         SyncAnimatorClip();
 
         var transform = Object.Host.transform;
@@ -1397,6 +1401,82 @@ internal class Entity {
 
         foreach (var component in _components.Values) {
             component.InitializeHost(sceneHostEpoch);
+        }
+
+        if (BossRegistry.IsBoss(Type)) {
+            _promotedAt = Time.unscaledTime;
+            _watchedStates = new string[_fsms.Host.Count];
+            _watchedSince = new float[_fsms.Host.Count];
+        }
+    }
+
+    /// <summary>
+    /// Unscaled time at which this boss entity took over as host mid-scene, or -1 when it did not.
+    /// </summary>
+    private float _promotedAt = -1f;
+
+    private string[] _watchedStates = [];
+    private float[] _watchedSince = [];
+    private bool _stuckLogged;
+
+    /// <summary>Seconds a promoted boss FSM may stay in one state before it is logged as possibly stuck.</summary>
+    private const float StuckLogSeconds = 20f;
+
+    /// <summary>
+    /// Test event <c>promoted_fsm_stuck</c>: a boss that took over as scene host has an FSM that did not change state
+    /// for <see cref="StuckLogSeconds"/> while the state still has transitions. Logs what decides whether the physics
+    /// events that end such a state can arrive (body awake/velocity/contacts, PlayMaker handle flags and proxies), to
+    /// tell a stuck FSM from a long state. Logged once per entity.
+    /// </summary>
+    private void WatchPromotedBossFsms() {
+        if (_stuckLogged || Object.Host == null || !Object.Host.activeInHierarchy) {
+            return;
+        }
+
+        var now = Time.unscaledTime;
+        for (var i = 0; i < _fsms.Host.Count && i < _watchedStates.Length; i++) {
+            var fsm = _fsms.Host[i];
+            if (fsm == null || !fsm.enabled) {
+                continue;
+            }
+
+            var stateName = fsm.ActiveStateName;
+            if (stateName != _watchedStates[i]) {
+                _watchedStates[i] = stateName;
+                _watchedSince[i] = now;
+                continue;
+            }
+
+            var activeState = fsm.Fsm.ActiveState;
+            if (activeState == null || activeState.Transitions.Length == 0 || now - _watchedSince[i] < StuckLogSeconds) {
+                continue;
+            }
+
+            _stuckLogged = true;
+            var body = Object.Host.GetComponent<Rigidbody2D>();
+            var collider = Object.Host.GetComponent<Collider2D>();
+            var f = fsm.Fsm;
+            TestEventLog.Log(
+                "promoted_fsm_stuck",
+                ("object", Object.Host.name), ("ssmpId", Id), ("fsm", fsm.FsmName), ("state", stateName),
+                ("seconds", System.Math.Round(now - _watchedSince[i], 1)),
+                ("sincePromotion", System.Math.Round(now - _promotedAt, 1)),
+                ("velocity", body != null ? body.linearVelocity.ToString() : null),
+                ("bodyType", body != null ? body.bodyType.ToString() : null),
+                ("awake", body != null ? body.IsAwake() : null),
+                ("simulated", body != null ? body.simulated : null),
+                ("gravityScale", body != null ? body.gravityScale : null),
+                ("contacts", body != null && collider != null ? collider.GetContacts(new ContactPoint2D[8]) : null),
+                ("started", f.Started), ("finished", f.Finished), ("active", f.Active),
+                ("handleFixedUpdate", f.HandleFixedUpdate),
+                ("handleCollisionEnter2D", f.HandleCollisionEnter2D),
+                ("handleCollisionExit2D", f.HandleCollisionExit2D),
+                ("enterProxy", Object.Host.GetComponent<PlayMakerCollisionEnter2D>() != null),
+                ("stayProxy", Object.Host.GetComponent<CustomPlayMakerCollisionStay2D>() != null),
+                ("fixedUpdateProxy", Object.Host.GetComponent<PlayMakerFixedUpdate>() != null),
+                ("activeActions", activeState.ActiveActions.Count)
+            );
+            return;
         }
     }
 

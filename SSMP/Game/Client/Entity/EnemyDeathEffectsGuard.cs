@@ -60,6 +60,28 @@ internal static class EnemyDeathEffectsGuard {
         _hook = null;
     }
 
+    private static readonly BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    /// <summary>
+    /// The state of the death effects that decides which part of <c>EmitCorpse</c> runs, for the error log: the stack
+    /// trace of a hooked method has no line numbers, so the null cannot be located without it.
+    /// </summary>
+    private static string Describe(EnemyDeathEffects? self) {
+        if (self == null) {
+            return "no death effects";
+        }
+
+        try {
+            return $"recyclable={self.IsCorpseRecyclable}, corpsePrefab={(self.CorpsePrefab != null ? self.CorpsePrefab.name : "null")}, " +
+                   $"preInstantiated={typeof(EnemyDeathEffects).GetField("preInstantiated", Fields)?.GetValue(self)}, " +
+                   $"activeCorpseSet={(typeof(EnemyDeathEffects).GetField("activeCorpseSet", Fields)?.GetValue(self) != null)}, " +
+                   $"healthManager={self.GetComponent<HealthManager>() != null}, sprite={self.GetComponent<tk2dSprite>() != null}, " +
+                   $"tagDamageTaker={self.GetComponent<TagDamageTaker>() != null}, active={self.gameObject.activeInHierarchy}";
+        } catch (Exception) {
+            return "state unavailable";
+        }
+    }
+
     private static GameObject? OnEmitCorpse(
         EmitCorpseOrig orig,
         EnemyDeathEffects self,
@@ -78,7 +100,7 @@ internal static class EnemyDeathEffectsGuard {
             );
         } catch (Exception e) {
             Logger.Error($"Exception while emitting the corpse of {(self != null ? self.name : "null")}, " +
-                         $"continuing the death without corpse:\n{e}");
+                         $"continuing the death without corpse ({Describe(self)}):\n{e}");
             didCallCorpseBegin = false;
             return null;
         }
