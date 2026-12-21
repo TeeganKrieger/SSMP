@@ -130,6 +130,11 @@ internal class ClientManager : IClientManager {
     private readonly ClientTeleportManager _teleportManager;
 
     /// <summary>
+    /// Syncs the boss title card.
+    /// </summary>
+    private readonly SceneEffectSync _sceneEffectSync;
+
+    /// <summary>
     /// Shares direct boss rewards (docs/design/boss-rewards.md).
     /// </summary>
     private readonly BossRewardManager _bossRewardManager;
@@ -284,6 +289,7 @@ internal class ClientManager : IClientManager {
         _fsmPatcher = new FsmPatcher();
         _difficultyManager = new ClientDifficultyManager(() => _username, modSettings, netClient);
         _teleportManager = new ClientTeleportManager(netClient, _entityManager, _playerData, () => _fullSynchronisation);
+        _sceneEffectSync = new SceneEffectSync(netClient, _entityManager);
         _bossRewardManager = new BossRewardManager(netClient, _entityManager, serverSettings, () => _username ?? "");
         _enemyHealthScaler = new EnemyHealthScaler(_entityManager, serverSettings, _playerData);
         _netStatsReporter = new NetStatsReporter(
@@ -373,6 +379,7 @@ internal class ClientManager : IClientManager {
         _fsmPatcher.RegisterHooks();
         _difficultyManager.RegisterHooks();
         _teleportManager.RegisterHooks();
+        _sceneEffectSync.RegisterHooks();
 
         if (_fullSynchronisation) {
             _entityManager.RegisterHooks();
@@ -407,6 +414,7 @@ internal class ClientManager : IClientManager {
         _fsmPatcher.DeregisterHooks();
         _difficultyManager.DeregisterHooks();
         _teleportManager.DeregisterHooks();
+        _sceneEffectSync.DeregisterHooks();
 
         if (_fullSynchronisation) {
             _entityManager.DeregisterHooks();
@@ -502,6 +510,7 @@ internal class ClientManager : IClientManager {
             OnPlayerSettingUpdate
         );
         _teleportManager.RegisterPacketHandlers(_packetManager);
+        _sceneEffectSync.RegisterPacketHandlers(_packetManager);
 
         // Register packet handlers related to full synchronisation
         if (_fullSynchronisation) {
@@ -553,6 +562,7 @@ internal class ClientManager : IClientManager {
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerDeath);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerSetting);
         _teleportManager.DeregisterPacketHandlers(_packetManager);
+        _sceneEffectSync.DeregisterPacketHandlers(_packetManager);
 
         if (_fullSynchronisation) {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.EntitySpawn);

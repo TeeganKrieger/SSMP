@@ -1598,3 +1598,27 @@ shakes must not be followed by a locally produced one of the same profile (doubl
 ### `vibration_started` (host and client, rate limited, new)
 
 Every controller vibration that starts: `data` (gamepad / high fidelity asset name), `tag`, `loop`, `replayed`.
+
+## Boss title card sync (new)
+
+The `DisplayBossTitle` action (boss intro title) is hooked on every client (`SceneEffectSync`). The scene host sends the
+language key and the side in a `SceneEffect` packet (server-bound id 19, client-bound id 22, reliable); the server
+relays it only to the players in the sender's scene at that moment and stores nothing. A title is shown at most once per
+scene visit of a player.
+
+### `boss_title_sent` (scene host, new)
+
+`scene`, `key` (language key, for example `SKULL_KING`), `displayRight`, `source` (object name), `fsm`, `seq`.
+
+### `boss_title_shown` (host and client, new)
+
+`scene`, `key`, `displayRight`, `via` (`local` = the player's own FSM action showed it, `remote` = shown because of the
+scene host's message), `seq`; local also `source`, `fsm`, `sceneHost`. In a test, every player in the scene must log
+exactly one `boss_title_shown` per title (host `via:local`, others `via:remote`, or `via:local` for scene FSMs that run
+on every client).
+
+### `boss_title_skipped` (host and client, new)
+
+The title was not shown: `reason` `already_shown` (second time in this scene visit: own FSM and message, or a new scene
+host running the boss state again), `other_scene` (the player left the scene before the message arrived; also
+`sentScene`), `is_scene_host`, `no_area_title`.

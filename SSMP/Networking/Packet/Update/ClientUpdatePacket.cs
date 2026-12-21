@@ -53,6 +53,8 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
                 return new PacketDataCollection<BossRewardData>();
             case ClientUpdatePacketId.SemiReset:
                 return new PacketDataCollection<SemiResetData>();
+            case ClientUpdatePacketId.SceneEffect:
+                return new PacketDataCollection<SceneEffectData>();
             default:
                 return new EmptyData();
         }
