@@ -553,7 +553,49 @@ public static class EventHooks {
         UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= ReleaseReturnToMainMenuGuard;
         UnityEngine.SceneManagement.SceneManager.activeSceneChanged += ReleaseReturnToMainMenuGuard;
         Util.MonoBehaviourUtil.Instance.StartCoroutine(WatchReturnToMainMenu());
-        return GuardReturnToMainMenu(orig(self, willSave, callback, isEndGame, forceMainMenu));
+        ProtectHero();
+
+        // The original calls the callback once the save has finished (or at once without a save)
+        var saveFinished = false;
+        void OnSaveFinished(bool didSave) {
+            saveFinished = true;
+            callback?.Invoke(didSave);
+        }
+
+        return GuardReturnToMainMenu(
+            orig(self, willSave, OnSaveFinished, isEndGame, forceMainMenu),
+            () => saveFinished
+        );
+    }
+
+    /// <summary>
+    /// The hero object that cannot be damaged because the player is on the way to the main menu.
+    /// </summary>
+    private static UnityEngine.GameObject? _protectedHero;
+
+    /// <summary>
+    /// The game protects a player who quits through the pause menu. The mod also returns to the menu while the hero
+    /// stands among enemies (the host left, the connection was lost). Dying there costs the player's rosaries and starts
+    /// the respawn while the game is being torn down. The protection ends with the hero object or in
+    /// <see cref="UnprotectHero"/>.
+    /// </summary>
+    private static void ProtectHero() {
+        UnprotectHero();
+        var hero = HeroController.SilentInstance;
+        if (hero == null) {
+            return;
+        }
+
+        _protectedHero = hero.gameObject;
+        HeroInvincibilitySource.Add((UnityEngine.Object) _protectedHero);
+    }
+
+    private static void UnprotectHero() {
+        if (_protectedHero is not null) {
+            HeroInvincibilitySource.Remove((UnityEngine.Object) _protectedHero);
+        }
+
+        _protectedHero = null;
     }
 
     /// <summary>
@@ -601,6 +643,9 @@ public static class EventHooks {
                 yield break;
             }
         }
+
+        // An aborted return leaves the player in the game: no lasting protection
+        UnprotectHero();
 
         var gm = GameManager.SilentInstance;
         Util.TestEventLog.Log(
@@ -656,13 +701,29 @@ public static class EventHooks {
     /// <summary>
     /// Run the original return to menu routine and release the duplicate guard when it ends (also if it ends early).
     /// </summary>
-    private static IEnumerator GuardReturnToMainMenu(IEnumerator inner) {
+    /// <remarks>
+    /// Once the save has finished, scene preloads that are still pending are ended with the game's own
+    /// <c>ScenePreloader.ForceEndPendingOperations</c>. The game does not offer "Save &amp; Quit" while one is pending
+    /// (<c>MenuButtonSaveQuitListCondition</c>), because it blocks every later scene load, but the mod also returns to
+    /// the menu on its own: while the hero is dying or stands near an exit that preloads the next scene. It must not
+    /// happen before the save, which stores the objects of all loaded scenes.
+    /// </remarks>
+    private static IEnumerator GuardReturnToMainMenu(IEnumerator inner, Func<bool> saveFinished) {
+        var preloadsEnded = false;
         try {
             while (inner.MoveNext()) {
+                if (!preloadsEnded && saveFinished() && ScenePreloader.HasPendingOperations) {
+                    preloadsEnded = true;
+                    Util.TestEventLog.Log("menu_return", ("stage", "preload_ended"));
+                    // Not on the game manager: it is destroyed on the way to the menu
+                    Util.MonoBehaviourUtil.Instance.StartCoroutine(ScenePreloader.ForceEndPendingOperations());
+                }
+
                 yield return inner.Current;
             }
         } finally {
             _returnToMainMenuUntil = 0f;
+            UnprotectHero();
         }
     }
 
