@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using HutongGames.PlayMaker;
 using SSMP.Util;
 using UnityEngine;
@@ -32,6 +33,18 @@ internal class PromotedBossWatch {
 
     /// <summary>Seconds in one state, at rest, before the state is re-entered.</summary>
     private const float ReenterRecoverySeconds = 20f;
+
+    /// <summary>Seconds in a state that waits for a landing or an animation before it is logged as stuck.</summary>
+    private const float WaitingStuckLogSeconds = 6f;
+
+    /// <summary>Seconds in a state that waits for an animation to complete, with the clip stopped, before the completion is sent.</summary>
+    private const float AnimationRecoverySeconds = 0.75f;
+
+    /// <summary>Seconds in a state that waits for a landing or an animation before the FSM resumes in a resting state.</summary>
+    private const float ResumeSeconds = 8f;
+
+    /// <summary>Maximum number of states a search for a resting state follows.</summary>
+    private const int ResumeSearchDepth = 10;
 
     /// <summary>Seconds the body must have been at rest without interruption for a recovery.</summary>
     private const float RestSeconds = 5f;
@@ -65,6 +78,8 @@ internal class PromotedBossWatch {
     private readonly bool[] _landSent;
     private readonly bool[] _reentered;
     private readonly bool[] _logged;
+    private readonly bool[] _completeSent;
+    private readonly bool[] _resumed;
     private readonly float _promotedAt;
 
     private float _restSince = -1f;
@@ -82,7 +97,77 @@ internal class PromotedBossWatch {
         _landSent = new bool[fsms.Count];
         _reentered = new bool[fsms.Count];
         _logged = new bool[fsms.Count];
+        _completeSent = new bool[fsms.Count];
+        _resumed = new bool[fsms.Count];
+        _lastPosition = host.transform.position;
+        _lastMoved = Time.unscaledTime;
     }
+
+    /// <summary>
+    /// Seconds between the samples of the movement trace, and the number of samples.
+    /// </summary>
+    private const float TraceInterval = 0.05f;
+    private const int TraceSamples = 30;
+
+    private readonly List<string> _trace = [];
+    private float _traceStart = -1f;
+    private float _nextTrace;
+    private string _traceReason = "";
+    private int _traces;
+
+    /// <summary>
+    /// Record the movement of the body for a moment after the FSM was moved on: a body that jumps and is put back at
+    /// once is held by something, one that never leaves the ground got no velocity. Logs <c>promoted_boss_trace</c>.
+    /// </summary>
+    private void StartTrace(string reason) {
+        if (_traceStart >= 0f || _traces >= 4) {
+            return;
+        }
+
+        _traces++;
+        _trace.Clear();
+        _traceStart = Time.unscaledTime;
+        _nextTrace = 0f;
+        _traceReason = reason;
+    }
+
+    private void TickTrace() {
+        var now = Time.unscaledTime;
+        if (_traceStart < 0f || now < _nextTrace) {
+            return;
+        }
+
+        _nextTrace = now + TraceInterval;
+        var body = _host.GetComponent<Rigidbody2D>();
+        var position = _host.transform.position;
+        var velocity = body != null ? body.linearVelocity : Vector2.zero;
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        _trace.Add(string.Format(
+            culture, "{0:0.00}:{1:0.00},{2:0.00} v{3:0.0},{4:0.0} g{5:0.0} t{6}",
+            now - _traceStart, position.x, position.y, velocity.x, velocity.y,
+            body != null ? body.gravityScale : 0f,
+            body != null && body.IsTouchingLayers(TerrainMask) ? 1 : 0
+        ));
+        if (_trace.Count < TraceSamples) {
+            return;
+        }
+
+        _traceStart = -1f;
+        TestEventLog.Log(
+            "promoted_boss_trace",
+            ("object", (object?) _host.name), ("ssmpId", _id), ("reason", _traceReason),
+            ("samples", string.Join(";", _trace)),
+            ("states", string.Join(",", _fsms.Where(f => f != null).Select(f => $"{f.FsmName}:{f.ActiveStateName}"))),
+            ("behaviours", string.Join(",", _host.GetComponents<Behaviour>()
+                .Where(b => b != null && b.enabled).Select(b => b.GetType().Name))),
+            ("parent", _host.transform.parent != null ? _host.transform.parent.name : null)
+        );
+    }
+
+    private Vector3 _lastPosition;
+    private float _lastMoved;
+    private int _lastFixedCycle = -1;
+    private float _fixedCycleSince;
 
     /// <summary>Called every frame while the entity is simulated by this client.</summary>
     public void Tick() {
@@ -90,12 +175,25 @@ internal class PromotedBossWatch {
             return;
         }
 
+        TickTrace();
+
         var now = Time.unscaledTime;
         if (now < _nextCheck) {
             return;
         }
 
         _nextCheck = now + 0.5f;
+
+        var position = _host.transform.position;
+        if ((position - _lastPosition).sqrMagnitude > 0.0001f) {
+            _lastPosition = position;
+            _lastMoved = now;
+        }
+
+        if (CustomPlayerLoop.FixedUpdateCycle != _lastFixedCycle) {
+            _lastFixedCycle = CustomPlayerLoop.FixedUpdateCycle;
+            _fixedCycleSince = now;
+        }
 
         var body = _host.GetComponent<Rigidbody2D>();
         if (body != null && body.simulated && body.bodyType == RigidbodyType2D.Dynamic &&
@@ -120,6 +218,8 @@ internal class PromotedBossWatch {
                 _landSent[i] = false;
                 _reentered[i] = false;
                 _logged[i] = false;
+                _completeSent[i] = false;
+                _resumed[i] = false;
                 continue;
             }
 
@@ -129,16 +229,221 @@ internal class PromotedBossWatch {
             }
 
             var inState = now - _stateSince[i];
-            if (inState >= StuckLogSeconds && !_logged[i] && _stuckEvents < MaxStuckEvents) {
+            var waiting = IsPhysicsWait(state) || GetAnimationCompleteEvent(state) != null;
+            var logAfter = waiting ? WaitingStuckLogSeconds : StuckLogSeconds;
+            if (inState >= logAfter && !_logged[i] && _stuckEvents < MaxStuckEvents) {
                 _logged[i] = true;
                 _stuckEvents++;
                 LogStuck(fsm, state, body, inState, now);
+            }
+
+            if (_recoveries < MaxRecoveries && waiting && TryResume(i, fsm, state, body, inState, now)) {
+                continue;
             }
 
             if (_recoveries < MaxRecoveries) {
                 TryRecover(i, fsm, state, body, inState, now);
             }
         }
+    }
+
+    /// <summary>
+    /// First line of defence, at promotion: an FSM that took over in a state that waits for a landing (collision check)
+    /// would continue a move whose entry (velocity, jump) never ran on this copy, and the landing never comes. Such an
+    /// FSM resumes in the nearest resting or decision state instead, entered completely. Never for a dead boss.
+    /// </summary>
+    public void ResumeAtPromotion() {
+        if (_host == null || !_host.activeInHierarchy || !IsAlive()) {
+            return;
+        }
+
+        StartTrace("promotion");
+        for (var i = 0; i < _fsms.Count; i++) {
+            var fsm = _fsms[i];
+            if (fsm == null || !fsm.enabled || !fsm.Fsm.Started) {
+                continue;
+            }
+
+            var state = fsm.Fsm.ActiveState;
+            if (state != null && IsPhysicsWait(state) && !IsNoResumeState(state.Name)) {
+                ResumeAtRest(i, fsm, state, "promotion");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Second line of defence: a state that waits for an animation or a landing for too long. A stopped clip that
+    /// should have completed sends its completion event; otherwise the FSM resumes in a resting state.
+    /// </summary>
+    private bool TryResume(int index, PlayMakerFSM fsm, FsmState state, Rigidbody2D? body, float inState, float now) {
+        if (!IsAlive()) {
+            return false;
+        }
+
+        var animator = _host.GetComponent<tk2dSpriteAnimator>();
+        var completeEvent = GetAnimationCompleteEvent(state);
+        if (completeEvent != null && !_completeSent[index] && inState >= AnimationRecoverySeconds &&
+            animator != null && !animator.Playing) {
+            // The clip has stopped (at its last frame) but the state never got the completion: it is complete
+            _completeSent[index] = true;
+            _recoveries++;
+            LogRecovery(fsm, "send_animation_complete", completeEvent.Name, inState, 0f, IsGrounded());
+            fsm.Fsm.Event(completeEvent);
+            return true;
+        }
+
+        if (_resumed[index] || inState < ResumeSeconds || IsNoResumeState(state.Name)) {
+            return false;
+        }
+
+        // A body that still moves is in a legitimate jump or fall
+        var restFor = _restSince >= 0f ? now - _restSince : 0f;
+        if (IsPhysicsWait(state) && restFor < 3f && body != null) {
+            return false;
+        }
+
+        return ResumeAtRest(index, fsm, state, "watch");
+    }
+
+    /// <summary>Puts the FSM into the nearest resting or decision state reachable from its state.</summary>
+    private bool ResumeAtRest(int index, PlayMakerFSM fsm, FsmState from, string reason) {
+        var path = FindRestingState(fsm, from);
+        if (path == null || path.Count == 0) {
+            TestEventLog.Log(
+                "promoted_fsm_resume_none",
+                ("object", (object?)_host.name), ("ssmpId", _id), ("fsm", fsm.FsmName), ("state", from.Name),
+                ("reason", reason)
+            );
+            _resumed[index] = true;
+            return false;
+        }
+
+        var target = path[path.Count - 1];
+        var body = _host.GetComponent<Rigidbody2D>();
+        TestEventLog.Log(
+            "promoted_fsm_resume",
+            ("object", (object?)_host.name), ("ssmpId", _id), ("fsm", fsm.FsmName), ("from", from.Name),
+            ("to", target), ("path", string.Join(">", path)), ("reason", reason),
+            ("velocity", (object?)(body != null ? body.linearVelocity.ToString() : null)),
+            ("gravityScale", (object?)(body != null ? body.gravityScale : null)),
+            ("position", _host.transform.position.ToString()), ("grounded", IsGrounded()),
+            ("sincePromotion", System.Math.Round(Time.unscaledTime - _promotedAt, 1))
+        );
+
+        _resumed[index] = true;
+        if (reason == "watch") {
+            _recoveries++;
+        }
+
+        if (body != null && body.bodyType == RigidbodyType2D.Dynamic) {
+            body.linearVelocity = Vector2.zero;
+        }
+
+        fsm.SetState(target);
+        StartTrace("resume");
+        return true;
+    }
+
+    /// <summary>
+    /// Breadth-first search along the transitions for the nearest resting or decision state. States that are intros,
+    /// phase changes, deaths or that spawn things or touch saved data are neither targets nor crossed.
+    /// </summary>
+    private static List<string>? FindRestingState(PlayMakerFSM fsm, FsmState from) {
+        var previous = new Dictionary<string, string?> { [from.Name] = null };
+        var queue = new Queue<(FsmState State, int Depth)>();
+        queue.Enqueue((from, 0));
+        while (queue.Count > 0) {
+            var (current, depth) = queue.Dequeue();
+            if (depth >= ResumeSearchDepth) {
+                continue;
+            }
+
+            foreach (var transition in current.Transitions) {
+                var name = transition.ToState;
+                if (string.IsNullOrEmpty(name) || previous.ContainsKey(name)) {
+                    continue;
+                }
+
+                var next = fsm.GetStateOrNull(name);
+                if (next == null || IsNoResumeState(name) || IsUnsafeState(next)) {
+                    continue;
+                }
+
+                previous[name] = current.Name;
+                if (IsRestingState(next)) {
+                    var path = new List<string>();
+                    for (var n = name; n != null; n = previous[n]) {
+                        if (n != from.Name) {
+                            path.Insert(0, n);
+                        }
+                    }
+
+                    return path;
+                }
+
+                queue.Enqueue((next, depth + 1));
+            }
+        }
+
+        return null;
+    }
+
+    private static readonly Regex RestingName = new(
+        @"(^|\s)(idle)(\s|$|\d)|choice|choose|decide|decision",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled
+    );
+
+    private static readonly Regex NoResumeNamePattern = new(
+        @"intro|roar|wake|appear|enter|start|phase|death|die|dead|stagger|stun|transform|rage|defeat|corpse|heal|bind|" +
+        @"cutscene|dialogue|talk|spawn|init|dormant|sleep|invade|respawn|restore|explode",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled
+    );
+
+    private static bool IsNoResumeState(string name) => NoResumeNamePattern.IsMatch(name);
+
+    private static bool IsRestingState(FsmState state) {
+        if (IsPhysicsWait(state)) {
+            return false;
+        }
+
+        return RestingName.IsMatch(state.Name) ||
+               state.Actions.Any(a => a.GetType().Name.StartsWith("SendRandomEvent"));
+    }
+
+    private static bool IsUnsafeState(FsmState state) =>
+        state.Actions.Any(a => UnsafeActionParts.Any(p => a.GetType().Name.Contains(p)));
+
+    /// <summary>Whether the state waits for a collision check (landing) to send its event.</summary>
+    private static bool IsPhysicsWait(FsmState state) =>
+        state.Actions.Any(a => a.GetType().Name.StartsWith("CheckCollisionSide"));
+
+    /// <summary>The animation-complete event of an active animation action of the state that has a transition.</summary>
+    private static FsmEvent? GetAnimationCompleteEvent(FsmState state) {
+        var active = state.ActiveActions;
+        if (active == null) {
+            return null;
+        }
+
+        foreach (var action in active) {
+            var type = action.GetType();
+            if (!type.Name.StartsWith("Tk2d") || !type.Name.Contains("Animation")) {
+                continue;
+            }
+
+            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Instance)) {
+                if (field.FieldType != typeof(FsmEvent) ||
+                    field.Name.IndexOf("Complete", StringComparison.OrdinalIgnoreCase) < 0) {
+                    continue;
+                }
+
+                if (field.GetValue(action) is FsmEvent fsmEvent &&
+                    state.Transitions.Any(t => t.FsmEvent == fsmEvent)) {
+                    return fsmEvent;
+                }
+            }
+        }
+
+        return null;
     }
 
     private void TryRecover(int index, PlayMakerFSM fsm, FsmState state, Rigidbody2D? body, float inState, float now) {
@@ -168,6 +473,7 @@ internal class PromotedBossWatch {
             _recoveries++;
             LogRecovery(fsm, "reenter_state", state.Name, inState, restFor, grounded);
             fsm.SetState(state.Name);
+            StartTrace("reenter");
         }
     }
 
@@ -270,7 +576,14 @@ internal class PromotedBossWatch {
                     (t.FsmEvent != null ? t.FsmEvent.Name : "?") + "->" + t.ToState))),
                 ("actions", DescribeActions(state)),
                 ("variables", DescribeVariables(f)),
-                ("animation", DescribeAnimation())
+                ("animation", DescribeAnimation()),
+                ("activeActionNames", string.Join(",", state.ActiveActions.Select(a => a.GetType().Name))),
+                ("body", DescribeBody(body)),
+                ("secondsSinceMoved", System.Math.Round(now - _lastMoved, 1)),
+                ("fixedUpdateCycle", CustomPlayerLoop.FixedUpdateCycle),
+                ("secondsSinceFixedCycleChange", System.Math.Round(now - _fixedCycleSince, 1)),
+                ("time", $"scale={Time.timeScale} fixedDt={Time.fixedDeltaTime} sim={Physics2D.simulationMode} gravity={Physics2D.gravity}"),
+                ("touchingTerrain", (object?)(body != null && body.IsTouchingLayers(TerrainMask)))
             );
         } catch (Exception e) {
             Logger.Warn($"Could not log promoted_fsm_stuck for entity {_id}: {e.Message}");
@@ -316,6 +629,20 @@ internal class PromotedBossWatch {
             return null;
         }
 
-        return $"{animator.CurrentClip.name} playing={animator.Playing} frame={animator.CurrentFrame}";
+        var clip = animator.CurrentClip;
+        return $"{clip.name} playing={animator.Playing} paused={animator.Paused} frame={animator.CurrentFrame}/" +
+               $"{clip.frames.Length} wrap={clip.wrapMode} fps={clip.fps} clipTime={animator.ClipTimeSeconds:0.00} " +
+               $"enabled={animator.enabled} clipFps={animator.ClipFps}";
+    }
+
+    private static string DescribeBody(Rigidbody2D? body) {
+        if (body == null) {
+            return "none";
+        }
+
+        return $"mass={body.mass} sleepMode={body.sleepMode} sleeping={body.IsSleeping()} " +
+               $"interpolation={body.interpolation} collision={body.collisionDetectionMode} " +
+               $"autoMass={body.useAutoMass} colliders={body.attachedColliderCount} " +
+               $"inertia={body.inertia} drag={body.linearDamping}";
     }
 }

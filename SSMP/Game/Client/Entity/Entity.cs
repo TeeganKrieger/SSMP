@@ -1453,6 +1453,7 @@ internal class Entity {
         if (BossRegistry.IsBoss(Type)) {
             LogPromotedBossState(clientActive, restoredActive);
             _promotedWatch = new PromotedBossWatch(Id, Object.Host, _fsms.Host);
+            _promotedWatch.ResumeAtPromotion();
         }
     }
 
