@@ -1,5 +1,6 @@
 using SSMP.Internals;
 using SSMP.Networking.Packet;
+using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
 using Object = UnityEngine.Object;
@@ -17,6 +18,11 @@ internal class DownSpike : SlashBase {
     /// <inheritdoc cref="_instance" />
     public static DownSpike Instance => _instance ??= new DownSpike();
     
+    /// <summary>
+    /// Whether the last played down attack used a normal slash instead of a down spike.
+    /// </summary>
+    private bool _lastUsedSlash;
+
     /// <inheritdoc/>
     public override void Play(GameObject playerObject, CrestType crestType, byte[]? effectInfo) {
         if (effectInfo == null || effectInfo.Length < 1) {
@@ -33,7 +39,17 @@ internal class DownSpike : SlashBase {
             return;
         }
 
-        if (crestType is CrestType.Witch or CrestType.Architect || crestType.IsSeafarer()) {
+        // Crests without a Downspike component in their config use a normal (Slash type) down slash
+        var usesSlash = crestType is CrestType.Witch or CrestType.Architect || crestType.IsSeafarer();
+        if (!usesSlash && AnimationUtil.GetConfigsFromCrestType(
+                crestType, out var configGroup, out var overrideGroup, slashEffects.Contains(SlashEffect.BeastRageMode)
+            ) && configGroup != null) {
+            var hasSpike = (overrideGroup?.Downspike ?? configGroup.Downspike) != null;
+            usesSlash = !hasSpike && (overrideGroup?.DownSlash ?? configGroup.DownSlash) != null;
+        }
+
+        _lastUsedSlash = usesSlash;
+        if (usesSlash) {
             Play(playerObject, SlashType.Down, crestType, slashEffects);
         } else {
             Play(playerObject, SlashType.DownSpike, crestType, slashEffects);
@@ -49,7 +65,7 @@ internal class DownSpike : SlashBase {
         GameObject slashParent, 
         string animName
     ) {
-        if (crestType is CrestType.Witch or CrestType.Architect) {
+        if (crestType is CrestType.Witch or CrestType.Architect || _lastUsedSlash) {
             base.HandleSlashSpriteAnimation(anim, poly, mesh, crestType, slashParent, animName);
             return;
         }

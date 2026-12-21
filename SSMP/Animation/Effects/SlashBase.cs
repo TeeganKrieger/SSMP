@@ -97,10 +97,10 @@ internal abstract class SlashBase : ParryableEffect {
             isInBeastRageMode, 
             configGroup, 
             overrideGroup
-        );
+        ) ?? GetFallbackNailAttackBase(type, configGroup, overrideGroup);
 
         if (nailAttackBase == null) {
-            Logger.Error("Cannot play animation with null NailSlash");
+            Logger.Error($"Cannot play animation with null NailSlash (slash type {type}, crest {crestType})");
             return;
         }
 
@@ -324,6 +324,53 @@ internal abstract class SlashBase : ParryableEffect {
             default:
                 Logger.Error($"Cannot play animation for unknown nail slash: {type}");
                 break;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Fallback lookup for when the crest specific lookup in <see cref="GetNailAttackBase"/> found nothing, for
+    /// example for crests that have no dedicated slash object for a slash type (such as Hunter V3's down slash,
+    /// which is a normal down slash in the config group). Tries the related slash properties of the config group in
+    /// order of similarity, so a remote slash still plays with the crest's own slash object.
+    /// </summary>
+    private NailAttackBase? GetFallbackNailAttackBase(
+        SlashType type,
+        HeroController.ConfigGroup configGroup,
+        HeroController.ConfigGroup? overrideGroup
+    ) {
+        Func<HeroController.ConfigGroup, NailAttackBase?>[] candidates = type switch {
+            SlashType.Normal => [g => g.AlternateSlash, g => g.NormalSlash],
+            SlashType.NormalAlt => [g => g.NormalSlash, g => g.AlternateSlash],
+            SlashType.Up => [g => g.UpSlash, g => g.AltUpSlash, g => g.NormalSlash],
+            SlashType.Wall => [g => g.WallSlash, g => g.NormalSlash],
+            SlashType.Down => [
+                g => g.DownSlash, g => g.AltDownSlash, g => g.Downspike, g => g.AltDownspike, g => g.NormalSlash
+            ],
+            SlashType.DownAlt => [
+                g => g.AltDownSlash, g => g.DownSlash, g => g.AltDownspike, g => g.Downspike, g => g.NormalSlash
+            ],
+            SlashType.DownSpike => [
+                g => g.Downspike, g => g.AltDownspike, g => g.DownSlash, g => g.AltDownSlash, g => g.NormalSlash
+            ],
+            SlashType.Dash => [
+                g => GetNailAttackBaseComponentFromObject(g.DashStab), g => g.NormalSlash
+            ],
+            SlashType.DashAlt => [
+                g => GetNailAttackBaseComponentFromObject(g.DashStabAlt),
+                g => GetNailAttackBaseComponentFromObject(g.DashStab),
+                g => g.NormalSlash
+            ],
+            _ => []
+        };
+
+        foreach (var candidate in candidates) {
+            var result = GetPropertyFromConfigGroup(configGroup, overrideGroup, candidate);
+            if (result != null) {
+                Logger.Debug($"Using fallback slash for slash type {type}: {result.name}");
+                return result;
+            }
         }
 
         return null;

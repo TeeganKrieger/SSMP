@@ -63,7 +63,9 @@ public static class AnimationUtil {
         }
 
         if (configGroup == null) {
-            if (MissingConfigWarned.Add(crestType)) {
+            // Upgraded crests (such as Hunter_v2 and Hunter_v3) have no HeroController config of their own, so the
+            // game falls back to the first (Hunter) config group for them as well
+            if (toolCrest.HeroConfig != null && MissingConfigWarned.Add(crestType)) {
                 Logger.Warn(
                     $"No HeroController config found for crest {crestType} ({crestType.ToInternal()}), " +
                     "falling back to Hunter config"
@@ -79,7 +81,7 @@ public static class AnimationUtil {
         }
 
         foreach (var specialConfig in HeroController.instance.specialConfigs) {
-            if (specialConfig.Config == toolCrest.HeroConfig && 
+            if (toolCrest.HeroConfig != null && specialConfig.Config == toolCrest.HeroConfig && 
                 (specialConfig.Config != Gameplay.WarriorCrest.HeroConfig || isInBeastRageMode)) {
                 overrideGroup = specialConfig;
                 break;
