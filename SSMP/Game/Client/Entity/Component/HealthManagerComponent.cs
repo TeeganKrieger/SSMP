@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using MonoMod.RuntimeDetour;
 using SSMP.Networking.Client;
@@ -91,6 +93,13 @@ internal class HealthManagerComponent : EntityComponent {
     private const int RemoteKillMaxRetries = 20;
 
     private int _remoteKillRetries;
+
+    /// <summary>
+    /// The FSMs of the host object that were in a state that reacts to <c>ZERO HP</c> when it was sent for the current
+    /// remote kill. Once all of them have, the death sequence runs and must be left alone: sending the event again
+    /// restarts the death state ("Death Hit -> Death Hit") instead of advancing it.
+    /// </summary>
+    private readonly HashSet<PlayMakerFSM> _remoteKillAccepted = [];
 
     /// <summary>
     /// Whether the <c>entity_die_deferred</c> test event was logged for this entity already.
@@ -1150,13 +1159,58 @@ internal class HealthManagerComponent : EntityComponent {
         // Die calls that reach the game are throttled in HealthManagerOnDie.
         var host = _healthManager.Host;
         if (wasAlive || (host.hasSpecialDeath && !host.isDead)) {
+            if (wasAlive) {
+                _remoteKillAccepted.Clear();
+            }
+
+            var accepted = host.hasSpecialDeath && NoteZeroHpAcceptance(host);
             host.Die(null, AttackTypes.Generic, true);
-            if (host.hasSpecialDeath && !host.isDead) {
+            if (accepted) {
+                _remoteKillPending = false;
+                TestEventLog.Log(
+                    "remote_kill_accepted",
+                    ("object", host.gameObject.name),
+                    ("retries", 0),
+                    ("isDead", host.isDead)
+                );
+            } else if (host.hasSpecialDeath && !host.isDead) {
                 _remoteKillPending = true;
                 _remoteKillRetries = 0;
                 _nextRemoteKillRetry = Time.unscaledTime + RemoteKillRetryIntervalSeconds;
             }
         }
+    }
+
+    /// <summary>
+    /// Records which FSMs of the host object react to <c>ZERO HP</c> in their current state. Call right before the event
+    /// is sent.
+    /// </summary>
+    /// <returns>True if every FSM that handles the event at all has now received it in such a state.</returns>
+    private bool NoteZeroHpAcceptance(HealthManager host) {
+        const string zeroHp = "ZERO HP";
+        var anyHandler = false;
+        var allAccepted = true;
+
+        foreach (var fsm in host.GetComponents<PlayMakerFSM>()) {
+            if (!fsm.enabled) {
+                continue;
+            }
+
+            var global = fsm.FsmGlobalTransitions.Any(t => t.EventName == zeroHp);
+            if (!global && !fsm.FsmStates.Any(s => s.Transitions.Any(t => t.EventName == zeroHp))) {
+                continue;
+            }
+
+            anyHandler = true;
+            var activeState = fsm.Fsm.ActiveState;
+            if (global || (activeState != null && activeState.Transitions.Any(t => t.EventName == zeroHp))) {
+                _remoteKillAccepted.Add(fsm);
+            }
+
+            allAccepted &= _remoteKillAccepted.Contains(fsm);
+        }
+
+        return anyHandler && allAccepted;
     }
 
     /// <summary>
@@ -1190,8 +1244,19 @@ internal class HealthManagerComponent : EntityComponent {
         _nextRemoteKillRetry = Time.unscaledTime + RemoteKillRetryIntervalSeconds;
         _remoteKillRetries++;
         DeliverRemoteHitEvents(host, afterDeath: false);
+        var accepted = NoteZeroHpAcceptance(host);
         host.Die(null, AttackTypes.Generic, true);
         DeliverRemoteHitEvents(host, afterDeath: true);
+
+        if (accepted) {
+            _remoteKillPending = false;
+            TestEventLog.Log(
+                "remote_kill_accepted",
+                ("object", host.gameObject.name),
+                ("retries", _remoteKillRetries),
+                ("isDead", host.isDead)
+            );
+        }
     }
 
     /// <inheritdoc />
