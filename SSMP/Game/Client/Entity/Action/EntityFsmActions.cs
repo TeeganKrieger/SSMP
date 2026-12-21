@@ -239,6 +239,11 @@ internal static partial class EntityFsmActions {
         }
 
         try {
+            // Never let replayed host actions modify the local hero
+            if (ClientHeroGuard.TargetsLocalHero(action)) {
+                return;
+            }
+
             methodInfo.Invoke(
                 null,
                 StaticNonPublicFlags,
@@ -246,6 +251,8 @@ internal static partial class EntityFsmActions {
                 [data, action],
                 null!
             );
+
+            ClientHeroGuard.OnActionApplied(action);
         } catch (Exception e) {
             //Logger.Warn($"Apply method threw exception: {e.GetType()}, {e.Message}, {e.StackTrace}");
 
