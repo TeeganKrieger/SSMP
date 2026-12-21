@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Linq;
 using System.Reflection;
+using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -74,6 +76,77 @@ internal static class EnemyDeathEffectsAccess {
         (CorpseSets?.GetValue(effects) as IDictionary)?.Clear();
         effects.PreInstantiate();
         return true;
+    }
+
+    /// <summary>
+    /// The corpse prefab with the given name that an FSM of the object (or of its children) hands to its death effects
+    /// (<c>SetPropertyV2</c> of <c>CorpsePrefab</c>, <c>SetCorpsePrefab</c>, <c>SetCorpsePrefabV2</c>), for a client copy
+    /// whose FSMs never ran the state that sets it (Furm: state 'Normal' sets the normal corpse, 'Silver' the shiny one).
+    /// </summary>
+    public static GameObject? FindCorpsePrefab(GameObject root, string name) {
+        if (root == null) {
+            return null;
+        }
+
+        foreach (var fsm in root.GetComponentsInChildren<PlayMakerFSM>(true)) {
+            var states = fsm != null && fsm.Fsm != null ? fsm.Fsm.States : null;
+            if (states == null) {
+                continue;
+            }
+
+            foreach (var state in states) {
+                if (state?.Actions == null) {
+                    continue;
+                }
+
+                foreach (var action in state.Actions) {
+                    var prefab = action switch {
+                        SetPropertyV2 { TargetProperty: { PropertyName: "CorpsePrefab" } property } =>
+                            property.GameObjectParameter?.Value,
+                        SetCorpsePrefab setPrefab => setPrefab.corpsePrefab?.Value,
+                        SetCorpsePrefabV2 setPrefabV2 => setPrefabV2.CorpsePrefab?.Value,
+                        _ => null
+                    };
+                    if (prefab != null && prefab.name == name) {
+                        return prefab;
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Make the effects of a client copy emit the corpse variant with the given prefab name: find the prefab in the
+    /// FSMs of the copy (or of the host object, a clone of the same prefab), set it and make sure the corpse set exists.
+    /// </summary>
+    /// <returns>Whether the effects have a corpse prefab with that name now.</returns>
+    public static bool PrepareVariant(EnemyDeathEffects effects, GameObject? hostObject, string? name) {
+        if (effects.doNotSpawnCorpse) {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(name) && (effects.CorpsePrefab == null || effects.CorpsePrefab.name != name)) {
+            var prefab = FindCorpsePrefab(effects.gameObject, name!) ??
+                         (hostObject != null ? FindCorpsePrefab(hostObject, name!) : null);
+            if (prefab != null) {
+                effects.CorpsePrefab = prefab;
+            }
+        }
+
+        if (effects.CorpsePrefab == null) {
+            return false;
+        }
+
+        try {
+            effects.PreInstantiate();
+        } catch (Exception e) {
+            Logger.Error($"Exception while pre-instantiating the corpse of {effects.name}:\n{e}");
+        }
+
+        EnsureUsableSet(effects);
+        return string.IsNullOrEmpty(name) || effects.CorpsePrefab.name == name;
     }
 
     /// <summary>
