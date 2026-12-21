@@ -1351,6 +1351,16 @@ entry, current frame]), `distinctStates` (state name -> number of entries in the
 `EVENT -> State` entries, chronological; `-` when no event), `floats` (the FSM's float variables, max 40), `hero` (hero
 position or null). The ring buffer is filled for every state entry of every FSM (a few stores, no allocation).
 
+#### `enemy_hero_read_redirected`, `fsm_retry_clamped` (new)
+
+`enemy_hero_read_redirected` (scene host): a read-only FSM action (GetXDistance, GetYDistance, GetPosition, GetPosition2d,
+CheckXPosition, ChaseObjectVertical, CheckFacingTarget, CheckPassedTarget, FindClosest, MatchScaleSign,
+SetPositionToObject(2D), Tk2DAnimationByDirection, FaceObjectV3/V4, DistanceFlyHorizontal) of an enemy read the position
+of the approved target (another player) instead of the host's own hero. Fields: `action`, `state`, `fsm`, `object`,
+`target`, `targetPlayerId`, `targetPlayer`, `suppressed` (redirects since the previous event). At most once per 10 s per
+object/FSM/state/action. `fsm_retry_clamped`: Groal's `Dive Up Antic` / `Retry Frame` loop (more than 12 retries in one
+frame) was cut short by clamping `Entry X`; fields `fsm`, `object`, `state`, `retries`, `from`, `to`.
+
 #### `client_spawn_suppressed` (new)
 
 Scene client: an entity-type object (matches the entity registry) was spawned from the global pool by a local script
