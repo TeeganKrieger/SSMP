@@ -250,8 +250,9 @@ internal class SaveManager {
         // Write the session's world into the live save objects before the baseline goes away
         FinalizeWorld("disconnect");
         _hostSeeded = false;
-        _saveGameDataHook?.Dispose();
-        _saveGameDataHook = null;
+        // The save hook stays: when the host leaves, the hooks are deregistered before the game writes the save on the
+        // way to the menu, and that save still needs MergeSceneAfterFinalize. Without a baseline it does nothing, and
+        // RegisterSaveMergeHook replaces it on the next connect.
 
         _joinPending = false;
         _overlayFirstScenePending = false;
@@ -1210,6 +1211,23 @@ internal class SaveManager {
     private int _baselineSlot;
 
     /// <summary>
+    /// What <see cref="FinalizeWorld"/> merged with, kept for the saves that the game still writes on the way to the
+    /// menu. Right before such a save, the game stores the state of every persistent object of the loaded scene
+    /// (<c>GameManager.SaveLevelState</c>). Those objects still show the host's world, so they overwrite the finalized
+    /// values of that scene (e.g. a lock that only this player had opened). Bound to the SceneData instance: a save
+    /// slot that is loaded later has another one.
+    /// </summary>
+    private FinalizedBaseline? _finalizedBaseline;
+
+    private sealed record FinalizedBaseline(
+        SceneData SceneData,
+        int Slot,
+        Dictionary<ushort, byte[]?> Own,
+        Dictionary<ushort, byte[]> Known,
+        bool AdoptStory
+    );
+
+    /// <summary>
     /// Whether the world was finalized for the end of the session: changes of world values are no longer sent.
     /// </summary>
     private bool _worldFinalized;
@@ -1269,6 +1287,7 @@ internal class SaveManager {
         _worldFinalized = false;
         _overlayFirstScenePending = false;
         _ownBaseline.Clear();
+        _finalizedBaseline = null;
 
         var world = 0;
         foreach (var (index, value) in snapshot.SaveData) {
@@ -1625,6 +1644,11 @@ internal class SaveManager {
         PlayerData playerData,
         SceneData sceneData
     ) {
+        if (!IsHostingServer && _ownBaseline.Count == 0 && _finalizedBaseline != null) {
+            orig(self, playerData, MergeSceneAfterFinalize(playerData, sceneData));
+            return;
+        }
+
         if (IsHostingServer || _ownBaseline.Count == 0 || playerData == null || sceneData == null ||
             !CanMerge(playerData, "save", true, out _)) {
             orig(self, playerData, sceneData);
@@ -1645,6 +1669,34 @@ internal class SaveManager {
         } catch (Exception e) {
             Logger.Error($"World merge failed, saving the unmerged world:\n{e}");
             orig(self, playerData, sceneData);
+        }
+    }
+
+    /// <summary>
+    /// A save that the game writes after the world was finalized: merge the persistent items once more, because the
+    /// objects of the loaded scene have just stored the host's state over the finalized values (see
+    /// <see cref="_finalizedBaseline"/>). PlayerData is not written by scene objects and stays as finalized. Logs
+    /// <c>save_world_merged</c> with reason <c>save_after_finalize</c>.
+    /// </summary>
+    private SceneData MergeSceneAfterFinalize(PlayerData? playerData, SceneData? sceneData) {
+        var baseline = _finalizedBaseline;
+        if (baseline == null || playerData == null || !ReferenceEquals(sceneData, baseline.SceneData) ||
+            playerData.profileID != baseline.Slot ||
+            (MultiplayerSaveLocation.IsRequired && !MultiplayerSaveLocation.IsMultiplayerActive)) {
+            return sceneData!;
+        }
+
+        try {
+            var result = WorldMerge.Compute(
+                playerData, baseline.SceneData, baseline.Own, baseline.Known, baseline.AdoptStory
+            );
+            result.PlayerData.Clear();
+            var (_, merged) = WorldMerge.CreateMergedCopies(playerData, baseline.SceneData, result);
+            LogWorldMerge("save_world_merged", playerData.profileID, "save_after_finalize", result);
+            return merged;
+        } catch (Exception e) {
+            Logger.Error($"World merge after the end of the session failed, saving the world as it is:\n{e}");
+            return sceneData!;
         }
     }
 
@@ -1673,6 +1725,13 @@ internal class SaveManager {
             // until the menu is reached), or the session world would take the own extras and show them to late joiners
             _worldFinalized = true;
             WorldMerge.Apply(playerData, sceneData, result);
+            _finalizedBaseline = new FinalizedBaseline(
+                sceneData,
+                playerData.profileID,
+                new Dictionary<ushort, byte[]?>(_ownBaseline),
+                new Dictionary<ushort, byte[]>(_knownServerValues),
+                AdoptStoryProgress
+            );
             ResetLastPlayerData();
             _jsonValues.Clear();
             LogWorldMerge("world_finalized", playerData.profileID, reason, result);

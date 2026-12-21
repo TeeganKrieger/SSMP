@@ -1227,7 +1227,7 @@ is logged per save (autosave, manual save, restore point, return to menu). `worl
 session ends (`reason`: `disconnect`, `host_left` = server shutdown, `quit`) and writes the same merge into the live
 objects (the baseline is dropped afterwards, so later saves are plain).
 
-Fields (both events): `slot`, `reason` (`save` for `save_world_merged`), `keys` (world keys examined), `unchanged`
+Fields (both events): `slot`, `reason` (`save` for `save_world_merged`; `save_after_finalize` for a save the game writes after the session ended, where only the persistent items are merged again), `keys` (world keys examined), `unchanged`
 (own = live), `fromHost` (written value is the live/session value although the own one differed), `keptOwn` (written
 value is the own value although the live one differed), `mixed` (neither, e.g. unions), `orKept`/`maxKept` (bool or /
 int max cases where the value differed), `unionAdded`, `sessionOnlyReverted` (non-monotonic `session` keys that the
