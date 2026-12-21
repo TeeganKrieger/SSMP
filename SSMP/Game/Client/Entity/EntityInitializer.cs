@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Client.Entity.Action;
@@ -159,7 +160,28 @@ internal static class EntityInitializer {
             return;
         }
 
+        if (!OriginalBodyTypes.TryGetValue(rigidbody, out _)) {
+            OriginalBodyTypes.Add(rigidbody, new StrongBox<RigidbodyType2D>(rigidbody.bodyType));
+        }
+
         rigidbody.bodyType = RigidbodyType2D.Kinematic;
+    }
+
+    /// <summary>
+    /// The body types that <see cref="ConfigureClientRigidbody"/> replaced.
+    /// </summary>
+    private static readonly ConditionalWeakTable<Rigidbody2D, StrongBox<RigidbodyType2D>> OriginalBodyTypes = new();
+
+    /// <summary>
+    /// Gives a rigidbody back the body type it had before <see cref="ConfigureClientRigidbody"/>. A body that was never
+    /// changed keeps its type: corpses of many small and flying enemies are not dynamic and stay where the enemy died.
+    /// Making those dynamic lets them fall through the floor.
+    /// </summary>
+    /// <param name="rigidbody">The client rigidbody to restore.</param>
+    internal static void RestoreClientRigidbody(Rigidbody2D rigidbody) {
+        if (OriginalBodyTypes.TryGetValue(rigidbody, out var original)) {
+            rigidbody.bodyType = original.Value;
+        }
     }
 
     /// <summary>

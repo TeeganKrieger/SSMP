@@ -288,9 +288,9 @@ internal class HealthManagerComponent : EntityComponent {
     }
 
     /// <summary>
-    /// Restores dynamic simulation for a corpse and all of its body parts on the local client.
+    /// Restores the own physics of a corpse and all of its body parts on the local client.
     /// </summary>
-    /// <param name="corpse">The emitted corpse to make physics-driven.</param>
+    /// <param name="corpse">The emitted corpse.</param>
     private static void RestoreCorpsePhysics(GameObject corpse) {
         if (corpse == null) {
             return;
@@ -301,8 +301,7 @@ internal class HealthManagerComponent : EntityComponent {
                 continue;
             }
 
-            rigidbody.simulated = true;
-            rigidbody.bodyType = RigidbodyType2D.Dynamic;
+            EntityInitializer.RestoreClientRigidbody(rigidbody);
         }
     }
 
@@ -334,7 +333,9 @@ internal class HealthManagerComponent : EntityComponent {
 
         rigidbody.position = position;
         rigidbody.rotation = rotation;
-        rigidbody.linearVelocity = velocity;
+        if (rigidbody.bodyType != RigidbodyType2D.Static) {
+            rigidbody.linearVelocity = velocity;
+        }
     }
 
     /// <summary>

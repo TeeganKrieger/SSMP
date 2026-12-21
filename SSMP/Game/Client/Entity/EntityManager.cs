@@ -591,7 +591,7 @@ internal class EntityManager {
                .Distinct();
     }
 
-    private static bool IsCorpseObject(GameObject gameObject) {
+    internal static bool IsCorpseObject(GameObject gameObject) {
         return gameObject.name.StartsWith("corpse", StringComparison.OrdinalIgnoreCase) ||
                gameObject.GetComponent<Corpse>() != null ||
                gameObject.GetComponent<ActiveCorpse>() != null ||
