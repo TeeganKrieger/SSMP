@@ -1000,7 +1000,11 @@ client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
 * `hero_anim_unmapped` (client): `clip`, `reason` `not_mapped`|`wrap_mode`, `wrapMode`, `frames`, `count`, `relinquished`,
   `scene`. `hero_anim_clip_missing` / `hero_anim_clip_fallback`: remote player object lacks a clip / found in another library.
 * `boss_death_follow` (scene host): `object`, `mode` `none`|`object`|`corpse`, `corpse`, `corpseInteraction`.
-  `boss_death_follow_applied` (client): `object`, `mode`, and for corpse `corpse`, `fsmsDisabled`, `interactionsDisabled`.
+  `boss_death_follow_applied` (client): `object`, `mode`, and for corpse `corpse`, `fsmsDisabled`, `interactionsDisabled`, `pickupsDisabled`, `bodiesFrozen` (rigidbodies of the corpse made kinematic with zero velocity: the corpse only
+  moves to the position the host sends, ~10 packets per second, smoothed; before, its own physics slid it away from the host
+  corpse once the host corpse stopped).
+  `boss_corpse_thawed` (client that becomes scene host while following a corpse): `object`, `corpse`, `bodies`, `components`;
+  body types, FSMs, interactions and pickups of the corpse are given back at its position. No packet format change.
   `boss_interaction_blocked` (scene client): `object`, `scene`, `distance`.
 
 ### `entity_repeated_death` (client, new)

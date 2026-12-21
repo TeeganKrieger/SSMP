@@ -148,6 +148,15 @@ internal class HealthManagerComponent : EntityComponent {
     /// <summary>The client corpse that mirrors the host corpse (client side).</summary>
     private GameObject? _followClientCorpse;
 
+    /// <summary>The position the followed client corpse moves to (the last one the host sent), null before the first.</summary>
+    private Vector3? _followTarget;
+
+    /// <summary>The body types of the followed client corpse before it was frozen, to give them back on promotion.</summary>
+    private readonly System.Collections.Generic.List<(Rigidbody2D Body, RigidbodyType2D Type)> _followBodies = [];
+
+    /// <summary>The components that were disabled on the followed client corpse, to enable them on promotion.</summary>
+    private readonly System.Collections.Generic.List<Behaviour> _followDisabled = [];
+
     /// <summary>
     /// Whether a Death packet was sent for the host object and no revive was sent since. While set, the host object
     /// coming back alive (isDead false, hp above zero, object active) is a revive that the clients are told about.
@@ -532,6 +541,8 @@ internal class HealthManagerComponent : EntityComponent {
             RetryRemoteKill();
         }
 
+        MoveFollowedCorpse();
+
         var observedHealthManager = IsControlled ? _healthManager.Client : _healthManager.Host;
         if (observedHealthManager == null) {
             return;
@@ -864,14 +875,30 @@ internal class HealthManagerComponent : EntityComponent {
     private void FreezeClientCorpse(GameObject corpse) {
         var fsms = 0;
         var interactions = 0;
+        _followBodies.Clear();
+        _followDisabled.Clear();
+        _followTarget = null;
         foreach (var interactable in corpse.GetComponentsInChildren<InteractableBase>(true)) {
+            if (interactable.enabled) _followDisabled.Add(interactable);
             interactable.enabled = false;
             interactions++;
         }
 
         foreach (var fsm in corpse.GetComponentsInChildren<PlayMakerFSM>(true)) {
+            if (fsm.enabled) _followDisabled.Add(fsm);
             fsm.enabled = false;
             fsms++;
+        }
+
+        // The corpse is driven by the host's position: its own physics (and the velocity it was thrown with) would only
+        // move it away from where the host has it once the host corpse stops sending changes
+        var bodies = 0;
+        foreach (var body in corpse.GetComponentsInChildren<Rigidbody2D>(true)) {
+            _followBodies.Add((body, body.bodyType));
+            body.linearVelocity = Vector2.zero;
+            body.angularVelocity = 0f;
+            body.bodyType = RigidbodyType2D.Kinematic;
+            bodies++;
         }
 
         // Pickups on the corpse (Watcher's Giant Gull Remains) can also work by a trigger instead of an interaction: the
@@ -879,6 +906,7 @@ internal class HealthManagerComponent : EntityComponent {
         // a second time
         var pickups = 0;
         foreach (var pickup in corpse.GetComponentsInChildren<CollectableItemPickup>(true)) {
+            if (pickup.enabled) _followDisabled.Add(pickup);
             pickup.enabled = false;
             pickups++;
         }
@@ -888,8 +916,75 @@ internal class HealthManagerComponent : EntityComponent {
         TestEventLog.Log(
             "boss_death_follow_applied",
             ("object", GameObject.Client.name), ("mode", "corpse"), ("corpse", corpse.name),
-            ("fsmsDisabled", fsms), ("interactionsDisabled", interactions), ("pickupsDisabled", pickups)
+            ("fsmsDisabled", fsms), ("interactionsDisabled", interactions), ("pickupsDisabled", pickups),
+            ("bodiesFrozen", bodies)
         );
+    }
+
+    /// <summary>
+    /// The scene host left and this player is the scene host now: the followed corpse gets its own physics, FSMs,
+    /// interactions and pickups back, at the position it has.
+    /// </summary>
+    private void ThawFollowedCorpse() {
+        var corpse = _followClientCorpse;
+        _followClientCorpse = null;
+        _followTarget = null;
+        if (corpse == null) {
+            _followBodies.Clear();
+            _followDisabled.Clear();
+            return;
+        }
+
+        foreach (var (body, type) in _followBodies) {
+            if (body != null) body.bodyType = type;
+        }
+
+        foreach (var behaviour in _followDisabled) {
+            if (behaviour != null) behaviour.enabled = true;
+        }
+
+        TestEventLog.Log(
+            "boss_corpse_thawed",
+            ("object", GameObject.Client.name), ("corpse", corpse.name),
+            ("bodies", _followBodies.Count), ("components", _followDisabled.Count)
+        );
+        _followBodies.Clear();
+        _followDisabled.Clear();
+    }
+
+    /// <summary>
+    /// Client: move the followed corpse towards the last position of the host corpse (the host sends at most 10 per
+    /// second).
+    /// </summary>
+    private void MoveFollowedCorpse() {
+        var corpse = _followClientCorpse;
+        if (corpse == null) {
+            return;
+        }
+
+        // The corpse scripts of the game (ActiveCorpse, CorpseRegular, ...) make the body dynamic again, e.g. for a
+        // bounce or after a stun
+        foreach (var (body, _) in _followBodies) {
+            if (body != null && body.bodyType != RigidbodyType2D.Kinematic) {
+                body.bodyType = RigidbodyType2D.Kinematic;
+            }
+
+            if (body != null && body.linearVelocity != Vector2.zero) {
+                body.linearVelocity = Vector2.zero;
+            }
+        }
+
+        if (_followTarget == null) {
+            return;
+        }
+
+        var tr = corpse.transform;
+        var target = _followTarget.Value;
+        var offset = target - tr.position;
+        offset.z = 0f;
+        tr.position = offset.sqrMagnitude > 64f || offset.sqrMagnitude < 0.0001f
+            ? new Vector3(target.x, target.y, tr.position.z)
+            : tr.position + offset * (1f - Mathf.Exp(-20f * Time.unscaledDeltaTime));
     }
 
     /// <summary>
@@ -915,11 +1010,16 @@ internal class HealthManagerComponent : EntityComponent {
         if (!alive) {
             corpse.SetActive(false);
             _followClientCorpse = null;
+            _followTarget = null;
             return;
         }
 
         var tr = corpse.transform;
-        tr.position = new Vector3(x, y, tr.position.z);
+        if (_followTarget == null) {
+            tr.position = new Vector3(x, y, tr.position.z);
+        }
+
+        _followTarget = new Vector3(x, y, tr.position.z);
         var scale = tr.localScale;
         var wantNegative = facing;
         if ((scale.x < 0f) != wantNegative) {
@@ -1005,6 +1105,7 @@ internal class HealthManagerComponent : EntityComponent {
     /// <inheritdoc />
     public override void InitializeHost(uint sceneHostEpoch) {
         _deathSent = false;
+        ThawFollowedCorpse();
         ResetHealthOrderingForEpoch(sceneHostEpoch);
 
         // The client objects (here and on the other clients) still have the HP they were created with. If the host
