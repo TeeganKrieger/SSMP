@@ -541,6 +541,8 @@ public static class EventHooks {
         }
 
         _returnToMainMenuUntil = UnityEngine.Time.realtimeSinceStartup + ReturnToMainMenuGuardSeconds;
+        UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= ReleaseReturnToMainMenuGuard;
+        UnityEngine.SceneManagement.SceneManager.activeSceneChanged += ReleaseReturnToMainMenuGuard;
         return GuardReturnToMainMenu(orig(self, willSave, callback, isEndGame, forceMainMenu));
     }
 
@@ -557,6 +559,23 @@ public static class EventHooks {
 
     private static IEnumerator EmptyEnumerator() {
         yield break;
+    }
+
+    /// <summary>
+    /// Releases the duplicate guard once the title menu is loaded: the return is complete then. The routine itself often
+    /// never gets to its end, because the scene change stops it, which kept the guard up and swallowed the next quit of a
+    /// player who rejoined within the guard time.
+    /// </summary>
+    private static void ReleaseReturnToMainMenuGuard(
+        UnityEngine.SceneManagement.Scene from,
+        UnityEngine.SceneManagement.Scene to
+    ) {
+        if (to.name != "Menu_Title") {
+            return;
+        }
+
+        _returnToMainMenuUntil = 0f;
+        UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= ReleaseReturnToMainMenuGuard;
     }
 
     /// <summary>

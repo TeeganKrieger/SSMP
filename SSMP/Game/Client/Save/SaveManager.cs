@@ -2259,7 +2259,12 @@ internal class SaveManager {
     /// </remarks>
     private void OnResetSemiPersistentItems(Action<global::GameManager> orig, global::GameManager self) {
         var itemsBefore = CountSemiPersistentItems();
-        orig(self);
+        try {
+            orig(self);
+        } catch (Exception e) {
+            // One broken item in the scene must not keep the bench from finishing or the reset from being shared
+            Logger.Error($"Exception while resetting the semi-persistent items:\n{e}");
+        }
 
         if (_applyingRemoteSemiReset || !_netClient.IsConnected || _joinPending || _worldFinalized) {
             return;
