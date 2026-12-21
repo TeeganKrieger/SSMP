@@ -353,11 +353,36 @@ internal class MusicComponent : EntityComponent {
     private static void OnFsmEnable(Action<PlayMakerFSM> orig, PlayMakerFSM self) {
         orig(self);
 
-        foreach (var state in self.FsmStates) {
+        try {
+            ResolveMusicReferences(self);
+        } catch (Exception e) {
+            // Called from every FSM enable (also from inside entity updates), so it must never throw
+            Logger.Error($"Exception while resolving music references of FSM on {self?.name}:\n{e}");
+        }
+    }
+
+    /// <summary>
+    /// Look through the actions of the given FSM for music cues and audio snapshots.
+    /// </summary>
+    private static void ResolveMusicReferences(PlayMakerFSM self) {
+        if (self == null || self.Fsm == null) {
+            return;
+        }
+
+        var states = self.FsmStates;
+        if (states == null) {
+            return;
+        }
+
+        foreach (var state in states) {
+            if (state?.Actions == null) {
+                continue;
+            }
+
             foreach (var action in state.Actions) {
                 switch (action) {
                     case ApplyMusicCue applyMusicCue: {
-                        if (applyMusicCue.musicCue.Value is not MusicCue musicCue) continue;
+                        if (applyMusicCue.musicCue?.Value is not MusicCue musicCue) continue;
 
                         Logger.Debug($"Found music cue '{musicCue.name}' in FSM '{self.Fsm.Name}' / '{state.Name}'");
 
@@ -370,7 +395,7 @@ internal class MusicComponent : EntityComponent {
                     }
 
                     case TransitionToAudioSnapshot snapshotAction: {
-                        if (snapshotAction.snapshot.Value is not AudioMixerSnapshot snapshot) continue;
+                        if (snapshotAction.snapshot?.Value is not AudioMixerSnapshot snapshot) continue;
 
                         Logger.Debug(
                             $"Found audio snapshot '{snapshot.name}' in FSM '{self.Fsm.Name}' / '{state.Name}'"
