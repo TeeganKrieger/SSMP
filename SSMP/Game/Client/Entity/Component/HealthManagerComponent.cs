@@ -661,6 +661,33 @@ internal class HealthManagerComponent : EntityComponent {
         }
     }
 
+    private static readonly FieldInfo? DeathEffectsDidFireField =
+        typeof(EnemyDeathEffects).GetField("didFire", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    /// <summary>
+    /// Test event <c>boss_death_client_result</c>: what the client copy did when the host's boss death arrived. A host
+    /// that follows a corpse (<c>boss_death_follow mode=corpse</c>) but a client that never logs
+    /// <c>boss_death_follow_applied</c> is explained by <c>corpse</c> being null here (the client death effects emitted
+    /// no corpse: <c>didFire</c> already set, <c>doNotSpawnCorpse</c>, or no spare corpse) or by this event missing
+    /// altogether (the Death packet never arrived or the client entity was not controlled).
+    /// </summary>
+    private void LogClientBossDeath(HealthManager client, byte follow, bool clientDeadBefore) {
+        var effects = _clientDeathEffects;
+        TestEventLog.Log(
+            "boss_death_client_result",
+            ("object", client.gameObject.name),
+            ("follow", follow == FollowCorpse ? "corpse" : "none"),
+            ("deadBefore", clientDeadBefore),
+            ("isDead", client.isDead),
+            ("hasSpecialDeath", client.hasSpecialDeath),
+            ("active", client.gameObject.activeInHierarchy),
+            ("hasDeathEffects", effects != null),
+            ("didFire", effects != null ? DeathEffectsDidFireField?.GetValue(effects) : null),
+            ("doNotSpawnCorpse", effects != null ? effects.doNotSpawnCorpse : null),
+            ("corpse", _clientCorpse != null ? _clientCorpse.name : null)
+        );
+    }
+
     /// <summary>
     /// Client: the corpse follows the host corpse, so its own FSMs and interactions must not run (only the scene host
     /// may interact with the dying boss).
@@ -909,10 +936,20 @@ internal class HealthManagerComponent : EntityComponent {
                 // The host copy is dead for real. A special death client copy must skip its own ZERO HP path (its
                 // FSMs are disabled, so Die would only return), so the death runs directly
                 var client = _healthManager.Client;
-                client.Die(
-                    attackDirection, attackType, NailElements.None, null, ignoreEvasion, 1f,
-                    overrideSpecialDeath: client.hasSpecialDeath
-                );
+                var clientDeadBefore = client.isDead;
+                try {
+                    client.Die(
+                        attackDirection, attackType, NailElements.None, null, ignoreEvasion, 1f,
+                        overrideSpecialDeath: client.hasSpecialDeath
+                    );
+                } catch (Exception e) {
+                    Logger.Error($"Exception in client Die of entity {client.gameObject.name}:\n{e}");
+                    throw;
+                }
+
+                if (_isBoss) {
+                    LogClientBossDeath(client, follow, clientDeadBefore);
+                }
 
                 if (hasCorpseSnapshot && _clientCorpse != null) {
                     ApplyCorpseSnapshot(_clientCorpse, corpsePosition, corpseRotation, corpseVelocity);
