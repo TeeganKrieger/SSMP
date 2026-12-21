@@ -556,7 +556,7 @@ internal class EnemyHealthScaler {
     /// Hook for <see cref="CompareHP"/>: the threshold is temporarily multiplied by the factor.
     /// </summary>
     private void CompareHPOnEnterOrUpdate(Action<CompareHP> orig, CompareHP self) {
-        if (!TryGetFactor(self.enemy?.Value, out _, out var factor)) {
+        if (self.integer2 == null || !TryGetFactor(self.enemy?.Value, out _, out var factor)) {
             orig(self);
             return;
         }
@@ -575,7 +575,7 @@ internal class EnemyHealthScaler {
     /// Hook for <see cref="CompareHPBool"/>: the threshold is temporarily multiplied by the factor.
     /// </summary>
     private void CompareHPBoolOnEnterOrUpdate(Action<CompareHPBool> orig, CompareHPBool self) {
-        if (!TryGetFactor(self.enemy?.Value, out _, out var factor)) {
+        if (self.compareTo == null || !TryGetFactor(self.enemy?.Value, out _, out var factor)) {
             orig(self);
             return;
         }
