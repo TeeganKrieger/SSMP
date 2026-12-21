@@ -1018,6 +1018,15 @@ marked dead, so no Death packet, no `client_corpse_probe`). `special_death_entit
 while `Corpse Bell Goomba(Clone)` appears means the corpse is spawned by an FSM action; `host_corpse_emitted` with
 `isDead=false` means the death effects emit it without a kill and a corpse packet is needed.
 
+### `entity_client_position_deviation` (client, new)
+
+Diagnostics for a client copy that stays more than 1.5 units from the last position received from the scene host for
+0.4 s (Lost Lace in 'Tendril A Whip': 6 to 8 units too low). Once per episode, at most 5 per entity: `ssmpId`, `type`,
+`object`, `x`/`y` (copy), `lastReceivedX`/`lastReceivedY`, `distance`, `lastReceivedAge` (s), `receivedTotal`,
+`interpolation` (init/data/settled/rest/server position), `bodyType`, `parent`, `enabledBehaviours`. Last received equal to
+the host position while the copy is elsewhere: something on the client moves it (see `enabledBehaviours`, `bodyType`).
+Last received equal to the copy position: the host position never arrived (compare the host's own position).
+
 ### `entity_repeated_death` (client, new)
 
 Diagnostics. Logged once when `Die` was called 10 times on the same host entity object (the per-call log is Debug):

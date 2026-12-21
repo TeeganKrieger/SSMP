@@ -174,6 +174,11 @@ internal class PredictiveInterpolation : MonoBehaviour {
 
     #endregion
 
+    /// <summary>The state of the interpolation, for diagnostic events.</summary>
+    public string DebugState =>
+        $"init={_isInitialized},data={_hasNewServerData},settled={_isSettled},rest={_isAtRest}," +
+        $"enabled={enabled},server=({_lastServerPosition.x:F1},{_lastServerPosition.y:F1})";
+
     /// <summary>The transform of this object, cached on first access.</summary>
     private Transform CachedTransform => field ??= transform;
 

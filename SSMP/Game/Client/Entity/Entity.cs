@@ -203,6 +203,11 @@ internal class Entity {
     /// </summary>
     private readonly PredictiveInterpolation _interpolation;
 
+    /// <summary>
+    /// Diagnostics: logs when the client copy stays away from the last position the scene host sent.
+    /// </summary>
+    private readonly ClientPositionWatch _positionWatch;
+
     public Entity(
         NetClient netClient,
         ushort id,
@@ -251,6 +256,7 @@ internal class Entity {
 
         // Add a position interpolation component to the enemy so we can smooth out position updates
         _interpolation = Object.Client.AddComponent<PredictiveInterpolation>();
+        _positionWatch = new ClientPositionWatch(id, type.ToString(), Object.Client, _interpolation);
 
         // Register an update event to send position updates and check for certain value changes
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
@@ -736,6 +742,8 @@ internal class Entity {
                 PredictiveInterpolation.AdaptToRTT(_netClient.UpdateManager.AverageRtt);
                 _interpolation.ManualUpdate(Time.unscaledDeltaTime);
             }
+
+            _positionWatch.Tick();
 
             return;
         }
@@ -1675,6 +1683,7 @@ internal class Entity {
             return;
         }
 
+        _positionWatch.NoteReceived(unityPos);
         _interpolation.SetNewPosition(unityPos);
     }
 
