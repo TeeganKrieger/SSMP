@@ -388,7 +388,12 @@ internal class BossRewardManager {
             }
 
             foreach (var reward in boss.Rewards.Where(r => r.Enabled)) {
-                if (!HasReward(pd, reward.Id, out var supported) && supported &&
+                if (reward.Pickup &&
+                    UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == boss.Scene) {
+                    continue;
+                }
+
+                if (!OwnsReward(pd, flag, reward.Id, out var supported) && supported &&
                     !_pending.Any(p => p.Id == reward.Id)) {
                     _pending.Enqueue((flag, reward.Id, "catchup", "table"));
                 }
@@ -399,7 +404,7 @@ internal class BossRewardManager {
     private void ApplyPending(PlayerData pd) {
         while (_pending.Count > 0) {
             var (flag, id, reason, player) = _pending.Dequeue();
-            if (!HasReward(pd, id, out var supported)) {
+            if (!OwnsReward(pd, flag, id, out var supported)) {
                 if (!supported) {
                     TestEventLog.Log("boss_reward_unsupported", ("flag", flag), ("reward", id));
                     continue;
@@ -408,6 +413,12 @@ internal class BossRewardManager {
                 var ok = Grant(pd, id);
                 if (ok) {
                     _applied.Add(id);
+                    if (BossRewardTable.TryGet(flag, id, out _, out var entry) &&
+                        BoolFields.ContainsKey(entry.OwnedFlag)) {
+                        pd.SetBool(entry.OwnedFlag, true);
+                        _boolBaseline[entry.OwnedFlag] = true;
+                    }
+
                     if (_boolBaseline.ContainsKey(id.Substring(3))) {
                         _boolBaseline[id.Substring(3)] = true;
                     }
@@ -428,6 +439,19 @@ internal class BossRewardManager {
                 );
             }
         }
+    }
+
+    /// <summary>
+    /// Whether the player has the reward now or received it before (<c>ownedFlag</c> of the table entry, for items that
+    /// can be used up).
+    /// </summary>
+    private static bool OwnsReward(PlayerData pd, string flag, string id, out bool supported) {
+        if (HasReward(pd, id, out supported)) {
+            return true;
+        }
+
+        return BossRewardTable.TryGet(flag, id, out _, out var reward) &&
+               BoolFields.TryGetValue(reward.OwnedFlag, out var ownedField) && (bool) ownedField.GetValue(pd);
     }
 
     /// <summary>
