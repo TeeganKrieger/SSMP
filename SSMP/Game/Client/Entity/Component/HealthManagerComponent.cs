@@ -334,7 +334,8 @@ internal class HealthManagerComponent : EntityComponent {
     /// a Death packet comes first, which then carries the death and its corpse.
     /// </summary>
     private void QueueStandaloneCorpse(GameObject corpse) {
-        if (IsControlled || corpse == null) {
+        // Bosses can emit their corpse long before their death is reported, which follows the corpse on its own way
+        if (IsControlled || corpse == null || _isBoss) {
             return;
         }
 
