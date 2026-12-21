@@ -1243,8 +1243,8 @@ internal class SaveManager {
         reason = "";
         if (_ownBaseline.Count == 0) reason = "no_baseline";
         else if (playerData == null || SceneData.instance == null) reason = "no_save_objects";
-        else if (playerData.profileID == 0 || _baselineSlot == 0) reason = "profile_id_0";
-        else if (playerData.profileID != _baselineSlot) reason = "slot_mismatch";
+        else if (GetSlot(playerData) == 0 || _baselineSlot == 0) reason = "profile_id_0";
+        else if (GetSlot(playerData) != _baselineSlot) reason = "slot_mismatch";
         else if (MultiplayerSaveLocation.IsRequired && !MultiplayerSaveLocation.IsMultiplayerActive) {
             reason = "default_save_folder";
         }
@@ -1260,6 +1260,24 @@ internal class SaveManager {
         }
 
         return reason == "";
+    }
+
+    /// <summary>
+    /// The save slot of the live PlayerData. PlayerData only gets its profile ID when the game writes it for the first
+    /// time, so a slot that was never saved still says 0. The GameManager knows the slot since it was loaded or created
+    /// and is what the game saves to.
+    /// </summary>
+    private static int GetSlot(PlayerData? playerData) {
+        if (playerData == null) {
+            return 0;
+        }
+
+        if (playerData.profileID > 0) {
+            return playerData.profileID;
+        }
+
+        var gameManager = global::GameManager.SilentInstance;
+        return gameManager != null ? gameManager.profileID : 0;
     }
 
     /// <summary>
@@ -1423,7 +1441,7 @@ internal class SaveManager {
     /// </summary>
     private void CaptureOwnWorld(bool newGame) {
         _ownBaseline.Clear();
-        _baselineSlot = PlayerData.instance?.profileID ?? 0;
+        _baselineSlot = GetSlot(PlayerData.instance);
         var playerData = 0;
         var items = 0;
 
@@ -1681,7 +1699,7 @@ internal class SaveManager {
     private SceneData MergeSceneAfterFinalize(PlayerData? playerData, SceneData? sceneData) {
         var baseline = _finalizedBaseline;
         if (baseline == null || playerData == null || !ReferenceEquals(sceneData, baseline.SceneData) ||
-            playerData.profileID != baseline.Slot ||
+            GetSlot(playerData) != baseline.Slot ||
             (MultiplayerSaveLocation.IsRequired && !MultiplayerSaveLocation.IsMultiplayerActive)) {
             return sceneData!;
         }
@@ -1727,7 +1745,7 @@ internal class SaveManager {
             WorldMerge.Apply(playerData, sceneData, result);
             _finalizedBaseline = new FinalizedBaseline(
                 sceneData,
-                playerData.profileID,
+                GetSlot(playerData),
                 new Dictionary<ushort, byte[]?>(_ownBaseline),
                 new Dictionary<ushort, byte[]>(_knownServerValues),
                 AdoptStoryProgress
