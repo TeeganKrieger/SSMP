@@ -34,6 +34,21 @@ internal static class EnemyDeathEffectsGuard {
     private static Hook? _hook;
 
     /// <summary>
+    /// How many corpse emissions are running (the game runs on the main thread, nesting is possible only through
+    /// callbacks of the corpse itself).
+    /// </summary>
+    private static int _emitDepth;
+
+    /// <summary>
+    /// Whether a corpse is being emitted right now. A recyclable corpse is taken from the global object pool by
+    /// <c>ObjectPool.Spawn</c>, which the entity system hooks. The entity registry matches by name part (<c>Contains</c>),
+    /// so "Corpse Bone Crawler(Clone)" matches the Kilik entry: the scene client recycled the corpse at once as a
+    /// "local summon" and the scene host registered it as a new entity. The pool spawn hook ignores spawns while this is
+    /// set (through <see cref="EntitySpawner.IsSpawning"/>).
+    /// </summary>
+    public static bool IsEmittingCorpse => _emitDepth > 0;
+
+    /// <summary>
     /// Register the hook.
     /// </summary>
     public static void RegisterHooks() {
@@ -94,11 +109,23 @@ internal static class EnemyDeathEffectsGuard {
         Action<Transform>? onCorpseBegin,
         out bool didCallCorpseBegin
     ) {
+        _emitDepth++;
         try {
-            return orig(
+            var corpse = orig(
                 self, attackDirection, flingMultiplier, attackType, nailElement, damageSource, onCorpseBegin,
                 out didCallCorpseBegin
             );
+            if (self != null && self.IsCorpseRecyclable) {
+                SSMP.Util.TestEventLog.Log(
+                    "corpse_emitted",
+                    ("object", self.name),
+                    ("corpse", corpse != null ? corpse.name : null),
+                    ("active", corpse != null && corpse.activeInHierarchy),
+                    ("recyclable", true)
+                );
+            }
+
+            return corpse;
         } catch (Exception e) {
             Logger.Error($"Exception while emitting the corpse of {(self != null ? self.name : "null")}, " +
                          $"continuing the death without corpse ({Describe(self)}):\n{e}");
@@ -109,6 +136,8 @@ internal static class EnemyDeathEffectsGuard {
                  ..EnemyDeathEffectsAccess.Describe(self).Select(b => (b.Key, b.Value))]
             );
             return null;
+        } finally {
+            _emitDepth--;
         }
     }
 }
