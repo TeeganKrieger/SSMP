@@ -1005,7 +1005,27 @@ client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
   corpse once the host corpse stopped).
   `boss_corpse_thawed` (client that becomes scene host while following a corpse): `object`, `corpse`, `bodies`, `components`;
   body types, FSMs, interactions and pickups of the corpse are given back at its position. No packet format change.
+  `boss_corpse_state_applied` (client, first packet and every 20th): `corpse`, `count`, `x`, `y`. `boss_corpse_follow_ended` (scene host): `object`, `corpse`, `reason` `destroyed`|`inactive`|`timeout`, `statesSent`, `hostObjectGone`. A host corpse that moves while the client corpse stays put with no `boss_corpse_state_applied` after the first means the packets are not sent or arrive late; `boss_corpse_thawed` also has `statesApplied`.
   `boss_interaction_blocked` (scene client): `object`, `scene`, `distance`.
+
+### `host_corpse_emitted` and `special_death_entity` (new)
+
+Diagnostics for a corpse that exists on the scene host but never on the client (Furm 'Bell Goomba': hasSpecialDeath, never
+marked dead, so no Death packet, no `client_corpse_probe`). `special_death_entity` (every client, once per entity with
+`hasSpecialDeath`): `object`, `ssmpId`, `hostDeathEffects`, `clientDeathEffects`, `hostFsms`. `host_corpse_emitted`
+(scene host, each `EnemyDeathEffects.CorpseEmitted`): `object`, `ssmpId`, `corpse`, `insideDie` (emitted by the
+`HealthManager.Die` hook), `isDead`, `hp`, `hasSpecialDeath`, `deathSent`. Kill a Furm on the host: no `host_corpse_emitted`
+while `Corpse Bell Goomba(Clone)` appears means the corpse is spawned by an FSM action; `host_corpse_emitted` with
+`isDead=false` means the death effects emit it without a kill and a corpse packet is needed.
+
+### `entity_client_position_deviation` (client, new)
+
+Diagnostics for a client copy that stays more than 1.5 units from the last position received from the scene host for
+0.4 s (Lost Lace in 'Tendril A Whip': 6 to 8 units too low). Once per episode, at most 5 per entity: `ssmpId`, `type`,
+`object`, `x`/`y` (copy), `lastReceivedX`/`lastReceivedY`, `distance`, `lastReceivedAge` (s), `receivedTotal`,
+`interpolation` (init/data/settled/rest/server position), `bodyType`, `parent`, `enabledBehaviours`. Last received equal to
+the host position while the copy is elsewhere: something on the client moves it (see `enabledBehaviours`, `bodyType`).
+Last received equal to the copy position: the host position never arrived (compare the host's own position).
 
 ### `entity_repeated_death` (client, new)
 
