@@ -75,6 +75,11 @@ public static class EventHooks {
     private static Hook? _gameManagerReturnToMainMenuHook;
 
     /// <summary>
+    /// Hook for ScenePreloader.SpawnPreloader (skipped while the game returns to the main menu).
+    /// </summary>
+    private static Hook? _scenePreloaderSpawnHook;
+
+    /// <summary>
     /// Hook for GameManager.SaveGame.
     /// </summary>
     private static Hook? _gameManagerSaveGameHook;
@@ -339,6 +344,10 @@ public static class EventHooks {
             typeof(GameManager).GetMethod(nameof(GameManager.ReturnToMainMenu)),
             OnGameManagerReturnToMainMenu
         );
+        _scenePreloaderSpawnHook = new Hook(
+            typeof(ScenePreloader).GetMethod(nameof(ScenePreloader.SpawnPreloader)),
+            OnScenePreloaderSpawnPreloader
+        );
         _gameManagerSaveGameHook = new Hook(
             typeof(GameManager).GetMethod(
                 nameof(GameManager.SaveGame),
@@ -543,8 +552,74 @@ public static class EventHooks {
         _returnToMainMenuUntil = UnityEngine.Time.realtimeSinceStartup + ReturnToMainMenuGuardSeconds;
         UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= ReleaseReturnToMainMenuGuard;
         UnityEngine.SceneManagement.SceneManager.activeSceneChanged += ReleaseReturnToMainMenuGuard;
+        Util.MonoBehaviourUtil.Instance.StartCoroutine(WatchReturnToMainMenu());
         return GuardReturnToMainMenu(orig(self, willSave, callback, isEndGame, forceMainMenu));
     }
+
+    /// <summary>
+    /// Whether a <c>GameManager.ReturnToMainMenu</c> started by this mod's guard is running.
+    /// </summary>
+    internal static bool IsReturningToMainMenu => UnityEngine.Time.realtimeSinceStartup < _returnToMainMenuUntil;
+
+    /// <summary>
+    /// Detour for <c>ScenePreloader.SpawnPreloader</c>. The hero's death sequence (<c>GameManager.PlayerDead</c>) starts
+    /// an additive load of the respawn scene that is held at 90 % until a scene load takes it over. When the hero dies
+    /// while the game returns to the menu (the host left or the player quit with enemies around), nothing ever takes
+    /// that load over; it stays pending, and the load of Menu_Title that Quit_To_Menu starts after the game manager
+    /// was destroyed queues behind it forever (stuck in Quit_To_Menu, "Couldn't find a Game Manager"). Nothing respawns
+    /// after the return, so the preload is not started while the return runs. The save and the world merge are not
+    /// touched.
+    /// </summary>
+    private static void OnScenePreloaderSpawnPreloader(
+        Action<string, UnityEngine.SceneManagement.LoadSceneMode> orig,
+        string sceneName,
+        UnityEngine.SceneManagement.LoadSceneMode mode
+    ) {
+        if (IsReturningToMainMenu) {
+            Util.TestEventLog.Log(
+                "menu_return",
+                ("stage", "preload_skipped"),
+                ("scene", sceneName),
+                ("activeScene", UnityEngine.SceneManagement.SceneManager.GetActiveScene().name),
+                ("preloadPending", ScenePreloader.HasPendingOperations)
+            );
+            return;
+        }
+
+        orig(sceneName, mode);
+    }
+
+    /// <summary>
+    /// Reports (without changing anything) a return to the menu that has not reached Menu_Title after
+    /// <see cref="ReturnStuckSeconds"/>: the scene, whether a game manager exists and the scene preloads still pending.
+    /// </summary>
+    private static IEnumerator WatchReturnToMainMenu() {
+        var start = UnityEngine.Time.realtimeSinceStartup;
+        while (UnityEngine.Time.realtimeSinceStartup - start < ReturnStuckSeconds) {
+            yield return null;
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Menu_Title") {
+                yield break;
+            }
+        }
+
+        var gm = GameManager.SilentInstance;
+        Util.TestEventLog.Log(
+            "menu_return",
+            ("stage", "stuck"),
+            ("seconds", UnityEngine.Time.realtimeSinceStartup - start),
+            ("activeScene", UnityEngine.SceneManagement.SceneManager.GetActiveScene().name),
+            ("sceneCount", UnityEngine.SceneManagement.SceneManager.sceneCount),
+            ("gameManager", gm != null),
+            ("preloadPending", ScenePreloader.HasPendingOperations),
+            ("heroExists", HeroController.SilentInstance != null),
+            ("saveTaskRunning", SaveDataUtility._runningSaveTask is { IsCompleted: false })
+        );
+    }
+
+    /// <summary>
+    /// Seconds after which a return to the menu that has not reached Menu_Title is reported as stuck.
+    /// </summary>
+    private const float ReturnStuckSeconds = 15f;
 
     /// <summary>
     /// Seconds after which a <c>GameManager.ReturnToMainMenu</c> is no longer considered to be running.
