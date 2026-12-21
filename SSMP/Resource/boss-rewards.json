@@ -78,6 +78,25 @@
           "note": "Silk Heart; detection only."
         }
       ]
+    },
+    {
+      "flag": "defeatedGreyWarrior",
+      "boss": "Watcher (Coral Warrior Grey)",
+      "scene": "Coral_39",
+      "rewards": [
+        {
+          "id": "item:Giant Gull Remains",
+          "enabled": true,
+          "confidence": "observed",
+          "note": "The corpse carries a Collectable Item Pickup (collectedGiantGullRemains); the scene host's pickup adds the collectable (live s24). The client copy of the corpse has its pickup disabled, the item reaches every player through this entry."
+        },
+        {
+          "id": "pd:collectedGiantGullRemains",
+          "enabled": true,
+          "confidence": "observed",
+          "note": "PlayerData bool set by the same pickup."
+        }
+      ]
     }
   ]
 }

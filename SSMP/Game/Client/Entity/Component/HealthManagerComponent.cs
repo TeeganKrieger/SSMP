@@ -45,6 +45,19 @@ internal class HealthManagerComponent : EntityComponent {
     private GameObject? _clientCorpse;
 
     /// <summary>
+    /// The last corpse that the client death effects emitted, whatever emitted it (kept across death calls so a corpse
+    /// that an earlier emission produced is reused instead of emitting a second one).
+    /// </summary>
+    private GameObject? _lastClientCorpse;
+
+    /// <summary>
+    /// Whether the client copy has exactly one tag damage taker that belongs to its own health manager.
+    /// </summary>
+    private bool _tagTakerFixed;
+
+    private float _nextTagTakerCheck;
+
+    /// <summary>
     /// Boolean indicating whether the health manager of the client entity is allowed to die.
     /// </summary>
     private bool _allowDeath;
@@ -222,6 +235,10 @@ internal class HealthManagerComponent : EntityComponent {
             _clientDeathEffects.CorpseEmitted += OnClientCorpseEmitted;
         }
 
+        if (_healthManager.Client != null) {
+            _tagTakerFixed = EnemyDeathEffectsAccess.FixTagDamageTakers(gameObject.Client, _healthManager.Client);
+        }
+
         _lastInvincible = healthManager.Host.IsInvincible;
         _lastHp = healthManager.Host.hp;
         _lastInvincibleFromDirection = healthManager.Host.InvincibleFromDirection;
@@ -266,6 +283,7 @@ internal class HealthManagerComponent : EntityComponent {
         }
 
         _clientCorpse = corpse;
+        _lastClientCorpse = corpse;
         RestoreCorpsePhysics(corpse);
     }
 
@@ -500,6 +518,15 @@ internal class HealthManagerComponent : EntityComponent {
     /// </summary>
     /// <inheritdoc />
     public override void OnUpdate() {
+        // The health manager of the client copy makes its own tag damage taker when it initialises, which can be after
+        // the entity was created (the copy is inactive until the scene host is known)
+        if (!_tagTakerFixed && Time.unscaledTime >= _nextTagTakerCheck) {
+            _nextTagTakerCheck = Time.unscaledTime + 1f;
+            if (_healthManager.Client != null && GameObject.Client != null) {
+                _tagTakerFixed = EnemyDeathEffectsAccess.FixTagDamageTakers(GameObject.Client, _healthManager.Client);
+            }
+        }
+
         if (_remoteKillPending) {
             RetryRemoteKill();
         }
@@ -706,6 +733,66 @@ internal class HealthManagerComponent : EntityComponent {
         }
     }
 
+    /// <summary>
+    /// Client, before the death of a boss that has to leave a corpse: log the state that decides whether the death
+    /// effects emit one (the event after the death cannot tell which of these was set beforehand), and repair it. A
+    /// client copy is a clone of the host object, so its corpse bookkeeping is its own: the corpse set can be missing or
+    /// destroyed although <c>preInstantiated</c> is set, and <c>didFire</c> can already be set by an earlier emission.
+    /// </summary>
+    /// <returns>Whether a corpse was already emitted earlier (kept as the corpse of this death).</returns>
+    private bool PrepareClientCorpse(EnemyDeathEffects effects) {
+        var before = EnemyDeathEffectsAccess.Describe(effects);
+        var early = _lastClientCorpse != null && EnemyDeathEffectsAccess.HasFired(effects);
+        var rebuilt = EnemyDeathEffectsAccess.EnsureUsableSet(effects);
+        // didFire set without a corpse to show for it: ReceiveDeathEvent would return at once
+        var cleared = false;
+        if (!early && EnemyDeathEffectsAccess.HasFired(effects)) {
+            EnemyDeathEffectsAccess.ClearFired(effects);
+            cleared = true;
+        }
+
+        TestEventLog.Log(
+            "boss_death_client_before",
+            [("object", GameObject.Client.name), ("earlyCorpse", early), ("setRebuilt", rebuilt), ("didFireCleared", cleared),
+             ..before.Select(b => (b.Key, b.Value))]
+        );
+        if (early) {
+            _clientCorpse = _lastClientCorpse;
+        }
+
+        return early;
+    }
+
+    /// <summary>
+    /// Client, after the death of a boss that has to leave a corpse but whose death effects emitted none: emit it now
+    /// (the corpse emission only, no second kill record), or take the corpse that an earlier emission produced.
+    /// </summary>
+    private void RecoverClientCorpse(
+        EnemyDeathEffects effects, float? attackDirection, AttackTypes attackType
+    ) {
+        var source = "none";
+        if (_lastClientCorpse != null) {
+            _clientCorpse = _lastClientCorpse;
+            source = "earlier";
+        } else {
+            var rebuilt = EnemyDeathEffectsAccess.EnsureUsableSet(effects);
+            var corpse = EnemyDeathEffectsAccess.TryEmitCorpse(effects, attackDirection, attackType);
+            // CorpseEmitted sets _clientCorpse when the emission worked
+            if (corpse != null && _clientCorpse == null) {
+                _clientCorpse = corpse;
+                RestoreCorpsePhysics(corpse);
+            }
+
+            source = _clientCorpse != null ? (rebuilt ? "rebuilt_set" : "emitted") : "failed";
+        }
+
+        TestEventLog.Log(
+            "boss_death_client_corpse_recovered",
+            [("object", GameObject.Client.name), ("source", source), ("corpse", _clientCorpse != null ? _clientCorpse.name : null),
+             ..EnemyDeathEffectsAccess.Describe(effects).Select(b => (b.Key, b.Value))]
+        );
+    }
+
     private static readonly FieldInfo? DeathEffectsDidFireField =
         typeof(EnemyDeathEffects).GetField("didFire", BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -752,12 +839,21 @@ internal class HealthManagerComponent : EntityComponent {
             fsms++;
         }
 
+        // Pickups on the corpse (Watcher's Giant Gull Remains) can also work by a trigger instead of an interaction: the
+        // item reaches every player through the shared boss rewards (boss-rewards.json), so the copy must not give it
+        // a second time
+        var pickups = 0;
+        foreach (var pickup in corpse.GetComponentsInChildren<CollectableItemPickup>(true)) {
+            pickup.enabled = false;
+            pickups++;
+        }
+
         _followClientCorpse = corpse;
         BossDeathTracker.NoteDying(corpse.transform.position);
         TestEventLog.Log(
             "boss_death_follow_applied",
             ("object", GameObject.Client.name), ("mode", "corpse"), ("corpse", corpse.name),
-            ("fsmsDisabled", fsms), ("interactionsDisabled", interactions)
+            ("fsmsDisabled", fsms), ("interactionsDisabled", interactions), ("pickupsDisabled", pickups)
         );
     }
 
@@ -984,7 +1080,13 @@ internal class HealthManagerComponent : EntityComponent {
                 // FSMs are disabled, so Die would only return), so the death runs directly
                 var client = _healthManager.Client;
                 var clientDeadBefore = client.isDead;
+                // A boss whose host emitted a corpse (or a corpse that stays) must leave one on this client too
+                var expectCorpse = _isBoss && _clientDeathEffects != null && (follow == FollowCorpse || hasCorpseSnapshot);
                 EnsureCorpsePreInstantiated(_clientDeathEffects);
+                if (expectCorpse) {
+                    PrepareClientCorpse(_clientDeathEffects!);
+                }
+
                 try {
                     client.Die(
                         attackDirection, attackType, NailElements.None, null, ignoreEvasion, 1f,
@@ -993,6 +1095,10 @@ internal class HealthManagerComponent : EntityComponent {
                 } catch (Exception e) {
                     Logger.Error($"Exception in client Die of entity {client.gameObject.name}:\n{e}");
                     throw;
+                }
+
+                if (expectCorpse && _clientCorpse == null) {
+                    RecoverClientCorpse(_clientDeathEffects!, attackDirection, attackType);
                 }
 
                 if (_isBoss) {
@@ -1007,6 +1113,8 @@ internal class HealthManagerComponent : EntityComponent {
                     FreezeClientCorpse(_clientCorpse);
                 }
 
+                // Only an emission between two death calls counts as "earlier" for the next one (revivers)
+                _lastClientCorpse = null;
                 break;
             }
             case EntityComponentType.Health:

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Reflection;
 using MonoMod.RuntimeDetour;
 using UnityEngine;
@@ -102,6 +103,11 @@ internal static class EnemyDeathEffectsGuard {
             Logger.Error($"Exception while emitting the corpse of {(self != null ? self.name : "null")}, " +
                          $"continuing the death without corpse ({Describe(self)}):\n{e}");
             didCallCorpseBegin = false;
+            SSMP.Util.TestEventLog.Log(
+                "corpse_emit_failed",
+                [("object", self != null ? self.name : null), ("exception", e.GetType().Name), ("message", e.Message),
+                 ..EnemyDeathEffectsAccess.Describe(self).Select(b => (b.Key, b.Value))]
+            );
             return null;
         }
     }
