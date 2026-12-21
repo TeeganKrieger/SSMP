@@ -1491,6 +1491,14 @@ internal class Entity {
                 continue;
             }
 
+            // Only the ones that would hide the boss itself: others hide parts of it (e.g. an item already taken)
+            var target = deactivator.objectToDeactivate != null
+                ? deactivator.objectToDeactivate
+                : deactivator.gameObject;
+            if (!Object.Host.transform.IsChildOf(target.transform)) {
+                continue;
+            }
+
             var flagValue = false;
             try {
                 flagValue = !string.IsNullOrEmpty(deactivator.boolName) &&
