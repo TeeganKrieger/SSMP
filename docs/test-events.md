@@ -1361,15 +1361,6 @@ of the approved target (another player) instead of the host's own hero. Fields: 
 object/FSM/state/action. `fsm_retry_clamped`: Groal's `Dive Up Antic` / `Retry Frame` loop (more than 12 retries in one
 frame) was cut short by clamping `Entry X`; fields `fsm`, `object`, `state`, `retries`, `from`, `to`.
 
-#### `corpse_emitted` (new)
-
-Any player: an enemy whose corpse is recyclable (taken from the global pool) emitted its corpse. Fields: `object` (the
-enemy), `corpse` (name, null when none), `active` (corpse active in the hierarchy right after the emission),
-`recyclable` (true). While a corpse is emitted the pool spawn hook ignores the spawn: the entity registry matches by name
-part, so "Corpse Bone Crawler(Clone)" matched Kilik, and the scene client recycled the corpse at once as a local summon
-(`client_spawn_suppressed` with a `Corpse ...` prefab) while the scene host registered it as an entity. A
-`client_spawn_suppressed` for a `Corpse ...` object after a kill means this fix does not apply to that corpse.
-
 #### `client_spawn_suppressed` (new)
 
 Scene client: an entity-type object (matches the entity registry) was spawned from the global pool by a local script

@@ -38,16 +38,9 @@ internal static class EntitySpawner {
 
     /// <summary>
     /// Whether this class is currently creating a spawned entity object. The pool spawn hook ignores spawns made
-    /// while this is true, so our own spawns are not treated as local spawns of the client. Also true while a death
-    /// effects component emits its corpse: the corpse comes from the pool and its name contains the enemy's name, so the
-    /// registry would take it for an entity.
+    /// while this is true, so our own spawns are not treated as local spawns of the client.
     /// </summary>
-    public static bool IsSpawning {
-        get => _isSpawning || EnemyDeathEffectsGuard.IsEmittingCorpse;
-        private set => _isSpawning = value;
-    }
-
-    private static bool _isSpawning;
+    public static bool IsSpawning { get; private set; }
 
     /// <summary>
     /// Cache of prefabs found by name (the prefab name sent by the scene host). Cleared on scene change.
