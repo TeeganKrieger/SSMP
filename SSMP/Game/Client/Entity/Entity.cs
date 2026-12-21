@@ -468,7 +468,6 @@ internal class Entity {
         } catch (Exception e) {
             Logger.Debug($"Exception while disabling client FSM '{fsm.FsmName}' of {fsm.name}: {e.GetType().Name}");
         }
-        fsm.enabled = false;
     }
 
     /// <summary>
