@@ -738,9 +738,7 @@ internal class Entity {
             entityComponent.OnUpdate();
         }
 
-        if (_promotedAt >= 0f) {
-            WatchPromotedBossFsms();
-        }
+        _promotedWatch?.Tick();
 
         SyncAnimatorClip();
 
@@ -1341,6 +1339,11 @@ internal class Entity {
             }
         }
 
+        var isBoss = BossRegistry.IsBoss(Type);
+        if (isBoss) {
+            RepairCollisionHandleFlags();
+        }
+
         var restartOnEnable = _fsms.Host.Select(fsm => fsm.Fsm.RestartOnEnable).ToArray();
         for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
             var fsm = _fsms.Host[fsmIndex];
@@ -1360,8 +1363,11 @@ internal class Entity {
             }
 
             var oldActions = state.Actions;
+            // Bodies of bosses keep what the previous host's state entry set up (gravity, kinematic): the original
+            // never ran that entry, so run the one-shot physics setup actions of the state again as well
             var newActions = oldActions.Where(a =>
-                ActionRegistry.IsActionContinuous(a) || ActionRegistry.IsActionTransferSafeSetup(a)
+                ActionRegistry.IsActionContinuous(a) || ActionRegistry.IsActionTransferSafeSetup(a) ||
+                (isBoss && PhysicsSetupActionTypes.Contains(a.GetType().Name))
             ).ToArray();
 
             // Replace the actions, set the state and reset the actions again
@@ -1402,6 +1408,10 @@ internal class Entity {
         }
 
         Object.Client.SetActive(false);
+        if (isBoss && clientActive) {
+            KeepAliveBossActive();
+        }
+
         ActivateObject(Object.Host, clientActive);
 
         // shortcut: FSMs still inactive here keep RestartOnEnable off, so a later re-enable by the game won't reset
@@ -1428,9 +1438,74 @@ internal class Entity {
 
         if (BossRegistry.IsBoss(Type)) {
             LogPromotedBossState(clientActive, restoredActive);
-            _promotedAt = Time.unscaledTime;
-            _watchedStates = new string[_fsms.Host.Count];
-            _watchedSince = new float[_fsms.Host.Count];
+            _promotedWatch = new PromotedBossWatch(Id, Object.Host, _fsms.Host);
+        }
+    }
+
+    /// <summary>
+    /// One-shot FSM actions that only set up the physics of the body (not gameplay), run again for the state of a
+    /// promoted boss, because the promoted original never ran the entry of that state.
+    /// </summary>
+    private static readonly HashSet<string> PhysicsSetupActionTypes = [
+        "SetGravity2dScale", "SetGravity2dScaleV2", "SetIsKinematic2d"
+    ];
+
+    /// <summary>
+    /// Sets the PlayMaker physics event flags that the collision checks of the FSMs ask for in their
+    /// <c>OnPreprocess</c>, in case they were not set on the promoted original (it was never simulated before).
+    /// </summary>
+    private void RepairCollisionHandleFlags() {
+        foreach (var fsm in _fsms.Host) {
+            if (fsm == null) {
+                continue;
+            }
+
+            try {
+                foreach (var state in fsm.FsmStates) {
+                    foreach (var action in state.Actions) {
+                        if (action.GetType().Name.StartsWith("CheckCollisionSide")) {
+                            action.OnPreprocess();
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                Logger.Warn($"Could not repair collision flags of FSM '{fsm.FsmName}' of entity ({Id}, {Type}): {e.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// A boss that is still alive and was fighting must stay active on its new scene host. Its
+    /// <see cref="DeactivateIfPlayerdataTrue"/> components deactivate it when this player's own save says the boss was
+    /// defeated before (evaluated whenever they are enabled), which would end the fight silently for everybody.
+    /// Disabling them keeps the boss active; they are not needed any more, the fight is already on.
+    /// </summary>
+    private void KeepAliveBossActive() {
+        var health = Object.Host.GetComponent<HealthManager>();
+        if (health == null || health.isDead || health.hp <= 0) {
+            return;
+        }
+
+        foreach (var deactivator in Object.Host.GetComponentsInChildren<DeactivateIfPlayerdataTrue>(true)) {
+            if (deactivator == null || !deactivator.enabled) {
+                continue;
+            }
+
+            var flagValue = false;
+            try {
+                flagValue = !string.IsNullOrEmpty(deactivator.boolName) &&
+                            PlayerData.instance.GetBool(deactivator.boolName);
+            } catch (Exception) {
+                // Reported as false below
+            }
+
+            deactivator.enabled = false;
+            TestEventLog.Log(
+                "promoted_boss_deactivator_disabled",
+                ("ssmpId", Id), ("type", Type.ToString()), ("object", Object.Host.name),
+                ("boolName", deactivator.boolName), ("flagValue", flagValue),
+                ("deactivatorObject", deactivator.gameObject.name)
+            );
         }
     }
 
@@ -1469,74 +1544,9 @@ internal class Entity {
     }
 
     /// <summary>
-    /// Unscaled time at which this boss entity took over as host mid-scene, or -1 when it did not.
+    /// Watches (and carefully recovers) the FSMs of a boss that took over as scene host, or null when it did not.
     /// </summary>
-    private float _promotedAt = -1f;
-
-    private string[] _watchedStates = [];
-    private float[] _watchedSince = [];
-    private bool _stuckLogged;
-
-    /// <summary>Seconds a promoted boss FSM may stay in one state before it is logged as possibly stuck.</summary>
-    private const float StuckLogSeconds = 20f;
-
-    /// <summary>
-    /// Test event <c>promoted_fsm_stuck</c>: a boss that took over as scene host has an FSM that did not change state
-    /// for <see cref="StuckLogSeconds"/> while the state still has transitions. Logs what decides whether the physics
-    /// events that end such a state can arrive (body awake/velocity/contacts, PlayMaker handle flags and proxies), to
-    /// tell a stuck FSM from a long state. Logged once per entity.
-    /// </summary>
-    private void WatchPromotedBossFsms() {
-        if (_stuckLogged || Object.Host == null || !Object.Host.activeInHierarchy) {
-            return;
-        }
-
-        var now = Time.unscaledTime;
-        for (var i = 0; i < _fsms.Host.Count && i < _watchedStates.Length; i++) {
-            var fsm = _fsms.Host[i];
-            if (fsm == null || !fsm.enabled) {
-                continue;
-            }
-
-            var stateName = fsm.ActiveStateName;
-            if (stateName != _watchedStates[i]) {
-                _watchedStates[i] = stateName;
-                _watchedSince[i] = now;
-                continue;
-            }
-
-            var activeState = fsm.Fsm.ActiveState;
-            if (activeState == null || activeState.Transitions.Length == 0 || now - _watchedSince[i] < StuckLogSeconds) {
-                continue;
-            }
-
-            _stuckLogged = true;
-            var body = Object.Host.GetComponent<Rigidbody2D>();
-            var collider = Object.Host.GetComponent<Collider2D>();
-            var f = fsm.Fsm;
-            TestEventLog.Log(
-                "promoted_fsm_stuck",
-                ("object", Object.Host.name), ("ssmpId", Id), ("fsm", fsm.FsmName), ("state", stateName),
-                ("seconds", System.Math.Round(now - _watchedSince[i], 1)),
-                ("sincePromotion", System.Math.Round(now - _promotedAt, 1)),
-                ("velocity", body != null ? body.linearVelocity.ToString() : null),
-                ("bodyType", body != null ? body.bodyType.ToString() : null),
-                ("awake", body != null ? body.IsAwake() : null),
-                ("simulated", body != null ? body.simulated : null),
-                ("gravityScale", body != null ? body.gravityScale : null),
-                ("contacts", body != null && collider != null ? collider.GetContacts(new ContactPoint2D[8]) : null),
-                ("started", f.Started), ("finished", f.Finished), ("active", f.Active),
-                ("handleFixedUpdate", f.HandleFixedUpdate),
-                ("handleCollisionEnter2D", f.HandleCollisionEnter2D),
-                ("handleCollisionExit2D", f.HandleCollisionExit2D),
-                ("enterProxy", Object.Host.GetComponent<PlayMakerCollisionEnter2D>() != null),
-                ("stayProxy", Object.Host.GetComponent<CustomPlayMakerCollisionStay2D>() != null),
-                ("fixedUpdateProxy", Object.Host.GetComponent<PlayMakerFixedUpdate>() != null),
-                ("activeActions", activeState.ActiveActions.Count)
-            );
-            return;
-        }
-    }
+    private PromotedBossWatch? _promotedWatch;
 
     /// <summary>
     /// If the host object is inside an inactive parent hierarchy, move it to the scene root (keeping its world

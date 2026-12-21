@@ -652,6 +652,40 @@ Logged after a scene host transfer packet was applied (becoming host or being de
 | `becameHost` | bool | True if this client became the scene host, false if it was demoted. |
 | `entities` | array | One object per registered entity: `{"id":<int>,"type":"<EntityType>","activeHost":<bool>,"activeClient":<bool>}` (active in hierarchy). After becoming host, active enemies should have `activeHost:true, activeClient:false`; after demotion the opposite. |
 
+### `promoted_boss_state` (client)
+
+Logged when a boss entity takes over as scene host: `ssmpId`, `type`, `object`, `clientActiveUsed` (active state used
+for the original), `restoredFromLeaveDeactivation`, `deactivatedAgo`, `hostActiveSelf`, `hostActiveInHierarchy`,
+`inactiveParent`, `hasParent`, `hp`, `isDead`, `fsmStates` (`<fsm>:<state>` list). `promoted_boss_inactive` follows
+when the alive boss is still inactive afterwards.
+
+### `promoted_boss_deactivator_disabled` (client, new)
+
+A boss that is alive and active on the previous host got its `DeactivateIfPlayerdataTrue` components disabled when it
+took over, because the new host's own save has the flag set (boss defeated before) and the component would deactivate
+the boss as soon as it is enabled. Fields: `ssmpId`, `type`, `object`, `boolName`, `flagValue`, `deactivatorObject`.
+Before this, the boss was inactive on the new host (`promoted_boss_inactive`).
+
+### `promoted_fsm_stuck` (client, changed)
+
+A promoted boss FSM stayed in one state for 20 s while the state has transitions. Now logged once per FSM (max 6 per
+boss, before: once per boss, which hid the main FSM behind a benign sub FSM). New fields: `constraints`, `grounded`
+(terrain directly below), `position`, `layer`, `colliders` (`name[on|off,trigger,layer n,active]`), `transitions`
+(`EVENT->State`), `actions` (`index:Type[EAF]`: E enabled, A active, F finished; lower case = not), `variables`
+(FSM variables `name=value`, max 80), `animation` (tk2d clip, playing, frame). Existing: `velocity`, `bodyType`,
+`awake`, `simulated`, `gravityScale`, `contacts`, `started`, `finished`, `active`, `handleFixedUpdate`,
+`handleCollisionEnter2D`, `handleCollisionExit2D`, `enterProxy`, `stayProxy`, `fixedUpdateProxy`, `activeActions`.
+Benign sub FSMs (for example `Stun Control: Idle`, `Protect From Below: Can Attack`) also log it.
+
+### `promoted_fsm_recovery` (client, new)
+
+A promoted boss FSM was stuck and was nudged. Only for an alive boss whose body has been at rest for 5 s, at most 4
+times per boss and once per state entry. Fields: `object`, `ssmpId`, `fsm`, `state`, `action`, `detail`,
+`secondsInState`, `secondsAtRest`, `grounded`, `sincePromotion`. `action`:
+`send_land` (state with a collision check, 12 s in state, body on terrain: the state's own bottom-hit event
+`detail` was sent) or `reenter_state` (main FSM floats at rest for 20 s in a state with only polling actions and no
+spawn/reward/save action: the state was entered again, so its setup actions such as velocity and gravity run).
+
 ### `chat` (client, new)
 
 Logged for every line added to the local chat box (command replies, server messages, player chat), since the
