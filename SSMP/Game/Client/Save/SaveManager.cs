@@ -530,6 +530,12 @@ internal class SaveManager {
             ResetLastPlayerData();
             _jsonValues.Clear();
             _joinPending = false;
+
+            // Loading a save puts the hero on its respawn bench, whose FSM resets the semi-persistent items just like a
+            // rest does. Joining is not a rest, so that reset must not be shared with everyone
+            _respawnResetArmedAt = Time.unscaledTime;
+            _respawnHeroFreeSince = -1f;
+            _respawnResetReason = "join";
         }
     }
 
@@ -2136,6 +2142,12 @@ internal class SaveManager {
     private static float _respawnResetArmedAt = -1f;
 
     /// <summary>
+    /// What put the hero on a bench without resting while a respawn reset is pending: "respawn" (after a death) or
+    /// "join" (loading the save when joining). Only used for the test event.
+    /// </summary>
+    private static string _respawnResetReason = "respawn";
+
+    /// <summary>
     /// The unscaled time since which the hero has been free (alive, not respawning, not held and not at a bench)
     /// while a respawn reset is pending, or a negative value.
     /// </summary>
@@ -2230,6 +2242,7 @@ internal class SaveManager {
                 // The respawn follows (scene load, then the bench FSM resets once more while the hero sits)
                 _respawnResetArmedAt = Time.unscaledTime;
                 _respawnHeroFreeSince = -1f;
+                _respawnResetReason = "respawn";
             }
         }
     }
@@ -2259,10 +2272,11 @@ internal class SaveManager {
         }
 
         if (_respawnResetArmedAt >= 0f) {
-            // The reset of the bench FSM when the hero respawns at a bench: a consequence of dying, not a rest
+            // The reset of the bench FSM when the hero respawns or loads in at a bench: a consequence of dying or joining,
+            // not a rest
             _respawnResetArmedAt = -1f;
             _respawnHeroFreeSince = -1f;
-            TestEventLog.Log("semi_reset_skipped", ("reason", "respawn"), ("items", itemsBefore));
+            TestEventLog.Log("semi_reset_skipped", ("reason", _respawnResetReason), ("items", itemsBefore));
             return;
         }
 
