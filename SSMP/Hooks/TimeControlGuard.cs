@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using MonoMod.RuntimeDetour;
@@ -61,6 +63,141 @@ internal static class TimeControlGuard {
         } catch (Exception e) {
             Logger.Error($"Could not hook TimeManager.TimeControlInstance#Finalize:\n{e}");
         }
+    }
+
+    /// <summary>
+    /// Time scale below which the game does not progress anymore. The game's slow motion effects that last longer than
+    /// a moment stay well above it.
+    /// </summary>
+    private const float StalledTimeScale = 0.01f;
+
+    /// <summary>
+    /// Real time in seconds the clock has to be stalled before the stall watch releases it. The longest freeze of the
+    /// game (<see cref="global::GameManager.FreezeMoment(GlobalEnums.FreezeMomentTypes, Action)"/>) takes under 4 seconds.
+    /// </summary>
+    private const float StallSeconds = 8f;
+
+    /// <summary>
+    /// The most recent freeze moments and what started them, to find the source of a stalled clock.
+    /// </summary>
+    private static readonly Queue<string> RecentFreezes = new();
+
+    /// <summary>
+    /// The freeze moment detour, kept so that it is not collected.
+    /// </summary>
+    // ReSharper disable once NotAccessedField.Local
+    private static Hook? _freezeMomentHook;
+
+    /// <summary>
+    /// Unscaled time since when the clock is stalled, or a negative value if it is not.
+    /// </summary>
+    private static float _stalledSince = -1f;
+
+    /// <summary>
+    /// Record the sources of freeze moments and check for a stalled clock every frame. Must be called once, after
+    /// <see cref="MonoBehaviourUtil"/> was added.
+    /// </summary>
+    public static void InstallStallWatch() {
+        try {
+            var freezeMoment = typeof(global::GameManager).GetMethod(
+                nameof(global::GameManager.FreezeMoment),
+                BindingFlags.Instance | BindingFlags.Public,
+                null,
+                [typeof(GlobalEnums.FreezeMomentTypes), typeof(Action)],
+                null
+            );
+            if (freezeMoment == null) {
+                Logger.Warn("Could not find GameManager#FreezeMoment, sources of freeze moments are not recorded");
+            } else {
+                _freezeMomentHook = new Hook(
+                    freezeMoment,
+                    (Action<Action<global::GameManager, GlobalEnums.FreezeMomentTypes, Action>, global::GameManager,
+                        GlobalEnums.FreezeMomentTypes, Action>) OnFreezeMoment
+                );
+            }
+        } catch (Exception e) {
+            Logger.Error($"Could not hook GameManager#FreezeMoment:\n{e}");
+        }
+
+        MonoBehaviourUtil.Instance.OnUpdateEvent += CheckStall;
+    }
+
+    private static void OnFreezeMoment(
+        Action<global::GameManager, GlobalEnums.FreezeMomentTypes, Action> orig,
+        global::GameManager self,
+        GlobalEnums.FreezeMomentTypes type,
+        Action onFinish
+    ) {
+        try {
+            var fsm = HutongGames.PlayMaker.FsmExecutionStack.ExecutingFsm;
+            var source = fsm == null ? "code" : $"{fsm.GameObjectName}/{fsm.Name}/{fsm.ActiveStateName}";
+            RecentFreezes.Enqueue($"{UnityEngine.Time.unscaledTime:F2} {type} {source}");
+            while (RecentFreezes.Count > 20) {
+                RecentFreezes.Dequeue();
+            }
+        } catch (Exception) {
+            // Diagnostics must never prevent the freeze
+        }
+
+        orig(self, type, onFinish);
+    }
+
+    private static void CheckStall() {
+        if (UnityEngine.Time.timeScale >= StalledTimeScale || !IsStalled()) {
+            _stalledSince = -1f;
+            return;
+        }
+
+        var now = UnityEngine.Time.unscaledTime;
+        if (_stalledSince < 0f) {
+            _stalledSince = now;
+        } else if (now - _stalledSince >= StallSeconds) {
+            _stalledSince = -1f;
+            ReleaseStalledClock("watch");
+        }
+    }
+
+    /// <summary>
+    /// Whether the clock (nearly) stands still although the game is not paused.
+    /// </summary>
+    private static bool IsStalled() {
+        var gm = global::GameManager.SilentInstance;
+        return gm != null && !gm.IsGamePaused() && !TimeManager.IsCheatMenuOpen &&
+               UnityEngine.Time.timeScale < StalledTimeScale;
+    }
+
+    /// <summary>
+    /// Release all time controls and restore the time scale if the clock (nearly) stands still although the game is
+    /// not paused. Scene transitions wait for a camera fade that uses the scaled time, so they never finish otherwise.
+    /// </summary>
+    /// <param name="source">Who asked for it, for the log.</param>
+    /// <returns>Whether the clock was stalled.</returns>
+    public static bool ReleaseStalledClock(string source) {
+        if (!IsStalled()) {
+            return false;
+        }
+
+        var before = UnityEngine.Time.timeScale;
+        var controls = TimeManager._timeControlInstances.ToArray();
+        // A freeze moment that is still running releases its control again later, which does nothing then
+        foreach (var control in controls) {
+            control.Release();
+        }
+
+        if (UnityEngine.Time.timeScale < StalledTimeScale) {
+            TimeManager.Reset();
+        }
+
+        Logger.Warn($"Released {controls.Length} time control(s), the game clock was stalled at {before}");
+        TestEventLog.Log(
+            "time_stall_released",
+            ("source", source),
+            ("timeScaleBefore", before),
+            ("timeScale", UnityEngine.Time.timeScale),
+            ("controls", controls.Length),
+            ("recentFreezes", RecentFreezes.ToList())
+        );
+        return true;
     }
 
     /// <summary>

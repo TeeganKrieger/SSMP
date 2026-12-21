@@ -160,9 +160,8 @@ internal static class TeleportRecovery {
         Step("clear_garbage", () => global::GameManager.IsCollectingGarbage = false);
         Step("platform_load_state", () => Platform.Current.SetSceneLoadState(isInProgress: false));
         Step("time_scale", () => {
-            if (Time.timeScale <= 0f && !gm.IsGamePaused()) {
-                Time.timeScale = 1f;
-            }
+            // Not only at exactly 0: stacked freeze moments multiply to a tiny time scale
+            Hooks.TimeControlGuard.ReleaseStalledClock(source);
         });
         Step("level_ready", () => gm.OnNextLevelReady());
         Step("game_state", () => gm.SetState(GameState.PLAYING));
