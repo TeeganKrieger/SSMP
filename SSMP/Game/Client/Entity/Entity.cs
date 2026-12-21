@@ -1401,6 +1401,10 @@ internal class Entity {
 
         foreach (var component in _components.Values) {
             component.InitializeHost(sceneHostEpoch);
+
+            if (component is HealthManagerComponent healthComponent) {
+                healthComponent.TookOverAsHost = true;
+            }
         }
 
         if (BossRegistry.IsBoss(Type)) {

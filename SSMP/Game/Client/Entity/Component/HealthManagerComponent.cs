@@ -375,8 +375,11 @@ internal class HealthManagerComponent : EntityComponent {
 
         Logger.Debug("HealthManager Die was called on host entity");
 
-        // A host object that took over mid-fight never ran the init state that pre-spawns its corpse
-        EnsureCorpsePreInstantiated(_hostDeathEffects);
+        // A host object that took over mid-fight never ran the init state that pre-spawns its corpse. A regular host
+        // did, and an enemy that has no corpse set there is not supposed to leave a corpse
+        if (TookOverAsHost) {
+            EnsureCorpsePreInstantiated(_hostDeathEffects);
+        }
 
         try {
             HandleHostDie();
@@ -672,6 +675,11 @@ internal class HealthManagerComponent : EntityComponent {
             _followStart = 0f;
         }
     }
+
+    /// <summary>
+    /// Whether the host object of this entity took over the simulation while the scene was already running.
+    /// </summary>
+    public bool TookOverAsHost { private get; set; }
 
     private static readonly FieldInfo? DeathEffectsPreInstantiatedField =
         typeof(EnemyDeathEffects).GetField("preInstantiated", BindingFlags.Instance | BindingFlags.NonPublic);
