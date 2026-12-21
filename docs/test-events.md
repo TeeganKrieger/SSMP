@@ -686,6 +686,25 @@ times per boss and once per state entry. Fields: `object`, `ssmpId`, `fsm`, `sta
 `detail` was sent) or `reenter_state` (main FSM floats at rest for 20 s in a state with only polling actions and no
 spawn/reward/save action: the state was entered again, so its setup actions such as velocity and gravity run).
 
+### `promoted_fsm_resume` (client, new)
+
+A promoted boss FSM was not continued in its state but put into the nearest resting or decision state (name with
+Idle/Choice/Choose/Decide, or a `SendRandomEvent*` action; entered completely), found by following the transitions
+(not through intro, phase, death, spawn, save states). `reason`: `promotion` (the state at takeover waits for a
+landing with `CheckCollisionSide*`, whose entry velocity never ran on this copy) or `watch` (8 s in such a state, or in
+an animation-wait state, body at rest). Fields: `object`, `ssmpId`, `fsm`, `from`, `to`, `path`, `reason`, `velocity`,
+`gravityScale`, `position`, `grounded`, `sincePromotion`. `promoted_fsm_resume_none` (`fsm`, `state`, `reason`):
+no resting state found, nothing changed. Never for a dead boss.
+
+`promoted_fsm_recovery` has a new `action`: `send_animation_complete` (3 s in a state whose tk2d clip action waits for
+its completion event while the clip is not playing: the completion event was sent).
+
+`promoted_fsm_stuck` is now logged after 6 s (instead of 20 s) for states with a collision check or an animation wait,
+and has the extra fields `activeActionNames`, `body` (mass, sleepMode, sleeping, interpolation, collision detection,
+autoMass, collider count, inertia, drag), `secondsSinceMoved`, `fixedUpdateCycle`, `secondsSinceFixedCycleChange` (a
+stuck value means FixedUpdate does not run), `time` (timeScale, fixedDeltaTime, Physics2D simulation mode, gravity),
+`touchingTerrain`; `animation` now also has paused, frame count, wrap mode, fps, clipTime, enabled, clipFps.
+
 ### `chat` (client, new)
 
 Logged for every line added to the local chat box (command replies, server messages, player chat), since the
