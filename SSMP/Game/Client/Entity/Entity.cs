@@ -1411,10 +1411,12 @@ internal class Entity {
         }
 
         // Battle scenes count the enemies of a wave by the children of the wave object, so moving an enemy out of
-        // its wave would end the wave early. Activate the inactive parents instead.
-        if (parent.GetComponentInParent<BattleWave>(true) != null) {
+        // its wave would end the wave early. Activate the inactive parents instead. The same goes for the Skull Tyrant
+        // boulders: their parent is an entity itself (inactive until it is made host too) that picks the boulder to drop
+        // from its children.
+        if (Type == EntityType.SkullTyrantBoulder || parent.GetComponentInParent<BattleWave>(true) != null) {
             Logger.Info(
-                $"Host object of entity ({Id}, {Type}) is inside inactive battle wave '{parent.name}', activating " +
+                $"Host object of entity ({Id}, {Type}) has to stay in its inactive parent '{parent.name}', activating " +
                 "its parents to take over as scene host"
             );
 
