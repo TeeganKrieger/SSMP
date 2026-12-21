@@ -899,35 +899,9 @@ internal class AnimationManager {
     /// </summary>
     public static bool IsLocalInBeastRage() {
         var hero = HeroController.SilentInstance;
-        var inRage = hero != null &&
-                     PlayerData.instance.CurrentCrestID == CrestType.Beast.ToInternal() &&
-                     hero.warriorState.IsInRageMode;
-        if (inRage != _lastLoggedBeastRage) {
-            _lastLoggedBeastRage = inRage;
-            CrashTrace($"local Beast rage mode changed: {inRage}");
-        }
-
-        return inRage;
-    }
-
-    /// <summary>
-    /// The last Beast rage state that <see cref="CrashTrace"/> logged.
-    /// </summary>
-    private static bool _lastLoggedBeastRage;
-
-    /// <summary>
-    /// Breadcrumb for the hard game crash seen when the local hero binds with the Warrior (Beast) crest: logs at Info
-    /// level (flushed with the BepInEx log) while the Warrior crest is equipped, so the last line before a vanished
-    /// process shows how far the bind path got. Never throws.
-    /// </summary>
-    internal static void CrashTrace(string message) {
-        try {
-            if (PlayerData.instance?.CurrentCrestID == CrestType.Beast.ToInternal()) {
-                Logger.Info($"[crash-trace] {message}");
-            }
-        } catch (System.Exception) {
-            // Diagnostics must never break the game
-        }
+        return hero != null &&
+               PlayerData.instance.CurrentCrestID == CrestType.Beast.ToInternal() &&
+               hero.warriorState.IsInRageMode;
     }
 
     /// <summary>
@@ -1109,7 +1083,6 @@ internal class AnimationManager {
         }
 
         if (clip == null) {
-            CrashTrace("hero animator warped a null clip");
             return;
         }
 
@@ -1120,10 +1093,6 @@ internal class AnimationManager {
 
         var index = (int) animator.clipTime % frames.Length;
         if (index == 0 || frames[index].triggerEvent || AllowedLoopAnimations.Contains(clip.name)) {
-            if (clip.name.Contains("Bind") || clip.name.Contains("Rage")) {
-                CrashTrace($"hero clip event: {clip.name}, frame index {index}");
-            }
-
             LogTrace($"Animation event from WarpClipToLocalTime: {clip.name}, frame index: {index}");
             OnAnimationEvent(clip);
         }
@@ -1135,9 +1104,6 @@ internal class AnimationManager {
     private void OnAnimationEvent(tk2dSpriteAnimationClip clip) {
         var clipName = clip.name;
         LogTrace($"Animation event with name: {clipName}");
-        if (clipName.Contains("Bind") || clipName.Contains("Rage")) {
-            CrashTrace($"sending clip: {clipName}");
-        }
 
         if (!_netClient.IsConnected || _stopSendingAnimationUntilSceneChange) {
             return;
@@ -1175,9 +1141,6 @@ internal class AnimationManager {
         _netClient.UpdateManager.UpdatePlayerAnimation(animationClip, 0, effectInfo);
 
         _lastAnimationClip = clipName;
-        if (clipName.Contains("Bind") || clipName.Contains("Rage")) {
-            CrashTrace($"sent clip: {clipName}");
-        }
     }
 
     /// <summary>
