@@ -145,6 +145,11 @@ internal class NetServer : INetServer {
             OnClientInfoReceived
         );
 
+        // The version is read from the same packet as the ClientInfo by ServerConnectionManager, which copies it into
+        // the ClientInfo before this packet is dispatched. Registering a handler that does nothing prevents the
+        // dispatcher from logging an error for the ClientVersion entry of every connection
+        _packetManager.RegisterServerConnectionPacketHandler(ServerConnectionPacketId.ClientVersion, _ => { });
+
         IsStarted = true;
 
         _transportServer = transportServer;
@@ -516,6 +521,7 @@ internal class NetServer : INetServer {
 
         // Deregister the client info handler to prevent leaks when restarting the server
         _packetManager.DeregisterServerConnectionPacketHandler(ServerConnectionPacketId.ClientInfo);
+        _packetManager.DeregisterServerConnectionPacketHandler(ServerConnectionPacketId.ClientVersion);
 
         // Clean up existing clients
         foreach (var client in _clientsById.Values) {
