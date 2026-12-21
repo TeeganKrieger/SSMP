@@ -57,6 +57,21 @@ internal static class FsmLoopDiagnostics {
     // ReSharper disable once NotAccessedField.Local
     private static Hook? _enterStateHook;
 
+    /// <summary>
+    /// The FSM that last entered the state <c>Retry Frame</c>, the frame of that and the number of entries in it.
+    /// </summary>
+    private static HutongGames.PlayMaker.Fsm? _retryFsm;
+    private static int _retryFrame;
+    private static int _retryCount;
+
+    /// <summary>
+    /// Gets how often the FSM entered a state named <c>Retry Frame</c> in the current frame. Such states have no
+    /// actions and finish at once, so a retry through them does not wait a frame.
+    /// </summary>
+    public static int RetryFrameCount(HutongGames.PlayMaker.Fsm? fsm) {
+        return fsm != null && fsm == _retryFsm && _retryFrame == Time.frameCount ? _retryCount : 0;
+    }
+
     private delegate void EnterStateOrig(HutongGames.PlayMaker.Fsm self, FsmState state);
 
     /// <summary>
@@ -88,6 +103,16 @@ internal static class FsmLoopDiagnostics {
             RingState[i] = state?.Name;
             RingEvent[i] = self.LastTransition?.EventName;
             RingFrame[i] = Time.frameCount;
+
+            if (state?.Name == "Retry Frame") {
+                if (_retryFsm == self && _retryFrame == Time.frameCount) {
+                    _retryCount++;
+                } else {
+                    _retryFsm = self;
+                    _retryFrame = Time.frameCount;
+                    _retryCount = 1;
+                }
+            }
         } catch (Exception) {
             // Diagnostics must never break the game's FSM
         }

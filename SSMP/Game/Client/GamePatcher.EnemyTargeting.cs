@@ -175,6 +175,7 @@ internal partial class GamePatcher {
         );
 
         RegisterTargetedFsmActionEnterHooks();
+        RegisterHeroReadHooks();
 
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdateRetargetEnemyTransforms;
         UnityEngine.SceneManagement.SceneManager.activeSceneChanged += OnActiveSceneChanged;
@@ -191,6 +192,7 @@ internal partial class GamePatcher {
         _walkerUpdateWaitingForConditionsHook = null;
 
         DisposeTargetedFsmActionEnterHooks();
+        DisposeHeroReadHooks();
 
         if (MonoBehaviourUtil.Instance != null) {
             MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdateRetargetEnemyTransforms;
@@ -217,6 +219,7 @@ internal partial class GamePatcher {
     /// </summary>
     private static void ClearTargetCaches() {
         EnemyApprovedTargets.Clear();
+        StateActsOnHeroCache.Clear();
         TargetOwnerCache.Clear();
         EnemyLastHits.Clear();
         EnemyAlertRanges.Clear();
