@@ -1395,6 +1395,16 @@ of the approved target (another player) instead of the host's own hero. Fields: 
 object/FSM/state/action. `fsm_retry_clamped`: Groal's `Dive Up Antic` / `Retry Frame` loop (more than 12 retries in one
 frame) was cut short by clamping `Entry X`; fields `fsm`, `object`, `state`, `retries`, `from`, `to`.
 
+#### `client_corpse_set_rebuilt` and `client_corpse_probe` (new)
+
+Scene client, death of an ordinary enemy whose host emitted a corpse. `client_corpse_set_rebuilt` (`object`, `hostCorpse`):
+the copy's corpse set existed but its corpse object had been destroyed (Lavalug: "Corpse Tar Slug Expl(Clone)"), so it was
+rebuilt before the death; without it the copy emitted no corpse. `client_corpse_probe` (twice per death, 0.3 s and 1.5 s
+after it): `object`, `corpse` (null and `destroyed` when it is gone), `active`, `y`, `hostY` (host corpse y at its
+emission), `bodyType`, `simulated`, `gravityScale`, `vy`, `colliders` (name:on|off[:trigger]:Llayer), `components`. A
+client corpse whose `y` keeps falling far below `hostY` fell through the floor (seen for Kilik, Beastfly, Skarrlid,
+Splinter: the host corpse stays, the client corpse is at y -500 after 4 s).
+
 #### `client_spawn_suppressed` (new)
 
 Scene client: an entity-type object (matches the entity registry) was spawned from the global pool by a local script

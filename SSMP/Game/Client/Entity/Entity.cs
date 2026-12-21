@@ -347,6 +347,12 @@ internal class Entity {
     /// <param name="root">The root game object to start searching for children.</param>
     private void DestroyManagedChildren(GameObject root) {
         foreach (var child in root.GetChildren()) {
+            // Corpses are never entities, but the registry matches by name part: "Corpse Tar Slug Expl(Clone)" would be
+            // taken for a "Tar Slug" and the copy could not leave its corpse
+            if (EntityManager.IsCorpseObject(child)) {
+                continue;
+            }
+
             if (EntityRegistry.TryGetEntry(child, out _ /*var entry*/)) {
                 UnityEngine.Object.Destroy(child);
             } else {
