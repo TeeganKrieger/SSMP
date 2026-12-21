@@ -756,19 +756,41 @@ internal class UiManager : IUiManager {
     public void ReturnToMainMenuFromGame(bool save = true) {
         // A second concurrent GameManager.ReturnToMainMenu (e.g. host left and a timeout following) would leave the
         // menu black and the game manager hung, so only one return runs at a time
-        if (_returningToMenu) {
+        if (Time.realtimeSinceStartup < _returningToMenuUntil) {
             LogMenuReturn("skipped_already_returning");
             return;
         }
 
-        _returningToMenu = true;
+        _returningToMenuUntil = Time.realtimeSinceStartup + ReturningToMenuSeconds;
+        UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= OnReturnSceneChanged;
+        UnityEngine.SceneManagement.SceneManager.activeSceneChanged += OnReturnSceneChanged;
         GM.StartCoroutine(ReturnToMainMenuRoutine(save));
     }
 
     /// <summary>
-    /// Whether a return to the main menu started by <see cref="ReturnToMainMenuFromGame"/> is in progress.
+    /// Value of <see cref="Time.realtimeSinceStartup"/> until which a return to the main menu started by
+    /// <see cref="ReturnToMainMenuFromGame"/> blocks further ones. The routine runs on the game manager, which is
+    /// destroyed on the way to the menu, so it never gets to its end: the title menu ends the block, or the time.
     /// </summary>
-    private bool _returningToMenu;
+    private float _returningToMenuUntil;
+
+    /// <summary>
+    /// Seconds after which a return to the menu no longer blocks another one.
+    /// </summary>
+    private const float ReturningToMenuSeconds = 30f;
+
+    private void OnReturnSceneChanged(
+        UnityEngine.SceneManagement.Scene from,
+        UnityEngine.SceneManagement.Scene to
+    ) {
+        if (to.name != "Menu_Title") {
+            return;
+        }
+
+        UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= OnReturnSceneChanged;
+        _returningToMenuUntil = 0f;
+        LogMenuReturn("title_reached");
+    }
 
     /// <summary>
     /// Log a <c>menu_return</c> stage with the state of the game manager, UI manager, save folder and connection.
@@ -804,7 +826,7 @@ internal class UiManager : IUiManager {
         }
 
         LogMenuReturn(GM.GameState == GlobalEnums.GameState.MAIN_MENU ? "main_menu_reached" : "main_menu_timeout");
-        _returningToMenu = false;
+        _returningToMenuUntil = 0f;
     }
 
     /// <summary>

@@ -75,6 +75,11 @@ public static class EventHooks {
     private static Hook? _gameManagerReturnToMainMenuHook;
 
     /// <summary>
+    /// Hook for GameManager.BeginSceneTransition (held back while the game returns to the main menu).
+    /// </summary>
+    private static Hook? _gameManagerBeginSceneTransitionHook;
+
+    /// <summary>
     /// Hook for ScenePreloader.SpawnPreloader (skipped while the game returns to the main menu).
     /// </summary>
     private static Hook? _scenePreloaderSpawnHook;
@@ -344,6 +349,10 @@ public static class EventHooks {
             typeof(GameManager).GetMethod(nameof(GameManager.ReturnToMainMenu)),
             OnGameManagerReturnToMainMenu
         );
+        _gameManagerBeginSceneTransitionHook = new Hook(
+            typeof(GameManager).GetMethod(nameof(GameManager.BeginSceneTransition)),
+            OnGameManagerBeginSceneTransition
+        );
         _scenePreloaderSpawnHook = new Hook(
             typeof(ScenePreloader).GetMethod(nameof(ScenePreloader.SpawnPreloader)),
             OnScenePreloaderSpawnPreloader
@@ -553,6 +562,7 @@ public static class EventHooks {
         UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= ReleaseReturnToMainMenuGuard;
         UnityEngine.SceneManagement.SceneManager.activeSceneChanged += ReleaseReturnToMainMenuGuard;
         Util.MonoBehaviourUtil.Instance.StartCoroutine(WatchReturnToMainMenu());
+        _heldBackTransition = null;
         ProtectHero();
 
         // The original calls the callback once the save has finished (or at once without a save)
@@ -629,6 +639,48 @@ public static class EventHooks {
         }
 
         orig(sceneName, mode);
+    }
+
+    /// <summary>
+    /// The scene transition that was held back because the game returns to the main menu.
+    /// </summary>
+    private static GameManager.SceneLoadInfo? _heldBackTransition;
+
+    /// <summary>
+    /// Detour for <c>GameManager.BeginSceneTransition</c>. <c>GameManager.PlayerDead</c> starts the transition to the
+    /// respawn scene about 5 s after the death, and the hero can still walk into an exit. When that happens during the
+    /// 2.5 s fade of a return to the menu, the scene load and the load of Quit_To_Menu run against each other and the
+    /// game hangs in Quit_To_Menu. No transition starts once the return runs. It is made up for if the return ends
+    /// without leaving the game (the save failed), because a dead hero would never respawn otherwise.
+    /// </summary>
+    private static void OnGameManagerBeginSceneTransition(
+        Action<GameManager, GameManager.SceneLoadInfo> orig,
+        GameManager self,
+        GameManager.SceneLoadInfo info
+    ) {
+        if (IsReturningToMainMenu) {
+            _heldBackTransition = info;
+            Util.TestEventLog.Log("menu_return", ("stage", "transition_held_back"), ("scene", info.SceneName));
+            return;
+        }
+
+        orig(self, info);
+    }
+
+    /// <summary>
+    /// Start the transition that was held back if the return to the menu ended and the player is still in the game.
+    /// </summary>
+    private static void ReleaseHeldBackTransition() {
+        var info = _heldBackTransition;
+        _heldBackTransition = null;
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        var gm = GameManager.SilentInstance;
+        if (info == null || gm == null || scene is "Quit_To_Menu" or "Menu_Title") {
+            return;
+        }
+
+        Util.TestEventLog.Log("menu_return", ("stage", "transition_released"), ("scene", info.SceneName));
+        gm.BeginSceneTransition(info);
     }
 
     /// <summary>
@@ -724,6 +776,7 @@ public static class EventHooks {
         } finally {
             _returnToMainMenuUntil = 0f;
             UnprotectHero();
+            ReleaseHeldBackTransition();
         }
     }
 
