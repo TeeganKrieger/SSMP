@@ -958,7 +958,23 @@ internal class HealthManagerComponent : EntityComponent {
     /// </summary>
     private void MoveFollowedCorpse() {
         var corpse = _followClientCorpse;
-        if (corpse == null || _followTarget == null) {
+        if (corpse == null) {
+            return;
+        }
+
+        // The corpse scripts of the game (ActiveCorpse, CorpseRegular, ...) make the body dynamic again, e.g. for a
+        // bounce or after a stun
+        foreach (var (body, _) in _followBodies) {
+            if (body != null && body.bodyType != RigidbodyType2D.Kinematic) {
+                body.bodyType = RigidbodyType2D.Kinematic;
+            }
+
+            if (body != null && body.linearVelocity != Vector2.zero) {
+                body.linearVelocity = Vector2.zero;
+            }
+        }
+
+        if (_followTarget == null) {
             return;
         }
 
