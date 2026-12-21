@@ -1008,6 +1008,16 @@ client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
   `boss_corpse_state_applied` (client, first packet and every 20th): `corpse`, `count`, `x`, `y`. `boss_corpse_follow_ended` (scene host): `object`, `corpse`, `reason` `destroyed`|`inactive`|`timeout`, `statesSent`, `hostObjectGone`. A host corpse that moves while the client corpse stays put with no `boss_corpse_state_applied` after the first means the packets are not sent or arrive late; `boss_corpse_thawed` also has `statesApplied`.
   `boss_interaction_blocked` (scene client): `object`, `scene`, `distance`.
 
+### `host_corpse_emitted` and `special_death_entity` (new)
+
+Diagnostics for a corpse that exists on the scene host but never on the client (Furm 'Bell Goomba': hasSpecialDeath, never
+marked dead, so no Death packet, no `client_corpse_probe`). `special_death_entity` (every client, once per entity with
+`hasSpecialDeath`): `object`, `ssmpId`, `hostDeathEffects`, `clientDeathEffects`, `hostFsms`. `host_corpse_emitted`
+(scene host, each `EnemyDeathEffects.CorpseEmitted`): `object`, `ssmpId`, `corpse`, `insideDie` (emitted by the
+`HealthManager.Die` hook), `isDead`, `hp`, `hasSpecialDeath`, `deathSent`. Kill a Furm on the host: no `host_corpse_emitted`
+while `Corpse Bell Goomba(Clone)` appears means the corpse is spawned by an FSM action; `host_corpse_emitted` with
+`isDead=false` means the death effects emit it without a kill and a corpse packet is needed.
+
 ### `entity_repeated_death` (client, new)
 
 Diagnostics. Logged once when `Die` was called 10 times on the same host entity object (the per-call log is Debug):
