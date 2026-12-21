@@ -144,6 +144,7 @@ internal class HealthManagerComponent : EntityComponent {
 
     private float _followStart, _nextCorpseState;
     private string _lastCorpseSignature = "";
+    private int _corpseStatesSent, _corpseStatesApplied;
 
     /// <summary>The client corpse that mirrors the host corpse (client side).</summary>
     private GameObject? _followClientCorpse;
@@ -543,6 +544,12 @@ internal class HealthManagerComponent : EntityComponent {
 
         MoveFollowedCorpse();
 
+        // Before the health manager check: a boss host object is destroyed by its death effects once the corpse is
+        // emitted, so the health manager is gone while the host corpse is still moving and must keep being mirrored
+        if (!IsControlled) {
+            SendCorpseState();
+        }
+
         var observedHealthManager = IsControlled ? _healthManager.Client : _healthManager.Host;
         if (observedHealthManager == null) {
             return;
@@ -581,7 +588,6 @@ internal class HealthManagerComponent : EntityComponent {
 
         if (!IsControlled) {
             CheckHostRevive();
-            SendCorpseState();
         }
 
         var newInvincible = _healthManager.Host.IsInvincible;
@@ -708,8 +714,17 @@ internal class HealthManagerComponent : EntityComponent {
         }
 
         SendData(data);
+        _corpseStatesSent++;
 
         if (!alive) {
+            TestEventLog.Log(
+                "boss_corpse_follow_ended",
+                ("object", GameObject.Host != null ? GameObject.Host.name : null),
+                ("corpse", corpse != null ? corpse.name : null),
+                ("reason", corpse == null ? "destroyed" : !corpse.activeInHierarchy ? "inactive" : "timeout"),
+                ("statesSent", _corpseStatesSent),
+                ("hostObjectGone", GameObject.Host == null)
+            );
             _followHostCorpse = null;
             _followStart = 0f;
         }
@@ -912,6 +927,7 @@ internal class HealthManagerComponent : EntityComponent {
         }
 
         _followClientCorpse = corpse;
+        _corpseStatesApplied = 0;
         BossDeathTracker.NoteDying(corpse.transform.position);
         TestEventLog.Log(
             "boss_death_follow_applied",
@@ -946,7 +962,8 @@ internal class HealthManagerComponent : EntityComponent {
         TestEventLog.Log(
             "boss_corpse_thawed",
             ("object", GameObject.Client.name), ("corpse", corpse.name),
-            ("bodies", _followBodies.Count), ("components", _followDisabled.Count)
+            ("bodies", _followBodies.Count), ("components", _followDisabled.Count),
+            ("statesApplied", _corpseStatesApplied)
         );
         _followBodies.Clear();
         _followDisabled.Clear();
@@ -1017,6 +1034,14 @@ internal class HealthManagerComponent : EntityComponent {
         var tr = corpse.transform;
         if (_followTarget == null) {
             tr.position = new Vector3(x, y, tr.position.z);
+        }
+
+        if (++_corpseStatesApplied == 1 || _corpseStatesApplied % 20 == 0) {
+            TestEventLog.Log(
+                "boss_corpse_state_applied",
+                ("corpse", corpse.name), ("count", _corpseStatesApplied),
+                ("x", System.Math.Round(x, 1)), ("y", System.Math.Round(y, 1))
+            );
         }
 
         _followTarget = new Vector3(x, y, tr.position.z);
