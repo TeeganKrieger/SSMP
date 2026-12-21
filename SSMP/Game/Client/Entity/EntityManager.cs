@@ -149,6 +149,7 @@ internal class EntityManager {
         FsmActionHooks.RegisterHooks();
         MusicComponent.RegisterHooks();
         BlackThreadHpGuard.RegisterHooks();
+        EnemyDeathEffectsGuard.RegisterHooks();
 
         EntityFsmActions.EntitySpawnEvent += OnGameObjectSpawned;
         SceneManager.sceneLoaded += OnSceneLoaded;
@@ -182,6 +183,7 @@ internal class EntityManager {
         FsmActionHooks.DeregisterHooks();
         MusicComponent.DeregisterHooks();
         BlackThreadHpGuard.DeregisterHooks();
+        EnemyDeathEffectsGuard.DeregisterHooks();
 
         EntityFsmActions.EntitySpawnEvent -= OnGameObjectSpawned;
         SceneManager.sceneLoaded -= OnSceneLoaded;
