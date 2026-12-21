@@ -320,5 +320,177 @@
   {
     "type": "FireAtTarget",
     "targeted_fsm": true
+  },
+  {
+    "type": "RandomWait"
+  },
+  {
+    "type": "WaitBool"
+  },
+  {
+    "type": "WaitTimeAndTk2dFrame"
+  },
+  {
+    "type": "BoolTestDelay"
+  },
+  {
+    "type": "BoolTestDelayV2"
+  },
+  {
+    "type": "GetCanSeeHeroDelayed"
+  },
+  {
+    "type": "GetUnalertTime"
+  },
+  {
+    "type": "UnalertTimer"
+  },
+  {
+    "type": "DistanceWalk"
+  },
+  {
+    "type": "DistanceWalkV2"
+  },
+  {
+    "type": "DistanceWalkVertical"
+  },
+  {
+    "type": "DistanceWalkServitor"
+  },
+  {
+    "type": "DistanceWalkServitorV"
+  },
+  {
+    "type": "MovedPastTargetEvent"
+  },
+  {
+    "type": "SineMovement"
+  },
+  {
+    "type": "SilkBossIdleBuzz"
+  },
+  {
+    "type": "DirectlyFlyTo"
+  },
+  {
+    "type": "EaseFloat"
+  },
+  {
+    "type": "AnimateFloat"
+  },
+  {
+    "type": "AnimateFloatV2"
+  },
+  {
+    "type": "SetFloatValueDelay"
+  },
+  {
+    "type": "SetBoolValueAtTime"
+  },
+  {
+    "type": "SetBoolValueAtRandomTime"
+  },
+  {
+    "type": "SetGameObjectDelay"
+  },
+  {
+    "type": "FloatChanged"
+  },
+  {
+    "type": "BoolChanged"
+  },
+  {
+    "type": "IntChanged"
+  },
+  {
+    "type": "GetHPEveryFrame"
+  },
+  {
+    "type": "RayCast2dV2"
+  },
+  {
+    "type": "RayCast2dIgnoreTag"
+  },
+  {
+    "type": "RayCast2dNoTriggers"
+  },
+  {
+    "type": "ConstrainMovement"
+  },
+  {
+    "type": "DirectionalInvincibility"
+  },
+  {
+    "type": "SetInvincibleDelay"
+  },
+  {
+    "type": "Tk2dWatchAnimationEventsV2"
+  },
+  {
+    "type": "Tk2dWatchAnimationEventsV3"
+  },
+  {
+    "type": "Tk2dPlayAnimationWithEventsV2"
+  },
+  {
+    "type": "Tk2dPlayAnimationWithEventsV3"
+  },
+  {
+    "type": "Tk2dPlayAnimationWaitV2"
+  },
+  {
+    "type": "FollowTargetPosition"
+  },
+  {
+    "type": "FollowTargetPositionV2"
+  },
+  {
+    "type": "SmoothFollowTarget2D"
+  },
+  {
+    "type": "LookAt2dGameObjectSmooth"
+  },
+  {
+    "type": "AnimatePositionTo"
+  },
+  {
+    "type": "AnimatePositionToV2"
+  },
+  {
+    "type": "AnimateXPositionTo"
+  },
+  {
+    "type": "AnimateYPositionTo"
+  },
+  {
+    "type": "AnimateRigidBody2DPositionTo"
+  },
+  {
+    "type": "AnimateRigidBody2DPositionToV2"
+  },
+  {
+    "type": "AnimateRigidBodyYPositionTo"
+  },
+  {
+    "type": "MoveTowards"
+  },
+  {
+    "type": "Vector2MoveTowards"
+  },
+  {
+    "type": "EnemySingControl"
+  },
+  {
+    "type": "TimeLimitRandomBool"
+  },
+  {
+    "type": "AnimSpeedLerp"
+  },
+  {
+    "type": "SetDamageHeroDelay"
+  },
+  {
+    "type": "SetSpecialDeath",
+    "transfer_safe_setup": true
   }
 ]

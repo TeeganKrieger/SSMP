@@ -52,6 +52,30 @@ internal static class ActionRegistry {
     }
 
     /// <summary>
+    /// The names that the game's actions use for their "every frame" field.
+    /// </summary>
+    private static readonly string[] EveryFrameFields = ["everyFrame", "EveryFrame", "everyframe"];
+
+    /// <summary>
+    /// The "every frame" field per action type, or null if the type has none.
+    /// </summary>
+    private static readonly Dictionary<System.Type, System.Reflection.FieldInfo?> EveryFrameFieldCache = new();
+
+    private static bool RunsEveryFrame(FsmStateAction action) {
+        var type = action.GetType();
+        if (!EveryFrameFieldCache.TryGetValue(type, out var field)) {
+            field = EveryFrameFields.Select(name => type.GetField(name)).FirstOrDefault(info => info != null);
+            EveryFrameFieldCache[type] = field;
+        }
+
+        return field?.GetValue(action) switch {
+            bool value => value,
+            FsmBool value => value.Value,
+            _ => false
+        };
+    }
+
+    /// <summary>
     /// Checks whether the given FSM action is an action that executes continuously. This is the case for actions
     /// that have the "everyFrame" field and the value for this field is true or in several other specific cases
     /// (such as actions related to collisions).
@@ -61,7 +85,9 @@ internal static class ActionRegistry {
     public static bool IsActionContinuous(FsmStateAction action) {
         var entry = Entries.FirstOrDefault(entry => entry.Type == action.GetType().Name);
         if (entry == null) {
-            return false;
+            // Not listed: the action says itself whether it runs every frame. Leaving such an action out freezes the
+            // state for good after a scene host transfer (Savage Beastfly could not be killed any more).
+            return RunsEveryFrame(action);
         }
 
         if (entry.UpdateField == null) {
