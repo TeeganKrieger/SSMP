@@ -1037,6 +1037,20 @@ marked dead, so no Death packet, no `client_corpse_probe`). `special_death_entit
 while `Corpse Bell Goomba(Clone)` appears means the corpse is spawned by an FSM action; `host_corpse_emitted` with
 `isDead=false` means the death effects emit it without a kill and a corpse packet is needed.
 
+### `standalone_corpse_sent`, `standalone_corpse_suppressed`, `standalone_corpse_applied` (new)
+
+A corpse the scene host emits without the entity dying (Furm: `SimulateDeath` in FSM state 'Die', the entity revives
+after 8 s) is sent as a Death component packet of kind 3 and emitted on the clients; the client copy is not marked dead.
+The corpse waits 0.35 s on the host: a Death packet in that time (or within 1 s before the emission) carries the corpse
+instead, so there is no second one. The packet is not stored for late joiners (the server keeps no Death data).
+`standalone_corpse_sent` (scene host): `object`, `ssmpId`, `variant` (corpse prefab name), `x`, `y`, `flipped`, `count`.
+`standalone_corpse_suppressed` (scene host): `object`, `ssmpId`, `reason` (`after_death_packet`).
+`standalone_corpse_applied` (client): `object`, `ssmpId`, `variant`, `prefab` (the prefab the copy has now), `corpse`
+(null: nothing emitted, the variant prefab was not found in the FSMs or `doNotSpawnCorpse`), `x`, `y`, `flipped`,
+`clientIsDead` (must be false). Kill Furm on the host and on a client: one sent + one applied per `host_corpse_emitted`
+with `isDead=false`, `corpse` non-null, and `Corpse Bell Goomba(Clone)` active near the host corpse position on the
+client; a boss kill must give no `standalone_corpse_sent` for its own corpse.
+
 ### `entity_client_position_deviation` (client, new)
 
 Diagnostics for a client copy that stays more than 1.5 units from the last position received from the scene host for

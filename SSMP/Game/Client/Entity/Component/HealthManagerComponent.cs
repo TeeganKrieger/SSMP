@@ -139,7 +139,7 @@ internal class HealthManagerComponent : EntityComponent {
     private const byte FollowObject = 2;
 
     /// <summary>Packet kinds at the start of a Death component payload.</summary>
-    private const byte KindDeath = 0, KindRevive = 1, KindCorpseState = 2;
+    private const byte KindDeath = 0, KindRevive = 1, KindCorpseState = 2, KindCorpseEmit = 3;
 
     /// <summary>Seconds between corpse state packets and the longest time a corpse is followed.</summary>
     private const float CorpseStateInterval = 0.1f, CorpseFollowMaxSeconds = 300f;
@@ -308,6 +308,160 @@ internal class HealthManagerComponent : EntityComponent {
             ("hp", host != null ? host.hp : null), ("hasSpecialDeath", host != null ? host.hasSpecialDeath : null),
             ("deathSent", _deathSent)
         );
+
+        QueueStandaloneCorpse(corpse);
+    }
+
+    /// <summary>Seconds a corpse emitted without a death waits for a Death packet that would carry it.</summary>
+    private const float StandaloneCorpseWindow = 0.35f;
+
+    /// <summary>Seconds after a Death packet in which an emitted corpse belongs to that death.</summary>
+    private const float DeathCorpseSuppressSeconds = 1f;
+
+    private GameObject? _pendingCorpse;
+    private float _pendingCorpseTime;
+    private bool _pendingCorpseCaptured;
+    private string _pendingCorpseVariant = "";
+    private Vector2 _pendingCorpsePosition, _pendingCorpseVelocity;
+    private float _pendingCorpseRotation;
+    private bool _pendingCorpseFlipped;
+    private float _lastDeathSentTime = -100f;
+    private int _standaloneCorpsesSent;
+
+    /// <summary>
+    /// Host: a corpse that an FSM emits without the entity dying (Furm: the SimulateDeath action of its 'Die' state, the
+    /// entity heals and comes back after 8 s) is never part of a Death packet. Remember it; it is sent on its own unless
+    /// a Death packet comes first, which then carries the death and its corpse.
+    /// </summary>
+    private void QueueStandaloneCorpse(GameObject corpse) {
+        if (IsControlled || corpse == null) {
+            return;
+        }
+
+        var now = Time.unscaledTime;
+        if (_pendingCorpse != null) {
+            // The pending one is sent now, it was a corpse of its own
+            FlushPendingCorpse(force: true);
+        }
+
+        if (now - _lastDeathSentTime < DeathCorpseSuppressSeconds) {
+            TestEventLog.Log(
+                "standalone_corpse_suppressed",
+                ("object", GameObject.Host != null ? GameObject.Host.name : null), ("ssmpId", EntityId),
+                ("reason", "after_death_packet")
+            );
+            return;
+        }
+
+        _pendingCorpse = corpse;
+        _pendingCorpseTime = now;
+        _pendingCorpseCaptured = false;
+        _pendingCorpseVariant = _hostDeathEffects?.CorpsePrefab != null ? _hostDeathEffects.CorpsePrefab.name : "";
+    }
+
+    /// <summary>
+    /// Host, every frame: capture the pending corpse once it has its launch values, send it when the wait is over.
+    /// </summary>
+    private void FlushPendingCorpse(bool force = false) {
+        var corpse = _pendingCorpse;
+        if (corpse == null) {
+            return;
+        }
+
+        var now = Time.unscaledTime;
+        if (!_pendingCorpseCaptured && now > _pendingCorpseTime) {
+            CapturePendingCorpse(corpse);
+        }
+
+        if (!force && now - _pendingCorpseTime < StandaloneCorpseWindow) {
+            return;
+        }
+
+        _pendingCorpse = null;
+        if (!_pendingCorpseCaptured) {
+            CapturePendingCorpse(corpse);
+        }
+
+        if (!_pendingCorpseCaptured) {
+            return;
+        }
+
+        var data = ObjectPool<EntityNetworkData>.Get();
+        data.Type = EntityComponentType.Death;
+        data.Packet.Write(KindCorpseEmit);
+        data.Packet.Write(_pendingCorpseVariant);
+        data.Packet.Write(_pendingCorpsePosition.x);
+        data.Packet.Write(_pendingCorpsePosition.y);
+        data.Packet.Write(_pendingCorpseRotation);
+        data.Packet.Write(_pendingCorpseVelocity.x);
+        data.Packet.Write(_pendingCorpseVelocity.y);
+        data.Packet.Write(_pendingCorpseFlipped);
+        SendData(data);
+        _standaloneCorpsesSent++;
+
+        TestEventLog.Log(
+            "standalone_corpse_sent",
+            ("object", GameObject.Host != null ? GameObject.Host.name : null), ("ssmpId", EntityId),
+            ("variant", _pendingCorpseVariant), ("x", System.Math.Round(_pendingCorpsePosition.x, 2)),
+            ("y", System.Math.Round(_pendingCorpsePosition.y, 2)), ("flipped", _pendingCorpseFlipped),
+            ("count", _standaloneCorpsesSent)
+        );
+    }
+
+    private void CapturePendingCorpse(GameObject corpse) {
+        if (corpse == null || !corpse.activeInHierarchy) {
+            return;
+        }
+
+        var position = corpse.transform.position;
+        var body = corpse.GetComponent<Rigidbody2D>();
+        _pendingCorpsePosition = new Vector2(position.x, position.y);
+        _pendingCorpseRotation = corpse.transform.eulerAngles.z;
+        _pendingCorpseVelocity = body != null ? body.linearVelocity : Vector2.zero;
+        _pendingCorpseFlipped = corpse.transform.localScale.x < 0f;
+        _pendingCorpseCaptured = true;
+    }
+
+    /// <summary>
+    /// Client: emit the corpse of an emission on the scene host that was not a death. Only the corpse: the copy is not
+    /// marked dead (the entity revives), no Die, no journal entry.
+    /// </summary>
+    private void ApplyStandaloneCorpse(EntityNetworkData data) {
+        var variant = data.Packet.ReadString();
+        var position = new Vector2(data.Packet.ReadFloat(), data.Packet.ReadFloat());
+        var rotation = data.Packet.ReadFloat();
+        var velocity = new Vector2(data.Packet.ReadFloat(), data.Packet.ReadFloat());
+        var flipped = data.Packet.ReadBool();
+
+        var effects = _clientDeathEffects;
+        if (effects == null || GameObject.Client == null) {
+            return;
+        }
+
+        var ready = EnemyDeathEffectsAccess.PrepareVariant(effects, GameObject.Host, variant);
+        _clientCorpse = null;
+        var corpse = ready ? EnemyDeathEffectsAccess.TryEmitCorpse(effects, null, AttackTypes.Generic) : null;
+        corpse ??= _clientCorpse;
+        if (corpse != null) {
+            RestoreCorpsePhysics(corpse);
+            ApplyCorpseSnapshot(corpse, position, rotation, velocity);
+            var scale = corpse.transform.localScale;
+            if ((scale.x < 0f) != flipped) {
+                corpse.transform.localScale = new Vector3(-scale.x, scale.y, scale.z);
+            }
+        }
+
+        TestEventLog.Log(
+            "standalone_corpse_applied",
+            ("object", GameObject.Client.name), ("ssmpId", EntityId), ("variant", variant),
+            ("prefab", effects.CorpsePrefab != null ? effects.CorpsePrefab.name : null),
+            ("corpse", corpse != null ? corpse.name : null), ("x", System.Math.Round(position.x, 2)),
+            ("y", System.Math.Round(position.y, 2)), ("flipped", flipped),
+            ("clientIsDead", _healthManager.Client != null ? _healthManager.Client.isDead : null)
+        );
+
+        _clientCorpse = null;
+        _lastClientCorpse = null;
     }
 
     /// <summary>
@@ -547,6 +701,10 @@ internal class HealthManagerComponent : EntityComponent {
 
             _hostCorpse = null;
 
+            // The death carries the corpse it emitted (or the client emits its own one): no standalone corpse for it
+            _pendingCorpse = null;
+            _lastDeathSentTime = Time.unscaledTime;
+
             _deathSent = true;
             SendData(data);
         }
@@ -579,6 +737,10 @@ internal class HealthManagerComponent : EntityComponent {
         }
 
         MoveFollowedCorpse();
+
+        if (!IsControlled) {
+            FlushPendingCorpse();
+        }
 
         // Before the health manager check: a boss host object is destroyed by its death effects once the corpse is
         // emitted, so the health manager is gone while the host corpse is still moving and must keep being mirrored
@@ -1237,6 +1399,11 @@ internal class HealthManagerComponent : EntityComponent {
 
                 if (kind == KindCorpseState) {
                     ApplyCorpseState(data);
+                    break;
+                }
+
+                if (kind == KindCorpseEmit) {
+                    ApplyStandaloneCorpse(data);
                     break;
                 }
 
