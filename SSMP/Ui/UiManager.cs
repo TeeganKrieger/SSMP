@@ -786,7 +786,8 @@ internal class UiManager : IUiManager {
             ("saveTaskQueue", SaveDataUtility._saveTaskQueue?.Count ?? 0),
             ("saveFolder", MultiplayerSaveLocation.IsMultiplayerActive ? "multiplayer" : "default"),
             ("connection", _netClient.ConnectionStatus.ToString()),
-            ("timeScale", Time.timeScale)
+            ("timeScale", Time.timeScale),
+            ("preloadPending", ScenePreloader.HasPendingOperations)
         };
         fields.AddRange(extra);
         TestEventLog.Log("menu_return", fields.ToArray());

@@ -75,6 +75,11 @@ public static class EventHooks {
     private static Hook? _gameManagerReturnToMainMenuHook;
 
     /// <summary>
+    /// Hook for ScenePreloader.SpawnPreloader (skipped while the game returns to the main menu).
+    /// </summary>
+    private static Hook? _scenePreloaderSpawnHook;
+
+    /// <summary>
     /// Hook for GameManager.SaveGame.
     /// </summary>
     private static Hook? _gameManagerSaveGameHook;
@@ -339,6 +344,10 @@ public static class EventHooks {
             typeof(GameManager).GetMethod(nameof(GameManager.ReturnToMainMenu)),
             OnGameManagerReturnToMainMenu
         );
+        _scenePreloaderSpawnHook = new Hook(
+            typeof(ScenePreloader).GetMethod(nameof(ScenePreloader.SpawnPreloader)),
+            OnScenePreloaderSpawnPreloader
+        );
         _gameManagerSaveGameHook = new Hook(
             typeof(GameManager).GetMethod(
                 nameof(GameManager.SaveGame),
@@ -543,8 +552,119 @@ public static class EventHooks {
         _returnToMainMenuUntil = UnityEngine.Time.realtimeSinceStartup + ReturnToMainMenuGuardSeconds;
         UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= ReleaseReturnToMainMenuGuard;
         UnityEngine.SceneManagement.SceneManager.activeSceneChanged += ReleaseReturnToMainMenuGuard;
-        return GuardReturnToMainMenu(orig(self, willSave, callback, isEndGame, forceMainMenu));
+        Util.MonoBehaviourUtil.Instance.StartCoroutine(WatchReturnToMainMenu());
+        ProtectHero();
+
+        // The original calls the callback once the save has finished (or at once without a save)
+        var saveFinished = false;
+        void OnSaveFinished(bool didSave) {
+            saveFinished = true;
+            callback?.Invoke(didSave);
+        }
+
+        return GuardReturnToMainMenu(
+            orig(self, willSave, OnSaveFinished, isEndGame, forceMainMenu),
+            () => saveFinished
+        );
     }
+
+    /// <summary>
+    /// The hero object that cannot be damaged because the player is on the way to the main menu.
+    /// </summary>
+    private static UnityEngine.GameObject? _protectedHero;
+
+    /// <summary>
+    /// The game protects a player who quits through the pause menu. The mod also returns to the menu while the hero
+    /// stands among enemies (the host left, the connection was lost). Dying there costs the player's rosaries and starts
+    /// the respawn while the game is being torn down. The protection ends with the hero object or in
+    /// <see cref="UnprotectHero"/>.
+    /// </summary>
+    private static void ProtectHero() {
+        UnprotectHero();
+        var hero = HeroController.SilentInstance;
+        if (hero == null) {
+            return;
+        }
+
+        _protectedHero = hero.gameObject;
+        HeroInvincibilitySource.Add((UnityEngine.Object) _protectedHero);
+    }
+
+    private static void UnprotectHero() {
+        if (_protectedHero is not null) {
+            HeroInvincibilitySource.Remove((UnityEngine.Object) _protectedHero);
+        }
+
+        _protectedHero = null;
+    }
+
+    /// <summary>
+    /// Whether a <c>GameManager.ReturnToMainMenu</c> started by this mod's guard is running.
+    /// </summary>
+    internal static bool IsReturningToMainMenu => UnityEngine.Time.realtimeSinceStartup < _returnToMainMenuUntil;
+
+    /// <summary>
+    /// Detour for <c>ScenePreloader.SpawnPreloader</c>. The hero's death sequence (<c>GameManager.PlayerDead</c>) starts
+    /// an additive load of the respawn scene that is held at 90 % until a scene load takes it over. When the hero dies
+    /// while the game returns to the menu (the host left or the player quit with enemies around), nothing ever takes
+    /// that load over; it stays pending, and the load of Menu_Title that Quit_To_Menu starts after the game manager
+    /// was destroyed queues behind it forever (stuck in Quit_To_Menu, "Couldn't find a Game Manager"). Nothing respawns
+    /// after the return, so the preload is not started while the return runs. The save and the world merge are not
+    /// touched.
+    /// </summary>
+    private static void OnScenePreloaderSpawnPreloader(
+        Action<string, UnityEngine.SceneManagement.LoadSceneMode> orig,
+        string sceneName,
+        UnityEngine.SceneManagement.LoadSceneMode mode
+    ) {
+        if (IsReturningToMainMenu) {
+            Util.TestEventLog.Log(
+                "menu_return",
+                ("stage", "preload_skipped"),
+                ("scene", sceneName),
+                ("activeScene", UnityEngine.SceneManagement.SceneManager.GetActiveScene().name),
+                ("preloadPending", ScenePreloader.HasPendingOperations)
+            );
+            return;
+        }
+
+        orig(sceneName, mode);
+    }
+
+    /// <summary>
+    /// Reports (without changing anything) a return to the menu that has not reached Menu_Title after
+    /// <see cref="ReturnStuckSeconds"/>: the scene, whether a game manager exists and the scene preloads still pending.
+    /// </summary>
+    private static IEnumerator WatchReturnToMainMenu() {
+        var start = UnityEngine.Time.realtimeSinceStartup;
+        while (UnityEngine.Time.realtimeSinceStartup - start < ReturnStuckSeconds) {
+            yield return null;
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Menu_Title") {
+                yield break;
+            }
+        }
+
+        // An aborted return leaves the player in the game: no lasting protection
+        UnprotectHero();
+
+        var gm = GameManager.SilentInstance;
+        Util.TestEventLog.Log(
+            "menu_return",
+            ("stage", "stuck"),
+            ("seconds", UnityEngine.Time.realtimeSinceStartup - start),
+            ("activeScene", UnityEngine.SceneManagement.SceneManager.GetActiveScene().name),
+            ("sceneCount", UnityEngine.SceneManagement.SceneManager.sceneCount),
+            ("gameManager", gm != null),
+            ("preloadPending", ScenePreloader.HasPendingOperations),
+            ("heroExists", HeroController.SilentInstance != null),
+            ("saveTaskRunning", SaveDataUtility._runningSaveTask is { IsCompleted: false })
+        );
+    }
+
+    /// <summary>
+    /// Seconds after which a return to the menu that has not reached Menu_Title is reported as stuck.
+    /// </summary>
+    private const float ReturnStuckSeconds = 15f;
 
     /// <summary>
     /// Seconds after which a <c>GameManager.ReturnToMainMenu</c> is no longer considered to be running.
@@ -581,13 +701,29 @@ public static class EventHooks {
     /// <summary>
     /// Run the original return to menu routine and release the duplicate guard when it ends (also if it ends early).
     /// </summary>
-    private static IEnumerator GuardReturnToMainMenu(IEnumerator inner) {
+    /// <remarks>
+    /// Once the save has finished, scene preloads that are still pending are ended with the game's own
+    /// <c>ScenePreloader.ForceEndPendingOperations</c>. The game does not offer "Save &amp; Quit" while one is pending
+    /// (<c>MenuButtonSaveQuitListCondition</c>), because it blocks every later scene load, but the mod also returns to
+    /// the menu on its own: while the hero is dying or stands near an exit that preloads the next scene. It must not
+    /// happen before the save, which stores the objects of all loaded scenes.
+    /// </remarks>
+    private static IEnumerator GuardReturnToMainMenu(IEnumerator inner, Func<bool> saveFinished) {
+        var preloadsEnded = false;
         try {
             while (inner.MoveNext()) {
+                if (!preloadsEnded && saveFinished() && ScenePreloader.HasPendingOperations) {
+                    preloadsEnded = true;
+                    Util.TestEventLog.Log("menu_return", ("stage", "preload_ended"));
+                    // Not on the game manager: it is destroyed on the way to the menu
+                    Util.MonoBehaviourUtil.Instance.StartCoroutine(ScenePreloader.ForceEndPendingOperations());
+                }
+
                 yield return inner.Current;
             }
         } finally {
             _returnToMainMenuUntil = 0f;
+            UnprotectHero();
         }
     }
 
