@@ -1514,3 +1514,5 @@ uncommitted changes, and without git only `<version>` remains). The client sends
 (`ServerConnectionPacketId.ClientVersion`); the server compares it by exact match after the ban and whitelist checks and
 answers with `ServerConnectionResult.InvalidVersion` plus its own version. The client shows "Version mismatch" in the
 connect menu and a chat line. Server setting `EnforceVersion` (default true, alias `enforceversion`) turns the check off.
+
+`semi_reset_recovered`: one object threw during a semi-persistent reset (bench rest); the reset was finished for the others (`handlers`, `failed`, `fieldFound`).

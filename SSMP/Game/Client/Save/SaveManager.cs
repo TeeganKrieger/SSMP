@@ -2340,7 +2340,8 @@ internal class SaveManager {
             orig(self);
         } catch (Exception e) {
             // One broken item in the scene must not keep the bench from finishing or the reset from being shared
-            Logger.Error($"Exception while resetting the semi-persistent items:\n{e}");
+            Logger.Warn($"Exception while resetting the semi-persistent items, finishing the reset one by one: {e.Message}");
+            FinishSemiReset(self);
         }
 
         if (_applyingRemoteSemiReset || !_netClient.IsConnected || _joinPending || _worldFinalized) {
@@ -2432,6 +2433,31 @@ internal class SaveManager {
             ("removedOnServer", removedOnServer),
             ("components", applied)
         );
+    }
+
+    /// <summary>
+    /// Finish a semi-persistent reset in which one object threw: the exception skipped all objects after it and the
+    /// scene data, so killed enemies stayed dead for this player. An item that is enabled but has not started yet (just
+    /// after a scene load) throws because it has no data; it reads the reset scene data when it starts. Items that were
+    /// already reset have their default value, so a second reset does nothing. Logs <c>semi_reset_recovered</c>.
+    /// </summary>
+    private static void FinishSemiReset(global::GameManager gm) {
+        var field = typeof(global::GameManager).GetField(
+            "ResetSemiPersistentObjects", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+        );
+        var total = 0;
+        var failed = 0;
+        foreach (var handler in (field?.GetValue(gm) as Action)?.GetInvocationList() ?? []) {
+            total++;
+            try {
+                ((Action) handler).Invoke();
+            } catch (Exception) {
+                failed++;
+            }
+        }
+
+        SceneData.instance?.ResetSemiPersistentItems();
+        TestEventLog.Log("semi_reset_recovered", ("handlers", total), ("failed", failed), ("fieldFound", field != null));
     }
 
     /// <summary>
