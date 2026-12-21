@@ -685,7 +685,8 @@ internal class Entity {
     [SuppressMessage("ReSharper", "CompareOfFloatsByEqualityOperator")]
     private void OnUpdate() {
         if (Object.Host == null) {
-            if (_lastIsActive) {
+            // While this player leaves the scene, scene teardown destroys the objects: that is no state to report
+            if (_lastIsActive && !IsLeavingScene()) {
                 // If the host object was active, but now it null (or destroyed in Unity), we can send
                 // to the server that the entity can be regarded as inactive
 
@@ -817,7 +818,10 @@ internal class Entity {
         }
 
         var newActive = _hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy;
-        if (newActive != _lastIsActive) {
+
+        // While this player leaves the scene (transition started, objects get deactivated by the game or the unload)
+        // the active state is no real entity state. Reporting it would hand the next scene host a deactivated boss.
+        if (newActive != _lastIsActive && !(!newActive && IsLeavingScene())) {
             _lastIsActive = newActive;
 
             _netClient.UpdateManager.UpdateEntityIsActive(
@@ -1240,7 +1244,20 @@ internal class Entity {
         // Pilgrim Folder") that is inactive on this client, because the game logic that activates it only ran on the
         // previous scene host. Enabling the host object would then leave it inactive in the hierarchy, so neither
         // object would be visible or simulated. Move the host object out of the inactive container instead.
-        if (!_hasParent && Object.Client.activeSelf) {
+        var clientActive = Object.Client.activeSelf;
+        var restoredActive = false;
+        if (!clientActive && _clientDeactivatedAt >= 0f && BossRegistry.IsBoss(Type) &&
+            Time.unscaledTime - _clientDeactivatedAt <= HostLeaveDeactivationWindow) {
+            // The previous host deactivated this boss right before it left (its scene teardown deactivates objects).
+            // A boss that is still alive was fighting, so it keeps fighting on this host. A dead boss stays inactive.
+            var hostHealth = Object.Host.GetComponent<HealthManager>();
+            if (hostHealth != null && !hostHealth.isDead && hostHealth.hp > 0) {
+                clientActive = true;
+                restoredActive = true;
+            }
+        }
+
+        if (!_hasParent && clientActive) {
             DetachFromInactiveParent();
         }
 
@@ -1381,7 +1398,6 @@ internal class Entity {
             }
         }
 
-        var clientActive = Object.Client.activeSelf;
         Object.Client.SetActive(false);
         ActivateObject(Object.Host, clientActive);
 
@@ -1408,9 +1424,44 @@ internal class Entity {
         }
 
         if (BossRegistry.IsBoss(Type)) {
+            LogPromotedBossState(clientActive, restoredActive);
             _promotedAt = Time.unscaledTime;
             _watchedStates = new string[_fsms.Host.Count];
             _watchedSince = new float[_fsms.Host.Count];
+        }
+    }
+
+    /// <summary>
+    /// Test event <c>promoted_boss_state</c>: the active state a boss gets when it takes over as scene host, and why
+    /// (client object state, how long ago the previous host deactivated it, parent chain when it stays inactive).
+    /// </summary>
+    private void LogPromotedBossState(bool clientActive, bool restoredActive) {
+        var host = Object.Host;
+        string? inactiveParent = null;
+        for (var t = host.transform.parent; t != null; t = t.parent) {
+            if (!t.gameObject.activeSelf) {
+                inactiveParent = t.name;
+                break;
+            }
+        }
+
+        var health = host.GetComponent<HealthManager>();
+        TestEventLog.Log(
+            "promoted_boss_state",
+            ("ssmpId", Id), ("type", Type.ToString()), ("object", host.name),
+            ("clientActiveUsed", clientActive), ("restoredFromLeaveDeactivation", restoredActive),
+            ("deactivatedAgo", _clientDeactivatedAt >= 0f ? System.Math.Round(Time.unscaledTime - _clientDeactivatedAt, 2) : null),
+            ("hostActiveSelf", host.activeSelf), ("hostActiveInHierarchy", host.activeInHierarchy),
+            ("inactiveParent", inactiveParent), ("hasParent", _hasParent),
+            ("hp", health != null ? health.hp : null), ("isDead", health != null ? health.isDead : null),
+            ("fsmStates", string.Join(",", _fsms.Host.Select(f => f != null ? f.FsmName + ":" + f.ActiveStateName : "null")))
+        );
+
+        if (!host.activeInHierarchy && !(health != null && (health.isDead || health.hp <= 0))) {
+            TestEventLog.Log(
+                "promoted_boss_inactive",
+                ("ssmpId", Id), ("type", Type.ToString()), ("object", host.name), ("inactiveParent", inactiveParent)
+            );
         }
     }
 
@@ -1780,7 +1831,40 @@ internal class Entity {
         }
 
         if (Object.Client != null) {
+            var wasActive = Object.Client.activeSelf;
+            if (!active && wasActive) {
+                _clientDeactivatedAt = Time.unscaledTime;
+            } else if (active) {
+                _clientDeactivatedAt = -1f;
+            }
+
+            if (wasActive != active && BossRegistry.IsBoss(Type)) {
+                TestEventLog.Log(
+                    "boss_active_update",
+                    ("ssmpId", Id), ("type", Type.ToString()), ("active", active),
+                    ("scene", Object.Client.scene.name)
+                );
+            }
+
             ActivateObject(Object.Client, active);
+        }
+    }
+
+    /// <summary>Unscaled time the client object was last deactivated by the scene host, -1 when it is not.</summary>
+    private float _clientDeactivatedAt = -1f;
+
+    /// <summary>Seconds before a takeover in which a boss deactivation counts as caused by the host leaving.</summary>
+    private const float HostLeaveDeactivationWindow = 3f;
+
+    /// <summary>
+    /// Whether the local player is leaving the scene (transition started or running), so object states are no longer
+    /// meaningful.
+    /// </summary>
+    private static bool IsLeavingScene() {
+        try {
+            return SSMP.Game.Client.Teleport.TeleportRecovery.IsTransitionState();
+        } catch (Exception) {
+            return false;
         }
     }
 
