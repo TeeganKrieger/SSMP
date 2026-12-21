@@ -285,5 +285,7 @@ internal enum EntityType {
     BayPirateBossFinalDefeatNpc,
     BayGullSmallSummon,
     BayJellyTinyRecycle,
-    BlueAngelBubble
+    BlueAngelBubble,
+    SkullTyrantBoulder,
+    SkullTyrantBoulderDrop
 }

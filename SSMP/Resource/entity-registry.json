@@ -3812,5 +3812,26 @@
     "fsm_names": [
       "Zero HP"
     ]
+  },
+  {
+    "base_object_name": "Bone_Boulder SK",
+    "type": "SkullTyrantBoulder",
+    "parent_name": "Boulders Battle",
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Bone_Boulder SK",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
+    "base_object_name": "Boulders Battle",
+    "type": "SkullTyrantBoulderDrop",
+    "parent_name": null,
+    "internal_name": "Boulders Battle",
+    "fsm_names": [
+      "Drop"
+    ]
   }
 ]
