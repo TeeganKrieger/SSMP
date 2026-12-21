@@ -2654,7 +2654,8 @@
     "type": "BellBeast",
     "parent_name": null,
     "components": [
-      "Rotation"
+      "Rotation",
+      "GravityScale"
     ],
     "internal_name": "Bone Beast",
     "fsm_names": [
