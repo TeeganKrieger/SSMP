@@ -25,6 +25,18 @@ internal static class BossRewardTable {
         [JsonProperty("enabled")] public bool Enabled { get; set; }
         [JsonProperty("confidence")] public string Confidence { get; set; } = "";
         [JsonProperty("note")] public string Note { get; set; } = "";
+
+        /// <summary>
+        /// PlayerData bool that stays true once the player received an item, also after the item was used up or handed
+        /// in. Without it the catch-up would give a used item again. Set together with the grant.
+        /// </summary>
+        [JsonProperty("ownedFlag")] public string OwnedFlag { get; set; } = "";
+
+        /// <summary>
+        /// Whether the scene host gets this reward from a pickup in the boss scene. The catch-up then waits until the
+        /// player left that scene, otherwise it would give the item before the pickup gives it a second time.
+        /// </summary>
+        [JsonProperty("pickup")] public bool Pickup { get; set; }
     }
 
     /// <summary>
