@@ -73,6 +73,17 @@ internal class HealthManagerComponent : EntityComponent {
     private float _lastNonFatalDieTime = float.NegativeInfinity;
 
     /// <summary>
+    /// Whether a remote player's lethal hit left a special death host entity at or below zero HP without dying (its FSM
+    /// ignored ZERO HP in its current state). The kill is retried from <see cref="OnUpdate"/> until it takes effect,
+    /// because a remote kill has no further hits that would repeat it like in vanilla.
+    /// </summary>
+    private bool _remoteKillPending;
+
+    private float _nextRemoteKillRetry;
+
+    private const float RemoteKillRetryIntervalSeconds = 0.5f;
+
+    /// <summary>
     /// Whether the <c>entity_die_deferred</c> test event was logged for this entity already.
     /// </summary>
     private bool _deferredDieLogged;
@@ -465,6 +476,10 @@ internal class HealthManagerComponent : EntityComponent {
     /// </summary>
     /// <inheritdoc />
     public override void OnUpdate() {
+        if (_remoteKillPending) {
+            RetryRemoteKill();
+        }
+
         var observedHealthManager = IsControlled ? _healthManager.Client : _healthManager.Host;
         if (observedHealthManager == null) {
             return;
@@ -1090,7 +1105,33 @@ internal class HealthManagerComponent : EntityComponent {
         var host = _healthManager.Host;
         if (wasAlive || (host.hasSpecialDeath && !host.isDead)) {
             host.Die(null, AttackTypes.Generic, true);
+            if (host.hasSpecialDeath && !host.isDead) {
+                _remoteKillPending = true;
+                _nextRemoteKillRetry = Time.unscaledTime + RemoteKillRetryIntervalSeconds;
+            }
         }
+    }
+
+    /// <summary>
+    /// Scene host: repeats the lethal hit of a remote player on a special death entity that has not died yet. The FSM
+    /// of such a boss can be in a state that ignores ZERO HP (e.g. a charge) when the hit lands, and the remote player
+    /// does not hit again, so the boss would stay alive forever at negative HP.
+    /// </summary>
+    private void RetryRemoteKill() {
+        var host = _healthManager.Host;
+        if (host == null || IsControlled || host.isDead || host.hp > 0 || !host.hasSpecialDeath) {
+            _remoteKillPending = false;
+            return;
+        }
+
+        if (Time.unscaledTime < _nextRemoteKillRetry || !host.gameObject.activeInHierarchy) {
+            return;
+        }
+
+        _nextRemoteKillRetry = Time.unscaledTime + RemoteKillRetryIntervalSeconds;
+        DeliverRemoteHitEvents(host, afterDeath: false);
+        host.Die(null, AttackTypes.Generic, true);
+        DeliverRemoteHitEvents(host, afterDeath: true);
     }
 
     /// <inheritdoc />
