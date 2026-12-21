@@ -375,6 +375,9 @@ internal class HealthManagerComponent : EntityComponent {
 
         Logger.Debug("HealthManager Die was called on host entity");
 
+        // A host object that took over mid-fight never ran the init state that pre-spawns its corpse
+        EnsureCorpsePreInstantiated(_hostDeathEffects);
+
         try {
             HandleHostDie();
         } catch (Exception e) {
@@ -670,6 +673,31 @@ internal class HealthManagerComponent : EntityComponent {
         }
     }
 
+    private static readonly FieldInfo? DeathEffectsPreInstantiatedField =
+        typeof(EnemyDeathEffects).GetField("preInstantiated", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    private static readonly FieldInfo? DeathEffectsManualPreInstantiateField =
+        typeof(EnemyDeathEffects).GetField("manualPreInstantiate", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    /// <summary>
+    /// Makes sure the corpse set of the given death effects exists before the death emits the corpse. Death effects
+    /// with <c>manualPreInstantiate</c> only create their corpse when the FSM of the enemy runs the PreSpawnCorpse
+    /// action in an init state. That never happens for a client copy (its FSMs are disabled, only supported actions
+    /// are replayed) nor for a host object that took over mid-fight (its FSM is not restarted), and
+    /// <c>EmitCorpse</c> then silently returns no corpse. <c>PreInstantiate</c> does nothing when the set exists.
+    /// </summary>
+    private static void EnsureCorpsePreInstantiated(EnemyDeathEffects? effects) {
+        if (effects == null) {
+            return;
+        }
+
+        try {
+            effects.PreInstantiate();
+        } catch (Exception e) {
+            Logger.Error($"Exception while pre-instantiating the corpse of {effects.name}:\n{e}");
+        }
+    }
+
     private static readonly FieldInfo? DeathEffectsDidFireField =
         typeof(EnemyDeathEffects).GetField("didFire", BindingFlags.Instance | BindingFlags.NonPublic);
 
@@ -693,6 +721,8 @@ internal class HealthManagerComponent : EntityComponent {
             ("hasDeathEffects", effects != null),
             ("didFire", effects != null ? DeathEffectsDidFireField?.GetValue(effects) : null),
             ("doNotSpawnCorpse", effects != null ? effects.doNotSpawnCorpse : null),
+            ("preInstantiated", effects != null ? DeathEffectsPreInstantiatedField?.GetValue(effects) : null),
+            ("manualPreInstantiate", effects != null ? DeathEffectsManualPreInstantiateField?.GetValue(effects) : null),
             ("corpse", _clientCorpse != null ? _clientCorpse.name : null)
         );
     }
@@ -946,6 +976,7 @@ internal class HealthManagerComponent : EntityComponent {
                 // FSMs are disabled, so Die would only return), so the death runs directly
                 var client = _healthManager.Client;
                 var clientDeadBefore = client.isDead;
+                EnsureCorpsePreInstantiated(_clientDeathEffects);
                 try {
                     client.Die(
                         attackDirection, attackType, NailElements.None, null, ignoreEvasion, 1f,
