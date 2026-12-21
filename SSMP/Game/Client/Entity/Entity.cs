@@ -208,6 +208,16 @@ internal class Entity {
     /// </summary>
     private readonly ClientPositionWatch _positionWatch;
 
+    /// <summary>
+    /// The rigidbody of the client copy, which must stay kinematic while the scene host moves the entity.
+    /// </summary>
+    private Rigidbody2D? _clientBody;
+
+    /// <summary>
+    /// Whether it was logged that the client body had become dynamic.
+    /// </summary>
+    private bool _clientBodyLogged;
+
     public Entity(
         NetClient netClient,
         ushort id,
@@ -364,6 +374,24 @@ internal class Entity {
             } else {
                 DestroyManagedChildren(child);
             }
+        }
+    }
+
+    /// <summary>
+    /// Keeps the body of the client copy kinematic, see <see cref="EntityInitializer.KeepClientRigidbodyKinematic"/>.
+    /// </summary>
+    private void KeepClientBodyKinematic() {
+        if (_clientBody == null || !EntityInitializer.KeepClientRigidbodyKinematic(_clientBody)) {
+            return;
+        }
+
+        if (!_clientBodyLogged) {
+            _clientBodyLogged = true;
+            TestEventLog.Log(
+                "entity_client_body_kinematic",
+                ("ssmpId", Id), ("type", Type.ToString()), ("object", Object.Client.name),
+                ("gravityScale", _clientBody.gravityScale)
+            );
         }
     }
 
@@ -593,6 +621,8 @@ internal class Entity {
         }
 
         EntityInitializer.RemoveClientTypes(Object.Client, Type);
+        _clientBody = Object.Client.GetComponent<Rigidbody2D>();
+        _components[EntityComponentType.Layer] = new LayerComponent(_netClient, Id, Object);
 
         // Instantiate all types defined in the entity registry, which are passed to the constructor
         foreach (var type in types) {
@@ -736,6 +766,7 @@ internal class Entity {
             // Some enemies re-enable their own FSMs (a script or FSM action sets enabled) and the client copy would
             // then simulate the enemy a second time, next to the synced state from the scene host
             DisableClientFsms();
+            KeepClientBodyKinematic();
 
             // Unscaled, because snapshot arrival times are unscaled
             if (_interpolation != null) {

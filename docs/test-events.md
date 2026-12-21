@@ -1557,3 +1557,5 @@ connect menu and a chat line. Server setting `EnforceVersion` (default true, ali
 `semi_reset_recovered`: one object threw during a semi-persistent reset (bench rest); the reset was finished for the others (`handlers`, `failed`, `fieldFound`).
 
 `promoted_boss_trace`: movement of a promoted boss for 1.5 s after its takeover, a resume or a recovery: `reason`, `samples` (`seconds:x,y vX,Y gGravity tTouchingTerrain`), `states`, `behaviours` (enabled components of the boss object), `parent`.
+
+`entity_client_body_kinematic`: the rigidbody of a client copy had become dynamic (gravity would pull it away from the host's position) and was made kinematic again (`ssmpId`, `type`, `object`, `gravityScale`; once per entity).

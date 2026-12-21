@@ -34,6 +34,11 @@ internal static class BossDeathTracker {
         _scene = SceneManager.GetActiveScene().name;
     }
 
+    /// <summary>
+    /// End the blocking: this player became scene host, so the corpse and its interactions are theirs now.
+    /// </summary>
+    public static void EndBlocking() => _until = -1f;
+
     private static readonly System.Collections.Generic.List<Transform> Exempt = [];
 
     /// <summary>

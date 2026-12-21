@@ -424,6 +424,9 @@ internal class PromotedBossWatch {
             return null;
         }
 
+        // A clip can also move the FSM on by an event frame inside it (Bell Beast 'Leap Land', First Sinner 'Slice Charge
+        // Antic'). The callers only use it once the clip has stopped, so that frame was missed
+        foreach (var part in new[] { "Complete", "TriggerEvent" })
         foreach (var action in active) {
             var type = action.GetType();
             if (!type.Name.StartsWith("Tk2d") || !type.Name.Contains("Animation")) {
@@ -432,7 +435,7 @@ internal class PromotedBossWatch {
 
             foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Instance)) {
                 if (field.FieldType != typeof(FsmEvent) ||
-                    field.Name.IndexOf("Complete", StringComparison.OrdinalIgnoreCase) < 0) {
+                    field.Name.IndexOf(part, StringComparison.OrdinalIgnoreCase) < 0) {
                     continue;
                 }
 

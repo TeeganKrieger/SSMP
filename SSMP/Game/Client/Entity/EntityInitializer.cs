@@ -168,6 +168,23 @@ internal static class EntityInitializer {
     }
 
     /// <summary>
+    /// Makes a client body kinematic again that something made dynamic (a replayed FSM action, a script of the enemy).
+    /// The host's position is only sent while it changes, so a dynamic copy falls to the floor during every air attack
+    /// that hovers (Lost Lace 'Tendril A Whip').
+    /// </summary>
+    /// <returns>Whether the body had to be changed.</returns>
+    internal static bool KeepClientRigidbodyKinematic(Rigidbody2D rigidbody) {
+        if (rigidbody.bodyType != RigidbodyType2D.Dynamic || !OriginalBodyTypes.TryGetValue(rigidbody, out _)) {
+            return false;
+        }
+
+        rigidbody.bodyType = RigidbodyType2D.Kinematic;
+        rigidbody.linearVelocity = Vector2.zero;
+        rigidbody.angularVelocity = 0f;
+        return true;
+    }
+
+    /// <summary>
     /// The body types that <see cref="ConfigureClientRigidbody"/> replaced.
     /// </summary>
     private static readonly ConditionalWeakTable<Rigidbody2D, StrongBox<RigidbodyType2D>> OriginalBodyTypes = new();

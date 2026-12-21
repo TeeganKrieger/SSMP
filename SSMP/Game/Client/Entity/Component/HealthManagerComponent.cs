@@ -73,6 +73,11 @@ internal class HealthManagerComponent : EntityComponent {
     private bool _lastInvincible;
 
     /// <summary>
+    /// Whether the invincibility values were sent since this component exists.
+    /// </summary>
+    private bool _invincibilitySent;
+
+    /// <summary>
     /// The last synced HP value of the health manager.
     /// </summary>
     private int _lastHp;
@@ -626,7 +631,11 @@ internal class HealthManagerComponent : EntityComponent {
 
         // Only retrieve and populate invincibilityData from the pool if a value has actually changed,
         // preventing unnecessary allocations on 99.9% of frames.
-        if (newInvincible != _lastInvincible || newInvincibleFromDir != _lastInvincibleFromDirection) {
+        // The first values are always sent: the FSM of the scene host may have changed them before this component existed,
+        // and the copies of the other players would keep the values of the scene file (e.g. block hits from all sides)
+        if (!_invincibilitySent || newInvincible != _lastInvincible ||
+            newInvincibleFromDir != _lastInvincibleFromDirection) {
+            _invincibilitySent = true;
             _lastInvincible = newInvincible;
             _lastInvincibleFromDirection = newInvincibleFromDir;
 
@@ -1164,6 +1173,7 @@ internal class HealthManagerComponent : EntityComponent {
     public override void InitializeHost(uint sceneHostEpoch) {
         _deathSent = false;
         ThawFollowedCorpse();
+        BossDeathTracker.EndBlocking();
         ResetHealthOrderingForEpoch(sceneHostEpoch);
 
         // The client objects (here and on the other clients) still have the HP they were created with. If the host
