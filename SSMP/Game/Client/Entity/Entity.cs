@@ -422,7 +422,10 @@ internal class Entity {
                     ActionIndex = j
                 };
 
-                if (_hookedTypes.Add(action.GetType())) {
+                if (EntityFsmActions.IsTimedSpawnAction(action)) {
+                    // Repeating spawners are synced per tick (they have nothing to send on enter)
+                    EntityFsmActions.RegisterTickCallback(action, OnActionEntered);
+                } else if (_hookedTypes.Add(action.GetType())) {
                     FsmActionHooks.RegisterFsmStateActionType(action.GetType(), OnActionEntered);
                 }
             }

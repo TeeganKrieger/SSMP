@@ -40,6 +40,11 @@ internal class Packet : IPacket {
     public int Length { get; private set; }
 
     /// <summary>
+    /// The number of bytes that are left to read in this packet.
+    /// </summary>
+    public int Remaining => (_buffer?.Count ?? Length) - _readPos;
+
+    /// <summary>
     /// Thread-local length counting packet for zero-allocation size validation.
     /// </summary>
     private static readonly ThreadLocal<LengthCountingPacket> LengthCountingPacket =

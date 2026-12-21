@@ -440,6 +440,17 @@ internal static partial class EntityFsmActions {
 
         // The action rolled its delay in OnEnter, which already ran
         data.Packet.Write((float) DelayTimerField.GetValue(action));
+
+        // Appended: the host's resolved spawn position and rotation (the client's FSM variables are not kept in sync)
+        ResolveSpawnPositionAndEuler(
+            action.spawnPoint, action.position, action.rotation, Vector3.zero, out var position, out var euler
+        );
+        data.Packet.Write(position.x);
+        data.Packet.Write(position.y);
+        data.Packet.Write(position.z);
+        data.Packet.Write(euler.x);
+        data.Packet.Write(euler.y);
+        data.Packet.Write(euler.z);
         return true;
     }
 
@@ -450,6 +461,13 @@ internal static partial class EntityFsmActions {
         }
 
         var delay = data.Packet.ReadFloat();
+        var hasHostPosition = data.Packet.Remaining >= 6 * sizeof(float);
+        var hostPosition = hasHostPosition
+            ? new Vector3(data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat())
+            : Vector3.zero;
+        var hostEuler = hasHostPosition
+            ? new Vector3(data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat())
+            : Vector3.zero;
         StartCoroutineInState(action, Behaviour());
         return;
 
@@ -463,51 +481,18 @@ internal static partial class EntityFsmActions {
                 yield break;
             }
 
-            ResolveSpawnPositionAndEuler(
-                action.spawnPoint, action.position, action.rotation, Vector3.zero, out var position, out var euler
-            );
+            var position = hostPosition;
+            var euler = hostEuler;
+            if (!hasHostPosition) {
+                ResolveSpawnPositionAndEuler(
+                    action.spawnPoint, action.position, action.rotation, Vector3.zero, out position, out euler
+                );
+            }
 
             var spawned = prefab.Spawn();
             spawned.transform.position = position;
             spawned.transform.eulerAngles = euler;
             action.storeObject.Value = spawned;
-        }
-    }
-
-    #endregion
-
-    #region SpawnObjectFromGlobalPoolOverTime
-
-    /// <summary>Builds network data from the FSM action.</summary>
-    private static bool GetNetworkDataFromAction(EntityNetworkData data, SpawnObjectFromGlobalPoolOverTime action) {
-        var prefab = action.gameObject.Value;
-        return prefab != null && !IsObjectInRegistry(prefab);
-    }
-
-    /// <summary>Applies network data to the FSM action.</summary>
-    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SpawnObjectFromGlobalPoolOverTime action) {
-        if (data == null) {
-            return;
-        }
-
-        StartCoroutineInState(action, Behaviour());
-        return;
-
-        IEnumerator Behaviour() {
-            while (true) {
-                yield return new WaitForSeconds(Mathf.Max(action.frequency.Value, 0.01f));
-
-                var prefab = action.gameObject.Value;
-                if (prefab == null) {
-                    yield break;
-                }
-
-                ResolveSpawnPositionAndEuler(
-                    action.spawnPoint, action.position, action.rotation, Vector3.up, out var position, out var euler
-                );
-
-                prefab.Spawn(position, Quaternion.Euler(euler));
-            }
         }
     }
 
@@ -654,128 +639,6 @@ internal static partial class EntityFsmActions {
             action.SpawnMin, action.SpawnMax, action.SpeedMin, action.SpeedMax, action.AngleMin, action.AngleMax,
             action.OriginVariationX, action.OriginVariationY
         );
-    }
-
-    #endregion
-
-    #region FlingObjectsFromGlobalPoolVelTime
-
-    /// <summary>Builds network data from the FSM action.</summary>
-    private static bool GetNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolVelTime action) {
-        var prefab = action.gameObject.Value;
-        return prefab != null && !IsObjectInRegistry(prefab);
-    }
-
-    /// <summary>Applies network data to the FSM action.</summary>
-    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolVelTime action) {
-        if (data == null) {
-            return;
-        }
-
-        StartCoroutineInState(action, Behaviour());
-        return;
-
-        IEnumerator Behaviour() {
-            if (action.startDelay != null && action.startDelay.Value > 0f) {
-                yield return new WaitForSeconds(action.startDelay.Value);
-            }
-
-            while (true) {
-                yield return new WaitForSeconds(Mathf.Max(action.frequency.Value, 0.01f));
-
-                var prefab = action.gameObject.Value;
-                if (prefab == null) {
-                    yield break;
-                }
-
-                var position = ResolveSpawnPosition(action.spawnPoint, action.position);
-                var count = Random.Range(action.spawnMin.Value, action.spawnMax.Value + 1);
-                for (var i = 0; i < count; i++) {
-                    var spawnPosition = position;
-                    if (action.originVariationX != null) {
-                        spawnPosition.x += Random.Range(-action.originVariationX.Value, action.originVariationX.Value);
-                    }
-
-                    if (action.originVariationY != null) {
-                        spawnPosition.y += Random.Range(-action.originVariationY.Value, action.originVariationY.Value);
-                    }
-
-                    var spawned = prefab.Spawn(spawnPosition, Quaternion.Euler(Vector3.zero));
-
-                    var rigidBody = spawned.GetComponent<Rigidbody2D>();
-                    if (rigidBody != null) {
-                        rigidBody.velocity = new Vector2(
-                            Random.Range(action.speedMinX.Value, action.speedMaxX.Value),
-                            Random.Range(action.speedMinY.Value, action.speedMaxY.Value)
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    #endregion
-
-    #region FlingObjectsFromGlobalPoolTimeActive
-
-    /// <summary>Builds network data from the FSM action.</summary>
-    private static bool GetNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolTimeActive action) {
-        var prefab = action.gameObject.Value;
-        return prefab != null && !IsObjectInRegistry(prefab);
-    }
-
-    /// <summary>Applies network data to the FSM action.</summary>
-    private static void ApplyNetworkDataFromAction(
-        EntityNetworkData data,
-        FlingObjectsFromGlobalPoolTimeActive action
-    ) {
-        if (data == null) {
-            return;
-        }
-
-        StartCoroutineInState(action, Behaviour());
-        return;
-
-        IEnumerator Behaviour() {
-            if (action.startDelay != null && action.startDelay.Value > 0f) {
-                yield return new WaitForSeconds(action.startDelay.Value);
-            }
-
-            while (true) {
-                yield return new WaitForSeconds(Mathf.Max(action.frequency.Value, 0.01f));
-
-                // The active flag is an FSM variable that the host FSM toggles; it is only mirrored if the client
-                // FSM variable is kept up to date, otherwise this spawns whenever the variable's default allows it
-                if (!action.active.Value) {
-                    continue;
-                }
-
-                var prefab = action.gameObject.Value;
-                if (prefab == null) {
-                    yield break;
-                }
-
-                var position = ResolveSpawnPosition(action.spawnPoint, action.position);
-                var count = Random.Range(action.spawnMin.Value, action.spawnMax.Value + 1);
-                for (var i = 0; i < count; i++) {
-                    var spawnPosition = position;
-                    if (action.originVariationX != null) {
-                        spawnPosition.x += Random.Range(-action.originVariationX.Value, action.originVariationX.Value);
-                    }
-
-                    if (action.originVariationY != null) {
-                        spawnPosition.y += Random.Range(-action.originVariationY.Value, action.originVariationY.Value);
-                    }
-
-                    var spawned = prefab.Spawn(spawnPosition, Quaternion.Euler(Vector3.zero));
-                    SetVelocityFromAngle(
-                        spawned,
-                        Random.Range(action.speedMin.Value, action.speedMax.Value),
-                        Random.Range(action.angleMin.Value, action.angleMax.Value)
-                    );
-                }
-            }
-        }
     }
 
     #endregion
