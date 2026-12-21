@@ -189,4 +189,10 @@ public interface IServerSettings {
     /// See docs/design/boss-rewards.md.
     /// </summary>
     bool ShareBossRewards { get; }
+
+    /// <summary>
+    /// Whether players that run a different SSMP version (assembly version plus git commit) than the server are
+    /// refused when they join. Default on.
+    /// </summary>
+    bool EnforceVersion { get; }
 }

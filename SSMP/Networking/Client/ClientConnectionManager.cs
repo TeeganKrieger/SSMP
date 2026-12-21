@@ -1,3 +1,4 @@
+using SSMP.Util;
 using System;
 using System.Collections.Generic;
 using SSMP.Logging;
@@ -78,6 +79,10 @@ internal class ClientConnectionManager : ConnectionManager {
                 AuthKey = authKey,
                 AddonData = addonData
             }
+        );
+
+        connectionPacket.SetSendingPacketData(
+            ServerConnectionPacketId.ClientVersion, new ClientVersionData { Version = VersionInfo.Current }
         );
 
         // Create the raw packet from the connection packet

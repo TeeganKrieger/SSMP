@@ -149,7 +149,11 @@ internal class ServerConnectionManager : ConnectionManager {
         }
 
         var packetData = connectionPacket.GetPacketData();
-        if (packetData.ContainsKey(ServerConnectionPacketId.ClientInfo)) {
+        if (packetData.TryGetValue(ServerConnectionPacketId.ClientInfo, out var clientInfoRaw)) {
+            if (packetData.TryGetValue(ServerConnectionPacketId.ClientVersion, out var clientVersionRaw)) {
+                ((ClientInfo) clientInfoRaw).SsmpVersion = ((ClientVersionData) clientVersionRaw).Version;
+            }
+
             PacketManager.HandleServerConnectionPacket(_clientId, connectionPacket);
             return;
         }

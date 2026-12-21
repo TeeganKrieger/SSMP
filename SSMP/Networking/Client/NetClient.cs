@@ -358,6 +358,23 @@ internal class NetClient : INetClient {
             return;
         }
 
+        if (serverInfo.ConnectionResult == ServerConnectionResult.InvalidVersion) {
+            Logger.Warn($"Version mismatch: server runs SSMP {serverInfo.ServerVersion}, client runs {VersionInfo.Current}");
+            TestEventLog.Log(
+                "login_version_mismatch",
+                ("side", "client"),
+                ("serverVersion", serverInfo.ServerVersion),
+                ("clientVersion", VersionInfo.Current)
+            );
+            HandleConnectFailed(
+                new ConnectionVersionMismatchResult {
+                    Reason = ConnectionFailedReason.InvalidVersion,
+                    ServerVersion = serverInfo.ServerVersion
+                }
+            );
+            return;
+        }
+
         ConnectionFailedResult result = serverInfo.ConnectionResult == ServerConnectionResult.InvalidAddons
             ? new ConnectionInvalidAddonsResult {
                 Reason = ConnectionFailedReason.InvalidAddons,

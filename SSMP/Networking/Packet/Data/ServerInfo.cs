@@ -27,6 +27,11 @@ internal class ServerInfo : IPacketData {
     public string ConnectionRejectedMessage { get; set; } = null!;
 
     /// <summary>
+    /// The SSMP version of the server, only sent with <see cref="ServerConnectionResult.InvalidVersion"/>.
+    /// </summary>
+    public string ServerVersion { get; set; } = "";
+
+    /// <summary>
     /// List of addon data that the server uses.
     /// </summary>
     public List<AddonData> AddonData { get; private set; } = [];
@@ -98,7 +103,12 @@ internal class ServerInfo : IPacketData {
             return;
         }
 
+        // The message comes first so that older clients that do not know InvalidVersion still show it
         packet.Write(ConnectionRejectedMessage);
+
+        if (ConnectionResult == ServerConnectionResult.InvalidVersion) {
+            packet.Write(ServerVersion);
+        }
     }
 
     /// <inheritdoc />
@@ -153,6 +163,10 @@ internal class ServerInfo : IPacketData {
         }
 
         ConnectionRejectedMessage = packet.ReadString();
+
+        if (ConnectionResult == ServerConnectionResult.InvalidVersion) {
+            ServerVersion = packet.ReadString();
+        }
     }
 
     /// <summary>

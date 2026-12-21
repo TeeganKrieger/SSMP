@@ -116,6 +116,9 @@ All names for the settings are case-insensitive, but are written in case for cla
 - `AllowSkins`: Whether player skins are allowed.
   If disabled, players will not be able to use a skin locally, nor will it be transmitted to other players.
     - Aliases: `skins`
+- `EnforceVersion`: Whether players that run a different SSMP version (version number plus git commit) than the server
+  are refused when joining. Default on.
+    - Aliases: `enforceversion`, `versioncheck`
 - `NeedleDamage`: The number of masks of damage that a player's needle swing deals.
     - Aliases: `needledmg`
     - Default: 1

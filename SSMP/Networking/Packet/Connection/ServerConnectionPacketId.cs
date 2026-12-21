@@ -17,4 +17,10 @@ internal enum ServerConnectionPacketId {
     /// Chunk-only large addon payload sent over the connection chunk path.
     /// </summary>
     ChunkAddonData = 1,
+
+    /// <summary>
+    /// The SSMP version of the client. Separate from <see cref="ClientInfo"/> because that data is followed by the
+    /// addon data section in the packet, so appending to it can not be detected reliably.
+    /// </summary>
+    ClientVersion = 2,
 }

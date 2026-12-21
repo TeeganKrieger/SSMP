@@ -445,6 +445,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
         }
     } = true;
 
+    /// <inheritdoc />
+    [SettingAlias("enforceversion", "versioncheck")]
+    [ModMenuSetting("Enforce Version", "Refuse players that run a different SSMP version than the server")]
+    public bool EnforceVersion {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(EnforceVersion));
+        }
+    } = true;
+
     /// <summary>
     /// Set all properties in this <see cref="ServerSettings"/> instance to the values from the given
     /// <see cref="ServerSettings"/> instance.

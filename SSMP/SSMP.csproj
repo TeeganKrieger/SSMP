@@ -34,6 +34,28 @@
         <PackageId>Silksong.SSMP</PackageId>
     </PropertyGroup>
 
+    <!--Embeds the short git commit (and "-dirty" for uncommitted changes) into AssemblyInformationalVersion via
+    SourceRevisionId, which the SDK appends as "+<id>". Falls back to just the version when git is not available.-->
+    <Target Name="SsmpGitRevision" BeforeTargets="GetAssemblyVersion;AddSourceRevisionToInformationalVersion"
+            Condition="'$(SourceRevisionId)' == ''">
+        <Exec Command="git rev-parse --short HEAD" ConsoleToMSBuild="true" StandardOutputImportance="low"
+              StandardErrorImportance="low" IgnoreExitCode="true" ContinueOnError="true"
+              WorkingDirectory="$(MSBuildProjectDirectory)">
+            <Output TaskParameter="ConsoleOutput" PropertyName="SsmpGitHash"/>
+            <Output TaskParameter="ExitCode" PropertyName="SsmpGitHashExit"/>
+        </Exec>
+        <Exec Command="git status --porcelain --untracked-files=no" ConsoleToMSBuild="true"
+              StandardOutputImportance="low" StandardErrorImportance="low" IgnoreExitCode="true"
+              ContinueOnError="true" WorkingDirectory="$(MSBuildProjectDirectory)"
+              Condition="'$(SsmpGitHashExit)' == '0'">
+            <Output TaskParameter="ConsoleOutput" PropertyName="SsmpGitStatus"/>
+        </Exec>
+        <PropertyGroup Condition="'$(SsmpGitHashExit)' == '0' And '$(SsmpGitHash)' != ''">
+            <SourceRevisionId>$(SsmpGitHash)</SourceRevisionId>
+            <SourceRevisionId Condition="'$(SsmpGitStatus)' != ''">$(SsmpGitHash)-dirty</SourceRevisionId>
+        </PropertyGroup>
+    </Target>
+
     <ItemGroup>
         <InternalsVisibleTo Include="SSMPServer"/>
     </ItemGroup>

@@ -719,6 +719,13 @@ internal class ClientManager : IClientManager {
             return;
         }
 
+        if (result.Reason == ConnectionFailedReason.InvalidVersion) {
+            UiManager.InternalChatBox.AddMessage(
+                $"Could not connect: version mismatch. Server runs SSMP {((ConnectionVersionMismatchResult) result).ServerVersion}, you run SSMP {VersionInfo.Current}"
+            );
+            return;
+        }
+
         if (result.Reason != ConnectionFailedReason.InvalidAddons) {
             return;
         }

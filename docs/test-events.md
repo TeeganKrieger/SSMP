@@ -1437,3 +1437,13 @@ and before the game respawns the hero. Fields: `outcome`, `reason`, `scene`/`mar
   respawn scene that the own save has ahead of the host, e.g. a gate she opened that is closed in the host's world).
 * `outcome:"no_alternative"`: unsafe but no other bench known; the respawn point is left as it is (`/return` and
   `/unstick` remain).
+
+#### `login_version_mismatch` (server and client, new)
+
+`side` (`server` or `client`), `serverVersion`, `clientVersion` (null on the server when an old client sent no version),
+server also `name`. All players must run the exact same SSMP build: the version string is the assembly informational
+version `<version>+<short git commit>` (for example `0.3.2.0+e321891`; `-dirty` is appended to the commit for builds with
+uncommitted changes, and without git only `<version>` remains). The client sends it in the connection packet
+(`ServerConnectionPacketId.ClientVersion`); the server compares it by exact match after the ban and whitelist checks and
+answers with `ServerConnectionResult.InvalidVersion` plus its own version. The client shows "Version mismatch" in the
+connect menu and a chat line. Server setting `EnforceVersion` (default true, alias `enforceversion`) turns the check off.

@@ -1657,6 +1657,30 @@ internal abstract class ServerManager : IServerManager {
             }
         }
 
+        // Check that the client runs the exact same SSMP version (assembly version plus git commit)
+        if (InternalServerSettings.EnforceVersion) {
+            var serverVersion = VersionInfo.Current;
+            if (clientInfo.SsmpVersion != serverVersion) {
+                var clientVersion = clientInfo.SsmpVersion ?? "unknown (no version sent)";
+                Logger.Warn(
+                    $"  Client {clientInfo.Username} runs SSMP {clientVersion}, server runs {serverVersion}, rejected connection"
+                );
+
+                serverInfo.ConnectionResult = ServerConnectionResult.InvalidVersion;
+                serverInfo.ConnectionRejectedMessage =
+                    $"Version mismatch: server runs SSMP {serverVersion}, you run {clientVersion}";
+                serverInfo.ServerVersion = serverVersion;
+                TestEventLog.Log(
+                    "login_version_mismatch",
+                    ("side", "server"),
+                    ("name", clientInfo.Username),
+                    ("serverVersion", serverVersion),
+                    ("clientVersion", clientInfo.SsmpVersion)
+                );
+                return;
+            }
+        }
+
         // Check whether the username is valid
         if (clientInfo.Username.Length > MaxUsernameLength) {
             Logger.Debug("  Client has username that is too long, rejected connection");

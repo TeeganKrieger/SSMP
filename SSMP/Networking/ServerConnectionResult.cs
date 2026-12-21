@@ -20,5 +20,10 @@ internal enum ServerConnectionResult {
     /// <summary>
     /// The connection was rejected because another connected player already uses the username.
     /// </summary>
-    UsernameTaken
+    UsernameTaken,
+
+    /// <summary>
+    /// The connection was rejected because the client runs a different SSMP version than the server.
+    /// </summary>
+    InvalidVersion
 }

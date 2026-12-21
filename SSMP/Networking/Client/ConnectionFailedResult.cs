@@ -24,6 +24,16 @@ internal class ConnectionInvalidAddonsResult : ConnectionFailedResult {
 }
 
 /// <summary>
+/// Specialization class of <seealso cref="ConnectionFailedResult"/> for a version mismatch.
+/// </summary>
+internal class ConnectionVersionMismatchResult : ConnectionFailedResult {
+    /// <summary>
+    /// The SSMP version of the server.
+    /// </summary>
+    public required string ServerVersion { get; init; }
+}
+
+/// <summary>
 /// Specialization class of <seealso cref="ConnectionFailedResult"/> for a generic failed connection with message.
 /// </summary>
 internal class ConnectionFailedMessageResult : ConnectionFailedResult {
@@ -61,4 +71,8 @@ internal enum ConnectionFailedReason {
     /// Another connected player already uses the requested username.
     /// </summary>
     UsernameTaken,
+    /// <summary>
+    /// The server runs a different SSMP version than the client.
+    /// </summary>
+    InvalidVersion,
 }

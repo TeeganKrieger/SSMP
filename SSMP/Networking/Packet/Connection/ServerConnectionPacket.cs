@@ -11,6 +11,7 @@ internal class ServerConnectionPacket : BasePacket<ServerConnectionPacketId> {
         return packetId switch {
             ServerConnectionPacketId.ClientInfo => new ClientInfo(),
             ServerConnectionPacketId.ChunkAddonData => new ChunkAddonData(),
+            ServerConnectionPacketId.ClientVersion => new ClientVersionData(),
             _ => new EmptyData()
         };
     }

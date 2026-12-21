@@ -114,5 +114,10 @@ internal enum LoginResponseStatus {
     /// <summary>
     /// When the username is already in use.
     /// </summary>
-    InvalidUsername
+    InvalidUsername,
+
+    /// <summary>
+    /// When the SSMP version of the client differs from the server.
+    /// </summary>
+    InvalidVersion
 }

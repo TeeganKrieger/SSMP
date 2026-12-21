@@ -29,6 +29,12 @@ internal class ClientInfo : IPacketData {
     /// </summary>
     public List<AddonData>? AddonData { get; set; }
 
+    /// <summary>
+    /// The SSMP version of the client, or null if the client did not send one (old build). Not part of this
+    /// packet data's own serialization; it is filled in by the server from <see cref="ClientVersionData"/>.
+    /// </summary>
+    public string? SsmpVersion { get; set; }
+
     /// <inheritdoc />
     public void WriteData(IPacket packet) {
         packet.Write(Username);
@@ -64,6 +70,33 @@ internal class ClientInfo : IPacketData {
             }
 
             AddonData.Add(new AddonData(id, version));
+        }
+    }
+}
+
+/// <summary>
+/// Packet data that carries the SSMP version of the client in the connection packet.
+/// </summary>
+internal class ClientVersionData : IPacketData {
+    /// <inheritdoc />
+    public bool IsReliable => true;
+
+    /// <inheritdoc />
+    public bool DropReliableDataIfNewerExists => false;
+
+    /// <summary>
+    /// The SSMP version string of the client.
+    /// </summary>
+    public string Version { get; set; } = "";
+
+    /// <inheritdoc />
+    public void WriteData(IPacket packet) => packet.Write(Version);
+
+    /// <inheritdoc />
+    public void ReadData(IPacket packet) {
+        Version = packet.ReadString();
+        if (Version.Length > 128) {
+            throw new ArgumentException("Version string exceeds max length");
         }
     }
 }
