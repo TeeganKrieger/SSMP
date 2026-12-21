@@ -381,7 +381,7 @@ internal class UiManager : IUiManager {
     private void RegisterMenuHooks() {
         EventHooks.UIManagerUIGoToMainMenu += TryAddMultiplayerScreen;
         EventHooks.UIManagerReturnToMainMenu += OnReturnToMainMenu;
-        EventHooks.GameManagerReturnToMainMenu += () => LogMenuReturn("gm_return_hook");
+        EventHooks.GameManagerReturnToMainMenu += OnGameManagerReturnToMainMenu;
     }
 
     #endregion
@@ -465,6 +465,22 @@ internal class UiManager : IUiManager {
     /// Request the locally hosted server to be stopped, the same way as when returning to the main menu.
     /// </summary>
     public void RequestServerStop() {
+        RequestServerStopHostEvent?.Invoke();
+    }
+
+    /// <summary>
+    /// Every way back to the menu passes here. "Save &amp; Quit" has left the session already
+    /// (<see cref="OnReturnToMainMenu"/>), but the endings, credits and demo ends call the game manager directly: the
+    /// player stayed connected at the main menu, and a host kept the server and its players in a session without host.
+    /// </summary>
+    private void OnGameManagerReturnToMainMenu() {
+        LogMenuReturn("gm_return_hook");
+        if (!_netClient.IsConnected) {
+            return;
+        }
+
+        LogMenuReturn("leave_session");
+        RequestClientDisconnectEvent?.Invoke();
         RequestServerStopHostEvent?.Invoke();
     }
 
