@@ -361,8 +361,12 @@ internal static class ClientHeroGuard {
             string? reason = null;
             if (hide.Avatar == null) {
                 reason = "avatar_gone";
+            } else if (!hide.Avatar.activeInHierarchy) {
+                // The player left the scene. Avatars are pooled, so the renderers must not stay disabled for the next use
+                reason = "avatar_inactive";
             } else if (hide.Mirror) {
-                if (hide.Source == null) {
+                // The client copy is only deactivated (not destroyed) when this client takes over as scene host
+                if (hide.Source == null || !hide.Source.activeInHierarchy) {
                     reason = "entity_gone";
                 } else if (Time.unscaledTime - hide.Start > MaxMirrorHideTime) {
                     reason = "timeout";
