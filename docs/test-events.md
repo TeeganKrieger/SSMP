@@ -1582,6 +1582,14 @@ camera / vibration / particle API (`EntityFsmActions.Effects.cs`, `EntityFsmActi
 `EffectReplay.cs`). Hit stop (freeze frames) is never replayed. All events below are rate limited (20/s, duplicates
 dropped; every event carries a running `seq`).
 
+### `entity_state_activation_sent` (scene host, new)
+
+When the scene host is determined, the `ActivateGameObject` actions of each host FSM's current state whose target lies
+outside the entity are sent to the other players (they ran before the entity could send anything, e.g. Moss Mother's
+`Return Ready` hiding `Cocoon Mound` and `Trap Cocoons`): `entity` (id), `type`, `fsm`, `state`, `target` (object name),
+`activate` (the value the action sets). The client applies it like any replayed action (no extra event); check
+`go/find` of the target: `activeSelf` must be equal on host and client.
+
 ### `effect_sent` (scene host, rate limited, new)
 
 `kind` (`camera_shake`, `camera_shake_repeating`, `camera_shake_cancel`, `camera_rumble`, `world_force`,

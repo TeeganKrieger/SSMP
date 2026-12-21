@@ -703,6 +703,16 @@ internal class Entity {
             return;
         }
 
+        SendActionData(self, hookedEntityAction);
+    }
+
+    /// <summary>
+    /// Sends the given hooked FSM action to the other players as a replay.
+    /// </summary>
+    /// <param name="self">The hooked FSM action.</param>
+    /// <param name="hookedEntityAction">The hooked action with the FSM, state and action indices.</param>
+    /// <returns>Whether data was sent for the action.</returns>
+    private bool SendActionData(FsmStateAction self, HookedEntityAction hookedEntityAction) {
         var networkData = new EntityNetworkData {
             Type = EntityComponentType.Fsm
         };
@@ -716,9 +726,60 @@ internal class Entity {
 
         // Only if the GetNetworkDataFromAction method returns true do we add the entity data
         // for sending
-        if (EntityFsmActions.GetNetworkDataFromAction(networkData, self)) {
-            _netClient.UpdateManager.AddEntityData(Id, networkData);
-            EffectReplay.LogSent(self, Id);
+        if (!EntityFsmActions.GetNetworkDataFromAction(networkData, self)) {
+            return false;
+        }
+
+        _netClient.UpdateManager.AddEntityData(Id, networkData);
+        EffectReplay.LogSent(self, Id);
+        return true;
+    }
+
+    /// <summary>
+    /// Sends the activation of objects outside of this entity that the current state of a host FSM made. Until the
+    /// scene host is determined the entity sends no FSM actions, and an FSM that starts with the scene reaches its
+    /// waiting state by then (Moss Mother sits in 'Return Ready', which hides the cocoon mound and the trap cocoons of
+    /// the arena). The other players never saw that and kept showing the objects. Only objects outside the entity
+    /// are sent: the copies of the entity's own children are set up from the initialization states instead.
+    /// </summary>
+    private void SendCurrentStateActivations() {
+        var host = Object.Host;
+        if (host == null) {
+            return;
+        }
+
+        foreach (var fsm in _fsms.Host) {
+            var state = fsm == null || fsm.Fsm == null ? null : fsm.Fsm.ActiveState;
+            if (state?.Actions == null) {
+                continue;
+            }
+
+            foreach (var action in state.Actions) {
+                if (action is not ActivateGameObject activate || !activate.Enabled || action.Fsm == null) {
+                    continue;
+                }
+
+                if (!_hookedActions.TryGetValue(action, out var hookedEntityAction)) {
+                    continue;
+                }
+
+                var target = action.Fsm.GetOwnerDefaultTarget(activate.gameObject);
+                if (target == null || target == host || target.transform.IsChildOf(host.transform)) {
+                    continue;
+                }
+
+                if (SendActionData(action, hookedEntityAction)) {
+                    TestEventLog.Log(
+                        "entity_state_activation_sent",
+                        ("entity", Id),
+                        ("type", Type.ToString()),
+                        ("fsm", fsm.Fsm.Name),
+                        ("state", state.Name),
+                        ("target", target.name),
+                        ("activate", activate.activate.Value)
+                    );
+                }
+            }
         }
     }
 
@@ -1230,6 +1291,8 @@ internal class Entity {
 
         _isControlled = false;
         _isSceneHostDetermined = true;
+
+        SendCurrentStateActivations();
 
         foreach (var component in _components.Values) {
             component.IsControlled = false;
