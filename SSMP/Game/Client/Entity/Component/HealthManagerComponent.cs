@@ -78,6 +78,12 @@ internal class HealthManagerComponent : EntityComponent {
     private bool _invincibilitySent;
 
     /// <summary>
+    /// The nail immunity check of the client copy, for the few bosses that have one.
+    /// </summary>
+    private NailImmunityRange? _nailImmunity;
+    private bool _nailImmunitySearched;
+
+    /// <summary>
     /// The last synced HP value of the health manager.
     /// </summary>
     private int _lastHp;
@@ -741,6 +747,13 @@ internal class HealthManagerComponent : EntityComponent {
 
         if (!IsControlled) {
             FlushPendingCorpse();
+        } else {
+            if (!_nailImmunitySearched) {
+                _nailImmunitySearched = true;
+                _nailImmunity = NailImmunityRange.Create(GameObject.Host, _healthManager.Client);
+            }
+
+            _nailImmunity?.Update();
         }
 
         // Before the health manager check: a boss host object is destroyed by its death effects once the corpse is

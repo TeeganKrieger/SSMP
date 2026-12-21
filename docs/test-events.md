@@ -1638,3 +1638,5 @@ on every client).
 The title was not shown: `reason` `already_shown` (second time in this scene visit: own FSM and message, or a new scene
 host running the boss state again), `other_scene` (the player left the scene before the message arrived; also
 `sentScene`), `is_scene_host`, `no_area_title`.
+
+`client_nail_immunity`: the nail immunity of a client copy changed because the local player entered or left the range in which the boss can be hit (Skull Tyrant): `object`, `immune`, `range`, `rangeFound`.
