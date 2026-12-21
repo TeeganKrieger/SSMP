@@ -209,11 +209,13 @@ internal enum AnimationClip {
     SitMapClose,
     
     BindChargeGround,
+    BindChargeGroundAlt,
     BindChargeAir,
     BindChargeAirAlt,
     BindBurstAir,
     BindBurstAirAlt,
     BindBurstGround,
+    BindBurstGroundAlt,
     BindCursedEnd,
     BindCursedMid,
     BindCursedStart,
