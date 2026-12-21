@@ -688,6 +688,7 @@ internal class Entity {
         // for sending
         if (EntityFsmActions.GetNetworkDataFromAction(networkData, self)) {
             _netClient.UpdateManager.AddEntityData(Id, networkData);
+            EffectReplay.LogSent(self, Id);
         }
     }
 
@@ -1235,6 +1236,8 @@ internal class Entity {
     /// Makes the entity a host entity if the client user became the scene host.
     /// </summary>
     public void MakeHost(uint sceneHostEpoch) {
+        // Replayed shakes, rumble and particles belong to the previous host's FSM
+        EffectReplay.StopAll("became_host");
 
         // If the client object is null, we don't have to care about doing anything for the host object anymore
         if (Object.Client == null) {
@@ -2100,6 +2103,8 @@ internal class Entity {
 
         _objectPoolRecycleHook?.Dispose();
         _objectPoolRecycleHook = null;
+
+        EffectReplay.StopFor(Object.Client, "entity_destroyed");
 
         foreach (var component in _components.Values.Distinct()) {
             component.Destroy();
