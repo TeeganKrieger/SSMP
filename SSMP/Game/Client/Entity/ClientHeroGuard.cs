@@ -14,6 +14,9 @@ namespace SSMP.Game.Client.Entity;
 /// <list type="bullet">
 /// <item>Replayed actions whose target resolves to the local hero (hide/show, renderers, position, animation,
 /// control events etc.) are skipped, because they describe what the host did to ITS hero.</item>
+/// <item>A replayed SetMeshRenderer that hides or shows the hero describes the HOST's hero, whose avatar is a
+/// remote player object here. The nearest remote avatar is hidden/shown instead, so the host is not drawn
+/// next to the boss animation that replaces its hero (e.g. a boss bind).</item>
 /// <item>When a replayed action activates a hero "puppet" (a dummy Hornet used by boss-bind and other cutscenes),
 /// the remote avatar of the player that stands at the puppet is hidden for the duration of the puppet,
 /// so the host is not shown twice.</item>
@@ -36,6 +39,25 @@ internal static class ClientHeroGuard {
     private const float MaxHideTime = 90f;
 
     /// <summary>
+    /// Maximum time in seconds a remote avatar stays hidden because the host's hero renderer was disabled. A boss
+    /// bind waits for the player, so this is much longer than <see cref="MaxHideTime"/>.
+    /// </summary>
+    private const float MaxMirrorHideTime = 300f;
+
+    /// <summary>
+    /// Names of FSM game object fields that are only a reference (spawn position, projectile target, ...) and
+    /// are not modified by the action. Matched against <see cref="FsmOwnerDefault"/> fields.
+    /// </summary>
+    private static readonly string[] OwnerDefaultReferenceFields = ["spawnPoint"];
+
+    /// <summary>
+    /// Names of <see cref="FsmGameObject"/> fields that the action modifies. All other FsmGameObject fields
+    /// (spawnPoint, target, audioPlayer, ...) are references, so an action that only uses the hero as such
+    /// (a sound or effect spawned at the hero, a projectile fired at it) is still replayed.
+    /// </summary>
+    private static readonly string[] GameObjectTargetFields = ["gameObject", "parent", "setParent"];
+
+    /// <summary>
     /// Cached target fields of action types.
     /// </summary>
     private static readonly Dictionary<Type, FieldInfo[]> TargetFields = new();
@@ -46,7 +68,12 @@ internal static class ClientHeroGuard {
     private static readonly List<PuppetHide> ActiveHides = [];
 
     private class PuppetHide {
-        public GameObject Puppet = null!;
+        /// <summary>The puppet that keeps the avatar hidden, or null for a hide mirroring a hero renderer.</summary>
+        public GameObject? Puppet;
+        /// <summary>The entity whose replayed SetMeshRenderer hid the avatar, if this is a mirrored hide.</summary>
+        public GameObject? Source;
+        /// <summary>Whether this hide mirrors a hero renderer toggle (as opposed to a puppet).</summary>
+        public bool Mirror;
         public readonly List<Renderer> Renderers = [];
         public GameObject Avatar = null!;
         public float Start;
@@ -86,9 +113,9 @@ internal static class ClientHeroGuard {
             var list = new List<FieldInfo>();
             foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public)) {
                 var ft = field.FieldType;
-                if (ft == typeof(FsmOwnerDefault) || ft == typeof(FsmEventTarget) ||
-                    (ft == typeof(FsmGameObject) &&
-                     !field.Name.StartsWith("store", StringComparison.OrdinalIgnoreCase))) {
+                if (ft == typeof(FsmEventTarget) ||
+                    (ft == typeof(FsmOwnerDefault) && !HasName(OwnerDefaultReferenceFields, field.Name)) ||
+                    (ft == typeof(FsmGameObject) && HasName(GameObjectTargetFields, field.Name))) {
                     list.Add(field);
                 }
             }
@@ -126,6 +153,11 @@ internal static class ClientHeroGuard {
                     ("entity", entityName),
                     ("field", field.Name)
                 );
+
+                if (action is SetMeshRenderer setMeshRenderer && field.Name == nameof(SetMeshRenderer.gameObject)) {
+                    MirrorHeroRenderer(setMeshRenderer);
+                }
+
                 return true;
             }
         }
@@ -163,14 +195,7 @@ internal static class ClientHeroGuard {
             }
 
             var hide = new PuppetHide { Puppet = target, Avatar = player, Start = Time.unscaledTime };
-            foreach (var renderer in player.GetComponentsInChildren<Renderer>()) {
-                if (renderer.enabled) {
-                    renderer.enabled = false;
-                    hide.Renderers.Add(renderer);
-                }
-            }
-
-            ActiveHides.Add(hide);
+            AddHide(hide);
             Logger.Debug($"Hiding remote avatar '{player.name}' while hero puppet '{target.name}' is active");
             TestEventLog.Log(
                 "hero_puppet_avatar_hidden",
@@ -178,11 +203,6 @@ internal static class ClientHeroGuard {
                 ("avatar", player.name),
                 ("renderers", hide.Renderers.Count)
             );
-        }
-
-        if (ActiveHides.Count > 0) {
-            MonoBehaviourUtil.Instance.OnUpdateEvent -= RestoreCheck;
-            MonoBehaviourUtil.Instance.OnUpdateEvent += RestoreCheck;
         }
     }
 
@@ -196,6 +216,11 @@ internal static class ClientHeroGuard {
             return false;
         }
 
+        // Effects that reuse the hero's animation library (e.g. 'Dash Effect') are not a hero body
+        if (obj.name.Contains("Effect", StringComparison.OrdinalIgnoreCase)) {
+            return false;
+        }
+
         var heroAnimator = HeroController.instance.GetComponent<tk2dSpriteAnimator>();
         var animator = obj.GetComponentInChildren<tk2dSpriteAnimator>(true);
         if (heroAnimator != null && animator != null && animator.Library != null &&
@@ -206,23 +231,151 @@ internal static class ClientHeroGuard {
         return obj.name.StartsWith("Hornet", StringComparison.OrdinalIgnoreCase) && animator != null;
     }
 
-    private static void RestoreCheck() {
+    /// <summary>
+    /// Whether the (case-insensitive) name is in the given list.
+    /// </summary>
+    private static bool HasName(string[] names, string name) {
+        foreach (var candidate in names) {
+            if (string.Equals(candidate, name, StringComparison.OrdinalIgnoreCase)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Mirrors a replayed hero renderer toggle onto the remote avatar of the host. The host's hero is hidden by
+    /// the host's FSM (e.g. while a boss bind animation replaces it), but its avatar here is only driven by the
+    /// network position and animation updates and would be drawn on top of that animation.
+    /// </summary>
+    private static void MirrorHeroRenderer(SetMeshRenderer action) {
+        var source = action.Owner == null ? null : action.Owner.gameObject;
+        if (source == null) {
+            return;
+        }
+
+        if (!action.active.Value) {
+            HideMirroredAvatar(source);
+            return;
+        }
+
         for (var i = ActiveHides.Count - 1; i >= 0; i--) {
-            var hide = ActiveHides[i];
-            var done = hide.Puppet == null || !hide.Puppet.activeInHierarchy ||
-                       Time.unscaledTime - hide.Start > MaxHideTime;
-            if (!done) {
+            if (ActiveHides[i].Source == source) {
+                EndHide(i, "hero_renderer_enabled");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Hides the remote avatar nearest to the given entity, which stands in for the hero of the scene host.
+    /// </summary>
+    private static void HideMirroredAvatar(GameObject source) {
+        foreach (var existing in ActiveHides) {
+            if (existing.Source == source) {
+                return;
+            }
+        }
+
+        GameObject? avatar = null;
+        var nearest = float.MaxValue;
+        foreach (var player in PlayerTargetRegistry.GetTrackedPlayers().ToArray()) {
+            if (player == null || IsLocalHero(player) || !player.activeInHierarchy) {
                 continue;
             }
 
+            var distance = Vector2.Distance(player.transform.position, source.transform.position);
+            if (distance < nearest) {
+                nearest = distance;
+                avatar = player;
+            }
+        }
+
+        if (avatar == null) {
+            return;
+        }
+
+        var hide = new PuppetHide { Mirror = true, Source = source, Avatar = avatar, Start = Time.unscaledTime };
+        AddHide(hide);
+        Logger.Debug($"Hiding remote avatar '{avatar.name}' while the host hero of '{source.name}' is hidden");
+        TestEventLog.Log(
+            "hero_mirror_avatar_hidden",
+            ("entity", source.name),
+            ("avatar", avatar.name),
+            ("renderers", hide.Renderers.Count)
+        );
+    }
+
+    /// <summary>
+    /// Disables the enabled renderers of the hide's avatar, remembers them and starts the restore check.
+    /// </summary>
+    private static void AddHide(PuppetHide hide) {
+        foreach (var renderer in hide.Avatar.GetComponentsInChildren<Renderer>()) {
+            if (renderer.enabled) {
+                renderer.enabled = false;
+                hide.Renderers.Add(renderer);
+            }
+        }
+
+        ActiveHides.Add(hide);
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= RestoreCheck;
+        MonoBehaviourUtil.Instance.OnUpdateEvent += RestoreCheck;
+    }
+
+    /// <summary>
+    /// Ends the hide at the given index. The renderers are handed to another hide of the same avatar if there is
+    /// one, otherwise they are enabled again.
+    /// </summary>
+    private static void EndHide(int index, string reason) {
+        var hide = ActiveHides[index];
+        ActiveHides.RemoveAt(index);
+
+        PuppetHide? other = null;
+        foreach (var candidate in ActiveHides) {
+            if (candidate.Avatar == hide.Avatar) {
+                other = candidate;
+                break;
+            }
+        }
+
+        if (other != null) {
+            other.Renderers.AddRange(hide.Renderers);
+        } else {
             foreach (var renderer in hide.Renderers) {
                 if (renderer != null) {
                     renderer.enabled = true;
                 }
             }
+        }
 
-            ActiveHides.RemoveAt(i);
-            TestEventLog.Log("hero_puppet_avatar_restored", ("avatar", hide.Avatar == null ? null : hide.Avatar.name));
+        TestEventLog.Log(
+            hide.Mirror ? "hero_mirror_avatar_restored" : "hero_puppet_avatar_restored",
+            ("avatar", hide.Avatar == null ? null : hide.Avatar.name),
+            ("reason", reason)
+        );
+    }
+
+    private static void RestoreCheck() {
+        for (var i = ActiveHides.Count - 1; i >= 0; i--) {
+            var hide = ActiveHides[i];
+            string? reason = null;
+            if (hide.Avatar == null) {
+                reason = "avatar_gone";
+            } else if (hide.Mirror) {
+                if (hide.Source == null) {
+                    reason = "entity_gone";
+                } else if (Time.unscaledTime - hide.Start > MaxMirrorHideTime) {
+                    reason = "timeout";
+                }
+            } else if (hide.Puppet == null || !hide.Puppet.activeInHierarchy) {
+                reason = "puppet_inactive";
+            } else if (Time.unscaledTime - hide.Start > MaxHideTime) {
+                reason = "timeout";
+            }
+
+            if (reason != null) {
+                EndHide(i, reason);
+            }
         }
 
         if (ActiveHides.Count == 0) {
