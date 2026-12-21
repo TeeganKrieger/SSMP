@@ -57,6 +57,10 @@ internal static class FsmActionHooks {
             fsmActionHook = new FsmActionHook();
 
             var onEnterMethodInfo = type.GetMethod("OnEnter");
+            if (onEnterMethodInfo == null) {
+                Logger.Warn($"Could not find OnEnter method on FSM action type {type.FullName}");
+                return;
+            }
 
             Hooks.Add(new Hook(
                 onEnterMethodInfo,
@@ -76,13 +80,18 @@ internal static class FsmActionHooks {
     /// <param name="self">The instance on which it was called.</param>
     private static void OnActionEntered(Action<FsmStateAction> orig, FsmStateAction self) {
         orig(self);
-        
-        if (!TypeEvents.TryGetValue(self.GetType(), out var fsmActionHook)) {
+
+        if (self == null || !TypeEvents.TryGetValue(self.GetType(), out var fsmActionHook)) {
             Logger.Warn("Hook was fired but no associated hook class was found");
             return;
         }
 
-        fsmActionHook.InvokeEvent(self);
+        // A failing callback must not surface as an exception of the game's own action
+        try {
+            fsmActionHook.InvokeEvent(self);
+        } catch (Exception e) {
+            Logger.Error($"Exception in FSM action hook callback for {self.GetType().FullName}:\n{e}");
+        }
     }
 
     /// <summary>
