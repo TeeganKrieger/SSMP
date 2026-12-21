@@ -959,9 +959,11 @@ internal class HealthManagerComponent : EntityComponent {
             if (behaviour != null) behaviour.enabled = true;
         }
 
+        // The client copy of a boss is destroyed by its death effects: its name is not readable any more (this threw
+        // a NullReferenceException that aborted the rest of InitializeHost)
         TestEventLog.Log(
             "boss_corpse_thawed",
-            ("object", GameObject.Client.name), ("corpse", corpse.name),
+            ("object", GameObject.Client != null ? GameObject.Client.name : null), ("corpse", corpse.name),
             ("bodies", _followBodies.Count), ("components", _followDisabled.Count),
             ("statesApplied", _corpseStatesApplied)
         );
