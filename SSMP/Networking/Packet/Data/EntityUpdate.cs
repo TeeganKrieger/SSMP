@@ -576,11 +576,13 @@ internal class ReliableEntityUpdate : BaseEntityUpdate, IPoolable {
         }
 
         if (UpdateTypes.Contains(EntityUpdateType.Data)) {
-            if (GenericData.Count > byte.MaxValue) {
-                Logger.Error("Length of entity network data instances exceeded max value of byte");
+            // The count is a ushort: a runaway FSM loop (e.g. a retry state cycling within one frame) can record
+            // several hundred data instances in a single tick, which a byte count used to truncate silently
+            if (GenericData.Count > ushort.MaxValue) {
+                Logger.Error("Length of entity network data instances exceeded max value of ushort");
             }
 
-            var length = (byte) System.Math.Min(GenericData.Count, byte.MaxValue);
+            var length = (ushort) System.Math.Min(GenericData.Count, ushort.MaxValue);
 
             packet.Write(length);
             for (var i = 0; i < length; i++) {
@@ -589,7 +591,8 @@ internal class ReliableEntityUpdate : BaseEntityUpdate, IPoolable {
         }
 
         if (UpdateTypes.Contains(EntityUpdateType.HostFsm)) {
-            var length = (byte) HostFsmData.Count;
+            // Keyed by a byte, so up to 256 entries: does not fit a byte count
+            var length = (ushort) HostFsmData.Count;
             packet.Write(length);
 
             foreach (var pair in HostFsmData) {
@@ -624,7 +627,7 @@ internal class ReliableEntityUpdate : BaseEntityUpdate, IPoolable {
         }
 
         if (UpdateTypes.Contains(EntityUpdateType.Data)) {
-            var length = packet.ReadByte();
+            var length = packet.ReadUShort();
 
             for (var i = 0; i < length; i++) {
                 var entityNetworkData = ObjectPool<EntityNetworkData>.Get();
@@ -635,7 +638,7 @@ internal class ReliableEntityUpdate : BaseEntityUpdate, IPoolable {
         }
 
         if (UpdateTypes.Contains(EntityUpdateType.HostFsm)) {
-            var length = packet.ReadByte();
+            var length = packet.ReadUShort();
 
             for (var i = 0; i < length; i++) {
                 var key = packet.ReadByte();
@@ -952,7 +955,8 @@ internal class EntityHostFsmData : IPoolable {
 
         void WriteVarDict<T>(Type type, Dictionary<byte, T> dict, Action<T> writeValue) {
             if (Types.Contains(type)) {
-                var length = (byte) dict.Count;
+                // Keyed by a byte, so up to 256 entries: does not fit a byte count
+                var length = (ushort) dict.Count;
                 packet.Write(length);
 
                 foreach (var pair in dict) {
@@ -986,7 +990,7 @@ internal class EntityHostFsmData : IPoolable {
 
         void ReadVarDict<T>(Type type, Dictionary<byte, T> dict, Func<T> readValue) {
             if (Types.Contains(type)) {
-                var length = packet.ReadByte();
+                var length = packet.ReadUShort();
 
                 for (var i = 0; i < length; i++) {
                     dict.Add(packet.ReadByte(), readValue.Invoke());

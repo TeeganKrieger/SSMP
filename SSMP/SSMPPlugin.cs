@@ -44,6 +44,7 @@ public partial class SSMPPlugin : BaseUnityPlugin {
         // Add the MonoBehaviourUtil to the game object associated with this plugin
         gameObject.AddComponent<MonoBehaviourUtil>();
         TimeControlGuard.InstallStallWatch();
+        Fsm.FsmLoopDiagnostics.Initialize();
 
         _gameManager = new Game.GameManager();
         _gameManager.Initialize();
