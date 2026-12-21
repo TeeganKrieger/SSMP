@@ -6,6 +6,7 @@ using GlobalEnums;
 using MonoMod.RuntimeDetour;
 using SSMP.Collection;
 using SSMP.Game.Client.Entity;
+using SSMP.Hooks;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
@@ -2115,9 +2116,36 @@ internal class SaveManager {
     /// </summary>
     private bool _applyingRemoteSemiReset;
 
+    /// <summary>
+    /// How long a pending respawn reset stays armed at most, in seconds of unscaled time.
+    /// </summary>
+    private const float RespawnResetMaxAge = 20f;
+
+    /// <summary>
+    /// How long the hero must be free before a pending respawn reset is dropped, in seconds of unscaled time.
+    /// </summary>
+    private const float RespawnResetFreeGrace = 0.5f;
+
+    /// <summary>
+    /// The unscaled time at which the death sequence ended and the respawn reset was armed, or a negative value if
+    /// none is pending. Respawning at a bench makes the bench FSM call <c>ResetSemiPersistentItems</c> once more
+    /// while the hero is still held (sitting), which must not count as a rest. Cleared as soon as that reset has
+    /// been skipped, when the hero is free again (a respawn without a bench, so a later real rest is shared), or
+    /// after <see cref="RespawnResetMaxAge"/>.
+    /// </summary>
+    private static float _respawnResetArmedAt = -1f;
+
+    /// <summary>
+    /// The unscaled time since which the hero has been free (alive, not respawning, not held and not at a bench)
+    /// while a respawn reset is pending, or a negative value.
+    /// </summary>
+    private static float _respawnHeroFreeSince = -1f;
+
     private void RegisterSemiResetHooks() {
         DeregisterSemiResetHooks();
         _deathSequenceDepth = 0;
+        _respawnResetArmedAt = -1f;
+        EventHooks.HeroControllerUpdate += OnHeroUpdateForRespawnReset;
 
         try {
             _semiResetHook = new Hook(
@@ -2140,6 +2168,43 @@ internal class SaveManager {
         _playerDeadHook?.Dispose();
         _playerDeadHook = null;
         _deathSequenceDepth = 0;
+        _respawnResetArmedAt = -1f;
+        EventHooks.HeroControllerUpdate -= OnHeroUpdateForRespawnReset;
+    }
+
+    /// <summary>
+    /// Drops a pending respawn reset once it can no longer be the respawn: when it is too old, or the hero has been
+    /// free for a moment (a respawn that is not at a bench never calls the reset, so it must not swallow a later
+    /// rest). Failing to drop it in time is not possible for a bench respawn, as the hero is held while sitting.
+    /// </summary>
+    private static void OnHeroUpdateForRespawnReset(HeroController hero) {
+        if (_respawnResetArmedAt < 0f) {
+            return;
+        }
+
+        var now = Time.unscaledTime;
+        if (now - _respawnResetArmedAt > RespawnResetMaxAge) {
+            _respawnResetArmedAt = -1f;
+            return;
+        }
+
+        var gm = global::GameManager.SilentInstance;
+        var free = _deathSequenceDepth == 0
+                   && !hero.cState.dead
+                   && !hero.controlReqlinquished
+                   && (gm == null || !gm.RespawningHero)
+                   && !(PlayerData.instance?.atBench ?? false);
+        if (!free) {
+            _respawnHeroFreeSince = -1f;
+            return;
+        }
+
+        if (_respawnHeroFreeSince < 0f) {
+            _respawnHeroFreeSince = now;
+        } else if (now - _respawnHeroFreeSince >= RespawnResetFreeGrace) {
+            _respawnResetArmedAt = -1f;
+            _respawnHeroFreeSince = -1f;
+        }
     }
 
     /// <summary>
@@ -2161,6 +2226,11 @@ internal class SaveManager {
             }
         } finally {
             _deathSequenceDepth = System.Math.Max(0, _deathSequenceDepth - 1);
+            if (_deathSequenceDepth == 0) {
+                // The respawn follows (scene load, then the bench FSM resets once more while the hero sits)
+                _respawnResetArmedAt = Time.unscaledTime;
+                _respawnHeroFreeSince = -1f;
+            }
         }
     }
 
@@ -2185,6 +2255,14 @@ internal class SaveManager {
         var hero = HeroController.SilentInstance;
         if (_deathSequenceDepth > 0 || (hero != null && hero.cState.dead)) {
             TestEventLog.Log("semi_reset_skipped", ("reason", "death"), ("items", itemsBefore));
+            return;
+        }
+
+        if (_respawnResetArmedAt >= 0f) {
+            // The reset of the bench FSM when the hero respawns at a bench: a consequence of dying, not a rest
+            _respawnResetArmedAt = -1f;
+            _respawnHeroFreeSince = -1f;
+            TestEventLog.Log("semi_reset_skipped", ("reason", "respawn"), ("items", itemsBefore));
             return;
         }
 

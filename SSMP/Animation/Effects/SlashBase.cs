@@ -447,10 +447,22 @@ internal abstract class SlashBase : ParryableEffect {
         return;
 
         IEnumerator Play() {
+            // The slash can be destroyed by its animation completing (or a scene change) at any point of this
+            // coroutine, so every step below stops when the objects are gone
+            if (!slashObj) {
+                yield break;
+            }
+
             var travelComp = slashObj.GetComponent<NailSlashTravel>();
+            if (!travelComp) {
+                yield break;
+            }
 
             // Remove the callback from the DamageEnemies class, because it causes errors for remote player attacks
-            slashObj.GetComponent<DamageEnemies>().HitResponded -= travelComp.OnDamaged;
+            var damageEnemies = slashObj.GetComponent<DamageEnemies>();
+            if (damageEnemies) {
+                damageEnemies.HitResponded -= travelComp.OnDamaged;
+            }
 
             travelComp.hasStarted = true;
 
@@ -459,6 +471,10 @@ internal abstract class SlashBase : ParryableEffect {
             }
 
             yield return null;
+
+            if (!travelComp) {
+                yield break;
+            }
 
             var transform = travelComp.transform;
             var worldPos = (Vector2) transform.position;
@@ -470,6 +486,10 @@ internal abstract class SlashBase : ParryableEffect {
             travelComp.SetThunkerActive(true);
 
             for (var elapsed = 0f; elapsed < travelComp.travelDuration; elapsed += Time.deltaTime) {
+                if (!travelComp || !transform) {
+                    yield break;
+                }
+
                 travelComp.elapsedT = elapsed / travelComp.travelDuration;
 
                 // setPosition action in NailSlashTravel.cs
@@ -494,11 +514,14 @@ internal abstract class SlashBase : ParryableEffect {
             }
 
             // TODO: this is a bit of a hack, but we only want to destroy the slash parent once the particles are done
-            while (travelComp.particles && travelComp.particles.isPlaying) {
+            while (travelComp && travelComp.particles && travelComp.particles.isPlaying) {
                 yield return new WaitForSeconds(0.5f);
             }
 
-            Object.Destroy(slashParent == null ? slashObj : slashParent);
+            var toDestroy = slashParent == null ? slashObj : slashParent;
+            if (toDestroy) {
+                Object.Destroy(toDestroy);
+            }
         }
     }
 
