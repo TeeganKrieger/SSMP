@@ -8,6 +8,7 @@ using HutongGames.PlayMaker;
 using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Ending;
 using SSMP.Game.Client.Entity;
+using SSMP.Game.Client.Entity.Action;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
@@ -763,6 +764,12 @@ internal class RoomSync {
             State("C", zone, Number(zone.speed));
         }
 
+        // Which way the random flips of seeded rolls have left their objects
+        foreach (var flipped in SharedRolls.Flipped.Take(64)) {
+            var scale = flipped.transform.localScale;
+            State("M", flipped.transform, Number(scale.x), Number(scale.y));
+        }
+
         foreach (var fsm in _watched) {
             if (!fsm || !fsm.gameObject.activeInHierarchy || string.IsNullOrEmpty(fsm.ActiveStateName)) continue;
 
@@ -948,6 +955,12 @@ internal class RoomSync {
                 if (!zone || Mathf.Approximately(zone!.speed, Parse(parts[2]))) return;
 
                 zone.speed = Parse(parts[2]);
+                break;
+            case "M" when parts.Length >= 4:
+                var mirrored = FindByPath<Transform>(parts[1]);
+                if (!mirrored) return;
+
+                SharedRolls.SetFacing(mirrored!.gameObject, Parse(parts[2]), Parse(parts[3]));
                 break;
             case "F" when parts.Length >= 6:
                 how = ApplyFsm(parts);

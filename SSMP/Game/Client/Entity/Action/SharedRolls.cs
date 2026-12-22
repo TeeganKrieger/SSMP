@@ -74,6 +74,12 @@ internal static class SharedRolls {
     private static readonly ConditionalWeakTable<HutongGames.PlayMaker.Fsm, StrongBox<bool>> Hitboxes = new();
     private static readonly Dictionary<GameObject, Scope> Roots = new();
     private static readonly Dictionary<GameObject, (Scope Scope, string Path)> Objects = new();
+
+    /// <summary>
+    /// Objects that a seeded roll flips: their scale without the flip, and as the last roll left it. The flip actions
+    /// mirror what is there, so a player who missed earlier rolls would stay mirrored.
+    /// </summary>
+    private static readonly Dictionary<GameObject, (Vector3 Unflipped, Vector3 Left)> Flips = new();
     private static readonly List<Hook> Hooks = [];
     private static readonly RateLimitedEventLog RollLog = new("shared_roll", 10);
     private static readonly System.Random SeedSource = new();
@@ -101,6 +107,7 @@ internal static class SharedRolls {
         SSMP.Util.SceneEvents.ActiveSceneChanged += (_, _) => {
             Roots.Clear();
             Objects.Clear();
+            Flips.Clear();
         };
     }
 
@@ -145,10 +152,58 @@ internal static class SharedRolls {
                 GetRandomFromChildList pick => PickFromList(pick, scope, key, seed),
                 _ => false
             };
+            var flipped = FlipTarget(self);
+            if (flipped != null) Unflip(flipped);
+
             if (!picked) orig(self);
+
+            if (flipped != null) Flips[flipped] = (Flips[flipped].Unflipped, flipped.transform.localScale);
         } finally {
             UnityEngine.Random.state = previous;
         }
+    }
+
+    private static GameObject? FlipTarget(FsmStateAction action) {
+        var owner = action switch {
+            HutongGames.PlayMaker.Actions.RandomlyFlipScale flip => flip.gameObject,
+            HutongGames.PlayMaker.Actions.RandomlyFlipYScale flipY => flipY.gameObject,
+            _ => null
+        };
+        return owner == null ? null : action.Fsm.GetOwnerDefaultTarget(owner);
+    }
+
+    /// <summary>
+    /// Undo the flip of the last roll, so that this roll gives the same facing to everyone. A scale that something
+    /// else has set since then is taken as the new unflipped one.
+    /// </summary>
+    private static void Unflip(GameObject target) {
+        var scale = target.transform.localScale;
+        if (Flips.TryGetValue(target, out var flip) && flip.Left == scale) {
+            target.transform.localScale = flip.Unflipped;
+        } else {
+            Flips[target] = (scale, scale);
+        }
+    }
+
+    /// <summary>
+    /// The objects that rolls have flipped in this room, for a player who enters it.
+    /// </summary>
+    public static IEnumerable<GameObject> Flipped => Flips.Keys.Where(o => o != null);
+
+    /// <summary>
+    /// Face an object as it is in the scene host's game.
+    /// </summary>
+    /// <param name="target">The flipped object.</param>
+    /// <param name="x">The host's x scale, for its sign.</param>
+    /// <param name="y">The host's y scale, for its sign.</param>
+    public static void SetFacing(GameObject target, float x, float y) {
+        var scale = target.transform.localScale;
+        var unflipped = Flips.TryGetValue(target, out var flip) && flip.Left == scale ? flip.Unflipped : scale;
+        var wanted = new Vector3(
+            System.Math.Abs(scale.x) * System.Math.Sign(x), System.Math.Abs(scale.y) * System.Math.Sign(y), scale.z
+        );
+        target.transform.localScale = wanted;
+        Flips[target] = (unflipped, wanted);
     }
 
     /// <summary>
