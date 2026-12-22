@@ -217,11 +217,11 @@ internal class RoomSync {
     }
 
     private void OnTempPlate(Action<TempPressurePlate> orig, TempPressurePlate self) {
-        // Only when the local hero stands on it, not for a press that is played or set from the scene
-        var player = typeof(PressurePlateBase).GetField("player", Members)?.GetValue(self) as GameObject;
-        var hero = HeroController.instance;
+        // Only when the local hero pressed it, not for a press that is played or set from the scene. Who stands on it
+        // is forgotten by now: the sinking plate has switched its collider off
+        var touched = typeof(PressurePlateBase).GetField("isTouched", Members)?.GetValue(self) is true;
         orig(self);
-        if (player && hero && player == hero.gameObject) Pulse("plate", self);
+        if (touched && IsHeroWithin(self, HeroDistance)) Pulse("plate", self);
     }
 
     private IHitResponder.HitResponse OnLeverHit(
@@ -303,6 +303,8 @@ internal class RoomSync {
                 var plate = FindByPath<TempPressurePlate>(parts[1]);
                 // Sinks and opens what it opens, for as long as the gate or lift takes to raise it again
                 if (plate && plate!.isActiveAndEnabled && Get(plate, "isActivated") is false) {
+                    // Not sent back when the local hero stands on it too
+                    _lastPulse["plate" + PathOf(plate.transform)] = Time.unscaledTime;
                     typeof(PressurePlateBase).GetMethod("StartDrop", Members)?.Invoke(plate, [true]);
                     typeof(PressurePlateBase).GetMethod("PlaySound", Members)
                                              ?.Invoke(plate, [Get(plate, "dropSound")]);
