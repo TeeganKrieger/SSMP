@@ -145,6 +145,9 @@ internal class Entity {
     /// The host FSM actions that switch objects, renderers or colliders, and their hooked types.
     /// </summary>
     private readonly HashSet<FsmStateAction> _switchActions;
+    private readonly HashSet<FsmStateAction> _variableActions = [];
+    private readonly HashSet<Type> _hookedVariableTypes = [];
+    private SceneVariableComponent? _variables;
 
     private readonly HashSet<Type> _hookedSwitchTypes;
 
@@ -475,6 +478,13 @@ internal class Entity {
                     }
                 }
 
+                if (action.Fsm != null && BossRegistry.IsBoss(Type) && SceneVariableComponent.IsVariableAction(action)) {
+                    _variableActions.Add(action);
+                    if (_hookedVariableTypes.Add(action.GetType())) {
+                        FsmActionHooks.RegisterFsmStateActionType(action.GetType(), OnVariableActionEntered);
+                    }
+                }
+
                 if (!EntityFsmActions.SupportedActionTypes.Contains(action.GetType())) {
                     continue;
                 }
@@ -655,6 +665,10 @@ internal class Entity {
             _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(_netClient, Id, Object, BossRegistry.IsBoss(Type));
         }
 
+        if (!_localFsm && _variableActions.Count > 0) {
+            _components[EntityComponentType.SceneVariables] = _variables = new SceneVariableComponent(_netClient, Id, Object);
+        }
+
         if (!_localFsm && Object.Host.TryGetComponent<Rigidbody2D>(out var hostBody)) {
             _components[EntityComponentType.Body] = new BodyComponent(_netClient, Id, Object, hostBody);
         }
@@ -775,6 +789,16 @@ internal class Entity {
     private void OnSwitchActionEntered(FsmStateAction self) {
         if (!_isControlled && _switchActions.Contains(self)) {
             _switches?.Note(self);
+        }
+    }
+
+    /// <summary>
+    /// Callback method for entering an FSM action that sets a variable of another FSM.
+    /// </summary>
+    /// <param name="self">The FSM action instance that was entered.</param>
+    private void OnVariableActionEntered(FsmStateAction self) {
+        if (!_isControlled && _variableActions.Contains(self)) {
+            _variables?.Note(self);
         }
     }
 
