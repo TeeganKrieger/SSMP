@@ -845,6 +845,55 @@ internal class Entity {
     }
 
     /// <summary>
+    /// Scene client: the switched off original takes the place and facing of the copy. Room objects read it
+    /// (spotlights, hair, death sequences, followers) and would see it stand where it started. Nothing is re-pointed,
+    /// so what the room sends to the original or switches on it still goes there, and it stays off. A takeover writes
+    /// the same values (<see cref="MakeHost"/>).
+    /// </summary>
+    private void MirrorCopyOnOriginal() {
+        if (Object.Host == null || Object.Client == null) {
+            return;
+        }
+
+        var copy = Object.Client.transform;
+        var original = Object.Host.transform;
+
+        var position = _hasParent ? copy.localPosition : copy.position;
+        var current = _hasParent ? original.localPosition : original.position;
+        var scale = copy.localScale;
+        if (!_hasParent && original.parent != null) {
+            // The copy is at the scene root, so its scale is the whole one. From the parent's scale and not from the
+            // original's own, which could never leave zero again
+            var parent = original.parent.lossyScale;
+            scale = new Vector3(
+                parent.x == 0f ? original.localScale.x : scale.x / parent.x,
+                parent.y == 0f ? original.localScale.y : scale.y / parent.y,
+                parent.z == 0f ? original.localScale.z : scale.z / parent.z
+            );
+        }
+
+        if (current != position) {
+            if (!_originalFollowLogged && Vector2.Distance(current, position) > 1f) {
+                _originalFollowLogged = true;
+                TestEventLog.Log("entity_original_follows_copy", ("ssmpId", Id), ("object", Object.Host.name));
+            }
+
+            if (_hasParent) {
+                original.localPosition = position;
+            } else {
+                original.position = position;
+            }
+        }
+
+        if (original.localScale != scale) {
+            original.localScale = scale;
+        }
+    }
+
+    /// <summary>Whether the original following its copy was logged, so it is logged once.</summary>
+    private bool _originalFollowLogged;
+
+    /// <summary>
     /// Callback method for handling updates.
     /// </summary>
     [SuppressMessage("ReSharper", "CompareOfFloatsByEqualityOperator")]
@@ -908,6 +957,8 @@ internal class Entity {
             }
 
             _positionWatch.Tick();
+
+            if (_isSceneHostDetermined) MirrorCopyOnOriginal();
 
             return;
         }
