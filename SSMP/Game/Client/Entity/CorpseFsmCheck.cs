@@ -129,6 +129,9 @@ internal static class CorpseFsmCheck {
                 var target = send.eventTarget?.gameObject?.GameObject;
                 return target?.Name == "CameraParent" || target?.Value != null &&
                     RegisterRelay.MaySendTo(send.eventTarget!, target.Value, send.sendEvent?.Value ?? "");
+            // Lets go of a part, e.g. the item it drops (Moorwing): still attached, it is dragged through the floor
+            case SetParent detach:
+                return detach.parent == null || detach.parent.Value == null;
             // Its own way to the next state
             case SendEvent own:
                 return own.eventTarget == null || own.eventTarget.target == FsmEventTarget.EventTarget.Self;
