@@ -56,6 +56,16 @@ internal static partial class EntityFsmActions {
         RelayRegisterEvent(data, action, action.delay.Value);
     }
 
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SendEventToRegisterOnExit action) {
+        return WriteRegisterEvent(data, action.EventName);
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventToRegisterOnExit action) {
+        RelayRegisterEvent(data, action, 0f);
+    }
+
     private static bool WriteRegisterEvent(EntityNetworkData data, FsmString eventName) {
         // The name can be a variable, which only the scene host's FSM sets
         if (string.IsNullOrEmpty(eventName.Value)) {
