@@ -772,6 +772,9 @@ internal enum AnimationClip {
 
     SurfaceRoarLock,
 
+    SprintmasterLandToStart,
+    SurfaceCurrentInTumbleLoop,
+
     // Custom clip names
     DashEnd,
     NailArtCharge,
@@ -815,5 +818,10 @@ internal enum AnimationClip {
     ShamanCancel,
     BindInterrupt,
     Bench,
-    ToolDustpilo
+    ToolDustpilo,
+
+    /// <summary>
+    /// The local hero was hit; only an effect
+    /// </summary>
+    HeroHurt
 }
