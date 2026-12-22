@@ -8,10 +8,15 @@ namespace SSMP.Game.Client.Room;
 /// Lost Lace: with her roar the darkness goes, and the silk figure behind the arena shows and screams.
 /// </summary>
 internal class LostLaceRoomSync : SharedRoomOpening {
-    /// <summary>From the scream to the start of the fight.</summary>
-    private const float ScreamSeconds = 4f;
+    /// <summary>Seconds after her roar, as in the room FSM.</summary>
+    private const float ScreamAfter = 1f;
+    private const float TitleAfter = 2f;
+    private const float CalmAfter = 4.5f;
 
-    private float _calmAt = -1f;
+    private float _roarAt;
+    private int _step = Done;
+
+    private const int Done = 3;
 
     public LostLaceRoomSync(Func<bool> othersInScene, Action<string> send) : base(othersInScene, send) {
     }
@@ -27,7 +32,7 @@ internal class LostLaceRoomSync : SharedRoomOpening {
 
     public override void Clear() {
         base.Clear();
-        _calmAt = -1f;
+        _step = Done;
     }
 
     protected override void Open(bool animate) {
@@ -39,20 +44,43 @@ internal class LostLaceRoomSync : SharedRoomOpening {
         Switch("CamLocks/2 - Battle", true);
 
         Run<SetDarknessLevel>("Lace Roar");
-        Switch("intro_darkness", false);
-        Switch("darkness_silk_cover", false);
-        if (!animate) return;
+        if (!animate) {
+            Light();
+            return;
+        }
 
-        Run<AnimatorPlay>("Silk Scream");
-        Run<SendEventByName>("Title Up");
-        _calmAt = Time.unscaledTime + ScreamSeconds;
+        Run<FadeNestedFadeGroupV2>("Lace Roar");
+        Run<PlayRandomAudioClipTable>("Lace Roar");
+        _roarAt = Time.unscaledTime;
+        _step = 0;
     }
 
     protected override void Tick() {
-        if (_calmAt < 0f || Time.unscaledTime < _calmAt) return;
+        var since = Time.unscaledTime - _roarAt;
+        switch (_step) {
+            case 0 when since >= ScreamAfter:
+                Run<AnimatorPlay>("Silk Scream");
+                Run<FadeNestedFadeGroup>("Silk Scream");
+                Run<PlayAudioEvent>("Silk Scream");
+                break;
+            case 1 when since >= TitleAfter:
+                // Also starts the music of the fight
+                Run<SendEventByName>("Title Up");
+                break;
+            case 2 when since >= CalmAfter:
+                Run<AnimatorPlay>("Begin Battle");
+                Light();
+                break;
+            default:
+                return;
+        }
 
-        _calmAt = -1f;
-        Run<AnimatorPlay>("Begin Battle");
+        _step++;
+    }
+
+    private void Light() {
+        Switch("intro_darkness", false);
+        Switch("darkness_silk_cover", false);
     }
 
     private void Switch(string name, bool on) {
