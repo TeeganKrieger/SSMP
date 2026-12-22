@@ -136,7 +136,11 @@ internal class DamageHeroComponent : EntityComponent {
                 _clientDamageHeroes[i].gameObject != null) {
                 _clientDamageHeroes[i].damageDealt = damageDealt;
                 _clientDamageHeroes[i].enabled = enabled;
-                _clientDamageHeroes[i].gameObject.SetActive(active);
+                // Not the copy itself: an enemy in a finished wave is on by itself and off through its parent, which
+                // the copy does not have. Whether the copy shows is what the entity's own active updates say
+                if (_clientDamageHeroes[i].gameObject != GameObject.Client) {
+                    _clientDamageHeroes[i].gameObject.SetActive(active);
+                }
             }
         }
     }
