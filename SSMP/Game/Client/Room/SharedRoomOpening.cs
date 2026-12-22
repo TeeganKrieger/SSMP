@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using HutongGames.PlayMaker;
 using SSMP.Util;
@@ -21,6 +22,7 @@ internal abstract class SharedRoomOpening {
 
     private bool _told;
     private bool _announced;
+    private float _openedAt = -1f;
     private float _nextTick;
     private float _nextSend;
 
@@ -46,8 +48,21 @@ internal abstract class SharedRoomOpening {
     /// <summary>Another player opened the room.</summary>
     protected bool Opened { get; private set; }
 
-    /// <summary>Change the room, in the moment the other player's does, or at once for one who comes later.</summary>
-    protected abstract void Open(bool animate);
+    /// <summary>Change the room, which began to open this many seconds ago for the other player.</summary>
+    protected abstract void Open(float seconds);
+
+    /// <summary>Something later in the room of who opened it, sent with <see cref="SendPart"/>.</summary>
+    protected virtual void OnPart(string part) {
+    }
+
+    /// <summary>Tell everybody else about something later in the own room.</summary>
+    protected void SendPart(string part) {
+        if (_othersInScene()) _send($"{PulseType}|part|{part}");
+    }
+
+    /// <summary>Whether the room FSM of this player opened the room.</summary>
+    protected bool OwnOpen => Room != null && Room.ActiveStateName.Length > 0 &&
+                              !BeforeOpen.Contains(Room.ActiveStateName);
 
     /// <summary>
     /// What everybody else sees shortly before the room opens: the message about it in the moment it begins, else null.
@@ -71,11 +86,17 @@ internal abstract class SharedRoomOpening {
         Opened = false;
         _told = false;
         _announced = false;
+        _openedAt = -1f;
         _nextSend = 0f;
     }
 
     public void Update() {
         Frame();
+        if (_openedAt < 0f && OwnOpen) {
+            _openedAt = Time.unscaledTime;
+            _nextTick = 0f;
+        }
+
         if (Time.unscaledTime < _nextTick) return;
 
         _nextTick = Time.unscaledTime + Interval;
@@ -88,16 +109,31 @@ internal abstract class SharedRoomOpening {
             _send($"{PulseType}|soon|{announcement}");
         }
 
-        var own = !BeforeOpen.Contains(Room!.ActiveStateName) && Room.ActiveStateName.Length > 0;
+        var own = OwnOpen;
         if (!own && !Opened || !_othersInScene() || Time.unscaledTime < _nextSend) return;
 
         _nextSend = Time.unscaledTime + RepeatSeconds;
-        _send($"{PulseType}|{(own && !_told ? "start" : "open")}");
+        // With how long ago, for who enters while it still opens
+        var seconds = _openedAt < 0f ? 0f : Time.unscaledTime - _openedAt;
+        _send($"{PulseType}|{(own && !_told ? "start" : "open")}|{seconds.ToString("0.###", CultureInfo.InvariantCulture)}");
         _told = true;
     }
 
-    /// <summary>"type|start" in the moment it happens, "type|open" from then on.</summary>
+    /// <summary>"type|start|seconds" in the moment it happens, "type|open|seconds" from then on.</summary>
     public void OnPulse(string[] parts) {
+        if (parts.Length > 2 && parts[1] == "part") {
+            if (!Opened || SceneUtil.GetCurrentSceneName() != Scene || !Find()) return;
+
+            try {
+                OnPart(parts[2]);
+            } catch (Exception e) {
+                Logger.Warn($"Could not show '{parts[2]}' in the room of {Scene}: {e.Message}");
+            }
+
+            TestEventLog.Log("shared_room_part", ("scene", Scene), ("part", parts[2]));
+            return;
+        }
+
         if (parts.Length < 2 || Opened || SceneUtil.GetCurrentSceneName() != Scene || !Find() ||
             Room!.ActiveStateName != "Idle") return;
 
@@ -115,14 +151,16 @@ internal abstract class SharedRoomOpening {
         }
 
         Opened = true;
-        var animate = parts[1] == "start";
+        if (parts.Length < 3 ||
+            !float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)) seconds = 0f;
+        _openedAt = Time.unscaledTime - seconds;
         try {
-            Open(animate);
+            Open(seconds);
         } catch (Exception e) {
             Logger.Warn($"Could not open the room of {Scene}: {e.Message}");
         }
 
-        TestEventLog.Log("shared_room_opened", ("scene", Scene), ("animated", animate));
+        TestEventLog.Log("shared_room_opened", ("scene", Scene), ("seconds", System.Math.Round(seconds, 2)));
     }
 
     private bool Find() {

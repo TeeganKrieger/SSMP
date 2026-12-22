@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using HutongGames.PlayMaker.Actions;
 using SSMP.Util;
 using UnityEngine;
 
@@ -11,7 +13,15 @@ internal class SilkRoomSync : SharedRoomOpening {
     /// <summary>How far past the way out a player must be before it collapses for them.</summary>
     private const float GateDistance = 4f;
 
+    /// <summary>The rumble before she rises ends with her at the latest after this time.</summary>
+    private const float RumbleSeconds = 4f;
+
+    private const string Rumble = "Intro Shake";
+    private const string Rise = "Silk Enter";
+
     private bool _gateClosed;
+    private string? _sent;
+    private float _rumbleSince = -1f;
 
     public SilkRoomSync(Func<bool> othersInScene, Action<string> send) : base(othersInScene, send) {
     }
@@ -22,17 +32,33 @@ internal class SilkRoomSync : SharedRoomOpening {
     protected override string[] BeforeOpen { get; } = ["Init", "Idle", "Challenge Cam", "Wait For Beat End"];
 
     public override void Clear() {
+        EndRumble();
         base.Clear();
         _gateClosed = false;
+        _sent = null;
     }
 
-    protected override void Open(bool animate) {
+    /// <summary>The heart stops beating before the cocoon bursts.</summary>
+    protected override string? Announce() => Room!.ActiveStateName == "Wait For Beat End" ? "beat" : null;
+
+    protected override void OnAnnounced(string message) {
+        var core = Part("silk_cocoon_core");
+        if (core == null) return;
+
+        foreach (var fsm in core.GetComponents<PlayMakerFSM>()) fsm.SendEvent("STOP");
+    }
+
+    protected override void Open(float seconds) {
         var core = Part("silk_cocoon_core");
         if (core != null) {
             // Its FSM plays the heartbeat over and over
             foreach (var fsm in core.GetComponents<PlayMakerFSM>()) fsm.enabled = false;
             var animator = core.GetComponent<Animator>();
-            if (animator != null) animator.Play("Silk_Cocoon_Intro_Burst", 0, animate ? 0f : 1f);
+            if (animator != null) {
+                // Long over: only how it looks afterwards
+                if (seconds > 30f) animator.Play("Silk_Cocoon_Intro_Burst", 0, 1f);
+                else animator.PlayInFixedTime("Silk_Cocoon_Intro_Burst", 0, seconds);
+            }
         }
 
         // Nobody can challenge her a second time, which would take control for nothing
@@ -46,8 +72,34 @@ internal class SilkRoomSync : SharedRoomOpening {
         if (glows != null) glows.gameObject.SetActive(false);
     }
 
+    /// <summary>The ground shakes before she rises, and when she does.</summary>
+    protected override void OnPart(string part) {
+        EndRumble();
+        if (part == Rumble) _rumbleSince = Time.unscaledTime;
+        Run<DoCameraShake>(part);
+        Run<PlayAudioEvent>(part);
+    }
+
+    private void EndRumble() {
+        if (_rumbleSince < 0f) return;
+
+        _rumbleSince = -1f;
+        if (Room == null) return;
+
+        var state = Room.FsmStates.FirstOrDefault(s => s.Name == Rumble);
+        foreach (var shake in state?.Actions.OfType<DoCameraShake>() ?? []) shake.OnExit();
+    }
+
     /// <summary>The way out collapses once this player is past it, so nobody is shut out or stands in it.</summary>
     protected override void Tick() {
+        var active = Room!.ActiveStateName;
+        if (active is Rumble or Rise && active != _sent) {
+            _sent = active;
+            SendPart(active);
+        }
+
+        if (_rumbleSince >= 0f && Time.unscaledTime - _rumbleSince > RumbleSeconds) EndRumble();
+
         if (!Opened || _gateClosed) return;
 
         var gate = Part("Battle Gate");

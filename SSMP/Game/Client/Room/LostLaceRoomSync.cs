@@ -77,7 +77,7 @@ internal class LostLaceRoomSync : SharedRoomOpening {
         return riser != null ? riser.transform : Part(Riser);
     }
 
-    protected override void Open(bool animate) {
+    protected override void Open(float seconds) {
         // Walking on would start the long intro, and with it hold this player in the running fight
         var range = Room!.transform.Find("Start Range");
         if (range != null) range.gameObject.SetActive(false);
@@ -86,16 +86,16 @@ internal class LostLaceRoomSync : SharedRoomOpening {
         Switch("CamLocks/2 - Battle", true);
 
         Run<SetDarknessLevel>("Lace Roar");
-        if (!animate) {
+        if (seconds >= CalmAfter) {
             Light();
             return;
         }
 
         // The fade actions of the FSM only fade while their state runs
-        _fading["intro_darkness"] = Time.unscaledTime;
+        _fading["intro_darkness"] = Time.unscaledTime - seconds;
         Run<StartRoarEmitter>("Lace Roar");
         Run<PlayRandomAudioClipTable>("Lace Roar");
-        _roarAt = Time.unscaledTime;
+        _roarAt = Time.unscaledTime - seconds;
         _step = 0;
     }
 
