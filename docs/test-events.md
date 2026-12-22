@@ -1759,3 +1759,11 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 * `boss_starter_started` (scene host): `scene`, `object`. The fight record was sent.
 * `boss_starter_room` (a player who did not start the fight): `scene`, `objects` (room objects switched).
 * `boss_starter_stuck_released`: `scene`, `object`, `state`. The intro held the player for 20 s; control given back.
+## Room objects changed by another player (client)
+
+### `room_state_applied`
+
+A received world value was shown on an object of the current room. Fields: `scene`, `kind` (`item` persistent bool,
+`item_int` persistent int of a script, `flag` PlayerData bool), `object`, `how`: `live` (with animation and sound),
+`loaded` (silently, as when the room loads: within 3 s of entering or with the join overlay), `fsm_restart` (FSM object,
+its first states ran again), `hero_near` (sliding platform not moved under the hero), `failed`.

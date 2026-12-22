@@ -7231,7 +7231,7 @@
       "VarType": "System.Single",
       "Additive": false,
       "Class": "world",
-      "Merge": "session"
+      "Merge": "setonce"
     },
     "greymoor05_clearedOut": {
       "Sync": true,
@@ -7856,7 +7856,7 @@
       "VarType": "System.Single",
       "Additive": false,
       "Class": "world",
-      "Merge": "session"
+      "Merge": "setonce"
     },
     "laceCorpseScaleX": {
       "Sync": true,
@@ -7865,7 +7865,7 @@
       "VarType": "System.Single",
       "Additive": false,
       "Class": "world",
-      "Merge": "session"
+      "Merge": "setonce"
     },
     "laceLeftDocks": {
       "Sync": true,
@@ -25595,7 +25595,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -25609,7 +25609,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -27670,7 +27670,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -34382,7 +34382,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -39036,7 +39036,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -40775,7 +40775,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -41938,7 +41938,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -41952,7 +41952,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -44053,7 +44053,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -44347,7 +44347,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -46644,7 +46644,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -59166,7 +59166,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -59180,7 +59180,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -59194,7 +59194,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -59208,7 +59208,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -59642,7 +59642,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -59684,7 +59684,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -65159,7 +65159,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -73827,7 +73827,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -73841,7 +73841,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -73855,7 +73855,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74093,7 +74093,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74107,7 +74107,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74121,7 +74121,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74135,7 +74135,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74149,7 +74149,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74191,7 +74191,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74205,7 +74205,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74219,7 +74219,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74233,7 +74233,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74247,7 +74247,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74261,7 +74261,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74317,7 +74317,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74331,7 +74331,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74345,7 +74345,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74527,7 +74527,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -74541,7 +74541,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Int32",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     }
   ],
