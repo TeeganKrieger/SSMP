@@ -7,6 +7,8 @@ using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Save;
 using SSMP.Util;
 using UnityEngine;
+using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.ResourceManagement.ResourceProviders;
 using UnityEngine.SceneManagement;
 using Logger = SSMP.Logging.Logger;
 using Object = UnityEngine.Object;
@@ -61,6 +63,37 @@ internal class AdditiveSceneSync {
     public AdditiveSceneSync(Action<string, string> send, Func<bool?> isSceneHost) {
         _send = send;
         _isSceneHost = isSceneHost;
+
+        // Not only while connected: what a session leaves behind would stop the first room of the next game
+        try {
+            _cleanHook = new Hook(
+                typeof(SceneAdditiveLoadConditional).GetMethod(
+                    "Unload", Members, null, [typeof(Scene), typeof(List<AsyncOperationHandle<SceneInstance>>)], null
+                ),
+                (Action<Action<Scene, List<AsyncOperationHandle<SceneInstance>>>, Scene,
+                    List<AsyncOperationHandle<SceneInstance>>>) ((orig, scene, operations) => {
+                    RemoveDeadLoaders();
+                    orig(scene, operations);
+                })
+            );
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook SceneAdditiveLoadConditional.Unload: {e.Message}");
+        }
+    }
+
+    // ReSharper disable once NotAccessedField.Local
+    private readonly Hook? _cleanHook;
+
+    /// <summary>
+    /// The game only takes a loader off its list if its scene had finished loading. One whose room was left before that
+    /// stays, destroyed, and the next change of rooms throws on it: a black screen until the game is restarted.
+    /// </summary>
+    private static void RemoveDeadLoaders() {
+        if (typeof(SceneAdditiveLoadConditional).GetField("_additiveSceneLoads", Members)?.GetValue(null) is not
+            List<SceneAdditiveLoadConditional> loaders) return;
+
+        var removed = loaders.RemoveAll(l => !l);
+        if (removed > 0) TestEventLog.Log("additive_scene_dead_loaders", ("removed", removed));
     }
 
     public void RegisterHooks() {

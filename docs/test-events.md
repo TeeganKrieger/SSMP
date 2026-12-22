@@ -1853,6 +1853,9 @@ The scene host answered a player who entered, or that player applied one entry. 
 circle), `object` (path), `how` (`applied`, `waiting` until the hero is away, `state`,
 `objects`, `state_unsafe`, `hero_near`).
 
+* `additive_scene_dead_loaders`: `removed`. Entries of rooms that were left while their extra scene loaded; the game would have thrown on
+  them at this change of rooms (black screen).
+
 ### `additive_scene_followed` / `additive_scene_loaded` / `additive_scene_orphan_unloaded` (`AdditiveSceneSync`)
 
 Extra scenes of a room that depend on a player's own progress. `followed`: `scene`, `loaded`, `loader`, `how`
