@@ -116,8 +116,6 @@ internal class BossDeathManager {
     private BossDeathData? CurrentFight =>
         _fights.TryGetValue(SceneUtil.GetCurrentSceneName(), out var fight) ? fight : null;
 
-    public bool IsSpectating => _heldFrame >= Time.frameCount - 1;
-
     public bool IsLockedOut => Mode == BossDeathMode.RespawnOutside &&
                                 CurrentFight is { Phase: BossFightPhase.Running, LockedOut: true };
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
@@ -30,7 +31,9 @@ namespace SSMP.Game.Client;
 /// Also syncs the music of boss fights (<c>ApplyMusicCue</c> and <c>TransitionToAudioSnapshot</c>), which the FSMs of
 /// bosses and boss scenes start and which only run for the scene host. Only FSMs of enemies and fights are sent, never
 /// the music of places, which depends on where each player stands. The scene host sends the running fight music again
-/// when a player enters the scene (after a death, or as a late joiner).
+/// when a player enters the scene (after a death, or as a late joiner). A client that was silenced this way gets its
+/// sound back even if the change that restores it never arrives, and a joiner whose scene applies its own music
+/// while the entry finishes gets the fight music once more afterwards.
 /// </summary>
 internal class SceneEffectSync {
     private readonly NetClient _netClient;
@@ -50,6 +53,26 @@ internal class SceneEffectSync {
     /// Loaded music cues and snapshots by the key they are sent with.
     /// </summary>
     private readonly Dictionary<string, UnityEngine.Object> _audioAssets = new();
+
+    /// <summary>
+    /// How long a client stays silenced by the scene host without any further change.
+    /// </summary>
+    private const float MaxSilentSeconds = 20f;
+
+    /// <summary>
+    /// How soon after entering a scene fight music counts as arriving while the entry still runs.
+    /// </summary>
+    private const float EntrySeconds = 10f;
+
+    /// <summary>
+    /// The mixers that the scene host silenced on this client, with the number of that silence.
+    /// </summary>
+    private readonly Dictionary<AudioMixer, int> _silenced = new();
+
+    private int _silenceCount;
+    private int _sceneCount;
+    private float _sceneChangedAt;
+    private bool _reapplying;
 
     private Hook? _bossTitleHook;
     private bool _showingRemote;
@@ -85,6 +108,7 @@ internal class SceneEffectSync {
         CustomHooks.TransitionToAudioSnapshotFromFsmAction -= OnTransitionToSnapshot;
         _fightMusic.Clear();
         _audioAssets.Clear();
+        RestoreSilenced("disconnect");
         _bossTitleHook?.Dispose();
         _bossTitleHook = null;
         _shownInScene.Clear();
@@ -102,6 +126,89 @@ internal class SceneEffectSync {
         _shownInScene.Clear();
         _fightMusic.Clear();
         _audioAssets.Clear();
+        _sceneCount++;
+        _sceneChangedAt = Time.unscaledTime;
+        _reapplying = false;
+
+        if (_silenced.Count > 0) {
+            MonoBehaviourUtil.Instance.StartCoroutine(RestoreAfterLeaving(_sceneCount));
+        }
+    }
+
+    /// <summary>
+    /// The silenced player left the room. A scene with a snapshot of its own restores the sound by itself.
+    /// </summary>
+    private IEnumerator RestoreAfterLeaving(int scene) {
+        yield return WaitForSceneEntry(scene);
+        if (scene != _sceneCount) {
+            yield break;
+        }
+
+        var manager = global::GameManager.instance == null ? null : global::GameManager.instance.sm;
+        var sceneSnapshot = manager == null
+            ? null
+            : typeof(CustomSceneManager)
+                .GetField("musicSnapshot", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.GetValue(manager) as AudioMixerSnapshot;
+        if (sceneSnapshot != null) {
+            _silenced.Remove(sceneSnapshot.audioMixer);
+        }
+
+        RestoreSilenced("left_scene");
+    }
+
+    private IEnumerator WaitForSceneEntry(int scene) {
+        var deadline = Time.unscaledTime + 15f;
+        while (scene == _sceneCount && Time.unscaledTime < deadline) {
+            var gameManager = global::GameManager.instance;
+            if (gameManager != null && gameManager.HasFinishedEnteringScene && !gameManager.IsInSceneTransition) {
+                break;
+            }
+
+            yield return null;
+        }
+
+        yield return new WaitForSecondsRealtime(1.5f);
+    }
+
+    private void RestoreSilenced(string reason) {
+        foreach (var mixer in new List<AudioMixer>(_silenced.Keys)) {
+            Restore(mixer, reason);
+        }
+    }
+
+    private void Restore(AudioMixer mixer, string reason) {
+        if (!_silenced.Remove(mixer) || mixer == null) {
+            return;
+        }
+
+        var normal = mixer.FindSnapshot("Normal");
+        if (normal != null) {
+            normal.TransitionTo(1f);
+        }
+
+        TestEventLog.Log("fight_music_restored", ("mixer", mixer.name), ("reason", reason), ("found", normal != null));
+    }
+
+    private IEnumerator RestoreAfterTimeout(AudioMixer mixer, int silence) {
+        yield return new WaitForSecondsRealtime(MaxSilentSeconds);
+        if (_silenced.TryGetValue(mixer, out var current) && current == silence) {
+            Restore(mixer, "timeout");
+        }
+    }
+
+    /// <summary>
+    /// The joiner's own scene may start its music after the fight music arrived, so apply that again.
+    /// </summary>
+    private IEnumerator ReapplyAfterEntry(int scene) {
+        yield return WaitForSceneEntry(scene);
+        for (var i = 0; i < 2 && scene == _sceneCount && !_entityManager.IsSceneHost; i++) {
+            foreach (var data in new List<SceneEffectData>(_fightMusic.Values)) {
+                ApplyMusic(data);
+            }
+
+            yield return new WaitForSecondsRealtime(4f);
+        }
     }
 
     /// <summary>
@@ -150,6 +257,11 @@ internal class SceneEffectSync {
     }
 
     private void OnTransitionToSnapshot(TransitionToAudioSnapshot action) {
+        // This player's own game changed the sound, so it is no longer up to the scene host to restore it
+        if (action.snapshot?.Value is AudioMixerSnapshot local && local.name != "Silent") {
+            _silenced.Remove(local.audioMixer);
+        }
+
         if (!_netClient.IsConnected || !_entityManager.IsSceneHost ||
             action.snapshot?.Value is not AudioMixerSnapshot snapshot || !IsFightFsm(action.Fsm)) {
             return;
@@ -206,6 +318,13 @@ internal class SceneEffectSync {
             if (snapshot != null) {
                 snapshot.TransitionTo(transition);
                 Remember(data, parts[0], parts[1] == "Silent");
+                var mixer = snapshot.audioMixer;
+                if (mixer != null && parts[1] == "Silent") {
+                    _silenced[mixer] = ++_silenceCount;
+                    MonoBehaviourUtil.Instance.StartCoroutine(RestoreAfterTimeout(mixer, _silenceCount));
+                } else if (mixer != null) {
+                    _silenced.Remove(mixer);
+                }
                 applied = true;
             }
         }
@@ -296,6 +415,10 @@ internal class SceneEffectSync {
         if (data.Kind is SceneEffectData.KindMusicCue or SceneEffectData.KindSnapshot) {
             if (scene == data.Scene && !_entityManager.IsSceneHost) {
                 ApplyMusic(data);
+                if (!_reapplying && Time.unscaledTime - _sceneChangedAt < EntrySeconds) {
+                    _reapplying = true;
+                    MonoBehaviourUtil.Instance.StartCoroutine(ReapplyAfterEntry(_sceneCount));
+                }
             }
 
             return;
