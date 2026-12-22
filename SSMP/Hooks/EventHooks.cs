@@ -200,6 +200,12 @@ public static class EventHooks {
     public static event Action? GameManagerQuitGame;
 
     /// <summary>
+    /// Asked before a return to the main menu (whether it saves, its callback): what runs instead, or null for the
+    /// menu. Used after the ending, when the session goes on.
+    /// </summary>
+    internal static Func<bool, Action<bool>?, IEnumerator?>? ReturnToMenuInstead;
+
+    /// <summary>
     /// Event that is called at the start of GameManager.ReturnToMainMenu (every path back to the menu), before the
     /// game resets its save state.
     /// </summary>
@@ -546,6 +552,12 @@ public static class EventHooks {
         bool isEndGame,
         bool forceMainMenu
     ) {
+        try {
+            if (ReturnToMenuInstead?.Invoke(willSave, callback) is { } instead) return instead;
+        } catch (Exception e) {
+            Logger.Error($"Error in ReturnToMenuInstead handler:\n{e}");
+        }
+
         try {
             GameManagerReturnToMainMenu?.Invoke();
         } catch (Exception e) {

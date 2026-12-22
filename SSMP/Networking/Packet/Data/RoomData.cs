@@ -13,7 +13,12 @@ internal enum RoomDataKind : byte {
     /// <summary>A loader of the room loaded an extra scene (client to server, server to everybody).</summary>
     Loaded = 3,
     /// <summary>A room is empty, what was loaded in it does not matter anymore (server to everybody).</summary>
-    Forgotten = 4
+    Forgotten = 4,
+    /// <summary>
+    /// The end of the Lost Lace fight, see EndingSync (client to server to all others: the cutscenes are in other
+    /// scenes than the fight).
+    /// </summary>
+    Ending = 5
 }
 
 /// <summary>

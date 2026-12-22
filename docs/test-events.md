@@ -1971,3 +1971,33 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
 * `wisp_hit_sent` (scene client): `ssmpId`, `kind`: "heavy" (own hit that puts the flame out), "light" (own hit that only shows) or "hero" (the flame damaged this player).
 * `wisp_hit_applied` (scene host): such a message arrived: `ssmpId`, `kind`, `taken` (false: the flame was gone or in a state without that event).
 * `wisp_returned_to_pool` (new scene host): `ssmpId` of a flame that was out at the takeover, given back to the game's pool.
+
+## Lost Lace ending
+
+The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the cutscene scenes: 1
+`Cinematic_Ending_E`, 2 `Cinematic_MrMushroom`, 3 `End_Credits_Scroll`, 4 `End_Game_Completion`.
+
+* `ending_leader_chosen`: `leader`, `own`. This player took her (`own` true, with `alone`) or heard that another did.
+  When two take her at once the first name (ordinal) leads.
+* `ending_leader_yielded`: `to`. This player took her at the same time as a player with an earlier name and follows.
+* `ending_follower_started`: `leader`, `spectator` (dead and held by the boss death mode), `from` (own state of the
+  sequence before), `x`, `y` (where the leader took her).
+* `ending_follower_skipped`: `leader`, `reason` (`not_ready`: could not follow within 12 s or left the room).
+* `ending_follower_ended`: `leader`, `reason`: `leader_left`, `leader_gone`, `leader_silent` (8 s without a message),
+  `timeout` (300 s), `disconnect`, `error`, `left_scene` (with `scene`; also logged by a leader who leaves early).
+* `ending_joined`: `player`, `leader`. Another player takes part; the cutscenes wait for them.
+* `ending_committed`: `leader`, `spectator`. The needle is thrown: from here the own sequence runs by itself.
+* `ending_recorded`: `scene`. The own save got the ending (`Act3Ending`).
+* `ending_together`: `rank`, `waited` (seconds), `timeout`. The wait for the others before the scene of this rank is
+  over (20 s at most, 240 s while one of them is in the Mr Mushroom cutscene).
+* `ending_cutscene_started`: `scene`, `players` (how many take part).
+* `ending_skip_sent` (leader): `scene`. `ending_skip_applied` (follower): `scene`, the leader's skip.
+  `ending_skip_ignored` (follower): `scene`, the own skip does nothing in the cutscene and credits.
+* `ending_way_back_started`: `from`. Instead of the main menu.
+* `ending_way_back_finished`: `scene`, `x`, `y`, `target`, `wantedScene`, `wantedGate`, `saved`. Back in the game.
+  `target` is `outside` (in front of the entrance to the boss room) or `own_respawn` (last resort). `wantedGate` is
+  `none` when the leader's recorded spot is used, else `left1` of `Abyss_05`. The save's respawn point stays.
+* `ending_way_back_failed`: `scene`, `saved`. The game did not get back within 60 s, it goes to the main menu.
+* `ending_entrance`: `recorded`, `scene`, `x`, `y`, `gate`. This player came into `Abyss_Cocoon`. `recorded` is true
+  after the dive (`gate` is `door_entry`) from an Abyss scene, then `scene`, `x`, `y` are where they stood before it.
+  False after a teleport: the way back then uses `Abyss_05`, gate `left1`.

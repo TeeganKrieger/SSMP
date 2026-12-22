@@ -20,6 +20,7 @@ internal static class SceneUtil {
         "Cinematic_MrMushroom",
         "Cutscene_Boss_Door",
         "End_Credits",
+        "End_Credits_Scroll",
         "End_Game_Completion",
         "GG_Boss_Door_Entrance",
         "GG_End_Sequence",

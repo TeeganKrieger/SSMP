@@ -73,7 +73,18 @@ internal class ServerRoomRelay {
 
     private void OnRoomData(ushort id, RoomData data) {
         var player = _getPlayer(id);
-        if (player == null || string.IsNullOrEmpty(data.Scene) || player.CurrentScene != data.Scene) return;
+        if (player == null || string.IsNullOrEmpty(data.Scene)) return;
+
+        // The players of the ending are in no scene during its cutscenes, the receivers sort it out
+        if (data.Kind == RoomDataKind.Ending) {
+            foreach (var other in _getPlayers()) {
+                if (other.Id != id) _netServer.GetUpdateManagerForClient(other.Id)?.AddRoomData(data);
+            }
+
+            return;
+        }
+
+        if (player.CurrentScene != data.Scene) return;
         if (data.Kind == RoomDataKind.Loaded) {
             OnLoaded(player, data);
             return;

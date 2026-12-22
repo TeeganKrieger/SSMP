@@ -1,0 +1,685 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using HutongGames.PlayMaker;
+using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.BossDeath;
+using SSMP.Game.Client.Entity;
+using SSMP.Networking.Client;
+using SSMP.Networking.Packet.Data;
+using SSMP.Util;
+using TeamCherry.NestedFadeGroup;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+using Object = UnityEngine.Object;
+using PmFsm = HutongGames.PlayMaker.Fsm;
+
+namespace SSMP.Game.Client.Ending;
+
+/// <summary>
+/// The end of the Lost Lace fight. The player who takes Lace leads: the others of the room are led through the same
+/// states of their own copy of the sequence, and see it from where the leader is. From the needle throw on each copy
+/// runs by itself, so everybody gets the ending in their own save. The cutscenes are in EndingSync.Cinematics.cs, the
+/// way back into the game is in EndingSync.WayBack.cs.
+/// </summary>
+internal partial class EndingSync {
+    private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    private const string Scene = "Abyss_Cocoon";
+    private const string SequencePath = "Superjump Sequence";
+    private const string FsmName = "Control";
+
+    /// <summary>The states of the sequence in order, from the moment Lace is taken.</summary>
+    private static readonly string[] States = [
+        "Lift 1", "Lift 2", "Lift 3", "Look Back", "Silk Look", "Silk Scream", "Look Return", "Can Superjump",
+        "Start Charge", "Charge New", "Charge Lv1", "Charge Lv2", "Charge Lv3", "Cancel Superjump", "Charged",
+        "Superjump Throw", "Superjump Antic", "Superjump Launch", "Rising", "Crash", "Transition To Ending"
+    ];
+
+    /// <summary>From here on nothing is left to the input of the leader: the followers go on by themselves.</summary>
+    private static readonly int CommitIndex = Array.IndexOf(States, "Superjump Throw");
+
+    /// <summary>States before Lace can be taken, while spectators are kept to watch.</summary>
+    private static readonly string[] BeforeTake = ["Start Pause", "Lace Rise Anim", "Interactible"];
+
+    /// <summary>Actions that take or give silk, or prompt for input. A follower does not run them.</summary>
+    private static readonly string[] LeaderOnlyActions = [
+        "AddUsingSilk", "RemoveUsingSilk", "TakeSilkV2", "HeroRegenGainSilk", "HeroControllerMethods",
+        "SendEventToRegisterDelay"
+    ];
+
+    private const float Heartbeat = 1f;
+    private const float SilentLeader = 8f;
+
+    /// <summary>A leader who does not finish gives the followers their control back after this time.</summary>
+    private const float MaxFollow = 300f;
+
+    /// <summary>The rise takes a few seconds. A spectator's dead hero may never get to its end by itself.</summary>
+    private const float MaxRise = 20f;
+
+    /// <summary>How long a player who cannot follow yet (e.g. in the death animation) is waited for.</summary>
+    private const float JoinWindow = 12f;
+
+    private enum Role {
+        None,
+        Leader,
+        Follower
+    }
+
+    private readonly NetClient _netClient;
+    private readonly Dictionary<ushort, ClientPlayerData> _players;
+    private readonly Func<string> _username;
+    private readonly List<Hook> _hooks = [];
+
+    private PlayMakerFSM? _sequence;
+    private float _nextFind;
+
+    private Role _role;
+    private string _leader = "";
+    private bool _committed;
+    private bool _watchesDead;
+    private float _since;
+    private float _heard;
+    private float _sent;
+    private string _sentState = "";
+    private int _sequenceNumber;
+    private int _heardNumber;
+    private string _originalState = "";
+    private float _risingSince;
+    private readonly HashSet<string> _participants = [];
+
+    private (string Leader, Vector2 Position, bool Right, Spot? Entrance, float Deadline)? _pending;
+
+    private readonly List<FsmStateAction> _disabled = [];
+    private System.Action? _restoreRoom;
+    private readonly HashSet<Renderer> _hidden = [];
+
+    public EndingSync(NetClient netClient, Dictionary<ushort, ClientPlayerData> players, Func<string> username) {
+        _netClient = netClient;
+        _players = players;
+        _username = username;
+    }
+
+    /// <summary>The sequence is only run by the players' own input and by this class, never set from outside.</summary>
+    public static bool IsSequence(PlayMakerFSM fsm) => fsm.FsmName == FsmName && fsm.gameObject.name == SequencePath;
+
+    private bool OthersInScene => _players.Values.Any(p => p.IsInLocalScene);
+
+    private bool OthersTakePart => _participants.Any(name => name != _username() && IsConnected(name));
+
+    private bool IsConnected(string name) => _players.Values.Any(p => p.Username == name);
+
+    private ClientPlayerData? Player(string name) => _players.Values.FirstOrDefault(p => p.Username == name);
+
+    private static string CurrentScene => SceneUtil.GetCurrentSceneName();
+
+    public void RegisterHooks() {
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
+        MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+
+        Add(
+            typeof(PmFsm).GetMethod("ProcessEvent", Members),
+            (Action<Action<PmFsm, FsmEvent, FsmEventData>, PmFsm, FsmEvent, FsmEventData>) OnProcessEvent
+        );
+        RegisterCinematicHooks();
+        Reset();
+    }
+
+    public void DeregisterHooks() {
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+
+        if (_role == Role.Follower && !_committed) Revert("disconnect");
+        foreach (var hook in _hooks) hook.Dispose();
+        _hooks.Clear();
+        DeregisterCinematicHooks();
+        Reset();
+    }
+
+    private void Add(MethodBase? method, Delegate detour) {
+        try {
+            _hooks.Add(new Hook(method, detour));
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook {method?.DeclaringType?.Name}.{method?.Name} for the ending: {e.Message}");
+        }
+    }
+
+    /// <summary>Forget the sequence: nobody leads, follows or waits any more.</summary>
+    private void Reset() {
+        ShowRemotePlayers();
+        _role = Role.None;
+        _leader = "";
+        _committed = false;
+        _watchesDead = false;
+        _sentState = "";
+        _sequenceNumber = 0;
+        _heardNumber = 0;
+        _participants.Clear();
+        _pending = null;
+        _disabled.Clear();
+        _restoreRoom = null;
+        _wayBackSpot = null;
+        ResetCinematics();
+    }
+
+    #region What the boss death mode asks
+
+    /// <summary>
+    /// Whether a spectator of this fight stays in the room: for the running sequence, or for one that somebody in the
+    /// room who is alive can still start.
+    /// </summary>
+    public bool KeepsSpectators(string scene, BossDeathData? fight) {
+        if (scene != Scene || !_netClient.IsConnected) return false;
+        if (_role != Role.None || _pending != null) return true;
+        if (!_sequence || !_players.Values.Any(p => p.IsInLocalScene && fight?.Spectators.Contains(p.Id) != true)) {
+            return false;
+        }
+
+        // "Dormant" is also the state before the fight
+        var state = _sequence!.ActiveStateName;
+        return BeforeTake.Contains(state) || state == "Dormant" && fight?.Phase == BossFightPhase.Won;
+    }
+
+    /// <summary>The player a spectator watches, if the sequence decides that.</summary>
+    public ushort? SpectateTarget =>
+        _role == Role.Follower && Player(_leader) is { IsInLocalScene: true } leader ? leader.Id : null;
+
+    #endregion
+
+    #region Messages
+
+    /// <summary>Another player's message about the ending: the kind, the sender and the values.</summary>
+    public void OnMessage(string[] parts) {
+        if (parts.Length < 2 || parts[1] == _username()) return;
+
+        var sender = parts[1];
+        switch (parts[0]) {
+            case "take" when parts.Length >= 5:
+                // With the leader's entrance, so that everybody comes back to the same spot
+                var entrance = parts.Length >= 8
+                    ? new Spot(parts[5], new Vector2(Parse(parts[6]), Parse(parts[7])))
+                    : (Spot?) null;
+                OnTake(sender, new Vector2(Parse(parts[2]), Parse(parts[3])), parts[4] == "1", entrance);
+                break;
+            case "joined" when parts.Length >= 3:
+                // Kept by everybody of the same leader, the cutscenes wait for all of them
+                if (_role != Role.None && parts[2] == _leader && _participants.Add(sender)) {
+                    TestEventLog.Log("ending_joined", ("player", sender), ("leader", _leader));
+                }
+
+                break;
+            case "state" when parts.Length >= 4:
+                if (_role == Role.Follower && sender == _leader) {
+                    OnLeaderState((int) Parse(parts[2]), parts[3]);
+                }
+
+                break;
+            case "left":
+                OnLeft(sender);
+                break;
+            case "at" when parts.Length >= 3:
+                OnReached(sender, (int) Parse(parts[2]));
+                break;
+            case "skip" when parts.Length >= 3:
+                if (_role == Role.Follower && sender == _leader) OnLeaderSkip((int) Parse(parts[2]));
+                break;
+        }
+    }
+
+    private void Send(string kind, params string[] values) {
+        if (!_netClient.IsConnected) return;
+
+        _netClient.UpdateManager.AddRoomData(
+            new RoomData {
+                Kind = RoomDataKind.Ending, Scene = Scene,
+                Payload = string.Join("\n", new[] { kind, _username() }.Concat(values))
+            }
+        );
+    }
+
+    private void OnTake(string sender, Vector2 position, bool right, Spot? entrance) {
+        if (CurrentScene != Scene) return;
+
+        // Two players took her at once: the first name leads, everybody comes to the same answer
+        if (_role == Role.Leader) {
+            if (_committed || string.CompareOrdinal(sender, _username()) > 0) return;
+
+            TestEventLog.Log("ending_leader_yielded", ("to", sender));
+            _role = Role.None;
+            _participants.Clear();
+        } else if (_role == Role.Follower) {
+            if (_committed || string.CompareOrdinal(sender, _leader) >= 0) return;
+
+            _leader = sender;
+            _wayBackSpot = entrance;
+            _heardNumber = 0;
+            _heard = Time.unscaledTime;
+            _participants.Add(sender);
+            _participants.Add(_username());
+            Send("joined", sender);
+            TestEventLog.Log("ending_leader_chosen", ("leader", sender), ("own", false));
+            return;
+        }
+
+        if (_pending is { } earlier && string.CompareOrdinal(sender, earlier.Leader) > 0) return;
+
+        _pending = (sender, position, right, entrance, Time.unscaledTime + JoinWindow);
+        TestEventLog.Log("ending_leader_chosen", ("leader", sender), ("own", false));
+        TryJoin();
+    }
+
+    private void OnLeft(string sender) {
+        _participants.Remove(sender);
+        if (sender != _leader) return;
+
+        if (_pending?.Leader == sender) _pending = null;
+        if (_role == Role.Follower && !_committed) Revert("leader_left");
+    }
+
+    #endregion
+
+    #region Follow
+
+    private static int IndexOf(string state) => Array.IndexOf(States, state);
+
+    private bool SequenceReady =>
+        _sequence && _sequence!.isActiveAndEnabled && _sequence.ActiveStateName is not ("" or "Init");
+
+    private void TryJoin() {
+        if (_pending is not { } pending) return;
+
+        if (Time.unscaledTime > pending.Deadline || CurrentScene != Scene) {
+            _pending = null;
+            TestEventLog.Log("ending_follower_skipped", ("leader", pending.Leader), ("reason", "not_ready"));
+            return;
+        }
+
+        var hero = HeroController.SilentInstance;
+        if (!SequenceReady || hero == null) return;
+
+        var dead = hero.cState.dead;
+        // In the death animation: a spectator a moment later, or gone to the bench
+        if (dead && !BossDeathManager.IsHolding || hero.cState.hazardDeath || hero.cState.hazardRespawning ||
+            hero.cState.transitioning) return;
+
+        _pending = null;
+        var state = _sequence!.ActiveStateName;
+        var index = IndexOf(state);
+        // Already further than the leader
+        if (index >= CommitIndex) return;
+
+        _role = Role.Follower;
+        _leader = pending.Leader;
+        _wayBackSpot = pending.Entrance;
+        _committed = false;
+        _watchesDead = dead;
+        _since = _heard = Time.unscaledTime;
+        _heardNumber = 0;
+        _originalState = index >= 0 ? "Interactible" : state;
+        _participants.Clear();
+        _participants.Add(_leader);
+        _participants.Add(_username());
+
+        _risingSince = 0f;
+        _restoreRoom ??= RememberRoom(_sequence);
+        DisableLeaderActions(_sequence);
+
+        if (!dead) {
+            TakeControl(hero);
+            Place(hero, pending.Position, pending.Right);
+        }
+
+        var interactible = _sequence.GetComponent<InteractableBase>();
+        if (interactible != null) interactible.Deactivate(false);
+
+        // Lace is shown by the states before she can be taken
+        if (index < 0 && state != "Interactible") _sequence.SetState("Lace Rise Anim");
+        if (index < 0) _sequence.SetState("Lift 1");
+
+        Send("joined", _leader);
+        TestEventLog.Log(
+            "ending_follower_started", ("leader", _leader), ("spectator", dead), ("from", state),
+            ("x", pending.Position.x), ("y", pending.Position.y)
+        );
+    }
+
+    private static void TakeControl(HeroController hero) {
+        FSMUtility.SendEventToGameObject(hero.gameObject, "FSM CANCEL");
+        hero.RelinquishControl();
+        hero.StopAnimationControl();
+        PlayerData.instance.disableInventory = true;
+    }
+
+    private static void Place(HeroController hero, Vector2 position, bool right) {
+        hero.transform.position = new Vector3(position.x, position.y, hero.transform.position.z);
+        var body = hero.GetComponent<Rigidbody2D>();
+        if (body != null) body.linearVelocity = Vector2.zero;
+        if (right) hero.FaceRight();
+        else hero.FaceLeft();
+    }
+
+    private void DisableLeaderActions(PlayMakerFSM fsm) {
+        foreach (var action in fsm.FsmStates.SelectMany(s => s.Actions)) {
+            if (!action.Enabled || !LeaderOnlyActions.Contains(action.GetType().Name)) continue;
+
+            action.Enabled = false;
+            _disabled.Add(action);
+        }
+    }
+
+    private void OnLeaderState(int number, string state) {
+        _heard = Time.unscaledTime;
+        if (number <= _heardNumber || _committed || !SequenceReady) return;
+
+        _heardNumber = number;
+        var index = IndexOf(state);
+        var own = IndexOf(_sequence!.ActiveStateName);
+        if (index < 0) return;
+
+        if (index >= CommitIndex) {
+            Commit();
+        } else if (own != index) {
+            _sequence.SetState(state);
+        }
+    }
+
+    /// <summary>The rest of the sequence needs no input: from here on it runs here as for the leader.</summary>
+    private void Commit() {
+        _committed = true;
+        var leader = Player(_leader);
+        var hero = HeroController.SilentInstance;
+        if (!_watchesDead && hero != null && leader is { IsInLocalScene: true, PlayerContainer: not null }) {
+            var position = leader.PlayerContainer!.transform.position;
+            hero.transform.position = new Vector3(position.x, position.y, hero.transform.position.z);
+        }
+
+        TestEventLog.Log("ending_committed", ("leader", _leader), ("spectator", _watchesDead));
+        if (IndexOf(_sequence!.ActiveStateName) < CommitIndex) _sequence.SetState("Superjump Throw");
+    }
+
+    /// <summary>
+    /// The leader is gone before the cutscene: the room as it was, so that the player can take Lace themselves.
+    /// </summary>
+    private void Revert(string reason) {
+        TestEventLog.Log("ending_follower_ended", ("leader", _leader), ("reason", reason));
+        var sequence = _sequence;
+        var restore = _restoreRoom;
+        var dead = _watchesDead;
+        foreach (var action in _disabled) action.Enabled = true;
+        Send("left");
+        Reset();
+
+        if (!dead) GiveControlBack();
+        if (!sequence || !sequence!.isActiveAndEnabled) return;
+
+        try {
+            // A boss that died before this player saw it sends no second signal
+            sequence.SetState(_originalState is "Dormant" or "" ? "Start Pause" : _originalState);
+            restore?.Invoke();
+            // The entry of the state again, over what was just restored
+            if (sequence.ActiveStateName == "Interactible") sequence.SetState("Interactible");
+        } catch (Exception e) {
+            Logger.Error($"Could not restore the ending sequence:\n{e}");
+        }
+    }
+
+    /// <summary>Everything that the sequence did to the own hero and camera.</summary>
+    private static void GiveControlBack() {
+        var hero = HeroController.SilentInstance;
+        if (hero != null) {
+            DestroyDummy(hero);
+            var renderer = hero.GetComponent<MeshRenderer>();
+            if (renderer != null) renderer.enabled = true;
+            hero.AffectedByGravity(true);
+            hero.SetSilkRegenBlocked(false);
+            var body = hero.GetComponent<Rigidbody2D>();
+            if (body != null) body.linearVelocity = Vector2.zero;
+            InteractManager.BlockingInteractable = null;
+            hero.RegainControl(false);
+            hero.StartAnimationControl();
+        }
+
+        if (PlayerData.instance != null) PlayerData.instance.disableInventory = false;
+        ResetCamera();
+    }
+
+    private static void ResetCamera() {
+        var cameras = GameCameras.SilentInstance;
+        if (cameras == null) return;
+
+        cameras.StopCameraShake();
+        cameras.forceCameraAspect.SetFovOffset(0f, 0f, AnimationCurve.Linear(0f, 0f, 1f, 1f));
+        cameras.cameraTarget.SetSuperJump(false, 0f);
+    }
+
+    /// <summary>The picture of Hornet that the sequence moves to the hero, so it goes on into other rooms.</summary>
+    private static void DestroyDummy(HeroController hero) {
+        var dummy = hero.transform.Find("Hornet Dummy");
+        if (dummy != null) Object.Destroy(dummy.gameObject);
+    }
+
+    /// <summary>What the objects of the sequence look and sound like now.</summary>
+    private static System.Action RememberRoom(PlayMakerFSM fsm) {
+        var roots = new List<GameObject> { fsm.gameObject };
+        roots.AddRange(
+            fsm.FsmVariables.GameObjectVariables
+               // Not the whole fight, the hero or the camera
+               .Where(v => v.Name is not ("Boss Scene" or "Hero" or "Camera Target" or "CamLocks"))
+               .Select(v => v.Value)
+               .Where(o => o && o.scene == fsm.gameObject.scene)
+        );
+
+        var restore = new List<System.Action>();
+        foreach (var part in roots.SelectMany(r => r.GetComponentsInChildren<Transform>(true)).Distinct()) {
+            var gameObject = part.gameObject;
+            var active = gameObject.activeSelf;
+            restore.Add(() => {
+                if (gameObject && gameObject.activeSelf != active) gameObject.SetActive(active);
+            });
+
+            foreach (var renderer in gameObject.GetComponents<Renderer>()) {
+                var enabled = renderer.enabled;
+                restore.Add(() => {
+                    if (renderer) renderer.enabled = enabled;
+                });
+            }
+
+            foreach (var group in gameObject.GetComponents<NestedFadeGroupBase>()) {
+                var alpha = group.AlphaSelf;
+                restore.Add(() => {
+                    if (group) group.AlphaSelf = alpha;
+                });
+            }
+
+            var animator = gameObject.GetComponent<Animator>();
+            if (animator && animator.isActiveAndEnabled && animator.runtimeAnimatorController) {
+                var state = animator.GetCurrentAnimatorStateInfo(0).fullPathHash;
+                restore.Add(() => {
+                    if (animator && animator.isActiveAndEnabled) animator.Play(state, 0, 1f);
+                });
+            }
+
+            foreach (var source in gameObject.GetComponents<AudioSource>()) {
+                var playing = source.isPlaying;
+                restore.Add(() => {
+                    if (source && !playing) source.Stop();
+                });
+            }
+        }
+
+        return () => {
+            foreach (var action in restore) action();
+        };
+    }
+
+    /// <summary>One Hornet on screen: the others are not drawn while the sequence runs.</summary>
+    private void HideRemotePlayers() {
+        foreach (var player in _players.Values) {
+            if (!player.IsInLocalScene || player.PlayerContainer == null) continue;
+
+            foreach (var renderer in player.PlayerContainer.GetComponentsInChildren<Renderer>()) {
+                if (!renderer.enabled) continue;
+
+                renderer.enabled = false;
+                _hidden.Add(renderer);
+            }
+        }
+    }
+
+    private void ShowRemotePlayers() {
+        foreach (var renderer in _hidden) {
+            if (renderer) renderer.enabled = true;
+        }
+
+        _hidden.Clear();
+    }
+
+    #endregion
+
+    #region Every frame
+
+    private void OnProcessEvent(
+        Action<PmFsm, FsmEvent, FsmEventData> orig, PmFsm self, FsmEvent fsmEvent, FsmEventData eventData
+    ) {
+        // Cheap checks first, every event of every FSM comes through here
+        if (_role != Role.None && _sequence && ReferenceEquals(self, _sequence!.Fsm)) {
+            // A follower is moved by the leader's states only
+            if (_role == Role.Follower && !_committed) return;
+            if (self.ActiveStateName == "Crash" && fsmEvent?.Name == "FINISHED" && HoldsAtCrash()) return;
+        }
+
+        orig(self, fsmEvent, eventData);
+    }
+
+    private void OnUpdate() {
+        if (!_netClient.IsConnected) return;
+
+        try {
+            TrackEntrance();
+            UpdateCinematics();
+            if (CurrentScene != Scene) return;
+
+            FindSequence();
+            TryJoin();
+            if (!_sequence) return;
+
+            // As the room is before anybody takes her, for a follower whose leader goes away
+            if (_role == Role.None && _restoreRoom == null && _sequence!.ActiveStateName == "Interactible") {
+                _restoreRoom = RememberRoom(_sequence);
+            }
+
+            if (_role == Role.None) WatchForTake();
+            if (_role == Role.Leader) Lead();
+            if (_role == Role.Follower) Follow();
+            if (_role != Role.None && OthersTakePart) HideRemotePlayers();
+        } catch (Exception e) {
+            Logger.Error($"Ending sync failed:\n{e}");
+            if (_role == Role.Follower && !_committed) Revert("error");
+        }
+    }
+
+    private void FindSequence() {
+        if (_sequence || Time.unscaledTime < _nextFind) return;
+
+        _nextFind = Time.unscaledTime + 0.5f;
+        var room = GameObject.Find("Boss Control");
+        var owner = room ? room.transform.Find(SequencePath) : null;
+        if (owner) _sequence = owner!.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == FsmName);
+    }
+
+    /// <summary>Only the own input brings the sequence from "Interactible" into these states.</summary>
+    private void WatchForTake() {
+        var index = IndexOf(_sequence!.ActiveStateName);
+        if (index < 0 || index >= CommitIndex || _recorded || _pending != null) return;
+
+        var hero = HeroController.SilentInstance;
+        if (hero == null) return;
+
+        _role = Role.Leader;
+        _leader = _username();
+        _committed = false;
+        _participants.Clear();
+        _participants.Add(_leader);
+        _wayBackSpot = _entrance;
+        var alone = !OthersInScene;
+        if (!alone) {
+            var position = hero.transform.position;
+            string[] values = [Number(position.x), Number(position.y), hero.cState.facingRight ? "1" : "0"];
+            if (_entrance is { } own) {
+                values = [..values, own.Scene, Number(own.Position.x), Number(own.Position.y)];
+            }
+
+            Send("take", values);
+        }
+
+        TestEventLog.Log("ending_leader_chosen", ("leader", _leader), ("own", true), ("alone", alone));
+    }
+
+    private void Lead() {
+        var state = _sequence!.ActiveStateName;
+        var index = IndexOf(state);
+        if (index < 0) return;
+
+        if (index >= CommitIndex) _committed = true;
+        // Alone nothing is sent, and a player who comes in now is left alone
+        if (!OthersTakePart || state == _sentState && Time.unscaledTime - _sent < Heartbeat) return;
+
+        _sentState = state;
+        _sent = Time.unscaledTime;
+        Send("state", Number(++_sequenceNumber), state);
+    }
+
+    private void Follow() {
+        var hero = HeroController.SilentInstance;
+        // A spectator's hero goes where the leader's is, the picture of Hornet is moved with it
+        if (_watchesDead && hero != null && Player(_leader) is { IsInLocalScene: true, PlayerContainer: not null } shown) {
+            var position = shown.PlayerContainer!.transform.position;
+            hero.transform.position = new Vector3(position.x, position.y, hero.transform.position.z);
+        }
+
+        if (_committed) {
+            if (_sequence!.ActiveStateName != "Rising") return;
+
+            if (_risingSince <= 0f) _risingSince = Time.unscaledTime;
+            else if (Time.unscaledTime - _risingSince > MaxRise) _sequence.SetState("Crash");
+
+            return;
+        }
+
+        if (Player(_leader) is not { IsInLocalScene: true }) Revert("leader_gone");
+        else if (Time.unscaledTime - _heard > SilentLeader) Revert("leader_silent");
+        else if (Time.unscaledTime - _since > MaxFollow) Revert("timeout");
+    }
+
+    private void OnSceneChanged(UnityEngine.SceneManagement.Scene from, UnityEngine.SceneManagement.Scene to) {
+        _sequence = null;
+        _nextFind = 0f;
+        _pending = null;
+        ShowRemotePlayers();
+        OnCinematicScene(to.name);
+
+        if (to.name == "Menu_Title") {
+            Reset();
+            return;
+        }
+
+        if (_role == Role.None) _restoreRoom = null;
+        // After the ending is recorded the sequence is meant to leave the room
+        if (_role == Role.None || _recorded || RankOf(to.name) > 0 || _returning) return;
+
+        // Left the sequence before its end (e.g. /return force, or the server moved the player)
+        TestEventLog.Log("ending_follower_ended", ("leader", _leader), ("reason", "left_scene"), ("scene", to.name));
+        var dead = _watchesDead;
+        Send("left");
+        Reset();
+        if (!dead) GiveControlBack();
+    }
+
+    #endregion
+
+    private static string Number(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+
+    private static float Parse(string value) => float.Parse(value, CultureInfo.InvariantCulture);
+}
