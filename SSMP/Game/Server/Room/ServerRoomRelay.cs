@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Packet.Update;
@@ -8,13 +9,17 @@ using SSMP.Networking.Server;
 namespace SSMP.Game.Server.Room;
 
 /// <summary>
-/// Relays the room data between the players of a scene. Nothing is stored: what a later entrant needs, she asks the
-/// scene host for. Contains no Unity or game code.
+/// Relays the room data between the players of a scene. What a later entrant needs, they ask the scene host for; only
+/// the extra scenes that are loaded in a room with players are kept, as those are needed before the entrant is in it.
+/// Contains no Unity or game code.
 /// </summary>
 internal class ServerRoomRelay {
     private readonly NetServer _netServer;
     private readonly Func<ushort, ServerPlayerData?> _getPlayer;
     private readonly Func<IEnumerable<ServerPlayerData>> _getPlayers;
+
+    /// <summary>The loaded extra scenes: room and loader to loader path and loaded scene.</summary>
+    private readonly Dictionary<(string Scene, string Loader), RoomData> _loaded = new();
 
     public ServerRoomRelay(
         NetServer netServer,
@@ -27,6 +32,7 @@ internal class ServerRoomRelay {
     }
 
     public void RegisterPacketHandlers(PacketManager packetManager) {
+        _loaded.Clear();
         packetManager.RegisterServerUpdatePacketHandler<RoomData>(ServerUpdatePacketId.Room, OnRoomData);
     }
 
@@ -34,9 +40,46 @@ internal class ServerRoomRelay {
         packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Room);
     }
 
+    /// <summary>Tell a player who connects what is loaded where.</summary>
+    public void OnPlayerConnect(ServerUpdateManager updateManager) {
+        foreach (var data in _loaded.Values) updateManager.AddRoomData(data);
+    }
+
+    public void OnSceneEmpty(string scene) {
+        var keys = _loaded.Keys.Where(k => k.Scene == scene).ToList();
+        if (keys.Count == 0) return;
+
+        foreach (var key in keys) _loaded.Remove(key);
+
+        var forgotten = new RoomData { Kind = RoomDataKind.Forgotten, Scene = scene };
+        foreach (var player in _getPlayers()) {
+            _netServer.GetUpdateManagerForClient(player.Id)?.AddRoomData(forgotten);
+        }
+    }
+
+    private void OnLoaded(ServerPlayerData player, RoomData data) {
+        var separator = data.Payload.IndexOf('|');
+        if (separator <= 0) return;
+
+        var key = (data.Scene, data.Payload.Substring(0, separator));
+        // The first word counts until the scene host says another
+        if (_loaded.TryGetValue(key, out var old) && (!player.IsSceneHost || old.Payload == data.Payload)) return;
+
+        _loaded[key] = data;
+        foreach (var other in _getPlayers()) {
+            if (other.Id != player.Id) _netServer.GetUpdateManagerForClient(other.Id)?.AddRoomData(data);
+        }
+    }
+
     private void OnRoomData(ushort id, RoomData data) {
         var player = _getPlayer(id);
         if (player == null || string.IsNullOrEmpty(data.Scene) || player.CurrentScene != data.Scene) return;
+        if (data.Kind == RoomDataKind.Loaded) {
+            OnLoaded(player, data);
+            return;
+        }
+
+        if (data.Kind == RoomDataKind.Forgotten) return;
         // Only the scene host says how the room is
         if (data.Kind == RoomDataKind.State && !player.IsSceneHost) return;
 

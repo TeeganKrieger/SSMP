@@ -1484,6 +1484,7 @@ internal abstract class ServerManager : IServerManager {
         }
 
         ArenaManager.OnPlayerLeaveScene(id, sceneName, isSceneNowEmpty);
+        if (isSceneNowEmpty) _roomRelay.OnSceneEmpty(sceneName);
         _fightTracker.OnPlayerLeaveScene(id, sceneName, isSceneNowEmpty);
         _bossDeathManager.OnPlayerLeaveScene(id, sceneName);
 
@@ -1955,6 +1956,7 @@ internal abstract class ServerManager : IServerManager {
             _authorizedList
         );
         _playerData[netServerClient.Id] = playerData;
+        _roomRelay.OnPlayerConnect(netServerClient.UpdateManager);
 
         try {
             PlayerConnectEvent?.Invoke(playerData);

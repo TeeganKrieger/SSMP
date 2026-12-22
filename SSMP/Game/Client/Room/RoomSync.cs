@@ -56,6 +56,7 @@ internal class RoomSync {
 
     private readonly List<Hook> _hooks = [];
     private readonly PayGuard _payGuard;
+    private readonly AdditiveSceneSync _additive;
     private readonly HashSet<PlayMakerFSM> _watched = [];
     private readonly HashSet<PlayMakerFSM> _rejected = [];
     private PmFsm? _lastSender;
@@ -93,6 +94,12 @@ internal class RoomSync {
         _payGuard = new PayGuard(payment => {
             if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, "paid|" + payment);
         });
+        _additive = new AdditiveSceneSync(
+            (loader, loaded) => {
+                if (_netClient.IsConnected) Send(RoomDataKind.Loaded, loader + "|" + loaded);
+            },
+            () => _entityManager.IsSceneRoleDetermined ? _entityManager.IsSceneHost : null
+        );
     }
 
     private static string CurrentScene => SceneUtil.GetCurrentSceneName();
@@ -117,6 +124,7 @@ internal class RoomSync {
         Add(typeof(PmFsm), "ProcessEvent", OnProcessEvent);
 
         _payGuard.RegisterHooks();
+        _additive.RegisterHooks();
         Clear();
     }
 
@@ -127,6 +135,7 @@ internal class RoomSync {
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
         _payGuard.DeregisterHooks();
+        _additive.DeregisterHooks();
         Clear();
     }
 
@@ -162,11 +171,16 @@ internal class RoomSync {
         _requested = false;
     }
 
-    private void OnSceneChanged(Scene oldScene, Scene newScene) => Clear();
+    private void OnSceneChanged(Scene oldScene, Scene newScene) {
+        _additive.OnRoomChanged(newScene.name);
+        Clear();
+    }
 
     private void OnUpdate() {
         _payGuard.Update();
         if (!_netClient.IsConnected) return;
+
+        _additive.Update();
 
         // A few per frame, so that a room with much in it does not make one huge packet
         for (var i = 0; i < AnswersPerUpdate && _answers.Count > 0; i++) {
@@ -193,6 +207,18 @@ internal class RoomSync {
     }
 
     private void OnRoomData(RoomData data) {
+        // Kept for every room, to be known while entering it
+        if (data.Kind == RoomDataKind.Forgotten) {
+            _additive.OnForget(data.Scene);
+            return;
+        }
+
+        if (data.Kind == RoomDataKind.Loaded) {
+            var claim = data.Payload.Split('|');
+            if (claim.Length == 2) _additive.OnClaim(data.Scene, claim[0], claim[1]);
+            return;
+        }
+
         if (data.Scene != CurrentScene) return;
 
         try {
