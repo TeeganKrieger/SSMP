@@ -59,7 +59,7 @@ internal class RoomSync {
     private readonly AdditiveSceneSync _additive;
     private readonly StartSignalSync _starts;
     private readonly BossWakeSync _wakes;
-    private readonly SilkRoomSync _silkRoom;
+    private readonly SharedRoomOpening[] _openings;
     private readonly SilkHairSync _silkHair;
     private readonly SaviourRoomSync _saviourRoom;
     private readonly ConductorSync _conductor;
@@ -101,7 +101,10 @@ internal class RoomSync {
             if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, "paid|" + payment);
         });
         _silkHair = new SilkHairSync(entityManager);
-        _silkRoom = new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message));
+        _openings = [
+            new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message)),
+            new LostLaceRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message))
+        ];
         _saviourRoom = new SaviourRoomSync(
             () => entityManager.IsSceneRoleDetermined && entityManager.IsSceneHost, othersInScene,
             message => Send(RoomDataKind.Pulse, message)
@@ -204,7 +207,7 @@ internal class RoomSync {
         _payGuard.Clear();
         _conductor.Clear();
         _wakes.Clear();
-        _silkRoom.Clear();
+        foreach (var opening in _openings) opening.Clear();
         _saviourRoom.Clear();
         _watched.Clear();
         _rejected.Clear();
@@ -232,7 +235,7 @@ internal class RoomSync {
         _additive.Update();
         _conductor.Update();
         _wakes.Update();
-        _silkRoom.Update();
+        foreach (var opening in _openings) opening.Update();
         _silkHair.Update();
         _saviourRoom.Update();
 
@@ -394,8 +397,8 @@ internal class RoomSync {
             return;
         }
 
-        if (parts[0] == "silkroom") {
-            _silkRoom.OnPulse(parts);
+        if (_openings.FirstOrDefault(o => o.PulseType == parts[0]) is { } opened) {
+            opened.OnPulse(parts);
             return;
         }
 
