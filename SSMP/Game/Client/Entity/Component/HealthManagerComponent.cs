@@ -584,6 +584,11 @@ internal class HealthManagerComponent : EntityComponent {
             return;
         }
 
+        // Never a kill: an enemy that fell out of the room after taking over
+        if (FallGuard != null && FallGuard.BlockFallDeath(self)) {
+            return;
+        }
+
         // Special death enemies (hasSpecialDeath) do not die in Die: it sends "ZERO HP" to their FSM and returns, the
         // FSM later calls Die again with overrideSpecialDeath (InstaDeath action) which is the real death. Some
         // callers keep calling Die every frame while hp <= 0 (HealthManager.Update below y -400, repeated hits), and
@@ -953,6 +958,11 @@ internal class HealthManagerComponent : EntityComponent {
     /// Whether the host object of this entity took over the simulation while the scene was already running.
     /// </summary>
     public bool TookOverAsHost { private get; set; }
+
+    /// <summary>
+    /// Set with <see cref="TookOverAsHost"/> for bosses and arena enemies.
+    /// </summary>
+    public FallGuard? FallGuard { private get; set; }
 
     private static readonly FieldInfo? DeathEffectsPreInstantiatedField =
         typeof(EnemyDeathEffects).GetField("preInstantiated", BindingFlags.Instance | BindingFlags.NonPublic);
