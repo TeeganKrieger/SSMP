@@ -60,6 +60,9 @@ internal class ConductorSync {
     private int _lastPhase;
     private bool _wasHost;
 
+    /// <summary>Another player walked in and set off the fight, so the scene host may be outside its doors.</summary>
+    private bool _startedForOther;
+
     private sealed class Waiting {
         public string Path = "";
         public string Fsm = "";
@@ -133,6 +136,7 @@ internal class ConductorSync {
         _lastPhase = 0;
         _nextSearch = 0f;
         _wasHost = false;
+        _startedForOther = false;
     }
 
     public void Update() {
@@ -222,7 +226,34 @@ internal class ConductorSync {
             Logger.Warn($"Could not relay '{fsmEvent.Name}' of the conductor: {e.Message}");
         }
 
-        return true;
+        return !_startedForOther || !HoldForDoors(receiver, fsmEvent.Name);
+    }
+
+    /// <summary>
+    /// Scene host: keep an event back that would shut the doors in front of this player, until they are inside. Only if
+    /// another player started the fight; who starts it is where the game expects them.
+    /// </summary>
+    private bool HoldForDoors(PmFsm receiver, string eventName) {
+        try {
+            var fsm = receiver.FsmComponent;
+            var next = (receiver.ActiveState?.Transitions ?? []).Concat(receiver.GlobalTransitions)
+                                                                .FirstOrDefault(t => t.EventName == eventName)?.ToState;
+            if (!fsm || next == null) return false;
+
+            var gates = GatesClosedBy(fsm, next);
+            if (gates.Count == 0 || MayCloseGates?.Invoke(gates) != false) return false;
+
+            var path = RoomSync.PathOf(fsm.transform);
+            var waiting = new Waiting {
+                Path = path, Fsm = fsm.FsmName, Event = eventName, Since = Time.unscaledTime, Reason = "gates"
+            };
+            _waiting[path + "|" + fsm.FsmName] = waiting;
+            LogApplied(waiting, "waiting_gates");
+            return true;
+        } catch (Exception e) {
+            Logger.Warn($"Could not check the doors for '{eventName}': {e.Message}");
+            return false;
+        }
     }
 
     private void Relay(PmFsm receiver, string eventName) {
@@ -407,6 +438,7 @@ internal class ConductorSync {
             if (IsSending && _conductor != null && _conductor.isActiveAndEnabled &&
                 _conductor.ActiveStateName == _entry!.Idle) {
                 TestEventLog.Log("conductor_started_for_other", ("scene", CurrentScene));
+                _startedForOther = true;
                 _conductor.SendEvent(parts[1]);
             }
 
