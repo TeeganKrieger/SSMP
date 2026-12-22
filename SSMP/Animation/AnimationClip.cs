@@ -823,5 +823,11 @@ internal enum AnimationClip {
     /// <summary>
     /// The local hero was hit; only an effect
     /// </summary>
-    HeroHurt
+    HeroHurt,
+
+    // Raised by watching the hero; only effects
+    SuperJumpCharged,
+    HazardDeathEnd,
+    HeroStatus,
+    HarpoonNeedleShown
 }
