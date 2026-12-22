@@ -142,8 +142,8 @@ internal class AdditiveSceneSync {
     /// <summary>Load what others in this room have and this player has not, while they are already in it.</summary>
     private void LoadClaimed() {
         var gameManager = global::GameManager.instance;
-        if (!gameManager || SceneAdditiveLoadConditional.LoadInSequence || gameManager.IsInSceneTransition ||
-            !HeroController.instance) return;
+        if (!gameManager || gameManager.IsInSceneTransition || !HeroController.instance ||
+            gameManager.GameState != GlobalEnums.GameState.PLAYING) return;
 
         _check = false;
         var scene = SceneUtil.GetCurrentSceneName();
@@ -164,6 +164,9 @@ internal class AdditiveSceneSync {
 
             _late[loader] = (claimed, scene);
             Log(loader, claimed, "late");
+            // The game sets this for every room change, but only clears it if the room had an extra scene to load. The
+            // room is entered by now, so it is left over, and the loader would do nothing
+            SceneAdditiveLoadConditional.LoadInSequence = false;
             // Tests (with the claim), registers and loads as when the room is entered
             typeof(SceneAdditiveLoadConditional).GetMethod("Start", Members)?.Invoke(loader, null);
         }
