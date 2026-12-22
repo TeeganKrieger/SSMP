@@ -498,6 +498,139 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region Roar
+
+    /// <summary>
+    /// Safety limit for a roar wave that nothing ends.
+    /// </summary>
+    private const float MaxRoarSeconds = 15f;
+
+    /// <summary>
+    /// Get one of the roar wave emitters of the local camera.
+    /// </summary>
+    private static GameObject GetRoarEmitter(bool small) {
+        var cameras = GameCameras.instance;
+        var emitter = cameras == null
+            ? null
+            : cameras.transform.Find(small ? "Roar Wave Emitter Small" : "Roar Wave Emitter");
+        return emitter == null ? null : emitter.gameObject;
+    }
+
+    /// <summary>
+    /// Show a roar of the scene host's enemy: the wave on the local camera (with its own shake, rumble and sound).
+    /// The hero of this player is never stunned by it: a missed exit event would leave them stuck.
+    /// </summary>
+    private static void ReplayRoar(
+        FsmStateAction action,
+        FsmOwnerDefault spawnPoint,
+        float delay,
+        bool burst,
+        bool small,
+        bool noVisual,
+        bool stopOnExit
+    ) {
+        if (noVisual) {
+            EffectReplay.LogReplayed(action, "skipped_no_visual");
+            return;
+        }
+
+        var emitter = GetRoarEmitter(small);
+        var source = action.Fsm.GetOwnerDefaultTarget(spawnPoint);
+        if (emitter == null || source == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_emitter");
+            return;
+        }
+
+        var tracked = TrackEffect(action, stopOnExit, MaxRoarSeconds, _ => {
+            if (emitter != null) {
+                FSMUtility.SendEventToGameObject(emitter, "END");
+            }
+        });
+
+        IEnumerator Run() {
+            if (delay > 0f) {
+                yield return new WaitForSeconds(delay);
+            }
+
+            if (emitter == null || source == null) {
+                yield break;
+            }
+
+            var position = source.transform.position;
+            emitter.transform.position = new Vector3(position.x, position.y, 0f);
+            EffectReplay.Replaying(() => FSMUtility.SendEventToGameObject(emitter, burst ? "BURST" : "START"));
+        }
+
+        EffectReplay.StartRoutine(tracked, Run());
+        EffectReplay.LogReplayed(action, "replayed", burst ? "burst" : "start");
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, StartRoarEmitter action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StartRoarEmitter action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        ReplayRoar(
+            action, action.spawnPoint, FloatValue(action.delay), BoolValue(action.roarBurst),
+            BoolValue(action.isSmall), BoolValue(action.noVisualEffect), action.stopOnExit
+        );
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, StartRoarEmitterV2 action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StartRoarEmitterV2 action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        ReplayRoar(
+            action, action.spawnPoint, FloatValue(action.delay), BoolValue(action.roarBurst),
+            BoolValue(action.isSmall), BoolValue(action.noVisualEffect), action.stopOnExit
+        );
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, StopRoarEmitter action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StopRoarEmitter action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var delay = FloatValue(action.delay);
+
+        void Stop() {
+            foreach (var small in new[] { false, true }) {
+                var emitter = GetRoarEmitter(small);
+                if (emitter != null) {
+                    FSMUtility.SendEventToGameObject(emitter, "END");
+                }
+            }
+        }
+
+        IEnumerator Run() {
+            yield return new WaitForSeconds(delay);
+            Stop();
+        }
+
+        if (delay > 0f) {
+            MonoBehaviourUtil.Instance.StartCoroutine(Run());
+        } else {
+            Stop();
+        }
+
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    #endregion
+
     #region Vibration
 
     /// <summary>

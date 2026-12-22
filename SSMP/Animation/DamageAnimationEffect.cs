@@ -119,7 +119,7 @@ internal abstract class DamageAnimationEffect : AnimationEffect {
     /// visual enemy hit reactions without directly applying PvE damage or lethal enemy side effects.
     /// </summary>
     /// <param name="target">The object that may contain one or more <see cref="DamageEnemies"/> components.</param>
-    protected static void FixRemoteAttack(GameObject target) {
+    protected internal static void FixRemoteAttack(GameObject target) {
         // Mark the attack as belonging to a remote player, so that GamePatcher can keep interactable objects from
         // knocking back the local player when a remote player hits them
         target.AddComponentIfNotPresent<RemoteAttackComponent>();
@@ -134,6 +134,13 @@ internal abstract class DamageAnimationEffect : AnimationEffect {
 
             damageEnemies.nonLethal = true;
             damageEnemies.deathEndDamage = false;
+            // A teammate's hit must not freeze the local game or report back to the local hero's FSMs
+            damageEnemies.firstHitFreeze = GlobalEnums.FreezeMomentTypes.None;
+            if (damageEnemies.dealtDamageFSM != null && HeroController.SilentInstance != null &&
+                damageEnemies.dealtDamageFSM.gameObject == HeroController.SilentInstance.gameObject) {
+                damageEnemies.dealtDamageFSM = null;
+            }
+
             damageEnemies.deathEventTarget = null;
             damageEnemies.deathEvent = string.Empty;
 

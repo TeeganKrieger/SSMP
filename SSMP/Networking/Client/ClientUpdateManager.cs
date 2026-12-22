@@ -416,6 +416,15 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     }
 
     /// <summary>
+    /// Add data about joining a boss fight to the current packet.
+    /// </summary>
+    public void AddBossJoinData(BossJoinData data) {
+        lock (Lock) {
+            GetOrCreateCollection<BossJoinData>(ServerUpdatePacketId.BossJoin).DataInstances.Add(data);
+        }
+    }
+
+    /// <summary>
     /// Add boss death mode data to the current packet.
     /// </summary>
     public void AddBossDeathData(BossDeathData data) {

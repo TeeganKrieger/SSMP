@@ -273,7 +273,7 @@ internal class ChatBox : IChatBox {
     /// Check whether any input field is currently focused.
     /// </summary>
     /// <returns>True if any input field is focused, otherwise false.</returns>
-    private static bool IsAnyInputFieldFocused() {
+    internal static bool IsAnyInputFieldFocused() {
         foreach (var selectable in Selectable.allSelectablesArray) {
             var inputField = selectable.gameObject.GetComponent<InputField>();
             if (inputField && inputField.isFocused) return true;
@@ -869,7 +869,7 @@ internal class ChatBox : IChatBox {
     /// Whether the inventory is open.
     /// </summary>
     /// <returns>True if the inventory is open, otherwise false.</returns>
-    private static bool IsInventoryOpen() {
+    internal static bool IsInventoryOpen() {
         var gameManager = GameManager.instance;
         if (gameManager == null) return false;
 

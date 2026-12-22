@@ -57,6 +57,8 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
                 return new PacketDataCollection<ArenaData>();
             case ClientUpdatePacketId.BossDeath:
                 return new PacketDataCollection<BossDeathData>();
+            case ClientUpdatePacketId.BossJoin:
+                return new PacketDataCollection<BossJoinData>();
             case ClientUpdatePacketId.SceneEffect:
                 return new PacketDataCollection<SceneEffectData>();
             default:

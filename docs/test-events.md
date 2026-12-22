@@ -284,6 +284,7 @@ the standalone server writes them to `serversettings.json` after every `/set`; a
 | `EnemyAggroMode` (`aggro`, `aggromode`) | byte | `0` | Enemy/boss targeting: `0` Hybrid, `1` Closest, `2` LastAttacker, `3` Vanilla. See `docs/design/aggro.md`. |
 | `AggroLastHitSeconds` (`aggrolasthit`, `aggroseconds`) | byte | `4` | Hybrid mode: seconds after a hit during which the enemy targets the last attacker. |
 | `ShareBossRewards` (`bossrewards`, `sharerewards`) | bool | `true` | Direct boss rewards (Needolin from Widow's bind, ...) go to all players, also later joiners. See `docs/design/boss-rewards.md`. |
+| `BossJoinMode` (`bossjoin`, `joinboss`) | byte | `1` | Offer to join a running boss fight: `0`/`off`, `1`/`ask`, `2`/`auto`. See `docs/design/boss-join.md`. |
 
 ## Events
 
@@ -1717,3 +1718,44 @@ The rest of its FSM runs now.
 * `boss_original_marked_dead` (client): `object`, `ssmpId`, `hp`. The synced boss died; the original is dead for `GetIsDead` and can not die again after a takeover.
 * `client_item_drop` (client): `id` (saved under the original's name), `collected` (true: this player has it already, no drop).
 * `client_item_drop_fired` (client): `object`, `ssmpId`. Drop spawned for a boss whose copy stays alive (bind sequence).
+
+## Joining a boss fight (docs/design/boss-join.md)
+
+### `boss_fight_running`, `boss_fight_ended` (server, new)
+
+A boss fight that can be joined started or ended, in every death mode. `running`: `scene`, `source` (`arena`, `hit`),
+`starter`. `ended`: `scene`, `reason` (`boss_dead`, `arena_stopped`, `scene_empty`, `nobody_alive`, `no_boss`).
+`boss_fight_handover` (`scene`): an arena took over a fight that had started without doors.
+
+### `boss_hit_reported` (client, new)
+
+A boss and the player hit each other while no fight was known. Fields: `scene`, `what` (`hit_boss`, `hit_by_boss`),
+`doors` (the scene has an arena with doors, so this starts nothing).
+
+### `boss_join_state` (client, new)
+
+Fields: `scene`, `running`, `open` (fight without doors).
+
+### `boss_join_offer` (client, new)
+
+The offer appeared (`shown` true, `boss`, `mode`) or went (`shown` false, `reason`: `no_fight`, `off`, `dead`,
+`spectating`, `locked_out`, `memory`, `inside`, `no_hero`). Fields: `scene`.
+
+### `boss_join_input`, `boss_join_waiting`, `boss_join_request`, `boss_join_cancelled` (client, new)
+
+`input`: `source` (`DoubleTap`, `Hold`, `Auto`). `waiting`: the hero is not controllable yet (`reason`). `request`:
+sent to the server (`source`). `cancelled`: given up or refused (`reason`).
+
+### `boss_join_granted`, `boss_join_refused` (server, new)
+
+`granted`: `scene`, `player`, `target`, `to`. `refused`: `scene`, `player`, `reason`.
+
+### `boss_joined`, `boss_join_protection_ended` (client, new)
+
+`joined`: `scene`, `target`, `to`. The protection lasts 1.5 s.
+### Boss starter objects (client)
+
+* `boss_starter_lock`: `object`, `locked`, `reason` (`not_scene_host`|`fight_started`|`defeated`|`has_reward`|`scene_host`|`disconnected`).
+* `boss_starter_started` (scene host): `scene`, `object`. The fight record was sent.
+* `boss_starter_room` (a player who did not start the fight): `scene`, `objects` (room objects switched).
+* `boss_starter_stuck_released`: `scene`, `object`, `state`. The intro held the player for 20 s; control given back.

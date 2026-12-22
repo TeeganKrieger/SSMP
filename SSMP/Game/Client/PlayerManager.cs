@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SSMP.Api.Client;
 using SSMP.Fsm;
 using SSMP.Game.Client.Skin;
@@ -44,6 +45,13 @@ internal class PlayerManager : IPlayerManager {
     /// The initial size of the pool of player container objects to be pre-instantiated.
     /// </summary>
     private const ushort InitialPoolSize = 64;
+
+    /// <summary>
+    /// The children of a player object that hold its effects. They are created with the prefab.
+    /// </summary>
+    private static readonly string[] EffectContainerNames = [
+        "Attacks", "Bind Effects", "Effects", "Charm Effects", "Special Attacks", "Tool Effects"
+    ];
 
     /// <summary>
     /// The current server settings.
@@ -213,12 +221,9 @@ internal class PlayerManager : IPlayerManager {
         flash.children = [];
 
         // Add some extra gameObjects related to animation effects
-        new GameObject("Attacks").transform.SetParent(playerPrefab.transform);
-        new GameObject("Bind Effects").transform.SetParent(playerPrefab.transform);
-        new GameObject("Effects").transform.SetParent(playerPrefab.transform);
-        new GameObject("Charm Effects").transform.SetParent(playerPrefab.transform);
-        new GameObject("Special Attacks").transform.SetParent(playerPrefab.transform);
-        new GameObject("Tool Effects").transform.SetParent(playerPrefab.transform);
+        foreach (var containerName in EffectContainerNames) {
+            new GameObject(containerName).transform.SetParent(playerPrefab.transform);
+        }
 
         CreateUsername(_playerContainerPrefab);
 
@@ -418,23 +423,26 @@ internal class PlayerManager : IPlayerManager {
     /// </summary>
     /// <param name="playerContainer">The game object representing the player container.</param>
     private void ResetPlayerContainer(GameObject playerContainer) {
-        // Destroy all descendants and components that weren't originally on the container object
-        foreach (Transform child in playerContainer.transform) {
-            if (child.name != PlayerObjectPrefabName) {
+        // The container is reused for the next player that spawns, so nothing that effects added to it may stay: a
+        // looping bind bell, brew particles or a slash of the previous player would show up on someone else
+        var playerObject = playerContainer.FindGameObjectInChildren(PlayerObjectPrefabName);
+        if (playerObject == null) {
+            return;
+        }
+
+        foreach (Transform child in playerObject.transform) {
+            if (!EffectContainerNames.Contains(child.name)) {
+                Object.Destroy(child.gameObject);
                 continue;
             }
 
-            foreach (Transform grandChild in child) {
-                if (grandChild.name is "Attacks" or "Effects" or "Spells") {
-                    // Remove all grandchildren from the player prefab's children; there should be none
-                    foreach (Transform greatGrandChild in grandChild) {
-                        Logger.Debug(
-                            $"Destroying child of {grandChild.name}: {greatGrandChild.name}, type: {greatGrandChild.GetType()}"
-                        );
-                        Object.Destroy(greatGrandChild.gameObject);
-                    }
-                }
+            foreach (Transform effect in child) {
+                Object.Destroy(effect.gameObject);
             }
+        }
+
+        if (playerObject.TryGetComponent<SpriteFlash>(out var flash)) {
+            flash.CancelFlash();
         }
     }
 

@@ -157,6 +157,7 @@ internal class SilkSpear : BaseSilkSkill {
         // Create new spear
         spear = Object.Instantiate(localSpear, silkAttacks.transform);
         spear.name = SpearObjectName;
+        FixRemoteAttack(spear);
 
         // Remove components
         spear.DestroyComponent<ToolEquipChecker>();

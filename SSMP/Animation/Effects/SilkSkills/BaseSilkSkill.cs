@@ -138,6 +138,8 @@ internal abstract class BaseSilkSkill : DamageAnimationEffect {
 
         skill = Object.Instantiate(localSkill, skills.transform);
         skill.name = name;
+        // Damagers that the skill does not set up for PvP must not hit enemies for this client either
+        FixRemoteAttack(skill);
         return true;
     }
 

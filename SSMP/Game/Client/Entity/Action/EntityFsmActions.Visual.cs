@@ -1,3 +1,4 @@
+using System.Collections;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
@@ -480,6 +481,164 @@ internal static partial class EntityFsmActions {
         var animator = GetAnimator(action.Fsm, action.gameObject);
         if (animator != null) {
             animator.ResetTrigger(trigger);
+        }
+    }
+
+    #endregion
+
+    #region ScreenFlash
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, ScreenFlash action) {
+        data.Packet.Write(PackColor(action.flashColour.Value));
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, ScreenFlash action) {
+        if (data == null) {
+            return;
+        }
+
+        var color = UnpackColor(data.Packet.ReadUInt());
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var gameManager = global::GameManager.instance;
+        if (gameManager != null && gameManager.cameraCtrl != null) {
+            gameManager.cameraCtrl.ScreenFlash(color);
+            EffectReplay.LogReplayed(action, "replayed");
+        }
+    }
+
+    #endregion
+
+    #region Sprite tints
+
+    // The colour is sent, because it can come from an FSM variable that the client's copy does not have
+
+    private static uint PackColor(Color color) {
+        Color32 c = color;
+        return (uint) (c.r << 24 | c.g << 16 | c.b << 8 | c.a);
+    }
+
+    private static Color UnpackColor(uint value) {
+        return new Color32((byte) (value >> 24), (byte) (value >> 16), (byte) (value >> 8), (byte) value);
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, Tk2dSpriteSetColor action) {
+        // A colour that is applied every frame is animated by other actions and cannot be followed like this
+        if (action.everyframe) {
+            return false;
+        }
+
+        data.Packet.Write(PackColor(action.color.Value));
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, Tk2dSpriteSetColor action) {
+        if (data == null) {
+            return;
+        }
+
+        var color = UnpackColor(data.Packet.ReadUInt());
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var sprite = gameObject == null ? null : gameObject.GetComponent<tk2dBaseSprite>();
+        if (sprite != null) {
+            sprite.color = color;
+            EffectReplay.LogReplayed(action, "replayed");
+        }
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, Tk2dSpriteTweenColor action) {
+        data.Packet.Write(PackColor(action.color.Value));
+        data.Packet.Write(action.duration.Value);
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, Tk2dSpriteTweenColor action) {
+        if (data == null) {
+            return;
+        }
+
+        var color = UnpackColor(data.Packet.ReadUInt());
+        var duration = data.Packet.ReadFloat();
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var sprite = gameObject == null ? null : gameObject.GetComponent<tk2dBaseSprite>();
+        if (sprite == null) {
+            return;
+        }
+
+        var tracked = TrackEffect(action, true, EffectReplay.MaxShakeSeconds, _ => {
+            if (sprite != null) {
+                sprite.color = color;
+            }
+        });
+
+        IEnumerator Run() {
+            var start = sprite.color;
+            for (var elapsed = 0f; elapsed < duration && sprite != null; elapsed += Time.deltaTime) {
+                sprite.color = Color.Lerp(start, color, elapsed / duration);
+                yield return null;
+            }
+
+            tracked.End("done");
+        }
+
+        EffectReplay.StartRoutine(tracked, Run());
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetSpriteColor action) {
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var renderer = gameObject == null ? null : gameObject.GetComponent<SpriteRenderer>();
+        if (renderer == null) {
+            return false;
+        }
+
+        // Sent after the action ran, so this is its result
+        data.Packet.Write(PackColor(renderer.color));
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetSpriteColor action) {
+        if (data == null) {
+            return;
+        }
+
+        var color = UnpackColor(data.Packet.ReadUInt());
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var renderer = gameObject == null ? null : gameObject.GetComponent<SpriteRenderer>();
+        if (renderer == null) {
+            return;
+        }
+
+        var original = renderer.color;
+        renderer.color = color;
+        if (action.resetOnExit != null && action.resetOnExit.Value) {
+            TrackEffect(action, true, EffectReplay.MaxShakeSeconds, _ => {
+                if (renderer != null) {
+                    renderer.color = original;
+                }
+            });
+        }
+
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetSpriteRendererSprite action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetSpriteRendererSprite action) {
+        if (data == null) {
+            return;
+        }
+
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var renderer = gameObject == null ? null : gameObject.GetComponent<SpriteRenderer>();
+        if (renderer != null) {
+            renderer.sprite = action.sprite.Value as Sprite;
+            EffectReplay.LogReplayed(action, "replayed");
         }
     }
 

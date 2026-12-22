@@ -2,14 +2,25 @@ namespace SSMP.Networking.Packet.Data;
 
 /// <summary>
 /// Packet data for a one-time effect of the scene host's scene that every player in the same scene at that moment
-/// should see, and that does not belong to a synced entity (for now: the boss title card). Sent by the scene host to
-/// the server, and from the server to the other players of the scene. Not stored, so later joiners never get it.
+/// should see or hear: the boss title card and the music of a fight. Sent by the scene host to the server, and from
+/// the server to the other players of the scene. Not stored by the server; the scene host sends the running music
+/// again when a player enters.
 /// </summary>
 internal class SceneEffectData : IPacketData {
     /// <summary>
     /// Kind value for a boss title card (the DisplayBossTitle action).
     /// </summary>
     public const byte KindBossTitle = 0;
+
+    /// <summary>
+    /// Kind value for a music cue (the ApplyMusicCue action).
+    /// </summary>
+    public const byte KindMusicCue = 1;
+
+    /// <summary>
+    /// Kind value for an audio mixer snapshot (the TransitionToAudioSnapshot action).
+    /// </summary>
+    public const byte KindSnapshot = 2;
 
     /// <inheritdoc />
     public bool IsReliable => true;
@@ -29,7 +40,8 @@ internal class SceneEffectData : IPacketData {
     public string Scene { get; set; } = "";
 
     /// <summary>
-    /// For a boss title: the language key (not the translated text, every player sees their own language).
+    /// For a boss title: the language key (not the translated text, every player sees their own language). For music:
+    /// the asset names and the times, separated by '|'.
     /// </summary>
     public string Key { get; set; } = "";
 

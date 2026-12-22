@@ -94,6 +94,21 @@ internal class ServerArenaManager {
     }
 
     /// <summary>
+    /// Whether an arena (battle or gate) of the scene was ever reported.
+    /// </summary>
+    public bool HasArena(string scene) {
+        lock (_lock) {
+            if (!_states.TryGetValue(scene, out var states)) return false;
+
+            foreach (var state in states.Values) {
+                if (state.Kind is ArenaDataKind.Battle or ArenaDataKind.Gate) return true;
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Whether the battle with the given key was reported as completed.
     /// </summary>
     public bool IsCompleted(string scene, string key) {
@@ -198,6 +213,7 @@ internal class ServerArenaManager {
             case ArenaDataKind.Gate:
             case ArenaDataKind.Broken:
             case ArenaDataKind.DeadBossGate:
+            case ArenaDataKind.FightStarted:
                 if (player.IsSceneHost) {
                     StoreAndRelay(player, data);
                 }

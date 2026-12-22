@@ -107,6 +107,14 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
             }
 
             newValueObject = (byte) deathMode;
+        } else if (propName == nameof(ServerSettings.BossJoinMode) &&
+                   Enum.TryParse<BossJoinMode>(newValueString, true, out var joinMode)) {
+            if (!Enum.IsDefined(typeof(BossJoinMode), joinMode)) {
+                commandSender.SendMessage("Please provide Off, Ask or Auto");
+                return;
+            }
+
+            newValueObject = (byte) joinMode;
         } else if (settingProperty.PropertyType == typeof(byte)) {
             if (!byte.TryParse(newValueString, out var newValueByte)) {
                 commandSender.SendMessage("Please provide a byte value (>= 0 and <= 255) for this setting");

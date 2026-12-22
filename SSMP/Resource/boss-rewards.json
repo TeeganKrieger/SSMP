@@ -34,9 +34,21 @@
       "rewards": [
         {
           "id": "pd:hasSilkBomb",
-          "enabled": false,
+          "enabled": true,
+          "confidence": "confirmed",
+          "note": "Rune Rage; given in Memory_First_Sinner after the NPC in Slab_10b (live observation)."
+        },
+        {
+          "id": "tool:Silk Bomb",
+          "enabled": true,
           "confidence": "inferred",
-          "note": "Rune Rage; guide-based guess, unverified."
+          "note": "The skill tool that goes with hasSilkBomb (ToolItemSkill of the NPC FSM)."
+        },
+        {
+          "id": "pd:hasSilkSpecial",
+          "enabled": true,
+          "confidence": "inferred",
+          "note": "Set by the game with every silk skill."
         }
       ]
     },

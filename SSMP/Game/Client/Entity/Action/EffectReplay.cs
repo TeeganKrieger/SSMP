@@ -75,7 +75,30 @@ internal static class EffectReplay {
         { "SetParticleEmissionSpeed", "particle_setting" },
         { "PlayParticleEmitter", "particle" },
         { "PlayParticleEmitterInState", "particle" },
-        { "StopParticleEmitter", "particle_stop" }
+        { "StopParticleEmitter", "particle_stop" },
+        { "PlayAudioEvent", "sound" },
+        { "PlayAudioEventRandom", "sound" },
+        { "AudioPlayRandomVoice", "sound" },
+        { "AudioPlayRandomVoiceFromTable", "sound" },
+        { "AudioPlayRandomVoiceFromTableV2", "sound" },
+        { "PlayRandomAudioClipTable", "sound" },
+        { "PlayRandomAudioClipTableV2", "sound" },
+        { "PlayRandomAudioClipTableV3", "sound" },
+        { "SetRandomAudioClipFromTable", "sound" },
+        { "AudioPlayV2", "sound" },
+        { "AudioPlaySimpleV2", "sound" },
+        { "AudioPlayRandomSingle", "sound" },
+        { "AudioPlayerOneShotSingleV2", "sound" },
+        { "AudioStopV2", "sound_stop" },
+        { "FadeAudio", "sound_fade" },
+        { "StartRoarEmitter", "roar" },
+        { "StartRoarEmitterV2", "roar" },
+        { "StopRoarEmitter", "roar_stop" },
+        { "ScreenFlash", "screen_flash" },
+        { "Tk2dSpriteSetColor", "tint" },
+        { "Tk2dSpriteTweenColor", "tint" },
+        { "SetSpriteColor", "tint" },
+        { "SetSpriteRendererSprite", "sprite" }
     };
 
     /// <summary>
