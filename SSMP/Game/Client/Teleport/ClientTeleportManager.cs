@@ -253,6 +253,35 @@ internal class ClientTeleportManager {
             return;
         }
 
+        StartSceneTransition(data, from);
+    }
+
+    /// <summary>
+    /// Load the current scene again with the hero where it stands (a lost boss fight is reset). False if the player
+    /// cannot be moved right now.
+    /// </summary>
+    public bool TryReloadScene() {
+        if (_pending != null || !CanTeleportNow(out _)) {
+            return false;
+        }
+
+        var scene = SceneManager.GetActiveScene().name;
+        var position = HeroController.instance.transform.position;
+        StartSceneTransition(
+            new TeleportData {
+                TargetUsername = "",
+                SceneName = scene,
+                Position = new SSMP.Math.Vector2(position.x, position.y)
+            },
+            TestEventLog.Position(scene, position.x, position.y)
+        );
+        return true;
+    }
+
+    /// <summary>
+    /// Start the scene transition of a teleport.
+    /// </summary>
+    private void StartSceneTransition(TeleportData data, object from) {
         var gameManager = global::GameManager.instance;
         _pending = new PendingTeleport {
             RequestId = data.RequestId,
@@ -271,7 +300,9 @@ internal class ClientTeleportManager {
             ("from", from),
             ("to", TestEventLog.Position(data.SceneName, data.Position.X, data.Position.Y))
         );
-        UiManager.InternalChatBox.AddMessage($"Teleporting to '{data.TargetUsername}'...");
+        if (data.TargetUsername.Length > 0) {
+            UiManager.InternalChatBox.AddMessage($"Teleporting to '{data.TargetUsername}'...");
+        }
 
         try {
             var info = new TeleportSceneLoadInfo(this) {
@@ -522,7 +553,9 @@ internal class ClientTeleportManager {
         var pending = _pending;
         _pending = null;
 
-        UiManager.InternalChatBox.AddMessage($"Teleported to '{pending.TargetUsername}'");
+        if (pending.TargetUsername.Length > 0) {
+            UiManager.InternalChatBox.AddMessage($"Teleported to '{pending.TargetUsername}'");
+        }
         TestEventLog.Log(
             "teleport",
             ("requestId", pending.RequestId),

@@ -74,6 +74,36 @@ internal class ServerArenaManager {
     }
 
     /// <summary>
+    /// Whether the scene host reported a running battle or a closed arena gate in the scene.
+    /// </summary>
+    public bool IsRunning(string scene) {
+        lock (_lock) {
+            if (!_states.TryGetValue(scene, out var states)) return false;
+
+            foreach (var state in states.Values) {
+                if (state.Kind == ArenaDataKind.Gate
+                        ? (ArenaGateState) state.State == ArenaGateState.Closed
+                        : (ArenaPhase) state.State is ArenaPhase.Locked or ArenaPhase.Started) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether the battle with the given key was reported as completed.
+    /// </summary>
+    public bool IsCompleted(string scene, string key) {
+        lock (_lock) {
+            return _states.TryGetValue(scene, out var states) &&
+                   states.TryGetValue((ArenaDataKind.Battle, key), out var state) &&
+                   (ArenaPhase) state.State == ArenaPhase.Completed;
+        }
+    }
+
+    /// <summary>
     /// Forget the arenas of an occupied scene (states may go back afterwards) and tell its players to forget them.
     /// They report nothing until they load the scene again, which is up to the caller.
     /// </summary>

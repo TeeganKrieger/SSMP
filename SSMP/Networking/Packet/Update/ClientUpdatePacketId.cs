@@ -123,4 +123,9 @@ internal enum ClientUpdatePacketId {
     /// Arena state and start requests.
     /// </summary>
     Arena = 23,
+
+    /// <summary>
+    /// State of a boss fight for the death modes, and the reload after a reset.
+    /// </summary>
+    BossDeath = 24,
 }

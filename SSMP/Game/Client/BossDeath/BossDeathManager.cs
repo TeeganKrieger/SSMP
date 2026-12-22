@@ -1,0 +1,483 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using GlobalEnums;
+using MonoMod.RuntimeDetour;
+using SSMP.Api.Server;
+using SSMP.Game.Client.Arena;
+using SSMP.Game.Client.Teleport;
+using SSMP.Game.Settings;
+using SSMP.Hooks;
+using SSMP.Networking.Client;
+using SSMP.Networking.Packet;
+using SSMP.Networking.Packet.Data;
+using SSMP.Networking.Packet.Update;
+using SSMP.Ui;
+using SSMP.Ui.Component;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.BossDeath;
+
+/// <summary>
+/// Client side of the boss fight death modes (experiment, see docs/design/boss-death.md).
+/// <para>
+/// Spectate: <c>GameManager.PlayerDead</c> saves and then preloads the respawn scene; any other load started while
+/// that preload is pending hangs the game. The respawn is therefore held back BEFORE the game's method runs at all,
+/// and the game's method runs unchanged once the hold is released.
+/// </para>
+/// <para>
+/// RespawnOutside: the death is the game's own; the arena doors stay closed for the locked out player and one who
+/// gets in anyway is sent back to the bench.
+/// </para>
+/// </summary>
+internal class BossDeathManager {
+    /// <summary>A held respawn is released after this time, whatever happens.</summary>
+    private const float HardTimeoutSeconds = 300f;
+
+    /// <summary>Time the kill stays on screen before a spectator respawns.</summary>
+    private const float WonDelaySeconds = 3f;
+
+    /// <summary>Release when no living member can be shown for this long.</summary>
+    private const float NoTargetSeconds = 5f;
+
+    /// <summary>
+    /// The wait given to the game's respawn after a hold (the death animation is over). Must leave the preloader a few
+    /// frames to register its load, or the respawn loads the scene a second time and the game hangs.
+    /// </summary>
+    private const float ReleasedRespawnWait = 1.5f;
+
+    /// <summary>Seconds a locked out player may be inside before being sent back.</summary>
+    private const float BlockedInsideSeconds = 1.5f;
+
+    /// <summary>
+    /// The last frame in which a hold ran. A hold that the game destroys (quit to menu) just stops updating it.
+    /// </summary>
+    private static int _heldFrame = -10;
+
+    /// <summary>
+    /// Whether a respawn is held back right now.
+    /// </summary>
+    public static bool IsHolding => Time.frameCount - _heldFrame <= 2;
+
+    private readonly NetClient _netClient;
+    private readonly IServerSettings _settings;
+    private readonly Dictionary<ushort, ClientPlayerData> _playerData;
+    private readonly ArenaSync _arenaSync;
+    private readonly ClientTeleportManager _teleportManager;
+    private readonly Action _returnToBench;
+
+    private readonly Dictionary<string, BossDeathData> _fights = new();
+    private readonly HashSet<GameObject> _hidden = [];
+
+    private Hook? _playerDeadHook;
+    private bool _nonLethal;
+    /// <summary>The held respawn is being handed back to the game.</summary>
+    private bool _releasing;
+    private string? _releaseRequest;
+    private float _reloadUntil;
+    private float _nextTick;
+    private float _insideSince;
+
+    private ComponentGroup? _textGroup;
+    private ITextComponent? _text;
+
+    public BossDeathManager(
+        NetClient netClient,
+        IServerSettings settings,
+        Dictionary<ushort, ClientPlayerData> playerData,
+        ArenaSync arenaSync,
+        ClientTeleportManager teleportManager,
+        Action returnToBench
+    ) {
+        _netClient = netClient;
+        _settings = settings;
+        _playerData = playerData;
+        _arenaSync = arenaSync;
+        _teleportManager = teleportManager;
+        _returnToBench = returnToBench;
+
+        _arenaSync.LockedOut = () => IsLockedOut;
+    }
+
+    private BossDeathMode Mode => (BossDeathMode) _settings.BossDeathMode;
+
+    private BossDeathData? CurrentFight =>
+        _fights.TryGetValue(SceneUtil.GetCurrentSceneName(), out var fight) ? fight : null;
+
+    private bool IsLockedOut => Mode == BossDeathMode.RespawnOutside &&
+                                CurrentFight is { Phase: BossFightPhase.Running, LockedOut: true };
+
+    public void RegisterHooks() {
+        EventHooks.HeroControllerDie += OnDie;
+        MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+
+        try {
+            var method = typeof(global::GameManager).GetMethod(
+                nameof(global::GameManager.PlayerDead), BindingFlags.Instance | BindingFlags.Public
+            );
+            _playerDeadHook = new Hook(method, OnPlayerDead);
+        } catch (Exception e) {
+            Logger.Error($"Could not hook GameManager.PlayerDead for the boss death modes:\n{e}");
+        }
+    }
+
+    /// <summary>
+    /// A running hold notices the disconnect itself and releases.
+    /// </summary>
+    public void DeregisterHooks() {
+        EventHooks.HeroControllerDie -= OnDie;
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+
+        _playerDeadHook?.Dispose();
+        _playerDeadHook = null;
+
+        _fights.Clear();
+        _reloadUntil = 0f;
+        UpdateHidden();
+    }
+
+    public void RegisterPacketHandlers(PacketManager packetManager) {
+        packetManager.RegisterClientUpdatePacketHandler<BossDeathData>(ClientUpdatePacketId.BossDeath, OnData);
+    }
+
+    public void DeregisterPacketHandlers(PacketManager packetManager) {
+        packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.BossDeath);
+    }
+
+    /// <summary>
+    /// Ask a held respawn to be released (<c>/return</c>). False if nothing is held.
+    /// </summary>
+    public bool TryRelease(string reason) {
+        if (!IsHolding) return false;
+
+        _releaseRequest = reason;
+        return true;
+    }
+
+    private void OnData(BossDeathData data) {
+        if (data.Kind == BossDeathKind.Reload) {
+            if (data.Scene == SceneUtil.GetCurrentSceneName()) {
+                _reloadUntil = Time.unscaledTime + 30f;
+            }
+
+            return;
+        }
+
+        if (_fights.TryGetValue(data.Scene, out var known) && known.Sequence > data.Sequence) return;
+
+        _fights[data.Scene] = data;
+    }
+
+    private void OnDie(bool nonLethal, HeroController.DeathTypes deathType) {
+        _nonLethal = nonLethal;
+    }
+
+    private void OnUpdate() {
+        if (Time.unscaledTime < _nextTick) return;
+
+        _nextTick = Time.unscaledTime + 0.2f;
+        try {
+            UpdateHidden();
+            UpdateReload();
+            UpdateBlocked();
+        } catch (Exception e) {
+            _nextTick = Time.unscaledTime + 5f;
+            Logger.Error($"Boss death update failed:\n{e}");
+        }
+    }
+
+    /// <summary>
+    /// Spectators are not there for the others: not drawn, not targeted, not hit (all via the inactive container).
+    /// </summary>
+    private void UpdateHidden() {
+        var fight = _netClient.IsConnected ? CurrentFight : null;
+        var wanted = new HashSet<GameObject>();
+        if (fight != null) {
+            foreach (var id in fight.Spectators) {
+                if (_playerData.TryGetValue(id, out var player) && player.IsInLocalScene &&
+                    player.PlayerContainer != null) {
+                    wanted.Add(player.PlayerContainer);
+                }
+            }
+        }
+
+        foreach (var container in wanted) {
+            if (container.activeSelf) {
+                container.SetActive(false);
+                _hidden.Add(container);
+            }
+        }
+
+        _hidden.RemoveWhere(container => {
+            if (container != null && wanted.Contains(container)) return false;
+
+            // Containers back in the pool stay inactive
+            if (container != null && _playerData.Values.Any(p => p.PlayerContainer == container)) {
+                container.SetActive(true);
+            }
+
+            return true;
+        });
+    }
+
+    private void UpdateReload() {
+        if (_reloadUntil <= 0f) return;
+
+        if (Time.unscaledTime > _reloadUntil) {
+            _reloadUntil = 0f;
+            TestEventLog.Log("boss_reset_reload", ("ok", false), ("scene", SceneUtil.GetCurrentSceneName()));
+        } else if (_teleportManager.TryReloadScene()) {
+            _reloadUntil = 0f;
+            UiManager.InternalChatBox.AddMessage("The boss fight was lost, the room resets");
+            TestEventLog.Log("boss_reset_reload", ("ok", true), ("scene", SceneUtil.GetCurrentSceneName()));
+        }
+    }
+
+    /// <summary>
+    /// The fallback for an arena whose doors do not keep a locked out player away.
+    /// </summary>
+    private void UpdateBlocked() {
+        var hero = HeroController.SilentInstance;
+        if (!IsLockedOut || hero == null || hero.cState.dead || !_arenaSync.IsHeroInKnownArena) {
+            _insideSince = 0f;
+            return;
+        }
+
+        if (_insideSince <= 0f) {
+            _insideSince = Time.unscaledTime;
+        } else if (Time.unscaledTime - _insideSince >= BlockedInsideSeconds) {
+            _insideSince = 0f;
+            UiManager.InternalChatBox.AddMessage("You fell in this fight and cannot rejoin it");
+            TestEventLog.Log(
+                "respawn_blocked_door", ("scene", SceneUtil.GetCurrentSceneName()), ("action", "returned")
+            );
+            _returnToBench();
+        }
+    }
+
+    #region Spectate
+
+    private IEnumerator OnPlayerDead(
+        Func<global::GameManager, float, IEnumerator> orig,
+        global::GameManager self,
+        float waitTime
+    ) {
+        return !_releasing && ShouldHold(self) ? Hold(self, waitTime) : orig(self, waitTime);
+    }
+
+    private bool ShouldHold(global::GameManager gameManager) {
+        try {
+            if (!_netClient.IsConnected || Mode != BossDeathMode.Spectate) return false;
+
+            var playerData = PlayerData.instance;
+            var fight = CurrentFight;
+            string? why = null;
+            if (_nonLethal || gameManager.IsMemoryScene()) why = "non_lethal";
+            else if (playerData == null || playerData.permadeathMode != PermadeathModes.Off) why = "steel_soul";
+            else if (fight is not { Phase: BossFightPhase.Running }) why = "no_boss_fight";
+            else if (!fight.Participant) why = "not_member";
+            else if (fight.Alive.Count == 0) why = "nobody_alive";
+
+            if (why != null) {
+                TestEventLog.Log("spectate_skipped", ("scene", SceneUtil.GetCurrentSceneName()), ("reason", why));
+            }
+
+            return why == null;
+        } catch (Exception e) {
+            Logger.Error($"Could not decide about spectating:\n{e}");
+            return false;
+        }
+    }
+
+    private IEnumerator Hold(global::GameManager gameManager, float waitTime) {
+        var scene = SceneUtil.GetCurrentSceneName();
+        _releaseRequest = null;
+
+        // As the game does first; the save keeps the death (cocoon, rosaries) even if the game quits during the hold
+        gameManager.cameraCtrl.FreezeInPlace(true);
+        try {
+            gameManager.SaveGame(_ => { });
+        } catch (Exception e) {
+            Logger.Warn($"Could not save at the start of spectating: {e.Message}");
+        }
+
+        yield return new WaitForSeconds(waitTime);
+
+        var start = Time.unscaledTime;
+        var wonAt = 0f;
+        var targetSeen = Time.unscaledTime;
+        ushort? target = null;
+        var reason = CheckRelease(scene, start, ref wonAt);
+
+        if (reason == null) {
+            TestEventLog.Log("spectate_started", ("scene", scene));
+            SendSpectate(true);
+            // The death sequence left the screen dark
+            FadeTo(new Color(0f, 0f, 0f, 0f));
+            // Without the pause menu a spectator could not quit
+            PlayerData.instance.disablePause = false;
+        }
+
+        while (reason == null) {
+            _heldFrame = Time.frameCount;
+            try {
+                Watch(scene, gameManager, ref target, ref targetSeen);
+                reason = CheckRelease(scene, start, ref wonAt);
+                if (reason == null && Time.unscaledTime - targetSeen > NoTargetSeconds) reason = "no_target";
+            } catch (Exception e) {
+                Logger.Error($"Spectating failed:\n{e}");
+                reason = "error";
+            }
+
+            if (reason == null) yield return null;
+        }
+
+        TestEventLog.Log(
+            "spectate_ended", ("scene", scene), ("reason", reason), ("seconds", Time.unscaledTime - start)
+        );
+        SetText(null);
+
+        if (!EventHooks.IsReturningToMainMenu) {
+            FadeTo(Color.black);
+            yield return new WaitForSecondsRealtime(0.6f);
+        }
+
+        SendSpectate(false);
+
+        // No load may be started while quitting, paused or in another transition
+        while (EventHooks.IsReturningToMainMenu || gameManager.isPaused || gameManager.IsInSceneTransition) {
+            yield return null;
+        }
+
+        _heldFrame = -10;
+        if (SceneUtil.IsNonGameplayScene(SceneUtil.GetCurrentSceneName())) yield break;
+
+        // Something else brought the hero back meanwhile (/return force): a respawn now would only load again
+        var hero = HeroController.SilentInstance;
+        if (hero == null || !hero.cState.dead) yield break;
+
+        PlayerData.instance.disablePause = true;
+        // Not through the hook's original: a disconnect removes the hook while the respawn is held
+        IEnumerator respawn;
+        _releasing = true;
+        try {
+            respawn = gameManager.PlayerDead(ReleasedRespawnWait);
+        } finally {
+            _releasing = false;
+        }
+
+        yield return respawn;
+    }
+
+    private string? CheckRelease(string scene, float start, ref float wonAt) {
+        if (_releaseRequest != null) return _releaseRequest;
+        if (!_netClient.IsConnected) return "disconnect";
+        if (EventHooks.IsReturningToMainMenu) return "menu";
+        if (Mode != BossDeathMode.Spectate) return "mode_changed";
+        if (Time.unscaledTime - start > HardTimeoutSeconds) return "timeout";
+        if (SceneUtil.GetCurrentSceneName() != scene) return "scene_changed";
+
+        _fights.TryGetValue(scene, out var fight);
+        switch (fight?.Phase) {
+            case BossFightPhase.Running:
+                return fight.Alive.Count == 0 ? "nobody_alive" : null;
+            case BossFightPhase.Won:
+                if (wonAt <= 0f) wonAt = Time.unscaledTime;
+                return Time.unscaledTime - wonAt >= WonDelaySeconds ? "fight_won" : null;
+            case BossFightPhase.Wiped:
+                return "wipe";
+            default:
+                return "fight_over";
+        }
+    }
+
+    /// <summary>
+    /// Keep the camera on a living member and switch with left and right.
+    /// </summary>
+    private void Watch(string scene, global::GameManager gameManager, ref ushort? target, ref float targetSeen) {
+        if (gameManager.isPaused) {
+            targetSeen = Time.unscaledTime;
+            return;
+        }
+
+        var candidates = _fights.TryGetValue(scene, out var fight)
+            ? fight.Alive.Where(id => PlayerTargetRegistry.GetRemotePlayerObject(id) is { activeInHierarchy: true })
+                .OrderBy(id => id)
+                .ToList()
+            : [];
+        if (candidates.Count == 0) return;
+
+        targetSeen = Time.unscaledTime;
+        var index = target == null ? -1 : candidates.IndexOf(target.Value);
+        var next = index < 0 ? 0 : index;
+
+        var input = InputHandler.Instance?.inputActions;
+        if (index >= 0 && input != null) {
+            if (input.Right.WasPressed) next = (index + 1) % candidates.Count;
+            else if (input.Left.WasPressed) next = (index + candidates.Count - 1) % candidates.Count;
+        }
+
+        var id = candidates[next];
+        var name = _playerData.TryGetValue(id, out var player) ? player.Username : "?";
+        if (target != id) {
+            target = id;
+            TestEventLog.Log("spectate_target", ("scene", scene), ("target", name), ("choices", candidates.Count));
+        }
+
+        SetText(candidates.Count > 1 ? $"Watching {name}  (left / right to switch)" : $"Watching {name}");
+
+        var camera = gameManager.cameraCtrl;
+        if (camera.mode != CameraController.CameraMode.FROZEN) camera.FreezeInPlace(true);
+
+        var goal = PlayerTargetRegistry.GetRemotePlayerObject(id)!.transform.position;
+        var position = camera.transform.position;
+        var x = Mathf.Clamp(goal.x, camera.xLimit.Start, camera.xLimit.End);
+        var y = Mathf.Clamp(goal.y, camera.yLimit.Start, camera.yLimit.End);
+        var blend = 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime);
+        camera.transform.position = new Vector3(
+            Mathf.Lerp(position.x, x, blend), Mathf.Lerp(position.y, y, blend), position.z
+        );
+    }
+
+    private static void FadeTo(Color color) {
+        try {
+            ScreenFaderUtils.Fade(ScreenFaderUtils.GetColour(), color, 0.5f);
+        } catch (Exception e) {
+            Logger.Warn($"Could not fade the screen: {e.Message}");
+        }
+    }
+
+    private void SetText(string? text) {
+        try {
+            if (_textGroup == null) {
+                if (text == null) return;
+
+                _textGroup = new ComponentGroup(false);
+                _text = new TextComponent(
+                    _textGroup, new Vector2(960f, 150f), new Vector2(1000f, 40f), "", UiManager.NormalFontSize
+                );
+            }
+
+            if (text != null) _text!.SetText(text);
+            _textGroup.SetActive(text != null);
+        } catch (Exception e) {
+            Logger.Warn($"Could not show the spectate text: {e.Message}");
+        }
+    }
+
+    private void SendSpectate(bool spectating) {
+        if (!_netClient.IsConnected) return;
+
+        _netClient.UpdateManager.AddBossDeathData(
+            new BossDeathData {
+                Kind = BossDeathKind.Spectate, Scene = SceneUtil.GetCurrentSceneName(), Spectating = spectating
+            }
+        );
+    }
+
+    #endregion
+}

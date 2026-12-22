@@ -36,6 +36,11 @@ internal class ClientReturnManager {
     private readonly Func<bool> _inBossFight;
 
     /// <summary>
+    /// Releases a respawn held back by the boss death mode, false if none is.
+    /// </summary>
+    public Func<bool>? ReleaseHeldRespawn;
+
+    /// <summary>
     /// Unscaled time at which the next return is allowed.
     /// </summary>
     private float _nextAllowed;
@@ -51,10 +56,17 @@ internal class ClientReturnManager {
     /// <c>player_return</c> or <c>player_return_refused</c>.
     /// </summary>
     /// <param name="force">Whether to skip the boss fight and cutscene checks (the player is stuck).</param>
-    public void Execute(bool force) {
+    /// <param name="bySystem">The mod itself sends the player back: no permission or cooldown.</param>
+    public void Execute(bool force, bool bySystem = false) {
         var from = CurrentPosition();
 
-        if (!_isHost() && !_serverSettings.AllowReturn) {
+        // Spectating: the game's own respawn takes the player back, never a second load here
+        if (ReleaseHeldRespawn?.Invoke() == true) {
+            TestEventLog.Log("player_return", ("from", from), ("reason", "stop_spectating"));
+            return;
+        }
+
+        if (!bySystem && !_isHost() && !_serverSettings.AllowReturn) {
             Refuse("disabled", "/return is disabled on this server", from);
             return;
         }
@@ -70,7 +82,7 @@ internal class ClientReturnManager {
         var state = heroController.cState;
         var dead = state.dead || state.hazardDeath;
 
-        if (Time.unscaledTime < _nextAllowed) {
+        if (!bySystem && Time.unscaledTime < _nextAllowed) {
             Refuse(
                 "cooldown",
                 $"Please wait {Mathf.CeilToInt(_nextAllowed - Time.unscaledTime)}s before using /return again",

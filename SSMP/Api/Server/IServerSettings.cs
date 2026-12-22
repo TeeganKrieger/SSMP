@@ -178,6 +178,12 @@ public interface IServerSettings {
     byte EnemyAggroMode { get; }
 
     /// <summary>
+    /// What happens to a player who dies in a boss fight (see <c>SSMP.Game.Settings.BossDeathMode</c>): 0 = Normal
+    /// (default), 1 = Spectate, 2 = RespawnOutside.
+    /// </summary>
+    byte BossDeathMode { get; }
+
+    /// <summary>
     /// In Hybrid aggro mode, the number of seconds after a hit during which an enemy keeps targeting the last
     /// player that hit it.
     /// </summary>

@@ -5,6 +5,7 @@ using System.Linq;
 using GlobalEnums;
 using Steamworks;
 using SSMP.Game.Client.Arena;
+using SSMP.Game.Client.BossDeath;
 using SSMP.Animation;
 using SSMP.Api.Client;
 using SSMP.Api.Server;
@@ -140,6 +141,16 @@ internal class ClientManager : IClientManager {
     /// Synchronisation of the arenas (battle scenes and their gates).
     /// </summary>
     private readonly ArenaSync _arenaSync;
+
+    /// <summary>
+    /// The boss fight death modes.
+    /// </summary>
+    private readonly BossDeathManager _bossDeathManager;
+
+    /// <summary>
+    /// Sends the player back to the bench (<c>/return</c>).
+    /// </summary>
+    private ClientReturnManager? _returnManager;
 
     /// <summary>
     /// Shares direct boss rewards (docs/design/boss-rewards.md).
@@ -298,6 +309,10 @@ internal class ClientManager : IClientManager {
         _teleportManager = new ClientTeleportManager(netClient, _entityManager, _playerData, () => _fullSynchronisation);
         _sceneEffectSync = new SceneEffectSync(netClient, _entityManager);
         _arenaSync = new ArenaSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
+        _bossDeathManager = new BossDeathManager(
+            netClient, _serverSettings, _playerData, _arenaSync, _teleportManager,
+            () => _returnManager?.Execute(true, true)
+        );
         _bossRewardManager = new BossRewardManager(netClient, _entityManager, serverSettings, () => _username ?? "");
         _enemyHealthScaler = new EnemyHealthScaler(_entityManager, serverSettings, _playerData);
         _netStatsReporter = new NetStatsReporter(
@@ -394,6 +409,7 @@ internal class ClientManager : IClientManager {
             _saveManager.RegisterHooks();
             _bossRewardManager.RegisterHooks();
             _arenaSync.RegisterHooks();
+            _bossDeathManager.RegisterHooks();
             _enemyHealthScaler.RegisterHooks();
         }
 
@@ -430,6 +446,7 @@ internal class ClientManager : IClientManager {
             _saveManager.DeregisterHooks();
             _bossRewardManager.DeregisterHooks();
             _arenaSync.DeregisterHooks();
+            _bossDeathManager.DeregisterHooks();
             _enemyHealthScaler.DeregisterHooks();
         }
 
@@ -461,9 +478,10 @@ internal class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new JoinSlotCommand(_modSettings));
         _commandManager.RegisterCommand(new AdoptStoryCommand(_modSettings));
         _commandManager.RegisterCommand(new UnstickCommand());
-        _commandManager.RegisterCommand(new ReturnCommand(new ClientReturnManager(
+        _returnManager = new ClientReturnManager(
             _serverSettings, () => _saveManager.IsHostingServer, () => _teleportManager.IsInBossFight
-        )));
+        ) { ReleaseHeldRespawn = () => _bossDeathManager.TryRelease("return_command") };
+        _commandManager.RegisterCommand(new ReturnCommand(_returnManager));
         _commandManager.RegisterCommand(new NetStatsCommand(_netStatsReporter.Report));
     }
 
@@ -553,6 +571,7 @@ internal class ClientManager : IClientManager {
                 _bossRewardManager.OnBossReward
             );
             _arenaSync.RegisterPacketHandlers(_packetManager);
+            _bossDeathManager.RegisterPacketHandlers(_packetManager);
         }
     }
 
@@ -584,6 +603,7 @@ internal class ClientManager : IClientManager {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SemiReset);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.BossReward);
             _arenaSync.DeregisterPacketHandlers(_packetManager);
+            _bossDeathManager.DeregisterPacketHandlers(_packetManager);
         }
     }
 
@@ -1342,6 +1362,13 @@ internal class ClientManager : IClientManager {
             allowSkinsChanged = true;
 
             var message = $"Skins are {(newServerSettings.AllowSkins ? "now" : "no longer")} enabled";
+
+            UiManager.InternalChatBox.AddMessage(message);
+            Logger.Info(message);
+        }
+
+        if (_serverSettings.BossDeathMode != newServerSettings.BossDeathMode) {
+            var message = $"Boss death mode is now {(BossDeathMode) newServerSettings.BossDeathMode}";
 
             UiManager.InternalChatBox.AddMessage(message);
             Logger.Info(message);

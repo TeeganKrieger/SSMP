@@ -98,6 +98,16 @@ internal class ServerTeleportManager {
     }
 
     /// <summary>
+    /// Raised with the scene when a player's boss fight status changed.
+    /// </summary>
+    public event Action<string>? BossStatusChanged;
+
+    /// <summary>
+    /// Whether the player may not join the fight in the scene (boss death mode RespawnOutside).
+    /// </summary>
+    public Func<ushort, string, bool>? IsLockedOut;
+
+    /// <summary>
     /// Whether the given player reported being in an active boss arena in their current scene.
     /// </summary>
     /// <param name="player">The player.</param>
@@ -130,6 +140,8 @@ internal class ServerTeleportManager {
             reason = $"'{player.Username}' is not in a scene (loading or in a menu)";
         } else if (string.IsNullOrEmpty(target.CurrentScene) || target.Position == null) {
             reason = $"'{target.Username}' is not in a scene (loading or in a menu)";
+        } else if (IsLockedOut?.Invoke(player.Id, target.CurrentScene) == true) {
+            reason = "You fell in this boss fight, you can join again when it is over";
         } else if (player.CurrentScene != target.CurrentScene && IsInBossFight(target)) {
             reason = $"'{target.Username}' is in a boss fight, joining boss fights is not supported";
         } else if (IsMemoryScene(player.CurrentScene)) {
@@ -190,6 +202,8 @@ internal class ServerTeleportManager {
         } else {
             _bossFightScenes.TryRemove(id, out _);
         }
+
+        BossStatusChanged?.Invoke(statusUpdate.SceneName);
 
         Logger.Debug($"Player {id} status: in boss fight = {statusUpdate.InBossFight} ({statusUpdate.SceneName})");
     }

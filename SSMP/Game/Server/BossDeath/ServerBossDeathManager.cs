@@ -1,0 +1,394 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using SSMP.Game.Server.Arena;
+using SSMP.Game.Settings;
+using SSMP.Networking.Packet;
+using SSMP.Networking.Packet.Data;
+using SSMP.Networking.Packet.Update;
+using SSMP.Networking.Server;
+using SSMP.Util;
+
+namespace SSMP.Game.Server.BossDeath;
+
+/// <summary>
+/// Server side of the boss fight death modes (experiment, see docs/design/boss-death.md). A boss fight is a running
+/// arena in whose scene a living boss was reported. The server keeps who has been inside, who is still alive in it,
+/// who is locked out and who spectates, decides when the fight is won or wiped and resets a wiped scene that does not
+/// empty by itself. With <see cref="BossDeathMode.Normal"/> it keeps nothing. Contains no Unity or game code.
+/// </summary>
+internal class ServerBossDeathManager {
+    /// <summary>A living member who is outside the arena bounds for this long counts as gone.</summary>
+    private const double OutsideSeconds = 8;
+
+    /// <summary>A wiped scene is reset even if a member has not left it by then.</summary>
+    private const double ResetWaitSeconds = 30;
+
+    private class Member {
+        public bool Alive;
+        /// <summary>The death was reported, the arena membership does not say so yet.</summary>
+        public bool DeathPending;
+        public DateTime? OutsideSince;
+    }
+
+    private class Fight {
+        public BossFightPhase Phase = BossFightPhase.Running;
+        public readonly Dictionary<ushort, Member> Members = new();
+        public readonly Dictionary<ushort, string> Names = new();
+        public readonly HashSet<ushort> Locked = [];
+        public readonly HashSet<string> Arenas = [];
+        /// <summary>Members that still have to leave the wiped scene, null when no reset is due.</summary>
+        public HashSet<ushort>? Leaving;
+        public DateTime WipedAt;
+    }
+
+    private readonly NetServer _netServer;
+    private readonly ServerSettings _settings;
+    private readonly ServerArenaManager _arenas;
+    private readonly Func<IEnumerable<ServerPlayerData>> _getPlayers;
+    private readonly Func<ServerPlayerData, bool> _inBossFight;
+    private readonly Action<string> _resetEntities;
+
+    private readonly object _lock = new();
+    private readonly Dictionary<string, Fight> _fights = new();
+    private readonly HashSet<ushort> _spectators = [];
+    private uint _sequence;
+    private BossDeathMode _lastMode;
+
+    public ServerBossDeathManager(
+        NetServer netServer,
+        ServerSettings settings,
+        ServerArenaManager arenas,
+        Func<IEnumerable<ServerPlayerData>> getPlayers,
+        Func<ServerPlayerData, bool> inBossFight,
+        Action<string> resetEntities
+    ) {
+        _netServer = netServer;
+        _settings = settings;
+        _arenas = arenas;
+        _getPlayers = getPlayers;
+        _inBossFight = inBossFight;
+        _resetEntities = resetEntities;
+        _lastMode = Mode;
+
+        _arenas.MembershipChanged += Evaluate;
+    }
+
+    private BossDeathMode Mode =>
+        Enum.IsDefined(typeof(BossDeathMode), _settings.BossDeathMode)
+            ? (BossDeathMode) _settings.BossDeathMode
+            : BossDeathMode.Normal;
+
+    public void RegisterPacketHandlers(PacketManager packetManager) {
+        packetManager.RegisterServerUpdatePacketHandler<BossDeathData>(ServerUpdatePacketId.BossDeath, OnData);
+    }
+
+    public void DeregisterPacketHandlers(PacketManager packetManager) {
+        packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.BossDeath);
+    }
+
+    public void Reset() {
+        lock (_lock) {
+            _fights.Clear();
+            _spectators.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Whether the player is dead in a fight that still runs or spectates one: not a good scene host.
+    /// </summary>
+    public bool IsOut(ushort id) {
+        lock (_lock) {
+            return _spectators.Contains(id) || _fights.Values.Any(f =>
+                f.Phase == BossFightPhase.Running && f.Members.TryGetValue(id, out var m) && !m.Alive
+            );
+        }
+    }
+
+    /// <summary>
+    /// Whether the player may not get back into the fight that runs in the scene.
+    /// </summary>
+    public bool IsLockedOut(ushort id, string scene) {
+        lock (_lock) {
+            return _fights.TryGetValue(scene, out var fight) && fight.Phase == BossFightPhase.Running &&
+                   fight.Locked.Contains(id);
+        }
+    }
+
+    public void OnSettingsChanged() {
+        lock (_lock) {
+            var mode = Mode;
+            if (mode == _lastMode) {
+                return;
+            }
+
+            TestEventLog.Log("boss_death_mode_changed", ("from", _lastMode.ToString()), ("to", mode.ToString()));
+            _lastMode = mode;
+
+            // Everything of the old mode is released; a running fight starts over under the new one
+            foreach (var scene in _fights.Keys.ToList()) {
+                _fights[scene].Phase = BossFightPhase.None;
+                Broadcast(scene, _fights[scene]);
+            }
+
+            var scenes = _fights.Keys.ToList();
+            _fights.Clear();
+            _spectators.Clear();
+            foreach (var scene in scenes) {
+                Evaluate(scene);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A player reported a change of its boss fight status.
+    /// </summary>
+    public void OnBossStatus(string scene) => Evaluate(scene);
+
+    /// <summary>
+    /// Called before the scene host is handed over, so that the dead player counts as out.
+    /// </summary>
+    public void OnPlayerDeath(ushort id, string scene) {
+        lock (_lock) {
+            if (!_fights.TryGetValue(scene, out var fight) || fight.Phase != BossFightPhase.Running ||
+                !fight.Members.TryGetValue(id, out var member)) {
+                return;
+            }
+
+            // The wipe is decided when the arena membership follows (or the player leaves the scene): the stored
+            // membership may still say Inside here
+            Die(fight, id, member);
+            member.DeathPending = true;
+        }
+    }
+
+    public void OnPlayerEnterScene(ServerPlayerData player) {
+        lock (_lock) {
+            if (_fights.TryGetValue(player.CurrentScene, out var fight)) {
+                Send(player, player.CurrentScene, fight);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A player left a scene by any means (transition, respawn, disconnect).
+    /// </summary>
+    public void OnPlayerLeaveScene(ushort id, string scene) {
+        lock (_lock) {
+            var spectated = _spectators.Remove(id);
+            Evaluate(scene);
+            if (_fights.TryGetValue(scene, out var fight)) {
+                if (spectated && fight.Phase == BossFightPhase.Running) {
+                    Broadcast(scene, fight);
+                }
+
+                fight.Leaving?.Remove(id);
+                CheckReset(scene);
+            }
+        }
+    }
+
+    private void OnData(ushort id, BossDeathData data) {
+        lock (_lock) {
+            var player = _getPlayers().FirstOrDefault(p => p.Id == id);
+            if (player == null || data.Kind != BossDeathKind.Spectate) {
+                return;
+            }
+
+            if (!(data.Spectating ? _spectators.Add(id) : _spectators.Remove(id))) {
+                return;
+            }
+
+            if (_fights.TryGetValue(player.CurrentScene, out var fight)) {
+                Broadcast(player.CurrentScene, fight);
+            }
+        }
+    }
+
+    private void Die(Fight fight, ushort id, Member member) {
+        member.Alive = false;
+        if (Mode == BossDeathMode.RespawnOutside) {
+            fight.Locked.Add(id);
+        }
+    }
+
+    /// <summary>
+    /// Bring the fight of a scene up to date with the arena membership and decide whether it is over.
+    /// </summary>
+    private void Evaluate(string scene) {
+        lock (_lock) {
+            if (Mode == BossDeathMode.Normal) {
+                return;
+            }
+
+            var running = _arenas.IsRunning(scene);
+            var membership = _arenas.GetMembership(scene);
+            var players = _getPlayers().Where(p => p.CurrentScene == scene).ToList();
+
+            if (!_fights.TryGetValue(scene, out var fight)) {
+                if (!running || membership.All(m => m.State != ArenaMemberState.Inside) ||
+                    !players.Any(_inBossFight)) {
+                    return;
+                }
+
+                _fights[scene] = fight = new Fight();
+                TestEventLog.Log("boss_fight_started", ("scene", scene), ("mode", Mode.ToString()));
+            }
+
+            if (fight.Phase != BossFightPhase.Running) {
+                if (!running && fight.Leaving == null) {
+                    _fights.Remove(scene);
+                }
+
+                return;
+            }
+
+            var changed = false;
+            var states = new Dictionary<ushort, ArenaMemberState>();
+            foreach (var (id, arena, state) in membership) {
+                fight.Arenas.Add(arena);
+                // Dead wins over Inside, Inside over Outside
+                if (!states.TryGetValue(id, out var known) || state > known) {
+                    states[id] = state;
+                }
+            }
+
+            foreach (var pair in states) {
+                var known = fight.Members.TryGetValue(pair.Key, out var member);
+                if (pair.Value == ArenaMemberState.Dead && known) {
+                    member!.DeathPending = false;
+                }
+
+                if (pair.Value == ArenaMemberState.Inside) {
+                    if (fight.Locked.Contains(pair.Key) || _spectators.Contains(pair.Key) ||
+                        member is { DeathPending: true }) {
+                        continue;
+                    }
+
+                    if (!known) {
+                        fight.Members[pair.Key] = member = new Member();
+                        fight.Names[pair.Key] = players.FirstOrDefault(p => p.Id == pair.Key)?.Username ?? "";
+                    }
+
+                    changed |= !member!.Alive;
+                    member.Alive = true;
+                    member.OutsideSince = null;
+                } else if (pair.Value == ArenaMemberState.Dead && known && member!.Alive) {
+                    Die(fight, pair.Key, member);
+                    changed = true;
+                }
+            }
+
+            var now = DateTime.UtcNow;
+            foreach (var pair in fight.Members.Where(p => p.Value.Alive).ToList()) {
+                var member = pair.Value;
+                if (players.All(p => p.Id != pair.Key) || !states.TryGetValue(pair.Key, out var state)) {
+                    // Left the scene, or the arena does not run for this player any more
+                    if (running || players.All(p => p.Id != pair.Key)) {
+                        member.Alive = false;
+                        changed = true;
+                    }
+                } else if (state == ArenaMemberState.Outside) {
+                    if (member.OutsideSince == null) {
+                        member.OutsideSince = now;
+                        Task.Delay(TimeSpan.FromSeconds(OutsideSeconds + 0.5)).ContinueWith(_ => Evaluate(scene));
+                    } else if ((now - member.OutsideSince.Value).TotalSeconds >= OutsideSeconds) {
+                        member.Alive = false;
+                        changed = true;
+                    }
+                }
+            }
+
+            if (fight.Arenas.Any(a => _arenas.IsCompleted(scene, a))) {
+                fight.Phase = BossFightPhase.Won;
+            } else if (fight.Members.Values.All(m => !m.Alive)) {
+                fight.Phase = BossFightPhase.Wiped;
+            } else if (!running) {
+                fight.Phase = BossFightPhase.Ended;
+            }
+
+            if (fight.Phase == BossFightPhase.Running) {
+                if (changed || states.Count > 0) {
+                    Broadcast(scene, fight);
+                }
+
+                return;
+            }
+
+            TestEventLog.Log("boss_fight_over", ("scene", scene), ("result", fight.Phase.ToString()));
+            Broadcast(scene, fight);
+
+            if (fight.Phase == BossFightPhase.Wiped) {
+                TestEventLog.Log(
+                    "boss_wipe",
+                    ("scene", scene), ("mode", Mode.ToString()), ("members", fight.Names.Values.ToList())
+                );
+                fight.WipedAt = now;
+                fight.Leaving = [..fight.Members.Keys.Where(id => players.Any(p => p.Id == id))];
+                Task.Delay(TimeSpan.FromSeconds(ResetWaitSeconds + 0.5)).ContinueWith(_ => CheckReset(scene));
+                CheckReset(scene);
+            } else if (!running) {
+                _fights.Remove(scene);
+            }
+        }
+    }
+
+    /// <summary>
+    /// After a wipe: once the members have left, an empty scene has reset by itself. Players who were no members and
+    /// are still in it keep the arena alive, so the scene is reset and they load it again.
+    /// </summary>
+    private void CheckReset(string scene) {
+        lock (_lock) {
+            if (!_fights.TryGetValue(scene, out var fight) || fight.Leaving == null) {
+                return;
+            }
+
+            if (fight.Leaving.Count > 0 && (DateTime.UtcNow - fight.WipedAt).TotalSeconds < ResetWaitSeconds) {
+                return;
+            }
+
+            fight.Leaving = null;
+            _fights.Remove(scene);
+
+            var others = _getPlayers().Where(p => p.CurrentScene == scene).ToList();
+            if (others.Count == 0) {
+                TestEventLog.Log("boss_reset", ("scene", scene), ("kind", "natural"));
+                return;
+            }
+
+            _resetEntities(scene);
+            _arenas.ResetScene(scene);
+            foreach (var player in others) {
+                _netServer.GetUpdateManagerForClient(player.Id)?.AddBossDeathData(
+                    new BossDeathData { Kind = BossDeathKind.Reload, Scene = scene, Sequence = ++_sequence }
+                );
+            }
+
+            TestEventLog.Log(
+                "boss_reset", ("scene", scene), ("kind", "forced"), ("players", others.Select(p => p.Username).ToList())
+            );
+        }
+    }
+
+    private void Broadcast(string scene, Fight fight) {
+        foreach (var player in _getPlayers()) {
+            Send(player, scene, fight);
+        }
+    }
+
+    private void Send(ServerPlayerData player, string scene, Fight fight) {
+        _netServer.GetUpdateManagerForClient(player.Id)?.AddBossDeathData(
+            new BossDeathData {
+                Kind = BossDeathKind.Fight,
+                Scene = scene,
+                Phase = fight.Phase,
+                Participant = fight.Members.ContainsKey(player.Id),
+                LockedOut = fight.Locked.Contains(player.Id),
+                Alive = fight.Members.Where(p => p.Value.Alive && p.Key != player.Id).Select(p => p.Key).ToList(),
+                Spectators = _spectators.Where(id => id != player.Id).ToList(),
+                Sequence = ++_sequence
+            }
+        );
+    }
+}

@@ -22,7 +22,8 @@ internal static class ArenaDoorPolicy {
     /// <param name="inside">The inside area, or null when unknown.</param>
     /// <param name="trigger">The battle trigger (standing in it counts as inside), or null.</param>
     /// <param name="gates">The footprints of the gates.</param>
-    public static bool MayClose(Rect? inside, Rect? trigger, IReadOnlyList<Rect> gates) {
+    /// <param name="lockedOut">The player may not join the fight: the doors close while they are outside.</param>
+    public static bool MayClose(Rect? inside, Rect? trigger, IReadOnlyList<Rect> gates, bool lockedOut = false) {
         var hero = HeroController.SilentInstance;
         if (hero == null) {
             return true;
@@ -43,6 +44,10 @@ internal static class ArenaDoorPolicy {
             if (blocked.Overlaps(body)) {
                 return false;
             }
+        }
+
+        if (lockedOut) {
+            return (inside == null && trigger == null) || !IsInside(inside, trigger, position);
         }
 
         return !OutsidersKeepDoorsOpen || IsInside(inside, trigger, position);

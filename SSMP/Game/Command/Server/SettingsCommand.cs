@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Reflection;
 using SSMP.Api.Command.Server;
@@ -98,6 +99,14 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
             }
 
             newValueObject = newValueBool;
+        } else if (propName == nameof(ServerSettings.BossDeathMode) &&
+                   Enum.TryParse<BossDeathMode>(newValueString, true, out var deathMode)) {
+            if (!Enum.IsDefined(typeof(BossDeathMode), deathMode)) {
+                commandSender.SendMessage("Please provide Normal, Spectate or RespawnOutside");
+                return;
+            }
+
+            newValueObject = (byte) deathMode;
         } else if (settingProperty.PropertyType == typeof(byte)) {
             if (!byte.TryParse(newValueString, out var newValueByte)) {
                 commandSender.SendMessage("Please provide a byte value (>= 0 and <= 255) for this setting");
