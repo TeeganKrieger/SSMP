@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Client.Entity.Action;
+using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
 
@@ -151,6 +152,11 @@ internal static class EntityInitializer {
         FillingReferences = true;
         foreach (var state in statesToInit) {
             foreach (var action in state.Actions) {
+                if (action.Enabled && action is GetGuidReferenceHolderGameObject holder) {
+                    FollowPlaceholder(fsm, holder);
+                    continue;
+                }
+
                 // Never over a reference from the first pass: the child may have been unparented since
                 if (action.Enabled && action.Fsm != null && ReferenceResult(action) is { Value: null }) {
                     // Failures are swallowed inside, the flag is always reset
@@ -160,6 +166,30 @@ internal static class EntityInitializer {
         }
 
         FillingReferences = false;
+    }
+
+    /// <summary>
+    /// A boss that is loaded as an extra scene stands under a placeholder that only points to the real 'Boss Scene' in
+    /// the room. Without following it, the copy looks for its floors under the placeholder and tells that one that the
+    /// battle is over (Fourth Chorus: the camera stayed locked).
+    /// </summary>
+    private static void FollowPlaceholder(PlayMakerFSM fsm, GetGuidReferenceHolderGameObject action) {
+        try {
+            var placeholder = fsm.Fsm.GetOwnerDefaultTarget(action.Target);
+            var holder = placeholder == null ? null : placeholder.GetComponent<GuidReferenceHolder>();
+            if (holder == null) return;
+
+            // If it is not there yet, the variable stays empty and is filled from the original later
+            var target = holder.ReferencedGameObject;
+            action.StoreGameObject.Value = target;
+            TestEventLog.Log(
+                "placeholder_followed",
+                ("object", fsm.gameObject.name), ("placeholder", placeholder!.name),
+                ("target", target == null ? null : target.name)
+            );
+        } catch (Exception e) {
+            Logger.Warn($"Could not follow the placeholder of '{fsm.gameObject.name}': {e.Message}");
+        }
     }
 
     /// <summary>

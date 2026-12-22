@@ -44,7 +44,7 @@ internal static class RegisterRelay {
     private static readonly HashSet<string> StagingTypes = [
         "ActivateGameObject", "ActivateAllChildren", "SetPosition", "SetPositionToObject2D", "SetRotation",
         "SetRandomRotation", "SetScale", "SetVelocity2d", "SetAngularVelocity2d", "SetVelocityByScale", "SetCollider",
-        "SetCircleCollider", "SetPolygonCollider", "SetBoxCollider2D", "SetMeshRenderer", "SetSpriteRenderer",
+        "SetCircleCollider", "SetPolygonCollider", "SetBoxCollider2D", "SetBoxCollider2DSizeVector", "SetMeshRenderer", "SetSpriteRenderer",
         "SetGravity2dScale", "SetIsKinematic2d", "SetRigidbody2DConstraints", "SetParent", "SetTag", "SetFloatValue",
         "SetIntValue", "SetBoolValue", "SetBoolValueV2", "SetStringValue", "SetGameObject", "SetVector3XYZ",
         "Translate", "TranslateRandom", "RotateTo", "FlipScale", "ObjectJitter", "FlingObject", "FlingObjects", "ChaseObjectGround",
@@ -149,6 +149,12 @@ internal static class RegisterRelay {
     public static string? WhyNot(EventRegister register) {
         var gameObject = register.gameObject;
         if (!gameObject.activeInHierarchy) return "inactive";
+        // The jingle of a victory hangs under the game's own objects, and only plays
+        if (register.SubscribedEvent.StartsWith("FANFARE ", StringComparison.Ordinal) &&
+            gameObject.name.StartsWith("Fanfare", StringComparison.Ordinal)) {
+            return null;
+        }
+
         if (!IsRoomObject(gameObject)) return "not_room";
         if (IsSyncedEntity?.Invoke(gameObject) == true) return "entity";
         if (gameObject.GetComponent<HealthManager>() != null || gameObject.GetComponent<BatchKillEvent>() != null) {
@@ -257,6 +263,11 @@ internal static class RegisterRelay {
                 }
 
                 break;
+            // An updraft lifts whoever stands in it, on their own machine, and lets go of them when it ends
+            case CallMethodProper {
+                behaviour.Value: nameof(HeroController), methodName.Value: "EnterUpdraft" or "ExitUpdraft"
+            }:
+                return null;
             case SetFsmBool setBool:
                 if (setBool.fsmName?.Value != "CameraShake" &&
                     !IsOwnObject(fsm, fsm.Fsm.GetOwnerDefaultTarget(setBool.gameObject))) {
