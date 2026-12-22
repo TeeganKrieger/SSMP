@@ -829,6 +829,8 @@ internal class SaveManager {
             }
 
             persistentFsmData.LastIntValue = value;
+            // It showed the value of the entry and left it: from now on coming back to it is gameplay
+            if (Equals(persistentFsmData.EntryValue, oldValue)) persistentFsmData.EntryValue = null;
 
             Logger.Debug($"Value for {itemData} changed to: {value}");
 
@@ -874,6 +876,10 @@ internal class SaveManager {
             var value = persistentFsmData.GetCurrentBool.Invoke();
             if (value == persistentFsmData.LastBoolValue) {
                 return;
+            }
+
+            if (Equals(persistentFsmData.EntryValue, persistentFsmData.LastBoolValue)) {
+                persistentFsmData.EntryValue = null;
             }
 
             persistentFsmData.LastBoolValue = value;
@@ -2182,6 +2188,7 @@ internal class SaveManager {
                 if (existingItemData.Id == itemData.Id && existingItemData.SceneName == itemData.SceneName) {
                     persistentFsmData.SetCurrentInt.Invoke(value);
                     persistentFsmData.LastIntValue = value;
+                    persistentFsmData.EntryValue = null;
                 }
             }
 
@@ -2228,6 +2235,8 @@ internal class SaveManager {
 
                     persistentFsmData.SetCurrentBool.Invoke(value);
                     persistentFsmData.LastBoolValue = value;
+                    // The server's value replaces the one of the entry: going back to that one later is gameplay
+                    persistentFsmData.EntryValue = null;
                 }
             }
 
@@ -2274,11 +2283,13 @@ internal class SaveManager {
 
                         // What the script shows now, so that a value it did not take is not sent back
                         persistentFsmData.LastIntValue = persistentFsmData.GetCurrentInt.Invoke();
+                        persistentFsmData.EntryValue = null;
                         continue;
                     }
 
                     persistentFsmData.SetCurrentInt.Invoke(value);
                     persistentFsmData.LastIntValue = value;
+                    persistentFsmData.EntryValue = null;
                 }
             }
 

@@ -1788,7 +1788,9 @@ timed pressure plate, `lever`/`oldlever` lever that saves nothing, `trap` trap p
 ### `room_state_sent` / `room_state_received`
 
 The scene host answered a player who entered, or that player applied one entry. Fields: `scene`, `count` (sent);
-`type` (`T` ticker, `L` looping movement, `C` conveyor, `F` room object FSM), `object` (path), `how` (`applied`, `state`,
+`type` (`T` ticker, `L` looping movement, `C` conveyor, `F` room object FSM,
+`V` curve animation, `R` turning hazard, `P` pendulum side, `A` looping animation, `H` hazard FSM that only waits in a
+circle), `object` (path), `how` (`applied`, `waiting` until the hero is away, `state`,
 `objects`, `state_unsafe`, `hero_near`).
 
 ### `room_payment` (`PayGuard`)

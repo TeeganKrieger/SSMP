@@ -69,7 +69,7 @@ internal class RoomSync {
     private readonly Queue<Func<string?>> _answers = new();
 
     /// <summary>Moving parts that wait until the hero is not next to them.</summary>
-    private readonly List<(Transform Part, float Distance, Action Align)> _toAlign = [];
+    private readonly List<(Component Part, float Distance, Func<bool> Align)> _toAlign = [];
     private float _nextAlign;
 
     private float _enteredAt;
@@ -484,6 +484,33 @@ internal class RoomSync {
                 : null);
         }
 
+        // Spinning parts, swinging pendulums, looping animations and FSM clocks that start when the room is loaded
+        foreach (var rotator in Object.FindObjectsByType<LoopRotator>(FindObjectsSortMode.None)
+                                      .Where(r => r.GetComponentInChildren<DamageHero>(true)).Take(16)) {
+            Later("R", rotator, () => Number(rotator.transform.localEulerAngles.z) + "|" +
+                                      Number((float) (Get(rotator, "currentSpeed") ?? 0f)));
+        }
+
+        foreach (var pendulum in Object.FindObjectsByType<TickedPendulum>(FindObjectsSortMode.None).Take(16)) {
+            // In the middle of a swing it has no side
+            Later("P", pendulum, () => Get(pendulum, "ticking") is false ? AtEnd(pendulum) ? "1" : "0" : null);
+        }
+
+        foreach (var animator in Object.FindObjectsByType<Animator>(FindObjectsSortMode.None)
+                                       .Where(IsLoopingPart).Take(32)) {
+            Later("A", animator, () => {
+                var state = animator.GetCurrentAnimatorStateInfo(0);
+                return state.fullPathHash.ToString(Invariant) + "|" + Number(Mathf.Repeat(state.normalizedTime, 1f));
+            });
+        }
+
+        foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)
+                                  .Where(IsClockHazard).Take(32)) {
+            Later("H", fsm, () => FsmClock.Read(fsm) is { } clock
+                ? $"{fsm.FsmName}|{fsm.ActiveStateName}|{Number(clock.Phase)}"
+                : null);
+        }
+
         foreach (var zone in Object.FindObjectsByType<ConveyorZone>(FindObjectsSortMode.None).Take(16)) {
             State("C", zone, Number(zone.speed));
         }
@@ -507,6 +534,49 @@ internal class RoomSync {
             var answer = $"{type}|{PathOf(component.transform)}|{string.Join("|", values)}";
             _answers.Enqueue(() => answer);
         }
+
+        // Read when sent
+        void Later(string type, Component component, Func<string?> value) {
+            count++;
+            var path = PathOf(component.transform);
+            _answers.Enqueue(() => component && value() is { } now ? $"{type}|{path}|{now}" : null);
+        }
+    }
+
+    private static bool IsLoopingPart(Animator animator) {
+        if (!animator.isActiveAndEnabled || !animator.runtimeAnimatorController ||
+            animator.gameObject.scene.name == "DontDestroyOnLoad" || animator.GetComponentInParent<HealthManager>() ||
+            ClientHeroGuard.IsLocalHero(animator.gameObject) ||
+            RegisterRelay.IsSyncedEntity?.Invoke(animator.gameObject) == true) return false;
+
+        // Only what can hurt, carry or block
+        if (!animator.GetComponentInChildren<DamageHero>(true) && !animator.GetComponentsInChildren<Collider2D>()
+                .Any(c => !c.isTrigger && c.gameObject.layer == (int) GlobalEnums.PhysLayers.TERRAIN)) return false;
+
+        var state = animator.GetCurrentAnimatorStateInfo(0);
+        return state.loop && state.length > 0.5f;
+    }
+
+    private static bool IsClockHazard(PlayMakerFSM fsm) =>
+        fsm.isActiveAndEnabled && fsm.GetComponentInChildren<DamageHero>(true) && !fsm.GetComponentInParent<HealthManager>() &&
+        fsm.gameObject.scene.name != "DontDestroyOnLoad" &&
+        RegisterRelay.IsSyncedEntity?.Invoke(fsm.gameObject) != true && FsmClock.Read(fsm) != null;
+
+    /// <summary>Which of its two sides a resting pendulum is on.</summary>
+    private static bool AtEnd(TickedPendulum pendulum) {
+        var z = pendulum.transform.eulerAngles.z;
+        return Get(pendulum, "angleEnd") is float end && Get(pendulum, "angleStart") is float start &&
+               Mathf.Abs(Mathf.DeltaAngle(z, end)) < Mathf.Abs(Mathf.DeltaAngle(z, start));
+    }
+
+    /// <summary>Whether the hero is close to the object or to anything of it that can touch her.</summary>
+    private static bool IsHeroNearParts(Component component, float distance) {
+        var hero = HeroController.instance;
+        if (!hero) return false;
+
+        var position = hero.transform.position;
+        return IsHeroWithin(component, distance) || component.GetComponentsInChildren<Collider2D>().Any(c =>
+            c.enabled && Vector2.Distance(c.bounds.ClosestPoint(position), position) < distance);
     }
 
     private static bool IsMovingPart(VectorCurveAnimator part) =>
@@ -520,10 +590,10 @@ internal class RoomSync {
         _nextAlign = Time.unscaledTime + 0.25f;
         for (var i = _toAlign.Count - 1; i >= 0; i--) {
             var (part, distance, align) = _toAlign[i];
-            if (part && IsHeroWithin(part, distance)) continue;
+            if (part && IsHeroNearParts(part, distance)) continue;
 
-            _toAlign.RemoveAt(i);
-            if (part) align();
+            // False: not now (e.g. in the middle of a swing), try again
+            if (!part || align()) _toAlign.RemoveAt(i);
         }
     }
 
@@ -560,7 +630,7 @@ internal class RoomSync {
                 var (elapsedThere, delayThere, received) = (Parse(parts[3]), Parse(parts[4]), Time.time);
                 // Also not when she stands where it may jump to
                 var distance = HeroDistance + (mover is CurveOffsetAnimation ? mover.Offset.magnitude : 0f);
-                _toAlign.Add((mover.transform, distance, () => {
+                _toAlign.Add((mover, distance, () => {
                     var delay = delayThere - (Time.time - received);
                     RoomLiveState.Set(mover, "delayLeft", Mathf.Max(delay, 0f));
                     RoomLiveState.Set(
@@ -568,8 +638,63 @@ internal class RoomSync {
                         Mathf.Repeat(elapsedThere + Mathf.Max(delay > 0f ? 0f : Time.time - received - Mathf.Max(delayThere, 0f), 0f) *
                                      mover.SpeedMultiplier, duration)
                     );
+                    return true;
                 }));
-                how = IsHeroWithin(mover, distance) ? "waiting" : "applied";
+                how = IsHeroNearParts(mover, distance) ? "waiting" : "applied";
+                break;
+            case "R" when parts.Length >= 4:
+                var rotator = FindByPath<LoopRotator>(parts[1]);
+                if (!rotator) return;
+
+                var (angle, speed, at) = (Parse(parts[2]), Parse(parts[3]), Time.time);
+                // As far as anything of it can sweep to when it turns
+                var reach = HeroDistance + rotator!.GetComponentsInChildren<Collider2D>()
+                    .Select(c => Vector2.Distance(c.bounds.center, rotator.transform.position) + c.bounds.extents.magnitude)
+                    .DefaultIfEmpty(0f).Max();
+                _toAlign.Add((rotator, reach, () => {
+                    var euler = rotator!.transform.localEulerAngles;
+                    euler.z = angle + speed * (Time.time - at);
+                    rotator.transform.localEulerAngles = euler;
+                    return true;
+                }));
+                how = IsHeroNearParts(rotator, reach) ? "waiting" : "applied";
+                break;
+            case "P" when parts.Length >= 3:
+                var pendulum = FindByPath<TickedPendulum>(parts[1]);
+                // Compared now: both tick together, so a difference stays one until it is taken out
+                if (!pendulum || Get(pendulum!, "ticking") is not false || AtEnd(pendulum!) == (parts[2] == "1")) return;
+
+                _toAlign.Add((pendulum!, HeroDistance, () => {
+                    if (Get(pendulum!, "ticking") is not false) return false;
+
+                    // One swing more and it is on the host's side
+                    RoomLiveState.Set(pendulum!, "tickQueued", true);
+                    return true;
+                }));
+                break;
+            case "A" when parts.Length >= 4:
+                var animator = FindByPath<Animator>(parts[1]);
+                if (!animator || !animator!.isActiveAndEnabled) return;
+
+                var (hash, time, sent) = ((int) long.Parse(parts[2], Invariant), Parse(parts[3]), Time.time);
+                _toAlign.Add((animator, HeroDistance, () => {
+                    var state = animator.GetCurrentAnimatorStateInfo(0);
+                    // In another state than the host's it is not a matter of time
+                    if (state.fullPathHash == hash && state.length > 0f) {
+                        animator.Play(hash, 0, Mathf.Repeat(time + (Time.time - sent) * animator.speed / state.length, 1f));
+                    }
+
+                    return true;
+                }));
+                how = IsHeroNearParts(animator, HeroDistance) ? "waiting" : "applied";
+                break;
+            case "H" when parts.Length >= 5:
+                var clockOwner = FindByPath<Transform>(parts[1]);
+                var clockFsm = clockOwner
+                    ? clockOwner!.GetComponents<PlayMakerFSM>().FirstOrDefault(c => c.FsmName == parts[2])
+                    : null;
+                if (!clockFsm || !FsmClock.Delay(clockFsm!, Parse(parts[4]))) return;
+
                 break;
             case "C":
                 var zone = FindByPath<ConveyorZone>(parts[1]);
