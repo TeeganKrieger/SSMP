@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
+using SSMP.Game.Client.Entity;
+using SSMP.Util;
+using UnityEngine;
+
+namespace SSMP.Game.Client.Room;
+
+/// <summary>
+/// A boss that waits in its own FSM for the hero to touch one of its ranges (Trigger2dEvent). The physics of the scene
+/// host only know the own hero there, so the other players of the room are tested against the range here. An event that
+/// would take the control of the hero or start a talk is left alone: it would hold a scene host who is elsewhere.
+/// </summary>
+internal partial class BossWakeSync {
+    /// <summary>How many states are followed after a range event before it counts as harmless.</summary>
+    private const int MaxFollowed = 40;
+
+    private static readonly string[] ReleaseCalls = [
+        "RelinquishControl", "RelinquishControlNotVelocity", "StopAnimationControl"
+    ];
+
+    /// <summary>Who stood in which range, and in which state of the boss that was seen.</summary>
+    private readonly Dictionary<(ushort Id, PlayMakerFSM Fsm), (string State, HashSet<(FsmStateAction, GameObject)> Inside)>
+        _inRange = new();
+
+    private readonly HashSet<(ushort, string, string)> _skippedRanges = [];
+
+    private void ClearRanges() {
+        _inRange.Clear();
+        _skippedRanges.Clear();
+    }
+
+    /// <summary>Whether a boss has not been harmed and is not dead: it may still wait for its fight.</summary>
+    private bool IsUnharmed(ushort id, GameObject host) {
+        var health = host.GetComponent<HealthManager>();
+        return health == null || !health.isDead && !_harmed.Contains(id);
+    }
+
+    /// <summary>Scene host: the ranges of waiting bosses against the other players of the room.</summary>
+    private void CheckBossRanges() {
+        if (!_entityManager.IsSceneRoleDetermined || !_entityManager.IsSceneHost || !_othersInScene()) {
+            _inRange.Clear();
+            return;
+        }
+
+        List<GameObject>? others = null;
+        foreach (var boss in _entityManager.ActiveEntities) {
+            if (!BossRegistry.IsBoss(boss.Type) || _dead.Contains(boss.Id)) continue;
+
+            var host = boss.Object.Host;
+            if (host == null || !host.activeInHierarchy || !IsUnharmed(boss.Id, host)) continue;
+
+            foreach (var fsm in host.GetComponents<PlayMakerFSM>()) {
+                if (!fsm.isActiveAndEnabled) continue;
+
+                var key = (boss.Id, fsm);
+                var state = fsm.Fsm.ActiveState;
+                if (state == null || !state.Actions.Any(a => a is Trigger2dEvent)) {
+                    // What was seen is over: who is inside on the return has not walked in
+                    _inRange.Remove(key);
+                    continue;
+                }
+
+                var seenBefore = _inRange.TryGetValue(key, out var seen) && seen.State == state.Name;
+                if (!seenBefore) _inRange[key] = seen = (state.Name, []);
+
+                others ??= OtherPlayers();
+                CheckStateRanges(boss, fsm, state, others, seen.Inside, seenBefore);
+            }
+        }
+    }
+
+    /// <summary>The other players of the room who are there: spectators are hidden, dead ones do not count.</summary>
+    private static List<GameObject> OtherPlayers() {
+        var hero = HeroController.SilentInstance;
+        return PlayerTargetRegistry.GetTrackedPlayers()
+                                   .Where(p => p != null && p.activeInHierarchy &&
+                                               (hero == null || p != hero.gameObject) &&
+                                               !PlayerTargetRegistry.IsPlayerDead(p))
+                                   .ToList();
+    }
+
+    private void CheckStateRanges(
+        Entity.Entity boss, PlayMakerFSM fsm, FsmState state, List<GameObject> others,
+        HashSet<(FsmStateAction, GameObject)> inside, bool seenBefore
+    ) {
+        foreach (var action in state.Actions) {
+            if (action is not Trigger2dEvent { Enabled: true } trigger || trigger.sendEvent == null) continue;
+            // Only ranges for the hero: not the one a nail attack makes a boss flinch with
+            if (trigger.collideTag is { IsNone: false } tag && !string.IsNullOrEmpty(tag.Value) &&
+                tag.Value != "Player") continue;
+
+            // Enter 0, stay 1, exit 2
+            var kind = (int) trigger.trigger;
+            if (kind > 1) continue;
+
+            var eventName = trigger.sendEvent.Name;
+            var next = state.Transitions.FirstOrDefault(t => t.EventName == eventName)?.ToState;
+            if (next == null) continue;
+
+            var range = fsm.Fsm.GetOwnerDefaultTarget(trigger.gameObject);
+            if (range == null || !range.activeInHierarchy) continue;
+
+            var colliders = range.GetComponents<Collider2D>();
+            foreach (var player in others) {
+                var id = (action, player);
+                if (!Touches(colliders, player)) {
+                    inside.Remove(id);
+                    continue;
+                }
+
+                // An enter trigger only reacts to one who walks in while the boss waits (not after a declined offer)
+                var entered = inside.Add(id);
+                if (kind == 0 && (!entered || !seenBefore)) continue;
+
+                var takes = StateThatTakesHero(fsm, next);
+                if (takes != null) {
+                    if (_skippedRanges.Add((boss.Id, state.Name, eventName))) {
+                        TestEventLog.Log(
+                            "boss_range_skipped", ("scene", CurrentScene), ("ssmpId", boss.Id),
+                            ("state", state.Name), ("event", eventName), ("takesHeroIn", takes)
+                        );
+                    }
+
+                    break;
+                }
+
+                if (_applied.TryGetValue((boss.Id, eventName), out var last) &&
+                    Time.unscaledTime - last < ApplySeconds) return;
+
+                _applied[(boss.Id, eventName)] = Time.unscaledTime;
+                TestEventLog.Log(
+                    "boss_range_wake", ("scene", CurrentScene), ("ssmpId", boss.Id), ("type", boss.Type.ToString()),
+                    ("state", state.Name), ("event", eventName), ("range", range.name)
+                );
+                fsm.SendEvent(eventName);
+                return;
+            }
+        }
+    }
+
+    /// <summary>The collider test that the physics does for the own hero.</summary>
+    private static bool Touches(Collider2D[] range, GameObject player) {
+        var body = player.GetComponent<Collider2D>();
+        return body != null && body.enabled &&
+               range.Any(c => c.enabled && c.Distance(body) is { isValid: true, isOverlapped: true });
+    }
+
+    /// <summary>
+    /// Follow the states from <paramref name="start"/> up to the fight (its music starts, or the boss can be hurt into
+    /// another state) and return the first that takes the hero or talks to them, or null.
+    /// </summary>
+    private static string? StateThatTakesHero(PlayMakerFSM fsm, string start) {
+        var open = new Queue<string>([start]);
+        var seen = new HashSet<string>();
+        while (open.Count > 0 && seen.Count < MaxFollowed) {
+            var name = open.Dequeue();
+            if (!seen.Add(name)) continue;
+
+            var state = fsm.FsmStates.FirstOrDefault(s => s.Name == name);
+            if (state == null || state.Transitions.Any(t => t.EventName == "TOOK DAMAGE")) continue;
+
+            if (state.Actions.Any(a => a.Enabled && TakesHero(a))) return name;
+            if (state.Actions.Any(a => a.Enabled && a is ApplyMusicCue)) continue;
+
+            // A test of the player data goes one way only, the way it would go now
+            string? taken = null, other = null;
+            foreach (var test in state.Actions.OfType<PlayerDataBoolTest>().Where(a => a.Enabled)) {
+                var value = PlayerData.instance.GetBool(test.boolName.Value);
+                taken = (value ? test.isTrue : test.isFalse)?.Name;
+                other = (value ? test.isFalse : test.isTrue)?.Name;
+            }
+
+            var transitions = state.Transitions.Where(t => taken == null
+                ? t.EventName != other
+                : t.EventName == taken || state.Transitions.All(x => x.EventName != taken));
+            foreach (var transition in transitions) open.Enqueue(transition.ToState);
+        }
+
+        return null;
+    }
+
+    private static bool TakesHero(FsmStateAction action) {
+        var type = action.GetType().Name;
+        if (type.StartsWith("RunDialogue") || type.StartsWith("DialogueYesNo") || type.StartsWith("MoveHero") ||
+            type.StartsWith("HeroTurn")) return true;
+
+        return action switch {
+            RunFSM run => run.fsmTemplateControl?.fsmTemplate is { } template && template != null &&
+                          template.name.Contains("hero_control"),
+            SendMessage message => ReleaseCalls.Contains(message.functionCall?.FunctionName),
+            CallMethodProper call => ReleaseCalls.Contains(call.methodName?.Value),
+            _ => false
+        };
+    }
+}

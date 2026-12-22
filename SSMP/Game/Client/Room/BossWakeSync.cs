@@ -23,7 +23,7 @@ namespace SSMP.Game.Client.Room;
 /// boss takes it while it still waits. The host's room FSM is not moved. Once that boss is dead, the room FSM of a
 /// player who never walked in does not start the fight any more.
 /// </summary>
-internal class BossWakeSync {
+internal partial class BossWakeSync {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     /// <summary>How long the scene host waits for its boss to be ready.</summary>
@@ -114,6 +114,7 @@ internal class BossWakeSync {
         _told.Clear();
         _stopped.Clear();
         _cleanup.Clear();
+        ClearRanges();
     }
 
     /// <summary>Hook an action that sends to an event target.</summary>
@@ -238,6 +239,7 @@ internal class BossWakeSync {
         }
 
         TrackBosses();
+        CheckBossRanges();
 
         for (var i = _cleanup.Count - 1; i >= 0; i--) {
             var (due, eventName) = _cleanup[i];
@@ -259,8 +261,7 @@ internal class BossWakeSync {
         var host = boss.Object.Host;
         if (!host.activeInHierarchy) return "not_waiting";
 
-        var health = host.GetComponent<HealthManager>();
-        if (health != null && (health.isDead || _harmed.Contains(pending.Id))) return "harmed";
+        if (!IsUnharmed(pending.Id, host)) return "harmed";
 
         foreach (var fsm in host.GetComponents<PlayMakerFSM>()) {
             if (!fsm.isActiveAndEnabled || pending.Fsm.Length > 0 && fsm.FsmName != pending.Fsm) continue;

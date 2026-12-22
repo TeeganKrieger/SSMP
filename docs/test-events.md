@@ -1794,6 +1794,13 @@ A room FSM that sends an event straight to a synced boss (e.g. `BATTLE START` of
   start the fight any more.
 * `boss_wake_cleanup`: `event`. The register event about gates or spikes of the room's end, played for that player.
 
+Ranges of the boss's own FSM (`Trigger2dEvent` of the active state), tested by the scene host for the other players:
+
+* `boss_range_wake` (scene host): `ssmpId`, `type`, `state`, `event`, `range`. Another player touched the range; the
+  event was sent to the boss.
+* `boss_range_skipped` (scene host, once per boss and state): `ssmpId`, `state`, `event`, `takesHeroIn`. The event was
+  not sent, because that state takes the control of the hero or talks to them.
+
 ## Talks that start a fight (`IntroTalkSync`)
 
 The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`, Garmond's `Citadel Library NPC`).
