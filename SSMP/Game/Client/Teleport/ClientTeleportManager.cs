@@ -429,6 +429,23 @@ internal class ClientTeleportManager {
             return;
         }
 
+        if (newScene.name != _pending.SceneName && _pending.SceneActive) {
+            // The target stood right at a gate: the hero arrived and went through it at once. The game's own entry
+            // places it in the next scene, the coordinates of the target mean nothing there
+            Logger.Info($"Teleport to {_pending.SceneName} ended by a gate to {newScene.name}");
+            TestEventLog.Log(
+                "teleport",
+                ("requestId", _pending.RequestId),
+                ("target", _pending.TargetUsername),
+                ("mode", "scene_transition"),
+                ("ok", true),
+                ("tookGateTo", newScene.name)
+            );
+            EnterStage(Stage.Finished, "finished");
+            _pending = null;
+            return;
+        }
+
         if (newScene.name != _pending.SceneName) {
             // Intermediate scenes (if any) are ignored, the timeout handles a transition that never arrives
             Logger.Debug($"Teleport pending, but active scene changed to other scene: {newScene.name}");
