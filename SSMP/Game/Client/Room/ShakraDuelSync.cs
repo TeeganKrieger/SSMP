@@ -60,6 +60,13 @@ internal class ShakraDuelSync {
     /// <summary>This player is in the running fight.</summary>
     private bool _joined;
     private float _askedAt = -1f;
+
+    /// <summary>When this player's copy of the talk left the running fight by itself, or -1.</summary>
+    private float _leftAt = -1f;
+    private const float LeftSeconds = 3f;
+
+    /// <summary>The copy is still in the fight that is over: no new yes.</summary>
+    private bool _leftover;
     /// <summary>Scene host: until when another player's yes waits for her, or -1.</summary>
     private float _requestedUntil = -1f;
     private bool _wasHost;
@@ -98,6 +105,8 @@ internal class ShakraDuelSync {
         _defeated = false;
         _joined = false;
         _askedAt = -1f;
+        _leftAt = -1f;
+        _leftover = false;
         _requestedUntil = -1f;
         _wasHost = false;
         _restore = false;
@@ -242,14 +251,28 @@ internal class ShakraDuelSync {
             _askedAt = -1f;
         }
 
+        if (now != Battle) _leftover = false;
+
         if (_phase == Phase.Fight) {
+            _leftover = false;
             if (!_joined) {
                 _joined = true;
                 NonLethal(talk);
             }
 
             // Their own yes is about to get there
-            if (now == Battle || now is "Accept" or "End Dialogue 2") return;
+            if (now == Battle || now is "Accept" or "End Dialogue 2") {
+                if (now == Battle) _leftAt = 0f;
+                return;
+            }
+
+            // It was in the fight and is out of it: the end has come here first, the scene host's word is on its way
+            if (_leftAt >= 0f) {
+                if (_leftAt == 0f) _leftAt = Time.unscaledTime;
+                if (Time.unscaledTime - _leftAt < LeftSeconds) return;
+            }
+
+            _leftAt = -1f;
 
             if (Talking.Contains(now)) EndTalk(talk);
             talk.SetState(Battle);
@@ -257,11 +280,17 @@ internal class ShakraDuelSync {
             return;
         }
 
+        _leftAt = -1f;
         if (now == Battle) {
             if (_joined) {
                 // The fight is over: the call pole is freed as after a fight
                 EndFight();
                 _joined = false;
+                _leftover = true;
+            } else if (_leftover) {
+                // Did not hear the end
+                talk.SetState(_phase == Phase.Away ? "Away" : "Idle");
+                TestEventLog.Log("shakra_leftover", ("phase", _phase.ToString()));
             } else if (_phase == Phase.Ready && _askedAt < 0f) {
                 _askedAt = Time.unscaledTime;
                 _send($"{PulseType}|ask|");
