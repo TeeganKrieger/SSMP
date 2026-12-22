@@ -194,7 +194,7 @@ internal partial class BossWakeSync {
     }
 
     /// <summary>
-    /// Whether the FSM is a room FSM that no other sync speaks for: no part of an entity, of a battle (the arena start)
+    /// Whether the FSM is a room FSM that no other sync speaks for: no part of an entity, of a running battle (the arena)
     /// or of the tables of room signals, conductors and boss starters.
     /// </summary>
     private bool IsRoomSender(PmFsm fsm, GameObject sender, GameObject target) {
@@ -202,8 +202,11 @@ internal partial class BossWakeSync {
             if (RegisterRelay.IsSyncedEntity?.Invoke(t.gameObject) == true) return false;
         }
 
-        if (sender.GetComponentInParent<BattleScene>(true) != null ||
-            target.GetComponentInParent<BattleScene>(true) != null) return false;
+        if (sender.GetComponentInParent<BattleScene>(true) != null) return false;
+
+        // A boss of a battle that only starts once it is awake (Summoned Saviour) is still the room's to wake
+        var battle = target.GetComponentInParent<BattleScene>(true);
+        if (battle != null && typeof(BattleScene).GetField("started", Members)?.GetValue(battle) is not false) return false;
 
         var scene = CurrentScene;
         var name = sender.name;

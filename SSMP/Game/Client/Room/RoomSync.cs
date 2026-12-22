@@ -59,6 +59,8 @@ internal class RoomSync {
     private readonly AdditiveSceneSync _additive;
     private readonly StartSignalSync _starts;
     private readonly BossWakeSync _wakes;
+    private readonly SilkRoomSync _silkRoom;
+    private readonly SaviourRoomSync _saviourRoom;
     private readonly ConductorSync _conductor;
     private readonly HashSet<PlayMakerFSM> _watched = [];
     private readonly HashSet<PlayMakerFSM> _rejected = [];
@@ -97,6 +99,11 @@ internal class RoomSync {
         _payGuard = new PayGuard(payment => {
             if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, "paid|" + payment);
         });
+        _silkRoom = new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message));
+        _saviourRoom = new SaviourRoomSync(
+            () => entityManager.IsSceneRoleDetermined && entityManager.IsSceneHost, othersInScene,
+            message => Send(RoomDataKind.Pulse, message)
+        );
         _wakes = new BossWakeSync(
             entityManager, () => _netClient.IsConnected, othersInScene,
             message => Send(RoomDataKind.Pulse, message)
@@ -195,6 +202,8 @@ internal class RoomSync {
         _payGuard.Clear();
         _conductor.Clear();
         _wakes.Clear();
+        _silkRoom.Clear();
+        _saviourRoom.Clear();
         _watched.Clear();
         _rejected.Clear();
         _lastSender = null;
@@ -221,6 +230,8 @@ internal class RoomSync {
         _additive.Update();
         _conductor.Update();
         _wakes.Update();
+        _silkRoom.Update();
+        _saviourRoom.Update();
 
         // A few per frame, so that a room with much in it does not make one huge packet
         for (var i = 0; i < AnswersPerUpdate && _answers.Count > 0; i++) {
@@ -377,6 +388,16 @@ internal class RoomSync {
     private void ApplyPulse(string[] parts) {
         if (parts[0] == "wake") {
             _wakes.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == "silkroom") {
+            _silkRoom.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == "saviour") {
+            _saviourRoom.OnPulse();
             return;
         }
 
