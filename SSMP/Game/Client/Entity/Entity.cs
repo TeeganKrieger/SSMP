@@ -483,6 +483,33 @@ internal class Entity {
     /// </summary>
     private bool _localFsm;
 
+    private float _nextRestLog;
+
+    /// <summary>
+    /// A replayed action can give the copy a speed (a dash), while the one that ends it is not sent for enemies. As
+    /// soon as the scene host's enemy stands still, nothing writes the position of the copy and it would fly on.
+    /// </summary>
+    private void StopRestingBody() {
+        if (_localFsm || LeftToPlayer || _clientBody == null || !_interpolation.IsAtRest) {
+            return;
+        }
+
+        var velocity = _clientBody.linearVelocity;
+        if (velocity == Vector2.zero) {
+            return;
+        }
+
+        _clientBody.linearVelocity = Vector2.zero;
+        if (velocity.sqrMagnitude < 1f || Time.unscaledTime < _nextRestLog) {
+            return;
+        }
+
+        _nextRestLog = Time.unscaledTime + 1f;
+        TestEventLog.Log(
+            "entity_copy_stopped", ("ssmpId", Id), ("object", Object.Client.name), ("speed", velocity.magnitude)
+        );
+    }
+
     /// <summary>
     /// The body of a beaten boss that every player talks to on their own: the scene host's copy moves and goes away
     /// with the talk of the scene host, this one stays for the talk of this player.
@@ -1052,6 +1079,7 @@ internal class Entity {
             if (_interpolation != null) {
                 PredictiveInterpolation.AdaptToRTT(_netClient.UpdateManager.AverageRtt);
                 _interpolation.ManualUpdate(Time.unscaledDeltaTime);
+                StopRestingBody();
             }
 
             _positionWatch.Tick();

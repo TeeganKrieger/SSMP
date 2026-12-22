@@ -179,6 +179,9 @@ internal class PredictiveInterpolation : MonoBehaviour {
         $"init={_isInitialized},data={_hasNewServerData},settled={_isSettled},rest={_isAtRest}," +
         $"enabled={enabled},server=({_lastServerPosition.x:F1},{_lastServerPosition.y:F1})";
 
+    /// <summary>Whether the position was reached and nothing writes it until the next snapshot.</summary>
+    public bool IsAtRest => _hasNewServerData && _isAtRest;
+
     /// <summary>The transform of this object, cached on first access.</summary>
     private Transform CachedTransform => field ??= transform;
 

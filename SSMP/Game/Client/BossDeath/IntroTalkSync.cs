@@ -405,6 +405,8 @@ internal class IntroTalkSync {
         if (_npcSince < 0f) _npcSince = Time.unscaledTime;
         if (!boss.LeftToPlayer && Time.unscaledTime - _npcSince > SettleSeconds) {
             boss.LeftToPlayer = true;
+            // The NPC too: at the end of the scene host's talk it hides the captain, whom its copy has as its body
+            npc.LeftToPlayer = true;
             TestEventLog.Log("defeated_boss_left_to_player", ("scene", _scene), ("object", boss.Object.Client.name));
         }
 
