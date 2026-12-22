@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using GlobalEnums;
 using InControl;
@@ -52,6 +53,12 @@ internal class BossJoinManager {
 
     private const float ProtectionSeconds = 1.5f;
 
+    /// <summary>Seconds the offer of a fight from hits is held back while doors of the room may still shut.</summary>
+    private const float DoorOfferSeconds = 4f;
+
+    /// <summary>Seconds between two reports of hits in a running fight: they keep it from ending.</summary>
+    private const float HitRefreshSeconds = 5f;
+
     private const float PositionInterval = 0.5f;
 
     /// <summary>
@@ -78,6 +85,10 @@ internal class BossJoinManager {
     private readonly DoubleTapDetector _doubleTap = new();
     private readonly object _protection = new();
     private Hook? _takeDamageHook;
+    private Hook? _enemyDamageHook;
+
+    /// <summary>When the running fight of the current scene was heard of.</summary>
+    private float _fightSince;
 
     // What was seen and reported of the current scene
     private string _scene = "";
@@ -142,7 +153,16 @@ internal class BossJoinManager {
 
     public void RegisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
-        GamePatcher.LocalEnemyHit += OnEnemyHit;
+
+        try {
+            var damage = typeof(HealthManager).GetMethod(
+                nameof(HealthManager.TakeDamage),
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [typeof(HitInstance)], null
+            );
+            _enemyDamageHook = new Hook(damage, OnEnemyDamage);
+        } catch (Exception e) {
+            Logger.Error($"Could not hook HealthManager.TakeDamage for joining boss fights:\n{e}");
+        }
 
         try {
             var method = typeof(HeroController).GetMethod(
@@ -159,8 +179,8 @@ internal class BossJoinManager {
 
     public void DeregisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
-        GamePatcher.LocalEnemyHit -= OnEnemyHit;
-
+        _enemyDamageHook?.Dispose();
+        _enemyDamageHook = null;
         _takeDamageHook?.Dispose();
         _takeDamageHook = null;
 
@@ -181,7 +201,10 @@ internal class BossJoinManager {
 
     private void OnData(BossJoinData data) {
         if (data.Kind == BossJoinKind.State) {
-            if (_states.TryGetValue(data.Scene, out var known) && known.Sequence > data.Sequence) return;
+            var seen = _states.TryGetValue(data.Scene, out var known);
+            if (seen && known!.Sequence > data.Sequence) return;
+
+            if (data.Running && !(seen && known!.Running)) _fightSince = Time.unscaledTime;
 
             _states[data.Scene] = data;
             TestEventLog.Log(
@@ -231,8 +254,24 @@ internal class BossJoinManager {
 
     #region What happens to the boss
 
-    private void OnEnemyHit(HealthManager health) {
-        if (IsBossObject(health.transform)) ReportHit("hit_boss");
+    /// <summary>
+    /// A hit of the local hero counts when it takes health: a poke at something that cannot be hurt starts nothing.
+    /// </summary>
+    private void OnEnemyDamage(Action<HealthManager, HitInstance> orig, HealthManager self, HitInstance hit) {
+        HealthManager? target = null;
+        var before = 0;
+        try {
+            if (GamePatcher.IsLocalHitSource(hit) && IsLivingBossObject(self.transform)) {
+                target = self.SendDamageTo != null ? self.SendDamageTo : self;
+                before = target.hp;
+            }
+        } catch (Exception e) {
+            Logger.Warn($"Could not check a hit for joining boss fights: {e.Message}");
+        }
+
+        orig(self, hit);
+
+        if (target != null && target.hp < before) ReportHit("hit_boss");
     }
 
     private void OnTakeDamage(
@@ -251,7 +290,7 @@ internal class BossJoinManager {
 
         try {
             if (playerData != null && playerData.health + playerData.healthBlue < before && go != null &&
-                IsBossObject(go.transform)) {
+                IsLivingBossObject(go.transform)) {
                 ReportHit("hit_by_boss");
             }
         } catch (Exception e) {
@@ -259,24 +298,38 @@ internal class BossJoinManager {
         }
     }
 
-    private bool IsBossObject(Transform transform) {
+    private GameObject? BossObject(Entity.Entity entity) =>
+        !BossRegistry.IsBoss(entity.Type) ? null :
+        _entityManager.IsSceneHost ? entity.Object.Host : entity.Object.Client;
+
+    /// <summary>
+    /// A special death boss at zero HP is between phases until its real death was noted. Its copy on a client is never
+    /// marked dead when the object stays (Widow's bind), so that note counts for it.
+    /// </summary>
+    private static bool IsAlive(HealthManager? health) =>
+        health != null && !health.isDead &&
+        (health.hp > 0 || health.hasSpecialDeath && !ArenaSync.BossDied);
+
+    /// <summary>A part of a boss that still lives: what hits a dead one (Widow's bind) is no fight.</summary>
+    private bool IsLivingBossObject(Transform transform) {
         if (!_netClient.IsConnected) return false;
 
         foreach (var entity in _entityManager.ActiveEntities) {
-            if (!BossRegistry.IsBoss(entity.Type)) continue;
-
-            var boss = _entityManager.IsSceneHost ? entity.Object.Host : entity.Object.Client;
-            if (boss != null && transform.IsChildOf(boss.transform)) return true;
+            var boss = BossObject(entity);
+            if (boss != null && transform.IsChildOf(boss.transform)) {
+                return IsAlive(boss.GetComponent<HealthManager>());
+            }
         }
 
         return false;
     }
 
     private void ReportHit(string what) {
-        // A fight that is known needs no start
-        if (State != null || Time.unscaledTime < _nextHit) return;
+        // An arena fight needs no hits, one without doors lives on them
+        var state = State;
+        if (state is { Open: false } || Time.unscaledTime < _nextHit) return;
 
-        _nextHit = Time.unscaledTime + 1f;
+        _nextHit = Time.unscaledTime + (state == null ? 1f : HitRefreshSeconds);
         var hasDoors = _arenaSync.HasDoors;
         Send(BossJoinKind.Hit, data => data.HasDoors = hasDoors);
         TestEventLog.Log(
@@ -292,16 +345,8 @@ internal class BossJoinManager {
         var near = false;
         var camera = GameCameras.SilentInstance != null ? GameCameras.SilentInstance.mainCamera : null;
         foreach (var entity in _entityManager.ActiveEntities) {
-            if (!BossRegistry.IsBoss(entity.Type)) continue;
-
-            var boss = _entityManager.IsSceneHost ? entity.Object.Host : entity.Object.Client;
-            if (boss == null) continue;
-
-            var health = boss.GetComponent<HealthManager>();
-            // A special death boss at zero HP is between phases until its real death was noted. Its copy on a client
-            // is never marked dead when the object stays (Widow's bind), so that note counts for it
-            if (health == null || health.isDead ||
-                health.hp <= 0 && (!health.hasSpecialDeath || ArenaSync.BossDied)) continue;
+            var boss = BossObject(entity);
+            if (boss == null || !IsAlive(boss.GetComponent<HealthManager>())) continue;
 
             // A boss that waits or is away for a moment is alive too
             anyAlive = true;
@@ -454,6 +499,8 @@ internal class BossJoinManager {
         var now = Time.unscaledTime;
         if (_conditionsSince <= 0f) _conditionsSince = now;
         if (now - _conditionsSince < OfferDelaySeconds) return;
+        // Doors that shut now would make the offer pointless
+        if (!_offered && state!.Open && now - _fightSince < DoorOfferSeconds && _arenaSync.HasDoors) return;
 
         if (!_offered) {
             _offered = true;

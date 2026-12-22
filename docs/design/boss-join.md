@@ -8,14 +8,13 @@ A player in the scene of a running boss fight who is not in it is offered to joi
 
 * **Arena** (doors known): a running `BattleScene` or closed arena gate, a player inside, a living boss reported. Kept
   until the arena stops running. Gauntlets have no boss, a dormant boss closes no door.
-* **No doors**: starts with the first hit between a boss and a player, in either direction, where no arena with doors
-  that may still close is known (gates shut since the room loaded, as in Widow's room, do not count; their opening
-  after the kill starts nothing). Where doors or a battle are known but none runs (they may belong to something else), it starts once hits
-  have gone on for 8 s (pauses up to 6 s). Everyone in the scene is a member. If an arena then does run with a player
-  inside, it takes over (`boss_fight_handover`): no wipe or win, starter kept, the other members count as outside until
-  their client reports. Ends when the boss is dead, everyone there died or left, or nobody has seen a living boss for
-  60 s (a boss that flees or turns friendly).
-  Damage from a projectile that is not part of the boss object does not count; hitting the boss does.
+* **From hits** (no arena runs): starts with the first hit between a living boss and a player, in either direction,
+  also where doors may still shut, so that deaths, members and the boss reset count from then on. A hit of the player
+  counts when it takes health (a poke at a boss that cannot be hurt does nothing). Everyone in the scene is a member.
+  If an arena then runs with a player inside, it takes over (`boss_fight_handover`): no wipe or win, starter kept, the
+  other members count as outside until their client reports. Ends when the boss is dead or everyone there died or left.
+  A boss that is away or untouchable does not end it: only 60 s without a living boss and without a hit, or 180 s
+  without any hit. Damage from a projectile that is not part of the boss object does not count; hitting the boss does.
 
 In `bossdeathmode` spectate and respawnoutside the second source works like a fight with doors, except that a locked
 out player is sent back to the bench on entering the room (no doors to close).
@@ -33,7 +32,8 @@ a real death was noted in the scene. A special death boss at HP 0 before that (a
 | Lace 1 and 2, Watcher, Skarrsinger, Last Judge, others | No special death seen: dead at HP 0 or `isDead`. A second form that is created only later would end the fight early (a hit starts a new one). |
 
 ## The offer
-Shown 1 s after the conditions hold: "Moss Mother has started. Double tap [Y] to join" for 6 s, then a small reminder
+Shown 1 s after the conditions hold (a fight from hits in a room whose doors may still shut: 4 s after its start; a
+room with a gate that has been shut since it loaded, as Widow's, does not count): "Moss Mother has started. Double tap [Y] to join" for 6 s, then a small reminder
 for the rest of the fight. Not shown to players inside the arena (no doors: with the boss in their camera view), dead,
 spectating, locked out, in a memory, or in a menu, pause or chat (then it takes no input either). Mode `auto`:
 teleports 3 s after the offer, once per visit of the scene and fight, and never a player who died in this fight.

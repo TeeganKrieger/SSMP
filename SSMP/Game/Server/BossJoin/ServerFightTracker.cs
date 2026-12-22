@@ -13,8 +13,8 @@ namespace SSMP.Game.Server.BossJoin;
 /// The one place that says whether a boss fight runs in a scene, for every death mode (see docs/design/boss-join.md).
 /// Two sources: a running arena with a living boss, and, only where no arena with doors is known, a fight that starts
 /// with the first hit between a boss and a player and ends when the boss is dead or everyone died or left. In the
-/// second everyone in the scene is a member. Where doors are known but none closes although the hits go on, the second
-/// starts late and hands over to the arena should it run after all. Contains no Unity or game code.
+/// second everyone in the scene is a member. It counts from the first hit, also where doors may still shut: it hands
+/// over to the arena should that run. Contains no Unity or game code.
 /// <para>
 /// Lock order: nothing is called in the arena manager and no event is raised while the own lock is held.
 /// </para>
@@ -23,14 +23,20 @@ internal class ServerFightTracker {
     /// <summary>The arena key of a fight without doors.</summary>
     private const string OpenArenaKey = "open";
 
-    /// <summary>A fight without doors ends when nobody has seen a living boss for this long.</summary>
+    /// <summary>
+    /// A fight without doors ends when nobody has seen a living boss and no hit was dealt for this long. A boss that
+    /// is away or untouchable for a phase comes back sooner.
+    /// </summary>
     private const double NoBossSeconds = 60;
 
-    /// <summary>With doors in the scene, hits have to go on this long without any of them closing.</summary>
-    private const double DoorWaitSeconds = 8;
+    /// <summary>It also ends after this long without a hit: a boss that went back to sleep or turned friendly.</summary>
+    private const double QuietSeconds = 180;
 
-    /// <summary>A longer pause between two hits starts that wait again.</summary>
-    private const double HitGapSeconds = 6;
+    /// <summary>Hits that were under way when the boss died start nothing for this long.</summary>
+    private const double DeadSeconds = 10;
+
+    /// <summary>Seconds between two checks of those times.</summary>
+    private const double CheckSeconds = 10;
 
     private class Info {
         public bool Near;
@@ -54,8 +60,10 @@ internal class ServerFightTracker {
         public readonly HashSet<ushort> Died = [];
         /// <summary>Members of a fight without doors that the arena which took over has not heard of yet.</summary>
         public readonly HashSet<ushort> Carried = [];
-        /// <summary>The hits that wait for the doors: since when, the last one and who was first.</summary>
-        public (DateTime First, DateTime Last, ushort Starter)? DoorHits;
+        /// <summary>The last hit between a boss and a player in a fight without doors.</summary>
+        public DateTime LastHit;
+        public DateTime? BossDiedAt;
+        public bool CheckPending;
         /// <summary>What was last announced.</summary>
         public (bool, bool) Announced;
     }
@@ -223,6 +231,7 @@ internal class ServerFightTracker {
             room.BoundsUnknown |= data.BoundsUnknown;
             if (data.BossDead && !room.Won && (room.Open || room.Arena)) {
                 room.Won = true;
+                room.BossDiedAt = DateTime.UtcNow;
                 openEnded = room.Open;
                 End(scene, room, "boss_dead");
             } else if (!data.BossDead && room.Won && !room.Open && _getPlayers().Any(
@@ -237,44 +246,26 @@ internal class ServerFightTracker {
     }
 
     /// <summary>
-    /// A boss and a player hit each other: this starts a fight where no doors are known, or where they stay open while
-    /// the hits go on.
+    /// A boss and a player hit each other: this starts a fight unless an arena runs, and keeps one alive.
     /// </summary>
     public void OnHit(ushort id, BossJoinData data) {
         var scene = data.Scene;
-        var hasArena = _arenas.HasArena(scene);
         var running = _arenas.IsRunning(scene);
         var started = false;
         lock (_lock) {
             var room = GetRoom(scene);
-            if (running) {
-                room.DoorHits = null;
-            } else if (!room.Open && !IsDead(room, id) &&
+            var now = DateTime.UtcNow;
+            if (room.Open) {
+                room.LastHit = now;
+            } else if (!running && !IsDead(room, id) &&
+                       !((now - room.BossDiedAt)?.TotalSeconds < DeadSeconds) &&
                        !scene.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase)) {
-                var starter = id;
-                var waited = true;
-                if (data.HasDoors || hasArena) {
-                    var now = DateTime.UtcNow;
-                    var hits = room.DoorHits;
-                    if (hits == null || (now - hits.Value.Last).TotalSeconds > HitGapSeconds) {
-                        hits = (now, now, id);
-                    }
-
-                    room.DoorHits = (hits.Value.First, now, hits.Value.Starter);
-                    starter = hits.Value.Starter;
-                    waited = (now - hits.Value.First).TotalSeconds >= DoorWaitSeconds;
-                }
-
-                if (waited) {
-                    room.Open = started = true;
-                    room.Won = false;
-                    room.NoBossSince = null;
-                    room.DoorHits = null;
-                    room.Starter = starter;
-                    TestEventLog.Log(
-                        "boss_fight_running", ("scene", scene), ("source", "hit"), ("starter", Name(starter))
-                    );
-                }
+                room.Open = started = true;
+                room.Won = false;
+                room.NoBossSince = null;
+                room.LastHit = now;
+                room.Starter = id;
+                TestEventLog.Log("boss_fight_running", ("scene", scene), ("source", "hit"), ("starter", Name(id)));
             }
         }
 
@@ -368,7 +359,6 @@ internal class ServerFightTracker {
                 if (!room.Arena && running && boss && membership.Any(m => m.State == ArenaMemberState.Inside)) {
                     room.Arena = true;
                     room.Won = false;
-                    room.DoorHits = null;
                     if (room.Open) {
                         // The doors closed after all: the arena takes over, members and starter stay
                         room.Open = false;
@@ -398,22 +388,35 @@ internal class ServerFightTracker {
                 room.Carried.RemoveWhere(id => membership.Any(m => m.PlayerId == id));
 
                 if (room.Open) {
+                    var time = DateTime.UtcNow;
+                    if (boss) {
+                        room.NoBossSince = null;
+                    } else {
+                        room.NoBossSince ??= time;
+                    }
+
+                    var quiet = (time - room.LastHit).TotalSeconds;
                     string? reason = null;
                     if (players.All(p => IsDead(room, p.Id))) {
                         reason = "nobody_alive";
-                    } else if (boss) {
-                        room.NoBossSince = null;
-                    } else if (room.NoBossSince == null) {
-                        room.NoBossSince = DateTime.UtcNow;
-                        Task.Delay(TimeSpan.FromSeconds(NoBossSeconds + 0.5))
-                            .ContinueWith(_ => Update(scene, false));
-                    } else if ((DateTime.UtcNow - room.NoBossSince.Value).TotalSeconds >= NoBossSeconds) {
+                    } else if ((time - room.NoBossSince)?.TotalSeconds >= NoBossSeconds && quiet >= NoBossSeconds) {
                         reason = "no_boss";
+                    } else if (quiet >= QuietSeconds) {
+                        reason = "quiet";
                     }
 
                     if (reason != null) {
                         End(scene, room, reason);
                         openChanged = true;
+                    } else if (!room.CheckPending) {
+                        room.CheckPending = true;
+                        Task.Delay(TimeSpan.FromSeconds(CheckSeconds)).ContinueWith(_ => {
+                            lock (_lock) {
+                                room.CheckPending = false;
+                            }
+
+                            Update(scene, false);
+                        });
                     }
                 }
 

@@ -76,19 +76,10 @@ internal partial class GamePatcher {
     private static bool IsAggroSceneHost() => _entityManagerInstance is { IsSceneHost: true };
 
     /// <summary>
-    /// Raised when the local hero hits an enemy, on the scene host and on its clients.
-    /// </summary>
-    public static event Action<HealthManager>? LocalEnemyHit;
-
-    /// <summary>
     /// Records that the local hero hit an enemy. Called from the <c>HealthManager.TakeDamage</c> IL hook.
     /// Hits of remote players arrive through <see cref="NoteRemoteEnemyHit"/> instead.
     /// </summary>
     public static void NoteLocalEnemyHit(HealthManager healthManager, HitInstance hitInstance) {
-        if (healthManager != null && LocalEnemyHit != null && IsLocalHitSource(hitInstance)) {
-            LocalEnemyHit(healthManager);
-        }
-
         if (healthManager == null || !IsAggroSceneHost() || GetAggroMode() == AggroMode.Vanilla) {
             return;
         }
