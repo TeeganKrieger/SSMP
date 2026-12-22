@@ -535,12 +535,12 @@ internal partial class GamePatcher {
             return;
         }
 
-        var isTargetVariable = !string.IsNullOrEmpty(variableName) && IsTargetVariableName(variableName);
+        // A variable named like a target that holds something else (a perch, a lure) is meant to hold that
         var isHeroLikeValue =
             currentTarget == null || currentTarget == approvedTarget ||
             PlayerTargetRegistry.IsHeroLikeObject(currentTarget);
 
-        if (!isTargetVariable && !isHeroLikeValue) {
+        if (!isHeroLikeValue) {
             return;
         }
 
