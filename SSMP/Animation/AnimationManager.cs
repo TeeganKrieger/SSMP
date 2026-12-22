@@ -696,6 +696,24 @@ internal class AnimationManager {
         { AnimationClip.ParryClash, new CrossStitch() },
         { AnimationClip.SilkBombAntic, new RuneRage { IsAntic = true } },
         { AnimationClip.SilkBossNeedleCast, new PaleNails { IsAntic = true } },
+
+        // Clawline
+        { AnimationClip.HarpoonAntic, new Clawline(Clawline.Stage.Antic) },
+        { AnimationClip.HarpoonThrow, new Clawline(Clawline.Stage.Throw) },
+        { AnimationClip.HarpoonDash, new Clawline(Clawline.Stage.Dash) },
+        { AnimationClip.HarpoonCatch, new Clawline(Clawline.Stage.Catch) },
+        { AnimationClip.HarpoonCatchBack, new Clawline(Clawline.Stage.Catch) },
+
+        // Silk Soar
+        { AnimationClip.SuperJumpAntic, new SilkSoar(SilkSoar.Stage.Charge) },
+        { AnimationClip.SuperJumpThrow, new SilkSoar(SilkSoar.Stage.Throw) },
+        { AnimationClip.SuperJumpJumpAntic, new SilkSoar(SilkSoar.Stage.JumpAntic) },
+        { AnimationClip.SuperJumpLoop, new SilkSoar(SilkSoar.Stage.Fly) },
+        { AnimationClip.SuperJumpHitRoof, new SilkSoar(SilkSoar.Stage.HitRoof) },
+        { AnimationClip.SuperJumpHitRoofQ, new SilkSoar(SilkSoar.Stage.HitRoof) },
+        { AnimationClip.SuperJumpAnticCancel, new SilkSoar(SilkSoar.Stage.Cancel) },
+        { AnimationClip.SuperJumpCatchCancel, new SilkSoar(SilkSoar.Stage.Cancel) },
+        { AnimationClip.SuperJumpLoopCancel, new SilkSoar(SilkSoar.Stage.Cancel) },
     };
 
     /// <summary>
@@ -707,6 +725,11 @@ internal class AnimationManager {
         { AnimationClip.BindInterrupt, BindInterrupt.Instance },
         { AnimationClip.Bench, new Bench() },
         { AnimationClip.HeroHurt, new HeroHurt() },
+
+        { AnimationClip.SuperJumpCharged, new SilkSoar(SilkSoar.Stage.Charged) },
+        { AnimationClip.HazardDeath, new HazardDeathEffect(false) },
+        { AnimationClip.HazardDeathEnd, new HazardDeathEffect(true) },
+        { AnimationClip.HeroStatus, new HeroStatus() },
 
         // Needle Art charge, raised by watching the hero's charge effects
         { AnimationClip.NailArtCharge, new NailCharge(NailCharge.Stage.Charging) },
@@ -792,6 +815,26 @@ internal class AnimationManager {
     private NailCharge.Stage _sentChargeStage;
 
     /// <summary>
+    /// How often a lasting state is sent again, for players who entered the room after it began.
+    /// </summary>
+    private const float StatusRepeatSeconds = 3f;
+
+    private HeroStatus.Status _sentStatus;
+    private float _nextStatusRepeat;
+    private bool _sentHazardDeath;
+    private bool _sentSoarCharged;
+
+    /// <summary>
+    /// The hazard of the last hit of the local hero.
+    /// </summary>
+    private GlobalEnums.HazardType _lastHazard;
+
+    /// <summary>
+    /// The object that the Silk Soar shows while it is charged.
+    /// </summary>
+    private GameObject? _soarCharged;
+
+    /// <summary>
     /// The health of the local hero in the last frame, to tell how much a hit took.
     /// </summary>
     private int _lastHealth;
@@ -860,7 +903,7 @@ internal class AnimationManager {
         RemoteHitGuard.Deregister();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         if (_damageHero) {
-            _damageHero!.OnTakenDamage -= OnHeroDamaged;
+            _damageHero!.OnTakenDamageExtra -= OnHeroDamaged;
         }
 
         _damageHero = null;
@@ -896,11 +939,12 @@ internal class AnimationManager {
         CreateBindHooks(hero);
 
         if (_damageHero) {
-            _damageHero!.OnTakenDamage -= OnHeroDamaged;
+            _damageHero!.OnTakenDamageExtra -= OnHeroDamaged;
         }
 
         _damageHero = hero;
-        hero.OnTakenDamage += OnHeroDamaged;
+        hero.OnTakenDamageExtra += OnHeroDamaged;
+        _soarCharged = HeroObjects.Get("Superjump", "Charged Effect");
 
         var benchRegister = FindBenchEventRegister(hero);
         if (benchRegister) {
@@ -927,6 +971,36 @@ internal class AnimationManager {
         _stopSendingAnimationUntilSceneChange = false;
         // The other players of the new scene have no charge effect for us yet
         _sentChargeStage = NailCharge.Stage.None;
+        _sentStatus = HeroStatus.Status.None;
+    }
+
+    /// <summary>
+    /// Send the changes of the lasting states that have no clip: status looks, hazard death and a charged Silk Soar.
+    /// </summary>
+    private void SendStates(HeroController hero) {
+        var status = HeroStatus.GetLocal(hero);
+        if (status != _sentStatus || status != HeroStatus.Status.None && Time.time >= _nextStatusRepeat) {
+            _sentStatus = status;
+            _nextStatusRepeat = Time.time + StatusRepeatSeconds;
+            SendIfConnected(AnimationClip.HeroStatus, [(byte) status]);
+        }
+
+        var hazardDeath = hero.cState.hazardDeath;
+        if (hazardDeath != _sentHazardDeath) {
+            _sentHazardDeath = hazardDeath;
+            SendIfConnected(
+                hazardDeath ? AnimationClip.HazardDeath : AnimationClip.HazardDeathEnd,
+                hazardDeath ? [(byte) _lastHazard] : null);
+        }
+
+        var charged = _soarCharged && _soarCharged!.activeSelf;
+        if (charged != _sentSoarCharged) {
+            _sentSoarCharged = charged;
+            // The end of the charge has a clip
+            if (charged) {
+                SendIfConnected(AnimationClip.SuperJumpCharged);
+            }
+        }
     }
 
     /// <summary>
@@ -940,6 +1014,8 @@ internal class AnimationManager {
 
         var playerData = PlayerData.instance;
         _lastHealth = playerData.health + playerData.healthBlue;
+
+        SendStates(hero);
 
         var stage = NailCharge.GetLocalStage(hero);
         if (stage == _sentChargeStage) {
@@ -957,7 +1033,8 @@ internal class AnimationManager {
     /// <summary>
     /// Callback for when the local hero was hit.
     /// </summary>
-    private void OnHeroDamaged() {
+    private void OnHeroDamaged(HeroController.DamageInfo info) {
+        _lastHazard = info.hazardType;
         var playerData = PlayerData.instance;
         var health = playerData.health + playerData.healthBlue;
         SendIfConnected(AnimationClip.HeroHurt, HeroHurt.Encode(_lastHealth - health));
