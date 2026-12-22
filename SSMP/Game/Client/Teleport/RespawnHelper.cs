@@ -42,9 +42,10 @@ internal static class RespawnHelper {
     }
 
     /// <summary>
-    /// Find a bench of the player, other than the excluded scenes, that has a valid respawn marker.
+    /// Find a bench in a scene the player has visited, other than the excluded scenes. The game has a list of benches
+    /// (scenesEncounteredBench) but never fills it.
     /// </summary>
-    /// <param name="playerData">The player data with the benches the player has sat at.</param>
+    /// <param name="playerData">The player data with the scenes the player has visited.</param>
     /// <param name="excludedScenes">Scenes that must not be used.</param>
     /// <param name="scene">The scene of the bench.</param>
     /// <param name="marker">The respawn marker of the bench.</param>
@@ -62,15 +63,15 @@ internal static class RespawnHelper {
         candidates = 0;
 
         var map = SceneTeleportMap.GetTeleportMap();
-        var benches = playerData.scenesEncounteredBench;
-        if (benches == null) {
+        var visited = playerData.scenesVisited;
+        if (visited == null) {
             return false;
         }
 
-        // Sorted for a deterministic choice
-        foreach (var benchScene in benches.OrderBy(s => s, StringComparer.Ordinal)) {
+        // First a bench that is free and open in every state of the world, then in the order of the first visits
+        foreach (var benchScene in SafeBenches.Where(visited.Contains).Concat(visited).Distinct()) {
             if (excludedScenes.Contains(benchScene) || ClientTeleportManager.IsMemoryScene(benchScene) ||
-                !map.TryGetValue(benchScene, out var info) || info.RespawnPoints.Count == 0) {
+                !map.TryGetValue(benchScene, out var info) || info.RespawnPoints.Find(IsBench) is not { } bench) {
                 continue;
             }
 
@@ -80,9 +81,7 @@ internal static class RespawnHelper {
             }
 
             scene = benchScene;
-            marker = info.RespawnPoints.FirstOrDefault(
-                p => p.IndexOf("bench", StringComparison.OrdinalIgnoreCase) >= 0
-            ) ?? info.RespawnPoints[0];
+            marker = bench;
         }
 
         return scene.Length > 0;
@@ -91,7 +90,10 @@ internal static class RespawnHelper {
     /// <summary>
     /// The respawn type for a marker: 1 (rest at a bench) if the marker is a bench, otherwise 0 (wake up on the ground).
     /// </summary>
-    public static int RespawnTypeFor(string marker) {
-        return marker.IndexOf("bench", StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 0;
-    }
+    public static int RespawnTypeFor(string marker) => IsBench(marker) ? 1 : 0;
+
+    private static bool IsBench(string marker) => marker.IndexOf("bench", StringComparison.OrdinalIgnoreCase) >= 0;
+
+    /// <summary>Benches near the start of the game that cost nothing.</summary>
+    private static readonly string[] SafeBenches = ["Bone_04", "Bonetown"];
 }

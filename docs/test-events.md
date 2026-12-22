@@ -149,7 +149,7 @@ from the host, behind a door closed by the host world).
 | Syntax | Effect |
 | --- | --- |
 | `/return` | Return to the last bench. Refused during a boss fight (arena locked), a cutscene/dialogue, a pause, at a bench, in a scene transition, in a memory, while dead/respawning, and for 15 s after the last return. |
-| `/return force` | Skips the boss fight, pause and cutscene checks, and also works when dead or `RespawningHero` is stuck. Still obeys `AllowReturn`, the cooldown, memory and transition checks. |
+| `/return force` | Skips the boss fight, pause and cutscene checks, and also works when dead or `RespawningHero` is stuck. In the room of the own bench it goes to another visited bench (a way out when the room is closed in the host's world). Still obeys `AllowReturn`, the cooldown, memory and transition checks. |
 
 Permission: the server setting `AllowReturn` (default `true`, `/set AllowReturn false`); the host may always use it.
 (Authorized non-host players are not exempt, the client does not know it.) If the saved respawn point is invalid, a

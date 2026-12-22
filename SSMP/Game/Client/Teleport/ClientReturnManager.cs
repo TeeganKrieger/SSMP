@@ -140,16 +140,19 @@ internal class ClientReturnManager {
         }
 
         var (respawnScene, respawnMarker) = RespawnHelper.GetCurrentRespawn(playerData);
-        if (!RespawnHelper.IsValidRespawn(respawnScene, respawnMarker)) {
+        // Stuck in the room of the own bench: going back to it does not help
+        var stuckHere = force && !dead && !string.IsNullOrEmpty(respawnScene) &&
+                        global::GameManager.GetBaseSceneName(respawnScene) == global::GameManager.GetBaseSceneName(scene);
+        if (stuckHere || !RespawnHelper.IsValidRespawn(respawnScene, respawnMarker)) {
             // The game falls back to the start of the game for an invalid respawn point, use a bench of the player
-            if (RespawnHelper.TryFindBench(playerData, [], out var benchScene, out var benchMarker, out _)) {
+            if (RespawnHelper.TryFindBench(playerData, stuckHere ? [respawnScene!] : [], out var benchScene, out var benchMarker, out _)) {
                 playerData.ResetTempRespawn();
                 playerData.respawnScene = benchScene;
                 playerData.respawnMarkerName = benchMarker;
                 playerData.respawnType = RespawnHelper.RespawnTypeFor(benchMarker);
                 respawnScene = benchScene;
                 respawnMarker = benchMarker;
-            } else {
+            } else if (!stuckHere) {
                 respawnScene = RespawnHelper.FallbackScene;
                 respawnMarker = "Death Respawn Marker Init";
             }

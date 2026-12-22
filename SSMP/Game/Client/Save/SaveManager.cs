@@ -1487,6 +1487,19 @@ internal class SaveManager {
                 return;
             }
 
+            if (reason == "host_state_differs") {
+                // Most benches of a far save differ somewhere: she stays at hers, and is told the way out
+                Ui.UiManager.InternalChatBox.AddMessage(
+                    "This room is different in the host's world. If you are stuck here, stand up and use /return force"
+                );
+                TestEventLog.Log(
+                    "safe_respawn",
+                    ("outcome", "kept"), ("reason", reason), ("scene", scene), ("marker", marker),
+                    ("candidates", 0), ("to", null)
+                );
+                return;
+            }
+
             var excluded = new HashSet<string>(_overlayAheadScenes);
             if (!string.IsNullOrEmpty(scene)) {
                 excluded.Add(scene);
