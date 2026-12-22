@@ -255,6 +255,20 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region ScreenFlashTrobbio
+
+    // The white flash of the Trobbio bursts
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, ScreenFlashTrobbio action) => true;
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, ScreenFlashTrobbio action) {
+        var gameManager = global::GameManager.instance;
+        if (gameManager != null && gameManager.cameraCtrl != null) {
+            gameManager.cameraCtrl.ScreenFlashBomb();
+        }
+    }
+
+    #endregion
+
     #region MatchScaleSign
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, MatchScaleSign action) {
