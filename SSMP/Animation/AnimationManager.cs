@@ -607,6 +607,7 @@ internal class AnimationManager {
         { "Roar Lock", AnimationClip.RoarLock },
         { "Roar To LookUp", AnimationClip.RoarToLookUp },
 
+        { "Surface Roar Lock", AnimationClip.SurfaceRoarLock },
         { "Spa Surface Idle", AnimationClip.SpaSurfaceIdle },
         { "Spa Surface IdleToSwim", AnimationClip.SpaSurfaceIdleToSwim },
         { "Spa Surface In", AnimationClip.SpaSurfaceIn },
@@ -1006,6 +1007,9 @@ internal class AnimationManager {
 
         LogTrace($"  playing clip: {clipName}");
         spriteAnimator.PlayFromFrame(clip, frame);
+        if (clip.wrapMode == ClipWrapMode.Single) {
+            TestEventLog.Log("hero_anim_pose", ("clip", clipName), ("side", "played"), ("player", playerObject.transform.parent?.name));
+        }
     }
 
     private static readonly Dictionary<string, tk2dSpriteAnimationClip?> AnyLibraryCache = new();
@@ -1117,7 +1121,10 @@ internal class AnimationManager {
             return;
         }
 
-        if (clip.wrapMode is not (ClipWrapMode.Loop or ClipWrapMode.LoopSection or ClipWrapMode.Once)) {
+        // Single (one frame) clips are held poses, such as lying prostrate at the start of a new game: without them the
+        // other players keep seeing whatever was played before
+        if (clip.wrapMode is not (ClipWrapMode.Loop or ClipWrapMode.LoopSection or ClipWrapMode.Once
+            or ClipWrapMode.Single)) {
             LogUnmappedClip(clipName, "wrap_mode", clip.wrapMode.ToString(), clip.frames?.Length ?? 0);
             return;
         }
@@ -1139,6 +1146,9 @@ internal class AnimationManager {
         LogTrace($"  Sending animation: {animationClip}");
         var effectInfo = FindEffect(animationClip)?.GetEffectInfo();
         _netClient.UpdateManager.UpdatePlayerAnimation(animationClip, 0, effectInfo);
+        if (clip.wrapMode == ClipWrapMode.Single) {
+            TestEventLog.Log("hero_anim_pose", ("clip", clipName), ("side", "sent"));
+        }
 
         _lastAnimationClip = clipName;
     }

@@ -770,6 +770,8 @@ internal enum AnimationClip {
     WoundDoubleStrike,
     WoundZap,
 
+    SurfaceRoarLock,
+
     // Custom clip names
     DashEnd,
     NailArtCharge,
