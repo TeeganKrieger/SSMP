@@ -174,6 +174,10 @@ internal static class ClientHeroGuard {
         }
 
         var target = action.Fsm.GetOwnerDefaultTarget(activate.gameObject);
+        if (target != null) {
+            ClientGrab.Defuse(target);
+        }
+
         if (target == null || !target.activeInHierarchy || !IsHeroPuppet(target)) {
             return;
         }
