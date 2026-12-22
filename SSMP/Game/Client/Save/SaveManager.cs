@@ -2199,7 +2199,7 @@ internal class SaveManager {
             }
 
             foreach (var persistentFsmData in _persistentFsmData) {
-                if (persistentFsmData.Owner == null) {
+                if (persistentFsmData.Owner == null || !persistentFsmData.IsInt) {
                     continue;
                 }
 
@@ -2240,8 +2240,9 @@ internal class SaveManager {
                 );
             }
 
+            // An enemy can keep a bool and an int under the same name
             foreach (var persistentFsmData in _persistentFsmData) {
-                if (persistentFsmData.Owner == null) {
+                if (persistentFsmData.Owner == null || persistentFsmData.IsInt) {
                     continue;
                 }
 
@@ -2289,7 +2290,7 @@ internal class SaveManager {
             }
 
             foreach (var persistentFsmData in _persistentFsmData) {
-                if (persistentFsmData.Owner == null) {
+                if (persistentFsmData.Owner == null || !persistentFsmData.IsInt) {
                     continue;
                 }
 
