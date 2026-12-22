@@ -28,7 +28,7 @@ internal static class SharedRolls {
     /// The FSM actions that choose something at random when entered.
     /// </summary>
     private static readonly HashSet<string> RollActions = [
-        "ArrayGetRandom", "FloatAddRandom", "GetRandomChild", "RandomBool", "RandomEvent", "RandomFloat",
+        "ArrayGetRandom", "ArrayShuffle", "FloatAddRandom", "GetRandomChild", "RandomBool", "RandomEvent", "RandomFloat",
         "RandomFloatEither", "RandomInt", "RandomlyFlipFloat", "RandomlyFlipScale", "RandomlyFlipYScale",
         "RandomVector3", "RandomWait", "SelectRandomGameObject", "SelectRandomInt", "SelectRandomString",
         "SendRandomEvent", "SendRandomEventV2", "SendRandomEventV3", "SendRandomEventV3ActiveBool",
