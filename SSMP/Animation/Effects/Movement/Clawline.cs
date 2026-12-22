@@ -15,6 +15,7 @@ internal class Clawline : AnimationEffect {
     public enum Stage {
         Antic,
         Throw,
+        Needle,
         Dash,
         Catch
     }
@@ -34,17 +35,17 @@ internal class Clawline : AnimationEffect {
 
     /// <inheritdoc/>
     public override byte[]? GetEffectInfo() {
-        if (_stage != Stage.Throw) {
+        if (_stage != Stage.Needle) {
             return null;
         }
 
-        // Where the needle went, relative to the hero; not thrown at all when swinging from a ring
+        // Where the needle went, relative to the hero
         var needle = HeroObjects.Get(FsmName, "Needle");
-        if (!needle || !needle!.activeInHierarchy) {
-            return [0];
+        if (!needle) {
+            return null;
         }
 
-        var offset = HeroController.instance.transform.InverseTransformPoint(needle.transform.position);
+        var offset = HeroController.instance.transform.InverseTransformPoint(needle!.transform.position);
         var animator = needle.GetComponent<tk2dSpriteAnimator>();
         var inWall = animator && animator.CurrentClip?.name == "Harpoon Needle Wall Hit";
 
@@ -65,6 +66,8 @@ internal class Clawline : AnimationEffect {
                 break;
             case Stage.Throw:
                 HeroObjects.Show(effects, FsmName, "Throw Effect", MaxSeconds);
+                break;
+            case Stage.Needle:
                 PlaceNeedle(playerObject, effects, effectInfo);
                 break;
             case Stage.Dash:

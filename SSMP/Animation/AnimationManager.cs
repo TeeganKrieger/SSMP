@@ -711,7 +711,7 @@ internal class AnimationManager {
         { AnimationClip.SuperJumpLoop, new SilkSoar(SilkSoar.Stage.Fly) },
         { AnimationClip.SuperJumpHitRoof, new SilkSoar(SilkSoar.Stage.HitRoof) },
         { AnimationClip.SuperJumpHitRoofQ, new SilkSoar(SilkSoar.Stage.HitRoof) },
-        { AnimationClip.SuperJumpAnticCancel, new SilkSoar(SilkSoar.Stage.Cancel) },
+        { AnimationClip.SuperJumpAnticCancel, new SilkSoar(SilkSoar.Stage.AnticCancel) },
         { AnimationClip.SuperJumpCatchCancel, new SilkSoar(SilkSoar.Stage.Cancel) },
         { AnimationClip.SuperJumpLoopCancel, new SilkSoar(SilkSoar.Stage.Cancel) },
     };
@@ -726,6 +726,7 @@ internal class AnimationManager {
         { AnimationClip.Bench, new Bench() },
         { AnimationClip.HeroHurt, new HeroHurt() },
 
+        { AnimationClip.HarpoonNeedleShown, new Clawline(Clawline.Stage.Needle) },
         { AnimationClip.SuperJumpCharged, new SilkSoar(SilkSoar.Stage.Charged) },
         { AnimationClip.HazardDeath, new HazardDeathEffect(false) },
         { AnimationClip.HazardDeathEnd, new HazardDeathEffect(true) },
@@ -833,6 +834,13 @@ internal class AnimationManager {
     /// The object that the Silk Soar shows while it is charged.
     /// </summary>
     private GameObject? _soarCharged;
+
+    /// <summary>
+    /// The needle of the Clawline, looked up during the throw.
+    /// </summary>
+    private GameObject? _harpoonNeedle;
+
+    private bool _sentNeedle;
 
     /// <summary>
     /// The health of the local hero in the last frame, to tell how much a hit took.
@@ -944,8 +952,6 @@ internal class AnimationManager {
 
         _damageHero = hero;
         hero.OnTakenDamageExtra += OnHeroDamaged;
-        _soarCharged = HeroObjects.Get("Superjump", "Charged Effect");
-
         var benchRegister = FindBenchEventRegister(hero);
         if (benchRegister) {
             benchRegister.ReceivedEvent += OnBench;
@@ -993,7 +999,29 @@ internal class AnimationManager {
                 hazardDeath ? [(byte) _lastHazard] : null);
         }
 
-        var charged = _soarCharged && _soarCharged!.activeSelf;
+        // The needle appears after the clip of the throw, so it is watched for during that clip
+        var clipName = hero.animCtrl.animator.CurrentClip?.name;
+        var throwing = clipName == "Harpoon Throw";
+        if (throwing && !_harpoonNeedle) {
+            _harpoonNeedle = HeroObjects.Get("Harpoon Dash", "Needle");
+        }
+
+        var needle = throwing && _harpoonNeedle && _harpoonNeedle!.activeInHierarchy;
+        if (needle != _sentNeedle) {
+            _sentNeedle = needle;
+            if (needle) {
+                var effect = SubAnimationEffects[AnimationClip.HarpoonNeedleShown];
+                SendIfConnected(AnimationClip.HarpoonNeedleShown, effect.GetEffectInfo());
+            }
+        }
+
+        // The charged effect is only looked for during the charge, the hero keeps the clip of it
+        var charging = clipName == "Super Jump Antic";
+        if (charging && !_soarCharged) {
+            _soarCharged = HeroObjects.Get("Superjump", "Charged Effect");
+        }
+
+        var charged = charging && _soarCharged && _soarCharged!.activeSelf;
         if (charged != _sentSoarCharged) {
             _sentSoarCharged = charged;
             // The end of the charge has a clip

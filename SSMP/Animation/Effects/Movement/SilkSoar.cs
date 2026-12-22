@@ -19,6 +19,7 @@ internal class SilkSoar : AnimationEffect {
         JumpAntic,
         Fly,
         HitRoof,
+        AnticCancel,
         Cancel
     }
 

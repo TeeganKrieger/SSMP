@@ -246,7 +246,8 @@ internal class RemoteMovement : MonoBehaviour {
         var hit = Physics2D.Raycast(
             new Vector2(feet.x, feet.y + PlatformRange), Vector2.down, PlatformRange * 2f, _terrainMask);
 
-        if (!hit) {
+        // Distance zero: the ray began inside something above the feet
+        if (!hit || hit.distance <= 0f) {
             _platform = null;
             transform.localPosition = Vector3.zero;
             return;

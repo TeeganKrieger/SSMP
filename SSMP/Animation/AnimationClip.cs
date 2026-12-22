@@ -828,5 +828,6 @@ internal enum AnimationClip {
     // Raised by watching the hero; only effects
     SuperJumpCharged,
     HazardDeathEnd,
-    HeroStatus
+    HeroStatus,
+    HarpoonNeedleShown
 }
