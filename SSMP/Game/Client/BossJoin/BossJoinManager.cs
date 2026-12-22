@@ -489,9 +489,22 @@ internal class BossJoinManager {
     private const float NearHoldSeconds = 5f;
     private float _nearUntil;
 
+    /// <summary>Why there was no offer at the last look (null: there was one, empty: no fight), to log changes.</summary>
+    private string? _lastBlocked = "";
+
     private void UpdateOffer() {
         var state = State;
         var blocked = Blocked(state);
+        if (state != null && blocked != _lastBlocked) {
+            var hero = HeroController.SilentInstance;
+            TestEventLog.Log(
+                "boss_join_blocked", ("scene", _scene), ("reason", blocked), ("near", _near), ("open", state.Open),
+                ("heroX", hero == null ? null : System.Math.Round(hero.transform.position.x, 1)),
+                ("heroY", hero == null ? null : System.Math.Round(hero.transform.position.y, 1))
+            );
+        }
+
+        _lastBlocked = state == null ? "" : blocked;
         if (blocked != null) {
             if (_offered) {
                 TestEventLog.Log("boss_join_offer", ("scene", _scene), ("shown", false), ("reason", blocked));
