@@ -136,6 +136,8 @@ internal class EntityManager {
 
         RegisterRelay.IsSyncedEntity = gameObject =>
             _entities.Values.Any(e => e.Object.Host == gameObject || e.Object.Client == gameObject);
+        SharedRolls.IsHostEntity = gameObject =>
+            IsSceneHost && _entities.Values.Any(e => e.Object.Host == gameObject);
     }
 
     /// <summary>
