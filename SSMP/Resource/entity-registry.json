@@ -1379,6 +1379,19 @@
     ]
   },
   {
+    "base_object_name": "Wisp Fireball",
+    "type": "WispFireball",
+    "exact_name": true,
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Wisp Fireball",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
     "base_object_name": "Shellwood Goomba",
     "type": "ShellwoodGnat",
     "parent_name": null,

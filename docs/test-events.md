@@ -1965,3 +1965,8 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
 * `wisp_shot_replayed`: a fireball in the flame wave of Father of the Flame was launched on a client: start position (`x`, `y`), velocity (`vx`, `vy`) and bending force (`cx`, `cy`) of the scene host.
 * `wisp_shot_missing`: the launch of such a fireball arrived, but the client has no fireball for it.
 * `entity_copy_stopped`: the copy of an enemy still had a speed (`speed`) from a replayed action while the scene host's enemy stands still, and was stopped (at most once per second and enemy).
+* `wisp_attack`: a hovering flame ('Wisp Fireball') started its attack (`clip` "Fire") or exploded ("Impact"): `ssmpId`, `x`, `y`, `sceneHost`. Each game logs its own, so the two can be compared.
+* `wisp_target` (scene host): a flame picked whom it follows and attacks: `ssmpId`, `remote` (another player than the scene host).
+* `wisp_hit_sent` (scene client): `ssmpId`, `kind`: "heavy" (own hit that puts the flame out), "light" (own hit that only shows) or "hero" (the flame damaged this player).
+* `wisp_hit_applied` (scene host): such a message arrived: `ssmpId`, `kind`, `taken` (false: the flame was gone or in a state without that event).
+* `wisp_returned_to_pool` (new scene host): `ssmpId` of a flame that was out at the takeover, given back to the game's pool.
