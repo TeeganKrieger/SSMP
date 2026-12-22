@@ -29,9 +29,23 @@ internal sealed class PauseManager {
         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     /// <summary>
-    /// Whether the vanilla pause menu is currently open while connected to a server.
+    /// Whether the vanilla pause menu is currently open while connected to a server. Read from the UI itself: the
+    /// vanilla unpause (pause key or 'Continue') does not pass through any of the hooks below, so a stored value
+    /// stayed true after the first pause.
     /// </summary>
-    public static bool IsMultiplayerPauseMenuOpen { get; private set; }
+    public static bool IsMultiplayerPauseMenuOpen {
+        get {
+            if (_activeNetClient?.IsConnected != true) return false;
+
+            var uiManager = UIManager._instance;
+            return uiManager != null && uiManager.uiState == UIState.PAUSED;
+        }
+    }
+
+    /// <summary>
+    /// The net client while the hooks are registered, for <see cref="IsMultiplayerPauseMenuOpen"/>.
+    /// </summary>
+    private static NetClient? _activeNetClient;
 
     /// <summary>
     /// The net client used to determine whether multiplayer pause handling should be active.
@@ -71,6 +85,8 @@ internal sealed class PauseManager {
     /// Registers pause-related hooks.
     /// </summary>
     public void RegisterHooks() {
+        _activeNetClient = _netClient;
+
         _uiManagerTogglePauseGameHook = new Hook(
             typeof(UIManager).GetMethod("TogglePauseGame", InstanceMemberFlags)!,
             UIManagerOnTogglePauseGame
@@ -112,7 +128,7 @@ internal sealed class PauseManager {
 
         EventHooks.HeroControllerDie -= HeroControllerDieHook;
 
-        IsMultiplayerPauseMenuOpen = false;
+        _activeNetClient = null;
     }
 
     /// <summary>
@@ -128,17 +144,9 @@ internal sealed class PauseManager {
     /// <param name="orig">The original vanilla method.</param>
     /// <param name="self">The UI manager instance.</param>
     private void UIManagerOnTogglePauseGame(OrigTogglePauseGame orig, UIManager self) {
-        if (!_netClient.IsConnected) {
-            IsMultiplayerPauseMenuOpen = false;
-            orig(self);
-            return;
-        }
-
         orig(self);
 
-        IsMultiplayerPauseMenuOpen = self.uiState == UIState.PAUSED;
-
-        if (IsMultiplayerPauseMenuOpen) {
+        if (_netClient.IsConnected && self.uiState == UIState.PAUSED) {
             SetTimeScale(1f);
         }
     }
@@ -228,7 +236,6 @@ internal sealed class PauseManager {
         }
 
         if (UIManager.instance != null && UIManager.instance.uiState == UIState.PAUSED) {
-            IsMultiplayerPauseMenuOpen = true;
             SetTimeScale(1f);
         }
     }
@@ -238,8 +245,6 @@ internal sealed class PauseManager {
     /// Used for death, hazard death, and scene transitions where the pause menu must not remain open.
     /// </summary>
     private static void ImmediateUnpauseIfPaused() {
-        IsMultiplayerPauseMenuOpen = false;
-
         if (UIManager.instance == null || UIManager.instance.uiState != UIState.PAUSED) {
             SetTimeScale(1f);
             return;
