@@ -1,0 +1,347 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HutongGames.PlayMaker;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+using Object = UnityEngine.Object;
+
+namespace SSMP.Game.Client.Room;
+
+/// <summary>
+/// Shows a change of the shared world, made by another player, on the objects of the current room. The game only reads
+/// a saved value when an object starts, so without this a wall the other player broke stays standing (and can no
+/// longer be hit, since it counts as broken), a lever stays up and its door closed. Just after the room loaded the
+/// change is applied silently, as the game loads it; later with the game's own animation and sound where it has one.
+/// Only ever goes forward (broken, opened, activated), never back.
+/// </summary>
+internal class RoomLiveState {
+    /// <summary>Changes this soon after entering the room happened before: no animation or sound.</summary>
+    private const float QuietSeconds = 3f;
+
+    /// <summary>A sliding platform closer than this to the hero is not moved, the hero may be riding it.</summary>
+    private const float RideDistance = 8f;
+
+    private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    private float _sceneLoadedAt;
+
+    /// <summary>The devices of the room, collected when first needed.</summary>
+    private Component[]? _devices;
+
+    public void OnSceneChanged() {
+        _sceneLoadedAt = Time.unscaledTime;
+        _devices = null;
+    }
+
+    private bool IsQuiet(bool overlay) => overlay || Time.unscaledTime - _sceneLoadedAt < QuietSeconds;
+
+    #region Persistent items
+
+    /// <summary>
+    /// A persistent bool of the room became true in another player's world. Call before the value is written to the
+    /// item, since e.g. a breakable that already counts as broken cannot be broken anymore.
+    /// </summary>
+    public void ApplyBool(Object owner, bool overlay) {
+        // An item that did not start yet reads the value from the scene data by itself
+        if (owner is not PersistentBoolItem item || !item || !HasStarted(item)) return;
+        // Enemies follow their entity or arena synchronisation
+        if (item.GetComponent<HealthManager>() || item.GetComponent<BattleScene>()) return;
+
+        var how = "loaded";
+        try {
+            if (!IsQuiet(overlay) && item.gameObject.activeInHierarchy && PlayActivation(item)) {
+                how = "live";
+            } else {
+                Raise(item, true);
+            }
+
+            if (how != "live" && RestartFsm(item)) how = "fsm_restart";
+        } catch (Exception e) {
+            Logger.Warn($"Could not show the activation of '{item.name}':\n{e}");
+            how = "failed";
+        }
+
+        Log("item", item.name, how);
+    }
+
+    /// <summary>
+    /// A persistent int of the room (stop of a lift, position of a sliding platform, step of a sequence) changed in
+    /// another player's world. Only for items without an FSM, an FSM keeps its own value.
+    /// </summary>
+    public void ApplyInt(PersistentIntItem item, int value, bool overlay) {
+        if (!item || !HasStarted(item) || item.GetComponent<HealthManager>()) return;
+
+        var how = "loaded";
+        try {
+            var lift = Find<LiftControl>(l => ReferenceEquals(Get(l, "persistentStopState"), item));
+            if (lift && !IsQuiet(overlay) && lift!.gameObject.activeInHierarchy) {
+                // The ride itself, not a jump to the other stop
+                lift.MoveToStop(value, false);
+                how = "live";
+            } else if (item.GetComponent<HitSlidePlatform>() && IsHeroNear(item.transform.position)) {
+                how = "hero_near";
+            } else {
+                Raise(item, value);
+            }
+        } catch (Exception e) {
+            Logger.Warn($"Could not show the new value of '{item.name}':\n{e}");
+            how = "failed";
+        }
+
+        Log("item_int", item.name, how);
+    }
+
+    /// <summary>
+    /// Play the activation as the player who did it saw it. False if the object has no known animated form.
+    /// </summary>
+    private bool PlayActivation(PersistentBoolItem item) {
+        var breakable = Find<Breakable>(b => ReferenceEquals(Get(b, "persistent"), item));
+        if (breakable && !breakable!.IsBroken) {
+            RemoveDrops(breakable);
+            breakable.BreakSelf();
+            return true;
+        }
+
+        var lever = Find<Lever>(l => ReferenceEquals(Get(l, "persistent"), item));
+        if (lever) {
+            PullLever(lever!);
+            return true;
+        }
+
+        var plate = Find<PersistentPressurePlate>(p => ReferenceEquals(Get(p, "persistent"), item));
+        if (plate) {
+            PressPlate(plate!);
+            return true;
+        }
+
+        if (item.TryGetComponent<Lever_tk2d>(out var oldLever)) {
+            PullLever(oldLever);
+            return true;
+        }
+
+        if (item.TryGetComponent<Gate>(out var gate)) {
+            gate.Open();
+            return true;
+        }
+
+        var trapdoor = Find<Trapdoor>(t => ReferenceEquals(Get(t, "persistent"), item));
+        if (trapdoor) {
+            trapdoor!.OpenDoor(Get(trapdoor, "startOpenSign") is < 0f ? -1 : 1);
+            return true;
+        }
+
+        if (item.TryGetComponent<VinePlatform>(out var vine)) {
+            vine.CutDown();
+            return true;
+        }
+
+        var lift = Find<LiftControl>(l => ReferenceEquals(Get(l, "persistentUnlocked"), item));
+        if (lift) {
+            lift!.Unlock();
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>What the lever does when hit, without the recoil and hit freeze of the player who hit it.</summary>
+    private static void PullLever(Lever lever) {
+        if (Get(lever, "activated") is true) return;
+
+        lever.OnHit?.Invoke();
+        Set(lever, "activated", true);
+        lever.HitBlocked = true;
+        if (Get(lever, "animator") is Animator animator && animator) {
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.SetTrigger("Hit");
+            if (Get(lever, "retractAfterHit") is true) animator.SetBool("Retracted", true);
+        }
+
+        if (Get(lever, "hitSound") is AudioEvent sound) sound.SpawnAndPlayOneShot(lever.transform.position);
+        Execute(lever);
+    }
+
+    private static void PullLever(Lever_tk2d lever) {
+        if (Get(lever, "activated") is true) return;
+
+        Set(lever, "activated", true);
+        if (Get(lever, "activeCollider") is Collider2D collider && collider) collider.enabled = false;
+        lever.PlaySound();
+        Execute(lever);
+    }
+
+    /// <summary>Run the lever's coroutine that opens its gates after a moment.</summary>
+    private static void Execute(MonoBehaviour lever) {
+        if (lever.GetType().GetMethod("Execute", Members)?.Invoke(lever, null) is System.Collections.IEnumerator run) {
+            lever.StartCoroutine(run);
+        }
+    }
+
+    /// <summary>The plate sinks and then opens its gates, without the wait for somebody standing on it.</summary>
+    private static void PressPlate(PersistentPressurePlate plate) {
+        if (Get(plate, "activated") is true) return;
+
+        typeof(PressurePlateBase).GetMethod("StartDrop", Members)?.Invoke(plate, [true]);
+    }
+
+    /// <summary>The plate as the game loads it when it was pressed before.</summary>
+    private static void PressPlateSilently(PersistentPressurePlate plate) {
+        if (Get(plate, "activated") is true) return;
+
+        Set(plate, "activated", true);
+        typeof(PersistentPressurePlate).GetMethod("StartActivated", Members)?.Invoke(plate, null);
+    }
+
+    /// <summary>
+    /// The drops belong to the player who broke it: a player who enters later finds only the broken object.
+    /// </summary>
+    private static void RemoveDrops(Breakable breakable) {
+        for (var type = breakable.GetType(); type != null && type != typeof(MonoBehaviour); type = type.BaseType) {
+            foreach (var field in type.GetFields(Members | BindingFlags.DeclaredOnly)) {
+                if (field.Name.EndsWith("Drops", StringComparison.Ordinal) && field.FieldType.IsValueType) {
+                    field.SetValue(breakable, Activator.CreateInstance(field.FieldType));
+                } else if (field.Name == "itemDropGroups" && field.FieldType.IsArray) {
+                    field.SetValue(breakable, Array.CreateInstance(field.FieldType.GetElementType()!, 0));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// An object that only an FSM drives reads 'Activated' in its first states: run them again.
+    /// </summary>
+    private static bool RestartFsm(PersistentBoolItem item) {
+        var fsm = FSMUtility.FindFSMWithPersistentBool(item.GetComponents<PlayMakerFSM>());
+        // An FSM that did not start yet reads the value by itself
+        if (!fsm || !fsm.isActiveAndEnabled || string.IsNullOrEmpty(fsm.ActiveStateName)) return false;
+
+        // Not while the local player talks to or pays at something
+        var hero = HeroController.instance;
+        if (!hero || hero.controlReqlinquished) return false;
+
+        var activated = fsm.FsmVariables.FindFsmBool("Activated");
+        if (activated == null) return false;
+
+        activated.Value = true;
+        fsm.SetState(fsm.Fsm.StartState);
+        return true;
+    }
+
+    private static bool HasStarted<T>(PersistentItem<T> item) where T : IEquatable<T> =>
+        typeof(PersistentItem<T>).GetField("started", Members)?.GetValue(item) is true;
+
+    /// <summary>Tell the object's scripts the saved value, as the game does when it loads the room.</summary>
+    private static void Raise<T>(PersistentItem<T> item, T value) where T : IEquatable<T> {
+        if (typeof(PersistentItem<T>).GetField("OnSetSaveState", Members)?.GetValue(item) is
+            PersistentItem<T>.SetValueEvent handler) {
+            handler(value);
+        }
+    }
+
+    #endregion
+
+    #region PlayerData
+
+    /// <summary>
+    /// A world flag became true in another player's world: levers, plates, locks and temporary gates of the room that
+    /// save to that flag only read it when they start.
+    /// </summary>
+    public void ApplyPlayerDataBool(string name, bool overlay) {
+        _devices ??= CollectDevices();
+        var quiet = IsQuiet(overlay);
+
+        foreach (var device in _devices) {
+            if (!device || !device.gameObject.activeInHierarchy) continue;
+
+            var field = device switch {
+                TempGate => "brokenPDBool",
+                Lever_tk2d => "setPlayerDataBool",
+                _ => "playerDataBool"
+            };
+            if (Get(device, field) as string != name) continue;
+
+            try {
+                switch (device) {
+                    case Lever lever:
+                        if (quiet) lever.SetActivated(true);
+                        else PullLever(lever);
+                        break;
+                    case Lever_tk2d oldLever:
+                        PullLever(oldLever);
+                        break;
+                    case PersistentPressurePlate plate:
+                        if (quiet) PressPlateSilently(plate);
+                        else PressPlate(plate);
+                        break;
+                    case ItemReceptacle receptacle:
+                        if (Get(receptacle, "isActivated") is true) continue;
+
+                        Set(receptacle, "isActivated", true);
+                        typeof(ItemReceptacle).GetMethod("StartedActivated", Members)?.Invoke(receptacle, null);
+                        break;
+                    case TempGate gate:
+                        gate.SetBroken();
+                        break;
+                }
+
+                Log("flag", device.name, quiet ? "loaded" : "live");
+            } catch (Exception e) {
+                Logger.Warn($"Could not show the flag '{name}' on '{device.name}':\n{e}");
+                Log("flag", device.name, "failed");
+            }
+        }
+    }
+
+    private static Component[] CollectDevices() {
+        var devices = new List<Component>();
+        Add<Lever>();
+        Add<Lever_tk2d>();
+        Add<PersistentPressurePlate>();
+        Add<ItemReceptacle>();
+        Add<TempGate>();
+        return devices.ToArray();
+
+        void Add<T>() where T : Component =>
+            devices.AddRange(Object.FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None));
+    }
+
+    #endregion
+
+    /// <summary>The component of the room that matches, or null.</summary>
+    private static T? Find<T>(Predicate<T> matches) where T : Component {
+        foreach (var component in Object.FindObjectsByType<T>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None
+                 )) {
+            if (matches(component)) return component;
+        }
+
+        return null;
+    }
+
+    private static object? Get(object target, string field) => FindField(target.GetType(), field)?.GetValue(target);
+
+    private static void Set(object target, string field, object value) =>
+        FindField(target.GetType(), field)?.SetValue(target, value);
+
+    /// <summary>Private fields of base classes are not returned for the derived class.</summary>
+    private static FieldInfo? FindField(Type? type, string name) {
+        for (; type != null; type = type.BaseType) {
+            var field = type.GetField(name, Members | BindingFlags.DeclaredOnly);
+            if (field != null) return field;
+        }
+
+        return null;
+    }
+
+    private static bool IsHeroNear(Vector3 position) {
+        var hero = HeroController.instance;
+        return hero && Vector2.Distance(hero.transform.position, position) < RideDistance;
+    }
+
+    private static void Log(string kind, string name, string how) => TestEventLog.Log(
+        "room_state_applied",
+        ("scene", SceneUtil.GetCurrentSceneName()), ("kind", kind), ("object", name), ("how", how)
+    );
+}

@@ -1717,3 +1717,12 @@ The rest of its FSM runs now.
 * `boss_original_marked_dead` (client): `object`, `ssmpId`, `hp`. The synced boss died; the original is dead for `GetIsDead` and can not die again after a takeover.
 * `client_item_drop` (client): `id` (saved under the original's name), `collected` (true: this player has it already, no drop).
 * `client_item_drop_fired` (client): `object`, `ssmpId`. Drop spawned for a boss whose copy stays alive (bind sequence).
+
+## Room objects changed by another player (client)
+
+### `room_state_applied`
+
+A received world value was shown on an object of the current room. Fields: `scene`, `kind` (`item` persistent bool,
+`item_int` persistent int of a script, `flag` PlayerData bool), `object`, `how`: `live` (with animation and sound),
+`loaded` (silently, as when the room loads: within 3 s of entering or with the join overlay), `fsm_restart` (FSM object,
+its first states ran again), `hero_near` (sliding platform not moved under the hero), `failed`.
