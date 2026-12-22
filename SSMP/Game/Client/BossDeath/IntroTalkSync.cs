@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using HutongGames.PlayMaker.Actions;
+using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Arena;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Client.Entity.Action;
@@ -62,6 +64,10 @@ internal class IntroTalkSync {
     private float _fightSince = -1f;
     private bool _checked;
     private int _health;
+    private Hook? _talkHook;
+
+    /// <summary>The NPC that last opened a dialogue box for this player.</summary>
+    private PlayMakerNPC? _talker;
 
     public IntroTalkSync(
         NetClient netClient, EntityManager entityManager, ArenaSync arenaSync, Func<bool> othersInScene
@@ -72,10 +78,28 @@ internal class IntroTalkSync {
         _othersInScene = othersInScene;
     }
 
-    public void RegisterHooks() => MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+    public void RegisterHooks() {
+        MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+        try {
+            _talkHook = new Hook(
+                typeof(PlayMakerNPC).GetMethod(
+                    "OnStartDialogue", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+                ),
+                new Action<Action<PlayMakerNPC>, PlayMakerNPC>((orig, self) => {
+                    _talker = self;
+                    orig(self);
+                })
+            );
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook the start of a talk: {e.Message}");
+        }
+    }
 
     public void DeregisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+        _talkHook?.Dispose();
+        _talkHook = null;
+        _talker = null;
         _states.Clear();
         _scene = "";
     }
@@ -110,6 +134,7 @@ internal class IntroTalkSync {
         if (!_netClient.IsConnected || !_entityManager.IsSceneRoleDetermined) return;
 
         try {
+            CloseLostTalk();
             foreach (var intro in BossStarterTable.TalkIntros) {
                 if (intro.Scene == scene) Tick(intro);
             }
@@ -283,6 +308,33 @@ internal class IntroTalkSync {
         TestEventLog.Log(
             "intro_talk_closed", ("scene", intro.Scene), ("npc", intro.Npc), ("from", from), ("talking", talking)
         );
+    }
+
+    /// <summary>
+    /// When the scene host changes, the other copy of an enemy becomes this player's. A talk with an NPC on the copy
+    /// that went away can not go on: its box would stay open and hold the player for good. They can start it again.
+    /// </summary>
+    private void CloseLostTalk() {
+        if (_talker is null) return;
+        if (_talker == null || !_talker.IsRunningDialogue) {
+            _talker = null;
+            return;
+        }
+
+        if (_talker.gameObject.activeInHierarchy) return;
+
+        var talker = _talker.transform;
+        foreach (var entity in _entityManager.ActiveEntities) {
+            var other = IsHost ? entity.Object.Client : entity.Object.Host;
+            if (other == null || !talker.IsChildOf(other.transform)) continue;
+
+            var name = _talker.name;
+            Close(_talker.gameObject);
+            Release();
+            _talker = null;
+            TestEventLog.Log("intro_talk_lost", ("scene", _scene), ("npc", name), ("sceneHost", IsHost));
+            return;
+        }
     }
 
     /// <summary>Close the dialogue box of an NPC, which also gives back control and the HUD.</summary>
