@@ -111,6 +111,14 @@ internal class ArenaSync {
         AddHook(typeof(BattleScene), nameof(BattleScene.StartBattle), OnStartBattle);
         AddHook(typeof(BattleScene), nameof(BattleScene.LockInBattle), OnLockInBattle);
         AddHook(typeof(BattleScene), nameof(BattleScene.WaveEnd), OnWaveEnd);
+        try {
+            _hooks.Add(new Hook(
+                typeof(BatchKillEvent).GetMethod("OnReceivedEvent", BindingFlags.Instance | BindingFlags.NonPublic),
+                OnBatchKill
+            ));
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook BatchKillEvent.OnReceivedEvent: {e.Message}");
+        }
 
         try {
             var method = typeof(PmFsm).GetMethod(
@@ -155,6 +163,8 @@ internal class ArenaSync {
         _byScene.Clear();
         _gates.Clear();
         _received.Clear();
+        _brokenApplied.Clear();
+        _sceneLoadedAt = Time.unscaledTime;
         _dirty = true;
         _lastHost = null;
         _muted = false;
@@ -213,6 +223,74 @@ internal class ArenaSync {
             if (gate != null) gate.Pending = true;
         }
     }
+
+    #region Broken scene objects
+
+    /// <summary>
+    /// A state that arrives this soon after entering the scene happened before: it is applied without effects.
+    /// </summary>
+    private const float QuietBreakSeconds = 3f;
+
+    private static readonly FieldInfo? BatchHealthField =
+        typeof(BatchKillEvent).GetField("healthManagers", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    private readonly List<BatchKillEvent> _batches = [];
+    private readonly HashSet<string> _brokenApplied = new();
+    private float _sceneLoadedAt;
+
+    /// <summary>
+    /// The scene kills a batch of objects at once on a broadcast event (e.g. Moss Mother's roar breaks the cocoons of
+    /// her arena). Only the scene host's boss sends that event, so report it.
+    /// </summary>
+    private void OnBatchKill(Action<BatchKillEvent> orig, BatchKillEvent self) {
+        var report = _netClient.IsConnected && IsHost && self.isActiveAndEnabled;
+        orig(self);
+        if (!report) return;
+
+        var key = PathOf(self.transform);
+        _brokenApplied.Add(key);
+        Send(ArenaDataKind.Broken, key, 0, 0);
+        TestEventLog.Log("arena_broken_sent", ("scene", CurrentScene), ("key", key));
+    }
+
+    /// <summary>
+    /// Break what the scene host reported as broken, as soon as the object is active here.
+    /// </summary>
+    private void ApplyBroken() {
+        foreach (var (kind, key) in _received.Keys) {
+            if (kind != ArenaDataKind.Broken || _brokenApplied.Contains(key)) continue;
+
+            var batch = _batches.FirstOrDefault(b => b != null && PathOf(b.transform) == key);
+            if (batch == null || !batch.isActiveAndEnabled) continue;
+
+            _brokenApplied.Add(key);
+            var quiet = Time.unscaledTime - _sceneLoadedAt < QuietBreakSeconds;
+            var count = 0;
+            if (BatchHealthField?.GetValue(batch) is not List<HealthManager> healthManagers) continue;
+
+            foreach (var health in healthManagers.ToArray()) {
+                // Entities (e.g. summoned enemies) die through their own synchronisation
+                if (health == null || health.isDead || IsEntity(health.gameObject)) continue;
+
+                count++;
+                if (quiet) {
+                    health.gameObject.SetActive(false);
+                } else {
+                    // As BatchKillEvent does it
+                    health.Die(
+                        health.GetAttackDirection(), AttackTypes.Generic, NailElements.None, null, false, 1f, true
+                    );
+                }
+            }
+
+            TestEventLog.Log(
+                "arena_broken_applied",
+                ("scene", CurrentScene), ("key", key), ("count", count), ("quiet", quiet)
+            );
+        }
+    }
+
+    #endregion
 
     /// <summary>
     /// Scene host: another player walked into a battle trigger.
@@ -471,6 +549,11 @@ internal class ArenaSync {
             GetArena(scene);
         }
 
+        _batches.Clear();
+        _batches.AddRange(
+            Object.FindObjectsByType<BatchKillEvent>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+        );
+
         // Gates of states that arrived before their object was there
         foreach (var (kind, key) in _received.Keys) {
             if (kind == ArenaDataKind.Gate && FindGate(key) is { } gate) gate.Pending = true;
@@ -515,6 +598,8 @@ internal class ArenaSync {
         }
 
         _lastHost = host;
+
+        ApplyBroken();
 
         foreach (var arena in _arenas.Values) {
             if (arena.Scene == null) continue;

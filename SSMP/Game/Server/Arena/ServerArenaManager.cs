@@ -83,7 +83,8 @@ internal class ServerArenaManager {
             foreach (var state in states.Values) {
                 if (state.Kind == ArenaDataKind.Gate
                         ? (ArenaGateState) state.State == ArenaGateState.Closed
-                        : (ArenaPhase) state.State is ArenaPhase.Locked or ArenaPhase.Started) {
+                        : state.Kind == ArenaDataKind.Battle &&
+                          (ArenaPhase) state.State is ArenaPhase.Locked or ArenaPhase.Started) {
                     return true;
                 }
             }
@@ -195,6 +196,7 @@ internal class ServerArenaManager {
         switch (data.Kind) {
             case ArenaDataKind.Battle:
             case ArenaDataKind.Gate:
+            case ArenaDataKind.Broken:
                 if (player.IsSceneHost) {
                     StoreAndRelay(player, data);
                 }

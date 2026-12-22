@@ -27,6 +27,12 @@ internal class FallGuard {
 
     private const int MaxLoggedRescues = 10;
 
+    /// <summary>How long after the takeover a boss that ended up under the floor is lifted out.</summary>
+    private const float FloorWatchTime = 12f;
+
+    /// <summary>How long it has to sit still there: scripted moves through the floor keep moving.</summary>
+    private const float FloorStuckTime = 1.5f;
+
     private readonly ushort _id;
     private readonly GameObject _host;
     private readonly HealthManager? _health;
@@ -35,6 +41,14 @@ internal class FallGuard {
     private Vector3 _lastGood;
     private int _rescues;
 
+    /// <summary>The height the previous scene host had it at.</summary>
+    private readonly float _takeoverY;
+    private readonly float _floorWatchEnd;
+    private readonly Renderer? _renderer;
+    private readonly Collider2D? _collider;
+    private Vector3 _stillAt;
+    private float _stillSince;
+
     public FallGuard(ushort id, GameObject host) {
         _id = id;
         _host = host;
@@ -42,6 +56,11 @@ internal class FallGuard {
         _body = host.GetComponent<Rigidbody2D>();
         // Where the previous scene host had it
         _lastGood = host.transform.position;
+
+        _takeoverY = _lastGood.y;
+        _floorWatchEnd = Time.time + FloorWatchTime;
+        _renderer = host.GetComponent<Renderer>();
+        _collider = host.GetComponent<Collider2D>();
     }
 
     /// <summary>Called every frame while the entity is simulated by this client.</summary>
@@ -51,6 +70,10 @@ internal class FallGuard {
         }
 
         var position = _host.transform.position;
+        if (Time.time < _floorWatchEnd) {
+            CheckUnderFloor(position);
+        }
+
         var falling = _body != null && _body.bodyType == RigidbodyType2D.Dynamic &&
                       _body.linearVelocity.y < -FallSpeed;
         if (position.y >= 0f) {
@@ -65,6 +88,44 @@ internal class FallGuard {
         if (_lastGood.y >= 0f && (position.y < LastLine || position.y < FallLine && falling)) {
             Rescue();
         }
+    }
+
+    /// <summary>
+    /// A kinematic body that sits still under the floor it was above at the takeover stays there for the rest of the
+    /// fight (nothing pushes it out): move it up to that height again, once.
+    /// </summary>
+    private void CheckUnderFloor(Vector3 position) {
+        if (position.y > _takeoverY - 1f || _takeoverY < 0f || _body == null ||
+            _body.bodyType != RigidbodyType2D.Kinematic || _renderer != null && !_renderer.enabled ||
+            (position - _stillAt).sqrMagnitude > 0.04f) {
+            _stillAt = position;
+            _stillSince = Time.time;
+            return;
+        }
+
+        if (Time.time - _stillSince < FloorStuckTime) {
+            return;
+        }
+
+        _stillSince = Time.time;
+
+        var mask = LayerMask.GetMask("Terrain");
+        Vector2 center = _collider != null && _collider.enabled ? _collider.bounds.center : position;
+        // A floor between its old height and here, and it is inside that floor or has nothing under it: not just
+        // standing on lower ground
+        if (!Physics2D.Linecast(new Vector2(center.x, _takeoverY), center, mask) ||
+            !Physics2D.OverlapPoint(center, mask) && Physics2D.Raycast(center, Vector2.down, 50f, mask)) {
+            return;
+        }
+
+        var target = new Vector3(position.x, _takeoverY, position.z);
+        _host.transform.position = target;
+        _body.position = target;
+        _body.linearVelocity = Vector2.zero;
+        TestEventLog.Log(
+            "promoted_boss_floor_rescued",
+            ("ssmpId", _id), ("object", _host.name), ("from", position.ToString()), ("to", target.ToString())
+        );
     }
 
     /// <summary>
