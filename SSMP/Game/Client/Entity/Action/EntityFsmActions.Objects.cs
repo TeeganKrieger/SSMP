@@ -393,7 +393,10 @@ internal static partial class EntityFsmActions {
 
         var parent = gameObject.transform.parent;
         if (parent == null) {
-            action.storeResult.Value = null;
+            // Null during the first initialisation pass, see EntityInitializer.InitializeFsm
+            action.storeResult.Value = data == null && !EntityInitializer.FillingReferences
+                ? null
+                : EntityInitializer.GetOriginalParent(gameObject);
             return;
         }
 

@@ -169,6 +169,12 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    /// <summary>
+    /// Closing doors is the arena sync's: it knows whether this player is inside, a replay would not and could shut
+    /// one outside.
+    /// </summary>
+    private static bool ClosesGates(string? eventName) => eventName is "BG CLOSE" or "BG QUICK CLOSE";
+
     #region SendEventByName
 
     /// <summary>Builds network data from the FSM action.</summary>
@@ -178,6 +184,10 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventByName action) {
+        if (ClosesGates(action.sendEvent.Value)) {
+            return;
+        }
+
         if (action.delay.Value < 1.0 / 1000.0) {
             action.Fsm.Event(action.eventTarget, action.sendEvent.Value);
         } else {
@@ -204,6 +214,10 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventByNameV2 action) {
+        if (ClosesGates(action.sendEvent.Value)) {
+            return;
+        }
+
         if (action.delay.Value < 1.0 / 1000.0) {
             action.Fsm.Event(action.eventTarget, action.sendEvent.Value);
         } else {

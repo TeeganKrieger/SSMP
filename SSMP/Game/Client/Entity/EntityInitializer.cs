@@ -52,6 +52,44 @@ internal static class EntityInitializer {
     ];
 
     /// <summary>
+    /// The actions that only store a reference to an object, for the second pass of the initialisation.
+    /// </summary>
+    private static readonly Type[] ReferenceTypes = [
+        typeof(GetOwner),
+        typeof(GetParent),
+        typeof(GetChild),
+        typeof(FindChild),
+        typeof(FindNamedChild),
+        typeof(SetGameObjectSelf)
+    ];
+
+    /// <summary>
+    /// The parent of the original of each client copy that was made as a root object.
+    /// </summary>
+    private static readonly ConditionalWeakTable<GameObject, GameObject> OriginalParents = new();
+
+    /// <summary>
+    /// Remember where the original of a client copy sits in the room, because the copy itself has no parent.
+    /// </summary>
+    public static void SetOriginalParent(GameObject clientObject, Transform originalParent) {
+        if (originalParent != null) {
+            OriginalParents.Remove(clientObject);
+            OriginalParents.Add(clientObject, originalParent.gameObject);
+        }
+    }
+
+    /// <summary>
+    /// The parent of the original, if the given object is a client copy without one.
+    /// </summary>
+    public static GameObject? GetOriginalParent(GameObject clientObject) =>
+        OriginalParents.TryGetValue(clientObject, out var parent) && parent != null ? parent : null;
+
+    /// <summary>
+    /// Whether the second pass of the initialisation runs, which may look outside the client copy.
+    /// </summary>
+    public static bool FillingReferences { get; private set; }
+
+    /// <summary>
     /// Initialize the FSM of a client entity by finding initialize states and executing the actions in those states.
     /// </summary>
     /// <param name="fsm">The FSM to initialize.</param>
@@ -108,6 +146,20 @@ internal static class EntityInitializer {
                 EntityFsmActions.ApplyNetworkDataFromAction(null, action);
             }
         }
+
+        // Only now the references into the room (the boss scene next to the original: its pins, blasts, gates). The
+        // pass above runs without them, so initialising a copy switches nothing there, but later replays find them
+        FillingReferences = true;
+        foreach (var state in statesToInit) {
+            foreach (var action in state.Actions) {
+                if (action.Enabled && action.Fsm != null && ReferenceTypes.Contains(action.GetType())) {
+                    // Failures are swallowed inside, the flag is always reset
+                    EntityFsmActions.ApplyNetworkDataFromAction(null, action);
+                }
+            }
+        }
+
+        FillingReferences = false;
     }
 
     /// <summary>

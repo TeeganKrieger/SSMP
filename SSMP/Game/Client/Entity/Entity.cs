@@ -277,6 +277,10 @@ internal class Entity {
         _lastIsActive = _hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy;
 
         // Add a position interpolation component to the enemy so we can smooth out position updates
+        if (!_hasParent) {
+            EntityInitializer.SetOriginalParent(Object.Client, Object.Host.transform.parent);
+        }
+
         _interpolation = Object.Client.AddComponent<PredictiveInterpolation>();
         _positionWatch = new ClientPositionWatch(id, type.ToString(), Object.Client, _interpolation);
 
@@ -2065,6 +2069,7 @@ internal class Entity {
 
                 var action = state.Actions[actionIndex];
 
+                FillClientObjectVariables(fsm);
                 EntityFsmActions.ApplyNetworkDataFromAction(data, action);
 
                 continue;
@@ -2074,6 +2079,96 @@ internal class Entity {
                 component.Update(data, alreadyInSceneUpdate);
             }
         }
+    }
+
+    /// <summary>
+    /// Give the object variables of a client FSM that are empty the value of the original's FSM. The copy never ran the
+    /// states that set them (First Sinner: 'Boss Scene', 'Pin Projectiles', 'Blasts'), so replays that send events to
+    /// them or move them had no target. An object of the room is the same object, one below the original is the
+    /// copy's own counterpart.
+    /// </summary>
+    private void FillClientObjectVariables(PlayMakerFSM clientFsm) {
+        var index = _fsms.Client.IndexOf(clientFsm);
+        if (_localFsm || index < 0 || index >= _fsms.Host.Count || _fsms.Host[index] == null ||
+            Object.Host == null || Object.Client == null) {
+            return;
+        }
+
+        var hostVariables = _fsms.Host[index].FsmVariables.GameObjectVariables;
+        foreach (var variable in clientFsm.FsmVariables.GameObjectVariables) {
+            if (variable.Value != null) {
+                continue;
+            }
+
+            GameObject? original = null;
+            foreach (var hostVariable in hostVariables) {
+                if (hostVariable.Name == variable.Name) {
+                    original = hostVariable.Value;
+                    break;
+                }
+            }
+
+            if (original == null) {
+                continue;
+            }
+
+            var value = ClientCounterpart(original);
+            if (value == null) {
+                continue;
+            }
+
+            variable.Value = value;
+            TestEventLog.Log(
+                "entity_variable_filled",
+                ("ssmpId", Id), ("object", Object.Client.name), ("fsm", clientFsm.FsmName),
+                ("variable", variable.Name), ("value", value.name)
+            );
+        }
+    }
+
+    /// <summary>
+    /// The object that stands for the given object of the original on the client copy: itself if it is not part of the
+    /// original, else the child of the copy at the same place, or null if the copy does not have it.
+    /// </summary>
+    private GameObject? ClientCounterpart(GameObject original) {
+        var root = Object.Host.transform;
+        if (!original.transform.IsChildOf(root)) {
+            return original;
+        }
+
+        // Names with their index among equally named siblings, from the object up to the root
+        var path = new Stack<(string Name, int Index)>();
+        for (var current = original.transform; current != root; current = current.parent) {
+            var index = 0;
+            for (var i = 0; i < current.GetSiblingIndex(); i++) {
+                if (current.parent.GetChild(i).name == current.name) {
+                    index++;
+                }
+            }
+
+            path.Push((current.name, index));
+        }
+
+        var found = Object.Client.transform;
+        while (path.Count > 0) {
+            var (name, index) = path.Pop();
+            Transform? next = null;
+            for (var i = 0; i < found.childCount; i++) {
+                var child = found.GetChild(i);
+                if (child.name == name && index-- == 0) {
+                    next = child;
+                    break;
+                }
+            }
+
+            if (next == null) {
+                return null;
+            }
+
+            found = next;
+        }
+
+        return found.gameObject;
     }
 
     /// <summary>
