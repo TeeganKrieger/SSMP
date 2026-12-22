@@ -20,7 +20,7 @@ internal class PyreSync {
 
     private const string Scene = "Belltown_08";
     private const string ArmFsm = "wisp_brazier_arm";
-    private const float ResendSeconds = 2f;
+    private const float ResendSeconds = 1f;
     private const float ApplySeconds = 3f;
 
     /// <summary>An arm that has not been lit yet.</summary>
@@ -51,7 +51,7 @@ internal class PyreSync {
     private readonly GameObject?[] _pods = new GameObject?[4];
 
     /// <summary>What the pods hang on, taken out of the switched off original of the boss, and where it belongs.</summary>
-    private readonly Dictionary<Transform, Transform?> _anchors = new();
+    private readonly Dictionary<GameObjectMatchActiveState, (Transform? Parent, GameObject? ReadStateFrom)> _anchors = new();
     private bool _anchorsFreed;
 
     /// <summary>Hits of other players that wait until the own part can take them. Arm -1 is the core.</summary>
@@ -118,8 +118,16 @@ internal class PyreSync {
             foreach (var pod in Pods) FreeAnchor(pod);
         }
 
+        // Not only during the fight: the pods hang there before it
+        if (!host) FollowPods();
+
         var own = host ? _boss.Object.Host : _boss.Object.Client;
-        if (own == null || !own.activeInHierarchy) return;
+        if (own == null) return;
+
+        if (!own.activeInHierarchy) {
+            if (host) SendState([Unlit, Unlit, Unlit, Unlit], false);
+            return;
+        }
 
         var arms = new PlayMakerFSM?[Arms.Length];
         for (var i = 0; i < Arms.Length; i++) {
@@ -149,8 +157,6 @@ internal class PyreSync {
             _last[i] = hp;
             if (_hostHp != null) Follow(i, arm, _hostHp[i]);
         }
-
-        FollowPods();
 
         var core = own.GetComponent<PyreCoreHit>();
         if (core == null) {
@@ -208,7 +214,9 @@ internal class PyreSync {
         var anchor = Anchor(_boss.Object.Host, name);
         if (anchor == null) return;
 
-        _anchors[anchor.transform] = anchor.transform.parent;
+        _anchors[anchor] = (anchor.transform.parent, anchor.readStateFrom);
+        // The arm it hangs on, which is off with the original: the joint would switch itself and the pod off again
+        anchor.readStateFrom = null;
         anchor.transform.SetParent(null, true);
         anchor.gameObject.SetActive(true);
         TestEventLog.Log("pyre_pod_anchored", ("pod", pod));
@@ -223,8 +231,11 @@ internal class PyreSync {
     private void ReturnAnchors() {
         if (_anchors.Count == 0 || _boss?.Object.Host is not { activeInHierarchy: true }) return;
 
-        foreach (var (anchor, parent) in _anchors) {
-            if (anchor != null && parent != null) anchor.SetParent(parent, true);
+        foreach (var (anchor, (parent, readStateFrom)) in _anchors) {
+            if (anchor == null || parent == null) continue;
+
+            anchor.transform.SetParent(parent, true);
+            anchor.readStateFrom = readStateFrom;
         }
 
         _anchors.Clear();
@@ -267,10 +278,11 @@ internal class PyreSync {
             TestEventLog.Log("pyre_hit_applied", ("arm", index), ("damage", damage), ("taken", taken));
         }
 
-        if (!_othersInScene()) return;
+        SendState(arms.Select(a => a == null ? Unlit : Hp(a)).ToArray(), exposed);
+    }
 
-        var hps = arms.Select(a => a == null ? Unlit : Hp(a)).ToArray();
-        if (hps.All(h => h == Unlit)) return;
+    private void SendState(int[] hps, bool exposed) {
+        if (!_othersInScene()) return;
 
         var message = $"{PulseType}|arms|{string.Join("|", hps.Select(h => h.ToString(Invariant)))}|" +
                       (exposed ? "1" : "0") + "|" + string.Concat(
