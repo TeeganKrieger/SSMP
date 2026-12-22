@@ -52,6 +52,11 @@ internal class PromotedBossWatch {
     /// <summary>Speed (units/s) under which the body counts as at rest.</summary>
     private const float RestSpeed = 0.1f;
 
+    /// <summary>
+    /// Maximum number of missed animation events sent per boss and promotion: a combo can have one in each of its states.
+    /// </summary>
+    private const int MaxAnimationRecoveries = 12;
+
     /// <summary>Maximum number of recoveries per boss and promotion.</summary>
     private const int MaxRecoveries = 4;
 
@@ -86,6 +91,7 @@ internal class PromotedBossWatch {
     private float _nextCheck;
     private int _stuckEvents;
     private int _recoveries;
+    private int _animationRecoveries;
 
     public PromotedBossWatch(ushort id, GameObject host, List<PlayMakerFSM> fsms) {
         _id = id;
@@ -237,7 +243,7 @@ internal class PromotedBossWatch {
                 LogStuck(fsm, state, body, inState, now);
             }
 
-            if (_recoveries < MaxRecoveries && waiting && TryResume(i, fsm, state, body, inState, now)) {
+            if (waiting && TryResume(i, fsm, state, body, inState, now)) {
                 continue;
             }
 
@@ -282,17 +288,17 @@ internal class PromotedBossWatch {
 
         var animator = _host.GetComponent<tk2dSpriteAnimator>();
         var completeEvent = GetAnimationCompleteEvent(state);
-        if (completeEvent != null && !_completeSent[index] && inState >= AnimationRecoverySeconds &&
+        if (completeEvent != null && !_completeSent[index] && _animationRecoveries < MaxAnimationRecoveries && inState >= AnimationRecoverySeconds &&
             animator != null && !animator.Playing) {
             // The clip has stopped (at its last frame) but the state never got the completion: it is complete
             _completeSent[index] = true;
-            _recoveries++;
+            _animationRecoveries++;
             LogRecovery(fsm, "send_animation_complete", completeEvent.Name, inState, 0f, IsGrounded());
             fsm.Fsm.Event(completeEvent);
             return true;
         }
 
-        if (_resumed[index] || inState < ResumeSeconds || IsNoResumeState(state.Name)) {
+        if (_recoveries >= MaxRecoveries || _resumed[index] || inState < ResumeSeconds || IsNoResumeState(state.Name)) {
             return false;
         }
 
@@ -417,12 +423,12 @@ internal class PromotedBossWatch {
     private static bool IsPhysicsWait(FsmState state) =>
         state.Actions.Any(a => a.GetType().Name.StartsWith("CheckCollisionSide"));
 
-    /// <summary>The animation-complete event of an active animation action of the state that has a transition.</summary>
+    /// <summary>
+    /// The animation-complete event of an animation action of the state that has a transition. Also of a finished one:
+    /// Tk2dWatchAnimationEvents finishes when the clip has stopped, even if its marker in the clip was missed.
+    /// </summary>
     private static FsmEvent? GetAnimationCompleteEvent(FsmState state) {
-        var active = state.ActiveActions;
-        if (active == null) {
-            return null;
-        }
+        var active = state.Actions.Where(a => a.Enabled);
 
         // A clip can also move the FSM on by an event frame inside it (Bell Beast 'Leap Land', First Sinner 'Slice Charge
         // Antic'). The callers only use it once the clip has stopped, so that frame was missed

@@ -1777,7 +1777,9 @@ internal class Entity {
                 var clientAnimation = currentClip.name;
                 var wrapMode = currentClip.wrapMode;
 
-                LateUpdateAnimation(_animator.Host, clientAnimation, wrapMode);
+                if (!ContinueAnimation(_animator.Client, _animator.Host, currentClip)) {
+                    LateUpdateAnimation(_animator.Host, clientAnimation, wrapMode);
+                }
             }
         }
 
@@ -2003,7 +2005,9 @@ internal class Entity {
         if (_animator.Host != null && _animator.Client != null) {
             var currentClip = _animator.Host.CurrentClip;
             if (currentClip != null) {
-                LateUpdateAnimation(_animator.Client, currentClip.name, currentClip.wrapMode);
+                if (!ContinueAnimation(_animator.Host, _animator.Client, currentClip)) {
+                    LateUpdateAnimation(_animator.Client, currentClip.name, currentClip.wrapMode);
+                }
             }
         }
 
@@ -2204,6 +2208,30 @@ internal class Entity {
                 break;
             }
         }
+    }
+
+    /// <summary>
+    /// A change of the scene host in the middle of a clip: the other copy goes on where this one is. Its FSM waits for
+    /// the end of the clip or for a marker in it, which would never come if the clip was put to its last frame.
+    /// </summary>
+    /// <returns>Whether the clip was still running and goes on.</returns>
+    private static bool ContinueAnimation(
+        tk2dSpriteAnimator from, tk2dSpriteAnimator? to, tk2dSpriteAnimationClip clip
+    ) {
+        if (to == null || !from.Playing || clip.wrapMode is not
+                (tk2dSpriteAnimationClip.WrapMode.Once or tk2dSpriteAnimationClip.WrapMode.LoopSection)) {
+            return false;
+        }
+
+        var target = to.GetClipByName(clip.name);
+        var frame = from.CurrentFrame;
+        if (target == null || frame < 0 || frame >= target.frames.Length) {
+            return false;
+        }
+
+        to.PlayFromFrame(target, frame);
+        to.ClipFps = from.ClipFps;
+        return true;
     }
 
     /// <summary>
