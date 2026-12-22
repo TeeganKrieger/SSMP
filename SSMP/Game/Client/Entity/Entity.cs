@@ -483,6 +483,12 @@ internal class Entity {
     /// </summary>
     private bool _localFsm;
 
+    /// <summary>
+    /// The body of a beaten boss that every player talks to on their own: the scene host's copy moves and goes away
+    /// with the talk of the scene host, this one stays for the talk of this player.
+    /// </summary>
+    public bool LeftToPlayer { get; set; }
+
     private static readonly FieldInfo? BoolDontSaveField = typeof(PersistentItem<bool>).GetField(
         "dontSave", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
     );
@@ -1576,6 +1582,8 @@ internal class Entity {
     /// Makes the entity a host entity if the client user became the scene host.
     /// </summary>
     public void MakeHost(uint sceneHostEpoch) {
+        LeftToPlayer = false;
+
         // Replayed shakes, rumble and particles belong to the previous host's FSM
         EffectReplay.StopAll("became_host");
 
@@ -2045,7 +2053,7 @@ internal class Entity {
     /// </summary>
     /// <param name="position">The new position.</param>
     public void UpdatePosition(Math_Vector2 position) {
-        if (_localFsm) {
+        if (_localFsm || LeftToPlayer) {
             return;
         }
 
@@ -2073,7 +2081,7 @@ internal class Entity {
     /// </summary>
     /// <param name="scale">The new scale data.</param>
     public void UpdateScale(EntityUpdate.ScaleData scale) {
-        if (_localFsm || Object.Client == null) {
+        if (_localFsm || LeftToPlayer || Object.Client == null) {
             return;
         }
 
@@ -2136,7 +2144,7 @@ internal class Entity {
         tk2dSpriteAnimationClip.WrapMode wrapMode,
         bool alreadyInSceneUpdate
     ) {
-        if (_localFsm || _animator.Client == null) {
+        if (_localFsm || LeftToPlayer || _animator.Client == null) {
             return;
         }
 
@@ -2247,7 +2255,7 @@ internal class Entity {
     public void UpdateIsActive(bool active) {
         // A local FSM copy is only activated by the host: the copy deactivates itself when the player is done
         // (the host talking to the NPC must not end the conversation of a client)
-        if (_localFsm && !active) {
+        if ((_localFsm || LeftToPlayer) && !active) {
             return;
         }
 
@@ -2295,6 +2303,10 @@ internal class Entity {
     /// <param name="entityNetworkData">A list of data to update the client entity with.</param>
     /// <param name="alreadyInSceneUpdate">Whether this data is from an already in scene update.</param>
     public void UpdateData(List<EntityNetworkData> entityNetworkData, bool alreadyInSceneUpdate) {
+        if (LeftToPlayer) {
+            return;
+        }
+
         foreach (var data in entityNetworkData) {
             if (data.Type == EntityComponentType.Fsm) {
                 PlayMakerFSM fsm;

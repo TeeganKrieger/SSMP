@@ -397,7 +397,15 @@ internal class IntroTalkSync {
             FindBoss("Bay Pirate Boss") is not { } boss || npc.Object.Client == null || boss.Object.Client == null ||
             !npc.Object.Client.activeInHierarchy) {
             _jumpSince = -1f;
+            _npcSince = -1f;
             return;
+        }
+
+        // Once he lies there: from now on only the talk of this player moves him
+        if (_npcSince < 0f) _npcSince = Time.unscaledTime;
+        if (!boss.LeftToPlayer && Time.unscaledTime - _npcSince > SettleSeconds) {
+            boss.LeftToPlayer = true;
+            TestEventLog.Log("defeated_boss_left_to_player", ("scene", _scene), ("object", boss.Object.Client.name));
         }
 
         foreach (var fsm in npc.Object.Client.GetComponents<PlayMakerFSM>()) {
@@ -432,6 +440,10 @@ internal class IntroTalkSync {
     }
 
     private const float JumpSeconds = 5f;
+
+    /// <summary>How long the beaten boss needs to come to rest.</summary>
+    private const float SettleSeconds = 1.5f;
+    private float _npcSince = -1f;
     private float _jumpSince = -1f;
 
     /// <summary>Close the dialogue box of an NPC, which also gives back control and the HUD.</summary>
