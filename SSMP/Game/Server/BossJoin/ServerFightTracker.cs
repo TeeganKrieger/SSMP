@@ -40,6 +40,11 @@ internal class ServerFightTracker {
 
     private class Info {
         public bool Near;
+        /// <summary>
+        /// The player's game knows no bounds of the arena at the moment: being near the boss counts for joining. Kept
+        /// per player and only while it is so, the player's offer goes by the same.
+        /// </summary>
+        public bool BoundsUnknown;
         public bool Dead;
         public Vector2? Grounded;
     }
@@ -54,8 +59,6 @@ internal class ServerFightTracker {
         public bool Arena;
         public ushort? Starter;
         public DateTime? NoBossSince;
-        /// <summary>An arena here has no known bounds: being near the boss counts for joining.</summary>
-        public bool BoundsUnknown;
         /// <summary>Who died in the fight that runs, also after leaving the scene.</summary>
         public readonly HashSet<ushort> Died = [];
         /// <summary>Members of a fight without doors that the arena which took over has not heard of yet.</summary>
@@ -170,7 +173,7 @@ internal class ServerFightTracker {
             return _getPlayers()
                    .Where(p => p.CurrentScene == scene && p.Id != requester && !IsDead(room, p.Id))
                    .Select(p => p.Id)
-                   .Where(id => UsesNear(room)
+                   .Where(id => UsesNear(room, id)
                        ? IsNear(room, id)
                        : membership.Any(m => m.PlayerId == id && m.State == ArenaMemberState.Inside) &&
                          membership.All(m => m.PlayerId != id || m.State != ArenaMemberState.Dead))
@@ -192,7 +195,7 @@ internal class ServerFightTracker {
                 return true;
             }
 
-            return UsesNear(room)
+            return UsesNear(room, id)
                 ? IsNear(room, id)
                 : membership.Any(m => m.PlayerId == id && m.State != ArenaMemberState.Outside);
         }
@@ -205,7 +208,8 @@ internal class ServerFightTracker {
         }
     }
 
-    private static bool UsesNear(Room room) => room.Open || room.BoundsUnknown;
+    private static bool UsesNear(Room room, ushort id) =>
+        room.Open || room.Players.TryGetValue(id, out var info) && info.BoundsUnknown;
 
     private static bool IsNear(Room room, ushort id) => room.Players.TryGetValue(id, out var info) && info.Near;
 
@@ -228,7 +232,7 @@ internal class ServerFightTracker {
                 info.Grounded = data.Position;
             }
 
-            room.BoundsUnknown |= data.BoundsUnknown;
+            info.BoundsUnknown = data.BoundsUnknown;
             if (data.BossDead && !room.Won && (room.Open || room.Arena)) {
                 room.Won = true;
                 room.BossDiedAt = DateTime.UtcNow;
@@ -376,7 +380,6 @@ internal class ServerFightTracker {
                 } else if (room.Arena && !running) {
                     room.Arena = false;
                     room.Starter = null;
-                    room.BoundsUnknown = false;
                     room.Died.Clear();
                     room.Carried.Clear();
                     ForgetPositions(room);
