@@ -28,7 +28,11 @@ internal static class SharedRolls {
     /// The FSM actions that choose something at random when entered.
     /// </summary>
     private static readonly HashSet<string> RollActions = [
-        "ArrayGetRandom", "ArrayShuffle", "FloatAddRandom", "GetRandomChild", "RandomBool", "RandomEvent", "RandomFloat",
+        "ArrayGetRandom", "ArrayShuffle", "FloatAddRandom", "GetRandomChild", "GetRandomFromChildList", "RandomBool",
+        "RandomBoolPercent", "RandomEvent", "RandomFloat", "RandomFloatV2", "RandomVector2", "RandomlyFlipInt",
+        "SelectRandomFloat", "SelectRandomGameObjectFair", "SelectRandomGameObjectV2", "SelectRandomVector2",
+        "SelectRandomVector3", "SendRandomEventFair", "SendRandomEventFairConditional", "SetBoolValueAtRandomTime",
+        "SpawnRandomObjects", "SpawnRandomObjectsRadial", "SpawnRandomObjectsV2", "Vector2RandomValue",
         "RandomFloatEither", "RandomInt", "RandomlyFlipFloat", "RandomlyFlipScale", "RandomlyFlipYScale",
         "RandomVector3", "RandomWait", "SelectRandomGameObject", "SelectRandomInt", "SelectRandomString",
         "SendRandomEvent", "SendRandomEventV2", "SendRandomEventV3", "SendRandomEventV3ActiveBool",
@@ -132,9 +136,12 @@ internal static class SharedRolls {
         UnityEngine.Random.InitState(seed);
         try {
             RollLog.Log(("key", key), ("seed", seed), ("action", self.GetType().Name));
-            if (self is not GetRandomChild pick || !PickChild(pick, scope, key, seed)) {
-                orig(self);
-            }
+            var picked = self switch {
+                GetRandomChild pick => PickChild(pick, scope, key, seed),
+                GetRandomFromChildList pick => PickFromList(pick, scope, key, seed),
+                _ => false
+            };
+            if (!picked) orig(self);
         } finally {
             UnityEngine.Random.state = previous;
         }
@@ -148,11 +155,50 @@ internal static class SharedRolls {
         var parent = pick.Fsm.GetOwnerDefaultTarget(pick.gameObject);
         if (parent == null || parent.transform.childCount == 0) return false;
 
+        var best = Best(Enumerable.Range(0, parent.transform.childCount).Select(i => parent.transform.GetChild(i)), seed);
+        pick.storeResult.Value = best!.gameObject;
+        scope.Slots[best.gameObject] = key;
+        pick.Finish();
+        return true;
+    }
+
+    /// <summary>
+    /// The same for a list whose picks are away until they are given back (the vines of the Blueblood Whale). They come
+    /// back in another order in each game.
+    /// </summary>
+    private static bool PickFromList(GetRandomFromChildList pick, Scope scope, string key, int seed) {
+        var parent = pick.Fsm.GetOwnerDefaultTarget(pick.Target);
+        if (parent == null) return false;
+
+        if (!parent.TryGetComponent<ChildList>(out var list)) {
+            list = parent.AddComponent<ChildList>();
+            list.FindChildren();
+        }
+
+        if (ListChildren?.GetValue(list) is not List<Transform> free ||
+            ListSpawned?.GetValue(list) is not HashSet<Transform> away) return false;
+
+        var best = Best(free.Where(c => c != null), seed);
+        if (best == null) return false;
+
+        free.Remove(best);
+        away.Add(best);
+        pick.StoreResult.Value = best.gameObject;
+        scope.Slots[best.gameObject] = key;
+        pick.Finish();
+        return true;
+    }
+
+    private const BindingFlags ListMembers = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    private static readonly FieldInfo? ListChildren = typeof(ChildList).GetField("children", ListMembers);
+    private static readonly FieldInfo? ListSpawned = typeof(ChildList).GetField("spawnedChildren", ListMembers);
+
+    /// <summary>The object that the seed ranks highest, by its name.</summary>
+    private static Transform? Best(IEnumerable<Transform> children, int seed) {
         var seen = new Dictionary<string, int>();
         Transform? best = null;
         var bestRank = 0;
-        for (var i = 0; i < parent.transform.childCount; i++) {
-            var child = parent.transform.GetChild(i);
+        foreach (var child in children) {
             seen.TryGetValue(child.name, out var twin);
             seen[child.name] = twin + 1;
 
@@ -165,10 +211,7 @@ internal static class SharedRolls {
             }
         }
 
-        pick.storeResult.Value = best!.gameObject;
-        scope.Slots[best.gameObject] = key;
-        pick.Finish();
-        return true;
+        return best;
     }
 
     /// <summary>
