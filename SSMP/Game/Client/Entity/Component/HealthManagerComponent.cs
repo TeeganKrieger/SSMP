@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Reward;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
@@ -1160,14 +1161,21 @@ internal class HealthManagerComponent : EntityComponent {
         _followBodies.Clear();
         _followDisabled.Clear();
         _followTarget = null;
+        // An item of which the game remembers for each player whether they have it: everybody takes their own
+        var ownPickups = corpse.GetComponentsInChildren<CollectableItemPickup>(true).Where(IsOwnPickup).ToList();
+        foreach (var pickup in ownPickups) BossDeathTracker.AddExempt(pickup.transform);
+        bool IsOwn(UnityEngine.Component part) => ownPickups.Any(pickup => part.transform.IsChildOf(pickup.transform));
+
         foreach (var interactable in corpse.GetComponentsInChildren<InteractableBase>(true)) {
+            if (IsOwn(interactable)) continue;
             if (interactable.enabled) _followDisabled.Add(interactable);
             interactable.enabled = false;
             interactions++;
         }
 
         // A corpse with something to interact with or pick up stays completely frozen
-        var interactive = interactions > 0 || corpse.GetComponentInChildren<CollectableItemPickup>(true) != null;
+        var interactive = interactions > 0 ||
+                          corpse.GetComponentsInChildren<CollectableItemPickup>(true).Any(p => !ownPickups.Contains(p));
         _followStripped.Clear();
         foreach (var fsm in corpse.GetComponentsInChildren<PlayMakerFSM>(true)) {
             unsafeAction ??= CorpseFsmCheck.FindUnsafeAction(fsm);
@@ -1206,6 +1214,7 @@ internal class HealthManagerComponent : EntityComponent {
         // a second time
         var pickups = 0;
         foreach (var pickup in corpse.GetComponentsInChildren<CollectableItemPickup>(true)) {
+            if (ownPickups.Contains(pickup)) continue;
             if (pickup.enabled) _followDisabled.Add(pickup);
             pickup.enabled = false;
             pickups++;
@@ -1219,9 +1228,22 @@ internal class HealthManagerComponent : EntityComponent {
             ("object", GameObject.Client.name), ("mode", "corpse"), ("corpse", corpse.name),
             ("fsmsDisabled", fsms), ("fsmsRunning", fsmsRunning), ("unsafeAction", unsafeAction),
             ("actionsDisabled", _followStripped.Count),
-            ("interactionsDisabled", interactions), ("pickupsDisabled", pickups),
+            ("interactionsDisabled", interactions), ("pickupsDisabled", pickups), ("ownPickups", ownPickups.Count),
             ("bodiesFrozen", bodies)
         );
+    }
+
+    /// <summary>
+    /// Whether a player who takes this item can not get it twice (a flag of their own or a unique item, which also
+    /// decides about the pickup that the room offers later), and does not get it as a shared reward either.
+    /// </summary>
+    private static bool IsOwnPickup(CollectableItemPickup pickup) {
+        if (!pickup.IsPersistenceHandled()) return false;
+
+        var item = pickup.Item;
+        return item == null || !BossRewardTable.ByFlag.Values.Any(boss => boss.Rewards.Any(
+            reward => reward.Enabled && (reward.Id == "item:" + item.name || reward.Id == "tool:" + item.name)
+        ));
     }
 
     /// <summary>

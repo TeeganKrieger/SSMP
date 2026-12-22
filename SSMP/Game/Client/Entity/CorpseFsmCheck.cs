@@ -129,6 +129,9 @@ internal static class CorpseFsmCheck {
                 var target = send.eventTarget?.gameObject?.GameObject;
                 return target?.Name == "CameraParent" || target?.Value != null &&
                     RegisterRelay.MaySendTo(send.eventTarget!, target.Value, send.sendEvent?.Value ?? "");
+            // Its own way to the next state
+            case SendEvent own:
+                return own.eventTarget == null || own.eventTarget.target == FsmEventTarget.EventTarget.Self;
             case SendMessage message:
                 return message.functionCall?.FunctionName.StartsWith("Flash", StringComparison.Ordinal) == true;
         }
