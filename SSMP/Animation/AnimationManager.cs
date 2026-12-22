@@ -731,6 +731,7 @@ internal class AnimationManager {
         { AnimationClip.HazardDeath, new HazardDeathEffect(false) },
         { AnimationClip.HazardDeathEnd, new HazardDeathEffect(true) },
         { AnimationClip.HeroStatus, new HeroStatus() },
+        { AnimationClip.NeedolinSong, new NeedolinSong() },
 
         // Needle Art charge, raised by watching the hero's charge effects
         { AnimationClip.NailArtCharge, new NailCharge(NailCharge.Stage.Charging) },
@@ -841,6 +842,13 @@ internal class AnimationManager {
     private GameObject? _harpoonNeedle;
 
     private bool _sentNeedle;
+
+    /// <summary>
+    /// The needolin song last sent, and when to send it again.
+    /// </summary>
+    private string? _sentSong;
+
+    private float _nextSongRepeat;
 
     /// <summary>
     /// The health of the local hero in the last frame, to tell how much a hit took.
@@ -978,6 +986,7 @@ internal class AnimationManager {
         // The other players of the new scene have no charge effect for us yet
         _sentChargeStage = NailCharge.Stage.None;
         _sentStatus = HeroStatus.Status.None;
+        _sentSong = null;
     }
 
     /// <summary>
@@ -998,6 +1007,8 @@ internal class AnimationManager {
                 hazardDeath ? AnimationClip.HazardDeath : AnimationClip.HazardDeathEnd,
                 hazardDeath ? [(byte) _lastHazard] : null);
         }
+
+        SendSong(hero);
 
         // The needle appears after the clip of the throw, so it is watched for during that clip
         var clipName = hero.animCtrl.animator.CurrentClip?.name;
@@ -1029,6 +1040,31 @@ internal class AnimationManager {
                 SendIfConnected(AnimationClip.SuperJumpCharged);
             }
         }
+    }
+
+    /// <summary>
+    /// Report the needolin song while the hero plays it, and that it stopped.
+    /// </summary>
+    private void SendSong(HeroController hero) {
+        var clipName = hero.animCtrl.animator.CurrentClip?.name;
+        if (clipName == null || !RemoteNeedolin.IsSongClip(clipName)) {
+            if (_sentSong != null) {
+                _sentSong = null;
+                SendIfConnected(AnimationClip.NeedolinSong);
+            }
+
+            return;
+        }
+
+        // Nothing is heard for a moment while turning around: the song stays the same
+        var song = NeedolinSong.GetLocal(hero);
+        if (song == null || song == _sentSong && Time.unscaledTime < _nextSongRepeat) {
+            return;
+        }
+
+        _sentSong = song;
+        _nextSongRepeat = Time.unscaledTime + 2f;
+        SendIfConnected(AnimationClip.NeedolinSong, NeedolinSong.Encode(song));
     }
 
     /// <summary>

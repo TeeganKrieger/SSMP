@@ -223,6 +223,7 @@ internal class PlayerManager : IPlayerManager {
 
         // Footsteps, landings and lifts, derived from the synced clip
         playerPrefab.AddComponent<RemoteMovement>();
+        playerPrefab.AddComponent<RemoteNeedolin>();
 
         // Add some extra gameObjects related to animation effects
         foreach (var containerName in EffectContainerNames) {

@@ -1,5 +1,4 @@
 using System;
-using HutongGames.PlayMaker.Actions;
 using SSMP.Animation.Effects;
 using SSMP.Internals;
 using SSMP.Util;
@@ -24,12 +23,10 @@ internal class RemoteMovement : MonoBehaviour {
     private const float PlatformHold = 0.3f;
 
     private const string WallSlideName = "SSMP Wall Slide Sound";
-    private const string NeedolinName = "SSMP Needolin Sound";
 
     private static int _terrainMask;
 
     private tk2dSpriteAnimator _animator = null!;
-    private GameObject? _needolin;
     private BoxCollider2D _collider = null!;
 
     private tk2dSpriteAnimationClip? _clip;
@@ -51,7 +48,6 @@ internal class RemoteMovement : MonoBehaviour {
 
     private void OnDisable() {
         // The object is reused for the next player
-        StopSound(NeedolinName);
         StopSound(WallSlideName);
         _clip = null;
         _platform = null;
@@ -66,11 +62,6 @@ internal class RemoteMovement : MonoBehaviour {
             var previous = _clip;
             _clip = clip;
             OnClipChanged(previous?.name, clip?.name ?? "");
-        }
-
-        // A stopped animator (death) ends the song for certain
-        if (_needolin && !_animator.Playing) {
-            StopSound(NeedolinName);
         }
 
         var hero = HeroController.SilentInstance;
@@ -116,7 +107,6 @@ internal class RemoteMovement : MonoBehaviour {
             StopSound(WallSlideName);
         }
 
-        UpdateNeedolin(name);
 
         // Nothing is known about what happened before the first clip of a player who just appeared
         var hero = HeroController.SilentInstance;
@@ -151,58 +141,6 @@ internal class RemoteMovement : MonoBehaviour {
                 RemoteSound.Play(gameObject, audio.wallslide.clip, WallSlideName, loop: true, maxSeconds: 30f);
                 break;
         }
-    }
-
-    /// <summary>
-    /// The needolin music plays for as long as the player's clip is one of playing it.
-    /// </summary>
-    private void UpdateNeedolin(string name) {
-        if (!name.Contains("Needolin")) {
-            StopSound(NeedolinName);
-            return;
-        }
-
-        // Turning around does not interrupt the song
-        if (name.Contains("Turn")) {
-            return;
-        }
-
-        if (!name.Contains("Play") || name.Contains("End")) {
-            StopSound(NeedolinName);
-            return;
-        }
-
-        if (_needolin || HeroController.SilentInstance == null) {
-            return;
-        }
-
-        var clip = GetNeedolinClip();
-        _needolin = RemoteSound.Play(gameObject, clip, NeedolinName, loop: true, maxSeconds: 600f);
-        if (_needolin) {
-            TestEventLog.Log(
-                "remote_needolin", ("player", transform.parent?.name), ("clip", clip!.name));
-        }
-    }
-
-    /// <summary>
-    /// The default song, from the sub FSM that the hero plays the needolin with.
-    /// </summary>
-    private static AudioClip? GetNeedolinClip() {
-        var run = HeroObjects.Fsm("Silk Specials")?.GetFirstAction<RunFSM>("Needolin Sub");
-        var states = run?.fsmTemplateControl.fsmTemplate?.fsm.States;
-        if (states != null) {
-            foreach (var state in states) {
-                foreach (var action in state.Actions) {
-                    if (action is StartNeedolinAudioLoop loop && loop.DefaultClip.Value is AudioClip clip) {
-                        return clip;
-                    }
-                }
-            }
-        }
-
-        // What the local hero played last
-        var source = HeroController.instance.transform.Find("Sounds/Needolin");
-        return source ? source.GetComponent<AudioSource>().clip : null;
     }
 
     private void StopSound(string soundName) {
