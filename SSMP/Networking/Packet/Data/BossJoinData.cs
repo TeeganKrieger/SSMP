@@ -49,7 +49,7 @@ internal class BossJoinData : IPacketData {
     /// <summary>Report: the bosses that the sender saw alive are all dead.</summary>
     public bool BossDead { get; set; }
 
-    /// <summary>Report and Hit: the scene has an arena with doors.</summary>
+    /// <summary>Hit: the scene has an arena with doors that may still close.</summary>
     public bool HasDoors { get; set; }
 
     /// <summary>Answer: the request was granted.</summary>

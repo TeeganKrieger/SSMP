@@ -85,7 +85,7 @@ internal class BossJoinManager {
     private bool _near;
     private bool _bossDead;
     private string? _bossName;
-    private (bool, bool, bool, bool) _reported;
+    private (bool, bool, bool) _reported;
     private Vector2? _sentPosition;
     private float _nextScan;
     private float _nextHit;
@@ -294,7 +294,10 @@ internal class BossJoinManager {
             if (boss == null) continue;
 
             var health = boss.GetComponent<HealthManager>();
-            if (health == null || health.isDead || health.hp <= 0 && !health.hasSpecialDeath) continue;
+            // A special death boss at zero HP is between phases until its real death was noted. Its copy on a client
+            // is never marked dead when the object stays (Widow's bind), so that note counts for it
+            if (health == null || health.isDead ||
+                health.hp <= 0 && (!health.hasSpecialDeath || ArenaSync.BossDied)) continue;
 
             // A boss that waits or is away for a moment is alive too
             anyAlive = true;
@@ -311,9 +314,8 @@ internal class BossJoinManager {
         _near = near;
         _bossDead = _seenBoss && !anyAlive;
 
-        var hasDoors = _arenaSync.HasDoors;
         var boundsUnknown = _arenaSync.BoundsUnknown;
-        var report = (_near, _bossDead, hasDoors, boundsUnknown);
+        var report = (_near, _bossDead, boundsUnknown);
         var refresh = report != default && Time.unscaledTime >= _nextRefresh;
         if (Time.unscaledTime >= _nextRefresh) _sentPosition = null;
 
@@ -330,7 +332,6 @@ internal class BossJoinManager {
         Send(BossJoinKind.Report, data => {
             data.Near = near;
             data.BossDead = _bossDead;
-            data.HasDoors = hasDoors;
             data.BoundsUnknown = boundsUnknown;
             if (position == null) return;
 

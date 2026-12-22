@@ -9,7 +9,8 @@ A player in the scene of a running boss fight who is not in it is offered to joi
 * **Arena** (doors known): a running `BattleScene` or closed arena gate, a player inside, a living boss reported. Kept
   until the arena stops running. Gauntlets have no boss, a dormant boss closes no door.
 * **No doors**: starts with the first hit between a boss and a player, in either direction, where no arena with doors
-  is known. Where doors or a battle are known but none runs (they may belong to something else), it starts once hits
+  that may still close is known (gates shut since the room loaded, as in Widow's room, do not count; their opening
+  after the kill starts nothing). Where doors or a battle are known but none runs (they may belong to something else), it starts once hits
   have gone on for 8 s (pauses up to 6 s). Everyone in the scene is a member. If an arena then does run with a player
   inside, it takes over (`boss_fight_handover`): no wipe or win, starter kept, the other members count as outside until
   their client reports. Ends when the boss is dead, everyone there died or left, or nobody has seen a living boss for
@@ -18,6 +19,18 @@ A player in the scene of a running boss fight who is not in it is offered to joi
 
 In `bossdeathmode` spectate and respawnoutside the second source works like a fight with doors, except that a locked
 out player is sent back to the bench on entering the room (no doors to close).
+
+## When is the boss dead
+All boss entities of the scene are dead: `isDead`, or HP 0 without a special death, or HP 0 with a special death after
+a real death was noted in the scene. A special death boss at HP 0 before that (a fake death, a phase change) is alive.
+
+| Boss | Treatment |
+| --- | --- |
+| Widow | Special death. Alive until the real death; the client copy stays (bind), the noted death counts it dead. |
+| Lost Lace, Savage Beastfly, Pinstress, Bay Pirate | Special death, same rule. Real death seen in logs except Bay Pirate. |
+| Phantom, Grand Mother Silk | Special death; no real death seen in logs. If the game never marks it, the fight ends without a win (arena stops, or 60 s without a living boss). |
+| Forebrothers, Great Conchflies, Cogwork and Clover Dancers | Several entities: over when all are dead. |
+| Lace 1 and 2, Watcher, Skarrsinger, Last Judge, others | No special death seen: dead at HP 0 or `isDead`. A second form that is created only later would end the fight early (a hit starts a new one). |
 
 ## The offer
 Shown 1 s after the conditions hold: "Moss Mother has started. Double tap [Y] to join" for 6 s, then a small reminder

@@ -36,6 +36,9 @@ internal partial class ArenaSync {
     /// <summary>A boss of the current scene died (on the scene host and on its clients).</summary>
     public static void NoteBossDead() => _bossDead = true;
 
+    /// <summary>Whether a boss of the current scene died for real.</summary>
+    public static bool BossDied => _bossDead;
+
     private void ClearBossGates() {
         _bossDead = false;
         _bossGates = null;

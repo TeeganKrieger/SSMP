@@ -97,9 +97,11 @@ internal partial class ArenaSync {
                                         _arenas.Values.Any(a => a.Scene != null && a.Member == ArenaMemberState.Inside);
 
     /// <summary>
-    /// Whether the scene has an arena with doors (a battle that is not finished, or gates that FSMs drive).
+    /// Whether the scene has an arena with doors that may still close: a battle that is not finished, or gates that
+    /// FSMs drive. Gates that have been shut since the room loaded do not count.
     /// </summary>
-    public bool HasDoors => _gates.Count > 0 || _gateWatches.Count > 0 ||
+    public bool HasDoors => _gateWatches.Exists(MayStillClose) ||
+                            _gates.Values.Any(g => g.Fsm != null && !_gateWatches.Exists(w => w.Fsm == g.Fsm)) ||
                             _arenas.Values.Any(a => a.Scene != null && a.Gates.Count > 0 &&
                                                     a.Phase != ArenaPhase.Completed);
 

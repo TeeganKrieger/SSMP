@@ -46,8 +46,6 @@ internal class ServerFightTracker {
         public bool Won;
         /// <summary>A running arena had a player inside and a living boss; kept until the arena stops running.</summary>
         public bool Arena;
-        /// <summary>A client saw an arena with doors here.</summary>
-        public bool HasDoors;
         public ushort? Starter;
         public DateTime? NoBossSince;
         /// <summary>An arena here has no known bounds: being near the boss counts for joining.</summary>
@@ -222,7 +220,6 @@ internal class ServerFightTracker {
                 info.Grounded = data.Position;
             }
 
-            room.HasDoors |= data.HasDoors;
             room.BoundsUnknown |= data.BoundsUnknown;
             if (data.BossDead && !room.Won && (room.Open || room.Arena)) {
                 room.Won = true;
@@ -250,14 +247,13 @@ internal class ServerFightTracker {
         var started = false;
         lock (_lock) {
             var room = GetRoom(scene);
-            room.HasDoors |= data.HasDoors;
             if (running) {
                 room.DoorHits = null;
             } else if (!room.Open && !IsDead(room, id) &&
                        !scene.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase)) {
                 var starter = id;
                 var waited = true;
-                if (room.HasDoors || hasArena) {
+                if (data.HasDoors || hasArena) {
                     var now = DateTime.UtcNow;
                     var hits = room.DoorHits;
                     if (hits == null || (now - hits.Value.Last).TotalSeconds > HitGapSeconds) {
