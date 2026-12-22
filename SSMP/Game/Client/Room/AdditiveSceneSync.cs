@@ -29,6 +29,7 @@ internal class AdditiveSceneSync {
     private const int MaxDepth = 3;
 
     private int _depth;
+    private readonly FollowedTests _tests = new();
 
     private readonly Action<string, string> _send;
     private readonly Func<bool?> _isSceneHost;
@@ -66,10 +67,12 @@ internal class AdditiveSceneSync {
         Add("TryTestLoad", OnTryTestLoad);
         Add("OnWasLoaded", OnWasLoaded);
         SSMP.Util.SceneEvents.SceneLoaded += OnSceneLoaded;
+        _tests.RegisterHooks();
     }
 
     public void DeregisterHooks() {
         SSMP.Util.SceneEvents.SceneLoaded -= OnSceneLoaded;
+        _tests.DeregisterHooks();
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
         _claims.Clear();
@@ -89,6 +92,7 @@ internal class AdditiveSceneSync {
     /// The active room changed. Loaders of the new room may have tested already, so only those of other rooms go.
     /// </summary>
     public void OnRoomChanged(string room) {
+        _tests.OnRoomChanged(room);
         // The game only unloads what has finished loading
         foreach (var pair in _late.Where(p => !IsIn(p.Key, room)).ToList()) {
             _late.Remove(pair.Key);
@@ -120,6 +124,8 @@ internal class AdditiveSceneSync {
     public void OnForget(string scene) => _claims.Remove(scene);
 
     public void Update() {
+        _tests.Update();
+
         var isHost = _isSceneHost();
         if (isHost != null && _loaded.Count > 0 && (_report || isHost.Value && !_reportedAsHost)) {
             _report = false;
@@ -189,21 +195,45 @@ internal class AdditiveSceneSync {
         var own = result ? (Field(self, "loadAlt") is true ? alt : main) ?? "" : "";
         _own[self] = own;
 
-        if (_depth >= MaxDepth || !_claims.TryGetValue(self.gameObject.scene.name, out var claims)) return result;
+        if (_depth >= MaxDepth) return result;
 
-        if (!claims.TryGetValue(RoomSync.PathOf(self.transform), out var claimed)) return result;
-
-        if (claimed == own || claimed != main && claimed != alt) return result;
+        var room = self.gameObject.scene.name;
+        var path = RoomSync.PathOf(self.transform);
+        if (!_claims.TryGetValue(room, out var claims) || !claims.TryGetValue(path, out var claimed) ||
+            claimed == own || claimed != main && claimed != alt) {
+            _tests.Unfollow(room, path);
+            return result;
+        }
 
         // The world is the same for everybody: only what is the player's own may be overruled
         if (WorldDifference(self, claimed == main, out var field)) {
             Log(self, claimed, "world_differs", field);
+            _tests.Unfollow(room, path);
             return result;
         }
 
         Set(self, "loadAlt", claimed != main);
         Log(self, claimed, "instead_of_" + (own.Length == 0 ? "nothing" : own));
+        // Only the main scene tells which of the own values the other player passed with
+        _tests.Follow(room, path, claimed, claimed == main ? FailedValues(self) : new Dictionary<string, bool>());
         return true;
+    }
+
+    /// <summary>
+    /// The own values the loader's test failed on, with what it wanted. From the first group that no world value fails.
+    /// </summary>
+    private static Dictionary<string, bool> FailedValues(SceneAdditiveLoadConditional loader) {
+        var groups = (Field(loader, "tests") as PlayerDataTest)?.TestGroups ?? [];
+        foreach (var group in groups) {
+            var failed = group.Tests.Where(t => !t.IsFulfilled(PlayerData.instance)).ToList();
+            if (failed.Any(t => IsWorld(t.FieldName))) continue;
+
+            return failed.Where(t => t.Type == PlayerDataTest.TestType.Bool)
+                         .GroupBy(t => t.FieldName)
+                         .ToDictionary(g => g.Key, g => g.First().BoolValue);
+        }
+
+        return new Dictionary<string, bool>();
     }
 
     /// <summary>
@@ -291,8 +321,10 @@ internal class AdditiveSceneSync {
         // The flag it sets is the player's own: not for a scene they only have because of another player
         if (!_own.TryGetValue(self, out var own) || own == loaded) orig(self);
 
-        _late.Remove(self);
+        var late = _late.Remove(self);
         if (Field(self, "sceneLoaded") is not true) return;
+
+        if (late) _tests.OnLateLoad();
 
         _loaded[self] = loaded;
         _report = true;

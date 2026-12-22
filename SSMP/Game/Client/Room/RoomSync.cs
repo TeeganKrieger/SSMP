@@ -57,6 +57,7 @@ internal class RoomSync {
     private readonly List<Hook> _hooks = [];
     private readonly PayGuard _payGuard;
     private readonly AdditiveSceneSync _additive;
+    private readonly StartSignalSync _starts;
     private readonly ConductorSync _conductor;
     private readonly HashSet<PlayMakerFSM> _watched = [];
     private readonly HashSet<PlayMakerFSM> _rejected = [];
@@ -95,6 +96,14 @@ internal class RoomSync {
         _payGuard = new PayGuard(payment => {
             if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, "paid|" + payment);
         });
+        _starts = new StartSignalSync(
+            index => {
+                if (_netClient.IsConnected && !_entityManager.IsSceneHost &&
+                    _entityManager.IsSceneRoleDetermined && _othersInScene()) {
+                    Send(RoomDataKind.Pulse, "start|" + index.ToString(Invariant) + "|");
+                }
+            }
+        );
         _additive = new AdditiveSceneSync(
             (loader, loaded) => {
                 if (_netClient.IsConnected) Send(RoomDataKind.Loaded, loader + "|" + loaded);
@@ -141,6 +150,7 @@ internal class RoomSync {
 
         _payGuard.RegisterHooks();
         _additive.RegisterHooks();
+        _starts.RegisterHooks();
         _conductor.RegisterHooks();
         Clear();
     }
@@ -153,6 +163,7 @@ internal class RoomSync {
         _hooks.Clear();
         _payGuard.DeregisterHooks();
         _additive.DeregisterHooks();
+        _starts.DeregisterHooks();
         _conductor.DeregisterHooks();
         Clear();
     }
@@ -369,6 +380,14 @@ internal class RoomSync {
 
         if (parts[0] == "paid") {
             _payGuard.OnRemotePayment(parts[1], int.Parse(parts[2], Invariant));
+            return;
+        }
+
+        if (parts[0] == "start") {
+            if (_entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost) {
+                _starts.Apply(int.Parse(parts[1], Invariant));
+            }
+
             return;
         }
 
