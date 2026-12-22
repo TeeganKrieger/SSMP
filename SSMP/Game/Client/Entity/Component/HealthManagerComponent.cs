@@ -1293,7 +1293,10 @@ internal class HealthManagerComponent : EntityComponent {
             return;
         }
 
-        if (now - _behindSince < CorpseStuckSeconds) return;
+        // This body is moved by the host's, so it never lands by itself: no need to wait for that
+        var waited = now - _behindSince;
+        var lands = waited >= 0.2f && CorpseFsmCheck.FindStepTowards(fsm, state, target) == "LAND";
+        if (waited < CorpseStuckSeconds && !lands) return;
 
         _behindSince = now;
         // Not when it is the host's that is behind
