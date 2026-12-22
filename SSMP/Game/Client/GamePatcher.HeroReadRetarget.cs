@@ -32,6 +32,7 @@ internal partial class GamePatcher {
         ("GetPosition2d", ["gameObject"]),
         ("GetPosition2D", ["gameObject"]),
         ("ChaseObjectVertical", ["target"]),
+        ("ChaseObjectGround", ["target"]),
         ("CheckFacingTarget", ["target"]),
         ("CheckXPosition", ["gameObject"]),
         ("CheckPassedTarget", ["Target"]),
