@@ -716,7 +716,7 @@ internal class HealthManagerComponent : EntityComponent {
             var follow = FollowNone;
             var corpse = _hostCorpse;
             if (_isBoss) {
-                Arena.ArenaSync.NoteBossDead();
+                Arena.ArenaSync.NoteBossDead(EntityId);
                 if (self.gameObject.activeInHierarchy && (!EndsObjectOnDeath(self) || StaysAfterDeath(self))) {
                     follow = FollowObject;
                 } else if (corpse != null && corpse.activeInHierarchy && HasInteraction(corpse)) {
@@ -1586,7 +1586,7 @@ internal class HealthManagerComponent : EntityComponent {
                 var follow = data.Packet.ReadByte();
                 if (_isBoss) {
                     // Should this player become the scene host, the gates are theirs to report
-                    Arena.ArenaSync.NoteBossDead();
+                    Arena.ArenaSync.NoteBossDead(EntityId);
                 }
 
                 if (follow == FollowObject) {

@@ -34,7 +34,15 @@ internal partial class ArenaSync {
     private float _nextBossGateTick;
 
     /// <summary>A boss of the current scene died (on the scene host and on its clients).</summary>
-    public static void NoteBossDead() => _bossDead = true;
+    public static void NoteBossDead(ushort id) {
+        _bossDead = true;
+        BossDying?.Invoke(id);
+    }
+
+    /// <summary>
+    /// A boss dies, with its entity ID. Its object still exists, which the game may destroy at the end of the frame.
+    /// </summary>
+    public static event System.Action<ushort>? BossDying;
 
     /// <summary>Whether a boss of the current scene died for real.</summary>
     public static bool BossDied => _bossDead;

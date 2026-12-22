@@ -97,12 +97,14 @@ internal partial class BossWakeSync {
         AddDirect<SendEventEnableFsm>(a => (a.Target, null, a.EventName?.Value, null));
         HookEntryRanges();
         Entity.Action.RoarStun.Ended += OnRoarEnded;
+        ArenaSync.BossDying += OnBossDying;
     }
 
     public void DeregisterHooks() {
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
         Entity.Action.RoarStun.Ended -= OnRoarEnded;
+        ArenaSync.BossDying -= OnBossDying;
         Clear();
     }
 
@@ -296,6 +298,18 @@ internal partial class BossWakeSync {
     }
 
     #region After the boss
+
+    /// <summary>
+    /// The game destroys some bosses in the frame they die in, after which nothing tells which rooms would wake them.
+    /// </summary>
+    private void OnBossDying(ushort id) {
+        try {
+            var boss = _entityManager.ActiveEntities.FirstOrDefault(e => e.Id == id);
+            if (boss != null && BossRegistry.IsBoss(boss.Type) && _dead.Add(id)) StopRooms(boss);
+        } catch (Exception e) {
+            Logger.Warn($"Could not stop the rooms of a dead boss: {e.Message}");
+        }
+    }
 
     private void TrackBosses() {
         foreach (var boss in _entityManager.ActiveEntities) {
