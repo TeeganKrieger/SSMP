@@ -1,6 +1,11 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
 using GlobalEnums;
+using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
+using MonoMod.RuntimeDetour;
 using SSMP.Util;
 using UnityEngine;
 
@@ -32,11 +37,72 @@ internal static class RoarStun {
     /// </summary>
     public static Func<bool>? IsAway;
 
+    /// <summary>
+    /// Whether another player is in the room, so that a boss can fight far away from the local one.
+    /// </summary>
+    public static Func<bool>? HasOthers;
+
+    private static readonly List<Hook> Hooks = [];
+
     private static bool _held;
     private static int _serial;
 
     /// <summary>Whether the local hero is held for a roar right now.</summary>
     public static bool IsHeld => _held;
+
+    /// <summary>
+    /// The scene host's own bosses roar through the game itself, which holds the hero wherever they are: alone, the
+    /// player is always at the boss. With others in the room the same limits count as for a replayed roar.
+    /// </summary>
+    public static void RegisterHooks() {
+        Limit<StartRoarEmitter>(a => a.spawnPoint, a => a.stunHero, (a, stun) => a.stunHero = stun);
+        Limit<StartRoarEmitterV2>(a => a.spawnPoint, a => a.stunHero, (a, stun) => a.stunHero = stun);
+    }
+
+    public static void DeregisterHooks() {
+        foreach (var hook in Hooks) hook.Dispose();
+        Hooks.Clear();
+    }
+
+    private static void Limit<T>(
+        Func<T, FsmOwnerDefault> source, Func<T, FsmBool> read, Action<T, FsmBool> write
+    ) where T : FsmStateAction {
+        void OnStartRoar(Action<T> orig, T self) {
+            var stun = read(self);
+            var reason = stun is { Value: true } ? WhyFar(self.Fsm.GetOwnerDefaultTarget(source(self))) : null;
+            if (reason == null) {
+                orig(self);
+                return;
+            }
+
+            TestEventLog.Log("roar_stun_skipped", ("reason", reason), ("own", true));
+            // Not the value: it can be a variable that the FSM uses elsewhere
+            write(self, new FsmBool { Value = false });
+            try {
+                orig(self);
+            } finally {
+                write(self, stun);
+            }
+        }
+
+        try {
+            Hooks.Add(new Hook(
+                typeof(T).GetMethod(
+                    "StartRoar", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+                ),
+                (Action<Action<T>, T>) OnStartRoar
+            ));
+        } catch (Exception e) {
+            Logging.Logger.Warn($"Could not hook the roar of {typeof(T).Name}: {e.Message}");
+        }
+    }
+
+    private static string? WhyFar(GameObject? source) {
+        var hero = HeroController.SilentInstance;
+        if (hero == null || source == null || HasOthers?.Invoke() != true) return null;
+        if (hero.cState.swimming) return "swimming";
+        return Vector2.Distance(hero.transform.position, source.transform.position) > Range ? "out_of_range" : null;
+    }
 
     /// <summary>
     /// Hold the local hero for a roar from the given position, if they are in range and free to be held.
@@ -50,6 +116,9 @@ internal static class RoarStun {
         var reason = WhyNot(hero);
         if (reason == null && Vector2.Distance(hero!.transform.position, source) > Range) {
             reason = "out_of_range";
+        } else if (reason == null && hero!.cState.swimming) {
+            // The hero would not get back into the water's own states
+            reason = "swimming";
         } else if (reason == null && hero!.controlReqlinquished) {
             reason = "hero_busy";
         }

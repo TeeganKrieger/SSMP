@@ -1770,7 +1770,7 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 * `fight_music_sent` (scene host): `scene`, `key`, `reason` (`fsm`|`player_entered`).
 * `fight_music_applied` (client): `scene`, `key`, `applied`.
 * `fight_music_restored` (client): `mixer`, `reason` (`timeout`|`left_scene`|`disconnect`), `found`.
-* `roar_stun_started` (client): `burst`. `roar_stun_ended`: `reason`. `roar_stun_skipped`: `reason`.
+* `roar_stun_started` (client): `burst`. `roar_stun_ended`: `reason`. `roar_stun_skipped`: `reason`, `own` (the scene host's own boss, in range rules for the host).
 
 ## Room objects changed by another player (client)
 

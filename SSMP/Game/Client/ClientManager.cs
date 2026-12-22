@@ -340,6 +340,8 @@ internal class ClientManager : IClientManager {
             netClient, _serverSettings, modSettings, _entityManager, _arenaSync, _teleportManager, _bossDeathManager
         );
         _bossJoinManager.Joined += _sceneEffectSync.OnFightJoined;
+        Entity.Action.RoarStun.HasOthers =
+            () => netClient.IsConnected && _playerData.Values.Any(p => p.IsInLocalScene);
         Entity.Action.RoarStun.IsAway = () => _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding;
         _bossRewardManager = new BossRewardManager(
             netClient, _entityManager, serverSettings, () => _username ?? "", _saveManager.WasOwnFlag
@@ -443,6 +445,7 @@ internal class ClientManager : IClientManager {
             _roomSync.RegisterHooks();
             _bossStarterGuard.RegisterHooks();
             _introTalkSync.RegisterHooks();
+            Entity.Action.RoarStun.RegisterHooks();
             _bossDeathManager.RegisterHooks();
             _bossJoinManager.RegisterHooks();
             _enemyHealthScaler.RegisterHooks();
@@ -485,6 +488,7 @@ internal class ClientManager : IClientManager {
             _roomSync.DeregisterHooks();
             _bossStarterGuard.DeregisterHooks();
             _introTalkSync.DeregisterHooks();
+            Entity.Action.RoarStun.DeregisterHooks();
             _bossDeathManager.DeregisterHooks();
             _bossJoinManager.DeregisterHooks();
             _enemyHealthScaler.DeregisterHooks();
