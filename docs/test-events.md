@@ -1964,3 +1964,28 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
 * `pyre_pod_followed` (scene client, Father of the Flame): `pod`, `active`: a hanging pod was switched on or off as the scene host has it.
 * `wisp_shot_replayed`: a fireball in the flame wave of Father of the Flame was launched on a client: start position (`x`, `y`), velocity (`vx`, `vy`) and bending force (`cx`, `cy`) of the scene host.
 * `wisp_shot_missing`: the launch of such a fireball arrived, but the client has no fireball for it.
+
+## Lost Lace ending
+
+The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the cutscene scenes: 1
+`Cinematic_Ending_E`, 2 `Cinematic_MrMushroom`, 3 `End_Credits_Scroll`, 4 `End_Game_Completion`.
+
+* `ending_leader_chosen`: `leader`, `own`. This player took her (`own` true, with `alone`) or heard that another did.
+  When two take her at once the first name (ordinal) leads.
+* `ending_leader_yielded`: `to`. This player took her at the same time as a player with an earlier name and follows.
+* `ending_follower_started`: `leader`, `spectator` (dead and held by the boss death mode), `from` (own state of the
+  sequence before), `x`, `y` (where the leader took her).
+* `ending_follower_skipped`: `leader`, `reason` (`not_ready`: could not follow within 12 s or left the room).
+* `ending_follower_ended`: `leader`, `reason`: `leader_left`, `leader_gone`, `leader_silent` (8 s without a message),
+  `timeout` (300 s), `disconnect`, `error`, `left_scene` (with `scene`; also logged by a leader who leaves early).
+* `ending_joined`: `player`, `leader`. Another player takes part; the cutscenes wait for them.
+* `ending_committed`: `leader`, `spectator`. The needle is thrown: from here the own sequence runs by itself.
+* `ending_recorded`: `scene`. The own save got the ending (`Act3Ending`).
+* `ending_together`: `rank`, `waited` (seconds), `timeout`. The wait for the others before the scene of this rank is
+  over (20 s at most, 240 s while one of them is in the Mr Mushroom cutscene).
+* `ending_cutscene_started`: `scene`, `players` (how many take part).
+* `ending_skip_sent` (leader): `scene`. `ending_skip_applied` (follower): `scene`, the leader's skip.
+  `ending_skip_ignored` (follower): `scene`, the own skip does nothing in the cutscene and credits.
+* `ending_way_back_started`: `from`. Instead of the main menu.
+* `ending_way_back_finished`: `scene`, `x`, `y`, `saved`. In the game at the own respawn point.
+* `ending_way_back_failed`: `scene`, `saved`. The game did not get back within 60 s, it goes to the main menu.
