@@ -21,9 +21,21 @@
       "rewards": [
         {
           "id": "pd:hasParry",
-          "enabled": false,
+          "enabled": true,
+          "confidence": "observed",
+          "note": "Cross Stitch; only the scene host gets it from the game, no pickup is left (live s30)."
+        },
+        {
+          "id": "tool:Parry",
+          "enabled": true,
+          "confidence": "observed",
+          "note": "The skill tool that goes with hasParry (live s30)."
+        },
+        {
+          "id": "pd:hasSilkSpecial",
+          "enabled": true,
           "confidence": "inferred",
-          "note": "Cross Stitch; guide-based guess, field and directness unverified. Enable after a live before/after snapshot."
+          "note": "Set by the game with every silk skill."
         }
       ]
     },

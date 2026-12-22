@@ -53,7 +53,7 @@ entries without a rebuild (`boss_reward_table` logs the source). Seed (see also 
 | flag | boss | reward | enabled | confidence |
 | --- | --- | --- | --- | --- |
 | `spinnerDefeated` | Widow | `pd:hasNeedolin` | yes | confirmed (owner observation, guides agree; no C# sets `hasNeedolin`, the bind FSM does) |
-| `defeatedPhantom` | Phantom | `pd:hasParry` (Cross Stitch) | no | inferred, field guessed |
+| `defeatedPhantom` | Phantom | `pd:hasParry`, `tool:Parry` (Cross Stitch), `pd:hasSilkSpecial` | yes | observed live |
 | `defeatedFirstWeaver` | First Sinner | `pd:hasSilkBomb`, `tool:Silk Bomb`, `pd:hasSilkSpecial` (Rune Rage) | yes | bool observed live, tool inferred |
 | `defeatedBellBeast` | Bell Beast | `pdint:silkRegenMax` (Silk Heart) | yes | counted, see Silk Hearts |
 | `defeatedLaceTower` | Lace (Tower) | `pdint:silkRegenMax` | yes | counted, see Silk Hearts |
