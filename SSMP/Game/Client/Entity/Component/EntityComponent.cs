@@ -170,5 +170,6 @@ internal enum EntityComponentType : ushort {
     Layer,
     SwitchState,
     Body,
-    SceneVariables
+    SceneVariables,
+    SilkBlades
 }

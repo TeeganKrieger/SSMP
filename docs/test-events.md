@@ -1902,3 +1902,15 @@ new stages `wait_for_load` and `skipped_at_menu`.
 
 `scene_handler_failed` and `update_handler_failed` (rate limited): one of the mod's scene change or update handlers threw.
 The other handlers still ran. Never expected: always report the handler and the error.
+
+## Grand Mother Silk's hands and finger blades (new)
+
+Only the scene host's FSMs run them; the others' copies are placed by the `SilkBlades` entity data (at most 20/s, only
+on change).
+
+* `silk_blades_bound` (all): `ssmpId`, `host`, `client` (parts found on the original and on the copy, 8 each).
+* `silk_blades_driven` (scene client): `ssmpId`. The first data was applied.
+* `silk_blade_state` (scene client): `ssmpId`, `part`, `state`, `x`, `y`, `damage` (the `Damager` is on), `renderer`.
+  The scene host's blade entered another state.
+* `silk_blades_takeover` (new scene host): `ssmpId`, `part`, `was`, `state`. A blade that was visible to this player is
+  brought out of `Dormant`.

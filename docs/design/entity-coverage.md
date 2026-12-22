@@ -85,6 +85,10 @@ conversation), and position, scale, animation and host FSM data are not synced. 
 stays part of the boss's client copy, where its reference to the crest shrine (and the shrine itself) is the copy's own. As
 a copy of its own it showed the shrine below the switched-off original, so a client got no Seafarer Crest.
 
+`Silk Boss` (Grand Mother Silk) has the component `SilkBlades` for `Hand L|R` and their `Finger Blade L|M|R`. They are not
+entities of their own: child entries are matched by name (the blade names repeat under both hands), the parts leave the
+hierarchy at run time, and damage, renderer, tint and effect children are not part of the entity data.
+
 Already matched by an existing entry, the census build only predates it: `Bay Gull Small Summon Variant`
 (`BayGullSmall`), `Bay Jelly Tiny Recycle Variant` (`BayJellyTiny`), the Hulk summoner objects.
 
