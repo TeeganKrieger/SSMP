@@ -1834,6 +1834,17 @@ Extra scenes of a room that depend on a player's own progress. `followed`: `scen
 else is loaded here and stays). `loaded`: `scene`, `loaded`, `loader`, `own` (what the own test gave, empty for
 nothing). `orphan_unloaded`: `loaded` (the room was left while it loaded).
 
+### `followed_test` / `followed_test_again` (`FollowedTests`)
+
+A player who has an extra scene only because of another player passes the same tests of that room. `followed_test`:
+`object`, `state`, `test` (action type), `event` (sent). `followed_test_again`: `object`, `state` (entered again after
+the scene was loaded late).
+
+### `start_signal_local` / `start_signal_applied` (`StartSignalSync`)
+
+A boss set off by a player who is not the scene host. `local`: `scene`, `signal`. `applied` (scene host): `scene`,
+`signal`, `how` (`sent`, `not_waiting` its own room no longer waits, `no_receiver`), `state` (of its room FSM).
+
 ### `room_payment` (`PayGuard`)
 
 Two players at one toll or lock of the shared world. Fields: `scene`, `object` (`item:<path>`, `flag:<name>` or the
