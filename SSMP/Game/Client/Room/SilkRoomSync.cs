@@ -16,12 +16,19 @@ internal class SilkRoomSync : SharedRoomOpening {
     /// <summary>The rumble before she rises ends with her at the latest after this time.</summary>
     private const float RumbleSeconds = 4f;
 
+    /// <summary>A view of the intro ends at the latest after this time.</summary>
+    private const float ViewSeconds = 16f;
+
     private const string Rumble = "Intro Shake";
     private const string Rise = "Silk Enter";
 
     private bool _gateClosed;
     private string? _sent;
     private float _rumbleSince = -1f;
+
+    /// <summary>The camera zone of the intro that is on for this player, and since when.</summary>
+    private Transform? _view;
+    private float _viewSince;
 
     public SilkRoomSync(Func<bool> othersInScene, Action<string> send) : base(othersInScene, send) {
     }
@@ -36,12 +43,14 @@ internal class SilkRoomSync : SharedRoomOpening {
         base.Clear();
         _gateClosed = false;
         _sent = null;
+        _view = null;
     }
 
     /// <summary>The heart stops beating before the cocoon bursts.</summary>
     protected override string? Announce() => Room!.ActiveStateName == "Wait For Beat End" ? "beat" : null;
 
     protected override void OnAnnounced(string message) {
+        View("CamLock IntroCocoon");
         var core = Part("silk_cocoon_core");
         if (core == null) return;
 
@@ -49,6 +58,7 @@ internal class SilkRoomSync : SharedRoomOpening {
     }
 
     protected override void Open(float seconds) {
+        if (_view == null && seconds < ViewSeconds) View("CamLock IntroCocoon");
         var core = Part("silk_cocoon_core");
         if (core != null) {
             // Its FSM plays the heartbeat over and over
@@ -75,9 +85,34 @@ internal class SilkRoomSync : SharedRoomOpening {
     /// <summary>The ground shakes before she rises, and when she does.</summary>
     protected override void OnPart(string part) {
         EndRumble();
+        // Her fight switches this one off and its own on
+        if (part == Rise) View("CamLock Intro");
         if (part == Rumble) _rumbleSince = Time.unscaledTime;
         Run<DoCameraShake>(part);
         Run<PlayAudioEvent>(part);
+    }
+
+    /// <summary>The camera shows the cocoon and then her, as for the player who challenged. Only inside the arena.</summary>
+    private void View(string zone) {
+        if (_view != null) _view.gameObject.SetActive(false);
+        _view = null;
+        if (!IsInside()) return;
+
+        var open = Part("CamLock Open");
+        if (open != null) open.gameObject.SetActive(false);
+        _view = Part(zone);
+        if (_view == null) return;
+
+        _view.gameObject.SetActive(true);
+        _viewSince = Time.unscaledTime;
+        TestEventLog.Log("shared_room_view", ("scene", Scene), ("zone", zone));
+    }
+
+    private bool IsInside() {
+        var gate = Part("Battle Gate");
+        var hero = HeroController.instance;
+        return gate != null && hero != null && gate.childCount > 0 &&
+               hero.transform.position.x >= gate.GetChild(0).position.x + GateDistance;
     }
 
     private void EndRumble() {
@@ -100,15 +135,18 @@ internal class SilkRoomSync : SharedRoomOpening {
 
         if (_rumbleSince >= 0f && Time.unscaledTime - _rumbleSince > RumbleSeconds) EndRumble();
 
-        if (!Opened || _gateClosed) return;
+        if (_view != null) {
+            var fighting = Part("CamLock Battle");
+            if (fighting != null && fighting.gameObject.activeSelf || Time.unscaledTime - _viewSince > ViewSeconds) {
+                _view.gameObject.SetActive(false);
+                _view = null;
+            }
+        }
 
-        var gate = Part("Battle Gate");
-        var hero = HeroController.instance;
-        if (gate == null || hero == null || gate.childCount == 0 ||
-            hero.transform.position.x < gate.GetChild(0).position.x + GateDistance) return;
+        if (!Opened || _gateClosed || !IsInside()) return;
 
         _gateClosed = true;
-        gate.gameObject.SetActive(true);
+        Part("Battle Gate")!.gameObject.SetActive(true);
         var camera = Part("CamLock Open");
         if (camera != null) camera.gameObject.SetActive(false);
         TestEventLog.Log("shared_room_gate", ("scene", Scene));

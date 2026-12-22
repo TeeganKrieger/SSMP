@@ -16,6 +16,11 @@ namespace SSMP.Game.Client.Room;
 internal abstract class SharedRoomOpening {
     private const float Interval = 0.2f;
     private const float RepeatSeconds = 4f;
+    private const float AskSeconds = 0.4f;
+
+    /// <summary>How long the own opening waits for an answer, and for one that is under way for another player.</summary>
+    private const float AnswerSeconds = 2f;
+    private const float UnderWaySeconds = 25f;
 
     private readonly Func<bool> _othersInScene;
     private readonly Action<string> _send;
@@ -23,6 +28,13 @@ internal abstract class SharedRoomOpening {
     private bool _told;
     private bool _announced;
     private float _openedAt = -1f;
+
+    /// <summary>The room FSM waits, switched off, for what the others say about the room.</summary>
+    private bool _held;
+    private bool _answered;
+    private float _heldUntil;
+    private float _nextAsk;
+    private float _aloneSince = -1f;
     private float _nextTick;
     private float _nextSend;
 
@@ -41,6 +53,15 @@ internal abstract class SharedRoomOpening {
 
     /// <summary>The states of the room FSM in which the room is still closed.</summary>
     protected abstract string[] BeforeOpen { get; }
+
+    /// <summary>
+    /// The states of a room FSM that starts by itself soon after the player came in. Who enters while others are there
+    /// waits in them until they said whether the room is open.
+    /// </summary>
+    protected virtual string[] EntryStates => [];
+
+    /// <summary>Whether the room is still as this player found it.</summary>
+    private bool IsUntouched => _held || Room!.ActiveStateName == "Idle" || EntryStates.Contains(Room.ActiveStateName);
 
     /// <summary>The room FSM, once found.</summary>
     protected PlayMakerFSM? Room { get; private set; }
@@ -82,6 +103,11 @@ internal abstract class SharedRoomOpening {
     }
 
     public virtual void Clear() {
+        // The room FSM belongs to the room that is left
+        _held = false;
+        _answered = false;
+        _nextAsk = 0f;
+        _aloneSince = -1f;
         Room = null;
         Opened = false;
         _told = false;
@@ -102,6 +128,7 @@ internal abstract class SharedRoomOpening {
         _nextTick = Time.unscaledTime + Interval;
         if (SceneUtil.GetCurrentSceneName() != Scene || !Find()) return;
 
+        Hold();
         Tick();
 
         if (!_announced && !Opened && _othersInScene() && Announce() is { } announcement) {
@@ -119,6 +146,52 @@ internal abstract class SharedRoomOpening {
         _told = true;
     }
 
+    private void Hold() {
+        if (_held) {
+            if (Opened) return;
+
+            if (_answered || Time.unscaledTime > _heldUntil || !_othersInScene()) {
+                // Starts again from its first state
+                _held = false;
+                _answered = true;
+                Room!.enabled = true;
+                TestEventLog.Log("shared_room_released", ("scene", Scene));
+                return;
+            }
+        } else {
+            if (_answered || Opened) return;
+
+            if (!_othersInScene()) {
+                // Who was here first has nobody to ask, also not once others come in
+                if (_aloneSince < 0f) _aloneSince = Time.unscaledTime;
+                if (Time.unscaledTime - _aloneSince > AnswerSeconds) _answered = true;
+                return;
+            }
+
+            if (!EntryStates.Contains(Room!.ActiveStateName)) return;
+
+            _held = true;
+            _heldUntil = Time.unscaledTime + AnswerSeconds;
+            Room.enabled = false;
+            TestEventLog.Log("shared_room_held", ("scene", Scene));
+        }
+
+        if (Time.unscaledTime < _nextAsk) return;
+
+        _nextAsk = Time.unscaledTime + AskSeconds;
+        _send($"{PulseType}|ask");
+    }
+
+    /// <summary>Another player came in and asks whether the room is open.</summary>
+    private void Answer() {
+        if (OwnOpen || Opened) {
+            _nextSend = _nextTick = 0f;
+        } else if (!_held) {
+            // One who waits too knows nothing
+            _send($"{PulseType}|{(IsUntouched ? "closed" : "underway")}");
+        }
+    }
+
     /// <summary>"type|start|seconds" in the moment it happens, "type|open|seconds" from then on.</summary>
     public void OnPulse(string[] parts) {
         if (parts.Length > 2 && parts[1] == "part") {
@@ -134,8 +207,21 @@ internal abstract class SharedRoomOpening {
             return;
         }
 
-        if (parts.Length < 2 || Opened || SceneUtil.GetCurrentSceneName() != Scene || !Find() ||
-            Room!.ActiveStateName != "Idle") return;
+        if (parts.Length < 2 || SceneUtil.GetCurrentSceneName() != Scene || !Find()) return;
+
+        switch (parts[1]) {
+            case "ask":
+                Answer();
+                return;
+            case "closed":
+                _answered = true;
+                return;
+            case "underway":
+                if (_held) _heldUntil = Time.unscaledTime + UnderWaySeconds;
+                return;
+        }
+
+        if (Opened || !IsUntouched) return;
 
         if (parts[1] == "soon") {
             if (parts.Length < 3) return;
@@ -151,6 +237,12 @@ internal abstract class SharedRoomOpening {
         }
 
         Opened = true;
+        if (EntryStates.Contains(Room!.ActiveStateName)) {
+            // It would start by itself
+            _held = true;
+            Room.enabled = false;
+        }
+
         if (parts.Length < 3 ||
             !float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)) seconds = 0f;
         _openedAt = Time.unscaledTime - seconds;

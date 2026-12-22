@@ -1826,6 +1826,8 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `intro_talk_range_restored`: `npc`, `range`. The range that starts the talk was still off after a lost talk and is on again.
 * `defeated_boss_hidden`: `object`. Blueblood waits for his last talk at the scene host, but this player had it and their room went on: the copy is hidden.
 * `shared_room_opened` / `shared_room_gate` (`SharedRoomOpening`): `seconds` (how long ago it began for the other player; the animation starts from there). Another player started Grand Mother Silk (the cocoon bursts here too; the way out collapses once this player is past it) or Lost Lace (the darkness goes, the silk figure screams).
+* `shared_room_held` / `shared_room_released` (`SharedRoomOpening`): `scene`. Who entered while others were in the room waits with the own opening (Lost Lace) until they said whether it is open; released: it is not, the own one may start.
+* `shared_room_view` (`SilkRoomSync`): `scene`, `zone`. The camera zone of the intro was switched on for a player who did not challenge.
 * `shared_room_part` (`SharedRoomOpening`): `scene`, `part`. A later part of the opening was shown here too: Grand Mother Silk's 'Intro Shake' (rumble) and 'Silk Enter' (big shake).
 * `silk_hair_follows` (`SilkHairSync`): `target`, `count`, `fields`. Grand Mother Silk's loose hair now follows her copy (or her original, for a new scene host).
 * `room_follow_moved` (`FollowSync`): `scene`, `object`, `target`. A room object that follows an enemy was pointed at the copy (scene client) or back at the original (new scene host). Every room.

@@ -16,9 +16,11 @@ internal class LostLaceRoomSync : SharedRoomOpening {
     private const float ScreamAfter = 1f;
     private const float TitleAfter = 2f;
     private const float CalmAfter = 4.5f;
+    private const float MissedSeconds = 3f;
 
     private float _roarAt;
     private int _step = Done;
+    private float _waitingSince = -1f;
 
     private const int Done = 3;
 
@@ -38,6 +40,8 @@ internal class LostLaceRoomSync : SharedRoomOpening {
     protected override string Scene => "Abyss_Cocoon";
     protected override (string Path, string Fsm) RoomFsm => ("Boss Control/Intro Control", "Control");
 
+    protected override string[] EntryStates { get; } = ["Check Encountered", "Idle", "Encountered"];
+
     protected override string[] BeforeOpen { get; } = [
         "Init", "Check Encountered", "Idle", "Scene Setup", "Take Control", "Start Silk Breath", "Taunt Start",
         "Silk Fade Up", "Silk Acknowledge", "Lace Emerge", "Encountered", "Lace Re-emerge", "Start Lace", "Start Lace 2"
@@ -46,6 +50,7 @@ internal class LostLaceRoomSync : SharedRoomOpening {
     public override void Clear() {
         base.Clear();
         _step = Done;
+        _waitingSince = -1f;
         _fading.Clear();
     }
 
@@ -70,6 +75,24 @@ internal class LostLaceRoomSync : SharedRoomOpening {
         riser.localScale = new Vector3(scale, riser.localScale.y, riser.localScale.z);
         riser.gameObject.SetActive(true);
         Run<DoCameraShake>("Lace Emerge");
+    }
+
+    /// <summary>
+    /// The room FSM of a player who met her before is told once that the player has landed. That may have been while it
+    /// waited for the others.
+    /// </summary>
+    private void StartMissed() {
+        var hero = HeroController.instance;
+        if (Opened || Room!.ActiveStateName != "Encountered" || hero == null || !hero.acceptingInput) {
+            _waitingSince = -1f;
+            return;
+        }
+
+        if (_waitingSince < 0f) _waitingSince = Time.unscaledTime;
+        if (Time.unscaledTime - _waitingSince < MissedSeconds) return;
+
+        _waitingSince = -1f;
+        Room.SendEvent("HORNET ENTERED");
     }
 
     private Transform? FindRiser() {
@@ -100,6 +123,8 @@ internal class LostLaceRoomSync : SharedRoomOpening {
     }
 
     protected override void Tick() {
+        StartMissed();
+
         var since = Time.unscaledTime - _roarAt;
         switch (_step) {
             case 0 when since >= ScreamAfter:
