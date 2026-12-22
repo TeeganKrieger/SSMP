@@ -1,0 +1,437 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
+using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Arena;
+using SSMP.Game.Client.BossDeath;
+using SSMP.Game.Client.Entity;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+using Object = UnityEngine.Object;
+using PmFsm = HutongGames.PlayMaker.Fsm;
+
+namespace SSMP.Game.Client.Room;
+
+/// <summary>
+/// A room FSM that wakes a boss when the local player walks in tells the boss directly. For a player who is not the
+/// scene host that only reaches their own copy, which does nothing, so the event is given to the scene host, whose
+/// boss takes it while it still waits. The host's room FSM is not moved. Once that boss is dead, the room FSM of a
+/// player who never walked in does not start the fight any more.
+/// </summary>
+internal class BossWakeSync {
+    private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    /// <summary>How long the scene host waits for its boss to be ready.</summary>
+    private const float ApplySeconds = 5f;
+
+    /// <summary>The same event of one action is not asked for again within this time.</summary>
+    private const float RepeatSeconds = 2f;
+
+    /// <summary>The game's own end of the room has this long before it is played for one who never walked in.</summary>
+    private const float CleanupSeconds = 6f;
+
+    private const float Interval = 0.2f;
+
+    private static readonly string[] StartWords = ["START", "WAKE", "BEGIN", "APPEAR"];
+
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    private readonly EntityManager _entityManager;
+    private readonly Func<bool> _connected;
+    private readonly Func<bool> _othersInScene;
+    private readonly Action<string> _send;
+    private readonly List<Hook> _hooks = [];
+
+    private record struct Pending(ushort Id, string Fsm, string Event, float Due, float Until);
+
+    /// <summary>Events to ask the scene host for, once their delay is over.</summary>
+    private readonly List<Pending> _toSend = [];
+    private readonly Dictionary<string, float> _asked = new();
+
+    /// <summary>Scene host: requests that wait for the boss, and what was applied.</summary>
+    private readonly List<Pending> _toApply = [];
+    private readonly HashSet<(ushort, string)> _applied = [];
+
+    /// <summary>Last seen HP of each boss: one that lost some is in a fight.</summary>
+    private readonly Dictionary<ushort, (int InitHp, int Hp)> _health = new();
+    private readonly HashSet<ushort> _harmed = [];
+    private readonly HashSet<ushort> _dead = [];
+
+    /// <summary>Room FSMs that have told a boss something here: the player walked in.</summary>
+    private readonly HashSet<PmFsm> _told = [];
+
+    /// <summary>Room FSMs of a dead boss, with the states that would still start its fight.</summary>
+    private readonly Dictionary<PmFsm, HashSet<string>> _stopped = new();
+
+    private readonly List<(float Due, string Event)> _cleanup = [];
+    private float _nextTick;
+
+    public BossWakeSync(
+        EntityManager entityManager, Func<bool> connected, Func<bool> othersInScene, Action<string> send
+    ) {
+        _entityManager = entityManager;
+        _connected = connected;
+        _othersInScene = othersInScene;
+        _send = send;
+    }
+
+    private static string CurrentScene => SceneUtil.GetCurrentSceneName();
+
+    public void RegisterHooks() {
+        Add<SendEventByName>("OnEnter", a => (a.eventTarget, a.sendEvent?.Value, a.delay));
+        Add<SendEventByNameV2>("OnEnter", a => (a.eventTarget, a.sendEvent?.Value, a.delay));
+        Add<SendEventByNameV3>(
+            "OnEnter", a => a.activeBool is { IsNone: false, Value: false }
+                ? (null, null, null)
+                : (a.eventTarget, a.sendEvent?.Value, a.delay)
+        );
+        Add<SendEvent>("OnEnter", a => (a.eventTarget, a.sendEvent?.Name, a.delay));
+        Add<SendEventByNameOnExit>("OnExit", a => (a.eventTarget, a.sendEvent?.Value, null));
+        AddDirect<SendEventToFsm>(a => (a.gameObject, a.fsmName?.Value, a.sendEvent?.Value, a.delay));
+        AddDirect<SendEventToGameObjectOptimized>(a => (a.target, null, a.sendEvent?.Value, null));
+        AddDirect<SendEventEnableFsm>(a => (a.Target, null, a.EventName?.Value, null));
+    }
+
+    public void DeregisterHooks() {
+        foreach (var hook in _hooks) hook.Dispose();
+        _hooks.Clear();
+        Clear();
+    }
+
+    public void Clear() {
+        _toSend.Clear();
+        _asked.Clear();
+        _toApply.Clear();
+        _applied.Clear();
+        _health.Clear();
+        _harmed.Clear();
+        _dead.Clear();
+        _told.Clear();
+        _stopped.Clear();
+        _cleanup.Clear();
+    }
+
+    /// <summary>Hook an action that sends to an event target.</summary>
+    private void Add<T>(string method, Func<T, (FsmEventTarget?, string?, FsmFloat?)> read) where T : FsmStateAction =>
+        Hook<T>(method, action => {
+            var (target, eventName, delay) = read(action);
+            if (target?.target is not (FsmEventTarget.EventTarget.GameObject
+                    or FsmEventTarget.EventTarget.GameObjectFSM) || target.sendToChildren?.Value == true) return;
+
+            var fsmName = target.target == FsmEventTarget.EventTarget.GameObjectFSM ? target.fsmName?.Value : null;
+            Note(action, target.gameObject, fsmName, eventName, delay);
+        });
+
+    /// <summary>Hook an action that names its object itself.</summary>
+    private void AddDirect<T>(Func<T, (FsmOwnerDefault?, string?, string?, FsmFloat?)> read) where T : FsmStateAction =>
+        Hook<T>("OnEnter", action => {
+            var (owner, fsmName, eventName, delay) = read(action);
+            Note(action, owner, fsmName, eventName, delay);
+        });
+
+    private void Hook<T>(string method, Action<T> note) where T : FsmStateAction {
+        try {
+            _hooks.Add(new Hook(typeof(T).GetMethod(method, Members), (Action<Action<T>, T>) ((orig, self) => {
+                try {
+                    note(self);
+                } catch (Exception e) {
+                    Logger.Debug($"Could not check an event of '{self.Fsm?.Name}': {e.Message}");
+                }
+
+                orig(self);
+            })));
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook {typeof(T).Name}.{method}: {e.Message}");
+        }
+    }
+
+    /// <summary>The synced entity whose original or copy the object is.</summary>
+    private Entity.Entity? EntityOf(GameObject target) =>
+        _entityManager.ActiveEntities.FirstOrDefault(e => e.Object.Host == target || e.Object.Client == target);
+
+    private void Note(
+        FsmStateAction action, FsmOwnerDefault? owner, string? fsmName, string? eventName, FsmFloat? delay
+    ) {
+        if (!_connected() || owner == null || string.IsNullOrEmpty(eventName) || action.Fsm == null) return;
+
+        var target = action.Fsm.GetOwnerDefaultTarget(owner);
+        var sender = action.Fsm.GameObject;
+        if (target == null || sender == null || target == sender) return;
+
+        // Cheap before the entity lookups: only objects of the room
+        var scene = sender.scene.name;
+        if (scene == "DontDestroyOnLoad" || EntityOf(target) is not { } boss || !BossRegistry.IsBoss(boss.Type) ||
+            !IsRoomSender(action.Fsm, sender, target)) return;
+
+        _told.Add(action.Fsm);
+
+        if (!_entityManager.IsSceneRoleDetermined || _entityManager.IsSceneHost || !_othersInScene()) return;
+
+        var key = $"{boss.Id}|{fsmName}|{eventName}";
+        if (_asked.TryGetValue(key, out var last) && Time.unscaledTime - last < RepeatSeconds) return;
+
+        _asked[key] = Time.unscaledTime;
+        var due = Time.unscaledTime + (delay is { IsNone: false } ? delay.Value : 0f);
+        _toSend.Add(new Pending(boss.Id, fsmName ?? "", eventName!, due, 0f));
+    }
+
+    /// <summary>
+    /// Whether the FSM is a room FSM that no other sync speaks for: no part of an entity, of a battle (the arena start)
+    /// or of the tables of room signals, conductors and boss starters.
+    /// </summary>
+    private bool IsRoomSender(PmFsm fsm, GameObject sender, GameObject target) {
+        for (var t = sender.transform; t; t = t.parent) {
+            if (RegisterRelay.IsSyncedEntity?.Invoke(t.gameObject) == true) return false;
+        }
+
+        if (sender.GetComponentInParent<BattleScene>(true) != null ||
+            target.GetComponentInParent<BattleScene>(true) != null) return false;
+
+        var scene = CurrentScene;
+        var name = sender.name;
+        return !StartSignals.All.Any(s => s.Scene == scene && s.Object == name && s.Fsm == fsm.Name) &&
+               !Conductors.All.Any(c => c.Scene == scene && c.Object == name && c.Fsm == fsm.Name) &&
+               !BossStarterTable.Starters.Any(s => s.Scene == scene && s.Object == name) &&
+               !BossStarterTable.RoomIntros.Any(s => s.Scene == scene && s.Object == name) &&
+               !BossStarterTable.TalkIntros.Any(s => s.Scene == scene && s.Boss == target.name.Replace("(Clone)", ""));
+    }
+
+    /// <summary>"wake|id|fsm|event" of another player of the room.</summary>
+    public void OnPulse(string[] parts) {
+        if (parts.Length < 4 || !_entityManager.IsSceneRoleDetermined || !_entityManager.IsSceneHost) return;
+
+        var id = ushort.Parse(parts[1], Invariant);
+        _toApply.Add(new Pending(id, parts[2], parts[3], 0f, Time.unscaledTime + ApplySeconds));
+    }
+
+    public void Update() {
+        if (Time.unscaledTime < _nextTick) return;
+        _nextTick = Time.unscaledTime + Interval;
+        if (!_connected()) return;
+
+        for (var i = _toSend.Count - 1; i >= 0; i--) {
+            var pending = _toSend[i];
+            if (Time.unscaledTime < pending.Due) continue;
+
+            _toSend.RemoveAt(i);
+            _send($"wake|{pending.Id.ToString(Invariant)}|{pending.Fsm}|{pending.Event}");
+            TestEventLog.Log(
+                "boss_wake_asked", ("scene", CurrentScene), ("ssmpId", pending.Id), ("event", pending.Event)
+            );
+        }
+
+        for (var i = _toApply.Count - 1; i >= 0; i--) {
+            var pending = _toApply[i];
+            var how = TryApply(pending);
+            if (how == "not_waiting" && Time.unscaledTime < pending.Until) continue;
+
+            _toApply.RemoveAt(i);
+            TestEventLog.Log(
+                "boss_wake_applied", ("scene", CurrentScene), ("ssmpId", pending.Id), ("event", pending.Event),
+                ("how", how)
+            );
+        }
+
+        TrackBosses();
+
+        for (var i = _cleanup.Count - 1; i >= 0; i--) {
+            var (due, eventName) = _cleanup[i];
+            if (Time.unscaledTime < due) continue;
+
+            _cleanup.RemoveAt(i);
+            EventRegister.SendEvent(eventName);
+            TestEventLog.Log("boss_wake_cleanup", ("scene", CurrentScene), ("event", eventName));
+        }
+    }
+
+    private string TryApply(Pending pending) {
+        var boss = _entityManager.ActiveEntities.FirstOrDefault(e => e.Id == pending.Id);
+        if (boss == null || !BossRegistry.IsBoss(boss.Type) || boss.Object.Host == null) return "no_boss";
+        if (_applied.Contains((pending.Id, pending.Event))) return "already";
+
+        var host = boss.Object.Host;
+        if (!host.activeInHierarchy) return "not_waiting";
+
+        var health = host.GetComponent<HealthManager>();
+        if (health != null && (health.isDead || _harmed.Contains(pending.Id))) return "harmed";
+
+        foreach (var fsm in host.GetComponents<PlayMakerFSM>()) {
+            if (!fsm.isActiveAndEnabled || pending.Fsm.Length > 0 && fsm.FsmName != pending.Fsm) continue;
+
+            // Only what the state waits for: a global transition (death, stun) is never set off from outside
+            if (fsm.FsmGlobalTransitions.Any(t => t.EventName == pending.Event)) continue;
+
+            var state = fsm.FsmStates.FirstOrDefault(s => s.Name == fsm.ActiveStateName);
+            if (state == null || state.Transitions.All(t => t.EventName != pending.Event)) continue;
+
+            _applied.Add((pending.Id, pending.Event));
+            fsm.SendEvent(pending.Event);
+            return "sent";
+        }
+
+        return "not_waiting";
+    }
+
+    #region After the boss
+
+    private void TrackBosses() {
+        foreach (var boss in _entityManager.ActiveEntities) {
+            if (!BossRegistry.IsBoss(boss.Type) || _dead.Contains(boss.Id)) continue;
+
+            var own = _entityManager.IsSceneHost ? boss.Object.Host : boss.Object.Client;
+            var ownHealth = own == null ? null : own.GetComponent<HealthManager>();
+            if (ownHealth != null) {
+                // Scaling for the number of players changes initHp along with hp: that is no damage
+                if (_health.TryGetValue(boss.Id, out var seen) && seen.InitHp == ownHealth.initHp &&
+                    ownHealth.hp < seen.Hp) {
+                    _harmed.Add(boss.Id);
+                }
+
+                _health[boss.Id] = (ownHealth.initHp, ownHealth.hp);
+            }
+
+            var dead = false;
+            foreach (var copy in new[] { boss.Object.Host, boss.Object.Client }) {
+                var health = copy == null ? null : copy.GetComponent<HealthManager>();
+                if (health == null) continue;
+
+                // A special death stays at zero HP without being marked
+                dead |= health.isDead || health.hp <= 0 && ArenaSync.BossDied;
+            }
+
+            if (!dead) continue;
+
+            _dead.Add(boss.Id);
+            StopRooms(boss);
+        }
+    }
+
+    /// <summary>
+    /// The room FSMs that would wake this boss and never did here: their player did not walk in. They must not lock
+    /// the camera or the doors for a boss that is gone.
+    /// </summary>
+    private void StopRooms(Entity.Entity boss) {
+        foreach (var component in Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)) {
+            var fsm = component.Fsm;
+            if (_told.Contains(fsm)) continue;
+
+            var sending = new HashSet<string>();
+            foreach (var state in component.FsmStates) {
+                foreach (var action in state.Actions) {
+                    var target = action switch {
+                        SendEventByName a => a.eventTarget,
+                        SendEventByNameV2 a => a.eventTarget,
+                        SendEventByNameV3 a => a.eventTarget,
+                        _ => null
+                    };
+                    var eventName = action switch {
+                        SendEventByName a => a.sendEvent?.Value,
+                        SendEventByNameV2 a => a.sendEvent?.Value,
+                        SendEventByNameV3 a => a.sendEvent?.Value,
+                        _ => null
+                    };
+                    // Only what starts something: a room may also tell a boss about its end, which must stay
+                    if (!action.Enabled || target?.gameObject == null || eventName == null ||
+                        !StartWords.Any(eventName.Contains)) continue;
+
+                    var receiver = fsm.GetOwnerDefaultTarget(target.gameObject);
+                    if (receiver != null && (receiver == boss.Object.Host || receiver == boss.Object.Client) &&
+                        IsRoomSender(fsm, component.gameObject, receiver)) {
+                        sending.Add(state.Name);
+                    }
+                }
+            }
+
+            var current = component.ActiveStateName;
+            // Past it, or never on the way
+            if (sending.Count == 0 || sending.Contains(current) || !sending.Any(s => Leads(component, current, s))) {
+                continue;
+            }
+
+            var before = component.FsmStates.Select(s => s.Name)
+                                  .Where(n => sending.Contains(n) || sending.Any(s => Leads(component, n, s)))
+                                  .ToHashSet();
+            _stopped[fsm] = before;
+            DisableInteraction(component);
+
+            // The end of the room, as far as it only takes down what stands in the way
+            foreach (var eventName in EndEvents(component, sending)) {
+                _cleanup.Add((Time.unscaledTime + CleanupSeconds, eventName));
+            }
+
+            TestEventLog.Log(
+                "boss_wake_room_stopped", ("scene", CurrentScene), ("object", component.name), ("state", current)
+            );
+        }
+    }
+
+    /// <summary>A prompt that would start the fight goes: nothing would give the player back control.</summary>
+    private static void DisableInteraction(PlayMakerFSM fsm) {
+        var state = fsm.FsmStates.FirstOrDefault(s => s.Name == fsm.ActiveStateName);
+        if (state == null) return;
+
+        foreach (var action in state.Actions.Where(a => a.GetType().Name == "ActivateInteractible")) {
+            if (action.GetType().GetField("Target")?.GetValue(action) is not FsmOwnerDefault owner) continue;
+
+            var target = fsm.Fsm.GetOwnerDefaultTarget(owner);
+            var interactable = target == null ? null : target.GetComponent<InteractableBase>();
+            if (interactable == null) continue;
+
+            interactable.Deactivate(false);
+            interactable.enabled = false;
+        }
+    }
+
+    /// <summary>The register events about gates and spikes of the last states that follow the fight.</summary>
+    private static IEnumerable<string> EndEvents(PlayMakerFSM fsm, HashSet<string> sending) =>
+        fsm.FsmStates
+           .Where(s => s.Transitions.Length == 0 && sending.Any(from => Leads(fsm, from, s.Name)))
+           .SelectMany(s => s.Actions)
+           .Select(a => a switch {
+               SendEventToRegister send => send.eventName?.Value,
+               SendEventToRegisterDelay send => send.EventName?.Value,
+               _ => null
+           })
+           .Where(e => e != null && (e.Contains("GATE") || e.Contains("SPIKE")))
+           .Select(e => e!)
+           .Distinct();
+
+    /// <summary>Whether the state <paramref name="to"/> can follow on <paramref name="from"/>.</summary>
+    private static bool Leads(PlayMakerFSM fsm, string from, string to) {
+        var open = new Stack<string>([from]);
+        var seen = new HashSet<string>();
+        while (open.Count > 0) {
+            var name = open.Pop();
+            if (!seen.Add(name)) continue;
+
+            var state = fsm.FsmStates.FirstOrDefault(s => s.Name == name);
+            if (state == null) continue;
+
+            foreach (var transition in state.Transitions) {
+                if (transition.ToState == to) return true;
+
+                open.Push(transition.ToState);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Before an event is processed. Returns false for one that would lead a room FSM to the start of the fight of a
+    /// boss that is dead.
+    /// </summary>
+    public bool Allow(PmFsm receiver, FsmEvent? fsmEvent) {
+        if (_stopped.Count == 0 || fsmEvent == null || !_stopped.TryGetValue(receiver, out var before)) return true;
+
+        var next = receiver.ActiveState?.Transitions.FirstOrDefault(t => t.EventName == fsmEvent.Name)?.ToState;
+        return next == null || !before.Contains(next);
+    }
+
+    #endregion
+}

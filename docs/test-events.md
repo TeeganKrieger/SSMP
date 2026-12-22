@@ -1782,6 +1782,18 @@ A received world value was shown on an object of the current room. Fields: `scen
 its first states ran again), `hero_near` (sliding platform not moved under the hero), `riding` (lift the local player stands on), `waiting` (lock or
 toll held back until the local player has finished talking or paying), `failed`.
 
+## A boss woken by a player who is not the scene host (`BossWakeSync`)
+
+A room FSM that sends an event straight to a synced boss (e.g. `BATTLE START` of Bell Beast, Sister Splinter, Widow).
+`scene` on all.
+
+* `boss_wake_asked` (client): `ssmpId`, `event`. The own room told the own copy; the scene host was asked.
+* `boss_wake_applied` (scene host): `ssmpId`, `event`, `how`: `sent`, `not_waiting` (no state of the boss waits for it,
+  after 5 s), `harmed` (lost HP or dead: a fight runs or ran), `already`, `no_boss`.
+* `boss_wake_room_stopped`: `object`, `state`. The boss died and this player had not walked in: the room FSM does not
+  start the fight any more.
+* `boss_wake_cleanup`: `event`. The register event about gates or spikes of the room's end, played for that player.
+
 ## Talks that start a fight (`IntroTalkSync`)
 
 The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`, Garmond's `Citadel Library NPC`).
