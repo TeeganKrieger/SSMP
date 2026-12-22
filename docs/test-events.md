@@ -1790,3 +1790,9 @@ timed pressure plate, `lever`/`oldlever` lever that saves nothing, `trap` trap p
 The scene host answered a player who entered, or that player applied one entry. Fields: `scene`, `count` (sent);
 `type` (`T` ticker, `L` looping movement, `C` conveyor, `F` room object FSM), `object` (path), `how` (`applied`, `state`,
 `objects`, `state_unsafe`, `hero_near`).
+
+### `room_payment` (`PayGuard`)
+
+Two players at one toll or lock of the shared world. Fields: `scene`, `object` (`item:<path>`, `flag:<name>` or the
+lock's name), `how` (`closed` an open prompt was closed as cancelled, `cancelled` a lock did not take the item,
+`refund_already_open` / `refund_concurrent` the payment is given back 5 s later or when leaving the room).
