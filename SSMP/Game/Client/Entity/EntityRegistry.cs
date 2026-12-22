@@ -33,9 +33,17 @@ internal static class EntityRegistry {
                             ?? throw new InvalidDataException("Could not deserialize entries from embedded JSON.");
 
         Entries = GetValidEntries(loadedEntries);
-        foreach (var entry in Entries) {
+        AddLocalFsmTypes(Entries);
+    }
+
+    private static void AddLocalFsmTypes(List<EntityRegistryEntry> entries) {
+        foreach (var entry in entries) {
             if (entry.LocalFsm) {
                 LocalFsmTypes.Add(entry.Type);
+            }
+
+            if (entry.Children != null) {
+                AddLocalFsmTypes(entry.Children);
             }
         }
     }

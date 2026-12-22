@@ -81,7 +81,9 @@ end of the fight) reaches the clients. They are `"local_fsm": true` entries: the
 (the player must be able to talk to Captain Blueblood and get the Seafarer Crest upgrade and the ending cutscene
 themselves), only the activation of the host object is mirrored (never the deactivation, the copy ends its own
 conversation), and position, scale, animation and host FSM data are not synced. The boss death interaction block
-(`BossDeathTracker`) exempts interactions below such objects.
+(`BossDeathTracker`) exempts interactions below such objects. `Final Defeat NPC` is a child entry of `BayPirateBoss`: it
+stays part of the boss's client copy, where its reference to the crest shrine (and the shrine itself) is the copy's own. As
+a copy of its own it showed the shrine below the switched-off original, so a client got no Seafarer Crest.
 
 Already matched by an existing entry, the census build only predates it: `Bay Gull Small Summon Variant`
 (`BayGullSmall`), `Bay Jelly Tiny Recycle Variant` (`BayJellyTiny`), the Hulk summoner objects.
