@@ -35,6 +35,9 @@ internal static class RoarStun {
     private static bool _held;
     private static int _serial;
 
+    /// <summary>Whether the local hero is held for a roar right now.</summary>
+    public static bool IsHeld => _held;
+
     /// <summary>
     /// Hold the local hero for a roar from the given position, if they are in range and free to be held.
     /// </summary>

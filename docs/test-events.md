@@ -1782,6 +1782,19 @@ A received world value was shown on an object of the current room. Fields: `scen
 its first states ran again), `hero_near` (sliding platform not moved under the hero), `riding` (lift the local player stands on), `waiting` (lock or
 toll held back until the local player has finished talking or paying), `failed`.
 
+## Talks that start a fight (`IntroTalkSync`)
+
+The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`, Garmond's `Citadel Library NPC`).
+`scene` on all.
+
+* `intro_talk_asked` (client): `npc`. Its talk ended; the scene host was asked to start the fight.
+* `intro_talk_started` (scene host): `by` (`scene_host`: its own talk, `other_player`: asked for).
+* `intro_talk_refused` (scene host): `reason` (`boss_not_waiting` for 10 s).
+* `intro_talk_unanswered` (client): `npc`. No fight 12 s after asking; the talk can be set off again.
+* `intro_talk_unstuck` (client): `npc`, `from`. The turn of the boss did not finish on the copy; the talk was ended.
+* `intro_talk_closed`: `npc`, `from` (FSM state), `talking`. The fight runs; this player's NPC was ended and switched off.
+* `intro_talk_box_closed`: `npc`, `why` (`hurt`, `time`). The safety net closed a box left open in a running fight.
+
 ## Fight conductors (`ConductorSync`)
 
 A room FSM that runs a fight and is no synced entity (`Conductors`, at present the Cogwork Dancers' `Dancer Control`).

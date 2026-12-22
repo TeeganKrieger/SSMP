@@ -40,6 +40,57 @@ internal static class BossStarterTable {
         (string Waiting, string Intro)[] Joins
     );
 
+    /// <summary>
+    /// A talk on a child of a synced boss that ends with the NPC telling its boss to fight, see
+    /// <see cref="IntroTalkSync"/>. The talk runs for whoever set it off; only the boss of the scene host fights.
+    /// </summary>
+    /// <param name="Boss">The name of the boss object.</param>
+    /// <param name="Npc">The child of the boss that talks, with its FSM.</param>
+    /// <param name="Talking">The states in which the talk holds the player.</param>
+    /// <param name="Waits">Talking states that only wait for an animation of the boss.</param>
+    /// <param name="Started">The state in which the NPC has sent <paramref name="Event"/> to its boss.</param>
+    /// <param name="On">Objects next to the boss that are on once the fight runs.</param>
+    /// <param name="Off">Objects next to the boss that block the way until the fight runs.</param>
+    /// <param name="OffAfterRoar">Camera locks of the intro, which go once the boss has roared.</param>
+    internal record TalkIntro(
+        string Scene,
+        string Boss,
+        string Npc,
+        string Fsm,
+        string[] Talking,
+        string[] Waits,
+        string Started,
+        string Event,
+        string[] On,
+        string[] Off,
+        string[] OffAfterRoar
+    ) {
+        /// <summary>The name of the fight's record on the server.</summary>
+        public string Key => $"{Scene}/{Boss}/{Npc}";
+    }
+
+    public static readonly TalkIntro[] TalkIntros = [
+        new(
+            "Bay_Treasure_Island", "Bay Pirate Boss", "Final Intro NPC", "Control",
+            [
+                "Catch Hero", "Convo", "Hornet Replies", "Pirate Looks Back", "Boss Turn", "Encountered",
+                "Encountered 2"
+            ],
+            ["Boss Turn", "Encountered", "Encountered 2"],
+            "Battle Start", "BATTLE START",
+            ["CamLocks"], ["Intro Blocker", "Refight Intro Blocker"], ["CamLock BossIntro", "CamLock RefightRoar"]
+        ),
+        new(
+            "Library_09", "Garmond Fighter", "Citadel Library NPC", "Dialogue",
+            [
+                "Check", "Meet", "Offer", "Reoffer", "Ask", "Accept", "Refuse", "Refuse Hornet Defeated", "Purpose",
+                "Respawned Convo", "Dialogue End"
+            ],
+            [],
+            "Battle Start", "BATTLE START", [], [], []
+        )
+    ];
+
     public static readonly RoomIntro[] RoomIntros = [
         new(
             "Coral_Judge_Arena", "Boss Scene", "Battle",

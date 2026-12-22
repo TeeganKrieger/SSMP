@@ -1,0 +1,360 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HutongGames.PlayMaker.Actions;
+using SSMP.Game.Client.Arena;
+using SSMP.Game.Client.Entity;
+using SSMP.Game.Client.Entity.Action;
+using SSMP.Networking.Client;
+using SSMP.Networking.Packet.Data;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.BossDeath;
+
+/// <summary>
+/// The talks of <see cref="BossStarterTable.TalkIntros"/>. A player who ends one has the scene host's boss start the
+/// fight; once it runs, the talk of everybody else ends and their room is opened as the starting player's is. A box
+/// of an NPC under a boss that is still open in a running fight is closed as well.
+/// </summary>
+internal class IntroTalkSync {
+    private const float Interval = 0.1f;
+
+    /// <summary>How long the scene host waits for its boss to be ready.</summary>
+    private const float RequestSeconds = 10f;
+
+    /// <summary>After this long without a fight the talk of the starting player can be set off again.</summary>
+    private const float AnswerSeconds = 12f;
+
+    /// <summary>The roar at the start of a fight, after which the host's camera locks of the intro go.</summary>
+    private const float RoarSeconds = 4f;
+
+    /// <summary>A fight that runs this long has no intro box left.</summary>
+    private const float SafetySeconds = 2f;
+
+    /// <summary>The longest the turn of the boss at the end of a talk takes.</summary>
+    private const float WaitSeconds = 6f;
+
+    private readonly NetClient _netClient;
+    private readonly EntityManager _entityManager;
+    private readonly ArenaSync _arenaSync;
+    private readonly Func<bool> _othersInScene;
+
+    private sealed class State {
+        /// <summary>The fight was handled for this player.</summary>
+        public bool Done;
+        /// <summary>The NPC FSM that was switched off.</summary>
+        public PlayMakerFSM? Off;
+        /// <summary>When this player asked the scene host to start, or -1.</summary>
+        public float Asked = -1f;
+        /// <summary>Scene host: until when a request waits for the boss, or -1.</summary>
+        public float Requested = -1f;
+        public float LocksOff = -1f;
+        /// <summary>Scene host: the NPC whose own talk started the fight, which is told to the server once.</summary>
+        public PlayMakerFSM? Sent;
+        public float WaitingSince = -1f;
+    }
+
+    private readonly Dictionary<string, State> _states = new();
+    private string _scene = "";
+    private float _nextTick;
+    private float _fightSince = -1f;
+    private bool _checked;
+    private int _health;
+
+    public IntroTalkSync(
+        NetClient netClient, EntityManager entityManager, ArenaSync arenaSync, Func<bool> othersInScene
+    ) {
+        _netClient = netClient;
+        _entityManager = entityManager;
+        _arenaSync = arenaSync;
+        _othersInScene = othersInScene;
+    }
+
+    public void RegisterHooks() => MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+
+    public void DeregisterHooks() {
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+        _states.Clear();
+        _scene = "";
+    }
+
+    /// <summary>A player of the room finished a talk: the scene host's boss starts.</summary>
+    public void OnPulse(string[] parts) {
+        if (parts.Length < 3 || parts[1] != "start" || !IsHost) return;
+
+        var intro = BossStarterTable.TalkIntros.FirstOrDefault(i => i.Key == parts[2]);
+        if (intro != null) Get(intro).Requested = Time.unscaledTime + RequestSeconds;
+    }
+
+    private bool IsHost => _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
+
+    private State Get(BossStarterTable.TalkIntro intro) {
+        if (!_states.TryGetValue(intro.Key, out var state)) _states[intro.Key] = state = new State();
+        return state;
+    }
+
+    private void OnUpdate() {
+        if (Time.unscaledTime < _nextTick) return;
+        _nextTick = Time.unscaledTime + Interval;
+
+        var scene = SceneUtil.GetCurrentSceneName();
+        if (scene != _scene) {
+            _scene = scene;
+            _states.Clear();
+            _fightSince = -1f;
+            _checked = false;
+        }
+
+        if (!_netClient.IsConnected || !_entityManager.IsSceneRoleDetermined) return;
+
+        try {
+            foreach (var intro in BossStarterTable.TalkIntros) {
+                if (intro.Scene == scene) Tick(intro);
+            }
+
+            SafetyNet();
+        } catch (Exception e) {
+            Logger.Warn($"Could not handle an intro talk: {e.Message}");
+        }
+    }
+
+    private Entity.Entity? FindBoss(string name) =>
+        _entityManager.ActiveEntities.FirstOrDefault(e => e.Object.Host != null && e.Object.Host.name == name);
+
+    /// <summary>The copy of the boss that is this player's: the original on the scene host.</summary>
+    private GameObject? Local(Entity.Entity boss) => IsHost ? boss.Object.Host : boss.Object.Client;
+
+    private PlayMakerFSM? NpcFsm(BossStarterTable.TalkIntro intro, Entity.Entity boss) {
+        var npc = Local(boss)?.transform.Find(intro.Npc);
+        return npc == null
+            ? null
+            : npc.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == intro.Fsm);
+    }
+
+    private void Tick(BossStarterTable.TalkIntro intro) {
+        if (FindBoss(intro.Boss) is not { } boss) return;
+
+        var state = Get(intro);
+        var npc = NpcFsm(intro, boss);
+        var npcState = npc != null && npc.isActiveAndEnabled ? npc.ActiveStateName : "";
+        var started = _arenaSync.IsFightStarted(intro.Key);
+
+        if (IsHost) {
+            if (!started && npcState == intro.Started && state.Sent != npc) {
+                state.Sent = npc;
+                _arenaSync.SendFightStarted(intro.Key);
+                started = true;
+                state.Done = true;
+                TestEventLog.Log("intro_talk_started", ("scene", intro.Scene), ("by", "scene_host"));
+            }
+
+            if (state.Requested >= 0f) started |= StartForOther(intro, boss, state, started);
+        } else if (!started && npcState == intro.Started && state.Asked < 0f && _othersInScene()) {
+            state.Asked = Time.unscaledTime;
+            _netClient.UpdateManager.AddRoomData(
+                new RoomData { Kind = RoomDataKind.Pulse, Scene = _scene, Payload = "talk|start|" + intro.Key }
+            );
+            // The copy of the boss does not roar, which would give control back
+            Release();
+            TestEventLog.Log("intro_talk_asked", ("scene", intro.Scene), ("npc", intro.Npc));
+        }
+
+        if (!started) {
+            if (!IsHost && npc != null) Unstick(intro, state, npc, npcState);
+
+            // The fight was reset without the room being loaded again
+            if (state.Off != null) state.Off.enabled = true;
+            state.Off = null;
+            state.LocksOff = -1f;
+            if (state.Done) {
+                state.Done = false;
+                state.Asked = -1f;
+            } else if (state.Asked >= 0f && Time.unscaledTime - state.Asked > AnswerSeconds) {
+                state.Asked = -1f;
+                if (npc != null && npc.ActiveStateName == intro.Started) npc.SetState("Idle");
+                TestEventLog.Log("intro_talk_unanswered", ("scene", intro.Scene), ("npc", intro.Npc));
+            }
+
+            return;
+        }
+
+        if (state.LocksOff >= 0f && Time.unscaledTime >= state.LocksOff) {
+            state.LocksOff = -1f;
+            Switch(boss, intro.OffAfterRoar, false);
+        }
+
+        // Once, when the copy of this player is there
+        if (!state.Done && npc != null) Open(intro, boss, state, npc);
+    }
+
+    /// <summary>The fight runs: end this player's talk and open the room as the starting player's is.</summary>
+    private void Open(BossStarterTable.TalkIntro intro, Entity.Entity boss, State state, PlayMakerFSM npc) {
+        state.Done = true;
+        var npcState = npc.isActiveAndEnabled ? npc.ActiveStateName : "";
+        if (npcState != intro.Started) {
+            End(intro, npc, intro.Talking.Contains(npcState));
+            state.Off = npc;
+        }
+
+        Switch(boss, intro.On, true);
+        Switch(boss, intro.Off, false);
+        state.LocksOff = Time.unscaledTime + RoarSeconds;
+    }
+
+    /// <summary>
+    /// A talk that only waits for the boss to move (on anybody but the scene host that copy may never report it) goes
+    /// on to its end.
+    /// </summary>
+    private void Unstick(BossStarterTable.TalkIntro intro, State state, PlayMakerFSM npc, string npcState) {
+        if (!intro.Waits.Contains(npcState)) {
+            state.WaitingSince = -1f;
+            return;
+        }
+
+        if (state.WaitingSince < 0f) state.WaitingSince = Time.unscaledTime;
+        if (Time.unscaledTime - state.WaitingSince < WaitSeconds) return;
+
+        state.WaitingSince = -1f;
+        npc.SetState(intro.Started);
+        TestEventLog.Log("intro_talk_unstuck", ("scene", intro.Scene), ("npc", intro.Npc), ("from", npcState));
+    }
+
+    /// <summary>Scene host: tell the boss what another player's NPC told their copy of it.</summary>
+    private bool StartForOther(
+        BossStarterTable.TalkIntro intro, Entity.Entity boss, State state, bool started
+    ) {
+        if (started || Time.unscaledTime > state.Requested) {
+            if (!started) TestEventLog.Log("intro_talk_refused", ("scene", intro.Scene), ("reason", "boss_not_waiting"));
+            state.Requested = -1f;
+            return false;
+        }
+
+        var host = boss.Object.Host;
+        var fsm = host == null || !host.activeInHierarchy
+            ? null
+            : host.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+        if (fsm == null || !fsm.isActiveAndEnabled ||
+            fsm.FsmStates.FirstOrDefault(s => s.Name == fsm.ActiveStateName)?.Transitions
+               .Any(t => t.EventName == intro.Event) != true) {
+            return false;
+        }
+
+        state.Requested = -1f;
+        // First: the roar of the boss then takes the host's hero as in its own fight
+        if (NpcFsm(intro, boss) is { } npc) Open(intro, boss, state, npc);
+        fsm.SendEvent(intro.Event);
+        _arenaSync.SendFightStarted(intro.Key);
+        TestEventLog.Log("intro_talk_started", ("scene", intro.Scene), ("by", "other_player"));
+        return true;
+    }
+
+    /// <summary>
+    /// Put the NPC where its end state leaves it, without telling the boss again, and switch its FSM off so that the
+    /// talk does not start during the fight.
+    /// </summary>
+    private void End(BossStarterTable.TalkIntro intro, PlayMakerFSM npc, bool talking) {
+        var end = npc.FsmStates.FirstOrDefault(s => s.Name == intro.Started);
+        var from = npc.ActiveStateName;
+        // A choice box is only closed when this talk is the one that asks
+        var choosing = npc.FsmStates.FirstOrDefault(s => s.Name == from)?.Actions
+                          .Any(a => a.GetType().Name.StartsWith("DialogueYesNo", StringComparison.Ordinal)) == true;
+        npc.enabled = false;
+        if (talking) Close(npc.gameObject);
+        if (talking && choosing) DialogueYesNoBox.ForceClose();
+
+        if (end != null) {
+            EntityInitializer.CheckPreProcessFsm(npc);
+            foreach (var action in end.Actions) {
+                if (!action.Enabled) continue;
+
+                if (action is ActivateGameObject activate) {
+                    var target = npc.Fsm.GetOwnerDefaultTarget(activate.gameObject);
+                    if (target != null) target.SetActive(activate.activate.Value);
+                } else if (action is HutongGames.PlayMaker.Actions.SetPlayerDataBool { boolName.Value: { } flag, value.Value: true }) {
+                    PlayerData.instance.SetBool(flag, true);
+                }
+            }
+        }
+
+        if (talking) Release();
+
+        TestEventLog.Log(
+            "intro_talk_closed", ("scene", intro.Scene), ("npc", intro.Npc), ("from", from), ("talking", talking)
+        );
+    }
+
+    /// <summary>Close the dialogue box of an NPC, which also gives back control and the HUD.</summary>
+    private static void Close(GameObject npc) {
+        var dialogue = npc.GetComponent<PlayMakerNPC>();
+        if (dialogue != null && dialogue.IsRunningDialogue) dialogue.CloseDialogueBox(true, true, null);
+    }
+
+    private static void Release() {
+        var hero = HeroController.instance;
+        if (hero == null || hero.cState.dead) return;
+
+        PlayerData.instance.disablePause = false;
+        GameCameras.instance.HUDIn();
+        // A roar holds the player and lets go by itself
+        if (RoarStun.IsHeld) return;
+
+        hero.StartAnimationControl();
+        hero.RegainControl();
+    }
+
+    private static void Switch(Entity.Entity boss, string[] names, bool on) {
+        var room = boss.Object.Host == null ? null : boss.Object.Host.transform.parent;
+        if (room == null) return;
+
+        foreach (var name in names) {
+            var target = room.Find(name);
+            if (target != null) target.gameObject.SetActive(on);
+        }
+    }
+
+    /// <summary>
+    /// A box of a child of a living boss that is open in a running fight, when the player is hurt or the fight has
+    /// run for a while, would stay over the fight until pressed away.
+    /// </summary>
+    private void SafetyNet() {
+        var health = PlayerData.instance == null ? 0 : PlayerData.instance.health + PlayerData.instance.healthBlue;
+        var hurt = health < _health;
+        _health = health;
+
+        var running = _arenaSync.IsHeroInRunningArena || BossStarterTable.TalkIntros.Any(
+            i => i.Scene == _scene && _arenaSync.IsFightStarted(i.Key)
+        );
+        if (!running) {
+            _fightSince = -1f;
+            _checked = false;
+            return;
+        }
+
+        if (_fightSince < 0f) _fightSince = Time.unscaledTime;
+        var due = !_checked && Time.unscaledTime - _fightSince >= SafetySeconds;
+        if (!due && !hurt) return;
+
+        _checked |= due;
+        foreach (var entity in _entityManager.ActiveEntities) {
+            var boss = Local(entity);
+            var life = boss == null ? null : boss.GetComponent<HealthManager>();
+            if (life == null || life.isDead || life.hp <= 0 || !BossRegistry.IsBoss(entity.Type) &&
+                !BossStarterTable.TalkIntros.Any(i => i.Scene == _scene && i.Boss == entity.Object.Host?.name)) {
+                continue;
+            }
+
+            foreach (var npc in boss!.GetComponentsInChildren<PlayMakerNPC>()) {
+                // The boss's own lines are part of its fight
+                if (npc.gameObject == boss || !npc.IsRunningDialogue) continue;
+
+                Close(npc.gameObject);
+                Release();
+                TestEventLog.Log(
+                    "intro_talk_box_closed", ("scene", _scene), ("npc", npc.name), ("why", hurt ? "hurt" : "time")
+                );
+            }
+        }
+    }
+}
