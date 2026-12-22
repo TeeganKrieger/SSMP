@@ -55,10 +55,10 @@ internal class BossWakeSync {
 
     /// <summary>Scene host: requests that wait for the boss, and what was applied.</summary>
     private readonly List<Pending> _toApply = [];
-    private readonly HashSet<(ushort, string)> _applied = [];
+    private readonly Dictionary<(ushort, string), float> _applied = new();
 
-    /// <summary>Last seen HP of each boss: one that lost some is in a fight.</summary>
-    private readonly Dictionary<ushort, (int InitHp, int Hp)> _health = new();
+    /// <summary>Last seen and highest HP of each boss: one that lost some is in a fight.</summary>
+    private readonly Dictionary<ushort, (int InitHp, int Hp, int Most)> _health = new();
     private readonly HashSet<ushort> _harmed = [];
     private readonly HashSet<ushort> _dead = [];
 
@@ -252,7 +252,9 @@ internal class BossWakeSync {
     private string TryApply(Pending pending) {
         var boss = _entityManager.ActiveEntities.FirstOrDefault(e => e.Id == pending.Id);
         if (boss == null || !BossRegistry.IsBoss(boss.Type) || boss.Object.Host == null) return "no_boss";
-        if (_applied.Contains((pending.Id, pending.Event))) return "already";
+        // Two players who walk in together. Not for good: the boss waits again when the fight is reset in this room
+        if (_applied.TryGetValue((pending.Id, pending.Event), out var last) &&
+            Time.unscaledTime - last < ApplySeconds) return "already";
 
         var host = boss.Object.Host;
         if (!host.activeInHierarchy) return "not_waiting";
@@ -269,7 +271,7 @@ internal class BossWakeSync {
             var state = fsm.FsmStates.FirstOrDefault(s => s.Name == fsm.ActiveStateName);
             if (state == null || state.Transitions.All(t => t.EventName != pending.Event)) continue;
 
-            _applied.Add((pending.Id, pending.Event));
+            _applied[(pending.Id, pending.Event)] = Time.unscaledTime;
             fsm.SendEvent(pending.Event);
             return "sent";
         }
@@ -287,12 +289,14 @@ internal class BossWakeSync {
             var ownHealth = own == null ? null : own.GetComponent<HealthManager>();
             if (ownHealth != null) {
                 // Scaling for the number of players changes initHp along with hp: that is no damage
-                if (_health.TryGetValue(boss.Id, out var seen) && seen.InitHp == ownHealth.initHp &&
-                    ownHealth.hp < seen.Hp) {
-                    _harmed.Add(boss.Id);
-                }
+                var known = _health.TryGetValue(boss.Id, out var seen) && seen.InitHp == ownHealth.initHp;
+                if (known && ownHealth.hp < seen.Hp) _harmed.Add(boss.Id);
+                // Back to full: the fight was reset
+                else if (known && ownHealth.hp > seen.Hp && ownHealth.hp >= seen.Most) _harmed.Remove(boss.Id);
 
-                _health[boss.Id] = (ownHealth.initHp, ownHealth.hp);
+                _health[boss.Id] = (
+                    ownHealth.initHp, ownHealth.hp, known ? Math.Max(seen.Most, ownHealth.hp) : ownHealth.hp
+                );
             }
 
             var dead = false;
