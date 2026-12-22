@@ -131,6 +131,9 @@ internal class Entity {
     /// </summary>
     private readonly List<EntityComponent> _updatableComponents;
 
+    /// <summary>When the next wake-up of the original on a client may be logged.</summary>
+    private float _nextWokenLog;
+
     /// <summary>
     /// Dictionary mapping FSM actions to their entity action data instances.
     /// </summary>
@@ -881,6 +884,12 @@ internal class Entity {
             if (hostObjectActive) {
                 if (!_isSceneHostDetermined) {
                     _originalIsActive = true;
+                } else if (Time.unscaledTime >= _nextWokenLog) {
+                    _nextWokenLog = Time.unscaledTime + 5f;
+                    TestEventLog.Log(
+                        "entity_original_woken", ("ssmpId", Id), ("object", Object.Host.name),
+                        ("clip", _animator.Client?.CurrentClip?.name)
+                    );
                 }
 
                 Object.Host.SetActive(false);
@@ -1840,6 +1849,21 @@ internal class Entity {
         };
     }
 
+    /// <summary>The local depth of the client object, as the scene host last sent it.</summary>
+    private float ClientDepth() {
+        var original = Object.Host!.transform;
+        if (!_components.TryGetValue(EntityComponentType.ZPosition, out var component) ||
+            component is not ZPositionComponent { Received: { } depth }) {
+            return _hasParent ? original.localPosition.z : original.position.z;
+        }
+
+        var client = Object.Client!.transform;
+        var position = client.position;
+        return client.parent == null
+            ? depth
+            : client.parent.InverseTransformPoint(new Vector3(position.x, position.y, depth)).z;
+    }
+
     /// <summary>
     /// Updates the position of the client entity.
     /// </summary>
@@ -1857,7 +1881,7 @@ internal class Entity {
         var unityPos = new Vector3(
             position.X,
             position.Y,
-            _hasParent ? Object.Host.transform.localPosition.z : Object.Host.transform.position.z
+            ClientDepth()
         );
 
         if (_interpolation == null) {

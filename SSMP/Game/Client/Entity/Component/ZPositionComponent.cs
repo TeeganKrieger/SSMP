@@ -1,5 +1,6 @@
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
+using SSMP.Fsm;
 using UnityEngine;
 
 namespace SSMP.Game.Client.Entity.Component;
@@ -26,6 +27,13 @@ internal class ZPositionComponent : EntityComponent {
     /// Unscaled time since the last Z position was sent.
     /// </summary>
     private float _timeSinceSend;
+
+    /// <summary>
+    /// The Z position (world) of the scene host's enemy, or null while this player is the scene host. The original on
+    /// this side is no source for it: when something wakes it for a moment its FSM starts over and puts it back
+    /// (Skarrsinger Karmelita was drawn in the background for the whole fight).
+    /// </summary>
+    public float? Received { get; private set; }
 
     /// <summary>
     /// Minimum Z change that is sent while the Z position is still moving (for example a tween).
@@ -96,6 +104,13 @@ internal class ZPositionComponent : EntityComponent {
 
     /// <inheritdoc />
     protected override void InitializeHost() {
+        Received = null;
+    }
+
+    /// <inheritdoc />
+    public override void InitializeClient(uint sceneHostEpoch) {
+        base.InitializeClient(sceneHostEpoch);
+        if (Received == null && GameObject.Host != null) Received = GameObject.Host.transform.position.z;
     }
 
     /// <inheritdoc />
@@ -105,9 +120,14 @@ internal class ZPositionComponent : EntityComponent {
         }
 
         var newZ = data.Packet.ReadFloat();
+        Received = newZ;
 
         SetZ(GameObject.Host);
         SetZ(GameObject.Client);
+
+        if (GameObject.Client != null && GameObject.Client.TryGetComponent<PredictiveInterpolation>(out var moved)) {
+            moved.SetDepth(GameObject.Client.transform.localPosition.z);
+        }
 
         return;
 

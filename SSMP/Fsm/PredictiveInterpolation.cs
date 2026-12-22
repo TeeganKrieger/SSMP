@@ -297,6 +297,26 @@ internal class PredictiveInterpolation : MonoBehaviour {
     }
 
     /// <summary>
+    /// Move everything to the given local depth at once. Depth is not part of the position snapshots, so without this
+    /// the next frame would write the old one back.
+    /// </summary>
+    /// <param name="z">The local Z position.</param>
+    public void SetDepth(float z) {
+        if (!IsFinite(z)) return;
+
+        _logicalPosition.z = z;
+        _lastServerPosition.z = z;
+        _velocity.z = 0f;
+        _visualOffset.z = 0f;
+        _visualOffsetVelocity.z = 0f;
+        for (var i = 0; i < _samplePositions.Length; i++) _samplePositions[i].z = z;
+
+        var position = CachedTransform.localPosition;
+        position.z = z;
+        CachedTransform.localPosition = position;
+    }
+
+    /// <summary>
     /// Adapts interpolation parameters based on measured RTT.
     /// Call this whenever you measure/update the client's RTT. The RTT is shared by every instance and smoothed in
     /// <see cref="ManualUpdate"/>, so adaptation does not depend on how often this is called.
