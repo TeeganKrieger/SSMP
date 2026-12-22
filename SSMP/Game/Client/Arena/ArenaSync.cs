@@ -926,7 +926,7 @@ internal partial class ArenaSync {
 
         var inside = ArenaBounds.Compute([], footprints, null);
         if (footprints.Max(r => r.center.x) - footprints.Min(r => r.center.x) <= 4f) {
-            inside = null;
+            inside = BehindSingleGate(footprints[0]);
         } else if (inside is { } area) {
             // The gates only limit the sides
             area.yMin -= 10f;
@@ -959,7 +959,7 @@ internal partial class ArenaSync {
         }
 
         if (footprints.Count < 2 || footprints.Max(r => r.center.x) - footprints.Min(r => r.center.x) <= 4f) {
-            return null;
+            return footprints.Count > 0 ? BehindSingleGate(footprints[0]) : null;
         }
 
         var area = ArenaBounds.Compute([], footprints, null)!.Value;
@@ -967,6 +967,26 @@ internal partial class ArenaSync {
         area.yMin -= 10f;
         area.yMax += 20f;
         return area;
+    }
+
+    /// <summary>
+    /// A point of the fight of a room that has one door only, so that the side of the door that is inside is known.
+    /// </summary>
+    internal static Vector2? SingleGateSide;
+
+    private static Rect? BehindSingleGate(Rect gate) {
+        if (SingleGateSide is not { } side) return null;
+
+        // A wall is passed sideways, a floor or ceiling up or down
+        if (gate.height >= gate.width) {
+            return side.x >= gate.center.x
+                ? Rect.MinMaxRect(gate.xMax, gate.yMin - 10f, gate.xMax + 200f, gate.yMax + 20f)
+                : Rect.MinMaxRect(gate.xMin - 200f, gate.yMin - 10f, gate.xMin, gate.yMax + 20f);
+        }
+
+        return side.y >= gate.center.y
+            ? Rect.MinMaxRect(gate.xMin - 100f, gate.yMax, gate.xMax + 100f, gate.yMax + 100f)
+            : Rect.MinMaxRect(gate.xMin - 100f, gate.yMin - 100f, gate.xMax + 100f, gate.yMin);
     }
 
     private void UpdateMember(BattleArena arena) {

@@ -6,6 +6,8 @@ using System.Reflection;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Arena;
+using SSMP.Game.Client.BossDeath;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Client.Entity.Action;
 using SSMP.Util;
@@ -30,12 +32,18 @@ internal class ConductorSync {
 
     private const float SearchInterval = 0.5f;
 
+    /// <summary>A start that the scene host did not follow is asked for again after this long, a few times.</summary>
+    private const float AskAgainSeconds = 3f;
+
+    private const int MaxAsks = 5;
+
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     /// <summary>Action types that are only seen or heard: all that is replayed of a shown state.</summary>
     private static readonly HashSet<string> ShownTypes = [
         "PlayAudioEvent", "AudioPlayInState", "AudioStop", "AudioPlayerOneShotSingle", "TransitionToAudioSnapshot",
-        "DoCameraShake", "ActivateGameObject", "SetPositionToObject2D", "SetScale", "EaseFloat", "EaseSpriteColor"
+        "DoCameraShake", "ActivateGameObject", "SetPositionToObject2D", "SetScale", "EaseFloat", "EaseSpriteColor",
+        "ApplyMusicCue"
     ];
 
     private readonly EntityManager _entityManager;
@@ -62,6 +70,16 @@ internal class ConductorSync {
 
     /// <summary>Another player walked in and set off the fight, so the scene host may be outside its doors.</summary>
     private bool _startedForOther;
+
+    /// <summary>When this player asked the scene host to start, or -1.</summary>
+    private float _askedAt = -1f;
+    private int _asks;
+
+    /// <summary>The NPC whose talk starts the fight.</summary>
+    private PlayMakerFSM? _npc;
+
+    /// <summary>The fight started without this player's talk, and the NPC was sent on.</summary>
+    private bool _followed;
 
     private sealed class Waiting {
         public string Path = "";
@@ -137,6 +155,11 @@ internal class ConductorSync {
         _nextSearch = 0f;
         _wasHost = false;
         _startedForOther = false;
+        _askedAt = -1f;
+        _asks = 0;
+        _npc = null;
+        _followed = false;
+        ArenaSync.SingleGateSide = null;
     }
 
     public void Update() {
@@ -148,6 +171,7 @@ internal class ConductorSync {
         }
 
         UpdateShown();
+        UpdateStart();
 
         var host = _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
         if (_entityManager.IsSceneRoleDetermined) {
@@ -178,6 +202,13 @@ internal class ConductorSync {
                            .FirstOrDefault(f => f.FsmName == _entry.Fsm && f.name == _entry.Object);
         if (_conductor == null) return;
 
+        if (_entry.Talk is { } talk) {
+            _npc = Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                         .FirstOrDefault(f => f.FsmName == talk.Fsm && f.name == talk.Object);
+            // With a single door this tells on which side of it the fight is
+            if (_npc != null) ArenaSync.SingleGateSide = _npc.transform.position;
+        }
+
         EntityInitializer.CheckPreProcessFsm(_conductor);
         // Only these count: an event that code sends still names the last sender
         foreach (var action in _conductor.FsmStates.SelectMany(s => s.Actions)) {
@@ -187,6 +218,86 @@ internal class ConductorSync {
                 _ => null
             };
             if (!string.IsNullOrEmpty(name)) _events.Add(name!);
+        }
+    }
+
+    /// <summary>What the fight's start needs from this player, whether they are the scene host or not.</summary>
+    private void UpdateStart() {
+        if (_conductor == null || !_connected() || !_entityManager.IsSceneRoleDetermined) return;
+
+        var host = _entityManager.IsSceneHost;
+        var state = host ? _conductor.ActiveStateName : _lastState;
+        var next = string.IsNullOrEmpty(state) ? null : _entry!.Resume(state!, _lastPhase);
+        var running = next != null && state != _entry!.Idle;
+
+        if (running) {
+            _askedAt = -1f;
+            _asks = 0;
+            if (next == "End") {
+                // Doors that still wait for this player would close on a finished fight
+                foreach (var key in _waiting.Where(w => w.Value.Reason == "gates").Select(w => w.Key).ToList()) {
+                    _waiting.Remove(key);
+                }
+
+                // Somebody who comes after the fight must not set it off for themselves
+                if (_npc != null && _npc.isActiveAndEnabled && _npc.ActiveStateName == _entry.Talk?.Ready) {
+                    _npc.gameObject.SetActive(false);
+                }
+            } else {
+                FollowTalk();
+            }
+
+            return;
+        }
+
+        _followed = false;
+        // The request may have gone to a scene host that was just leaving
+        if (_askedAt < 0f || _asks >= MaxAsks || Time.unscaledTime - _askedAt < AskAgainSeconds) return;
+
+        _askedAt = Time.unscaledTime;
+        _asks++;
+        if (host) {
+            if (_conductor.isActiveAndEnabled && _conductor.ActiveStateName == _entry!.Idle) {
+                _conductor.SendEvent(_entry.StartEvent);
+            }
+        } else if (_othersInScene()) {
+            _send("signal|q|" + _entry!.StartEvent);
+        }
+
+        TestEventLog.Log("conductor_start_asked", ("scene", CurrentScene), ("again", _asks));
+    }
+
+    /// <summary>
+    /// The fight runs and this player did not end the talk: their NPC leaves as in a rematch, an open talk ends.
+    /// </summary>
+    private void FollowTalk() {
+        if (_followed || _entry?.Talk is not { } talk || _npc == null || !_npc.isActiveAndEnabled) return;
+
+        var from = _npc.ActiveStateName;
+        var talking = talk.Talking.Contains(from);
+        // Anything else: this player's own talk ended and goes on by itself
+        if (from != talk.Ready && !talking) return;
+
+        _followed = true;
+        try {
+            if (talking) IntroTalkSync.Close(_npc.gameObject);
+
+            EntityInitializer.CheckPreProcessFsm(_npc);
+            var prepare = _npc.FsmStates.FirstOrDefault(s => s.Name == talk.Prepare);
+            foreach (var activate in prepare?.Actions.OfType<ActivateGameObject>() ?? []) {
+                var target = _npc.Fsm.GetOwnerDefaultTarget(activate.gameObject);
+                if (activate.Enabled && target != null) target.SetActive(activate.activate.Value);
+            }
+
+            _npc.SetState(talk.Skip);
+            if (talking) IntroTalkSync.Release();
+
+            TestEventLog.Log(
+                "conductor_talk_followed", ("scene", CurrentScene), ("npc", talk.Object), ("from", from),
+                ("talking", talking)
+            );
+        } catch (Exception e) {
+            Logger.Warn($"Could not send '{talk.Object}' on: {e.Message}");
         }
     }
 
@@ -209,13 +320,20 @@ internal class ConductorSync {
             if (!_connected() || !_entityManager.IsSceneRoleDetermined || _entityManager.IsSceneHost ||
                 !_othersInScene() || _conductor.ActiveStateName != _entry!.Idle) return true;
 
-            if (fsmEvent.Name == "ENTER") {
-                // Whoever walks in first starts the fight, but it is the scene host's conductor that begins
+            if (fsmEvent.Name == _entry.StartEvent && !_followed) {
+                // Whoever walks in or talks first starts the fight, but it is the scene host's conductor that begins
+                _askedAt = Time.unscaledTime;
+                _asks = 0;
                 _send("signal|q|" + fsmEvent.Name);
                 TestEventLog.Log("conductor_start_asked", ("scene", CurrentScene));
             }
 
             return false;
+        }
+
+        // The doors that the sent-on NPC closes
+        if (_followed && _npc != null && ReferenceEquals(sender, _npc.Fsm)) {
+            return !HoldForDoors(receiver, fsmEvent.Name);
         }
 
         if (!IsConductor(sender) || !IsSending || !_events.Contains(fsmEvent.Name)) return true;
@@ -240,7 +358,7 @@ internal class ConductorSync {
                                                                 .FirstOrDefault(t => t.EventName == eventName)?.ToState;
             if (!fsm || next == null) return false;
 
-            var gates = GatesClosedBy(fsm, next);
+            var gates = GatesClosed(fsm, eventName, next);
             if (gates.Count == 0 || MayCloseGates?.Invoke(gates) != false) return false;
 
             var path = RoomSync.PathOf(fsm.transform);
@@ -532,7 +650,7 @@ internal class ConductorSync {
         }
 
         // The doors never close behind or on top of a player who is outside
-        var gates = GatesClosedBy(fsm, next!);
+        var gates = GatesClosed(fsm, signal.Event, next!);
         if (gates.Count > 0 && MayCloseGates?.Invoke(gates) == false) {
             if (signal.Reason != "gates") LogApplied(signal, "waiting_gates");
             signal.Reason = "gates";
@@ -567,6 +685,19 @@ internal class ConductorSync {
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The doors that the event closes: the receiver is a door itself (with its neighbours, to know the inside), or
+    /// entering its next state closes some.
+    /// </summary>
+    private static List<PlayMakerFSM> GatesClosed(PlayMakerFSM fsm, string eventName, string next) {
+        if (eventName is not ("BG CLOSE" or "BG QUICK CLOSE") || !ArenaSync.IsGateFsm(fsm.Fsm)) {
+            return GatesClosedBy(fsm, next);
+        }
+
+        var parent = fsm.transform.parent;
+        return parent == null ? [fsm] : parent.GetComponentsInChildren<PlayMakerFSM>(true).ToList();
     }
 
     /// <summary>The gates that entering the state closes.</summary>
