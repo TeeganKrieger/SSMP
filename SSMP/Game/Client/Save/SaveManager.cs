@@ -488,7 +488,8 @@ internal class SaveManager {
                 Owner = persistentBoolItem,
                 GetCurrentBool = getCurrentBoolFunc,
                 SetCurrentBool = setCurrentBoolAction,
-                LastBoolValue = getCurrentBoolFunc.Invoke()
+                LastBoolValue = getCurrentBoolFunc.Invoke(),
+                EntryValue = StoredValue(persistentItemData, false)
             };
 
             _persistentFsmData.Add(persistentFsmData);
@@ -528,7 +529,8 @@ internal class SaveManager {
                 GetCurrentInt = getCurrentIntFunc,
                 SetCurrentInt = setCurrentIntAction,
                 IsScriptInt = !fsm,
-                LastIntValue = getCurrentIntFunc.Invoke()
+                LastIntValue = getCurrentIntFunc.Invoke(),
+                EntryValue = StoredValue(persistentItemData, true)
             };
 
             _persistentFsmData.Add(persistentFsmData);
@@ -842,6 +844,7 @@ internal class SaveManager {
 
                 // Fewer hits left is progress
                 TrySendPersistentUpdate(
+                    persistentFsmData,
                     index, itemData, value, [(byte) value], SaveDataMapping.SyncType.Server, false,
                     value < oldValue, isLoading
                 );
@@ -860,6 +863,7 @@ internal class SaveManager {
                 }
 
                 TrySendPersistentUpdate(
+                    persistentFsmData,
                     index, itemData, value, [(byte) value], varProps.SyncType, varProps.IgnoreSceneHost,
                     value > oldValue, isLoading
                 );
@@ -900,6 +904,7 @@ internal class SaveManager {
 
             // Activated, broken or picked up is progress
             TrySendPersistentUpdate(
+                    persistentFsmData,
                 index, itemData, value, BitConverter.GetBytes(value), varProps.SyncType, varProps.IgnoreSceneHost,
                 value, isLoading
             );
@@ -922,6 +927,18 @@ internal class SaveManager {
             ("reason", reason),
             ("isSceneHost", IsDeterminedSceneHost)
         );
+    }
+
+    /// <summary>The value the game's scene data has for a persistent bool or int item, or null.</summary>
+    private static object? StoredValue(PersistentItemKey itemData, bool isInt) {
+        var sceneData = SceneData.instance;
+        if (sceneData == null) return null;
+
+        if (isInt) {
+            return sceneData.persistentInts.TryGetValue(itemData.SceneName, itemData.Id, out var i) ? i?.Value : null;
+        }
+
+        return sceneData.persistentBools.TryGetValue(itemData.SceneName, itemData.Id, out var b) ? b?.Value : null;
     }
 
     /// <summary>
@@ -962,6 +979,7 @@ internal class SaveManager {
     /// </list>
     /// </summary>
     private void TrySendPersistentUpdate(
+        PersistentFsmData item,
         ushort index,
         PersistentItemKey itemData,
         object value,
@@ -980,10 +998,11 @@ internal class SaveManager {
             return;
         }
 
-        // A value that equals what this game's scene data stores for the item was loaded from the local save, not
-        // changed by gameplay (the game writes scene data only when the scene is saved or left). If the server has
-        // another value, the local one is stale (e.g. reset on the server), so the server value is applied again.
-        if (IsStoredInSceneData(itemData, value)) {
+        // A value that the local scene data had for the item on entering the room, and still has, was loaded from the
+        // local save, not changed by gameplay. If the server has another value, the local one is stale (e.g. reset on
+        // the server), so the server value is applied again. The entry value matters: a toll saves itself the moment
+        // it is paid, so the scene data alone made a payment look like an old value, and it was taken back.
+        if (value.Equals(item.EntryValue) && IsStoredInSceneData(itemData, value)) {
             if (known != null) {
                 Logger.Debug($"Stale local value of {itemData} ({value}), applying the server value again");
                 TestEventLog.Log(
@@ -1023,6 +1042,9 @@ internal class SaveManager {
 
             return;
         }
+
+        // From here on the item can come back to its first value by gameplay (e.g. a lift)
+        item.EntryValue = null;
 
         _netClient.UpdateManager.SetSaveUpdate(index, encoded, IsSemiPersistentItem(itemData));
         _knownServerValues[index] = encoded;

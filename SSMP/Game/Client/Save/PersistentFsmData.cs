@@ -51,6 +51,12 @@ internal class PersistentFsmData {
     public bool IsScriptInt { get; init; }
 
     /// <summary>
+    /// The value the local scene data had for the item when the room was entered, null if none, or once the item was
+    /// changed by gameplay. Tells a value that the item only loads (late) from one that was just reached.
+    /// </summary>
+    public object? EntryValue { get; set; }
+
+    /// <summary>
     /// Whether an int is stored for this data.
     /// </summary>
     public bool IsInt => GetCurrentInt != null;
