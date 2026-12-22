@@ -55,6 +55,7 @@ internal class RoomSync {
     private readonly Func<bool> _othersInScene;
 
     private readonly List<Hook> _hooks = [];
+    private readonly PayGuard _payGuard;
     private readonly HashSet<PlayMakerFSM> _watched = [];
     private readonly HashSet<EventRegister> _checkedRegisters = [];
     private readonly Dictionary<TimedTicker, int> _ticks = new();
@@ -73,6 +74,9 @@ internal class RoomSync {
         _netClient = netClient;
         _entityManager = entityManager;
         _othersInScene = othersInScene;
+        _payGuard = new PayGuard(payment => {
+            if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, "paid|" + payment);
+        });
     }
 
     private static string CurrentScene => SceneUtil.GetCurrentSceneName();
@@ -94,6 +98,7 @@ internal class RoomSync {
         Add(typeof(EventRegister), nameof(EventRegister.ReceiveEvent), OnReceiveEvent);
         Add(typeof(PmFsm), "ProcessEvent", OnProcessEvent);
 
+        _payGuard.RegisterHooks();
         Clear();
     }
 
@@ -103,6 +108,7 @@ internal class RoomSync {
 
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
+        _payGuard.DeregisterHooks();
         Clear();
     }
 
@@ -123,6 +129,7 @@ internal class RoomSync {
     }
 
     private void Clear() {
+        _payGuard.Clear();
         _watched.Clear();
         _checkedRegisters.Clear();
         _ticks.Clear();
@@ -136,6 +143,7 @@ internal class RoomSync {
     private void OnSceneChanged(Scene oldScene, Scene newScene) => Clear();
 
     private void OnUpdate() {
+        _payGuard.Update();
         if (!_netClient.IsConnected) return;
 
         // A few per frame, so that a room with much in it does not make one huge packet
@@ -276,6 +284,11 @@ internal class RoomSync {
 
     private void ApplyPulse(string[] parts) {
         if (parts.Length < 3) return;
+
+        if (parts[0] == "paid") {
+            _payGuard.OnRemotePayment(parts[1], int.Parse(parts[2], Invariant));
+            return;
+        }
 
         _applying = true;
         var how = "played";
@@ -584,7 +597,7 @@ internal class RoomSync {
     private static float Parse(string value) => float.Parse(value, Invariant);
 
     /// <summary>The path with sibling numbers, the same for every player who loaded the room.</summary>
-    private static string PathOf(Transform transform) {
+    public static string PathOf(Transform transform) {
         var path = transform.name;
         for (var t = transform; t.parent; t = t.parent) {
             path = t.parent.name + "#" + t.GetSiblingIndex().ToString(Invariant) + "/" + path;

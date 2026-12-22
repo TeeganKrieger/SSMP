@@ -27,6 +27,12 @@ internal class RoomLiveState {
 
     private float _sceneLoadedAt;
 
+    /// <summary>A world object was opened by another player, see <see cref="PayGuard"/>.</summary>
+    public static Action<string>? Opened;
+
+    /// <summary>Locks that wait, like <see cref="_waiting"/>.</summary>
+    private readonly List<(string Name, bool Overlay)> _waitingFlags = [];
+
     /// <summary>The devices of the room, collected when first needed.</summary>
     private Component[]? _devices;
 
@@ -35,6 +41,7 @@ internal class RoomLiveState {
 
     public void OnSceneChanged() {
         _waiting.Clear();
+        _waitingFlags.Clear();
         _sceneLoadedAt = Time.unscaledTime;
         _devices = null;
     }
@@ -43,7 +50,11 @@ internal class RoomLiveState {
 
     /// <summary>Show what had to wait.</summary>
     public void Update() {
-        if (_waiting.Count == 0 || IsHeroBusy()) return;
+        if (_waiting.Count == 0 && _waitingFlags.Count == 0 || IsHeroBusy()) return;
+
+        var flags = _waitingFlags.ToArray();
+        _waitingFlags.Clear();
+        foreach (var (name, overlay) in flags) ApplyPlayerDataBool(name, overlay);
 
         var waiting = _waiting.ToArray();
         _waiting.Clear();
@@ -66,6 +77,8 @@ internal class RoomLiveState {
         if (owner is not PersistentBoolItem item || !item || !HasStarted(item)) return;
         // Enemies follow their entity or arena synchronisation
         if (item.GetComponent<HealthManager>() || item.GetComponent<BattleScene>()) return;
+
+        Opened?.Invoke(PayGuard.ItemKey(item.transform));
 
         // A lock or toll must not change under a player who is just paying: she would pay without seeing an effect
         if (IsHeroBusy() && (item.GetComponent<ItemReceptacle>() ||
@@ -294,6 +307,7 @@ internal class RoomLiveState {
     /// save to that flag only read it when they start.
     /// </summary>
     public void ApplyPlayerDataBool(string name, bool overlay) {
+        Opened?.Invoke(PayGuard.FlagKey(name));
         _devices ??= CollectDevices();
         var quiet = IsQuiet(overlay);
 
@@ -322,6 +336,11 @@ internal class RoomLiveState {
                         break;
                     case ItemReceptacle receptacle:
                         if (Get(receptacle, "isActivated") is true) continue;
+                        // Not under a player who is just using it
+                        if (IsHeroBusy()) {
+                            _waitingFlags.Add((name, overlay));
+                            continue;
+                        }
 
                         Set(receptacle, "isActivated", true);
                         typeof(ItemReceptacle).GetMethod("StartedActivated", Members)?.Invoke(receptacle, null);
