@@ -334,6 +334,11 @@ internal class SaveManager {
             return;
         }
 
+        // Only the player who has the last talk ends the attack in their save. The win is shared, so it is over for all
+        if (_netClient.IsConnected && pd.defeatedBayTownAssault && pd.BayTownAssaultIsActive) {
+            pd.BayTownAssaultIsActive = false;
+        }
+
         foreach (var field in _playerDataSimpleSyncFields) {
             var currentValue = field.GetValue(pd);
             var lastValue = field.GetValue(_lastPlayerData);
