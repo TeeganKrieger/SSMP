@@ -1967,6 +1967,7 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
 * `defeated_boss_left_to_player` (scene client): `scene`, `object`. The beaten captain of Bay Town stays for the talk
   of this player, whatever the scene host does.
 * `pyre_pod_followed` (scene client, Father of the Flame): `pod`, `active`: a hanging pod was switched on or off as the scene host has it.
+* `entity_hp_refilled` (scene client): `ssmpId`, `from`, `to`. A beaten enemy went back to its normal HP; not sent as a hit.
 * `ending_rise_restored` (follower): `y`, `speed`, `gravity`, `body`. The own hero had lost the speed of the rise.
 * `ending_rise_ended` (follower): `leaderAtTop`, `y`. The rise was ended before the own hero was at the top.
 * `ending_state_added` (follower): `state`. A step of the Lost Lace ending that is over at once for the leader was run here too.

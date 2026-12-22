@@ -161,6 +161,8 @@ internal partial class GamePatcher {
     /// <param name="self">The alert range being queried.</param>
     /// <returns>True when the relevant tracked player is inside this alert range and visible; otherwise false.</returns>
     private static bool OnAlertRangeIsHeroInRange(Func<AlertRange, bool> orig, AlertRange self) {
+        if (IsDuelExit(self)) return AreAllPlayersInside(self);
+
         var owner = GetEnemyTargetOwner(self.gameObject);
         if (owner == null) {
             // A detached/stale AlertRange can survive after its enemy hierarchy is rebuilt. Resolve
@@ -206,6 +208,37 @@ internal partial class GamePatcher {
         }
 
         return approvedTargetIsValid;
+    }
+
+    /// <summary>
+    /// Shakra gives up her duel when the player has been in this range at the door for three seconds. One player who
+    /// comes in or waits there must not end it for the one who fights her.
+    /// </summary>
+    private static bool IsDuelExit(AlertRange range) {
+        if (!DuelExits.TryGetValue(range, out var known)) {
+            known = new BoxedBool {
+                Value = range.name == "Unalert Range" && range.gameObject.scene.name.StartsWith(
+                    "Greymoor_08", StringComparison.Ordinal
+                )
+            };
+            DuelExits.Add(range, known);
+        }
+
+        return known.Value;
+    }
+
+    private static readonly ConditionalWeakTable<AlertRange, BoxedBool> DuelExits = new();
+
+    private static bool AreAllPlayersInside(AlertRange range) {
+        var any = false;
+        foreach (var player in PlayerTargetRegistry.GetTrackedPlayers()) {
+            if (player == null || !player.activeInHierarchy) continue;
+            if (!IsPlayerInsideAlertRange(range, player)) return false;
+
+            any = true;
+        }
+
+        return any;
     }
 
     /// <summary>

@@ -820,6 +820,13 @@ internal class HealthManagerComponent : EntityComponent {
             var previousHp = _lastHp;
             _lastHp = newHp;
 
+            // The scene host's refill was run on this copy too: it is no hit of this player
+            if (IsControlled && IsRefill(previousHp, newHp)) {
+                if (_healthManager.Host != null) _healthManager.Host.hp = newHp;
+                TestEventLog.Log("entity_hp_refilled", ("ssmpId", EntityId), ("from", previousHp), ("to", newHp));
+                return;
+            }
+
             // Scene scripts poll the HP of the original (phases, second bosses), which never sees the local hits
             var original = _healthManager.Host;
             if (IsControlled && original != null && !original.isDead) {
@@ -1779,6 +1786,17 @@ internal class HealthManagerComponent : EntityComponent {
             var healing = System.Math.Max(newHp - previousHp, 0);
 
             var targetHp = currentHp;
+            if (IsRefill(previousHp, newHp)) {
+                if (!isControlled) {
+                    LogRemoteHealth(previousHp, newHp, healthEpoch, "dropped_refill", currentHp);
+                    return;
+                }
+
+                // Often already done here by the refill itself
+                damage = 0;
+                targetHp = System.Math.Min(currentHp, newHp);
+            }
+
             if (damage > 0) {
                 targetHp -= damage;
             }
@@ -1812,6 +1830,14 @@ internal class HealthManagerComponent : EntityComponent {
             }
         }
     }
+
+    /// <summary>
+    /// Beaten enemies that stay are given 9999 HP, and their next fight starts by going back to the normal value. No
+    /// hit takes that much and leaves the enemy alive.
+    /// </summary>
+    private static bool IsRefill(int previousHp, int newHp) => newHp > 0 && previousHp - newHp > RefillDrop;
+
+    private const int RefillDrop = 5000;
 
     /// <summary>
     /// Scene host: reproduces the FSM events the game sends from <c>HealthManager.TakeDamage</c> for a hit of a remote
