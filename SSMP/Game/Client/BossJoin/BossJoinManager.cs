@@ -86,6 +86,7 @@ internal class BossJoinManager {
     private readonly object _protection = new();
     private Hook? _takeDamageHook;
     private Hook? _enemyDamageHook;
+    private readonly ScriptedDeaths _scriptedDeaths = new();
 
     /// <summary>When the running fight of the current scene was heard of.</summary>
     private float _fightSince;
@@ -153,6 +154,7 @@ internal class BossJoinManager {
 
     public void RegisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+        _scriptedDeaths.RegisterHooks();
 
         try {
             var damage = typeof(HealthManager).GetMethod(
@@ -179,6 +181,7 @@ internal class BossJoinManager {
 
     public void DeregisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+        _scriptedDeaths.DeregisterHooks();
         _enemyDamageHook?.Dispose();
         _enemyDamageHook = null;
         _takeDamageHook?.Dispose();
@@ -304,11 +307,13 @@ internal class BossJoinManager {
 
     /// <summary>
     /// A special death boss at zero HP is between phases until its real death was noted. Its copy on a client is never
-    /// marked dead when the object stays (Widow's bind), so that note counts for it.
+    /// marked dead when the object stays (Widow's bind), so that note counts for it. Others are never marked at all,
+    /// see <see cref="ScriptedDeaths"/>.
     /// </summary>
-    private static bool IsAlive(HealthManager? health) =>
+    private bool IsAlive(Entity.Entity entity, HealthManager? health) =>
         health != null && !health.isDead &&
-        (health.hp > 0 || health.hasSpecialDeath && !ArenaSync.BossDied);
+        (health.hp > 0 || health.hasSpecialDeath && !ArenaSync.BossDied) &&
+        !(health.hasSpecialDeath && _scriptedDeaths.IsOver(entity.Type, health));
 
     /// <summary>A part of a boss that still lives: what hits a dead one (Widow's bind) is no fight.</summary>
     private bool IsLivingBossObject(Transform transform) {
@@ -317,7 +322,7 @@ internal class BossJoinManager {
         foreach (var entity in _entityManager.ActiveEntities) {
             var boss = BossObject(entity);
             if (boss != null && transform.IsChildOf(boss.transform)) {
-                return IsAlive(boss.GetComponent<HealthManager>());
+                return IsAlive(entity, boss.GetComponent<HealthManager>());
             }
         }
 
@@ -346,7 +351,7 @@ internal class BossJoinManager {
         var camera = GameCameras.SilentInstance != null ? GameCameras.SilentInstance.mainCamera : null;
         foreach (var entity in _entityManager.ActiveEntities) {
             var boss = BossObject(entity);
-            if (boss == null || !IsAlive(boss.GetComponent<HealthManager>())) continue;
+            if (boss == null || !IsAlive(entity, boss.GetComponent<HealthManager>())) continue;
 
             // A boss that waits or is away for a moment is alive too
             anyAlive = true;
@@ -410,6 +415,7 @@ internal class BossJoinManager {
         foreach (var other in _states.Keys.Where(s => s != scene).ToList()) _states.Remove(other);
 
         _scene = scene;
+        _scriptedDeaths.Clear();
         _seenBoss = _near = _bossDead = false;
         _nearUntil = 0f;
         _nearAt = null;

@@ -1737,6 +1737,11 @@ A boss fight that can be joined started or ended, in every death mode. `running`
 `starter`. `ended`: `scene`, `reason` (`boss_dead`, `arena_stopped`, `scene_empty`, `nobody_alive`, `no_boss`, `quiet`).
 `boss_fight_handover` (`scene`): an arena took over a fight that had started without doors.
 
+### `boss_scripted_death` (client, scene host)
+
+A special death boss with no HP that is never marked dead has finished dying. Fields: `object`, `by` (`journal`,
+`end_state`, `at_rest`). Once per boss.
+
 ### `boss_hit_reported` (client, new)
 
 A boss and the player hit each other while no arena fight was known (in a running fight from hits: at most every 5 s).

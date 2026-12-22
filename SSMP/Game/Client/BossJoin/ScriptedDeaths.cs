@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Entity;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.BossJoin;
+
+/// <summary>
+/// Special death bosses that are never marked dead: their FSM plays the death itself and leaves the object with no HP
+/// (the Blueblood Whale). No HP alone does not tell that from a phase change or a faked death, so one of these has to
+/// show it too. Only the scene host runs the FSMs, so only there this finds anything, which is enough for the server.
+/// </summary>
+internal class ScriptedDeaths {
+    private const string ZeroHp = "ZERO HP";
+
+    /// <summary>
+    /// States in which the death of a boss ends although they can be left again (to talk to it, or to replay a pose).
+    /// </summary>
+    private static readonly Dictionary<EntityType, string> EndStates = new() {
+        { EntityType.Trobbio, "Fanning" },
+        { EntityType.Voltvyrm, "Open Arena" },
+        { EntityType.BayPirateBoss, "Activate Final NPC" },
+        { EntityType.GarmondAndZaza, "Death NPC" }
+    };
+
+    /// <summary>The bosses whose FSM entered the kill into the journal.</summary>
+    private readonly HashSet<HealthManager> _recorded = [];
+
+    /// <summary>The bosses that were reported as dead, to log each once.</summary>
+    private readonly HashSet<HealthManager> _over = [];
+
+    private readonly List<Hook> _hooks = [];
+
+    public void RegisterHooks() {
+        try {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public;
+            _hooks.Add(new Hook(
+                typeof(RecordJournalKill).GetMethod(nameof(RecordJournalKill.OnEnter), flags), OnRecordKill
+            ));
+            _hooks.Add(new Hook(
+                typeof(RecordJournalKillV2).GetMethod(nameof(RecordJournalKillV2.OnEnter), flags), OnRecordKillV2
+            ));
+        } catch (Exception e) {
+            Logger.Error($"Could not hook the journal kill records for joining boss fights:\n{e}");
+        }
+    }
+
+    public void DeregisterHooks() {
+        foreach (var hook in _hooks) hook.Dispose();
+        _hooks.Clear();
+        Clear();
+    }
+
+    public void Clear() {
+        _recorded.Clear();
+        _over.Clear();
+    }
+
+    /// <summary>Whether a special death boss with no HP has finished dying.</summary>
+    public bool IsOver(EntityType type, HealthManager health) {
+        if (health.hp > 0) {
+            // Alive again (a next phase, a reset)
+            _recorded.Remove(health);
+            _over.Remove(health);
+            return false;
+        }
+
+        if (_over.Contains(health)) return true;
+
+        var by = _recorded.Contains(health) ? "journal" :
+            IsInEndState(type, health.gameObject) ? "end_state" :
+            IsAtRest(health.gameObject) ? "at_rest" : null;
+        if (by == null) return false;
+
+        _over.Add(health);
+        TestEventLog.Log("boss_scripted_death", ("object", health.gameObject.name), ("by", by));
+        return true;
+    }
+
+    private static bool IsInEndState(EntityType type, GameObject boss) =>
+        EndStates.TryGetValue(type, out var state) &&
+        boss.GetComponents<PlayMakerFSM>().Any(f => f.enabled && f.ActiveStateName == state);
+
+    /// <summary>
+    /// Whether every FSM that reacts to the boss running out of HP sits in a state that leads nowhere.
+    /// </summary>
+    private static bool IsAtRest(GameObject boss) {
+        var any = false;
+        foreach (var fsm in boss.GetComponents<PlayMakerFSM>()) {
+            if (!fsm.enabled || !(fsm.FsmGlobalTransitions.Any(t => t.EventName == ZeroHp) ||
+                                  fsm.FsmStates.Any(s => s.Transitions.Any(t => t.EventName == ZeroHp)))) continue;
+
+            var state = fsm.Fsm.ActiveState;
+            if (state == null || state.Transitions.Length > 0) return false;
+
+            any = true;
+        }
+
+        return any;
+    }
+
+    private void OnRecordKill(Action<RecordJournalKill> orig, RecordJournalKill self) {
+        orig(self);
+        Note(self.Fsm?.GameObject);
+    }
+
+    private void OnRecordKillV2(Action<RecordJournalKillV2> orig, RecordJournalKillV2 self) {
+        orig(self);
+        Note(self.Fsm?.GameObject);
+    }
+
+    /// <summary>The kill belongs to the nearest thing with health, so a minion's does not count for its boss.</summary>
+    private void Note(GameObject? owner) {
+        if (owner == null) return;
+
+        var health = owner.GetComponentInParent<HealthManager>();
+        if (health != null && health.hasSpecialDeath) _recorded.Add(health);
+    }
+}
