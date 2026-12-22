@@ -237,6 +237,19 @@ internal class BossStarterGuard {
         }
     }
 
+    /// <summary>
+    /// The region hears that the player enters its outer trigger only once: a player who already stands inside when it
+    /// is unlocked would see the prompt, but could not use it.
+    /// </summary>
+    private static void EnterIfInside(PlayMakerFSM fsm) {
+        var hero = HeroController.SilentInstance;
+        var outer = fsm.FsmVariables.FindFsmGameObject("Taunt Region")?.Value;
+        if (hero == null || outer == null || fsm.ActiveStateName != "Idle") return;
+
+        var position = (Vector2) hero.transform.position;
+        if (outer.GetComponents<Collider2D>().Any(c => c.enabled && c.OverlapPoint(position))) fsm.SendEvent("ENTER");
+    }
+
     private static void SetChallengeLocked(ChallengeRegion region, bool locked, string reason) {
         if (region.Fsm == null || (!locked && !region.Locked)) return;
 
@@ -252,6 +265,7 @@ internal class BossStarterGuard {
         if (region.Locked == locked) return;
 
         region.Locked = locked;
+        if (!locked) EnterIfInside(region.Fsm);
         TestEventLog.Log("boss_challenge_lock", ("object", region.Fsm.name), ("locked", locked), ("reason", reason));
     }
 

@@ -163,6 +163,9 @@ internal class Death : AnimationEffect {
 
         // Disable leak particle emission after time, then spawn black particles
         yield return new WaitForSeconds(4);
+        // The player may have left the scene since
+        if (particleSystem == null || playerObject == null) yield break;
+
         emission.enabled = false;
         SpawnCocoonParticles(playerObject);
     }

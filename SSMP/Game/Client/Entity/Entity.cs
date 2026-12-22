@@ -330,6 +330,10 @@ internal class Entity {
 
         // Remove all components that (re-)activate FSMs
         _localFsm = EntityRegistry.IsLocalFsm(type);
+        if (!_localFsm && !_hasParent && Object.Host.transform.parent != null) {
+            _clientLimits = Object.Client.GetComponent<ConstrainPosition>();
+        }
+
         if (_localFsm) {
             BossDeathTracker.AddExempt(Object.Client.transform);
         }
@@ -402,6 +406,19 @@ internal class Entity {
     }
 
     /// <summary>
+    /// Limits in local space are meant in the parent of the original, which the client copy does not have: they would
+    /// push it to a wrong place every frame. The scene host's positions are within the limits already.
+    /// </summary>
+    private void KeepClientUnconstrained() {
+        if (_clientLimits == null || !_clientLimits.enabled || !_clientLimits.localSpace) return;
+
+        _clientLimits.enabled = false;
+        TestEventLog.Log(
+            "entity_client_limits_off", ("ssmpId", Id), ("type", Type.ToString()), ("object", Object.Client.name)
+        );
+    }
+
+    /// <summary>
     /// Keeps the body of the client copy kinematic, see <see cref="EntityInitializer.KeepClientRigidbodyKinematic"/>.
     /// </summary>
     private void KeepClientBodyKinematic() {
@@ -452,6 +469,11 @@ internal class Entity {
     /// (<see cref="EntityRegistryEntry.LocalFsm"/>): NPCs that every player has to be able to talk to.
     /// </summary>
     private bool _localFsm;
+
+    /// <summary>
+    /// The position limits of the client copy of an entity whose original has a parent, or null.
+    /// </summary>
+    private ConstrainPosition? _clientLimits;
 
     /// <summary>
     /// Processes the given FSM for the host entity by hooking supported FSM actions.
@@ -851,6 +873,7 @@ internal class Entity {
             // then simulate the enemy a second time, next to the synced state from the scene host
             DisableClientFsms();
             KeepClientBodyKinematic();
+            KeepClientUnconstrained();
 
             // Unscaled, because snapshot arrival times are unscaled
             if (_interpolation != null) {
@@ -1400,17 +1423,8 @@ internal class Entity {
             Object.Host.transform.localScale = _lastScale = Object.Client.transform.localScale;
         } else {
 
-            var clientPos = Object.Client.transform.localPosition;
-            var parentPos = Vector3.zero;
-            if (Object.Host.transform.parent != null) {
-                parentPos = Object.Host.transform.parent.position;
-            }
-
-            var newPosX = clientPos.x - parentPos.x;
-            var newPosY = clientPos.y - parentPos.y;
-            var newPosZ = clientPos.z - parentPos.z;
-
-            Object.Host.transform.localPosition = _lastPosition = new Vector3(newPosX, newPosY, newPosZ);
+            // World positions, as the updates of this entity are: the parent may also be scaled or rotated
+            Object.Host.transform.position = _lastPosition = Object.Client.transform.position;
 
             // Since the scale of the client object is the entire scale we have and the host object scale can be in a
             // hierarchy, we need to calculate what the new local scale of the host will be to match the client scale
