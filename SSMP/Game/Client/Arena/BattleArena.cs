@@ -21,6 +21,9 @@ internal class BattleArena {
     /// <summary>The battle trigger, or null.</summary>
     public readonly Rect? Trigger;
 
+    /// <summary>The trigger was on when this arena was first seen here.</summary>
+    private readonly bool _triggerWasEnabled;
+
     /// <summary>The start was decided (also while the game's own start pause runs).</summary>
     public bool StartCalled;
 
@@ -49,6 +52,8 @@ internal class BattleArena {
     public BattleArena(BattleScene scene, string key) {
         Scene = scene;
         Key = key;
+        _triggerWasEnabled = scene.boxCollider2D != null && scene.boxCollider2D.enabled ||
+                             scene.polygonCollider2D != null && scene.polygonCollider2D.enabled;
 
         if (scene.gates != null) {
             foreach (Transform child in scene.gates.transform) {
@@ -97,6 +102,26 @@ internal class BattleArena {
     public void DisableTrigger() {
         if (Scene.boxCollider2D != null) Scene.boxCollider2D.enabled = false;
         if (Scene.polygonCollider2D != null) Scene.polygonCollider2D.enabled = false;
+    }
+
+    /// <summary>
+    /// Give a battle that nobody runs its trigger back (it can be switched off on a client without any battle, by a
+    /// replayed action of the scene host). Never one that started out switched off.
+    /// </summary>
+    /// <returns>Whether a trigger was switched on again.</returns>
+    public bool RestoreTrigger() {
+        if (!_triggerWasEnabled) return false;
+
+        var restored = false;
+        if (Scene.boxCollider2D != null && !Scene.boxCollider2D.enabled) {
+            Scene.boxCollider2D.enabled = restored = true;
+        }
+
+        if (Scene.polygonCollider2D != null && !Scene.polygonCollider2D.enabled) {
+            Scene.polygonCollider2D.enabled = restored = true;
+        }
+
+        return restored;
     }
 
     /// <summary>

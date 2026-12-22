@@ -1655,7 +1655,7 @@ Keys are the hierarchy path of the BattleScene (gates: path plus FSM name). `sce
 
 - Scene host: `arena_started` (`key`), `arena_state_sent` (`key`, `phase` Locked/Started/Completed, `wave`),
   `arena_gate_sent` (`key`, `state`, `event`), `arena_start_request_applied` (`key`, `result`), `arena_host_takeover`
-  (`key`, `phase`, `wave`), `arena_recount` (`key`, `wave`, `alive`, `removed`), `arena_gate_released` (`key`).
+  (`key`, `phase`, `wave`), `arena_recount` (`key`, `wave`, `alive`, `removed`), `arena_gate_released` (`key`), `arena_trigger_restored` (`key`).
 - Any: `arena_start_pending` (`key`, `role` unknown/client/expired: a start that is kept up for 30 s), `arena_reset`
   (the server forgot the scene's arenas; server: `arena_scene_reset`).
 - Others: `arena_start_requested` (`key`), `arena_state_applied` (`key`, `phase`, `wave`, `from` local phase, `host`),

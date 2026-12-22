@@ -612,7 +612,16 @@ internal class ArenaSync {
     private void TakeOver() {
         foreach (var arena in _arenas.Values) {
             arena.Sent = default;
-            if (arena.Scene == null || arena.Phase is ArenaPhase.Idle or ArenaPhase.Completed) continue;
+            if (arena.Scene == null || arena.Phase == ArenaPhase.Completed) continue;
+
+            if (arena.Phase == ArenaPhase.Idle) {
+                // A reported battle is continued by Follow; one that nobody started must still be startable
+                if (!_received.ContainsKey((ArenaDataKind.Battle, arena.Key)) && arena.RestoreTrigger()) {
+                    TestEventLog.Log("arena_trigger_restored", ("scene", CurrentScene), ("key", arena.Key));
+                }
+
+                continue;
+            }
 
             TestEventLog.Log(
                 "arena_host_takeover",
