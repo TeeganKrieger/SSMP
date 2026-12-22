@@ -79,9 +79,12 @@ internal static class FsmLoopDiagnostics {
     /// </summary>
     public static void Initialize() {
         try {
+            // Public in the publicized reference assembly only, not in the game
             var enterState = typeof(HutongGames.PlayMaker.Fsm).GetMethod(
                 nameof(HutongGames.PlayMaker.Fsm.EnterState),
-                new[] { typeof(FsmState) }
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic,
+                null, new[] { typeof(FsmState) }, null
             );
             if (enterState == null) {
                 Logger.Warn("Could not find Fsm#EnterState, FSM loop diagnostics not installed");
