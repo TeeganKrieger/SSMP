@@ -338,12 +338,12 @@ internal class IntroTalkSync {
     }
 
     /// <summary>Close the dialogue box of an NPC, which also gives back control and the HUD.</summary>
-    private static void Close(GameObject npc) {
+    internal static void Close(GameObject npc) {
         var dialogue = npc.GetComponent<PlayMakerNPC>();
         if (dialogue != null && dialogue.IsRunningDialogue) dialogue.CloseDialogueBox(true, true, null);
     }
 
-    private static void Release() {
+    internal static void Release() {
         var hero = HeroController.instance;
         if (hero == null || hero.cState.dead) return;
 

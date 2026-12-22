@@ -1817,7 +1817,8 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 
 ## Fight conductors (`ConductorSync`)
 
-A room FSM that runs a fight and is no synced entity (`Conductors`, at present the Cogwork Dancers' `Dancer Control`).
+A room FSM that runs a fight and is no synced entity (`Conductors`: the `Dancer Control` of the Cogwork Dancers, started
+by walking in, and of the Clover Dancers in `Clover_10`, started by the talk with the Green Prince).
 
 * `conductor_signal_sent` (scene host): `scene`, `receiver` (object name, `registers`, or the conductor), `event` (event,
   `variable=value`, or state name), `kind` (`event`, `variable`, `register`, `state`). Only with others in the room.
@@ -1826,7 +1827,10 @@ A room FSM that runs a fight and is no synced entity (`Conductors`, at present t
   `waiting_gates` (the doors wait until the player is inside), `ignored_<state>` (past it, or done), `variable`,
   `busy_timeout`, `no_receiver`, `no_receiver_timeout`.
 * `conductor_state_replayed` (client): `scene`, `state`, `actions` (sights and sounds replayed).
-* `conductor_start_asked` (client): the own hero walked into the start range; only the scene host starts the fight.
+* `conductor_start_asked` (client): the own hero walked into the start range, or ended the starting talk; only the scene
+  host starts the fight. With `again` (also on a new scene host): the fight had not started after 3 s, asked again.
+* `conductor_talk_followed`: `npc`, `from` (its state), `talking` (this player's box was closed). The fight started
+  without this player's talk: their NPC leaves as in a rematch and their doors close (`waiting_gates` while outside).
 * `conductor_resumed` (new scene host): `scene`, `from` (last state of the old host), `state`, `phase`.
 
 ## Room devices and room state (`RoomSync`)
