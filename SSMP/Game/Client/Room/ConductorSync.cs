@@ -111,7 +111,9 @@ internal class ConductorSync {
 
     private void Add(Type type, string name, Delegate detour) {
         try {
-            _hooks.Add(new Hook(type.GetMethod(name, BindingFlags.Instance | BindingFlags.Public), detour));
+            _hooks.Add(new Hook(type.GetMethod(
+                name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+            ), detour));
         } catch (Exception e) {
             Logger.Warn($"Could not hook {type.Name}.{name}: {e.Message}");
         }
