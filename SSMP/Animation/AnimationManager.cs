@@ -563,6 +563,8 @@ internal class AnimationManager {
         { "Pod Bounce", AnimationClip.PodBounce },
         { "Quick Charged", AnimationClip.QuickCharged },
         { "Quick Craft Silk", AnimationClip.QuickCraftSilk },
+        { "Sprintmaster LandToStart", AnimationClip.SprintmasterLandToStart },
+        { "Surface Current In Tumble Loop", AnimationClip.SurfaceCurrentInTumbleLoop },
         { "Sprintmaster Low", AnimationClip.SprintmasterLow },
         { "Sprintmaster Start", AnimationClip.SprintmasterStart },
 

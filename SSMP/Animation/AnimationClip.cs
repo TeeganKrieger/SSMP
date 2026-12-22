@@ -772,6 +772,9 @@ internal enum AnimationClip {
 
     SurfaceRoarLock,
 
+    SprintmasterLandToStart,
+    SurfaceCurrentInTumbleLoop,
+
     // Custom clip names
     DashEnd,
     NailArtCharge,
