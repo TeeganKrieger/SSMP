@@ -27,6 +27,11 @@ internal class PyreSync {
 
     private static readonly string[] Arms = ["Brazier Arm BL", "Brazier Arm BR", "Brazier Arm TL", "Brazier Arm TR"];
 
+    /// <summary>The hanging pods to bounce up to the arms on. They stand on their own in the room.</summary>
+    private static readonly string[] Pods = [
+        "Wisp Bounce Pod L", "Wisp Bounce Pod R", "Wisp Bounce Pod TL", "Wisp Bounce Pod TR"
+    ];
+
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
     private readonly EntityManager _entityManager;
@@ -39,6 +44,10 @@ internal class PyreSync {
     /// <summary>The arms as the last scene host had them, or null.</summary>
     private int[]? _hostHp;
     private bool _hostExposed;
+
+    /// <summary>Which pods the scene host still has, as 0 and 1, or empty.</summary>
+    private string _hostPods = "";
+    private readonly GameObject?[] _pods = new GameObject?[4];
 
     /// <summary>Hits of other players that wait until the own part can take them. Arm -1 is the core.</summary>
     private readonly List<(int Arm, int Damage, float Until)> _hits = [];
@@ -58,12 +67,14 @@ internal class PyreSync {
         for (var i = 0; i < _last.Length; i++) _last[i] = Unlit;
         _hostHp = null;
         _hostExposed = false;
+        _hostPods = "";
+        Array.Clear(_pods, 0, _pods.Length);
         _hits.Clear();
         _boss = null;
         _sent = "";
     }
 
-    /// <summary>"pyre|arms|hp|hp|hp|hp|exposed" of the scene host or "pyre|hit|arm|damage" of another player.</summary>
+    /// <summary>"pyre|arms|hp|hp|hp|hp|exposed|pods" of the scene host or "pyre|hit|arm|damage" of another player.</summary>
     public void OnPulse(string[] parts) {
         if (!_entityManager.IsSceneRoleDetermined) return;
 
@@ -72,6 +83,7 @@ internal class PyreSync {
 
             _hostHp = parts.Skip(2).Take(4).Select(p => int.Parse(p, Invariant)).ToArray();
             _hostExposed = parts[6] == "1";
+            if (parts.Length >= 8) _hostPods = parts[7];
         } else if (parts.Length >= 4 && parts[1] == "hit" && _entityManager.IsSceneHost) {
             _hits.Add((
                 int.Parse(parts[2], Invariant), int.Parse(parts[3], Invariant), Time.unscaledTime + ApplySeconds
@@ -123,6 +135,8 @@ internal class PyreSync {
             if (_hostHp != null) Follow(i, arm, _hostHp[i]);
         }
 
+        FollowPods();
+
         var core = own.GetComponent<PyreCoreHit>();
         if (core == null) {
             if (!_hostExposed) return;
@@ -139,6 +153,28 @@ internal class PyreSync {
         collider.gameObject.SetActive(true);
         var circle = collider.GetComponent<Collider2D>();
         if (circle != null) circle.enabled = true;
+    }
+
+    private GameObject? Pod(int index) {
+        if (_pods[index] != null) return _pods[index];
+
+        // They can be switched off, which GameObject.Find does not see
+        return _pods[index] = _boss!.Object.Host == null
+            ? null
+            : _boss.Object.Host.scene.GetRootGameObjects().FirstOrDefault(o => o.name == Pods[index]);
+    }
+
+    private void FollowPods() {
+        if (_hostPods.Length != Pods.Length) return;
+
+        for (var i = 0; i < Pods.Length; i++) {
+            var pod = Pod(i);
+            var active = _hostPods[i] == '1';
+            if (pod == null || pod.activeSelf == active) continue;
+
+            pod.SetActive(active);
+            TestEventLog.Log("pyre_pod_followed", ("pod", Pods[i]), ("active", active));
+        }
     }
 
     private void SendCoreHit(int damage) {
@@ -183,7 +219,9 @@ internal class PyreSync {
         if (hps.All(h => h == Unlit)) return;
 
         var message = $"{PulseType}|arms|{string.Join("|", hps.Select(h => h.ToString(Invariant)))}|" +
-                      (exposed ? "1" : "0");
+                      (exposed ? "1" : "0") + "|" + string.Concat(
+                          Enumerable.Range(0, Pods.Length).Select(i => Pod(i) is { activeSelf: false } ? "0" : "1")
+                      );
         if (message == _sent && Time.unscaledTime < _nextSend) return;
 
         _sent = message;

@@ -1961,3 +1961,4 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
   times in a frame (logged every 5 s at most); after that only the last one is sent. Moves of itself: after 2.
 * `defeated_boss_left_to_player` (scene client): `scene`, `object`. The beaten captain of Bay Town stays for the talk
   of this player, whatever the scene host does.
+* `pyre_pod_followed` (scene client, Father of the Flame): `pod`, `active`: a hanging pod was switched on or off as the scene host has it.
