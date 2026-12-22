@@ -845,36 +845,15 @@ internal partial class GamePatcher {
             return;
         }
 
-        Transform attacks;
-
-        // Find either the 'Damager' or the 'Collider' game object from the FSM variables, and check up the hierarchy.
-        // If it matches the local player's object, then we know it was the local player's slash and not a remote
-        // player's slash
-        var damager = self.Fsm.Variables.FindFsmGameObject("Damager");
-        var collider = self.Fsm.Variables.FindFsmGameObject("Collider");
-        if (damager != null && damager.Value != null) {
-            attacks = damager.Value.transform.parent;
-        } else if (collider != null && collider.Value != null && collider.Value.transform.parent != null) {
-            attacks = collider.Value.transform.parent.parent;
-        } else {
-            orig(self);
+        // The recoil belongs to the player whose slash it was. Find the 'Damager' or 'Collider' of the FSM and skip
+        // the call only for the slash of another player
+        var damager = self.Fsm.Variables.FindFsmGameObject("Damager")?.Value;
+        var slash = damager != null ? damager : self.Fsm.Variables.FindFsmGameObject("Collider")?.Value;
+        if (slash != null && RemoteAttackComponent.IsRemoteAttack(slash)) {
             return;
         }
 
-        if (attacks == null) {
-            orig(self);
-            return;
-        }
-
-        var knight = attacks.parent;
-        if (knight == null) {
-            orig(self);
-            return;
-        }
-
-        if (knight.name.Equals("Knight")) {
-            orig(self);
-        }
+        orig(self);
     }
 
     /// <summary>

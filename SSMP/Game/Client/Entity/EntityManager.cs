@@ -938,7 +938,9 @@ internal class EntityManager {
 
         foreach (var entity in _entities.Values) {
             var host = entity.Object.Host;
-            if (host != null && host.name == self.objectName.Value) {
+            // The scene host runs the originals: an inactive one is gone (dead, not spawned), as for the game. A scene
+            // client has all of them inactive
+            if (host != null && host.name == self.objectName.Value && (!IsSceneHost || host.activeInHierarchy)) {
                 self.store.Value = host;
                 Logger.Debug($"  Name matches host object of entity: ({entity.Id}, {entity.Type})");
                 return;

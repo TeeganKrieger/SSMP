@@ -474,6 +474,9 @@ public static class EventHooks {
     private static void OnUIManagerAwake(Action<UIManager> orig, UIManager self) {
         orig(self);
 
+        // Should the UI manager be made again, the hooks of the old one must not stack
+        _languageHasHook?.Dispose();
+        _languageGetHook?.Dispose();
         _languageHasHook = new Hook(
             typeof(Language).GetMethod("Has", [typeof(string), typeof(string)]),
             OnLanguageHas
