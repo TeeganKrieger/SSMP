@@ -287,5 +287,6 @@ internal enum EntityType {
     BayJellyTinyRecycle,
     BlueAngelBubble,
     SkullTyrantBoulder,
-    SkullTyrantBoulderDrop
+    SkullTyrantBoulderDrop,
+    MapperSparNPC
 }

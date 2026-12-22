@@ -63,6 +63,7 @@ internal class RoomSync {
     private readonly FollowSync _follow;
     private readonly SilkHairSync _silkHair;
     private readonly SaviourRoomSync _saviourRoom;
+    private readonly ShakraDuelSync _shakra;
     private readonly ConductorSync _conductor;
     private readonly HashSet<PlayMakerFSM> _watched = [];
     private readonly HashSet<PlayMakerFSM> _rejected = [];
@@ -107,6 +108,12 @@ internal class RoomSync {
             new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message)),
             new LostLaceRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message))
         ];
+        _shakra = new ShakraDuelSync(
+            entityManager, othersInScene,
+            payload => {
+                if (_netClient.IsConnected) Send(RoomDataKind.Pulse, payload);
+            }
+        );
         _saviourRoom = new SaviourRoomSync(
             () => entityManager.IsSceneRoleDetermined && entityManager.IsSceneHost, othersInScene,
             message => Send(RoomDataKind.Pulse, message)
@@ -172,6 +179,7 @@ internal class RoomSync {
         _starts.RegisterHooks();
         _conductor.RegisterHooks();
         _wakes.RegisterHooks();
+        _shakra.RegisterHooks();
         Clear();
     }
 
@@ -186,6 +194,7 @@ internal class RoomSync {
         _starts.DeregisterHooks();
         _conductor.DeregisterHooks();
         _wakes.DeregisterHooks();
+        _shakra.DeregisterHooks();
         Clear();
     }
 
@@ -237,6 +246,7 @@ internal class RoomSync {
         _additive.Update();
         _conductor.Update();
         _wakes.Update();
+        _shakra.Update();
         foreach (var opening in _openings) opening.Update();
         _follow.Update();
         _silkHair.Update();
@@ -402,6 +412,11 @@ internal class RoomSync {
 
         if (_openings.FirstOrDefault(o => o.PulseType == parts[0]) is { } opened) {
             opened.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == ShakraDuelSync.PulseType) {
+            _shakra.OnPulse(parts);
             return;
         }
 

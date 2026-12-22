@@ -5,7 +5,7 @@ namespace SSMP.Game.Client.Room;
 /// scene host it only reaches their own copy of the boss, which does nothing, so it is given to the scene host. The room
 /// FSM itself does not run there: the host's camera and walls stay as they are until they walk in.
 /// </summary>
-/// <param name="Scene">The room.</param>
+/// <param name="Scene">The room; the sender may be in one of its extra scenes.</param>
 /// <param name="Object">The name of the sending object.</param>
 /// <param name="Fsm">The name of its FSM.</param>
 /// <param name="Signal">The register event, or the event to the object in <paramref name="Target"/>.</param>
@@ -27,6 +27,8 @@ internal static class StartSignals {
     public static readonly StartSignal[] All = [
         // Fourth Chorus: the rematch, and the first encounter (through the resting golem)
         new("Bone_East_08", "Boss Scene", "Control", "ACTIVATE GOLEM", null, Chorus),
-        new("Bone_East_08", "Boss Scene", "Control", "WAKE", "Golem_rest", Chorus)
+        new("Bone_East_08", "Boss Scene", "Control", "WAKE", "Golem_rest", Chorus),
+        // Shakra's duel: the pole that calls her
+        new("Greymoor_08", "Mapper Call Pole", "Control", "MAPPER CALL", null, ["Idle", "Hit", "Send Event"])
     ];
 }
