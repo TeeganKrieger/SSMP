@@ -178,7 +178,7 @@ internal partial class GamePatcher {
         // An entity is run by the scene host for everyone, everything else runs in each game for its own player
         if (self.GetComponentInParent<HealthManager>(true) == null) {
             if (orig(self) || IsValidTargetForAlertRange(self, GetApprovedEnemyTarget(owner))) return true;
-            if (!self.isActiveAndEnabled || !IsEntityOwner(owner)) return false;
+            if (!self.isActiveAndEnabled || !IsEntityOwner(owner) && !IsEntitySpawner(self)) return false;
 
             var nearest = GetNearestPlayerInsideAlertRange(self);
             return nearest != null && HasLineOfSightToAlertRangeTarget(self, nearest);
@@ -221,6 +221,25 @@ internal partial class GamePatcher {
     }
 
     private static readonly ConditionalWeakTable<GameObject, BoxedBool> EntityOwners = new();
+
+    /// <summary>
+    /// Whether the range belongs to a room object that is no entity but makes some: the wall lanterns with the hovering
+    /// flames. Only those of the scene host exist, so his lantern has to see everybody.
+    /// </summary>
+    private static bool IsEntitySpawner(AlertRange range) {
+        if (!EntitySpawners.TryGetValue(range, out var known)) {
+            known = new BoxedBool();
+            for (var t = range.transform; t != null && !known.Value; t = t.parent) {
+                known.Value = t.name.StartsWith("Wisp Flame Lantern", StringComparison.Ordinal);
+            }
+
+            EntitySpawners.Add(range, known);
+        }
+
+        return known.Value;
+    }
+
+    private static readonly ConditionalWeakTable<AlertRange, BoxedBool> EntitySpawners = new();
 
     /// <summary>
     /// Determines whether a previously approved target is still valid for a specific alert range.
