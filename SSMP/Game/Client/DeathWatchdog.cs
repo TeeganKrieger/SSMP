@@ -79,6 +79,7 @@ internal class DeathWatchdog {
         var start = Time.unscaledTime;
         var lastScene = deathScene;
         var stage = 0;
+        var left = false;
         float[] reportAt = [StuckSeconds, 3 * StuckSeconds];
 
         while (stage < reportAt.Length) {
@@ -98,8 +99,13 @@ internal class DeathWatchdog {
                 lastScene = scene;
             }
 
+            // The respawn may lead into the same scene, which the game loads again
+            var gameManager = global::GameManager.SilentInstance;
+            var playing = gameManager != null && gameManager.GameState == GlobalEnums.GameState.PLAYING;
+            left |= !playing;
+
             var playerData = PlayerData.instance;
-            if (playerData != null && playerData.health > 0 && scene != deathScene) {
+            if (playerData != null && playerData.health > 0 && (scene != deathScene || left && playing)) {
                 _coroutine = null;
                 yield break;
             }
