@@ -16,8 +16,16 @@ internal class HeroStatus : AnimationEffect {
         Maggoted = 1,
         Frost = 2,
         ImbuedFire = 4,
-        ImbuedPoison = 8
+        ImbuedPoison = 8,
+        SaltWater = 16,
+        Salted = 32,
+        SizzleAcid = 64,
+        SizzleVoid = 128
     }
+
+    private static HeroSilkAcid? _silkAcid;
+
+    private static readonly int BlackThreadAmount = Shader.PropertyToID("_BlackThreadAmount");
 
     private const string MarkerPrefix = "SSMP Status ";
 
@@ -46,6 +54,26 @@ internal class HeroStatus : AnimationEffect {
             status |= Status.ImbuedPoison;
         }
 
+        if (hero.cState.inSaltWater) {
+            status |= Status.SaltWater;
+        }
+
+        if (hero.cState.isSalted) {
+            status |= Status.Salted;
+        }
+
+        if (!_silkAcid) {
+            _silkAcid = hero.GetComponent<HeroSilkAcid>();
+        }
+
+        if (_silkAcid && _silkAcid!.isInsideAnyRegion) {
+            foreach (var sizzle in _silkAcid.sizzles) {
+                if (sizzle.Value.InsideRegions.Count > 0) {
+                    status |= sizzle.Key == HeroSilkAcid.SizzleTypes.Void ? Status.SizzleVoid : Status.SizzleAcid;
+                }
+            }
+        }
+
         return status;
     }
 
@@ -68,6 +96,28 @@ internal class HeroStatus : AnimationEffect {
         });
         Set(effects, Status.ImbuedFire, status, marker => Imbue(marker, NailElements.Fire));
         Set(effects, Status.ImbuedPoison, status, marker => Imbue(marker, NailElements.Poison));
+        Set(effects, Status.SaltWater, status, marker => marker.Flash = flash => flash.FlashingSalted());
+        Set(effects, Status.Salted, status, marker => marker.Flash = flash => flash.FlashingSaltAntic());
+        Set(effects, Status.SizzleAcid, status, marker => Sizzle(marker, HeroSilkAcid.SizzleTypes.Acid));
+        Set(effects, Status.SizzleVoid, status, marker => Sizzle(marker, HeroSilkAcid.SizzleTypes.Void));
+    }
+
+    /// <summary>
+    /// Standing in silk acid or void: its particles, and the yellow flashing or the black threads on the sprite.
+    /// </summary>
+    private static void Sizzle(StatusMarker marker, HeroSilkAcid.SizzleTypes type) {
+        var silkAcid = HeroController.instance.GetComponent<HeroSilkAcid>();
+        if (silkAcid) {
+            var config = silkAcid.sizzleConfigs[(int) type];
+            marker.Particles(config.LoopParticles);
+        }
+
+        if (type == HeroSilkAcid.SizzleTypes.Acid) {
+            marker.Flash = flash => flash.Flash(
+                new Color(246f / 255f, 239f / 255f, 108f / 255f), 0.7f, 0.1f, 0.01f, 0.1f, 0f, repeating: true, 0, 2);
+        } else {
+            marker.BlackThread = true;
+        }
     }
 
     private static void Imbue(StatusMarker marker, NailElements element) {
@@ -118,6 +168,12 @@ internal class HeroStatus : AnimationEffect {
 
         public Func<SpriteFlash, SpriteFlash.FlashHandle>? Flash;
 
+        /// <summary>
+        /// Whether the sprite is covered in the black threads of the void.
+        /// </summary>
+        public bool BlackThread;
+
+        private tk2dSprite? _sprite;
         private SpriteFlash? _flash;
         private SpriteFlash.FlashHandle _handle;
 
@@ -142,6 +198,12 @@ internal class HeroStatus : AnimationEffect {
                 _flash = flash;
                 _handle = Flash(flash);
             }
+
+            if (BlackThread && playerObject.TryGetComponent<tk2dSprite>(out var sprite)) {
+                _sprite = sprite;
+                sprite.EnableKeyword("BLACKTHREAD");
+                sprite.SetFloat(BlackThreadAmount, 1f);
+            }
         }
 
         private void Update() {
@@ -153,6 +215,11 @@ internal class HeroStatus : AnimationEffect {
         private void OnDestroy() {
             if (_flash) {
                 _flash!.CancelRepeatingFlash(_handle);
+            }
+
+            if (_sprite) {
+                _sprite!.SetFloat(BlackThreadAmount, 0f);
+                _sprite.DisableKeyword("BLACKTHREAD");
             }
         }
     }
