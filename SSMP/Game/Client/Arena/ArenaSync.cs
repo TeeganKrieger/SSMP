@@ -90,12 +90,11 @@ internal class ArenaSync {
     public Func<bool>? LockedOut;
 
     /// <summary>
-    /// Whether the hero is inside the known bounds of a running BattleScene.
+    /// Whether the hero is inside a running arena, of a BattleScene or of gates that only FSMs drive. In a room whose
+    /// arena bounds are unknown (one gate only) the whole room counts, as for the membership.
     /// </summary>
-    public bool IsHeroInKnownArena => HeroController.SilentInstance is { } hero && _arenas.Values.Any(a =>
-        a.Scene != null && a.Phase is ArenaPhase.Locked or ArenaPhase.Started &&
-        a.Inside?.Contains(hero.transform.position) == true
-    );
+    public bool IsHeroInRunningArena => _gateMember == ArenaMemberState.Inside ||
+                                        _arenas.Values.Any(a => a.Scene != null && a.Member == ArenaMemberState.Inside);
 
     private bool IsLockedOut => LockedOut?.Invoke() == true;
 

@@ -242,7 +242,7 @@ internal class BossDeathManager {
     /// </summary>
     private void UpdateBlocked() {
         var hero = HeroController.SilentInstance;
-        if (!IsLockedOut || hero == null || hero.cState.dead || !_arenaSync.IsHeroInKnownArena) {
+        if (!IsLockedOut || hero == null || hero.cState.dead || !_arenaSync.IsHeroInRunningArena) {
             _insideSince = 0f;
             return;
         }
