@@ -161,7 +161,7 @@ internal class ClientTeleportManager {
     /// Register the hooks. Called when connecting to a server.
     /// </summary>
     public void RegisterHooks() {
-        SceneManager.activeSceneChanged += OnActiveSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnActiveSceneChanged;
         CustomHooks.AfterEnterSceneHeroTransformed += OnAfterEnterSceneHeroTransformed;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
@@ -187,7 +187,7 @@ internal class ClientTeleportManager {
     /// Deregister the hooks and reset state. Called when disconnecting from a server.
     /// </summary>
     public void DeregisterHooks() {
-        SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnActiveSceneChanged;
         CustomHooks.AfterEnterSceneHeroTransformed -= OnAfterEnterSceneHeroTransformed;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
 

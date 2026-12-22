@@ -440,7 +440,7 @@ internal class ClientManager : IClientManager {
         }
 
         // Register handlers for various things
-        SceneManager.activeSceneChanged += OnSceneChange;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChange;
         CustomHooks.HeroControllerStartAction += OnHeroControllerStart;
 
         EventHooks.HeroControllerUpdate += OnHeroControllerUpdate;
@@ -481,7 +481,7 @@ internal class ClientManager : IClientManager {
         }
 
         // Deregister handlers for various things
-        SceneManager.activeSceneChanged -= OnSceneChange;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChange;
         CustomHooks.HeroControllerStartAction -= OnHeroControllerStart;
 
         EventHooks.HeroControllerUpdate -= OnHeroControllerUpdate;

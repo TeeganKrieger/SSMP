@@ -85,7 +85,7 @@ internal static class SharedRolls {
         HookOnEnter(typeof(GetPosition), OnHeroRead, hooked);
         HookOnEnter(typeof(CheckXPosition), OnHeroRead, hooked);
 
-        SceneManager.activeSceneChanged += (_, _) => {
+        SSMP.Util.SceneEvents.ActiveSceneChanged += (_, _) => {
             Roots.Clear();
             Objects.Clear();
         };

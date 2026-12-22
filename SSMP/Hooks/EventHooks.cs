@@ -559,8 +559,8 @@ public static class EventHooks {
         }
 
         _returnToMainMenuUntil = UnityEngine.Time.realtimeSinceStartup + ReturnToMainMenuGuardSeconds;
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= ReleaseReturnToMainMenuGuard;
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged += ReleaseReturnToMainMenuGuard;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= ReleaseReturnToMainMenuGuard;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += ReleaseReturnToMainMenuGuard;
         Util.MonoBehaviourUtil.Instance.StartCoroutine(WatchReturnToMainMenu());
         _heldBackTransition = null;
         ProtectHero();
@@ -747,7 +747,7 @@ public static class EventHooks {
         }
 
         _returnToMainMenuUntil = 0f;
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= ReleaseReturnToMainMenuGuard;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= ReleaseReturnToMainMenuGuard;
     }
 
     /// <summary>

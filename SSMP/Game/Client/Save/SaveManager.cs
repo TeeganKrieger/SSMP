@@ -235,7 +235,7 @@ internal class SaveManager {
         WorldMerge.AuditEncodable();
         _knownServerValues.Clear();
         RegisterSaveMergeHook();
-        SceneManager.activeSceneChanged += OnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
         RegisterSemiResetHooks();
 
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdatePlayerDataChecks;
@@ -258,7 +258,7 @@ internal class SaveManager {
         _overlayFirstScenePending = false;
         _ownBaseline.Clear();
 
-        SceneManager.activeSceneChanged -= OnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
         DeregisterSemiResetHooks();
 
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdatePlayerDataChecks;

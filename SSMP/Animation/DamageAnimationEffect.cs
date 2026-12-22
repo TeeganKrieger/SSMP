@@ -42,7 +42,7 @@ internal abstract class DamageAnimationEffect : AnimationEffect {
     /// Initializes static fields of the <see cref="DamageAnimationEffect"/> class and registers scene transition hooks to prevent memory leaks.
     /// </summary>
     static DamageAnimationEffect() {
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (_, _) => RemoteVisualHitHpBefore.Clear();
+        SSMP.Util.SceneEvents.ActiveSceneChanged += (_, _) => RemoteVisualHitHpBefore.Clear();
     }
 
     /// <inheritdoc/>

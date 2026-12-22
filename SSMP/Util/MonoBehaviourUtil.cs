@@ -14,9 +14,35 @@ internal class MonoBehaviourUtil : MonoBehaviour {
     public static MonoBehaviourUtil Instance = null!;
 
     /// <summary>
-    /// Event that is execute each Unity update tick.
+    /// Event that is execute each Unity update tick. Every handler runs, also when another one throws.
     /// </summary>
-    public event Action? OnUpdateEvent;
+    public event Action? OnUpdateEvent {
+        add {
+            _onUpdate += value;
+            _handlers = null;
+        }
+        remove {
+            _onUpdate -= value;
+            _handlers = null;
+        }
+    }
+
+    private Action? _onUpdate;
+
+    /// <summary>
+    /// The handlers of the update event, kept so that they are not collected again every frame.
+    /// </summary>
+    private Action[]? _handlers;
+
+    /// <summary>
+    /// When each failing handler was last reported: one that throws every frame must not flood the log.
+    /// </summary>
+    private readonly Dictionary<string, float> _reported = new();
+
+    /// <summary>
+    /// Seconds between two reports of the same failing handler.
+    /// </summary>
+    private const float ReportInterval = 10f;
 
     public void Awake() {
         if (Instance != null) {
@@ -28,7 +54,27 @@ internal class MonoBehaviourUtil : MonoBehaviour {
     }
 
     public void Update() {
-        OnUpdateEvent?.Invoke();
+        _handlers ??= Array.ConvertAll(_onUpdate?.GetInvocationList() ?? [], handler => (Action) handler);
+
+        // The array is replaced, not changed, when a handler subscribes or unsubscribes meanwhile
+        foreach (var handler in _handlers) {
+            try {
+                handler();
+            } catch (Exception e) {
+                Report(handler, e);
+            }
+        }
+    }
+
+    private void Report(Action handler, Exception e) {
+        var name = $"{handler.Method.DeclaringType?.Name}.{handler.Method.Name}";
+        if (_reported.TryGetValue(name, out var last) && Time.unscaledTime - last < ReportInterval) {
+            return;
+        }
+
+        _reported[name] = Time.unscaledTime;
+        Logging.Logger.Error($"Update handler {name} failed:\n{e}");
+        TestEventLog.Log("update_handler_failed", ("handler", name), ("error", e.GetType().Name));
     }
 
     /// <summary>

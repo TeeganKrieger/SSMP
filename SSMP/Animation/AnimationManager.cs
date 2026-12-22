@@ -899,7 +899,7 @@ internal class AnimationManager {
     /// Register the game hooks for the animation manager.
     /// </summary>
     public void RegisterHooks() {
-        SceneManager.activeSceneChanged += OnSceneChange;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChange;
         EventHooks.SpriteAnimatorWarpClipToLocalTime += OnSpriteAnimatorWarpClipToLocalTime;
         EventHooks.HeroControllerDie += OnDeath;
         EventHooks.UseLavaBell += OnMagmaBell;
@@ -917,7 +917,7 @@ internal class AnimationManager {
     /// Deregister the game hooks for the animation manager.
     /// </summary>
     public void DeregisterHooks() {
-        SceneManager.activeSceneChanged -= OnSceneChange;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChange;
         EventHooks.SpriteAnimatorWarpClipToLocalTime -= OnSpriteAnimatorWarpClipToLocalTime;
         EventHooks.HeroControllerDie -= OnDeath;
         EventHooks.UseLavaBell -= OnMagmaBell;

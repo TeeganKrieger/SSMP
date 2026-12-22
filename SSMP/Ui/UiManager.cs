@@ -364,7 +364,7 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void RegisterUiStateHooks() {
         EventHooks.UIManagerSetState += OnUiStateChanged;
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged += OnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
     }
 
     /// <summary>
@@ -778,8 +778,8 @@ internal class UiManager : IUiManager {
         }
 
         _returningToMenuUntil = Time.realtimeSinceStartup + ReturningToMenuSeconds;
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= OnReturnSceneChanged;
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged += OnReturnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnReturnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnReturnSceneChanged;
         GM.StartCoroutine(ReturnToMainMenuRoutine(save));
     }
 
@@ -803,7 +803,7 @@ internal class UiManager : IUiManager {
             return;
         }
 
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= OnReturnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnReturnSceneChanged;
         _returningToMenuUntil = 0f;
         LogMenuReturn("title_reached");
     }

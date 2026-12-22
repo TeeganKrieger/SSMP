@@ -86,7 +86,7 @@ internal class RoomSync {
     private static string CurrentScene => SceneUtil.GetCurrentSceneName();
 
     public void RegisterHooks() {
-        SceneManager.activeSceneChanged += OnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         Add(typeof(TempPressurePlate), "PreActivate", OnTempPlate);
@@ -107,7 +107,7 @@ internal class RoomSync {
     }
 
     public void DeregisterHooks() {
-        SceneManager.activeSceneChanged -= OnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
 
         foreach (var hook in _hooks) hook.Dispose();

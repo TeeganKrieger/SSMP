@@ -159,8 +159,8 @@ internal class EntityManager {
         ClientGrab.Register(() => _sceneRoleDetermined && !IsSceneHost);
 
         EntityFsmActions.EntitySpawnEvent += OnGameObjectSpawned;
-        SceneManager.sceneLoaded += OnSceneLoaded;
-        SceneManager.activeSceneChanged += OnSceneChanged;
+        SSMP.Util.SceneEvents.SceneLoaded += OnSceneLoaded;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
         if (MonoBehaviourUtil.Instance != null) MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdateLateRescan;
 
         _findGameObjectHook = new Hook(
@@ -195,8 +195,8 @@ internal class EntityManager {
         ClientGrab.Deregister();
 
         EntityFsmActions.EntitySpawnEvent -= OnGameObjectSpawned;
-        SceneManager.sceneLoaded -= OnSceneLoaded;
-        SceneManager.activeSceneChanged -= OnSceneChanged;
+        SSMP.Util.SceneEvents.SceneLoaded -= OnSceneLoaded;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
         if (MonoBehaviourUtil.Instance != null) MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdateLateRescan;
 
         _findGameObjectHook?.Dispose();

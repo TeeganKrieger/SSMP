@@ -178,7 +178,7 @@ internal partial class GamePatcher {
         RegisterHeroReadHooks();
 
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdateRetargetEnemyTransforms;
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged += OnActiveSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnActiveSceneChanged;
     }
 
     /// <summary>
@@ -198,7 +198,7 @@ internal partial class GamePatcher {
             MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdateRetargetEnemyTransforms;
         }
 
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnActiveSceneChanged;
         ClearTargetCaches();
     }
 

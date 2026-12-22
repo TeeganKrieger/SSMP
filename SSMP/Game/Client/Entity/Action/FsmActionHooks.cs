@@ -45,14 +45,14 @@ internal static class FsmActionHooks {
     /// Register hooks for the FSM actions.
     /// </summary>
     public static void RegisterHooks() {
-        SceneManager.activeSceneChanged += OnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
     }
 
     /// <summary>
     /// Deregister hooks for the FSM actions. This will also clear the registered hooks for the type events.
     /// </summary>
     public static void DeregisterHooks() {
-        SceneManager.activeSceneChanged -= OnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
         
         ResetHooks();
     }

@@ -119,8 +119,8 @@ internal partial class ArenaSync {
     private bool IsHost => _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
 
     public void RegisterHooks() {
-        SceneManager.activeSceneChanged += OnSceneChanged;
-        SceneManager.sceneLoaded += OnSceneLoaded;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
+        SSMP.Util.SceneEvents.SceneLoaded += OnSceneLoaded;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         AddHook(typeof(BattleScene), nameof(BattleScene.StartBattle), OnStartBattle);
@@ -148,8 +148,8 @@ internal partial class ArenaSync {
     }
 
     public void DeregisterHooks() {
-        SceneManager.activeSceneChanged -= OnSceneChanged;
-        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
+        SSMP.Util.SceneEvents.SceneLoaded -= OnSceneLoaded;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
 
         foreach (var hook in _hooks) hook.Dispose();

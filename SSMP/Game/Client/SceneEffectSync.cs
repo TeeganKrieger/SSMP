@@ -107,7 +107,7 @@ internal class SceneEffectSync {
     }
 
     public void RegisterHooks() {
-        SceneManager.activeSceneChanged += OnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
         CustomHooks.ApplyMusicCueFromFsmAction += OnApplyMusicCue;
         CustomHooks.TransitionToAudioSnapshotFromFsmAction += OnTransitionToSnapshot;
 
@@ -125,7 +125,7 @@ internal class SceneEffectSync {
     }
 
     public void DeregisterHooks() {
-        SceneManager.activeSceneChanged -= OnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
         CustomHooks.ApplyMusicCueFromFsmAction -= OnApplyMusicCue;
         CustomHooks.TransitionToAudioSnapshotFromFsmAction -= OnTransitionToSnapshot;
         _fightMusic.Clear();

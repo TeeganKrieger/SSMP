@@ -102,7 +102,7 @@ internal class EntityProcessor {
         _entities = entities;
         _netClient = netClient;
 
-        UnityEngine.SceneManagement.SceneManager.activeSceneChanged += (_, _) => { _lastId = 0; };
+        SSMP.Util.SceneEvents.ActiveSceneChanged += (_, _) => { _lastId = 0; };
     }
 
     /// <summary>

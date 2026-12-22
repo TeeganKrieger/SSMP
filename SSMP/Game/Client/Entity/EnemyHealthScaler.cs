@@ -111,7 +111,7 @@ internal class EnemyHealthScaler {
     /// </summary>
     public void RegisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
-        SceneManager.activeSceneChanged += OnActiveSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnActiveSceneChanged;
 
         AddHook(typeof(SetHP), "OnEnter", SetHPOnEnter);
         AddHook(typeof(AddHP), "OnEnter", AddHPOnEnter);
@@ -130,7 +130,7 @@ internal class EnemyHealthScaler {
     /// </summary>
     public void DeregisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
-        SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnActiveSceneChanged;
 
         foreach (var hook in _hooks) {
             hook.Dispose();

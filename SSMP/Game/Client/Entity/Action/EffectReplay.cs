@@ -240,7 +240,7 @@ internal static class EffectReplay {
         }
 
         _registered = true;
-        SceneManager.activeSceneChanged += OnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
 
         try {
             _shakeHook = new Hook(
@@ -279,7 +279,7 @@ internal static class EffectReplay {
         }
 
         _registered = false;
-        SceneManager.activeSceneChanged -= OnSceneChanged;
+        SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
         StopAll("disconnect");
 
         _shakeHook?.Dispose();
