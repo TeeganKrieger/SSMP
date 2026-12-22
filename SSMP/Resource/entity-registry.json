@@ -3082,6 +3082,18 @@
     ]
   },
   {
+    "base_object_name": "Silk Boss WebStrand",
+    "type": "GrandMotherSilk",
+    "parent_name": null,
+    "components": [
+      "Rotation"
+    ],
+    "internal_name": "Silk Boss WebStrand",
+    "fsm_names": [
+      "Control"
+    ]
+  },
+  {
     "base_object_name": "Silk Boss",
     "type": "GrandMotherSilk",
     "parent_name": null,
