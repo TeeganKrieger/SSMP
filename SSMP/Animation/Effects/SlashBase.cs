@@ -36,9 +36,9 @@ internal abstract class SlashBase : ParryableEffect {
         }
 
         var currentElement = HeroController.instance.NailImbuement.GetCurrentElement(false);
-        if (currentElement == NailElements.Fire) {
+        if (currentElement is NailElements.Fire or NailElements.FireSalt) {
             slashEffects.Add(SlashEffect.Flintslate);
-        } else if (currentElement == NailElements.Poison) {
+        } else if (currentElement is NailElements.Poison or NailElements.PoisonSalt) {
             slashEffects.Add(SlashEffect.FlintslatePollip);
         }
 
@@ -143,6 +143,16 @@ internal abstract class SlashBase : ParryableEffect {
 
         ChangeAttackDirection(slashObj, dir);
 
+        var attackBase = slashObj.GetComponent<NailAttackBase>();
+        var imbuedAnim = attackBase ? attackBase.imbuedSlashAnim : null;
+        if (imbuedAnim) {
+            // Hidden by the attack's Awake, which never runs on this copy
+            var imbuedMesh = imbuedAnim!.GetComponent<MeshRenderer>();
+            if (imbuedMesh) {
+                imbuedMesh.enabled = false;
+            }
+        }
+
         string animName;
         Vector3 scale;
         if (nailSlash != null) {
@@ -206,9 +216,59 @@ internal abstract class SlashBase : ParryableEffect {
             AddDamageHeroComponent(slashObj, ServerSettings.NeedleDamage);
         }
 
-        FixRemoteAttack(slashObj);
+        ApplyImbuement(playerObject, slashObj, dir, slashEffects);
 
-        // TODO: nail imbued from NailAttackBase
+        FixRemoteAttack(slashObj);
+    }
+
+    /// <summary>
+    /// Give the slash of an imbued needle (fire or poison) its colour, effect and sound, like
+    /// NailAttackBase does for the local player.
+    /// </summary>
+    private static void ApplyImbuement(
+        GameObject playerObject,
+        GameObject slashObj,
+        float direction,
+        ISet<SlashEffect> slashEffects
+    ) {
+        var element = slashEffects.Contains(SlashEffect.Flintslate)
+            ? NailElements.Fire
+            : slashEffects.Contains(SlashEffect.FlintslatePollip)
+                ? NailElements.Poison
+                : NailElements.None;
+        if (element == NailElements.None) {
+            return;
+        }
+
+        var config = HeroController.instance.NailImbuement.GetConfig(element);
+        if (!config) {
+            return;
+        }
+
+        var sprite = slashObj.GetComponent<tk2dSprite>();
+        if (sprite) {
+            sprite.color = config.NailTintColor;
+        }
+
+        if (config.SlashEffect) {
+            var effect = RemoteCopy.Create(config.SlashEffect, slashObj.transform);
+            effect.transform.localPosition = Vector3.zero;
+            effect.transform.localScale = Vector3.one;
+            effect.transform.localEulerAngles = direction switch {
+                90f => new Vector3(0f, 0f, -90f),
+                270f => new Vector3(0f, 0f, 45f),
+                _ => effect.transform.localEulerAngles
+            };
+            // The slash can go before the flames have burnt out
+            effect.transform.SetParent(null, true);
+            effect.DestroyAfterTime(2f);
+        }
+
+        RemoteSound.Play(playerObject, config.ExtraSlashAudio.Clip);
+        TestEventLog.Log(
+            "remote_imbued_slash",
+            ("player", playerObject.transform.parent?.name),
+            ("element", element.ToString()));
     }
 
     /// <summary>

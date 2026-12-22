@@ -142,6 +142,7 @@ internal class ClientManager : IClientManager {
     /// Synchronisation of the arenas (battle scenes and their gates).
     /// </summary>
     private readonly ArenaSync _arenaSync;
+    private readonly Room.RoomSync _roomSync;
 
     /// <summary>
     /// The boss fight death modes.
@@ -319,6 +320,7 @@ internal class ClientManager : IClientManager {
         _sceneEffectSync = new SceneEffectSync(netClient, _entityManager);
         PlayerEnterSceneEvent += _ => _sceneEffectSync.OnPlayerEnterScene();
         _arenaSync = new ArenaSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
+        _roomSync = new Room.RoomSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
         _bossStarterGuard = new BossDeath.BossStarterGuard(netClient, _entityManager, _arenaSync);
         _bossDeathManager = new BossDeathManager(
             netClient, _serverSettings, _playerData, _arenaSync, _teleportManager,
@@ -327,6 +329,7 @@ internal class ClientManager : IClientManager {
         _bossJoinManager = new BossJoinManager(
             netClient, _serverSettings, modSettings, _entityManager, _arenaSync, _teleportManager, _bossDeathManager
         );
+        Entity.Action.RoarStun.IsAway = () => _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding;
         _bossRewardManager = new BossRewardManager(netClient, _entityManager, serverSettings, () => _username ?? "");
         _enemyHealthScaler = new EnemyHealthScaler(_entityManager, serverSettings, _playerData);
         _netStatsReporter = new NetStatsReporter(
@@ -423,6 +426,7 @@ internal class ClientManager : IClientManager {
             _saveManager.RegisterHooks();
             _bossRewardManager.RegisterHooks();
             _arenaSync.RegisterHooks();
+            _roomSync.RegisterHooks();
             _bossStarterGuard.RegisterHooks();
             _bossDeathManager.RegisterHooks();
             _bossJoinManager.RegisterHooks();
@@ -462,6 +466,7 @@ internal class ClientManager : IClientManager {
             _saveManager.DeregisterHooks();
             _bossRewardManager.DeregisterHooks();
             _arenaSync.DeregisterHooks();
+            _roomSync.DeregisterHooks();
             _bossStarterGuard.DeregisterHooks();
             _bossDeathManager.DeregisterHooks();
             _bossJoinManager.DeregisterHooks();
@@ -589,6 +594,7 @@ internal class ClientManager : IClientManager {
                 _bossRewardManager.OnBossReward
             );
             _arenaSync.RegisterPacketHandlers(_packetManager);
+            _roomSync.RegisterPacketHandlers(_packetManager);
             _bossDeathManager.RegisterPacketHandlers(_packetManager);
             _bossJoinManager.RegisterPacketHandlers(_packetManager);
         }
@@ -622,6 +628,7 @@ internal class ClientManager : IClientManager {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SemiReset);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.BossReward);
             _arenaSync.DeregisterPacketHandlers(_packetManager);
+            _roomSync.DeregisterPacketHandlers(_packetManager);
             _bossDeathManager.DeregisterPacketHandlers(_packetManager);
             _bossJoinManager.DeregisterPacketHandlers(_packetManager);
         }

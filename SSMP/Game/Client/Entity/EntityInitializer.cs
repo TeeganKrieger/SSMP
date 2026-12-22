@@ -189,6 +189,8 @@ internal static class EntityInitializer {
                     behaviour.enabled = false;
                 }
 
+                Component.ClientEnemySounds.Attach(component);
+
                 // Crawler.Awake (ambient idle enemies such as Mossgrub) subscribes EndAmbientIdle to the TookDamage event
                 // of the HealthManager. The destroyed Crawler stays subscribed, so every hit on the client copy threw an
                 // ArgumentNullException out of HealthManager.Hit (StartCoroutine on the destroyed component).

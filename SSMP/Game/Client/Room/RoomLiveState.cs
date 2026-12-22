@@ -30,12 +30,30 @@ internal class RoomLiveState {
     /// <summary>The devices of the room, collected when first needed.</summary>
     private Component[]? _devices;
 
+    /// <summary>Items that wait until the local player has finished talking or paying.</summary>
+    private readonly List<(PersistentBoolItem Item, bool Overlay)> _waiting = [];
+
     public void OnSceneChanged() {
+        _waiting.Clear();
         _sceneLoadedAt = Time.unscaledTime;
         _devices = null;
     }
 
     private bool IsQuiet(bool overlay) => overlay || Time.unscaledTime - _sceneLoadedAt < QuietSeconds;
+
+    /// <summary>Show what had to wait.</summary>
+    public void Update() {
+        if (_waiting.Count == 0 || IsHeroBusy()) return;
+
+        var waiting = _waiting.ToArray();
+        _waiting.Clear();
+        foreach (var (item, overlay) in waiting) ApplyBool(item, overlay);
+    }
+
+    private static bool IsHeroBusy() {
+        var hero = HeroController.instance;
+        return !hero || hero.controlReqlinquished;
+    }
 
     #region Persistent items
 
@@ -48,6 +66,14 @@ internal class RoomLiveState {
         if (owner is not PersistentBoolItem item || !item || !HasStarted(item)) return;
         // Enemies follow their entity or arena synchronisation
         if (item.GetComponent<HealthManager>() || item.GetComponent<BattleScene>()) return;
+
+        // A lock or toll must not change under a player who is just paying: she would pay without seeing an effect
+        if (IsHeroBusy() && (item.GetComponent<ItemReceptacle>() ||
+                             FSMUtility.FindFSMWithPersistentBool(item.GetComponents<PlayMakerFSM>()))) {
+            _waiting.Add((item, overlay));
+            Log("item", item.name, "waiting");
+            return;
+        }
 
         var how = "loaded";
         try {
@@ -79,7 +105,11 @@ internal class RoomLiveState {
         var how = "loaded";
         try {
             var lift = Find<LiftControl>(l => ReferenceEquals(Get(l, "persistentStopState"), item));
-            if (lift && !IsQuiet(overlay) && lift!.gameObject.activeInHierarchy) {
+            var hero = HeroController.instance;
+            if (lift && hero && hero.transform.IsChildOf(lift!.transform)) {
+                // The local player rides it: it goes where she sends it
+                how = "riding";
+            } else if (lift && !IsQuiet(overlay) && lift!.gameObject.activeInHierarchy) {
                 // The ride itself, not a jump to the other stop
                 lift.MoveToStop(value, false);
                 how = "live";
@@ -136,8 +166,9 @@ internal class RoomLiveState {
             return true;
         }
 
-        if (item.TryGetComponent<VinePlatform>(out var vine)) {
-            vine.CutDown();
+        var suspended = Find<SuspendedPlatformBase>(p => ReferenceEquals(Get(p, "persistent"), item));
+        if (suspended) {
+            suspended!.CutDown();
             return true;
         }
 
@@ -154,9 +185,19 @@ internal class RoomLiveState {
     private static void PullLever(Lever lever) {
         if (Get(lever, "activated") is true) return;
 
+        PlayHit(lever);
+    }
+
+    /// <summary>A hit on the lever as the player who did it saw it.</summary>
+    public static void PlayHit(Lever lever) {
         lever.OnHit?.Invoke();
-        Set(lever, "activated", true);
-        lever.HitBlocked = true;
+        if (Get(lever, "doesNotActivate") is not true) {
+            Set(lever, "activated", true);
+            lever.HitBlocked = true;
+        } else if (Get(lever, "setHitBlocked") is true) {
+            lever.HitBlocked = true;
+        }
+
         if (Get(lever, "animator") is Animator animator && animator) {
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             animator.SetTrigger("Hit");
@@ -167,7 +208,7 @@ internal class RoomLiveState {
         Execute(lever);
     }
 
-    private static void PullLever(Lever_tk2d lever) {
+    public static void PullLever(Lever_tk2d lever) {
         if (Get(lever, "activated") is true) return;
 
         Set(lever, "activated", true);
@@ -324,7 +365,7 @@ internal class RoomLiveState {
         return null;
     }
 
-    private static object? Get(object target, string field) => FindField(target.GetType(), field)?.GetValue(target);
+    public static object? Get(object target, string field) => FindField(target.GetType(), field)?.GetValue(target);
 
     private static void Set(object target, string field, object value) =>
         FindField(target.GetType(), field)?.SetValue(target, value);

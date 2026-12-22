@@ -757,6 +757,8 @@ internal class SaveManager {
     /// Called every unity update. Used to check for changes in the GeoRock/PersistentInt/PersistentBool FSMs.
     /// </summary>
     private void OnUpdatePersistents() {
+        _room.Update();
+
         // Wait until the server told us our role in this scene, so the values that the scene loads are not compared
         // against a stale scene host flag from the previous scene
         if (_netClient.IsConnected && !_entityManager.IsSceneRoleDetermined) {

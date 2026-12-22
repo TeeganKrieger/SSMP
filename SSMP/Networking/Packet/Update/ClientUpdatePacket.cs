@@ -55,6 +55,8 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
                 return new PacketDataCollection<SemiResetData>();
             case ClientUpdatePacketId.Arena:
                 return new PacketDataCollection<ArenaData>();
+            case ClientUpdatePacketId.Room:
+                return new PacketDataCollection<RoomData>();
             case ClientUpdatePacketId.BossDeath:
                 return new PacketDataCollection<BossDeathData>();
             case ClientUpdatePacketId.BossJoin:
