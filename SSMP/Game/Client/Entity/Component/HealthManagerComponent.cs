@@ -673,6 +673,12 @@ internal class HealthManagerComponent : EntityComponent {
                     );
                 }
 
+                // Also after a blow of this player: only wait, no repeated events
+                if (self.hp <= 0 && !_remoteKillPending && !HandlesZeroHp(self)) {
+                    _remoteKillPending = true;
+                    _remoteKillRetries = RemoteKillMaxRetries;
+                }
+
                 return;
             }
 
@@ -1892,6 +1898,11 @@ internal class HealthManagerComponent : EntityComponent {
         }
     }
 
+    /// <summary>Whether any FSM of the host object reacts to <c>ZERO HP</c> in some state.</summary>
+    private static bool HandlesZeroHp(HealthManager host) => host.GetComponents<PlayMakerFSM>().Any(fsm =>
+        fsm.FsmGlobalTransitions.Any(t => t.EventName == "ZERO HP") ||
+        fsm.FsmStates.Any(s => s.Transitions.Any(t => t.EventName == "ZERO HP")));
+
     /// <summary>
     /// Records which FSMs of the host object react to <c>ZERO HP</c> in their current state. Call right before the event
     /// is sent.
@@ -1931,8 +1942,20 @@ internal class HealthManagerComponent : EntityComponent {
     /// </summary>
     private void RetryRemoteKill() {
         var host = _healthManager.Host;
-        if (host == null || IsControlled || host.isDead || host.hp > 0 || !host.hasSpecialDeath ||
-            _remoteKillRetries >= RemoteKillMaxRetries) {
+        // Some bosses have a special death only during one attack (Lace's cross slash): nothing in their FSM reacts to
+        // it, the game's own answer is that the next hit after the attack kills. That hit does not come for a boss
+        // that everybody saw reach zero
+        if (host != null && !IsControlled && !host.isDead && host.hp <= 0 && !host.hasSpecialDeath) {
+            _remoteKillPending = false;
+            host.Die(null, AttackTypes.Generic, true);
+            TestEventLog.Log(
+                "deferred_kill_done",
+                ("object", host.gameObject.name), ("retries", _remoteKillRetries), ("isDead", host.isDead)
+            );
+            return;
+        }
+
+        if (host == null || IsControlled || host.isDead || host.hp > 0) {
             if (host != null) {
                 TestEventLog.Log(
                     "remote_kill_retry_end",
@@ -1948,7 +1971,9 @@ internal class HealthManagerComponent : EntityComponent {
             return;
         }
 
-        if (Time.unscaledTime < _nextRemoteKillRetry || !host.gameObject.activeInHierarchy) {
+        // After the last one it only waits for the end of the special death
+        if (_remoteKillRetries >= RemoteKillMaxRetries || Time.unscaledTime < _nextRemoteKillRetry ||
+            !host.gameObject.activeInHierarchy) {
             return;
         }
 
