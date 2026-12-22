@@ -270,6 +270,15 @@ internal class Entity {
             _hasParent = true;
         }
 
+        // The original keeps what the save knows about this entity; the copy would add entries of its own
+        foreach (var item in Object.Client.GetComponentsInChildren<PersistentBoolItem>(true)) {
+            BoolDontSaveField?.SetValue(item, true);
+        }
+
+        foreach (var item in Object.Client.GetComponentsInChildren<PersistentIntItem>(true)) {
+            IntDontSaveField?.SetValue(item, true);
+        }
+
         Object.Client.transform.localScale = _lastScale = _hasParent
             ? Object.Host.transform.localScale
             : Object.Host.transform.lossyScale;
@@ -469,6 +478,14 @@ internal class Entity {
     /// (<see cref="EntityRegistryEntry.LocalFsm"/>): NPCs that every player has to be able to talk to.
     /// </summary>
     private bool _localFsm;
+
+    private static readonly FieldInfo? BoolDontSaveField = typeof(PersistentItem<bool>).GetField(
+        "dontSave", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
+    );
+
+    private static readonly FieldInfo? IntDontSaveField = typeof(PersistentItem<int>).GetField(
+        "dontSave", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
+    );
 
     /// <summary>
     /// The position limits of the client copy of an entity whose original has a parent, or null.
