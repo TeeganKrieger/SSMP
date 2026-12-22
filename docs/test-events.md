@@ -1823,6 +1823,7 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `defeated_boss_hidden`: `object`. Blueblood waits for his last talk at the scene host, but this player had it and their room went on: the copy is hidden.
 * `shared_room_opened` / `shared_room_gate` (`SharedRoomOpening`): `animated`. Another player started Grand Mother Silk (the cocoon bursts here too; the way out collapses once this player is past it) or Lost Lace (the darkness goes, the silk figure screams).
 * `silk_hair_follows` (`SilkHairSync`): `target`, `count`, `fields`. Grand Mother Silk's loose hair now follows her copy (or her original, for a new scene host).
+* `room_follow_moved` (`FollowSync`): `scene`, `object`, `target`. A room object that follows an enemy was pointed at the copy (scene client) or back at the original (new scene host). Every room.
 * `saviour_room_started` (`SaviourRoomSync`): `from`, `state`. The scene host's Summoned Saviour fights: the room FSM that waits for that, or never had the talk, goes on.
 
 ## Fight conductors (`ConductorSync`)
@@ -1916,3 +1917,9 @@ on change).
   The scene host's blade entered another state.
 * `silk_blades_takeover` (new scene host): `ssmpId`, `part`, `was`, `state`. A blade that was visible to this player is
   brought out of `Dormant`.
+
+### `entity_flock_clips` (new)
+
+Logged by each game when it registers an entity with a random look (FlockFlyer, Brushflit): `object`, `ssmpId`,
+`libraries` (appearance libraries found), `clips` (distinct clip names). `libraries` and `clips` must be equal on
+all machines; animation IDs are built from those names.
