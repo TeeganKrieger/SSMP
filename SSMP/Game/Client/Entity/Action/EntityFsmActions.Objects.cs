@@ -405,6 +405,54 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region FlingObjects
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, FlingObjects action) {
+        return true;
+    }
+
+    /// <summary>
+    /// Applies network data to the FSM action. What is flung is loose debris that nothing syncs (the pieces of The
+    /// Unravelled), so it gets the physics back that the client copy of an enemy does not have. Where the pieces come
+    /// to lie differs per player.
+    /// </summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjects action) {
+        var container = data == null ? null : action.containerObject.Value;
+        if (container == null) {
+            return;
+        }
+
+        foreach (Transform piece in container.transform) {
+            var body = piece.GetComponent<Rigidbody2D>();
+            if (body == null || piece.GetComponentInChildren<HealthManager>(true) != null) {
+                continue;
+            }
+
+            EntityInitializer.RestoreClientRigidbody(body);
+
+            var speed = UnityEngine.Random.Range(action.speedMin.Value, action.speedMax.Value);
+            var angle = UnityEngine.Random.Range(action.angleMin.Value, action.angleMax.Value) * Mathf.Deg2Rad;
+            var velocity = new Vector3(speed * Mathf.Cos(angle), speed * Mathf.Sin(angle));
+            if (action.space == Space.Self) {
+                velocity = container.transform.TransformVector(velocity);
+            }
+
+            body.linearVelocity = velocity;
+
+            if (action.adjustPosition.IsNone) {
+                continue;
+            }
+
+            var adjust = action.adjustPosition.Value;
+            piece.position += action.randomisePosition.Value
+                ? new Vector3(UnityEngine.Random.Range(-adjust.x, adjust.x), UnityEngine.Random.Range(-adjust.y, adjust.y))
+                : adjust;
+        }
+    }
+
+    #endregion
+
     #region GetGuidReferenceHolderGameObject
 
     /// <summary>
