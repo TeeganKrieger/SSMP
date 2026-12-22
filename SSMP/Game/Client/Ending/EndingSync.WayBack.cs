@@ -1,0 +1,282 @@
+using System;
+using System.Collections;
+using System.Linq;
+using GlobalEnums;
+using MonoMod.RuntimeDetour;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+using Object = UnityEngine.Object;
+
+namespace SSMP.Game.Client.Ending;
+
+/// <summary>
+/// The way back after the ending: instead of the main menu, everybody who took part comes back in front of the entrance
+/// to the boss room, with the state of a loaded save. The respawn point of the save is not changed.
+///
+/// The load is the game's own respawn (it revives a dead spectator and leaves nothing over), with two answers replaced
+/// for this one load: which scene to respawn in, and where in it.
+/// </summary>
+internal partial class EndingSync {
+    /// <summary>A place to stand in a scene.</summary>
+    private readonly record struct Spot(string Scene, Vector2 Position);
+
+    /// <summary>The scene with the dive into the boss room, and the gate that leads towards it.</summary>
+    private const string FallbackScene = "Abyss_05";
+    private const string FallbackGate = "left1";
+
+    /// <summary>The gate by which the dive brings the player into the boss room.</summary>
+    private const string DiveGate = "door_entry";
+
+    private const string SpotMarker = "ssmp_ending_spot";
+
+    private delegate void RespawnInfoOrig(global::GameManager self, out string scene, out string marker);
+
+    private delegate void RespawnInfoDetour(
+        RespawnInfoOrig orig, global::GameManager self, out string scene, out string marker
+    );
+
+    /// <summary>Where the player last stood with control outside the boss room.</summary>
+    private Spot? _footing;
+
+    /// <summary>Where the player dived into the boss room from, null if they were teleported in.</summary>
+    private Spot? _entrance;
+
+    private string _trackedScene = "";
+
+    /// <summary>The leader's entrance: where this run of the sequence brings everybody back.</summary>
+    private Spot? _wayBackSpot;
+
+    /// <summary>While the way back loads: the scene, the respawn marker name and the position, if it is known.</summary>
+    private (string Scene, string Marker, Vector2? Position)? _destination;
+
+    /// <summary>Remember from where the player went into the boss room.</summary>
+    private void TrackEntrance() {
+        var scene = CurrentScene;
+        var gameManager = global::GameManager.SilentInstance;
+        if (gameManager == null) return;
+
+        if (scene != _trackedScene) {
+            _trackedScene = scene;
+            if (scene == "Menu_Title") _footing = _entrance = null;
+            if (scene == Scene) {
+                // Teleports (e.g. /tp) come in by another gate
+                _entrance = gameManager.GetEntryGateName() == DiveGate && _footing is { } from &&
+                            from.Scene.StartsWith("Abyss_")
+                    ? from
+                    : null;
+                TestEventLog.Log(
+                    "ending_entrance", ("recorded", _entrance != null), ("scene", _entrance?.Scene ?? "none"),
+                    ("x", _entrance?.Position.x ?? 0f), ("y", _entrance?.Position.y ?? 0f),
+                    ("gate", gameManager.GetEntryGateName())
+                );
+            }
+        }
+
+        if (scene == Scene || gameManager.GameState != GameState.PLAYING || gameManager.IsInSceneTransition) return;
+
+        var hero = HeroController.SilentInstance;
+        if (hero == null || !hero.acceptingInput || !hero.cState.onGround || hero.cState.transitioning) return;
+
+        _footing = new Spot(scene, hero.transform.position);
+    }
+
+    /// <summary>
+    /// The end of the ending goes to the main menu (by way of the save). With a session that is still up, go back into
+    /// the game instead.
+    /// </summary>
+    private IEnumerator? ReturnInstead(bool willSave, Action<bool>? callback) {
+        if (_returning || !_recorded || !willSave || !_netClient.IsConnected || RankOf(CurrentScene) == 0) {
+            return null;
+        }
+
+        _returning = true;
+        return WayBack(callback);
+    }
+
+    /// <summary>
+    /// What the return to the menu does with the save, then the loading of a save, with the hero and cameras that are
+    /// still there.
+    /// </summary>
+    private IEnumerator WayBack(Action<bool>? callback) {
+        var gameManager = global::GameManager.instance;
+        // Reset() forgets the spot, e.g. on a disconnect while saving
+        var spot = _wayBackSpot;
+        TestEventLog.Log("ending_way_back_started", ("from", CurrentScene));
+
+        bool? saved = null;
+        try {
+            gameManager.inputHandler.PreventPause();
+            PersistentAudioManager.OnLeaveScene();
+            VibrationManager.StopAllVibration();
+            gameManager.AwardQueuedAchievements();
+            gameManager.TimePasses();
+            gameManager.SaveGame(didSave => saved = didSave);
+        } catch (Exception e) {
+            Logger.Error($"Could not save after the ending:\n{e}");
+            saved = false;
+        }
+
+        var deadline = Time.unscaledTime + 30f;
+        while (saved == null && Time.unscaledTime < deadline) yield return null;
+
+        callback?.Invoke(saved == true);
+        // A scene that is still loading would swallow the next load
+        while (gameManager.IsInSceneTransition && Time.unscaledTime < deadline) yield return null;
+
+        // What the next save says about where to respawn stays as it is now
+        var playerData = PlayerData.instance;
+        var respawn = (
+            playerData.respawnScene, playerData.respawnMarkerName, playerData.respawnType, playerData.mapZone,
+            playerData.extraRestZone
+        );
+
+        var wantedScene = spot?.Scene ?? FallbackScene;
+        var wantedGate = spot == null ? FallbackGate : "none";
+        _destination = spot is { } recorded
+            ? (recorded.Scene, SpotMarker, recorded.Position)
+            : (FallbackScene, FallbackGate, null);
+
+        // Only for this one load
+        var hooks = HookDestination();
+        var outside = hooks.Length > 0;
+        if (!outside) _destination = null;
+
+        var started = false;
+        try {
+            StartRespawn(gameManager);
+            started = true;
+        } catch (Exception e) {
+            Logger.Error($"Could not go back into the game after the ending:\n{e}");
+        }
+
+        deadline = Time.unscaledTime + 60f;
+        while (started && Time.unscaledTime < deadline &&
+               (gameManager.IsInSceneTransition || gameManager.RespawningHero || !IsPlaying(gameManager))) {
+            yield return null;
+        }
+
+        foreach (var hook in hooks) hook.Dispose();
+        _destination = null;
+        (playerData.respawnScene, playerData.respawnMarkerName, playerData.respawnType, playerData.mapZone,
+            playerData.extraRestZone) = respawn;
+
+        var arrived = started && !gameManager.IsInSceneTransition && !gameManager.RespawningHero &&
+                      IsPlaying(gameManager);
+        var hero = HeroController.SilentInstance;
+        if (!arrived || hero == null) {
+            // The safe way out: the menu, the save is written
+            TestEventLog.Log("ending_way_back_failed", ("saved", saved == true), ("scene", CurrentScene));
+            Reset();
+            yield return gameManager.ReturnToMainMenu(false);
+            yield break;
+        }
+
+        var position = hero.transform.position;
+        try {
+            // The respawn heals the dead only, a spectator who lived is healed here
+            hero.MaxHealth();
+            playerData.SetHazardRespawn(position, hero.cState.facingRight);
+            hero.SetSilkRegenBlocked(false);
+            if (GameCameras.SilentInstance != null) GameCameras.SilentInstance.HUDIn();
+        } catch (Exception e) {
+            Logger.Error($"Could not finish the way back after the ending:\n{e}");
+        }
+
+        TestEventLog.Log(
+            "ending_way_back_finished", ("scene", CurrentScene), ("x", position.x), ("y", position.y),
+            ("target", outside && CurrentScene == wantedScene ? "outside" : "own_respawn"),
+            ("wantedScene", wantedScene),
+            ("wantedGate", wantedGate), ("saved", saved == true)
+        );
+        Reset();
+    }
+
+    /// <summary>In the game, with the pause menu open or not.</summary>
+    private static bool IsPlaying(global::GameManager gameManager) =>
+        gameManager.GameState is GameState.PLAYING or GameState.PAUSED;
+
+    /// <summary>Clear what the sequence and the cutscenes left behind, and load as after loading the save.</summary>
+    private static void StartRespawn(global::GameManager gameManager) {
+        var hero = HeroController.instance;
+
+        DestroyDummy(hero);
+        hero.AffectedByGravity(true);
+        hero.SetSilkRegenBlocked(false);
+        InteractManager.BlockingInteractable = null;
+        ResetCamera();
+        var cameras = GameCameras.instance;
+        cameras.OnCinematicEnd();
+        cameras.silkSpool.RemoveUsing(SilkSpool.SilkUsingFlags.Normal, 1);
+        cameras.silkSpool.RefreshSilk();
+        gameManager.inputHandler.SetSkipMode(SkipPromptMode.NOT_SKIPPABLE);
+        gameManager.AudioManager.StopAndClearMusic();
+        gameManager.AudioManager.StopAndClearAtmos();
+        // The cutscenes leave both fades dark, the respawn only lifts the screen fader
+        cameras.cameraFadeFSM.SendEventSafe("FADE SCENE IN INSTANT");
+        ScreenFaderUtils.Fade(Color.black, Color.black, 0f);
+
+        gameManager.ResetSemiPersistentItems();
+        StaticVariableList.Clear();
+        PlayerData.instance.ResetTempRespawn();
+        gameManager.ReadyForRespawn(false);
+    }
+
+    /// <returns>Both hooks, or none: then the load goes to the own respawn point.</returns>
+    private Hook[] HookDestination() {
+        Hook? info = null;
+        try {
+            info = new Hook(
+                typeof(global::GameManager).GetMethod("GetRespawnInfo", Members),
+                (RespawnInfoDetour) OnGetRespawnInfo
+            );
+            var locate = new Hook(
+                typeof(HeroController).GetMethod(nameof(HeroController.LocateSpawnPoint), Members),
+                (Func<Func<HeroController, Transform>, HeroController, Transform>) OnLocateSpawnPoint
+            );
+            return [info, locate];
+        } catch (Exception e) {
+            Logger.Error($"Could not set the way back to the entrance:\n{e}");
+            info?.Dispose();
+            return [];
+        }
+    }
+
+    private void OnGetRespawnInfo(
+        RespawnInfoOrig orig, global::GameManager self, out string scene, out string marker
+    ) {
+        if (_destination is not { } destination) {
+            orig(self, out scene, out marker);
+            return;
+        }
+
+        scene = destination.Scene;
+        marker = destination.Marker;
+    }
+
+    private Transform OnLocateSpawnPoint(Func<HeroController, Transform> orig, HeroController self) {
+        if (_destination is not { } destination) return orig(self);
+
+        var position = destination.Position ?? GateSpot(destination.Scene, destination.Marker);
+        if (position == null) return orig(self);
+
+        var spot = new GameObject(SpotMarker);
+        spot.transform.position = position.Value;
+        Object.Destroy(spot, 30f);
+        return spot.transform;
+    }
+
+    /// <summary>Where to stand just inside a gate, so that it does not take the player out again.</summary>
+    private static Vector2? GateSpot(string scene, string gateName) {
+        var gates = TransitionPoint.TransitionPoints
+            .Where(g => g && g.gameObject.scene.name == scene && (g.respawnMarker || g.isADoor))
+            .ToArray();
+        var gate = gates.FirstOrDefault(g => g.name == gateName) ?? gates.FirstOrDefault(g => g.targetScene != Scene);
+        if (gate != null) {
+            return gate.respawnMarker ? gate.respawnMarker.transform.position : gate.transform.position;
+        }
+
+        var marker = RespawnMarker.Markers.FirstOrDefault(m => m);
+        return marker != null ? marker.transform.position : null;
+    }
+}

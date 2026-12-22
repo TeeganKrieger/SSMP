@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using GlobalEnums;
 using HutongGames.PlayMaker.Actions;
-using SSMP.Game.Client.Teleport;
 using SSMP.Hooks;
 using SSMP.Util;
 using UnityEngine;
@@ -14,8 +13,8 @@ namespace SSMP.Game.Client.Ending;
 
 /// <summary>
 /// The cutscene and the credits of the ending run together: each player waits for the others before the next of these
-/// scenes, never longer than a time limit, and the leader's skip counts for all. Instead of the main menu at the end,
-/// everybody is sent back to their own respawn point, as after loading the save.
+/// scenes, never longer than a time limit, and the leader's skip counts for all. The way back after them is in
+/// EndingSync.WayBack.cs.
 /// </summary>
 internal partial class EndingSync {
     /// <summary>How long the others are waited for before the next scene.</summary>
@@ -231,126 +230,6 @@ internal partial class EndingSync {
         } finally {
             _skipping = false;
         }
-    }
-
-    #endregion
-
-    #region Way back
-
-    /// <summary>
-    /// The end of the ending goes to the main menu (by way of the save). With a session that is still up, go back into
-    /// the game instead.
-    /// </summary>
-    private IEnumerator? ReturnInstead(bool willSave, Action<bool>? callback) {
-        if (_returning || !_recorded || !willSave || !_netClient.IsConnected || RankOf(CurrentScene) == 0) {
-            return null;
-        }
-
-        _returning = true;
-        return WayBack(callback);
-    }
-
-    /// <summary>
-    /// What the return to the menu does with the save, then the loading of a save, with the hero and cameras that are
-    /// still there.
-    /// </summary>
-    private IEnumerator WayBack(Action<bool>? callback) {
-        var gameManager = global::GameManager.instance;
-        TestEventLog.Log("ending_way_back_started", ("from", CurrentScene));
-
-        bool? saved = null;
-        try {
-            gameManager.inputHandler.PreventPause();
-            PersistentAudioManager.OnLeaveScene();
-            VibrationManager.StopAllVibration();
-            gameManager.AwardQueuedAchievements();
-            gameManager.TimePasses();
-            gameManager.SaveGame(didSave => saved = didSave);
-        } catch (Exception e) {
-            Logger.Error($"Could not save after the ending:\n{e}");
-            saved = false;
-        }
-
-        var deadline = Time.unscaledTime + 30f;
-        while (saved == null && Time.unscaledTime < deadline) yield return null;
-
-        callback?.Invoke(saved == true);
-        // A scene that is still loading would swallow the next load
-        while (gameManager.IsInSceneTransition && Time.unscaledTime < deadline) yield return null;
-
-        var scene = "";
-        try {
-            scene = StartRespawn(gameManager);
-        } catch (Exception e) {
-            Logger.Error($"Could not go back into the game after the ending:\n{e}");
-        }
-
-        deadline = Time.unscaledTime + 60f;
-        while (scene != "" && Time.unscaledTime < deadline &&
-               (gameManager.IsInSceneTransition || gameManager.RespawningHero || !IsPlaying(gameManager))) {
-            yield return null;
-        }
-
-        var arrived = scene != "" && !gameManager.IsInSceneTransition && IsPlaying(gameManager);
-        var hero = HeroController.SilentInstance;
-        if (!arrived || hero == null) {
-            // The safe way out: the menu, the save is written
-            TestEventLog.Log("ending_way_back_failed", ("saved", saved == true), ("scene", CurrentScene));
-            Reset();
-            yield return gameManager.ReturnToMainMenu(false);
-            yield break;
-        }
-
-        hero.SetSilkRegenBlocked(false);
-        if (GameCameras.SilentInstance != null) GameCameras.SilentInstance.HUDIn();
-        var position = hero.transform.position;
-        TestEventLog.Log(
-            "ending_way_back_finished", ("scene", CurrentScene), ("x", position.x), ("y", position.y),
-            ("saved", saved == true)
-        );
-        Reset();
-    }
-
-    /// <summary>In the game, with the pause menu open or not.</summary>
-    private static bool IsPlaying(global::GameManager gameManager) =>
-        gameManager.GameState is GameState.PLAYING or GameState.PAUSED;
-
-    /// <summary>Clear what the sequence and the cutscenes left behind, and load the respawn point.</summary>
-    /// <returns>The scene that is loaded.</returns>
-    private static string StartRespawn(global::GameManager gameManager) {
-        var hero = HeroController.instance;
-        var playerData = PlayerData.instance;
-
-        DestroyDummy(hero);
-        hero.AffectedByGravity(true);
-        hero.SetSilkRegenBlocked(false);
-        InteractManager.BlockingInteractable = null;
-        ResetCamera();
-        var cameras = GameCameras.instance;
-        cameras.OnCinematicEnd();
-        cameras.silkSpool.RemoveUsing(SilkSpool.SilkUsingFlags.Normal, 1);
-        cameras.silkSpool.RefreshSilk();
-        gameManager.inputHandler.SetSkipMode(SkipPromptMode.NOT_SKIPPABLE);
-        gameManager.AudioManager.StopAndClearMusic();
-        gameManager.AudioManager.StopAndClearAtmos();
-        // The cutscenes leave both fades dark, the respawn only lifts the screen fader
-        cameras.cameraFadeFSM.SendEventSafe("FADE SCENE IN INSTANT");
-        ScreenFaderUtils.Fade(Color.black, Color.black, 0f);
-
-        // As after loading the save
-        gameManager.ResetSemiPersistentItems();
-        StaticVariableList.Clear();
-        playerData.ResetTempRespawn();
-        var (scene, marker) = RespawnHelper.GetCurrentRespawn(playerData);
-        if (!RespawnHelper.IsValidRespawn(scene, marker) &&
-            RespawnHelper.TryFindBench(playerData, [], out var benchScene, out var benchMarker, out _)) {
-            playerData.respawnScene = scene = benchScene;
-            playerData.respawnMarkerName = marker = benchMarker;
-            playerData.respawnType = RespawnHelper.RespawnTypeFor(benchMarker);
-        }
-
-        gameManager.ReadyForRespawn(false);
-        return scene ?? "unknown";
     }
 
     #endregion

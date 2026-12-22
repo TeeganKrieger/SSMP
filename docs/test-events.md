@@ -1987,5 +1987,10 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `ending_skip_sent` (leader): `scene`. `ending_skip_applied` (follower): `scene`, the leader's skip.
   `ending_skip_ignored` (follower): `scene`, the own skip does nothing in the cutscene and credits.
 * `ending_way_back_started`: `from`. Instead of the main menu.
-* `ending_way_back_finished`: `scene`, `x`, `y`, `saved`. In the game at the own respawn point.
+* `ending_way_back_finished`: `scene`, `x`, `y`, `target`, `wantedScene`, `wantedGate`, `saved`. Back in the game.
+  `target` is `outside` (in front of the entrance to the boss room) or `own_respawn` (last resort). `wantedGate` is
+  `none` when the leader's recorded spot is used, else `left1` of `Abyss_05`. The save's respawn point stays.
 * `ending_way_back_failed`: `scene`, `saved`. The game did not get back within 60 s, it goes to the main menu.
+* `ending_entrance`: `recorded`, `scene`, `x`, `y`, `gate`. This player came into `Abyss_Cocoon`. `recorded` is true
+  after the dive (`gate` is `door_entry`) from an Abyss scene, then `scene`, `x`, `y` are where they stood before it.
+  False after a teleport: the way back then uses `Abyss_05`, gate `left1`.

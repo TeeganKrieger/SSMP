@@ -21,7 +21,8 @@ namespace SSMP.Game.Client.Ending;
 /// <summary>
 /// The end of the Lost Lace fight. The player who takes Lace leads: the others of the room are led through the same
 /// states of their own copy of the sequence, and see it from where the leader is. From the needle throw on each copy
-/// runs by itself, so everybody gets the ending in their own save. The cutscenes are in EndingSync.Cinematics.cs.
+/// runs by itself, so everybody gets the ending in their own save. The cutscenes are in EndingSync.Cinematics.cs, the
+/// way back into the game is in EndingSync.WayBack.cs.
 /// </summary>
 internal partial class EndingSync {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -89,7 +90,7 @@ internal partial class EndingSync {
     private float _risingSince;
     private readonly HashSet<string> _participants = [];
 
-    private (string Leader, Vector2 Position, bool Right, float Deadline)? _pending;
+    private (string Leader, Vector2 Position, bool Right, Spot? Entrance, float Deadline)? _pending;
 
     private readonly List<FsmStateAction> _disabled = [];
     private System.Action? _restoreRoom;
@@ -159,6 +160,7 @@ internal partial class EndingSync {
         _pending = null;
         _disabled.Clear();
         _restoreRoom = null;
+        _wayBackSpot = null;
         ResetCinematics();
     }
 
@@ -195,7 +197,11 @@ internal partial class EndingSync {
         var sender = parts[1];
         switch (parts[0]) {
             case "take" when parts.Length >= 5:
-                OnTake(sender, new Vector2(Parse(parts[2]), Parse(parts[3])), parts[4] == "1");
+                // With the leader's entrance, so that everybody comes back to the same spot
+                var entrance = parts.Length >= 8
+                    ? new Spot(parts[5], new Vector2(Parse(parts[6]), Parse(parts[7])))
+                    : (Spot?) null;
+                OnTake(sender, new Vector2(Parse(parts[2]), Parse(parts[3])), parts[4] == "1", entrance);
                 break;
             case "joined" when parts.Length >= 3:
                 // Kept by everybody of the same leader, the cutscenes wait for all of them
@@ -233,7 +239,7 @@ internal partial class EndingSync {
         );
     }
 
-    private void OnTake(string sender, Vector2 position, bool right) {
+    private void OnTake(string sender, Vector2 position, bool right, Spot? entrance) {
         if (CurrentScene != Scene) return;
 
         // Two players took her at once: the first name leads, everybody comes to the same answer
@@ -247,6 +253,7 @@ internal partial class EndingSync {
             if (_committed || string.CompareOrdinal(sender, _leader) >= 0) return;
 
             _leader = sender;
+            _wayBackSpot = entrance;
             _heardNumber = 0;
             _heard = Time.unscaledTime;
             _participants.Add(sender);
@@ -258,7 +265,7 @@ internal partial class EndingSync {
 
         if (_pending is { } earlier && string.CompareOrdinal(sender, earlier.Leader) > 0) return;
 
-        _pending = (sender, position, right, Time.unscaledTime + JoinWindow);
+        _pending = (sender, position, right, entrance, Time.unscaledTime + JoinWindow);
         TestEventLog.Log("ending_leader_chosen", ("leader", sender), ("own", false));
         TryJoin();
     }
@@ -305,6 +312,7 @@ internal partial class EndingSync {
 
         _role = Role.Follower;
         _leader = pending.Leader;
+        _wayBackSpot = pending.Entrance;
         _committed = false;
         _watchesDead = dead;
         _since = _heard = Time.unscaledTime;
@@ -549,6 +557,7 @@ internal partial class EndingSync {
         if (!_netClient.IsConnected) return;
 
         try {
+            TrackEntrance();
             UpdateCinematics();
             if (CurrentScene != Scene) return;
 
@@ -593,10 +602,16 @@ internal partial class EndingSync {
         _committed = false;
         _participants.Clear();
         _participants.Add(_leader);
+        _wayBackSpot = _entrance;
         var alone = !OthersInScene;
         if (!alone) {
             var position = hero.transform.position;
-            Send("take", Number(position.x), Number(position.y), hero.cState.facingRight ? "1" : "0");
+            string[] values = [Number(position.x), Number(position.y), hero.cState.facingRight ? "1" : "0"];
+            if (_entrance is { } own) {
+                values = [..values, own.Scene, Number(own.Position.x), Number(own.Position.y)];
+            }
+
+            Send("take", values);
         }
 
         TestEventLog.Log("ending_leader_chosen", ("leader", _leader), ("own", true), ("alone", alone));
