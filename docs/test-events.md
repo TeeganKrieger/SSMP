@@ -1835,6 +1835,7 @@ by walking in, and of the Clover Dancers in `Clover_10`, started by the talk wit
 * `conductor_talk_followed`: `npc`, `from` (its state), `talking` (this player's box was closed). The fight started
   without this player's talk: their NPC leaves as in a rematch and their doors close (`waiting_gates` while outside).
 * `conductor_resumed` (new scene host): `scene`, `from` (last state of the old host), `state`, `phase`.
+* `conductor_dancer_placed` (new scene host): `dancer`, `at`. A dancer that never danced here was told its position.
 
 ## Room devices and room state (`RoomSync`)
 

@@ -522,6 +522,38 @@ internal class ConductorSync {
     /// <summary>What a player who enters is told.</summary>
     public IEnumerable<string> History() => _history.Values;
 
+    /// <summary>
+    /// The dancers of a new scene host never danced, so they do not know at which of the positions they stand, and
+    /// their first order fails on that. They stand where the copies of the old host's dancers were.
+    /// </summary>
+    private void PlaceDancers() {
+        var spots = _conductor!.GetComponentsInChildren<Transform>(true)
+                               .Where(t => t.name.StartsWith("Pos", StringComparison.Ordinal) && t.name.Length > 3 &&
+                                           t.name.Skip(3).All(char.IsDigit))
+                               .ToList();
+        if (spots.Count == 0) return;
+
+        foreach (var dancer in _conductor.GetComponentsInChildren<PlayMakerFSM>(true)) {
+            var variables = dancer.FsmVariables;
+            var current = variables.FindFsmGameObject("Current Pos");
+            if (current == null) continue;
+
+            foreach (var spot in spots) {
+                if (variables.FindFsmGameObject(spot.name) is { } known && known.Value == null) {
+                    known.Value = spot.gameObject;
+                }
+            }
+
+            if (current.Value != null) continue;
+
+            var position = (Vector2) dancer.transform.position;
+            current.Value = spots.OrderBy(s => ((Vector2) s.position - position).sqrMagnitude).First().gameObject;
+            if (variables.FindFsmGameObject("Next Pos") is { } next && next.Value == null) next.Value = current.Value;
+
+            TestEventLog.Log("conductor_dancer_placed", ("dancer", dancer.name), ("at", current.Value.name));
+        }
+    }
+
     private void Resume() {
         var state = _entry!.Resume(_lastState!, _lastPhase);
         var from = _lastState;
@@ -536,6 +568,12 @@ internal class ConductorSync {
         TestEventLog.Log(
             "conductor_resumed", ("scene", CurrentScene), ("from", from), ("state", state), ("phase", _lastPhase)
         );
+        try {
+            PlaceDancers();
+        } catch (Exception e) {
+            Logger.Warn($"Could not place the dancers: {e.Message}");
+        }
+
         // Its beat runs on its own and was started by the signal; a second start does nothing
         foreach (var fsm in _conductor.GetComponents<PlayMakerFSM>()) {
             if (fsm != _conductor && fsm.FsmName == "Beat Control") fsm.SendEvent("BEGIN");
