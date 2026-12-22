@@ -94,6 +94,7 @@ internal class RoomSync {
     private float _nextAlign;
 
     private readonly MoverClock _movers = new();
+    private readonly CogworkGates _cogworkGates = new();
 
     private float _enteredAt;
     private bool _requested;
@@ -238,6 +239,7 @@ internal class RoomSync {
         _pyre.Clear();
         _wisps.Clear();
         _randomParts.Clear();
+        _cogworkGates.Clear();
         _cameraZones.Clear();
         foreach (var opening in _openings) opening.Clear();
         _saviourRoom.Clear();
@@ -276,6 +278,7 @@ internal class RoomSync {
         _pyre.Update();
         _wisps.Update();
         _randomParts.Update();
+        _cogworkGates.Update();
         _cameraZones.Update();
         _saviourRoom.Update();
 
