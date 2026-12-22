@@ -132,10 +132,11 @@ internal class ServerBossDeathManager {
                 Broadcast(scene, _fights[scene]);
             }
 
-            var scenes = _fights.Keys.ToList();
             _fights.Clear();
             _spectators.Clear();
-            foreach (var scene in scenes) {
+            // Every scene with a player: Normal keeps no records, so a fight that already runs is unknown so far
+            var scenes = _getPlayers().Select(p => p.CurrentScene).Where(s => !string.IsNullOrEmpty(s)).Distinct();
+            foreach (var scene in scenes.ToList()) {
                 Evaluate(scene);
             }
         }
