@@ -1717,3 +1717,10 @@ The rest of its FSM runs now.
 * `boss_original_marked_dead` (client): `object`, `ssmpId`, `hp`. The synced boss died; the original is dead for `GetIsDead` and can not die again after a takeover.
 * `client_item_drop` (client): `id` (saved under the original's name), `collected` (true: this player has it already, no drop).
 * `client_item_drop_fired` (client): `object`, `ssmpId`. Drop spawned for a boss whose copy stays alive (bind sequence).
+
+### Boss starter objects (client)
+
+* `boss_starter_lock`: `object`, `locked`, `reason` (`not_scene_host`|`fight_started`|`defeated`|`has_reward`|`scene_host`|`disconnected`).
+* `boss_starter_started` (scene host): `scene`, `object`. The fight record was sent.
+* `boss_starter_room` (a player who did not start the fight): `scene`, `objects` (room objects switched).
+* `boss_starter_stuck_released`: `scene`, `object`, `state`. The intro held the player for 20 s; control given back.

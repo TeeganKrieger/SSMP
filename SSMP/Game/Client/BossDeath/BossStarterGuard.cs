@@ -1,0 +1,215 @@
+using System.Collections.Generic;
+using System.Linq;
+using HutongGames.PlayMaker.Actions;
+using SSMP.Game.Client.Arena;
+using SSMP.Game.Client.Entity;
+using SSMP.Networking.Client;
+using SSMP.Util;
+using UnityEngine;
+
+namespace SSMP.Game.Client.BossDeath;
+
+/// <summary>
+/// Keeps the objects of <see cref="BossStarterTable"/> in step between players. Only the scene host may start the
+/// fight (on anybody else the boss does not run, so the intro would never end), nobody may once it started or the boss
+/// is defeated, and the players who did not start it get the rebuilt room. A player who is stuck in an intro anyway
+/// gets control back.
+/// </summary>
+internal class BossStarterGuard {
+    private const float Interval = 0.25f;
+
+    /// <summary>How long an intro may hold the player before it counts as stuck.</summary>
+    private const float StuckSeconds = 20f;
+
+    /// <summary>Lookups per scene for objects that load after the scene.</summary>
+    private const int MaxLookups = 40;
+
+    private readonly NetClient _netClient;
+    private readonly EntityManager _entityManager;
+    private readonly ArenaSync _arenaSync;
+
+    /// <summary>The objects of the current scene by name, with whether this guard switched them off.</summary>
+    private readonly Dictionary<string, (PlayMakerFSM Fsm, bool Locked)> _objects = new();
+
+    private readonly HashSet<string> _roomRebuilt = [];
+    private string _scene = "";
+    private int _lookups;
+    private float _nextTick;
+    private float _introSince = -1f;
+
+    public BossStarterGuard(NetClient netClient, EntityManager entityManager, ArenaSync arenaSync) {
+        _netClient = netClient;
+        _entityManager = entityManager;
+        _arenaSync = arenaSync;
+    }
+
+    public void RegisterHooks() {
+        MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+    }
+
+    public void DeregisterHooks() {
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+        foreach (var name in _objects.Keys.ToArray()) {
+            SetLocked(name, false, "disconnected");
+        }
+
+        _scene = "";
+    }
+
+    private void OnUpdate() {
+        if (Time.unscaledTime < _nextTick) return;
+        _nextTick = Time.unscaledTime + Interval;
+
+        var scene = SceneUtil.GetCurrentSceneName();
+        if (scene != _scene) {
+            _scene = scene;
+            _objects.Clear();
+            _roomRebuilt.Clear();
+            _lookups = 0;
+            _introSince = -1f;
+        }
+
+        var pd = PlayerData.instance;
+        if (pd == null || !_netClient.IsConnected) return;
+
+        var isHost = _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
+
+        foreach (var starter in BossStarterTable.Starters) {
+            if (starter.Scene == scene && Find(starter.Object, starter.RoomState) is { } fsm) {
+                TickStarter(starter, fsm, pd, isHost);
+            }
+        }
+
+        foreach (var source in BossStarterTable.RewardSources) {
+            if (source.Scene != scene || Find(source.Object, source.State) is not { } fsm) continue;
+
+            // Not while this player uses it
+            if (fsm.ActiveStateName.StartsWith("Idle") && pd.GetBool(source.RewardFlag)) {
+                SetLocked(source.Object, true, "has_reward");
+            }
+        }
+    }
+
+    private void TickStarter(BossStarterTable.Starter starter, PlayMakerFSM fsm, PlayerData pd, bool isHost) {
+        var state = fsm.ActiveStateName;
+        var key = $"{starter.Scene}/{starter.Object}";
+        var inIntro = starter.IntroStates.Contains(state);
+        var started = _arenaSync.IsFightStarted(key);
+
+        // "Set Respawn" is where the intro ends and the FSM stays
+        if (inIntro && !started && isHost) {
+            _arenaSync.SendFightStarted(key);
+            _roomRebuilt.Add(key);
+            TestEventLog.Log("boss_starter_started", ("scene", starter.Scene), ("object", starter.Object));
+        }
+
+        Watchdog(starter, fsm, state);
+
+        var defeated = pd.GetBool(starter.DefeatFlag);
+        // Only once the FSM has looked up its objects
+        if (started && state is "Idle" or "Encountered" or "Complete" && _roomRebuilt.Add(key)) {
+            RebuildRoom(starter, fsm);
+        }
+
+        // Never touch the object while this player is using it
+        if (state is "Idle" or "Encountered") {
+            var reason = started ? "fight_started" : defeated ? "defeated" : !isHost ? "not_scene_host" : null;
+            SetLocked(starter.Object, reason != null, reason ?? "scene_host");
+        }
+    }
+
+    /// <summary>
+    /// The room change of the intro, for a player whose own starter never ran it. Camera locks are left out: they
+    /// follow where the starting player stands.
+    /// </summary>
+    private void RebuildRoom(BossStarterTable.Starter starter, PlayMakerFSM fsm) {
+        var state = fsm.FsmStates.FirstOrDefault(s => s.Name == starter.RoomState);
+        if (state == null) return;
+
+        var changed = 0;
+        foreach (var action in state.Actions.OfType<ActivateGameObject>()) {
+            var target = fsm.Fsm.GetOwnerDefaultTarget(action.gameObject);
+            if (target == null || target == fsm.gameObject || target.name.StartsWith("CamLock")) continue;
+
+            target.SetActive(action.activate.Value);
+            changed++;
+        }
+
+        foreach (var roomEvent in starter.RoomEvents) {
+            EventRegister.SendEvent(roomEvent);
+        }
+
+        TestEventLog.Log("boss_starter_room", ("scene", starter.Scene), ("objects", changed));
+    }
+
+    private void Watchdog(BossStarterTable.Starter starter, PlayMakerFSM fsm, string state) {
+        var hero = HeroController.instance;
+        // The last intro state is left out: the FSM stays in it during the whole fight
+        if (hero == null || state == "Set Respawn" || !starter.IntroStates.Contains(state)) {
+            _introSince = -1f;
+            return;
+        }
+
+        if (_introSince < 0f) {
+            _introSince = Time.unscaledTime;
+            return;
+        }
+
+        if (Time.unscaledTime - _introSince < StuckSeconds) return;
+
+        _introSince = -1f;
+        fsm.SetState("Idle");
+        hero.RegainControl();
+        hero.StartAnimationControl();
+        PlayerData.instance.isInvincible = false;
+        GameCameras.instance.HUDIn();
+        TestEventLog.Log(
+            "boss_starter_stuck_released", ("scene", starter.Scene), ("object", starter.Object), ("state", state)
+        );
+    }
+
+    private PlayMakerFSM? Find(string name, string stateName) {
+        if (_objects.TryGetValue(name, out var found) && found.Fsm != null) return found.Fsm;
+        if (_lookups >= MaxLookups) return null;
+
+        _lookups++;
+        var fsm = Resources.FindObjectsOfTypeAll<PlayMakerFSM>().FirstOrDefault(
+            f => f.gameObject.name == name && f.gameObject.scene.IsValid() &&
+                 f.FsmStates.Any(s => s.Name == stateName)
+        );
+        if (fsm != null) _objects[name] = (fsm, false);
+
+        return fsm;
+    }
+
+    private void SetLocked(string name, bool locked, string reason) {
+        if (!_objects.TryGetValue(name, out var entry) || entry.Fsm == null) return;
+
+        var interactable = entry.Fsm.GetComponent<InteractableBase>();
+        var collider = entry.Fsm.GetComponent<Collider2D>();
+
+        if (locked) {
+            // Every time: the FSM or the interactable may switch itself on again
+            if (interactable != null && interactable.enabled) {
+                interactable.Deactivate(false);
+                interactable.enabled = false;
+            }
+
+            if (collider != null) collider.enabled = false;
+            // A refight starts by range instead of by interaction
+            if (entry.Fsm.ActiveStateName == "Encountered") entry.Fsm.enabled = false;
+        } else if (entry.Locked) {
+            entry.Fsm.enabled = true;
+            if (collider != null) collider.enabled = true;
+            if (interactable != null) {
+                interactable.enabled = true;
+                interactable.Activate();
+            }
+        }
+
+        if (entry.Locked == locked) return;
+
+        _objects[name] = (entry.Fsm, locked);
+        TestEventLog.Log("boss_starter_lock", ("object", name), ("locked", locked), ("reason", reason));
+    }
+}

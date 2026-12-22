@@ -54,7 +54,7 @@ entries without a rebuild (`boss_reward_table` logs the source). Seed (see also 
 | --- | --- | --- | --- | --- |
 | `spinnerDefeated` | Widow | `pd:hasNeedolin` | yes | confirmed (owner observation, guides agree; no C# sets `hasNeedolin`, the bind FSM does) |
 | `defeatedPhantom` | Phantom | `pd:hasParry` (Cross Stitch) | no | inferred, field guessed |
-| `defeatedFirstWeaver` | First Sinner | `pd:hasSilkBomb` (Rune Rage) | no | inferred, field guessed |
+| `defeatedFirstWeaver` | First Sinner | `pd:hasSilkBomb`, `tool:Silk Bomb`, `pd:hasSilkSpecial` (Rune Rage) | yes | bool observed live, tool inferred |
 | `defeatedBellBeast` | Bell Beast | `pdint:silkRegenMax` (Silk Heart) | no | inferred, detection only |
 | `defeatedLaceTower` | Lace (Tower) | `pdint:silkRegenMax` | no | inferred, detection only |
 | `wardBossDefeated` | The Unravelled | `pdint:silkRegenMax` | no | inferred, detection only |
@@ -122,6 +122,13 @@ units of the dying boss for 300 s (`BossDeathTracker`, hook in `GamePatcher`), s
 Not covered: a prompt that is not an `InteractableBase` (a plain FSM waiting for a button) on a scene object; client
 FSMs of the boss never run (its Host copy is inactive on clients), so only objects spawned by client side death
 effects or event broadcasts could produce one.
+
+## Room objects that start a fight or give the reward
+
+`BossStarterGuard` (table `BossStarterTable`): the First Sinner shrine can only be used by the scene host, by nobody
+once the fight started (record `ArenaDataKind.FightStarted`, kept by the server while the room is occupied) or the boss
+is defeated; other players get the room break-out from their own FSM. The reward NPC is off for a player who has the
+ability. A player held in such an intro for 20 s gets control back.
 
 ## What needs live verification
 

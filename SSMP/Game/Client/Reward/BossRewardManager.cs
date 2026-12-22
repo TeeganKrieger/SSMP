@@ -382,6 +382,11 @@ internal class BossRewardManager {
 
         _nextCatchup = Time.unscaledTime + CatchupInterval;
 
+        // The flag may be set before the memory has given the ability: the player in it gets it from the game
+        if (global::GameManager.instance != null && global::GameManager.instance.IsMemoryScene()) {
+            return;
+        }
+
         foreach (var (flag, boss) in BossRewardTable.ByFlag) {
             if (!BoolFields.TryGetValue(flag, out var flagField) || !(bool) flagField.GetValue(pd)) {
                 continue;
