@@ -295,7 +295,7 @@ internal class BossWakeSync {
                 else if (known && ownHealth.hp > seen.Hp && ownHealth.hp >= seen.Most) _harmed.Remove(boss.Id);
 
                 _health[boss.Id] = (
-                    ownHealth.initHp, ownHealth.hp, known ? Math.Max(seen.Most, ownHealth.hp) : ownHealth.hp
+                    ownHealth.initHp, ownHealth.hp, known ? System.Math.Max(seen.Most, ownHealth.hp) : ownHealth.hp
                 );
             }
 
