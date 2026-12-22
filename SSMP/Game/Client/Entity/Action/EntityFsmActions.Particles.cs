@@ -143,6 +143,7 @@ internal static partial class EntityFsmActions {
     #region PlayParticleEmitterChildrenConditional
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterChildrenConditional action) {
+        data.Packet.Write(BoolValue(action.isActive));
         return true;
     }
 
@@ -150,6 +151,8 @@ internal static partial class EntityFsmActions {
         if (!EffectReplay.ShouldReplay(data, action)) {
             return;
         }
+
+        TakeCondition(data, action.isActive);
 
         var go = ParticleTarget(action, action.gameObject);
         if (go == null) {
@@ -205,9 +208,19 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    /// <summary>
+    /// Take over the scene host's answer to the condition of an effect. The variable of the copy (the second phase of a
+    /// boss) may never have been set.
+    /// </summary>
+    private static void TakeCondition(EntityNetworkData data, FsmBool condition) {
+        var value = data.Packet.ReadBool();
+        if (condition != null) condition.Value = value;
+    }
+
     #region PlayParticleEmitterBool
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterBool action) {
+        data.Packet.Write(BoolValue(action.CheckBool));
         return true;
     }
 
@@ -215,6 +228,8 @@ internal static partial class EntityFsmActions {
         if (!EffectReplay.ShouldReplay(data, action)) {
             return;
         }
+
+        TakeCondition(data, action.CheckBool);
 
         var go = ParticleTarget(action, action.gameObject);
         var system = go == null ? null : go.GetComponent<ParticleSystem>();
@@ -242,6 +257,7 @@ internal static partial class EntityFsmActions {
     #region PlayParticleEmitterConditional
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterConditional action) {
+        data.Packet.Write(BoolValue(action.conditionalBool));
         return true;
     }
 
@@ -249,6 +265,8 @@ internal static partial class EntityFsmActions {
         if (!EffectReplay.ShouldReplay(data, action)) {
             return;
         }
+
+        TakeCondition(data, action.conditionalBool);
 
         var go = ParticleTarget(action, action.gameObject);
         var system = go == null ? null : go.GetComponent<ParticleSystem>();
@@ -524,6 +542,7 @@ internal static partial class EntityFsmActions {
     #region SetParticleEmissionChildren
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SetParticleEmissionChildren action) {
+        data.Packet.Write(BoolValue(action.SetEmission));
         return true;
     }
 
@@ -531,6 +550,8 @@ internal static partial class EntityFsmActions {
         if (!EffectReplay.ShouldReplay(data, action)) {
             return;
         }
+
+        TakeCondition(data, action.SetEmission);
 
         var go = ParticleTarget(action, action.Target);
         if (go == null) {
@@ -578,6 +599,7 @@ internal static partial class EntityFsmActions {
     #region SetParticleEmissionTemp
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SetParticleEmissionTemp action) {
+        data.Packet.Write(BoolValue(action.emission));
         return true;
     }
 
@@ -585,6 +607,8 @@ internal static partial class EntityFsmActions {
         if (!EffectReplay.ShouldReplay(data, action)) {
             return;
         }
+
+        TakeCondition(data, action.emission);
 
         var go = ParticleTarget(action, action.gameObject);
         var system = go == null ? null : go.GetComponent<ParticleSystem>();
@@ -650,6 +674,7 @@ internal static partial class EntityFsmActions {
     #region SetParticleForceOverTime
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SetParticleForceOverTime action) {
+        data.Packet.Write(BoolValue(action.enabled));
         return true;
     }
 
@@ -657,6 +682,8 @@ internal static partial class EntityFsmActions {
         if (!EffectReplay.ShouldReplay(data, action)) {
             return;
         }
+
+        TakeCondition(data, action.enabled);
 
         var go = ParticleTarget(action, action.gameObject);
         var system = go == null ? null : go.GetComponent<ParticleSystem>();

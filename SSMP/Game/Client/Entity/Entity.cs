@@ -601,10 +601,15 @@ internal class Entity {
     }
 
     /// <summary>
-    /// The one FSM of a synced enemy that keeps running on every player's copy: Shakra of the duel is talked to by each
-    /// player (see <see cref="Room.ShakraDuelSync"/>).
+    /// The FSMs of a synced enemy that keep running on every player's copy. Shakra of the duel is talked to by each
+    /// player (see <see cref="Room.ShakraDuelSync"/>). The whale's helper holds the splash at the surface above it,
+    /// which would otherwise dive with the body.
     /// </summary>
-    internal bool KeepsOwnFsm(PlayMakerFSM fsm) => Type == EntityType.MapperSparNPC && fsm.FsmName == "Dialogue";
+    internal bool KeepsOwnFsm(PlayMakerFSM fsm) => Type switch {
+        EntityType.MapperSparNPC => fsm.FsmName == "Dialogue",
+        EntityType.BlueWhale => fsm.FsmName == "Effects Follow",
+        _ => false
+    };
 
     /// <summary>
     /// Processes the given FSM for the client entity by disabling it.
