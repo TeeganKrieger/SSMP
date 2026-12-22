@@ -1,16 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Entity;
+using SSMP.Hooks;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Packet.Update;
 using SSMP.Util;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 using Logger = SSMP.Logging.Logger;
 
@@ -24,6 +27,10 @@ namespace SSMP.Game.Client;
 /// A title is shown at most once per scene visit of a player: a client whose own FSM shows it as well, a new scene
 /// host whose boss FSM runs the state again, or a duplicate delivery never show it twice. Not stored on the server,
 /// so players that join later never see it.
+/// Also syncs the music of boss fights (<c>ApplyMusicCue</c> and <c>TransitionToAudioSnapshot</c>), which the FSMs of
+/// bosses and boss scenes start and which only run for the scene host. Only FSMs of enemies and fights are sent, never
+/// the music of places, which depends on where each player stands. The scene host sends the running fight music again
+/// when a player enters the scene (after a death, or as a late joiner).
 /// </summary>
 internal class SceneEffectSync {
     private readonly NetClient _netClient;
@@ -33,6 +40,16 @@ internal class SceneEffectSync {
     /// The titles (language keys) that were shown in the current scene visit.
     /// </summary>
     private readonly HashSet<string> _shownInScene = [];
+
+    /// <summary>
+    /// The fight music of this scene visit: the packet per music cue and per audio mixer. Empty once it was ended.
+    /// </summary>
+    private readonly Dictionary<string, SceneEffectData> _fightMusic = new();
+
+    /// <summary>
+    /// Loaded music cues and snapshots by the key they are sent with.
+    /// </summary>
+    private readonly Dictionary<string, UnityEngine.Object> _audioAssets = new();
 
     private Hook? _bossTitleHook;
     private bool _showingRemote;
@@ -46,6 +63,8 @@ internal class SceneEffectSync {
 
     public void RegisterHooks() {
         SceneManager.activeSceneChanged += OnSceneChanged;
+        CustomHooks.ApplyMusicCueFromFsmAction += OnApplyMusicCue;
+        CustomHooks.TransitionToAudioSnapshotFromFsmAction += OnTransitionToSnapshot;
 
         try {
             _bossTitleHook = new Hook(
@@ -62,6 +81,10 @@ internal class SceneEffectSync {
 
     public void DeregisterHooks() {
         SceneManager.activeSceneChanged -= OnSceneChanged;
+        CustomHooks.ApplyMusicCueFromFsmAction -= OnApplyMusicCue;
+        CustomHooks.TransitionToAudioSnapshotFromFsmAction -= OnTransitionToSnapshot;
+        _fightMusic.Clear();
+        _audioAssets.Clear();
         _bossTitleHook?.Dispose();
         _bossTitleHook = null;
         _shownInScene.Clear();
@@ -77,6 +100,136 @@ internal class SceneEffectSync {
 
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
         _shownInScene.Clear();
+        _fightMusic.Clear();
+        _audioAssets.Clear();
+    }
+
+    /// <summary>
+    /// A player entered this scene: the scene host gives them the music of the running fight.
+    /// </summary>
+    public void OnPlayerEnterScene() {
+        if (!_netClient.IsConnected || !_entityManager.IsSceneHost) {
+            return;
+        }
+
+        foreach (var data in _fightMusic.Values) {
+            _netClient.UpdateManager.AddSceneEffect(data);
+            TestEventLog.Log("fight_music_sent", ("scene", data.Scene), ("key", data.Key), ("reason", "player_entered"));
+        }
+    }
+
+    /// <summary>
+    /// Whether the FSM belongs to an enemy or a fight, so its music is the same for everyone in the scene.
+    /// </summary>
+    private static bool IsFightFsm(HutongGames.PlayMaker.Fsm? fsm) {
+        if (fsm?.GameObject == null || fsm.Name is "Inspection" or "Door Control") {
+            return false;
+        }
+
+        for (var transform = fsm.GameObject.transform; transform != null; transform = transform.parent) {
+            var name = transform.name;
+            if (name.Contains("Boss") || name.Contains("Battle") || name.Contains("Corpse") ||
+                transform.GetComponent<HealthManager>() != null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void OnApplyMusicCue(ApplyMusicCue action) {
+        if (!_netClient.IsConnected || !_entityManager.IsSceneHost || action.musicCue?.Value is not MusicCue cue ||
+            !IsFightFsm(action.Fsm)) {
+            return;
+        }
+
+        var key = FormattableString.Invariant(
+            $"{cue.name}|{action.delayTime?.Value ?? 0f}|{action.transitionTime?.Value ?? 0f}"
+        );
+        SendMusic(SceneEffectData.KindMusicCue, "cue", key, cue.name == "None");
+    }
+
+    private void OnTransitionToSnapshot(TransitionToAudioSnapshot action) {
+        if (!_netClient.IsConnected || !_entityManager.IsSceneHost ||
+            action.snapshot?.Value is not AudioMixerSnapshot snapshot || !IsFightFsm(action.Fsm)) {
+            return;
+        }
+
+        var mixer = snapshot.audioMixer.name;
+        var key = FormattableString.Invariant($"{mixer}|{snapshot.name}|{action.transitionTime?.Value ?? 0f}");
+        SendMusic(SceneEffectData.KindSnapshot, mixer, key, snapshot.name == "Silent");
+    }
+
+    /// <summary>
+    /// Scene host: send a music change and remember it for players that enter later, unless it ends the music.
+    /// </summary>
+    private void SendMusic(byte kind, string slot, string key, bool ends) {
+        var data = new SceneEffectData { Kind = kind, Scene = SceneManager.GetActiveScene().name, Key = key };
+        Remember(data, slot, ends);
+        _netClient.UpdateManager.AddSceneEffect(data);
+        TestEventLog.Log("fight_music_sent", ("scene", data.Scene), ("key", key), ("reason", "fsm"));
+    }
+
+    private void Remember(SceneEffectData data, string slot, bool ends) {
+        if (ends) {
+            _fightMusic.Remove(slot);
+        } else {
+            _fightMusic[slot] = data;
+        }
+    }
+
+    /// <summary>
+    /// Apply a music change of the scene host. The game ignores a cue that is already playing.
+    /// </summary>
+    private void ApplyMusic(SceneEffectData data) {
+        var parts = data.Key.Split('|');
+        var gameManager = global::GameManager.instance;
+        if (parts.Length != 3 || gameManager == null ||
+            !float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var transition)) {
+            return;
+        }
+
+        var applied = false;
+        if (data.Kind == SceneEffectData.KindMusicCue) {
+            var cue = FindAudioAsset<MusicCue>(parts[0], c => c.name);
+            if (cue != null) {
+                float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var delay);
+                gameManager.AudioManager.ApplyMusicCue(cue, delay, transition, false);
+                // Kept so that this player can pass it on after becoming the scene host
+                Remember(data, "cue", parts[0] == "None");
+                applied = true;
+            }
+        } else {
+            var snapshot = FindAudioAsset<AudioMixerSnapshot>(
+                $"{parts[0]}|{parts[1]}", s => s.audioMixer == null ? s.name : $"{s.audioMixer.name}|{s.name}"
+            );
+            if (snapshot != null) {
+                snapshot.TransitionTo(transition);
+                Remember(data, parts[0], parts[1] == "Silent");
+                applied = true;
+            }
+        }
+
+        TestEventLog.Log("fight_music_applied", ("scene", data.Scene), ("key", data.Key), ("applied", applied));
+    }
+
+    /// <summary>
+    /// Find a loaded asset by the key it is sent with. The receiver has the same scene loaded, so it has the asset.
+    /// </summary>
+    private T? FindAudioAsset<T>(string key, Func<T, string> keyOf) where T : UnityEngine.Object {
+        var cacheKey = typeof(T).Name + "|" + key;
+        if (_audioAssets.TryGetValue(cacheKey, out var cached) && cached != null) {
+            return (T) cached;
+        }
+
+        foreach (var asset in Resources.FindObjectsOfTypeAll<T>()) {
+            if (keyOf(asset) == key) {
+                _audioAssets[cacheKey] = asset;
+                return asset;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -135,11 +288,23 @@ internal class SceneEffectSync {
     /// A scene effect of the scene host arrived.
     /// </summary>
     private void OnSceneEffect(SceneEffectData data) {
-        if (data.Kind != SceneEffectData.KindBossTitle || string.IsNullOrEmpty(data.Key)) {
+        if (string.IsNullOrEmpty(data.Key)) {
             return;
         }
 
         var scene = SceneManager.GetActiveScene().name;
+        if (data.Kind is SceneEffectData.KindMusicCue or SceneEffectData.KindSnapshot) {
+            if (scene == data.Scene && !_entityManager.IsSceneHost) {
+                ApplyMusic(data);
+            }
+
+            return;
+        }
+
+        if (data.Kind != SceneEffectData.KindBossTitle) {
+            return;
+        }
+
         if (!string.Equals(scene, data.Scene, StringComparison.Ordinal)) {
             TestEventLog.Log(
                 "boss_title_skipped",
