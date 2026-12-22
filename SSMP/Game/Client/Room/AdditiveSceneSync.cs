@@ -24,7 +24,6 @@ internal class AdditiveSceneSync {
         BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     private const float CheckInterval = 0.5f;
-    private const string RestSuffix = "_rest";
 
     /// <summary>How far loaders that exclude each other are followed.</summary>
     private const int MaxDepth = 3;
@@ -192,16 +191,7 @@ internal class AdditiveSceneSync {
 
         if (_depth >= MaxDepth || !_claims.TryGetValue(self.gameObject.scene.name, out var claims)) return result;
 
-        if (!claims.TryGetValue(RoomSync.PathOf(self.transform), out var claimed)) {
-            // Two forms of one thing (e.g. the boss and its remains), each with its own loader: not both
-            var other = own.EndsWith(RestSuffix) ? own.Substring(0, own.Length - RestSuffix.Length) : own + RestSuffix;
-            if (own.Length == 0 || !claims.ContainsValue(other) || !WouldLoad(self.gameObject.scene, claims, other)) {
-                return result;
-            }
-
-            Log(self, other, "blocked_" + own);
-            return false;
-        }
+        if (!claims.TryGetValue(RoomSync.PathOf(self.transform), out var claimed)) return result;
 
         if (claimed == own || claimed != main && claimed != alt) return result;
 
@@ -214,20 +204,6 @@ internal class AdditiveSceneSync {
         Set(self, "loadAlt", claimed != main);
         Log(self, claimed, "instead_of_" + (own.Length == 0 ? "nothing" : own));
         return true;
-    }
-
-    /// <summary>Whether the loader of a claimed scene loads it for this player too.</summary>
-    private bool WouldLoad(Scene room, Dictionary<string, string> claims, string claimed) {
-        foreach (var loader in Object.FindObjectsByType<SceneAdditiveLoadConditional>(
-                     FindObjectsInactive.Include, FindObjectsSortMode.None
-                 )) {
-            if (loader.gameObject.scene != room ||
-                !claims.TryGetValue(RoomSync.PathOf(loader.transform), out var value) || value != claimed) continue;
-
-            return Test(loader) && NameOf(loader) == claimed;
-        }
-
-        return false;
     }
 
     /// <summary>
