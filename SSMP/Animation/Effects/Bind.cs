@@ -376,6 +376,7 @@ internal class Bind : DamageAnimationEffect {
 
         effect = Object.Instantiate(localObj, bindEffects.transform);
         effect.name = objectName;
+        FixRemoteAttack(effect);
         return true;
     }
 

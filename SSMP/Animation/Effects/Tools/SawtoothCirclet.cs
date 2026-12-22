@@ -95,6 +95,8 @@ internal static class SawtoothCirclet {
         circlet.transform.localPosition = new Vector3(0, 0, -0.02f);
         circlet.transform.localScale = new Vector3(-1, -1, 1);
         circlet.DestroyComponent<PlayMakerFSM>();
+        // The circlet's damagers hit enemies on their own, which the owner's client already does
+        DamageAnimationEffect.FixRemoteAttack(circlet);
         circlet.tag = "Untagged";
 
         return true;

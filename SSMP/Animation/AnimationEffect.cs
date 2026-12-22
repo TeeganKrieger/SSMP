@@ -103,6 +103,7 @@ internal abstract class AnimationEffect : IAnimationEffect {
 
         effect = Object.Instantiate(localEffect, effects.transform);
         effect.name = effectName;
+        DamageAnimationEffect.FixRemoteAttack(effect);
 
         return true;
     }

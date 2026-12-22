@@ -816,6 +816,7 @@ internal class AnimationManager {
         EventHooks.SpriteAnimatorWarpClipToLocalTime += OnSpriteAnimatorWarpClipToLocalTime;
         EventHooks.HeroControllerDie += OnDeath;
         EventHooks.UseLavaBell += OnMagmaBell;
+        RemoteHitGuard.Register();
 
         HeroController.OnHeroInstanceSet += CreateHeroHooks;
         var hero = HeroController.SilentInstance;
@@ -832,6 +833,7 @@ internal class AnimationManager {
         EventHooks.SpriteAnimatorWarpClipToLocalTime -= OnSpriteAnimatorWarpClipToLocalTime;
         EventHooks.HeroControllerDie -= OnDeath;
         EventHooks.UseLavaBell -= OnMagmaBell;
+        RemoteHitGuard.Deregister();
 
         HeroController.OnHeroInstanceSet -= CreateHeroHooks;
         FsmStateActionInjector.UninjectAll();

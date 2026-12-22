@@ -73,6 +73,9 @@ internal static class EffectUtils {
 
         SafelyRemoveAutoRecycle(newObj);
 
+        // Everything spawned here belongs to a remote player: its damagers must never count against enemies
+        DamageAnimationEffect.FixRemoteAttack(newObj);
+
         if (destroyAfterDelay > 0) {
             newObj.DestroyAfterTime(destroyAfterDelay);
         }

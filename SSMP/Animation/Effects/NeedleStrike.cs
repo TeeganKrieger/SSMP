@@ -151,6 +151,8 @@ internal class NeedleStrike : DamageAnimationEffect {
             }
 
             var strikeObj = Object.Instantiate(_chargeSlashBasic, playerAttacks.transform);
+            // All damagers of the strike, not only the ones that also get a hit box for PvP below
+            FixRemoteAttack(strikeObj);
             strikeObj.layer = AttackLayer;
             strikeObj.name = "Needle Strike (Hunter)";
 
@@ -174,6 +176,8 @@ internal class NeedleStrike : DamageAnimationEffect {
             AudioUtil.PlayAudio(_reaperAudioEvent, playerObject);
 
             var strikeObj = Object.Instantiate(_chargeSlashScythe, playerAttacks.transform);
+            // All damagers of the strike, not only the ones that also get a hit box for PvP below
+            FixRemoteAttack(strikeObj);
             strikeObj.layer = AttackLayer;
             strikeObj.name = "Needle Strike (Reaper)";
 
@@ -195,6 +199,8 @@ internal class NeedleStrike : DamageAnimationEffect {
             }
 
             var strikeObj = Object.Instantiate(_chargeSlashWanderer, playerAttacks.transform);
+            // All damagers of the strike, not only the ones that also get a hit box for PvP below
+            FixRemoteAttack(strikeObj);
             strikeObj.layer = AttackLayer;
             strikeObj.name = "Needle Strike (Wanderer)";
             
@@ -241,6 +247,8 @@ internal class NeedleStrike : DamageAnimationEffect {
                 }
 
                 var strikeObj = Object.Instantiate(prefab, playerAttacks.transform);
+                // All damagers of the strike, not only the ones that also get a hit box for PvP below
+                FixRemoteAttack(strikeObj);
                 strikeObj.layer = AttackLayer;
                 strikeObj.name = "Needle Strike (Beast)";
                 
@@ -288,6 +296,8 @@ internal class NeedleStrike : DamageAnimationEffect {
             _witchAudioEvent ??= GetOrFindNailArtsFsm().GetFirstAction<PlayAudioEvent>("Begin Spin");
 
             var strikeObj = Object.Instantiate(_chargeSlashWitch, playerAttacks.transform);
+            // All damagers of the strike, not only the ones that also get a hit box for PvP below
+            FixRemoteAttack(strikeObj);
             strikeObj.layer = AttackLayer;
             strikeObj.name = "Needle Strike (Witch)";
             
@@ -317,6 +327,8 @@ internal class NeedleStrike : DamageAnimationEffect {
             _architectAudioEvent ??= GetOrFindNailArtsFsm().GetFirstAction<PlayAudioEvent>("Drill Sfx");
 
             var strikeObj = Object.Instantiate(_chargeSlashArchitect, playerAttacks.transform);
+            // All damagers of the strike, not only the ones that also get a hit box for PvP below
+            FixRemoteAttack(strikeObj);
             strikeObj.layer = AttackLayer;
             strikeObj.name = "Needle Strike (Architect)";
 
@@ -349,6 +361,8 @@ internal class NeedleStrike : DamageAnimationEffect {
             // _seafarerAudioEvent ??= GetOrFindNailArtsFsm().GetFirstAction<PlayAudioEvent>("Drill Sfx");
 
             var strikeObj = Object.Instantiate(_chargeSlashSeafarer, playerAttacks.transform);
+            // All damagers of the strike, not only the ones that also get a hit box for PvP below
+            FixRemoteAttack(strikeObj);
             strikeObj.layer = AttackLayer;
             strikeObj.name = "Needle Strike (Seafarer)";
 
@@ -370,6 +384,8 @@ internal class NeedleStrike : DamageAnimationEffect {
             }
 
             var strikeObj = Object.Instantiate(_chargeSlashShaman, playerAttacks.transform);
+            // All damagers of the strike, not only the ones that also get a hit box for PvP below
+            FixRemoteAttack(strikeObj);
             strikeObj.layer = AttackLayer;
             strikeObj.name = "Needle Strike (Shaman)";
 
