@@ -441,8 +441,10 @@ internal class SwitchStateComponent : EntityComponent {
         var start = 0;
         if (key.Outside) {
             var name = segments[0].Split('\t')[0];
-            // Root objects have no index
-            foreach (var root in entityObject.scene.GetRootGameObjects()) {
+            // The room of the original: the copy is made in the active scene, the original can live in an additive one
+            // (boss scenes). Root objects have no index
+            var scene = GameObject.Host != null ? GameObject.Host.scene : entityObject.scene;
+            foreach (var root in scene.GetRootGameObjects()) {
                 if (root.name == name) {
                     current = root.transform;
                     break;
