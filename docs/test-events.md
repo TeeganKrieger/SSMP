@@ -657,7 +657,7 @@ Logged after a scene host transfer packet was applied (becoming host or being de
 Logged when a boss entity takes over as scene host: `ssmpId`, `type`, `object`, `clientActiveUsed` (active state used
 for the original), `restoredFromLeaveDeactivation`, `deactivatedAgo`, `hostActiveSelf`, `hostActiveInHierarchy`,
 `inactiveParent`, `hasParent`, `hp`, `isDead`, `fsmStates` (`<fsm>:<state>` list). `promoted_boss_inactive` follows
-when the alive boss is still inactive afterwards.
+when the alive boss was shown by the previous host but is still inactive afterwards.
 
 ### `promoted_boss_deactivator_disabled` (client, new)
 
@@ -1019,7 +1019,8 @@ client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
 * `hero_anim_unmapped` (client): `clip`, `reason` `not_mapped`|`wrap_mode`, `wrapMode`, `frames`, `count`, `relinquished`,
   `scene`. `hero_anim_clip_missing` / `hero_anim_clip_fallback`: remote player object lacks a clip / found in another library.
 * `boss_death_follow` (scene host): `object`, `mode` `none`|`object`|`corpse`, `corpse`, `corpseInteraction`.
-  `boss_death_follow_applied` (client): `object`, `mode`, and for corpse `corpse`, `fsmsDisabled`, `interactionsDisabled`, `pickupsDisabled`, `bodiesFrozen` (rigidbodies of the corpse made kinematic with zero velocity: the corpse only
+  `boss_death_follow_applied` (client): `object`, `mode`, and for corpse `corpse`, `fsmsDisabled`, `fsmsRunning` (FSMs that only stage the death keep running on the client),
+  `unsafeAction` (first action type that kept an FSM off), `interactionsDisabled`, `pickupsDisabled`, `bodiesFrozen` (rigidbodies of the corpse made kinematic with zero velocity: the corpse only
   moves to the position the host sends, ~10 packets per second, smoothed; before, its own physics slid it away from the host
   corpse once the host corpse stopped).
   `boss_corpse_thawed` (client that becomes scene host while following a corpse): `object`, `corpse`, `bodies`, `components`;
@@ -1582,13 +1583,13 @@ camera / vibration / particle API (`EntityFsmActions.Effects.cs`, `EntityFsmActi
 `EffectReplay.cs`). Hit stop (freeze frames) is never replayed. All events below are rate limited (20/s, duplicates
 dropped; every event carries a running `seq`).
 
-### `entity_state_activation_sent` (scene host, new)
+### `entity_switch_state_sent` / `_applied` / `_taken_over`
 
-When the scene host is determined, the `ActivateGameObject` actions of each host FSM's current state whose target lies
-outside the entity are sent to the other players (they ran before the entity could send anything, e.g. Moss Mother's
-`Return Ready` hiding `Cocoon Mound` and `Trap Cocoons`): `entity` (id), `type`, `fsm`, `state`, `target` (object name),
-`activate` (the value the action sets). The client applies it like any replayed action (no extra event); check
-`go/find` of the target: `activeSelf` must be equal on host and client.
+What the FSMs of an entity switched (active state of children and scene objects, renderers, colliders) is recorded by
+the scene host and stored by the server, so players who enter later get it (Moss Mother: `Cocoon`, `Cocoon Mound`,
+`Trap Cocoons`). `_sent` (scene host, on change): `ssmpId`, `object`, `targets` (`path:Kind=0|1, ...`). `_applied`
+(client): `ssmpId`, `object`, `onEntry` (from the scene entry packet), `changed` (only what differed), `missing` (paths
+not found). `_taken_over` (new scene host): `ssmpId`, `object`, `targets`, `changed` (applied to the original object).
 
 ### `effect_sent` (scene host, rate limited, new)
 

@@ -160,6 +160,9 @@ internal class HealthManagerComponent : EntityComponent {
     /// <summary>The client corpse that mirrors the host corpse (client side).</summary>
     private GameObject? _followClientCorpse;
 
+    /// <summary>Whether the followed client corpse runs its own FSMs, see <see cref="CorpseFsmCheck"/>.</summary>
+    private bool _followRunsItself;
+
     /// <summary>The position the followed client corpse moves to (the last one the host sent), null before the first.</summary>
     private Vector3? _followTarget;
 
@@ -1100,11 +1103,13 @@ internal class HealthManagerComponent : EntityComponent {
     }
 
     /// <summary>
-    /// Client: the corpse follows the host corpse, so its own FSMs and interactions must not run (only the scene host
-    /// may interact with the dying boss).
+    /// Client: the corpse follows the host corpse. Its interactions, and FSMs that do more than stage the death, must
+    /// not run (only the scene host may interact with the dying boss).
     /// </summary>
     private void FreezeClientCorpse(GameObject corpse) {
         var fsms = 0;
+        var fsmsRunning = 0;
+        string? unsafeAction = null;
         var interactions = 0;
         _followBodies.Clear();
         _followDisabled.Clear();
@@ -1115,16 +1120,29 @@ internal class HealthManagerComponent : EntityComponent {
             interactions++;
         }
 
+        // A corpse with something to interact with or pick up stays completely frozen
+        var interactive = interactions > 0 || corpse.GetComponentInChildren<CollectableItemPickup>(true) != null;
         foreach (var fsm in corpse.GetComponentsInChildren<PlayMakerFSM>(true)) {
+            var found = CorpseFsmCheck.FindUnsafeAction(fsm);
+            if (found == null && !interactive) {
+                fsmsRunning++;
+                continue;
+            }
+
+            unsafeAction ??= found;
             if (fsm.enabled) _followDisabled.Add(fsm);
             fsm.enabled = false;
             fsms++;
         }
 
+        _followRunsItself = fsmsRunning > 0 && fsms == 0;
+
         // The corpse is driven by the host's position: its own physics (and the velocity it was thrown with) would only
         // move it away from where the host has it once the host corpse stops sending changes
         var bodies = 0;
         foreach (var body in corpse.GetComponentsInChildren<Rigidbody2D>(true)) {
+            // A corpse that runs its own death flings its chunks
+            if (_followRunsItself && body.gameObject != corpse) continue;
             _followBodies.Add((body, body.bodyType));
             body.linearVelocity = Vector2.zero;
             body.angularVelocity = 0f;
@@ -1148,7 +1166,8 @@ internal class HealthManagerComponent : EntityComponent {
         TestEventLog.Log(
             "boss_death_follow_applied",
             ("object", GameObject.Client.name), ("mode", "corpse"), ("corpse", corpse.name),
-            ("fsmsDisabled", fsms), ("interactionsDisabled", interactions), ("pickupsDisabled", pickups),
+            ("fsmsDisabled", fsms), ("fsmsRunning", fsmsRunning), ("unsafeAction", unsafeAction),
+            ("interactionsDisabled", interactions), ("pickupsDisabled", pickups),
             ("bodiesFrozen", bodies)
         );
     }
@@ -1269,7 +1288,8 @@ internal class HealthManagerComponent : EntityComponent {
             tr.localScale = new Vector3(-scale.x, scale.y, scale.z);
         }
 
-        for (var i = 0; i < System.Math.Min(tr.childCount, 16); i++) {
+        // A corpse that runs its own death switches its children itself
+        for (var i = 0; !_followRunsItself && i < System.Math.Min(tr.childCount, 16); i++) {
             tr.GetChild(i).gameObject.SetActive((mask & (1 << i)) != 0);
         }
 
