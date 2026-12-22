@@ -395,9 +395,14 @@ internal class IntroTalkSync {
     private void AttachDefeatNpc() {
         if (IsHost || _scene != "Bay_01" || FindBoss("Bay Defeat NPC") is not { } npc ||
             FindBoss("Bay Pirate Boss") is not { } boss || npc.Object.Client == null || boss.Object.Client == null ||
-            !npc.Object.Client.activeInHierarchy) return;
+            !npc.Object.Client.activeInHierarchy) {
+            _jumpSince = -1f;
+            return;
+        }
 
         foreach (var fsm in npc.Object.Client.GetComponents<PlayMakerFSM>()) {
+            if (fsm.FsmName == "Control") FinishJump(fsm);
+
             var body = fsm.FsmVariables.GameObjectVariables.FirstOrDefault(v => v.Name == "Parent");
             var battle = fsm.FsmVariables.GameObjectVariables.FirstOrDefault(v => v.Name == "Battle Scene");
             if (body == null || body.Value != boss.Object.Host || battle?.Value == null) continue;
@@ -406,6 +411,28 @@ internal class IntroTalkSync {
             TestEventLog.Log("defeat_npc_attached", ("scene", _scene), ("object", npc.Object.Client.name));
         }
     }
+
+    /// <summary>
+    /// The jump waits for the end of an animation of the body, which never comes if the body goes away or is animated
+    /// by the scene host meanwhile. It would hold the player for good.
+    /// </summary>
+    private void FinishJump(PlayMakerFSM fsm) {
+        if (fsm.ActiveStateName != "Jump Away") {
+            _jumpSince = -1f;
+            return;
+        }
+
+        if (_jumpSince < 0f) _jumpSince = Time.unscaledTime;
+        if (Time.unscaledTime - _jumpSince < JumpSeconds) return;
+
+        _jumpSince = -1f;
+        EventRegister.SendEvent("SUBS DEPART");
+        fsm.SetState("Jump Away End");
+        TestEventLog.Log("defeat_npc_jump_finished", ("scene", _scene), ("object", fsm.gameObject.name));
+    }
+
+    private const float JumpSeconds = 5f;
+    private float _jumpSince = -1f;
 
     /// <summary>Close the dialogue box of an NPC, which also gives back control and the HUD.</summary>
     internal static void Close(GameObject npc) {
