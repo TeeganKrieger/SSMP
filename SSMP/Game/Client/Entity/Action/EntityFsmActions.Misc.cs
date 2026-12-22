@@ -222,7 +222,9 @@ internal static partial class EntityFsmActions {
                action.Fsm.GameObject.name.Equals("Radiance") &&
                action.Fsm.Name.Equals("Control") ||
                // A boss that drives a conveyor in its room (the pull of Groal's suck attack)
-               action.behaviour.Value == "ConveyorZone";
+               action.behaviour.Value == "ConveyorZone" ||
+               // What the client copy itself is: whether the local nail bounces off it, and the bounds it is held in
+               action.behaviour.Value is "NonBouncer" or "ConstrainPosition";
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
@@ -267,6 +269,14 @@ internal static partial class EntityFsmActions {
                 Logger.Error($"Error applying CallMethodProper:\n{e}");
                 return;
             }
+        }
+
+        if (component is NonBouncer or ConstrainPosition) {
+            TestEventLog.Log(
+                "entity_method_replayed",
+                ("component", component.GetType().Name), ("method", action.methodName.Value),
+                ("object", gameObject.name)
+            );
         }
 
         if (component is ConveyorZone) {
