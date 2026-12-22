@@ -15,7 +15,9 @@ internal enum ArenaDataKind : byte {
     /// <summary>The server forgot the arenas of the scene (server to client).</summary>
     Reset = 4,
     /// <summary>A batch of scene objects was broken, e.g. by a boss (scene host to server to the others).</summary>
-    Broken = 5
+    Broken = 5,
+    /// <summary>A gate of a room whose boss died, as the scene host has it (same direction as Gate).</summary>
+    DeadBossGate = 6
 }
 
 /// <summary>

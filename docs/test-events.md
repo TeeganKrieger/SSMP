@@ -1693,3 +1693,20 @@ The event is about the local hero or their progress and is never replayed. Field
 
 Fields: `scene`, `action` (`SendEventByNameV3` or `CallMethodProper`), `event` (event or method name), `target` (object
 name, null if the copy could not resolve it).
+
+### `boss_gate_sent` (client, scene host, new)
+
+After a boss of the room died: a gate that was shut at the death opened (or shut again). Fields: `scene`, `key` (object
+path), `state` (`Open`, `Closed`).
+
+### `boss_gate_forced_open` (client, new)
+
+The safety net opened a gate that the scene host has open and that stayed shut here for 6 s. Fields: `scene`, `key`,
+`by` (`event` = `BG OPEN`, `inactive` = object switched off). Seeing it means the game's own way did not work.
+
+### `entity_switch_state_dropped` (client, scene host, new)
+
+A boss died: its switches of room objects left the record that later entrants get. Fields: `ssmpId`, `targets`.
+
+`boss_death_follow_applied` also has `actionsDisabled`: actions of the client's corpse that only the scene host may run.
+The rest of its FSM runs now.

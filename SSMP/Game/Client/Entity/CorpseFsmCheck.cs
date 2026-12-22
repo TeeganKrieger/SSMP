@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using UnityEngine;
@@ -26,7 +27,9 @@ internal static class CorpseFsmCheck {
         "SendEventToRegister",
         // The white flash of the final blow (First Sinner): without it her corpse never sent the event that opens the
         // gates
-        "ScreenFader"
+        "ScreenFader", "ScreenFlash",
+        // Reading only; a corpse branches on them
+        "PlayerDataBoolTest", "GetPlayerData", "CheckCollisionSide", "CheckSceneName", "SetVelocityByScale"
     ];
 
     /// <returns>The first action that is not known to be harmless, or null when all are.</returns>
@@ -49,6 +52,32 @@ internal static class CorpseFsmCheck {
         return null;
     }
 
+    /// <summary>
+    /// Switch off every action that is not known to be harmless, so that the rest of the corpse FSM can run: what
+    /// happens in the room at the end of a death (an event to the gates, the reward objects) is often sent from here.
+    /// </summary>
+    /// <returns>The switched off actions.</returns>
+    public static List<FsmStateAction> DisableUnsafeActions(PlayMakerFSM fsm) {
+        var disabled = new List<FsmStateAction>();
+        var states = fsm.Fsm?.States;
+        if (states == null) {
+            return disabled;
+        }
+
+        EntityInitializer.CheckPreProcessFsm(fsm);
+
+        foreach (var state in states) {
+            foreach (var action in state.Actions) {
+                if (action.Enabled && !IsHarmless(action)) {
+                    action.Enabled = false;
+                    disabled.Add(action);
+                }
+            }
+        }
+
+        return disabled;
+    }
+
     private static bool IsHarmless(FsmStateAction action) {
         switch (action) {
             // Spawned effects, but never something that can be picked up
@@ -60,7 +89,9 @@ internal static class CorpseFsmCheck {
             case SetFsmBool setBool:
                 return setBool.fsmName?.Value == "CameraShake";
             case SendEventByName send:
-                return send.eventTarget?.gameObject?.GameObject?.Name == "CameraParent";
+                var target = send.eventTarget?.gameObject?.GameObject;
+                return target?.Name == "CameraParent" || target?.Value != null &&
+                    RegisterRelay.MaySendTo(send.eventTarget!, target.Value, send.sendEvent?.Value ?? "");
             case SendMessage message:
                 return message.functionCall?.FunctionName.StartsWith("Flash", StringComparison.Ordinal) == true;
         }

@@ -56,12 +56,16 @@ internal class SwitchStateComponent : EntityComponent {
 
     private bool _dirty;
     private float _nextSample;
+    private readonly bool _isBoss;
+    private bool _deathNoted;
 
     public SwitchStateComponent(
         NetClient netClient,
         ushort entityId,
-        HostClientPair<GameObject> gameObject
+        HostClientPair<GameObject> gameObject,
+        bool isBoss
     ) : base(netClient, entityId, gameObject) {
+        _isBoss = isBoss;
         var root = gameObject.Host.transform;
         foreach (var child in root.GetComponentsInChildren<Transform>(true)) {
             if (child != root) {
@@ -157,8 +161,48 @@ internal class SwitchStateComponent : EntityComponent {
         _nextSample = 0f;
     }
 
+    /// <summary>
+    /// Scene host, the boss is dead: what it switched in the room belonged to the fight (its gates). Those switches
+    /// leave the record, or a later entrant would be locked in or out by them; what the death itself switches from
+    /// here on is recorded again.
+    /// </summary>
+    public void OnBossDeath() {
+        if (!_isBoss || _deathNoted || IsControlled) {
+            return;
+        }
+
+        _deathNoted = true;
+        var removed = new List<Key>();
+        foreach (var key in _values.Keys) {
+            if (key.Outside) removed.Add(key);
+        }
+
+        foreach (var key in removed) {
+            _values.Remove(key);
+        }
+
+        var targets = new List<Key>();
+        foreach (var key in _targets.Keys) {
+            if (key.Outside) targets.Add(key);
+        }
+
+        foreach (var key in targets) {
+            _targets.Remove(key);
+        }
+
+        if (removed.Count == 0) return;
+
+        Send();
+        TestEventLog.Log("entity_switch_state_dropped", ("ssmpId", EntityId), ("targets", removed.Count));
+    }
+
     /// <inheritdoc />
     public override void OnUpdate() {
+        if (_isBoss && !_deathNoted && !IsControlled && GameObject.Host != null &&
+            GameObject.Host.TryGetComponent<HealthManager>(out var health) && health.isDead) {
+            OnBossDeath();
+        }
+
         if (IsControlled || _targets.Count == 0 || Time.unscaledTime < _nextSample) {
             return;
         }
@@ -183,7 +227,10 @@ internal class SwitchStateComponent : EntityComponent {
         }
 
         _dirty = false;
+        Send();
+    }
 
+    private void Send() {
         var data = new EntityNetworkData {
             Type = EntityComponentType.SwitchState
         };
@@ -213,11 +260,13 @@ internal class SwitchStateComponent : EntityComponent {
         var count = data.Packet.ReadByte();
         var changed = new Dictionary<Key, bool>();
         var missing = new List<string>();
+        var received = new HashSet<Key>();
         for (var i = 0; i < count; i++) {
             var outside = data.Packet.ReadBool();
             var kind = (Kind) data.Packet.ReadByte();
             var key = new Key(outside, data.Packet.ReadString(), kind);
             var value = data.Packet.ReadBool();
+            received.Add(key);
 
             // Only what the scene host changed, so the record does not override this client again on every send
             if (_values.TryGetValue(key, out var last) && last == value) {
@@ -232,6 +281,16 @@ internal class SwitchStateComponent : EntityComponent {
             } else if (Write(target, key.Kind, value)) {
                 changed[key] = value;
             }
+        }
+
+        // The record is complete: what it no longer has must not come back at a takeover
+        var gone = new List<Key>();
+        foreach (var key in _values.Keys) {
+            if (!received.Contains(key)) gone.Add(key);
+        }
+
+        foreach (var key in gone) {
+            _values.Remove(key);
         }
 
         if (changed.Count > 0 || missing.Count > 0) {

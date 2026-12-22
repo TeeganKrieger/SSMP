@@ -197,6 +197,7 @@ internal class ServerArenaManager {
             case ArenaDataKind.Battle:
             case ArenaDataKind.Gate:
             case ArenaDataKind.Broken:
+            case ArenaDataKind.DeadBossGate:
                 if (player.IsSceneHost) {
                     StoreAndRelay(player, data);
                 }
