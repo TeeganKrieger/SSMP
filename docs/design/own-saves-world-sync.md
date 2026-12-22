@@ -359,6 +359,11 @@ checkbox row in the difficulty panel of the multiplayer connect menu, launch arg
 round only the overlay while connected exists (`story_bundle_overlay`); nothing of the bundle is persisted or reverted yet,
 so until step 6 the joiner's save file contains the overlaid bundle values like all other world values.
 
+Waking up in Act 3 (`act3_wokeUp`) is the exception (`StoryWake`): a joined save that still has to wake up keeps its own
+value in an Act 3 world and plays the cutscene of Song_Tower_Destroyed; every other joiner gets true there, so the
+host's state never starts it. An own save already in Act 3 keeps a wake-up done in the session. A respawn point in that
+room that would not run the cutscene is moved to a bench (`safe_respawn` reason `act3_intro_point`).
+
 ### 5.2 Edge cases
 
 * **Different act**: see D1 (story bundle). Overlay applies in memory; `blackThreadWorld`-dependent persistent items follow the host.
