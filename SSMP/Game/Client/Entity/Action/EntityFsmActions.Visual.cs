@@ -514,6 +514,85 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region ScreenFader
+
+    // A boss's cutscene fades the scene host's screen. The other players see it too, but never for longer than this
+    // after the fade itself, because the fade back may come from a part of the cutscene that they do not have
+
+    private const float MaxFadeHoldSeconds = 4f;
+
+    private const float FadeBackSeconds = 0.5f;
+
+    private static EffectReplay.Tracked _screenFade;
+
+    private static bool IsHeroGone() {
+        var hero = HeroController.SilentInstance;
+        return hero == null || hero.cState.dead || hero.cState.hazardDeath;
+    }
+
+    private static bool IsScreenColour(Color colour) {
+        var current = ScreenFaderUtils.GetColour();
+        return current.a > 0.01f && Mathf.Abs(current.r - colour.r) < 0.05f &&
+               Mathf.Abs(current.g - colour.g) < 0.05f && Mathf.Abs(current.b - colour.b) < 0.05f;
+    }
+
+    private static void FadeScreenBack(Color from) {
+        ScreenFaderUtils.Fade(ScreenFaderUtils.GetColour(), new Color(from.r, from.g, from.b, 0f), FadeBackSeconds);
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, ScreenFader action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, ScreenFader action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var gameManager = global::GameManager.instance;
+        if (gameManager == null || gameManager.IsInSceneTransition || IsHeroGone()) {
+            EffectReplay.LogReplayed(action, "skipped_hero_gone");
+            return;
+        }
+
+        var end = action.endColour.Value;
+        var duration = FloatValue(action.duration);
+        var start = action.startColour.IsNone ? ScreenFaderUtils.GetColour() : action.startColour.Value;
+
+        // A later fade takes over from the one that is guarded
+        _screenFade?.End("replaced");
+        _screenFade = null;
+        ScreenFaderUtils.Fade(start, end, duration);
+
+        if (end.a > 0.01f) {
+            _screenFade = TrackEffect(action, false, duration + MaxFadeHoldSeconds, reason => {
+                if (reason == "replaced" || reason == "restarted") {
+                    return;
+                }
+
+                if (reason != "scene_change") {
+                    FadeScreenBack(end);
+                    return;
+                }
+
+                // The new scene fades in on its own; only a colour that is still there afterwards is cleared
+                IEnumerator Check() {
+                    yield return new WaitForSecondsRealtime(3f);
+                    if (IsScreenColour(end)) {
+                        FadeScreenBack(end);
+                    }
+                }
+
+                MonoBehaviourUtil.Instance.StartCoroutine(Check());
+            });
+            _screenFade.Abort = () => IsHeroGone() ? "hero_gone" : null;
+        }
+
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    #endregion
+
     #region Sprite tints
 
     // The colour is sent, because it can come from an FSM variable that the client's copy does not have

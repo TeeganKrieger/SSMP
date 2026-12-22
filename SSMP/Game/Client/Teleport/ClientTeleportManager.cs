@@ -100,6 +100,11 @@ internal class ClientTeleportManager {
     private PendingTeleport? _pending;
 
     /// <summary>
+    /// Whether a teleport to another player is under way.
+    /// </summary>
+    public bool IsTeleporting => _pending != null;
+
+    /// <summary>
     /// The last reported boss fight status.
     /// </summary>
     private bool _lastReportedBossFight;

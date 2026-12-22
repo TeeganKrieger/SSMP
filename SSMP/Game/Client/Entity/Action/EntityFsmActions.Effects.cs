@@ -517,8 +517,8 @@ internal static partial class EntityFsmActions {
     }
 
     /// <summary>
-    /// Show a roar of the scene host's enemy: the wave on the local camera (with its own shake, rumble and sound).
-    /// The hero of this player is never stunned by it: a missed exit event would leave them stuck.
+    /// Show a roar of the scene host's enemy: the wave on the local camera (with its own shake, rumble and sound),
+    /// and hold the local hero as the game does, see <see cref="RoarStun"/>.
     /// </summary>
     private static void ReplayRoar(
         FsmStateAction action,
@@ -527,21 +527,27 @@ internal static partial class EntityFsmActions {
         bool burst,
         bool small,
         bool noVisual,
-        bool stopOnExit
+        bool stopOnExit,
+        bool stun,
+        bool noRecoil
     ) {
-        if (noVisual) {
+        if (noVisual && !stun) {
             EffectReplay.LogReplayed(action, "skipped_no_visual");
             return;
         }
 
-        var emitter = GetRoarEmitter(small);
+        var emitter = noVisual ? null : GetRoarEmitter(small);
         var source = action.Fsm.GetOwnerDefaultTarget(spawnPoint);
-        if (emitter == null || source == null) {
+        if ((emitter == null && !noVisual) || source == null) {
             EffectReplay.LogReplayed(action, "skipped_no_emitter");
             return;
         }
 
-        var tracked = TrackEffect(action, stopOnExit, MaxRoarSeconds, _ => {
+        var tracked = TrackEffect(action, stopOnExit, MaxRoarSeconds, reason => {
+            if (stun) {
+                RoarStun.Release(reason);
+            }
+
             if (emitter != null) {
                 FSMUtility.SendEventToGameObject(emitter, "END");
             }
@@ -552,13 +558,19 @@ internal static partial class EntityFsmActions {
                 yield return new WaitForSeconds(delay);
             }
 
-            if (emitter == null || source == null) {
+            if (source == null) {
                 yield break;
             }
 
             var position = source.transform.position;
-            emitter.transform.position = new Vector3(position.x, position.y, 0f);
-            EffectReplay.Replaying(() => FSMUtility.SendEventToGameObject(emitter, burst ? "BURST" : "START"));
+            if (emitter != null) {
+                emitter.transform.position = new Vector3(position.x, position.y, 0f);
+                EffectReplay.Replaying(() => FSMUtility.SendEventToGameObject(emitter, burst ? "BURST" : "START"));
+            }
+
+            if (stun) {
+                RoarStun.Start(position, burst, noRecoil);
+            }
         }
 
         EffectReplay.StartRoutine(tracked, Run());
@@ -576,7 +588,8 @@ internal static partial class EntityFsmActions {
 
         ReplayRoar(
             action, action.spawnPoint, FloatValue(action.delay), BoolValue(action.roarBurst),
-            BoolValue(action.isSmall), BoolValue(action.noVisualEffect), action.stopOnExit
+            BoolValue(action.isSmall), BoolValue(action.noVisualEffect), action.stopOnExit,
+            BoolValue(action.stunHero), false
         );
     }
 
@@ -591,7 +604,8 @@ internal static partial class EntityFsmActions {
 
         ReplayRoar(
             action, action.spawnPoint, FloatValue(action.delay), BoolValue(action.roarBurst),
-            BoolValue(action.isSmall), BoolValue(action.noVisualEffect), action.stopOnExit
+            BoolValue(action.isSmall), BoolValue(action.noVisualEffect), action.stopOnExit,
+            BoolValue(action.stunHero), BoolValue(action.noRecoil)
         );
     }
 
@@ -607,6 +621,7 @@ internal static partial class EntityFsmActions {
         var delay = FloatValue(action.delay);
 
         void Stop() {
+            RoarStun.Release("stop_action");
             foreach (var small in new[] { false, true }) {
                 var emitter = GetRoarEmitter(small);
                 if (emitter != null) {
