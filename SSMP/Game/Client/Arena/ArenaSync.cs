@@ -25,7 +25,7 @@ namespace SSMP.Game.Client.Arena;
 /// host continues from the reported wave. Arenas that only FSMs drive follow through their gates' battle gate events.
 /// Each client also reports whether its hero is inside a running fight.
 /// </summary>
-internal class ArenaSync {
+internal partial class ArenaSync {
     /// <summary>Seconds between two checks.</summary>
     private const float TickInterval = 0.1f;
 
@@ -162,6 +162,7 @@ internal class ArenaSync {
         _byScene.Clear();
         _gates.Clear();
         _received.Clear();
+        ClearBossGates();
         _brokenApplied.Clear();
         _sceneLoadedAt = Time.unscaledTime;
         _dirty = true;
@@ -600,6 +601,7 @@ internal class ArenaSync {
         _lastHost = host;
 
         ApplyBroken();
+        TickBossGates(host);
 
         foreach (var arena in _arenas.Values) {
             if (arena.Scene == null) continue;

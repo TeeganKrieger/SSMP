@@ -646,7 +646,7 @@ internal class Entity {
         _components[EntityComponentType.Layer] = new LayerComponent(_netClient, Id, Object);
 
         if (!_localFsm && _switchActions.Count > 0) {
-            _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(_netClient, Id, Object);
+            _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(_netClient, Id, Object, BossRegistry.IsBoss(Type));
         }
 
         if (!_localFsm && Object.Host.TryGetComponent<Rigidbody2D>(out var hostBody)) {
@@ -778,6 +778,9 @@ internal class Entity {
     [SuppressMessage("ReSharper", "CompareOfFloatsByEqualityOperator")]
     private void OnUpdate() {
         if (Object.Host == null) {
+            // A boss that its death destroyed
+            if (!_isControlled && !IsLeavingScene()) _switches?.OnBossDeath();
+
             // While this player leaves the scene, scene teardown destroys the objects: that is no state to report
             if (_lastIsActive && !IsLeavingScene()) {
                 // If the host object was active, but now it null (or destroyed in Unity), we can send

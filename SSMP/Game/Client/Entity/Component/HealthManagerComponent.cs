@@ -171,6 +171,7 @@ internal class HealthManagerComponent : EntityComponent {
 
     /// <summary>The components that were disabled on the followed client corpse, to enable them on promotion.</summary>
     private readonly System.Collections.Generic.List<Behaviour> _followDisabled = [];
+    private readonly System.Collections.Generic.List<HutongGames.PlayMaker.FsmStateAction> _followStripped = [];
 
     /// <summary>
     /// Whether a Death packet was sent for the host object and no revive was sent since. While set, the host object
@@ -692,6 +693,7 @@ internal class HealthManagerComponent : EntityComponent {
             var follow = FollowNone;
             var corpse = _hostCorpse;
             if (_isBoss) {
+                Arena.ArenaSync.NoteBossDead();
                 if (self.gameObject.activeInHierarchy && (!EndsObjectOnDeath(self) || StaysAfterDeath(self))) {
                     follow = FollowObject;
                 } else if (corpse != null && corpse.activeInHierarchy && HasInteraction(corpse)) {
@@ -1132,14 +1134,16 @@ internal class HealthManagerComponent : EntityComponent {
 
         // A corpse with something to interact with or pick up stays completely frozen
         var interactive = interactions > 0 || corpse.GetComponentInChildren<CollectableItemPickup>(true) != null;
+        _followStripped.Clear();
         foreach (var fsm in corpse.GetComponentsInChildren<PlayMakerFSM>(true)) {
-            var found = CorpseFsmCheck.FindUnsafeAction(fsm);
-            if (found == null && !interactive) {
+            unsafeAction ??= CorpseFsmCheck.FindUnsafeAction(fsm);
+            if (!interactive) {
+                // It runs without what only the scene host may do
+                _followStripped.AddRange(CorpseFsmCheck.DisableUnsafeActions(fsm));
                 fsmsRunning++;
                 continue;
             }
 
-            unsafeAction ??= found;
             if (fsm.enabled) _followDisabled.Add(fsm);
             fsm.enabled = false;
             fsms++;
@@ -1177,6 +1181,7 @@ internal class HealthManagerComponent : EntityComponent {
             "boss_death_follow_applied",
             ("object", GameObject.Client.name), ("mode", "corpse"), ("corpse", corpse.name),
             ("fsmsDisabled", fsms), ("fsmsRunning", fsmsRunning), ("unsafeAction", unsafeAction),
+            ("actionsDisabled", _followStripped.Count),
             ("interactionsDisabled", interactions), ("pickupsDisabled", pickups),
             ("bodiesFrozen", bodies)
         );
@@ -1203,6 +1208,13 @@ internal class HealthManagerComponent : EntityComponent {
         foreach (var behaviour in _followDisabled) {
             if (behaviour != null) behaviour.enabled = true;
         }
+
+        // The rest of the death is this player's to run in full now
+        foreach (var action in _followStripped) {
+            action.Enabled = true;
+        }
+
+        _followStripped.Clear();
 
         // The client copy of a boss is destroyed by its death effects: its name is not readable any more (this threw
         // a NullReferenceException that aborted the rest of InitializeHost)
@@ -1471,6 +1483,11 @@ internal class HealthManagerComponent : EntityComponent {
                 }
 
                 var follow = data.Packet.ReadByte();
+                if (_isBoss) {
+                    // Should this player become the scene host, the gates are theirs to report
+                    Arena.ArenaSync.NoteBossDead();
+                }
+
                 if (follow == FollowObject) {
                     // The host object stays active (bind sequence): keep the client copy alive and visible, the entity
                     // sync mirrors it until the host object ends. No interaction of its own on this client.
