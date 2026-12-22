@@ -190,11 +190,7 @@ internal class BattleArena {
             foreach (Transform child in battleWave.transform) {
                 var health = child.GetComponent<HealthManager>();
                 if (health != null && battleWave.clearDeathDrops) {
-                    health.SetGeoSmall(0);
-                    health.SetGeoMedium(0);
-                    health.SetGeoLarge(0);
-                    health.SetShellShards(0);
-                    health.ClearItemDropsBattleScene();
+                    ArenaDrops.Clear(health);
                 }
 
                 if (isEntity(child.gameObject)) continue;
