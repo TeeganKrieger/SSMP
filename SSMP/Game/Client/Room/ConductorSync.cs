@@ -43,7 +43,7 @@ internal class ConductorSync {
     private static readonly HashSet<string> ShownTypes = [
         "PlayAudioEvent", "AudioPlayInState", "AudioStop", "AudioPlayerOneShotSingle", "TransitionToAudioSnapshot",
         "DoCameraShake", "ActivateGameObject", "SetPositionToObject2D", "SetScale", "EaseFloat", "EaseSpriteColor",
-        "ApplyMusicCue"
+        "ApplyMusicCue", "CancelCameraShake"
     ];
 
     private readonly EntityManager _entityManager;
@@ -101,6 +101,11 @@ internal class ConductorSync {
     private readonly List<FsmStateAction> _shown = [];
     private float _shownSince;
 
+    /// <summary>What is left of a shown state that runs its actions one after the other, with its waits.</summary>
+    private readonly Queue<FsmStateAction> _sequence = new();
+    private FsmStateAction? _step;
+    private float _stepTime;
+
     /// <summary>Whether these gates may close now for the local player.</summary>
     public Func<IReadOnlyList<PlayMakerFSM>, bool>? MayCloseGates;
 
@@ -122,6 +127,7 @@ internal class ConductorSync {
         Add(typeof(SetFsmBool), nameof(SetFsmBool.OnEnter), OnSetBool);
         Add(typeof(SetFsmFloat), nameof(SetFsmFloat.OnEnter), OnSetFloat);
         Add(typeof(SendEventToRegister), nameof(SendEventToRegister.OnEnter), OnRegister);
+        Add(typeof(SendEventToRegisterV2), nameof(SendEventToRegisterV2.OnEnter), OnRegisterV2);
     }
 
     public void DeregisterHooks() {
@@ -141,6 +147,8 @@ internal class ConductorSync {
     }
 
     public void Clear() {
+        _sequence.Clear();
+        _step = null;
         StopShown();
         _shown.Clear();
         _entry = null;
@@ -484,12 +492,19 @@ internal class ConductorSync {
     }
 
     private void OnRegister(Action<SendEventToRegister> orig, SendEventToRegister self) {
-        if (IsConductor(self.Fsm) && IsSending && _entry!.Registers.Contains(self.eventName.Value) &&
-            Send("r|" + self.eventName.Value)) {
-            LogSent("registers", self.eventName.Value, "register");
-        }
-
+        RelayRegister(self.Fsm, self.eventName.Value);
         orig(self);
+    }
+
+    private void OnRegisterV2(Action<SendEventToRegisterV2> orig, SendEventToRegisterV2 self) {
+        RelayRegister(self.Fsm, self.EventName.Value);
+        orig(self);
+    }
+
+    private void RelayRegister(PmFsm fsm, string eventName) {
+        if (IsConductor(fsm) && IsSending && _entry!.Registers.Contains(eventName) && Send("r|" + eventName)) {
+            LogSent("registers", eventName, "register");
+        }
     }
 
     private void OnEnterState(Action<PmFsm, FsmState> orig, PmFsm self, FsmState state) {
@@ -796,12 +811,18 @@ internal class ConductorSync {
         if (state == null) return;
 
         EntityInitializer.CheckPreProcessFsm(_conductor);
-        var played = 0;
-        foreach (var action in state.Actions) {
-            var type = action.GetType().Name;
-            if (!action.Enabled || !ShownTypes.Contains(type) && _entry.AlsoShown?.Contains(type) != true) continue;
+        var actions = state.Actions.Where(a => a.Enabled && IsShown(a)).ToList();
+        var played = actions.Count;
+        _shownSince = Time.unscaledTime;
+        if (state.IsSequence) {
+            foreach (var action in state.Actions.Where(a => a.Enabled && (a is Wait || IsShown(a)))) {
+                action.Init(state);
+                _sequence.Enqueue(action);
+            }
 
-            try {
+            UpdateSequence();
+        } else {
+            foreach (var action in actions) {
                 action.Init(state);
                 if (action is SetPositionToObject2D follow) {
                     // It follows an enemy that only the scene host knows: take the position that came along
@@ -813,28 +834,104 @@ internal class ConductorSync {
                         );
                     }
                 } else {
-                    action.Finished = false;
-                    action.OnEnter();
-                    _shown.Add(action);
+                    Play(action);
                 }
-
-                played++;
-            } catch (Exception e) {
-                Logger.Debug($"Could not replay {action.GetType().Name} of '{parts[1]}': {e.Message}");
             }
         }
 
-        _shownSince = Time.unscaledTime;
         TestEventLog.Log(
-            "conductor_state_replayed", ("scene", CurrentScene), ("state", parts[1]), ("actions", played)
+            "conductor_state_replayed", ("scene", CurrentScene), ("state", parts[1]), ("actions", played),
+            ("sequence", state.IsSequence)
         );
     }
 
+    private bool IsShown(FsmStateAction action) {
+        // A message can be anything; the hit stop is one of the few that is only for the eye
+        if (action is SendMessage message && message.functionCall?.FunctionName != "FreezeMoment") return false;
+
+        var type = action.GetType().Name;
+        return ShownTypes.Contains(type) || _entry?.AlsoShown?.Contains(type) == true;
+    }
+
+    private void Play(FsmStateAction action) {
+        try {
+            action.Finished = false;
+            if (action is StartRoarEmitter roar) {
+                Roar(roar);
+                action.Finished = true;
+            } else {
+                action.OnEnter();
+            }
+
+            _shown.Add(action);
+        } catch (Exception e) {
+            action.Finished = true;
+            Logger.Debug($"Could not replay {action.GetType().Name}: {e.Message}");
+        }
+    }
+
+    /// <summary>The rings, and the hold of the hero with its limits (range, busy, longest time).</summary>
+    private void Roar(StartRoarEmitter roar) {
+        var source = roar.Fsm.GetOwnerDefaultTarget(roar.spawnPoint);
+        if (source == null) return;
+
+        var position = source.transform.position;
+        var emitter = RoarEmitter(roar);
+        if (emitter != null && !roar.noVisualEffect.Value) {
+            emitter.transform.position = new Vector3(position.x, position.y, 0f);
+            FSMUtility.SendEventToGameObject(emitter, roar.roarBurst.Value ? "BURST" : "START");
+        }
+
+        if (roar.stunHero.Value) RoarStun.Start(position, roar.roarBurst.Value, false);
+    }
+
+    private static void EndRoar(StartRoarEmitter roar) {
+        if (!roar.stopOnExit) return;
+
+        var emitter = RoarEmitter(roar);
+        if (emitter != null) FSMUtility.SendEventToGameObject(emitter, "END");
+        RoarStun.Release("conductor");
+    }
+
+    private static GameObject? RoarEmitter(StartRoarEmitter roar) {
+        var cameras = GameCameras.SilentInstance;
+        var found = cameras == null
+            ? null
+            : cameras.transform.Find(roar.isSmall.Value ? "Roar Wave Emitter Small" : "Roar Wave Emitter");
+        return found == null ? null : found.gameObject;
+    }
+
+    /// <summary>Goes on in a state whose actions wait for each other, as the game does.</summary>
+    private void UpdateSequence() {
+        // The waits are counted here: their own update would send the conductor to its next state
+        if (_step is Wait wait) {
+            _stepTime += wait.realTime ? Time.unscaledDeltaTime : Time.deltaTime;
+            if (_stepTime < wait.time.Value) return;
+        } else if (_step is { Finished: false }) {
+            return;
+        }
+
+        _step = null;
+        while (_sequence.Count > 0) {
+            _step = _sequence.Dequeue();
+            if (_step is Wait) {
+                _stepTime = 0f;
+                return;
+            }
+
+            Play(_step);
+            if (!_step.Finished) return;
+        }
+
+        _step = null;
+    }
+
     private void UpdateShown() {
+        if (_step != null || _sequence.Count > 0) UpdateSequence();
         if (_shown.Count == 0) return;
 
         // The next state ends it; without one, e.g. the host left
-        if (Time.unscaledTime - _shownSince > ReceiverWait) {
+        if (_step == null && Time.unscaledTime - _shownSince > ReceiverWait) {
             StopShown();
             return;
         }
@@ -852,6 +949,13 @@ internal class ConductorSync {
     }
 
     private void StopShown() {
+        // The scene host is further on already: what is left still has to happen, without the waits
+        _step = null;
+        while (_sequence.Count > 0) {
+            var action = _sequence.Dequeue();
+            if (action is not Wait) Play(action);
+        }
+
         if (_shown.Count == 0) return;
 
         // An ease that did not end yet goes to its end, then the actions that show it run once more
@@ -864,7 +968,8 @@ internal class ConductorSync {
         foreach (var action in _shown.Except(coming)) {
             try {
                 if (action is SetScale && !action.Finished) action.OnUpdate();
-                action.OnExit();
+                if (action is StartRoarEmitter roar) EndRoar(roar);
+                else action.OnExit();
             } catch (Exception e) {
                 Logger.Debug($"Could not end {action.GetType().Name}: {e.Message}");
             }

@@ -1843,7 +1843,7 @@ by walking in, and of the Clover Dancers in `Clover_10`, started by the talk wit
   `sent`, `sent_late` (entry answer), `forced_state` (the room did not know the event, put into its target),
   `waiting_gates` (the doors wait until the player is inside), `ignored_<state>` (past it, or done), `variable`,
   `busy_timeout`, `no_receiver`, `no_receiver_timeout`.
-* `conductor_state_replayed` (client): `scene`, `state`, `actions` (sights and sounds replayed).
+* `conductor_state_replayed` (client): `scene`, `state`, `actions` (sights and sounds replayed). `sequence`: the actions wait for each other as in the game, so the later ones still come after this event.
 * `conductor_start_asked` (client): the own hero walked into the start range, or ended the starting talk; only the scene
   host starts the fight. With `again` (also on a new scene host): the fight had not started after 3 s, asked again.
 * `conductor_talk_followed`: `npc`, `from` (its state), `talking` (this player's box was closed). The fight started

@@ -85,7 +85,7 @@ internal static class Conductors {
         new(
             "Bellway_Centipede_Arena", "Centipede Control", "Control", "Dormant",
             [],
-            ["TENSION END", "ARENA START"],
+            ["TENSION END", "ARENA START", "SEGMENTS THRASH"],
             [
                 "Body R Up", "Intro Cam", "Body L Down", "Roar Head Up", "Intro Roar", "Intro Roar End",
                 "Start Pause", "To P2 Pause", "To P2", "Death Head Antic", "Death Head Up", "Death Head Roar",
@@ -95,7 +95,9 @@ internal static class Conductors {
             ResumeCentipede,
             AlsoShown: [
                 "Tk2dPlayAnimation", "Tk2dPlayAnimationWithEvents", "SetMeshRenderer", "DisplayBossTitle",
-                "AudioPlaySimple", "PlayParticleEmitter", "StopParticleEmitter", "PlayParticleEmitterInState"
+                "AudioPlaySimple", "PlayParticleEmitter", "StopParticleEmitter", "PlayParticleEmitterInState",
+                "StartRoarEmitter", "FreezeMoment", "SendMessage", "SpawnObjectFromGlobalPool", "Translate",
+                "RecordJournalKill"
             ],
             Prepare: PrepareCentipede
         )
