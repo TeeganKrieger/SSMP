@@ -178,7 +178,7 @@ internal partial class GamePatcher {
         // An entity is run by the scene host for everyone, everything else runs in each game for its own player
         if (self.GetComponentInParent<HealthManager>(true) == null) {
             if (orig(self) || IsValidTargetForAlertRange(self, GetApprovedEnemyTarget(owner))) return true;
-            if (!self.isActiveAndEnabled || !EntityRegistry.TryGetEntry(owner, out _)) return false;
+            if (!self.isActiveAndEnabled || !IsEntityOwner(owner)) return false;
 
             var nearest = GetNearestPlayerInsideAlertRange(self);
             return nearest != null && HasLineOfSightToAlertRangeTarget(self, nearest);
@@ -187,7 +187,12 @@ internal partial class GamePatcher {
         var approvedTarget = GetApprovedEnemyTarget(owner);
 
         if (!CanAcquireMultiplayerTarget(self)) {
-            return IsValidTargetForAlertRange(self, approvedTarget);
+            // Before the enemy has a target it is whoever is there, as in the game (an enemy whose only range is a
+            // "Chomp" or "Hit" one never attacked)
+            return IsValidTargetForAlertRange(
+                self,
+                approvedTarget != null || !self.isActiveAndEnabled ? approvedTarget : GetNearestPlayerInsideAlertRange(self)
+            );
         }
 
         var candidateTarget = GetNearestPlayerInsideAlertRange(self);
@@ -202,6 +207,20 @@ internal partial class GamePatcher {
 
         return approvedTargetIsValid;
     }
+
+    /// <summary>
+    /// Whether the owner of a range is in the entity registry. Kept per object: room ranges are asked every frame.
+    /// </summary>
+    private static bool IsEntityOwner(GameObject owner) {
+        if (!EntityOwners.TryGetValue(owner, out var known)) {
+            known = new BoxedBool { Value = EntityRegistry.TryGetEntry(owner, out _) };
+            EntityOwners.Add(owner, known);
+        }
+
+        return known.Value;
+    }
+
+    private static readonly ConditionalWeakTable<GameObject, BoxedBool> EntityOwners = new();
 
     /// <summary>
     /// Determines whether a previously approved target is still valid for a specific alert range.
@@ -442,7 +461,9 @@ internal partial class GamePatcher {
         }
 
         // Check collider intersections using cached bounds in 2D
-        foreach (var playerBounds in playerInfo.ColliderBounds) {
+        var playerColliders = PlayerTargetRegistry.GetPlayerColliders(player);
+        for (var i = 0; i < playerInfo.ColliderBounds.Length; i++) {
+            var playerBounds = playerInfo.ColliderBounds[i];
             if (playerBounds.extents is { x: 0f, y: 0f }) {
                 continue;
             }
@@ -450,7 +471,12 @@ internal partial class GamePatcher {
             // 2D box intersection check (ignores Z)
             if (alertBounds.min.x <= playerBounds.max.x && alertBounds.max.x >= playerBounds.min.x &&
                 alertBounds.min.y <= playerBounds.max.y && alertBounds.max.y >= playerBounds.min.y) {
-                return true;
+                // The bounds are the shape only for a box; a round or polygon range reached far past its edge
+                if (alertCollider is BoxCollider2D ||
+                    i < playerColliders.Length && playerColliders[i] != null &&
+                    alertCollider.Distance(playerColliders[i]).isOverlapped) {
+                    return true;
+                }
             }
         }
 

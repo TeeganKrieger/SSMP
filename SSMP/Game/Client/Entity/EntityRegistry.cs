@@ -113,9 +113,11 @@ internal static class EntityRegistry {
         // an entry that actually requires FSM filtering, and then reuse the result for the rest
         // of the loop. This avoids the allocation entirely when no entry uses FSM names.
         PlayMakerFSM[]? fsms = null;
+        // Every read of the name makes a new string
+        var name = gameObject.name;
 
         foreach (var entry in entries) {
-            if (!gameObject.name.Contains(entry.BaseObjectName)) {
+            if (!name.Contains(entry.BaseObjectName)) {
                 continue;
             }
 
