@@ -2151,6 +2151,9 @@ internal class Entity {
             foreach (var action in state.Actions) {
                 if (action is GetHero getHero && getHero.storeResult.Value == null) {
                     getHero.storeResult.Value = hero.gameObject;
+                } else if (action is CreateEmptyObject { storeObject: { IsNone: false, Value: null } } empty) {
+                    // A helper object made once at the start (Karmelita's aim point)
+                    empty.storeObject.Value = new GameObject(empty.storeObject.Name);
                 } else {
                     FillEmptyChaseTarget(action, hero.gameObject);
                 }
