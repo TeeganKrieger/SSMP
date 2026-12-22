@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using HutongGames.PlayMaker.Actions;
+using TeamCherry.NestedFadeGroup;
 using UnityEngine;
 
 namespace SSMP.Game.Client.Room;
 
 /// <summary>
-/// Lost Lace: with her roar the darkness goes, and the silk figure behind the arena shows and screams.
+/// Lost Lace: she rises from the ground and roars. With her roar the darkness goes, and the silk figure behind the arena shows and screams.
 /// </summary>
 internal class LostLaceRoomSync : SharedRoomOpening {
     /// <summary>Seconds after her roar, as in the room FSM.</summary>
@@ -17,6 +21,15 @@ internal class LostLaceRoomSync : SharedRoomOpening {
     private int _step = Done;
 
     private const int Done = 3;
+
+    /// <summary>The darkness goes within this time, as in the room FSM.</summary>
+    private const float FadeSeconds = 1f;
+
+    /// <summary>The figure that rises and roars. The boss takes its place when the fight begins.</summary>
+    private const string Riser = "Lost_Lace_appear_emerge";
+
+    /// <summary>The coverings that go with a fade, and when that began.</summary>
+    private readonly Dictionary<string, float> _fading = new();
 
     public LostLaceRoomSync(Func<bool> othersInScene, Action<string> send) : base(othersInScene, send) {
     }
@@ -33,6 +46,35 @@ internal class LostLaceRoomSync : SharedRoomOpening {
     public override void Clear() {
         base.Clear();
         _step = Done;
+        _fading.Clear();
+    }
+
+    protected override string? Announce() {
+        if (Room!.ActiveStateName is not ("Lace Emerge" or "Lace Re-emerge")) return null;
+
+        var riser = FindRiser();
+        return riser == null
+            ? null
+            : riser.position.x.ToString(CultureInfo.InvariantCulture) + ";" +
+              riser.localScale.x.ToString(CultureInfo.InvariantCulture);
+    }
+
+    protected override void OnAnnounced(string message) {
+        var riser = FindRiser();
+        var values = message.Split(';');
+        if (riser == null || values.Length < 2 ||
+            !float.TryParse(values[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) ||
+            !float.TryParse(values[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var scale)) return;
+
+        riser.position = new Vector3(x, riser.position.y, riser.position.z);
+        riser.localScale = new Vector3(scale, riser.localScale.y, riser.localScale.z);
+        riser.gameObject.SetActive(true);
+        Run<DoCameraShake>("Lace Emerge");
+    }
+
+    private Transform? FindRiser() {
+        var riser = Room!.FsmVariables.FindFsmGameObject(Riser)?.Value;
+        return riser != null ? riser.transform : Part(Riser);
     }
 
     protected override void Open(bool animate) {
@@ -49,7 +91,9 @@ internal class LostLaceRoomSync : SharedRoomOpening {
             return;
         }
 
-        Run<FadeNestedFadeGroupV2>("Lace Roar");
+        // The fade actions of the FSM only fade while their state runs
+        _fading["intro_darkness"] = Time.unscaledTime;
+        Run<StartRoarEmitter>("Lace Roar");
         Run<PlayRandomAudioClipTable>("Lace Roar");
         _roarAt = Time.unscaledTime;
         _step = 0;
@@ -60,7 +104,7 @@ internal class LostLaceRoomSync : SharedRoomOpening {
         switch (_step) {
             case 0 when since >= ScreamAfter:
                 Run<AnimatorPlay>("Silk Scream");
-                Run<FadeNestedFadeGroup>("Silk Scream");
+                _fading["darkness_silk_cover"] = Time.unscaledTime;
                 Run<PlayAudioEvent>("Silk Scream");
                 break;
             case 1 when since >= TitleAfter:
@@ -69,6 +113,9 @@ internal class LostLaceRoomSync : SharedRoomOpening {
                 break;
             case 2 when since >= CalmAfter:
                 Run<AnimatorPlay>("Begin Battle");
+                Run<StopRoarEmitter>("Begin Battle");
+                var riser = FindRiser();
+                if (riser != null) riser.gameObject.SetActive(false);
                 Light();
                 break;
             default:
@@ -76,6 +123,22 @@ internal class LostLaceRoomSync : SharedRoomOpening {
         }
 
         _step++;
+    }
+
+    protected override void Frame() {
+        if (_fading.Count == 0 || Room == null) return;
+
+        foreach (var (name, began) in _fading.ToArray()) {
+            var part = Part(name);
+            var alpha = 1f - (Time.unscaledTime - began) / FadeSeconds;
+            var group = part == null ? null : part.GetComponent<NestedFadeGroupBase>();
+            if (group != null && alpha > 0f) {
+                group.AlphaSelf = alpha;
+            } else if (alpha <= 0f) {
+                Switch(name, false);
+                _fading.Remove(name);
+            }
+        }
     }
 
     private void Light() {

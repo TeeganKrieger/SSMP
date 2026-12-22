@@ -20,6 +20,7 @@ internal abstract class SharedRoomOpening {
     private readonly Action<string> _send;
 
     private bool _told;
+    private bool _announced;
     private float _nextTick;
     private float _nextSend;
 
@@ -48,6 +49,19 @@ internal abstract class SharedRoomOpening {
     /// <summary>Change the room, in the moment the other player's does, or at once for one who comes later.</summary>
     protected abstract void Open(bool animate);
 
+    /// <summary>
+    /// What everybody else sees shortly before the room opens: the message about it in the moment it begins, else null.
+    /// </summary>
+    protected virtual string? Announce() => null;
+
+    /// <summary>Another player's room is about to open.</summary>
+    protected virtual void OnAnnounced(string message) {
+    }
+
+    /// <summary>Every frame.</summary>
+    protected virtual void Frame() {
+    }
+
     /// <summary>Every tick in the room.</summary>
     protected virtual void Tick() {
     }
@@ -56,16 +70,23 @@ internal abstract class SharedRoomOpening {
         Room = null;
         Opened = false;
         _told = false;
+        _announced = false;
         _nextSend = 0f;
     }
 
     public void Update() {
+        Frame();
         if (Time.unscaledTime < _nextTick) return;
 
         _nextTick = Time.unscaledTime + Interval;
         if (SceneUtil.GetCurrentSceneName() != Scene || !Find()) return;
 
         Tick();
+
+        if (!_announced && !Opened && _othersInScene() && Announce() is { } announcement) {
+            _announced = true;
+            _send($"{PulseType}|soon|{announcement}");
+        }
 
         var own = !BeforeOpen.Contains(Room!.ActiveStateName) && Room.ActiveStateName.Length > 0;
         if (!own && !Opened || !_othersInScene() || Time.unscaledTime < _nextSend) return;
@@ -79,6 +100,19 @@ internal abstract class SharedRoomOpening {
     public void OnPulse(string[] parts) {
         if (parts.Length < 2 || Opened || SceneUtil.GetCurrentSceneName() != Scene || !Find() ||
             Room!.ActiveStateName != "Idle") return;
+
+        if (parts[1] == "soon") {
+            if (parts.Length < 3) return;
+
+            try {
+                OnAnnounced(parts[2]);
+            } catch (Exception e) {
+                Logger.Warn($"Could not show what comes before the room of {Scene} opens: {e.Message}");
+            }
+
+            TestEventLog.Log("shared_room_announced", ("scene", Scene), ("message", parts[2]));
+            return;
+        }
 
         Opened = true;
         var animate = parts[1] == "start";
