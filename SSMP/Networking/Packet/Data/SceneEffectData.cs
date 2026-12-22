@@ -28,6 +28,12 @@ internal class SceneEffectData : IPacketData {
     /// </summary>
     public const byte KindLateBossTitle = 3;
 
+    /// <summary>
+    /// Kind value for the darkness level a fight or room event gave the scene, sent to a player who entered after it.
+    /// The key is the level.
+    /// </summary>
+    public const byte KindDarkness = 4;
+
     /// <inheritdoc />
     public bool IsReliable => true;
 

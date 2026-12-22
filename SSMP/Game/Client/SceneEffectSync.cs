@@ -96,7 +96,13 @@ internal class SceneEffectSync {
     private float _sceneChangedAt;
     private bool _reapplying;
 
+    /// <summary>
+    /// The darkness level that an FSM gave the room in this scene visit, or null while it has its own.
+    /// </summary>
+    private static int? _darkness;
+
     private Hook? _bossTitleHook;
+    private Hook? _darknessHook;
     private bool _showingRemote;
     private int _sentCount;
     private int _shownCount;
@@ -122,6 +128,18 @@ internal class SceneEffectSync {
         } catch (Exception e) {
             Logger.Warn($"Could not hook DisplayBossTitle.OnEnter: {e.Message}");
         }
+
+        try {
+            _darknessHook = new Hook(
+                typeof(SetDarknessLevel).GetMethod(
+                    nameof(SetDarknessLevel.OnEnter),
+                    BindingFlags.Public | BindingFlags.Instance
+                ),
+                OnSetDarknessLevel
+            );
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook SetDarknessLevel.OnEnter: {e.Message}");
+        }
     }
 
     public void DeregisterHooks() {
@@ -133,6 +151,9 @@ internal class SceneEffectSync {
         RestoreSilenced("disconnect");
         _bossTitleHook?.Dispose();
         _bossTitleHook = null;
+        _darknessHook?.Dispose();
+        _darknessHook = null;
+        _darkness = null;
         _shownInScene.Clear();
         _seenTitles.Clear();
         _fightTitle = null;
@@ -149,6 +170,7 @@ internal class SceneEffectSync {
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
         _shownInScene.Clear();
         _fightTitle = null;
+        _darkness = null;
         _fightMusic.Clear();
         _audioAssets.Clear();
         _sceneCount++;
@@ -250,6 +272,57 @@ internal class SceneEffectSync {
         }
 
         SendLateTitle();
+        SendDarkness();
+    }
+
+    private static void OnSetDarknessLevel(Action<SetDarknessLevel> orig, SetDarknessLevel self) {
+        orig(self);
+
+        // Not what belongs to a player, like the hero
+        if (self.SetLevel is { IsNone: false } level && self.Owner != null && self.Owner.activeInHierarchy &&
+            self.Owner.scene == SceneManager.GetActiveScene()) {
+            RememberDarkness(level.Value);
+        }
+    }
+
+    /// <summary>
+    /// The room got this darkness level, by an own FSM or the one of the scene host.
+    /// </summary>
+    public static void RememberDarkness(int level) {
+        var gameManager = global::GameManager.instance;
+        var manager = gameManager == null ? null : gameManager.sm;
+        _darkness = manager != null && manager.darknessLevel == level ? null : level;
+    }
+
+    private void SendDarkness() {
+        if (_darkness is not { } level) {
+            return;
+        }
+
+        var data = new SceneEffectData {
+            Kind = SceneEffectData.KindDarkness,
+            Scene = SceneManager.GetActiveScene().name,
+            Key = level.ToString(CultureInfo.InvariantCulture)
+        };
+        _netClient.UpdateManager.AddSceneEffect(data);
+        TestEventLog.Log("room_darkness_sent", ("scene", data.Scene), ("level", level));
+    }
+
+    /// <summary>
+    /// The room was made lighter or darker before this player came. Their own scene sets its level while they enter.
+    /// </summary>
+    private IEnumerator ApplyDarkness(int level, int scene) {
+        DarknessRegion.SetDarknessLevel(level);
+        RememberDarkness(level);
+        yield return WaitForSceneEntry(scene);
+        // Gone again if the room got its own level back in the meantime
+        if (scene != _sceneCount || _darkness is not { } latest) {
+            yield break;
+        }
+
+        level = latest;
+        DarknessRegion.SetDarknessLevel(level);
+        TestEventLog.Log("room_darkness_followed", ("level", level));
     }
 
     /// <summary>
@@ -533,6 +606,17 @@ internal class SceneEffectSync {
                     _reapplying = true;
                     MonoBehaviourUtil.Instance.StartCoroutine(ReapplyAfterEntry(_sceneCount));
                 }
+            }
+
+            return;
+        }
+
+        if (data.Kind == SceneEffectData.KindDarkness) {
+            // Players who were here before have had it already, and may stand in a darker or lighter part since
+            if (scene == data.Scene && !_entityManager.IsSceneHost &&
+                Time.unscaledTime - _sceneChangedAt < EntrySeconds &&
+                int.TryParse(data.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out var level)) {
+                MonoBehaviourUtil.Instance.StartCoroutine(ApplyDarkness(level, _sceneCount));
             }
 
             return;
