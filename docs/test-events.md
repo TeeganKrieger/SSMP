@@ -1759,3 +1759,10 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 * `boss_starter_started` (scene host): `scene`, `object`. The fight record was sent.
 * `boss_starter_room` (a player who did not start the fight): `scene`, `objects` (room objects switched).
 * `boss_starter_stuck_released`: `scene`, `object`, `state`. The intro held the player for 20 s; control given back.
+
+### Scene effects (music, roar hold)
+
+* `fight_music_sent` (scene host): `scene`, `key`, `reason` (`fsm`|`player_entered`).
+* `fight_music_applied` (client): `scene`, `key`, `applied`.
+* `fight_music_restored` (client): `mixer`, `reason` (`timeout`|`left_scene`|`disconnect`), `found`.
+* `roar_stun_started` (client): `burst`. `roar_stun_ended`: `reason`. `roar_stun_skipped`: `reason`.

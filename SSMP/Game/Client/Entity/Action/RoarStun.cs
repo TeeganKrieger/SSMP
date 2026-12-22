@@ -112,7 +112,8 @@ internal static class RoarStun {
         if (hero.cState.dead || hero.cState.hazardDeath || hero.cState.hazardRespawning) return "dead";
         if (hero.cState.transitioning || gameManager.IsInSceneTransition) return "transition";
         if (gameManager.GameState != GameState.PLAYING) return "not_playing";
-        if (playerData.isInventoryOpen) return "menu";
+        // The multiplayer pause menu leaves the game running, so the game state does not show it
+        if (playerData.isInventoryOpen || PauseManager.IsMultiplayerPauseMenuOpen) return "menu";
         if (playerData.atBench) return "bench";
         return IsAway?.Invoke() == true ? "away" : null;
     }
