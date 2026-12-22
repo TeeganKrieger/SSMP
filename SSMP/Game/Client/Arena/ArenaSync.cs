@@ -268,7 +268,8 @@ internal class ArenaSync {
             var count = 0;
             if (BatchHealthField?.GetValue(batch) is not List<HealthManager> healthManagers) continue;
 
-            foreach (var health in healthManagers.ToArray()) {
+            // Also the children: they can listen to the same event with their own FSM (Moss Mother's cocoons)
+            foreach (var health in healthManagers.Union(batch.GetComponentsInChildren<HealthManager>(true)).ToArray()) {
                 // Entities (e.g. summoned enemies) die through their own synchronisation
                 if (health == null || health.isDead || IsEntity(health.gameObject)) continue;
 
