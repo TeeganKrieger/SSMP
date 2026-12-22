@@ -1796,7 +1796,7 @@ circle), `object` (path), `how` (`applied`, `waiting` until the hero is away, `s
 ### `additive_scene_followed` / `additive_scene_loaded` / `additive_scene_orphan_unloaded` (`AdditiveSceneSync`)
 
 Extra scenes of a room that depend on a player's own progress. `followed`: `scene`, `loaded`, `loader`, `how`
-(`instead_of_nothing` / `instead_of_<scene>` decided while loading, `late` loaded after entering, `kept_own` something
+(`instead_of_nothing` / `instead_of_<scene>` decided while loading, `late` loaded after entering, `blocked_<scene>` the own scene is the other form of the loaded one and is not loaded, `kept_own` something
 else is loaded here and stays). `loaded`: `scene`, `loaded`, `loader`, `own` (what the own test gave, empty for
 nothing). `orphan_unloaded`: `loaded` (the room was left while it loaded).
 

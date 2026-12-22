@@ -23,6 +23,7 @@ internal class AdditiveSceneSync {
         BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     private const float CheckInterval = 0.5f;
+    private const string RestSuffix = "_rest";
 
     private readonly Action<string, string> _send;
     private readonly Func<bool?> _isSceneHost;
@@ -171,9 +172,18 @@ internal class AdditiveSceneSync {
         var own = result ? (Field(self, "loadAlt") is true ? alt : main) ?? "" : "";
         _own[self] = own;
 
-        if (!_claims.TryGetValue(self.gameObject.scene.name, out var claims) ||
-            !claims.TryGetValue(RoomSync.PathOf(self.transform), out var claimed) || claimed == own ||
-            claimed != main && claimed != alt) return result;
+        if (!_claims.TryGetValue(self.gameObject.scene.name, out var claims)) return result;
+
+        if (!claims.TryGetValue(RoomSync.PathOf(self.transform), out var claimed)) {
+            // Two forms of one thing (e.g. the boss and its remains), each with its own loader: not both
+            var other = own.EndsWith(RestSuffix) ? own.Substring(0, own.Length - RestSuffix.Length) : own + RestSuffix;
+            if (own.Length == 0 || !claims.ContainsValue(other)) return result;
+
+            Log(self, other, "blocked_" + own);
+            return false;
+        }
+
+        if (claimed == own || claimed != main && claimed != alt) return result;
 
         Set(self, "loadAlt", claimed != main);
         Log(self, claimed, "instead_of_" + (own.Length == 0 ? "nothing" : own));
