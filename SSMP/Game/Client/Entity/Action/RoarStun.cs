@@ -105,8 +105,18 @@ internal static class RoarStun {
     private static string? WhyFar(GameObject? source) {
         var hero = HeroController.SilentInstance;
         if (hero == null || source == null || HasOthers?.Invoke() != true) return null;
+        if (IsSinging(hero)) return null;
         if (hero.cState.swimming) return "swimming";
         return Vector2.Distance(hero.transform.position, source.transform.position) > Range ? "out_of_range" : null;
+    }
+
+    /// <summary>
+    /// Whether the hero plays the needolin. A gate that opens to it (Last Judge) locks the hero in the song, and only
+    /// the roar of the boss ends that: whoever sings hears it, wherever they stand.
+    /// </summary>
+    private static bool IsSinging(HeroController hero) {
+        var fsm = PlayMakerFSM.FindFsmOnGameObject(hero.gameObject, "Silk Specials");
+        return fsm != null && fsm.ActiveStateName == "Needolin Sub";
     }
 
     /// <summary>
@@ -119,7 +129,11 @@ internal static class RoarStun {
 
         var hero = HeroController.SilentInstance;
         var reason = WhyNot(hero);
-        if (reason == null && Vector2.Distance(hero!.transform.position, source) > Range) {
+        var singing = hero != null && IsSinging(hero);
+        if (singing) {
+            // An open menu only ends the hold at once, which frees the hero as well
+            if (reason == "menu") reason = null;
+        } else if (reason == null && Vector2.Distance(hero!.transform.position, source) > Range) {
             reason = "out_of_range";
         } else if (reason == null && hero!.cState.swimming) {
             // The hero would not get back into the water's own states
@@ -145,7 +159,7 @@ internal static class RoarStun {
 
         _held = true;
         FSMUtility.SendEventToGameObject(gameObject, burst ? "ROAR BURST ENTER" : "ROAR ENTER");
-        TestEventLog.Log("roar_stun_started", ("burst", burst));
+        TestEventLog.Log("roar_stun_started", ("burst", burst), ("singing", singing));
         MonoBehaviourUtil.Instance.StartCoroutine(Watch(++_serial));
     }
 
