@@ -179,6 +179,7 @@ internal partial class ArenaSync {
         _gates.Clear();
         _received.Clear();
         ClearBossGates();
+        ClearRoomDoor();
         _gateWatches.Clear();
         _brokenApplied.Clear();
         _sceneLoadedAt = Time.unscaledTime;
@@ -596,6 +597,7 @@ internal partial class ArenaSync {
     }
 
     private void OnUpdate() {
+        TickRoomDoor();
         if (Time.unscaledTime < _nextTick) return;
 
         _nextTick = Time.unscaledTime + TickInterval;

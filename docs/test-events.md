@@ -1660,6 +1660,7 @@ Keys are the hierarchy path of the BattleScene (gates: path plus FSM name). `sce
 - Scene host: `arena_started` (`key`), `arena_state_sent` (`key`, `phase` Locked/Started/Completed, `wave`),
   `arena_gate_sent` (`key`, `state`, `event`), `arena_start_request_applied` (`key`, `result`), `arena_host_takeover`
   (`key`, `phase`, `wave`), `arena_recount` (`key`, `wave`, `alive`, `removed`), `arena_gate_released` (`key`), `arena_trigger_restored` (`key`).
+* Last Judge's entrance (`Coral_Judge_Arena`, `key` = `Boss Scene/Gate L`), a door without gate events: `arena_door_held` (the room shut it, this player is outside and it stays open for him), `arena_door_shut` (he walked in), `arena_door_opened` (`why` = `won`).
 - Any: `arena_start_pending` (`key`, `role` unknown/client/expired: a start that is kept up for 30 s), `arena_reset`
   (the server forgot the scene's arenas; server: `arena_scene_reset`).
 - Others: `arena_start_requested` (`key`), `arena_state_applied` (`key`, `phase`, `wave`, `from` local phase, `host`),
