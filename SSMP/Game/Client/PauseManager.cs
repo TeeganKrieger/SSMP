@@ -37,7 +37,7 @@ internal sealed class PauseManager {
         get {
             if (_activeNetClient?.IsConnected != true) return false;
 
-            var uiManager = UIManager._instance;
+            var uiManager = UIManager.instance;
             return uiManager != null && uiManager.uiState == UIState.PAUSED;
         }
     }
