@@ -704,6 +704,10 @@ internal class AnimationManager {
         { AnimationClip.HarpoonCatch, new Clawline(Clawline.Stage.Catch) },
         { AnimationClip.HarpoonCatchBack, new Clawline(Clawline.Stage.Catch) },
 
+        // Taunts
+        { AnimationClip.Taunt, new Taunt(false) },
+        { AnimationClip.TauntRings, new Taunt(true) },
+
         // Silk Soar
         { AnimationClip.SuperJumpAntic, new SilkSoar(SilkSoar.Stage.Charge) },
         { AnimationClip.SuperJumpThrow, new SilkSoar(SilkSoar.Stage.Throw) },

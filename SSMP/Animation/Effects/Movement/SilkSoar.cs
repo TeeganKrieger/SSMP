@@ -73,6 +73,12 @@ internal class SilkSoar : AnimationEffect {
                 HeroObjects.Show(effects, FsmName, "Throw Needle", 1f);
                 HeroObjects.Show(effects, FsmName, "Thread", 2f);
                 Sound(effects, fsm!, "Throw Needle");
+                var voice = fsm!.GetFirstAction<PlayRandomAudioClipTable>("Throw Needle")?.Table.Value
+                    as RandomAudioClipTable;
+                if (voice) {
+                    RemoteSound.Play(effects, voice!.SelectClip(true), SoundName);
+                }
+
                 break;
             case Stage.JumpAntic:
                 HeroObjects.Show(effects, FsmName, "Thread", 2f);
@@ -81,6 +87,13 @@ internal class SilkSoar : AnimationEffect {
             case Stage.Fly:
                 HeroObjects.Show(effects, FsmName, "Thread Loop", MaxSeconds);
                 Sound(effects, fsm!, "Dash Start");
+                // The rush of the flight, stopped by whatever clip comes next
+                var loop = HeroController.instance.transform.Find("Sounds/Superjump Loop");
+                var source = loop ? loop.GetComponent<AudioSource>() : null;
+                if (source) {
+                    RemoteSound.Play(effects, source!.clip, SoundName, loop: true, maxSeconds: MaxSeconds);
+                }
+
                 break;
             case Stage.HitRoof:
                 Sound(effects, fsm!, "Hit Roof Hard");
