@@ -15,9 +15,9 @@ namespace SSMP.Game.Client.Room;
 
 /// <summary>
 /// Parts of a room that the game loads as an extra scene, depending on a test (e.g. a boss with its floor). The test may
-/// ask for an ability or quest, which every player has for herself, so two players would stand in different rooms. Who
+/// ask for an ability or quest, which every player has of their own, so two players would stand in different rooms. Who
 /// loads such a scene says so; the server keeps it while the room has players (the scene host's word first) and all
-/// loads the same one, at best already while entering. A scene that is loaded is never taken away.
+/// load the same one, at best already while entering. A scene that is loaded is never taken away.
 /// </summary>
 internal class AdditiveSceneSync {
     private const BindingFlags Members =
