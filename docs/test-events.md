@@ -1799,6 +1799,9 @@ A room FSM that sends an event straight to a synced boss (e.g. `BATTLE START` of
 * `boss_wake_released`: `reason` (`roar_over`, `timeout`), `seconds`. The room held the player who started the fight and the
   boss of the scene host gives control back only there: given back here.
 * `boss_wake_cleanup`: `event`. The register event about gates or spikes of the room's end, played for that player.
+  With `object` it is a door that the end of the room opens by telling it.
+* `boss_wake_room_ended`: `object`. The boss died and the room this player started still waited to hear it, so it
+  was told (`BATTLE END`). Not expected while the boss's own message arrives.
 
 Ranges of the boss's own FSM (`Trigger2dEvent` of the active state), tested by the scene host for the other players:
 

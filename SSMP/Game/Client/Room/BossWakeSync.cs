@@ -69,6 +69,17 @@ internal partial class BossWakeSync {
     private readonly Dictionary<PmFsm, HashSet<string>> _stopped = new();
 
     private readonly List<(float Due, string Event)> _cleanup = [];
+
+    /// <summary>Doors that the end of a room opens by telling them, not by a register event.</summary>
+    private readonly List<(float Due, GameObject Gates, string Event)> _opens = [];
+
+    /// <summary>Room FSMs of this player that started the fight and wait to be told that it is over.</summary>
+    private readonly List<(float Due, PlayMakerFSM Room)> _unended = [];
+
+    /// <summary>The boss tells its room after this long at the latest.</summary>
+    private const float EndSeconds = 12f;
+
+    private const string EndEvent = "BATTLE END";
     private float _nextTick;
 
     public BossWakeSync(
@@ -119,6 +130,8 @@ internal partial class BossWakeSync {
         _told.Clear();
         _stopped.Clear();
         _cleanup.Clear();
+        _opens.Clear();
+        _unended.Clear();
         ClearRanges();
         ClearHold();
     }
@@ -257,6 +270,8 @@ internal partial class BossWakeSync {
         CheckBossRanges();
         UpdateHold();
 
+        UpdateEnds();
+
         for (var i = _cleanup.Count - 1; i >= 0; i--) {
             var (due, eventName) = _cleanup[i];
             if (Time.unscaledTime < due) continue;
@@ -301,6 +316,37 @@ internal partial class BossWakeSync {
     }
 
     #region After the boss
+
+    private void UpdateEnds() {
+        for (var i = _opens.Count - 1; i >= 0; i--) {
+            var (due, gates, eventName) = _opens[i];
+            if (Time.unscaledTime < due) continue;
+
+            _opens.RemoveAt(i);
+            if (gates == null) continue;
+
+            foreach (var gate in gates.GetComponentsInChildren<PlayMakerFSM>()) gate.SendEvent(eventName);
+            TestEventLog.Log(
+                "boss_wake_cleanup", ("scene", CurrentScene), ("event", eventName), ("object", gates.name)
+            );
+        }
+
+        for (var i = _unended.Count - 1; i >= 0; i--) {
+            var (due, room) = _unended[i];
+            if (Time.unscaledTime < due) continue;
+
+            _unended.RemoveAt(i);
+            // The boss's own word arrived: the room has moved on
+            if (room == null || !room.isActiveAndEnabled || !WaitsForEnd(room)) continue;
+
+            room.SendEvent(EndEvent);
+            TestEventLog.Log("boss_wake_room_ended", ("scene", CurrentScene), ("object", room.name));
+        }
+    }
+
+    private static bool WaitsForEnd(PlayMakerFSM fsm) =>
+        fsm.FsmStates.FirstOrDefault(s => s.Name == fsm.ActiveStateName)?.Transitions
+           .Any(t => t.EventName == EndEvent) == true;
 
     /// <summary>
     /// The game destroys some bosses in the frame they die in, after which nothing tells which rooms would wake them.
@@ -355,7 +401,10 @@ internal partial class BossWakeSync {
     private void StopRooms(Entity.Entity boss) {
         foreach (var component in Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)) {
             var fsm = component.Fsm;
-            if (_told.Contains(fsm)) continue;
+            if (_told.Contains(fsm)) {
+                if (WaitsForEnd(component)) _unended.Add((Time.unscaledTime + EndSeconds, component));
+                continue;
+            }
 
             var sending = new HashSet<string>();
             foreach (var state in component.FsmStates) {
@@ -401,6 +450,10 @@ internal partial class BossWakeSync {
                 _cleanup.Add((Time.unscaledTime + CleanupSeconds, eventName));
             }
 
+            foreach (var (gates, eventName) in EndOpens(component, sending)) {
+                _opens.Add((Time.unscaledTime + CleanupSeconds, gates, eventName));
+            }
+
             TestEventLog.Log(
                 "boss_wake_room_stopped", ("scene", CurrentScene), ("object", component.name), ("state", current)
             );
@@ -437,6 +490,24 @@ internal partial class BossWakeSync {
            .Where(e => e != null && (e.Contains("GATE") || e.Contains("SPIKE")))
            .Select(e => e!)
            .Distinct();
+
+    /// <summary>The doors that the last states after the fight open by an event to them.</summary>
+    private static IEnumerable<(GameObject, string)> EndOpens(PlayMakerFSM fsm, HashSet<string> sending) {
+        var opens = new List<(GameObject, string)>();
+        foreach (var state in fsm.FsmStates) {
+            if (state.Transitions.Length != 0 || !sending.Any(from => Leads(fsm, from, state.Name))) continue;
+
+            foreach (var action in state.Actions) {
+                if (action is not SendEventByName { Enabled: true } send || send.eventTarget?.gameObject == null ||
+                    send.sendEvent?.Value is not ("BG OPEN" or "BG QUICK OPEN")) continue;
+
+                var gates = fsm.Fsm.GetOwnerDefaultTarget(send.eventTarget.gameObject);
+                if (gates != null) opens.Add((gates, send.sendEvent.Value));
+            }
+        }
+
+        return opens;
+    }
 
     /// <summary>Whether the state <paramref name="to"/> can follow on <paramref name="from"/>.</summary>
     private static bool Leads(PlayMakerFSM fsm, string from, string to) {
