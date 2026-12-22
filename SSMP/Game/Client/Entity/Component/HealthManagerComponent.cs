@@ -1688,6 +1688,11 @@ internal class HealthManagerComponent : EntityComponent {
 
             if (healing > 0) {
                 targetHp += healing;
+                // Never above the scene host's own value: an entrant can have it from the scene snapshot already, and
+                // adding the raise of the health scaling again gave Lace 626 HP instead of 438
+                if (isControlled) {
+                    targetHp = System.Math.Min(targetHp, newHp);
+                }
             }
 
             var deliverHit = !isControlled && damage > 0 && _healthManager.Host != null;
