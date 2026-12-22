@@ -52,15 +52,47 @@ internal static class ActionRegistry {
     }
 
     /// <summary>
-    /// The names that the game's actions use for their "every frame" field.
+    /// The names that the game's actions use for their "every frame" or "repeat" field.
     /// </summary>
-    private static readonly string[] EveryFrameFields = ["everyFrame", "EveryFrame", "everyframe"];
+    private static readonly string[] EveryFrameFields = [
+        "everyFrame", "EveryFrame", "everyframe", "everyFixedUpdate", "EveryFixedUpdate", "checkEveryFrame",
+        "repeatInterval", "RepeatInterval"
+    ];
+
+    /// <summary>
+    /// The methods through which an action does work after it was entered.
+    /// </summary>
+    private static readonly string[] UpdateMethods = ["OnUpdate", "OnFixedUpdate", "OnLateUpdate"];
+
+    /// <summary>
+    /// Actions that override an update method only to do something once after a delay (or nothing at all), and whose
+    /// second run would not be harmless: it spawns, destroys, gives, sends, shakes, toggles or takes over the hero.
+    /// </summary>
+    private static readonly HashSet<string> DelayedOneShotTypes = [
+        "DestroyObject", "SpawnObjectFromGlobalPoolDelay", "SavedItemGetDelayed", "TakeSilkDelayed",
+        "SendEventToRegisterDelay", "SendMessageDelay", "IntAddDelay", "FlipScaleDelay",
+        "AudioPlayDelay", "AudioPlayerOneShot", "AudioPlayerOneShotSingle", "AudioPlayerOneShotSingleV2",
+        "DoCameraShake", "DoCameraShakeV2", "DoCameraShakeV3", "DoCameraShakeV4", "CameraRumbleSequence",
+        "PlayVibrationDelayed", "StartRoarEmitter", "StartRoarEmitterV2",
+        "HeroRelinquishControlDynamic", "SetHeroCStateDelay", "SetHeroAffectedByGravity", "QueueJump",
+        "UmbrellaMotionX", "UmbrellaMotionXV2", "LoadLevel", "LoadSceneAsynch", "UnloadSceneAsynch",
+        "AllowSceneActivation", "SetTransitionBlocked"
+    ];
 
     /// <summary>
     /// The "every frame" field per action type, or null if the type has none.
     /// </summary>
     private static readonly Dictionary<System.Type, System.Reflection.FieldInfo?> EveryFrameFieldCache = new();
 
+    /// <summary>
+    /// Whether the type does work in an update method, per action type.
+    /// </summary>
+    private static readonly Dictionary<System.Type, bool> UpdatesCache = new();
+
+    /// <summary>
+    /// Whether an action that is not listed keeps working after its entry. It says so itself with its "every frame"
+    /// field; without such a field, overriding an update method is what makes it run on (e.g. DecelerateXY).
+    /// </summary>
     private static bool RunsEveryFrame(FsmStateAction action) {
         var type = action.GetType();
         if (!EveryFrameFieldCache.TryGetValue(type, out var field)) {
@@ -68,17 +100,34 @@ internal static class ActionRegistry {
             EveryFrameFieldCache[type] = field;
         }
 
-        return field?.GetValue(action) switch {
-            bool value => value,
-            FsmBool value => value.Value,
-            _ => false
-        };
+        if (field != null) {
+            return field.GetValue(action) switch {
+                bool value => value,
+                FsmBool value => value.Value,
+                FsmInt value => value.Value > 0,
+                int value => value > 0,
+                _ => false
+            };
+        }
+
+        if (!UpdatesCache.TryGetValue(type, out var updates)) {
+            updates = !DelayedOneShotTypes.Contains(type.Name) && UpdateMethods.Any(name => {
+                var method = type.GetMethod(
+                    name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public,
+                    null, System.Type.EmptyTypes, null
+                );
+                return method != null && method.DeclaringType != typeof(FsmStateAction);
+            });
+            UpdatesCache[type] = updates;
+        }
+
+        return updates;
     }
 
     /// <summary>
     /// Checks whether the given FSM action is an action that executes continuously. This is the case for actions
-    /// that have the "everyFrame" field and the value for this field is true or in several other specific cases
-    /// (such as actions related to collisions).
+    /// that have the "everyFrame" field and the value for this field is true, that have no such field but do work in
+    /// an update method, or in several other specific cases (such as actions related to collisions).
     /// </summary>
     /// <param name="action">The FSM action to check.</param>
     /// <returns>true if the action executes continuously; otherwise false.</returns>

@@ -13,7 +13,9 @@ internal enum ArenaDataKind : byte {
     /// <summary>Whether the sending player is inside a running fight (client to server).</summary>
     Membership = 3,
     /// <summary>The server forgot the arenas of the scene (server to client).</summary>
-    Reset = 4
+    Reset = 4,
+    /// <summary>A batch of scene objects was broken, e.g. by a boss (scene host to server to the others).</summary>
+    Broken = 5
 }
 
 /// <summary>
