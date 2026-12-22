@@ -192,22 +192,54 @@ internal partial class BossWakeSync {
             if (state.Actions.Any(a => a.Enabled && TakesHero(a))) return name;
             if (state.Actions.Any(a => a.Enabled && a is ApplyMusicCue)) continue;
 
-            // A test of the player data goes one way only, the way it would go now
-            string? taken = null, other = null;
-            foreach (var test in state.Actions.OfType<PlayerDataBoolTest>().Where(a => a.Enabled)) {
-                var value = PlayerData.instance.GetBool(test.boolName.Value);
-                taken = (value ? test.isTrue : test.isFalse)?.Name;
-                other = (value ? test.isFalse : test.isTrue)?.Name;
-            }
-
-            var transitions = state.Transitions.Where(t => taken == null
-                ? t.EventName != other
-                : t.EventName == taken || state.Transitions.All(x => x.EventName != taken));
-            foreach (var transition in transitions) open.Enqueue(transition.ToState);
+            foreach (var transition in WaysOn(fsm, state, seen)) open.Enqueue(transition.ToState);
         }
 
         return null;
     }
+
+    /// <summary>
+    /// The transitions a state can take. A test of the player data, or of a variable that nothing on the way changes,
+    /// goes one way only: the way it would go now.
+    /// </summary>
+    private static IEnumerable<FsmTransition> WaysOn(PlayMakerFSM fsm, FsmState state, HashSet<string> seen) {
+        var never = new HashSet<string>();
+        foreach (var action in state.Actions) {
+            if (!action.Enabled) continue;
+
+            bool value;
+            FsmEvent? yes, no;
+            switch (action) {
+                case PlayerDataBoolTest test:
+                    value = PlayerData.instance.GetBool(test.boolName.Value);
+                    (yes, no) = (test.isTrue, test.isFalse);
+                    break;
+                case BoolTest test when test.boolVariable != null && !IsSetIn(fsm, test.boolVariable.Name, seen):
+                    value = test.boolVariable.Value;
+                    (yes, no) = (test.isTrue, test.isFalse);
+                    break;
+                default:
+                    continue;
+            }
+
+            var sent = (value ? yes : no)?.Name;
+            if (sent != null && state.Transitions.Any(t => t.EventName == sent)) {
+                return state.Transitions.Where(t => t.EventName == sent);
+            }
+
+            if ((value ? no : yes)?.Name is { } other) never.Add(other);
+        }
+
+        return state.Transitions.Where(t => !never.Contains(t.EventName));
+    }
+
+    /// <summary>Whether an action of the given states writes the variable (any but the tests of it).</summary>
+    private static bool IsSetIn(PlayMakerFSM fsm, string variable, HashSet<string> states) =>
+        !string.IsNullOrEmpty(variable) && fsm.FsmStates.Where(s => states.Contains(s.Name))
+            .SelectMany(s => s.Actions)
+            .Any(a => a.Enabled && a is not BoolTest && a.GetType().GetFields().Any(
+                f => f.GetValue(a) is FsmBool { UseVariable: true } used && used.Name == variable
+            ));
 
     private static bool TakesHero(FsmStateAction action) {
         var type = action.GetType().Name;
