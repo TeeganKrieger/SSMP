@@ -37,7 +37,7 @@ internal static class RegisterRelay {
         "Tk2d", "Audio", "PlayAudio", "PlayRandomAudio", "SetAudio", "FadeAudio", "TransitionToAudioSnapshot",
         "ApplyMusicCue", "PlayParticle", "StopParticle", "DoCameraShake", "CancelCameraShake", "SendCameraShake",
         "PlayVibration", "StopVibration", "Animate", "Animator", "iTween", "Collision2d", "Trigger2d", "Ease",
-        "Decelerate", "Accelerate"
+        "Decelerate", "Accelerate", "SetParticle", "CameraRumble", "StopPlayParticle"
     ];
 
     /// <summary>Further staging actions, by their whole name.</summary>
@@ -50,7 +50,9 @@ internal static class RegisterRelay {
         "Translate", "TranslateRandom", "RotateTo", "FlipScale", "ObjectJitter", "FlingObject", "FlingObjects", "ChaseObjectGround",
         "ClampSpeed", "FadeGroupDown", "FaceObjectV2", "FaceObjectV4", "MatchScaleSign", "CreateNoise",
         "TiltBySpeed", "DistanceBetweenPoints", "ReceivedDamage", "SilkBossIdleBuzz",
-        "SpawnObjectFromGlobalPool", "CreateObject"
+        "SpawnObjectFromGlobalPool", "CreateObject",
+        // Only seen or heard
+        "ScreenFlash", "TriggerWorldRumble", "SetSpriteColor", "SetSpriteRendererSprite", "FadeNestedFadeGroup"
     ];
 
     private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
