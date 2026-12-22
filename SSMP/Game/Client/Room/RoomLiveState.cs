@@ -55,6 +55,9 @@ internal class RoomLiveState {
                 how = "live";
             } else {
                 Raise(item, true);
+                // A breakable with silk only tells the item about the silk
+                var silk = Find<Breakable>(b => ReferenceEquals(Get(b, "silkDropsPersistent"), item));
+                if (silk && !silk!.IsBroken) silk.SetAlreadyBroken();
             }
 
             if (how != "live" && RestartFsm(item)) how = "fsm_restart";
@@ -97,7 +100,8 @@ internal class RoomLiveState {
     /// Play the activation as the player who did it saw it. False if the object has no known animated form.
     /// </summary>
     private bool PlayActivation(PersistentBoolItem item) {
-        var breakable = Find<Breakable>(b => ReferenceEquals(Get(b, "persistent"), item));
+        var breakable = Find<Breakable>(b => ReferenceEquals(Get(b, "persistent"), item) ||
+                                             ReferenceEquals(Get(b, "silkDropsPersistent"), item));
         if (breakable && !breakable!.IsBroken) {
             RemoveDrops(breakable);
             breakable.BreakSelf();
