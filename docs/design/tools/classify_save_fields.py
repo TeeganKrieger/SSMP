@@ -293,7 +293,7 @@ TRANSIENT = S('CrawbellTimer', 'GrowstoneTimer', 'splinterQueenSproutTimer', 'Cr
 
 # Float markers that are written once when a world event happens (0 = not yet): the DLC final boss defeat marker holds the
 # x position of the kill. Set once, host wins when both sides have a value (a position has no meaningful max).
-SET_ONCE = ['bayPirateBossDefeated_posX']
+SET_ONCE = ['bayPirateBossDefeated_posX', 'greyWarriorDeathX', 'laceCorpsePosX', 'laceCorpseScaleX']
 
 def merge_rule(row):
     """How the joiner's own save is merged with the session value when saving (world rows only)."""

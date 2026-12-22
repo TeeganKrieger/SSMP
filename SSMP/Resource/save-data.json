@@ -7231,7 +7231,7 @@
       "VarType": "System.Single",
       "Additive": false,
       "Class": "world",
-      "Merge": "session"
+      "Merge": "setonce"
     },
     "greymoor05_clearedOut": {
       "Sync": true,
@@ -7856,7 +7856,7 @@
       "VarType": "System.Single",
       "Additive": false,
       "Class": "world",
-      "Merge": "session"
+      "Merge": "setonce"
     },
     "laceCorpseScaleX": {
       "Sync": true,
@@ -7865,7 +7865,7 @@
       "VarType": "System.Single",
       "Additive": false,
       "Class": "world",
-      "Merge": "session"
+      "Merge": "setonce"
     },
     "laceLeftDocks": {
       "Sync": true,
