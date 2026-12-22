@@ -127,8 +127,8 @@ effects or event broadcasts could produce one.
 
 A player only has a number of hearts (`silkRegenMax`), so there is no list of who got which. Rule (`SilkHearts.cs`): a
 player has as many as heart bosses are beaten, in the world or in their own save before the world was applied. Fewer:
-the catch-up adds one (`silk_heart_added shared=true`), but not in a memory, while the hero is not in control, or for
-the scene host in the room of that boss, who takes it from the game. A heart of the game that would be one too many is
+the catch-up adds one (`silk_heart_added shared=true`), but not in a room of a heart boss, in a heart memory or while
+the hero is not in control: Bell Beast leaves a heart for every player, who should take it themselves. A heart of the game that would be one too many is
 left out (`silk_heart_already_owned`). Never sent over the network.
 
 ## Room objects that start a fight or give the reward

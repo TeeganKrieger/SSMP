@@ -52,11 +52,16 @@ internal sealed class SilkHearts {
     /// <summary>Whether the player has a heart for every heart boss that is beaten.</summary>
     public bool HasAll(PlayerData pd) => pd.silkRegenMax >= Count(pd, null);
 
-    /// <summary>Whether the player may still get the heart from the game itself.</summary>
-    public static bool MayStillTake(string bossScene, bool isSceneHost) {
+    /// <summary>
+    /// Whether the player may still get the heart from the game itself: in the room of the boss or in a memory. Bell
+    /// Beast leaves a heart for every player; for the others only the scene host's appears, the rest get theirs when
+    /// they leave the room.
+    /// </summary>
+    public static bool MayStillTake() {
         var hero = HeroController.SilentInstance;
+        var scene = SceneManager.GetActiveScene().name;
         return hero == null || hero.controlReqlinquished ||
-               isSceneHost && SceneManager.GetActiveScene().name == bossScene;
+               Bosses.Any(boss => scene == boss.Scene || scene == boss.Memory);
     }
 
     public bool Grant() {

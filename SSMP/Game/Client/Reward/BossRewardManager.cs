@@ -404,7 +404,7 @@ internal class BossRewardManager {
             }
 
             foreach (var reward in boss.Rewards.Where(r => r.Enabled)) {
-                if (reward.Id == SilkHearts.RewardId && SilkHearts.MayStillTake(boss.Scene, IsSceneHost)) {
+                if (reward.Id == SilkHearts.RewardId && SilkHearts.MayStillTake()) {
                     continue;
                 }
 
