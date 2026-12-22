@@ -32,6 +32,12 @@ internal class HazardDeathEffect : AnimationEffect {
     public override void Play(GameObject playerObject, CrestType crestType, byte[]? effectInfo) {
         var effects = GetPlayerEffects(playerObject);
         var marker = effects.FindGameObjectInChildren(MarkerName);
+        // A repeat only matters to someone who missed the death: hide without the burst
+        var repeat = effectInfo is { Length: 2 } && effectInfo[1] == 1;
+        if (repeat && marker) {
+            return;
+        }
+
         if (marker) {
             marker!.name = "Removed";
             Object.Destroy(marker);
@@ -47,7 +53,7 @@ internal class HazardDeathEffect : AnimationEffect {
         }
 
         var hero = HeroController.instance;
-        var prefab = (GlobalEnums.HazardType) (effectInfo is { Length: 1 } ? effectInfo[0] : 0) switch {
+        var prefab = (GlobalEnums.HazardType) (effectInfo is { Length: 2 } ? effectInfo[0] : 0) switch {
             GlobalEnums.HazardType.SPIKES => hero.spikeDeathPrefab,
             GlobalEnums.HazardType.COAL_SPIKES => hero.coalSpikeDeathPrefab,
             GlobalEnums.HazardType.ACID => hero.acidDeathPrefab,
@@ -59,7 +65,7 @@ internal class HazardDeathEffect : AnimationEffect {
             _ => null
         };
 
-        if (prefab) {
+        if (prefab && !repeat) {
             var burst = RemoteCopy.Create(prefab!, effects.transform);
             burst.transform.SetParent(null, true);
             burst.transform.position = playerObject.transform.position;

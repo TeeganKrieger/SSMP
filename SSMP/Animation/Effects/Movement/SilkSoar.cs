@@ -31,6 +31,13 @@ internal class SilkSoar : AnimationEffect {
     /// </summary>
     private const float MaxSeconds = 15f;
 
+    /// <summary>
+    /// Where above the hero the thrown needle starts, and how fast it flies, as the FSM sets them.
+    /// </summary>
+    private const float ThrowStartHeight = 5.37f;
+
+    private const float ThrowSpeed = 150f;
+
     private static readonly string[] Objects = [
         "Antic Effect L", "Antic Effect R", "Extra Ground Effect", "Extra Throw Effect", "Charged Effect",
         "Throw Needle", "Thread", "Thread Loop"
@@ -70,7 +77,7 @@ internal class SilkSoar : AnimationEffect {
                 break;
             case Stage.Throw:
                 HeroObjects.Show(effects, FsmName, "Extra Throw Effect", 2f);
-                HeroObjects.Show(effects, FsmName, "Throw Needle", 1f);
+                ThrowNeedle(effects);
                 HeroObjects.Show(effects, FsmName, "Thread", 2f);
                 Sound(effects, fsm!, "Throw Needle");
                 var voice = fsm!.GetFirstAction<PlayRandomAudioClipTable>("Throw Needle")?.Table.Value
@@ -102,6 +109,25 @@ internal class SilkSoar : AnimationEffect {
                 HeroObjects.Show(effects, FsmName, "Grab Effect", 0.5f);
                 Sound(effects, fsm!, "Fall Needle Cancel");
                 break;
+        }
+    }
+
+    /// <summary>
+    /// The needle that is thrown upwards. The FSM starts and moves it, so the copy gets the same start and speed.
+    /// </summary>
+    private static void ThrowNeedle(GameObject effects) {
+        // Not for long: it has no FSM that stops it at the roof
+        var needle = HeroObjects.Show(effects, FsmName, "Throw Needle", 0.3f);
+        if (!needle) {
+            return;
+        }
+
+        var position = needle!.transform.localPosition;
+        needle.transform.localPosition = new Vector3(position.x, ThrowStartHeight, position.z);
+
+        if (needle.TryGetComponent<Rigidbody2D>(out var body)) {
+            body.gravityScale = 0f;
+            body.linearVelocity = new Vector2(0f, ThrowSpeed);
         }
     }
 

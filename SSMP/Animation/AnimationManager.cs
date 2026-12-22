@@ -828,6 +828,7 @@ internal class AnimationManager {
     private HeroStatus.Status _sentStatus;
     private float _nextStatusRepeat;
     private bool _sentHazardDeath;
+    private float _nextHazardRepeat;
     private bool _sentSoarCharged;
 
     /// <summary>
@@ -1004,13 +1005,17 @@ internal class AnimationManager {
             SendIfConnected(AnimationClip.HeroStatus, [(byte) status]);
         }
 
+        // Repeated while dead, for players who enter the room in the meantime
         var hazardDeath = hero.cState.hazardDeath;
-        if (hazardDeath != _sentHazardDeath) {
-            _sentHazardDeath = hazardDeath;
+        if (hazardDeath && (!_sentHazardDeath || Time.unscaledTime >= _nextHazardRepeat)) {
+            _nextHazardRepeat = Time.unscaledTime + 0.5f;
             SendIfConnected(
-                hazardDeath ? AnimationClip.HazardDeath : AnimationClip.HazardDeathEnd,
-                hazardDeath ? [(byte) _lastHazard] : null);
+                AnimationClip.HazardDeath, [(byte) _lastHazard, (byte) (_sentHazardDeath ? 1 : 0)]);
+        } else if (!hazardDeath && _sentHazardDeath) {
+            SendIfConnected(AnimationClip.HazardDeathEnd);
         }
+
+        _sentHazardDeath = hazardDeath;
 
         SendSong(hero);
 
