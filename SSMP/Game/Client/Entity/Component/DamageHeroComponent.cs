@@ -129,7 +129,7 @@ internal class DamageHeroComponent : EntityComponent {
                 _hostDamageHeroes[i].gameObject != null) {
                 _hostDamageHeroes[i].damageDealt = damageDealt;
                 _hostDamageHeroes[i].enabled = enabled;
-                _hostDamageHeroes[i].gameObject.SetActive(active);
+                SetOriginalActive(_hostDamageHeroes[i].gameObject, active);
             }
 
             if (i < _clientDamageHeroes.Length && _clientDamageHeroes[i] != null &&
@@ -140,6 +140,25 @@ internal class DamageHeroComponent : EntityComponent {
             }
         }
     }
+
+    /// <summary>
+    /// Mirror the active state of a damager on the original. Never of the original itself: switching it on restarts
+    /// its FSMs, which move and restyle it and draw it next to the copy (Karmelita in the background).
+    /// </summary>
+    private void SetOriginalActive(GameObject damager, bool active) {
+        if (damager != GameObject.Host) {
+            damager.SetActive(active);
+            return;
+        }
+
+        if (active && !_originalKeptOffLogged) {
+            _originalKeptOffLogged = true;
+            TestEventLog.Log("entity_original_kept_off", ("ssmpId", EntityId), ("object", damager.name));
+        }
+    }
+
+    /// <summary>Whether the kept off original was logged, so it is logged once.</summary>
+    private bool _originalKeptOffLogged;
 
     /// <inheritdoc />
     public override void Destroy() {

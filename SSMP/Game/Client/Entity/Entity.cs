@@ -2167,15 +2167,37 @@ internal class Entity {
                 var action = state.Actions[actionIndex];
 
                 FillClientObjectVariables(fsm);
+                var wasOff = IsOriginalOff();
                 EntityFsmActions.ApplyNetworkDataFromAction(data, action);
+                SwitchOffWokenOriginal(wasOff, $"{state.Name}/{action.GetType().Name}");
 
                 continue;
             }
 
             if (_components.TryGetValue(data.Type, out var component)) {
+                var wasOff = IsOriginalOff();
                 component.Update(data, alreadyInSceneUpdate);
+                SwitchOffWokenOriginal(wasOff, data.Type.ToString());
             }
         }
+    }
+
+    /// <summary>Whether this is a client entity whose original is switched off, as it should be.</summary>
+    private bool IsOriginalOff() => _isControlled && Object.Host != null && !Object.Host.activeSelf;
+
+    /// <summary>
+    /// An update of the scene host must not switch the original on. Switch it off right away, before it is drawn, and
+    /// name what did it.
+    /// </summary>
+    private void SwitchOffWokenOriginal(bool wasOff, string source) {
+        if (!wasOff || Object.Host == null || !Object.Host.activeSelf) {
+            return;
+        }
+
+        TestEventLog.Log(
+            "entity_original_woken", ("ssmpId", Id), ("object", Object.Host.name), ("source", source)
+        );
+        Object.Host.SetActive(false);
     }
 
     /// <summary>
