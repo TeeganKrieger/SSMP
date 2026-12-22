@@ -23,6 +23,11 @@ out player is sent back to the bench on entering the room (no doors to close).
 All boss entities of the scene are dead: `isDead`, or HP 0 without a special death, or HP 0 with a special death after
 a real death was noted in the scene. A special death boss at HP 0 before that (a fake death, a phase change) is alive.
 
+Some special death bosses are never marked dead and no real death is noted: their FSM plays the death and leaves the
+object at HP 0 (the Blueblood Whale). On the scene host such a boss at HP 0 is dead once (`ScriptedDeaths`) its own FSM
+records the journal kill, or every FSM that handles `ZERO HP` is in a state without transitions, or it is in a known
+end state that can be left (Trobbio, Voltvyrm, Captain Blueblood, Garmond).
+
 | Boss | Treatment |
 | --- | --- |
 | Widow | Special death. Alive until the real death; the client copy stays (bind), the noted death counts it dead. |
