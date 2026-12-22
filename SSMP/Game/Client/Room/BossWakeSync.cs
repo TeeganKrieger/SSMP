@@ -95,6 +95,7 @@ internal partial class BossWakeSync {
         AddDirect<SendEventToFsm>(a => (a.gameObject, a.fsmName?.Value, a.sendEvent?.Value, a.delay));
         AddDirect<SendEventToGameObjectOptimized>(a => (a.target, null, a.sendEvent?.Value, null));
         AddDirect<SendEventEnableFsm>(a => (a.Target, null, a.EventName?.Value, null));
+        HookEntryRanges();
     }
 
     public void DeregisterHooks() {
@@ -171,14 +172,18 @@ internal partial class BossWakeSync {
 
         _told.Add(action.Fsm);
 
+        Ask(boss.Id, fsmName, eventName!, delay is { IsNone: false } ? delay.Value : 0f);
+    }
+
+    /// <summary>Anybody but the scene host: have the scene host tell its boss.</summary>
+    private void Ask(ushort id, string? fsmName, string eventName, float delay) {
         if (!_entityManager.IsSceneRoleDetermined || _entityManager.IsSceneHost || !_othersInScene()) return;
 
-        var key = $"{boss.Id}|{fsmName}|{eventName}";
+        var key = $"{id}|{fsmName}|{eventName}";
         if (_asked.TryGetValue(key, out var last) && Time.unscaledTime - last < RepeatSeconds) return;
 
         _asked[key] = Time.unscaledTime;
-        var due = Time.unscaledTime + (delay is { IsNone: false } ? delay.Value : 0f);
-        _toSend.Add(new Pending(boss.Id, fsmName ?? "", eventName!, due, 0f));
+        _toSend.Add(new Pending(id, fsmName ?? "", eventName, Time.unscaledTime + delay, 0f));
     }
 
     /// <summary>
@@ -270,7 +275,11 @@ internal partial class BossWakeSync {
             if (fsm.FsmGlobalTransitions.Any(t => t.EventName == pending.Event)) continue;
 
             var state = fsm.FsmStates.FirstOrDefault(s => s.Name == fsm.ActiveStateName);
-            if (state == null || state.Transitions.All(t => t.EventName != pending.Event)) continue;
+            var next = state?.Transitions.FirstOrDefault(t => t.EventName == pending.Event)?.ToState;
+            if (next == null) continue;
+
+            // A first meeting with a scene would hold this player, who may be elsewhere: it starts when they walk in
+            if (StateThatTakesHero(fsm, next) != null) return "takes_hero";
 
             _applied[(pending.Id, pending.Event)] = Time.unscaledTime;
             fsm.SendEvent(pending.Event);

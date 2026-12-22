@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
+using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Entity;
 using SSMP.Util;
 using UnityEngine;
@@ -31,6 +33,29 @@ internal partial class BossWakeSync {
     private void ClearRanges() {
         _inRange.Clear();
         _skippedRanges.Clear();
+    }
+
+    /// <summary>
+    /// Ranges of a boss that are no FSM action but a component which tells the FSM of the boss (Lace 1). For anybody
+    /// but the scene host that is the switched-off FSM of their copy.
+    /// </summary>
+    private void HookEntryRanges() {
+        try {
+            _hooks.Add(new Hook(
+                typeof(SendFSMEventOnEntry).GetMethod("OnTriggerEnter2D", Members),
+                (Action<Action<SendFSMEventOnEntry, Collider2D>, SendFSMEventOnEntry, Collider2D>) (
+                    (orig, self, collision) => {
+                        orig(self, collision);
+                        if (!_connected() || !self.fsm || string.IsNullOrEmpty(self.fsmEvent)) return;
+
+                        if (EntityOf(self.fsm.gameObject) is { } boss && BossRegistry.IsBoss(boss.Type)) {
+                            Ask(boss.Id, self.fsm.FsmName, self.fsmEvent, 0f);
+                        }
+                    })
+            ));
+        } catch (Exception e) {
+            Logging.Logger.Warn($"Could not hook SendFSMEventOnEntry: {e.Message}");
+        }
     }
 
     /// <summary>Whether a boss has not been harmed and is not dead: it may still wait for its fight.</summary>
