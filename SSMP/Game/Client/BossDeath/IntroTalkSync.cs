@@ -144,6 +144,7 @@ internal class IntroTalkSync {
             }
 
             HideDefeated();
+            AttachDefeatNpc();
             SafetyNet();
         } catch (Exception e) {
             Logger.Warn($"Could not handle an intro talk: {e.Message}");
@@ -384,6 +385,26 @@ internal class IntroTalkSync {
 
         copy.SetActive(false);
         TestEventLog.Log("defeated_boss_hidden", ("scene", _scene), ("object", copy.name));
+    }
+
+    /// <summary>
+    /// The beaten captain of Bay Town: every player has the talk with an NPC of their own, whose FSM still has the
+    /// switched off original as the body. It is given the copy, so that he gets up, jumps away and is gone for this
+    /// player. Not before the FSM has found the battle scene above the original.
+    /// </summary>
+    private void AttachDefeatNpc() {
+        if (IsHost || _scene != "Bay_01" || FindBoss("Bay Defeat NPC") is not { } npc ||
+            FindBoss("Bay Pirate Boss") is not { } boss || npc.Object.Client == null || boss.Object.Client == null ||
+            !npc.Object.Client.activeInHierarchy) return;
+
+        foreach (var fsm in npc.Object.Client.GetComponents<PlayMakerFSM>()) {
+            var body = fsm.FsmVariables.GameObjectVariables.FirstOrDefault(v => v.Name == "Parent");
+            var battle = fsm.FsmVariables.GameObjectVariables.FirstOrDefault(v => v.Name == "Battle Scene");
+            if (body == null || body.Value != boss.Object.Host || battle?.Value == null) continue;
+
+            body.Value = boss.Object.Client;
+            TestEventLog.Log("defeat_npc_attached", ("scene", _scene), ("object", npc.Object.Client.name));
+        }
     }
 
     /// <summary>Close the dialogue box of an NPC, which also gives back control and the HUD.</summary>

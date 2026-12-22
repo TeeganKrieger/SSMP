@@ -858,6 +858,12 @@ internal class Entity {
         var copy = Object.Client.transform;
         var original = Object.Host.transform;
 
+        // An NPC of its own on a boss (Bay Defeat NPC): nothing is sent for it. Its original lies where the boss does
+        if (_localFsm && !_hasParent) {
+            if (copy.position != original.position) copy.position = original.position;
+            return;
+        }
+
         var position = _hasParent ? copy.localPosition : copy.position;
         var current = _hasParent ? original.localPosition : original.position;
         var scale = copy.localScale;
