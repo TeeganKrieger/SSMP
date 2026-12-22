@@ -132,6 +132,15 @@ internal class ServerFightTracker {
         }
     }
 
+    /// <summary>
+    /// Whether the boss of the last fight in the scene died. An arena that only shuts doors has no completion of its own.
+    /// </summary>
+    public bool IsBossDefeated(string scene) {
+        lock (_lock) {
+            return _rooms.TryGetValue(scene, out var room) && room.Won;
+        }
+    }
+
     /// <summary>Whether a living boss belongs to what runs in the scene.</summary>
     public bool HasBoss(string scene) => IsOpen(scene) || _getPlayers().Any(p => p.CurrentScene == scene && _inBossFight(p));
 

@@ -322,7 +322,8 @@ internal class ServerBossDeathManager {
                 }
             }
 
-            if (fight.Arenas.Any(a => _fightSource.IsCompleted(scene, a))) {
+            if (fight.Arenas.Any(a => _fightSource.IsCompleted(scene, a)) ||
+                !running && _fightSource.IsBossDefeated(scene)) {
                 fight.Phase = BossFightPhase.Won;
             } else if (fight.Members.Values.All(m => !m.Alive)) {
                 fight.Phase = BossFightPhase.Wiped;
