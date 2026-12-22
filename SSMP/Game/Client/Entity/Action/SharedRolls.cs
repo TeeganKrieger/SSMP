@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HutongGames.PlayMaker;
@@ -59,6 +60,7 @@ internal static class SharedRolls {
     public static Func<GameObject, bool>? IsHostEntity;
 
     private static readonly ConditionalWeakTable<FsmStateAction, Trigger> Triggers = new();
+    private static readonly ConditionalWeakTable<HutongGames.PlayMaker.Fsm, StrongBox<bool>> Hitboxes = new();
     private static readonly Dictionary<GameObject, Scope> Roots = new();
     private static readonly Dictionary<GameObject, (Scope Scope, string Path)> Objects = new();
     private static readonly List<Hook> Hooks = [];
@@ -152,8 +154,12 @@ internal static class SharedRolls {
         var target = Receiver(self.Fsm, eventTarget);
         if (sender == null || target == null || target == sender || !IsHostEntity(sender)) return;
 
-        // Camera, hero and managers live outside the scene; those are no attacks
-        if (target.scene != sender.scene || target.GetComponentInChildren<PlayMakerFSM>(true) == null) return;
+        // Camera, hero and managers live outside the scene; those are no attacks. Neither is an order to the boss's own
+        // room as a whole or to another entity, which is replayed from the host anyway
+        if (target.scene != sender.scene || sender.transform.IsChildOf(target.transform) || IsHostEntity(target) ||
+            target.GetComponentInChildren<PlayMakerFSM>(true) == null) {
+            return;
+        }
 
         var trigger = new Trigger {
             Seed = SeedSource.Next(),
@@ -254,6 +260,33 @@ internal static class SharedRolls {
         }
     }
 
+    /// <summary>
+    /// This player runs the scene now: the previous host's hero is no target any more.
+    /// </summary>
+    public static void OnBecomeHost() {
+        foreach (var scope in Roots.Values) {
+            scope.HostId = null;
+        }
+    }
+
+    /// <summary>
+    /// Whether the FSM tests a collision or a trigger. Such a hitbox reads the hero it touched (for the side of the
+    /// knockback), which is this player's own.
+    /// </summary>
+    private static bool IsHitbox(HutongGames.PlayMaker.Fsm fsm) {
+        if (Hitboxes.TryGetValue(fsm, out var known)) return known.Value;
+
+        var hitbox = fsm.States.Any(state => state.Actions.Any(action => {
+                    var name = action.GetType().Name;
+                    return name.StartsWith("Trigger", StringComparison.Ordinal) ||
+                           name.StartsWith("Collision", StringComparison.Ordinal);
+                }
+            )
+        );
+        Hitboxes.Add(fsm, new StrongBox<bool>(hitbox));
+        return hitbox;
+    }
+
     private static bool TryGetScope(FsmStateAction action, out Scope scope, out string path) {
         scope = null!;
         path = null!;
@@ -271,7 +304,7 @@ internal static class SharedRolls {
     /// would place the same attack differently.
     /// </summary>
     private static void OnHeroRead(System.Action<FsmStateAction> orig, FsmStateAction self) {
-        if (!TryGetScope(self, out var scope, out _) || scope.HostId is not { } hostId) {
+        if (!TryGetScope(self, out var scope, out _) || scope.HostId is not { } hostId || IsHitbox(self.Fsm)) {
             orig(self);
             return;
         }
@@ -286,7 +319,8 @@ internal static class SharedRolls {
             : null;
         var hero = HeroController.instance;
         var hostHero = PlayerTargetRegistry.GetRemotePlayerObject(hostId);
-        if (variable == null || hero == null || hostHero == null || variable.Value != hero.gameObject) {
+        if (variable == null || hero == null || hostHero == null || !hostHero.activeInHierarchy ||
+            variable.Value != hero.gameObject) {
             orig(self);
             return;
         }
