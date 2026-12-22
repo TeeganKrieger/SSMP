@@ -157,7 +157,7 @@ internal class BossStarterGuard {
 
     /// <summary>
     /// A "Challenge" region in front of a boss: it takes control of the hero and tells the boss to begin, and only the
-    /// boss gives control back. On anybody but the scene host the boss does not run, so the player would stay locked.
+    /// boss gives control back. Once the fight runs nobody can use it any more.
     /// </summary>
     private class ChallengeRegion {
         public PlayMakerFSM Fsm = null!;
@@ -233,7 +233,8 @@ internal class BossStarterGuard {
 
             // Also when the fight was started in another way: the boss would not hear the challenge any more
             started |= _arenaSync.IsHeroInRunningArena;
-            SetChallengeLocked(region, started || !isHost, started ? "fight_started" : "not_scene_host");
+            // Anybody may challenge: the scene host's boss is told (BossWakeSync), and control comes back after its roar
+            SetChallengeLocked(region, started, "fight_started");
         }
     }
 

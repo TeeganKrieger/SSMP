@@ -1820,6 +1820,7 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `intro_talk_range_restored`: `npc`, `range`. The range that starts the talk was still off after a lost talk and is on again.
 * `defeated_boss_hidden`: `object`. Blueblood waits for his last talk at the scene host, but this player had it and their room went on: the copy is hidden.
 * `silk_room_opened` / `silk_room_gate` (`SilkRoomSync`): `animated`. Another player challenged Grand Mother Silk: the cocoon bursts here too; the way out collapses once this player is past it.
+* `silk_hair_follows` (`SilkHairSync`): `target`, `count`, `fields`. Grand Mother Silk's loose hair now follows her copy (or her original, for a new scene host).
 * `saviour_room_started` (`SaviourRoomSync`): `from`, `state`. The scene host's Summoned Saviour fights: the room FSM that waits for that, or never had the talk, goes on.
 
 ## Fight conductors (`ConductorSync`)

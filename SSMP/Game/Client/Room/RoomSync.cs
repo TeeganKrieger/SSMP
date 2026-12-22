@@ -60,6 +60,7 @@ internal class RoomSync {
     private readonly StartSignalSync _starts;
     private readonly BossWakeSync _wakes;
     private readonly SilkRoomSync _silkRoom;
+    private readonly SilkHairSync _silkHair;
     private readonly SaviourRoomSync _saviourRoom;
     private readonly ConductorSync _conductor;
     private readonly HashSet<PlayMakerFSM> _watched = [];
@@ -99,6 +100,7 @@ internal class RoomSync {
         _payGuard = new PayGuard(payment => {
             if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, "paid|" + payment);
         });
+        _silkHair = new SilkHairSync(entityManager);
         _silkRoom = new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message));
         _saviourRoom = new SaviourRoomSync(
             () => entityManager.IsSceneRoleDetermined && entityManager.IsSceneHost, othersInScene,
@@ -231,6 +233,7 @@ internal class RoomSync {
         _conductor.Update();
         _wakes.Update();
         _silkRoom.Update();
+        _silkHair.Update();
         _saviourRoom.Update();
 
         // A few per frame, so that a room with much in it does not make one huge packet
