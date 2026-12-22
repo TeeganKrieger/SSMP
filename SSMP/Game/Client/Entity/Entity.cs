@@ -791,6 +791,59 @@ internal class Entity {
     }
 
     /// <summary>
+    /// How often one action is sent in one frame. FSMs that look for a free place try up to a hundred in a frame.
+    /// </summary>
+    private const int MaxSendsPerFrame = 20;
+
+    /// <summary>
+    /// The frame in which each action was last entered, and how often in it.
+    /// </summary>
+    private readonly Dictionary<FsmStateAction, (int Frame, int Count)> _sends = new();
+
+    /// <summary>
+    /// Actions over the limit in this frame: only what they did last is sent, once the frame is over.
+    /// </summary>
+    private readonly HashSet<FsmStateAction> _overLimit = [];
+
+    /// <summary>
+    /// Whether the action was entered too often in this frame to be sent now.
+    /// </summary>
+    private bool IsOverLimit(FsmStateAction action) {
+        var frame = Time.frameCount;
+        var count = _sends.TryGetValue(action, out var last) && last.Frame == frame ? last.Count + 1 : 1;
+        _sends[action] = (frame, count);
+        if (count <= MaxSendsPerFrame) {
+            return false;
+        }
+
+        if (_overLimit.Add(action) && count == MaxSendsPerFrame + 1) {
+            TestEventLog.Log(
+                "entity_action_over_limit", ("ssmpId", Id), ("object", Object.Host != null ? Object.Host.name : null),
+                ("state", action.State?.Name), ("action", action.GetType().Name)
+            );
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Sends the last of the actions that were entered too often.
+    /// </summary>
+    private void SendOverLimit() {
+        if (_overLimit.Count == 0) {
+            return;
+        }
+
+        foreach (var action in _overLimit) {
+            if (!_isControlled && _hookedActions.TryGetValue(action, out var hooked)) {
+                SendActionData(action, hooked);
+            }
+        }
+
+        _overLimit.Clear();
+    }
+
+    /// <summary>
     /// Callback method for entering a hooked FSM action.
     /// </summary>
     /// <param name="self">The FSM action instance that was entered.</param>
@@ -800,6 +853,10 @@ internal class Entity {
         }
 
         if (!_hookedActions.TryGetValue(self, out var hookedEntityAction)) {
+            return;
+        }
+
+        if (IsOverLimit(self)) {
             return;
         }
 
@@ -932,6 +989,8 @@ internal class Entity {
 
             return;
         }
+
+        SendOverLimit();
 
         var hostObjectActive = Object.Host.activeSelf;
 

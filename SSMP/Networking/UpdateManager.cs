@@ -343,7 +343,10 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
             try {
                 CurrentUpdatePacket.CreatePacket(rawPacket);
             } catch (Exception e) {
-                Logger.Error($"Failed to create packet: {e}");
+                // Keeping the data would make every later packet fail as well, until the connection times out
+                Logger.Error($"Failed to create packet, its data is lost: {e}");
+                CurrentUpdatePacket = new TOutgoing();
+                Monitor.PulseAll(Lock);
                 return;
             }
 

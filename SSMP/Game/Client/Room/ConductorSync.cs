@@ -170,6 +170,7 @@ internal class ConductorSync {
             Find();
         }
 
+        UpdateCameras();
         UpdateShown();
         UpdateStart();
 
@@ -189,6 +190,27 @@ internal class ConductorSync {
             } else if (waiting.Reason != "gates" && Time.unscaledTime - waiting.Since > ReceiverWait) {
                 _waiting.Remove(key);
                 LogApplied(waiting, waiting.Reason + "_timeout");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The camera of a player outside the arena stays with them, also when the fight starts for somebody else.
+    /// </summary>
+    private void UpdateCameras() {
+        var hero = HeroController.SilentInstance;
+        if (_conductor == null || _entry?.Cameras is not { } cameras || hero == null) return;
+
+        var x = hero.transform.position.x;
+        var inside = x > _entry.Inside.From && x < _entry.Inside.To;
+        foreach (var name in cameras) {
+            var camera = _conductor.FsmVariables.FindFsmGameObject(name)?.Value;
+            var area = camera == null ? null : camera.GetComponent<Collider2D>();
+            if (area == null || area.enabled == inside) continue;
+
+            area.enabled = inside;
+            if (camera!.activeInHierarchy) {
+                TestEventLog.Log("conductor_camera", ("scene", CurrentScene), ("object", name), ("inside", inside));
             }
         }
     }
@@ -570,7 +592,7 @@ internal class ConductorSync {
         );
         try {
             PlaceDancers();
-            _entry.Prepare?.Invoke(_conductor);
+            _entry.Prepare?.Invoke(_conductor, state);
         } catch (Exception e) {
             Logger.Warn($"Could not prepare the conductor: {e.Message}");
         }
