@@ -52,7 +52,8 @@ internal class RemoteSound : MonoBehaviour {
         bool loop = false,
         float maxSeconds = 0f
     ) {
-        if (!clip || (!loop && Falloff(parent.transform.position) <= 0f)) {
+        // A hidden (spectating) player is not heard
+        if (!clip || !parent.activeInHierarchy || (!loop && Falloff(parent.transform.position) <= 0f)) {
             return null;
         }
 
@@ -60,22 +61,31 @@ internal class RemoteSound : MonoBehaviour {
         obj.transform.SetParent(parent.transform, false);
 
         var sound = obj.AddComponent<RemoteSound>();
-        sound._source = obj.AddComponent<AudioSource>();
-        var prefab = Audio.DefaultAudioSourcePrefab;
-        if (prefab) {
-            // The same mixer group as the game's sounds, so that the volume settings apply
-            sound._source.outputAudioMixerGroup = prefab.outputAudioMixerGroup;
-        }
+        sound._source = AddSource(obj);
 
         sound._volume = volume;
         sound._endTime = Time.time + (maxSeconds > 0f ? maxSeconds : clip!.length + 0.1f);
-        sound._source.spatialBlend = 0f;
         sound._source.clip = clip;
         sound._source.loop = loop;
         sound._source.volume = volume * Falloff(obj.transform.position);
         sound._source.Play();
 
         return obj;
+    }
+
+    /// <summary>
+    /// Add an audio source in the mixer group of the game's sounds, so that the volume settings apply.
+    /// </summary>
+    public static AudioSource AddSource(GameObject obj) {
+        var source = obj.AddComponent<AudioSource>();
+        var prefab = Audio.DefaultAudioSourcePrefab;
+        if (prefab) {
+            source.outputAudioMixerGroup = prefab.outputAudioMixerGroup;
+        }
+
+        source.playOnAwake = false;
+        source.spatialBlend = 0f;
+        return source;
     }
 
     private void Update() {

@@ -1,5 +1,4 @@
 using System;
-using HutongGames.PlayMaker.Actions;
 using SSMP.Animation.Effects;
 using SSMP.Internals;
 using SSMP.Util;
@@ -24,13 +23,17 @@ internal class RemoteMovement : MonoBehaviour {
     private const float PlatformHold = 0.3f;
 
     private const string WallSlideName = "SSMP Wall Slide Sound";
-    private const string NeedolinName = "SSMP Needolin Sound";
+    private const string SwimName = "SSMP Swim Sound";
 
     private static int _terrainMask;
 
     private tk2dSpriteAnimator _animator = null!;
-    private GameObject? _needolin;
     private BoxCollider2D _collider = null!;
+
+    /// <summary>
+    /// One source for all footsteps, they come several times a second.
+    /// </summary>
+    private AudioSource? _steps;
 
     private tk2dSpriteAnimationClip? _clip;
     private float _stepInterval;
@@ -51,8 +54,8 @@ internal class RemoteMovement : MonoBehaviour {
 
     private void OnDisable() {
         // The object is reused for the next player
-        StopSound(NeedolinName);
         StopSound(WallSlideName);
+        StopSound(SwimName);
         _clip = null;
         _platform = null;
         _stepInterval = 0f;
@@ -68,11 +71,6 @@ internal class RemoteMovement : MonoBehaviour {
             OnClipChanged(previous?.name, clip?.name ?? "");
         }
 
-        // A stopped animator (death) ends the song for certain
-        if (_needolin && !_animator.Playing) {
-            StopSound(NeedolinName);
-        }
-
         var hero = HeroController.SilentInstance;
         if (hero == null) {
             return;
@@ -81,8 +79,15 @@ internal class RemoteMovement : MonoBehaviour {
         if (_stepInterval > 0f && Time.time >= _nextStep) {
             _nextStep = Time.time + _stepInterval;
             var table = hero.audioCtrl.footstepsTable;
-            if (table && RemoteSound.Falloff(transform.position) > 0f) {
-                RemoteSound.Play(gameObject, table.SelectClip(true), volume: 0.6f);
+            var volume = RemoteSound.Falloff(transform.position) * 0.6f;
+            if (table && volume > 0f) {
+                if (!_steps) {
+                    var obj = new GameObject("SSMP Steps");
+                    obj.transform.SetParent(transform, false);
+                    _steps = RemoteSound.AddSource(obj);
+                }
+
+                _steps!.PlayOneShot(table.SelectClip(true), volume);
             }
         }
 
@@ -116,7 +121,8 @@ internal class RemoteMovement : MonoBehaviour {
             StopSound(WallSlideName);
         }
 
-        UpdateNeedolin(name);
+
+        UpdateSwim(previous, name);
 
         // Nothing is known about what happened before the first clip of a player who just appeared
         var hero = HeroController.SilentInstance;
@@ -154,55 +160,12 @@ internal class RemoteMovement : MonoBehaviour {
     }
 
     /// <summary>
-    /// The needolin music plays for as long as the player's clip is one of playing it.
+    /// End what only the next clip would end, for a player whose clips stop (death).
     /// </summary>
-    private void UpdateNeedolin(string name) {
-        if (!name.Contains("Needolin")) {
-            StopSound(NeedolinName);
-            return;
-        }
-
-        // Turning around does not interrupt the song
-        if (name.Contains("Turn")) {
-            return;
-        }
-
-        if (!name.Contains("Play") || name.Contains("End")) {
-            StopSound(NeedolinName);
-            return;
-        }
-
-        if (_needolin || HeroController.SilentInstance == null) {
-            return;
-        }
-
-        var clip = GetNeedolinClip();
-        _needolin = RemoteSound.Play(gameObject, clip, NeedolinName, loop: true, maxSeconds: 600f);
-        if (_needolin) {
-            TestEventLog.Log(
-                "remote_needolin", ("player", transform.parent?.name), ("clip", clip!.name));
-        }
-    }
-
-    /// <summary>
-    /// The default song, from the sub FSM that the hero plays the needolin with.
-    /// </summary>
-    private static AudioClip? GetNeedolinClip() {
-        var run = HeroObjects.Fsm("Silk Specials")?.GetFirstAction<RunFSM>("Needolin Sub");
-        var states = run?.fsmTemplateControl.fsmTemplate?.fsm.States;
-        if (states != null) {
-            foreach (var state in states) {
-                foreach (var action in state.Actions) {
-                    if (action is StartNeedolinAudioLoop loop && loop.DefaultClip.Value is AudioClip clip) {
-                        return clip;
-                    }
-                }
-            }
-        }
-
-        // What the local hero played last
-        var source = HeroController.instance.transform.Find("Sounds/Needolin");
-        return source ? source.GetComponent<AudioSource>().clip : null;
+    public void StopLoops() {
+        StopSound(WallSlideName);
+        StopSound(SwimName);
+        _stepInterval = 0f;
     }
 
     private void StopSound(string soundName) {
@@ -211,6 +174,59 @@ internal class RemoteMovement : MonoBehaviour {
             sound!.name = "Removed";
             Destroy(sound);
         }
+    }
+
+    /// <summary>
+    /// The splashes and the loops of swimming, which last as long as their clips.
+    /// </summary>
+    private void UpdateSwim(string? previous, string name) {
+        var fast = name is "Swim Dash" or "Swim Dash Turn";
+        var swimming = fast || name.EndsWith("ToSwim", StringComparison.Ordinal);
+
+        StopSound(SwimName);
+
+        var hero = HeroController.SilentInstance;
+        if (hero == null || RemoteSound.Falloff(transform.position) <= 0f) {
+            return;
+        }
+
+        var water = hero.WaterCtrl;
+        if (swimming && water) {
+            var source = fast ? water.fastSwimAudio : water.normalSwimAudio;
+            if (source) {
+                RemoteSound.Play(gameObject, source.clip, SwimName, loop: true, maxSeconds: 60f);
+            }
+
+            if (fast && previous != "Swim Dash Turn") {
+                RemoteSound.Play(gameObject, water.fastSwimStart);
+            }
+        }
+
+        if (previous != null && name is "Surface In" or "Spa Surface In") {
+            Splash();
+        }
+    }
+
+    /// <summary>
+    /// The splash of going into water, from the water region of the room that the player is at.
+    /// </summary>
+    private void Splash() {
+        SurfaceWaterRegion? nearest = null;
+        var best = float.MaxValue;
+        foreach (var region in FindObjectsByType<SurfaceWaterRegion>(FindObjectsSortMode.None)) {
+            var distance = Vector2.Distance(region.transform.position, transform.position);
+            if (distance < best) {
+                best = distance;
+                nearest = region;
+            }
+        }
+
+        if (!nearest) {
+            return;
+        }
+
+        RemoteSound.Play(gameObject, nearest!.splashSound.Clip);
+        Dust(nearest.splashInPrefab);
     }
 
     private void Dust(GameObject prefab) {

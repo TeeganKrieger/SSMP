@@ -223,6 +223,7 @@ internal class PlayerManager : IPlayerManager {
 
         // Footsteps, landings and lifts, derived from the synced clip
         playerPrefab.AddComponent<RemoteMovement>();
+        playerPrefab.AddComponent<RemoteNeedolin>();
 
         // Add some extra gameObjects related to animation effects
         foreach (var containerName in EffectContainerNames) {
@@ -451,6 +452,11 @@ internal class PlayerManager : IPlayerManager {
 
         if (playerObject.TryGetComponent<SpriteFlash>(out var flash)) {
             flash.CancelFlash();
+        }
+
+        // The black threads of the void
+        if (playerObject.TryGetComponent<tk2dSprite>(out var sprite)) {
+            sprite.DisableKeyword("BLACKTHREAD");
         }
     }
 

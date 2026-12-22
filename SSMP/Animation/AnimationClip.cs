@@ -829,5 +829,6 @@ internal enum AnimationClip {
     SuperJumpCharged,
     HazardDeathEnd,
     HeroStatus,
-    HarpoonNeedleShown
+    HarpoonNeedleShown,
+    NeedolinSong
 }

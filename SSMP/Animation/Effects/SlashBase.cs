@@ -231,11 +231,7 @@ internal abstract class SlashBase : ParryableEffect {
         float direction,
         ISet<SlashEffect> slashEffects
     ) {
-        var element = slashEffects.Contains(SlashEffect.Flintslate)
-            ? NailElements.Fire
-            : slashEffects.Contains(SlashEffect.FlintslatePollip)
-                ? NailElements.Poison
-                : NailElements.None;
+        var element = GetElement(slashEffects);
         if (element == NailElements.None) {
             return;
         }
@@ -261,6 +257,44 @@ internal abstract class SlashBase : ParryableEffect {
             };
             // The slash can go before the flames have burnt out
             effect.transform.SetParent(null, true);
+            effect.DestroyAfterTime(2f);
+        }
+
+        RemoteSound.Play(playerObject, config.ExtraSlashAudio.Clip);
+        TestEventLog.Log(
+            "remote_imbued_slash",
+            ("player", playerObject.transform.parent?.name),
+            ("element", element.ToString()));
+    }
+
+    private static NailElements GetElement(ISet<SlashEffect> slashEffects) =>
+        slashEffects.Contains(SlashEffect.Flintslate)
+            ? NailElements.Fire
+            : slashEffects.Contains(SlashEffect.FlintslatePollip)
+                ? NailElements.Poison
+                : NailElements.None;
+
+    /// <summary>
+    /// The same for a Needle Art, which is several slashes under one object.
+    /// </summary>
+    public static void ImbueStrike(GameObject playerObject, GameObject strikeObj, ISet<SlashEffect> slashEffects) {
+        var element = GetElement(slashEffects);
+        if (element == NailElements.None) {
+            return;
+        }
+
+        var config = HeroController.instance.NailImbuement.GetConfig(element);
+        if (!config) {
+            return;
+        }
+
+        foreach (var sprite in strikeObj.GetComponentsInChildren<tk2dSprite>(true)) {
+            sprite.color = config.NailTintColor;
+        }
+
+        if (config.SlashEffect) {
+            var effect = RemoteCopy.Create(config.SlashEffect, strikeObj.transform);
+            effect.transform.localPosition = Vector3.zero;
             effect.DestroyAfterTime(2f);
         }
 
