@@ -47,7 +47,7 @@ internal static class RegisterRelay {
         "SetCircleCollider", "SetPolygonCollider", "SetBoxCollider2D", "SetMeshRenderer", "SetSpriteRenderer",
         "SetGravity2dScale", "SetIsKinematic2d", "SetRigidbody2DConstraints", "SetParent", "SetTag", "SetFloatValue",
         "SetIntValue", "SetBoolValue", "SetBoolValueV2", "SetStringValue", "SetGameObject", "SetVector3XYZ",
-        "Translate", "RotateTo", "FlipScale", "ObjectJitter", "FlingObject", "FlingObjects", "ChaseObjectGround",
+        "Translate", "TranslateRandom", "RotateTo", "FlipScale", "ObjectJitter", "FlingObject", "FlingObjects", "ChaseObjectGround",
         "ClampSpeed", "FadeGroupDown", "FaceObjectV2", "FaceObjectV4", "MatchScaleSign", "CreateNoise",
         "TiltBySpeed", "DistanceBetweenPoints", "ReceivedDamage", "SilkBossIdleBuzz",
         "SpawnObjectFromGlobalPool", "CreateObject"
