@@ -86,12 +86,22 @@ internal partial class EndingSync {
     /// the game instead.
     /// </summary>
     private IEnumerator? ReturnInstead(bool willSave, Action<bool>? callback) {
+        if (_returning && willSave && RankOf(CurrentScene) != 0) {
+            // A second press on the completion screen, while the way back already runs
+            TestEventLog.Log("ending_way_back_repeated", ("from", CurrentScene));
+            return Nothing();
+        }
+
         if (_returning || !_recorded || !willSave || !_netClient.IsConnected || RankOf(CurrentScene) == 0) {
             return null;
         }
 
         _returning = true;
         return WayBack(callback);
+    }
+
+    private static IEnumerator Nothing() {
+        yield break;
     }
 
     /// <summary>

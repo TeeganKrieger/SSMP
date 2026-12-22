@@ -37,7 +37,9 @@ internal static class SharedRolls {
         "RandomVector3", "RandomWait", "SelectRandomGameObject", "SelectRandomInt", "SelectRandomString",
         "SendRandomEvent", "SendRandomEventV2", "SendRandomEventV3", "SendRandomEventV3ActiveBool",
         "SendRandomEventV4", "SetRandomRotation", "TimeLimitRandomBool", "TimeLimitSetRandom", "TranslateRandom",
-        "WaitRandom"
+        "WaitRandom",
+        // What they spawn may roll while it comes on, like the rocks that wait a random time before they fall
+        "SpawnObjectFromGlobalPool", "SpawnObjectFromGlobalPoolV2", "CreateObject"
     ];
 
     /// <summary>
@@ -92,6 +94,8 @@ internal static class SharedRolls {
         HookOnEnter(typeof(SendEventByName), OnSend, hooked);
         HookOnEnter(typeof(SendEventByNameV2), OnSend, hooked);
         HookOnEnter(typeof(GetPosition), OnHeroRead, hooked);
+        HookOnEnter(typeof(GetPosition2D), OnHeroRead, hooked);
+        HookOnEnter(typeof(GetPosition2d), OnHeroRead, hooked);
         HookOnEnter(typeof(CheckXPosition), OnHeroRead, hooked);
 
         SSMP.Util.SceneEvents.ActiveSceneChanged += (_, _) => {
@@ -402,6 +406,8 @@ internal static class SharedRolls {
 
         var ownerDefault = self switch {
             GetPosition read => read.gameObject,
+            GetPosition2D read => read.gameObject,
+            GetPosition2d read => read.gameObject,
             CheckXPosition check => check.gameObject,
             _ => null
         };
