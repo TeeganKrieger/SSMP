@@ -335,7 +335,9 @@ internal class ClientManager : IClientManager {
         );
         _bossJoinManager.Joined += _sceneEffectSync.OnFightJoined;
         Entity.Action.RoarStun.IsAway = () => _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding;
-        _bossRewardManager = new BossRewardManager(netClient, _entityManager, serverSettings, () => _username ?? "");
+        _bossRewardManager = new BossRewardManager(
+            netClient, _entityManager, serverSettings, () => _username ?? "", _saveManager.WasOwnFlag
+        );
         _enemyHealthScaler = new EnemyHealthScaler(_entityManager, serverSettings, _playerData);
         _netStatsReporter = new NetStatsReporter(
             _netClient,

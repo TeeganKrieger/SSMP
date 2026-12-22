@@ -67,6 +67,8 @@ internal class BossRewardManager {
     private readonly ServerSettings _serverSettings;
     private readonly Func<string> _username;
 
+    private readonly SilkHearts _hearts;
+
     private float _nextPoll;
     private float _nextCatchup;
 
@@ -105,8 +107,10 @@ internal class BossRewardManager {
         NetClient netClient,
         EntityManager entityManager,
         ServerSettings serverSettings,
-        Func<string> username
+        Func<string> username,
+        Func<string, bool> wasOwnFlag
     ) {
+        _hearts = new SilkHearts(wasOwnFlag);
         _netClient = netClient;
         _entityManager = entityManager;
         _serverSettings = serverSettings;
@@ -122,6 +126,7 @@ internal class BossRewardManager {
         _windows.Clear();
         _recentGrants.Clear();
         _applied.Clear();
+        _hearts.RegisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
     }
 
@@ -129,6 +134,7 @@ internal class BossRewardManager {
     /// Stop watching.
     /// </summary>
     public void DeregisterHooks() {
+        _hearts.DeregisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         _pending.Clear();
     }
@@ -398,6 +404,10 @@ internal class BossRewardManager {
             }
 
             foreach (var reward in boss.Rewards.Where(r => r.Enabled)) {
+                if (reward.Id == SilkHearts.RewardId && SilkHearts.MayStillTake(boss.Scene, IsSceneHost)) {
+                    continue;
+                }
+
                 if (reward.Pickup &&
                     UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == boss.Scene) {
                     continue;
@@ -434,7 +444,8 @@ internal class BossRewardManager {
                     }
 
                     var bossName = BossRewardTable.ByFlag.TryGetValue(flag, out var b) ? b.Name : flag;
-                    UiManager.InternalChatBox.AddMessage($"Received {id.Substring(id.IndexOf(':') + 1)} ({bossName})");
+                    var rewardName = id == SilkHearts.RewardId ? "Silk Heart" : id.Substring(id.IndexOf(':') + 1);
+                    UiManager.InternalChatBox.AddMessage($"Received {rewardName} ({bossName})");
                 }
 
                 TestEventLog.Log(
@@ -455,7 +466,7 @@ internal class BossRewardManager {
     /// Whether the player has the reward now or received it before (<c>ownedFlag</c> of the table entry, for items that
     /// can be used up).
     /// </summary>
-    private static bool OwnsReward(PlayerData pd, string flag, string id, out bool supported) {
+    private bool OwnsReward(PlayerData pd, string flag, string id, out bool supported) {
         if (HasReward(pd, id, out supported)) {
             return true;
         }
@@ -467,7 +478,7 @@ internal class BossRewardManager {
     /// <summary>
     /// Whether the player has the reward. <paramref name="supported"/> is false for ids that cannot be granted.
     /// </summary>
-    private static bool HasReward(PlayerData pd, string id, out bool supported) {
+    private bool HasReward(PlayerData pd, string id, out bool supported) {
         supported = true;
         var split = id.IndexOf(':');
         var kind = split < 0 ? id : id.Substring(0, split);
@@ -493,6 +504,8 @@ internal class BossRewardManager {
                     var item = CollectableItemManager.GetItemByName(name);
                     supported = item != null;
                     return item != null && item.CollectedAmount > 0;
+                case "pdint" when id == SilkHearts.RewardId:
+                    return _hearts.HasAll(pd);
                 default:
                     supported = false;
                     return false;
@@ -506,7 +519,7 @@ internal class BossRewardManager {
     /// <summary>
     /// Give the reward through the game's own API.
     /// </summary>
-    private static bool Grant(PlayerData pd, string id) {
+    private bool Grant(PlayerData pd, string id) {
         var split = id.IndexOf(':');
         var kind = id.Substring(0, split);
         var name = id.Substring(split + 1);
@@ -525,6 +538,8 @@ internal class BossRewardManager {
                 case "item":
                     CollectableItemManager.GetItemByName(name).Get();
                     return true;
+                case "pdint" when id == SilkHearts.RewardId:
+                    return _hearts.Grant();
             }
         } catch (Exception e) {
             Logger.Warn($"Could not grant boss reward {id}: {e.Message}");

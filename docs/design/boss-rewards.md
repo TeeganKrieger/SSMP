@@ -55,9 +55,9 @@ entries without a rebuild (`boss_reward_table` logs the source). Seed (see also 
 | `spinnerDefeated` | Widow | `pd:hasNeedolin` | yes | confirmed (owner observation, guides agree; no C# sets `hasNeedolin`, the bind FSM does) |
 | `defeatedPhantom` | Phantom | `pd:hasParry` (Cross Stitch) | no | inferred, field guessed |
 | `defeatedFirstWeaver` | First Sinner | `pd:hasSilkBomb`, `tool:Silk Bomb`, `pd:hasSilkSpecial` (Rune Rage) | yes | bool observed live, tool inferred |
-| `defeatedBellBeast` | Bell Beast | `pdint:silkRegenMax` (Silk Heart) | no | inferred, detection only |
-| `defeatedLaceTower` | Lace (Tower) | `pdint:silkRegenMax` | no | inferred, detection only |
-| `wardBossDefeated` | The Unravelled | `pdint:silkRegenMax` | no | inferred, detection only |
+| `defeatedBellBeast` | Bell Beast | `pdint:silkRegenMax` (Silk Heart) | yes | counted, see Silk Hearts |
+| `defeatedLaceTower` | Lace (Tower) | `pdint:silkRegenMax` | yes | counted, see Silk Hearts |
+| `wardBossDefeated` | The Unravelled | `pdint:silkRegenMax` | yes | counted, see Silk Hearts |
 
 Not seeded: Captain Blueblood's Seafarer crest (`upgradedSeafarerCrest`, the defeat flag is unknown: only
 `bayPirateBossDefeated_pos*` floats exist), hearts (`CollectedHeart*`, very likely ground pickups, personal), tools of
@@ -122,6 +122,14 @@ units of the dying boss for 300 s (`BossDeathTracker`, hook in `GamePatcher`), s
 Not covered: a prompt that is not an `InteractableBase` (a plain FSM waiting for a button) on a scene object; client
 FSMs of the boss never run (its Host copy is inactive on clients), so only objects spawned by client side death
 effects or event broadcasts could produce one.
+
+## Silk Hearts
+
+A player only has a number of hearts (`silkRegenMax`), so there is no list of who got which. Rule (`SilkHearts.cs`): a
+player has as many as heart bosses are beaten, in the world or in their own save before the world was applied. Fewer:
+the catch-up adds one (`silk_heart_added shared=true`), but not in a memory, while the hero is not in control, or for
+the scene host in the room of that boss, who takes it from the game. A heart of the game that would be one too many is
+left out (`silk_heart_already_owned`). Never sent over the network.
 
 ## Room objects that start a fight or give the reward
 

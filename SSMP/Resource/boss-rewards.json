@@ -59,9 +59,9 @@
       "rewards": [
         {
           "id": "pdint:silkRegenMax",
-          "enabled": false,
+          "enabled": true,
           "confidence": "inferred",
-          "note": "Silk Heart; additive int, grant not supported yet (needs an applied-ledger). Detection only."
+          "note": "Silk Heart. Never sent: every player has as many as heart bosses are beaten (SilkHearts.cs)."
         }
       ]
     },
@@ -72,9 +72,9 @@
       "rewards": [
         {
           "id": "pdint:silkRegenMax",
-          "enabled": false,
+          "enabled": true,
           "confidence": "inferred",
-          "note": "Silk Heart; detection only."
+          "note": "Silk Heart. Never sent: every player has as many as heart bosses are beaten (SilkHearts.cs)."
         }
       ]
     },
@@ -85,9 +85,9 @@
       "rewards": [
         {
           "id": "pdint:silkRegenMax",
-          "enabled": false,
+          "enabled": true,
           "confidence": "inferred",
-          "note": "Silk Heart; detection only."
+          "note": "Silk Heart. Never sent: every player has as many as heart bosses are beaten (SilkHearts.cs)."
         }
       ]
     },

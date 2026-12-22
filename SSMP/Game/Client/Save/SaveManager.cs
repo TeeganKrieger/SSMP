@@ -1270,6 +1270,13 @@ internal class SaveManager {
     private readonly Dictionary<ushort, byte[]?> _ownBaseline = new();
 
     /// <summary>
+    /// Whether a bool of the world was set in the player's own save before the host's world was applied.
+    /// </summary>
+    public bool WasOwnFlag(string name) =>
+        SaveDataMapping.PlayerDataIndices.TryGetValue(name, out var index) &&
+        _ownBaseline.TryGetValue(index, out var own) && own is { Length: > 0 } && own[0] != 0;
+
+    /// <summary>
     /// The save slot (profile ID) that the own baseline was captured for, 0 if none.
     /// </summary>
     private int _baselineSlot;
