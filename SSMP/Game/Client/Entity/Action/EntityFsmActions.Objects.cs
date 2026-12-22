@@ -421,7 +421,7 @@ internal static partial class EntityFsmActions {
             return;
         }
 
-        var vector3 = action.space == Space.World ? gameObject.transform.position : gameObject.transform.localPosition;
+        var vector3 = action.space == Space.World ? gameObject.transform.position : GetLocalPosition(gameObject);
         action.vector.Value = vector3;
         action.x.Value = vector3.x;
         action.y.Value = vector3.y;

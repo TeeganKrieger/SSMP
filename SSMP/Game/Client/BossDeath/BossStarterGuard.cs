@@ -163,6 +163,36 @@ internal class BossStarterGuard {
         public PlayMakerFSM Fsm = null!;
         public string Key = "";
         public bool Locked;
+        /// <summary>Since when the player waits for the boss to answer the challenge, or -1.</summary>
+        public float WaitingSince = -1f;
+        /// <summary>The player got control back since.</summary>
+        public bool Answered;
+    }
+
+    /// <summary>
+    /// The boss gives control back at the end of its roar. If it never heard the challenge, or is gone, the player
+    /// would stand there for good.
+    /// </summary>
+    private static void ReleaseStuck(ChallengeRegion region) {
+        var hero = HeroController.SilentInstance;
+        if (region.Fsm.ActiveStateName != "Challenge Complete") {
+            region.WaitingSince = -1f;
+            region.Answered = false;
+            return;
+        }
+
+        // The region stays in this state: whatever holds the player later has nothing to do with the challenge
+        if (hero == null || !hero.controlReqlinquished || hero.cState.dead) region.Answered = true;
+        if (region.Answered) return;
+
+        if (region.WaitingSince < 0f) region.WaitingSince = Time.unscaledTime;
+        if (Time.unscaledTime - region.WaitingSince < StuckSeconds) return;
+
+        region.Answered = true;
+        PlayerData.instance.disablePause = false;
+        hero.StartAnimationControl();
+        hero.RegainControl();
+        TestEventLog.Log("boss_challenge_released", ("object", region.Fsm.name));
     }
 
     /// <summary>Seconds after entering a scene at which it is searched for challenge regions.</summary>
@@ -192,6 +222,8 @@ internal class BossStarterGuard {
             var receiver = region.Fsm.FsmVariables.FindFsmGameObject("Receiver")?.Value;
             if (receiver == null || !EntityRegistry.TryGetEntry(receiver, out _)) continue;
 
+            ReleaseStuck(region);
+
             var idle = region.Fsm.ActiveStateName is "" or "Init" or "Idle" or "In Region" or "Exit";
             var started = _arenaSync.IsFightStarted(region.Key);
             if (!idle) {
@@ -199,6 +231,8 @@ internal class BossStarterGuard {
                 continue;
             }
 
+            // Also when the fight was started in another way: the boss would not hear the challenge any more
+            started |= _arenaSync.IsHeroInRunningArena;
             SetChallengeLocked(region, started || !isHost, started ? "fight_started" : "not_scene_host");
         }
     }

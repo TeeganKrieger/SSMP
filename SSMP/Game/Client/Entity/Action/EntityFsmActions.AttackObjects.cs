@@ -35,6 +35,30 @@ internal static partial class EntityFsmActions {
         data.Packet.Write(position.z);
     }
 
+    /// <summary>
+    /// The place of an object in its parent. The client copy of an entity has no parent, its local place is meant in
+    /// the parent of the original (e.g. a boss scene that is not at the origin).
+    /// </summary>
+    private static void SetLocalPosition(GameObject target, Vector3 local) {
+        if (OriginalParentOf(target) is { } parent) {
+            target.transform.position = parent.TransformPoint(local);
+        } else {
+            target.transform.localPosition = local;
+        }
+    }
+
+    private static Vector3 GetLocalPosition(GameObject target) =>
+        OriginalParentOf(target) is { } parent
+            ? parent.InverseTransformPoint(target.transform.position)
+            : target.transform.localPosition;
+
+    private static Transform? OriginalParentOf(GameObject target) {
+        if (target.transform.parent != null) return null;
+
+        var parent = EntityInitializer.GetOriginalParent(target);
+        return parent != null ? parent.transform : null;
+    }
+
     private static void ApplyPosition(EntityNetworkData? data, FsmStateAction action, FsmOwnerDefault ownerDefault) {
         // No data while initialising a client copy: nothing of the scene host to show yet
         if (data == null) {
@@ -46,7 +70,7 @@ internal static partial class EntityFsmActions {
         var target = action.Fsm.GetOwnerDefaultTarget(ownerDefault);
         if (target != null) {
             if (local) {
-                target.transform.localPosition = position;
+                SetLocalPosition(target, position);
             } else {
                 target.transform.position = position;
             }

@@ -188,7 +188,7 @@ internal static partial class EntityFsmActions {
             } else {
                 vector3 = action.space == Space.World
                     ? gameObject.transform.position
-                    : gameObject.transform.localPosition;
+                    : GetLocalPosition(gameObject);
             }
 
             if (!action.x.IsNone) {
@@ -217,7 +217,7 @@ internal static partial class EntityFsmActions {
         if (action.space == Space.World) {
             gameObject.transform.position = vector3;
         } else {
-            gameObject.transform.localPosition = vector3;
+            SetLocalPosition(gameObject, vector3);
         }
     }
 
