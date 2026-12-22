@@ -389,7 +389,9 @@ internal class RoomSync {
                 fsm.gameObject.scene.name != "DontDestroyOnLoad" &&
                 !fsm.transform.IsChildOf(source.transform) &&
                 RegisterRelay.IsSyncedEntity?.Invoke(fsm.gameObject) != true &&
-                !fsm.GetComponent<HealthManager>() && !ClientHeroGuard.IsLocalHero(fsm.gameObject)) {
+                !fsm.GetComponent<HealthManager>() && !ClientHeroGuard.IsLocalHero(fsm.gameObject) &&
+                // The arena sync runs the battle gates
+                !fsm.FsmGlobalTransitions.Any(t => t.EventName.StartsWith("BG ", StringComparison.Ordinal))) {
                 _watched.Add(fsm);
             }
         }
@@ -522,7 +524,7 @@ internal class RoomSync {
         if (children.Count == bits.Length) {
             for (var i = 0; i < bits.Length; i++) {
                 var active = bits[i] == '1';
-                if (children[i].gameObject.activeSelf == active) continue;
+                if (children[i].gameObject.activeSelf == active || IsOwnState(children[i])) continue;
 
                 children[i].gameObject.SetActive(active);
                 changed = true;
@@ -555,6 +557,15 @@ internal class RoomSync {
 
         return changed ? "objects" : "";
     }
+
+    /// <summary>
+    /// Pickups and saved objects follow the player's own save, enemies their entity: never switched from the host's.
+    /// </summary>
+    private static bool IsOwnState(Transform child) =>
+        child.GetComponentInChildren<CollectableItemPickup>(true) ||
+        child.GetComponentInChildren<PersistentBoolItem>(true) ||
+        child.GetComponentInChildren<HealthManager>(true) ||
+        RegisterRelay.IsSyncedEntity?.Invoke(child.gameObject) == true;
 
     private static IEnumerable<Transform> Descendants(Transform root) =>
         root.GetComponentsInChildren<Transform>(true).Where(t => t != root).Take(MaxChildren);
