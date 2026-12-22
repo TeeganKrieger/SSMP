@@ -391,7 +391,11 @@ internal class SaveManager {
         _persistentFsmData.Clear();
         _persistentLoadWindowEnd = -1f;
 
-        foreach (var geoRock in Object.FindObjectsByType<GeoRock>(FindObjectsSortMode.None)) {
+        // Also the inactive objects: some only become active in their first frames (e.g. everything under the
+        // 'Black Thread States' of a scene), and would never be watched
+        foreach (var geoRock in Object.FindObjectsByType<GeoRock>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None
+                 )) {
             var geoRockObject = geoRock.gameObject;
 
             if (geoRockObject.scene != newScene) {
@@ -411,20 +415,20 @@ internal class SaveManager {
                 continue;
             }
 
-            var fsmInt = fsm.FsmVariables.GetFsmInt("Hits");
-
             var persistentFsmData = new PersistentFsmData {
                 PersistentItemKey = persistentItemData,
                 Owner = fsm,
-                GetCurrentInt = () => fsmInt.Value,
-                SetCurrentInt = value => fsmInt.Value = value,
-                LastIntValue = fsmInt.Value
+                GetCurrentInt = () => fsm.FsmVariables.GetFsmInt("Hits").Value,
+                SetCurrentInt = value => fsm.FsmVariables.GetFsmInt("Hits").Value = value,
+                LastIntValue = fsm.FsmVariables.GetFsmInt("Hits").Value
             };
 
             _persistentFsmData.Add(persistentFsmData);
         }
 
-        foreach (var persistentBoolItem in Object.FindObjectsByType<PersistentBoolItem>(FindObjectsSortMode.None)) {
+        foreach (var persistentBoolItem in Object.FindObjectsByType<PersistentBoolItem>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None
+                 )) {
             var itemObject = persistentBoolItem.gameObject;
 
             if (itemObject.scene != newScene) {
@@ -444,9 +448,9 @@ internal class SaveManager {
 
             var fsm = FSMUtility.FindFSMWithPersistentBool(itemObject.GetComponents<PlayMakerFSM>());
             if (fsm) {
-                var fsmBool = fsm.FsmVariables.GetFsmBool("Activated");
-                getCurrentBoolFunc = () => fsmBool.Value;
-                setCurrentBoolAction = value => fsmBool.Value = value;
+                // Look the variable up each time: an FSM that was not awake yet can replace its variables
+                getCurrentBoolFunc = () => fsm.FsmVariables.GetFsmBool("Activated").Value;
+                setCurrentBoolAction = value => fsm.FsmVariables.GetFsmBool("Activated").Value = value;
             }
 
             var vinePlatform = itemObject.GetComponent<VinePlatform>();
@@ -489,7 +493,9 @@ internal class SaveManager {
             _persistentFsmData.Add(persistentFsmData);
         }
 
-        foreach (var persistentIntItem in Object.FindObjectsByType<PersistentIntItem>(FindObjectsSortMode.None)) {
+        foreach (var persistentIntItem in Object.FindObjectsByType<PersistentIntItem>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None
+                 )) {
             var itemObject = persistentIntItem.gameObject;
 
             if (itemObject.scene != newScene) {
@@ -510,14 +516,12 @@ internal class SaveManager {
                 continue;
             }
 
-            var fsmInt = fsm.FsmVariables.GetFsmInt("Value");
-
             var persistentFsmData = new PersistentFsmData {
                 PersistentItemKey = persistentItemData,
                 Owner = persistentIntItem,
-                GetCurrentInt = () => fsmInt.Value,
-                SetCurrentInt = value => fsmInt.Value = value,
-                LastIntValue = fsmInt.Value
+                GetCurrentInt = () => fsm.FsmVariables.GetFsmInt("Value").Value,
+                SetCurrentInt = value => fsm.FsmVariables.GetFsmInt("Value").Value = value,
+                LastIntValue = fsm.FsmVariables.GetFsmInt("Value").Value
             };
 
             _persistentFsmData.Add(persistentFsmData);

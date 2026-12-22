@@ -549,6 +549,11 @@ internal class ClientTeleportManager {
         var position = GetLiveTargetPosition(_pending.TargetUsername) ?? _pending.Position;
         PlaceHero(position);
 
+        // The dream gate entry of the game never fades the scene in, unlike every other entry
+        if (ScreenFaderUtils.GetColour().a > 0.01f) {
+            gameManager.FadeSceneIn();
+        }
+
         EnterStage(Stage.Finished, "finished");
         var pending = _pending;
         _pending = null;
