@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using GlobalEnums;
 using Steamworks;
+using SSMP.Game.Client.Arena;
 using SSMP.Animation;
 using SSMP.Api.Client;
 using SSMP.Api.Server;
@@ -133,6 +135,11 @@ internal class ClientManager : IClientManager {
     /// Syncs the boss title card.
     /// </summary>
     private readonly SceneEffectSync _sceneEffectSync;
+
+    /// <summary>
+    /// Synchronisation of the arenas (battle scenes and their gates).
+    /// </summary>
+    private readonly ArenaSync _arenaSync;
 
     /// <summary>
     /// Shares direct boss rewards (docs/design/boss-rewards.md).
@@ -290,6 +297,7 @@ internal class ClientManager : IClientManager {
         _difficultyManager = new ClientDifficultyManager(() => _username, modSettings, netClient);
         _teleportManager = new ClientTeleportManager(netClient, _entityManager, _playerData, () => _fullSynchronisation);
         _sceneEffectSync = new SceneEffectSync(netClient, _entityManager);
+        _arenaSync = new ArenaSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
         _bossRewardManager = new BossRewardManager(netClient, _entityManager, serverSettings, () => _username ?? "");
         _enemyHealthScaler = new EnemyHealthScaler(_entityManager, serverSettings, _playerData);
         _netStatsReporter = new NetStatsReporter(
@@ -385,6 +393,7 @@ internal class ClientManager : IClientManager {
             _entityManager.RegisterHooks();
             _saveManager.RegisterHooks();
             _bossRewardManager.RegisterHooks();
+            _arenaSync.RegisterHooks();
             _enemyHealthScaler.RegisterHooks();
         }
 
@@ -420,6 +429,7 @@ internal class ClientManager : IClientManager {
             _entityManager.DeregisterHooks();
             _saveManager.DeregisterHooks();
             _bossRewardManager.DeregisterHooks();
+            _arenaSync.DeregisterHooks();
             _enemyHealthScaler.DeregisterHooks();
         }
 
@@ -542,6 +552,7 @@ internal class ClientManager : IClientManager {
                 ClientUpdatePacketId.BossReward,
                 _bossRewardManager.OnBossReward
             );
+            _arenaSync.RegisterPacketHandlers(_packetManager);
         }
     }
 
@@ -572,6 +583,7 @@ internal class ClientManager : IClientManager {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SaveUpdate);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SemiReset);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.BossReward);
+            _arenaSync.DeregisterPacketHandlers(_packetManager);
         }
     }
 

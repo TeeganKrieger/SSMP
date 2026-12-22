@@ -1,0 +1,108 @@
+namespace SSMP.Networking.Packet.Data;
+
+/// <summary>
+/// What an <see cref="ArenaData"/> instance is about.
+/// </summary>
+internal enum ArenaDataKind : byte {
+    /// <summary>State of a BattleScene (scene host to server to the others of the scene).</summary>
+    Battle = 0,
+    /// <summary>State of an arena gate that no BattleScene owns (same direction).</summary>
+    Gate = 1,
+    /// <summary>A player walked into a battle trigger (client to server to scene host).</summary>
+    StartRequest = 2,
+    /// <summary>Whether the sending player is inside a running fight (client to server).</summary>
+    Membership = 3
+}
+
+/// <summary>
+/// The phase of a BattleScene. The order matters: a fight only moves forward.
+/// </summary>
+internal enum ArenaPhase : byte {
+    Idle = 0,
+    /// <summary>Started, the doors lock, the first wave is not out yet.</summary>
+    Locked = 1,
+    Started = 2,
+    Completed = 3
+}
+
+/// <summary>
+/// The state of a gate, as last commanded by its battle gate events.
+/// </summary>
+internal enum ArenaGateState : byte {
+    Open = 0,
+    Closed = 1
+}
+
+/// <summary>
+/// Where a player is relative to a running fight.
+/// </summary>
+internal enum ArenaMemberState : byte {
+    /// <summary>No fight runs.</summary>
+    None = 0,
+    Outside = 1,
+    Inside = 2,
+    Dead = 3
+}
+
+/// <summary>
+/// Packet data for the arena synchronisation, in both directions.
+/// </summary>
+internal class ArenaData : IPacketData {
+    /// <inheritdoc />
+    public bool IsReliable => true;
+
+    /// <inheritdoc />
+    public bool DropReliableDataIfNewerExists => false;
+
+    public ArenaDataKind Kind { get; set; }
+
+    /// <summary>
+    /// The scene of the arena (the server sets it to the scene of the sender).
+    /// </summary>
+    public string Scene { get; set; } = "";
+
+    /// <summary>
+    /// The hierarchy path of the BattleScene or gate.
+    /// </summary>
+    public string Key { get; set; } = "";
+
+    /// <summary>
+    /// <see cref="ArenaPhase"/>, <see cref="ArenaGateState"/> or <see cref="ArenaMemberState"/>, by kind.
+    /// </summary>
+    public byte State { get; set; }
+
+    /// <summary>
+    /// The current wave of a battle.
+    /// </summary>
+    public byte Wave { get; set; }
+
+    /// <summary>
+    /// Set by the server: a later state has a higher number, so resent packets cannot go back in time.
+    /// </summary>
+    public uint Sequence { get; set; }
+
+    /// <summary>
+    /// A copy, for queueing in the packets of several players.
+    /// </summary>
+    public ArenaData Clone() => (ArenaData) MemberwiseClone();
+
+    /// <inheritdoc />
+    public void WriteData(IPacket packet) {
+        packet.Write((byte) Kind);
+        packet.Write(Scene);
+        packet.Write(Key);
+        packet.Write(State);
+        packet.Write(Wave);
+        packet.Write(Sequence);
+    }
+
+    /// <inheritdoc />
+    public void ReadData(IPacket packet) {
+        Kind = (ArenaDataKind) packet.ReadByte();
+        Scene = packet.ReadString();
+        Key = packet.ReadString();
+        State = packet.ReadByte();
+        Wave = packet.ReadByte();
+        Sequence = packet.ReadUInt();
+    }
+}

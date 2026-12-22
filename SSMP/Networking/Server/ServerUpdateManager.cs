@@ -604,6 +604,16 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     }
 
     /// <summary>
+    /// Add arena synchronisation data to the current packet.
+    /// </summary>
+    public void AddArenaData(ArenaData data) {
+        lock (Lock) {
+            var collection = GetOrCreateCollection<ArenaData>(ClientUpdatePacketId.Arena);
+            collection.DataInstances.Add(data.Clone());
+        }
+    }
+
+    /// <summary>
     /// Send a one-time scene effect (boss title card) to the player.
     /// </summary>
     public void AddSceneEffect(SceneEffectData data) {

@@ -118,4 +118,9 @@ internal enum ClientUpdatePacketId {
     /// A one-time effect of the scene host's scene (boss title card).
     /// </summary>
     SceneEffect = 22,
+
+    /// <summary>
+    /// Arena state and start requests.
+    /// </summary>
+    Arena = 23,
 }

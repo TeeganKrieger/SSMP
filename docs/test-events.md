@@ -1648,3 +1648,17 @@ host running the boss state again), `other_scene` (the player left the scene bef
 `sentScene`), `is_scene_host`, `no_area_title`.
 
 `client_nail_immunity`: the nail immunity of a client copy changed because the local player entered or left the range in which the boss can be hit (Skull Tyrant): `object`, `immune`, `range`, `rangeFound`.
+
+### Arena synchronisation (`arena_*`)
+
+Keys are the hierarchy path of the BattleScene (gates: path plus FSM name). `scene` is in all of them.
+
+- Scene host: `arena_started` (`key`), `arena_state_sent` (`key`, `phase` Locked/Started/Completed, `wave`),
+  `arena_gate_sent` (`key`, `state`, `event`), `arena_start_request_applied` (`key`, `result`), `arena_host_takeover`
+  (`key`, `phase`, `wave`), `arena_recount` (`key`, `wave`, `alive`, `removed`), `arena_gate_released` (`key`).
+- Others: `arena_start_requested` (`key`), `arena_state_applied` (`key`, `phase`, `wave`, `from` local phase, `host`),
+  `arena_gate_applied` (`key`, `closed`, `fsmState` after), `arena_wave_end_blocked` (`key`).
+- All clients: `arena_state_received` (`kind`, `key`, `state`, `wave`, `seq`), `arena_doors_closed` /
+  `arena_doors_deferred` (`key`, `heroX`, `heroY`, `inside` = xMin, yMin, xMax, yMax), `arena_membership` (`key`,
+  `state` None/Outside/Inside/Dead).
+- Server: `arena_server_state`, `arena_state_stored_sent`, `arena_start_relayed`, `arena_member`, `arena_scene_cleared`.
