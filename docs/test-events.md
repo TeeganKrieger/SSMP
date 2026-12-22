@@ -1967,6 +1967,9 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
 * `defeated_boss_left_to_player` (scene client): `scene`, `object`. The beaten captain of Bay Town stays for the talk
   of this player, whatever the scene host does.
 * `pyre_pod_followed` (scene client, Father of the Flame): `pod`, `active`: a hanging pod was switched on or off as the scene host has it.
+* `ending_rise_restored` (follower): `y`, `speed`, `gravity`, `body`. The own hero had lost the speed of the rise.
+* `ending_rise_ended` (follower): `leaderAtTop`, `y`. The rise was ended before the own hero was at the top.
+* `ending_state_added` (follower): `state`. A step of the Lost Lace ending that is over at once for the leader was run here too.
 * `shakra_leftover` (scene client): `phase`. Their copy of Shakra's talk was still in the duel that is over and was put on.
 * `cogwork_gates_opened`: `gates`, `quest_completed`. After the Cogwork Dancers, for a player who has the quest of the lectern already: their gates open without it.
 * `pyre_pod_anchored` (scene client, Father of the Flame): `pod`. The joint a pod hangs on was taken out of the switched off boss, so the pod hangs as on the scene host.

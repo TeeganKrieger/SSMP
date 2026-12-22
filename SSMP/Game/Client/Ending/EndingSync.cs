@@ -41,6 +41,12 @@ internal partial class EndingSync {
     /// <summary>From here on nothing is left to the input of the leader: the followers go on by themselves.</summary>
     private static readonly int CommitIndex = Array.IndexOf(States, "Superjump Throw");
 
+    /// <summary>
+    /// States that are over in the frame in which they start, so the leader never reports them: the first gives the
+    /// camera free after the scream and shows the halo, the second starts the sound of the charge.
+    /// </summary>
+    private static readonly string[] InstantStates = ["Look Return", "Start Charge"];
+
     /// <summary>States before Lace can be taken, while spectators are kept to watch.</summary>
     private static readonly string[] BeforeTake = ["Start Pause", "Lace Rise Anim", "Interactible"];
 
@@ -58,6 +64,12 @@ internal partial class EndingSync {
 
     /// <summary>The rise takes a few seconds. A spectator's dead hero may never get to its end by itself.</summary>
     private const float MaxRise = 20f;
+
+    /// <summary>The speed that the sequence gives the hero for the rise.</summary>
+    private const float RiseSpeed = 33f;
+
+    /// <summary>How long a follower still rises after the leader is at the top.</summary>
+    private const float RiseAfterLeader = 1f;
 
     /// <summary>How long a player who cannot follow yet (e.g. in the death animation) is waited for.</summary>
     private const float JoinWindow = 12f;
@@ -88,6 +100,8 @@ internal partial class EndingSync {
     private int _heardNumber;
     private string _originalState = "";
     private float _risingSince;
+    private float _leaderCrashed;
+    private bool _riseRestored;
     private readonly HashSet<string> _participants = [];
 
     private (string Leader, Vector2 Position, bool Right, Spot? Entrance, float Deadline)? _pending;
@@ -322,7 +336,8 @@ internal partial class EndingSync {
         _participants.Add(_leader);
         _participants.Add(_username());
 
-        _risingSince = 0f;
+        _risingSince = _leaderCrashed = 0f;
+        _riseRestored = false;
         _restoreRoom ??= RememberRoom(_sequence);
         DisableLeaderActions(_sequence);
 
@@ -371,6 +386,7 @@ internal partial class EndingSync {
 
     private void OnLeaderState(int number, string state) {
         _heard = Time.unscaledTime;
+        if (_committed && _leaderCrashed <= 0f && IndexOf(state) >= IndexOf("Crash")) _leaderCrashed = _heard;
         if (number <= _heardNumber || _committed || !SequenceReady) return;
 
         _heardNumber = number;
@@ -381,7 +397,19 @@ internal partial class EndingSync {
         if (index >= CommitIndex) {
             Commit();
         } else if (own != index) {
+            EnterInstantStates(own, index);
             _sequence.SetState(state);
+        }
+    }
+
+    /// <summary>What the states between two reported ones do that nobody reports.</summary>
+    private void EnterInstantStates(int from, int to) {
+        foreach (var state in InstantStates) {
+            var index = IndexOf(state);
+            if (from >= index || index >= to) continue;
+
+            _sequence!.SetState(state);
+            TestEventLog.Log("ending_state_added", ("state", state));
         }
     }
 
@@ -396,7 +424,11 @@ internal partial class EndingSync {
         }
 
         TestEventLog.Log("ending_committed", ("leader", _leader), ("spectator", _watchesDead));
-        if (IndexOf(_sequence!.ActiveStateName) < CommitIndex) _sequence.SetState("Superjump Throw");
+        var own = IndexOf(_sequence!.ActiveStateName);
+        if (own >= CommitIndex) return;
+
+        EnterInstantStates(own, CommitIndex);
+        _sequence.SetState("Superjump Throw");
     }
 
     /// <summary>
@@ -643,7 +675,14 @@ internal partial class EndingSync {
             if (_sequence!.ActiveStateName != "Rising") return;
 
             if (_risingSince <= 0f) _risingSince = Time.unscaledTime;
-            else if (Time.unscaledTime - _risingSince > MaxRise) _sequence.SetState("Crash");
+            else if (Time.unscaledTime - _risingSince > MaxRise ||
+                     _leaderCrashed > 0f && Time.unscaledTime - _leaderCrashed > RiseAfterLeader) {
+                TestEventLog.Log(
+                    "ending_rise_ended", ("leaderAtTop", _leaderCrashed > 0f),
+                    ("y", hero != null ? hero.transform.position.y : 0f)
+                );
+                _sequence.SetState("Crash");
+            } else if (!_watchesDead && hero != null) KeepRising(hero);
 
             return;
         }
@@ -651,6 +690,23 @@ internal partial class EndingSync {
         if (Player(_leader) is not { IsInLocalScene: true }) Revert("leader_gone");
         else if (Time.unscaledTime - _heard > SilentLeader) Revert("leader_silent");
         else if (Time.unscaledTime - _since > MaxFollow) Revert("timeout");
+    }
+
+    /// <summary>The sequence sets the speed once. Whatever takes it from this hero must not leave them behind.</summary>
+    private void KeepRising(HeroController hero) {
+        var body = hero.GetComponent<Rigidbody2D>();
+        if (body == null || body.linearVelocity.y > RiseSpeed * 0.9f) return;
+
+        if (!_riseRestored) {
+            _riseRestored = true;
+            TestEventLog.Log(
+                "ending_rise_restored", ("y", hero.transform.position.y), ("speed", body.linearVelocity.y),
+                ("gravity", body.gravityScale), ("body", body.bodyType.ToString())
+            );
+        }
+
+        hero.AffectedByGravity(false);
+        body.linearVelocity = new Vector2(0f, RiseSpeed);
     }
 
     private void OnSceneChanged(UnityEngine.SceneManagement.Scene from, UnityEngine.SceneManagement.Scene to) {
