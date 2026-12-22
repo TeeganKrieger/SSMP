@@ -246,8 +246,17 @@ internal class BossStarterGuard {
         var outer = fsm.FsmVariables.FindFsmGameObject("Taunt Region")?.Value;
         if (hero == null || outer == null || fsm.ActiveStateName != "Idle") return;
 
-        var position = (Vector2) hero.transform.position;
-        if (outer.GetComponents<Collider2D>().Any(c => c.enabled && c.OverlapPoint(position))) fsm.SendEvent("ENTER");
+        // With the body, not its middle: the trigger may be a thin strip along the ground
+        var body = hero.GetComponent<Collider2D>();
+        if (body == null || !outer.GetComponents<Collider2D>().Any(c => c.enabled && Touches(c, body))) return;
+
+        fsm.SendEvent("ENTER");
+        TestEventLog.Log("boss_challenge_entered", ("object", fsm.name));
+    }
+
+    private static bool Touches(Collider2D trigger, Collider2D body) {
+        var distance = trigger.Distance(body);
+        return distance.isValid && distance.distance <= 0.05f;
     }
 
     private static void SetChallengeLocked(ChallengeRegion region, bool locked, string reason) {
