@@ -163,6 +163,17 @@ internal class HealthManagerComponent : EntityComponent {
     /// <summary>Whether the followed client corpse runs its own FSMs, see <see cref="CorpseFsmCheck"/>.</summary>
     private bool _followRunsItself;
 
+    /// <summary>Seconds the followed client corpse may stay in a state that the host's has left.</summary>
+    private const float CorpseStuckSeconds = 3f;
+
+    /// <summary>The states the host corpse was in, the last one is its current one.</summary>
+    private readonly List<string> _hostCorpseStates = [];
+    private string _clientCorpseState = "";
+    private float _clientCorpseStateSince;
+
+    /// <summary>When the client corpse goes, after the host's has gone; 0 while that is there.</summary>
+    private float _followEndAt;
+
     /// <summary>The position the followed client corpse moves to (the last one the host sent), null before the first.</summary>
     private Vector3? _followTarget;
 
@@ -918,6 +929,7 @@ internal class HealthManagerComponent : EntityComponent {
         var position = alive ? corpse!.transform.position : Vector3.zero;
         var facing = alive && corpse!.transform.localScale.x < 0f;
         ushort mask = 0;
+        var state = "";
         var clips = new System.Collections.Generic.List<string>();
         if (alive) {
             var tr = corpse!.transform;
@@ -925,13 +937,16 @@ internal class HealthManagerComponent : EntityComponent {
                 if (tr.GetChild(i).gameObject.activeSelf) mask |= (ushort) (1 << i);
             }
 
+            var corpseFsm = corpse.GetComponent<PlayMakerFSM>();
+            if (corpseFsm != null) state = corpseFsm.ActiveStateName ?? "";
+
             foreach (var animator in corpse.GetComponentsInChildren<tk2dSpriteAnimator>(true)) {
                 if (clips.Count >= 4) break;
                 clips.Add(animator.CurrentClip != null ? animator.CurrentClip.name : "");
             }
         }
 
-        var signature = $"{alive}|{position.x:F2}|{position.y:F2}|{facing}|{mask}|{string.Join(",", clips)}";
+        var signature = $"{alive}|{position.x:F2}|{position.y:F2}|{facing}|{mask}|{state}|{string.Join(",", clips)}";
         if (signature == _lastCorpseSignature) {
             return;
         }
@@ -946,6 +961,7 @@ internal class HealthManagerComponent : EntityComponent {
         data.Packet.Write(position.y);
         data.Packet.Write(facing);
         data.Packet.Write(mask);
+        data.Packet.Write(state);
         data.Packet.Write((byte) clips.Count);
         foreach (var clip in clips) {
             data.Packet.Write(clip);
@@ -1162,6 +1178,9 @@ internal class HealthManagerComponent : EntityComponent {
         }
 
         _followRunsItself = fsmsRunning > 0 && fsms == 0;
+        _hostCorpseStates.Clear();
+        _clientCorpseState = "";
+        _followEndAt = 0f;
 
         // The corpse is driven by the host's position: its own physics (and the velocity it was thrown with) would only
         // move it away from where the host has it once the host corpse stops sending changes
@@ -1241,6 +1260,38 @@ internal class HealthManagerComponent : EntityComponent {
     }
 
     /// <summary>
+    /// Client: a corpse that runs its own death but waits in a state for something that does not happen here goes on
+    /// when the host's has gone on. State by state, because the room hears from them (gates, rewards).
+    /// </summary>
+    private void UnstickFollowedCorpse(GameObject corpse) {
+        if (!_followRunsItself || _hostCorpseStates.Count == 0) return;
+
+        var fsm = corpse.GetComponent<PlayMakerFSM>();
+        if (fsm == null || !fsm.isActiveAndEnabled || string.IsNullOrEmpty(fsm.ActiveStateName)) return;
+
+        var now = Time.unscaledTime;
+        var state = fsm.ActiveStateName;
+        if (state != _clientCorpseState) {
+            _clientCorpseState = state;
+            _clientCorpseStateSince = now;
+            return;
+        }
+
+        var target = _hostCorpseStates[^1];
+        if (state == target || now - _clientCorpseStateSince < CorpseStuckSeconds) return;
+
+        _clientCorpseStateSince = now;
+        // Not when it is the host's that is behind
+        if (!_hostCorpseStates.Contains(state) && CorpseFsmCheck.FindStepTowards(fsm, target, state) != null) return;
+
+        var step = CorpseFsmCheck.FindStepTowards(fsm, state, target);
+        TestEventLog.Log(
+            "boss_corpse_unstuck", ("corpse", corpse.name), ("state", state), ("hostState", target), ("step", step)
+        );
+        if (step != null) fsm.SendEvent(step);
+    }
+
+    /// <summary>
     /// Client: move the followed corpse towards the last position of the host corpse (the host sends at most 10 per
     /// second).
     /// </summary>
@@ -1249,6 +1300,15 @@ internal class HealthManagerComponent : EntityComponent {
         if (corpse == null) {
             return;
         }
+
+        if (_followEndAt > 0f && Time.unscaledTime >= _followEndAt) {
+            corpse.SetActive(false);
+            _followClientCorpse = null;
+            _followTarget = null;
+            return;
+        }
+
+        UnstickFollowedCorpse(corpse);
 
         // The corpse scripts of the game (ActiveCorpse, CorpseRegular, ...) make the body dynamic again, e.g. for a
         // bounce or after a stun
@@ -1284,6 +1344,7 @@ internal class HealthManagerComponent : EntityComponent {
         var y = data.Packet.ReadFloat();
         var facing = data.Packet.ReadBool();
         var mask = data.Packet.ReadUShort();
+        var hostState = data.Packet.ReadString();
         var clipCount = data.Packet.ReadByte();
         var clips = new string[clipCount];
         for (var i = 0; i < clipCount; i++) {
@@ -1296,10 +1357,20 @@ internal class HealthManagerComponent : EntityComponent {
         }
 
         if (!alive) {
+            if (_followRunsItself) {
+                // Its last states, e.g. the event that opens the gates, may still be to come
+                _followEndAt = Time.unscaledTime + CorpseStuckSeconds;
+                return;
+            }
+
             corpse.SetActive(false);
             _followClientCorpse = null;
             _followTarget = null;
             return;
+        }
+
+        if (hostState != "" && (_hostCorpseStates.Count == 0 || _hostCorpseStates[^1] != hostState)) {
+            _hostCorpseStates.Add(hostState);
         }
 
         var tr = corpse.transform;

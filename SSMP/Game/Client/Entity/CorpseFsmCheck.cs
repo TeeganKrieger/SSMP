@@ -29,7 +29,16 @@ internal static class CorpseFsmCheck {
         // gates
         "ScreenFader", "ScreenFlash",
         // Reading only; a corpse branches on them
-        "PlayerDataBoolTest", "GetPlayerData", "CheckCollisionSide", "CheckSceneName", "SetVelocityByScale"
+        "PlayerDataBoolTest", "GetPlayerData", "CheckCollisionSide", "CheckSceneName", "SetVelocityByScale",
+        "GetHeroCState", "GetScale", "GetParent", "FindChild", "FindNamedChild", "RayCast2d", "SendEventByScale",
+        // What a state waits for or counts: without it the FSM stays in that state for good (Last Judge never landed
+        // on the client, so his gate stayed shut)
+        "CheckXPosition", "CheckYPosition", "FloatAdd", "FloatSubtract", "FloatMultiply", "FloatDivide", "FloatClamp",
+        "FloatOperator", "FloatCompare", "FloatInRange", "FloatTest", "FloatSign", "IntAdd", "IntCompare", "IntOperator",
+        "IntSwitch", "BoolTest", "BoolFlip", "BoolAnyTrue", "BoolAllTrue", "BoolNoneTrue", "SetFloatValue",
+        "SetIntValue", "SetBoolValue", "RandomFloat", "RandomInt", "RandomBool", "SendRandomEvent",
+        // Its own look and place
+        "TranslateRandom", "FaceObject", "MatchScaleSign", "SetBoxCollider"
     ];
 
     /// <returns>The first action that is not known to be harmless, or null when all are.</returns>
@@ -76,6 +85,34 @@ internal static class CorpseFsmCheck {
         }
 
         return disabled;
+    }
+
+    /// <summary>
+    /// The event that brings an FSM one state closer to another state, or null when there is no way.
+    /// </summary>
+    public static string? FindStepTowards(PlayMakerFSM fsm, string from, string to) {
+        var states = new Dictionary<string, FsmState>();
+        foreach (var state in fsm.FsmStates) states[state.Name] = state;
+
+        // Breadth first; every entry remembers the event that led out of the first state
+        var queue = new Queue<(string State, string? First)>();
+        var seen = new HashSet<string> { from };
+        queue.Enqueue((from, null));
+        while (queue.Count > 0) {
+            var (name, first) = queue.Dequeue();
+            if (!states.TryGetValue(name, out var state)) continue;
+
+            foreach (var transition in state.Transitions) {
+                if (string.IsNullOrEmpty(transition.ToState) || !seen.Add(transition.ToState)) continue;
+
+                var step = first ?? transition.EventName;
+                if (transition.ToState == to) return step;
+
+                queue.Enqueue((transition.ToState, step));
+            }
+        }
+
+        return null;
     }
 
     private static bool IsHarmless(FsmStateAction action) {
