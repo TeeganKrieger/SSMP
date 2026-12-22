@@ -43,10 +43,31 @@ internal sealed class RoomItemSpawner {
         if (_spawnAt <= 0f || Time.unscaledTime < _spawnAt) return;
 
         _spawnAt = 0f;
-        var count = 0;
-        foreach (var register in Object.FindObjectsByType<EventRegister>(FindObjectsSortMode.None)) {
-            if (register.SubscribedEvent != room.Event) continue;
+        var registers = Object.FindObjectsByType<EventRegister>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None
+        ).Where(register => register.SubscribedEvent == room.Event).ToList();
 
+        // The part of the room with the boss is off for the others. Only the place of the item is taken out of it: the
+        // rest would bring the boss with it. Its script starts before the signal comes with the next poll
+        var hidden = registers.Where(register => !register.gameObject.activeInHierarchy).ToList();
+        if (hidden.Count > 0) {
+            foreach (var register in hidden) {
+                register.transform.SetParent(null, true);
+                register.gameObject.SetActive(true);
+                TestEventLog.Log(
+                    "room_item_shown", ("scene", room.Scene), ("object", register.name),
+                    ("active", register.gameObject.activeInHierarchy)
+                );
+            }
+
+            if (hidden.All(register => register.gameObject.activeInHierarchy)) {
+                _spawnAt = Time.unscaledTime + 0.3f;
+                return;
+            }
+        }
+
+        var count = 0;
+        foreach (var register in registers.Where(register => register.gameObject.activeInHierarchy)) {
             register.ReceiveEvent();
             count++;
         }
