@@ -498,7 +498,7 @@ internal partial class ArenaSync {
     /// <summary>
     /// Whether the FSM listens to the close event (others may receive a broadcast of it).
     /// </summary>
-    private static bool IsGateFsm(PmFsm fsm) {
+    internal static bool IsGateFsm(PmFsm fsm) {
         bool Listens(FsmTransition[] transitions) =>
             transitions.Any(t => t.EventName is GateClose or GateQuickClose);
 
@@ -889,7 +889,7 @@ internal partial class ArenaSync {
             }
 
             if (close && gate.Footprint != null &&
-                !ArenaDoorPolicy.MayClose(GateArenaArea(), null, [gate.Footprint.Value], IsLockedOut)) {
+                !MayClose(gate, gate.Footprint.Value)) {
                 continue;
             }
 
@@ -902,6 +902,15 @@ internal partial class ArenaSync {
                 ("scene", CurrentScene), ("key", gate.Key), ("closed", close), ("fsmState", gate.Fsm.ActiveStateName)
             );
         }
+    }
+
+    private bool MayClose(Gate gate, Rect footprint) {
+        // A gate of a battle that the battle does not close itself
+        var battle = gate.Fsm.GetComponentInParent<BattleScene>(true);
+        var arena = battle != null ? GetArena(battle) : null;
+        return arena is { Gates.Count: > 0 }
+            ? ArenaDoorPolicy.MayClose(arena.Inside, arena.Trigger, arena.Gates, IsLockedOut)
+            : ArenaDoorPolicy.MayClose(GateArenaArea(), null, [footprint], IsLockedOut);
     }
 
     /// <summary>

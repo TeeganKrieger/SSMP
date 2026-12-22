@@ -62,6 +62,17 @@ internal class BattleArena {
             }
         }
 
+        // The gates object of a battle can be something else (Crawfather: the darkness of the fight), with the real
+        // gates beside it, closed by a broadcast
+        if (Gates.Count == 0) {
+            foreach (var fsm in scene.GetComponentsInChildren<PlayMakerFSM>(true)) {
+                if (!ArenaSync.IsGateFsm(fsm.Fsm)) continue;
+
+                var footprint = ArenaBounds.Footprint(fsm.GetComponent<Collider2D>());
+                if (footprint != null) Gates.Add(footprint.Value);
+            }
+        }
+
         var outer = new List<Rect>();
         Trigger = ArenaBounds.Footprint(scene.GetComponent<BoxCollider2D>()) ??
                   ArenaBounds.Footprint(scene.GetComponent<PolygonCollider2D>());
