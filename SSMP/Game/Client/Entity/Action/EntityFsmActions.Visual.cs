@@ -21,27 +21,14 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetParticleEmission action) {
-        if (action.Fsm == null) {
-            return;
-        }
-
-        if (action.emission == null) {
-            return;
-        }
-
-        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
-        if (gameObject == null) {
-            return;
-        }
-
-        var particleSystem = gameObject.GetComponent<ParticleSystem>();
-        if (particleSystem == null) {
+        if (action.emission == null || !TryGetParticleSystem(data, action, action.gameObject, out var particleSystem)) {
             return;
         }
 
 #pragma warning disable CS0618
         particleSystem.enableEmission = action.emission.Value;
 #pragma warning restore CS0618
+        LogParticle(data, action, particleSystem.gameObject);
     }
 
     #endregion
@@ -55,39 +42,22 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetParticleEmissionRate action) {
-        if (action.gameObject == null) {
+        if (!TryGetParticleSystem(data, action, action.gameObject, out var particleSystem)) {
             return;
         }
 
-        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
-        if (gameObject == null) {
-            return;
-        }
-
-        var particleSystem = gameObject.GetComponent<ParticleSystem>();
-        if (particleSystem == null) {
-            return;
-        }
-
-        Action();
-
-        if (action.everyFrame) {
-            MonoBehaviourUtil.Instance.OnUpdateEvent += Action;
-
-            new ActionInState {
-                Fsm = action.Fsm,
-                StateName = action.State.Name,
-                ExitAction = () => MonoBehaviourUtil.Instance.OnUpdateEvent -= Action
-            }.Register();
-        }
-
-        return;
-
-        void Action() {
+        void Set() {
 #pragma warning disable CS0618
             particleSystem.emissionRate = action.emissionRate.Value;
 #pragma warning restore CS0618
         }
+
+        Set();
+        if (action.everyFrame) {
+            TrackParticleSetting(action, particleSystem, Set);
+        }
+
+        LogParticle(data, action, particleSystem.gameObject);
     }
 
     #endregion
@@ -101,37 +71,22 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetParticleEmissionSpeed action) {
-        if (action.gameObject == null) {
+        if (!TryGetParticleSystem(data, action, action.gameObject, out var particleSystem)) {
             return;
         }
 
-        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
-        if (gameObject == null) {
-            return;
-        }
-
-        var particleSystem = gameObject.GetComponent<ParticleSystem>();
-        if (particleSystem == null) {
-            return;
-        }
-
-        Action();
-
-        if (action.everyFrame) {
-            MonoBehaviourUtil.Instance.OnUpdateEvent += Action;
-
-            new ActionInState {
-                Fsm = action.Fsm,
-                StateName = action.State.Name,
-                ExitAction = () => MonoBehaviourUtil.Instance.OnUpdateEvent -= Action
-            }.Register();
-        }
-
-        void Action() {
+        void Set() {
 #pragma warning disable CS0618
             particleSystem.startSpeed = action.emissionSpeed.Value;
 #pragma warning restore CS0618
         }
+
+        Set();
+        if (action.everyFrame) {
+            TrackParticleSetting(action, particleSystem, Set);
+        }
+
+        LogParticle(data, action, particleSystem.gameObject);
     }
 
     #endregion
@@ -145,25 +100,22 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitter action) {
-        if (action.emit == null) {
+        if (!TryGetParticleSystem(data, action, action.gameObject, out var particleSystem)) {
             return;
         }
 
-        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
-        if (gameObject == null) {
-            return;
-        }
+        var emit = action.emit == null ? 0 : action.emit.Value;
+        if (emit <= 0) {
+            if (action.resetIfPlaying && particleSystem.isPlaying) {
+                particleSystem.Stop();
+            }
 
-        var particleSystem = gameObject.GetComponent<ParticleSystem>();
-        if (particleSystem == null) {
-            return;
-        }
-
-        if (!particleSystem.isPlaying && action.emit.Value <= 0) {
             particleSystem.Play();
-        } else if (action.emit.Value > 0) {
-            particleSystem.Emit(action.emit.Value);
+        } else {
+            particleSystem.Emit(emit);
         }
+
+        LogParticle(data, action, particleSystem.gameObject);
     }
 
     #endregion
@@ -177,31 +129,22 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayParticleEmitterInState action) {
-        if (action.gameObject == null) {
-            return;
-        }
-
-        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
-        if (gameObject == null) {
-            return;
-        }
-
-        var particleSystem = gameObject.GetComponent<ParticleSystem>();
-        if (particleSystem == null) {
+        if (!TryGetParticleSystem(data, action, action.gameObject, out var particleSystem)) {
             return;
         }
 
         particleSystem.Play();
 
-        new ActionInState {
-            Fsm = action.Fsm,
-            StateName = action.State.Name,
-            ExitAction = () => {
-                if (particleSystem.isPlaying) {
+        // Initialization of the copy (no data): nothing to end later
+        if (data != null) {
+            TrackParticles(action, () => {
+                if (particleSystem != null && particleSystem.isPlaying) {
                     particleSystem.Stop();
                 }
-            }
-        }.Register();
+            });
+        }
+
+        LogParticle(data, action, particleSystem.gameObject);
     }
 
     #endregion
@@ -215,23 +158,15 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, StopParticleEmitter action) {
-        if (action.gameObject == null) {
-            return;
-        }
-
-        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
-        if (gameObject == null) {
-            return;
-        }
-
-        var particleSystem = gameObject.GetComponent<ParticleSystem>();
-        if (particleSystem == null) {
+        if (!TryGetParticleSystem(data, action, action.gameObject, out var particleSystem)) {
             return;
         }
 
         if (particleSystem.isPlaying) {
             particleSystem.Stop();
         }
+
+        LogParticle(data, action, particleSystem.gameObject);
     }
 
     #endregion

@@ -313,12 +313,18 @@ internal static class EffectReplay {
         }
 
         var owner = action.Fsm?.GameObject;
+        // An effect of a death state starts on a dead object and must not be ended by that death
+        var health = owner == null ? null : owner.GetComponent<HealthManager>();
+        if (health != null && health.isDead) {
+            health = null;
+        }
+
         var tracked = new Tracked {
             Action = action,
             Kind = GetKind(action) ?? "effect",
             Name = action.GetType().Name,
             Owner = owner,
-            Health = owner == null ? null : owner.GetComponent<HealthManager>(),
+            Health = health,
             Started = Time.unscaledTime,
             Deadline = maxSeconds > 0f ? Time.unscaledTime + maxSeconds : 0f,
             Stop = stop

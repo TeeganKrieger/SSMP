@@ -241,6 +241,10 @@ internal static partial class EntityFsmActions {
         try {
             // Never let replayed host actions modify the local hero
             if (ClientHeroGuard.TargetsLocalHero(action)) {
+                if (data != null && EffectReplay.GetKind(action) != null) {
+                    EffectReplay.LogReplayed(action, "skipped_hero_target");
+                }
+
                 return;
             }
 
@@ -254,6 +258,10 @@ internal static partial class EntityFsmActions {
 
             ClientHeroGuard.OnActionApplied(action);
         } catch (Exception e) {
+            if (data != null && EffectReplay.GetKind(action) != null) {
+                EffectReplay.LogReplayed(action, "failed", (e.InnerException ?? e).GetType().Name);
+            }
+
             //Logger.Warn($"Apply method threw exception: {e.GetType()}, {e.Message}, {e.StackTrace}");
 
             e = e.InnerException;
