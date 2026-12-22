@@ -81,7 +81,7 @@ internal class SwitchStateComponent : EntityComponent {
     /// </summary>
     public static bool IsSwitchAction(FsmStateAction action) =>
         action is ActivateGameObject or ActivateGameObjectDelay or HutongGames.PlayMaker.Actions.ActivateAllChildren
-            or SetMeshRenderer or SetSpriteRenderer or SetMeshRendererChildren
+            or ActivateAllChildrenV2 or SetMeshRenderer or SetSpriteRenderer or SetMeshRendererChildren
             or SetCollider or SetCircleCollider or SetPolygonCollider;
 
     /// <summary>
@@ -106,6 +106,9 @@ internal class SwitchStateComponent : EntityComponent {
                 break;
             case HutongGames.PlayMaker.Actions.ActivateAllChildren all:
                 TrackDescendants(all.gameObject.Value, Kind.Active);
+                break;
+            case ActivateAllChildrenV2 allV2:
+                TrackDescendants(allV2.gameObject.Value, Kind.Active);
                 break;
             case SetMeshRenderer mesh:
                 Track(action.Fsm.GetOwnerDefaultTarget(mesh.gameObject), Kind.Renderer);

@@ -1766,3 +1766,12 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 * `fight_music_applied` (client): `scene`, `key`, `applied`.
 * `fight_music_restored` (client): `mixer`, `reason` (`timeout`|`left_scene`|`disconnect`), `found`.
 * `roar_stun_started` (client): `burst`. `roar_stun_ended`: `reason`. `roar_stun_skipped`: `reason`.
+
+## Room objects changed by another player (client)
+
+### `room_state_applied`
+
+A received world value was shown on an object of the current room. Fields: `scene`, `kind` (`item` persistent bool,
+`item_int` persistent int of a script, `flag` PlayerData bool), `object`, `how`: `live` (with animation and sound),
+`loaded` (silently, as when the room loads: within 3 s of entering or with the join overlay), `fsm_restart` (FSM object,
+its first states ran again), `hero_near` (sliding platform not moved under the hero), `failed`.

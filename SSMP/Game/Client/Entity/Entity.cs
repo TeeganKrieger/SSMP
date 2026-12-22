@@ -277,6 +277,10 @@ internal class Entity {
         _lastIsActive = _hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy;
 
         // Add a position interpolation component to the enemy so we can smooth out position updates
+        if (!_hasParent) {
+            EntityInitializer.SetOriginalParent(Object.Client, Object.Host.transform.parent);
+        }
+
         _interpolation = Object.Client.AddComponent<PredictiveInterpolation>();
         _positionWatch = new ClientPositionWatch(id, type.ToString(), Object.Client, _interpolation);
 
@@ -333,12 +337,15 @@ internal class Entity {
             }
         }
 
+        // Before the client FSMs are initialised: they unparent children, and the two lists have to stay in step
+        var clientDamageHeroes = Object.Client.GetComponentsInChildren<DamageHero>(true);
+
         foreach (var fsm in _fsms.Client) {
             ProcessClientFsm(fsm);
         }
 
         _components = new Dictionary<EntityComponentType, EntityComponent>();
-        HandleComponents(types);
+        HandleComponents(types, clientDamageHeroes);
 
         HandleEnemyDeathEffects();
 
@@ -537,7 +544,7 @@ internal class Entity {
     /// <summary>
     /// Check the host and client objects for components that are supported for networking.
     /// </summary>
-    private void HandleComponents(EntityComponentType[] types) {
+    private void HandleComponents(EntityComponentType[] types, DamageHero[] clientDamageHeroes) {
         //var addedComponentsString = $"Adding components to entity ({Object.Host.name}, {Id}):";
 
         var hostHealthManager = Object.Host.GetComponent<HealthManager>();
@@ -608,7 +615,6 @@ internal class Entity {
         }
 
         var hostDamageHeroes = Object.Host.GetComponentsInChildren<DamageHero>(true);
-        var clientDamageHeroes = Object.Client.GetComponentsInChildren<DamageHero>(true);
         if (hostDamageHeroes.Length > 0 && clientDamageHeroes.Length > 0) {
 
             _components[EntityComponentType.DamageHero] = new DamageHeroComponent(
@@ -1415,6 +1421,7 @@ internal class Entity {
             EntityInitializer.InitializeFsm(fsm);
 
             var snapshot = _fsmSnapshots[fsmIndex];
+            FillHostObjectVariables(fsmIndex);
 
             for (var i = 0; i < snapshot.Floats.Length; i++) {
                 fsm.FsmVariables.FloatVariables[i].Value = snapshot.Floats[i];
@@ -1474,8 +1481,19 @@ internal class Entity {
 
             // Replace the actions, set the state and reset the actions again
             state.Actions = newActions;
-            fsm.SetState(snapshot.CurrentState);
-            state.Actions = oldActions;
+            try {
+                fsm.SetState(snapshot.CurrentState);
+            } catch (Exception e) {
+                // One action must not stop the takeover: the entity would stay without a scene host
+                Logger.Warn($"Could not resume '{snapshot.CurrentState}' of entity ({Id}, {Type}): {e}");
+                TestEventLog.Log(
+                    "promoted_fsm_resume_failed",
+                    ("ssmpId", Id), ("type", Type.ToString()), ("state", snapshot.CurrentState),
+                    ("error", e.GetType().Name)
+                );
+            } finally {
+                state.Actions = oldActions;
+            }
 
             // Enabling the host object below would otherwise reset the FSM to its start state (OnEnable with
             // RestartOnEnable) and re-enter the state with all actions (PlayMakerFSM.Start when not Started),
@@ -2063,6 +2081,7 @@ internal class Entity {
 
                 var action = state.Actions[actionIndex];
 
+                FillClientObjectVariables(fsm);
                 EntityFsmActions.ApplyNetworkDataFromAction(data, action);
 
                 continue;
@@ -2072,6 +2091,129 @@ internal class Entity {
                 component.Update(data, alreadyInSceneUpdate);
             }
         }
+    }
+
+    /// <summary>
+    /// Give the object variables of a client FSM that are empty the value of the original's FSM. The copy never ran the
+    /// states that set them (First Sinner: 'Boss Scene', 'Pin Projectiles', 'Blasts'), so replays that send events to
+    /// them or move them had no target.
+    /// </summary>
+    private void FillClientObjectVariables(PlayMakerFSM clientFsm) {
+        var index = _fsms.Client.IndexOf(clientFsm);
+        if (_localFsm || index < 0 || index >= _fsms.Host.Count) {
+            return;
+        }
+
+        FillObjectVariables(_fsms.Host[index], clientFsm, Object.Host, Object.Client);
+    }
+
+    /// <summary>
+    /// The other way around when this player takes over: the original never ran the states that set them, and an action
+    /// that runs on in the resumed state with an empty target throws (WingedPilgrim 'ChaseObjectSpread').
+    /// </summary>
+    private void FillHostObjectVariables(int fsmIndex) {
+        var fsm = _fsms.Host[fsmIndex];
+        if (fsmIndex < _fsms.Client.Count) {
+            FillObjectVariables(_fsms.Client[fsmIndex], fsm, Object.Client, Object.Host);
+        }
+
+        var hero = HeroController.instance;
+        if (hero == null) {
+            return;
+        }
+
+        foreach (var state in fsm.FsmStates) {
+            foreach (var action in state.Actions) {
+                if (action is GetHero getHero && getHero.storeResult.Value == null) {
+                    getHero.storeResult.Value = hero.gameObject;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Copy object references into the empty variables of an FSM. An object of the room is the same object, one below
+    /// the source entity is the other entity's own counterpart.
+    /// </summary>
+    private void FillObjectVariables(PlayMakerFSM? from, PlayMakerFSM? to, GameObject? fromRoot, GameObject? toRoot) {
+        if (from == null || to == null || fromRoot == null || toRoot == null) {
+            return;
+        }
+
+        var sources = from.FsmVariables.GameObjectVariables;
+        foreach (var variable in to.FsmVariables.GameObjectVariables) {
+            if (variable.Value != null) {
+                continue;
+            }
+
+            GameObject? source = null;
+            foreach (var candidate in sources) {
+                if (candidate.Name == variable.Name) {
+                    source = candidate.Value;
+                    break;
+                }
+            }
+
+            if (source == null) {
+                continue;
+            }
+
+            var value = Counterpart(source, fromRoot.transform, toRoot.transform);
+            if (value == null) {
+                continue;
+            }
+
+            variable.Value = value;
+            TestEventLog.Log(
+                "entity_variable_filled",
+                ("ssmpId", Id), ("object", toRoot.name), ("fsm", to.FsmName),
+                ("variable", variable.Name), ("value", value.name)
+            );
+        }
+    }
+
+    /// <summary>
+    /// The object that stands for the given one on the other entity object: itself if it is not part of this one, else
+    /// the child at the same place, or null if the other one does not have it.
+    /// </summary>
+    private static GameObject? Counterpart(GameObject source, Transform fromRoot, Transform toRoot) {
+        if (!source.transform.IsChildOf(fromRoot)) {
+            return source;
+        }
+
+        // Names with their index among equally named siblings, from the object up to the root
+        var path = new Stack<(string Name, int Index)>();
+        for (var current = source.transform; current != fromRoot; current = current.parent) {
+            var index = 0;
+            for (var i = 0; i < current.GetSiblingIndex(); i++) {
+                if (current.parent.GetChild(i).name == current.name) {
+                    index++;
+                }
+            }
+
+            path.Push((current.name, index));
+        }
+
+        var found = toRoot;
+        while (path.Count > 0) {
+            var (name, index) = path.Pop();
+            Transform? next = null;
+            for (var i = 0; i < found.childCount; i++) {
+                var child = found.GetChild(i);
+                if (child.name == name && index-- == 0) {
+                    next = child;
+                    break;
+                }
+            }
+
+            if (next == null) {
+                return null;
+            }
+
+            found = next;
+        }
+
+        return found.gameObject;
     }
 
     /// <summary>

@@ -6,6 +6,7 @@ using GlobalEnums;
 using MonoMod.RuntimeDetour;
 using SSMP.Collection;
 using SSMP.Game.Client.Entity;
+using SSMP.Game.Client.Room;
 using SSMP.Hooks;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
@@ -57,9 +58,9 @@ internal class SaveManager {
     private readonly EntityManager _entityManager;
 
     /// <summary>
-    /// The save changes instance to apply immediate in-world changes from received save data.
+    /// Shows received world changes on the objects of the current room.
     /// </summary>
-    private readonly SaveChanges _saveChanges;
+    private readonly RoomLiveState _room = new();
 
     /// <summary>
     /// List of data classes for each FSM that has a persistent int/bool or geo rock attached to it.
@@ -173,7 +174,6 @@ internal class SaveManager {
     public SaveManager(NetClient netClient, EntityManager entityManager) {
         _netClient = netClient;
         _entityManager = entityManager;
-        _saveChanges = new SaveChanges();
 
         _persistentFsmData = [];
         _listHashes = new Dictionary<string?, int>();
@@ -390,6 +390,7 @@ internal class SaveManager {
 
         _persistentFsmData.Clear();
         _persistentLoadWindowEnd = -1f;
+        _room.OnSceneChanged();
 
         // Also the inactive objects: some only become active in their first frames (e.g. everything under the
         // 'Black Thread States' of a scene), and would never be watched
@@ -511,17 +512,23 @@ internal class SaveManager {
             NoteSemiPersistent(persistentItemData, persistentIntItem.GetIsSemiPersistent(), false);
 
             var fsm = FSMUtility.FindFSMWithPersistentBool(itemObject.GetComponents<PlayMakerFSM>());
-            if (!fsm) {
-                Logger.Debug("  Could not find FSM belonging to persistent int object, skipping");
-                continue;
+
+            // Items of scripts (lifts, sliding platforms, sequences) report their value through the item itself. It
+            // is not overridden on receive, which would freeze it; the script is told the value instead
+            Func<int> getCurrentIntFunc = persistentIntItem.GetCurrentValue;
+            Action<int> setCurrentIntAction = _ => { };
+            if (fsm) {
+                getCurrentIntFunc = () => fsm.FsmVariables.GetFsmInt("Value").Value;
+                setCurrentIntAction = value => fsm.FsmVariables.GetFsmInt("Value").Value = value;
             }
 
             var persistentFsmData = new PersistentFsmData {
                 PersistentItemKey = persistentItemData,
                 Owner = persistentIntItem,
-                GetCurrentInt = () => fsm.FsmVariables.GetFsmInt("Value").Value,
-                SetCurrentInt = value => fsm.FsmVariables.GetFsmInt("Value").Value = value,
-                LastIntValue = fsm.FsmVariables.GetFsmInt("Value").Value
+                GetCurrentInt = getCurrentIntFunc,
+                SetCurrentInt = setCurrentIntAction,
+                IsScriptInt = !fsm,
+                LastIntValue = getCurrentIntFunc.Invoke()
             };
 
             _persistentFsmData.Add(persistentFsmData);
@@ -1951,14 +1958,18 @@ internal class SaveManager {
                     jsonField.SetValue(pd, decodedObject);
                 }
 
-                _saveChanges.ApplyPlayerDataSaveChange(name);
                 return;
             }
 
             switch (decodedObject) {
                 case bool decodedBool:
+                    var wasSet = pd.GetBool(name);
                     _lastPlayerData?.SetBool(name, decodedBool);
                     pd.SetBool(name, decodedBool);
+                    if (decodedBool && !wasSet) {
+                        _room.ApplyPlayerDataBool(name, _applyingOverlay);
+                    }
+
                     break;
                 case float decodedFloat:
                     _lastPlayerData?.SetFloat(name, decodedFloat);
@@ -2061,8 +2072,6 @@ internal class SaveManager {
                     break;
                 }
             }
-
-            _saveChanges.ApplyPlayerDataSaveChange(name);
         }
 
         if (SaveDataMapping.GeoRockIndices.TryGetValue(index, out var itemData)) {
@@ -2124,6 +2133,10 @@ internal class SaveManager {
 
                 if (existingItemData.Id == itemData.Id && existingItemData.SceneName == itemData.SceneName) {
                     Logger.Debug($"Setting last bool value for {existingItemData} to {value}");
+                    if (value && !persistentFsmData.GetCurrentBool.Invoke()) {
+                        _room.ApplyBool(persistentFsmData.Owner, _applyingOverlay);
+                    }
+
                     persistentFsmData.SetCurrentBool.Invoke(value);
                     persistentFsmData.LastBoolValue = value;
                 }
@@ -2131,8 +2144,6 @@ internal class SaveManager {
 
             sceneData.persistentBools.TryGetValue(itemData.SceneName, itemData.Id, out var existingItem);
             sceneData.persistentBools.SetValue(CreateSceneItem(existingItem, itemData, value));
-
-            _saveChanges.ApplyPersistentValueSaveChange(itemData);
         } else if (SaveDataMapping.PersistentIntIndices.TryGetValue(index, out itemData)) {
             if (CheckPlayerSpecificHosting(SaveDataMapping.PersistentIntVarProperties, itemData)) {
                 return;
@@ -2167,6 +2178,16 @@ internal class SaveManager {
                 var existingItemData = persistentFsmData.PersistentItemKey;
 
                 if (existingItemData.Id == itemData.Id && existingItemData.SceneName == itemData.SceneName) {
+                    if (persistentFsmData.IsScriptInt) {
+                        if (persistentFsmData.GetCurrentInt.Invoke() != value) {
+                            _room.ApplyInt((PersistentIntItem) persistentFsmData.Owner, value, _applyingOverlay);
+                        }
+
+                        // What the script shows now, so that a value it did not take is not sent back
+                        persistentFsmData.LastIntValue = persistentFsmData.GetCurrentInt.Invoke();
+                        continue;
+                    }
+
                     persistentFsmData.SetCurrentInt.Invoke(value);
                     persistentFsmData.LastIntValue = value;
                 }
@@ -2174,8 +2195,6 @@ internal class SaveManager {
 
             sceneData.persistentInts.TryGetValue(itemData.SceneName, itemData.Id, out var existingItem);
             sceneData.persistentInts.SetValue(CreateSceneItem(existingItem, itemData, value));
-
-            _saveChanges.ApplyPersistentValueSaveChange(itemData);
         }
     }
 

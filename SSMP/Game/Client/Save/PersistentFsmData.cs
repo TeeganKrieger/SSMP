@@ -46,6 +46,11 @@ internal class PersistentFsmData {
     public bool LastBoolValue { get; set; }
 
     /// <summary>
+    /// Whether the int belongs to a script (no FSM), which is told a received value instead of having it written.
+    /// </summary>
+    public bool IsScriptInt { get; init; }
+
+    /// <summary>
     /// Whether an int is stored for this data.
     /// </summary>
     public bool IsInt => GetCurrentInt != null;
