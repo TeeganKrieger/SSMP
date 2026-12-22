@@ -1793,7 +1793,7 @@ A room FSM that runs a fight and is no synced entity (`Conductors`, at present t
   `waiting_gates` (the doors wait until the player is inside), `ignored_<state>` (past it, or done), `variable`,
   `busy_timeout`, `no_receiver`, `no_receiver_timeout`.
 * `conductor_state_replayed` (client): `scene`, `state`, `actions` (sights and sounds replayed).
-* `conductor_start_blocked` (client): the own hero walked into the start range; only the scene host starts the fight.
+* `conductor_start_asked` (client): the own hero walked into the start range; only the scene host starts the fight.
 * `conductor_resumed` (new scene host): `scene`, `from` (last state of the old host), `state`, `phase`.
 
 ## Room devices and room state (`RoomSync`)

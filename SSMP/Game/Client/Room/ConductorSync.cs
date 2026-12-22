@@ -204,7 +204,9 @@ internal class ConductorSync {
                 !_othersInScene() || _conductor.ActiveStateName != _entry!.Idle) return true;
 
             if (fsmEvent.Name == "ENTER") {
-                TestEventLog.Log("conductor_start_blocked", ("scene", CurrentScene));
+                // Whoever walks in first starts the fight, but it is the scene host's conductor that begins
+                _send("signal|q|" + fsmEvent.Name);
+                TestEventLog.Log("conductor_start_asked", ("scene", CurrentScene));
             }
 
             return false;
@@ -399,6 +401,16 @@ internal class ConductorSync {
         if (parts.Length < 2 || !_connected()) return;
 
         if (_conductor == null) Find();
+        if (parts[0] == "q") {
+            if (IsSending && _conductor != null && _conductor.isActiveAndEnabled &&
+                _conductor.ActiveStateName == _entry!.Idle) {
+                TestEventLog.Log("conductor_started_for_other", ("scene", CurrentScene));
+                _conductor.SendEvent(parts[1]);
+            }
+
+            return;
+        }
+
         if (_entry == null || _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost) return;
 
         switch (parts[0]) {
