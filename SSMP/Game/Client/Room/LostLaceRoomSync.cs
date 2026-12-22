@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using HutongGames.PlayMaker.Actions;
+using SSMP.Game.Client.BossDeath;
+using SSMP.Game.Client.Entity.Action;
 using SSMP.Util;
 using TeamCherry.NestedFadeGroup;
 using UnityEngine;
@@ -24,6 +26,15 @@ internal class LostLaceRoomSync : SharedRoomOpening {
     /// </summary>
     private const float LightSeconds = 30f;
     private float _lightUntil;
+
+    /// <summary>
+    /// The way in takes the control of the player and leaves it to the intro to give it back, which a late player does
+    /// not get. Within this time after the room opened, a player who has landed and stays held is let go.
+    /// </summary>
+    private const float LetGoSeconds = 20f;
+    private const float LandedSeconds = 1f;
+    private float _letGoUntil;
+    private float _landedSince = -1f;
 
     private float _roarAt;
     private int _step = Done;
@@ -59,7 +70,26 @@ internal class LostLaceRoomSync : SharedRoomOpening {
         _step = Done;
         _waitingSince = -1f;
         _fading.Clear();
-        _lightUntil = 0f;
+        _lightUntil = _letGoUntil = 0f;
+        _landedSince = -1f;
+    }
+
+    private void LetGo() {
+        if (Time.unscaledTime > _letGoUntil) return;
+
+        var hero = HeroController.SilentInstance;
+        if (hero == null || !hero.controlReqlinquished || !hero.cState.onGround || hero.cState.dead ||
+            hero.cState.transitioning || RoarStun.IsHeld) {
+            _landedSince = -1f;
+            return;
+        }
+
+        if (_landedSince < 0f) _landedSince = Time.unscaledTime;
+        if (Time.unscaledTime - _landedSince < LandedSeconds) return;
+
+        _letGoUntil = 0f;
+        IntroTalkSync.Release();
+        TestEventLog.Log("room_entrant_let_go", ("scene", Scene));
     }
 
     protected override string? Announce() {
@@ -118,6 +148,7 @@ internal class LostLaceRoomSync : SharedRoomOpening {
 
         Run<SetDarknessLevel>("Lace Roar");
         _lightUntil = Time.unscaledTime + LightSeconds;
+        _letGoUntil = Time.unscaledTime + LetGoSeconds;
         if (seconds >= CalmAfter) {
             // The silk figure has screamed already
             Run<AnimatorPlay>("Begin Battle");
@@ -135,6 +166,7 @@ internal class LostLaceRoomSync : SharedRoomOpening {
 
     protected override void Tick() {
         StartMissed();
+        LetGo();
 
         var since = Time.unscaledTime - _roarAt;
         switch (_step) {

@@ -2048,3 +2048,4 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `ending_way_back_repeated`: `from`. The completion screen asked for the menu a second time while the way back already runs; nothing happens.
 * `room_state_received` of type `M`: an object that a seeded random flip mirrors (the vine parents of Blueblood Whale)
   was faced as the scene host has it, for a player who entered.
+* `room_entrant_let_go`: `scene`. A player who entered a running fight got control and HUD back; the way in had left that to the intro (Lost Lace).
