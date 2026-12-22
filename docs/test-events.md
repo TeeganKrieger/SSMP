@@ -1818,6 +1818,7 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `intro_talk_box_closed`: `npc`, `why` (`hurt`, `time`). The safety net closed a box left open in a running fight.
 * `intro_talk_lost`: `npc`, `sceneHost`. The scene host changed during a talk with an NPC on an enemy, so its copy went away; the box was closed and control given back.
 * `intro_talk_range_restored`: `npc`, `range`. The range that starts the talk was still off after a lost talk and is on again.
+* `defeated_boss_hidden`: `object`. Blueblood waits for his last talk at the scene host, but this player had it and their room went on: the copy is hidden.
 
 ## Fight conductors (`ConductorSync`)
 

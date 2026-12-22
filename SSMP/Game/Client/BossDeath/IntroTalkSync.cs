@@ -143,6 +143,7 @@ internal class IntroTalkSync {
                 if (intro.Scene == scene) Tick(intro);
             }
 
+            HideDefeated();
             SafetyNet();
         } catch (Exception e) {
             Logger.Warn($"Could not handle an intro talk: {e.Message}");
@@ -365,6 +366,24 @@ internal class IntroTalkSync {
             TestEventLog.Log("intro_talk_lost", ("scene", _scene), ("npc", name), ("sceneHost", IsHost));
             return;
         }
+    }
+
+    /// <summary>
+    /// Captain Blueblood waits for a last talk after the fight. A player who had it gets the room again without the
+    /// fight, while the scene host's captain still waits: the copy of him is not part of that room anymore.
+    /// </summary>
+    private void HideDefeated() {
+        if (IsHost || _scene != "Bay_Treasure_Island" || FindBoss("Bay Pirate Boss") is not { } boss) return;
+
+        var room = boss.Object.Host.transform.parent;
+        var copy = boss.Object.Client;
+        if (room == null || room.gameObject.activeInHierarchy || copy == null || !copy.activeSelf) return;
+
+        var npc = copy.transform.Find("Final Defeat NPC");
+        if (npc == null || !npc.gameObject.activeSelf) return;
+
+        copy.SetActive(false);
+        TestEventLog.Log("defeated_boss_hidden", ("scene", _scene), ("object", copy.name));
     }
 
     /// <summary>Close the dialogue box of an NPC, which also gives back control and the HUD.</summary>
