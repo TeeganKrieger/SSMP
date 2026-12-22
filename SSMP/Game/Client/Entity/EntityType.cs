@@ -288,5 +288,6 @@ internal enum EntityType {
     BlueAngelBubble,
     SkullTyrantBoulder,
     SkullTyrantBoulderDrop,
-    MapperSparNPC
+    MapperSparNPC,
+    BlueWhale
 }

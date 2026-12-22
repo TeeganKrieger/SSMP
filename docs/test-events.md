@@ -1933,3 +1933,9 @@ on change).
 Logged by each game when it registers an entity with a random look (FlockFlyer, Brushflit): `object`, `ssmpId`,
 `libraries` (appearance libraries found), `clips` (distinct clip names). `libraries` and `clips` must be equal on
 all machines; animation IDs are built from those names.
+
+### `root_body_bound` (new)
+
+Logged by each game when it registers the Blueblood Whale (`Head`, type `BlueWhale`): `ssmpId`, `root` (the object
+two levels above the head that its FSM moves, expected `Blue Whale Boss`). The scene host sends that object's
+position, rotation and scale to the other players.

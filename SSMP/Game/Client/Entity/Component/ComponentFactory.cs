@@ -53,6 +53,8 @@ internal static class ComponentFactory {
                 return new HazardRespawnComponent(netClient, entityId, objects);
             case EntityComponentType.SilkBlades:
                 return new SilkBladesComponent(netClient, entityId, objects);
+            case EntityComponentType.RootBody:
+                return new RootBodyComponent(netClient, entityId, objects);
             default:
                 throw new ArgumentOutOfRangeException(
                     nameof(type), type, $"Could not instantiate entity component for type: {type}"
