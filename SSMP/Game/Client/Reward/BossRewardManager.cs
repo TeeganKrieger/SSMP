@@ -447,8 +447,12 @@ internal class BossRewardManager {
                     }
 
                     var bossName = BossRewardTable.ByFlag.TryGetValue(flag, out var b) ? b.Name : flag;
-                    var rewardName = id == SilkHearts.RewardId ? "Silk Heart" : id.Substring(id.IndexOf(':') + 1);
-                    UiManager.InternalChatBox.AddMessage($"Received {rewardName} ({bossName})");
+                    // Hearts are only counted: which boss this one is from is not known
+                    UiManager.InternalChatBox.AddMessage(
+                        id == SilkHearts.RewardId
+                            ? "Received Silk Heart"
+                            : $"Received {id.Substring(id.IndexOf(':') + 1)} ({bossName})"
+                    );
                 }
 
                 TestEventLog.Log(
