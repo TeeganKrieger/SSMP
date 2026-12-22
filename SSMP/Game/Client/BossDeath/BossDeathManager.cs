@@ -53,6 +53,9 @@ internal class BossDeathManager {
     /// <summary>Seconds a locked out player may be inside before being sent back.</summary>
     private const float BlockedInsideSeconds = 1.5f;
 
+    /// <summary>How long a released spectator waits for the game to be torn down after a return to the menu.</summary>
+    private const float AfterMenuReturnSeconds = 5f;
+
     /// <summary>
     /// The last frame in which a hold ran. A hold that the game destroys (quit to menu) just stops updating it.
     /// </summary>
@@ -354,7 +357,18 @@ internal class BossDeathManager {
         SendSpectate(false);
 
         // No load may be started while quitting, paused or in another transition
-        while (EventHooks.IsReturningToMainMenu || gameManager.isPaused || gameManager.IsInSceneTransition) {
+        // After a return to the menu its guard ends some frames before the game manager (which runs this) is destroyed. A
+        // respawn started in that gap preloads the bench's scene, which nothing takes over any more, and the load of
+        // the title menu waits behind it forever. So stay clear of it for a while: only a return that was given up
+        // (the save failed) gets past this.
+        var clearFrom = 0f;
+        while (true) {
+            if (EventHooks.IsReturningToMainMenu) {
+                clearFrom = Time.unscaledTime + AfterMenuReturnSeconds;
+            } else if (Time.unscaledTime >= clearFrom && !gameManager.isPaused && !gameManager.IsInSceneTransition) {
+                break;
+            }
+
             yield return null;
         }
 
