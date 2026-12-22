@@ -406,6 +406,15 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     }
 
     /// <summary>
+    /// Add data about a device or moving object of the room to the current packet.
+    /// </summary>
+    public void AddRoomData(RoomData data) {
+        lock (Lock) {
+            GetOrCreateCollection<RoomData>(ServerUpdatePacketId.Room).DataInstances.Add(data);
+        }
+    }
+
+    /// <summary>
     /// Add arena synchronisation data to the current packet.
     /// </summary>
     public void AddArenaData(ArenaData data) {

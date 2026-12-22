@@ -133,4 +133,9 @@ internal enum ClientUpdatePacketId {
     /// Whether a boss fight runs in a scene, and the answer to a request to join it.
     /// </summary>
     BossJoin = 25,
+
+    /// <summary>
+    /// Devices and moving objects of the room.
+    /// </summary>
+    Room = 26,
 }

@@ -117,5 +117,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// Joining a running boss fight: what the player sees of the boss, hits and requests.
     /// </summary>
-    BossJoin = 22
+    BossJoin = 22,
+
+    /// <summary>
+    /// Devices and moving objects of the room.
+    /// </summary>
+    Room = 23
 }

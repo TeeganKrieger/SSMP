@@ -1,0 +1,597 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using HutongGames.PlayMaker;
+using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Entity;
+using SSMP.Networking.Client;
+using SSMP.Networking.Packet;
+using SSMP.Networking.Packet.Data;
+using SSMP.Networking.Packet.Update;
+using SSMP.Util;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Logger = SSMP.Logging.Logger;
+using Object = UnityEngine.Object;
+using PmFsm = HutongGames.PlayMaker.Fsm;
+
+namespace SSMP.Game.Client.Room;
+
+/// <summary>
+/// The room objects that are not saved. A device that one player sets off (timed plate, timed switch, crumbling or
+/// turning platform, trap plate) is set off for the others in the room, once per use. A player who enters asks the
+/// scene host once how the room is: the phase of the tickers and looping movements, the conveyors, and the room objects
+/// that listened to signals (e.g. a raised spike floor).
+/// </summary>
+internal class RoomSync {
+    private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    /// <summary>Answers that arrive later than this after entering would move things in front of the player.</summary>
+    private const float EntryWindow = 8f;
+
+    /// <summary>Objects closer than this to the hero are not moved.</summary>
+    private const float HeroDistance = 8f;
+
+    /// <summary>A platform or plate that was set off by the local player is this close to the hero.</summary>
+    private const float TouchDistance = 6f;
+
+    /// <summary>Seconds between two pulses of the same device.</summary>
+    private const float PulseInterval = 0.3f;
+
+    /// <summary>The most room objects that are watched for a later entrant.</summary>
+    private const int MaxWatched = 32;
+
+    private const int AnswersPerUpdate = 3;
+    private const int MaxChildren = 64;
+    private const int MaxPositions = 16;
+
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    private readonly NetClient _netClient;
+    private readonly EntityManager _entityManager;
+    private readonly Func<bool> _othersInScene;
+
+    private readonly List<Hook> _hooks = [];
+    private readonly HashSet<PlayMakerFSM> _watched = [];
+    private readonly HashSet<EventRegister> _checkedRegisters = [];
+    private readonly Dictionary<TimedTicker, int> _ticks = new();
+    private readonly Dictionary<LoopMovementTrack, float> _trackOffsets = new();
+    private readonly Dictionary<string, float> _lastPulse = new();
+    private readonly Queue<string> _answers = new();
+
+    private float _enteredAt;
+    private bool _requested;
+    private float _lastAnswer;
+
+    /// <summary>A received pulse is being played: the device must not report it again.</summary>
+    private bool _applying;
+
+    public RoomSync(NetClient netClient, EntityManager entityManager, Func<bool> othersInScene) {
+        _netClient = netClient;
+        _entityManager = entityManager;
+        _othersInScene = othersInScene;
+    }
+
+    private static string CurrentScene => SceneUtil.GetCurrentSceneName();
+
+    public void RegisterHooks() {
+        SceneManager.activeSceneChanged += OnSceneChanged;
+        MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+
+        Add(typeof(TempPressurePlate), "PreActivate", OnTempPlate);
+        Add(typeof(Lever), nameof(Lever.Hit), OnLeverHit);
+        Add(typeof(Lever_tk2d), nameof(Lever_tk2d.Hit), OnOldLeverHit);
+        Add(typeof(TrapPressurePlate), "OnInsideStateChanged", OnTrapPlate);
+        Add(typeof(DropPlatform), "OnCollisionEnter2D", OnDropPlatform);
+        Add(typeof(ArmSpikePlat), nameof(ArmSpikePlat.DoLandRotate), OnLandRotate);
+        Add(typeof(ArmSpikePlat), nameof(ArmSpikePlat.DoHitRotate), OnHitRotate);
+        Add(typeof(TimedActivator), nameof(TimedActivator.StartActiveTimer), OnTimedActivator);
+        Add(typeof(TimedTicker), "Tick", OnTick);
+        Add(typeof(LoopMovementTrack), "Update", OnTrackUpdate);
+        Add(typeof(EventRegister), nameof(EventRegister.ReceiveEvent), OnReceiveEvent);
+        Add(typeof(PmFsm), "ProcessEvent", OnProcessEvent);
+
+        Clear();
+    }
+
+    public void DeregisterHooks() {
+        SceneManager.activeSceneChanged -= OnSceneChanged;
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+
+        foreach (var hook in _hooks) hook.Dispose();
+        _hooks.Clear();
+        Clear();
+    }
+
+    public void RegisterPacketHandlers(PacketManager packetManager) {
+        packetManager.RegisterClientUpdatePacketHandler<RoomData>(ClientUpdatePacketId.Room, OnRoomData);
+    }
+
+    public void DeregisterPacketHandlers(PacketManager packetManager) {
+        packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.Room);
+    }
+
+    private void Add(Type type, string name, Delegate detour) {
+        try {
+            _hooks.Add(new Hook(type.GetMethod(name, Members), detour));
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook {type.Name}.{name}: {e.Message}");
+        }
+    }
+
+    private void Clear() {
+        _watched.Clear();
+        _checkedRegisters.Clear();
+        _ticks.Clear();
+        _trackOffsets.Clear();
+        _lastPulse.Clear();
+        _answers.Clear();
+        _enteredAt = Time.unscaledTime;
+        _requested = false;
+    }
+
+    private void OnSceneChanged(Scene oldScene, Scene newScene) => Clear();
+
+    private void OnUpdate() {
+        if (!_netClient.IsConnected) return;
+
+        // A few per frame, so that a room with much in it does not make one huge packet
+        for (var i = 0; i < AnswersPerUpdate && _answers.Count > 0; i++) Send(RoomDataKind.State, _answers.Dequeue());
+
+        if (_requested) return;
+
+        // Once, shortly after entering a room that somebody else runs
+        var since = Time.unscaledTime - _enteredAt;
+        if (since < 0.5f || since > EntryWindow / 2 || !_entityManager.IsSceneRoleDetermined ||
+            _entityManager.IsSceneHost || !_othersInScene()) return;
+
+        _requested = true;
+        Send(RoomDataKind.StateRequest, "");
+    }
+
+    private void Send(RoomDataKind kind, string payload) {
+        _netClient.UpdateManager.AddRoomData(
+            new RoomData { Kind = kind, Scene = CurrentScene, Payload = payload }
+        );
+    }
+
+    private void OnRoomData(RoomData data) {
+        if (data.Scene != CurrentScene) return;
+
+        try {
+            switch (data.Kind) {
+                case RoomDataKind.Pulse:
+                    ApplyPulse(data.Payload.Split('|'));
+                    break;
+                case RoomDataKind.StateRequest:
+                    Answer();
+                    break;
+                case RoomDataKind.State:
+                    if (_requested && Time.unscaledTime - _enteredAt < EntryWindow) {
+                        ApplyState(data.Payload.Split('|'));
+                    }
+
+                    break;
+            }
+        } catch (Exception e) {
+            _applying = false;
+            Logger.Warn($"Could not apply room data '{data.Payload}':\n{e}");
+        }
+    }
+
+    #region Devices
+
+    /// <summary>Report that the local player set off a device.</summary>
+    private void Pulse(string type, Component device, string argument = "") {
+        if (_applying || !_netClient.IsConnected || !_othersInScene()) return;
+
+        var path = PathOf(device.transform);
+        var key = type + path;
+        if (_lastPulse.TryGetValue(key, out var last) && Time.unscaledTime - last < PulseInterval) return;
+
+        _lastPulse[key] = Time.unscaledTime;
+        Send(RoomDataKind.Pulse, $"{type}|{path}|{argument}");
+        TestEventLog.Log("room_device_sent", ("scene", CurrentScene), ("type", type), ("object", device.name));
+    }
+
+    private static bool IsHeroWithin(Component component, float distance) {
+        var hero = HeroController.instance;
+        return hero && Vector2.Distance(hero.transform.position, component.transform.position) < distance;
+    }
+
+    private void OnTempPlate(Action<TempPressurePlate> orig, TempPressurePlate self) {
+        // Only when the local hero stands on it, not for a press that is played or set from the scene
+        var player = typeof(PressurePlateBase).GetField("player", Members)?.GetValue(self) as GameObject;
+        var hero = HeroController.instance;
+        orig(self);
+        if (player && hero && player == hero.gameObject) Pulse("plate", self);
+    }
+
+    private IHitResponder.HitResponse OnLeverHit(
+        Func<Lever, HitInstance, IHitResponder.HitResponse> orig, Lever self, HitInstance hit
+    ) {
+        var result = orig(self, hit);
+        // A lever that saves nothing: the saved ones are shown by their value
+        var saved = Get(self, "persistent") as PersistentBoolItem;
+        if (!result.Equals((IHitResponder.HitResponse) IHitResponder.Response.None) &&
+            (Get(self, "doesNotActivate") is true ||
+             !saved && string.IsNullOrEmpty(Get(self, "playerDataBool") as string))) {
+            Pulse("lever", self);
+        }
+
+        return result;
+    }
+
+    private IHitResponder.HitResponse OnOldLeverHit(
+        Func<Lever_tk2d, HitInstance, IHitResponder.HitResponse> orig, Lever_tk2d self, HitInstance hit
+    ) {
+        var result = orig(self, hit);
+        if (!result.Equals((IHitResponder.HitResponse) IHitResponder.Response.None) &&
+            !self.GetComponent<PersistentBoolItem>() &&
+            string.IsNullOrEmpty(Get(self, "setPlayerDataBool") as string)) {
+            Pulse("oldlever", self);
+        }
+
+        return result;
+    }
+
+    private void OnTrapPlate(Action<TrapPressurePlate, bool> orig, TrapPressurePlate self, bool isInside) {
+        var wasUp = Get(self, "dropRoutine") == null;
+        orig(self, isInside);
+        if (isInside && wasUp && Get(self, "dropRoutine") != null && IsHeroWithin(self, TouchDistance)) {
+            Pulse("trap", self);
+        }
+    }
+
+    private void OnDropPlatform(Action<DropPlatform, Collision2D> orig, DropPlatform self, Collision2D collision) {
+        var wasStill = Get(self, "flipRoutine") == null;
+        orig(self, collision);
+        if (wasStill && Get(self, "flipRoutine") != null) Pulse("drop", self);
+    }
+
+    private void OnLandRotate(Action<ArmSpikePlat> orig, ArmSpikePlat self) {
+        var wasStill = Get(self, "rotateRoutine") == null;
+        orig(self);
+        if (wasStill && Get(self, "rotateRoutine") != null && IsHeroWithin(self, HeroDistance)) {
+            Pulse("land", self);
+        }
+    }
+
+    private void OnHitRotate(
+        Action<ArmSpikePlat, HitInstance.HitDirection> orig, ArmSpikePlat self, HitInstance.HitDirection direction
+    ) {
+        var wasStill = Get(self, "rotateRoutine") == null;
+        orig(self, direction);
+        if (wasStill && Get(self, "rotateRoutine") != null) Pulse("turn", self, ((int) direction).ToString(Invariant));
+    }
+
+    private void OnTimedActivator(Action<TimedActivator> orig, TimedActivator self) {
+        var wasIdle = Get(self, "activationRoutine") == null;
+        orig(self);
+        if (wasIdle && IsHeroWithin(self, 25f)) Pulse("timed", self);
+    }
+
+    private void ApplyPulse(string[] parts) {
+        if (parts.Length < 3) return;
+
+        _applying = true;
+        var how = "played";
+        switch (parts[0]) {
+            case "plate":
+                var plate = FindByPath<TempPressurePlate>(parts[1]);
+                // Sinks and opens what it opens, for as long as the gate or lift takes to raise it again
+                if (plate && plate!.isActiveAndEnabled && Get(plate, "isActivated") is false) {
+                    typeof(PressurePlateBase).GetMethod("StartDrop", Members)?.Invoke(plate, [true]);
+                    typeof(PressurePlateBase).GetMethod("PlaySound", Members)
+                                             ?.Invoke(plate, [Get(plate, "dropSound")]);
+                } else how = "not_needed";
+
+                break;
+            case "lever":
+                var lever = FindByPath<Lever>(parts[1]);
+                if (lever && lever!.isActiveAndEnabled && !lever.HitBlocked) RoomLiveState.PlayHit(lever);
+                else how = "not_needed";
+
+                break;
+            case "oldlever":
+                var oldLever = FindByPath<Lever_tk2d>(parts[1]);
+                if (oldLever && oldLever!.isActiveAndEnabled) RoomLiveState.PullLever(oldLever);
+                else how = "not_needed";
+
+                break;
+            case "trap":
+                var trap = FindByPath<TrapPressurePlate>(parts[1]);
+                if (trap && trap!.isActiveAndEnabled) {
+                    var changed = typeof(TrapPressurePlate).GetMethod("OnInsideStateChanged", Members);
+                    changed?.Invoke(trap, [true]);
+                    // Nobody stands on it here, so it comes back up by itself
+                    changed?.Invoke(trap, [false]);
+                } else how = "not_needed";
+
+                break;
+            case "drop":
+                var drop = FindByPath<DropPlatform>(parts[1]);
+                if (drop && drop!.isActiveAndEnabled && Get(drop, "flipRoutine") == null &&
+                    typeof(DropPlatform).GetMethod("Flip", Members)?.Invoke(drop, null) is
+                        System.Collections.IEnumerator flip) {
+                    // The same warning as for the player who stands on it
+                    typeof(DropPlatform).GetField("flipRoutine", Members)?.SetValue(drop, drop.StartCoroutine(flip));
+                } else how = "not_needed";
+
+                break;
+            case "land":
+            case "turn":
+                var arm = FindByPath<ArmSpikePlat>(parts[1]);
+                if (arm && arm!.isActiveAndEnabled) {
+                    if (parts[0] == "land") arm.DoLandRotate();
+                    else arm.DoHitRotate((HitInstance.HitDirection) int.Parse(parts[2], Invariant));
+                } else how = "not_needed";
+
+                break;
+            case "timed":
+                var activator = FindByPath<TimedActivator>(parts[1]);
+                if (activator && activator!.isActiveAndEnabled && Get(activator, "activationRoutine") == null) {
+                    activator.StartActiveTimer();
+                } else how = "not_needed";
+
+                break;
+        }
+
+        _applying = false;
+        TestEventLog.Log("room_device_applied", ("scene", CurrentScene), ("type", parts[0]), ("how", how));
+    }
+
+    #endregion
+
+    #region Room state for a player who enters
+
+    private void OnTick(Action<TimedTicker> orig, TimedTicker self) {
+        _ticks[self] = _ticks.TryGetValue(self, out var count) ? count + 1 : 1;
+        orig(self);
+    }
+
+    private void OnTrackUpdate(Action<LoopMovementTrack> orig, LoopMovementTrack self) {
+        orig(self);
+        if (_trackOffsets.Count == 0 || !_trackOffsets.TryGetValue(self, out var offset)) return;
+
+        if (Get(self, "loopTime") is float loopTime and > 0f) {
+            typeof(LoopMovementTrack).GetMethod("UpdateChildren", Members)
+                                     ?.Invoke(self, [(Time.time + offset) / loopTime]);
+        }
+    }
+
+    private void OnReceiveEvent(Action<EventRegister> orig, EventRegister self) {
+        if (_netClient.IsConnected && self && _watched.Count < MaxWatched && _checkedRegisters.Add(self)) {
+            try {
+                // The same objects that a signal of the scene host reaches on the others
+                if (RegisterRelay.WhyNot(self) == null) {
+                    foreach (var fsm in self.GetComponents<PlayMakerFSM>()) _watched.Add(fsm);
+                }
+            } catch (Exception e) {
+                Logger.Debug($"Could not check the listener '{self.name}': {e.Message}");
+            }
+        }
+
+        orig(self);
+    }
+
+    private void OnProcessEvent(Action<PmFsm, FsmEvent, FsmEventData> orig, PmFsm self, FsmEvent fsmEvent,
+        FsmEventData eventData) {
+        // Cheap checks first, every event of every FSM comes through here
+        var sender = PmFsm.EventData?.SentByFsm;
+        if (sender != null && sender != self && _netClient.IsConnected && _watched.Count < MaxWatched) {
+            var fsm = self.FsmComponent;
+            var source = sender.GameObject;
+            if (fsm && source && !_watched.Contains(fsm) && RegisterRelay.IsSyncedEntity?.Invoke(source) == true &&
+                fsm.gameObject.scene.name != "DontDestroyOnLoad" &&
+                !fsm.transform.IsChildOf(source.transform) &&
+                RegisterRelay.IsSyncedEntity?.Invoke(fsm.gameObject) != true &&
+                !fsm.GetComponent<HealthManager>() && !ClientHeroGuard.IsLocalHero(fsm.gameObject)) {
+                _watched.Add(fsm);
+            }
+        }
+
+        orig(self, fsmEvent, eventData);
+    }
+
+    /// <summary>Scene host: say how the room is.</summary>
+    private void Answer() {
+        if (!_entityManager.IsSceneHost || Time.unscaledTime - _lastAnswer < 0.2f) return;
+
+        _lastAnswer = Time.unscaledTime;
+        var count = 0;
+
+        foreach (var ticker in Object.FindObjectsByType<TimedTicker>(FindObjectsSortMode.None).Take(32)) {
+            var delay = ticker.TickDelay;
+            var fraction = Get(ticker, "timeElapsed") is float elapsed && delay > 0f ? elapsed / delay : 0f;
+            _ticks.TryGetValue(ticker, out var ticks);
+            State("T", ticker, Number(fraction), Number(ticks), Number((int) (Get(ticker, "ticksMissed") ?? 0)));
+        }
+
+        foreach (var track in Object.FindObjectsByType<LoopMovementTrack>(FindObjectsSortMode.None).Take(32)) {
+            if (Get(track, "loopTime") is not (float loopTime and > 0f)) continue;
+
+            _trackOffsets.TryGetValue(track, out var offset);
+            State("L", track, Number(Mathf.Repeat((Time.time + offset) / loopTime, 1f)));
+        }
+
+        foreach (var zone in Object.FindObjectsByType<ConveyorZone>(FindObjectsSortMode.None).Take(16)) {
+            State("C", zone, Number(zone.speed));
+        }
+
+        foreach (var fsm in _watched) {
+            if (!fsm || !fsm.gameObject.activeInHierarchy || string.IsNullOrEmpty(fsm.ActiveStateName)) continue;
+
+            var bits = new StringBuilder();
+            foreach (var child in Descendants(fsm.transform)) bits.Append(child.gameObject.activeSelf ? '1' : '0');
+
+            var positions = string.Join(";", Positioned(fsm.transform).Select(t =>
+                Number(t.localPosition.x) + "," + Number(t.localPosition.y)));
+            State("F", fsm, fsm.FsmName, fsm.ActiveStateName, bits.ToString(), positions);
+        }
+
+        TestEventLog.Log("room_state_sent", ("scene", CurrentScene), ("count", count));
+        return;
+
+        void State(string type, Component component, params string[] values) {
+            count++;
+            _answers.Enqueue($"{type}|{PathOf(component.transform)}|{string.Join("|", values)}");
+        }
+    }
+
+    private void ApplyState(string[] parts) {
+        if (parts.Length < 3) return;
+
+        var how = "applied";
+        switch (parts[0]) {
+            case "T" when parts.Length >= 5:
+                var ticker = FindByPath<TimedTicker>(parts[1]);
+                if (!ticker) return;
+
+                ApplyTicker(ticker!, Parse(parts[2]), (int) Parse(parts[3]), (int) Parse(parts[4]));
+                break;
+            case "L":
+                var track = FindByPath<LoopMovementTrack>(parts[1]);
+                if (!track || Get(track!, "loopTime") is not (float loopTime and > 0f)) return;
+
+                if (Get(track!, "childrenToMove") is Transform[] moved &&
+                    moved.Any(t => t && IsHeroWithin(t, HeroDistance))) {
+                    how = "hero_near";
+                } else {
+                    _trackOffsets[track!] = Parse(parts[2]) * loopTime - Time.time;
+                }
+
+                break;
+            case "C":
+                var zone = FindByPath<ConveyorZone>(parts[1]);
+                if (!zone || Mathf.Approximately(zone!.speed, Parse(parts[2]))) return;
+
+                zone.speed = Parse(parts[2]);
+                break;
+            case "F" when parts.Length >= 6:
+                how = ApplyFsm(parts);
+                if (how == "") return;
+
+                break;
+            default:
+                return;
+        }
+
+        TestEventLog.Log(
+            "room_state_received", ("scene", CurrentScene), ("type", parts[0]), ("object", parts[1]), ("how", how)
+        );
+    }
+
+    /// <summary>
+    /// Take over the host's place in the ticking. If the parity of the ticks differs, what swings on each tick swings
+    /// once more, so that the same side is out.
+    /// </summary>
+    private void ApplyTicker(TimedTicker ticker, float fraction, int hostTicks, int missed) {
+        if (Get(ticker, "parentTicker") is TimedTicker parent && parent) {
+            typeof(TimedTicker).GetField("ticksMissed", Members)?.SetValue(ticker, missed);
+        } else {
+            typeof(TimedTicker).GetField("timeElapsed", Members)
+                               ?.SetValue(ticker, Mathf.Clamp01(fraction) * ticker.TickDelay);
+        }
+
+        _ticks.TryGetValue(ticker, out var ticks);
+        _ticks[ticker] = hostTicks;
+        if ((hostTicks - ticks) % 2 == 0) return;
+
+        foreach (var plat in Object.FindObjectsByType<MetronomePlat>(FindObjectsSortMode.None)) {
+            if (ReferenceEquals(Get(plat, "ticker"), ticker) && !IsHeroWithin(plat, HeroDistance)) {
+                typeof(MetronomePlat).GetField("receivedEvent", Members)?.SetValue(plat, true);
+            }
+        }
+    }
+
+    private string ApplyFsm(string[] parts) {
+        var owner = FindByPath<Transform>(parts[1]);
+        var fsm = owner ? owner!.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == parts[2]) : null;
+        if (!fsm || !fsm!.isActiveAndEnabled || string.IsNullOrEmpty(fsm.ActiveStateName)) return "";
+        if (RegisterRelay.IsSyncedEntity?.Invoke(fsm.gameObject) == true) return "";
+
+        var changed = false;
+        var near = IsHeroWithin(fsm, HeroDistance);
+        var bits = parts[4];
+        var children = Descendants(fsm.transform).ToList();
+        // Another number of children means another object than the host's: better leave it
+        if (children.Count == bits.Length) {
+            for (var i = 0; i < bits.Length; i++) {
+                var active = bits[i] == '1';
+                if (children[i].gameObject.activeSelf == active) continue;
+
+                children[i].gameObject.SetActive(active);
+                changed = true;
+            }
+        }
+
+        var moved = Positioned(fsm.transform).ToList();
+        var positions = parts[5].Split(';');
+        if (!near && positions.Length == moved.Count) {
+            for (var i = 0; i < positions.Length; i++) {
+                var xy = positions[i].Split(',');
+                var position = moved[i].localPosition;
+                var target = new Vector3(Parse(xy[0]), Parse(xy[1]), position.z);
+                if (Vector3.Distance(position, target) < 0.05f) continue;
+
+                moved[i].localPosition = target;
+                changed = true;
+            }
+        }
+
+        if (fsm.ActiveStateName != parts[3] && fsm.FsmStates.Any(s => s.Name == parts[3])) {
+            EntityInitializer.CheckPreProcessFsm(fsm);
+            if (RegisterRelay.MayShowState(fsm, parts[3])) {
+                fsm.SetState(parts[3]);
+                return "state";
+            }
+
+            return "state_unsafe";
+        }
+
+        return changed ? "objects" : "";
+    }
+
+    private static IEnumerable<Transform> Descendants(Transform root) =>
+        root.GetComponentsInChildren<Transform>(true).Where(t => t != root).Take(MaxChildren);
+
+    /// <summary>The object and its direct children: what a spike floor or a wall moves.</summary>
+    private static IEnumerable<Transform> Positioned(Transform root) {
+        yield return root;
+
+        for (var i = 0; i < root.childCount && i < MaxPositions - 1; i++) yield return root.GetChild(i);
+    }
+
+    #endregion
+
+    private static string Number(float value) => value.ToString("0.###", Invariant);
+
+    private static float Parse(string value) => float.Parse(value, Invariant);
+
+    /// <summary>The path with sibling numbers, the same for every player who loaded the room.</summary>
+    private static string PathOf(Transform transform) {
+        var path = transform.name;
+        for (var t = transform; t.parent; t = t.parent) {
+            path = t.parent.name + "#" + t.GetSiblingIndex().ToString(Invariant) + "/" + path;
+        }
+
+        return path;
+    }
+
+    private static T? FindByPath<T>(string path) where T : Component {
+        foreach (var component in Object.FindObjectsByType<T>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None
+                 )) {
+            if (component.name.Length <= path.Length && path.EndsWith(component.name, StringComparison.Ordinal) &&
+                PathOf(component.transform) == path) return component;
+        }
+
+        return null;
+    }
+
+    private static object? Get(object target, string field) => RoomLiveState.Get(target, field);
+}

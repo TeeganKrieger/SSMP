@@ -121,8 +121,30 @@ internal static class RegisterRelay {
         target != null && IsRoomObject(target) && IsSyncedEntity?.Invoke(target) != true &&
         !IsDeniedEvent(eventName) && !eventName.Contains("HERO") && !eventName.Contains("GRAB");
 
+    /// <summary>
+    /// Whether entering the state only stages something, also in the states that follow it, so that a player who
+    /// enters later may be put into it.
+    /// </summary>
+    public static bool MayShowState(PlayMakerFSM fsm, string stateName) {
+        var open = new Stack<string>([stateName]);
+        var seen = new HashSet<string>();
+        var visited = new HashSet<(PlayMakerFSM, string)>();
+        while (open.Count > 0) {
+            var name = open.Pop();
+            if (!seen.Add(name)) continue;
+
+            var state = fsm.FsmStates.FirstOrDefault(s => s.Name == name);
+            if (state == null) continue;
+
+            foreach (var transition in state.Transitions) open.Push(transition.ToState);
+            if (state.Actions.Any(a => a.Enabled && CheckAction(fsm, a, visited) != null)) return false;
+        }
+
+        return true;
+    }
+
     /// <returns>Why the listener must not get its event here, or null if it may.</returns>
-    private static string? WhyNot(EventRegister register) {
+    public static string? WhyNot(EventRegister register) {
         var gameObject = register.gameObject;
         if (!gameObject.activeInHierarchy) return "inactive";
         if (!IsRoomObject(gameObject)) return "not_room";
