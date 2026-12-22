@@ -189,6 +189,7 @@ internal static partial class EntityFsmActions {
         RegisterSpawnRandomHooks();
         RegisterTimedSpawnHooks();
         RegisterRandomVariableSync();
+        SharedRolls.Install();
         return;
 
         // Register the IL hooks for modifying FSM action methods

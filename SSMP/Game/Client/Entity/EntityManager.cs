@@ -136,6 +136,8 @@ internal class EntityManager {
 
         RegisterRelay.IsSyncedEntity = gameObject =>
             _entities.Values.Any(e => e.Object.Host == gameObject || e.Object.Client == gameObject);
+        SharedRolls.IsHostEntity = gameObject =>
+            IsSceneHost && _entities.Values.Any(e => e.Object.Host == gameObject);
     }
 
     /// <summary>
@@ -154,6 +156,7 @@ internal class EntityManager {
         BlackThreadHpGuard.RegisterHooks();
         EnemyDeathEffectsGuard.RegisterHooks();
         EffectReplay.Register();
+        ClientGrab.Register(() => _sceneRoleDetermined && !IsSceneHost);
 
         EntityFsmActions.EntitySpawnEvent += OnGameObjectSpawned;
         SceneManager.sceneLoaded += OnSceneLoaded;
@@ -189,6 +192,7 @@ internal class EntityManager {
         BlackThreadHpGuard.DeregisterHooks();
         EnemyDeathEffectsGuard.DeregisterHooks();
         EffectReplay.Deregister();
+        ClientGrab.Deregister();
 
         EntityFsmActions.EntitySpawnEvent -= OnGameObjectSpawned;
         SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -261,6 +265,7 @@ internal class EntityManager {
         Logger.Info($"Becoming scene host (epoch {sceneHostEpoch})");
         IsSceneHost = true;
         EntityProcessor.CurrentSceneHostEpoch = sceneHostEpoch;
+        ClientGrab.Stop();
         foreach (var entity in _entities.Values.ToList()) {
             try {
                 entity.MakeHost(sceneHostEpoch);

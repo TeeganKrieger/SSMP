@@ -179,11 +179,17 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SendEventByName action) {
-        return action.eventTarget.gameObject.GameObject.Value != action.Fsm.GameObject.gameObject;
+        if (action.eventTarget.gameObject.GameObject.Value == action.Fsm.GameObject.gameObject) {
+            return false;
+        }
+
+        SharedRolls.Write(data, action);
+        return true;
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventByName action) {
+        SharedRolls.Read(data, action, action.eventTarget, action.sendEvent);
         if (ClosesGates(action.sendEvent.Value)) {
             return;
         }
@@ -209,11 +215,17 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SendEventByNameV2 action) {
-        return action.eventTarget.gameObject.GameObject.Value != action.Fsm.GameObject.gameObject;
+        if (action.eventTarget.gameObject.GameObject.Value == action.Fsm.GameObject.gameObject) {
+            return false;
+        }
+
+        SharedRolls.Write(data, action);
+        return true;
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SendEventByNameV2 action) {
+        SharedRolls.Read(data, action, action.eventTarget, action.sendEvent);
         if (ClosesGates(action.sendEvent.Value)) {
             return;
         }
