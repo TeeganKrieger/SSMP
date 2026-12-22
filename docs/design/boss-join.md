@@ -8,9 +8,12 @@ A player in the scene of a running boss fight who is not in it is offered to joi
 
 * **Arena** (doors known): a running `BattleScene` or closed arena gate, a player inside, a living boss reported. Kept
   until the arena stops running. Gauntlets have no boss, a dormant boss closes no door.
-* **No doors** (only where no arena with doors is known in the scene): starts with the first hit between a boss and a
-  player, in either direction. Everyone in the scene is a member. Ends when the boss is dead, everyone there died or
-  left, doors turn up after all, or nobody has seen a living boss for 60 s (a boss that flees or turns friendly).
+* **No doors**: starts with the first hit between a boss and a player, in either direction, where no arena with doors
+  is known. Where doors or a battle are known but none runs (they may belong to something else), it starts once hits
+  have gone on for 8 s (pauses up to 6 s). Everyone in the scene is a member. If an arena then does run with a player
+  inside, it takes over (`boss_fight_handover`): no wipe or win, starter kept, the other members count as outside until
+  their client reports. Ends when the boss is dead, everyone there died or left, or nobody has seen a living boss for
+  60 s (a boss that flees or turns friendly).
   Damage from a projectile that is not part of the boss object does not count; hitting the boss does.
 
 In `bossdeathmode` spectate and respawnoutside the second source works like a fight with doors, except that a locked
@@ -20,7 +23,8 @@ out player is sent back to the bench on entering the room (no doors to close).
 Shown 1 s after the conditions hold: "Moss Mother has started. Double tap [Y] to join" for 6 s, then a small reminder
 for the rest of the fight. Not shown to players inside the arena (no doors: with the boss in their camera view), dead,
 spectating, locked out, in a memory, or in a menu, pause or chat (then it takes no input either). Mode `auto`:
-teleports 3 s after the offer, once per visit of the scene and fight.
+teleports 3 s after the offer, once per visit of the scene and fight, and never a player who died in this fight.
+Where the arena's bounds are unknown (one gate), "inside" means near the boss, for the offer and the target.
 
 ## Input
 * Double tap of the game's Needolin button (whatever it is bound to; Y and D by default): two presses within 0.35 s.
@@ -47,5 +51,11 @@ Server: `boss_fight_running` (source arena/hit, starter), `boss_fight_ended` (re
 `boss_join_input` (DoubleTap/Hold/Auto), `boss_join_waiting`, `boss_join_request`, `boss_join_cancelled`,
 `boss_joined`, `boss_join_protection_ended`.
 
+## Locks
+The fight tracker calls nothing in the arena manager and raises no event under its own lock; the arena manager raises
+its event outside its lock. The death manager queries the tracker under its lock (one direction only) and resets a
+wiped scene after releasing it.
+
 ## Open
-Arenas with one gate only have no known bounds: the whole room counts as inside, so nobody there gets an offer.
+Projectiles that are not part of the boss object do not count as a boss hit (`DamageHero` has no owner, and the mod
+tracks the spawner only for objects that are entities).

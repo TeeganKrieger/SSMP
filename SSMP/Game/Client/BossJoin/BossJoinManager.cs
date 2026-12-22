@@ -85,7 +85,7 @@ internal class BossJoinManager {
     private bool _near;
     private bool _bossDead;
     private string? _bossName;
-    private (bool, bool, bool) _reported;
+    private (bool, bool, bool, bool) _reported;
     private Vector2? _sentPosition;
     private float _nextScan;
     private float _nextHit;
@@ -312,7 +312,8 @@ internal class BossJoinManager {
         _bossDead = _seenBoss && !anyAlive;
 
         var hasDoors = _arenaSync.HasDoors;
-        var report = (_near, _bossDead, hasDoors);
+        var boundsUnknown = _arenaSync.BoundsUnknown;
+        var report = (_near, _bossDead, hasDoors, boundsUnknown);
         var refresh = report != default && Time.unscaledTime >= _nextRefresh;
         if (Time.unscaledTime >= _nextRefresh) _sentPosition = null;
 
@@ -330,6 +331,7 @@ internal class BossJoinManager {
             data.Near = near;
             data.BossDead = _bossDead;
             data.HasDoors = hasDoors;
+            data.BoundsUnknown = boundsUnknown;
             if (position == null) return;
 
             data.HasPosition = true;
@@ -347,7 +349,7 @@ internal class BossJoinManager {
 
         var heroState = hero.cState;
         if (!heroState.onGround || heroState.dead || heroState.hazardDeath || heroState.hazardRespawning ||
-            !(state.Open ? _near : _arenaSync.IsHeroInRunningArena)) return null;
+            !IsInFight(state)) return null;
 
         var position = (Vector2) hero.transform.position;
         return _sentPosition != null && Vector2.Distance(position, _sentPosition.Value) < 1f ? null : position;
@@ -417,10 +419,16 @@ internal class BossJoinManager {
         if (BossDeathManager.IsHolding) return "spectating";
         if (_bossDeathManager.IsLockedOut) return "locked_out";
         if (ClientTeleportManager.IsMemoryScene(state.Scene)) return "memory";
-        if (state.Open ? _near : _arenaSync.IsHeroInRunningArena) return "inside";
+        if (IsInFight(state)) return "inside";
 
         return null;
     }
+
+    /// <summary>
+    /// Inside the arena, or near the boss where there are no doors or no known bounds.
+    /// </summary>
+    private bool IsInFight(BossJoinData state) =>
+        state.Open || _arenaSync.BoundsUnknown ? _near : _arenaSync.IsHeroInRunningArena;
 
     private void UpdateOffer() {
         var state = State;
@@ -484,11 +492,14 @@ internal class BossJoinManager {
             }
         }
 
-        var auto = (BossJoinMode) _settings.BossJoinMode == BossJoinMode.Auto;
+        // Never pulls back somebody who died in this fight
+        var auto = (BossJoinMode) _settings.BossJoinMode == BossJoinMode.Auto && State is { Died: false };
         if (auto && !_autoDone && now - _offerSince >= AutoSeconds) {
             _autoDone = true;
             Want(Source.Auto);
         }
+
+        if (_pending == Source.Auto && !auto) _pending = Source.None;
 
         if (_pending != Source.None) UpdatePending(controllable, why, hold, needolin.IsPressed);
 

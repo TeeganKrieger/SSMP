@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using SSMP.Game.Server.BossJoin;
 using SSMP.Game.Settings;
@@ -54,6 +55,9 @@ internal class ServerBossDeathManager {
     private readonly HashSet<ushort> _spectators = [];
     private uint _sequence;
     private BossDeathMode _lastMode;
+
+    /// <summary>Wiped scenes to reset once the lock is released: the reset calls into the fight tracker.</summary>
+    private readonly List<(string Scene, List<ServerPlayerData> Players)> _resets = [];
 
     public ServerBossDeathManager(
         NetServer netServer,
@@ -137,6 +141,8 @@ internal class ServerBossDeathManager {
                 Evaluate(scene);
             }
         }
+
+        FlushResets();
     }
 
     /// <summary>
@@ -185,6 +191,8 @@ internal class ServerBossDeathManager {
                 CheckReset(scene);
             }
         }
+
+        FlushResets();
     }
 
     private void OnData(ushort id, BossDeathData data) {
@@ -215,6 +223,11 @@ internal class ServerBossDeathManager {
     /// Bring the fight of a scene up to date with the arena membership and decide whether it is over.
     /// </summary>
     private void Evaluate(string scene) {
+        EvaluateLocked(scene);
+        FlushResets();
+    }
+
+    private void EvaluateLocked(string scene) {
         lock (_lock) {
             if (Mode == BossDeathMode.Normal) {
                 return;
@@ -324,7 +337,10 @@ internal class ServerBossDeathManager {
                 );
                 fight.WipedAt = now;
                 fight.Leaving = [..fight.Members.Keys.Where(id => players.Any(p => p.Id == id))];
-                Task.Delay(TimeSpan.FromSeconds(ResetWaitSeconds + 0.5)).ContinueWith(_ => CheckReset(scene));
+                Task.Delay(TimeSpan.FromSeconds(ResetWaitSeconds + 0.5)).ContinueWith(_ => {
+                    CheckReset(scene);
+                    FlushResets();
+                });
                 CheckReset(scene);
             } else if (!running) {
                 _fights.Remove(scene);
@@ -355,16 +371,40 @@ internal class ServerBossDeathManager {
                 return;
             }
 
+            _resets.Add((scene, others));
+        }
+    }
+
+    /// <summary>
+    /// Carry out the due resets, unless this thread still holds the lock (then the outer caller does it).
+    /// </summary>
+    private void FlushResets() {
+        if (Monitor.IsEntered(_lock)) {
+            return;
+        }
+
+        List<(string Scene, List<ServerPlayerData> Players)> due;
+        lock (_lock) {
+            due = [.._resets];
+            _resets.Clear();
+        }
+
+        foreach (var (scene, players) in due) {
             _resetEntities(scene);
             _fightSource.ResetScene(scene);
-            foreach (var player in others) {
+            foreach (var player in players) {
+                uint sequence;
+                lock (_lock) {
+                    sequence = ++_sequence;
+                }
+
                 _netServer.GetUpdateManagerForClient(player.Id)?.AddBossDeathData(
-                    new BossDeathData { Kind = BossDeathKind.Reload, Scene = scene, Sequence = ++_sequence }
+                    new BossDeathData { Kind = BossDeathKind.Reload, Scene = scene, Sequence = sequence }
                 );
             }
 
             TestEventLog.Log(
-                "boss_reset", ("scene", scene), ("kind", "forced"), ("players", others.Select(p => p.Username).ToList())
+                "boss_reset", ("scene", scene), ("kind", "forced"), ("players", players.Select(p => p.Username).ToList())
             );
         }
     }

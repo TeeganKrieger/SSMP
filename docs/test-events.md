@@ -1724,8 +1724,8 @@ The rest of its FSM runs now.
 ### `boss_fight_running`, `boss_fight_ended` (server, new)
 
 A boss fight that can be joined started or ended, in every death mode. `running`: `scene`, `source` (`arena`, `hit`),
-`starter`. `ended`: `scene`, `reason` (`boss_dead`, `arena_stopped`, `scene_empty`, `nobody_alive`, `doors_found`,
-`no_boss`).
+`starter`. `ended`: `scene`, `reason` (`boss_dead`, `arena_stopped`, `scene_empty`, `nobody_alive`, `no_boss`).
+`boss_fight_handover` (`scene`): an arena took over a fight that had started without doors.
 
 ### `boss_hit_reported` (client, new)
 

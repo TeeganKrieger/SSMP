@@ -103,6 +103,13 @@ internal partial class ArenaSync {
                             _arenas.Values.Any(a => a.Scene != null && a.Gates.Count > 0 &&
                                                     a.Phase != ArenaPhase.Completed);
 
+    /// <summary>
+    /// Whether a running arena has no known bounds (e.g. one gate only), so that the whole room counts as inside.
+    /// </summary>
+    public bool BoundsUnknown =>
+        _gateMember != ArenaMemberState.None && GateArenaArea() == null ||
+        _arenas.Values.Any(a => a.Scene != null && a.Member != ArenaMemberState.None && a.Inside == null);
+
     private bool IsLockedOut => LockedOut?.Invoke() == true;
 
     private static string CurrentScene => SceneUtil.GetCurrentSceneName();

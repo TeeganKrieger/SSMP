@@ -136,7 +136,8 @@ internal class ServerBossJoinManager {
     private void SendState(ServerPlayerData player, string scene) {
         Send(player, new BossJoinData {
             Kind = BossJoinKind.State, Scene = scene,
-            Running = _tracker.IsFightRunning(scene), Open = _tracker.IsOpen(scene)
+            Running = _tracker.IsFightRunning(scene), Open = _tracker.IsOpen(scene),
+            Died = _tracker.HasDied(scene, player.Id)
         });
     }
 

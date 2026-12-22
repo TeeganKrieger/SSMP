@@ -37,6 +37,12 @@ internal class BossJoinData : IPacketData {
     /// <summary>State: a fight without doors, where being near the boss counts as being in it.</summary>
     public bool Open { get; set; }
 
+    /// <summary>State: the receiver died in this fight.</summary>
+    public bool Died { get; set; }
+
+    /// <summary>Report: the running arena has no known bounds, so the whole room counts as inside.</summary>
+    public bool BoundsUnknown { get; set; }
+
     /// <summary>Report: a boss is in the sender's camera view.</summary>
     public bool Near { get; set; }
 
@@ -65,6 +71,8 @@ internal class BossJoinData : IPacketData {
         packet.Write(Scene);
         packet.Write(Running);
         packet.Write(Open);
+        packet.Write(Died);
+        packet.Write(BoundsUnknown);
         packet.Write(Near);
         packet.Write(BossDead);
         packet.Write(HasDoors);
@@ -84,6 +92,8 @@ internal class BossJoinData : IPacketData {
         Scene = packet.ReadString();
         Running = packet.ReadBool();
         Open = packet.ReadBool();
+        Died = packet.ReadBool();
+        BoundsUnknown = packet.ReadBool();
         Near = packet.ReadBool();
         BossDead = packet.ReadBool();
         HasDoors = packet.ReadBool();
