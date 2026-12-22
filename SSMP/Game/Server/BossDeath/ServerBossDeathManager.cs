@@ -348,7 +348,10 @@ internal class ServerBossDeathManager {
                     ("scene", scene), ("mode", Mode.ToString()), ("members", fight.Names.Values.ToList())
                 );
                 fight.WipedAt = now;
-                fight.Leaving = [..fight.Members.Keys.Where(id => players.Any(p => p.Id == id))];
+                // Only the dead leave by themselves; who walked out and stands outside would keep the room waiting
+                fight.Leaving = [
+                    ..fight.Members.Where(p => p.Value.Died && players.Any(o => o.Id == p.Key)).Select(p => p.Key)
+                ];
                 Task.Delay(TimeSpan.FromSeconds(ResetWaitSeconds + 0.5)).ContinueWith(_ => {
                     CheckReset(scene);
                     FlushResets();
@@ -376,6 +379,13 @@ internal class ServerBossDeathManager {
 
             fight.Leaving = null;
             _fights.Remove(scene);
+
+            // Somebody who was no member (any more) went on and won meanwhile: never take a victory back
+            if (_fightSource.IsBossDefeated(scene) && !_fightSource.HasBoss(scene) ||
+                fight.Arenas.Any(a => _fightSource.IsCompleted(scene, a))) {
+                TestEventLog.Log("boss_reset", ("scene", scene), ("kind", "skipped_defeated"));
+                return;
+            }
 
             var others = _getPlayers().Where(p => p.CurrentScene == scene).ToList();
             if (others.Count == 0) {
