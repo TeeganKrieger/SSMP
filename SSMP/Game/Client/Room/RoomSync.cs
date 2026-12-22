@@ -65,6 +65,7 @@ internal class RoomSync {
     private readonly SilkHairSync _silkHair;
     private readonly PyreSync _pyre;
     private readonly WispSync _wisps;
+    private readonly RandomPartsSync _randomParts;
     private readonly CameraZones _cameraZones;
     private readonly SaviourRoomSync _saviourRoom;
     private readonly ShakraDuelSync _shakra;
@@ -113,6 +114,7 @@ internal class RoomSync {
         _cameraZones = new CameraZones(othersInScene);
         _pyre = new PyreSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _wisps = new WispSync(entityManager, message => Send(RoomDataKind.Pulse, message));
+        _randomParts = new RandomPartsSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _openings = [
             new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message)),
             new LostLaceRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message))
@@ -235,6 +237,7 @@ internal class RoomSync {
         _wakes.Clear();
         _pyre.Clear();
         _wisps.Clear();
+        _randomParts.Clear();
         _cameraZones.Clear();
         foreach (var opening in _openings) opening.Clear();
         _saviourRoom.Clear();
@@ -272,6 +275,7 @@ internal class RoomSync {
         _silkHair.Update();
         _pyre.Update();
         _wisps.Update();
+        _randomParts.Update();
         _cameraZones.Update();
         _saviourRoom.Update();
 
@@ -450,6 +454,11 @@ internal class RoomSync {
 
         if (parts[0] == PyreSync.PulseType) {
             _pyre.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == RandomPartsSync.PulseType) {
+            _randomParts.OnPulse(parts);
             return;
         }
 
@@ -733,7 +742,7 @@ internal class RoomSync {
         }
 
         foreach (var animator in Object.FindObjectsByType<Animator>(FindObjectsSortMode.None)
-                                       .Where(IsLoopingPart).Take(32)) {
+                                       .Where(IsLoopingPart).OrderBy(StartsAtRandom).Take(48)) {
             Later("A", animator, () => {
                 var state = animator.GetCurrentAnimatorStateInfo(0);
                 return state.fullPathHash.ToString(Invariant) + "|" + Number(Mathf.Repeat(state.normalizedTime, 1f));
@@ -785,14 +794,16 @@ internal class RoomSync {
         }
     }
 
+    private static bool StartsAtRandom(Animator animator) => animator.GetComponent<PlayFromRandomFrameMecanim>();
+
     private static bool IsLoopingPart(Animator animator) {
         if (!animator.isActiveAndEnabled || !animator.runtimeAnimatorController ||
             animator.gameObject.scene.name == "DontDestroyOnLoad" || animator.GetComponentInParent<HealthManager>() ||
             ClientHeroGuard.IsLocalHero(animator.gameObject) ||
             RegisterRelay.IsSyncedEntity?.Invoke(animator.gameObject) == true) return false;
 
-        // Only what can hurt, carry or block
-        if (!animator.GetComponentInChildren<DamageHero>(true) && !animator.GetComponentsInChildren<Collider2D>()
+        // Only what can hurt, carry or block, or starts anywhere in its loop (the cannons of the ships in the bay)
+        if (!StartsAtRandom(animator) && !animator.GetComponentInChildren<DamageHero>(true) && !animator.GetComponentsInChildren<Collider2D>()
                 .Any(c => !c.isTrigger && c.gameObject.layer == (int) GlobalEnums.PhysLayers.TERRAIN)) return false;
 
         var state = animator.GetCurrentAnimatorStateInfo(0);
@@ -908,7 +919,9 @@ internal class RoomSync {
                 if (!animator || !animator!.isActiveAndEnabled) return;
 
                 var (hash, time, sent) = ((int) long.Parse(parts[2], Invariant), Parse(parts[3]), Time.time);
-                _toAlign.Add((animator, HeroDistance, () => {
+                // One in the background may change at any time
+                var animatorDistance = StartsAtRandom(animator) ? -1f : HeroDistance;
+                _toAlign.Add((animator, animatorDistance, () => {
                     var state = animator.GetCurrentAnimatorStateInfo(0);
                     // In another state than the host's it is not a matter of time
                     if (state.fullPathHash == hash && state.length > 0f) {
@@ -917,7 +930,7 @@ internal class RoomSync {
 
                     return true;
                 }));
-                how = IsHeroNearParts(animator, HeroDistance) ? "waiting" : "applied";
+                how = IsHeroNearParts(animator, animatorDistance) ? "waiting" : "applied";
                 break;
             case "H" when parts.Length >= 5:
                 var clockOwner = FindByPath<Transform>(parts[1]);

@@ -2020,3 +2020,5 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   again by the player who takes the room over.
 * `ability_screen`: `state` (`shown`, `closed`, `no_prefab`), `ability`, `reason` of a close (`button`, `timeout` after
   60 s, `dead`, `scene_change`, `destroyed`, `reset`). The Needolin screen of a player who got it as a shared reward.
+* `random_part_sent` (scene host) / `random_part_shown` (scene client): `part`, `index`. A timer of the room switched one
+  of its parts on by chance (`cannonballs` in Bay_01): the same part comes on for everybody.
