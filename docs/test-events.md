@@ -1789,7 +1789,8 @@ A room FSM that sends an event straight to a synced boss (e.g. `BATTLE START` of
 
 * `boss_wake_asked` (client): `ssmpId`, `event`. The own room told the own copy; the scene host was asked.
 * `boss_wake_applied` (scene host): `ssmpId`, `event`, `how`: `sent`, `not_waiting` (no state of the boss waits for it,
-  after 5 s), `harmed` (lost HP or dead: a fight runs or ran), `already`, `no_boss`.
+  after 5 s), `harmed` (lost HP or dead: a fight runs or ran), `takes_hero` (a first meeting whose scene would hold the
+  scene host, who may be elsewhere), `already`, `no_boss`.
 * `boss_wake_room_stopped`: `object`, `state`. The boss died and this player had not walked in: the room FSM does not
   start the fight any more.
 * `boss_wake_cleanup`: `event`. The register event about gates or spikes of the room's end, played for that player.
