@@ -69,6 +69,10 @@ internal static class RegisterRelay {
         DeniedEvents.Contains(eventName) ||
         DeniedEventPrefixes.Any(p => eventName.StartsWith(p, StringComparison.Ordinal));
 
+    /// <summary>Whether a signal of a room object is about the hero, so never for the others.</summary>
+    public static bool IsDeniedSignal(string eventName) =>
+        IsDeniedEvent(eventName) || eventName.Contains("HERO") || eventName.Contains("GRAB");
+
     /// <summary>Send the event to the listeners that may get it.</summary>
     public static void Deliver(string eventName) {
         var scene = SceneUtil.GetCurrentSceneName();

@@ -325,6 +325,7 @@ internal class ClientManager : IClientManager {
         _blackScreenWatch = new BlackScreenWatch(netClient);
         _arenaSync = new ArenaSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
         _roomSync = new Room.RoomSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
+        _roomSync.MayCloseGates = _arenaSync.MayCloseNow;
         _bossStarterGuard = new BossDeath.BossStarterGuard(netClient, _entityManager, _arenaSync);
         _bossDeathManager = new BossDeathManager(
             netClient, _serverSettings, _playerData, _arenaSync, _teleportManager,

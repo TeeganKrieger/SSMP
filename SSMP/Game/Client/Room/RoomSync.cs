@@ -57,6 +57,7 @@ internal class RoomSync {
     private readonly List<Hook> _hooks = [];
     private readonly PayGuard _payGuard;
     private readonly AdditiveSceneSync _additive;
+    private readonly ConductorSync _conductor;
     private readonly HashSet<PlayMakerFSM> _watched = [];
     private readonly HashSet<PlayMakerFSM> _rejected = [];
     private PmFsm? _lastSender;
@@ -100,6 +101,18 @@ internal class RoomSync {
             },
             () => _entityManager.IsSceneRoleDetermined ? _entityManager.IsSceneHost : null
         );
+        _conductor = new ConductorSync(
+            entityManager, () => _netClient.IsConnected, othersInScene,
+            message => Send(RoomDataKind.Pulse, message),
+            fsm => {
+                if (_watched.Count < MaxWatched) _watched.Add(fsm);
+            }
+        );
+    }
+
+    /// <summary>Whether these gates may close now for the local player.</summary>
+    public Func<IReadOnlyList<PlayMakerFSM>, bool> MayCloseGates {
+        set => _conductor.MayCloseGates = value;
     }
 
     private static string CurrentScene => SceneUtil.GetCurrentSceneName();
@@ -125,6 +138,7 @@ internal class RoomSync {
 
         _payGuard.RegisterHooks();
         _additive.RegisterHooks();
+        _conductor.RegisterHooks();
         Clear();
     }
 
@@ -136,6 +150,7 @@ internal class RoomSync {
         _hooks.Clear();
         _payGuard.DeregisterHooks();
         _additive.DeregisterHooks();
+        _conductor.DeregisterHooks();
         Clear();
     }
 
@@ -157,6 +172,7 @@ internal class RoomSync {
 
     private void Clear() {
         _payGuard.Clear();
+        _conductor.Clear();
         _watched.Clear();
         _rejected.Clear();
         _lastSender = null;
@@ -181,6 +197,7 @@ internal class RoomSync {
         if (!_netClient.IsConnected) return;
 
         _additive.Update();
+        _conductor.Update();
 
         // A few per frame, so that a room with much in it does not make one huge packet
         for (var i = 0; i < AnswersPerUpdate && _answers.Count > 0; i++) {
@@ -335,6 +352,11 @@ internal class RoomSync {
     }
 
     private void ApplyPulse(string[] parts) {
+        if (parts[0] == "signal") {
+            _conductor.Apply(parts.Skip(1).ToArray(), false);
+            return;
+        }
+
         if (parts.Length < 3) return;
 
         if (parts[0] == "paid") {
@@ -501,6 +523,8 @@ internal class RoomSync {
             }
         }
 
+        if (_netClient.IsConnected && !_conductor.OnEvent(self, fsmEvent, sender)) return;
+
         orig(self, fsmEvent, eventData);
     }
 
@@ -606,6 +630,12 @@ internal class RoomSync {
             State("F", fsm, fsm.FsmName, fsm.ActiveStateName, bits.ToString(), positions);
         }
 
+        // What the conductor of a fight last said
+        foreach (var message in _conductor.History().ToArray()) {
+            count++;
+            _answers.Enqueue(() => "signal|" + message);
+        }
+
         TestEventLog.Log("room_state_sent", ("scene", CurrentScene), ("count", count));
         return;
 
@@ -671,6 +701,11 @@ internal class RoomSync {
     }
 
     private void ApplyState(string[] parts) {
+        if (parts[0] == "signal") {
+            _conductor.Apply(parts.Skip(1).ToArray(), true);
+            return;
+        }
+
         if (parts.Length < 3) return;
 
         var how = "applied";

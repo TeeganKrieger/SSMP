@@ -295,13 +295,18 @@ internal static class SharedRolls {
         foreach (var fsm in root.GetComponentsInChildren<PlayMakerFSM>(true)) {
             var obj = fsm.gameObject;
             // The root FSMs of the boss itself are replayed from the host
-            if (isChild && obj == sender) continue;
+            if (isChild && obj == sender && sender != target) continue;
 
             if (!Objects.TryGetValue(obj, out var entry) || entry.Scope != scope) {
                 Objects[obj] = (scope, RelativePath(obj.transform, root.transform));
             }
         }
     }
+
+    /// <summary>
+    /// Seed a room object that no entity sends to (the conductor of a fight does), the same on every machine.
+    /// </summary>
+    public static void SeedRoom(GameObject target, int seed) => Begin(target, target, seed, null);
 
     /// <summary>
     /// This player runs the scene now: the previous host's hero is no target any more.

@@ -910,6 +910,33 @@ internal partial class ArenaSync {
         }
     }
 
+    /// <summary>
+    /// Whether these gates may close now, for a fight without a BattleScene whose room FSM is about to close them.
+    /// </summary>
+    public bool MayCloseNow(IReadOnlyList<PlayMakerFSM> gates) {
+        var footprints = new List<Rect>();
+        foreach (var fsm in gates) {
+            if (!fsm || !IsGateFsm(fsm.Fsm)) continue;
+
+            var footprint = ArenaBounds.Footprint(fsm.GetComponent<Collider2D>());
+            if (footprint != null) footprints.Add(footprint.Value);
+        }
+
+        if (footprints.Count == 0) return true;
+
+        var inside = ArenaBounds.Compute([], footprints, null);
+        if (footprints.Max(r => r.center.x) - footprints.Min(r => r.center.x) <= 4f) {
+            inside = null;
+        } else if (inside is { } area) {
+            // The gates only limit the sides
+            area.yMin -= 10f;
+            area.yMax += 20f;
+            inside = area;
+        }
+
+        return ArenaDoorPolicy.MayClose(inside, null, footprints, IsLockedOut);
+    }
+
     private bool MayClose(Gate gate, Rect footprint) {
         // A gate of a battle that the battle does not close itself
         var battle = gate.Fsm.GetComponentInParent<BattleScene>(true);
