@@ -1672,6 +1672,11 @@ Keys are the hierarchy path of the BattleScene (gates: path plus FSM name). `sce
 The scene host's boss FSM sends register events and events by name to other objects. On a scene client its copy
 replays them. A register event only reaches listeners of the room that can do no harm (see `RegisterRelay`).
 
+### `placeholder_followed` (client)
+
+The copy of a boss from an extra scene followed its placeholder to the real object in the room, while it was set up.
+Fields: `object`, `placeholder`, `target` (empty: not loaded yet, filled in later from the original).
+
 ### `register_delivered` (client, new)
 
 Fields: `scene`, `event`, `object` (name of the listener).
