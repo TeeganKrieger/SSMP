@@ -331,7 +331,10 @@ internal class ClientManager : IClientManager {
         _introTalkSync = new BossDeath.IntroTalkSync(
             netClient, _entityManager, _arenaSync, () => _playerData.Values.Any(p => p.IsInLocalScene)
         );
-        _roomSync.TalkPulse = _introTalkSync.OnPulse;
+        _roomSync.TalkPulse = parts => {
+            _introTalkSync.OnPulse(parts);
+            _bossStarterGuard.OnPulse(parts);
+        };
         _bossDeathManager = new BossDeathManager(
             netClient, _serverSettings, _playerData, _arenaSync, _teleportManager,
             () => _returnManager?.Execute(true, true)

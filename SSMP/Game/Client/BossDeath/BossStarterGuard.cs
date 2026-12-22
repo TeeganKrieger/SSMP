@@ -4,6 +4,7 @@ using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Client.Arena;
 using SSMP.Game.Client.Entity;
 using SSMP.Networking.Client;
+using SSMP.Networking.Packet.Data;
 using SSMP.Util;
 using UnityEngine;
 
@@ -83,6 +84,8 @@ internal class BossStarterGuard {
             _lookups = 0;
             _introSince = -1f;
             _joinedAt = -1f;
+            _introAsked = -1f;
+            _introRequests.Clear();
             _challenges.Clear();
             _challengeScans = 0;
             _sceneSince = Time.unscaledTime;
@@ -119,8 +122,39 @@ internal class BossStarterGuard {
 
     #region Room intros
 
+    private const float IntroRequestSeconds = 6f;
+
     /// <summary>When the local room FSM was moved into the intro of another player, or -1.</summary>
     private float _joinedAt = -1f;
+
+    /// <summary>Scene host: until when the intro that another player started is waited for, by fight.</summary>
+    private readonly Dictionary<string, float> _introRequests = new();
+
+    /// <summary>When this player asked the scene host to join their intro, or -1.</summary>
+    private float _introAsked = -1f;
+
+    /// <summary>"talk|intro|key": a player of the room is in the intro of a fight that only the scene host can run.</summary>
+    public void OnPulse(string[] parts) {
+        if (parts.Length < 3 || parts[1] != "intro" || !_entityManager.IsSceneRoleDetermined ||
+            !_entityManager.IsSceneHost) return;
+
+        _introRequests[parts[2]] = Time.unscaledTime + IntroRequestSeconds;
+    }
+
+    /// <summary>Move the room FSM into the intro if it still waits for a player.</summary>
+    private bool JoinIntro(BossStarterTable.RoomIntro intro, PlayMakerFSM fsm) {
+        var state = fsm.ActiveStateName;
+        foreach (var (waiting, join) in intro.Joins) {
+            if (state != waiting) continue;
+
+            fsm.SetState(join);
+            _joinedAt = Time.unscaledTime;
+            TestEventLog.Log("boss_intro_joined", ("scene", intro.Scene), ("from", waiting), ("to", join));
+            return true;
+        }
+
+        return false;
+    }
 
     private void TickRoomIntro(BossStarterTable.RoomIntro intro, PlayMakerFSM fsm, bool isHost) {
         var key = $"{intro.Scene}/{intro.Object}";
@@ -128,20 +162,32 @@ internal class BossStarterGuard {
         var started = _arenaSync.IsFightStarted(key);
 
         if (isHost) {
-            if (!started && intro.IntroStates.Contains(state)) _arenaSync.SendFightStarted(key);
+            if (!started && intro.IntroStates.Contains(state)) {
+                _arenaSync.SendFightStarted(key);
+            } else if (_introRequests.TryGetValue(key, out var until)) {
+                // The boss is told by the room FSM of this player only
+                if (started || Time.unscaledTime > until || JoinIntro(intro, fsm)) _introRequests.Remove(key);
+            }
+
             return;
         }
 
-        if (!started) return;
+        if (!started) {
+            // This player walked in first
+            if (!intro.IntroStates.Contains(state)) {
+                _introAsked = -1f;
+            } else if (_introAsked < 0f || Time.unscaledTime - _introAsked > IntroRequestSeconds) {
+                _introAsked = Time.unscaledTime;
+                _netClient.UpdateManager.AddRoomData(
+                    new RoomData { Kind = RoomDataKind.Pulse, Scene = _scene, Payload = "talk|intro|" + key }
+                );
+                TestEventLog.Log("boss_intro_asked", ("scene", intro.Scene), ("state", state));
+            }
 
-        foreach (var (waiting, join) in intro.Joins) {
-            if (state != waiting) continue;
-
-            fsm.SetState(join);
-            _joinedAt = Time.unscaledTime;
-            TestEventLog.Log("boss_intro_joined", ("scene", intro.Scene), ("from", waiting), ("to", join));
             return;
         }
+
+        if (JoinIntro(intro, fsm)) return;
 
         // The event that ends the intro comes from the boss of the scene host: a late player has missed it
         if (_joinedAt >= 0f && Time.unscaledTime - _joinedAt > StuckSeconds && intro.IntroStates.Contains(state)) {
