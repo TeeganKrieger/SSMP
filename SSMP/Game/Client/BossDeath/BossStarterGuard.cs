@@ -64,6 +64,10 @@ internal class BossStarterGuard {
             SetLocked(name, false, "disconnected");
         }
 
+        foreach (var region in _challenges) {
+            SetChallengeLocked(region, false, "disconnected");
+        }
+
         _scene = "";
     }
 
@@ -78,12 +82,17 @@ internal class BossStarterGuard {
             _roomRebuilt.Clear();
             _lookups = 0;
             _introSince = -1f;
+            _challenges.Clear();
+            _challengeScans = 0;
+            _sceneSince = Time.unscaledTime;
         }
 
         var pd = PlayerData.instance;
         if (pd == null || !_netClient.IsConnected) return;
 
         var isHost = _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
+
+        TickChallenges(scene, isHost);
 
         foreach (var starter in BossStarterTable.Starters) {
             if (starter.Scene == scene && Find(starter.Object, starter.RoomState) is { } fsm) {
@@ -100,6 +109,76 @@ internal class BossStarterGuard {
             }
         }
     }
+
+    #region Challenge regions
+
+    /// <summary>
+    /// A "Challenge" region in front of a boss: it takes control of the hero and tells the boss to begin, and only the
+    /// boss gives control back. On anybody but the scene host the boss does not run, so the player would stay locked.
+    /// </summary>
+    private class ChallengeRegion {
+        public PlayMakerFSM Fsm = null!;
+        public string Key = "";
+        public bool Locked;
+    }
+
+    /// <summary>Seconds after entering a scene at which it is searched for challenge regions.</summary>
+    private static readonly float[] ChallengeScanTimes = [0.5f, 2f, 6f];
+
+    private readonly List<ChallengeRegion> _challenges = [];
+    private int _challengeScans;
+    private float _sceneSince;
+
+    private void TickChallenges(string scene, bool isHost) {
+        if (_challengeScans < ChallengeScanTimes.Length &&
+            Time.unscaledTime - _sceneSince >= ChallengeScanTimes[_challengeScans]) {
+            _challengeScans++;
+            foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(
+                         FindObjectsInactive.Include, FindObjectsSortMode.None
+                     )) {
+                if (fsm.FsmName != "Challenge" || _challenges.Any(c => c.Fsm == fsm) ||
+                    fsm.FsmVariables.FindFsmGameObject("Receiver") == null) continue;
+
+                _challenges.Add(new ChallengeRegion { Fsm = fsm, Key = $"{scene}/challenge/{fsm.name}" });
+            }
+        }
+
+        foreach (var region in _challenges) {
+            if (region.Fsm == null) continue;
+
+            var receiver = region.Fsm.FsmVariables.FindFsmGameObject("Receiver")?.Value;
+            if (receiver == null || !EntityRegistry.TryGetEntry(receiver, out _)) continue;
+
+            var idle = region.Fsm.ActiveStateName is "" or "Init" or "Idle" or "In Region" or "Exit";
+            var started = _arenaSync.IsFightStarted(region.Key);
+            if (!idle) {
+                if (isHost && !started) _arenaSync.SendFightStarted(region.Key);
+                continue;
+            }
+
+            SetChallengeLocked(region, started || !isHost, started ? "fight_started" : "not_scene_host");
+        }
+    }
+
+    private static void SetChallengeLocked(ChallengeRegion region, bool locked, string reason) {
+        if (region.Fsm == null || (!locked && !region.Locked)) return;
+
+        var collider = region.Fsm.GetComponent<Collider2D>();
+        if (locked) {
+            // The prompt of a player who stands in the region goes away
+            if (region.Fsm.ActiveStateName == "In Region") region.Fsm.SendEvent("EXIT");
+            if (collider != null) collider.enabled = false;
+        } else if (collider != null) {
+            collider.enabled = true;
+        }
+
+        if (region.Locked == locked) return;
+
+        region.Locked = locked;
+        TestEventLog.Log("boss_challenge_lock", ("object", region.Fsm.name), ("locked", locked), ("reason", reason));
+    }
+
+    #endregion
 
     private void TickStarter(BossStarterTable.Starter starter, PlayMakerFSM fsm, PlayerData pd, bool isHost) {
         var state = fsm.ActiveStateName;
