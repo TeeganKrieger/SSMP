@@ -20,6 +20,17 @@ internal static class FsmActionHooks {
     private static readonly Dictionary<Type, FsmActionHook> TypeEvents;
 
     /// <summary>
+    /// The OnEnter method that each registered type runs. Types that share one (PlayAudioEvent and
+    /// PlayAudioEventRandom inherit theirs) must not hook it twice, or each entry is reported twice.
+    /// </summary>
+    private static readonly Dictionary<Type, RuntimeMethodHandle> TypeMethods = new();
+
+    /// <summary>
+    /// The OnEnter methods that are hooked.
+    /// </summary>
+    private static readonly HashSet<RuntimeMethodHandle> HookedMethods = [];
+
+    /// <summary>
     /// List of all registered hooks. Used to loop over and remove all.
     /// </summary>
     // ReSharper disable once CollectionNeverQueried.Local
@@ -62,10 +73,15 @@ internal static class FsmActionHooks {
                 return;
             }
 
-            Hooks.Add(new Hook(
-                onEnterMethodInfo,
-                OnActionEntered
-            ));
+            var handle = onEnterMethodInfo.MethodHandle;
+            TypeMethods[type] = handle;
+            if (HookedMethods.Add(handle)) {
+                Hooks.Add(new Hook(
+                    onEnterMethodInfo,
+                    (Action<Action<FsmStateAction>, FsmStateAction>) ((orig, self) =>
+                        OnActionEntered(orig, self, handle))
+                ));
+            }
 
             TypeEvents.Add(type, fsmActionHook);
         }
@@ -78,11 +94,16 @@ internal static class FsmActionHooks {
     /// </summary>
     /// <param name="orig">The original method.</param>
     /// <param name="self">The instance on which it was called.</param>
-    private static void OnActionEntered(Action<FsmStateAction> orig, FsmStateAction self) {
+    private static void OnActionEntered(
+        Action<FsmStateAction> orig,
+        FsmStateAction self,
+        RuntimeMethodHandle method
+    ) {
         orig(self);
 
-        if (self == null || !TypeEvents.TryGetValue(self.GetType(), out var fsmActionHook)) {
-            Logger.Warn("Hook was fired but no associated hook class was found");
+        // Unregistered types share the method, and an override that calls its base reports through its own hook
+        if (self == null || !TypeEvents.TryGetValue(self.GetType(), out var fsmActionHook) ||
+            TypeMethods[self.GetType()] != method) {
             return;
         }
 

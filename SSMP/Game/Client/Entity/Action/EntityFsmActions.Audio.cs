@@ -1,5 +1,8 @@
+using System.Collections;
+using System.Reflection;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
+using SSMP.Util;
 using SSMP.Networking.Packet.Data;
 using UnityEngine;
 using Random = UnityEngine.Random;
@@ -334,6 +337,386 @@ internal static partial class EntityFsmActions {
             StateName = action.State.Name,
             ExitAction = ExitAction
         }.Register();
+    }
+
+    #endregion
+
+    #region One-shot sounds
+
+    // The client copies run no FSM, so every sound an enemy's FSM starts has to be played by the replay. Random
+    // choices (clip, pitch) are made by every game on its own.
+
+    private static readonly MethodInfo SpawnAudioEventMethod = typeof(PlayAudioEventBase).GetMethod(
+        "SpawnAudioEvent",
+        BindingFlags.Instance | BindingFlags.NonPublic
+    );
+
+    /// <summary>Play the sound of a PlayAudioEvent action without finishing the action on the idle client FSM.</summary>
+    private static void ReplayAudioEvent(EntityNetworkData data, PlayAudioEventBase action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var position = action.spawnPosition.Value;
+        var spawnPoint = action.spawnPoint.GetSafe(action);
+        if (spawnPoint != null) {
+            position += spawnPoint.transform.position;
+        }
+
+        var source = SpawnAudioEventMethod.Invoke(action, [position, null]) as AudioSource;
+        // A later action may stop the spawned player through this variable
+        if (source != null && !action.SpawnedPlayerRef.IsNone) {
+            action.SpawnedPlayerRef.Value = source.gameObject;
+        }
+
+        EffectReplay.LogReplayed(action, source == null ? "skipped_no_clip" : "replayed");
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayAudioEvent action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayAudioEvent action) {
+        ReplayAudioEvent(data, action);
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayAudioEventRandom action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayAudioEventRandom action) {
+        ReplayAudioEvent(data, action);
+    }
+
+    /// <summary>Get the audio source on the target of an action, if this is a replay that should happen.</summary>
+    private static bool TryGetSoundSource(
+        EntityNetworkData data,
+        FsmStateAction action,
+        GameObject gameObject,
+        out AudioSource source
+    ) {
+        source = null;
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return false;
+        }
+
+        source = gameObject == null ? null : gameObject.GetComponent<AudioSource>();
+        if (source == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_source");
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Play a clip from a table on the audio source of the target.</summary>
+    private static void ReplayTableVoice(
+        EntityNetworkData data,
+        FsmStateAction action,
+        FsmOwnerDefault target,
+        RandomAudioClipTable table,
+        FsmFloat pitchOffset,
+        bool stopPrevious,
+        bool force
+    ) {
+        if (!TryGetSoundSource(data, action, action.Fsm.GetOwnerDefaultTarget(target), out var source)) {
+            return;
+        }
+
+        if (stopPrevious) {
+            source.Stop();
+        }
+
+        if (table != null) {
+            table.PlayOneShot(source, FloatValue(pitchOffset), force);
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", table == null ? null : table.name);
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayRandomVoiceFromTable action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlayRandomVoiceFromTable action) {
+        ReplayTableVoice(
+            data, action, action.gameObject, action.audioClipTable, action.pitchOffset, action.stopPreviousSound,
+            action.forcePlay
+        );
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayRandomVoiceFromTableV2 action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlayRandomVoiceFromTableV2 action) {
+        ReplayTableVoice(
+            data, action, action.gameObject, action.audioClipTable.Value as RandomAudioClipTable, action.pitchOffset,
+            action.stopPreviousSound, action.forcePlay
+        );
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayRandomVoice action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlayRandomVoice action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (!TryGetSoundSource(data, action, target, out var source)) {
+            return;
+        }
+
+        if (action.stopPreviousSound) {
+            source.Stop();
+        }
+
+        var index = ActionHelpers.GetRandomWeightedIndex(action.weights);
+        if (index != -1 && action.audioClips[index] != null) {
+            source.pitch = Random.Range(action.pitchMin.Value, action.pitchMax.Value);
+            source.PlayOneShot(action.audioClips[index]);
+        }
+
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    /// <summary>Spawn an audio player with a clip from a table at the spawn point of the action.</summary>
+    private static void ReplayTableSpawn(
+        EntityNetworkData data,
+        FsmStateAction action,
+        FsmObject tableReference,
+        FsmObject prefabReference,
+        FsmOwnerDefault spawnPoint,
+        FsmVector3 spawnPosition,
+        bool force
+    ) {
+        if (!EffectReplay.ShouldReplay(data, action) || tableReference.Value is not RandomAudioClipTable table) {
+            return;
+        }
+
+        var position = spawnPosition.Value;
+        var point = spawnPoint.GetSafe(action);
+        if (point != null) {
+            position += point.transform.position;
+        }
+
+        if (prefabReference.Value as AudioSource is { } prefab && prefab != null) {
+            table.SpawnAndPlayOneShot(prefab, position, force);
+        } else {
+            table.SpawnAndPlayOneShot(position, force);
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", table.name);
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayRandomAudioClipTable action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayRandomAudioClipTable action) {
+        ReplayTableSpawn(
+            data, action, action.Table, action.AudioPlayerPrefab, action.SpawnPoint, action.SpawnPosition, false
+        );
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayRandomAudioClipTableV2 action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayRandomAudioClipTableV2 action) {
+        ReplayTableSpawn(
+            data, action, action.Table, action.AudioPlayerPrefab, action.SpawnPoint, action.SpawnPosition,
+            BoolValue(action.ForcePlay)
+        );
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, PlayRandomAudioClipTableV3 action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, PlayRandomAudioClipTableV3 action) {
+        ReplayTableSpawn(
+            data, action, action.Table, action.AudioPlayerPrefab, action.SpawnPoint, action.SpawnPosition,
+            BoolValue(action.ForcePlay)
+        );
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetRandomAudioClipFromTable action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetRandomAudioClipFromTable action) {
+        if (!TryGetSoundSource(data, action, action.AudioSource.Value, out var source) ||
+            action.Table.Value is not RandomAudioClipTable table) {
+            return;
+        }
+
+        source.clip = table.SelectClip(true);
+        source.volume = table.SelectVolume();
+        source.pitch = table.SelectPitch();
+        source.loop = true;
+        if (action.AutoPlay.Value) {
+            source.Play();
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", table.name);
+    }
+
+    /// <summary>Play the clip on the source, or the source's own clip when there is none.</summary>
+    private static void ReplayClip(FsmStateAction action, AudioSource source, AudioClip clip, FsmFloat volume) {
+        if (clip == null) {
+            if (volume != null && !volume.IsNone) {
+                source.volume = volume.Value;
+            }
+
+            if (!source.isPlaying) {
+                source.Play();
+            }
+        } else if (volume != null && !volume.IsNone) {
+            source.PlayOneShot(clip, volume.Value);
+        } else {
+            source.PlayOneShot(clip);
+        }
+
+        EffectReplay.LogReplayed(action, "replayed", clip == null ? null : clip.name);
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayV2 action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlayV2 action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (TryGetSoundSource(data, action, target, out var source)) {
+            ReplayClip(action, source, action.oneShotClip.Value as AudioClip, action.volume);
+        }
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlaySimpleV2 action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlaySimpleV2 action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (TryGetSoundSource(data, action, target, out var source)) {
+            ReplayClip(action, source, action.oneShotClip.Value as AudioClip, action.volume);
+        }
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayRandomSingle action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlayRandomSingle action) {
+        if (TryGetSoundSource(data, action, action.gameObject.Value, out var source)) {
+            source.pitch = Random.Range(action.pitchMin.Value, action.pitchMax.Value);
+            ReplayClip(action, source, action.audioClip.Value as AudioClip, null);
+        }
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayerOneShotSingleV2 action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlayerOneShotSingleV2 action) {
+        if (!EffectReplay.ShouldReplay(data, action) || action.audioPlayer.Value == null ||
+            action.spawnPoint.Value == null || action.audioClip.Value is not AudioClip clip) {
+            return;
+        }
+
+        var player = action.audioPlayer.Value.Spawn(
+            action.spawnPoint.Value.transform.position, Quaternion.Euler(Vector3.up)
+        );
+        var source = player.GetComponent<AudioSource>();
+        action.storePlayer.Value = player;
+        source.pitch = Random.Range(action.pitchMin.Value, action.pitchMax.Value);
+        source.volume = action.volume.Value;
+        source.PlayOneShot(clip);
+        EffectReplay.LogReplayed(action, "replayed", clip.name);
+    }
+
+    #endregion
+
+    #region Stopping and fading
+
+    // Loops that a replay started (AudioPlaySimple, SetAudioClip) have to end again on the client
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioStopV2 action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioStopV2 action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (!TryGetSoundSource(data, action, target, out var source)) {
+            return;
+        }
+
+        var fadeTime = FloatValue(action.fadeTime);
+        if (fadeTime < 0.01f || !source.isPlaying) {
+            source.Stop();
+        } else {
+            MonoBehaviourUtil.Instance.StartCoroutine(FadeOut(source, fadeTime));
+        }
+
+        EffectReplay.LogReplayed(action, "replayed");
+
+        static IEnumerator FadeOut(AudioSource source, float duration) {
+            var clip = source.clip;
+            var volume = source.volume;
+            var end = Time.time + duration;
+            while (source != null && source.isPlaying && source.clip == clip && Time.time < end) {
+                var left = (end - Time.time) / duration;
+                source.volume = volume * left * left;
+                yield return null;
+            }
+
+            // A new clip on the source belongs to a later action
+            if (source != null && source.clip == clip) {
+                source.Stop();
+            }
+        }
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, FadeAudio action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FadeAudio action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (!TryGetSoundSource(data, action, target, out var source)) {
+            return;
+        }
+
+        var blend = source.GetComponent<VolumeBlendController>();
+        var modifier = blend == null ? null : blend.GetSharedFSMModifier();
+
+        void Set(float volume) {
+            if (modifier != null) {
+                modifier.Volume = volume;
+            } else if (source != null) {
+                source.volume = volume;
+            }
+        }
+
+        var current = modifier?.Volume ?? source.volume;
+        var start = action.startVolume.IsNone ? current : action.startVolume.Value;
+        var end = action.endVolume.Value;
+        var duration = action.time.Value;
+        Set(start);
+
+        // The action sets the end volume when its state is left
+        var tracked = TrackEffect(action, true, EffectReplay.MaxShakeSeconds, _ => Set(end));
+
+        IEnumerator Run() {
+            for (var elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime) {
+                Set(Mathf.Lerp(start, end, elapsed / duration));
+                yield return null;
+            }
+
+            Set(end);
+        }
+
+        EffectReplay.StartRoutine(tracked, Run());
+        EffectReplay.LogReplayed(action, "replayed");
     }
 
     #endregion

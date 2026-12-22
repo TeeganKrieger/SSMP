@@ -317,6 +317,7 @@ internal class ClientManager : IClientManager {
         _difficultyManager = new ClientDifficultyManager(() => _username, modSettings, netClient);
         _teleportManager = new ClientTeleportManager(netClient, _entityManager, _playerData, () => _fullSynchronisation);
         _sceneEffectSync = new SceneEffectSync(netClient, _entityManager);
+        PlayerEnterSceneEvent += _ => _sceneEffectSync.OnPlayerEnterScene();
         _arenaSync = new ArenaSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
         _bossStarterGuard = new BossDeath.BossStarterGuard(netClient, _entityManager, _arenaSync);
         _bossDeathManager = new BossDeathManager(
