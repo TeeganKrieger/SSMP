@@ -62,6 +62,7 @@ internal class RoomSync {
     private readonly SharedRoomOpening[] _openings;
     private readonly FollowSync _follow;
     private readonly SilkHairSync _silkHair;
+    private readonly PyreSync _pyre;
     private readonly SaviourRoomSync _saviourRoom;
     private readonly ShakraDuelSync _shakra;
     private readonly ConductorSync _conductor;
@@ -104,6 +105,7 @@ internal class RoomSync {
         });
         _follow = new FollowSync(entityManager);
         _silkHair = new SilkHairSync(entityManager);
+        _pyre = new PyreSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _openings = [
             new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message)),
             new LostLaceRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message))
@@ -218,6 +220,7 @@ internal class RoomSync {
         _payGuard.Clear();
         _conductor.Clear();
         _wakes.Clear();
+        _pyre.Clear();
         foreach (var opening in _openings) opening.Clear();
         _saviourRoom.Clear();
         _watched.Clear();
@@ -250,6 +253,7 @@ internal class RoomSync {
         foreach (var opening in _openings) opening.Update();
         _follow.Update();
         _silkHair.Update();
+        _pyre.Update();
         _saviourRoom.Update();
 
         // A few per frame, so that a room with much in it does not make one huge packet
@@ -412,6 +416,11 @@ internal class RoomSync {
 
         if (_openings.FirstOrDefault(o => o.PulseType == parts[0]) is { } opened) {
             opened.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == PyreSync.PulseType) {
+            _pyre.OnPulse(parts);
             return;
         }
 

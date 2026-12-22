@@ -1942,3 +1942,12 @@ all machines; animation IDs are built from those names.
 Logged by each game when it registers the Blueblood Whale (`Head`, type `BlueWhale`): `ssmpId`, `root` (the object
 two levels above the head that its FSM moves, expected `Blue Whale Boss`). The scene host sends that object's
 position, rotation and scale to the other players.
+
+Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSMs:
+
+* `pyre_hit_sent`: `arm` (0-3 BL, BR, TL, TR; -1 the core), `damage`, `left`. A player who is not the scene host hit a
+  part; told to the scene host.
+* `pyre_hit_applied` (scene host): `arm`, `damage`, `taken` (false: the part was not waiting for a hit within 3 s).
+* `pyre_arm_followed`: `arm`, `hp`, `was`. An arm was brought to the HP it has at the scene host (0 breaks it); also
+  on a new scene host, for the arms the one before had.
+* `pyre_core_open`: the core of this player's copy takes hits from now on.

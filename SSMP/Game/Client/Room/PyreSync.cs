@@ -1,0 +1,261 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using SSMP.Game.Client.Entity;
+using SSMP.Util;
+using UnityEngine;
+
+namespace SSMP.Game.Client.Room;
+
+/// <summary>
+/// Father of the Flame has no health: the fight is won by breaking his four lantern arms and then his core, which are
+/// hit points in FSMs that count the hits of the one player they run for. The arms of the copy run on their own, and
+/// the FSM of the core does not run on the copy at all. So every player's hits go to the scene host, and the arms of
+/// the others follow his. A new scene host takes the arms over as the old one had them.
+/// </summary>
+internal class PyreSync {
+    public const string PulseType = "pyre";
+
+    private const string Scene = "Belltown_08";
+    private const string ArmFsm = "wisp_brazier_arm";
+    private const float ResendSeconds = 2f;
+    private const float ApplySeconds = 3f;
+
+    /// <summary>An arm that has not been lit yet.</summary>
+    private const int Unlit = -1;
+
+    private static readonly string[] Arms = ["Brazier Arm BL", "Brazier Arm BR", "Brazier Arm TL", "Brazier Arm TR"];
+
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    private readonly EntityManager _entityManager;
+    private readonly Func<bool> _othersInScene;
+    private readonly Action<string> _send;
+
+    /// <summary>The HP of the own arms at the last look: what is missing since then was hit here.</summary>
+    private readonly int[] _last = [Unlit, Unlit, Unlit, Unlit];
+
+    /// <summary>The arms as the last scene host had them, or null.</summary>
+    private int[]? _hostHp;
+    private bool _hostExposed;
+
+    /// <summary>Hits of other players that wait until the own part can take them. Arm -1 is the core.</summary>
+    private readonly List<(int Arm, int Damage, float Until)> _hits = [];
+
+    private Entity.Entity? _boss;
+    private string _sent = "";
+    private float _nextSend;
+    private float _nextFind;
+
+    public PyreSync(EntityManager entityManager, Func<bool> othersInScene, Action<string> send) {
+        _entityManager = entityManager;
+        _othersInScene = othersInScene;
+        _send = send;
+    }
+
+    public void Clear() {
+        for (var i = 0; i < _last.Length; i++) _last[i] = Unlit;
+        _hostHp = null;
+        _hostExposed = false;
+        _hits.Clear();
+        _boss = null;
+        _sent = "";
+    }
+
+    /// <summary>"pyre|arms|hp|hp|hp|hp|exposed" of the scene host or "pyre|hit|arm|damage" of another player.</summary>
+    public void OnPulse(string[] parts) {
+        if (!_entityManager.IsSceneRoleDetermined) return;
+
+        if (parts.Length >= 7 && parts[1] == "arms") {
+            if (_entityManager.IsSceneHost) return;
+
+            _hostHp = parts.Skip(2).Take(4).Select(p => int.Parse(p, Invariant)).ToArray();
+            _hostExposed = parts[6] == "1";
+        } else if (parts.Length >= 4 && parts[1] == "hit" && _entityManager.IsSceneHost) {
+            _hits.Add((
+                int.Parse(parts[2], Invariant), int.Parse(parts[3], Invariant), Time.unscaledTime + ApplySeconds
+            ));
+        }
+    }
+
+    public void Update() {
+        if (SceneUtil.GetCurrentSceneName() != Scene || !_entityManager.IsSceneRoleDetermined) return;
+
+        if (_boss == null) {
+            if (Time.unscaledTime < _nextFind) return;
+
+            _nextFind = Time.unscaledTime + 0.5f;
+            _boss = _entityManager.ActiveEntities.FirstOrDefault(e => e.Type == EntityType.FatherOfTheFlame);
+            if (_boss == null) return;
+        }
+
+        var host = _entityManager.IsSceneHost;
+        var own = host ? _boss.Object.Host : _boss.Object.Client;
+        if (own == null || !own.activeInHierarchy) return;
+
+        var arms = new PlayMakerFSM?[Arms.Length];
+        for (var i = 0; i < Arms.Length; i++) {
+            var arm = own.transform.Find(Arms[i]);
+            arms[i] = arm == null ? null : Fsm(arm.gameObject, ArmFsm);
+        }
+
+        if (host) {
+            UpdateHost(own, arms);
+        } else {
+            UpdateFollower(own, arms);
+        }
+    }
+
+    private void UpdateFollower(GameObject own, PlayMakerFSM?[] arms) {
+        for (var i = 0; i < arms.Length; i++) {
+            var arm = arms[i];
+            if (arm == null) continue;
+
+            var hp = Hp(arm);
+            if (hp != Unlit && _last[i] != Unlit && hp < _last[i] && _othersInScene()) {
+                var damage = _last[i] - hp;
+                _send($"{PulseType}|hit|{i.ToString(Invariant)}|{damage.ToString(Invariant)}");
+                TestEventLog.Log("pyre_hit_sent", ("arm", i), ("damage", damage), ("left", hp));
+            }
+
+            _last[i] = hp;
+            if (_hostHp != null) Follow(i, arm, _hostHp[i]);
+        }
+
+        var core = own.GetComponent<PyreCoreHit>();
+        if (core == null) {
+            if (!_hostExposed) return;
+
+            core = own.AddComponent<PyreCoreHit>();
+            TestEventLog.Log("pyre_core_open");
+        }
+
+        core.OnCoreHit = _hostExposed ? SendCoreHit : null;
+        // The FSM that switches the collider of the core does not run on the copy
+        var collider = own.transform.Find("Collider");
+        if (!_hostExposed || collider == null) return;
+
+        collider.gameObject.SetActive(true);
+        var circle = collider.GetComponent<Collider2D>();
+        if (circle != null) circle.enabled = true;
+    }
+
+    private void SendCoreHit(int damage) {
+        _send($"{PulseType}|hit|-1|{damage.ToString(Invariant)}");
+        TestEventLog.Log("pyre_hit_sent", ("arm", -1), ("damage", damage));
+    }
+
+    private void UpdateHost(GameObject own, PlayMakerFSM?[] arms) {
+        var damageFsm = Fsm(own, "Take Damage");
+        var summon = Fsm(own, "Summon Control");
+        var exposed = summon != null && summon.FsmVariables.FindFsmBool("Core Exposed")?.Value == true;
+
+        // Left by the scene host before: the own arms have not seen any of the fight
+        if (_hostHp != null) {
+            var done = true;
+            for (var i = 0; i < arms.Length; i++) {
+                if (arms[i] != null) done &= Follow(i, arms[i]!, _hostHp[i]);
+            }
+
+            if (_hostExposed && damageFsm != null && damageFsm.ActiveStateName == "Init") {
+                damageFsm.SendEvent("CORE DAMAGE READY");
+            }
+
+            if (done) _hostHp = null;
+        }
+
+        for (var i = _hits.Count - 1; i >= 0; i--) {
+            var (index, damage, until) = _hits[i];
+            var target = index < 0 ? damageFsm : index < arms.Length ? arms[index] : null;
+            var state = target == null ? "" : target.ActiveStateName;
+            var taken = state == "Idle" || index >= 0 && state == "Recover";
+            if (!taken && Time.unscaledTime < until) continue;
+
+            _hits.RemoveAt(i);
+            if (taken) Damage(target!, damage);
+            TestEventLog.Log("pyre_hit_applied", ("arm", index), ("damage", damage), ("taken", taken));
+        }
+
+        if (!_othersInScene()) return;
+
+        var hps = arms.Select(a => a == null ? Unlit : Hp(a)).ToArray();
+        if (hps.All(h => h == Unlit)) return;
+
+        var message = $"{PulseType}|arms|{string.Join("|", hps.Select(h => h.ToString(Invariant)))}|" +
+                      (exposed ? "1" : "0");
+        if (message == _sent && Time.unscaledTime < _nextSend) return;
+
+        _sent = message;
+        _nextSend = Time.unscaledTime + ResendSeconds;
+        _send(message);
+    }
+
+    /// <summary>Brings an own arm to the HP of the scene host's. Returns true once it is there.</summary>
+    private bool Follow(int index, PlayMakerFSM arm, int target) {
+        if (target == Unlit) return true;
+
+        var state = arm.ActiveStateName;
+        if (state == "Dormant") {
+            arm.SendEvent("BRAZIERS LIGHT");
+            return false;
+        }
+
+        var hp = Hp(arm);
+        if (hp != Unlit && hp <= target) return true;
+        if (state != "Idle" && state != "Recover") return false;
+
+        _last[index] = target;
+        if (target <= 0) {
+            // Its own hit breaks it, with all that belongs to that
+            Damage(arm, hp);
+        } else {
+            var variable = arm.FsmVariables.FindFsmInt("HP");
+            if (variable != null) variable.Value = target;
+        }
+
+        TestEventLog.Log("pyre_arm_followed", ("arm", index), ("hp", target), ("was", hp));
+        return true;
+    }
+
+    private static void Damage(PlayMakerFSM fsm, int damage) {
+        var dealt = fsm.FsmVariables.FindFsmInt("Damage Dealt");
+        if (dealt != null) dealt.Value = damage;
+
+        // Asked for the side of the hit: without anything there the core's FSM stays where it is
+        var damager = fsm.FsmVariables.FindFsmGameObject("Damager");
+        if (damager != null && HeroController.instance != null) damager.Value = HeroController.instance.gameObject;
+
+        fsm.SendEvent("DAMAGED");
+    }
+
+    /// <summary>The HP of a lit arm, 0 for a broken one.</summary>
+    private static int Hp(PlayMakerFSM arm) {
+        var state = arm.ActiveStateName;
+        if (state is "" or "Init" or "Check Side" or "Set L" or "Set R" or "Check U" or "Check D" or "Dormant" or
+            "Light Up") return Unlit;
+        if (state is "Break" or "Pop Core") return 0;
+
+        return System.Math.Max(0, arm.FsmVariables.FindFsmInt("HP")?.Value ?? Unlit);
+    }
+
+    private static PlayMakerFSM? Fsm(GameObject gameObject, string name) =>
+        gameObject.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == name);
+}
+
+/// <summary>Takes the hits on the core of the copy of Father of the Flame.</summary>
+internal class PyreCoreHit : MonoBehaviour, IHitResponder {
+    /// <summary>Where a hit goes, or null while the core is shut.</summary>
+    public Action<int>? OnCoreHit;
+
+    private float _next;
+
+    public IHitResponder.HitResponse Hit(HitInstance damageInstance) {
+        if (OnCoreHit == null || damageInstance.DamageDealt <= 0 || Time.unscaledTime < _next ||
+            damageInstance.IsManualTrigger && !damageInstance.IsNailDamage) return IHitResponder.Response.None;
+
+        _next = Time.unscaledTime + 0.1f;
+        OnCoreHit(damageInstance.DamageDealt);
+        return IHitResponder.Response.GenericHit;
+    }
+}
