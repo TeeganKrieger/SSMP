@@ -94,7 +94,8 @@ internal static class BossStarterTable {
     public static readonly RoomIntro[] RoomIntros = [
         new(
             "Coral_Judge_Arena", "Boss Scene", "Battle",
-            ["Needolin Lock", "Intro Flare", "Judge Leap", "Lept", "End Needolin Scene", "Start Fall", "Start Refight"],
+            // Not "Needolin Lock" before it: the others join at "Intro Flare" and would be 3.5 s ahead
+            ["Intro Flare", "Judge Leap", "Lept", "End Needolin Scene", "Start Fall", "Start Refight"],
             [("Out of Range", "Intro Flare"), ("In Range", "Intro Flare"), ("Encountered", "Start Refight")]
         )
     ];
