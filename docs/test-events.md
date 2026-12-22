@@ -1951,3 +1951,11 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
 * `pyre_arm_followed`: `arm`, `hp`, `was`. An arm was brought to the HP it has at the scene host (0 breaks it); also
   on a new scene host, for the arms the one before had.
 * `pyre_core_open`: the core of this player's copy takes hits from now on.
+
+## Camera zones and send limit
+
+* `camera_zone`: `scene`, `object`, `what`, `heroX`. A camera zone whose picture does not show this player, while
+  another player is in the room: `waits` (not locked), `lets_go` (the player walked out of its picture), `locks` (the
+  player is in the picture now).
+* `entity_action_over_limit` (scene host): `ssmpId`, `object`, `state`, `action`. An enemy did one action more than 20
+  times in a frame; after that only the last one is sent.

@@ -63,6 +63,7 @@ internal class RoomSync {
     private readonly FollowSync _follow;
     private readonly SilkHairSync _silkHair;
     private readonly PyreSync _pyre;
+    private readonly CameraZones _cameraZones;
     private readonly SaviourRoomSync _saviourRoom;
     private readonly ShakraDuelSync _shakra;
     private readonly ConductorSync _conductor;
@@ -105,6 +106,7 @@ internal class RoomSync {
         });
         _follow = new FollowSync(entityManager);
         _silkHair = new SilkHairSync(entityManager);
+        _cameraZones = new CameraZones(othersInScene);
         _pyre = new PyreSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _openings = [
             new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message)),
@@ -182,6 +184,7 @@ internal class RoomSync {
         _conductor.RegisterHooks();
         _wakes.RegisterHooks();
         _shakra.RegisterHooks();
+        _cameraZones.RegisterHooks();
         Clear();
     }
 
@@ -197,6 +200,7 @@ internal class RoomSync {
         _conductor.DeregisterHooks();
         _wakes.DeregisterHooks();
         _shakra.DeregisterHooks();
+        _cameraZones.DeregisterHooks();
         Clear();
     }
 
@@ -221,6 +225,7 @@ internal class RoomSync {
         _conductor.Clear();
         _wakes.Clear();
         _pyre.Clear();
+        _cameraZones.Clear();
         foreach (var opening in _openings) opening.Clear();
         _saviourRoom.Clear();
         _watched.Clear();
@@ -254,6 +259,7 @@ internal class RoomSync {
         _follow.Update();
         _silkHair.Update();
         _pyre.Update();
+        _cameraZones.Update();
         _saviourRoom.Update();
 
         // A few per frame, so that a room with much in it does not make one huge packet

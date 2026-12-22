@@ -23,8 +23,6 @@ namespace SSMP.Game.Client.Room;
 /// <param name="AlsoShown">More action types of the shown states that are replayed, for this fight only.</param>
 /// <param name="Prepare">For a new scene host: fill in what the conductor set in the states before the one it
 /// continues in.</param>
-/// <param name="Cameras">Camera locks that cover the whole room, because nobody else can be outside in the game.</param>
-/// <param name="Inside">From and to which x a player is in the arena, and the camera locks are for them.</param>
 internal sealed record Conductor(
     string Scene,
     string Object,
@@ -37,9 +35,7 @@ internal sealed record Conductor(
     string StartEvent = "ENTER",
     StartTalk? Talk = null,
     string[]? AlsoShown = null,
-    Action<PlayMakerFSM, string>? Prepare = null,
-    string[]? Cameras = null,
-    (float From, float To) Inside = default
+    Action<PlayMakerFSM, string>? Prepare = null
 );
 
 /// <summary>
@@ -101,10 +97,7 @@ internal static class Conductors {
                 "Tk2dPlayAnimation", "Tk2dPlayAnimationWithEvents", "SetMeshRenderer", "DisplayBossTitle",
                 "AudioPlaySimple", "PlayParticleEmitter", "StopParticleEmitter", "PlayParticleEmitterInState"
             ],
-            Prepare: PrepareCentipede,
-            Cameras: ["CamLock Tight", "CamLock Wide", "CamLock Death"],
-            // Where the two body walls stand in the wide arena
-            Inside: (121.5f, 157f)
+            Prepare: PrepareCentipede
         )
     ];
 
