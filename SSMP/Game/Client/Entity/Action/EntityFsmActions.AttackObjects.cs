@@ -260,6 +260,11 @@ internal static partial class EntityFsmActions {
     private static bool GetNetworkDataFromAction(EntityNetworkData data, FindNamedChild action) => true;
 
     private static void ApplyNetworkDataFromAction(EntityNetworkData? data, FindNamedChild action) {
+        // Not in the first initialisation pass: with these set, its SetParent actions would start to take the copy apart
+        if (data == null && !EntityInitializer.FillingReferences) {
+            return;
+        }
+
         var parent = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
         if (parent == null) {
             return;
