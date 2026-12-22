@@ -38,6 +38,8 @@ for the rest of the fight. Not shown to players inside the arena (no doors: with
 spectating, locked out, in a memory, or in a menu, pause or chat (then it takes no input either). Mode `auto`:
 teleports 3 s after the offer, once per visit of the scene and fight, and never a player who died in this fight.
 Where the arena's bounds are unknown (one gate), "inside" means near the boss, for the offer and the target.
+Without doors a player who was near the boss once stays "inside" for the offer until they are 45 units from there or
+die: a boss can be out of sight for long (the Blueblood Whale dives).
 
 ## Input
 * Double tap of the game's Needolin button (whatever it is bound to; Y and D by default): two presses within 0.35 s.

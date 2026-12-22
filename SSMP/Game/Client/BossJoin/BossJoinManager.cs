@@ -399,7 +399,7 @@ internal class BossJoinManager {
 
         var heroState = hero.cState;
         if (!heroState.onGround || heroState.dead || heroState.hazardDeath || heroState.hazardRespawning ||
-            !IsInFight(state)) return null;
+            !IsAtBoss(state)) return null;
 
         var position = (Vector2) hero.transform.position;
         return _sentPosition != null && Vector2.Distance(position, _sentPosition.Value) < 1f ? null : position;
@@ -412,6 +412,7 @@ internal class BossJoinManager {
         _scene = scene;
         _seenBoss = _near = _bossDead = false;
         _nearUntil = 0f;
+        _nearAt = null;
         _bossName = null;
         _reported = default;
         _sentPosition = null;
@@ -466,11 +467,17 @@ internal class BossJoinManager {
 
         var hero = HeroController.SilentInstance;
         if (hero == null) return "no_hero";
+        if (hero.cState.dead) {
+            _nearAt = null;
+            _nearUntil = 0f;
+        }
+
         if (hero.cState.dead || hero.cState.hazardDeath) return "dead";
         if (BossDeathManager.IsHolding) return "spectating";
         if (_bossDeathManager.IsLockedOut) return "locked_out";
         if (ClientTeleportManager.IsMemoryScene(state.Scene)) return "memory";
-        if (IsInFight(state)) return "inside";
+        // Both are asked each time: they remember when and where the boss was near
+        if (IsAtBoss(state) | StayedInFight(state, hero)) return "inside";
 
         return null;
     }
@@ -478,13 +485,31 @@ internal class BossJoinManager {
     /// <summary>
     /// Inside the arena, or near the boss where there are no doors or no known bounds.
     /// </summary>
-    private bool IsInFight(BossJoinData state) {
+    private bool IsAtBoss(BossJoinData state) {
         if (!state.Open && !_arenaSync.BoundsUnknown) return _arenaSync.IsHeroInRunningArena;
 
         // A boss that moves back and forth at the edge must not make the offer flicker
         if (_near) _nearUntil = Time.unscaledTime + NearHoldSeconds;
         return Time.unscaledTime < _nearUntil;
     }
+
+    /// <summary>
+    /// A boss without doors can be out of sight for long (the Blueblood Whale dives): who was at it is still in the
+    /// fight until they walk away or die.
+    /// </summary>
+    private bool StayedInFight(BossJoinData state, HeroController hero) {
+        if (!state.Open && !_arenaSync.BoundsUnknown) return false;
+
+        var position = (Vector2) hero.transform.position;
+        if (_near) _nearAt = position;
+        return _nearAt is { } at && Vector2.Distance(at, position) < LeaveDistance;
+    }
+
+    /// <summary>Units from where the hero was last near the boss at which they have left the fight.</summary>
+    private const float LeaveDistance = 45f;
+
+    /// <summary>Where the hero was when the boss of the running fight was last in sight.</summary>
+    private Vector2? _nearAt;
 
     private const float NearHoldSeconds = 5f;
     private float _nearUntil;
@@ -511,7 +536,10 @@ internal class BossJoinManager {
             }
 
             // A fight that ended: the next one is offered anew
-            if (state == null) _autoDone = false;
+            if (state == null) {
+                _autoDone = false;
+                _nearAt = null;
+            }
 
             _pending = Source.None;
             ResetOffer();
