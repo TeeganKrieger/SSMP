@@ -169,6 +169,7 @@ internal class ClientManager : IClientManager {
 
     /// <summary>Guards the room objects that start a boss fight.</summary>
     private readonly BossDeath.BossStarterGuard _bossStarterGuard;
+    private readonly BossDeath.IntroTalkSync _introTalkSync;
 
     /// <summary>
     /// The enemy health scaler instance.
@@ -327,6 +328,10 @@ internal class ClientManager : IClientManager {
         _roomSync = new Room.RoomSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
         _roomSync.MayCloseGates = _arenaSync.MayCloseNow;
         _bossStarterGuard = new BossDeath.BossStarterGuard(netClient, _entityManager, _arenaSync);
+        _introTalkSync = new BossDeath.IntroTalkSync(
+            netClient, _entityManager, _arenaSync, () => _playerData.Values.Any(p => p.IsInLocalScene)
+        );
+        _roomSync.TalkPulse = _introTalkSync.OnPulse;
         _bossDeathManager = new BossDeathManager(
             netClient, _serverSettings, _playerData, _arenaSync, _teleportManager,
             () => _returnManager?.Execute(true, true)
@@ -437,6 +442,7 @@ internal class ClientManager : IClientManager {
             _arenaSync.RegisterHooks();
             _roomSync.RegisterHooks();
             _bossStarterGuard.RegisterHooks();
+            _introTalkSync.RegisterHooks();
             _bossDeathManager.RegisterHooks();
             _bossJoinManager.RegisterHooks();
             _enemyHealthScaler.RegisterHooks();
@@ -478,6 +484,7 @@ internal class ClientManager : IClientManager {
             _arenaSync.DeregisterHooks();
             _roomSync.DeregisterHooks();
             _bossStarterGuard.DeregisterHooks();
+            _introTalkSync.DeregisterHooks();
             _bossDeathManager.DeregisterHooks();
             _bossJoinManager.DeregisterHooks();
             _enemyHealthScaler.DeregisterHooks();

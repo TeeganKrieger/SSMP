@@ -110,6 +110,9 @@ internal class RoomSync {
         );
     }
 
+    /// <summary>A pulse of the talks that start a fight.</summary>
+    public Action<string[]>? TalkPulse;
+
     /// <summary>Whether these gates may close now for the local player.</summary>
     public Func<IReadOnlyList<PlayMakerFSM>, bool> MayCloseGates {
         set => _conductor.MayCloseGates = value;
@@ -352,6 +355,11 @@ internal class RoomSync {
     }
 
     private void ApplyPulse(string[] parts) {
+        if (parts[0] == "talk") {
+            TalkPulse?.Invoke(parts);
+            return;
+        }
+
         if (parts[0] == "signal") {
             _conductor.Apply(parts.Skip(1).ToArray(), false);
             return;
