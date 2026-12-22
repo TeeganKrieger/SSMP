@@ -98,7 +98,17 @@ internal static class EffectReplay {
         { "Tk2dSpriteSetColor", "tint" },
         { "Tk2dSpriteTweenColor", "tint" },
         { "SetSpriteColor", "tint" },
-        { "SetSpriteRendererSprite", "sprite" }
+        { "SetSpriteRendererSprite", "sprite" },
+        { "EaseSpriteColor", "tint" },
+        { "ObjectJitter", "jitter" },
+        { "ObjectJitterLocal", "jitter" },
+        { "FadeNestedFadeGroup", "fade_group" },
+        { "FadeGroupDown", "fade_group" },
+        { "RendererFloatRamp", "renderer_ramp" },
+        { "CharacterAmbientLightLerp", "tint" },
+        { "DoSpriteFlash", "sprite_flash" },
+        { "SetDarknessLevel", "darkness" },
+        { "SetAudioSource", "sound_setting" }
     };
 
     /// <summary>

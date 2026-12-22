@@ -1,5 +1,7 @@
 using System.Collections;
+using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
+using Random = UnityEngine.Random;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
 using UnityEngine;
@@ -639,6 +641,307 @@ internal static partial class EntityFsmActions {
         if (renderer != null) {
             renderer.sprite = action.sprite.Value as Sprite;
             EffectReplay.LogReplayed(action, "replayed");
+        }
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, EaseSpriteColor action) {
+        var renderer = action.target.Value == null ? null : action.target.Value.GetComponent<SpriteRenderer>();
+        if (renderer == null) {
+            return false;
+        }
+
+        // Sent after the action was entered, so the renderer has the start colour
+        data.Packet.Write(PackColor(renderer.color));
+        data.Packet.Write(PackColor(action.toValue.Value));
+        data.Packet.Write(FloatValue(action.time));
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, EaseSpriteColor action) {
+        if (data == null) {
+            return;
+        }
+
+        var from = UnpackColor(data.Packet.ReadUInt());
+        var to = UnpackColor(data.Packet.ReadUInt());
+        var duration = data.Packet.ReadFloat();
+        var renderer = action.target.Value == null ? null : action.target.Value.GetComponent<SpriteRenderer>();
+        if (renderer == null) {
+            return;
+        }
+
+        renderer.color = from;
+        renderer.enabled = true;
+
+        var tracked = TrackEffect(action, false, EffectReplay.MaxShakeSeconds, _ => {
+            if (renderer != null) {
+                renderer.color = to;
+                if (action.disableSpriteRendererIfTransparent && to.a == 0f) {
+                    renderer.enabled = false;
+                }
+            }
+        });
+
+        IEnumerator Run() {
+            for (var elapsed = 0f; elapsed < duration && renderer != null; elapsed += Time.deltaTime) {
+                renderer.color = Color.Lerp(from, to, elapsed / duration);
+                yield return null;
+            }
+
+            tracked.End("done");
+        }
+
+        EffectReplay.StartRoutine(tracked, Run());
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    #endregion
+
+    #region Jitter
+
+    // The position of the entity itself follows the scene host; only its parts are shaken here
+
+    /// <summary>
+    /// Shake a part of an entity around where it is, until the state of the action is left.
+    /// </summary>
+    private static void ReplayJitter(
+        EntityNetworkData data,
+        FsmStateAction action,
+        FsmOwnerDefault targetReference,
+        Vector3 amount,
+        float limitFps,
+        bool restore
+    ) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var target = action.Fsm.GetOwnerDefaultTarget(targetReference);
+        if (target == null || target == action.Fsm.GameObject) {
+            return;
+        }
+
+        var transform = target.transform;
+        var start = transform.localPosition;
+        var tracked = TrackEffect(action, true, EffectReplay.MaxShakeSeconds, _ => {
+            if (restore && transform != null) {
+                transform.localPosition = start;
+            }
+        });
+
+        IEnumerator Run() {
+            var next = 0f;
+            var wait = new WaitForFixedUpdate();
+            while (transform != null) {
+                yield return wait;
+                if (Time.time < next) {
+                    continue;
+                }
+
+                next = limitFps > 0f ? Time.time + 1f / limitFps : 0f;
+                transform.localPosition = start + new Vector3(
+                    Random.Range(-amount.x, amount.x),
+                    Random.Range(-amount.y, amount.y),
+                    Random.Range(-amount.z, amount.z)
+                );
+            }
+        }
+
+        EffectReplay.StartRoutine(tracked, Run());
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, ObjectJitter action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        return target != null && target != action.Fsm.GameObject;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, ObjectJitter action) {
+        ReplayJitter(
+            data, action, action.gameObject,
+            new Vector3(FloatValue(action.x), FloatValue(action.y), FloatValue(action.z)),
+            FloatValue(action.limitFps), !BoolValue(action.allowMovement)
+        );
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, ObjectJitterLocal action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        return target != null && target != action.Fsm.GameObject;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, ObjectJitterLocal action) {
+        ReplayJitter(
+            data, action, action.gameObject,
+            new Vector3(FloatValue(action.x), FloatValue(action.y), FloatValue(action.z)),
+            FloatValue(action.limitFps), action.resetPosOnStateExit
+        );
+    }
+
+    #endregion
+
+    #region Glows, fades, flashes and darkness
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, FadeNestedFadeGroup action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FadeNestedFadeGroup action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        // The action only starts the fade of the group; the group runs it on its own
+        action.OnEnter();
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, FadeGroupDown action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FadeGroupDown action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.target);
+        var group = gameObject == null ? null : gameObject.GetComponent<FadeGroup>();
+        if (group == null) {
+            return;
+        }
+
+        if (action.fast.Value) {
+            group.FadeDownFast();
+        } else {
+            group.FadeDown();
+        }
+
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, RendererFloatRamp action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, RendererFloatRamp action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var target = action.Target.GetSafe(action);
+        if (target == null) {
+            return;
+        }
+
+        var renderers = action.UseChildren.Value
+            ? target.GetComponentsInChildren<Renderer>(true)
+            : target.GetComponents<Renderer>();
+        var property = Shader.PropertyToID(action.PropertyName.Value);
+        var from = action.From.Value;
+        var to = action.To.Value;
+        var duration = action.Duration.Value;
+        var curve = action.Curve.curve;
+        var block = new MaterialPropertyBlock();
+
+        void Set(float t) {
+            var value = Mathf.Lerp(from, to, curve.Evaluate(t));
+            foreach (var renderer in renderers) {
+                if (renderer != null) {
+                    renderer.GetPropertyBlock(block);
+                    block.SetFloat(property, value);
+                    renderer.SetPropertyBlock(block);
+                }
+            }
+        }
+
+        var tracked = TrackEffect(action, false, EffectReplay.MaxShakeSeconds, _ => Set(1f));
+
+        IEnumerator Run() {
+            for (var elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime) {
+                Set(elapsed / duration);
+                yield return null;
+            }
+
+            tracked.End("done");
+        }
+
+        EffectReplay.StartRoutine(tracked, Run());
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, CharacterAmbientLightLerp action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, CharacterAmbientLightLerp action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var target = action.Target.GetSafe(action);
+        var sprite = target == null ? null : target.GetComponent<tk2dSprite>();
+        var renderer = target == null ? null : target.GetComponent<MeshRenderer>();
+        if (sprite == null || renderer == null) {
+            return;
+        }
+
+        sprite.EnableKeyword("CAN_LERP_AMBIENT");
+        var block = new MaterialPropertyBlock();
+        renderer.GetPropertyBlock(block);
+        block.SetFloat(Shader.PropertyToID("_AmbientLerp"), action.EnableAmbientColor.Value ? 1f : 0f);
+        renderer.SetPropertyBlock(block);
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, DoSpriteFlash action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, DoSpriteFlash action) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var flash = action.Target.GetSafe<SpriteFlash>(action);
+        if (flash == null) {
+            return;
+        }
+
+        var handle = flash.PlayFlashing(action.FlashMethod.Value);
+        if (action.IsRepeating.Value && action.CancelOnExit.Value && handle.HasValue) {
+            TrackEffect(action, true, EffectReplay.MaxShakeSeconds, _ => {
+                if (flash != null) {
+                    flash.CancelRepeatingFlash(handle.Value);
+                }
+            });
+        }
+
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetDarknessLevel action) {
+        return !action.SetLevel.IsNone;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetDarknessLevel action) {
+        // Every scene sets its own level again, so this cannot outlive the room
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        DarknessRegion.SetDarknessLevel(action.SetLevel.Value);
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetAudioSource action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, SetAudioSource action) {
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var source = gameObject == null ? null : gameObject.GetComponent<AudioSource>();
+        if (source != null) {
+            source.enabled = action.active.Value;
         }
     }
 
