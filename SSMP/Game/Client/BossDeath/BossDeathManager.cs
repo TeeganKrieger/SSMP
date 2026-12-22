@@ -312,6 +312,10 @@ internal class BossDeathManager {
         var targetSeen = Time.unscaledTime;
         ushort? target = null;
         var reason = CheckRelease(scene, start, ref wonAt);
+        // The hero is not drawn any more, but its name would float at the place of the death
+        var nameTag = HeroController.SilentInstance?.gameObject.FindGameObjectInChildren("Username");
+        var hideName = reason == null && nameTag != null && nameTag.activeSelf;
+        if (hideName) nameTag!.SetActive(false);
 
         if (reason == null) {
             TestEventLog.Log("spectate_started", ("scene", scene));
@@ -346,6 +350,7 @@ internal class BossDeathManager {
             yield return new WaitForSecondsRealtime(0.6f);
         }
 
+        if (hideName && nameTag != null) nameTag.SetActive(true);
         SendSpectate(false);
 
         // No load may be started while quitting, paused or in another transition
