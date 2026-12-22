@@ -56,6 +56,9 @@ internal class PersistentFsmData {
     /// </summary>
     public object? EntryValue { get; set; }
 
+    /// <summary>Whether the last value of a destroyed item was looked up.</summary>
+    public bool GoneChecked { get; set; }
+
     /// <summary>
     /// Whether an int is stored for this data.
     /// </summary>

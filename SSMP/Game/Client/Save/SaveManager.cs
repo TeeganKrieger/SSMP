@@ -804,13 +804,18 @@ internal class SaveManager {
         var isLoading = now <= _persistentLoadWindowEnd;
 
         foreach (var persistentFsmData in _persistentFsmData) {
-            // Destroyed items (broken, collected) cannot be read anymore; reading them threw every frame and stopped
-            // the check of all following items
-            if (persistentFsmData == null || persistentFsmData.Owner == null) {
+            if (persistentFsmData == null) {
                 continue;
             }
 
             try {
+                // Destroyed items (broken, collected) cannot be read anymore; reading them threw every frame and
+                // stopped the check of all following items
+                if (persistentFsmData.Owner == null) {
+                    CheckDestroyedItem(persistentFsmData, isLoading);
+                    continue;
+                }
+
                 CheckPersistentItem(persistentFsmData, isLoading);
             } catch (Exception e) {
                 Logger.Debug($"Could not check persistent item {persistentFsmData.PersistentItemKey}: {e.Message}");
@@ -819,15 +824,36 @@ internal class SaveManager {
     }
 
     /// <summary>
+    /// An item that is destroyed in the frame it changes (enemies that save their own death, like the Rosary Pilgrims)
+    /// is never seen with its last value. It has written it to the scene data before it went.
+    /// </summary>
+    private void CheckDestroyedItem(PersistentFsmData item, bool isLoading) {
+        var gameManager = global::GameManager.UnsafeInstance;
+        // Leaving the room destroys everything
+        if (item.GoneChecked || isLoading || gameManager == null || gameManager.IsInSceneTransition) return;
+
+        item.GoneChecked = true;
+        var stored = StoredValue(item.PersistentItemKey, item.IsInt);
+        if (stored == null || stored.Equals(item.IsInt ? item.LastIntValue : item.LastBoolValue)) return;
+
+        TestEventLog.Log(
+            "save_item_gone", ("key", item.PersistentItemKey.Id), ("scene", item.PersistentItemKey.SceneName),
+            ("value", SaveUpdateEventLog.FormatValue(stored))
+        );
+        CheckPersistentItem(item, false, stored);
+    }
+
+    /// <summary>
     /// Check a single persistent item for a changed value and send it if it should be sent.
     /// </summary>
     /// <param name="persistentFsmData">The persistent item.</param>
     /// <param name="isLoading">Whether the scene is still loading its saved state.</param>
-    private void CheckPersistentItem(PersistentFsmData persistentFsmData, bool isLoading) {
+    /// <param name="last">The value to use for an item that is gone, or null to read the item.</param>
+    private void CheckPersistentItem(PersistentFsmData persistentFsmData, bool isLoading, object? last = null) {
         var itemData = persistentFsmData.PersistentItemKey;
 
         if (persistentFsmData.IsInt) {
-            var value = persistentFsmData.GetCurrentInt.Invoke();
+            var value = last is int lastInt ? lastInt : persistentFsmData.GetCurrentInt.Invoke();
             var oldValue = persistentFsmData.LastIntValue;
             if (value == oldValue) {
                 return;
@@ -878,7 +904,7 @@ internal class SaveManager {
                 Logger.Debug("Cannot find persistent int/geo rock data bool, not sending save update");
             }
         } else {
-            var value = persistentFsmData.GetCurrentBool.Invoke();
+            var value = last is bool lastBool ? lastBool : persistentFsmData.GetCurrentBool.Invoke();
             if (value == persistentFsmData.LastBoolValue) {
                 return;
             }
