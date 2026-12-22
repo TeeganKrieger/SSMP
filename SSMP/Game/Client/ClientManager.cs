@@ -788,6 +788,28 @@ internal class ClientManager : IClientManager {
     private void OnConnectFailed(ConnectionFailedResult result) {
         _uiManager.OnFailedConnect(result, _lastFallbackAddress);
 
+        // A joined Steam lobby is of no use without the connection
+        if (!_autoConnect && SteamManager.IsInLobby) {
+            SteamManager.LeaveLobby();
+        }
+
+        TestEventLog.Log("connect_failed", ("reason", result.Reason.ToString()), ("hosting", _autoConnect));
+
+        if (_autoConnect) {
+            // The host's save is already loading: it must not be played without the server
+            _autoConnect = false;
+            _uiManager.FailHosting($"Could not start hosting: the game could not join its own server ({result.Reason}).");
+            return;
+        }
+
+        // The menu shows these itself, but e.g. a Steam invite is accepted without it
+        if (!_uiManager.IsMultiplayerMenuOpen && result.Reason is ConnectionFailedReason.TimedOut or
+                ConnectionFailedReason.SocketException or ConnectionFailedReason.IOException or
+                ConnectionFailedReason.Other) {
+            var detail = result is ConnectionFailedMessageResult rejected ? rejected.Message : result.Reason.ToString();
+            _uiManager.ShowSessionMessage($"Could not connect: {detail}");
+        }
+
         if (result.Reason == ConnectionFailedReason.UsernameTaken) {
             UiManager.InternalChatBox.AddMessage(
                 $"Could not connect: the username '{_username}' is already in use by another connected player"
@@ -1006,7 +1028,9 @@ internal class ClientManager : IClientManager {
                 );
                 break;
             default:
-                throw new ArgumentOutOfRangeException();
+                // Still leave: a reason added by a newer server must not keep the player in a dead session
+                UiManager.InternalChatBox.AddMessage("You are disconnected from the server");
+                break;
         }
 
         if (_fullSynchronisation) {
@@ -1658,9 +1682,11 @@ internal class ClientManager : IClientManager {
 
         Logger.Info("Connection to server timed out, moving to main menu");
 
-        _uiManager.ReturnToMainMenuFromGame();
+        if (_fullSynchronisation) {
+            _saveManager.FinalizeWorld("timeout");
+        }
 
-        UiManager.InternalChatBox.AddMessage("You are disconnected from the server (server timed out)");
+        _uiManager.ReturnToMainMenuFromGame(true, "You are disconnected from the server (server timed out)");
 
         Disconnect();
     }

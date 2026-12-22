@@ -356,6 +356,11 @@ internal class ConnectInterface {
     private const string ErrorTimeout = "Failed to connect:\nConnection timed out";
 
     /// <summary>
+    /// Error message shown when the address cannot be resolved or reached.
+    /// </summary>
+    private const string ErrorUnreachable = "Failed to connect:\nCheck the address and port";
+
+    /// <summary>
     /// Fallback error message for unknown failures.
     /// </summary>
     private const string ErrorUnknown = "Failed to connect:\nUnknown reason";
@@ -1545,6 +1550,7 @@ internal class ConnectInterface {
         var isPublic = visibility == LobbyVisibility.Public;
 
         SteamManager.LobbyCreatedEvent += OnLobbyCreatedCallback;
+        SteamManager.LobbyCreateFailedEvent += OnLobbyFailedCallback;
 
         // Create native Steam lobby (uses Steam's default max = 250)
         SteamManager.CreateLobby(username, lobbyType: steamLobbyType);
@@ -1554,12 +1560,20 @@ internal class ConnectInterface {
         void OnLobbyCreatedCallback(CSteamID steamLobbyId, string _) {
             // Unsubscribe immediately
             SteamManager.LobbyCreatedEvent -= OnLobbyCreatedCallback;
+            SteamManager.LobbyCreateFailedEvent -= OnLobbyFailedCallback;
 
             _pendingHostedSteamLobbyId = steamLobbyId.m_SteamID.ToString();
             _pendingHostedSteamLobbyIsPublic = isPublic;
 
             ShowFeedback(Color.yellow, "Steam lobby created. Starting host...");
             StartHostButtonPressed?.Invoke("0.0.0.0", 0, username, TransportType.Steam, null);
+        }
+
+        // Without this the next attempt would start to host twice
+        void OnLobbyFailedCallback() {
+            SteamManager.LobbyCreatedEvent -= OnLobbyCreatedCallback;
+            SteamManager.LobbyCreateFailedEvent -= OnLobbyFailedCallback;
+            ShowFeedback(Color.red, "Failed to create the Steam lobby");
         }
     }
 
@@ -1959,6 +1973,18 @@ internal class ConnectInterface {
     }
 
     /// <summary>
+    /// The lobby that was created for hosting is not going to be used.
+    /// </summary>
+    public void AbortHostedLobby() {
+        _pendingHostedSteamLobbyId = null;
+        _pendingHostedSteamLobbyIsPublic = false;
+
+        CleanupHolePunchSocket(HolePunchEncryptedTransportServer.PreBoundSocket);
+        HolePunchEncryptedTransportServer.PreBoundSocket = null;
+        MmsClient.CloseLobby();
+    }
+
+    /// <summary>
     /// Called when a connection attempt fails.
     /// Displays an appropriate error message based on the failure reason.
     /// </summary>
@@ -2180,8 +2206,8 @@ internal class ConnectInterface {
     private static string GetFailureMessage(ConnectionFailedResult result) {
         return result.Reason switch {
             ConnectionFailedReason.InvalidAddons => ErrorInvalidAddons,
-            ConnectionFailedReason.SocketException or
-                ConnectionFailedReason.IOException => ErrorInternal,
+            ConnectionFailedReason.SocketException => ErrorUnreachable,
+            ConnectionFailedReason.IOException => ErrorInternal,
             ConnectionFailedReason.TimedOut => ErrorTimeout,
             ConnectionFailedReason.InvalidVersion =>
                 $"Version mismatch:\nserver runs SSMP {((ConnectionVersionMismatchResult) result).ServerVersion},\nyou run {VersionInfo.Current}",
