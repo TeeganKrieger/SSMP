@@ -96,11 +96,13 @@ internal partial class BossWakeSync {
         AddDirect<SendEventToGameObjectOptimized>(a => (a.target, null, a.sendEvent?.Value, null));
         AddDirect<SendEventEnableFsm>(a => (a.Target, null, a.EventName?.Value, null));
         HookEntryRanges();
+        Entity.Action.RoarStun.Ended += OnRoarEnded;
     }
 
     public void DeregisterHooks() {
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
+        Entity.Action.RoarStun.Ended -= OnRoarEnded;
         Clear();
     }
 
@@ -116,6 +118,7 @@ internal partial class BossWakeSync {
         _stopped.Clear();
         _cleanup.Clear();
         ClearRanges();
+        ClearHold();
     }
 
     /// <summary>Hook an action that sends to an event target.</summary>
@@ -178,6 +181,8 @@ internal partial class BossWakeSync {
     /// <summary>Anybody but the scene host: have the scene host tell its boss.</summary>
     private void Ask(ushort id, string? fsmName, string eventName, float delay) {
         if (!_entityManager.IsSceneRoleDetermined || _entityManager.IsSceneHost || !_othersInScene()) return;
+
+        NoteHold();
 
         var key = $"{id}|{fsmName}|{eventName}";
         if (_asked.TryGetValue(key, out var last) && Time.unscaledTime - last < RepeatSeconds) return;
@@ -245,6 +250,7 @@ internal partial class BossWakeSync {
 
         TrackBosses();
         CheckBossRanges();
+        UpdateHold();
 
         for (var i = _cleanup.Count - 1; i >= 0; i--) {
             var (due, eventName) = _cleanup[i];

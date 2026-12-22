@@ -47,6 +47,11 @@ internal static class RoarStun {
     private static bool _held;
     private static int _serial;
 
+    /// <summary>A roar of an enemy of the scene host is over, whether it held the local hero or not.</summary>
+    public static event Action? Ended;
+
+    public static void NotifyEnded() => Ended?.Invoke();
+
     /// <summary>Whether the local hero is held for a roar right now.</summary>
     public static bool IsHeld => _held;
 

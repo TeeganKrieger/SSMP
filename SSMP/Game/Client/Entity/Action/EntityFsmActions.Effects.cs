@@ -548,6 +548,8 @@ internal static partial class EntityFsmActions {
                 RoarStun.Release(reason);
             }
 
+            RoarStun.NotifyEnded();
+
             if (emitter != null) {
                 FSMUtility.SendEventToGameObject(emitter, "END");
             }
@@ -622,6 +624,7 @@ internal static partial class EntityFsmActions {
 
         void Stop() {
             RoarStun.Release("stop_action");
+            RoarStun.NotifyEnded();
             foreach (var small in new[] { false, true }) {
                 var emitter = GetRoarEmitter(small);
                 if (emitter != null) {
