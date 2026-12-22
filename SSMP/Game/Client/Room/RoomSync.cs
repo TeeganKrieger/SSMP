@@ -90,6 +90,8 @@ internal class RoomSync {
     private readonly List<(Component Part, float Distance, Func<bool> Align)> _toAlign = [];
     private float _nextAlign;
 
+    private readonly MoverClock _movers = new();
+
     private float _enteredAt;
     private bool _requested;
     private float _lastAnswer;
@@ -194,6 +196,7 @@ internal class RoomSync {
 
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
+        _movers.Release();
         _payGuard.DeregisterHooks();
         _additive.DeregisterHooks();
         _starts.DeregisterHooks();
@@ -238,6 +241,7 @@ internal class RoomSync {
         _lastPulse.Clear();
         _answers.Clear();
         _toAlign.Clear();
+        _movers.Release();
         _enteredAt = Time.unscaledTime;
         _requested = false;
     }
@@ -249,6 +253,7 @@ internal class RoomSync {
 
     private void OnUpdate() {
         _payGuard.Update();
+        _movers.Update(_netClient.IsConnected && _othersInScene());
         if (!_netClient.IsConnected) return;
 
         _additive.Update();
@@ -685,6 +690,7 @@ internal class RoomSync {
             count++;
             var path = PathOf(part.transform);
             var index = Array.IndexOf(part.GetComponents<VectorCurveAnimator>(), part);
+            _movers.Share(part);
             _answers.Enqueue(() => part && Get(part, "elapsed") is float elapsed && Get(part, "delayLeft") is float delay
                 ? $"V|{path}|{index}|{Number(elapsed)}|{Number(delay)}"
                 : null);
@@ -838,20 +844,14 @@ internal class RoomSync {
                     Get(movers[moverIndex], "duration") is not (float duration and > 0f)) return;
 
                 var mover = movers[moverIndex];
-                var (elapsedThere, delayThere, received) = (Parse(parts[3]), Parse(parts[4]), Time.time);
                 // Also not when she stands where it may jump to
                 var distance = HeroDistance + (mover is CurveOffsetAnimation ? mover.Offset.magnitude : 0f);
-                _toAlign.Add((mover, distance, () => {
-                    var delay = delayThere - (Time.time - received);
-                    RoomLiveState.Set(mover, "delayLeft", Mathf.Max(delay, 0f));
-                    RoomLiveState.Set(
-                        mover, "elapsed",
-                        Mathf.Repeat(elapsedThere + Mathf.Max(delay > 0f ? 0f : Time.time - received - Mathf.Max(delayThere, 0f), 0f) *
-                                     mover.SpeedMultiplier, duration)
-                    );
-                    return true;
-                }));
-                how = IsHeroNearParts(mover, distance) ? "waiting" : "applied";
+                how = IsHeroNearParts(mover, distance) ? "blending" : "applied";
+                // Half the way to the server and back, as an estimate of how old the host's values are
+                _movers.Follow(
+                    mover, Parse(parts[3]), Parse(parts[4]), _netClient.UpdateManager.AverageRtt / 1000f, duration,
+                    () => IsHeroNearParts(mover, distance)
+                );
                 break;
             case "R" when parts.Length >= 4:
                 var rotator = FindByPath<LoopRotator>(parts[1]);
