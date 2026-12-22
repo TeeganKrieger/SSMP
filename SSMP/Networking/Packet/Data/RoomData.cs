@@ -9,12 +9,17 @@ internal enum RoomDataKind : byte {
     /// <summary>A player entered the room and asks what moves in it (client to server to scene host).</summary>
     StateRequest = 1,
     /// <summary>One moving or switched object as the scene host has it (scene host to server to the others).</summary>
-    State = 2
+    State = 2,
+    /// <summary>A loader of the room loaded an extra scene (client to server, server to everybody).</summary>
+    Loaded = 3,
+    /// <summary>A room is empty, what was loaded in it does not matter anymore (server to everybody).</summary>
+    Forgotten = 4
 }
 
 /// <summary>
 /// Packet data for the room objects that are not saved: timed devices, clocks of moving hazards and the state of room
-/// objects that a boss switched. The server only relays it within the scene.
+/// objects that a boss switched. The server only relays it within the scene,
+/// except for the extra scenes that are loaded.
 /// </summary>
 internal class RoomData : IPacketData {
     /// <inheritdoc />
