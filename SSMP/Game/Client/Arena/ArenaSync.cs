@@ -163,6 +163,7 @@ internal partial class ArenaSync {
         _gates.Clear();
         _received.Clear();
         ClearBossGates();
+        _gateWatches.Clear();
         _brokenApplied.Clear();
         _sceneLoadedAt = Time.unscaledTime;
         _dirty = true;
@@ -555,6 +556,8 @@ internal partial class ArenaSync {
             Object.FindObjectsByType<BatchKillEvent>(FindObjectsInactive.Include, FindObjectsSortMode.None)
         );
 
+        ScanGateWatches();
+
         // Gates of states that arrived before their object was there
         foreach (var (kind, key) in _received.Keys) {
             if (kind == ArenaDataKind.Gate && FindGate(key) is { } gate) gate.Pending = true;
@@ -601,6 +604,7 @@ internal partial class ArenaSync {
         _lastHost = host;
 
         ApplyBroken();
+        TickGateWatches();
         TickBossGates(host);
 
         foreach (var arena in _arenas.Values) {
