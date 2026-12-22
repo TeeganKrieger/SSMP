@@ -1446,6 +1446,19 @@ internal class SaveManager {
                 return;
             }
 
+            if (reason == "act3_intro_point" && IsWorldFlagSet(StoryWake.ActFlag)) {
+                // Where the wake-up itself leaves the player: the same room, with a normal respawn
+                playerData.ResetTempRespawn();
+                playerData.respawnMarkerName = StoryWake.AwakeMarker;
+                playerData.respawnType = 0;
+                TestEventLog.Log(
+                    "safe_respawn",
+                    ("outcome", "moved"), ("reason", reason), ("scene", scene), ("marker", marker),
+                    ("candidates", 0), ("to", $"{scene}/{StoryWake.AwakeMarker}")
+                );
+                return;
+            }
+
             var excluded = new HashSet<string>(_overlayAheadScenes);
             if (!string.IsNullOrEmpty(scene)) {
                 excluded.Add(scene);

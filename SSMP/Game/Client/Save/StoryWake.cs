@@ -15,6 +15,9 @@ internal static class StoryWake {
     private const string IntroScene = "Song_Tower_Destroyed";
     private const string IntroMarker = "Death Respawn Marker Init";
 
+    /// <summary>The respawn marker of that room that the wake-up sets when it is over.</summary>
+    public const string AwakeMarker = "Death Respawn Marker";
+
     /// <summary>Whether the joined save still has to wake up.</summary>
     public static bool Pending { get; private set; }
 
