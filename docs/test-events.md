@@ -1965,6 +1965,7 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
 * `defeated_boss_left_to_player` (scene client): `scene`, `object`. The beaten captain of Bay Town stays for the talk
   of this player, whatever the scene host does.
 * `pyre_pod_followed` (scene client, Father of the Flame): `pod`, `active`: a hanging pod was switched on or off as the scene host has it.
+* `pyre_pod_anchored` (scene client, Father of the Flame): `pod`. The joint a pod hangs on was taken out of the switched off boss, so the pod hangs as on the scene host.
 * `wisp_shot_replayed`: a fireball in the flame wave of Father of the Flame was launched on a client: start position (`x`, `y`), velocity (`vx`, `vy`) and bending force (`cx`, `cy`) of the scene host.
 * `wisp_shot_missing`: the launch of such a fireball arrived, but the client has no fireball for it.
 * `entity_copy_stopped`: the copy of an enemy still had a speed (`speed`) from a replayed action while the scene host's enemy stands still, and was stopped (at most once per second and enemy).

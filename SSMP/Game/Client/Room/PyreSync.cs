@@ -5,6 +5,7 @@ using System.Linq;
 using SSMP.Game.Client.Entity;
 using SSMP.Util;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace SSMP.Game.Client.Room;
 
@@ -49,6 +50,10 @@ internal class PyreSync {
     private string _hostPods = "";
     private readonly GameObject?[] _pods = new GameObject?[4];
 
+    /// <summary>What the pods hang on, taken out of the switched off original of the boss, and where it belongs.</summary>
+    private readonly Dictionary<Transform, Transform?> _anchors = new();
+    private bool _anchorsFreed;
+
     /// <summary>Hits of other players that wait until the own part can take them. Arm -1 is the core.</summary>
     private readonly List<(int Arm, int Damage, float Until)> _hits = [];
 
@@ -69,6 +74,8 @@ internal class PyreSync {
         _hostExposed = false;
         _hostPods = "";
         Array.Clear(_pods, 0, _pods.Length);
+        _anchors.Clear();
+        _anchorsFreed = false;
         _hits.Clear();
         _boss = null;
         _sent = "";
@@ -103,6 +110,14 @@ internal class PyreSync {
         }
 
         var host = _entityManager.IsSceneHost;
+        if (host) {
+            ReturnAnchors();
+        } else if (!_anchorsFreed && _boss.Object.Host is { activeInHierarchy: false }) {
+            // Also before the fight, and before the copy comes on and switches the pods on
+            _anchorsFreed = true;
+            foreach (var pod in Pods) FreeAnchor(pod);
+        }
+
         var own = host ? _boss.Object.Host : _boss.Object.Client;
         if (own == null || !own.activeInHierarchy) return;
 
@@ -175,6 +190,45 @@ internal class PyreSync {
             pod.SetActive(active);
             TestEventLog.Log("pyre_pod_followed", ("pod", Pods[i]), ("active", active));
         }
+    }
+
+    /// <summary>
+    /// A pod hangs on a joint inside the boss. The original of the boss is off on a scene client and the joint with
+    /// it, so the pod would fall to the floor.
+    /// </summary>
+    private void FreeAnchor(string pod) {
+        var name = "Fixed Joint - " + pod;
+        var copy = Anchor(_boss!.Object.Client, name);
+        if (copy != null) {
+            // Holds the pod nowhere, and would switch it off together with the copy
+            copy.setStateOn = null;
+            Object.Destroy(copy.gameObject);
+        }
+
+        var anchor = Anchor(_boss.Object.Host, name);
+        if (anchor == null) return;
+
+        _anchors[anchor.transform] = anchor.transform.parent;
+        anchor.transform.SetParent(null, true);
+        anchor.gameObject.SetActive(true);
+        TestEventLog.Log("pyre_pod_anchored", ("pod", pod));
+    }
+
+    private static GameObjectMatchActiveState? Anchor(GameObject? boss, string name) =>
+        boss == null
+            ? null
+            : boss.GetComponentsInChildren<GameObjectMatchActiveState>(true).FirstOrDefault(m => m.name == name);
+
+    /// <summary>For a new scene host the joints belong to the boss again: a pod goes with the arm it hangs on.</summary>
+    private void ReturnAnchors() {
+        if (_anchors.Count == 0 || _boss?.Object.Host is not { activeInHierarchy: true }) return;
+
+        foreach (var (anchor, parent) in _anchors) {
+            if (anchor != null && parent != null) anchor.SetParent(parent, true);
+        }
+
+        _anchors.Clear();
+        _anchorsFreed = false;
     }
 
     private void SendCoreHit(int damage) {
