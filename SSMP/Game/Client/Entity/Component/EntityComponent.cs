@@ -169,5 +169,6 @@ internal enum EntityComponentType : ushort {
     Health,
     Layer,
     SwitchState,
-    Body
+    Body,
+    SceneVariables
 }

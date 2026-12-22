@@ -266,6 +266,7 @@ internal class EntityManager {
         IsSceneHost = true;
         EntityProcessor.CurrentSceneHostEpoch = sceneHostEpoch;
         ClientGrab.Stop();
+        SharedRolls.OnBecomeHost();
         foreach (var entity in _entities.Values.ToList()) {
             try {
                 entity.MakeHost(sceneHostEpoch);

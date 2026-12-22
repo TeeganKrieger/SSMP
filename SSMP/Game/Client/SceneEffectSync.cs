@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Reflection;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
@@ -27,7 +28,8 @@ namespace SSMP.Game.Client;
 /// to the players that are in the scene at that moment; each of them shows the title from their own language.
 /// A title is shown at most once per scene visit of a player: a client whose own FSM shows it as well, a new scene
 /// host whose boss FSM runs the state again, or a duplicate delivery never show it twice. Not stored on the server,
-/// so players that join later never see it.
+/// but the scene host sends it again to a player who enters while the boss lives. That player sees it once, if the
+/// fight is young or when they join it through the join offer, and never over a dialogue.
 /// Also syncs the music of boss fights (<c>ApplyMusicCue</c> and <c>TransitionToAudioSnapshot</c>), which the FSMs of
 /// bosses and boss scenes start and which only run for the scene host. Only FSMs of enemies and fights are sent, never
 /// the music of places, which depends on where each player stands. The scene host sends the running fight music again
@@ -43,6 +45,26 @@ internal class SceneEffectSync {
     /// The titles (language keys) that were shown in the current scene visit.
     /// </summary>
     private readonly HashSet<string> _shownInScene = [];
+
+    /// <summary>
+    /// How old a fight may be for a player entering it to see its title by itself.
+    /// </summary>
+    private const float YoungFightSeconds = 20f;
+
+    /// <summary>
+    /// How long a late title waits for the player to be in control (scene entry, dialogue).
+    /// </summary>
+    private const float TitleWaitSeconds = 10f;
+
+    /// <summary>
+    /// Scene and key of every title this player saw, so that a late card never repeats one.
+    /// </summary>
+    private readonly HashSet<string> _seenTitles = [];
+
+    /// <summary>
+    /// The latest title card of this scene visit and when it was first shown.
+    /// </summary>
+    private (SceneEffectData Data, float ShownAt)? _fightTitle;
 
     /// <summary>
     /// The fight music of this scene visit: the packet per music cue and per audio mixer. Empty once it was ended.
@@ -112,6 +134,8 @@ internal class SceneEffectSync {
         _bossTitleHook?.Dispose();
         _bossTitleHook = null;
         _shownInScene.Clear();
+        _seenTitles.Clear();
+        _fightTitle = null;
     }
 
     public void RegisterPacketHandlers(PacketManager packetManager) {
@@ -124,6 +148,7 @@ internal class SceneEffectSync {
 
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
         _shownInScene.Clear();
+        _fightTitle = null;
         _fightMusic.Clear();
         _audioAssets.Clear();
         _sceneCount++;
@@ -223,6 +248,88 @@ internal class SceneEffectSync {
             _netClient.UpdateManager.AddSceneEffect(data);
             TestEventLog.Log("fight_music_sent", ("scene", data.Scene), ("key", data.Key), ("reason", "player_entered"));
         }
+
+        SendLateTitle();
+    }
+
+    /// <summary>
+    /// Give an entrant the title of the fight that still runs; not once the boss is dead.
+    /// </summary>
+    private void SendLateTitle() {
+        if (_fightTitle is not var (title, shownAt) ||
+            !_entityManager.ActiveEntities.Any(entity => BossRegistry.IsLivingActiveBoss(entity, true))) {
+            return;
+        }
+
+        var age = (int) (Time.unscaledTime - shownAt);
+        _netClient.UpdateManager.AddSceneEffect(
+            new SceneEffectData {
+                Kind = SceneEffectData.KindLateBossTitle,
+                Scene = title.Scene,
+                Key = FormattableString.Invariant($"{title.Key}|{age}"),
+                Flag = title.Flag
+            }
+        );
+        TestEventLog.Log("boss_title_sent", ("scene", title.Scene), ("key", title.Key), ("age", age), ("reason", "late"));
+    }
+
+    /// <summary>
+    /// This player joined the running fight through the join offer: show its title, however old the fight is.
+    /// </summary>
+    public void OnFightJoined() {
+        if (_fightTitle is var (title, _)) {
+            MonoBehaviourUtil.Instance.StartCoroutine(ShowLateTitle(title, _sceneCount));
+        }
+    }
+
+    private void OnLateTitle(SceneEffectData data) {
+        var parts = data.Key.Split('|');
+        if (parts.Length != 2 || !int.TryParse(parts[1], out var age) || data.Scene != SceneManager.GetActiveScene().name ||
+            _entityManager.IsSceneHost) {
+            return;
+        }
+
+        var title = new SceneEffectData {
+            Kind = SceneEffectData.KindBossTitle, Scene = data.Scene, Key = parts[0], Flag = data.Flag
+        };
+        // Also kept to pass it on after becoming the scene host
+        _fightTitle = (title, Time.unscaledTime - age);
+
+        if (age <= YoungFightSeconds) {
+            MonoBehaviourUtil.Instance.StartCoroutine(ShowLateTitle(title, _sceneCount));
+        }
+    }
+
+    private IEnumerator ShowLateTitle(SceneEffectData title, int scene) {
+        var seen = $"{title.Scene}|{title.Key}";
+        var deadline = Time.unscaledTime + TitleWaitSeconds;
+        while (scene == _sceneCount && Time.unscaledTime < deadline && !CanShowTitle()) {
+            yield return null;
+        }
+
+        if (scene != _sceneCount || !CanShowTitle() || _seenTitles.Contains(seen) || !_shownInScene.Add(title.Key) ||
+            !ShowTitle(title.Key, title.Flag)) {
+            TestEventLog.Log("boss_title_skipped", ("scene", title.Scene), ("key", title.Key), ("reason", "late"));
+            yield break;
+        }
+
+        _seenTitles.Add(seen);
+        _shownCount++;
+        TestEventLog.Log(
+            "boss_title_shown",
+            ("scene", title.Scene), ("key", title.Key), ("displayRight", title.Flag), ("via", "late"),
+            ("seq", _shownCount)
+        );
+    }
+
+    /// <summary>
+    /// Whether the hero is free: not entering the scene, dead or held by a dialogue or cutscene.
+    /// </summary>
+    private static bool CanShowTitle() {
+        var gameManager = global::GameManager.instance;
+        var hero = HeroController.instance;
+        return gameManager != null && gameManager.HasFinishedEnteringScene && !gameManager.IsInSceneTransition &&
+               hero != null && !hero.cState.dead && !hero.controlReqlinquished;
     }
 
     /// <summary>
@@ -376,6 +483,13 @@ internal class SceneEffectSync {
 
         orig(self);
         _shownCount++;
+        _seenTitles.Add($"{scene}|{key}");
+        _fightTitle = (
+            new SceneEffectData {
+                Kind = SceneEffectData.KindBossTitle, Scene = scene, Key = key,
+                Flag = self.displayRight?.Value ?? false
+            }, Time.unscaledTime
+        );
         TestEventLog.Log(
             "boss_title_shown",
             ("scene", scene), ("key", key), ("displayRight", self.displayRight?.Value), ("via", "local"),
@@ -424,6 +538,11 @@ internal class SceneEffectSync {
             return;
         }
 
+        if (data.Kind == SceneEffectData.KindLateBossTitle) {
+            OnLateTitle(data);
+            return;
+        }
+
         if (data.Kind != SceneEffectData.KindBossTitle) {
             return;
         }
@@ -453,6 +572,8 @@ internal class SceneEffectSync {
         }
 
         _shownCount++;
+        _seenTitles.Add($"{scene}|{data.Key}");
+        _fightTitle = (data, Time.unscaledTime);
         TestEventLog.Log(
             "boss_title_shown",
             ("scene", scene), ("key", data.Key), ("displayRight", data.Flag), ("via", "remote"), ("seq", _shownCount)

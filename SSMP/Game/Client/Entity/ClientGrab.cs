@@ -40,7 +40,7 @@ internal static class ClientGrab {
     private static readonly List<FsmStateAction> Defused = [];
     private static Func<bool>? _isSceneClient;
     private static Hook? _catchHook;
-    private static Coroutine? _grab;
+    private static bool _grabbing;
     private static bool _release;
 
     public static void Register(Func<bool> isSceneClient) {
@@ -79,32 +79,42 @@ internal static class ClientGrab {
         foreach (var fsm in obj.GetComponentsInChildren<PlayMakerFSM>(true)) {
             if (fsm == null || fsm.Fsm == null) continue;
 
-            var damage = new List<FsmStateAction>();
-            var isHitbox = false;
-            // Children that the object activates later have not loaded their actions yet
-            EntityInitializer.CheckPreProcessFsm(fsm);
+            try {
+                DefuseFsm(fsm, defused ?? Defused);
+            } catch (Exception e) {
+                Logger.Warn($"Could not check '{fsm.gameObject.name}' for timed damage: {e.Message}");
+            }
+        }
+    }
 
-            foreach (var state in fsm.FsmStates) {
-                foreach (var action in state.Actions) {
-                    var name = action.GetType().Name;
-                    if (name.StartsWith("Trigger", StringComparison.Ordinal) ||
-                        name.StartsWith("Collision", StringComparison.Ordinal)) {
-                        isHitbox = true;
-                    } else if (IsHeroDamage(action)) {
-                        damage.Add(action);
-                    }
+    private static void DefuseFsm(PlayMakerFSM fsm, List<FsmStateAction> defused) {
+        var damage = new List<FsmStateAction>();
+        var isHitbox = false;
+        // Children that the object activates later have not loaded their actions yet
+        EntityInitializer.CheckPreProcessFsm(fsm);
+
+        foreach (var state in fsm.FsmStates) {
+            foreach (var action in state.Actions) {
+                var name = action.GetType().Name;
+                if (name.StartsWith("Trigger", StringComparison.Ordinal) ||
+                    name.StartsWith("Collision", StringComparison.Ordinal)) {
+                    isHitbox = true;
+                } else if (IsHeroDamage(action)) {
+                    damage.Add(action);
                 }
             }
+        }
 
-            if (isHitbox) continue;
+        if (isHitbox) return;
 
-            foreach (var action in damage) {
-                if (!action.Enabled) continue;
+        foreach (var action in damage) {
+            if (!action.Enabled) continue;
 
-                action.Enabled = false;
-                (defused ?? Defused).Add(action);
-                TestEventLog.Log("client_timed_damage_disabled", ("object", fsm.gameObject.name), ("state", action.State?.Name));
-            }
+            action.Enabled = false;
+            defused.Add(action);
+            TestEventLog.Log(
+                "client_timed_damage_disabled", ("object", fsm.gameObject.name), ("state", action.State?.Name)
+            );
         }
     }
 
@@ -117,21 +127,19 @@ internal static class ClientGrab {
     private static void OnSendToRegister(Action<SendEventToRegister> orig, SendEventToRegister self) {
         orig(self);
 
-        if (!Enabled || _grab != null || self.State?.Name != CatchState || self.eventName.Value != CatchEvent) return;
+        if (!Enabled || _grabbing || self.State?.Name != CatchState || self.eventName.Value != CatchEvent) return;
 
         try {
             var strand = self.Fsm.GameObject;
             var hero = HeroController.instance;
-            if (strand == null || hero == null || !strand.name.StartsWith(StrandName, StringComparison.Ordinal) ||
+            if (strand == null || hero == null || hero.cState.dead || !strand.name.StartsWith(StrandName, StringComparison.Ordinal) ||
                 _isSceneClient?.Invoke() != true) {
                 return;
             }
 
             var slash = strand.transform.root.Find(SlashSequence);
             _release = false;
-            _grab = MonoBehaviourUtil.Instance.StartCoroutine(
-                Grab(hero, slash == null ? null : slash.gameObject)
-            );
+            MonoBehaviourUtil.Instance.StartCoroutine(Grab(hero, slash == null ? null : slash.gameObject));
         } catch (Exception e) {
             Logger.Error($"Could not catch the hero:\n{e}");
         }
@@ -142,6 +150,8 @@ internal static class ClientGrab {
         var renderer = hero.GetComponent<MeshRenderer>();
         var body = hero.GetComponent<Rigidbody2D>();
         GameObject? copy = null;
+        // Cleared in the finally block, which may run before this coroutine ever waits
+        _grabbing = true;
         TestEventLog.Log("client_grab_started", ("scene", scene), ("slash", slash != null));
 
         try {
@@ -184,7 +194,7 @@ internal static class ClientGrab {
             }
 
             if (copy != null) UnityEngine.Object.Destroy(copy);
-            _grab = null;
+            _grabbing = false;
             TestEventLog.Log("client_grab_ended", ("scene", scene), ("released", _release));
         }
     }

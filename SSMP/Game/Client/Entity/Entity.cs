@@ -145,6 +145,9 @@ internal class Entity {
     /// The host FSM actions that switch objects, renderers or colliders, and their hooked types.
     /// </summary>
     private readonly HashSet<FsmStateAction> _switchActions;
+    private readonly HashSet<FsmStateAction> _variableActions = [];
+    private readonly HashSet<Type> _hookedVariableTypes = [];
+    private SceneVariableComponent? _variables;
 
     private readonly HashSet<Type> _hookedSwitchTypes;
 
@@ -475,6 +478,13 @@ internal class Entity {
                     }
                 }
 
+                if (action.Fsm != null && BossRegistry.IsBoss(Type) && SceneVariableComponent.IsVariableAction(action)) {
+                    _variableActions.Add(action);
+                    if (_hookedVariableTypes.Add(action.GetType())) {
+                        FsmActionHooks.RegisterFsmStateActionType(action.GetType(), OnVariableActionEntered);
+                    }
+                }
+
                 if (!EntityFsmActions.SupportedActionTypes.Contains(action.GetType())) {
                     continue;
                 }
@@ -655,6 +665,10 @@ internal class Entity {
             _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(_netClient, Id, Object, BossRegistry.IsBoss(Type));
         }
 
+        if (!_localFsm && _variableActions.Count > 0) {
+            _components[EntityComponentType.SceneVariables] = _variables = new SceneVariableComponent(_netClient, Id, Object);
+        }
+
         if (!_localFsm && Object.Host.TryGetComponent<Rigidbody2D>(out var hostBody)) {
             _components[EntityComponentType.Body] = new BodyComponent(_netClient, Id, Object, hostBody);
         }
@@ -775,6 +789,16 @@ internal class Entity {
     private void OnSwitchActionEntered(FsmStateAction self) {
         if (!_isControlled && _switchActions.Contains(self)) {
             _switches?.Note(self);
+        }
+    }
+
+    /// <summary>
+    /// Callback method for entering an FSM action that sets a variable of another FSM.
+    /// </summary>
+    /// <param name="self">The FSM action instance that was entered.</param>
+    private void OnVariableActionEntered(FsmStateAction self) {
+        if (!_isControlled && _variableActions.Contains(self)) {
+            _variables?.Note(self);
         }
     }
 
@@ -1491,6 +1515,7 @@ internal class Entity {
                     ("ssmpId", Id), ("type", Type.ToString()), ("state", snapshot.CurrentState),
                     ("error", e.GetType().Name)
                 );
+                SkipFailedActions(fsm);
             } finally {
                 state.Actions = oldActions;
             }
@@ -2126,7 +2151,80 @@ internal class Entity {
             foreach (var action in state.Actions) {
                 if (action is GetHero getHero && getHero.storeResult.Value == null) {
                     getHero.storeResult.Value = hero.gameObject;
+                } else {
+                    FillEmptyChaseTarget(action, hero.gameObject);
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The movement actions read their target every physics frame and throw without one. A target that an earlier
+    /// state found (and that never ran here) is this player, until the enemy finds another.
+    /// </summary>
+    private void FillEmptyChaseTarget(FsmStateAction action, GameObject hero) {
+        var type = action.GetType();
+        var name = type.Name;
+        if (!name.StartsWith("Chase", StringComparison.Ordinal) &&
+            !name.StartsWith("Distance", StringComparison.Ordinal) &&
+            !name.StartsWith("Face", StringComparison.Ordinal)) {
+            return;
+        }
+
+        foreach (var fieldName in ChaseTargetFields) {
+            if (type.GetField(fieldName)?.GetValue(action) is not FsmGameObject { UseVariable: true, IsNone: false } variable ||
+                variable.Value != null) {
+                continue;
+            }
+
+            // A fixed place of the room is not a player
+            if (variable.Name.Contains("Point") || variable.Name.Contains("Pos") || variable.Name.Contains("Home")) {
+                continue;
+            }
+
+            variable.Value = hero;
+            TestEventLog.Log(
+                "promoted_target_filled",
+                ("ssmpId", Id), ("action", name), ("variable", variable.Name)
+            );
+        }
+    }
+
+    private static readonly string[] ChaseTargetFields = ["target", "targetObject", "objectToChase", "objectB"];
+
+    /// <summary>
+    /// An action threw while a state was resumed: drop it, so it does not throw again every frame, and run the actions
+    /// after it, which would otherwise never start.
+    /// </summary>
+    private void SkipFailedActions(PlayMakerFSM fsm) {
+        var state = fsm.Fsm.ActiveState;
+        if (state == null) {
+            return;
+        }
+
+        for (var attempt = 0; attempt < state.Actions.Length; attempt++) {
+            var active = state.ActiveActions;
+            if (active.Count == 0) {
+                return;
+            }
+
+            // An action is listed as active before it is entered, so the last one is the one that threw
+            var failed = active[active.Count - 1];
+            var index = Array.IndexOf(state.Actions, failed);
+            active.RemoveAt(active.Count - 1);
+            TestEventLog.Log(
+                "promoted_action_skipped",
+                ("ssmpId", Id), ("type", Type.ToString()), ("state", state.Name), ("action", failed.GetType().Name)
+            );
+            if (index < 0) {
+                return;
+            }
+
+            try {
+                state.ActivateActions(index + 1);
+                return;
+            } catch (Exception e) {
+                Logger.Warn($"Another action of '{state.Name}' of entity ({Id}, {Type}) failed: {e.Message}");
             }
         }
     }

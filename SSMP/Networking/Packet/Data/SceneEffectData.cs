@@ -22,6 +22,12 @@ internal class SceneEffectData : IPacketData {
     /// </summary>
     public const byte KindSnapshot = 2;
 
+    /// <summary>
+    /// Kind value for the title card of a running fight, sent again to a player who entered after it was shown. The
+    /// key is followed by '|' and the seconds since the card was first shown.
+    /// </summary>
+    public const byte KindLateBossTitle = 3;
+
     /// <inheritdoc />
     public bool IsReliable => true;
 

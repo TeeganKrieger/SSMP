@@ -114,6 +114,9 @@ internal class BossJoinManager {
     private ComponentGroup? _smallGroup;
     private ITextComponent? _small;
 
+    /// <summary>Raised when this player was moved into the running fight through the offer.</summary>
+    public event System.Action? Joined;
+
     public BossJoinManager(
         NetClient netClient,
         IServerSettings settings,
@@ -210,6 +213,7 @@ internal class BossJoinManager {
 
         _pending = Source.None;
         Protect();
+        Joined?.Invoke();
         UiManager.InternalChatBox.AddMessage($"Joined '{data.Text}' in the boss fight");
         TestEventLog.Log(
             "boss_joined", ("scene", data.Scene), ("target", data.Text),
