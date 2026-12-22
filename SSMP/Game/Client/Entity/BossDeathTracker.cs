@@ -37,6 +37,12 @@ internal static class BossDeathTracker {
     }
 
     /// <summary>
+    /// Whether the given object is a boss that was noted as dying, or a part of it.
+    /// </summary>
+    public static bool IsDying(Object? obj) =>
+        obj is GameObject go && go != null && Dying.Exists(boss => boss != null && go.transform.IsChildOf(boss));
+
+    /// <summary>
     /// End the blocking: this player became scene host, so the corpse and its interactions are theirs now.
     /// </summary>
     public static void EndBlocking() => _until = -1f;

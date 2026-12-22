@@ -71,6 +71,8 @@ internal class BossRewardManager {
 
     private readonly RoomItemSpawner _roomItems = new();
 
+    private readonly AbilityScreen _screen = new();
+
     private float _nextPoll;
     private float _nextCatchup;
 
@@ -120,6 +122,13 @@ internal class BossRewardManager {
     }
 
     /// <summary>
+    /// Whether the local player is in a boss fight: no reward screen then.
+    /// </summary>
+    public Func<bool> InBossFight {
+        set => _screen.InBossFight = value;
+    }
+
+    /// <summary>
     /// Start watching and applying.
     /// </summary>
     public void RegisterHooks() {
@@ -139,6 +148,8 @@ internal class BossRewardManager {
         _hearts.DeregisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         _pending.Clear();
+        _screen.Reset();
+        BindSequence.Release("disconnect");
     }
 
     /// <summary>
@@ -161,6 +172,13 @@ internal class BossRewardManager {
         }
 
         _nextPoll = Time.unscaledTime + PollInterval;
+
+        try {
+            BindSequence.Update();
+            _screen.Update();
+        } catch (Exception e) {
+            Logger.Warn($"Bind sequence error: {e.Message}");
+        }
 
         if (!_netClient.IsConnected || !IsGameReady(out var pd)) {
             return;
@@ -446,6 +464,7 @@ internal class BossRewardManager {
                         _boolBaseline[id.Substring(3)] = true;
                     }
 
+                    _screen.OnGranted(id);
                     var bossName = BossRewardTable.ByFlag.TryGetValue(flag, out var b) ? b.Name : flag;
                     // Hearts are only counted: which boss this one is from is not known
                     UiManager.InternalChatBox.AddMessage(

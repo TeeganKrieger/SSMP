@@ -60,6 +60,9 @@ internal static partial class EntityFsmActions {
 
     #region Camera shake
 
+    /// <summary>Safety limit for a shake of a dying boss, in seconds.</summary>
+    private const float DyingShakeSeconds = 900f;
+
     /// <summary>
     /// Replay a camera shake action.
     /// </summary>
@@ -117,7 +120,8 @@ internal static partial class EntityFsmActions {
         var tracked = TrackEffect(
             action,
             cancelOnExit || repeating || delay > 0f,
-            EffectReplay.MaxShakeSeconds,
+            // The rumble of a dying boss lasts as long as the player who binds it waits
+            BossDeathTracker.IsDying(source) ? DyingShakeSeconds : EffectReplay.MaxShakeSeconds,
             reason => {
                 // A shake that never finishes on its own must not outlive the effect, whatever ended it
                 var cancel = cancelOnExit || (!profile.CanFinish && reason != "state_exit");
@@ -188,6 +192,77 @@ internal static partial class EntityFsmActions {
     private static bool BoolValue(FsmBool value, bool fallback = false) {
         return value == null || value.IsNone ? fallback : value.Value;
     }
+
+    #region SimulateDeath
+
+    // A boss with a death sequence gets the burst of its death (shake, rumble, particles) from an FSM action while its
+    // object stays. Its client copy never dies, so it has to be told. No corpse and no journal entry here
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, EnemyDeathEffectsRegular.SimulateDeath action) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(
+        EntityNetworkData data,
+        EnemyDeathEffectsRegular.SimulateDeath action
+    ) => ReplayDeathEffects(data, action, action.target);
+
+    private static bool GetNetworkDataFromAction(
+        EntityNetworkData data,
+        EnemyDeathEffectsRegular.SimulateDeathV2 action
+    ) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(
+        EntityNetworkData data,
+        EnemyDeathEffectsRegular.SimulateDeathV2 action
+    ) => ReplayDeathEffects(data, action, action.Target);
+
+    private static bool GetNetworkDataFromAction(
+        EntityNetworkData data,
+        EnemyDeathEffectsRegular.SimulateDeathNoCorpse action
+    ) {
+        return true;
+    }
+
+    private static void ApplyNetworkDataFromAction(
+        EntityNetworkData data,
+        EnemyDeathEffectsRegular.SimulateDeathNoCorpse action
+    ) => ReplayDeathEffects(data, action, action.Target);
+
+    private static readonly System.Reflection.MethodInfo? EmitDeathEffectsMethod =
+        typeof(EnemyDeathEffectsRegular).GetMethod(
+            "EmitEffects",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+            System.Reflection.BindingFlags.NonPublic
+        );
+
+    private static void ReplayDeathEffects(EntityNetworkData data, FsmStateAction action, FsmOwnerDefault ownerDefault) {
+        if (!EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var target = action.Fsm.GetOwnerDefaultTarget(ownerDefault);
+        var effects = target == null ? null : target.GetComponent<EnemyDeathEffectsRegular>();
+        var health = target == null ? null : target.GetComponent<HealthManager>();
+        if (effects == null || health == null || EmitDeathEffectsMethod == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        // Any other copy dies itself with the death packet and has its effects from that
+        if (!Component.HealthManagerComponent.CopyOutlivesDeath(health)) {
+            EffectReplay.LogReplayed(action, "skipped_copy_dies");
+            return;
+        }
+
+        effects.OnAwake();
+        EffectReplay.Replaying(() => EmitDeathEffectsMethod.Invoke(effects, [null]));
+        EffectReplay.LogReplayed(action, "replayed", target!.name);
+    }
+
+    #endregion
 
     #region DoCameraShake
 

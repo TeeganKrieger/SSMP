@@ -359,6 +359,24 @@ internal static class ClientHeroGuard {
         );
     }
 
+    /// <summary>
+    /// Renderers that the avatar switched on after it was hidden (an effect of an animation of the hidden hero) would
+    /// show a second Hornet next to the animation of the boss.
+    /// </summary>
+    private static void HideLateRenderers(PuppetHide hide) {
+        foreach (var renderer in hide.Avatar.GetComponentsInChildren<Renderer>()) {
+            if (!renderer.enabled) {
+                continue;
+            }
+
+            renderer.enabled = false;
+            if (!hide.Renderers.Contains(renderer)) {
+                hide.Renderers.Add(renderer);
+                TestEventLog.Log("hero_mirror_renderer_hidden", ("renderer", renderer.name));
+            }
+        }
+    }
+
     private static void RestoreCheck() {
         for (var i = ActiveHides.Count - 1; i >= 0; i--) {
             var hide = ActiveHides[i];
@@ -372,8 +390,12 @@ internal static class ClientHeroGuard {
                 // The client copy is only deactivated (not destroyed) when this client takes over as scene host
                 if (hide.Source == null || !hide.Source.activeInHierarchy) {
                     reason = "entity_gone";
-                } else if (Time.unscaledTime - hide.Start > MaxMirrorHideTime) {
+                } else if (Time.unscaledTime - hide.Start > MaxMirrorHideTime &&
+                           !BossDeathTracker.IsDying(hide.Source)) {
+                    // A dying boss keeps its hide: the binder may wait as long as they like
                     reason = "timeout";
+                } else {
+                    HideLateRenderers(hide);
                 }
             } else if (hide.Puppet == null || !hide.Puppet.activeInHierarchy) {
                 reason = "puppet_inactive";

@@ -1654,6 +1654,22 @@ internal class Entity {
             return;
         }
 
+        // Widow after the last bind: the previous scene host left for the memory, nothing of her is left to show
+        if (Reward.BindSequence.IsOver(Object.Host, _fsmSnapshots.Select(s => s.CurrentState))) {
+            Object.Client.SetActive(false);
+            Object.Host!.SetActive(false);
+            _isControlled = false;
+            _lastIsActive = false;
+            _netClient.UpdateManager.UpdateEntityIsActive(Id, false);
+            foreach (var component in _components.Values) {
+                component.IsControlled = false;
+                component.InitializeHost(sceneHostEpoch);
+            }
+
+            TestEventLog.Log("bind_boss_put_away", ("ssmpId", Id));
+            return;
+        }
+
         // The client object lives at the scene root, but the host object can be inside a container (e.g. "Pilgrims/
         // Pilgrim Folder") that is inactive on this client, because the game logic that activates it only ran on the
         // previous scene host. Enabling the host object would then leave it inactive in the hierarchy, so neither
