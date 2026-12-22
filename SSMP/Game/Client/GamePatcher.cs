@@ -369,8 +369,8 @@ internal partial class GamePatcher {
     }
 
     /// <summary>
-    /// Only the scene host may interact with a dying boss (Widow's bind prompt): on a scene client the interaction that
-    /// the boss death enables near the boss is not activated. See <see cref="BossDeathTracker"/>.
+    /// Only the scene host may interact with a dying boss (Widow's bind prompt): on a scene client an interaction on
+    /// the boss or its corpse is not activated. See <see cref="BossDeathTracker"/>.
     /// </summary>
     private static void InteractableBaseOnActivate(Action<InteractableBase> orig, InteractableBase self) {
         if (BossDeathTracker.IsBlocked(self.transform)) {

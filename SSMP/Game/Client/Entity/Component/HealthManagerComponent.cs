@@ -1221,7 +1221,7 @@ internal class HealthManagerComponent : EntityComponent {
 
         _followClientCorpse = corpse;
         _corpseStatesApplied = 0;
-        BossDeathTracker.NoteDying(corpse.transform.position);
+        BossDeathTracker.NoteDying(corpse.transform);
         TestEventLog.Log(
             "boss_death_follow_applied",
             ("object", GameObject.Client.name), ("mode", "corpse"), ("corpse", corpse.name),
@@ -1592,7 +1592,7 @@ internal class HealthManagerComponent : EntityComponent {
                 if (follow == FollowObject) {
                     // The host object stays active (bind sequence): keep the client copy alive and visible, the entity
                     // sync mirrors it until the host object ends. No interaction of its own on this client.
-                    BossDeathTracker.NoteDying(GameObject.Client.transform.position);
+                    BossDeathTracker.NoteDying(GameObject.Client.transform);
                     // The copy never dies here, so its item drop would never fire
                     ClientItemDrops.Drop(_healthManager.Client, _healthManager.Host, EntityId);
                     TestEventLog.Log(

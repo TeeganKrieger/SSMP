@@ -1027,7 +1027,7 @@ client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
   `boss_corpse_thawed` (client that becomes scene host while following a corpse): `object`, `corpse`, `bodies`, `components`;
   body types, FSMs, interactions and pickups of the corpse are given back at its position. No packet format change.
   `boss_corpse_state_applied` (client, first packet and every 20th): `corpse`, `count`, `x`, `y`. `boss_corpse_follow_ended` (scene host): `object`, `corpse`, `reason` `destroyed`|`inactive`|`timeout`, `statesSent`, `hostObjectGone`. A host corpse that moves while the client corpse stays put with no `boss_corpse_state_applied` after the first means the packets are not sent or arrive late; `boss_corpse_thawed` also has `statesApplied`.
-  `boss_interaction_blocked` (scene client): `object`, `scene`, `distance`.
+  `boss_interaction_blocked` (scene client): `object`, `scene`.
 
 ### `host_corpse_emitted` and `special_death_entity` (new)
 

@@ -117,8 +117,8 @@ only, `BossRegistry`):
 Death payload kinds are now a byte (0 death, 1 revive, 2 corpse state). Events: `boss_death_follow` (host: `mode`,
 `corpse`, `corpseInteraction`), `boss_death_follow_applied` (client), `boss_interaction_blocked`.
 
-Interactions: while a follow is active a scene client blocks `InteractableBase.Activate` of any interactable within 40
-units of the dying boss for 300 s (`BossDeathTracker`, hook in `GamePatcher`), so only the scene host gets the prompt.
+Interactions: while a follow is active a scene client blocks `InteractableBase.Activate` of the interactables on the
+dying boss or its corpse for 300 s (`BossDeathTracker`, hook in `GamePatcher`), so only the scene host gets the prompt.
 Not covered: a prompt that is not an `InteractableBase` (a plain FSM waiting for a button) on a scene object; client
 FSMs of the boss never run (its Host copy is inactive on clients), so only objects spawned by client side death
 effects or event broadcasts could produce one.
