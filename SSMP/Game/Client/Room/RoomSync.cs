@@ -58,6 +58,7 @@ internal class RoomSync {
     private readonly PayGuard _payGuard;
     private readonly AdditiveSceneSync _additive;
     private readonly StartSignalSync _starts;
+    private readonly BossWakeSync _wakes;
     private readonly ConductorSync _conductor;
     private readonly HashSet<PlayMakerFSM> _watched = [];
     private readonly HashSet<PlayMakerFSM> _rejected = [];
@@ -96,6 +97,10 @@ internal class RoomSync {
         _payGuard = new PayGuard(payment => {
             if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, "paid|" + payment);
         });
+        _wakes = new BossWakeSync(
+            entityManager, () => _netClient.IsConnected, othersInScene,
+            message => Send(RoomDataKind.Pulse, message)
+        );
         _starts = new StartSignalSync(
             index => {
                 if (_netClient.IsConnected && !_entityManager.IsSceneHost &&
@@ -152,6 +157,7 @@ internal class RoomSync {
         _additive.RegisterHooks();
         _starts.RegisterHooks();
         _conductor.RegisterHooks();
+        _wakes.RegisterHooks();
         Clear();
     }
 
@@ -165,6 +171,7 @@ internal class RoomSync {
         _additive.DeregisterHooks();
         _starts.DeregisterHooks();
         _conductor.DeregisterHooks();
+        _wakes.DeregisterHooks();
         Clear();
     }
 
@@ -187,6 +194,7 @@ internal class RoomSync {
     private void Clear() {
         _payGuard.Clear();
         _conductor.Clear();
+        _wakes.Clear();
         _watched.Clear();
         _rejected.Clear();
         _lastSender = null;
@@ -212,6 +220,7 @@ internal class RoomSync {
 
         _additive.Update();
         _conductor.Update();
+        _wakes.Update();
 
         // A few per frame, so that a room with much in it does not make one huge packet
         for (var i = 0; i < AnswersPerUpdate && _answers.Count > 0; i++) {
@@ -366,6 +375,11 @@ internal class RoomSync {
     }
 
     private void ApplyPulse(string[] parts) {
+        if (parts[0] == "wake") {
+            _wakes.OnPulse(parts);
+            return;
+        }
+
         if (parts[0] == "talk") {
             TalkPulse?.Invoke(parts);
             return;
@@ -551,6 +565,8 @@ internal class RoomSync {
         }
 
         if (_netClient.IsConnected && !_conductor.OnEvent(self, fsmEvent, sender)) return;
+
+        if (!_wakes.Allow(self, fsmEvent)) return;
 
         orig(self, fsmEvent, eventData);
     }
