@@ -108,6 +108,9 @@ internal class ClientManager : IClientManager {
     /// </summary>
     private readonly DeathWatchdog _deathWatchdog = new();
 
+    /// <summary>Fades in again when a playing player is left with a black screen.</summary>
+    private readonly BlackScreenWatch _blackScreenWatch;
+
     /// <summary>
     /// The game patcher instance.
     /// </summary>
@@ -319,6 +322,7 @@ internal class ClientManager : IClientManager {
         _teleportManager = new ClientTeleportManager(netClient, _entityManager, _playerData, () => _fullSynchronisation);
         _sceneEffectSync = new SceneEffectSync(netClient, _entityManager);
         PlayerEnterSceneEvent += _ => _sceneEffectSync.OnPlayerEnterScene();
+        _blackScreenWatch = new BlackScreenWatch(netClient);
         _arenaSync = new ArenaSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
         _roomSync = new Room.RoomSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
         _bossStarterGuard = new BossDeath.BossStarterGuard(netClient, _entityManager, _arenaSync);
@@ -414,6 +418,7 @@ internal class ClientManager : IClientManager {
         _mapManager.RegisterHooks();
         _pauseManager.RegisterHooks();
         _deathWatchdog.RegisterHooks();
+        _blackScreenWatch.RegisterHooks();
         _netStatsReporter.RegisterHooks();
         _gamePatcher.RegisterHooks();
         _fsmPatcher.RegisterHooks();
@@ -454,6 +459,7 @@ internal class ClientManager : IClientManager {
         _mapManager.DeregisterHooks();
         _pauseManager.DeregisterHooks();
         _deathWatchdog.DeregisterHooks();
+        _blackScreenWatch.DeregisterHooks();
         _netStatsReporter.DeregisterHooks();
         _gamePatcher.DeregisterHooks();
         _fsmPatcher.DeregisterHooks();

@@ -1796,3 +1796,9 @@ The scene host answered a player who entered, or that player applied one entry. 
 Two players at one toll or lock of the shared world. Fields: `scene`, `object` (`item:<path>`, `flag:<name>` or the
 lock's name), `how` (`closed` an open prompt was closed as cancelled, `cancelled` a lock did not take the item,
 `refund_already_open` / `refund_concurrent` the payment is given back 5 s later or when leaving the room).
+
+### Act 3 wake-up and black screen (client)
+
+* `story_wake_join`: `pending` (the joined save still has to wake up in Act 3).
+* `safe_respawn` with `reason` `act3_intro_point`: the respawn point was moved out of the wake-up room.
+* `screen_restored`: `what` (`black`|`hud`), `scene`, `fixes`. The safety net faded in or brought the HUD back.

@@ -1354,6 +1354,7 @@ internal class SaveManager {
         // them whenever a player rests). Only the shared world's semi items count: they come with the host world.
         // Uploading the stale ones as loaded values would bring back what a bench rest reset.
         ResetOwnSemiPersistent("join");
+        StoryWake.Begin(PlayerData.instance, newGame);
         ApplyHostWorld("slot_loaded");
         if (!newGame) {
             EnsureSafeRespawn();
@@ -1385,6 +1386,12 @@ internal class SaveManager {
         return false;
     }
 
+    /// <summary>Whether the server's world has the given bool set.</summary>
+    private bool IsWorldFlagSet(string name) =>
+        SaveDataMapping.PlayerDataIndices.TryGetValue(name, out var index) &&
+        _knownServerValues.TryGetValue(index, out var bytes) &&
+        EncodeUtil.DecodeSaveDataValue(name, bytes) is true;
+
     private void EnsureSafeRespawn() {
         try {
             var playerData = PlayerData.instance;
@@ -1395,7 +1402,13 @@ internal class SaveManager {
             var (scene, marker) = Teleport.RespawnHelper.GetCurrentRespawn(playerData);
             var baseScene = string.IsNullOrEmpty(scene) ? "" : global::GameManager.GetBaseSceneName(scene);
             string? reason = null;
-            if (!Teleport.RespawnHelper.IsValidRespawn(scene, marker)) {
+            if (StoryWake.IsDeadIntroRespawn(scene, marker, IsWorldFlagSet(StoryWake.ActFlag))) {
+                reason = "act3_intro_point";
+                // The wake-up gives the bind and the HUD back; without it the player would stay without them. A save
+                // that still has to wake up gets the whole start of Act 3 again at its next load (the act flags of
+                // the own save are kept)
+                playerData.bindCutscenePlayed = true;
+            } else if (!Teleport.RespawnHelper.IsValidRespawn(scene, marker)) {
                 reason = "invalid_respawn";
             } else if (_overlayAheadScenes.Contains(baseScene)) {
                 reason = "host_state_differs";
@@ -1418,6 +1431,13 @@ internal class SaveManager {
             if (!Teleport.RespawnHelper.TryFindBench(
                     playerData, excluded, out var benchScene, out var benchMarker, out var candidates
                 )) {
+                if (reason == "act3_intro_point") {
+                    playerData.ResetTempRespawn();
+                    playerData.respawnScene = Teleport.RespawnHelper.FallbackScene;
+                    playerData.respawnMarkerName = "Death Respawn Marker Init";
+                    playerData.respawnType = 0;
+                }
+
                 TestEventLog.Log(
                     "safe_respawn",
                     ("outcome", "no_alternative"), ("reason", reason), ("scene", scene), ("marker", marker),
@@ -1950,6 +1970,15 @@ internal class SaveManager {
                         ? receivedVarProps.SyncType
                         : null
                 );
+            }
+
+            // Waking up in Act 3 is the player's own (not for the host, whose save is the world)
+            if (name == StoryWake.WokeUp && !IsHostingServer && _ownBaseline.Count > 0 &&
+                decodedObject is bool worldWoke) {
+                var woke = StoryWake.Filter(worldWoke, IsWorldFlagSet(StoryWake.ActFlag));
+                if (woke == null) return;
+
+                decodedObject = woke.Value;
             }
 
             if (JsonFields.TryGetValue(name, out var jsonField)) {

@@ -87,6 +87,11 @@ internal static class WorldMerge {
         var mapping = SaveDataMapping.Instance;
         var result = new Result();
 
+        // Whether the own save is already in Act 3: then waking up there is its own progress
+        var ownAct3 = mapping.PlayerDataIndices.TryGetValue(StoryWake.ActFlag, out var actIndex) &&
+                      ownBaseline.TryGetValue(actIndex, out var actBytes) && actBytes != null &&
+                      Decode(StoryWake.ActFlag, actBytes) is true;
+
         foreach (var index in ownBaseline.Keys.Concat(known.Keys).Distinct()) {
             try {
                 if (!mapping.IsWorldIndex(index)) {
@@ -98,7 +103,9 @@ internal static class WorldMerge {
                 var isBundle = mapping.IsStoryBundleIndex(index);
 
                 if (mapping.PlayerDataIndices.TryGetValue(index, out var name)) {
-                    MergePlayerData(result, pd, name, index, ownBytes, knownBytes, isBundle, adoptStory);
+                    // A wake-up that this player did in the session is not dropped with the story bundle
+                    var adopt = adoptStory || ownAct3 && name is StoryWake.WokeUp or "act3_enclaveWakeSceneCompleted";
+                    MergePlayerData(result, pd, name, index, ownBytes, knownBytes, isBundle, adopt);
                 } else if (mapping.PersistentBoolIndices.TryGetValue(index, out var boolKey)) {
                     MergeItem(result, sd, boolKey, true, ownBytes, isBundle, adoptStory);
                 } else if (mapping.PersistentIntIndices.TryGetValue(index, out var intKey)) {
