@@ -153,7 +153,7 @@ internal static class EntityInitializer {
         foreach (var state in statesToInit) {
             foreach (var action in state.Actions) {
                 if (action.Enabled && action is GetGuidReferenceHolderGameObject holder) {
-                    FollowPlaceholder(fsm, holder);
+                    FollowPlaceholder(holder);
                     continue;
                 }
 
@@ -173,9 +173,10 @@ internal static class EntityInitializer {
     /// the room. Without following it, the copy looks for its floors under the placeholder and tells that one that the
     /// battle is over (Fourth Chorus: the camera stayed locked).
     /// </summary>
-    private static void FollowPlaceholder(PlayMakerFSM fsm, GetGuidReferenceHolderGameObject action) {
+    public static void FollowPlaceholder(GetGuidReferenceHolderGameObject action) {
+        var owner = action.Fsm.GameObject.name;
         try {
-            var placeholder = fsm.Fsm.GetOwnerDefaultTarget(action.Target);
+            var placeholder = action.Fsm.GetOwnerDefaultTarget(action.Target);
             var holder = placeholder == null ? null : placeholder.GetComponent<GuidReferenceHolder>();
             if (holder == null) return;
 
@@ -184,11 +185,11 @@ internal static class EntityInitializer {
             action.StoreGameObject.Value = target;
             TestEventLog.Log(
                 "placeholder_followed",
-                ("object", fsm.gameObject.name), ("placeholder", placeholder!.name),
+                ("object", owner), ("placeholder", placeholder!.name),
                 ("target", target == null ? null : target.name)
             );
         } catch (Exception e) {
-            Logger.Warn($"Could not follow the placeholder of '{fsm.gameObject.name}': {e.Message}");
+            Logger.Warn($"Could not follow the placeholder of '{owner}': {e.Message}");
         }
     }
 

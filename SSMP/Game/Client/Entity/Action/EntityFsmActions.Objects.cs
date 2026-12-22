@@ -405,6 +405,26 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region GetGuidReferenceHolderGameObject
+
+    /// <summary>
+    /// Builds network data from the FSM action. The boss runs its initialisation when it wakes up, and the replay of
+    /// its GetParent points the copy at the placeholder again: this one must follow it.
+    /// </summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, GetGuidReferenceHolderGameObject action) {
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, GetGuidReferenceHolderGameObject action) {
+        // The second initialisation pass does it itself, the first one runs without references into the room
+        if (data != null) {
+            EntityInitializer.FollowPlaceholder(action);
+        }
+    }
+
+    #endregion
+
     #region GetPosition
 
     /// <summary>Builds network data from the FSM action.</summary>
