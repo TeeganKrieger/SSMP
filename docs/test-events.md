@@ -1965,3 +1965,15 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
 * `wisp_shot_replayed`: a fireball in the flame wave of Father of the Flame was launched on a client: start position (`x`, `y`), velocity (`vx`, `vy`) and bending force (`cx`, `cy`) of the scene host.
 * `wisp_shot_missing`: the launch of such a fireball arrived, but the client has no fireball for it.
 * `entity_copy_stopped`: the copy of an enemy still had a speed (`speed`) from a replayed action while the scene host's enemy stands still, and was stopped (at most once per second and enemy).
+* `effect_replayed` with kind `death_effects` (scene client): the burst of a boss death (shake, rumble, particles) that
+  an FSM action of the scene host makes while the object stays (`SimulateDeath`: Widow, First Sinner, Coral King).
+  `skipped_copy_dies`: the copy of this object dies itself and has the effects from that.
+* `hero_mirror_renderer_hidden` (scene client): `renderer`. The avatar of the player whose Hornet is hidden by a boss
+  switched a renderer on again (an effect of one of its animations); it was hidden too.
+* `bind_bench_held` / `bind_bench_released` (player who does not bind Widow): the benches of Belltown_Shrine cannot be
+  used until the binder is done. `binder`; `reason`: `binder_back`, `binder_gone` (disconnected), `binder_away`,
+  `left_room`, `timeout`, `disconnect`.
+* `bind_boss_put_away` (new scene host): `ssmpId`. The binder left for the memory, the body of Widow is not shown
+  again by the player who takes the room over.
+* `ability_screen`: `state` (`shown`, `closed`, `no_prefab`), `ability`, `reason` of a close (`button`, `timeout` after
+  60 s, `dead`, `scene_change`, `destroyed`, `reset`). The Needolin screen of a player who got it as a shared reward.

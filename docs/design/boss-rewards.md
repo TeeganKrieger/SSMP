@@ -81,7 +81,16 @@ rewards are skipped (`alreadyOwned`). The player's own save keeps it (personal f
 **enabled** table entry whose defeat flag the player has (own save or world overlay) but whose reward is missing is
 queued with `reason catchup`; this fixes a joiner whose save lacks the ability although the world says the boss is gone.
 Event `boss_reward_granted`: `flag`, `reward`, `player`, `reason` (`live`|`catchup`), `applied`.
-No `PowerUpGetMsg` popup is shown (prefab only reachable through the FSM): verify live whether it is needed.
+A player who gets Needolin this way also gets the game's own screen (`AbilityScreen.cs`): once, when nothing is in the
+way (playing, on the ground, no menu, message, cutscene, memory, spectating or boss fight), in the boss room not before
+the 10 s the binder's own screen needs, and it closes by itself after 60 s. The screen's prefab is only loaded with
+rooms that give an ability; a player who never was in one gets the chat line and the screen waits (not saved).
+
+## Bench and body while another player binds
+
+* `BindSequence.cs`: on the players who do not bind, the benches of Belltown_Shrine are blocked from the death until the
+  binder is back in the room (plus 8 s to wake up).
+* A player who takes the room over after the binder left does not show the body of Widow again (`Entity.MakeHost`).
 
 ## 2. Binder hero animation
 

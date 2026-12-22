@@ -909,6 +909,12 @@ internal class HealthManagerComponent : EntityComponent {
         Array.IndexOf(StayingBosses, healthManager.gameObject.name) >= 0;
 
     /// <summary>
+    /// Whether the client copy of this object is never killed while the host object runs a death sequence.
+    /// </summary>
+    public static bool CopyOutlivesDeath(HealthManager copy) =>
+        copy.deathReset || Array.IndexOf(StayingBosses, copy.gameObject.name.Replace("(Clone)", "")) >= 0;
+
+    /// <summary>
     /// Whether a corpse contains something that acts on its own: an interaction (prompt) or a PlayMaker FSM.
     /// </summary>
     private static bool HasInteraction(GameObject corpse) =>
@@ -1593,6 +1599,8 @@ internal class HealthManagerComponent : EntityComponent {
                     // The host object stays active (bind sequence): keep the client copy alive and visible, the entity
                     // sync mirrors it until the host object ends. No interaction of its own on this client.
                     BossDeathTracker.NoteDying(GameObject.Client.transform);
+                    // The sender runs the sequence, everybody else waits for it
+                    Reward.BindSequence.NoteDeath(GameObject.Client.name, data.SenderId);
                     // The copy never dies here, so its item drop would never fire
                     ClientItemDrops.Drop(_healthManager.Client, _healthManager.Host, EntityId);
                     TestEventLog.Log(
