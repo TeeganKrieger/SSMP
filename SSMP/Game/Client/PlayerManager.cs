@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SSMP.Animation;
 using SSMP.Api.Client;
 using SSMP.Fsm;
 using SSMP.Game.Client.Skin;
@@ -219,6 +220,9 @@ internal class PlayerManager : IPlayerManager {
         var flash = playerPrefab.AddComponent<SpriteFlash>();
         flash.parents = [];
         flash.children = [];
+
+        // Footsteps, landings and lifts, derived from the synced clip
+        playerPrefab.AddComponent<RemoteMovement>();
 
         // Add some extra gameObjects related to animation effects
         foreach (var containerName in EffectContainerNames) {
@@ -439,6 +443,10 @@ internal class PlayerManager : IPlayerManager {
             foreach (Transform effect in child) {
                 Object.Destroy(effect.gameObject);
             }
+        }
+
+        if (playerObject.TryGetComponent<MeshRenderer>(out var renderer)) {
+            renderer.enabled = true;
         }
 
         if (playerObject.TryGetComponent<SpriteFlash>(out var flash)) {
