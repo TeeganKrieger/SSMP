@@ -35,6 +35,9 @@ internal class IntroTalkSync {
     /// <summary>A fight that runs this long has no intro box left.</summary>
     private const float SafetySeconds = 2f;
 
+    /// <summary>An NPC that waits for a range that is off this long can not be talked to anymore.</summary>
+    private const float RangeSeconds = 1.5f;
+
     /// <summary>The longest the turn of the boss at the end of a talk takes.</summary>
     private const float WaitSeconds = 6f;
 
@@ -56,6 +59,7 @@ internal class IntroTalkSync {
         /// <summary>Scene host: the NPC whose own talk started the fight, which is told to the server once.</summary>
         public PlayMakerFSM? Sent;
         public float WaitingSince = -1f;
+        public float RangeOffSince = -1f;
     }
 
     private readonly Dictionary<string, State> _states = new();
@@ -188,6 +192,7 @@ internal class IntroTalkSync {
 
         if (!started) {
             if (!IsHost && npc != null) Unstick(intro, state, npc, npcState);
+            if (npc != null) RestoreRange(intro, boss, state, npc, npcState);
 
             // The fight was reset without the room being loaded again
             if (state.Off != null) state.Off.enabled = true;
@@ -244,6 +249,31 @@ internal class IntroTalkSync {
         state.WaitingSince = -1f;
         npc.SetState(intro.Started);
         TestEventLog.Log("intro_talk_unstuck", ("scene", intro.Scene), ("npc", intro.Npc), ("from", npcState));
+    }
+
+    /// <summary>
+    /// A talk switches off the range that starts it. When it was lost with a change of the scene host, the NPC waits
+    /// for that range again while it is still off, behind the wall that only the talk takes away.
+    /// </summary>
+    private void RestoreRange(
+        BossStarterTable.TalkIntro intro, Entity.Entity boss, State state, PlayMakerFSM npc, string npcState
+    ) {
+        var root = Local(boss);
+        var range = npc.FsmStates.FirstOrDefault(s => s.Name == npcState)?.Actions
+                       .OfType<Trigger2dEvent>().Where(a => a.Enabled)
+                       .Select(a => npc.Fsm.GetOwnerDefaultTarget(a.gameObject)).FirstOrDefault(o => o != null);
+        if (root == null || range == null || range.activeSelf || !range.transform.IsChildOf(root.transform)) {
+            state.RangeOffSince = -1f;
+            return;
+        }
+
+        if (state.RangeOffSince < 0f) state.RangeOffSince = Time.unscaledTime;
+        if (Time.unscaledTime - state.RangeOffSince < RangeSeconds) return;
+
+        state.RangeOffSince = -1f;
+        Switch(boss, intro.OffAfterRoar, false);
+        range.SetActive(true);
+        TestEventLog.Log("intro_talk_range_restored", ("scene", intro.Scene), ("npc", intro.Npc), ("range", range.name));
     }
 
     /// <summary>Scene host: tell the boss what another player's NPC told their copy of it.</summary>

@@ -1817,6 +1817,7 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `intro_talk_closed`: `npc`, `from` (FSM state), `talking`. The fight runs; this player's NPC was ended and switched off.
 * `intro_talk_box_closed`: `npc`, `why` (`hurt`, `time`). The safety net closed a box left open in a running fight.
 * `intro_talk_lost`: `npc`, `sceneHost`. The scene host changed during a talk with an NPC on an enemy, so its copy went away; the box was closed and control given back.
+* `intro_talk_range_restored`: `npc`, `range`. The range that starts the talk was still off after a lost talk and is on again.
 
 ## Fight conductors (`ConductorSync`)
 
