@@ -219,6 +219,11 @@ internal abstract class ServerManager : IServerManager {
     internal ServerArenaManager ArenaManager { get; }
 
     /// <summary>
+    /// Relay of room devices and moving objects.
+    /// </summary>
+    private readonly Room.ServerRoomRelay _roomRelay;
+
+    /// <summary>
     /// The boss fight death modes.
     /// </summary>
     private readonly ServerBossDeathManager _bossDeathManager;
@@ -320,6 +325,9 @@ internal abstract class ServerManager : IServerManager {
         _bossRewardManager = new ServerBossRewardManager(this, NetServer, InternalServerSettings, ServerSaveData);
         ArenaManager = new ServerArenaManager(
             this, NetServer, id => _playerData.TryGetValue(id, out var p) ? p : null, () => _playerData.Values
+        );
+        _roomRelay = new Room.ServerRoomRelay(
+            NetServer, id => _playerData.TryGetValue(id, out var p) ? p : null, () => _playerData.Values
         );
         _fightTracker = new ServerFightTracker(
             ArenaManager, () => _playerData.Values, _teleportManager.IsInBossFight
@@ -548,6 +556,7 @@ internal abstract class ServerManager : IServerManager {
         _teleportManager.RegisterPacketHandlers(_packetManager);
         _bossRewardManager.RegisterPacketHandlers(_packetManager);
         ArenaManager.RegisterPacketHandlers(_packetManager);
+        _roomRelay.RegisterPacketHandlers(_packetManager);
         _bossDeathManager.RegisterPacketHandlers(_packetManager);
         _bossJoinManager.RegisterPacketHandlers(_packetManager);
         _difficultyManager.RegisterPacketHandlers(_packetManager);
@@ -598,6 +607,7 @@ internal abstract class ServerManager : IServerManager {
         _teleportManager.DeregisterPacketHandlers(_packetManager);
         _bossRewardManager.DeregisterPacketHandlers(_packetManager);
         ArenaManager.DeregisterPacketHandlers(_packetManager);
+        _roomRelay.DeregisterPacketHandlers(_packetManager);
         _bossDeathManager.DeregisterPacketHandlers(_packetManager);
         _bossJoinManager.DeregisterPacketHandlers(_packetManager);
         _difficultyManager.DeregisterPacketHandlers(_packetManager);

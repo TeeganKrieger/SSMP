@@ -1766,4 +1766,19 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 A received world value was shown on an object of the current room. Fields: `scene`, `kind` (`item` persistent bool,
 `item_int` persistent int of a script, `flag` PlayerData bool), `object`, `how`: `live` (with animation and sound),
 `loaded` (silently, as when the room loads: within 3 s of entering or with the join overlay), `fsm_restart` (FSM object,
-its first states ran again), `hero_near` (sliding platform not moved under the hero), `failed`.
+its first states ran again), `hero_near` (sliding platform not moved under the hero), `riding` (lift the local player stands on), `waiting` (lock or
+toll held back until the local player has finished talking or paying), `failed`.
+
+## Room devices and room state (`RoomSync`)
+
+### `room_device_sent` / `room_device_applied`
+
+A device the local player set off was reported, or another player's was played. Fields: `scene`, `type` (`plate`
+timed pressure plate, `lever`/`oldlever` lever that saves nothing, `trap` trap plate, `drop` flipping platform,
+`land`/`turn` turning spike platform, `timed` timed switch), `object` (sent), `how` (applied: `played`, `not_needed`).
+
+### `room_state_sent` / `room_state_received`
+
+The scene host answered a player who entered, or that player applied one entry. Fields: `scene`, `count` (sent);
+`type` (`T` ticker, `L` looping movement, `C` conveyor, `F` room object FSM), `object` (path), `how` (`applied`, `state`,
+`objects`, `state_unsafe`, `hero_near`).

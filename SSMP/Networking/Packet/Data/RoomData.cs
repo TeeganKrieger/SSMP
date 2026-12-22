@@ -1,0 +1,51 @@
+namespace SSMP.Networking.Packet.Data;
+
+/// <summary>
+/// What a <see cref="RoomData"/> instance is about.
+/// </summary>
+internal enum RoomDataKind : byte {
+    /// <summary>A player set off a device of the room (client to server to the others of the scene).</summary>
+    Pulse = 0,
+    /// <summary>A player entered the room and asks what moves in it (client to server to scene host).</summary>
+    StateRequest = 1,
+    /// <summary>One moving or switched object as the scene host has it (scene host to server to the others).</summary>
+    State = 2
+}
+
+/// <summary>
+/// Packet data for the room objects that are not saved: timed devices, clocks of moving hazards and the state of room
+/// objects that a boss switched. The server only relays it within the scene.
+/// </summary>
+internal class RoomData : IPacketData {
+    /// <inheritdoc />
+    public bool IsReliable => true;
+
+    /// <inheritdoc />
+    public bool DropReliableDataIfNewerExists => false;
+
+    public RoomDataKind Kind { get; set; }
+
+    /// <summary>
+    /// The scene of the object (the server only relays between players in it).
+    /// </summary>
+    public string Scene { get; set; } = "";
+
+    /// <summary>
+    /// The object and its value, see RoomSync.
+    /// </summary>
+    public string Payload { get; set; } = "";
+
+    /// <inheritdoc />
+    public void WriteData(IPacket packet) {
+        packet.Write((byte) Kind);
+        packet.Write(Scene);
+        packet.Write(Payload);
+    }
+
+    /// <inheritdoc />
+    public void ReadData(IPacket packet) {
+        Kind = (RoomDataKind) packet.ReadByte();
+        Scene = packet.ReadString();
+        Payload = packet.ReadString();
+    }
+}
