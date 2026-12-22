@@ -169,7 +169,7 @@ internal class HealthManagerComponent : EntityComponent {
     /// <summary>The states the host corpse was in, the last one is its current one.</summary>
     private readonly List<string> _hostCorpseStates = [];
     private string _clientCorpseState = "";
-    private float _clientCorpseStateSince;
+    private float _behindSince;
 
     /// <summary>When the client corpse goes, after the host's has gone; 0 while that is there.</summary>
     private float _followEndAt;
@@ -1271,16 +1271,17 @@ internal class HealthManagerComponent : EntityComponent {
 
         var now = Time.unscaledTime;
         var state = fsm.ActiveStateName;
-        if (state != _clientCorpseState) {
+        var target = _hostCorpseStates[^1];
+        // Counted from when the host's went on: a state may last long on both
+        if (state != _clientCorpseState || state == target) {
             _clientCorpseState = state;
-            _clientCorpseStateSince = now;
+            _behindSince = now;
             return;
         }
 
-        var target = _hostCorpseStates[^1];
-        if (state == target || now - _clientCorpseStateSince < CorpseStuckSeconds) return;
+        if (now - _behindSince < CorpseStuckSeconds) return;
 
-        _clientCorpseStateSince = now;
+        _behindSince = now;
         // Not when it is the host's that is behind
         if (!_hostCorpseStates.Contains(state) && CorpseFsmCheck.FindStepTowards(fsm, target, state) != null) return;
 
