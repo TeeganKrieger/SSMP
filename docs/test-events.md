@@ -1582,13 +1582,13 @@ camera / vibration / particle API (`EntityFsmActions.Effects.cs`, `EntityFsmActi
 `EffectReplay.cs`). Hit stop (freeze frames) is never replayed. All events below are rate limited (20/s, duplicates
 dropped; every event carries a running `seq`).
 
-### `entity_state_activation_sent` (scene host, new)
+### `entity_switch_state_sent` / `_applied` / `_taken_over`
 
-When the scene host is determined, the `ActivateGameObject` actions of each host FSM's current state whose target lies
-outside the entity are sent to the other players (they ran before the entity could send anything, e.g. Moss Mother's
-`Return Ready` hiding `Cocoon Mound` and `Trap Cocoons`): `entity` (id), `type`, `fsm`, `state`, `target` (object name),
-`activate` (the value the action sets). The client applies it like any replayed action (no extra event); check
-`go/find` of the target: `activeSelf` must be equal on host and client.
+What the FSMs of an entity switched (active state of children and scene objects, renderers, colliders) is recorded by
+the scene host and stored by the server, so players who enter later get it (Moss Mother: `Cocoon`, `Cocoon Mound`,
+`Trap Cocoons`). `_sent` (scene host, on change): `ssmpId`, `object`, `targets` (`path:Kind=0|1, ...`). `_applied`
+(client): `ssmpId`, `object`, `onEntry` (from the scene entry packet), `changed` (only what differed), `missing` (paths
+not found). `_taken_over` (new scene host): `ssmpId`, `object`, `targets`, `changed` (applied to the original object).
 
 ### `effect_sent` (scene host, rate limited, new)
 

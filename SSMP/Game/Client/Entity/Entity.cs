@@ -142,6 +142,18 @@ internal class Entity {
     private readonly HashSet<Type> _hookedTypes;
 
     /// <summary>
+    /// The host FSM actions that switch objects, renderers or colliders, and their hooked types.
+    /// </summary>
+    private readonly HashSet<FsmStateAction> _switchActions;
+
+    private readonly HashSet<Type> _hookedSwitchTypes;
+
+    /// <summary>
+    /// Record of what those actions switched, or null without such actions.
+    /// </summary>
+    private SwitchStateComponent? _switches;
+
+    /// <summary>
     /// Whether the unity game object for the host entity was originally active.
     /// </summary>
     private bool _originalIsActive;
@@ -302,6 +314,8 @@ internal class Entity {
 
         _hookedActions = new Dictionary<FsmStateAction, HookedEntityAction>();
         _hookedTypes = [];
+        _switchActions = [];
+        _hookedSwitchTypes = [];
         _fsmSnapshots = [];
         foreach (var fsm in _fsms.Host) {
             ProcessHostFsm(fsm);
@@ -445,6 +459,13 @@ internal class Entity {
                 var action = state.Actions[j];
                 if (!action.Enabled) {
                     continue;
+                }
+
+                if (action.Fsm != null && SwitchStateComponent.IsSwitchAction(action)) {
+                    _switchActions.Add(action);
+                    if (_hookedSwitchTypes.Add(action.GetType())) {
+                        FsmActionHooks.RegisterFsmStateActionType(action.GetType(), OnSwitchActionEntered);
+                    }
                 }
 
                 if (!EntityFsmActions.SupportedActionTypes.Contains(action.GetType())) {
@@ -624,6 +645,10 @@ internal class Entity {
         _clientBody = Object.Client.GetComponent<Rigidbody2D>();
         _components[EntityComponentType.Layer] = new LayerComponent(_netClient, Id, Object);
 
+        if (!_localFsm && _switchActions.Count > 0) {
+            _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(_netClient, Id, Object);
+        }
+
         // Instantiate all types defined in the entity registry, which are passed to the constructor
         foreach (var type in types) {
             var component = ComponentFactory.InstantiateByType(type, _netClient, Id, Object);
@@ -711,8 +736,7 @@ internal class Entity {
     /// </summary>
     /// <param name="self">The hooked FSM action.</param>
     /// <param name="hookedEntityAction">The hooked action with the FSM, state and action indices.</param>
-    /// <returns>Whether data was sent for the action.</returns>
-    private bool SendActionData(FsmStateAction self, HookedEntityAction hookedEntityAction) {
+    private void SendActionData(FsmStateAction self, HookedEntityAction hookedEntityAction) {
         var networkData = new EntityNetworkData {
             Type = EntityComponentType.Fsm
         };
@@ -727,59 +751,20 @@ internal class Entity {
         // Only if the GetNetworkDataFromAction method returns true do we add the entity data
         // for sending
         if (!EntityFsmActions.GetNetworkDataFromAction(networkData, self)) {
-            return false;
+            return;
         }
 
         _netClient.UpdateManager.AddEntityData(Id, networkData);
         EffectReplay.LogSent(self, Id);
-        return true;
     }
 
     /// <summary>
-    /// Sends the activation of objects outside of this entity that the current state of a host FSM made. Until the
-    /// scene host is determined the entity sends no FSM actions, and an FSM that starts with the scene reaches its
-    /// waiting state by then (Moss Mother sits in 'Return Ready', which hides the cocoon mound and the trap cocoons of
-    /// the arena). The other players never saw that and kept showing the objects. Only objects outside the entity
-    /// are sent: the copies of the entity's own children are set up from the initialization states instead.
+    /// Callback method for entering an FSM action that switches objects, renderers or colliders on or off.
     /// </summary>
-    private void SendCurrentStateActivations() {
-        var host = Object.Host;
-        if (host == null) {
-            return;
-        }
-
-        foreach (var fsm in _fsms.Host) {
-            var state = fsm == null || fsm.Fsm == null ? null : fsm.Fsm.ActiveState;
-            if (state?.Actions == null) {
-                continue;
-            }
-
-            foreach (var action in state.Actions) {
-                if (action is not ActivateGameObject activate || !activate.Enabled || action.Fsm == null) {
-                    continue;
-                }
-
-                if (!_hookedActions.TryGetValue(action, out var hookedEntityAction)) {
-                    continue;
-                }
-
-                var target = action.Fsm.GetOwnerDefaultTarget(activate.gameObject);
-                if (target == null || target == host || target.transform.IsChildOf(host.transform)) {
-                    continue;
-                }
-
-                if (SendActionData(action, hookedEntityAction)) {
-                    TestEventLog.Log(
-                        "entity_state_activation_sent",
-                        ("entity", Id),
-                        ("type", Type.ToString()),
-                        ("fsm", fsm.Fsm.Name),
-                        ("state", state.Name),
-                        ("target", target.name),
-                        ("activate", activate.activate.Value)
-                    );
-                }
-            }
+    /// <param name="self">The FSM action instance that was entered.</param>
+    private void OnSwitchActionEntered(FsmStateAction self) {
+        if (!_isControlled && _switchActions.Contains(self)) {
+            _switches?.Note(self);
         }
     }
 
@@ -1292,8 +1277,6 @@ internal class Entity {
         _isControlled = false;
         _isSceneHostDetermined = true;
 
-        SendCurrentStateActivations();
-
         foreach (var component in _components.Values) {
             component.IsControlled = false;
             component.InitializeHost(sceneHostEpoch);
@@ -1655,7 +1638,8 @@ internal class Entity {
             ("fsmStates", string.Join(",", _fsms.Host.Select(f => f != null ? f.FsmName + ":" + f.ActiveStateName : "null")))
         );
 
-        if (!host.activeInHierarchy && !(health != null && (health.isDead || health.hp <= 0))) {
+        // A boss the previous host did not show either is just dormant (e.g. before its fight), not a fault
+        if (clientActive && !host.activeInHierarchy && !(health != null && (health.isDead || health.hp <= 0))) {
             TestEventLog.Log(
                 "promoted_boss_inactive",
                 ("ssmpId", Id), ("type", Type.ToString()), ("object", host.name), ("inactiveParent", inactiveParent)
@@ -1741,6 +1725,7 @@ internal class Entity {
             Object.Host.SetActive(false);
         }
 
+        _switches?.ApplyToClientCopy();
         ActivateObject(Object.Client, hostActive);
     }
 

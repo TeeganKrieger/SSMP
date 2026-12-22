@@ -1,0 +1,422 @@
+using System.Collections.Generic;
+using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
+using SSMP.Networking.Client;
+using SSMP.Networking.Packet.Data;
+using SSMP.Util;
+using UnityEngine;
+
+namespace SSMP.Game.Client.Entity.Component;
+
+/// <inheritdoc />
+/// Keeps the current value of everything the FSMs of an entity switched (active state of children and scene objects,
+/// renderers, colliders). The replayed FSM actions only reach the players that are in the scene at that moment, so a
+/// player who enters a running fight got none of them (Moss Mother showed her cocoon and the cocoon mound again). The
+/// scene host records the switched targets and sends the whole record when a value changes; the server keeps the last
+/// one for later entrants, like all other component data.
+internal class SwitchStateComponent : EntityComponent {
+    /// <summary>
+    /// What an action switches on its target.
+    /// </summary>
+    private enum Kind : byte {
+        Active,
+        Renderer,
+        Collider
+    }
+
+    /// <summary>
+    /// A switched target: its path, relative to the entity or from the scene root, and what is switched.
+    /// </summary>
+    private readonly record struct Key(bool Outside, string Path, Kind Kind);
+
+    /// <summary>
+    /// Seconds between checks of the switched targets for changed values.
+    /// </summary>
+    private const float SampleInterval = 0.25f;
+
+    /// <summary>
+    /// Most targets per entity, so an FSM that switches ever new objects (spawned effects) cannot grow the record.
+    /// </summary>
+    private const int MaxTargets = 64;
+
+    /// <summary>
+    /// The paths of the children of the host object as they were at the start: FSMs may unparent them later.
+    /// </summary>
+    private readonly Dictionary<Transform, string> _childPaths = new();
+
+    /// <summary>
+    /// Scene host: the switched objects.
+    /// </summary>
+    private readonly Dictionary<Key, GameObject> _targets = new();
+
+    /// <summary>
+    /// The last sent (scene host) or applied (client) values.
+    /// </summary>
+    private readonly Dictionary<Key, bool> _values = new();
+
+    private bool _dirty;
+    private float _nextSample;
+
+    public SwitchStateComponent(
+        NetClient netClient,
+        ushort entityId,
+        HostClientPair<GameObject> gameObject
+    ) : base(netClient, entityId, gameObject) {
+        var root = gameObject.Host.transform;
+        foreach (var child in root.GetComponentsInChildren<Transform>(true)) {
+            if (child != root) {
+                _childPaths[child] = child.parent == root
+                    ? Segment(child)
+                    : _childPaths[child.parent] + "\n" + Segment(child);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the given action switches something that this component records.
+    /// </summary>
+    public static bool IsSwitchAction(FsmStateAction action) =>
+        action is ActivateGameObject or ActivateGameObjectDelay or HutongGames.PlayMaker.Actions.ActivateAllChildren
+            or SetMeshRenderer or SetSpriteRenderer or SetMeshRendererChildren
+            or SetCollider or SetCircleCollider or SetPolygonCollider;
+
+    /// <summary>
+    /// Scene host: record the targets of an action that was just entered.
+    /// </summary>
+    public void Note(FsmStateAction action) {
+        if (IsControlled || action.Fsm == null) {
+            return;
+        }
+
+        switch (action) {
+            case ActivateGameObject activate:
+                var target = action.Fsm.GetOwnerDefaultTarget(activate.gameObject);
+                Track(target, Kind.Active);
+                if (activate.recursive.Value) {
+                    TrackDescendants(target, Kind.Active);
+                }
+
+                break;
+            case ActivateGameObjectDelay delayed:
+                Track(action.Fsm.GetOwnerDefaultTarget(delayed.gameObject), Kind.Active);
+                break;
+            case HutongGames.PlayMaker.Actions.ActivateAllChildren all:
+                TrackDescendants(all.gameObject.Value, Kind.Active);
+                break;
+            case SetMeshRenderer mesh:
+                Track(action.Fsm.GetOwnerDefaultTarget(mesh.gameObject), Kind.Renderer);
+                break;
+            case SetSpriteRenderer sprite:
+                Track(action.Fsm.GetOwnerDefaultTarget(sprite.gameObject), Kind.Renderer);
+                break;
+            case SetMeshRendererChildren meshes:
+                TrackDescendants(action.Fsm.GetOwnerDefaultTarget(meshes.gameObject), Kind.Renderer);
+                break;
+            case SetCollider collider:
+                Track(action.Fsm.GetOwnerDefaultTarget(collider.gameObject), Kind.Collider);
+                break;
+            case SetCircleCollider circle:
+                Track(action.Fsm.GetOwnerDefaultTarget(circle.gameObject), Kind.Collider);
+                break;
+            case SetPolygonCollider polygon:
+                Track(action.Fsm.GetOwnerDefaultTarget(polygon.gameObject), Kind.Collider);
+                break;
+        }
+    }
+
+    private void TrackDescendants(GameObject? parent, Kind kind) {
+        if (parent == null) {
+            return;
+        }
+
+        foreach (var child in parent.GetComponentsInChildren<Transform>(true)) {
+            if (child != parent.transform) {
+                Track(child.gameObject, kind);
+            }
+        }
+    }
+
+    private void Track(GameObject? target, Kind kind) {
+        var host = GameObject.Host;
+        // The entity object itself has its own sync (active state, mesh renderer, collider), so do other entities.
+        // Never the hero, and nothing outside the scene of the entity (camera, managers)
+        if (target == null || host == null || target == host || target.scene != host.scene ||
+            target.GetComponentInParent<HeroController>(true) != null || EntityRegistry.TryGetEntry(target, out _)) {
+            return;
+        }
+
+        var key = _childPaths.TryGetValue(target.transform, out var path)
+            ? new Key(false, path, kind)
+            : new Key(true, ScenePath(target.transform), kind);
+        if (_targets.Count >= MaxTargets && !_targets.ContainsKey(key)) {
+            return;
+        }
+
+        _targets[key] = target;
+        // Sample on the next update, after the action has run
+        _nextSample = 0f;
+    }
+
+    /// <inheritdoc />
+    public override void OnUpdate() {
+        if (IsControlled || _targets.Count == 0 || Time.unscaledTime < _nextSample) {
+            return;
+        }
+
+        // Objects that are torn down with the scene are no state to report
+        if (SSMP.Game.Client.Teleport.TeleportRecovery.IsTransitionState()) {
+            return;
+        }
+
+        _nextSample = Time.unscaledTime + SampleInterval;
+
+        foreach (var (key, target) in _targets) {
+            var value = Read(target, key.Kind);
+            if (!_values.TryGetValue(key, out var last) || last != value) {
+                _values[key] = value;
+                _dirty = true;
+            }
+        }
+
+        if (!_dirty) {
+            return;
+        }
+
+        _dirty = false;
+
+        var data = new EntityNetworkData {
+            Type = EntityComponentType.SwitchState
+        };
+        data.Packet.Write((byte) _values.Count);
+        foreach (var (key, value) in _values) {
+            data.Packet.Write(key.Outside);
+            data.Packet.Write((byte) key.Kind);
+            data.Packet.Write(key.Path);
+            data.Packet.Write(value);
+        }
+
+        SendData(data);
+        TestEventLog.Log(
+            "entity_switch_state_sent",
+            ("ssmpId", EntityId), ("object", GameObject.Host != null ? GameObject.Host.name : null),
+            ("targets", Describe(_values))
+        );
+    }
+
+    /// <inheritdoc />
+    public override void Update(EntityNetworkData data, bool alreadyInSceneUpdate) {
+        // The scene host is the source of these values
+        if (!IsControlled) {
+            return;
+        }
+
+        var count = data.Packet.ReadByte();
+        var changed = new Dictionary<Key, bool>();
+        var missing = new List<string>();
+        for (var i = 0; i < count; i++) {
+            var outside = data.Packet.ReadBool();
+            var kind = (Kind) data.Packet.ReadByte();
+            var key = new Key(outside, data.Packet.ReadString(), kind);
+            var value = data.Packet.ReadBool();
+
+            // Only what the scene host changed, so the record does not override this client again on every send
+            if (_values.TryGetValue(key, out var last) && last == value) {
+                continue;
+            }
+
+            _values[key] = value;
+
+            var target = Resolve(key, GameObject.Client);
+            if (target == null) {
+                missing.Add(key.Path.Replace('\n', '/'));
+            } else if (Write(target, key.Kind, value)) {
+                changed[key] = value;
+            }
+        }
+
+        if (changed.Count > 0 || missing.Count > 0) {
+            TestEventLog.Log(
+                "entity_switch_state_applied",
+                ("ssmpId", EntityId), ("object", GameObject.Client != null ? GameObject.Client.name : null),
+                ("onEntry", alreadyInSceneUpdate), ("changed", Describe(changed)), ("missing", missing)
+            );
+        }
+    }
+
+    /// <summary>
+    /// This player was the scene host and is a client now: the client copy gets what was switched meanwhile.
+    /// </summary>
+    public void ApplyToClientCopy() {
+        foreach (var (key, value) in _values) {
+            var target = Resolve(key, GameObject.Client);
+            if (target != null) {
+                Write(target, key.Kind, value);
+            }
+        }
+
+        _targets.Clear();
+        _dirty = false;
+    }
+
+    /// <summary>
+    /// Taking over as scene host: the original object never got the replayed switches (they went to the client copy),
+    /// and the record has to continue with the same targets.
+    /// </summary>
+    protected override void InitializeHost() {
+        var applied = new Dictionary<Key, bool>();
+        foreach (var (key, value) in _values) {
+            var target = Resolve(key, GameObject.Host);
+            if (target == null) {
+                continue;
+            }
+
+            _targets[key] = target;
+            if (Write(target, key.Kind, value)) {
+                applied[key] = value;
+            }
+        }
+
+        if (_targets.Count == 0) {
+            return;
+        }
+
+        _dirty = true;
+        _nextSample = 0f;
+        TestEventLog.Log(
+            "entity_switch_state_taken_over",
+            ("ssmpId", EntityId), ("object", GameObject.Host != null ? GameObject.Host.name : null),
+            ("targets", _targets.Count), ("changed", Describe(applied))
+        );
+    }
+
+    /// <inheritdoc />
+    public override void Destroy() {
+    }
+
+    private static bool Read(GameObject target, Kind kind) {
+        // A target destroyed by the game is as good as switched off
+        if (target == null) {
+            return false;
+        }
+
+        if (kind == Kind.Active) {
+            return target.activeSelf;
+        }
+
+        if (kind == Kind.Renderer) {
+            return target.TryGetComponent<Renderer>(out var renderer) && renderer.enabled;
+        }
+
+        return target.TryGetComponent<Collider2D>(out var collider) && collider.enabled;
+    }
+
+    /// <returns>Whether the value of the target had to be changed.</returns>
+    private static bool Write(GameObject target, Kind kind, bool value) {
+        if (Read(target, kind) == value) {
+            return false;
+        }
+
+        if (kind == Kind.Active) {
+            target.SetActive(value);
+        } else if (kind == Kind.Renderer) {
+            if (!target.TryGetComponent<Renderer>(out var renderer)) {
+                return false;
+            }
+
+            renderer.enabled = value;
+        } else {
+            if (!target.TryGetComponent<Collider2D>(out var collider)) {
+                return false;
+            }
+
+            collider.enabled = value;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Name of the object plus its index among the siblings with that name.
+    /// </summary>
+    private static string Segment(Transform transform) {
+        var index = 0;
+        var parent = transform.parent;
+        if (parent != null) {
+            for (var i = 0; i < parent.childCount; i++) {
+                var sibling = parent.GetChild(i);
+                if (sibling == transform) {
+                    break;
+                }
+
+                if (sibling.name == transform.name) {
+                    index++;
+                }
+            }
+        }
+
+        return transform.name + "\t" + index;
+    }
+
+    private static string ScenePath(Transform transform) {
+        var path = Segment(transform);
+        for (var parent = transform.parent; parent != null; parent = parent.parent) {
+            path = Segment(parent) + "\n" + path;
+        }
+
+        return path;
+    }
+
+    /// <summary>
+    /// The object of the key, for a child of the entity below the given object (host object or client copy).
+    /// </summary>
+    private GameObject? Resolve(Key key, GameObject? entityObject) {
+        if (entityObject == null) {
+            return null;
+        }
+
+        var segments = key.Path.Split('\n');
+        Transform? current = null;
+        var start = 0;
+        if (key.Outside) {
+            var name = segments[0].Split('\t')[0];
+            // Root objects have no index
+            foreach (var root in entityObject.scene.GetRootGameObjects()) {
+                if (root.name == name) {
+                    current = root.transform;
+                    break;
+                }
+            }
+
+            start = 1;
+        } else {
+            current = entityObject.transform;
+        }
+
+        for (var i = start; i < segments.Length && current != null; i++) {
+            var parts = segments[i].Split('\t');
+            var index = int.Parse(parts[1]);
+            Transform? found = null;
+            for (var j = 0; j < current.childCount; j++) {
+                var child = current.GetChild(j);
+                if (child.name == parts[0] && index-- == 0) {
+                    found = child;
+                    break;
+                }
+            }
+
+            current = found;
+        }
+
+        return current == null ? null : current.gameObject;
+    }
+
+    private static string Describe(Dictionary<Key, bool> values) {
+        var parts = new List<string>();
+        foreach (var (key, value) in values) {
+            var path = key.Path.Replace("\t0", "").Replace('\t', '#').Replace('\n', '/');
+            parts.Add($"{path}:{key.Kind}={(value ? 1 : 0)}");
+        }
+
+        return string.Join(", ", parts);
+    }
+}
