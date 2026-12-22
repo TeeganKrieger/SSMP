@@ -44,7 +44,8 @@ internal static partial class EntityFsmActions {
         typeof(SpawnRandomObjectsOverTime),
         typeof(SpawnRandomObjectsOverTimeV2),
         // Acts when the state is left, not on enter
-        typeof(SendEventToRegisterOnExit)
+        typeof(SendEventToRegisterOnExit),
+        typeof(SendEventByNameOnExit)
     ];
 
     /// <summary>
@@ -97,9 +98,13 @@ internal static partial class EntityFsmActions {
     }
 
     private static void RegisterExitSend() {
-        var method = typeof(SendEventToRegisterOnExit).GetMethod(nameof(SendEventToRegisterOnExit.OnExit));
-        if (method != null) {
-            TimedSpawnHooks.Add(new Hook(method, OnExitSend));
+        foreach (var type in new[] { typeof(SendEventToRegisterOnExit), typeof(SendEventByNameOnExit) }) {
+            var method = type.GetMethod(
+                "OnExit", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly
+            );
+            if (method != null) {
+                TimedSpawnHooks.Add(new Hook(method, OnExitSend));
+            }
         }
     }
 

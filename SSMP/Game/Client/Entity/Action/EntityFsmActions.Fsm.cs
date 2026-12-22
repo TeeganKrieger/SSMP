@@ -211,6 +211,31 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region SendEventByNameOnExit
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SendEventByNameOnExit action) {
+        // Only to another object, e.g. the end of the second roar of the Cogwork Dancers
+        return action.eventTarget?.target == FsmEventTarget.EventTarget.GameObject &&
+               action.Fsm.GetOwnerDefaultTarget(action.eventTarget.gameObject) is var target && target != null &&
+               target != action.Fsm.GameObject;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, SendEventByNameOnExit action) {
+        // Not when the state is only set up
+        if (data == null || ClosesGates(action.sendEvent.Value)) {
+            return;
+        }
+
+        var target = action.Fsm.GetOwnerDefaultTarget(action.eventTarget.gameObject);
+        if (target != null) {
+            action.Fsm.Event(action.eventTarget, action.sendEvent.Value);
+        }
+    }
+
+    #endregion
+
     #region SendEventByNameV2
 
     /// <summary>Builds network data from the FSM action.</summary>

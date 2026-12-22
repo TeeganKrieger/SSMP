@@ -304,6 +304,9 @@ internal static class RegisterRelay {
 
             // Prefabs are in no scene; only the objects that are switched on can carry something to pick up
             if (target.scene.IsValid() && !IsRoomObject(target)) return "target_outside_room:" + type;
+            // Switching off hands out nothing, e.g. a pilgrim one can talk to that makes way for its corpse
+            if (action is ActivateGameObject { activate.Value: false }) continue;
+
             if (action is ActivateGameObject or HutongGames.PlayMaker.Actions.ActivateAllChildren or CreateObject
                     or SpawnObjectFromGlobalPool && CorpseFsmCheck.HasPickup(target)) {
                 return "pickup:" + type;
