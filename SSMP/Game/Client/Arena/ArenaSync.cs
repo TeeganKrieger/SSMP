@@ -586,6 +586,12 @@ internal partial class ArenaSync {
         arena = new BattleArena(scene, PathOf(scene.transform));
         _byScene[scene] = arena;
         _arenas[arena.Key] = arena;
+        TestEventLog.Log(
+            "arena_found",
+            ("scene", CurrentScene), ("key", arena.Key),
+            ("gatesObject", scene.gates != null ? scene.gates.name : null), ("gates", arena.Gates.Count),
+            ("inside", arena.Inside is { } area ? new[] { area.xMin, area.yMin, area.xMax, area.yMax } : null)
+        );
         return arena;
     }
 

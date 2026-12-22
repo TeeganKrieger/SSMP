@@ -55,23 +55,26 @@ internal class BattleArena {
         _triggerWasEnabled = scene.boxCollider2D != null && scene.boxCollider2D.enabled ||
                              scene.polygonCollider2D != null && scene.polygonCollider2D.enabled;
 
+        // The gates object of a battle can be something else, also something with a collider (Crawfather: the darkness
+        // of the fight). The real gates are beside it then, closed by a broadcast
+        var fallback = new List<Rect>();
         if (scene.gates != null) {
             foreach (Transform child in scene.gates.transform) {
                 var footprint = ArenaBounds.Footprint(child.GetComponent<Collider2D>());
-                if (footprint != null) Gates.Add(footprint.Value);
+                if (footprint != null) (IsGate(child) ? Gates : fallback).Add(footprint.Value);
             }
         }
 
-        // The gates object of a battle can be something else (Crawfather: the darkness of the fight), with the real
-        // gates beside it, closed by a broadcast
         if (Gates.Count == 0) {
             foreach (var fsm in scene.GetComponentsInChildren<PlayMakerFSM>(true)) {
-                if (!ArenaSync.IsGateFsm(fsm.Fsm)) continue;
+                if (!IsGate(fsm.transform)) continue;
 
                 var footprint = ArenaBounds.Footprint(fsm.GetComponent<Collider2D>());
                 if (footprint != null) Gates.Add(footprint.Value);
             }
         }
+
+        if (Gates.Count == 0) Gates.AddRange(fallback);
 
         var outer = new List<Rect>();
         Trigger = ArenaBounds.Footprint(scene.GetComponent<BoxCollider2D>()) ??
@@ -100,6 +103,11 @@ internal class BattleArena {
 
         Inside = ArenaBounds.Compute(outer, Gates, count > 0 ? sum / count : Trigger?.center);
     }
+
+    private static bool IsGate(Transform transform) =>
+        Array.Exists(
+            transform.GetComponents<PlayMakerFSM>(), fsm => fsm.FsmName == "BG Control" || ArenaSync.IsGateFsm(fsm.Fsm)
+        );
 
     /// <summary>The phase of the local BattleScene.</summary>
     public ArenaPhase Phase {
