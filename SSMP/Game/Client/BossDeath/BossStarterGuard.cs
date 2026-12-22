@@ -82,6 +82,7 @@ internal class BossStarterGuard {
             _roomRebuilt.Clear();
             _lookups = 0;
             _introSince = -1f;
+            _joinedAt = -1f;
             _challenges.Clear();
             _challengeScans = 0;
             _sceneSince = Time.unscaledTime;
@@ -93,6 +94,12 @@ internal class BossStarterGuard {
         var isHost = _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
 
         TickChallenges(scene, isHost);
+
+        foreach (var intro in BossStarterTable.RoomIntros) {
+            if (intro.Scene == scene && Find(intro.Object, intro.FightState) is { } fsm) {
+                TickRoomIntro(intro, fsm, isHost);
+            }
+        }
 
         foreach (var starter in BossStarterTable.Starters) {
             if (starter.Scene == scene && Find(starter.Object, starter.RoomState) is { } fsm) {
@@ -109,6 +116,42 @@ internal class BossStarterGuard {
             }
         }
     }
+
+    #region Room intros
+
+    /// <summary>When the local room FSM was moved into the intro of another player, or -1.</summary>
+    private float _joinedAt = -1f;
+
+    private void TickRoomIntro(BossStarterTable.RoomIntro intro, PlayMakerFSM fsm, bool isHost) {
+        var key = $"{intro.Scene}/{intro.Object}";
+        var state = fsm.ActiveStateName;
+        var started = _arenaSync.IsFightStarted(key);
+
+        if (isHost) {
+            if (!started && intro.IntroStates.Contains(state)) _arenaSync.SendFightStarted(key);
+            return;
+        }
+
+        if (!started) return;
+
+        foreach (var (waiting, join) in intro.Joins) {
+            if (state != waiting) continue;
+
+            fsm.SetState(join);
+            _joinedAt = Time.unscaledTime;
+            TestEventLog.Log("boss_intro_joined", ("scene", intro.Scene), ("from", waiting), ("to", join));
+            return;
+        }
+
+        // The event that ends the intro comes from the boss of the scene host: a late player has missed it
+        if (_joinedAt >= 0f && Time.unscaledTime - _joinedAt > StuckSeconds && intro.IntroStates.Contains(state)) {
+            _joinedAt = -1f;
+            fsm.SetState(intro.FightState);
+            TestEventLog.Log("boss_intro_skipped", ("scene", intro.Scene), ("from", state));
+        }
+    }
+
+    #endregion
 
     #region Challenge regions
 
