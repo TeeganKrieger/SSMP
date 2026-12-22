@@ -257,6 +257,26 @@ internal class ClientTeleportManager {
     }
 
     /// <summary>
+    /// Place the hero at a position of the current scene to join a boss fight. False if the player cannot be moved
+    /// right now.
+    /// </summary>
+    public bool TryJoinAt(Vector2 position, out string reason) {
+        if (_pending != null) {
+            reason = "A teleport is already in progress";
+            return false;
+        }
+
+        if (!CanTeleportNow(out reason)) {
+            return false;
+        }
+
+        PlaceHero(position);
+        // A hazard right after must not put the hero back outside
+        SetHazardRespawn(position);
+        return true;
+    }
+
+    /// <summary>
     /// Load the current scene again with the hero where it stands (a lost boss fight is reset). False if the player
     /// cannot be moved right now.
     /// </summary>
@@ -331,7 +351,7 @@ internal class ClientTeleportManager {
     /// </summary>
     /// <param name="reason">The reason if teleporting is not possible.</param>
     /// <returns>True if teleporting is possible, false otherwise.</returns>
-    private static bool CanTeleportNow(out string reason) {
+    internal static bool CanTeleportNow(out string reason) {
         var heroController = HeroController.SilentInstance;
         var gameManager = global::GameManager.SilentInstance;
 

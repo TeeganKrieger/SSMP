@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SSMP.Game.Settings;
+using SSMP.Networking.Packet;
+using SSMP.Networking.Packet.Data;
+using SSMP.Networking.Packet.Update;
+using SSMP.Networking.Server;
+using SSMP.Util;
+
+namespace SSMP.Game.Server.BossJoin;
+
+/// <summary>
+/// Server side of joining a running boss fight: tells the players of a scene that a fight runs there and checks a
+/// request to join it. Separate from <c>/tp</c>, which stays as it is. Contains no Unity or game code.
+/// </summary>
+internal class ServerBossJoinManager {
+    private readonly NetServer _netServer;
+    private readonly ServerSettings _settings;
+    private readonly ServerFightTracker _tracker;
+    private readonly Func<IEnumerable<ServerPlayerData>> _getPlayers;
+    private readonly Func<ushort, string, bool> _isLockedOut;
+    private readonly Func<ushort, bool> _isOut;
+
+    private uint _sequence;
+
+    public ServerBossJoinManager(
+        NetServer netServer,
+        ServerSettings settings,
+        ServerFightTracker tracker,
+        Func<IEnumerable<ServerPlayerData>> getPlayers,
+        Func<ushort, string, bool> isLockedOut,
+        Func<ushort, bool> isOut
+    ) {
+        _netServer = netServer;
+        _settings = settings;
+        _tracker = tracker;
+        _getPlayers = getPlayers;
+        _isLockedOut = isLockedOut;
+        _isOut = isOut;
+
+        _tracker.FightChanged += Broadcast;
+    }
+
+    public void RegisterPacketHandlers(PacketManager packetManager) {
+        packetManager.RegisterServerUpdatePacketHandler<BossJoinData>(ServerUpdatePacketId.BossJoin, OnData);
+    }
+
+    public void DeregisterPacketHandlers(PacketManager packetManager) {
+        packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.BossJoin);
+    }
+
+    public void OnPlayerEnterScene(ServerPlayerData player) {
+        if (_tracker.IsFightRunning(player.CurrentScene)) {
+            SendState(player, player.CurrentScene);
+        }
+    }
+
+    private void OnData(ushort id, BossJoinData data) {
+        var player = _getPlayers().FirstOrDefault(p => p.Id == id);
+        if (player == null || string.IsNullOrEmpty(player.CurrentScene) || player.CurrentScene != data.Scene) {
+            // Sent for a scene the player has left meanwhile
+            if (player != null && data.Kind == BossJoinKind.Request) {
+                Refuse(player, data.Scene, "you are not in that room");
+            }
+
+            return;
+        }
+
+        switch (data.Kind) {
+            case BossJoinKind.Report:
+                _tracker.OnReport(id, data);
+                break;
+            case BossJoinKind.Hit:
+                _tracker.OnHit(id, data);
+                break;
+            case BossJoinKind.Request:
+                OnRequest(player);
+                break;
+        }
+    }
+
+    private void OnRequest(ServerPlayerData player) {
+        var scene = player.CurrentScene;
+
+        string? reason = null;
+        if (_settings.BossJoinMode == (byte) BossJoinMode.Off) reason = "joining is turned off";
+        else if (scene.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase)) reason = "not in a memory";
+        else if (!_tracker.IsFightRunning(scene)) reason = "no boss fight runs here";
+        else if (_isLockedOut(player.Id, scene)) reason = "you fell in this fight";
+        else if (_isOut(player.Id) || _tracker.IsMember(scene, player.Id)) reason = "you are in the fight already";
+
+        if (reason != null) {
+            Refuse(player, scene, reason);
+            return;
+        }
+
+        var players = _getPlayers().ToDictionary(p => p.Id);
+        foreach (var id in _tracker.JoinTargets(scene, player.Id)) {
+            if (_isOut(id) || !players.TryGetValue(id, out var target)) {
+                continue;
+            }
+
+            var position = _tracker.GroundedPosition(scene, id) ?? target.Position;
+            if (position == null) {
+                continue;
+            }
+
+            Send(player, new BossJoinData {
+                Kind = BossJoinKind.Answer, Scene = scene, Granted = true, HasPosition = true, Position = position,
+                Text = target.Username
+            });
+            TestEventLog.Log(
+                "boss_join_granted", ("scene", scene), ("player", player.Username), ("target", target.Username),
+                ("to", TestEventLog.Position(scene, position.X, position.Y))
+            );
+            return;
+        }
+
+        Refuse(player, scene, "nobody can be joined right now");
+    }
+
+    private void Refuse(ServerPlayerData player, string scene, string reason) {
+        Send(player, new BossJoinData { Kind = BossJoinKind.Answer, Scene = scene, Text = reason });
+        TestEventLog.Log("boss_join_refused", ("scene", scene), ("player", player.Username), ("reason", reason));
+    }
+
+    private void Broadcast(string scene) {
+        foreach (var player in _getPlayers()) {
+            if (player.CurrentScene == scene) {
+                SendState(player, scene);
+            }
+        }
+    }
+
+    private void SendState(ServerPlayerData player, string scene) {
+        Send(player, new BossJoinData {
+            Kind = BossJoinKind.State, Scene = scene,
+            Running = _tracker.IsFightRunning(scene), Open = _tracker.IsOpen(scene)
+        });
+    }
+
+    private void Send(ServerPlayerData player, BossJoinData data) {
+        data.Sequence = ++_sequence;
+        _netServer.GetUpdateManagerForClient(player.Id)?.AddBossJoinData(data);
+    }
+}

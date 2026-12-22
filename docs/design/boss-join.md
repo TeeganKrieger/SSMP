@@ -1,0 +1,51 @@
+# Joining a running boss fight
+
+A player in the scene of a running boss fight who is not in it is offered to join it. Server setting `BossJoinMode`,
+`/set bossjoin off|ask|auto` (or 0/1/2), default `ask`. Full synchronisation only. `/tp` is unchanged.
+
+## When does a fight run
+`ServerFightTracker` is the one source, also for the death modes (which behave as before for arenas).
+
+* **Arena** (doors known): a running `BattleScene` or closed arena gate, a player inside, a living boss reported. Kept
+  until the arena stops running. Gauntlets have no boss, a dormant boss closes no door.
+* **No doors** (only where no arena with doors is known in the scene): starts with the first hit between a boss and a
+  player, in either direction. Everyone in the scene is a member. Ends when the boss is dead, everyone there died or
+  left, doors turn up after all, or nobody has seen a living boss for 60 s (a boss that flees or turns friendly).
+  Damage from a projectile that is not part of the boss object does not count; hitting the boss does.
+
+In `bossdeathmode` spectate and respawnoutside the second source works like a fight with doors, except that a locked
+out player is sent back to the bench on entering the room (no doors to close).
+
+## The offer
+Shown 1 s after the conditions hold: "Moss Mother has started. Double tap [Y] to join" for 6 s, then a small reminder
+for the rest of the fight. Not shown to players inside the arena (no doors: with the boss in their camera view), dead,
+spectating, locked out, in a memory, or in a menu, pause or chat (then it takes no input either). Mode `auto`:
+teleports 3 s after the offer, once per visit of the scene and fight.
+
+## Input
+* Double tap of the game's Needolin button (whatever it is bound to; Y and D by default): two presses within 0.35 s.
+  The first must be a tap (at most 0.25 s) made while the hero was controllable, so playing the instrument never
+  counts. Needs no Needolin.
+* Holding left stick click or G for 1 s, with a progress bar. Rebindable in the mod settings file
+  (`Keybinds`: `JoinBossFight`, `JoinBossFightButton`). Not mentioned by the prompt.
+
+A tap with the Needolin unlocked starts the instrument as usual. Nothing is cancelled by force: the join waits until
+the button is up and the game has given control back, then teleports. A double tap waits up to 5 s, a hold as long as
+it is held, auto as long as the offer stands. Otherwise the reason is shown.
+
+## The request
+The client asks only while the hero is controllable (`ClientTeleportManager.CanTeleportNow`). The server checks: setting,
+same scene, fight runs, not locked out, not dead or spectating, not in it already. Target: the player who started the
+fight, else another living one inside (no doors: near the boss), else refused. Position: where the target last stood on
+the ground in the fight, else its last known position. The client places the hero there, moves the hazard respawn
+point there and is invulnerable for 1.5 s. Doors, camera locks and membership follow from the position as for a player
+who walked in.
+
+## Events
+Server: `boss_fight_running` (source arena/hit, starter), `boss_fight_ended` (reason), `boss_join_granted`,
+`boss_join_refused` (reason). Client: `boss_hit_reported`, `boss_join_state`, `boss_join_offer` (shown, reason),
+`boss_join_input` (DoubleTap/Hold/Auto), `boss_join_waiting`, `boss_join_request`, `boss_join_cancelled`,
+`boss_joined`, `boss_join_protection_ended`.
+
+## Open
+Arenas with one gate only have no known bounds: the whole room counts as inside, so nobody there gets an offer.

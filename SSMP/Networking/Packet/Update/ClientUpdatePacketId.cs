@@ -128,4 +128,9 @@ internal enum ClientUpdatePacketId {
     /// State of a boss fight for the death modes, and the reload after a reset.
     /// </summary>
     BossDeath = 24,
+
+    /// <summary>
+    /// Whether a boss fight runs in a scene, and the answer to a request to join it.
+    /// </summary>
+    BossJoin = 25,
 }

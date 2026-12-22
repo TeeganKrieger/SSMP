@@ -1,0 +1,99 @@
+using SSMP.Math;
+
+namespace SSMP.Networking.Packet.Data;
+
+/// <summary>
+/// What a <see cref="BossJoinData"/> instance is about.
+/// </summary>
+internal enum BossJoinKind : byte {
+    /// <summary>Whether a boss fight runs in a scene (server to client).</summary>
+    State = 0,
+    /// <summary>What the sender sees of the boss of its scene and where it stood last (client to server).</summary>
+    Report = 1,
+    /// <summary>The sender hit a boss or was hit by one (client to server).</summary>
+    Hit = 2,
+    /// <summary>The sender wants to join (client to server).</summary>
+    Request = 3,
+    /// <summary>Where to, or why not (server to client).</summary>
+    Answer = 4
+}
+
+/// <summary>
+/// Packet data of joining a running boss fight, in both directions.
+/// </summary>
+internal class BossJoinData : IPacketData {
+    /// <inheritdoc />
+    public bool IsReliable => true;
+
+    /// <inheritdoc />
+    public bool DropReliableDataIfNewerExists => false;
+
+    public BossJoinKind Kind { get; set; }
+    public string Scene { get; set; } = "";
+
+    /// <summary>State: a fight runs.</summary>
+    public bool Running { get; set; }
+
+    /// <summary>State: a fight without doors, where being near the boss counts as being in it.</summary>
+    public bool Open { get; set; }
+
+    /// <summary>Report: a boss is in the sender's camera view.</summary>
+    public bool Near { get; set; }
+
+    /// <summary>Report: the bosses that the sender saw alive are all dead.</summary>
+    public bool BossDead { get; set; }
+
+    /// <summary>Report and Hit: the scene has an arena with doors.</summary>
+    public bool HasDoors { get; set; }
+
+    /// <summary>Answer: the request was granted.</summary>
+    public bool Granted { get; set; }
+
+    /// <summary>Report: where the sender stood on the ground in the fight. Answer: where to go.</summary>
+    public bool HasPosition { get; set; }
+
+    public Vector2 Position { get; set; } = Vector2.Zero;
+
+    /// <summary>Answer: the name of the player joined, or why not.</summary>
+    public string Text { get; set; } = "";
+
+    public uint Sequence { get; set; }
+
+    /// <inheritdoc />
+    public void WriteData(IPacket packet) {
+        packet.Write((byte) Kind);
+        packet.Write(Scene);
+        packet.Write(Running);
+        packet.Write(Open);
+        packet.Write(Near);
+        packet.Write(BossDead);
+        packet.Write(HasDoors);
+        packet.Write(Granted);
+        packet.Write(HasPosition);
+        if (HasPosition) {
+            packet.Write(Position);
+        }
+
+        packet.Write(Text);
+        packet.Write(Sequence);
+    }
+
+    /// <inheritdoc />
+    public void ReadData(IPacket packet) {
+        Kind = (BossJoinKind) packet.ReadByte();
+        Scene = packet.ReadString();
+        Running = packet.ReadBool();
+        Open = packet.ReadBool();
+        Near = packet.ReadBool();
+        BossDead = packet.ReadBool();
+        HasDoors = packet.ReadBool();
+        Granted = packet.ReadBool();
+        HasPosition = packet.ReadBool();
+        if (HasPosition) {
+            Position = packet.ReadVector2();
+        }
+
+        Text = packet.ReadString();
+        Sequence = packet.ReadUInt();
+    }
+}

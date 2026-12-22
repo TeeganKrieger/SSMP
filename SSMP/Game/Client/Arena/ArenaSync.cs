@@ -96,6 +96,13 @@ internal partial class ArenaSync {
     public bool IsHeroInRunningArena => _gateMember == ArenaMemberState.Inside ||
                                         _arenas.Values.Any(a => a.Scene != null && a.Member == ArenaMemberState.Inside);
 
+    /// <summary>
+    /// Whether the scene has an arena with doors (a battle that is not finished, or gates that FSMs drive).
+    /// </summary>
+    public bool HasDoors => _gates.Count > 0 || _gateWatches.Count > 0 ||
+                            _arenas.Values.Any(a => a.Scene != null && a.Gates.Count > 0 &&
+                                                    a.Phase != ArenaPhase.Completed);
+
     private bool IsLockedOut => LockedOut?.Invoke() == true;
 
     private static string CurrentScene => SceneUtil.GetCurrentSceneName();
