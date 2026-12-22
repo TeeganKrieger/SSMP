@@ -2104,6 +2104,19 @@ internal class Entity {
         };
     }
 
+    /// <summary>
+    /// The whale's head is drawn together with its body by a sorting group, which its copy is not part of. The head lies
+    /// behind the depth of the group, so the body would cover the copy.
+    /// </summary>
+    private float InFrontOfBody(float depth) {
+        if (Type != EntityType.BlueWhale) return depth;
+
+        var body = Object.Host!.transform.parent;
+        return body == null || body.GetComponent<UnityEngine.Rendering.SortingGroup>() == null
+            ? depth
+            : System.Math.Min(depth, body.position.z - 0.01f);
+    }
+
     /// <summary>The local depth of the client object, as the scene host last sent it.</summary>
     private float ClientDepth() {
         var original = Object.Host!.transform;
@@ -2115,7 +2128,7 @@ internal class Entity {
         var client = Object.Client!.transform;
         var position = client.position;
         return client.parent == null
-            ? depth
+            ? InFrontOfBody(depth)
             : client.parent.InverseTransformPoint(new Vector3(position.x, position.y, depth)).z;
     }
 
