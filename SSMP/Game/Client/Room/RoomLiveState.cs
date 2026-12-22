@@ -392,7 +392,7 @@ internal class RoomLiveState {
 
     public static object? Get(object target, string field) => FindField(target.GetType(), field)?.GetValue(target);
 
-    private static void Set(object target, string field, object value) =>
+    public static void Set(object target, string field, object value) =>
         FindField(target.GetType(), field)?.SetValue(target, value);
 
     /// <summary>Private fields of base classes are not returned for the derived class.</summary>

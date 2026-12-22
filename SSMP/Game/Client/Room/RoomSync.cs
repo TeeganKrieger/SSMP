@@ -65,7 +65,12 @@ internal class RoomSync {
     private readonly Dictionary<TimedTicker, int> _ticks = new();
     private readonly Dictionary<LoopMovementTrack, float> _trackOffsets = new();
     private readonly Dictionary<string, float> _lastPulse = new();
-    private readonly Queue<string> _answers = new();
+    /// <summary>What to answer, read when it is sent: a phase is old a few frames later.</summary>
+    private readonly Queue<Func<string?>> _answers = new();
+
+    /// <summary>Moving parts that wait until the hero is not next to them.</summary>
+    private readonly List<(Transform Part, float Distance, Action Align)> _toAlign = [];
+    private float _nextAlign;
 
     private float _enteredAt;
     private bool _requested;
@@ -142,6 +147,7 @@ internal class RoomSync {
         _trackOffsets.Clear();
         _lastPulse.Clear();
         _answers.Clear();
+        _toAlign.Clear();
         _enteredAt = Time.unscaledTime;
         _requested = false;
     }
@@ -153,7 +159,11 @@ internal class RoomSync {
         if (!_netClient.IsConnected) return;
 
         // A few per frame, so that a room with much in it does not make one huge packet
-        for (var i = 0; i < AnswersPerUpdate && _answers.Count > 0; i++) Send(RoomDataKind.State, _answers.Dequeue());
+        for (var i = 0; i < AnswersPerUpdate && _answers.Count > 0; i++) {
+            if (_answers.Dequeue()() is { } answer) Send(RoomDataKind.State, answer);
+        }
+
+        AlignWaiting();
 
         if (_requested) return;
 
@@ -462,6 +472,18 @@ internal class RoomSync {
             State("L", track, Number(Mathf.Repeat((Time.time + offset) / loopTime, 1f)));
         }
 
+        // Parts that go round by a clock that starts when the room is loaded (e.g. the cogs on racks in the Cogwork
+        // Core). Only those one can touch
+        foreach (var part in Object.FindObjectsByType<VectorCurveAnimator>(FindObjectsSortMode.None)
+                                   .Where(IsMovingPart).Take(64)) {
+            count++;
+            var path = PathOf(part.transform);
+            var index = Array.IndexOf(part.GetComponents<VectorCurveAnimator>(), part);
+            _answers.Enqueue(() => part && Get(part, "elapsed") is float elapsed && Get(part, "delayLeft") is float delay
+                ? $"V|{path}|{index}|{Number(elapsed)}|{Number(delay)}"
+                : null);
+        }
+
         foreach (var zone in Object.FindObjectsByType<ConveyorZone>(FindObjectsSortMode.None).Take(16)) {
             State("C", zone, Number(zone.speed));
         }
@@ -482,7 +504,26 @@ internal class RoomSync {
 
         void State(string type, Component component, params string[] values) {
             count++;
-            _answers.Enqueue($"{type}|{PathOf(component.transform)}|{string.Join("|", values)}");
+            var answer = $"{type}|{PathOf(component.transform)}|{string.Join("|", values)}";
+            _answers.Enqueue(() => answer);
+        }
+    }
+
+    private static bool IsMovingPart(VectorCurveAnimator part) =>
+        part.isActiveAndEnabled && Get(part, "loop") is true && Get(part, "isAnimating") is true &&
+        part.GetComponentInChildren<Collider2D>();
+
+    /// <summary>Moving parts next to the hero are aligned once she is away from them, never into her.</summary>
+    private void AlignWaiting() {
+        if (_toAlign.Count == 0 || Time.unscaledTime < _nextAlign) return;
+
+        _nextAlign = Time.unscaledTime + 0.25f;
+        for (var i = _toAlign.Count - 1; i >= 0; i--) {
+            var (part, distance, align) = _toAlign[i];
+            if (part && IsHeroWithin(part, distance)) continue;
+
+            _toAlign.RemoveAt(i);
+            if (part) align();
         }
     }
 
@@ -508,6 +549,27 @@ internal class RoomSync {
                     _trackOffsets[track!] = Parse(parts[2]) * loopTime - Time.time;
                 }
 
+                break;
+            case "V" when parts.Length >= 5:
+                var movers = FindByPath<VectorCurveAnimator>(parts[1])?.GetComponents<VectorCurveAnimator>();
+                var moverIndex = (int) Parse(parts[2]);
+                if (movers == null || moverIndex < 0 || moverIndex >= movers.Length ||
+                    Get(movers[moverIndex], "duration") is not (float duration and > 0f)) return;
+
+                var mover = movers[moverIndex];
+                var (elapsedThere, delayThere, received) = (Parse(parts[3]), Parse(parts[4]), Time.time);
+                // Also not when she stands where it may jump to
+                var distance = HeroDistance + (mover is CurveOffsetAnimation ? mover.Offset.magnitude : 0f);
+                _toAlign.Add((mover.transform, distance, () => {
+                    var delay = delayThere - (Time.time - received);
+                    RoomLiveState.Set(mover, "delayLeft", Mathf.Max(delay, 0f));
+                    RoomLiveState.Set(
+                        mover, "elapsed",
+                        Mathf.Repeat(elapsedThere + Mathf.Max(delay > 0f ? 0f : Time.time - received - Mathf.Max(delayThere, 0f), 0f) *
+                                     mover.SpeedMultiplier, duration)
+                    );
+                }));
+                how = IsHeroWithin(mover, distance) ? "waiting" : "applied";
                 break;
             case "C":
                 var zone = FindByPath<ConveyorZone>(parts[1]);
