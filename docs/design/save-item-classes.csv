@@ -1085,8 +1085,8 @@ bool,Cog_10,Silkfly Ambient,personal,silk
 bool,Cog_10,Silkfly Ambient (1),personal,silk
 bool,Cog_10,Silkfly Ambient (2),personal,silk
 bool,Cog_10,Song Knight Tube,world,default
-bool,Cog_10,cog_junk_pile_break,world,gate
-bool,Cog_10,cog_junk_pile_break (1),world,gate
+bool,Cog_10,cog_junk_pile_break,personal,loot_breakable
+bool,Cog_10,cog_junk_pile_break (1),personal,loot_breakable
 bool,Cog_10_Destroyed,Battle Scene,world,arena
 bool,Cog_10_Destroyed,Pipe_Vent_Hatch Broken,world,gate
 bool,Cog_10_Destroyed,Secret Mask New,personal,visual
@@ -1243,7 +1243,7 @@ bool,Coral_35b,Remasker New Sharp Ultra 2,personal,visual
 bool,Coral_35b,Stalactite Group Bottom,world,default
 bool,Coral_35b,Stalactite Group Top,world,default
 bool,Coral_36,Remasker New Sharp Ultra,personal,visual
-bool,Coral_36,Shell Shard Collectable Item Pickup Instant,world,default
+bool,Coral_36,Shell Shard Collectable Item Pickup Instant,personal,pickup
 int,Coral_36,Shell Shard Fossil Beast,personal,currency
 int,Coral_36,Shell Shard Fossil Tiny Egg,personal,currency
 bool,Coral_37,Remasker New,personal,visual
@@ -1768,7 +1768,7 @@ bool,Dust_Chef,Chef_Meat_React (5),personal,visual
 bool,Dust_Chef,Chef_Meat_React (6),personal,visual
 bool,Dust_Chef,Remasker New,personal,visual
 bool,Dust_Chef,Remasker New (1),personal,visual
-bool,Dust_Chef,Return Pickup,world,default
+bool,Dust_Chef,Return Pickup,personal,pickup
 bool,Dust_Chef,greymoor_lever_simple,world,gate
 bool,Dust_Chef,thread_memory,personal,collectible
 bool,Dust_Maze_01,break_spool_side (1),personal,loot_breakable
@@ -2160,7 +2160,7 @@ bool,Hang_06_bank,Remasker New Sharp,personal,visual
 bool,Hang_06_bank,Remasker New Sharp (2),personal,visual
 bool,Hang_06_bank,Remasker New Sharp Ultra,personal,visual
 bool,Hang_06_bank,Remasker New Sharp Ultra (1),personal,visual
-bool,Hang_06_bank,Rosary Cannon Pickup,world,default
+bool,Hang_06_bank,Rosary Cannon Pickup,personal,pickup
 bool,Hang_06_bank,Rosary Thief,world,default
 bool,Hang_06_bank,Secret Mask New,personal,visual
 bool,Hang_06_bank,Song_lever_side,world,gate
@@ -2310,7 +2310,7 @@ int,Library_05,Library Sliding Plat Tall,world,gate
 bool,Library_05,Remasker New,personal,visual
 bool,Library_05,Remasker New Sharp Ultra,personal,visual
 bool,Library_05,attic_ladder,world,gate
-bool,Library_05,library_glass_heart_piece,world,default
+bool,Library_05,library_glass_heart_piece,personal,pickup
 bool,Library_06,Black_Thread_Core_Citadel,world,black_thread
 int,Library_06,Library Sliding Plat,world,gate
 int,Library_06,Library Sliding Plat (2),world,gate
@@ -2416,8 +2416,8 @@ bool,Library_12b,thread_memory,personal,collectible
 bool,Library_13,Collectable Item Pickup,personal,pickup
 bool,Library_13,Grouped Remasker,personal,visual
 bool,Library_13,Inverse Remasker,personal,visual
-bool,Library_13,Re-Entry Pickup,world,default
-bool,Library_13,Re-Entry Pickup Upgrade,world,default
+bool,Library_13,Re-Entry Pickup,personal,pickup
+bool,Library_13,Re-Entry Pickup Upgrade,personal,pickup
 bool,Library_13,Shell Shard 02 Persistent,personal,currency
 bool,Library_13,Shell Shard 03 Persistent,personal,currency
 int,Library_13,Song Shard Barrel,personal,currency
@@ -2582,7 +2582,7 @@ bool,Peak_04d,Remasker New Sharp Ultra,personal,visual
 int,Peak_04d,Thread Spinner Weaver,personal,npc
 int,Peak_04d,Thread Spinner Weaver (1),personal,npc
 bool,Peak_04d,Weaver Servitor Large,world,default
-bool,Peak_04d,junk_pile_break_peak,world,gate
+bool,Peak_04d,junk_pile_break_peak,personal,loot_breakable
 bool,Peak_05,Remasker New(Clone),personal,visual
 bool,Peak_05,Song_lever_side,world,gate
 bool,Peak_05c,Crystal Break Chunk (10),world,gate
@@ -2610,7 +2610,7 @@ int,Peak_07,Shell Shard Fossil Tiny Egg,personal,currency
 int,Peak_07,Shell Shard Fossil Tiny Front,personal,currency
 bool,Peak_07,Silkcatcher Plant Peak Variant,personal,silk
 bool,Peak_07,Silkcatcher Plant Peak Variant (1),personal,silk
-bool,Peak_07,sack_multi_breakable (2),world,gate
+bool,Peak_07,sack_multi_breakable (2),personal,loot_breakable
 bool,Peak_08,Silkcatcher Plant Peak Variant,personal,silk
 bool,Peak_08,Silkcatcher Plant Peak Variant (1),personal,silk
 bool,Peak_08,Weaver_Servitor_Large_Breakable_Inert,world,gate
@@ -2802,7 +2802,7 @@ int,Shadow_25,Shell Shard Fossil Tiny Front,personal,currency
 bool,Shadow_26,gloom_lift_destroy,world,gate
 bool,Shadow_27,Breakable Hang Sack 2,personal,loot_breakable
 bool,Shadow_27,Breakable Hang Sack Memory Locket,personal,loot_breakable
-bool,Shadow_27,Sack Corpse Pickup,world,default
+bool,Shadow_27,Sack Corpse Pickup,personal,pickup
 bool,Shadow_27,shortcut,world,gate
 bool,Shadow_28,Rosary Thief,world,default
 bool,Shadow_Bilehaven_Room,Collectable Item Pickup (1),personal,pickup
@@ -3787,10 +3787,10 @@ bool,Ward_02b,Remasker New (2),personal,visual
 bool,Ward_02b,Remasker New Sharp,personal,visual
 bool,Ward_02b,Song Threaded Husk,world,default
 bool,Ward_02b,Song Threaded Husk Return,world,default
-bool,Ward_02b,ward_junk_pile_break 1,world,gate
-bool,Ward_02b,ward_junk_pile_break 2,world,gate
-bool,Ward_02b,ward_junk_pile_break 3,world,gate
-bool,Ward_02b,ward_junk_pile_break 4,world,gate
+bool,Ward_02b,ward_junk_pile_break 1,personal,loot_breakable
+bool,Ward_02b,ward_junk_pile_break 2,personal,loot_breakable
+bool,Ward_02b,ward_junk_pile_break 3,personal,loot_breakable
+bool,Ward_02b,ward_junk_pile_break 4,personal,loot_breakable
 bool,Ward_03,Collectable Item Pickup,personal,pickup
 bool,Ward_03,Remasker New,personal,visual
 bool,Ward_03,Remasker New Sharp,personal,visual
@@ -3823,10 +3823,10 @@ bool,Ward_07,Remasker New Sharp Ultra,personal,visual
 bool,Ward_07,Song Threaded Husk,world,default
 bool,Ward_07,Song Threaded Husk L,world,default
 bool,Ward_07,Song Threaded Husk R,world,default
-bool,Ward_07,ward_junk_pile_break 1,world,gate
+bool,Ward_07,ward_junk_pile_break 1,personal,loot_breakable
 bool,Ward_09,Song Creeper,world,default
 bool,Ward_09,Song Creeper (1),world,default
-bool,Ward_09,ward_junk_pile_break,world,gate
+bool,Ward_09,ward_junk_pile_break,personal,loot_breakable
 bool,Weave_02,Inverse Remasker,personal,visual
 bool,Weave_02,Power Chamber Read,personal,visual
 bool,Weave_02,Remasker New,personal,visual
@@ -3963,9 +3963,9 @@ bool,Arborium_04,MossBone Cocoon (3)(Clone),world,default
 bool,Bay_01,breakable boat 3,world,gate
 bool,Bay_01,breakable boat 2,world,gate
 bool,Bay_01,Remasker New,personal,visual
-int,Bay_01,barnacle_shell_net_break Small Rosary Variant (1),world,gate
-int,Bay_01,barnacle_shell_net_break Small Rosary Variant,world,gate
-int,Bay_01,barnacle_shell_net_break Small Rosary Variant (2),world,gate
+int,Bay_01,barnacle_shell_net_break Small Rosary Variant (1),personal,loot_breakable
+int,Bay_01,barnacle_shell_net_break Small Rosary Variant,personal,loot_breakable
+int,Bay_01,barnacle_shell_net_break Small Rosary Variant (2),personal,loot_breakable
 int,Bay_01,Hermit Man,world,default
 int,Bay_01,Seth Bay NPC,personal,npc
 bool,Bay_02,Bay Prawn (1),world,default
@@ -4137,7 +4137,7 @@ bool,Bay_Fort_07,Bay Squid,world,default
 bool,Bay_Fort_07,Bay Prawn (1),world,default
 bool,Bay_Fort_07,Bay Prawn,world,default
 bool,Bay_Fort_07,Bay Pirate Hook Fly Variant,world,default
-int,Bay_Fort_07,Bay Shard Barrel,world,default
+int,Bay_Fort_07,Bay Shard Barrel,personal,loot_breakable
 bool,Bay_Fort_08,One Way Wall,world,gate
 bool,Bay_Fort_08,bay_simple_key_gate,world,gate
 bool,Bay_Fort_08,plank_wall_cluster_swamp (1),world,gate
@@ -4149,10 +4149,10 @@ bool,Bay_Fort_10,Bay Gull Large,world,default
 bool,Bay_Fort_10,Bay Pirate Lever,world,gate
 bool,Bay_Fort_10,Bay Pirate Bomber,world,default
 bool,Bay_Fort_10,Remasker New,personal,visual
-int,Bay_Fort_10,barnacle_shell_net_break Small Rosary Variant (1),world,gate
-int,Bay_Fort_10,barnacle_shell_net_break Silk Variant (1),world,gate
-int,Bay_Fort_10,barnacle_shell_net_break Silk Variant,world,gate
-int,Bay_Fort_10,barnacle_shell_net_break Small Rosary Variant,world,gate
+int,Bay_Fort_10,barnacle_shell_net_break Small Rosary Variant (1),personal,loot_breakable
+int,Bay_Fort_10,barnacle_shell_net_break Silk Variant (1),personal,loot_breakable
+int,Bay_Fort_10,barnacle_shell_net_break Silk Variant,personal,loot_breakable
+int,Bay_Fort_10,barnacle_shell_net_break Small Rosary Variant,personal,loot_breakable
 bool,Bay_Fort_11,FortStoreroomBreakWall,world,gate
 bool,Bay_Fort_11,Bay Pirate Cannon,world,default
 bool,Bay_Fort_11,Bay Pirate Crab,world,default
@@ -4168,7 +4168,7 @@ bool,Bay_Fort_13,Bay Pirate Hook Fly Variant,world,default
 bool,Bay_Fort_13,FortRoofBreakWall,world,gate
 bool,Bay_Fort_13,Bay Pirate Hookshot,world,default
 int,Bay_Fort_13,Shell Shard Fossil Barnacle large Variant,personal,currency
-int,Bay_Fort_13,barnacle_shell_net_break Silk Variant (1),world,gate
+int,Bay_Fort_13,barnacle_shell_net_break Silk Variant (1),personal,loot_breakable
 bool,Bay_Fort_14,Bay Chest,personal,pickup
 bool,Bay_Fort_14,Harpoon Ring Pull Switch,world,gate
 bool,Bay_Fort_15,thread_memory,personal,collectible
@@ -4187,7 +4187,7 @@ bool,Bay_Ship_02,plank_wall_cluster_ship_pipes (1),world,gate
 bool,Bay_Ship_02,plank_wall_cluster_ship_pipes (3),world,gate
 bool,Bay_Ship_02,plank_wall_cluster_ship_pipes (2),world,gate
 bool,Bay_Ship_02,Remasker New Sharp Ultra,personal,visual
-int,Bay_Ship_02,Bay Shard Barrel Variant,world,default
+int,Bay_Ship_02,Bay Shard Barrel Variant,personal,loot_breakable
 bool,Bay_Ship_03,Bay Pirate Cannon,world,default
 bool,Bay_Ship_03,plank_wall_cluster_ship_pipes (4),world,gate
 bool,Bay_Ship_04,plank_wall_cluster_ship_pipes (3),world,gate
@@ -4196,7 +4196,7 @@ bool,Bay_Ship_04,Collapser Small,world,gate
 bool,Bay_Ship_05,One Way Wall (2),world,gate
 bool,Bay_Ship_05,Remasker New Sharp Ultra,personal,visual
 bool,Bay_Ship_05,Remasker New Sharp,personal,visual
-int,Bay_Ship_05,Bay Shard Barrel Variant (2),world,default
+int,Bay_Ship_05,Bay Shard Barrel Variant (2),personal,loot_breakable
 bool,Bay_Ship_06,Battle Scene,world,arena
 bool,Bay_Ship_06,Bay Pirate Crab,world,default
 bool,Bay_Ship_06,Bay Pirate Hookshot (1),world,default
@@ -4206,9 +4206,9 @@ bool,Bay_Ship_06,Bay Pirate Bomber,world,default
 bool,Bay_Ship_06,Bay Pirate Hook Fly Variant,world,default
 bool,Bay_Ship_07,Inverse Remasker,personal,visual
 bool,Bay_Ship_07,Inverse Remasker (1),personal,visual
-int,Bay_Ship_07,barnacle_barrel_break Silk Variant (1),world,gate
-int,Bay_Ship_07,barnacle_barrel_break Silk Variant (2),world,gate
-int,Bay_Ship_07,barnacle_barrel_break Silk Variant,world,gate
+int,Bay_Ship_07,barnacle_barrel_break Silk Variant (1),personal,loot_breakable
+int,Bay_Ship_07,barnacle_barrel_break Silk Variant (2),personal,loot_breakable
+int,Bay_Ship_07,barnacle_barrel_break Silk Variant,personal,loot_breakable
 bool,Bay_Ship_08,Remasker New Sharp (2),personal,visual
 bool,Bay_Ship_08,Breakable Wall B,world,gate
 bool,Bay_Ship_08,Shell Shard 03 Persistent (1),personal,currency
@@ -4270,16 +4270,16 @@ bool,Bay_Armada,Bay Pirate Hookshot (6),world,default
 bool,Bay_Armada,Bay Pirate Hook Fly Variant Ring,world,default
 bool,Bay_Armada,Bay Pirate Hookshot (3),world,default
 bool,Bay_Armada,Bay Pirate Hookshot (5),world,default
-int,Bay_Armada,barnacle_shell_net_break Silk Variant (1),world,gate
-int,Bay_Armada,barnacle_shell_net_break Silk Variant (2),world,gate
-int,Bay_Armada,barnacle_shell_net_break Silk Variant,world,gate
+int,Bay_Armada,barnacle_shell_net_break Silk Variant (1),personal,loot_breakable
+int,Bay_Armada,barnacle_shell_net_break Silk Variant (2),personal,loot_breakable
+int,Bay_Armada,barnacle_shell_net_break Silk Variant,personal,loot_breakable
 bool,Bay_Cave_Sub,Dreadclaw_galleon_wheel,world,default
 bool,Bay_Cave_Sub,Bay Pirate Lever (1),world,gate
 bool,Bay_Cave_Sub,Bay Pirate Lever,world,gate
 bool,Bay_Cave_Sub,BayCaveSubOneWayWall,world,gate
 int,Bay_Fort_11,Hermit Crab Cell,world,default
 bool,Bay_Fort_Sub,Wheel,world,default
-bool,Bay_Fort_Sub,BayFortMemoryLocket,world,gate
+bool,Bay_Fort_Sub,BayFortMemoryLocket,personal,pickup
 bool,Bay_Island,Collapser Small (1),world,gate
 bool,Bay_Island,Bay Gull Small Blue Call Variant,world,default
 bool,Bay_Island,Remasker New,personal,visual
@@ -4389,8 +4389,8 @@ bool,Bay_Island_Twins,Bay Prawn (1),world,default
 bool,Bay_Island_Twins,Geo Small Persistent,personal,currency
 bool,Bay_Island_Twins,Remasker New Sharp,personal,visual
 bool,Bay_Island_Twins,Bay Prawn (2),world,default
-int,Bay_Island_Twins,barnacle_shell_net_break Small Rosary Variant (3),world,gate
-int,Bay_Island_Twins,barnacle_shell_net_break Large Rosary Variant,world,gate
+int,Bay_Island_Twins,barnacle_shell_net_break Small Rosary Variant (3),personal,loot_breakable
+int,Bay_Island_Twins,barnacle_shell_net_break Large Rosary Variant,personal,loot_breakable
 bool,Bay_Mansion,One Way Wall,world,gate
 bool,Bay_Mansion,Breakable Window Arborium,world,gate
 bool,Bay_Mansion,Bay Squid,world,default

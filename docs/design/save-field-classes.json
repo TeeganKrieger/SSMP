@@ -19,13 +19,13 @@
   "playerDataByCategory": {
    "personal/ability": 31,
    "personal/cheat": 2,
-   "personal/collectible": 85,
-   "personal/currency": 12,
+   "personal/collectible": 53,
+   "personal/currency": 520,
    "personal/inventory": 31,
    "personal/map": 127,
    "personal/maze": 10,
    "personal/mode": 20,
-   "personal/npc": 515,
+   "personal/npc": 137,
    "personal/respawn": 20,
    "personal/shop": 9,
    "personal/stats": 14,
@@ -33,11 +33,11 @@
    "personal/transient": 5,
    "personal/ui": 133,
    "world/act": 8,
-   "world/arena": 53,
+   "world/arena": 38,
    "world/boss": 98,
    "world/breakable": 16,
    "world/fast_travel": 30,
-   "world/gate": 71,
+   "world/gate": 959,
    "world/story": 12,
    "world/world_event": 23
   },
@@ -49,23 +49,23 @@
    "bundle": 16
   },
   "sceneItems": {
-   "personal": 1808,
-   "world": 2130
+   "personal": 1978,
+   "world": 2454
   },
   "sceneItemsByCategory": {
-   "personal/collectible": 50,
-   "personal/currency": 475,
+   "personal/collectible": 53,
+   "personal/currency": 520,
    "personal/cutscene": 11,
-   "personal/loot_breakable": 214,
-   "personal/npc": 135,
-   "personal/pickup": 227,
+   "personal/loot_breakable": 245,
+   "personal/npc": 137,
+   "personal/pickup": 255,
    "personal/pin": 11,
-   "personal/silk": 137,
-   "personal/visual": 548,
-   "world/arena": 36,
+   "personal/silk": 143,
+   "personal/visual": 603,
+   "world/arena": 38,
    "world/black_thread": 68,
-   "world/default": 1151,
-   "world/gate": 875
+   "world/default": 1389,
+   "world/gate": 959
   }
  },
  "playerData": [

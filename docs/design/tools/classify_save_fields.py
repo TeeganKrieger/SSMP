@@ -201,6 +201,8 @@ ITEM_RULES = [
  ('any', r'(?i)^(thread_memory|Memory Orb|Memory Group|Needolin Memory)', 'personal', 'collectible', 'memory orb / needolin memory collectible'),
  ('any', r'(?i)remasker|^Secret Mask|^Unmasker|Secret Sound Region|Col_Glow|glow_rim|^Reminder |^Interact Reminder|^Hornet Hint Dlg|^Inspect Region|^Power Chamber Read|^Chef_Meat_React|^Tension Tone', 'personal', 'visual', 'Remasker/Unmasker/hint/reminder: per-player visual reveal or prompt state'),
  ('any', r'^(Silk Grub (Small|Large) Cocoon|Silkcatcher Plant|Silkfly Ambient|Clover_Silk_Pod|Health Cocoon|Silk Spool|Bell Shrine Silk|Toll_machine_silk_ration)', 'personal', 'silk', 'SilkGrubCocoon / SilkcatcherPlant / HealthCocoon / silk machine: silk or item drop, personal'),
+ ('any', r'^(Re-Entry Pickup|Return Pickup|Rosary Cannon Pickup|Sack Corpse Pickup|Shell Shard Collectable Item|library_glass_heart_piece|BayFortMemoryLocket)', 'personal', 'pickup', 'collectible under its own name: each player picks it up'),
+ ('any', r'^(barnacle_shell_net_break|barnacle_barrel_break|Bay Shard Barrel|junk_pile_break|ward_junk_pile_break|cog_junk_pile_break|sack_multi_breakable)', 'personal', 'loot_breakable', 'loot breakable (drops currency or silk): personal, decision D3'),
  ('any', r'^(break_spool_|Breakable Hang Sack|Breakable Restaurant Sack|sack_breakable|GG_Breakable_Junk_Pile)', 'personal', 'loot_breakable', 'loot breakable (drops currency): personal, decision D3; the runtime probe checks the Breakable drop fields'),
  ('any', r'(?i)craw_court_summons_pin', 'personal', 'pin', 'map/notice pin: personal (D3)'),
  ('any', r'(?i)^(Weakness Scene|Weakness Cog Drop Scene|Wake Scene|Abyss Dive Cutscene|door_wakeInMemory)', 'personal', 'cutscene', 'cutscene/one-shot scene trigger: personal (D3)'),
