@@ -1710,3 +1710,10 @@ A boss died: its switches of room objects left the record that later entrants ge
 
 `boss_death_follow_applied` also has `actionsDisabled`: actions of the client's corpse that only the scene host may run.
 The rest of its FSM runs now.
+
+### Boss state on the hidden original (client)
+
+* `entity_original_hp` (client, rate limited): `object`, `ssmpId`, `hp`. A local HP change of the copy was mirrored to the original, which scene scripts poll.
+* `boss_original_marked_dead` (client): `object`, `ssmpId`, `hp`. The synced boss died; the original is dead for `GetIsDead` and can not die again after a takeover.
+* `client_item_drop` (client): `id` (saved under the original's name), `collected` (true: this player has it already, no drop).
+* `client_item_drop_fired` (client): `object`, `ssmpId`. Drop spawned for a boss whose copy stays alive (bind sequence).
