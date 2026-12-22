@@ -30,6 +30,61 @@ internal static partial class EntityFsmActions {
     }
 
     /// <summary>
+    /// Get the particle system of an action's target, or false (with a test event) if there is nothing to replay.
+    /// Without data the copy is being initialized: the action is executed and not reported.
+    /// </summary>
+    private static bool TryGetParticleSystem(
+        EntityNetworkData data,
+        FsmStateAction action,
+        FsmOwnerDefault target,
+        out ParticleSystem system
+    ) {
+        system = null;
+        if (action.Fsm == null || data != null && !EffectReplay.ShouldReplay(data, action)) {
+            return false;
+        }
+
+        var go = ParticleTarget(action, target);
+        system = go == null ? null : go.GetComponent<ParticleSystem>();
+        if (system != null) {
+            return true;
+        }
+
+        if (data != null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target", go == null ? null : go.name);
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Test event for a replayed particle action. An inactive target shows nothing, so it is named.
+    /// </summary>
+    private static void LogParticle(EntityNetworkData data, FsmStateAction action, GameObject go) {
+        if (data != null) {
+            EffectReplay.LogReplayed(action, "replayed", go.activeInHierarchy ? go.name : go.name + " inactive");
+        }
+    }
+
+    /// <summary>
+    /// Repeat a particle setting every frame until the state is left or the object is gone.
+    /// </summary>
+    private static void TrackParticleSetting(FsmStateAction action, ParticleSystem system, System.Action set) {
+        var tracked = TrackEffect(action, true, 0f, reason => { });
+
+        IEnumerator Poll() {
+            while (system != null) {
+                yield return null;
+                if (system != null) {
+                    set();
+                }
+            }
+        }
+
+        EffectReplay.StartRoutine(tracked, Poll());
+    }
+
+    /// <summary>
     /// Call the given function for the particle system on each direct child of the object.
     /// </summary>
     private static void ForChildSystems(GameObject go, System.Action<ParticleSystem> act) {
@@ -80,7 +135,7 @@ internal static partial class EntityFsmActions {
             });
         }
 
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -145,7 +200,7 @@ internal static partial class EntityFsmActions {
             }
         }
 
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -179,7 +234,7 @@ internal static partial class EntityFsmActions {
             system.Emit(emit);
         }
 
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -223,7 +278,7 @@ internal static partial class EntityFsmActions {
         }
 
         EffectReplay.StartRoutine(tracked, Poll());
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -255,7 +310,7 @@ internal static partial class EntityFsmActions {
                 system.Stop(BoolValue(action.withChildren), behaviour);
             }
         });
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -290,7 +345,7 @@ internal static partial class EntityFsmActions {
             });
         }
 
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -331,7 +386,7 @@ internal static partial class EntityFsmActions {
         }
 
         EffectReplay.StartRoutine(tracked, Run());
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -355,7 +410,7 @@ internal static partial class EntityFsmActions {
         }
 
         pool.PlayParticles();
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -379,7 +434,7 @@ internal static partial class EntityFsmActions {
         }
 
         pool.StopParticles();
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -407,7 +462,7 @@ internal static partial class EntityFsmActions {
             }
         }
 
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -435,7 +490,7 @@ internal static partial class EntityFsmActions {
             }
         }
 
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -461,7 +516,7 @@ internal static partial class EntityFsmActions {
             effects.StopParticleSystems();
         }
 
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -515,7 +570,7 @@ internal static partial class EntityFsmActions {
             }
         }
 
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -563,7 +618,7 @@ internal static partial class EntityFsmActions {
         }
 
         EffectReplay.StartRoutine(tracked, Run());
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -587,7 +642,7 @@ internal static partial class EntityFsmActions {
 
         var main = system.main;
         main.startColor = action.colour.Value;
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -622,7 +677,7 @@ internal static partial class EntityFsmActions {
             });
         }
 
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -645,7 +700,7 @@ internal static partial class EntityFsmActions {
         }
 
         particleRenderer.material = action.material.Value;
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
@@ -676,7 +731,7 @@ internal static partial class EntityFsmActions {
             sheet.flipV = action.flipV.Value;
         }
 
-        EffectReplay.LogReplayed(action, "replayed", go.name);
+        LogParticle(data, action, go);
     }
 
     #endregion
