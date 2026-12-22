@@ -1866,6 +1866,8 @@ internal class Entity {
             }
         }
 
+        ResumeWalking();
+
         _lastIsActive = _hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy;
 
         // Report the resulting state, so the server and the other players match what this new scene host simulates
@@ -1889,6 +1891,41 @@ internal class Entity {
             LogPromotedBossState(clientActive, restoredActive);
             _promotedWatch = new PromotedBossWatch(Id, Object.Host, _fsms.Host);
             _promotedWatch.ResumeAtPromotion();
+        }
+    }
+
+    /// <summary>
+    /// Walkers walk and turn in a coroutine, which has no "every frame" and starts only on an active object, so it was
+    /// not resumed with the state. The body kept its speed and the enemy walked off its ledge.
+    /// </summary>
+    private void ResumeWalking() {
+        foreach (var fsm in _fsms.Host) {
+            if (fsm == null || !fsm.isActiveAndEnabled) continue;
+
+            var state = fsm.GetStateOrNull(fsm.ActiveStateName);
+            foreach (var walk in state?.Actions.OfType<WalkLeftRight>() ?? []) {
+                if (!walk.Enabled) continue;
+
+                try {
+                    // On in the direction it had, without the random turn at the start
+                    var keep = walk.keepDirection.Value;
+                    walk.keepDirection.Value = true;
+                    walk.startLeft.Value = false;
+                    walk.startRight.Value = false;
+                    walk.Active = true;
+                    walk.Finished = false;
+                    walk.Init(state);
+                    walk.OnEnter();
+                    walk.keepDirection.Value = keep;
+                    TestEventLog.Log(
+                        "promoted_walk_resumed", ("ssmpId", Id), ("object", Object.Host.name),
+                        ("state", fsm.ActiveStateName), ("x", Object.Host.transform.position.x),
+                        ("scaleX", Object.Host.transform.localScale.x)
+                    );
+                } catch (Exception e) {
+                    Logger.Warn($"Could not resume the walk of entity ({Id}, {Type}): {e}");
+                }
+            }
         }
     }
 
