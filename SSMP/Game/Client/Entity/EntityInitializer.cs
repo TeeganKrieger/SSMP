@@ -52,16 +52,15 @@ internal static class EntityInitializer {
     ];
 
     /// <summary>
-    /// The actions that only store a reference to an object, for the second pass of the initialisation.
+    /// The variable that an action of the second initialisation pass would set, or null for any other action.
     /// </summary>
-    private static readonly Type[] ReferenceTypes = [
-        typeof(GetOwner),
-        typeof(GetParent),
-        typeof(GetChild),
-        typeof(FindChild),
-        typeof(FindNamedChild),
-        typeof(SetGameObjectSelf)
-    ];
+    private static FsmGameObject? ReferenceResult(FsmStateAction action) => action switch {
+        GetParent getParent => getParent.storeResult,
+        GetChild getChild => getChild.storeResult,
+        FindChild findChild => findChild.storeResult,
+        FindNamedChild findNamed => findNamed.storeResult,
+        _ => null
+    };
 
     /// <summary>
     /// The parent of the original of each client copy that was made as a root object.
@@ -152,7 +151,8 @@ internal static class EntityInitializer {
         FillingReferences = true;
         foreach (var state in statesToInit) {
             foreach (var action in state.Actions) {
-                if (action.Enabled && action.Fsm != null && ReferenceTypes.Contains(action.GetType())) {
+                // Never over a reference from the first pass: the child may have been unparented since
+                if (action.Enabled && action.Fsm != null && ReferenceResult(action) is { Value: null }) {
                     // Failures are swallowed inside, the flag is always reset
                     EntityFsmActions.ApplyNetworkDataFromAction(null, action);
                 }
