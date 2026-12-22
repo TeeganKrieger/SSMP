@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using HutongGames.PlayMaker.Actions;
+using SSMP.Util;
 using TeamCherry.NestedFadeGroup;
 using UnityEngine;
 
@@ -17,6 +18,12 @@ internal class LostLaceRoomSync : SharedRoomOpening {
     private const float TitleAfter = 2f;
     private const float CalmAfter = 4.5f;
     private const float MissedSeconds = 3f;
+
+    /// <summary>
+    /// The darkness is switched on again when the room is only just loaded, so it is taken away for this long.
+    /// </summary>
+    private const float LightSeconds = 30f;
+    private float _lightUntil;
 
     private float _roarAt;
     private int _step = Done;
@@ -52,6 +59,7 @@ internal class LostLaceRoomSync : SharedRoomOpening {
         _step = Done;
         _waitingSince = -1f;
         _fading.Clear();
+        _lightUntil = 0f;
     }
 
     protected override string? Announce() {
@@ -109,7 +117,10 @@ internal class LostLaceRoomSync : SharedRoomOpening {
         Switch("CamLocks/2 - Battle", true);
 
         Run<SetDarknessLevel>("Lace Roar");
+        _lightUntil = Time.unscaledTime + LightSeconds;
         if (seconds >= CalmAfter) {
+            // The silk figure has screamed already
+            Run<AnimatorPlay>("Begin Battle");
             Light();
             return;
         }
@@ -144,6 +155,7 @@ internal class LostLaceRoomSync : SharedRoomOpening {
                 Light();
                 break;
             default:
+                if (_step == Done && Time.unscaledTime < _lightUntil) Light();
                 return;
         }
 
@@ -160,15 +172,27 @@ internal class LostLaceRoomSync : SharedRoomOpening {
             if (group != null && alpha > 0f) {
                 group.AlphaSelf = alpha;
             } else if (alpha <= 0f) {
-                Switch(name, false);
+                Uncover(name);
                 _fading.Remove(name);
             }
         }
     }
 
     private void Light() {
-        Switch("intro_darkness", false);
-        Switch("darkness_silk_cover", false);
+        Uncover("intro_darkness");
+        Uncover("darkness_silk_cover");
+    }
+
+    /// <summary>Like the game, which only fades it out: something switches it on again later in the fight.</summary>
+    private void Uncover(string name) {
+        var part = Part(name);
+        var group = part == null ? null : part.GetComponent<NestedFadeGroupBase>();
+        if (group == null) {
+            Switch(name, false);
+        } else if (group.AlphaSelf > 0f) {
+            TestEventLog.Log("room_uncovered", ("scene", Scene), ("part", name), ("alpha", group.AlphaSelf));
+            group.AlphaSelf = 0f;
+        }
     }
 
     private void Switch(string name, bool on) {

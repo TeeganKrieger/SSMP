@@ -2038,3 +2038,4 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   of its parts on by chance (`cannonballs` in Bay_01): the same part comes on for everybody.
 * `room_darkness_sent` (scene host): `scene`, `level`. A player entered a room whose darkness an FSM had changed (a fight).
 * `room_darkness_followed` (entrant): `level`. Set again once the entry is over, since the own scene sets its level then.
+* `room_uncovered`: `scene`, `part`, `alpha`. A covering that the opened room no longer has was faded out for a player who entered later (Lost Lace: `intro_darkness`).
