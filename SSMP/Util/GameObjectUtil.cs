@@ -125,7 +125,8 @@ internal static class GameObjectUtil {
             IEnumerator WaitActivate() {
                 yield return new WaitForSeconds(time);
 
-                gameObject.SetActive(true);
+                // It may have been destroyed or recycled with its player meanwhile
+                if (gameObject != null) gameObject.SetActive(true);
             }
         }
     }
