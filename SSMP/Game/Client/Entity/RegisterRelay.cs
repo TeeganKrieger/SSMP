@@ -159,7 +159,8 @@ internal static class RegisterRelay {
             return null;
         }
 
-        if (!IsRoomObject(gameObject)) return "not_room";
+        // A shot of an enemy lies in the pool of the game, and not in the room
+        if (!IsRoomObject(gameObject) && !IsEnemyShot(gameObject)) return "not_room";
         if (IsSyncedEntity?.Invoke(gameObject) == true) return "entity";
         if (gameObject.GetComponent<HealthManager>() != null || gameObject.GetComponent<BatchKillEvent>() != null) {
             return "death_synced";
@@ -167,6 +168,9 @@ internal static class RegisterRelay {
 
         // A script behind the register can do anything
         if (ReceivedField!.GetValue(register) is Delegate received) {
+            // Only puts itself out
+            if (gameObject.GetComponent<WispFireballLight>() != null) return null;
+
             return "script:" + received.GetInvocationList()[0].Method.DeclaringType?.Name;
         }
 
@@ -191,6 +195,9 @@ internal static class RegisterRelay {
 
         return reacts ? null : "no_reaction";
     }
+
+    private static bool IsEnemyShot(GameObject gameObject) =>
+        gameObject.GetComponent<DamageHero>() != null && !ClientHeroGuard.IsLocalHero(gameObject);
 
     private static bool IsRoomObject(GameObject gameObject) {
         var scene = gameObject.scene;

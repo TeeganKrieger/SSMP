@@ -215,6 +215,10 @@ internal static partial class EntityFsmActions {
     private static bool GetNetworkDataFromAction(EntityNetworkData data, CallMethodProper action) {
         //Logger.Debug($"Getting network data for CallMethodProper: {action.Fsm.GameObject.name}, {action.Fsm.Name}");
 
+        if (IsWispShot(action)) {
+            return WriteWispShot(data, action);
+        }
+
         return action.Fsm.GameObject.name.StartsWith("Colosseum Manager") &&
                action.Fsm.Name.Equals("Battle Control") ||
                action.Fsm.GameObject.name.StartsWith("Mantis Lord Throne") &&
@@ -227,9 +231,69 @@ internal static partial class EntityFsmActions {
                action.behaviour.Value is "NonBouncer" or "ConstrainPosition";
     }
 
+    /// <summary>
+    /// The fireballs in the flame wave of Father of the Flame. Spawning one only places it on the core; this launches it.
+    /// </summary>
+    private static bool IsWispShot(CallMethodProper action) =>
+        action.behaviour.Value == nameof(WispFireballLight) &&
+        action.methodName.Value == nameof(WispFireballLight.Fire);
+
+    /// <summary>Writes where a fireball starts, its velocity and the force that bends its path.</summary>
+    private static bool WriteWispShot(EntityNetworkData data, CallMethodProper action) {
+        var shot = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (shot == null || action.parameters.Length != 2) {
+            return false;
+        }
+
+        var position = shot.transform.position;
+        data.Packet.Write(position.x);
+        data.Packet.Write(position.y);
+        data.Packet.Write(position.z);
+        foreach (var parameter in action.parameters) {
+            parameter.UpdateValue();
+            var vector = parameter.GetValue() is Vector2 value ? value : Vector2.zero;
+            data.Packet.Write(vector.x);
+            data.Packet.Write(vector.y);
+        }
+
+        return true;
+    }
+
+    /// <summary>Launches the fireball that was spawned last like the scene host's.</summary>
+    private static void ApplyWispShot(EntityNetworkData? data, CallMethodProper action) {
+        // Not when the state is only set up
+        if (data == null) {
+            return;
+        }
+
+        var position = new Vector3(data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat());
+        var velocity = new Vector2(data.Packet.ReadFloat(), data.Packet.ReadFloat());
+        var curve = new Vector2(data.Packet.ReadFloat(), data.Packet.ReadFloat());
+
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var shot = gameObject == null ? null : gameObject.GetComponent<WispFireballLight>();
+        if (shot == null) {
+            TestEventLog.Log("wisp_shot_missing");
+            return;
+        }
+
+        shot.transform.position = position;
+        shot.Fire(velocity, curve);
+        TestEventLog.Log(
+            "wisp_shot_replayed",
+            ("x", position.x), ("y", position.y), ("vx", velocity.x), ("vy", velocity.y),
+            ("cx", curve.x), ("cy", curve.y)
+        );
+    }
+
     /// <summary>Applies network data to the FSM action.</summary>
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, CallMethodProper action) {
         if (action.behaviour.Value == null) {
+            return;
+        }
+
+        if (IsWispShot(action)) {
+            ApplyWispShot(data, action);
             return;
         }
 
