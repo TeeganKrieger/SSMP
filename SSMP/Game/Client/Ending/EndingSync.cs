@@ -102,6 +102,9 @@ internal partial class EndingSync {
     private float _risingSince;
     private float _leaderCrashed;
     private bool _riseRestored;
+
+    /// <summary>Where the own hero stands as a follower, and which way they look.</summary>
+    private (Vector2 Position, bool Right) _place;
     private readonly HashSet<string> _participants = [];
 
     private (string Leader, Vector2 Position, bool Right, Spot? Entrance, float Deadline)? _pending;
@@ -344,6 +347,7 @@ internal partial class EndingSync {
         if (!dead) {
             TakeControl(hero);
             Place(hero, pending.Position, pending.Right);
+            _place = (pending.Position, pending.Right);
         }
 
         var interactible = _sequence.GetComponent<InteractableBase>();
@@ -671,6 +675,8 @@ internal partial class EndingSync {
             hero.transform.position = new Vector3(position.x, position.y, hero.transform.position.z);
         }
 
+        if (!_watchesDead && hero != null) HoldControl(hero);
+
         if (_committed) {
             if (_sequence!.ActiveStateName != "Rising") return;
 
@@ -690,6 +696,21 @@ internal partial class EndingSync {
         if (Player(_leader) is not { IsInLocalScene: true }) Revert("leader_gone");
         else if (Time.unscaledTime - _heard > SilentLeader) Revert("leader_silent");
         else if (Time.unscaledTime - _since > MaxFollow) Revert("timeout");
+    }
+
+    /// <summary>
+    /// An own "take", attack or jump that was still running when the sequence began gives control back when it ends:
+    /// the follower could walk around, and stayed on the ground at the launch.
+    /// </summary>
+    private void HoldControl(HeroController hero) {
+        if (hero.cState.dead || hero.controlReqlinquished && !hero.acceptingInput) return;
+
+        TestEventLog.Log(
+            "ending_control_held", ("state", _sequence!.ActiveStateName), ("x", hero.transform.position.x),
+            ("y", hero.transform.position.y)
+        );
+        TakeControl(hero);
+        if (!_committed) Place(hero, _place.Position, _place.Right);
     }
 
     /// <summary>The sequence sets the speed once. Whatever takes it from this hero must not leave them behind.</summary>
