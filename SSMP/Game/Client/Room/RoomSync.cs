@@ -57,6 +57,10 @@ internal class RoomSync {
     private readonly List<Hook> _hooks = [];
     private readonly PayGuard _payGuard;
     private readonly HashSet<PlayMakerFSM> _watched = [];
+    private readonly HashSet<PlayMakerFSM> _rejected = [];
+    private PmFsm? _lastSender;
+    private GameObject? _lastSenderObject;
+    private int _lastSenderFrame;
     private readonly HashSet<EventRegister> _checkedRegisters = [];
     private readonly Dictionary<TimedTicker, int> _ticks = new();
     private readonly Dictionary<LoopMovementTrack, float> _trackOffsets = new();
@@ -131,6 +135,8 @@ internal class RoomSync {
     private void Clear() {
         _payGuard.Clear();
         _watched.Clear();
+        _rejected.Clear();
+        _lastSender = null;
         _checkedRegisters.Clear();
         _ticks.Clear();
         _trackOffsets.Clear();
@@ -396,20 +402,41 @@ internal class RoomSync {
         // Cheap checks first, every event of every FSM comes through here
         var sender = PmFsm.EventData?.SentByFsm;
         if (sender != null && sender != self && _netClient.IsConnected && _watched.Count < MaxWatched) {
-            var fsm = self.FsmComponent;
-            var source = sender.GameObject;
-            if (fsm && source && !_watched.Contains(fsm) && RegisterRelay.IsSyncedEntity?.Invoke(source) == true &&
-                fsm.gameObject.scene.name != "DontDestroyOnLoad" &&
-                !fsm.transform.IsChildOf(source.transform) &&
-                RegisterRelay.IsSyncedEntity?.Invoke(fsm.gameObject) != true &&
-                !fsm.GetComponent<HealthManager>() && !ClientHeroGuard.IsLocalHero(fsm.gameObject) &&
-                // The arena sync runs the battle gates
-                !fsm.FsmGlobalTransitions.Any(t => t.EventName.StartsWith("BG ", StringComparison.Ordinal))) {
-                _watched.Add(fsm);
+            // The event must arrive whatever happens here, e.g. a sender that is being unloaded
+            try {
+                Watch(self.FsmComponent, sender);
+            } catch (Exception e) {
+                Logger.Debug($"Could not check the receiver of '{fsmEvent?.Name}': {e.Message}");
             }
         }
 
         orig(self, fsmEvent, eventData);
+    }
+
+    /// <summary>Remember a room object that a synced entity tells what to do.</summary>
+    private void Watch(PlayMakerFSM fsm, PmFsm sender) {
+        if (!fsm || _watched.Contains(fsm) || _rejected.Contains(fsm)) return;
+
+        // A broadcast reaches every FSM of the room: the sender is looked up only once for it
+        if (sender != _lastSender || Time.frameCount != _lastSenderFrame) {
+            var from = sender.GameObject;
+            _lastSender = sender;
+            _lastSenderFrame = Time.frameCount;
+            _lastSenderObject = from && RegisterRelay.IsSyncedEntity?.Invoke(from) == true ? from : null;
+        }
+
+        var source = _lastSenderObject;
+        if (!source || fsm.transform.IsChildOf(source!.transform)) return;
+
+        if (fsm.gameObject.scene.name == "DontDestroyOnLoad" ||
+            RegisterRelay.IsSyncedEntity?.Invoke(fsm.gameObject) == true ||
+            fsm.GetComponent<HealthManager>() || ClientHeroGuard.IsLocalHero(fsm.gameObject) ||
+            // The arena sync runs the battle gates
+            fsm.FsmGlobalTransitions.Any(t => t.EventName.StartsWith("BG ", StringComparison.Ordinal))) {
+            _rejected.Add(fsm);
+        } else {
+            _watched.Add(fsm);
+        }
     }
 
     /// <summary>Scene host: say how the room is.</summary>

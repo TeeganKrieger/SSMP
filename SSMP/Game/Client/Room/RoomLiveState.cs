@@ -4,6 +4,7 @@ using System.Reflection;
 using HutongGames.PlayMaker;
 using SSMP.Util;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Logger = SSMP.Logging.Logger;
 using Object = UnityEngine.Object;
 
@@ -35,6 +36,7 @@ internal class RoomLiveState {
 
     /// <summary>The devices of the room, collected when first needed.</summary>
     private Component[]? _devices;
+    private int _deviceScenes;
 
     /// <summary>Items that wait until the local player has finished talking or paying.</summary>
     private readonly List<(PersistentBoolItem Item, bool Overlay)> _waiting = [];
@@ -308,7 +310,11 @@ internal class RoomLiveState {
     /// </summary>
     public void ApplyPlayerDataBool(string name, bool overlay) {
         Opened?.Invoke(PayGuard.FlagKey(name));
-        _devices ??= CollectDevices();
+        // Scenes that are loaded on top of the room (boss parts) bring their own devices
+        if (_devices == null || _deviceScenes != SceneManager.sceneCount) {
+            _devices = CollectDevices();
+            _deviceScenes = SceneManager.sceneCount;
+        }
         var quiet = IsQuiet(overlay);
 
         foreach (var device in _devices) {

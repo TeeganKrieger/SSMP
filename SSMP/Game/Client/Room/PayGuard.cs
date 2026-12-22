@@ -135,7 +135,12 @@ internal class PayGuard {
         var prompt = _prompt;
         if (prompt != null && ReferenceEquals(prompt.Owner, self)) {
             _prompt = null;
-            if (isYes) Pay(prompt);
+            // The answer must arrive whatever happens here, or the player is stuck at the prompt
+            try {
+                if (isYes) Pay(prompt);
+            } catch (Exception e) {
+                Logger.Warn($"Could not check a payment:\n{e}");
+            }
         }
 
         orig(self, isYes);
