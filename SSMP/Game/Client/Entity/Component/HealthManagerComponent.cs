@@ -201,6 +201,11 @@ internal class HealthManagerComponent : EntityComponent {
     private static readonly RateLimitedEventLog ClientDieLog = new("entity_client_die_suppressed", 2);
 
     /// <summary>
+    /// Rate limited test event for a local HP change of the copy that is mirrored to the hidden original.
+    /// </summary>
+    private static readonly RateLimitedEventLog OriginalHpLog = new("entity_original_hp", 2);
+
+    /// <summary>
     /// Rate limited test event for host Die calls that did not kill the entity (special death).
     /// </summary>
     private static readonly RateLimitedEventLog DeferredDieLog = new("entity_die_deferred", 20);
@@ -796,6 +801,13 @@ internal class HealthManagerComponent : EntityComponent {
             _hasPendingControlledHealCorrection = false;
             var previousHp = _lastHp;
             _lastHp = newHp;
+
+            // Scene scripts poll the HP of the original (phases, second bosses), which never sees the local hits
+            var original = _healthManager.Host;
+            if (IsControlled && original != null && !original.isDead) {
+                original.hp = newHp;
+                OriginalHpLog.Log(("object", original.gameObject.name), ("ssmpId", EntityId), ("hp", newHp));
+            }
 
             // Obtain a pooled network data instance to avoid new allocations
             var hpData = ObjectPool<EntityNetworkData>.Get();
@@ -1492,6 +1504,8 @@ internal class HealthManagerComponent : EntityComponent {
                     // The host object stays active (bind sequence): keep the client copy alive and visible, the entity
                     // sync mirrors it until the host object ends. No interaction of its own on this client.
                     BossDeathTracker.NoteDying(GameObject.Client.transform.position);
+                    // The copy never dies here, so its item drop would never fire
+                    ClientItemDrops.Drop(_healthManager.Client, _healthManager.Host, EntityId);
                     TestEventLog.Log(
                         "boss_death_follow_applied",
                         ("object", GameObject.Client.name), ("mode", "object")
@@ -1515,6 +1529,7 @@ internal class HealthManagerComponent : EntityComponent {
                 // A boss whose host emitted a corpse (or a corpse that stays) must leave one on this client too
                 var expectCorpse = _isBoss && _clientDeathEffects != null && (follow == FollowCorpse || hasCorpseSnapshot);
                 EnsureCorpsePreInstantiated(_clientDeathEffects);
+                ClientItemDrops.Prepare(client, _healthManager.Host);
                 // The corpse object of the copy's set can be gone although the set exists (the entity registry matches
                 // by name part, so Entity's DestroyManagedChildren destroyed a corpse child such as "Corpse Tar Slug
                 // Expl(Clone)" as a "registered child entity"): rebuild it for every enemy, not only bosses
@@ -1548,6 +1563,7 @@ internal class HealthManagerComponent : EntityComponent {
                 }
 
                 if (_isBoss) {
+                    MarkOriginalDead();
                     LogClientBossDeath(client, follow, clientDeadBefore);
                 }
 
@@ -1591,6 +1607,24 @@ internal class HealthManagerComponent : EntityComponent {
                 break;
             }
         }
+    }
+
+    /// <summary>
+    /// Client: the boss died, so scene scripts that poll the original must see it dead. Only the state: no death
+    /// effects, drops, journal or PlayerData run for it, and it can not die again if this player takes over.
+    /// </summary>
+    private void MarkOriginalDead() {
+        var original = _healthManager.Host;
+        if (original == null || original.isDead) {
+            return;
+        }
+
+        original.hp = System.Math.Min(original.hp, 0);
+        original.isDead = true;
+        TestEventLog.Log(
+            "boss_original_marked_dead",
+            ("object", original.gameObject.name), ("ssmpId", EntityId), ("hp", original.hp)
+        );
     }
 
     /// <summary>
