@@ -168,5 +168,6 @@ internal enum EntityComponentType : ushort {
     HazardRespawn,
     Health,
     Layer,
-    SwitchState
+    SwitchState,
+    Body
 }

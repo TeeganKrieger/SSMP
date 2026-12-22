@@ -649,6 +649,10 @@ internal class Entity {
             _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(_netClient, Id, Object);
         }
 
+        if (!_localFsm && Object.Host.TryGetComponent<Rigidbody2D>(out var hostBody)) {
+            _components[EntityComponentType.Body] = new BodyComponent(_netClient, Id, Object, hostBody);
+        }
+
         // Instantiate all types defined in the entity registry, which are passed to the constructor
         foreach (var type in types) {
             var component = ComponentFactory.InstantiateByType(type, _netClient, Id, Object);
@@ -831,6 +835,7 @@ internal class Entity {
         }
 
         _promotedWatch?.Tick();
+        _fallGuard?.Tick();
 
         SyncAnimatorClip();
 
@@ -1522,11 +1527,17 @@ internal class Entity {
         // Report the resulting state, so the server and the other players match what this new scene host simulates
         _netClient.UpdateManager.UpdateEntityIsActive(Id, _lastIsActive);
 
+        // Bosses and the enemies of an arena must not be lost to a fall that the takeover caused
+        _fallGuard = BossRegistry.IsBoss(Type) || Object.Host.GetComponentInParent<BattleWave>(true) != null
+            ? new FallGuard(Id, Object.Host)
+            : null;
+
         foreach (var component in _components.Values) {
             component.InitializeHost(sceneHostEpoch);
 
             if (component is HealthManagerComponent healthComponent) {
                 healthComponent.TookOverAsHost = true;
+                healthComponent.FallGuard = _fallGuard;
             }
         }
 
@@ -1651,6 +1662,11 @@ internal class Entity {
     /// Watches (and carefully recovers) the FSMs of a boss that took over as scene host, or null when it did not.
     /// </summary>
     private PromotedBossWatch? _promotedWatch;
+
+    /// <summary>
+    /// Keeps a boss or arena enemy that took over as scene host from dying by a fall out of the room, or null.
+    /// </summary>
+    private FallGuard? _fallGuard;
 
     /// <summary>
     /// If the host object is inside an inactive parent hierarchy, move it to the scene root (keeping its world
