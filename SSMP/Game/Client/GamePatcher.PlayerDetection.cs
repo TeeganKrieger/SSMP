@@ -157,9 +157,10 @@ internal partial class GamePatcher {
     /// <summary>
     /// Replaces the hero-only alert-range check with tracked-player evaluation scoped to this alert range.
     /// </summary>
+    /// <param name="orig">The original method.</param>
     /// <param name="self">The alert range being queried.</param>
     /// <returns>True when the relevant tracked player is inside this alert range and visible; otherwise false.</returns>
-    private static bool OnAlertRangeIsHeroInRange(AlertRange self) {
+    private static bool OnAlertRangeIsHeroInRange(Func<AlertRange, bool> orig, AlertRange self) {
         var owner = GetEnemyTargetOwner(self.gameObject);
         if (owner == null) {
             // A detached/stale AlertRange can survive after its enemy hierarchy is rebuilt. Resolve
@@ -170,7 +171,17 @@ internal partial class GamePatcher {
                 return true;
             }
 
-            return self.isHeroInRange;
+            return orig(self);
+        }
+
+        // Ranges of the room (boss scenes, NPCs, traps) belong to no enemy: nobody is ever approved as their target.
+        // An entity is run by the scene host for everyone, everything else runs in each game for its own player
+        if (self.GetComponentInParent<HealthManager>(true) == null) {
+            if (orig(self) || IsValidTargetForAlertRange(self, GetApprovedEnemyTarget(owner))) return true;
+            if (!self.isActiveAndEnabled || !EntityRegistry.TryGetEntry(owner, out _)) return false;
+
+            var nearest = GetNearestPlayerInsideAlertRange(self);
+            return nearest != null && HasLineOfSightToAlertRangeTarget(self, nearest);
         }
 
         var approvedTarget = GetApprovedEnemyTarget(owner);
@@ -210,8 +221,15 @@ internal partial class GamePatcher {
     /// <summary>
     /// Recomputes line-of-sight against the enemy-approved tracked player instead of the local hero singleton.
     /// </summary>
+    /// <param name="orig">The original method.</param>
     /// <param name="self">The detector being updated.</param>
-    private static void OnLineOfSightDetectorUpdate(LineOfSightDetector self) {
+    private static void OnLineOfSightDetectorUpdate(Action<LineOfSightDetector> orig, LineOfSightDetector self) {
+        // Not part of an enemy: no target is ever approved, the game's own check is right (its ranges are ours)
+        if (self.GetComponentInParent<HealthManager>(true) == null) {
+            orig(self);
+            return;
+        }
+
         var target = GetNearestVisiblePlayer(self);
         var canSeeHero = false;
 
@@ -255,7 +273,8 @@ internal partial class GamePatcher {
 
         if (LineOfSightDetectorAlertRangesField?.GetValue(detector) is not AlertRange[] alertRanges ||
             alertRanges.Length == 0) {
-            return approvedTarget;
+            // Without ranges the game looks for the player at any distance
+            return approvedTarget != null ? approvedTarget : GetNearestTrackedPlayer(detector.transform.position);
         }
 
         var owner = GetEnemyTargetOwner(detector.gameObject);
@@ -305,6 +324,25 @@ internal partial class GamePatcher {
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Finds the nearest tracked player at any distance.
+    /// </summary>
+    private static GameObject? GetNearestTrackedPlayer(Vector2 position) {
+        GameObject? nearest = null;
+        var nearestDistance = float.PositiveInfinity;
+        foreach (var player in PlayerTargetRegistry.GetTrackedPlayers()) {
+            if (player == null || !player.activeInHierarchy) continue;
+
+            var distance = (position - (Vector2) player.transform.position).sqrMagnitude;
+            if (distance >= nearestDistance) continue;
+
+            nearestDistance = distance;
+            nearest = player;
+        }
+
+        return nearest;
     }
 
     /// <summary>
