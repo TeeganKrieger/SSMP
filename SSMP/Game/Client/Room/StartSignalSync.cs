@@ -53,7 +53,7 @@ internal class StartSignalSync {
             var start = StartSignals.All[i];
             if (start.Signal != signal || start.Target != null != toObject || !action.Owner ||
                 action.Owner.name != start.Object || action.Fsm.Name != start.Fsm ||
-                action.Owner.scene.name != start.Scene) continue;
+                !action.Owner.scene.name.StartsWith(start.Scene, StringComparison.Ordinal)) continue;
 
             TestEventLog.Log("start_signal_local", ("scene", start.Scene), ("signal", start.Signal));
             _send(i);
@@ -70,7 +70,8 @@ internal class StartSignalSync {
 
         // The own room FSM tells whether the boss still waits; it is not moved
         var fsm = Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None).FirstOrDefault(f =>
-            f.name == start.Object && f.FsmName == start.Fsm && f.gameObject.scene.name == room);
+            f.name == start.Object && f.FsmName == start.Fsm &&
+            f.gameObject.scene.name.StartsWith(room, StringComparison.Ordinal));
         var how = "sent";
         if (!fsm || !start.Waiting.Contains(fsm!.ActiveStateName)) {
             how = "not_waiting";

@@ -461,7 +461,8 @@ internal class Entity {
         for (var i = 0; i < clientFsms.Count; i++) {
             var fsm = clientFsms[i];
             // Never touch the FSMs of the host object (they run the real enemy, including its death sequence)
-            if (fsm != null && fsm.enabled && fsm.gameObject != Object.Host && !_fsms.Host.Contains(fsm)) {
+            if (fsm != null && fsm.enabled && fsm.gameObject != Object.Host && !_fsms.Host.Contains(fsm) &&
+                !KeepsOwnFsm(fsm)) {
                 fsm.enabled = false;
                 _clientFsmReenabled++;
                 if (_clientFsmReenabled == 1) {
@@ -503,8 +504,10 @@ internal class Entity {
 
         EntityInitializer.CheckPreProcessFsm(fsm);
 
-        for (var i = 0; i < fsm.FsmStates.Length; i++) {
-            var state = fsm.FsmStates[i];
+        // An FSM that every player runs for their own copy is not replayed from the scene host
+        var states = KeepsOwnFsm(fsm) ? [] : fsm.FsmStates;
+        for (var i = 0; i < states.Length; i++) {
+            var state = states[i];
             //var stateName = state.Name;
 
             for (var j = 0; j < state.Actions.Length; j++) {
@@ -565,6 +568,12 @@ internal class Entity {
     }
 
     /// <summary>
+    /// The one FSM of a synced enemy that keeps running on every player's copy: Shakra of the duel is talked to by each
+    /// player (see <see cref="Room.ShakraDuelSync"/>).
+    /// </summary>
+    internal bool KeepsOwnFsm(PlayMakerFSM fsm) => Type == EntityType.MapperSparNPC && fsm.FsmName == "Dialogue";
+
+    /// <summary>
     /// Processes the given FSM for the client entity by disabling it.
     /// </summary>
     /// <param name="fsm">The Playmaker FSM to process.</param>
@@ -572,7 +581,7 @@ internal class Entity {
         EntityInitializer.InitializeFsm(fsm);
 
         // Local FSM entities (NPCs) keep running their own FSMs on every client: the player talks to the copy
-        if (_localFsm) {
+        if (_localFsm || KeepsOwnFsm(fsm)) {
             return;
         }
 

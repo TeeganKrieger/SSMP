@@ -1886,6 +1886,13 @@ the scene was loaded late).
 A boss set off by a player who is not the scene host. `local`: `scene`, `signal`. `applied` (scene host): `scene`,
 `signal`, `how` (`sent`, `not_waiting` its own room no longer waits, `no_receiver`), `state` (of its room FSM).
 
+### Shakra's duel (`ShakraDuelSync`)
+
+`shakra_phase` (scene host): `phase` (`Away`, `Ready`, `Fight`), `defeated`. `shakra_asked` (other player said yes),
+`shakra_started` (`by`: `other_player`), `shakra_refused` (scene host: `talk`, `attack` states), `shakra_unanswered`
+(`state`), `shakra_joined` (`from`: the talk state the player was in when another's fight began), `shakra_restored`
+(new scene host: `state`). The pole is `start_signal_local` / `start_signal_applied` with `signal` `MAPPER CALL`.
+
 ### `room_payment` (`PayGuard`)
 
 Two players at one toll or lock of the shared world. Fields: `scene`, `object` (`item:<path>`, `flag:<name>` or the
