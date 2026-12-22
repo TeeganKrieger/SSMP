@@ -704,6 +704,12 @@ internal class AnimationManager {
         { AnimationClip.ShamanCancel, new Bind { BindState = Bind.State.ShamanCancel } },
         { AnimationClip.BindInterrupt, BindInterrupt.Instance },
         { AnimationClip.Bench, new Bench() },
+        { AnimationClip.HeroHurt, new HeroHurt() },
+
+        // Needle Art charge, raised by watching the hero's charge effects
+        { AnimationClip.NailArtCharge, new NailCharge(NailCharge.Stage.Charging) },
+        { AnimationClip.NailArtCharged, new NailCharge(NailCharge.Stage.Charged) },
+        { AnimationClip.NailArtChargeEnd, new NailCharge(NailCharge.Stage.None) },
 
         // Silk Skills
         { AnimationClip.AirSphereRefresh, new ThreadStorm() },
@@ -779,6 +785,21 @@ internal class AnimationManager {
     private bool _stopSendingAnimationUntilSceneChange;
 
     /// <summary>
+    /// The Needle Art charge stage that was last sent.
+    /// </summary>
+    private NailCharge.Stage _sentChargeStage;
+
+    /// <summary>
+    /// The health of the local hero in the last frame, to tell how much a hit took.
+    /// </summary>
+    private int _lastHealth;
+
+    /// <summary>
+    /// The hero that <see cref="OnHeroDamaged"/> is subscribed to.
+    /// </summary>
+    private HeroController? _damageHero;
+
+    /// <summary>
     /// Encoded Rune Rage blast positions, gathered across several FSM states before being sent in one update.
     /// </summary>
     private readonly List<byte> _runeRagePositions = [];
@@ -817,6 +838,7 @@ internal class AnimationManager {
         EventHooks.HeroControllerDie += OnDeath;
         EventHooks.UseLavaBell += OnMagmaBell;
         RemoteHitGuard.Register();
+        MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         HeroController.OnHeroInstanceSet += CreateHeroHooks;
         var hero = HeroController.SilentInstance;
@@ -834,6 +856,13 @@ internal class AnimationManager {
         EventHooks.HeroControllerDie -= OnDeath;
         EventHooks.UseLavaBell -= OnMagmaBell;
         RemoteHitGuard.Deregister();
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+        if (_damageHero) {
+            _damageHero!.OnTakenDamage -= OnHeroDamaged;
+        }
+
+        _damageHero = null;
+        _sentChargeStage = NailCharge.Stage.None;
 
         HeroController.OnHeroInstanceSet -= CreateHeroHooks;
         FsmStateActionInjector.UninjectAll();
@@ -864,6 +893,13 @@ internal class AnimationManager {
         CreateToolHooks(hero);
         CreateBindHooks(hero);
 
+        if (_damageHero) {
+            _damageHero!.OnTakenDamage -= OnHeroDamaged;
+        }
+
+        _damageHero = hero;
+        hero.OnTakenDamage += OnHeroDamaged;
+
         var benchRegister = FindBenchEventRegister(hero);
         if (benchRegister) {
             benchRegister.ReceivedEvent += OnBench;
@@ -885,7 +921,46 @@ internal class AnimationManager {
     /// </summary>
     /// <param name="oldScene">The scene that was active.</param>
     /// <param name="newScene">The scene that is now active.</param>
-    private void OnSceneChange(Scene oldScene, Scene newScene) => _stopSendingAnimationUntilSceneChange = false;
+    private void OnSceneChange(Scene oldScene, Scene newScene) {
+        _stopSendingAnimationUntilSceneChange = false;
+        // The other players of the new scene have no charge effect for us yet
+        _sentChargeStage = NailCharge.Stage.None;
+    }
+
+    /// <summary>
+    /// Send the changes of the Needle Art charge and remember the health for <see cref="OnHeroDamaged"/>.
+    /// </summary>
+    private void OnUpdate() {
+        var hero = HeroController.SilentInstance;
+        if (!_netClient.IsConnected || hero == null) {
+            return;
+        }
+
+        var playerData = PlayerData.instance;
+        _lastHealth = playerData.health + playerData.healthBlue;
+
+        var stage = NailCharge.GetLocalStage(hero);
+        if (stage == _sentChargeStage) {
+            return;
+        }
+
+        _sentChargeStage = stage;
+        SendIfConnected(stage switch {
+            NailCharge.Stage.Charging => AnimationClip.NailArtCharge,
+            NailCharge.Stage.Charged => AnimationClip.NailArtCharged,
+            _ => AnimationClip.NailArtChargeEnd
+        });
+    }
+
+    /// <summary>
+    /// Callback for when the local hero was hit.
+    /// </summary>
+    private void OnHeroDamaged() {
+        var playerData = PlayerData.instance;
+        var health = playerData.health + playerData.healthBlue;
+        SendIfConnected(AnimationClip.HeroHurt, HeroHurt.Encode(_lastHealth - health));
+        _lastHealth = health;
+    }
 
     #endregion
 

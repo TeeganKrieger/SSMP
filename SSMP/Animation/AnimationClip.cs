@@ -815,5 +815,10 @@ internal enum AnimationClip {
     ShamanCancel,
     BindInterrupt,
     Bench,
-    ToolDustpilo
+    ToolDustpilo,
+
+    /// <summary>
+    /// The local hero was hit; only an effect
+    /// </summary>
+    HeroHurt
 }
