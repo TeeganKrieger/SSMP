@@ -480,7 +480,7 @@ internal class SaveManager {
 
             // Items without any of the above, such as collectable pickups,
             // handle their state through the item itself
-            getCurrentBoolFunc ??= persistentBoolItem.GetCurrentValue;
+            getCurrentBoolFunc ??= Tolerant(persistentBoolItem.GetCurrentValue, persistentItemData);
             setCurrentBoolAction ??= persistentBoolItem.SetValueOverride;
 
             var persistentFsmData = new PersistentFsmData {
@@ -515,7 +515,7 @@ internal class SaveManager {
 
             // Items of scripts (lifts, sliding platforms, sequences) report their value through the item itself. It
             // is not overridden on receive, which would freeze it; the script is told the value instead
-            Func<int> getCurrentIntFunc = persistentIntItem.GetCurrentValue;
+            var getCurrentIntFunc = Tolerant(persistentIntItem.GetCurrentValue, persistentItemData);
             Action<int> setCurrentIntAction = _ => { };
             if (fsm) {
                 getCurrentIntFunc = () => fsm.FsmVariables.GetFsmInt("Value").Value;
@@ -549,6 +549,29 @@ internal class SaveManager {
             _respawnHeroFreeSince = -1f;
             _respawnResetReason = "join";
         }
+    }
+
+    /// <summary>
+    /// Reading an item through itself can throw when its FSM has no such variable (yet). That must not end the scan of
+    /// the scene, nor repeat every frame: the last value stands in and the item is read again a second later.
+    /// </summary>
+    private static Func<T> Tolerant<T>(Func<T> read, PersistentItemKey key) where T : struct {
+        T last = default;
+        var retryAt = 0f;
+        return () => {
+            if (Time.unscaledTime < retryAt) {
+                return last;
+            }
+
+            try {
+                last = read();
+            } catch (Exception e) {
+                retryAt = Time.unscaledTime + 1f;
+                Logger.Debug($"Could not read persistent item {key}: {e.Message}");
+            }
+
+            return last;
+        };
     }
 
     /// <summary>
