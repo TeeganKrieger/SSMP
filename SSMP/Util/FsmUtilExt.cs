@@ -24,9 +24,7 @@ public static class FsmUtilExt {
 
             var actions = t.Actions;
 
-            Array.Resize(ref actions, actions.Length + 1);
-
-            return actions[index];
+            return index >= 0 && index < actions.Length ? actions[index] : null;
         }
 
         return null;

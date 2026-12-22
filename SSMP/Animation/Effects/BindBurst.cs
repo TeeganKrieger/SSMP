@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Internals;
 using SSMP.Util;
@@ -44,7 +45,7 @@ internal class BindBurst : Bind {
         }
 
         // Play flag-specific effects
-        if (flags.BaseMirror || flags.UpgradedMirror) PlayMirror(playerObject, flags.UpgradedMirror);
+        if (flags.BaseMirror || flags.UpgradedMirror) PlayMirror(playerObject, crestType, flags.UpgradedMirror);
         if (flags.Maggoted) PlayMaggotCleanse(bindEffects, playerObject);
 
         // Stop regardless of if it's on or not
@@ -113,20 +114,20 @@ internal class BindBurst : Bind {
     /// Plays the appropriate Claw Mirror animation.
     /// Adds a damage component if appropriate.
     /// </summary>
-    private void PlayMirror(GameObject playerObject, bool upgraded) {
+    private void PlayMirror(GameObject playerObject, CrestType crestType, bool upgraded) {
         // Get claw prefabs
         Logger.Debug("Playing Claw Mirror Animation");
-        var regularClaw = GetOrFindBindFsm().GetAction<SetGameObject>("Dazzle?", 3)!;
-        var upgradedClaw = GetOrFindBindFsm().GetAction<SetGameObject>("Dazzle?", 4)!;
-
-        // Create the claw
-        GameObject? claw;
-        if (upgraded) {
-            claw = PrepareMirror(playerObject, upgradedClaw);
-        } else {
-            claw = PrepareMirror(playerObject, regularClaw);
+        var stateName = crestType is CrestType.Seafarer or CrestType.SeafarerV2 ? "Seafarer Dazzle" : "Set Dazzle Type";
+        var variable = upgraded ? "Dazzle Flash Upgraded" : "Dazzle Flash";
+        var source = GetOrFindBindFsm().GetState(stateName).Actions.OfType<SetGameObject>()
+                                       .FirstOrDefault(action => action.variable?.Name == variable);
+        if (source == null) {
+            Logger.Warn($"Could not find the Claw Mirror '{variable}' in '{stateName}'");
+            return;
         }
 
+        // Create the claw
+        var claw = PrepareMirror(playerObject, source);
         if (claw == null) {
             return;
         }

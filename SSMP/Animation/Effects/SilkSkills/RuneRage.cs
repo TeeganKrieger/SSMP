@@ -110,7 +110,7 @@ internal class RuneRage : BaseSilkSkill {
         }
 
         // Play normal audio
-        var runeAnticAudio = fsm.GetAction<PlayAudioEvent>("Silk Bomb Start", 15);
+        var runeAnticAudio = fsm.GetFirstAction<PlayAudioEvent>("Silk Bomb Start");
         if (runeAnticAudio != null) {
             AudioUtil.PlayAudio(runeAnticAudio, playerObject);
         }

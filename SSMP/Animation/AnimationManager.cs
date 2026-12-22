@@ -1163,8 +1163,17 @@ internal class AnimationManager {
         }
 
         LogTrace($"Playing animation effect for animation clip: {animationClip}, {effect.GetType()}");
-        effect.Play(playerObject, crestType, effectInfo);
+        try {
+            effect.Play(playerObject, crestType, effectInfo);
+        } catch (System.Exception e) {
+            // One effect that fails must not take the rest of the player's update with it
+            EffectErrorLog.Log(
+                ("effect", effect.GetType().Name), ("clip", animationClip.ToString()), ("error", e.ToString())
+            );
+        }
     }
+
+    private static readonly RateLimitedEventLog EffectErrorLog = new("player_effect_failed", 20);
 
     /// <summary>
     /// Update the animation of the player sprite animator.

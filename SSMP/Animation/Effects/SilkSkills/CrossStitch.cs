@@ -53,7 +53,7 @@ internal class CrossStitch : BaseSilkSkill {
         AudioUtil.PlayAudio(normalAudio, playerObject);
 
         // Play stance audio
-        var stanceAudio = fsm.GetAction<AudioPlayerOneShotSingle>("Parry Start", 15);
+        var stanceAudio = fsm.GetFirstAction<AudioPlayerOneShotSingle>("Parry Start");
         if (stanceAudio != null) AudioUtil.PlayAudio(stanceAudio, playerObject);
 
         // Enable thread (or volt thread)
