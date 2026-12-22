@@ -298,6 +298,16 @@ internal class PromotedBossWatch {
             return true;
         }
 
+        var markerEvent = GetAnimationEvent(state, "TriggerEvent");
+        if (markerEvent != null && !_completeSent[index] && _animationRecoveries < MaxAnimationRecoveries &&
+            inState >= AnimationRecoverySeconds && IsLoopingPastMarker(animator)) {
+            _completeSent[index] = true;
+            _animationRecoveries++;
+            LogRecovery(fsm, "send_animation_marker", markerEvent.Name, inState, 0f, IsGrounded());
+            fsm.Fsm.Event(markerEvent);
+            return true;
+        }
+
         if (_recoveries >= MaxRecoveries || _resumed[index] || inState < ResumeSeconds || IsNoResumeState(state.Name)) {
             return false;
         }
@@ -427,12 +437,29 @@ internal class PromotedBossWatch {
     /// The animation-complete event of an animation action of the state that has a transition. Also of a finished one:
     /// Tk2dWatchAnimationEvents finishes when the clip has stopped, even if its marker in the clip was missed.
     /// </summary>
-    private static FsmEvent? GetAnimationCompleteEvent(FsmState state) {
+    private static FsmEvent? GetAnimationCompleteEvent(FsmState state) =>
+        GetAnimationEvent(state, "Complete", "TriggerEvent");
+
+    /// <summary>
+    /// Whether the clip repeats its end section and its marker lies before that section: the marker was passed before
+    /// this copy took over and never comes again, while the clip never stops (Lost Lace 'Tendril A Antic').
+    /// </summary>
+    private static bool IsLoopingPastMarker(tk2dSpriteAnimator? animator) {
+        var clip = animator == null || !animator.Playing ? null : animator.CurrentClip;
+        if (clip is not { wrapMode: tk2dSpriteAnimationClip.WrapMode.LoopSection }) return false;
+
+        return animator!.CurrentFrame >= clip.loopStart &&
+               clip.frames.Take(clip.loopStart).Any(f => f.triggerEvent) &&
+               !clip.frames.Skip(clip.loopStart).Any(f => f.triggerEvent);
+    }
+
+    /// <summary>The first event of an animation action, by part of its field name, that has a transition.</summary>
+    private static FsmEvent? GetAnimationEvent(FsmState state, params string[] parts) {
         var active = state.Actions.Where(a => a.Enabled);
 
         // A clip can also move the FSM on by an event frame inside it (Bell Beast 'Leap Land', First Sinner 'Slice Charge
         // Antic'). The callers only use it once the clip has stopped, so that frame was missed
-        foreach (var part in new[] { "Complete", "TriggerEvent" })
+        foreach (var part in parts)
         foreach (var action in active) {
             var type = action.GetType();
             if (!type.Name.StartsWith("Tk2d") || !type.Name.Contains("Animation")) {

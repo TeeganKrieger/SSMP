@@ -698,7 +698,9 @@ an animation-wait state, body at rest). Fields: `object`, `ssmpId`, `fsm`, `from
 no resting state found, nothing changed. Never for a dead boss.
 
 `promoted_fsm_recovery` has a new `action`: `send_animation_complete` (3 s in a state whose tk2d clip action waits for
-its completion event while the clip is not playing: the completion event was sent).
+its completion event while the clip is not playing: the completion event was sent). `send_animation_marker`: the clip
+repeats its end section and its marker was passed before the takeover (Lost Lace 'Tendril A Antic'): the event of the
+marker was sent.
 
 `promoted_fsm_stuck` is now logged after 6 s (instead of 20 s) for states with a collision check or an animation wait,
 and has the extra fields `activeActionNames`, `body` (mass, sleepMode, sleeping, interpolation, collision detection,
