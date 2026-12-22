@@ -208,7 +208,9 @@ internal sealed class PauseManager {
         TransitionPoint self,
         Collider2D obj
     ) {
-        if (!self.isADoor) {
+        // Only the hero goes through: enemies and projectiles that reach a transition must not close the menu or
+        // end a slow down of time
+        if (!self.isADoor && obj.gameObject.layer == 9 && obj.GetComponentInParent<HeroController>() != null) {
             ImmediateUnpauseIfPaused();
         }
 
