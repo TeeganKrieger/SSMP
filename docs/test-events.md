@@ -2040,3 +2040,5 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `room_darkness_followed` (entrant): `level`. Set again once the entry is over, since the own scene sets its level then.
 * `room_uncovered`: `scene`, `part`, `alpha`. A covering that the opened room no longer has was faded out for a player who entered later (Lost Lace: `intro_darkness`).
 * `ending_way_back_repeated`: `from`. The completion screen asked for the menu a second time while the way back already runs; nothing happens.
+* `room_state_received` of type `M`: an object that a seeded random flip mirrors (the vine parents of Blueblood Whale)
+  was faced as the scene host has it, for a player who entered.
