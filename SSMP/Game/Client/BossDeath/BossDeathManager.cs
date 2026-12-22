@@ -111,6 +111,16 @@ internal class BossDeathManager {
     /// </summary>
     public Func<bool>? InOpenFightRoom;
 
+    /// <summary>
+    /// Whether spectators of the won fight stay in this room, to watch what still happens in it (the ending).
+    /// </summary>
+    public Func<string, BossDeathData?, bool>? KeepSpectating;
+
+    /// <summary>
+    /// The player that spectators must watch, null to let them choose.
+    /// </summary>
+    public Func<ushort?>? SpectateTarget;
+
     private BossDeathMode Mode => (BossDeathMode) _settings.BossDeathMode;
 
     private BossDeathData? CurrentFight =>
@@ -356,7 +366,8 @@ internal class BossDeathManager {
         );
         SetText(null);
 
-        if (!EventHooks.IsReturningToMainMenu) {
+        // Not over a cutscene that the spectator was taken into (the ending)
+        if (!EventHooks.IsReturningToMainMenu && !SceneUtil.IsNonGameplayScene(SceneUtil.GetCurrentSceneName())) {
             FadeTo(Color.black);
             yield return new WaitForSecondsRealtime(0.6f);
         }
@@ -405,10 +416,14 @@ internal class BossDeathManager {
         if (!_netClient.IsConnected) return "disconnect";
         if (EventHooks.IsReturningToMainMenu) return "menu";
         if (Mode != BossDeathMode.Spectate) return "mode_changed";
-        if (Time.unscaledTime - start > HardTimeoutSeconds) return "timeout";
+        // Not while the player who is watched is in the middle of the ending
+        if (Time.unscaledTime - start > HardTimeoutSeconds && SpectateTarget?.Invoke() == null) return "timeout";
         if (SceneUtil.GetCurrentSceneName() != scene) return "scene_changed";
 
         _fights.TryGetValue(scene, out var fight);
+        if (fight?.Phase is not (BossFightPhase.Running or BossFightPhase.Wiped) &&
+            KeepSpectating?.Invoke(scene, fight) == true) return null;
+
         switch (fight?.Phase) {
             case BossFightPhase.Running:
                 return fight.Alive.Count == 0 ? "nobody_alive" : null;
@@ -431,8 +446,10 @@ internal class BossDeathManager {
             return;
         }
 
-        var candidates = _fights.TryGetValue(scene, out var fight)
-            ? fight.Alive.Where(id => PlayerTargetRegistry.GetRemotePlayerObject(id) is { activeInHierarchy: true })
+        var forced = SpectateTarget?.Invoke();
+        var candidates = _fights.TryGetValue(scene, out var fight) || forced != null
+            ? (forced != null ? [forced.Value] : fight!.Alive)
+                .Where(id => PlayerTargetRegistry.GetRemotePlayerObject(id) is { activeInHierarchy: true })
                 .OrderBy(id => id)
                 .ToList()
             : [];
