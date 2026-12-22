@@ -185,6 +185,22 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region BoolTestToGameObject
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, BoolTestToGameObject action) {
+        // The copy's own bool is not kept up, so the scene host's answer is sent
+        data.Packet.Write(action.Test.Value == action.ExpectedValue.Value);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, BoolTestToGameObject action) {
+        action.StoreResult.Value = data.Packet.ReadBool() ? action.TrueGameObject.Value : action.FalseGameObject.Value;
+    }
+
+    #endregion
+
     #region GetOwner
 
     /// <summary>Builds network data from the FSM action.</summary>

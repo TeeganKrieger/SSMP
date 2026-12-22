@@ -3849,5 +3849,18 @@
     "fsm_names": [
       "Drop"
     ]
+  },
+  {
+    "base_object_name": "Head",
+    "type": "BlueWhale",
+    "parent_name": "Sorting Group",
+    "components": [
+      "Rotation",
+      "RootBody"
+    ],
+    "internal_name": "Blueblood Whale",
+    "fsm_names": [
+      "Keep Hero Away From Head"
+    ]
   }
 ]

@@ -62,7 +62,8 @@ internal static class BossRegistry {
         EntityType.BayPirateBoss,
         EntityType.BayGullHuge,
         EntityType.BayPirateHulkKelp,
-        EntityType.BlueAngel
+        EntityType.BlueAngel,
+        EntityType.BlueWhale
     ];
 
     /// <summary>
