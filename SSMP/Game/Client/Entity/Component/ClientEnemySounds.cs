@@ -40,15 +40,17 @@ internal class ClientEnemySounds : MonoBehaviour {
 
         switch (component) {
             case Walker walker:
-                sounds._moveLoop = Field<AudioSource>(walker, "audioSource") ?? walker.GetComponent<AudioSource>();
+                // The copy may not have woken up yet, so the field can still be empty
+                var walkSource = Field<AudioSource>(walker, "audioSource");
+                sounds._moveLoop = OwnLoop(walkSource != null ? walkSource : walker.GetComponent<AudioSource>());
                 sounds._moveClip = Field<string>(walker, "walkClip");
                 sounds._turnClip = Field<string>(walker, "turnClip");
                 break;
             case Crawler crawler:
-                sounds._moveLoop = Field<AudioSource>(crawler, "loopAudioSource");
+                sounds._moveLoop = OwnLoop(Field<AudioSource>(crawler, "loopAudioSource"));
                 sounds._moveClip = crawler.crawlAnimName;
                 sounds._turnClip = crawler.turnAnimName;
-                sounds._idleLoop = Field<AudioSource>(crawler, "ambientLoopAudioSource");
+                sounds._idleLoop = OwnLoop(Field<AudioSource>(crawler, "ambientLoopAudioSource"));
                 sounds._idleClip = Field<string>(crawler, "idleAnimName");
                 break;
             case BigCentipede centipede:
@@ -62,6 +64,38 @@ internal class ClientEnemySounds : MonoBehaviour {
                 sounds.PlaceDust(sounds._exitDust, Field<Transform>(centipede, "exit"), 6f);
                 break;
         }
+    }
+
+    /// <summary>
+    /// A second source with the same loop. The enemy's own source also plays the one-shot sounds of its attacks,
+    /// which stopping the loop there would cut off.
+    /// </summary>
+    private static AudioSource? OwnLoop(AudioSource? source) {
+        if (source == null || source.clip == null) {
+            return null;
+        }
+
+        var loop = source.gameObject.AddComponent<AudioSource>();
+        loop.playOnAwake = false;
+        loop.clip = source.clip;
+        loop.loop = source.loop;
+        loop.volume = source.volume;
+        loop.pitch = source.pitch;
+        loop.priority = source.priority;
+        loop.outputAudioMixerGroup = source.outputAudioMixerGroup;
+        loop.spatialBlend = source.spatialBlend;
+        loop.dopplerLevel = source.dopplerLevel;
+        loop.minDistance = source.minDistance;
+        loop.maxDistance = source.maxDistance;
+        loop.rolloffMode = source.rolloffMode;
+        if (source.rolloffMode == AudioRolloffMode.Custom) {
+            loop.SetCustomCurve(
+                AudioSourceCurveType.CustomRolloff, source.GetCustomCurve(AudioSourceCurveType.CustomRolloff)
+            );
+        }
+
+        source.playOnAwake = false;
+        return loop;
     }
 
     private static T? Field<T>(object instance, string name) where T : class {
