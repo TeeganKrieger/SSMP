@@ -128,7 +128,8 @@ effects or event broadcasts could produce one.
 `BossStarterGuard` (table `BossStarterTable`): the First Sinner shrine can only be used by the scene host, by nobody
 once the fight started (record `ArenaDataKind.FightStarted`, kept by the server while the room is occupied) or the boss
 is defeated; other players get the room break-out from their own FSM. The reward NPC is off for a player who has the
-ability. A player held in such an intro for 20 s gets control back.
+ability; while the NPC can still be used in this room (`Boss Scene` active) the catch-up waits, so the game's own
+memory is not skipped by a grant. A player held in such an intro for 20 s gets control back.
 
 ## What needs live verification
 

@@ -392,6 +392,11 @@ internal class BossRewardManager {
                 continue;
             }
 
+            // The NPC of the room still offers it
+            if (BossDeath.BossStarterGuard.MayStillOffer(boss.Scene)) {
+                continue;
+            }
+
             foreach (var reward in boss.Rewards.Where(r => r.Enabled)) {
                 if (reward.Pickup &&
                     UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == boss.Scene) {

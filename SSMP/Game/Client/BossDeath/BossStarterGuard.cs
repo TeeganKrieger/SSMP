@@ -43,6 +43,17 @@ internal class BossStarterGuard {
         _arenaSync = arenaSync;
     }
 
+    /// <summary>
+    /// Whether this player can still get the reward from its NPC in the current room, so that it must not be granted
+    /// ahead of the game (which would take the NPC and its scene away).
+    /// </summary>
+    public static bool MayStillOffer(string bossScene) {
+        var scene = SceneUtil.GetCurrentSceneName();
+        return scene == bossScene && BossStarterTable.RewardSources.Any(
+            s => s.Scene == scene && GameObject.Find(s.Holder) != null
+        );
+    }
+
     public void RegisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
     }
@@ -107,12 +118,12 @@ internal class BossStarterGuard {
 
         var defeated = pd.GetBool(starter.DefeatFlag);
         // Only once the FSM has looked up its objects
-        if (started && state is "Idle" or "Encountered" or "Complete" && _roomRebuilt.Add(key)) {
+        if (started && (state is "Idle" or "Encountered" or "Complete" || !fsm.enabled) && _roomRebuilt.Add(key)) {
             RebuildRoom(starter, fsm);
         }
 
-        // Never touch the object while this player is using it
-        if (state is "Idle" or "Encountered") {
+        // Never touch the object while this player is using it. A switched off FSM is one this guard switched off
+        if (state is "Idle" or "Encountered" || !fsm.enabled) {
             var reason = started ? "fight_started" : defeated ? "defeated" : !isHost ? "not_scene_host" : null;
             SetLocked(starter.Object, reason != null, reason ?? "scene_host");
         }

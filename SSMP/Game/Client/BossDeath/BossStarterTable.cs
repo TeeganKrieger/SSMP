@@ -21,9 +21,9 @@ internal static class BossStarterTable {
 
     /// <summary>
     /// An NPC that gives a boss reward; dead for a player who has it. <paramref name="State"/> tells its FSM apart
-    /// from the other FSMs of the object.
+    /// from the other FSMs of the object. It can still appear or be used while <paramref name="Holder"/> is active.
     /// </summary>
-    internal record RewardSource(string Scene, string Object, string State, string RewardFlag);
+    internal record RewardSource(string Scene, string Object, string State, string RewardFlag, string Holder);
 
     public static readonly Starter[] Starters = [
         new(
@@ -33,6 +33,6 @@ internal static class BossStarterTable {
     ];
 
     public static readonly RewardSource[] RewardSources = [
-        new("Slab_10b", "Shrine First Weaver NPC", "Idle RB", "hasSilkBomb")
+        new("Slab_10b", "Shrine First Weaver NPC", "Idle RB", "hasSilkBomb", "Boss Scene")
     ];
 }
