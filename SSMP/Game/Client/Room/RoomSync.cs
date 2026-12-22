@@ -63,6 +63,7 @@ internal class RoomSync {
     private readonly FollowSync _follow;
     private readonly SilkHairSync _silkHair;
     private readonly PyreSync _pyre;
+    private readonly WispSync _wisps;
     private readonly CameraZones _cameraZones;
     private readonly SaviourRoomSync _saviourRoom;
     private readonly ShakraDuelSync _shakra;
@@ -108,6 +109,7 @@ internal class RoomSync {
         _silkHair = new SilkHairSync(entityManager);
         _cameraZones = new CameraZones(othersInScene);
         _pyre = new PyreSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
+        _wisps = new WispSync(entityManager, message => Send(RoomDataKind.Pulse, message));
         _openings = [
             new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message)),
             new LostLaceRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message))
@@ -225,6 +227,7 @@ internal class RoomSync {
         _conductor.Clear();
         _wakes.Clear();
         _pyre.Clear();
+        _wisps.Clear();
         _cameraZones.Clear();
         foreach (var opening in _openings) opening.Clear();
         _saviourRoom.Clear();
@@ -259,6 +262,7 @@ internal class RoomSync {
         _follow.Update();
         _silkHair.Update();
         _pyre.Update();
+        _wisps.Update();
         _cameraZones.Update();
         _saviourRoom.Update();
 
@@ -427,6 +431,11 @@ internal class RoomSync {
 
         if (parts[0] == PyreSync.PulseType) {
             _pyre.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == WispSync.PulseType) {
+            _wisps.OnPulse(parts);
             return;
         }
 

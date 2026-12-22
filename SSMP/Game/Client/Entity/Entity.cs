@@ -1214,6 +1214,9 @@ internal class Entity {
                 }
             }
 
+            // The timers of the many flames would be sent every frame: with a change of state is enough for them
+            if (Type == EntityType.WispFireball) hasFloatsChange &= hasStateChange;
+
             if (hasStateChange || hasFloatsChange || hasIntsChange || hasBoolsChange || hasStringsChange ||
                 hasVector2SChange || hasVector3SChange) {
                 var data = ObjectPool<EntityHostFsmData>.Get();

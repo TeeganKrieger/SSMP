@@ -129,6 +129,10 @@ internal static class EntityRegistry {
                 continue;
             }
 
+            if (entry.ExactName && StripCopySuffixes(name) != entry.BaseObjectName) {
+                continue;
+            }
+
             if (entry.HasFsmFilter) {
                 fsms ??= gameObject.GetComponents<PlayMakerFSM>();
                 if (!HasMatchingFsm(fsms, entry)) continue;
@@ -155,6 +159,15 @@ internal static class EntityRegistry {
         // BaseObjectName would always match Contains("") but would never win the length comparison,
         // causing a false negative. foundEntry != null is strictly correct.
         return foundEntry != null;
+    }
+
+    /// <summary>The name without what the game adds to copies: "(Clone)" and " (1)".</summary>
+    private static string StripCopySuffixes(string name) {
+        var end = name.IndexOf(" (", StringComparison.Ordinal);
+        var clone = name.IndexOf("(Clone)", StringComparison.Ordinal);
+        if (clone >= 0 && (end < 0 || clone < end)) end = clone;
+
+        return (end < 0 ? name : name.Substring(0, end)).TrimEnd();
     }
 
     /// <summary>
@@ -237,6 +250,12 @@ internal class EntityRegistryEntry {
     /// </summary>
     [JsonProperty("parent_name")]
     public string? ParentName { get; set; }
+
+    /// <summary>
+    /// Whether only objects of exactly this name match (besides copy suffixes), for names that others contain.
+    /// </summary>
+    [JsonProperty("exact_name")]
+    public bool ExactName { get; set; }
 
     /// <summary>
     /// Additional component types to initialize when this entity is created.
