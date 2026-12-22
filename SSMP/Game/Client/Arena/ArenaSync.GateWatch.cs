@@ -44,9 +44,9 @@ internal partial class ArenaSync {
     private static bool IsInClosedState(PlayMakerFSM fsm) =>
         fsm.isActiveAndEnabled && fsm.ActiveStateName is "Close 1" or "Close 2" or "Quick Close" or "Double Close";
 
-    /// <summary>Not shut ever since the room loaded (Widow's gates are), or nothing is known yet.</summary>
-    private static bool MayStillClose(GateWatch watch) =>
-        watch.Fsm != null && (watch.SeenOpen || !IsInClosedState(watch.Fsm));
+    /// <summary>Shut ever since the room loaded (Widow's gates are).</summary>
+    private static bool ShutSinceLoad(GateWatch watch) =>
+        watch.Fsm != null && !watch.SeenOpen && IsInClosedState(watch.Fsm);
 
     private void TickGateWatches() {
         foreach (var watch in _gateWatches) {

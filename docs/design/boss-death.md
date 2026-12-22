@@ -10,9 +10,9 @@ inside it and a living boss reported in the scene (`BossRegistry`). Latched unti
 without a boss, memory scenes and Steel Soul saves behave as in Normal.
 Members: every player who has been inside while it ran.
 
-Where no arena with doors is known, a fight also starts with the first hit between a boss and a player, with everyone
-in the scene as member (`ServerFightTracker`, see `boss-join.md`). There a locked out player is sent back to the bench
-on entering the room.
+While no arena runs, a fight also starts with the first hit between a living boss and a player (also in a room whose
+doors may still shut; the arena takes over then), with everyone in the scene as member (`ServerFightTracker`, see
+`boss-join.md`). There a locked out player is sent back to the bench on entering the room.
 
 ## Spectate
 The death animation plays, then the respawn is held back. The camera follows a living member (left/right switches), a

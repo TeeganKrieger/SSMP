@@ -492,7 +492,7 @@ internal partial class GamePatcher {
     /// </summary>
     /// <param name="hitInstance">The hit instance to inspect.</param>
     /// <returns>True when the hit is local or unknown; otherwise false.</returns>
-    private static bool IsLocalHitSource(HitInstance hitInstance) {
+    internal static bool IsLocalHitSource(HitInstance hitInstance) {
         return IsLocalHitSource(hitInstance.Source);
     }
 
