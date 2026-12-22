@@ -42,7 +42,12 @@ internal static class SharedRolls {
     private class Scope {
         public int Seed;
         public ushort? HostId;
-        public readonly Dictionary<FsmStateAction, int> Visits = new();
+        public readonly Dictionary<string, int> Visits = new();
+
+        /// <summary>
+        /// Objects picked out of a pool: they roll under the name of the pick, not their own.
+        /// </summary>
+        public readonly Dictionary<GameObject, string> Slots = new();
     }
 
     /// <summary>
@@ -113,20 +118,57 @@ internal static class SharedRolls {
             return;
         }
 
-        scope.Visits.TryGetValue(self, out var visit);
-        scope.Visits[self] = visit + 1;
+        // A pooled pin or bell may be another one of the same kind in another game, the pick that chose it is not
+        if (scope.Slots.TryGetValue(self.Fsm.GameObject, out var slot)) path = slot;
 
-        var key = $"{path}|{self.Fsm.Name}|{self.State?.Name}|{Array.IndexOf(self.State?.Actions ?? [], self)}|{visit}";
+        var action = $"{path}|{self.Fsm.Name}|{self.State?.Name}|{Array.IndexOf(self.State?.Actions ?? [], self)}";
+        scope.Visits.TryGetValue(action, out var visit);
+        scope.Visits[action] = visit + 1;
+
+        var key = $"{action}|{visit}";
         var seed = scope.Seed ^ StableHash(key);
         // A roll can send an event that leads to further rolls inside orig, each of which seeds for itself
         var previous = UnityEngine.Random.state;
         UnityEngine.Random.InitState(seed);
         try {
             RollLog.Log(("key", key), ("seed", seed), ("action", self.GetType().Name));
-            orig(self);
+            if (self is not GetRandomChild pick || !PickChild(pick, scope, key, seed)) {
+                orig(self);
+            }
         } finally {
             UnityEngine.Random.state = previous;
         }
+    }
+
+    /// <summary>
+    /// Pick a child by its name instead of its index: a pool hands its objects back in the order they finish, which
+    /// differs between games, and one of them may still be flying in one of them.
+    /// </summary>
+    private static bool PickChild(GetRandomChild pick, Scope scope, string key, int seed) {
+        var parent = pick.Fsm.GetOwnerDefaultTarget(pick.gameObject);
+        if (parent == null || parent.transform.childCount == 0) return false;
+
+        var seen = new Dictionary<string, int>();
+        Transform? best = null;
+        var bestRank = 0;
+        for (var i = 0; i < parent.transform.childCount; i++) {
+            var child = parent.transform.GetChild(i);
+            seen.TryGetValue(child.name, out var twin);
+            seen[child.name] = twin + 1;
+
+            var rank = seed ^ StableHash($"{child.name}|{twin}");
+            // Spread the bits, or names that differ in one digit would rank alike for every seed
+            rank = unchecked((int) ((uint) (rank ^ (rank >>> 16)) * 0x45d9f3bu));
+            if (best == null || rank > bestRank) {
+                best = child;
+                bestRank = rank;
+            }
+        }
+
+        pick.storeResult.Value = best!.gameObject;
+        scope.Slots[best.gameObject] = key;
+        pick.Finish();
+        return true;
     }
 
     /// <summary>
@@ -247,6 +289,7 @@ internal static class SharedRolls {
         scope.Seed = seed;
         scope.HostId = hostId;
         scope.Visits.Clear();
+        scope.Slots.Clear();
 
         // Remember the objects now: several of them leave the parent before they roll (pins, bells)
         foreach (var fsm in root.GetComponentsInChildren<PlayMakerFSM>(true)) {
