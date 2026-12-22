@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Save;
 using SSMP.Util;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -15,7 +16,7 @@ namespace SSMP.Game.Client.Room;
 /// <summary>
 /// Parts of a room that the game loads as an extra scene, depending on a test (e.g. a boss with its floor). The test may
 /// ask for an ability or quest, which every player has for herself, so two players would stand in different rooms. Who
-/// loads such a scene says so; the server keeps it while the room has players (the scene host's word first) and everybody
+/// loads such a scene says so; the server keeps it while the room has players (the scene host's word first) and all
 /// loads the same one, at best already while entering. A scene that is loaded is never taken away.
 /// </summary>
 internal class AdditiveSceneSync {
@@ -24,6 +25,11 @@ internal class AdditiveSceneSync {
 
     private const float CheckInterval = 0.5f;
     private const string RestSuffix = "_rest";
+
+    /// <summary>How far loaders that exclude each other are followed.</summary>
+    private const int MaxDepth = 3;
+
+    private int _depth;
 
     private readonly Action<string, string> _send;
     private readonly Func<bool?> _isSceneHost;
@@ -133,7 +139,7 @@ internal class AdditiveSceneSync {
         LoadClaimed();
     }
 
-    /// <summary>Load what others in this room have and this player has not, while she is already in it.</summary>
+    /// <summary>Load what others in this room have and this player has not, while they are already in it.</summary>
     private void LoadClaimed() {
         var gameManager = global::GameManager.instance;
         if (!gameManager || SceneAdditiveLoadConditional.LoadInSequence || gameManager.IsInSceneTransition ||
@@ -148,36 +154,47 @@ internal class AdditiveSceneSync {
                 !claims.TryGetValue(RoomSync.PathOf(loader.transform), out var claimed)) continue;
 
             // It has something already (loaded or loading): that stays, a player may stand in it
-            if (typeof(SceneAdditiveLoadConditional).GetField("_additiveSceneLoads", Members)?.GetValue(null) is IList list &&
-                list.Contains(loader)) {
+            if (IsRegistered(loader)) {
                 if (_loaded.TryGetValue(loader, out var mine) && mine != claimed) Log(loader, claimed, "kept_own");
                 continue;
             }
 
-            if (SceneManager.GetSceneByName(claimed).isLoaded) continue;
+            // Tested now, with the values of now
+            if (SceneManager.GetSceneByName(claimed).isLoaded || !Test(loader) || NameOf(loader) != claimed) continue;
 
             _late[loader] = (claimed, scene);
             Log(loader, claimed, "late");
-            // Tests (now with the claim), registers and loads as when the room is entered
+            // Tests (with the claim), registers and loads as when the room is entered
             typeof(SceneAdditiveLoadConditional).GetMethod("Start", Members)?.Invoke(loader, null);
         }
     }
 
     private bool OnTryTestLoad(Func<SceneAdditiveLoadConditional, bool> orig, SceneAdditiveLoadConditional self) {
+        var main = Field(self, "sceneNameToLoad") as string;
+        var alt = Field(self, "altSceneNameToLoad") as string;
+        var before = Field(self, "loadAlt") is true;
+
+        // Loaded or loading (asked again by another loader's blacklist): what it loads must not change anymore
+        if (IsRegistered(self)) {
+            orig(self);
+            Set(self, "loadAlt", before);
+            return !string.IsNullOrEmpty(before ? alt : main);
+        }
+
         // Only ever set by the test, so it must be cleared after a claim has set it
         Set(self, "loadAlt", false);
         var result = orig(self);
-        var main = Field(self, "sceneNameToLoad") as string;
-        var alt = Field(self, "altSceneNameToLoad") as string;
         var own = result ? (Field(self, "loadAlt") is true ? alt : main) ?? "" : "";
         _own[self] = own;
 
-        if (!_claims.TryGetValue(self.gameObject.scene.name, out var claims)) return result;
+        if (_depth >= MaxDepth || !_claims.TryGetValue(self.gameObject.scene.name, out var claims)) return result;
 
         if (!claims.TryGetValue(RoomSync.PathOf(self.transform), out var claimed)) {
             // Two forms of one thing (e.g. the boss and its remains), each with its own loader: not both
             var other = own.EndsWith(RestSuffix) ? own.Substring(0, own.Length - RestSuffix.Length) : own + RestSuffix;
-            if (own.Length == 0 || !claims.ContainsValue(other)) return result;
+            if (own.Length == 0 || !claims.ContainsValue(other) || !WouldLoad(self.gameObject.scene, claims, other)) {
+                return result;
+            }
 
             Log(self, other, "blocked_" + own);
             return false;
@@ -185,17 +202,114 @@ internal class AdditiveSceneSync {
 
         if (claimed == own || claimed != main && claimed != alt) return result;
 
+        // The world is the same for everybody: only what is the player's own may be overruled
+        if (WorldDifference(self, claimed == main, out var field)) {
+            Log(self, claimed, "world_differs", field);
+            return result;
+        }
+
         Set(self, "loadAlt", claimed != main);
         Log(self, claimed, "instead_of_" + (own.Length == 0 ? "nothing" : own));
         return true;
     }
 
-    private void OnWasLoaded(Action<SceneAdditiveLoadConditional> orig, SceneAdditiveLoadConditional self) {
-        var loaded = (Field(self, "loadAlt") is true
-            ? Field(self, "altSceneNameToLoad")
-            : Field(self, "sceneNameToLoad")) as string ?? "";
+    /// <summary>Whether the loader of a claimed scene loads it for this player too.</summary>
+    private bool WouldLoad(Scene room, Dictionary<string, string> claims, string claimed) {
+        foreach (var loader in Object.FindObjectsByType<SceneAdditiveLoadConditional>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None
+                 )) {
+            if (loader.gameObject.scene != room ||
+                !claims.TryGetValue(RoomSync.PathOf(loader.transform), out var value) || value != claimed) continue;
 
-        // The flag it sets is the player's own: not for a scene she only has because of another player
+            return Test(loader) && NameOf(loader) == claimed;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the loader's test gives something else here than for the player who claimed, because of the world.
+    /// Read from the current values every time, as world values may arrive after the claim.
+    /// </summary>
+    /// <param name="loader">The loader.</param>
+    /// <param name="wantsMain">Whether the claim is the main scene (the test passed for them), else the other.</param>
+    /// <param name="field">The world field (or loader) that differs.</param>
+    private bool WorldDifference(SceneAdditiveLoadConditional loader, bool wantsMain, out string field) {
+        field = "";
+
+        // Passed here and failed there: that can only be their own if the test asks for anything personal
+        if (!wantsMain) {
+            if (HasPersonalCondition(loader, 0)) return false;
+
+            field = FieldsOf(loader).FirstOrDefault() ?? "";
+            return true;
+        }
+
+        // Failed here: some group must be kept from passing by personal values only
+        var groups = (Field(loader, "tests") as PlayerDataTest)?.TestGroups;
+        if (groups is { Length: > 0 }) {
+            var passable = false;
+            foreach (var group in groups) {
+                var world = group.Tests.FirstOrDefault(t => IsWorld(t.FieldName) && !t.IsFulfilled(PlayerData.instance));
+                if (world.FieldName == null) {
+                    passable = true;
+                    break;
+                }
+
+                if (field.Length == 0) field = world.FieldName;
+            }
+
+            if (!passable) return true;
+        }
+
+        // Quests and doors are the player's own. A loader that excludes this one is judged by what it asks for
+        foreach (var other in Field(loader, "otherLoaderBlacklist") as SceneAdditiveLoadConditional[] ?? []) {
+            if (!other || !Test(other) || HasPersonalCondition(other, 0)) continue;
+
+            field = FieldsOf(other).FirstOrDefault() ?? other.name;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool HasPersonalCondition(SceneAdditiveLoadConditional loader, int depth) =>
+        FieldsOf(loader).Any(name => !IsWorld(name)) ||
+        Field(loader, "questTests") is Array { Length: > 0 } ||
+        Field(loader, "doorWhiteList") is Array { Length: > 0 } ||
+        Field(loader, "doorBlackList") is Array { Length: > 0 } ||
+        depth < MaxDepth && Field(loader, "otherLoaderBlacklist") is SceneAdditiveLoadConditional[] others &&
+        others.Any(other => other && HasPersonalCondition(other, depth + 1));
+
+    private static IEnumerable<string> FieldsOf(SceneAdditiveLoadConditional loader) =>
+        (Field(loader, "tests") as PlayerDataTest)?.TestGroups?.SelectMany(g => g.Tests).Select(t => t.FieldName) ?? [];
+
+    /// <summary>World values are the same for everybody in the session, anything else is the player's own.</summary>
+    private static bool IsWorld(string field) =>
+        SaveDataMapping.Instance.PlayerDataVarProperties.TryGetValue(field, out var properties) &&
+        properties.Class == SaveDataMapping.SaveClass.World;
+
+    /// <summary>The loader's test with the claims, counted so that loaders that exclude each other end.</summary>
+    private bool Test(SceneAdditiveLoadConditional loader) {
+        _depth++;
+        try {
+            return typeof(SceneAdditiveLoadConditional).GetMethod("TryTestLoad", Members)?.Invoke(loader, null) is true;
+        } finally {
+            _depth--;
+        }
+    }
+
+    private static string NameOf(SceneAdditiveLoadConditional loader) =>
+        Field(loader, Field(loader, "loadAlt") is true ? "altSceneNameToLoad" : "sceneNameToLoad") as string ?? "";
+
+    private static bool IsRegistered(SceneAdditiveLoadConditional loader) =>
+        typeof(SceneAdditiveLoadConditional).GetField("_additiveSceneLoads", Members)?.GetValue(null) is IList list &&
+        list.Contains(loader);
+
+    private void OnWasLoaded(Action<SceneAdditiveLoadConditional> orig, SceneAdditiveLoadConditional self) {
+        var loaded = NameOf(self);
+
+        // The flag it sets is the player's own: not for a scene they only have because of another player
         if (!_own.TryGetValue(self, out var own) || own == loaded) orig(self);
 
         _late.Remove(self);
@@ -219,10 +333,10 @@ internal class AdditiveSceneSync {
         SceneManager.UnloadSceneAsync(scene);
     }
 
-    private static void Log(SceneAdditiveLoadConditional loader, string claimed, string how) =>
+    private static void Log(SceneAdditiveLoadConditional loader, string claimed, string how, string field = "") =>
         TestEventLog.Log(
             "additive_scene_followed", ("scene", loader.gameObject.scene.name), ("loaded", claimed),
-            ("loader", loader.name), ("how", how)
+            ("loader", loader.name), ("how", how), ("field", field)
         );
 
     private static object? Field(object? target, string name) =>

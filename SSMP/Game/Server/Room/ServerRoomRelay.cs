@@ -9,8 +9,9 @@ using SSMP.Networking.Server;
 namespace SSMP.Game.Server.Room;
 
 /// <summary>
-/// Relays the room data between the players of a scene. What a later entrant needs, she asks the scene host for; only
-/// the extra scenes that are loaded in a room with players are kept, as she needs them before she is in it. Contains no Unity or game code.
+/// Relays the room data between the players of a scene. What a later entrant needs, they ask the scene host for; only
+/// the extra scenes that are loaded in a room with players are kept, as those are needed before the entrant is in it.
+/// Contains no Unity or game code.
 /// </summary>
 internal class ServerRoomRelay {
     private readonly NetServer _netServer;
