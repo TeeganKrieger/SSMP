@@ -27,7 +27,10 @@ internal class ServerBossDeathManager {
     private const double ResetWaitSeconds = 30;
 
     private class Member {
+        /// <summary>In the fight. Not so for who died, but also for who walked out.</summary>
         public bool Alive;
+        /// <summary>Not in the fight any more because of a death, and still in the scene.</summary>
+        public bool Died;
         /// <summary>The death was reported, the arena membership does not say so yet.</summary>
         public bool DeathPending;
         public DateTime? OutsideSince;
@@ -102,7 +105,7 @@ internal class ServerBossDeathManager {
     public bool IsOut(ushort id) {
         lock (_lock) {
             return _spectators.Contains(id) || _fights.Values.Any(f =>
-                f.Phase == BossFightPhase.Running && f.Members.TryGetValue(id, out var m) && !m.Alive
+                f.Phase == BossFightPhase.Running && f.Members.TryGetValue(id, out var m) && m.Died
             );
         }
     }
@@ -156,7 +159,8 @@ internal class ServerBossDeathManager {
     public void OnPlayerDeath(ushort id, string scene) {
         lock (_lock) {
             if (!_fights.TryGetValue(scene, out var fight) || fight.Phase != BossFightPhase.Running ||
-                !fight.Members.TryGetValue(id, out var member)) {
+                !fight.Members.TryGetValue(id, out var member) || !member.Alive) {
+                // Also a player who left the fight and died outside: a normal death
                 return;
             }
 
@@ -183,6 +187,11 @@ internal class ServerBossDeathManager {
             var spectated = _spectators.Remove(id);
             Evaluate(scene);
             if (_fights.TryGetValue(scene, out var fight)) {
+                if (fight.Members.TryGetValue(id, out var member)) {
+                    member.Died = false;
+                    member.DeathPending = false;
+                }
+
                 if (spectated && fight.Phase == BossFightPhase.Running) {
                     Broadcast(scene, fight);
                 }
@@ -214,6 +223,7 @@ internal class ServerBossDeathManager {
 
     private void Die(Fight fight, ushort id, Member member) {
         member.Alive = false;
+        member.Died = true;
         if (Mode == BossDeathMode.RespawnOutside) {
             fight.Locked.Add(id);
         }
@@ -284,6 +294,7 @@ internal class ServerBossDeathManager {
 
                     changed |= !member!.Alive;
                     member.Alive = true;
+                    member.Died = false;
                     member.OutsideSince = null;
                 } else if (pair.Value == ArenaMemberState.Dead && known && member!.Alive) {
                     Die(fight, pair.Key, member);
@@ -421,7 +432,7 @@ internal class ServerBossDeathManager {
                 Kind = BossDeathKind.Fight,
                 Scene = scene,
                 Phase = fight.Phase,
-                Participant = fight.Members.ContainsKey(player.Id),
+                Participant = fight.Members.TryGetValue(player.Id, out var member) && (member.Alive || member.Died),
                 LockedOut = fight.Locked.Contains(player.Id),
                 Alive = fight.Members.Where(p => p.Value.Alive && p.Key != player.Id).Select(p => p.Key).ToList(),
                 Spectators = _spectators.Where(id => id != player.Id).ToList(),
