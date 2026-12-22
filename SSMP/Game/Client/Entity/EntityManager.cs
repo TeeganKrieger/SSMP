@@ -133,6 +133,9 @@ internal class EntityManager {
         _entities = new Dictionary<ushort, Entity>();
         _pendingEntityUpdates = new Dictionary<ushort, EntityUpdate>();
         _pendingReliableUpdates = new Queue<ReliableEntityUpdate>();
+
+        RegisterRelay.IsSyncedEntity = gameObject =>
+            _entities.Values.Any(e => e.Object.Host == gameObject || e.Object.Client == gameObject);
     }
 
     /// <summary>
