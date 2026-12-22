@@ -1593,6 +1593,9 @@ internal class Entity {
             _animator.Host.playAutomatically = false;
         }
 
+        // The initialisation below runs "Dormant" and the like, which would hide or move a boss that is fighting
+        var bodyState = new BodyStateGuard(Object.Host, Object.Client);
+
         //.Debug("  Restoring FSM variables from snapshots");
 
         for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
@@ -1628,6 +1631,8 @@ internal class Entity {
                 fsm.FsmVariables.Vector3Variables[i].Value = snapshot.Vector3s[i];
             }
         }
+
+        bodyState.Restore(Id);
 
         var isBoss = BossRegistry.IsBoss(Type);
         if (isBoss) {
