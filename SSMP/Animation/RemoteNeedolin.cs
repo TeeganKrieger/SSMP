@@ -31,6 +31,22 @@ internal class RemoteNeedolin : MonoBehaviour {
     /// </summary>
     private static readonly Dictionary<string, (AudioClip? Clip, float Retry)> Clips = new();
 
+    /// <summary>
+    /// The players shown in this room.
+    /// </summary>
+    public static readonly HashSet<RemoteNeedolin> Players = [];
+
+    /// <summary>
+    /// Whether this player's game reports the Musician Charm, which widens the range of the song.
+    /// </summary>
+    public bool HasMusicianCharm { get; private set; }
+
+    /// <summary>
+    /// Whether this player is playing right now, as far as their synced clip shows.
+    /// </summary>
+    public bool IsPerforming => _playing && _animator.Playing && _renderer.enabled &&
+                                IsSongClip(_clip?.name ?? "");
+
     private tk2dSpriteAnimator _animator = null!;
     private MeshRenderer _renderer = null!;
 
@@ -63,7 +79,13 @@ internal class RemoteNeedolin : MonoBehaviour {
         _renderer = GetComponent<MeshRenderer>();
     }
 
+    private void OnEnable() {
+        Players.Add(this);
+    }
+
     private void OnDisable() {
+        Players.Remove(this);
+        HasMusicianCharm = false;
         // The object is reused for the next player
         End();
         _clip = null;
@@ -74,6 +96,11 @@ internal class RemoteNeedolin : MonoBehaviour {
     /// </summary>
     /// <param name="clipName">The name of the audio clip, or empty if nothing is played.</param>
     public void Report(string clipName) {
+        if (clipName.Length > 0) {
+            HasMusicianCharm = clipName[0] == NeedolinSong.CharmMark;
+            clipName = clipName.TrimStart(NeedolinSong.CharmMark);
+        }
+
         _song = clipName.Length == 0 ? null : FindClip(clipName) ?? DefaultSong();
         _reportedUntil = Time.unscaledTime + Lifetime;
 

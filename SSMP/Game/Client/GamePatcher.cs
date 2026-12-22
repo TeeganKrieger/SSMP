@@ -192,6 +192,8 @@ internal partial class GamePatcher {
         );
 
         RegisterAggressionHooks();
+        RegisterPerformanceHooks();
+        RegisterHeroDeathHooks();
 
         AddHook(typeof(InteractableBase), nameof(InteractableBase.Activate), InteractableBaseOnActivate);
         AddHook(typeof(CollectableItemPickup), "Awake", CollectableItemPickupOnAwake);
@@ -314,6 +316,8 @@ internal partial class GamePatcher {
 
         DisposeDetectionHooks();
         DisposeAggressionHooks();
+        DisposePerformanceHooks();
+        DisposeHeroDeathHooks();
 
         _crawlerStopCrawlingHook?.Dispose();
         _crawlerStopCrawlingHook = null;
