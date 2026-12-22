@@ -138,6 +138,7 @@ internal static class MultiplayerSaveLocation {
     /// <param name="modSettings">The mod settings.</param>
     public static void Initialize(ModSettings modSettings) {
         _modSettings = modSettings;
+        SaveOriginGuard.Initialize();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
     }
 
@@ -492,22 +493,32 @@ internal static class MultiplayerSaveLocation {
     /// Whether it is safe to swap the save folder now: in the main menu, not loading, and no save pending or running.
     /// </summary>
     private static bool IsSafeToSwap(out string reason) {
+        if (!SaveOriginGuard.IsActive) {
+            reason = "saves are not tied to their folder";
+            return false;
+        }
+
+        // On the way back to the menu the old game manager is gone before the new one exists, while the last save may
+        // still wait to be written: a swap here once overwrote a single-player save
         var gameManager = global::GameManager.SilentInstance;
-        if (gameManager != null) {
-            if (gameManager.GameState != GameState.MAIN_MENU) {
-                reason = $"not in main menu (state {gameManager.GameState})";
-                return false;
-            }
+        if (gameManager == null) {
+            reason = "no game manager";
+            return false;
+        }
 
-            if (gameManager.isLoading || gameManager.IsInSceneTransition) {
-                reason = "a scene is loading";
-                return false;
-            }
+        if (gameManager.GameState != GameState.MAIN_MENU) {
+            reason = $"not in main menu (state {gameManager.GameState})";
+            return false;
+        }
 
-            if (gameManager.isSaveGameQueued || gameManager.isAutoSaveQueued || gameManager.saveIconShowCounter > 0) {
-                reason = "a save is queued or in progress";
-                return false;
-            }
+        if (gameManager.isLoading || gameManager.IsInSceneTransition) {
+            reason = "a scene is loading";
+            return false;
+        }
+
+        if (gameManager.isSaveGameQueued || gameManager.isAutoSaveQueued || gameManager.saveIconShowCounter > 0) {
+            reason = "a save is queued or in progress";
+            return false;
         }
 
         try {
