@@ -333,12 +333,15 @@ internal class Entity {
             }
         }
 
+        // Before the client FSMs are initialised: they unparent children, and the two lists have to stay in step
+        var clientDamageHeroes = Object.Client.GetComponentsInChildren<DamageHero>(true);
+
         foreach (var fsm in _fsms.Client) {
             ProcessClientFsm(fsm);
         }
 
         _components = new Dictionary<EntityComponentType, EntityComponent>();
-        HandleComponents(types);
+        HandleComponents(types, clientDamageHeroes);
 
         HandleEnemyDeathEffects();
 
@@ -537,7 +540,7 @@ internal class Entity {
     /// <summary>
     /// Check the host and client objects for components that are supported for networking.
     /// </summary>
-    private void HandleComponents(EntityComponentType[] types) {
+    private void HandleComponents(EntityComponentType[] types, DamageHero[] clientDamageHeroes) {
         //var addedComponentsString = $"Adding components to entity ({Object.Host.name}, {Id}):";
 
         var hostHealthManager = Object.Host.GetComponent<HealthManager>();
@@ -608,7 +611,6 @@ internal class Entity {
         }
 
         var hostDamageHeroes = Object.Host.GetComponentsInChildren<DamageHero>(true);
-        var clientDamageHeroes = Object.Client.GetComponentsInChildren<DamageHero>(true);
         if (hostDamageHeroes.Length > 0 && clientDamageHeroes.Length > 0) {
 
             _components[EntityComponentType.DamageHero] = new DamageHeroComponent(
