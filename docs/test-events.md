@@ -2001,3 +2001,10 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `ending_entrance`: `recorded`, `scene`, `x`, `y`, `gate`. This player came into `Abyss_Cocoon`. `recorded` is true
   after the dive (`gate` is `door_entry`) from an Abyss scene, then `scene`, `x`, `y` are where they stood before it.
   False after a teleport: the way back then uses `Abyss_05`, gate `left1`.
+
+## Pharloom Bay
+
+* `arena_copy_drops_cleared`: `object`, `ssmpId`. The copy of an enemy of an arena wave that drops nothing had its beads,
+  shards and items taken away, like the original has them taken when the wave starts.
+* `room_state_received` of type `V` (a looping mover) now says `how` = `applied` (set at once) or `blending` (the hero
+  is near: brought in step gradually). While others are in the room these movers are never culled and run in real time.

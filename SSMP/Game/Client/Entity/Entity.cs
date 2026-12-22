@@ -660,6 +660,8 @@ internal class Entity {
             _components[EntityComponentType.Health] = hmComponent;
             _components[EntityComponentType.Invincibility] = hmComponent;
 
+            Arena.ArenaDrops.MatchCopy(hostHealthManager, clientHealthManager, Id);
+
             // Check if the object from the health manager is in any of the colosseum trial scenes and remove the
             // geo drops from them if so
             var goScene = hostHealthManager.gameObject.scene.name;
