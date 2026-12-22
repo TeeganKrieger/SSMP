@@ -1782,6 +1782,20 @@ A received world value was shown on an object of the current room. Fields: `scen
 its first states ran again), `hero_near` (sliding platform not moved under the hero), `riding` (lift the local player stands on), `waiting` (lock or
 toll held back until the local player has finished talking or paying), `failed`.
 
+## Fight conductors (`ConductorSync`)
+
+A room FSM that runs a fight and is no synced entity (`Conductors`, at present the Cogwork Dancers' `Dancer Control`).
+
+* `conductor_signal_sent` (scene host): `scene`, `receiver` (object name, `registers`, or the conductor), `event` (event,
+  `variable=value`, or state name), `kind` (`event`, `variable`, `register`, `state`). Only with others in the room.
+* `conductor_signal_applied` (client; scene host for what its own room missed): `scene`, `receiver`, `event`, `how`:
+  `sent`, `sent_late` (entry answer), `forced_state` (the room did not know the event, put into its target),
+  `waiting_gates` (the doors wait until the player is inside), `ignored_<state>` (past it, or done), `variable`,
+  `busy_timeout`, `no_receiver`, `no_receiver_timeout`.
+* `conductor_state_replayed` (client): `scene`, `state`, `actions` (sights and sounds replayed).
+* `conductor_start_blocked` (client): the own hero walked into the start range; only the scene host starts the fight.
+* `conductor_resumed` (new scene host): `scene`, `from` (last state of the old host), `state`, `phase`.
+
 ## Room devices and room state (`RoomSync`)
 
 ### `room_device_sent` / `room_device_applied`
