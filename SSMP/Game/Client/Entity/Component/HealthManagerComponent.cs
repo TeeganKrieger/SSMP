@@ -1957,6 +1957,12 @@ internal class HealthManagerComponent : EntityComponent {
         // it, the game's own answer is that the next hit after the attack kills. That hit does not come for a boss
         // that everybody saw reach zero
         if (host != null && !IsControlled && !host.isDead && host.hp <= 0 && !host.hasSpecialDeath) {
+            // Only while a player could land that hit too (the Unravelled is out of reach between her phases)
+            if (host.IsInvincible || !host.gameObject.activeInHierarchy ||
+                !host.GetComponents<Collider2D>().Any(collider => collider.enabled)) {
+                return;
+            }
+
             _remoteKillPending = false;
             host.Die(null, AttackTypes.Generic, true);
             TestEventLog.Log(
