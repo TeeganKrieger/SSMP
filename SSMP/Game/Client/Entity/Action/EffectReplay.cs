@@ -98,7 +98,18 @@ internal static class EffectReplay {
         { "Tk2dSpriteSetColor", "tint" },
         { "Tk2dSpriteTweenColor", "tint" },
         { "SetSpriteColor", "tint" },
-        { "SetSpriteRendererSprite", "sprite" }
+        { "SetSpriteRendererSprite", "sprite" },
+        { "EaseSpriteColor", "tint" },
+        { "ObjectJitter", "jitter" },
+        { "ObjectJitterLocal", "jitter" },
+        { "FadeNestedFadeGroup", "fade_group" },
+        { "FadeGroupDown", "fade_group" },
+        { "RendererFloatRamp", "renderer_ramp" },
+        { "CharacterAmbientLightLerp", "tint" },
+        { "DoSpriteFlash", "sprite_flash" },
+        { "SetDarknessLevel", "darkness" },
+        { "SetAudioSource", "sound_setting" },
+        { "ScreenFader", "screen_fade" }
     };
 
     /// <summary>
@@ -118,6 +129,9 @@ internal static class EffectReplay {
 
         /// <summary>Ends the effect. Gets the reason (state_exit, owner_gone, ...).</summary>
         public System.Action<string>? Stop;
+
+        /// <summary>Checked every frame: a reason to end the effect early, or null.</summary>
+        public System.Func<string?>? Abort;
 
         /// <summary>Called once when the effect ended, to forget the state exit registration.</summary>
         public System.Action? OnEnded;
@@ -401,6 +415,8 @@ internal static class EffectReplay {
                 reason = "owner_dead";
             } else if (tracked.Deadline > 0f && now > tracked.Deadline) {
                 reason = "timeout";
+            } else if (tracked.Abort != null) {
+                reason = tracked.Abort();
             }
 
             if (reason != null) {
