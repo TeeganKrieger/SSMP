@@ -308,6 +308,15 @@ internal class SilkBladesComponent : EntityComponent {
 
         if (!_received) return;
 
+        // Nothing more is sent once the boss is gone: the last blades would stay, with their damage
+        if (GameObject.Client == null || !GameObject.Client.activeInHierarchy) {
+            foreach (var part in _client) {
+                if (part?.Object != null && part.Object.activeSelf) part.Object.SetActive(false);
+            }
+
+            return;
+        }
+
         var step = Mathf.Clamp01((Time.unscaledTime - _receivedAt) / SendInterval);
         for (var i = 0; i < Paths.Length; i++) {
             var part = _client[i];
