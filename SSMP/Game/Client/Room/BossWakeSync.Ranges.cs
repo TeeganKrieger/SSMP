@@ -47,8 +47,9 @@ internal partial class BossWakeSync {
         }
 
         List<GameObject>? others = null;
-        foreach (var boss in _entityManager.ActiveEntities) {
-            if (!BossRegistry.IsBoss(boss.Type) || _dead.Contains(boss.Id)) continue;
+        // A copy: a boss that wakes can summon, which adds entities
+        foreach (var boss in _entityManager.ActiveEntities.Where(e => BossRegistry.IsBoss(e.Type)).ToList()) {
+            if (_dead.Contains(boss.Id)) continue;
 
             var host = boss.Object.Host;
             if (host == null || !host.activeInHierarchy || !IsUnharmed(boss.Id, host)) continue;
