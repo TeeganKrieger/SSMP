@@ -194,6 +194,7 @@ internal partial class GamePatcher {
         RegisterAggressionHooks();
 
         AddHook(typeof(InteractableBase), nameof(InteractableBase.Activate), InteractableBaseOnActivate);
+        AddHook(typeof(CollectableItemPickup), "Awake", CollectableItemPickupOnAwake);
         AddHook(typeof(DamageEnemies), nameof(DamageEnemies.LateFixedUpdate), DamageEnemiesOnLateFixedUpdate);
         AddHook(typeof(HeroController), nameof(HeroController.CanRecoil), HeroControllerOnCanRecoil);
         AddHook(typeof(HeroController), nameof(HeroController.RecoilDown), HeroControllerOnRecoilDown);
@@ -349,6 +350,18 @@ internal partial class GamePatcher {
         }
 
         _hooks.Add(new Hook(method, detour));
+    }
+
+    /// <summary>
+    /// An item that is taken by touching it: only the local player's touch counts, not that of another player.
+    /// </summary>
+    private static void CollectableItemPickupOnAwake(Action<CollectableItemPickup> orig, CollectableItemPickup self) {
+        orig(self);
+
+        if (Room.RoomLiveState.Get(self, "pickupTrigger") is TrackTriggerObjects trigger && trigger != null) {
+            trigger.tagIncludeList ??= [];
+            if (trigger.tagIncludeList.Count == 0) trigger.tagIncludeList.Add("Player");
+        }
     }
 
     /// <summary>

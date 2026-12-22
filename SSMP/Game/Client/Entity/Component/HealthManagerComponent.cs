@@ -1161,9 +1161,8 @@ internal class HealthManagerComponent : EntityComponent {
         _followBodies.Clear();
         _followDisabled.Clear();
         _followTarget = null;
-        // An item of which the game remembers for each player whether they have it: everybody takes their own
-        var ownPickups = corpse.GetComponentsInChildren<CollectableItemPickup>(true).Where(IsOwnPickup).ToList();
-        foreach (var pickup in ownPickups) BossDeathTracker.AddExempt(pickup.transform);
+        // Everybody takes their own item from their own copy of the body, unless it is a shared reward
+        var ownPickups = corpse.GetComponentsInChildren<CollectableItemPickup>(true).Where(BossRewardTable.IsOwnPickup).ToList();
         bool IsOwn(UnityEngine.Component part) => ownPickups.Any(pickup => part.transform.IsChildOf(pickup.transform));
 
         foreach (var interactable in corpse.GetComponentsInChildren<InteractableBase>(true)) {
@@ -1231,19 +1230,6 @@ internal class HealthManagerComponent : EntityComponent {
             ("interactionsDisabled", interactions), ("pickupsDisabled", pickups), ("ownPickups", ownPickups.Count),
             ("bodiesFrozen", bodies)
         );
-    }
-
-    /// <summary>
-    /// Whether a player who takes this item can not get it twice (a flag of their own or a unique item, which also
-    /// decides about the pickup that the room offers later), and does not get it as a shared reward either.
-    /// </summary>
-    private static bool IsOwnPickup(CollectableItemPickup pickup) {
-        if (!pickup.IsPersistenceHandled()) return false;
-
-        var item = pickup.Item;
-        return item == null || !BossRewardTable.ByFlag.Values.Any(boss => boss.Rewards.Any(
-            reward => reward.Enabled && (reward.Id == "item:" + item.name || reward.Id == "tool:" + item.name)
-        ));
     }
 
     /// <summary>

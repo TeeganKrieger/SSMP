@@ -1,3 +1,4 @@
+using SSMP.Game.Client.Reward;
 using SSMP.Util;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -55,6 +56,12 @@ internal static class BossDeathTracker {
             if (root != null && interactable.IsChildOf(root)) {
                 return false;
             }
+        }
+
+        // An item, on the body or put out by the room, is for each player to take
+        var pickup = interactable.GetComponentInParent<CollectableItemPickup>(true);
+        if (pickup != null && BossRewardTable.IsOwnPickup(pickup)) {
+            return false;
         }
 
         return IsBlocked(interactable.position, interactable.gameObject.name);

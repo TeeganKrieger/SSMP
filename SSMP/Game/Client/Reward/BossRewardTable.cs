@@ -66,6 +66,16 @@ internal static class BossRewardTable {
     }
 
     /// <summary>
+    /// Whether every player takes this item for themselves: not when all get it as a shared reward already.
+    /// </summary>
+    public static bool IsOwnPickup(CollectableItemPickup pickup) {
+        var item = pickup.Item;
+        return item == null || !ByFlag.Values.Any(boss => boss.Rewards.Any(
+            reward => reward.Enabled && (reward.Id == "item:" + item.name || reward.Id == "tool:" + item.name)
+        ));
+    }
+
+    /// <summary>
     /// Look up a reward entry.
     /// </summary>
     public static bool TryGet(string flag, string rewardId, out Boss boss, out Reward reward) {

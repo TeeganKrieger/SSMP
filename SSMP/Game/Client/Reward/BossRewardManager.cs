@@ -69,6 +69,8 @@ internal class BossRewardManager {
 
     private readonly SilkHearts _hearts;
 
+    private readonly RoomItemSpawner _roomItems = new();
+
     private float _nextPoll;
     private float _nextCatchup;
 
@@ -170,6 +172,7 @@ internal class BossRewardManager {
             }
 
             ApplyPending(pd);
+            _roomItems.Poll(pd, IsSceneHost);
 
             if (_serverSettings.ShareBossRewards) {
                 Detect(pd);
