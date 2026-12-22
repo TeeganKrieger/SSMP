@@ -1,4 +1,5 @@
 using System.Linq;
+using SSMP.Util;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using UnityEngine;
@@ -28,6 +29,11 @@ internal class DamageHeroComponent : EntityComponent {
     /// </summary>
     private readonly bool[] _lastActive;
 
+    /// <summary>
+    /// Last replicated enabled states: FSMs switch the component off and on (burrowed, stunned, dashing).
+    /// </summary>
+    private readonly bool[] _lastEnabled;
+
     public DamageHeroComponent(
         NetClient netClient,
         ushort entityId,
@@ -42,6 +48,7 @@ internal class DamageHeroComponent : EntityComponent {
         _lastActive = _hostDamageHeroes.Select(damageHero =>
             damageHero != null && damageHero.gameObject != null && damageHero.gameObject.activeSelf
         ).ToArray();
+        _lastEnabled = _hostDamageHeroes.Select(damageHero => damageHero != null && damageHero.enabled).ToArray();
     }
 
     /// <summary>
@@ -62,6 +69,15 @@ internal class DamageHeroComponent : EntityComponent {
             var damageHero = _hostDamageHeroes[i];
             if (damageHero == null || damageHero.gameObject == null) {
                 continue;
+            }
+
+            if (damageHero.enabled != _lastEnabled[i]) {
+                _lastEnabled[i] = damageHero.enabled;
+                changed = true;
+                TestEventLog.Log(
+                    "entity_damage_hero_enabled_sent",
+                    ("ssmpId", EntityId), ("object", damageHero.name), ("enabled", damageHero.enabled)
+                );
             }
 
             var damageDealt = damageHero.damageDealt;
@@ -92,6 +108,7 @@ internal class DamageHeroComponent : EntityComponent {
         foreach (var damageHero in _hostDamageHeroes) {
             data.Packet.Write((byte) (damageHero != null ? damageHero.damageDealt : 0));
             data.Packet.Write(damageHero != null && damageHero.gameObject != null && damageHero.gameObject.activeSelf);
+            data.Packet.Write(damageHero != null && damageHero.enabled);
         }
 
         SendData(data);
@@ -107,15 +124,18 @@ internal class DamageHeroComponent : EntityComponent {
         for (var i = 0; i < length; i++) {
             var damageDealt = data.Packet.ReadByte();
             var active = data.Packet.ReadBool();
+            var enabled = data.Packet.ReadBool();
             if (i < _hostDamageHeroes.Length && _hostDamageHeroes[i] != null &&
                 _hostDamageHeroes[i].gameObject != null) {
                 _hostDamageHeroes[i].damageDealt = damageDealt;
+                _hostDamageHeroes[i].enabled = enabled;
                 _hostDamageHeroes[i].gameObject.SetActive(active);
             }
 
             if (i < _clientDamageHeroes.Length && _clientDamageHeroes[i] != null &&
                 _clientDamageHeroes[i].gameObject != null) {
                 _clientDamageHeroes[i].damageDealt = damageDealt;
+                _clientDamageHeroes[i].enabled = enabled;
                 _clientDamageHeroes[i].gameObject.SetActive(active);
             }
         }

@@ -42,7 +42,9 @@ internal static partial class EntityFsmActions {
         typeof(SpawnObjectFromGlobalPoolOverTime),
         typeof(SpawnObjectFromGlobalPoolOverTimeV2),
         typeof(SpawnRandomObjectsOverTime),
-        typeof(SpawnRandomObjectsOverTimeV2)
+        typeof(SpawnRandomObjectsOverTimeV2),
+        // Acts when the state is left, not on enter
+        typeof(SendEventToRegisterOnExit)
     ];
 
     /// <summary>
@@ -91,6 +93,28 @@ internal static partial class EntityFsmActions {
         RegisterTimedSpawn<SpawnObjectFromGlobalPoolOverTimeV2>();
         RegisterTimedSpawn<SpawnRandomObjectsOverTime>();
         RegisterTimedSpawn<SpawnRandomObjectsOverTimeV2>();
+        RegisterExitSend();
+    }
+
+    private static void RegisterExitSend() {
+        var method = typeof(SendEventToRegisterOnExit).GetMethod(nameof(SendEventToRegisterOnExit.OnExit));
+        if (method != null) {
+            TimedSpawnHooks.Add(new Hook(method, OnExitSend));
+        }
+    }
+
+    private static void OnExitSend(System.Action<FsmStateAction> orig, FsmStateAction self) {
+        orig(self);
+
+        if (!TickCallbacks.TryGetValue(self, out var callback)) {
+            return;
+        }
+
+        try {
+            callback(self);
+        } catch (Exception e) {
+            Logger.Error($"Exception in exit callback for {self.GetType().FullName}:\n{e}");
+        }
     }
 
     private static void RegisterTimedSpawn<T>() where T : FsmStateAction {
