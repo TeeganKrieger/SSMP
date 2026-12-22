@@ -411,6 +411,7 @@ internal class BossJoinManager {
 
         _scene = scene;
         _seenBoss = _near = _bossDead = false;
+        _nearUntil = 0f;
         _bossName = null;
         _reported = default;
         _sentPosition = null;
@@ -477,8 +478,16 @@ internal class BossJoinManager {
     /// <summary>
     /// Inside the arena, or near the boss where there are no doors or no known bounds.
     /// </summary>
-    private bool IsInFight(BossJoinData state) =>
-        state.Open || _arenaSync.BoundsUnknown ? _near : _arenaSync.IsHeroInRunningArena;
+    private bool IsInFight(BossJoinData state) {
+        if (!state.Open && !_arenaSync.BoundsUnknown) return _arenaSync.IsHeroInRunningArena;
+
+        // A boss that moves back and forth at the edge must not make the offer flicker
+        if (_near) _nearUntil = Time.unscaledTime + NearHoldSeconds;
+        return Time.unscaledTime < _nearUntil;
+    }
+
+    private const float NearHoldSeconds = 5f;
+    private float _nearUntil;
 
     private void UpdateOffer() {
         var state = State;

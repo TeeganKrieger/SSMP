@@ -1809,3 +1809,6 @@ lock's name), `how` (`closed` an open prompt was closed as cancelled, `cancelled
 save was loading; `port`, `message`), `connect_failed` (`reason`, `hosting`), `session_lost` (gameplay without a
 connection, return to the menu), `slot_selection_cancelled` (disconnected while choosing a slot). `menu_return` has the
 new stages `wait_for_load` and `skipped_at_menu`.
+
+`scene_handler_failed` and `update_handler_failed` (rate limited): one of the mod's scene change or update handlers threw.
+The other handlers still ran. Never expected: always report the handler and the error.
