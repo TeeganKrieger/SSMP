@@ -25,6 +25,29 @@ internal static class BossStarterTable {
     /// </summary>
     internal record RewardSource(string Scene, string Object, string State, string RewardFlag, string Holder);
 
+    /// <summary>
+    /// A room FSM that plays the intro of a fight for the player who started it (by playing the needolin, or by walking
+    /// in for a rematch). Everybody else is moved into the same intro, or the room never reaches its fight state.
+    /// </summary>
+    internal record RoomIntro(
+        string Scene,
+        string Object,
+        // A state that tells the FSM apart, also the one in which the fight is on
+        string FightState,
+        // States from the start of the intro to the fight
+        string[] IntroStates,
+        // Where a waiting player is, and the state they are moved to from there
+        (string Waiting, string Intro)[] Joins
+    );
+
+    public static readonly RoomIntro[] RoomIntros = [
+        new(
+            "Coral_Judge_Arena", "Boss Scene", "Battle",
+            ["Needolin Lock", "Intro Flare", "Judge Leap", "Lept", "End Needolin Scene", "Start Fall", "Start Refight"],
+            [("Out of Range", "Intro Flare"), ("In Range", "Intro Flare"), ("Encountered", "Start Refight")]
+        )
+    ];
+
     public static readonly Starter[] Starters = [
         new(
             "Slab_10b", "Shrine First Weaver", "defeatedFirstWeaver",

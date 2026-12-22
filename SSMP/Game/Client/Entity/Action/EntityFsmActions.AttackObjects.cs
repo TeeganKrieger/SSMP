@@ -209,6 +209,66 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region SetPositionToObjectDelay
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetPositionToObjectDelay action) =>
+        AttackObject(action, action.gameObject) != null && !action.targetObject.IsNone &&
+        action.targetObject.Value != null;
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, SetPositionToObjectDelay action) {
+        var delay = action.delay.Value;
+
+        IEnumerator Run() {
+            yield return new WaitForSeconds(delay);
+
+            var target = action.Fsm == null ? null : AttackObject(action, action.gameObject);
+            var to = action.targetObject.Value;
+            if (target == null || to == null) yield break;
+
+            var position = to.transform.position;
+            if (!action.xOffset.IsNone) position.x += action.xOffset.Value;
+            if (!action.yOffset.IsNone) position.y += action.yOffset.Value;
+            if (!action.zOffset.IsNone) position.z += action.zOffset.Value;
+            if (!action.overrideZ.IsNone) position.z = action.overrideZ.Value;
+            target.transform.position = position;
+        }
+
+        MonoBehaviourUtil.Instance.StartCoroutine(Run());
+    }
+
+    #endregion
+
+    #region SetBoxCollider2DSize
+
+    // The boss changes the size of its own body hitbox in some attacks, there is no component sync for that
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SetBoxCollider2DSize action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        return target != null && target.GetComponent<BoxCollider2D>() != null;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, SetBoxCollider2DSize action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (target != null && target.GetComponent<BoxCollider2D>() != null) {
+            action.SetDimensions();
+        }
+    }
+
+    #endregion
+
+    #region ScreenFlashTrobbio
+
+    // The white flash of the Trobbio bursts
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, ScreenFlashTrobbio action) => true;
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, ScreenFlashTrobbio action) {
+        var gameManager = global::GameManager.instance;
+        if (gameManager != null && gameManager.cameraCtrl != null) {
+            gameManager.cameraCtrl.ScreenFlashBomb();
+        }
+    }
+
+    #endregion
+
     #region MatchScaleSign
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, MatchScaleSign action) {
