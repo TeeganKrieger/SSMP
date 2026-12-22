@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using HutongGames.PlayMaker;
 using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Ending;
 using SSMP.Game.Client.Entity;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet;
@@ -152,6 +153,9 @@ internal class RoomSync {
     /// <summary>A pulse of the talks that start a fight.</summary>
     public Action<string[]>? TalkPulse;
 
+    /// <summary>A message about the end of the Lost Lace fight, from any scene.</summary>
+    public Action<string[]>? EndingMessage;
+
     /// <summary>Whether these gates may close now for the local player.</summary>
     public Func<IReadOnlyList<PlayMakerFSM>, bool> MayCloseGates {
         set => _conductor.MayCloseGates = value;
@@ -296,6 +300,16 @@ internal class RoomSync {
         if (data.Kind == RoomDataKind.Loaded) {
             var claim = data.Payload.Split('|');
             if (claim.Length == 2) _additive.OnClaim(data.Scene, claim[0], claim[1]);
+            return;
+        }
+
+        if (data.Kind == RoomDataKind.Ending) {
+            try {
+                EndingMessage?.Invoke(data.Payload.Split('\n'));
+            } catch (Exception e) {
+                Logger.Warn($"Could not apply ending data '{data.Payload}':\n{e}");
+            }
+
             return;
         }
 
@@ -951,7 +965,8 @@ internal class RoomSync {
         var owner = FindByPath<Transform>(parts[1]);
         var fsm = owner ? owner!.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == parts[2]) : null;
         if (!fsm || !fsm!.isActiveAndEnabled || string.IsNullOrEmpty(fsm.ActiveStateName)) return "";
-        if (RegisterRelay.IsSyncedEntity?.Invoke(fsm.gameObject) == true) return "";
+        // Its states hide the hero: an entrant is left out of the sequence
+        if (RegisterRelay.IsSyncedEntity?.Invoke(fsm.gameObject) == true || EndingSync.IsSequence(fsm)) return "";
 
         var changed = false;
         var near = IsHeroWithin(fsm, HeroDistance);

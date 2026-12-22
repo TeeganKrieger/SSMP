@@ -147,6 +147,9 @@ internal class ClientManager : IClientManager {
     private readonly ArenaSync _arenaSync;
     private readonly Room.RoomSync _roomSync;
 
+    /// <summary>The end of the Lost Lace fight, watched and finished together.</summary>
+    private readonly Ending.EndingSync _endingSync;
+
     /// <summary>
     /// The boss fight death modes.
     /// </summary>
@@ -343,6 +346,10 @@ internal class ClientManager : IClientManager {
             netClient, _serverSettings, modSettings, _entityManager, _arenaSync, _teleportManager, _bossDeathManager
         );
         _bossJoinManager.Joined += _sceneEffectSync.OnFightJoined;
+        _endingSync = new Ending.EndingSync(netClient, _playerData, () => _username ?? "");
+        _roomSync.EndingMessage = _endingSync.OnMessage;
+        _bossDeathManager.KeepSpectating = _endingSync.KeepsSpectators;
+        _bossDeathManager.SpectateTarget = () => _endingSync.SpectateTarget;
         Entity.Action.RoarStun.HasOthers =
             () => netClient.IsConnected && _playerData.Values.Any(p => p.IsInLocalScene);
         Entity.Action.RoarStun.IsAway = () => _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding;
@@ -446,6 +453,7 @@ internal class ClientManager : IClientManager {
             _bossRewardManager.RegisterHooks();
             _arenaSync.RegisterHooks();
             _roomSync.RegisterHooks();
+            _endingSync.RegisterHooks();
             _bossStarterGuard.RegisterHooks();
             _introTalkSync.RegisterHooks();
             Entity.Action.RoarStun.RegisterHooks();
@@ -489,6 +497,7 @@ internal class ClientManager : IClientManager {
             _bossRewardManager.DeregisterHooks();
             _arenaSync.DeregisterHooks();
             _roomSync.DeregisterHooks();
+            _endingSync.DeregisterHooks();
             _bossStarterGuard.DeregisterHooks();
             _introTalkSync.DeregisterHooks();
             Entity.Action.RoarStun.DeregisterHooks();
