@@ -75,6 +75,8 @@ internal class BossDeathManager {
 
     private Hook? _playerDeadHook;
     private bool _nonLethal;
+    /// <summary>The held respawn is being handed back to the game.</summary>
+    private bool _releasing;
     private string? _releaseRequest;
     private float _reloadUntil;
     private float _nextTick;
@@ -264,7 +266,7 @@ internal class BossDeathManager {
         global::GameManager self,
         float waitTime
     ) {
-        return ShouldHold(self) ? Hold(orig, self, waitTime) : orig(self, waitTime);
+        return !_releasing && ShouldHold(self) ? Hold(self, waitTime) : orig(self, waitTime);
     }
 
     private bool ShouldHold(global::GameManager gameManager) {
@@ -291,11 +293,7 @@ internal class BossDeathManager {
         }
     }
 
-    private IEnumerator Hold(
-        Func<global::GameManager, float, IEnumerator> orig,
-        global::GameManager gameManager,
-        float waitTime
-    ) {
+    private IEnumerator Hold(global::GameManager gameManager, float waitTime) {
         var scene = SceneUtil.GetCurrentSceneName();
         _releaseRequest = null;
 
@@ -363,7 +361,16 @@ internal class BossDeathManager {
         if (hero == null || !hero.cState.dead) yield break;
 
         PlayerData.instance.disablePause = true;
-        yield return orig(gameManager, ReleasedRespawnWait);
+        // Not through the hook's original: a disconnect removes the hook while the respawn is held
+        IEnumerator respawn;
+        _releasing = true;
+        try {
+            respawn = gameManager.PlayerDead(ReleasedRespawnWait);
+        } finally {
+            _releasing = false;
+        }
+
+        yield return respawn;
     }
 
     private string? CheckRelease(string scene, float start, ref float wonAt) {
