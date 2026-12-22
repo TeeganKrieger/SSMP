@@ -1316,6 +1316,11 @@ internal class Entity {
         // Also, we do not let this action execute any further since we do not want it to modify our host object
         // before the scene host is determined
         _originalIsActive = self.activate.Value;
+
+        // Without this the state never gets to its FINISHED transition
+        if (!self.everyFrame) {
+            self.Finish();
+        }
     }
 
     /// <summary>
