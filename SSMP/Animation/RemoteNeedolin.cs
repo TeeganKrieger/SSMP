@@ -26,7 +26,10 @@ internal class RemoteNeedolin : MonoBehaviour {
 
     private const string ThreadName = "SSMP Needolin Thread";
 
-    private static readonly Dictionary<string, AudioClip> Clips = new();
+    /// <summary>
+    /// The clips found by name, and when a name that was not found is looked for again.
+    /// </summary>
+    private static readonly Dictionary<string, (AudioClip? Clip, float Retry)> Clips = new();
 
     private tk2dSpriteAnimator _animator = null!;
     private MeshRenderer _renderer = null!;
@@ -64,7 +67,6 @@ internal class RemoteNeedolin : MonoBehaviour {
         // The object is reused for the next player
         End();
         _clip = null;
-        _song = null;
     }
 
     /// <summary>
@@ -139,8 +141,6 @@ internal class RemoteNeedolin : MonoBehaviour {
         }
 
         _playingSince = Time.unscaledTime;
-        _reportedUntil = 0f;
-        _song = null;
 
         var hero = HeroController.SilentInstance;
         if (hero == null) {
@@ -169,6 +169,9 @@ internal class RemoteNeedolin : MonoBehaviour {
 
     private void End() {
         _playing = false;
+        // Forgotten here and not at the start: a report can arrive before the first frame of its clip
+        _song = null;
+        _reportedUntil = 0f;
         StopSound();
         if (_thread) {
             Destroy(_thread);
@@ -219,17 +222,20 @@ internal class RemoteNeedolin : MonoBehaviour {
     /// A loaded audio clip by name. The songs of rooms and characters are loaded with their room.
     /// </summary>
     private static AudioClip? FindClip(string name) {
-        if (Clips.TryGetValue(name, out var cached) && cached) {
-            return cached;
+        // Searching all loaded clips is not cheap, and reports repeat
+        if (Clips.TryGetValue(name, out var cached) && (cached.Clip || Time.unscaledTime < cached.Retry)) {
+            return cached.Clip;
         }
 
+        AudioClip? found = null;
         foreach (var clip in Resources.FindObjectsOfTypeAll<AudioClip>()) {
             if (clip.name == name) {
-                Clips[name] = clip;
-                return clip;
+                found = clip;
+                break;
             }
         }
 
-        return null;
+        Clips[name] = (found, Time.unscaledTime + 30f);
+        return found;
     }
 }

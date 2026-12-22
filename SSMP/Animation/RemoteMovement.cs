@@ -30,6 +30,11 @@ internal class RemoteMovement : MonoBehaviour {
     private tk2dSpriteAnimator _animator = null!;
     private BoxCollider2D _collider = null!;
 
+    /// <summary>
+    /// One source for all footsteps, they come several times a second.
+    /// </summary>
+    private AudioSource? _steps;
+
     private tk2dSpriteAnimationClip? _clip;
     private float _stepInterval;
     private float _nextStep;
@@ -74,8 +79,15 @@ internal class RemoteMovement : MonoBehaviour {
         if (_stepInterval > 0f && Time.time >= _nextStep) {
             _nextStep = Time.time + _stepInterval;
             var table = hero.audioCtrl.footstepsTable;
-            if (table && RemoteSound.Falloff(transform.position) > 0f) {
-                RemoteSound.Play(gameObject, table.SelectClip(true), volume: 0.6f);
+            var volume = RemoteSound.Falloff(transform.position) * 0.6f;
+            if (table && volume > 0f) {
+                if (!_steps) {
+                    var obj = new GameObject("SSMP Steps");
+                    obj.transform.SetParent(transform, false);
+                    _steps = RemoteSound.AddSource(obj);
+                }
+
+                _steps!.PlayOneShot(table.SelectClip(true), volume);
             }
         }
 
@@ -145,6 +157,15 @@ internal class RemoteMovement : MonoBehaviour {
                 RemoteSound.Play(gameObject, audio.wallslide.clip, WallSlideName, loop: true, maxSeconds: 30f);
                 break;
         }
+    }
+
+    /// <summary>
+    /// End what only the next clip would end, for a player whose clips stop (death).
+    /// </summary>
+    public void StopLoops() {
+        StopSound(WallSlideName);
+        StopSound(SwimName);
+        _stepInterval = 0f;
     }
 
     private void StopSound(string soundName) {

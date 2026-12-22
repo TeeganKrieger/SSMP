@@ -37,6 +37,8 @@ internal class Death : AnimationEffect {
     /// <inheritdoc/>
     /// TODO: implement Salt death effect from HeroController.DeathTypes.Salt
     public override void Play(GameObject playerObject, CrestType crestType, byte[]? effectInfo) {
+        EndLooks(playerObject);
+
         // Play frost death if applicable (effect info contains a single byte with the value '1')
         if (effectInfo is [1]) {
             MonoBehaviourUtil.Instance.StartCoroutine(PlayFrostDeath(playerObject));
@@ -45,6 +47,22 @@ internal class Death : AnimationEffect {
 
         // Otherwise just play the normal animation
         MonoBehaviourUtil.Instance.StartCoroutine(PlayDeath(playerObject));
+    }
+
+    /// <summary>
+    /// End the sounds, status looks and thrown objects of a player who died.
+    /// </summary>
+    private static void EndLooks(GameObject playerObject) {
+        if (playerObject.TryGetComponent<RemoteMovement>(out var movement)) {
+            movement.StopLoops();
+        }
+
+        var effects = GetPlayerEffects(playerObject).transform;
+        foreach (Transform child in effects) {
+            if (child.name.StartsWith("SSMP ")) {
+                Object.Destroy(child.gameObject);
+            }
+        }
     }
 
     /// <summary>

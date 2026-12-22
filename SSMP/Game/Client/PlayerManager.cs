@@ -453,6 +453,11 @@ internal class PlayerManager : IPlayerManager {
         if (playerObject.TryGetComponent<SpriteFlash>(out var flash)) {
             flash.CancelFlash();
         }
+
+        // The black threads of the void
+        if (playerObject.TryGetComponent<tk2dSprite>(out var sprite)) {
+            sprite.DisableKeyword("BLACKTHREAD");
+        }
     }
 
     /// <summary>

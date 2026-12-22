@@ -28,6 +28,14 @@ internal static class RemoteCopy {
         copy.DestroyComponentsInChildren<VibrationPlayer>();
         copy.DestroyComponentsInChildren<AutoRecycleSelf>();
         DamageAnimationEffect.FixRemoteAttack(copy);
+        // Nothing of it may touch enemies, breakable objects or the local hero
+        foreach (var collider in copy.GetComponentsInChildren<Collider2D>(true)) {
+            collider.enabled = false;
+        }
+
+        foreach (var damager in copy.GetComponentsInChildren<DamageEnemies>(true)) {
+            damager.enabled = false;
+        }
 
         copy.transform.SetParent(parent, false);
         copy.SetActive(true);
