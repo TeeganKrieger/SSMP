@@ -570,8 +570,9 @@ internal class ConductorSync {
         );
         try {
             PlaceDancers();
+            _entry.Prepare?.Invoke(_conductor);
         } catch (Exception e) {
-            Logger.Warn($"Could not place the dancers: {e.Message}");
+            Logger.Warn($"Could not prepare the conductor: {e.Message}");
         }
 
         // Its beat runs on its own and was started by the signal; a second start does nothing
@@ -797,7 +798,8 @@ internal class ConductorSync {
         EntityInitializer.CheckPreProcessFsm(_conductor);
         var played = 0;
         foreach (var action in state.Actions) {
-            if (!action.Enabled || !ShownTypes.Contains(action.GetType().Name)) continue;
+            var type = action.GetType().Name;
+            if (!action.Enabled || !ShownTypes.Contains(type) && _entry.AlsoShown?.Contains(type) != true) continue;
 
             try {
                 action.Init(state);

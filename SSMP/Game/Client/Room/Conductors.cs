@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SSMP.Game.Client.Entity;
 
 namespace SSMP.Game.Client.Room;
 
@@ -19,6 +20,8 @@ namespace SSMP.Game.Client.Room;
 /// host and its phase. "End": the fight is over.</param>
 /// <param name="StartEvent">The event that makes the idle conductor start the fight.</param>
 /// <param name="Talk">The talk that sends that event (null: walking into a range does).</param>
+/// <param name="AlsoShown">More action types of the shown states that are replayed, for this fight only.</param>
+/// <param name="Prepare">For a new scene host: fill in what the conductor computed in states it skips.</param>
 internal sealed record Conductor(
     string Scene,
     string Object,
@@ -29,7 +32,9 @@ internal sealed record Conductor(
     string[] ShownStates,
     Func<string, int, string?> Resume,
     string StartEvent = "ENTER",
-    StartTalk? Talk = null
+    StartTalk? Talk = null,
+    string[]? AlsoShown = null,
+    Action<PlayMakerFSM>? Prepare = null
 );
 
 /// <summary>
@@ -74,6 +79,24 @@ internal static class Conductors {
                 ["Take Hero Control", "Turn Hero", "Convo 1", "Turn To Hornet", "Convo 2"],
                 "Encountered Start", "Encountered?"
             )
+        ),
+        // Bell Eater: the body walls, the camera and the Bell Beast of the end are told by the room
+        new(
+            "Bellway_Centipede_Arena", "Centipede Control", "Control", "Dormant",
+            [],
+            ["TENSION END", "ARENA START"],
+            [
+                "Body R Up", "Intro Cam", "Body L Down", "Roar Head Up", "Intro Roar", "Intro Roar End",
+                "Start Pause", "To P2 Pause", "To P2", "Death Head Antic", "Death Head Up", "Death Head Roar",
+                "Bellbeast Jumps In", "Bell Beast Connect", "Yank Wall L", "Shake Sequence", "Spit Head Out",
+                "Bell Best Appear"
+            ],
+            ResumeCentipede,
+            AlsoShown: [
+                "Tk2dPlayAnimation", "Tk2dPlayAnimationWithEvents", "SetMeshRenderer", "DisplayBossTitle",
+                "AudioPlaySimple", "PlayParticleEmitter", "StopParticleEmitter", "PlayParticleEmitterInState"
+            ],
+            Prepare: PrepareCentipede
         )
     ];
 
@@ -90,6 +113,33 @@ internal static class Conductors {
         "Dancers Stunned", "Return Dancers", "Phase Check", "Set Phase 2", "Set Phase 3", "Dancer Death",
         "Check Killed", "Death Pause", "Set Final Phase"
     ];
+
+    private static string? ResumeCentipede(string state, int phase) => state switch {
+        "Init" or "Briefly Activate Bell Beast NPC" or "Dormant" => null,
+        "Bell Best Appear" => "End",
+        // The intro from its start
+        "Set HP" or "Body R Up" or "Intro Cam" or "Body L Down" or "Roar Head Up" or "Intro Roar" or
+            "Intro Roar End" or "Start Pause" or "Battle Start" => "Set HP",
+        "To P2 Pause" or "To P2" => "To P2",
+        // Sets the two parts free again
+        "Set Wide" or "P2" => "Set Wide",
+        _ => state
+    };
+
+    /// <summary>The phase limits are computed at the start of the intro, from the full HP of both parts.</summary>
+    private static void PrepareCentipede(PlayMakerFSM conductor) {
+        var total = 0;
+        foreach (var name in new[] { "Head", "Butt" }) {
+            var part = conductor.FsmVariables.FindFsmGameObject(name)?.Value;
+            var health = part == null ? null : part.GetComponent<HealthManager>();
+            if (health == null) return;
+
+            total += EnemyHealthScaler.UnscaledMaxHp(health);
+        }
+
+        if (conductor.FsmVariables.FindFsmInt("P1 HP") is { } first) first.Value = (int) (total * 0.75f);
+        if (conductor.FsmVariables.FindFsmInt("P2 HP") is { } second) second.Value = (int) (total * 0.4f);
+    }
 
     private static string? ResumeClover(string state, int phase) {
         if (state is "Init" or "Deactivate Positions" or "Encountered?" or "Dormant") return null;

@@ -81,6 +81,9 @@ internal class EnemyHealthScaler {
     /// </summary>
     private readonly Dictionary<HealthManager, float> _factors = new();
 
+    /// <summary>The scaler of this session, for <see cref="UnscaledMaxHp"/>.</summary>
+    private static EnemyHealthScaler? _current;
+
     /// <summary>
     /// The FSM action hooks.
     /// </summary>
@@ -101,6 +104,7 @@ internal class EnemyHealthScaler {
         ServerSettings serverSettings,
         Dictionary<ushort, ClientPlayerData> playerData
     ) {
+        _current = this;
         _entityManager = entityManager;
         _serverSettings = serverSettings;
         _playerData = playerData;
@@ -385,6 +389,14 @@ internal class EnemyHealthScaler {
             ("reason", reason)
         );
     }
+
+    /// <summary>
+    /// The full HP of an enemy as its FSMs count it, without the scaling for the number of players.
+    /// </summary>
+    public static int UnscaledMaxHp(HealthManager healthManager) =>
+        _current != null && _current._factors.TryGetValue(healthManager, out var factor)
+            ? ToFsmHp(healthManager.initHp, factor)
+            : healthManager.initHp;
 
     /// <summary>
     /// Set the applied factor of a record, scaling initHp and updating the factor lookup for the FSM hooks.
