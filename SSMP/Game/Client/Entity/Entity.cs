@@ -1211,13 +1211,15 @@ internal class Entity {
 
         _animationClipNameIds = new BiLookup<string, byte>();
 
-        var clipIndex = 0;
-        foreach (var animationClip in host.Library.clips) {
-            if (_animationClipNameIds.ContainsFirst(animationClip.name)) {
-                continue;
-            }
+        // The IDs must mean the same clip on every machine, so they follow the sorted names and not the order in this
+        // machine's library, which some enemies pick at random (FlockFlyer)
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        AddClipNames(names, host.Library);
+        AddFlockAppearances(names);
 
-            _animationClipNameIds.Add(animationClip.name, (byte) clipIndex++);
+        var clipIndex = 0;
+        foreach (var name in names) {
+            _animationClipNameIds.Add(name, (byte) clipIndex++);
 
             if (clipIndex > byte.MaxValue) {
                 break;
@@ -1230,6 +1232,50 @@ internal class Entity {
                 [typeof(tk2dSpriteAnimationClip), typeof(float), typeof(float)]
             ),
             OnAnimationPlayed
+        );
+    }
+
+    private static void AddClipNames(SortedSet<string> names, tk2dSpriteAnimation library) {
+        foreach (var clip in library.clips) {
+            if (!string.IsNullOrEmpty(clip.name)) {
+                names.Add(clip.name);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A FlockFlyer (Brushflit) picks one of several libraries at random in Awake, on each machine and again on the
+    /// client copy, so the clip names of all of them are needed. Whether it is there at all is the scene host's choice:
+    /// the copy must not switch itself off at random when it is enabled.
+    /// </summary>
+    /// <param name="names">The clip names to add to.</param>
+    private void AddFlockAppearances(SortedSet<string> names) {
+        if (Object.Host.GetComponent<FlockFlyer>() == null) {
+            return;
+        }
+
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        var appearances = typeof(FlockFlyer).GetField("appearances", flags)?.GetValue(
+            Object.Host.GetComponent<FlockFlyer>()
+        ) as Array;
+        var libraries = 0;
+        foreach (var entry in appearances ?? Array.Empty<object>()) {
+            var appearance = entry?.GetType().GetField("Appearance", flags)?.GetValue(entry);
+            var library = appearance?.GetType().GetField("AnimLib", flags)?.GetValue(appearance);
+            if (library is tk2dSpriteAnimation animation && animation != null) {
+                AddClipNames(names, animation);
+                libraries++;
+            }
+        }
+
+        var copy = Object.Client != null ? Object.Client.GetComponent<FlockFlyer>() : null;
+        if (copy != null) {
+            typeof(FlockFlyer).GetField("activeProbability", flags)?.SetValue(copy, 1f);
+        }
+
+        TestEventLog.Log(
+            "entity_flock_clips",
+            ("object", Object.Host.name), ("ssmpId", Id), ("libraries", libraries), ("clips", names.Count)
         );
     }
 
@@ -2000,6 +2046,10 @@ internal class Entity {
         }
 
         var clip = animator.GetClipByName(clipName);
+        if (clip == null) {
+            // The copy of a random-look enemy can have a library without this clip
+            return;
+        }
 
         switch (wrapMode) {
             case tk2dSpriteAnimationClip.WrapMode.LoopSection:

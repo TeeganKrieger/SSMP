@@ -1914,3 +1914,9 @@ on change).
   The scene host's blade entered another state.
 * `silk_blades_takeover` (new scene host): `ssmpId`, `part`, `was`, `state`. A blade that was visible to this player is
   brought out of `Dormant`.
+
+### `entity_flock_clips` (new)
+
+Logged by each game when it registers an entity with a random look (FlockFlyer, Brushflit): `object`, `ssmpId`,
+`libraries` (appearance libraries found), `clips` (distinct clip names). `libraries` and `clips` must be equal on
+all machines; animation IDs are built from those names.
