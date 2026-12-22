@@ -49,6 +49,11 @@ public static class SteamManager {
     public static event Action<CSteamID, string>? LobbyCreatedEvent;
 
     /// <summary>
+    /// Event fired when a Steam lobby could not be created.
+    /// </summary>
+    public static event Action? LobbyCreateFailedEvent;
+
+    /// <summary>
     /// Event fired when a list of lobbies is received.
     /// Parameters: Array of Lobby IDs
     /// </summary>
@@ -383,6 +388,7 @@ public static class SteamManager {
         if (ioFailure || callback.m_eResult != EResult.k_EResultOK) {
             Logger.Error($"Failed to create Steam lobby: {callback.m_eResult}");
             Volatile.Write(ref _pendingLobbyUsername, null);
+            LobbyCreateFailedEvent?.Invoke();
             return;
         }
 

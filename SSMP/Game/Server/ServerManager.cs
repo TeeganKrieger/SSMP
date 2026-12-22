@@ -644,7 +644,20 @@ internal abstract class ServerManager : IServerManager {
             RegisterPacketHandlers();
 
             // Start server again with given port
-            NetServer.Start(port, transportServer);
+            try {
+                NetServer.Start(port, transportServer);
+            } catch {
+                // E.g. the port is taken: leave nothing of the half started server behind
+                try {
+                    NetServer.Stop();
+                } catch (Exception e) {
+                    Logger.Warn($"Could not clean up after the failed server start: {e.Message}");
+                }
+
+                DeregisterCommands();
+                DeregisterPacketHandlers();
+                throw;
+            }
 
             _netStatsReporter.Start();
         }

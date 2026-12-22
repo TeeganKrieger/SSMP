@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
 using GlobalEnums;
 using SSMP.Api.Client;
 using SSMP.Game.Client.Save;
@@ -231,6 +233,21 @@ internal class UiManager : IUiManager {
     /// </summary>
     private bool _isSlotSelectionActive;
 
+    /// <summary>A save slot was chosen for a session and the game has not reached gameplay yet.</summary>
+    private bool _isEnteringGame;
+
+    /// <summary>Whether this run of the game (since the menu) was in a session.</summary>
+    private bool _playedSession;
+
+    private float? _offlineSince;
+    private string? _returnMessage;
+    private float? _enteringIdleSince;
+
+    /// <summary>Until this time the game is quitting to the menu by itself.</summary>
+    private float _quitUntil;
+
+    private const float OfflineSecondsBeforeLeaving = 3f;
+
     /// <summary>
     /// The head of the multiplayer menu hook chain.
     /// Starts as the bare transition; each registered hook wraps it.
@@ -442,6 +459,8 @@ internal class UiManager : IUiManager {
         return _connectGroup.IsActive() ||
                _isGoingToMultiplayerMenu ||
                _isSlotSelectionActive ||
+               // A multiplayer save is loading: the folder stays, also if the connection is gone meanwhile
+               _isEnteringGame ||
                _pendingSaveSwapActions > 0 ||
                _netClient.ConnectionStatus != ClientConnectionStatus.NotConnected;
     }
@@ -475,6 +494,7 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void OnGameManagerReturnToMainMenu() {
         LogMenuReturn("gm_return_hook");
+        _quitUntil = Time.realtimeSinceStartup + ReturningToMenuSeconds;
         if (!_netClient.IsConnected) {
             return;
         }
@@ -618,13 +638,100 @@ internal class UiManager : IUiManager {
         TransportType transportType,
         string? fallbackAddress
     ) {
-        RunWithMultiplayerSaves("host", transportType, () => OpenSaveSlotSelection(saveSelected => {
-            if (!saveSelected) return;
+        RunWithMultiplayerSaves("host", transportType, () => {
+            // Nothing is loaded yet: a port that cannot be opened leaves the player in the menu
+            if (transportType == TransportType.Udp && GetPortProblem(port) is { } problem) {
+                TestEventLog.Log("host_failed", ("stage", "port_check"), ("port", port), ("message", problem));
+                AbortHosting(transportType);
+                ShowSessionMessage(problem);
+                _connectInterface.OnConnectRefused(problem);
+                return;
+            }
 
-            RequestServerStartHostEvent?.Invoke(address, port, username, transportType, fallbackAddress);
-            RequestClientConnectEvent?.Invoke(LocalhostAddress, port, username, transportType, true, null);
-        }));
+            OpenSaveSlotSelection(saveSelected => {
+                if (!saveSelected) {
+                    AbortHosting(transportType);
+                    return;
+                }
+
+                try {
+                    RequestServerStartHostEvent?.Invoke(address, port, username, transportType, fallbackAddress);
+                    RequestClientConnectEvent?.Invoke(LocalhostAddress, port, username, transportType, true, null);
+                } catch (Exception e) {
+                    Logger.Error($"Could not start hosting:\n{e}");
+                    TestEventLog.Log("host_failed", ("stage", "start"), ("port", port), ("message", e.Message));
+                    FailHosting($"Could not start hosting: {e.Message}");
+                }
+            });
+        });
     }
+
+    /// <summary>
+    /// Why a server cannot listen on the port, or null if it can.
+    /// </summary>
+    private string? GetPortProblem(int port) {
+        var problem = ProbePort(port);
+        if (problem == null) return null;
+
+        // It may be this game's own server of a session that was not stopped yet
+        RequestServerStop();
+        return ProbePort(port);
+    }
+
+    private static string? ProbePort(int port) {
+        if (port is < 1 or > IPEndPoint.MaxPort) return $"Port {port} is not a valid port (1-65535).";
+
+        try {
+            using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            socket.Bind(new IPEndPoint(IPAddress.Any, port));
+            return null;
+        } catch (SocketException e) {
+            return e.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied
+                ? $"Port {port} is already in use.\nChoose another port or close the other server."
+                : $"Could not open port {port}: {e.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Give up what was prepared for a server that will not run: lobbies and the matchmaking socket.
+    /// </summary>
+    private void AbortHosting(TransportType transportType) {
+        try {
+            if (transportType == TransportType.Steam && SSMP.Game.SteamManager.IsInitialized) {
+                SSMP.Game.SteamManager.LeaveLobby();
+            }
+
+            if (transportType != TransportType.Udp) {
+                _connectInterface.AbortHostedLobby();
+            }
+        } catch (Exception e) {
+            Logger.Warn($"Could not clean up after hosting was given up: {e.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The server or the host's own connection failed while the save was already loading.
+    /// </summary>
+    public void FailHosting(string message) {
+        try {
+            RequestServerStop();
+        } catch (Exception e) {
+            Logger.Error($"Could not stop the failed server:\n{e}");
+        }
+
+        // While the save is still loading this writes nothing, see LeaveAfterLoading
+        ReturnToMainMenuFromGame(true, message);
+    }
+
+    /// <summary>
+    /// Show a message wherever the player is.
+    /// </summary>
+    public void ShowSessionMessage(string message) => InternalChatBox?.AddMessage(message.Replace('\n', ' '));
+
+    /// <summary>
+    /// Whether the multiplayer menu is visible, which has its own place for messages.
+    /// </summary>
+    public bool IsMultiplayerMenuOpen => _connectGroup.IsActive();
 
     /// <summary>
     /// Handles connect button press.
@@ -769,7 +876,20 @@ internal class UiManager : IUiManager {
     /// Used when player disconnects from the current server.
     /// </summary>
     /// <param name="save">Whether to save the game before returning to menu</param>
-    public void ReturnToMainMenuFromGame(bool save = true) {
+    public void ReturnToMainMenuFromGame(bool save = true, string? message = null) {
+        if (message != null) {
+            ShowSessionMessage(message);
+            _returnMessage = message;
+        }
+
+        // Still in the menu with no save loading (e.g. kicked while choosing a slot): there is nothing to leave
+        var gameManager = global::GameManager.SilentInstance;
+        if (!_isEnteringGame && gameManager != null && gameManager.GameState == GameState.MAIN_MENU) {
+            LogMenuReturn("skipped_at_menu");
+            _returnMessage = null;
+            return;
+        }
+
         // A second concurrent GameManager.ReturnToMainMenu (e.g. host left and a timeout following) would leave the
         // menu black and the game manager hung, so only one return runs at a time
         if (Time.realtimeSinceStartup < _returningToMenuUntil) {
@@ -778,6 +898,13 @@ internal class UiManager : IUiManager {
         }
 
         _returningToMenuUntil = Time.realtimeSinceStartup + ReturningToMenuSeconds;
+        if (_isEnteringGame) {
+            // Not on the game manager: the load may stop its coroutines
+            MonoBehaviourUtil.Instance.StartCoroutine(LeaveAfterLoading());
+            return;
+        }
+
+        _isSlotSelectionActive = false;
         SSMP.Util.SceneEvents.ActiveSceneChanged -= OnReturnSceneChanged;
         SSMP.Util.SceneEvents.ActiveSceneChanged += OnReturnSceneChanged;
         GM.StartCoroutine(ReturnToMainMenuRoutine(save));
@@ -843,6 +970,77 @@ internal class UiManager : IUiManager {
 
         LogMenuReturn(GM.GameState == GlobalEnums.GameState.MAIN_MENU ? "main_menu_reached" : "main_menu_timeout");
         _returningToMenuUntil = 0f;
+
+        // Again: the first one may have faded during the return
+        if (_returnMessage != null) {
+            ShowSessionMessage(_returnMessage);
+            _returnMessage = null;
+        }
+    }
+
+    /// <summary>
+    /// Leaving in the middle of loading would hang: let it finish, and write nothing of what was loaded.
+    /// </summary>
+    private IEnumerator LeaveAfterLoading() {
+        LogMenuReturn("wait_for_load");
+        var deadline = Time.unscaledTime + 30f;
+        while (_isEnteringGame && Time.unscaledTime < deadline) {
+            yield return null;
+        }
+
+        _isEnteringGame = false;
+        _returningToMenuUntil = 0f;
+        ReturnToMainMenuFromGame(false);
+    }
+
+    /// <summary>
+    /// Nobody plays on in a session that is gone without noticing: whatever way the connection was lost, a game
+    /// without it goes back to the menu after a moment.
+    /// </summary>
+    private void CheckSessionLost() {
+        var gameManager = global::GameManager.SilentInstance;
+        if (gameManager == null) return;
+
+        var state = gameManager.GameState;
+        if (state == GameState.MAIN_MENU) {
+            _playedSession = false;
+            _offlineSince = null;
+            _quitUntil = 0f;
+
+            // A load that never got anywhere must not hold on to the multiplayer folder
+            if (!_isEnteringGame || _netClient.ConnectionStatus != ClientConnectionStatus.NotConnected ||
+                Time.realtimeSinceStartup < _returningToMenuUntil) {
+                _enteringIdleSince = null;
+            } else if (Time.unscaledTime - (_enteringIdleSince ??= Time.unscaledTime) > 60f) {
+                _isEnteringGame = false;
+            }
+
+            return;
+        }
+
+        if (state is not (GameState.PLAYING or GameState.CUTSCENE or GameState.PAUSED)) return;
+
+        _isEnteringGame = false;
+        if (state != GameState.PLAYING) return;
+
+        if (_netClient.ConnectionStatus != ClientConnectionStatus.NotConnected) {
+            _playedSession = true;
+            _offlineSince = null;
+            return;
+        }
+
+        // Single-player: neither the multiplayer save folder nor a session before
+        if (!_playedSession && !MultiplayerSaveLocation.IsMultiplayerActive) return;
+
+        _offlineSince ??= Time.unscaledTime;
+        // Not while the game is on its way to the menu anyway (e.g. Save & Quit, which disconnects first)
+        if (Time.unscaledTime - _offlineSince < OfflineSecondsBeforeLeaving ||
+            Time.realtimeSinceStartup < _returningToMenuUntil || Time.realtimeSinceStartup < _quitUntil) return;
+
+        _offlineSince = null;
+        Logger.Warn("Playing without a connection, returning to the main menu");
+        TestEventLog.Log("session_lost", ("action", "return_to_menu"));
+        ReturnToMainMenuFromGame(true, "The connection to the server is gone. Your progress is saved.");
     }
 
     /// <summary>
@@ -874,7 +1072,16 @@ internal class UiManager : IUiManager {
     public void OnClientDisconnect() {
         _connectInterface.OnClientDisconnect();
         _pingInterface.SetEnabled(false);
+
+        // Gone while the player still chooses a save: a slot picked now would be played offline
+        var chooses = _isSlotSelectionActive && !_isEnteringGame;
         _isSlotSelectionActive = false;
+        if (chooses && global::GameManager.SilentInstance is { GameState: GameState.MAIN_MENU }) {
+            UnregisterSaveSlotHooks();
+            TestEventLog.Log("slot_selection_cancelled", ("reason", "disconnected"));
+            UM.StartCoroutine(GoToMultiplayerMenu());
+            RestoreSaveMenuBackButton();
+        }
     }
 
     #endregion
@@ -909,9 +1116,12 @@ internal class UiManager : IUiManager {
     /// Creates a wrapped callback that cleans up event hooks.
     /// </summary>
     private Action<bool> CreateSaveSlotCallback(Action<bool>? callback) {
+        _isEnteringGame = false;
         return saveSelected => {
-            callback?.Invoke(saveSelected);
+            // Before the callback, which may already give up again
+            _isEnteringGame = saveSelected;
             UnregisterSaveSlotHooks();
+            callback?.Invoke(saveSelected);
             // Note: _isSlotSelectionActive is NOT reset here because if save is selected, 
             // the game loads and we don't want to allow reopening the menu.
             // It will be reset if Back is pressed.
@@ -1015,10 +1225,18 @@ internal class UiManager : IUiManager {
             yield break;
         }
 
+        // The session ended while waiting
+        if (!_isSlotSelectionActive) yield break;
+
         IH.StopUIInput();
         HideMultiplayerMenu();
         yield return UM.HideCurrentMenu();
         PlayMenuTransitionAudio();
+
+        if (!_isSlotSelectionActive) {
+            UM.StartCoroutine(GoToMultiplayerMenu());
+            yield break;
+        }
 
         Logger.Info($"Join slot override: {(exists.Value ? "continuing" : "starting a new game in")} slot {slot}");
 
@@ -1362,7 +1580,7 @@ internal class UiManager : IUiManager {
     private void RestoreSaveMenuBackButton() {
         var backButton = FindSaveMenuBackButton();
         var eventTrigger = backButton?.GetComponent<EventTrigger>();
-        if (eventTrigger != null) {
+        if (eventTrigger != null && _originalBackTriggers != null) {
             eventTrigger.triggers = _originalBackTriggers;
         }
     }
@@ -1393,6 +1611,8 @@ internal class UiManager : IUiManager {
     /// Called every frame by Unity's update system.
     /// </summary>
     private void CheckKeyBinds() {
+        CheckSessionLost();
+
         // Safety net: never draw the multiplayer menu outside the main menu scene (e.g. if a session was started
         // without going through the menu's own buttons)
         if (_connectGroup.IsActive() && SceneUtil.GetCurrentSceneName() != MenuTitleSceneName) {
@@ -1413,6 +1633,7 @@ internal class UiManager : IUiManager {
         UM.UIGoToMainMenu();
         HideMultiplayerMenu();
 
+        _isEnteringGame = false;
         MultiplayerSaveLocation.RequestDefault("left_multiplayer_menu");
     }
 
