@@ -301,6 +301,116 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region EnemySingControl
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, EnemySingControl action) {
+        return true;
+    }
+
+    /// <summary>
+    /// The singing voice and silk threads of a singing enemy, until its state is left. The singing itself (clip,
+    /// duration) is synced or decided by the scene host.
+    /// </summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, EnemySingControl action) {
+        var enemy = action.Fsm.GetOwnerDefaultTarget(action.enemyGameObject);
+        if (enemy == null) {
+            return;
+        }
+
+        var player = action.audioPlayer.Value;
+        var source = player != null ? player.GetComponent<AudioSource>() : null;
+        if (source == null) {
+            var voice = enemy.transform.Find("Audio Loop Voice");
+            source = voice != null ? voice.GetComponent<AudioSource>() : null;
+        }
+
+        var loops = false;
+        var threaded = enemy.GetComponent<BlackThreadState>() is { } state &&
+                       (state.IsVisiblyThreaded || state.IsBlackThreaded);
+        if (source != null && !threaded) {
+            loops = source.loop;
+            source.loop = true;
+            if (action.singAudioTable.Value is RandomAudioClipTable table) {
+                source.clip = table.SelectClip(true);
+                source.pitch = table.SelectPitch();
+                source.volume = table.SelectVolume();
+            }
+
+            source.Play();
+        }
+
+        var lyrics = enemy.GetComponent<NeedolinTextOwner>();
+        if (lyrics != null) {
+            lyrics.AddNeedolinText();
+        }
+
+        GameObject? threads = null;
+        var offset = Vector2.zero;
+        if (!action.noThreadEffects.Value) {
+            var prefab = !action.noPuppetString.Value && !global::GameManager.instance.playerData.blackThreadWorld
+                ? GlobalSettings.Effects.SilkPossesionObjSing
+                : GlobalSettings.Effects.SilkPossesionObjSingNoPuppet;
+            var effects = enemy.GetComponent<EnemyHitEffectsRegular>();
+            var origin = effects != null ? effects.EffectOrigin : Vector3.zero;
+            threads = prefab.Spawn(enemy.transform.TransformPoint(origin));
+            EnemySingControl.MatchEffectsToObject(enemy, threads, out offset);
+        }
+
+        TestEventLog.Log("enemy_sing_shown", ("object", enemy.name), ("state", action.State.Name));
+        var ended = false;
+
+        void ExitAction() {
+            if (ended) {
+                return;
+            }
+
+            ended = true;
+            // As scene host now, the FSM sings itself and owns the voice
+            var isHost = action.Fsm.FsmComponent != null && action.Fsm.FsmComponent.enabled;
+            if (source != null && !action.dontStopAudioOnExit.Value && !threaded && !isHost) {
+                source.Stop();
+                source.loop = loops;
+            }
+
+            if (threads != null) {
+                threads.Recycle();
+                if (enemy != null) {
+                    var end = GlobalSettings.Effects.SilkPossesionObjSingEnd.Spawn(enemy.transform.position);
+                    end.transform.parent = enemy.transform;
+                }
+            }
+
+            if (lyrics != null) {
+                lyrics.RemoveNeedolinText();
+            }
+        }
+
+        // An enemy that dies singing changes no state any more
+        IEnumerator Follow() {
+            var health = enemy.GetComponent<HealthManager>();
+            while (enemy != null && enemy.activeInHierarchy && (health == null || !health.isDead) &&
+                   (action.Fsm.FsmComponent == null || !action.Fsm.FsmComponent.enabled)) {
+                if (threads != null) {
+                    threads.transform.position = enemy.transform.TransformPoint(offset);
+                }
+
+                yield return null;
+            }
+
+            ExitAction();
+        }
+
+        new ActionInState {
+            Fsm = action.Fsm,
+            StateName = action.State.Name,
+            Coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Follow()),
+            ExitAction = ExitAction
+        }.Register();
+    }
+
+    #endregion
+
     #region AudioPlayInState
 
     /// <summary>Builds network data from the FSM action.</summary>

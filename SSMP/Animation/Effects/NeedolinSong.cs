@@ -16,6 +16,11 @@ internal class NeedolinSong : AnimationEffect {
     private static AudioSource?[]? _sources;
 
     /// <summary>
+    /// Put before the name of the song of a player who has the Musician Charm equipped.
+    /// </summary>
+    public const char CharmMark = '+';
+
+    /// <summary>
     /// The name of the song that the local hero is heard playing, or null if nothing is heard.
     /// </summary>
     public static string? GetLocal(HeroController hero) {
@@ -34,7 +39,12 @@ internal class NeedolinSong : AnimationEffect {
             }
         }
 
-        return loudest ? loudest!.clip.name : null;
+        if (!loudest) {
+            return null;
+        }
+
+        var charm = GlobalSettings.Gameplay.MusicianCharmTool.IsEquipped;
+        return charm ? CharmMark + loudest!.clip.name : loudest!.clip.name;
     }
 
     public static byte[] Encode(string clipName) {
