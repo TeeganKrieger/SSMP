@@ -416,6 +416,15 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     }
 
     /// <summary>
+    /// Add boss death mode data to the current packet.
+    /// </summary>
+    public void AddBossDeathData(BossDeathData data) {
+        lock (Lock) {
+            GetOrCreateCollection<BossDeathData>(ServerUpdatePacketId.BossDeath).DataInstances.Add(data);
+        }
+    }
+
+    /// <summary>
     /// Send a one-time scene effect (boss title card) of the scene host to the server.
     /// </summary>
     public void AddSceneEffect(SceneEffectData data) {

@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Net;
 using SSMP.Game.Server.Arena;
+using SSMP.Game.Server.BossDeath;
 using SSMP.Animation;
 using SSMP.Api.Command.Server;
 using SSMP.Api.Eventing.ServerEvents;
@@ -216,6 +217,11 @@ internal abstract class ServerManager : IServerManager {
     /// </summary>
     internal ServerArenaManager ArenaManager { get; }
 
+    /// <summary>
+    /// The boss fight death modes.
+    /// </summary>
+    private readonly ServerBossDeathManager _bossDeathManager;
+
     #endregion
 
     #region IServerManager properties
@@ -304,6 +310,13 @@ internal abstract class ServerManager : IServerManager {
         ArenaManager = new ServerArenaManager(
             this, NetServer, id => _playerData.TryGetValue(id, out var p) ? p : null, () => _playerData.Values
         );
+        _bossDeathManager = new ServerBossDeathManager(
+            NetServer, InternalServerSettings, ArenaManager, () => _playerData.Values,
+            _teleportManager.IsInBossFight, ResetSceneEntities
+        );
+        _teleportManager.BossStatusChanged += _bossDeathManager.OnBossStatus;
+        _teleportManager.IsLockedOut = _bossDeathManager.IsLockedOut;
+        ServerShutdownEvent += _bossDeathManager.Reset;
         _teleportCommand = new TeleportCommand(this, _teleportManager);
         _worldDataCommand = new WorldDataCommand(this);
     }
@@ -315,6 +328,17 @@ internal abstract class ServerManager : IServerManager {
     /// <returns>The next scene host epoch.</returns>
     private uint GetNextSceneHostEpoch(string sceneName) {
         return _sceneHostEpochs.AddOrUpdate(sceneName, 1, (_, current) => current + 1);
+    }
+
+    /// <summary>
+    /// Forget the stored entity state of a scene that is reset while players are in it.
+    /// </summary>
+    private void ResetSceneEntities(string scene) {
+        foreach (var key in _entityData.Keys) {
+            if (key.Scene == scene) {
+                _entityData.TryRemove(key, out _);
+            }
+        }
     }
 
     /// <summary>
@@ -337,7 +361,9 @@ internal abstract class ServerManager : IServerManager {
         out uint epoch
     ) {
         epoch = GetNextSceneHostEpoch(sceneName);
-        var newHostPair = scenePlayers.OrderBy(pair => pair.Key).First();
+        // A player who is dead in a boss fight only if nobody else is there
+        var newHostPair = scenePlayers.OrderBy(pair => _bossDeathManager.IsOut(pair.Key)).ThenBy(pair => pair.Key)
+                                      .First();
 
         foreach (var pair in scenePlayers) {
             var isNewHost = pair.Key == newHostPair.Key;
@@ -502,6 +528,7 @@ internal abstract class ServerManager : IServerManager {
         _teleportManager.RegisterPacketHandlers(_packetManager);
         _bossRewardManager.RegisterPacketHandlers(_packetManager);
         ArenaManager.RegisterPacketHandlers(_packetManager);
+        _bossDeathManager.RegisterPacketHandlers(_packetManager);
         _difficultyManager.RegisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
@@ -550,6 +577,7 @@ internal abstract class ServerManager : IServerManager {
         _teleportManager.DeregisterPacketHandlers(_packetManager);
         _bossRewardManager.DeregisterPacketHandlers(_packetManager);
         ArenaManager.DeregisterPacketHandlers(_packetManager);
+        _bossDeathManager.DeregisterPacketHandlers(_packetManager);
         _difficultyManager.DeregisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
@@ -633,6 +661,8 @@ internal abstract class ServerManager : IServerManager {
     /// Called when the server settings are updated, and need to be broadcast.
     /// </summary>
     public void OnUpdateServerSettings() {
+        _bossDeathManager.OnSettingsChanged();
+
         if (!NetServer.IsStarted) {
             return;
         }
@@ -870,6 +900,7 @@ internal abstract class ServerManager : IServerManager {
 
         if (FullSynchronisation) {
             ArenaManager.OnPlayerEnterScene(playerData);
+            _bossDeathManager.OnPlayerEnterScene(playerData);
         }
     }
 
@@ -1406,6 +1437,7 @@ internal abstract class ServerManager : IServerManager {
         }
 
         ArenaManager.OnPlayerLeaveScene(id, sceneName, isSceneNowEmpty);
+        _bossDeathManager.OnPlayerLeaveScene(id, sceneName);
 
         if (disconnected) {
             // Now remove the client from the player data mapping
@@ -1492,6 +1524,8 @@ internal abstract class ServerManager : IServerManager {
 
             Logger.Info("  Wiped player save data (Steel Soul)");
         }
+
+        _bossDeathManager.OnPlayerDeath(id, playerData.CurrentScene);
 
         if (FullSynchronisation && playerData.IsSceneHost) {
             var sceneName = playerData.CurrentScene;

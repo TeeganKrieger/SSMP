@@ -84,6 +84,21 @@ internal class ArenaSync {
         _othersInScene = othersInScene;
     }
 
+    /// <summary>
+    /// Whether the local player may not get into the running fight (boss death mode RespawnOutside).
+    /// </summary>
+    public Func<bool>? LockedOut;
+
+    /// <summary>
+    /// Whether the hero is inside the known bounds of a running BattleScene.
+    /// </summary>
+    public bool IsHeroInKnownArena => HeroController.SilentInstance is { } hero && _arenas.Values.Any(a =>
+        a.Scene != null && a.Phase is ArenaPhase.Locked or ArenaPhase.Started &&
+        a.Inside?.Contains(hero.transform.position) == true
+    );
+
+    private bool IsLockedOut => LockedOut?.Invoke() == true;
+
     private static string CurrentScene => SceneUtil.GetCurrentSceneName();
 
     private bool IsHost => _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
@@ -298,10 +313,16 @@ internal class ArenaSync {
 
         var arena = GetArena(self);
         // Alone in the scene the own hero started the fight: exactly the unmodded game
-        if ((!_othersInScene() && IsHost) || ArenaDoorPolicy.MayClose(arena.Inside, arena.Trigger, arena.Gates)) {
+        var lockedOut = IsLockedOut;
+        if ((!_othersInScene() && IsHost) ||
+            ArenaDoorPolicy.MayClose(arena.Inside, arena.Trigger, arena.Gates, lockedOut)) {
             arena.DoorsPending = false;
             orig(self);
             LogDoors("arena_doors_closed", arena);
+            if (lockedOut) {
+                TestEventLog.Log("respawn_blocked_door", ("scene", CurrentScene), ("action", "doors_closed"));
+            }
+
             return;
         }
 
@@ -724,7 +745,7 @@ internal class ArenaSync {
     private void UpdateDoors(BattleArena arena) {
         if (arena.Phase == ArenaPhase.Completed) {
             arena.DoorsPending = false;
-        } else if (ArenaDoorPolicy.MayClose(arena.Inside, arena.Trigger, arena.Gates)) {
+        } else if (ArenaDoorPolicy.MayClose(arena.Inside, arena.Trigger, arena.Gates, IsLockedOut)) {
             arena.Scene.LockInBattle();
         }
     }
@@ -761,7 +782,7 @@ internal class ArenaSync {
             }
 
             if (close && gate.Footprint != null &&
-                !ArenaDoorPolicy.MayClose(GateArenaArea(), null, [gate.Footprint.Value])) {
+                !ArenaDoorPolicy.MayClose(GateArenaArea(), null, [gate.Footprint.Value], IsLockedOut)) {
                 continue;
             }
 

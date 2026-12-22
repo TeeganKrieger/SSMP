@@ -107,5 +107,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// Arena state, start requests and membership.
     /// </summary>
-    Arena = 20
+    Arena = 20,
+
+    /// <summary>
+    /// The player started or stopped spectating a boss fight.
+    /// </summary>
+    BossDeath = 21
 }

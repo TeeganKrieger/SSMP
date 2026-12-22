@@ -422,6 +422,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
     } = (byte) AggroMode.Hybrid;
 
     /// <inheritdoc />
+    [SettingAlias("bossdeath", "deathmode")]
+    [ModMenuSetting("Boss Death Mode", "After dying in a boss fight (experiment): 0 = Normal, 1 = Spectate, 2 = Respawn outside")]
+    public byte BossDeathMode {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(BossDeathMode));
+        }
+    }
+
+    /// <inheritdoc />
     [SettingAlias("aggrolasthit", "aggroseconds")]
     [ModMenuSetting("Aggro Last Hit Seconds", "Hybrid mode: seconds after a hit during which the enemy keeps targeting the last attacker")]
     public byte AggroLastHitSeconds {

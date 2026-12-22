@@ -84,6 +84,9 @@ internal class DeathWatchdog {
         while (stage < reportAt.Length) {
             yield return null;
 
+            // A held respawn (boss death mode) is not a stuck one
+            if (BossDeath.BossDeathManager.IsHolding) start = Time.unscaledTime;
+
             var scene = SceneManager.GetActiveScene().name;
             if (scene != lastScene) {
                 TestEventLog.Log(
