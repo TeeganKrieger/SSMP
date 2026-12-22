@@ -112,6 +112,15 @@ internal static class RegisterRelay {
         TestEventLog.Log("register_relayed", ("scene", scene), ("event", eventName), ("delivered", delivered));
     }
 
+    /// <summary>
+    /// Whether an event that the enemy sends to one object may be sent here too: only to an object of the room that is
+    /// no synced enemy, and nothing about the hero (a grab of the scene host's hero must not grab the local one).
+    /// </summary>
+    public static bool MaySendTo(FsmEventTarget eventTarget, GameObject? target, string eventName) =>
+        eventTarget.target is FsmEventTarget.EventTarget.GameObject or FsmEventTarget.EventTarget.GameObjectFSM &&
+        target != null && IsRoomObject(target) && IsSyncedEntity?.Invoke(target) != true &&
+        !IsDeniedEvent(eventName) && !eventName.Contains("HERO") && !eventName.Contains("GRAB");
+
     /// <returns>Why the listener must not get its event here, or null if it may.</returns>
     private static string? WhyNot(EventRegister register) {
         var gameObject = register.gameObject;

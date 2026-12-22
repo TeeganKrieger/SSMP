@@ -127,6 +127,10 @@ internal static partial class EntityFsmActions {
 
         void Send() {
             var target = action.Fsm.GetOwnerDefaultTarget(action.eventTarget.gameObject);
+            if (!RegisterRelay.MaySendTo(action.eventTarget, target, action.sendEvent.Value)) {
+                return;
+            }
+
             action.Fsm.Event(action.eventTarget, action.sendEvent.Value);
             TestEventLog.Log(
                 "scene_signal_replayed",
