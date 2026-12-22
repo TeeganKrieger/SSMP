@@ -1,0 +1,840 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HutongGames.PlayMaker;
+using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Entity;
+using SSMP.Networking.Client;
+using SSMP.Networking.Packet;
+using SSMP.Networking.Packet.Data;
+using SSMP.Networking.Packet.Update;
+using SSMP.Util;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Logger = SSMP.Logging.Logger;
+using Object = UnityEngine.Object;
+using PmFsm = HutongGames.PlayMaker.Fsm;
+
+namespace SSMP.Game.Client.Arena;
+
+/// <summary>
+/// Synchronises the arenas. The scene host runs the game's BattleScene (waves, enemy count, end) and reports its phase
+/// and wave. Everybody else never runs their own battle: their trigger asks the scene host to start, their scene
+/// follows the reported phase (doors, camera locks, switched objects, events, music, the game's own end). A new scene
+/// host continues from the reported wave. Arenas that only FSMs drive follow through their gates' battle gate events.
+/// Each client also reports whether its hero is inside a running fight.
+/// </summary>
+internal class ArenaSync {
+    /// <summary>Seconds between two checks.</summary>
+    private const float TickInterval = 0.1f;
+
+    /// <summary>Seconds after a takeover before the enemy count of a taken-over wave is checked.</summary>
+    private const float TakeoverCheckDelay = 1.5f;
+
+    /// <summary>Seconds a wanted start is kept up.</summary>
+    private const float StartWishSeconds = 30f;
+
+    /// <summary>The membership key of a fight that only FSMs and gates make up.</summary>
+    private const string GateArenaKey = "gates";
+
+    private const string GateClose = "BG CLOSE";
+    private const string GateOpen = "BG OPEN";
+    private const string GateQuickOpen = "BG QUICK OPEN";
+    private const string GateQuickClose = "BG QUICK CLOSE";
+
+    private class Gate {
+        public PlayMakerFSM Fsm = null!;
+        public string Key = "";
+        public bool Closed;
+        public bool WasClosed;
+        public bool Pending;
+        /// <summary>This client's own FSMs closed it (not the state of another player).</summary>
+        public bool LocalClose;
+        public Rect? Footprint;
+    }
+
+    private readonly NetClient _netClient;
+    private readonly EntityManager _entityManager;
+    private readonly Func<bool> _othersInScene;
+
+    private readonly Dictionary<string, BattleArena> _arenas = new();
+    private readonly Dictionary<BattleScene, BattleArena> _byScene = new();
+    private readonly Dictionary<string, Gate> _gates = new();
+
+    /// <summary>The latest states that the server sent for the current scene.</summary>
+    private readonly Dictionary<(ArenaDataKind, string), ArenaData> _received = new();
+
+    private readonly List<Hook> _hooks = [];
+
+    private bool _dirty = true;
+    private bool? _lastHost;
+    private float _nextTick;
+    /// <summary>The server reset the scene's arenas: report nothing until the scene is reloaded.</summary>
+    private bool _muted;
+
+    /// <summary>States up to this number are from before a reset.</summary>
+    private uint _resetSequence;
+    private ArenaMemberState _gateMember;
+    private Gate? _applyingGate;
+
+    public ArenaSync(NetClient netClient, EntityManager entityManager, Func<bool> othersInScene) {
+        _netClient = netClient;
+        _entityManager = entityManager;
+        _othersInScene = othersInScene;
+    }
+
+    private static string CurrentScene => SceneUtil.GetCurrentSceneName();
+
+    private bool IsHost => _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
+
+    public void RegisterHooks() {
+        SceneManager.activeSceneChanged += OnSceneChanged;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+        MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+
+        AddHook(typeof(BattleScene), nameof(BattleScene.StartBattle), OnStartBattle);
+        AddHook(typeof(BattleScene), nameof(BattleScene.LockInBattle), OnLockInBattle);
+        AddHook(typeof(BattleScene), nameof(BattleScene.WaveEnd), OnWaveEnd);
+
+        try {
+            var method = typeof(PmFsm).GetMethod(
+                "ProcessEvent", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+            );
+            _hooks.Add(new Hook(method, OnProcessEvent));
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook Fsm.ProcessEvent: {e.Message}");
+        }
+
+        Clear();
+    }
+
+    public void DeregisterHooks() {
+        SceneManager.activeSceneChanged -= OnSceneChanged;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+
+        foreach (var hook in _hooks) hook.Dispose();
+        _hooks.Clear();
+        Clear();
+    }
+
+    public void RegisterPacketHandlers(PacketManager packetManager) {
+        packetManager.RegisterClientUpdatePacketHandler<ArenaData>(ClientUpdatePacketId.Arena, OnArenaData);
+    }
+
+    public void DeregisterPacketHandlers(PacketManager packetManager) {
+        packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.Arena);
+    }
+
+    private void AddHook(Type type, string name, Delegate detour) {
+        try {
+            _hooks.Add(new Hook(type.GetMethod(name, BindingFlags.Instance | BindingFlags.Public), detour));
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook {type.Name}.{name}: {e.Message}");
+        }
+    }
+
+    private void Clear() {
+        _arenas.Clear();
+        _byScene.Clear();
+        _gates.Clear();
+        _received.Clear();
+        _dirty = true;
+        _lastHost = null;
+        _muted = false;
+        _resetSequence = 0;
+        _gateMember = ArenaMemberState.None;
+    }
+
+    private void OnSceneChanged(Scene oldScene, Scene newScene) {
+        Clear();
+    }
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode) {
+        _dirty = true;
+    }
+
+    private void OnArenaData(ArenaData data) {
+        var scene = SceneUtil.GetCurrentSceneName();
+        if (data.Scene != scene) {
+            return;
+        }
+
+        if (data.Kind == ArenaDataKind.StartRequest) {
+            OnStartRequest(data);
+            return;
+        }
+
+        if (data.Kind == ArenaDataKind.Reset) {
+            _resetSequence = data.Sequence;
+            _received.Clear();
+            _muted = true;
+            foreach (var arena in _arenas.Values) {
+                arena.WantsStartUntil = 0f;
+            }
+
+            TestEventLog.Log("arena_reset", ("scene", data.Scene), ("seq", data.Sequence));
+            return;
+        }
+
+        if (data.Sequence <= _resetSequence) return;
+
+        var key = (data.Kind, data.Key);
+        if (_received.TryGetValue(key, out var stored) && stored.Sequence >= data.Sequence) {
+            return;
+        }
+
+        _received[key] = data;
+        _nextTick = 0f;
+        TestEventLog.Log(
+            "arena_state_received",
+            ("scene", data.Scene), ("kind", data.Kind.ToString()), ("key", data.Key), ("state", data.State),
+            ("wave", data.Wave), ("seq", data.Sequence)
+        );
+
+        if (data.Kind == ArenaDataKind.Gate && !IsHost) {
+            var gate = FindGate(data.Key);
+            if (gate != null) gate.Pending = true;
+        }
+    }
+
+    /// <summary>
+    /// Scene host: another player walked into a battle trigger.
+    /// </summary>
+    private void OnStartRequest(ArenaData data) {
+        Scan();
+        var result = "started";
+        if (!IsHost) {
+            result = "not_scene_host";
+        } else if (!_arenas.TryGetValue(data.Key, out var arena)) {
+            result = "unknown_arena";
+        } else if (arena.Phase != ArenaPhase.Idle) {
+            result = "already_" + arena.Phase;
+        } else if (!arena.Scene.isActiveAndEnabled) {
+            result = "inactive_here";
+        } else {
+            arena.Scene.StartBattle();
+        }
+
+        TestEventLog.Log(
+            "arena_start_request_applied", ("scene", data.Scene), ("key", data.Key), ("result", result)
+        );
+    }
+
+    /// <summary>
+    /// Every start of a battle (trigger or FSM call). Only the scene host runs battles.
+    /// </summary>
+    private void OnStartBattle(Action<BattleScene> orig, BattleScene self) {
+        if (!_netClient.IsConnected) {
+            orig(self);
+            return;
+        }
+
+        var arena = GetArena(self);
+        if (IsHost) {
+            // The game only guards a double start through the trigger, which a requested start bypasses
+            if (arena.Phase is ArenaPhase.Started or ArenaPhase.Completed ||
+                arena.Phase == ArenaPhase.Locked && Time.time < arena.StartGuardUntil) return;
+
+            arena.StartCalled = true;
+            arena.StartGuardUntil = Time.time + self.battleStartPause + 1f;
+            TestEventLog.Log("arena_started", ("scene", CurrentScene), ("key", arena.Key));
+            orig(self);
+            _nextTick = 0f;
+            return;
+        }
+
+        // The game calls this once (trigger entry, or a boss FSM): remember it until the battle is there
+        if (arena.Phase != ArenaPhase.Idle) return;
+
+        if (Time.unscaledTime > arena.WantsStartUntil) {
+            arena.WantsStartUntil = Time.unscaledTime + StartWishSeconds;
+            arena.NextRequestTime = 0f;
+            TestEventLog.Log(
+                "arena_start_pending",
+                ("scene", CurrentScene), ("key", arena.Key),
+                ("role", _entityManager.IsSceneRoleDetermined ? "client" : "unknown")
+            );
+        }
+
+        if (_entityManager.IsSceneRoleDetermined) UpdateStartWish(arena, false);
+    }
+
+    /// <summary>
+    /// Fulfil a wanted start: the scene host runs it, everybody else asks the scene host again and again (it may be
+    /// changing, loading or have the arena inactive), until the battle is there or the wish runs out.
+    /// </summary>
+    private void UpdateStartWish(BattleArena arena, bool host) {
+        if (arena.WantsStartUntil <= 0f) return;
+
+        if (arena.Phase != ArenaPhase.Idle) {
+            arena.WantsStartUntil = 0f;
+        } else if (Time.unscaledTime > arena.WantsStartUntil) {
+            arena.WantsStartUntil = 0f;
+            TestEventLog.Log(
+                "arena_start_pending", ("scene", CurrentScene), ("key", arena.Key), ("role", "expired")
+            );
+        } else if (host) {
+            if (!arena.Scene.isActiveAndEnabled) return;
+
+            arena.WantsStartUntil = 0f;
+            arena.Scene.StartBattle();
+        } else if (Time.unscaledTime >= arena.NextRequestTime) {
+            arena.NextRequestTime = Time.unscaledTime + 2f;
+            Send(ArenaDataKind.StartRequest, arena.Key, 0, 0);
+            TestEventLog.Log("arena_start_requested", ("scene", CurrentScene), ("key", arena.Key));
+        }
+    }
+
+    /// <summary>
+    /// The doors and camera locks of a battle: wait while the local player is outside.
+    /// </summary>
+    private void OnLockInBattle(Action<BattleScene> orig, BattleScene self) {
+        if (!_netClient.IsConnected) {
+            orig(self);
+            return;
+        }
+
+        var arena = GetArena(self);
+        // Alone in the scene the own hero started the fight: exactly the unmodded game
+        if ((!_othersInScene() && IsHost) || ArenaDoorPolicy.MayClose(arena.Inside, arena.Trigger, arena.Gates)) {
+            arena.DoorsPending = false;
+            orig(self);
+            LogDoors("arena_doors_closed", arena);
+            return;
+        }
+
+        arena.DoorsPending = true;
+        LogDoors("arena_doors_deferred", arena);
+    }
+
+    private void LogDoors(string name, BattleArena arena) {
+        var hero = HeroController.SilentInstance;
+        var inside = arena.Inside;
+        TestEventLog.Log(
+            name,
+            ("scene", CurrentScene), ("key", arena.Key),
+            ("heroX", hero == null ? null : System.Math.Round(hero.transform.position.x, 2)),
+            ("heroY", hero == null ? null : System.Math.Round(hero.transform.position.y, 2)),
+            ("inside", inside == null
+                ? null
+                : new[] { inside.Value.xMin, inside.Value.yMin, inside.Value.xMax, inside.Value.yMax })
+        );
+    }
+
+    /// <summary>
+    /// The end of a wave or of the battle: only the scene host decides it. On a client the disabled originals stay in
+    /// the waves, and an enemy removed here must not move the battle on.
+    /// </summary>
+    private void OnWaveEnd(Action<BattleScene> orig, BattleScene self) {
+        if (!_netClient.IsConnected || IsHost) {
+            orig(self);
+            return;
+        }
+
+        var arena = GetArena(self);
+        // No role yet: count again should this player turn out to be the scene host
+        if (!_entityManager.IsSceneRoleDetermined) arena.RecountAt = Time.unscaledTime + TakeoverCheckDelay;
+        TestEventLog.Log("arena_wave_end_blocked", ("scene", CurrentScene), ("key", arena.Key));
+    }
+
+    private delegate void ProcessEventOrig(PmFsm self, FsmEvent fsmEvent, FsmEventData eventData);
+
+    /// <summary>
+    /// Watches the battle gate events of all FSMs.
+    /// </summary>
+    private void OnProcessEvent(ProcessEventOrig orig, PmFsm self, FsmEvent fsmEvent, FsmEventData eventData) {
+        orig(self, fsmEvent, eventData);
+
+        var name = fsmEvent?.Name;
+        if (name == null || name.Length < 7 || name[0] != 'B' || name[1] != 'G' || name[2] != ' ') return;
+
+        try {
+            var close = name is GateClose or GateQuickClose;
+            if (!close && name is not (GateOpen or GateQuickOpen)) return;
+
+            var component = self.Owner as PlayMakerFSM;
+            if (component == null || !IsGateFsm(self) || IsBattleSceneGate(component)) return;
+
+            var gate = GetGate(component);
+            gate.Closed = close;
+            if (_applyingGate != gate) gate.LocalClose = close;
+
+            // A gate that only reports being open since the scene loaded is no news
+            if (_muted || !_netClient.IsConnected || !IsHost || (!close && !gate.WasClosed)) return;
+
+            var changed = gate.WasClosed != close;
+            gate.WasClosed = close;
+            if (!changed) return;
+
+            var state = close ? ArenaGateState.Closed : ArenaGateState.Open;
+            Send(ArenaDataKind.Gate, gate.Key, (byte) state, 0);
+            TestEventLog.Log(
+                "arena_gate_sent", ("scene", CurrentScene), ("key", gate.Key), ("state", state.ToString()), ("event", name)
+            );
+        } catch (Exception e) {
+            Logger.Warn($"Could not handle gate event '{name}': {e.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Whether the FSM listens to the close event (others may receive a broadcast of it).
+    /// </summary>
+    private static bool IsGateFsm(PmFsm fsm) {
+        bool Listens(FsmTransition[] transitions) =>
+            transitions.Any(t => t.EventName is GateClose or GateQuickClose);
+
+        return Listens(fsm.GlobalTransitions) || fsm.States.Any(s => Listens(s.Transitions));
+    }
+
+    private static bool IsBattleSceneGate(PlayMakerFSM fsm) {
+        var battle = fsm.GetComponentInParent<BattleScene>(true);
+        return battle != null && battle.gates != null && fsm.transform.parent == battle.gates.transform;
+    }
+
+    private Gate GetGate(PlayMakerFSM fsm) {
+        var key = PathOf(fsm.transform) + "/" + fsm.FsmName;
+        if (!_gates.TryGetValue(key, out var gate) || gate.Fsm != fsm) {
+            _gates[key] = gate = new Gate {
+                Fsm = fsm, Key = key,
+                Footprint = ArenaBounds.Footprint(fsm.GetComponent<Collider2D>()),
+                Pending = _received.ContainsKey((ArenaDataKind.Gate, key))
+            };
+        }
+
+        return gate;
+    }
+
+    private Gate? FindGate(string key) {
+        if (_gates.TryGetValue(key, out var gate) && gate.Fsm != null) return gate;
+
+        foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None
+                 )) {
+            if (PathOf(fsm.transform) + "/" + fsm.FsmName == key) return GetGate(fsm);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The hierarchy path of a transform; siblings with the same name are numbered.
+    /// </summary>
+    private static string PathOf(Transform transform) {
+        var path = "";
+        for (var t = transform; t != null; t = t.parent) {
+            var name = t.name;
+            if (t.parent != null) {
+                var twins = 0;
+                for (var i = 0; i < t.GetSiblingIndex(); i++) {
+                    if (t.parent.GetChild(i).name == name) twins++;
+                }
+
+                if (twins > 0) name += "#" + twins;
+            }
+
+            path = path.Length == 0 ? name : name + "/" + path;
+        }
+
+        return path;
+    }
+
+    private void Scan() {
+        if (!_dirty) return;
+
+        _dirty = false;
+        foreach (var scene in Object.FindObjectsByType<BattleScene>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None
+                 )) {
+            GetArena(scene);
+        }
+
+        // Gates of states that arrived before their object was there
+        foreach (var (kind, key) in _received.Keys) {
+            if (kind == ArenaDataKind.Gate && FindGate(key) is { } gate) gate.Pending = true;
+        }
+    }
+
+    private BattleArena GetArena(BattleScene scene) {
+        if (_byScene.TryGetValue(scene, out var arena)) return arena;
+
+        arena = new BattleArena(scene, PathOf(scene.transform));
+        _byScene[scene] = arena;
+        _arenas[arena.Key] = arena;
+        return arena;
+    }
+
+    private void OnUpdate() {
+        if (Time.unscaledTime < _nextTick) return;
+
+        _nextTick = Time.unscaledTime + TickInterval;
+        if (!_netClient.IsConnected || !_entityManager.IsSceneRoleDetermined) return;
+
+        try {
+            Tick();
+        } catch (Exception e) {
+            // Not every tick: a broken arena must not flood the log
+            _nextTick = Time.unscaledTime + 5f;
+            Logger.Error($"Arena synchronisation failed:\n{e}");
+        }
+    }
+
+    private void Tick() {
+        Scan();
+
+        var host = _entityManager.IsSceneHost;
+        if (host && _lastHost == false) {
+            TakeOver();
+        } else if (!host && _lastHost == true) {
+            // Demoted: what already runs here needs no second setup
+            foreach (var arena in _arenas.Values) {
+                if (arena.Scene != null && arena.Scene.started) arena.ReplicaWave = arena.Scene.currentWave;
+            }
+        }
+
+        _lastHost = host;
+
+        foreach (var arena in _arenas.Values) {
+            if (arena.Scene == null) continue;
+
+            Follow(arena, host);
+            if (arena.DoorsPending) UpdateDoors(arena);
+            UpdateStartWish(arena, host);
+            if (host) UpdateRecount(arena);
+            if (_muted) continue;
+
+            if (host) Report(arena);
+            UpdateMember(arena);
+        }
+
+        if (host) {
+            ReleaseGates();
+        } else {
+            UpdateGates();
+        }
+
+        if (!_muted) UpdateGateMember();
+    }
+
+    /// <summary>
+    /// Count the waves again after a takeover (or a wave end that came in before the role was known), once the battle
+    /// runs and its current wave is out: a count during the start would end a wave that has not begun.
+    /// </summary>
+    private void UpdateRecount(BattleArena arena) {
+        if (arena.RecountAt <= 0f) return;
+
+        var scene = arena.Scene;
+        if (arena.Phase == ArenaPhase.Completed) {
+            arena.RecountAt = 0f;
+        } else if (arena.Phase != ArenaPhase.Started) {
+            var wave = scene.currentWave < scene.waves.Count ? scene.waves[scene.currentWave] : null;
+            arena.RecountAt = Time.unscaledTime + TakeoverCheckDelay + (wave != null ? wave.startDelay : 0f);
+        } else if (Time.unscaledTime >= arena.RecountAt && scene.isActiveAndEnabled) {
+            arena.RecountAt = 0f;
+            Recount(arena);
+        }
+    }
+
+    /// <summary>
+    /// Bring the local battle up to the reported one, if it is behind.
+    /// </summary>
+    private void Follow(BattleArena arena, bool host) {
+        if (!_received.TryGetValue((ArenaDataKind.Battle, arena.Key), out var data)) return;
+
+        var phase = (ArenaPhase) data.State;
+        var local = arena.Phase;
+        var waveBehind = !host && phase == ArenaPhase.Started && data.Wave > arena.ReplicaWave &&
+                         local == ArenaPhase.Started;
+        if (phase <= local && !waveBehind) return;
+        // A scene host only catches up from a fresh scene; a battle that runs here is the authoritative one
+        if (host && phase != ArenaPhase.Completed && local != ArenaPhase.Idle) return;
+        // Starting and ending run coroutines on the object; try again when the game activates it
+        if (!arena.Scene.isActiveAndEnabled) return;
+
+        if (phase == ArenaPhase.Completed) {
+            if (local == ArenaPhase.Idle) {
+                // Never seen running: the quiet end state, as on loading a finished arena
+                arena.StartCalled = true;
+                arena.Scene.completed = true;
+                arena.Scene.BattleCompleted();
+            } else {
+                // The game's own end (doors, events, music, objects, flags)
+                arena.Scene.DoEndBattle();
+            }
+
+            arena.DoorsPending = false;
+        } else if (host) {
+            ContinueAsHost(arena, phase, data.Wave);
+        } else if (phase == ArenaPhase.Locked) {
+            arena.Lock();
+        } else {
+            arena.Replicate(data.Wave, IsEntity);
+        }
+
+        TestEventLog.Log(
+            "arena_state_applied",
+            ("scene", CurrentScene), ("key", arena.Key), ("phase", phase.ToString()), ("wave", data.Wave),
+            ("from", local.ToString()), ("host", host)
+        );
+    }
+
+    /// <summary>
+    /// A new scene host whose own battle is behind (it respawned or returned with a fresh scene): continue at the
+    /// reported wave.
+    /// </summary>
+    private void ContinueAsHost(BattleArena arena, ArenaPhase phase, int wave) {
+        var scene = arena.Scene;
+        arena.RecountAt = Time.unscaledTime + TakeoverCheckDelay;
+        if (phase == ArenaPhase.Locked || wave == 0) {
+            arena.StartCalled = false;
+            scene.StartBattle();
+            return;
+        }
+
+        wave = Mathf.Min(wave, scene.waves.Count - 1);
+        // The earlier waves are done: take their enemies out of the count
+        for (var i = 0; i < wave; i++) {
+            foreach (var child in scene.waves[i].transform.Cast<Transform>().ToList()) {
+                if (child.GetComponent<HealthManager>() != null) Remove(child);
+            }
+        }
+
+        // The game's wave start below activates the enemies itself
+        arena.Replicate(wave, _ => true);
+        scene.currentEnemies = 0;
+        scene.waves[wave].WaveStarted(scene.waves[wave].activateEnemiesOnStart, ref scene.currentEnemies);
+    }
+
+    /// <summary>
+    /// This client became scene host while staying in the scene.
+    /// </summary>
+    private void TakeOver() {
+        foreach (var arena in _arenas.Values) {
+            arena.Sent = default;
+            if (arena.Scene == null || arena.Phase == ArenaPhase.Completed) continue;
+
+            if (arena.Phase == ArenaPhase.Idle) {
+                // A reported battle is continued by Follow; one that nobody started must still be startable
+                if (!_received.ContainsKey((ArenaDataKind.Battle, arena.Key)) && arena.RestoreTrigger()) {
+                    TestEventLog.Log("arena_trigger_restored", ("scene", CurrentScene), ("key", arena.Key));
+                }
+
+                continue;
+            }
+
+            TestEventLog.Log(
+                "arena_host_takeover",
+                ("scene", CurrentScene), ("key", arena.Key), ("phase", arena.Phase.ToString()),
+                ("wave", arena.Scene.currentWave)
+            );
+
+            // In every running phase: enemies may have died while this player could not count them
+            arena.RecountAt = Time.unscaledTime + TakeoverCheckDelay;
+            if (arena.Phase == ArenaPhase.Locked) {
+                // Only the doors were locked here, run the start
+                arena.StartCalled = false;
+                if (arena.Scene.isActiveAndEnabled) arena.Scene.StartBattle();
+            }
+        }
+
+    }
+
+    /// <summary>
+    /// Scene host: a gate that the previous host reported closed stays closed only if this player's own FSMs closed it,
+    /// which means they run that fight and will open it. Otherwise nobody would ever open it: release it for all.
+    /// </summary>
+    private void ReleaseGates() {
+        List<(ArenaDataKind, string)>? done = null;
+        foreach (var pair in _received) {
+            if (pair.Key.Item1 != ArenaDataKind.Gate) continue;
+
+            (done ??= []).Add(pair.Key);
+            if (pair.Value.State != (byte) ArenaGateState.Closed) continue;
+
+            var gate = FindGate(pair.Key.Item2);
+            if (gate is { LocalClose: true }) {
+                gate.WasClosed = true;
+                continue;
+            }
+
+            if (gate is { Closed: true }) {
+                gate.WasClosed = false;
+                gate.Fsm.SendEvent(GateOpen);
+            }
+
+            Send(ArenaDataKind.Gate, pair.Key.Item2, (byte) ArenaGateState.Open, 0);
+            TestEventLog.Log("arena_gate_released", ("scene", CurrentScene), ("key", pair.Key.Item2));
+        }
+
+        if (done == null) return;
+
+        foreach (var key in done) {
+            _received.Remove(key);
+        }
+    }
+
+    /// <summary>
+    /// After a takeover: the originals of enemies that died while this player was a client are still in their waves,
+    /// so the wave would never end. Take them out and let the game count.
+    /// </summary>
+    private void Recount(BattleArena arena) {
+        var scene = arena.Scene;
+        var alive = 0;
+        var removed = 0;
+        // All waves: a later one may have run on the previous host before its wave number arrived here
+        for (var i = 0; i < scene.waves.Count; i++) {
+            foreach (var child in scene.waves[i].transform.Cast<Transform>().ToList()) {
+                var health = child.GetComponent<HealthManager>();
+                if (health == null) continue;
+
+                var entity = _entityManager.ActiveEntities.FirstOrDefault(e => e.Object.Host == child.gameObject);
+                var copy = entity?.Object.Client;
+                if (IsDead(health) ||
+                    (entity != null && (copy == null || copy.GetComponent<HealthManager>() is { } h && IsDead(h)))) {
+                    Remove(child);
+                    removed++;
+                } else if (i <= scene.currentWave) {
+                    alive++;
+                }
+            }
+        }
+
+        scene.currentEnemies = alive;
+        TestEventLog.Log(
+            "arena_recount",
+            ("scene", CurrentScene), ("key", arena.Key), ("wave", scene.currentWave), ("alive", alive), ("removed", removed)
+        );
+        scene.DoCheckEnemies();
+    }
+
+    private static bool IsDead(HealthManager health) {
+        return health.isDead || (health.hp <= 0 && !health.hasSpecialDeath);
+    }
+
+    private static void Remove(Transform enemy) {
+        enemy.gameObject.SetActive(false);
+        enemy.SetParent(null, true);
+    }
+
+    private bool IsEntity(GameObject gameObject) {
+        return _entityManager.ActiveEntities.Any(e => e.Object.Host == gameObject);
+    }
+
+    private void UpdateDoors(BattleArena arena) {
+        if (arena.Phase == ArenaPhase.Completed) {
+            arena.DoorsPending = false;
+        } else if (ArenaDoorPolicy.MayClose(arena.Inside, arena.Trigger, arena.Gates)) {
+            arena.Scene.LockInBattle();
+        }
+    }
+
+    /// <summary>
+    /// Scene host: send the phase and wave when they change.
+    /// </summary>
+    private void Report(BattleArena arena) {
+        var phase = arena.Phase;
+        var state = (phase, phase == ArenaPhase.Started ? arena.Scene.currentWave : 0);
+        if (phase == ArenaPhase.Idle || state == arena.Sent) return;
+
+        arena.Sent = state;
+        Send(ArenaDataKind.Battle, arena.Key, (byte) phase, (byte) state.Item2);
+        TestEventLog.Log(
+            "arena_state_sent",
+            ("scene", CurrentScene), ("key", arena.Key), ("phase", phase.ToString()), ("wave", state.Item2)
+        );
+    }
+
+    /// <summary>
+    /// Scene client: apply the gates of arenas that only FSMs drive.
+    /// </summary>
+    private void UpdateGates() {
+        foreach (var gate in _gates.Values) {
+            if (!gate.Pending || gate.Fsm == null || !gate.Fsm.isActiveAndEnabled) continue;
+            if (!_received.TryGetValue((ArenaDataKind.Gate, gate.Key), out var data)) continue;
+
+            var close = data.State == (byte) ArenaGateState.Closed;
+            // Opening an open gate does nothing, while a gate that starts closed never reported it
+            if (close && gate.Closed) {
+                gate.Pending = false;
+                continue;
+            }
+
+            if (close && gate.Footprint != null &&
+                !ArenaDoorPolicy.MayClose(GateArenaArea(), null, [gate.Footprint.Value])) {
+                continue;
+            }
+
+            _applyingGate = gate;
+            gate.Fsm.SendEvent(close ? GateClose : GateOpen);
+            _applyingGate = null;
+            gate.Pending = false;
+            TestEventLog.Log(
+                "arena_gate_applied",
+                ("scene", CurrentScene), ("key", gate.Key), ("closed", close), ("fsmState", gate.Fsm.ActiveStateName)
+            );
+        }
+    }
+
+    /// <summary>
+    /// The area between the closed gates of a fight without a BattleScene, unknown with less than two gates apart.
+    /// </summary>
+    private Rect? GateArenaArea() {
+        var footprints = new List<Rect>();
+        foreach (var gate in _gates.Values) {
+            var closed = _received.TryGetValue((ArenaDataKind.Gate, gate.Key), out var data)
+                ? data.State == (byte) ArenaGateState.Closed
+                : gate.Closed;
+            if (closed && gate.Footprint != null) footprints.Add(gate.Footprint.Value);
+        }
+
+        if (footprints.Count < 2 || footprints.Max(r => r.center.x) - footprints.Min(r => r.center.x) <= 4f) {
+            return null;
+        }
+
+        var area = ArenaBounds.Compute([], footprints, null)!.Value;
+        // The gates only limit the sides
+        area.yMin -= 10f;
+        area.yMax += 20f;
+        return area;
+    }
+
+    private void UpdateMember(BattleArena arena) {
+        var running = arena.Phase is ArenaPhase.Locked or ArenaPhase.Started;
+        ReportMember(arena.Key, ref arena.Member, running ? MemberState(arena.Inside, arena.Trigger) : default);
+    }
+
+    private void UpdateGateMember() {
+        var running = !_arenas.Values.Any(a => a.Scene != null &&
+                                               a.Phase is ArenaPhase.Locked or ArenaPhase.Started) &&
+                      _gates.Values.Any(g => _entityManager.IsSceneHost
+                          ? g.WasClosed
+                          : _received.TryGetValue((ArenaDataKind.Gate, g.Key), out var data) &&
+                            data.State == (byte) ArenaGateState.Closed);
+        ReportMember(GateArenaKey, ref _gateMember, running ? MemberState(GateArenaArea(), null) : default);
+    }
+
+    private static ArenaMemberState MemberState(Rect? inside, Rect? trigger) {
+        var hero = HeroController.SilentInstance;
+        if (hero == null) return ArenaMemberState.Outside;
+        if (hero.cState.dead) return ArenaMemberState.Dead;
+
+        return ArenaDoorPolicy.IsInside(inside, trigger, hero.transform.position)
+            ? ArenaMemberState.Inside
+            : ArenaMemberState.Outside;
+    }
+
+    private void ReportMember(string key, ref ArenaMemberState current, ArenaMemberState state) {
+        if (current == state) return;
+
+        current = state;
+        Send(ArenaDataKind.Membership, key, (byte) state, 0);
+        TestEventLog.Log("arena_membership", ("scene", CurrentScene), ("key", key), ("state", state.ToString()));
+    }
+
+    private void Send(ArenaDataKind kind, string key, byte state, byte wave) {
+        _netClient.UpdateManager.AddArenaData(
+            new ArenaData { Kind = kind, Scene = CurrentScene, Key = key, State = state, Wave = wave }
+        );
+    }
+}

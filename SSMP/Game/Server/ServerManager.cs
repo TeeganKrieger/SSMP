@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Net;
+using SSMP.Game.Server.Arena;
 using SSMP.Animation;
 using SSMP.Api.Command.Server;
 using SSMP.Api.Eventing.ServerEvents;
@@ -210,6 +211,11 @@ internal abstract class ServerManager : IServerManager {
     /// </summary>
     private readonly ServerBossRewardManager _bossRewardManager;
 
+    /// <summary>
+    /// Arena states and membership per scene.
+    /// </summary>
+    internal ServerArenaManager ArenaManager { get; }
+
     #endregion
 
     #region IServerManager properties
@@ -295,6 +301,9 @@ internal abstract class ServerManager : IServerManager {
 
         _teleportManager = new ServerTeleportManager(this, NetServer, InternalServerSettings);
         _bossRewardManager = new ServerBossRewardManager(this, NetServer, InternalServerSettings, ServerSaveData);
+        ArenaManager = new ServerArenaManager(
+            this, NetServer, id => _playerData.TryGetValue(id, out var p) ? p : null, () => _playerData.Values
+        );
         _teleportCommand = new TeleportCommand(this, _teleportManager);
         _worldDataCommand = new WorldDataCommand(this);
     }
@@ -492,6 +501,7 @@ internal abstract class ServerManager : IServerManager {
         );
         _teleportManager.RegisterPacketHandlers(_packetManager);
         _bossRewardManager.RegisterPacketHandlers(_packetManager);
+        ArenaManager.RegisterPacketHandlers(_packetManager);
         _difficultyManager.RegisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
@@ -539,6 +549,7 @@ internal abstract class ServerManager : IServerManager {
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerSetting);
         _teleportManager.DeregisterPacketHandlers(_packetManager);
         _bossRewardManager.DeregisterPacketHandlers(_packetManager);
+        ArenaManager.DeregisterPacketHandlers(_packetManager);
         _difficultyManager.DeregisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
@@ -856,6 +867,10 @@ internal abstract class ServerManager : IServerManager {
             FullSynchronisation && makeEnteringPlayerHost,
             sceneHostEpoch
         );
+
+        if (FullSynchronisation) {
+            ArenaManager.OnPlayerEnterScene(playerData);
+        }
     }
 
     /// <summary>
@@ -1389,6 +1404,8 @@ internal abstract class ServerManager : IServerManager {
                 }
             }
         }
+
+        ArenaManager.OnPlayerLeaveScene(id, sceneName, isSceneNowEmpty);
 
         if (disconnected) {
             // Now remove the client from the player data mapping

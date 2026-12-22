@@ -102,5 +102,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// A one-time effect of the scene host's scene (boss title card) for the other players of the scene.
     /// </summary>
-    SceneEffect = 19
+    SceneEffect = 19,
+
+    /// <summary>
+    /// Arena state, start requests and membership.
+    /// </summary>
+    Arena = 20
 }
