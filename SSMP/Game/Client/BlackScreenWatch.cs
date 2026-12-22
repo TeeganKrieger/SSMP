@@ -16,10 +16,15 @@ internal class BlackScreenWatch {
     private const float BlackSeconds = 6f;
     private const float HudSeconds = 10f;
     private const int MaxFixesPerScene = 2;
+
+    /// <summary>Reading the frame costs time, and the fader may say black for minutes over a normal picture.</summary>
+    private const float SecondsAfterBrightFrame = 15f;
+
     private const int Grid = 5;
 
     private readonly NetClient _netClient;
     private float _nextTick;
+    private float _nextSample;
     private float _blackSince = -1f;
     private float _hudSince = -1f;
     private string _scene = "";
@@ -50,6 +55,7 @@ internal class BlackScreenWatch {
             _scene = scene;
             _fixes = 0;
             _blackSince = _hudSince = -1f;
+            _nextSample = 0f;
         }
 
         if (!ShouldSee() || _fixes >= MaxFixesPerScene) {
@@ -58,7 +64,7 @@ internal class BlackScreenWatch {
         }
 
         if (ScreenFaderUtils.IsInBlack) {
-            if (!_sampling) {
+            if (!_sampling && Time.unscaledTime >= _nextSample) {
                 _sampling = true;
                 MonoBehaviourUtil.Instance.StartCoroutine(Sample());
             }
@@ -118,6 +124,7 @@ internal class BlackScreenWatch {
             }
         }
 
+        if (bright > 2) _nextSample = Time.unscaledTime + SecondsAfterBrightFrame;
         if (bright > 2 || !ShouldSee()) {
             _blackSince = -1f;
             yield break;
