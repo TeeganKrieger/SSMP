@@ -63,6 +63,13 @@ internal class RoomSync {
     private int _lastSenderFrame;
     private readonly HashSet<EventRegister> _checkedRegisters = [];
     private readonly Dictionary<TimedTicker, int> _ticks = new();
+    /// <summary>The swing each pendulum is in or rests after.</summary>
+    private readonly Dictionary<TickedPendulum, Swing> _swings = new();
+
+    /// <param name="ToEnd">Whether it goes to its end angle, else back to its start angle.</param>
+    /// <param name="Since">When it began.</param>
+    /// <param name="Period">Seconds from the swing before to this one, 0 if this is the first.</param>
+    private readonly record struct Swing(bool ToEnd, float Since, float Period);
     private readonly Dictionary<LoopMovementTrack, float> _trackOffsets = new();
     private readonly Dictionary<string, float> _lastPulse = new();
     /// <summary>What to answer, read when it is sent: a phase is old a few frames later.</summary>
@@ -103,6 +110,8 @@ internal class RoomSync {
         Add(typeof(ArmSpikePlat), nameof(ArmSpikePlat.DoHitRotate), OnHitRotate);
         Add(typeof(TimedActivator), nameof(TimedActivator.StartActiveTimer), OnTimedActivator);
         Add(typeof(TimedTicker), "Tick", OnTick);
+        Add(typeof(TickedPendulum), "StartTick", OnPendulumStart);
+        Add(typeof(TickedPendulum), "PlaySound", OnPendulumSwing);
         Add(typeof(LoopMovementTrack), "Update", OnTrackUpdate);
         Add(typeof(EventRegister), nameof(EventRegister.ReceiveEvent), OnReceiveEvent);
         Add(typeof(PmFsm), "ProcessEvent", OnProcessEvent);
@@ -144,6 +153,7 @@ internal class RoomSync {
         _lastSender = null;
         _checkedRegisters.Clear();
         _ticks.Clear();
+        _swings.Clear();
         _trackOffsets.Clear();
         _lastPulse.Clear();
         _answers.Clear();
@@ -384,6 +394,49 @@ internal class RoomSync {
         orig(self);
     }
 
+    private void OnPendulumStart(Action<TickedPendulum> orig, TickedPendulum self) {
+        // Begins again at its start angle
+        _swings.Remove(self);
+        orig(self);
+    }
+
+    /// <summary>The sound is played once at the start of every swing, and the swings alternate.</summary>
+    private void OnPendulumSwing(Action<TickedPendulum, bool> orig, TickedPendulum self, bool isIn) {
+        _swings[self] = _swings.TryGetValue(self, out var last)
+            ? new Swing(!last.ToEnd, Time.time, Time.time - last.Since)
+            : new Swing(true, Time.time, 0f);
+        orig(self, isIn);
+    }
+
+    /// <summary>
+    /// Take over the side of the host's pendulum, once both are well within a swing: near a tick one of them may
+    /// already have turned. The ticks themselves are aligned by their ticker.
+    /// </summary>
+    /// <returns>Whether nothing is left to do.</returns>
+    private bool AlignPendulum(TickedPendulum pendulum, bool hostToEnd, float hostElapsed, float period, float received) {
+        var since = Time.time - received;
+        if (since > 30f) return true;
+        // Its own swing must have begun after the ticks were aligned
+        if (!_swings.TryGetValue(pendulum, out var own) || own.Since <= received) return false;
+
+        // The host has only just begun: the same ticks, so its own rhythm will do
+        if (period <= 0.1f) period = own.Period;
+        if (period <= 0.1f) return false;
+
+        var host = (hostElapsed + since) / period;
+        var phase = Mathf.Repeat(host, 1f);
+        var ownPhase = (Time.time - own.Since) / period;
+        if (phase is < 0.2f or > 0.8f || ownPhase is < 0.1f or > 0.9f) return false;
+
+        var toEnd = Mathf.FloorToInt(host) % 2 == 0 ? hostToEnd : !hostToEnd;
+        // Turns round at once and is on the host's side from the next swing on
+        if (toEnd != own.ToEnd) RoomLiveState.Set(pendulum, "tickQueued", true);
+        TestEventLog.Log(
+            "room_pendulum_aligned", ("scene", CurrentScene), ("object", pendulum.name), ("turned", toEnd != own.ToEnd)
+        );
+        return true;
+    }
+
     private void OnTrackUpdate(Action<LoopMovementTrack> orig, LoopMovementTrack self) {
         orig(self);
         if (_trackOffsets.Count == 0 || !_trackOffsets.TryGetValue(self, out var offset)) return;
@@ -492,8 +545,9 @@ internal class RoomSync {
         }
 
         foreach (var pendulum in Object.FindObjectsByType<TickedPendulum>(FindObjectsSortMode.None).Take(16)) {
-            // In the middle of a swing it has no side
-            Later("P", pendulum, () => Get(pendulum, "ticking") is false ? AtEnd(pendulum) ? "1" : "0" : null);
+            Later("P", pendulum, () => _swings.TryGetValue(pendulum, out var swing)
+                ? $"{(swing.ToEnd ? "1" : "0")}|{Number(Time.time - swing.Since)}|{Number(swing.Period)}"
+                : null);
         }
 
         foreach (var animator in Object.FindObjectsByType<Animator>(FindObjectsSortMode.None)
@@ -561,13 +615,6 @@ internal class RoomSync {
         fsm.isActiveAndEnabled && fsm.GetComponentInChildren<DamageHero>(true) && !fsm.GetComponentInParent<HealthManager>() &&
         fsm.gameObject.scene.name != "DontDestroyOnLoad" &&
         RegisterRelay.IsSyncedEntity?.Invoke(fsm.gameObject) != true && FsmClock.Read(fsm) != null;
-
-    /// <summary>Which of its two sides a resting pendulum is on.</summary>
-    private static bool AtEnd(TickedPendulum pendulum) {
-        var z = pendulum.transform.eulerAngles.z;
-        return Get(pendulum, "angleEnd") is float end && Get(pendulum, "angleStart") is float start &&
-               Mathf.Abs(Mathf.DeltaAngle(z, end)) < Mathf.Abs(Mathf.DeltaAngle(z, start));
-    }
 
     /// <summary>Whether the hero is close to the object or to anything of it that can touch her.</summary>
     private static bool IsHeroNearParts(Component component, float distance) {
@@ -659,18 +706,15 @@ internal class RoomSync {
                 }));
                 how = IsHeroNearParts(rotator, reach) ? "waiting" : "applied";
                 break;
-            case "P" when parts.Length >= 3:
+            case "P" when parts.Length >= 5:
                 var pendulum = FindByPath<TickedPendulum>(parts[1]);
-                // Compared now: both tick together, so a difference stays one until it is taken out
-                if (!pendulum || Get(pendulum!, "ticking") is not false || AtEnd(pendulum!) == (parts[2] == "1")) return;
+                if (!pendulum) return;
 
-                _toAlign.Add((pendulum!, HeroDistance, () => {
-                    if (Get(pendulum!, "ticking") is not false) return false;
-
-                    // One swing more and it is on the host's side
-                    RoomLiveState.Set(pendulum!, "tickQueued", true);
-                    return true;
-                }));
+                var (toEnd, swingElapsed, period, swingReceived) =
+                    (parts[2] == "1", Parse(parts[3]), Parse(parts[4]), Time.time);
+                _toAlign.Add((pendulum!, HeroDistance,
+                    () => AlignPendulum(pendulum!, toEnd, swingElapsed, period, swingReceived)));
+                how = "waiting";
                 break;
             case "A" when parts.Length >= 4:
                 var animator = FindByPath<Animator>(parts[1]);
