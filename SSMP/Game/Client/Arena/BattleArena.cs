@@ -40,6 +40,12 @@ internal class BattleArena {
 
     public float NextRequestTime;
 
+    /// <summary>A start was wanted here and has not happened yet: keep trying until then (0: none).</summary>
+    public float WantsStartUntil;
+
+    /// <summary>When to take dead originals out of the waves after a takeover (0: not pending).</summary>
+    public float RecountAt;
+
     public BattleArena(BattleScene scene, string key) {
         Scene = scene;
         Key = key;

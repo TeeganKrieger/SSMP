@@ -32,6 +32,9 @@ internal class ArenaSync {
     /// <summary>Seconds after a takeover before the enemy count of a taken-over wave is checked.</summary>
     private const float TakeoverCheckDelay = 1.5f;
 
+    /// <summary>Seconds a wanted start is kept up.</summary>
+    private const float StartWishSeconds = 30f;
+
     /// <summary>The membership key of a fight that only FSMs and gates make up.</summary>
     private const string GateArenaKey = "gates";
 
@@ -67,7 +70,11 @@ internal class ArenaSync {
     private bool _dirty = true;
     private bool? _lastHost;
     private float _nextTick;
-    private float _takeoverCheckTime;
+    /// <summary>The server reset the scene's arenas: report nothing until the scene is reloaded.</summary>
+    private bool _muted;
+
+    /// <summary>States up to this number are from before a reset.</summary>
+    private uint _resetSequence;
     private ArenaMemberState _gateMember;
     private Gate? _applyingGate;
 
@@ -135,7 +142,8 @@ internal class ArenaSync {
         _received.Clear();
         _dirty = true;
         _lastHost = null;
-        _takeoverCheckTime = 0f;
+        _muted = false;
+        _resetSequence = 0;
         _gateMember = ArenaMemberState.None;
     }
 
@@ -157,6 +165,20 @@ internal class ArenaSync {
             OnStartRequest(data);
             return;
         }
+
+        if (data.Kind == ArenaDataKind.Reset) {
+            _resetSequence = data.Sequence;
+            _received.Clear();
+            _muted = true;
+            foreach (var arena in _arenas.Values) {
+                arena.WantsStartUntil = 0f;
+            }
+
+            TestEventLog.Log("arena_reset", ("scene", data.Scene), ("seq", data.Sequence));
+            return;
+        }
+
+        if (data.Sequence <= _resetSequence) return;
 
         var key = (data.Kind, data.Key);
         if (_received.TryGetValue(key, out var stored) && stored.Sequence >= data.Sequence) {
@@ -223,12 +245,46 @@ internal class ArenaSync {
             return;
         }
 
-        // Scene client (or the role is not known yet: the trigger stays on and asks again)
-        if (!_entityManager.IsSceneRoleDetermined || Time.unscaledTime < arena.NextRequestTime) return;
+        // The game calls this once (trigger entry, or a boss FSM): remember it until the battle is there
+        if (arena.Phase != ArenaPhase.Idle) return;
 
-        arena.NextRequestTime = Time.unscaledTime + 2f;
-        Send(ArenaDataKind.StartRequest, arena.Key, 0, 0);
-        TestEventLog.Log("arena_start_requested", ("scene", CurrentScene), ("key", arena.Key));
+        if (Time.unscaledTime > arena.WantsStartUntil) {
+            arena.WantsStartUntil = Time.unscaledTime + StartWishSeconds;
+            arena.NextRequestTime = 0f;
+            TestEventLog.Log(
+                "arena_start_pending",
+                ("scene", CurrentScene), ("key", arena.Key),
+                ("role", _entityManager.IsSceneRoleDetermined ? "client" : "unknown")
+            );
+        }
+
+        if (_entityManager.IsSceneRoleDetermined) UpdateStartWish(arena, false);
+    }
+
+    /// <summary>
+    /// Fulfil a wanted start: the scene host runs it, everybody else asks the scene host again and again (it may be
+    /// changing, loading or have the arena inactive), until the battle is there or the wish runs out.
+    /// </summary>
+    private void UpdateStartWish(BattleArena arena, bool host) {
+        if (arena.WantsStartUntil <= 0f) return;
+
+        if (arena.Phase != ArenaPhase.Idle) {
+            arena.WantsStartUntil = 0f;
+        } else if (Time.unscaledTime > arena.WantsStartUntil) {
+            arena.WantsStartUntil = 0f;
+            TestEventLog.Log(
+                "arena_start_pending", ("scene", CurrentScene), ("key", arena.Key), ("role", "expired")
+            );
+        } else if (host) {
+            if (!arena.Scene.isActiveAndEnabled) return;
+
+            arena.WantsStartUntil = 0f;
+            arena.Scene.StartBattle();
+        } else if (Time.unscaledTime >= arena.NextRequestTime) {
+            arena.NextRequestTime = Time.unscaledTime + 2f;
+            Send(ArenaDataKind.StartRequest, arena.Key, 0, 0);
+            TestEventLog.Log("arena_start_requested", ("scene", CurrentScene), ("key", arena.Key));
+        }
     }
 
     /// <summary>
@@ -277,7 +333,10 @@ internal class ArenaSync {
             return;
         }
 
-        TestEventLog.Log("arena_wave_end_blocked", ("scene", CurrentScene), ("key", GetArena(self).Key));
+        var arena = GetArena(self);
+        // No role yet: count again should this player turn out to be the scene host
+        if (!_entityManager.IsSceneRoleDetermined) arena.RecountAt = Time.unscaledTime + TakeoverCheckDelay;
+        TestEventLog.Log("arena_wave_end_blocked", ("scene", CurrentScene), ("key", arena.Key));
     }
 
     private delegate void ProcessEventOrig(PmFsm self, FsmEvent fsmEvent, FsmEventData eventData);
@@ -303,7 +362,7 @@ internal class ArenaSync {
             if (_applyingGate != gate) gate.LocalClose = close;
 
             // A gate that only reports being open since the scene loaded is no news
-            if (!_netClient.IsConnected || !IsHost || (!close && !gate.WasClosed)) return;
+            if (_muted || !_netClient.IsConnected || !IsHost || (!close && !gate.WasClosed)) return;
 
             var changed = gate.WasClosed != close;
             gate.WasClosed = close;
@@ -441,6 +500,10 @@ internal class ArenaSync {
 
             Follow(arena, host);
             if (arena.DoorsPending) UpdateDoors(arena);
+            UpdateStartWish(arena, host);
+            if (host) UpdateRecount(arena);
+            if (_muted) continue;
+
             if (host) Report(arena);
             UpdateMember(arena);
         }
@@ -451,13 +514,25 @@ internal class ArenaSync {
             UpdateGates();
         }
 
-        UpdateGateMember();
+        if (!_muted) UpdateGateMember();
+    }
 
-        if (host && _takeoverCheckTime > 0f && Time.unscaledTime >= _takeoverCheckTime) {
-            _takeoverCheckTime = 0f;
-            foreach (var arena in _arenas.Values) {
-                if (arena.Scene != null && arena.Phase == ArenaPhase.Started) Recount(arena);
-            }
+    /// <summary>
+    /// Count the waves again after a takeover (or a wave end that came in before the role was known), once the battle
+    /// runs and its current wave is out: a count during the start would end a wave that has not begun.
+    /// </summary>
+    private void UpdateRecount(BattleArena arena) {
+        if (arena.RecountAt <= 0f) return;
+
+        var scene = arena.Scene;
+        if (arena.Phase == ArenaPhase.Completed) {
+            arena.RecountAt = 0f;
+        } else if (arena.Phase != ArenaPhase.Started) {
+            var wave = scene.currentWave < scene.waves.Count ? scene.waves[scene.currentWave] : null;
+            arena.RecountAt = Time.unscaledTime + TakeoverCheckDelay + (wave != null ? wave.startDelay : 0f);
+        } else if (Time.unscaledTime >= arena.RecountAt && scene.isActiveAndEnabled) {
+            arena.RecountAt = 0f;
+            Recount(arena);
         }
     }
 
@@ -510,6 +585,7 @@ internal class ArenaSync {
     /// </summary>
     private void ContinueAsHost(BattleArena arena, ArenaPhase phase, int wave) {
         var scene = arena.Scene;
+        arena.RecountAt = Time.unscaledTime + TakeoverCheckDelay;
         if (phase == ArenaPhase.Locked || wave == 0) {
             arena.StartCalled = false;
             scene.StartBattle();
@@ -528,7 +604,6 @@ internal class ArenaSync {
         arena.Replicate(wave, _ => true);
         scene.currentEnemies = 0;
         scene.waves[wave].WaveStarted(scene.waves[wave].activateEnemiesOnStart, ref scene.currentEnemies);
-        _takeoverCheckTime = Time.unscaledTime + TakeoverCheckDelay;
     }
 
     /// <summary>
@@ -545,12 +620,12 @@ internal class ArenaSync {
                 ("wave", arena.Scene.currentWave)
             );
 
+            // In every running phase: enemies may have died while this player could not count them
+            arena.RecountAt = Time.unscaledTime + TakeoverCheckDelay;
             if (arena.Phase == ArenaPhase.Locked) {
                 // Only the doors were locked here, run the start
                 arena.StartCalled = false;
                 if (arena.Scene.isActiveAndEnabled) arena.Scene.StartBattle();
-            } else {
-                _takeoverCheckTime = Time.unscaledTime + TakeoverCheckDelay;
             }
         }
 
@@ -598,7 +673,8 @@ internal class ArenaSync {
         var scene = arena.Scene;
         var alive = 0;
         var removed = 0;
-        for (var i = 0; i <= scene.currentWave && i < scene.waves.Count; i++) {
+        // All waves: a later one may have run on the previous host before its wave number arrived here
+        for (var i = 0; i < scene.waves.Count; i++) {
             foreach (var child in scene.waves[i].transform.Cast<Transform>().ToList()) {
                 var health = child.GetComponent<HealthManager>();
                 if (health == null) continue;
@@ -609,7 +685,7 @@ internal class ArenaSync {
                     (entity != null && (copy == null || copy.GetComponent<HealthManager>() is { } h && IsDead(h)))) {
                     Remove(child);
                     removed++;
-                } else {
+                } else if (i <= scene.currentWave) {
                     alive++;
                 }
             }

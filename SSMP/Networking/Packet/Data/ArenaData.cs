@@ -11,7 +11,9 @@ internal enum ArenaDataKind : byte {
     /// <summary>A player walked into a battle trigger (client to server to scene host).</summary>
     StartRequest = 2,
     /// <summary>Whether the sending player is inside a running fight (client to server).</summary>
-    Membership = 3
+    Membership = 3,
+    /// <summary>The server forgot the arenas of the scene (server to client).</summary>
+    Reset = 4
 }
 
 /// <summary>

@@ -74,6 +74,28 @@ internal class ServerArenaManager {
     }
 
     /// <summary>
+    /// Forget the arenas of an occupied scene (states may go back afterwards) and tell its players to forget them.
+    /// They report nothing until they load the scene again, which is up to the caller.
+    /// </summary>
+    public void ResetScene(string scene) {
+        lock (_lock) {
+            _states.Remove(scene);
+            _members.Remove(scene);
+
+            var reset = new ArenaData { Kind = ArenaDataKind.Reset, Scene = scene, Sequence = ++_sequence };
+            foreach (var player in _getPlayers()) {
+                if (player.CurrentScene == scene) {
+                    _netServer.GetUpdateManagerForClient(player.Id)?.AddArenaData(reset);
+                }
+            }
+
+            TestEventLog.Log("arena_scene_reset", ("scene", scene), ("seq", reset.Sequence));
+        }
+
+        MembershipChanged?.Invoke(scene);
+    }
+
+    /// <summary>
     /// Send the stored arena states of a scene to a player who entered it.
     /// </summary>
     public void OnPlayerEnterScene(ServerPlayerData player) {
