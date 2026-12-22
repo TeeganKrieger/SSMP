@@ -2,6 +2,7 @@ using System;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Networking.Packet.Data;
+using SSMP.Util;
 using UnityEngine;
 using Object = UnityEngine.Object;
 using Logger = SSMP.Logging.Logger;
@@ -219,7 +220,9 @@ internal static partial class EntityFsmActions {
                action.Fsm.GameObject.name.StartsWith("Mantis Lord Throne") &&
                action.Fsm.Name.Equals("Mantis Throne Main") ||
                action.Fsm.GameObject.name.Equals("Radiance") &&
-               action.Fsm.Name.Equals("Control");
+               action.Fsm.Name.Equals("Control") ||
+               // A boss that drives a conveyor in its room (the pull of Groal's suck attack)
+               action.behaviour.Value == "ConveyorZone";
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
@@ -264,6 +267,14 @@ internal static partial class EntityFsmActions {
                 Logger.Error($"Error applying CallMethodProper:\n{e}");
                 return;
             }
+        }
+
+        if (component is ConveyorZone) {
+            TestEventLog.Log(
+                "scene_signal_replayed",
+                ("scene", SceneUtil.GetCurrentSceneName()), ("action", nameof(CallMethodProper)),
+                ("event", action.methodName.Value), ("target", gameObject.name)
+            );
         }
 
         if (action.storeResult.Type == VariableType.Unknown) {

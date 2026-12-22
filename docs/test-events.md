@@ -1665,3 +1665,31 @@ Keys are the hierarchy path of the BattleScene (gates: path plus FSM name). `sce
   `arena_doors_deferred` (`key`, `heroX`, `heroY`, `inside` = xMin, yMin, xMax, yMax), `arena_membership` (`key`,
   `state` None/Outside/Inside/Dead).
 - Server: `arena_server_state`, `arena_state_stored_sent`, `arena_start_relayed`, `arena_member`, `arena_scene_cleared`.
+
+## What a boss tells its room (client)
+
+The scene host's boss FSM sends register events and events by name to other objects. On a scene client its copy
+replays them. A register event only reaches listeners of the room that can do no harm (see `RegisterRelay`).
+
+### `register_delivered` (client, new)
+
+Fields: `scene`, `event`, `object` (name of the listener).
+
+### `register_skipped` (client, new)
+
+A listener in the room that did not get the event. Fields: `scene`, `event`, `object`, `reason`: `not_room`, `entity`,
+`death_synced`, `battle_gate`, `no_reaction`, `denied_alias`, `script:<type>`, `action:<name>`,
+`target_outside_room:<action>`, `pickup:<action>`. Inactive listeners are not logged.
+
+### `register_relayed` (client, new)
+
+After every replayed register event. Fields: `scene`, `event`, `delivered` (number of listeners).
+
+### `register_denied` (client, new)
+
+The event is about the local hero or their progress and is never replayed. Fields: `scene`, `event`.
+
+### `scene_signal_replayed` (client, new)
+
+Fields: `scene`, `action` (`SendEventByNameV3` or `CallMethodProper`), `event` (event or method name), `target` (object
+name, null if the copy could not resolve it).

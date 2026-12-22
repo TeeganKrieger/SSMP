@@ -23,7 +23,10 @@ internal static class CorpseFsmCheck {
         "ObjectJitter", "SetVelocity2d", "Decelerate", "SetPosition", "SetScale", "SetRotation", "SetCollider",
         "SetCircleCollider", "SetPolygonCollider", "SetIsKinematic2d", "SetGravity2dScale", "CorpseFsmProxyBurst",
         // Scene events (boom, fanfare): this client has not had them, its copy of the boss never ran its death
-        "SendEventToRegister"
+        "SendEventToRegister",
+        // The white flash of the final blow (First Sinner): without it her corpse never sent the event that opens the
+        // gates
+        "ScreenFader"
     ];
 
     /// <returns>The first action that is not known to be harmless, or null when all are.</returns>
@@ -72,7 +75,7 @@ internal static class CorpseFsmCheck {
         return false;
     }
 
-    private static bool HasPickup(GameObject? prefab) =>
+    internal static bool HasPickup(GameObject? prefab) =>
         prefab != null && (prefab.GetComponentInChildren<CollectableItemPickup>(true) != null ||
                            prefab.GetComponentInChildren<InteractableBase>(true) != null);
 }
