@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Runtime.CompilerServices;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Networking.Packet.Data;
@@ -51,6 +53,54 @@ internal static partial class EntityFsmActions {
         }
 
         LogAttackObject(action, target);
+    }
+
+    /// <summary>
+    /// The number of the latest follow of each object, to end the previous one.
+    /// </summary>
+    private static readonly ConditionalWeakTable<GameObject, object> Followers = new();
+
+    /// <summary>
+    /// The longest an object follows: the state that moves it ends long before.
+    /// </summary>
+    private const float MaxFollowTime = 10f;
+
+    /// <summary>
+    /// Keep placing the object every frame like the host's action does, for as long as both are active. A hero that is
+    /// followed is the scene host's: its avatar here, which is already interpolated.
+    /// </summary>
+    private static void Follow(
+        ushort hostId,
+        FsmStateAction action,
+        FsmOwnerDefault ownerDefault,
+        FsmGameObject targetObject,
+        FsmFloat xOffset,
+        FsmFloat yOffset
+    ) {
+        var target = action.Fsm.GetOwnerDefaultTarget(ownerDefault);
+        var source = targetObject.Value;
+        if (ClientHeroGuard.IsLocalHero(source)) source = PlayerTargetRegistry.GetRemotePlayerObject(hostId);
+        if (target == null || source == null || ClientHeroGuard.IsLocalHero(target)) return;
+
+        var token = new object();
+        Followers.Remove(target);
+        Followers.Add(target, token);
+        var copy = action.Fsm.GameObject;
+        MonoBehaviourUtil.Instance.StartCoroutine(Run());
+
+        IEnumerator Run() {
+            var end = Time.time + MaxFollowTime;
+            while (Time.time < end && target != null && source != null && copy != null && copy.activeInHierarchy &&
+                   target.activeInHierarchy && source.activeInHierarchy &&
+                   Followers.TryGetValue(target, out var latest) && latest == token) {
+                var position = source.transform.position;
+                if (!xOffset.IsNone) position.x += xOffset.Value;
+                if (!yOffset.IsNone) position.y += yOffset.Value;
+                position.z = target.transform.position.z;
+                target.transform.position = position;
+                yield return null;
+            }
+        }
     }
 
     private static void LogAttackObject(FsmStateAction action, GameObject? target) {
@@ -129,8 +179,12 @@ internal static partial class EntityFsmActions {
         return true;
     }
 
-    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, SetPositionToObject action) =>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, SetPositionToObject action) {
         ApplyPosition(data, action, action.gameObject);
+        if (data != null && action.everyFrame) {
+            Follow(data.SenderId, action, action.gameObject, action.targetObject, action.xOffset, action.yOffset);
+        }
+    }
 
     #endregion
 
@@ -146,8 +200,12 @@ internal static partial class EntityFsmActions {
         return true;
     }
 
-    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, SetPositionToObject2D action) =>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, SetPositionToObject2D action) {
         ApplyPosition(data, action, action.gameObject);
+        if (data != null && action.everyFrame) {
+            Follow(data.SenderId, action, action.gameObject, action.targetObject, action.xOffset, action.yOffset);
+        }
+    }
 
     #endregion
 
