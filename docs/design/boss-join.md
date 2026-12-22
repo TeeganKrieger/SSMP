@@ -1,0 +1,74 @@
+# Joining a running boss fight
+
+A player in the scene of a running boss fight who is not in it is offered to join it. Server setting `BossJoinMode`,
+`/set bossjoin off|ask|auto` (or 0/1/2), default `ask`. Full synchronisation only. `/tp` is unchanged.
+
+## When does a fight run
+`ServerFightTracker` is the one source, also for the death modes (which behave as before for arenas).
+
+* **Arena** (doors known): a running `BattleScene` or closed arena gate, a player inside, a living boss reported. Kept
+  until the arena stops running. Gauntlets have no boss, a dormant boss closes no door.
+* **No doors**: starts with the first hit between a boss and a player, in either direction, where no arena with doors
+  that may still close is known (gates shut since the room loaded, as in Widow's room, do not count; their opening
+  after the kill starts nothing). Where doors or a battle are known but none runs (they may belong to something else), it starts once hits
+  have gone on for 8 s (pauses up to 6 s). Everyone in the scene is a member. If an arena then does run with a player
+  inside, it takes over (`boss_fight_handover`): no wipe or win, starter kept, the other members count as outside until
+  their client reports. Ends when the boss is dead, everyone there died or left, or nobody has seen a living boss for
+  60 s (a boss that flees or turns friendly).
+  Damage from a projectile that is not part of the boss object does not count; hitting the boss does.
+
+In `bossdeathmode` spectate and respawnoutside the second source works like a fight with doors, except that a locked
+out player is sent back to the bench on entering the room (no doors to close).
+
+## When is the boss dead
+All boss entities of the scene are dead: `isDead`, or HP 0 without a special death, or HP 0 with a special death after
+a real death was noted in the scene. A special death boss at HP 0 before that (a fake death, a phase change) is alive.
+
+| Boss | Treatment |
+| --- | --- |
+| Widow | Special death. Alive until the real death; the client copy stays (bind), the noted death counts it dead. |
+| Lost Lace, Savage Beastfly, Pinstress, Bay Pirate | Special death, same rule. Real death seen in logs except Bay Pirate. |
+| Phantom, Grand Mother Silk | Special death; no real death seen in logs. If the game never marks it, the fight ends without a win (arena stops, or 60 s without a living boss). |
+| Forebrothers, Great Conchflies, Cogwork and Clover Dancers | Several entities: over when all are dead. |
+| Lace 1 and 2, Watcher, Skarrsinger, Last Judge, others | No special death seen: dead at HP 0 or `isDead`. A second form that is created only later would end the fight early (a hit starts a new one). |
+
+## The offer
+Shown 1 s after the conditions hold: "Moss Mother has started. Double tap [Y] to join" for 6 s, then a small reminder
+for the rest of the fight. Not shown to players inside the arena (no doors: with the boss in their camera view), dead,
+spectating, locked out, in a memory, or in a menu, pause or chat (then it takes no input either). Mode `auto`:
+teleports 3 s after the offer, once per visit of the scene and fight, and never a player who died in this fight.
+Where the arena's bounds are unknown (one gate), "inside" means near the boss, for the offer and the target.
+
+## Input
+* Double tap of the game's Needolin button (whatever it is bound to; Y and D by default): two presses within 0.35 s.
+  The first must be a tap (at most 0.25 s) made while the hero was controllable, so playing the instrument never
+  counts. Needs no Needolin.
+* Holding left stick click or G for 1 s, with a progress bar. Rebindable in the mod settings file
+  (`Keybinds`: `JoinBossFight`, `JoinBossFightButton`). Not mentioned by the prompt.
+
+A tap with the Needolin unlocked starts the instrument as usual. Nothing is cancelled by force: the join waits until
+the button is up and the game has given control back, then teleports. A double tap waits up to 5 s, a hold as long as
+it is held, auto as long as the offer stands. Otherwise the reason is shown.
+
+## The request
+The client asks only while the hero is controllable (`ClientTeleportManager.CanTeleportNow`). The server checks: setting,
+same scene, fight runs, not locked out, not dead or spectating, not in it already. Target: the player who started the
+fight, else another living one inside (no doors: near the boss), else refused. Position: where the target last stood on
+the ground in the fight, else its last known position. The client places the hero there, moves the hazard respawn
+point there and is invulnerable for 1.5 s. Doors, camera locks and membership follow from the position as for a player
+who walked in.
+
+## Events
+Server: `boss_fight_running` (source arena/hit, starter), `boss_fight_ended` (reason), `boss_join_granted`,
+`boss_join_refused` (reason). Client: `boss_hit_reported`, `boss_join_state`, `boss_join_offer` (shown, reason),
+`boss_join_input` (DoubleTap/Hold/Auto), `boss_join_waiting`, `boss_join_request`, `boss_join_cancelled`,
+`boss_joined`, `boss_join_protection_ended`.
+
+## Locks
+The fight tracker calls nothing in the arena manager and raises no event under its own lock; the arena manager raises
+its event outside its lock. The death manager queries the tracker under its lock (one direction only) and resets a
+wiped scene after releasing it.
+
+## Open
+Projectiles that are not part of the boss object do not count as a boss hit (`DamageHero` has no owner, and the mod
+tracks the spawner only for objects that are entities).

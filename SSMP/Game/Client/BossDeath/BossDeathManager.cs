@@ -106,12 +106,17 @@ internal class BossDeathManager {
         _arenaSync.LockedOut = () => IsLockedOut;
     }
 
+    /// <summary>
+    /// Whether a boss fight without doors runs in the current scene: the whole room is the fight.
+    /// </summary>
+    public Func<bool>? InOpenFightRoom;
+
     private BossDeathMode Mode => (BossDeathMode) _settings.BossDeathMode;
 
     private BossDeathData? CurrentFight =>
         _fights.TryGetValue(SceneUtil.GetCurrentSceneName(), out var fight) ? fight : null;
 
-    private bool IsLockedOut => Mode == BossDeathMode.RespawnOutside &&
+    public bool IsLockedOut => Mode == BossDeathMode.RespawnOutside &&
                                 CurrentFight is { Phase: BossFightPhase.Running, LockedOut: true };
 
     public void RegisterHooks() {
@@ -245,7 +250,10 @@ internal class BossDeathManager {
     /// </summary>
     private void UpdateBlocked() {
         var hero = HeroController.SilentInstance;
-        if (!IsLockedOut || hero == null || hero.cState.dead || !_arenaSync.IsHeroInRunningArena) {
+        // Not on a bench: one in the boss's room would send the player to it again and again
+        if (!IsLockedOut || hero == null || hero.cState.dead ||
+            !(_arenaSync.IsHeroInRunningArena ||
+              InOpenFightRoom?.Invoke() == true && PlayerData.instance?.atBench != true)) {
             _insideSince = 0f;
             return;
         }

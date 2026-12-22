@@ -434,6 +434,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
     }
 
     /// <inheritdoc />
+    [SettingAlias("bossjoin", "joinboss")]
+    [ModMenuSetting("Boss Join", "Offer to join a running boss fight: 0 = Off, 1 = Ask, 2 = Auto")]
+    public byte BossJoinMode {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(BossJoinMode));
+        }
+    } = (byte) Settings.BossJoinMode.Ask;
+
+    /// <inheritdoc />
     [SettingAlias("aggrolasthit", "aggroseconds")]
     [ModMenuSetting("Aggro Last Hit Seconds", "Hybrid mode: seconds after a hit during which the enemy keeps targeting the last attacker")]
     public byte AggroLastHitSeconds {

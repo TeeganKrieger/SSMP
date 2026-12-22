@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using SSMP.Game.Server.Arena;
 using SSMP.Game.Server.BossDeath;
+using SSMP.Game.Server.BossJoin;
 using SSMP.Animation;
 using SSMP.Api.Command.Server;
 using SSMP.Api.Eventing.ServerEvents;
@@ -222,6 +223,16 @@ internal abstract class ServerManager : IServerManager {
     /// </summary>
     private readonly ServerBossDeathManager _bossDeathManager;
 
+    /// <summary>
+    /// Which boss fights run.
+    /// </summary>
+    private readonly ServerFightTracker _fightTracker;
+
+    /// <summary>
+    /// Joining a running boss fight.
+    /// </summary>
+    private readonly ServerBossJoinManager _bossJoinManager;
+
     #endregion
 
     #region IServerManager properties
@@ -310,9 +321,18 @@ internal abstract class ServerManager : IServerManager {
         ArenaManager = new ServerArenaManager(
             this, NetServer, id => _playerData.TryGetValue(id, out var p) ? p : null, () => _playerData.Values
         );
+        _fightTracker = new ServerFightTracker(
+            ArenaManager, () => _playerData.Values, _teleportManager.IsInBossFight
+        );
+        // Before the death modes, which ask the tracker
+        _teleportManager.BossStatusChanged += _fightTracker.OnBossStatus;
+        ServerShutdownEvent += _fightTracker.Reset;
         _bossDeathManager = new ServerBossDeathManager(
-            NetServer, InternalServerSettings, ArenaManager, () => _playerData.Values,
-            _teleportManager.IsInBossFight, ResetSceneEntities
+            NetServer, InternalServerSettings, _fightTracker, () => _playerData.Values, ResetSceneEntities
+        );
+        _bossJoinManager = new ServerBossJoinManager(
+            NetServer, InternalServerSettings, _fightTracker, () => _playerData.Values,
+            _bossDeathManager.IsLockedOut, _bossDeathManager.IsOut
         );
         _teleportManager.BossStatusChanged += _bossDeathManager.OnBossStatus;
         _teleportManager.IsLockedOut = _bossDeathManager.IsLockedOut;
@@ -529,6 +549,7 @@ internal abstract class ServerManager : IServerManager {
         _bossRewardManager.RegisterPacketHandlers(_packetManager);
         ArenaManager.RegisterPacketHandlers(_packetManager);
         _bossDeathManager.RegisterPacketHandlers(_packetManager);
+        _bossJoinManager.RegisterPacketHandlers(_packetManager);
         _difficultyManager.RegisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
@@ -578,6 +599,7 @@ internal abstract class ServerManager : IServerManager {
         _bossRewardManager.DeregisterPacketHandlers(_packetManager);
         ArenaManager.DeregisterPacketHandlers(_packetManager);
         _bossDeathManager.DeregisterPacketHandlers(_packetManager);
+        _bossJoinManager.DeregisterPacketHandlers(_packetManager);
         _difficultyManager.DeregisterPacketHandlers(_packetManager);
 
         if (FullSynchronisation) {
@@ -900,7 +922,9 @@ internal abstract class ServerManager : IServerManager {
 
         if (FullSynchronisation) {
             ArenaManager.OnPlayerEnterScene(playerData);
+            _fightTracker.OnPlayerEnterScene(playerData);
             _bossDeathManager.OnPlayerEnterScene(playerData);
+            _bossJoinManager.OnPlayerEnterScene(playerData);
         }
     }
 
@@ -1437,6 +1461,7 @@ internal abstract class ServerManager : IServerManager {
         }
 
         ArenaManager.OnPlayerLeaveScene(id, sceneName, isSceneNowEmpty);
+        _fightTracker.OnPlayerLeaveScene(id, sceneName, isSceneNowEmpty);
         _bossDeathManager.OnPlayerLeaveScene(id, sceneName);
 
         if (disconnected) {
@@ -1526,6 +1551,8 @@ internal abstract class ServerManager : IServerManager {
         }
 
         _bossDeathManager.OnPlayerDeath(id, playerData.CurrentScene);
+        // After the death modes: the end of a fight without doors must find the death counted there
+        _fightTracker.OnPlayerDeath(id, playerData.CurrentScene);
 
         if (FullSynchronisation && playerData.IsSceneHost) {
             var sceneName = playerData.CurrentScene;

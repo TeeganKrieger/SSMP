@@ -112,5 +112,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// The player started or stopped spectating a boss fight.
     /// </summary>
-    BossDeath = 21
+    BossDeath = 21,
+
+    /// <summary>
+    /// Joining a running boss fight: what the player sees of the boss, hits and requests.
+    /// </summary>
+    BossJoin = 22
 }

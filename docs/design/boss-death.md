@@ -7,8 +7,12 @@ server keeps no fight records.
 ## What a boss fight is
 A running arena (a `BattleScene` in Locked/Started, or a closed arena gate, as stored by the server), with a player
 inside it and a living boss reported in the scene (`BossRegistry`). Latched until the arena stops running. Gauntlets
-without a boss, boss fights without arena or gates, memory scenes and Steel Soul saves behave as in Normal.
+without a boss, memory scenes and Steel Soul saves behave as in Normal.
 Members: every player who has been inside while it ran.
+
+Where no arena with doors is known, a fight also starts with the first hit between a boss and a player, with everyone
+in the scene as member (`ServerFightTracker`, see `boss-join.md`). There a locked out player is sent back to the bench
+on entering the room.
 
 ## Spectate
 The death animation plays, then the respawn is held back. The camera follows a living member (left/right switches), a

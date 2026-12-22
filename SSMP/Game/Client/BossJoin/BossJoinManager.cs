@@ -1,0 +1,639 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using GlobalEnums;
+using InControl;
+using MonoMod.RuntimeDetour;
+using SSMP.Api.Server;
+using SSMP.Game.Client.Arena;
+using SSMP.Game.Client.BossDeath;
+using SSMP.Game.Client.Entity;
+using SSMP.Game.Client.Teleport;
+using SSMP.Game.Settings;
+using SSMP.Hooks;
+using SSMP.Networking.Client;
+using SSMP.Networking.Packet;
+using SSMP.Networking.Packet.Data;
+using SSMP.Networking.Packet.Update;
+using SSMP.Ui;
+using SSMP.Ui.Chat;
+using SSMP.Ui.Component;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.BossJoin;
+
+/// <summary>
+/// Client side of joining a running boss fight (see docs/design/boss-join.md): tells the server what it sees of the
+/// boss, shows the offer, takes the input and moves the hero once the server granted it.
+/// </summary>
+internal class BossJoinManager {
+    /// <summary>Seconds between two looks at the bosses of the scene.</summary>
+    private const float ScanInterval = 0.2f;
+
+    /// <summary>Seconds the conditions of the offer have to hold (arena membership follows the states).</summary>
+    private const float OfferDelaySeconds = 1f;
+
+    /// <summary>Seconds the full text is shown, after that the small reminder.</summary>
+    private const float FullTextSeconds = 6f;
+
+    /// <summary>Seconds after the offer until a teleport by itself (mode Auto).</summary>
+    private const float AutoSeconds = 3f;
+
+    private const float HoldSeconds = 1f;
+
+    /// <summary>Seconds a wanted join waits for a controllable hero.</summary>
+    private const float WaitSeconds = 5f;
+
+    /// <summary>Seconds without an answer until the request is sent again.</summary>
+    private const float AnswerSeconds = 3f;
+
+    private const float ProtectionSeconds = 1.5f;
+
+    private const float PositionInterval = 0.5f;
+
+    /// <summary>
+    /// A report is sent again after this time: the server drops one that arrives before it knows of the scene change.
+    /// </summary>
+    private const float RefreshSeconds = 3f;
+
+    private enum Source {
+        None,
+        DoubleTap,
+        Hold,
+        Auto
+    }
+
+    private readonly NetClient _netClient;
+    private readonly IServerSettings _settings;
+    private readonly ModSettings _modSettings;
+    private readonly EntityManager _entityManager;
+    private readonly ArenaSync _arenaSync;
+    private readonly ClientTeleportManager _teleportManager;
+    private readonly BossDeathManager _bossDeathManager;
+
+    private readonly Dictionary<string, BossJoinData> _states = new();
+    private readonly DoubleTapDetector _doubleTap = new();
+    private readonly object _protection = new();
+    private Hook? _takeDamageHook;
+
+    // What was seen and reported of the current scene
+    private string _scene = "";
+    private bool _seenBoss;
+    private bool _near;
+    private bool _bossDead;
+    private string? _bossName;
+    private (bool, bool, bool) _reported;
+    private Vector2? _sentPosition;
+    private float _nextScan;
+    private float _nextHit;
+    private float _nextPosition;
+    private float _nextRefresh;
+
+    // The offer
+    private float _conditionsSince;
+    private float _offerSince;
+    private bool _offered;
+    private bool _autoDone;
+    private bool _wasControllable;
+    private float _holdSince;
+    private bool _holdUsed;
+
+    // A wanted join
+    private Source _pending;
+    private float _waitingSince;
+    private float _requestSentAt;
+    private bool _waitLogged;
+
+    private float _protectedUntil;
+
+    private ComponentGroup? _textGroup;
+    private ITextComponent? _text;
+    private ComponentGroup? _smallGroup;
+    private ITextComponent? _small;
+
+    public BossJoinManager(
+        NetClient netClient,
+        IServerSettings settings,
+        ModSettings modSettings,
+        EntityManager entityManager,
+        ArenaSync arenaSync,
+        ClientTeleportManager teleportManager,
+        BossDeathManager bossDeathManager
+    ) {
+        _netClient = netClient;
+        _settings = settings;
+        _modSettings = modSettings;
+        _entityManager = entityManager;
+        _arenaSync = arenaSync;
+        _teleportManager = teleportManager;
+        _bossDeathManager = bossDeathManager;
+
+        _bossDeathManager.InOpenFightRoom = () => State is { Open: true };
+    }
+
+    private BossJoinData? State =>
+        _states.TryGetValue(SceneUtil.GetCurrentSceneName(), out var state) && state.Running ? state : null;
+
+    public void RegisterHooks() {
+        MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+        GamePatcher.LocalEnemyHit += OnEnemyHit;
+
+        try {
+            var method = typeof(HeroController).GetMethod(
+                nameof(HeroController.TakeDamage), [
+                    typeof(GameObject), typeof(CollisionSide), typeof(int), typeof(HazardType),
+                    typeof(DamagePropertyFlags), typeof(bool)
+                ]
+            );
+            _takeDamageHook = new Hook(method, OnTakeDamage);
+        } catch (Exception e) {
+            Logger.Error($"Could not hook HeroController.TakeDamage for joining boss fights:\n{e}");
+        }
+    }
+
+    public void DeregisterHooks() {
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+        GamePatcher.LocalEnemyHit -= OnEnemyHit;
+
+        _takeDamageHook?.Dispose();
+        _takeDamageHook = null;
+
+        _states.Clear();
+        ResetScene("");
+        Unprotect();
+    }
+
+    public void RegisterPacketHandlers(PacketManager packetManager) {
+        packetManager.RegisterClientUpdatePacketHandler<BossJoinData>(ClientUpdatePacketId.BossJoin, OnData);
+    }
+
+    public void DeregisterPacketHandlers(PacketManager packetManager) {
+        packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.BossJoin);
+    }
+
+    #region Packets
+
+    private void OnData(BossJoinData data) {
+        if (data.Kind == BossJoinKind.State) {
+            if (_states.TryGetValue(data.Scene, out var known) && known.Sequence > data.Sequence) return;
+
+            _states[data.Scene] = data;
+            TestEventLog.Log(
+                "boss_join_state", ("scene", data.Scene), ("running", data.Running), ("open", data.Open)
+            );
+        } else if (data.Kind == BossJoinKind.Answer) {
+            OnAnswer(data);
+        }
+    }
+
+    private void OnAnswer(BossJoinData data) {
+        if (_pending == Source.None) return;
+
+        if (!data.Granted) {
+            Cancel(data.Text, true);
+            return;
+        }
+
+        _requestSentAt = 0f;
+        // The room was left while the answer was on its way
+        if (data.Scene != SceneUtil.GetCurrentSceneName()) {
+            Cancel("you left the room", false);
+            return;
+        }
+
+        var position = new Vector2(data.Position.X, data.Position.Y);
+        // Not controllable any more: stays pending and asks again
+        if (!_teleportManager.TryJoinAt(position, out _)) return;
+
+        _pending = Source.None;
+        Protect();
+        UiManager.InternalChatBox.AddMessage($"Joined '{data.Text}' in the boss fight");
+        TestEventLog.Log(
+            "boss_joined", ("scene", data.Scene), ("target", data.Text),
+            ("to", TestEventLog.Position(data.Scene, position.x, position.y))
+        );
+    }
+
+    private void Send(BossJoinKind kind, Action<BossJoinData>? fill = null) {
+        var data = new BossJoinData { Kind = kind, Scene = SceneUtil.GetCurrentSceneName() };
+        fill?.Invoke(data);
+        _netClient.UpdateManager.AddBossJoinData(data);
+    }
+
+    #endregion
+
+    #region What happens to the boss
+
+    private void OnEnemyHit(HealthManager health) {
+        if (IsBossObject(health.transform)) ReportHit("hit_boss");
+    }
+
+    private void OnTakeDamage(
+        Action<HeroController, GameObject, CollisionSide, int, HazardType, DamagePropertyFlags, bool> orig,
+        HeroController self,
+        GameObject go,
+        CollisionSide damageSide,
+        int damageAmount,
+        HazardType hazardType,
+        DamagePropertyFlags damagePropertyFlags,
+        bool playWoundAudio
+    ) {
+        var playerData = PlayerData.instance;
+        var before = playerData == null ? 0 : playerData.health + playerData.healthBlue;
+        orig(self, go, damageSide, damageAmount, hazardType, damagePropertyFlags, playWoundAudio);
+
+        try {
+            if (playerData != null && playerData.health + playerData.healthBlue < before && go != null &&
+                IsBossObject(go.transform)) {
+                ReportHit("hit_by_boss");
+            }
+        } catch (Exception e) {
+            Logger.Warn($"Could not check a hit for joining boss fights: {e.Message}");
+        }
+    }
+
+    private bool IsBossObject(Transform transform) {
+        if (!_netClient.IsConnected) return false;
+
+        foreach (var entity in _entityManager.ActiveEntities) {
+            if (!BossRegistry.IsBoss(entity.Type)) continue;
+
+            var boss = _entityManager.IsSceneHost ? entity.Object.Host : entity.Object.Client;
+            if (boss != null && transform.IsChildOf(boss.transform)) return true;
+        }
+
+        return false;
+    }
+
+    private void ReportHit(string what) {
+        // A fight that is known needs no start
+        if (State != null || Time.unscaledTime < _nextHit) return;
+
+        _nextHit = Time.unscaledTime + 1f;
+        var hasDoors = _arenaSync.HasDoors;
+        Send(BossJoinKind.Hit, data => data.HasDoors = hasDoors);
+        TestEventLog.Log(
+            "boss_hit_reported", ("scene", SceneUtil.GetCurrentSceneName()), ("what", what), ("doors", hasDoors)
+        );
+    }
+
+    /// <summary>
+    /// Look at the bosses of the scene and tell the server what changed.
+    /// </summary>
+    private void Scan(string scene) {
+        var anyAlive = false;
+        var near = false;
+        var camera = GameCameras.SilentInstance != null ? GameCameras.SilentInstance.mainCamera : null;
+        foreach (var entity in _entityManager.ActiveEntities) {
+            if (!BossRegistry.IsBoss(entity.Type)) continue;
+
+            var boss = _entityManager.IsSceneHost ? entity.Object.Host : entity.Object.Client;
+            if (boss == null) continue;
+
+            var health = boss.GetComponent<HealthManager>();
+            // A special death boss at zero HP is between phases until its real death was noted. Its copy on a client
+            // is never marked dead when the object stays (Widow's bind), so that note counts for it
+            if (health == null || health.isDead ||
+                health.hp <= 0 && (!health.hasSpecialDeath || ArenaSync.BossDied)) continue;
+
+            // A boss that waits or is away for a moment is alive too
+            anyAlive = true;
+            if (!boss.activeInHierarchy) continue;
+
+            _seenBoss = true;
+            _bossName = Regex.Replace(entity.Type.ToString(), "(?<=[a-z])(?=[A-Z])", " ");
+            if (camera == null) continue;
+
+            var view = camera.WorldToViewportPoint(boss.transform.position);
+            near |= view.x is > -0.1f and < 1.1f && view.y is > -0.1f and < 1.1f;
+        }
+
+        _near = near;
+        _bossDead = _seenBoss && !anyAlive;
+
+        var boundsUnknown = _arenaSync.BoundsUnknown;
+        var report = (_near, _bossDead, boundsUnknown);
+        var refresh = report != default && Time.unscaledTime >= _nextRefresh;
+        if (Time.unscaledTime >= _nextRefresh) _sentPosition = null;
+
+        var position = GroundedPosition();
+        if (report == _reported && position == null && !refresh) return;
+
+        _reported = report;
+        _nextRefresh = Time.unscaledTime + RefreshSeconds;
+        if (position != null) {
+            _sentPosition = position;
+            _nextPosition = Time.unscaledTime + PositionInterval;
+        }
+
+        Send(BossJoinKind.Report, data => {
+            data.Near = near;
+            data.BossDead = _bossDead;
+            data.BoundsUnknown = boundsUnknown;
+            if (position == null) return;
+
+            data.HasPosition = true;
+            data.Position = new SSMP.Math.Vector2(position.Value.x, position.Value.y);
+        });
+    }
+
+    /// <summary>
+    /// Where the hero stands on the ground in the running fight, if that is news for the server.
+    /// </summary>
+    private Vector2? GroundedPosition() {
+        var state = State;
+        var hero = HeroController.SilentInstance;
+        if (state == null || hero == null || Time.unscaledTime < _nextPosition) return null;
+
+        var heroState = hero.cState;
+        if (!heroState.onGround || heroState.dead || heroState.hazardDeath || heroState.hazardRespawning ||
+            !IsInFight(state)) return null;
+
+        var position = (Vector2) hero.transform.position;
+        return _sentPosition != null && Vector2.Distance(position, _sentPosition.Value) < 1f ? null : position;
+    }
+
+    private void ResetScene(string scene) {
+        // States of other scenes are old: the server sends the state on entering
+        foreach (var other in _states.Keys.Where(s => s != scene).ToList()) _states.Remove(other);
+
+        _scene = scene;
+        _seenBoss = _near = _bossDead = false;
+        _bossName = null;
+        _reported = default;
+        _sentPosition = null;
+        _autoDone = false;
+        _pending = Source.None;
+        ResetOffer();
+    }
+
+    private void ResetOffer() {
+        _conditionsSince = 0f;
+        _offered = false;
+        _wasControllable = false;
+        _holdSince = 0f;
+        _doubleTap.Reset();
+        ShowText(null, false);
+    }
+
+    #endregion
+
+    #region Offer and input
+
+    private void OnUpdate() {
+        try {
+            if (_protectedUntil > 0f && Time.unscaledTime >= _protectedUntil) Unprotect();
+
+            if (!_netClient.IsConnected) return;
+
+            var scene = SceneUtil.GetCurrentSceneName();
+            if (scene != _scene) {
+                Unprotect();
+                ResetScene(scene);
+            }
+
+            if (Time.unscaledTime >= _nextScan) {
+                _nextScan = Time.unscaledTime + ScanInterval;
+                Scan(scene);
+            }
+
+            UpdateOffer();
+        } catch (Exception e) {
+            _nextScan = Time.unscaledTime + 5f;
+            Logger.Error($"Boss join update failed:\n{e}");
+        }
+    }
+
+    /// <summary>
+    /// Why there is no offer, or null when there is one.
+    /// </summary>
+    private string? Blocked(BossJoinData? state) {
+        if (state == null) return "no_fight";
+        if ((BossJoinMode) _settings.BossJoinMode == BossJoinMode.Off) return "off";
+
+        var hero = HeroController.SilentInstance;
+        if (hero == null) return "no_hero";
+        if (hero.cState.dead || hero.cState.hazardDeath) return "dead";
+        if (BossDeathManager.IsHolding) return "spectating";
+        if (_bossDeathManager.IsLockedOut) return "locked_out";
+        if (ClientTeleportManager.IsMemoryScene(state.Scene)) return "memory";
+        if (IsInFight(state)) return "inside";
+
+        return null;
+    }
+
+    /// <summary>
+    /// Inside the arena, or near the boss where there are no doors or no known bounds.
+    /// </summary>
+    private bool IsInFight(BossJoinData state) =>
+        state.Open || _arenaSync.BoundsUnknown ? _near : _arenaSync.IsHeroInRunningArena;
+
+    private void UpdateOffer() {
+        var state = State;
+        var blocked = Blocked(state);
+        if (blocked != null) {
+            if (_offered) {
+                TestEventLog.Log("boss_join_offer", ("scene", _scene), ("shown", false), ("reason", blocked));
+            }
+
+            // A fight that ended: the next one is offered anew
+            if (state == null) _autoDone = false;
+
+            _pending = Source.None;
+            ResetOffer();
+            return;
+        }
+
+        var now = Time.unscaledTime;
+        if (_conditionsSince <= 0f) _conditionsSince = now;
+        if (now - _conditionsSince < OfferDelaySeconds) return;
+
+        if (!_offered) {
+            _offered = true;
+            _offerSince = now;
+            TestEventLog.Log(
+                "boss_join_offer", ("scene", _scene), ("shown", true), ("boss", _bossName),
+                ("mode", ((BossJoinMode) _settings.BossJoinMode).ToString())
+            );
+        }
+
+        // Menus, pause and typing: nothing is shown or taken
+        if (!CanUseInput()) {
+            _doubleTap.Reset();
+            _holdSince = 0f;
+            _wasControllable = false;
+            ShowText(null, false);
+            return;
+        }
+
+        var controllable = ClientTeleportManager.CanTeleportNow(out var why);
+        var hold = _modSettings.Keybinds.JoinBossFight.IsPressed || _modSettings.Keybinds.JoinBossFightButton.IsPressed;
+        var needolin = InputHandler.Instance.inputActions.DreamNail;
+
+        if (_doubleTap.Update(needolin.WasPressed, needolin.IsPressed, _wasControllable, now)) {
+            Want(Source.DoubleTap);
+        }
+
+        _wasControllable = controllable;
+
+        var holdProgress = 0f;
+        if (!hold) {
+            _holdSince = 0f;
+            _holdUsed = false;
+        } else if (!_holdUsed) {
+            if (_holdSince <= 0f) _holdSince = now;
+            holdProgress = Mathf.Clamp01((now - _holdSince) / HoldSeconds);
+            if (holdProgress >= 1f) {
+                _holdUsed = true;
+                _holdSince = 0f;
+                Want(Source.Hold);
+            }
+        }
+
+        // Never pulls back somebody who died in this fight
+        var auto = (BossJoinMode) _settings.BossJoinMode == BossJoinMode.Auto && State is { Died: false };
+        if (auto && !_autoDone && now - _offerSince >= AutoSeconds) {
+            _autoDone = true;
+            Want(Source.Auto);
+        }
+
+        if (_pending == Source.Auto && !auto) _pending = Source.None;
+
+        if (_pending != Source.None) UpdatePending(controllable, why, hold, needolin.IsPressed);
+
+        ShowOffer(now, auto, holdProgress, controllable, why);
+    }
+
+    private static bool CanUseInput() {
+        var gameManager = global::GameManager.SilentInstance;
+        return gameManager != null && InputHandler.Instance != null && gameManager.GameState == GameState.PLAYING &&
+               !gameManager.IsGamePaused() && !EventHooks.IsReturningToMainMenu && !UiManager.InternalChatBox.IsOpen &&
+               !ChatBox.IsInventoryOpen() && !ChatBox.IsAnyInputFieldFocused();
+    }
+
+    private void Want(Source source) {
+        TestEventLog.Log("boss_join_input", ("scene", _scene), ("source", source.ToString()));
+        if (_pending != Source.None) return;
+
+        _pending = source;
+        _waitingSince = Time.unscaledTime;
+        _requestSentAt = 0f;
+        _waitLogged = false;
+    }
+
+    private void UpdatePending(bool controllable, string why, bool hold, bool needolinDown) {
+        var now = Time.unscaledTime;
+        if (_requestSentAt > 0f && now - _requestSentAt < AnswerSeconds) return;
+
+        // The player still plays the instrument of the double tap: wait, the game ends it by itself
+        if (_pending == Source.DoubleTap && needolinDown) {
+            _waitingSince = now;
+            return;
+        }
+
+        if (controllable) {
+            _requestSentAt = now;
+            _waitingSince = now;
+            Send(BossJoinKind.Request);
+            TestEventLog.Log("boss_join_request", ("scene", _scene), ("source", _pending.ToString()));
+            return;
+        }
+
+        if (!_waitLogged) {
+            _waitLogged = true;
+            TestEventLog.Log("boss_join_waiting", ("scene", _scene), ("reason", why));
+        }
+
+        // Auto waits as long as the offer stands, a held button as long as it is held
+        if (_pending == Source.Hold && !hold ||
+            _pending == Source.DoubleTap && now - _waitingSince > WaitSeconds) {
+            Cancel(why, true);
+        }
+    }
+
+    private void Cancel(string reason, bool tell) {
+        _pending = Source.None;
+        _requestSentAt = 0f;
+        if (tell) UiManager.InternalChatBox.AddMessage($"Cannot join the fight: {reason}");
+
+        TestEventLog.Log("boss_join_cancelled", ("scene", _scene), ("reason", reason));
+    }
+
+    private void ShowOffer(float now, bool auto, float holdProgress, bool controllable, string why) {
+        var name = _bossName ?? "A boss fight";
+        var button = NeedolinButtonName();
+        if (holdProgress > 0f) {
+            var filled = (int) (holdProgress * 20);
+            ShowText($"Joining  [{new string('|', filled)}{new string('.', 20 - filled)}]", false);
+        } else if (_pending != Source.None) {
+            ShowText(controllable ? "Joining..." : $"Joining when you can. {why}", false);
+        } else if (auto && !_autoDone) {
+            ShowText($"{name} has started. Joining in {Mathf.CeilToInt(AutoSeconds - (now - _offerSince))}", false);
+        } else if (now - _offerSince < FullTextSeconds) {
+            ShowText($"{name} has started. Double tap {button} to join", false);
+        } else {
+            ShowText($"Double tap {button}: join the boss fight", true);
+        }
+    }
+
+    /// <summary>
+    /// The button that is bound to the Needolin, for the input device in use.
+    /// </summary>
+    private static string NeedolinButtonName() {
+        var actions = InputHandler.Instance.inputActions;
+        var action = actions.DreamNail;
+        var button = action.GetControllerButtonBinding();
+        var key = action.GetKeyOrMouseBinding();
+        var pad = actions.LastInputType == BindingSourceType.DeviceBindingSource;
+        if (button != InputControlType.None && (pad || InputHandler.KeyOrMouseBinding.IsNone(key))) {
+            var handle = InputManager.ActiveDevice?.GetControl(button)?.Handle;
+            // Square brackets: the text component reads <b> and <i> as formatting
+            return $"[{(string.IsNullOrEmpty(handle) ? button.ToString() : handle)}]";
+        }
+
+        return $"[{key}]";
+    }
+
+    private void ShowText(string? text, bool small) {
+        try {
+            if (_textGroup == null) {
+                if (text == null) return;
+
+                _textGroup = new ComponentGroup(false);
+                _text = new TextComponent(
+                    _textGroup, new Vector2(960f, 210f), new Vector2(1200f, 40f), "", UiManager.NormalFontSize
+                );
+                _smallGroup = new ComponentGroup(false);
+                _small = new TextComponent(_smallGroup, new Vector2(960f, 60f), new Vector2(800f, 30f), "", 16);
+            }
+
+            if (text != null) (small ? _small! : _text!).SetText(text);
+            _textGroup.SetActive(text != null && !small);
+            _smallGroup!.SetActive(text != null && small);
+        } catch (Exception e) {
+            Logger.Warn($"Could not show the boss join text: {e.Message}");
+        }
+    }
+
+    #endregion
+
+    #region Protection
+
+    private void Protect() {
+        HeroInvincibilitySource.Add(_protection);
+        _protectedUntil = Time.unscaledTime + ProtectionSeconds;
+    }
+
+    private void Unprotect() {
+        if (_protectedUntil <= 0f) return;
+
+        _protectedUntil = 0f;
+        HeroInvincibilitySource.Remove(_protection);
+        TestEventLog.Log("boss_join_protection_ended");
+    }
+
+    #endregion
+}

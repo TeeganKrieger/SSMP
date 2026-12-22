@@ -184,6 +184,12 @@ public interface IServerSettings {
     byte BossDeathMode { get; }
 
     /// <summary>
+    /// Whether players in the scene of a running boss fight are offered to join it (see
+    /// <c>SSMP.Game.Settings.BossJoinMode</c>): 0 = Off, 1 = Ask (default), 2 = Auto.
+    /// </summary>
+    byte BossJoinMode { get; }
+
+    /// <summary>
     /// In Hybrid aggro mode, the number of seconds after a hit during which an enemy keeps targeting the last
     /// player that hit it.
     /// </summary>
