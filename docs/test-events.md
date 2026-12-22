@@ -1753,3 +1753,9 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 ### `boss_joined`, `boss_join_protection_ended` (client, new)
 
 `joined`: `scene`, `target`, `to`. The protection lasts 1.5 s.
+### Boss starter objects (client)
+
+* `boss_starter_lock`: `object`, `locked`, `reason` (`not_scene_host`|`fight_started`|`defeated`|`has_reward`|`scene_host`|`disconnected`).
+* `boss_starter_started` (scene host): `scene`, `object`. The fight record was sent.
+* `boss_starter_room` (a player who did not start the fight): `scene`, `objects` (room objects switched).
+* `boss_starter_stuck_released`: `scene`, `object`, `state`. The intro held the player for 20 s; control given back.

@@ -17,7 +17,9 @@ internal enum ArenaDataKind : byte {
     /// <summary>A batch of scene objects was broken, e.g. by a boss (scene host to server to the others).</summary>
     Broken = 5,
     /// <summary>A gate of a room whose boss died, as the scene host has it (same direction as Gate).</summary>
-    DeadBossGate = 6
+    DeadBossGate = 6,
+    /// <summary>A room object started a boss fight (same direction).</summary>
+    FightStarted = 7
 }
 
 /// <summary>
