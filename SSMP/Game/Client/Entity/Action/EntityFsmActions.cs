@@ -36,12 +36,12 @@ internal static partial class EntityFsmActions {
     /// <summary>
     /// The prefix of a method name that transforms an FSM action into network-able data.
     /// </summary>
-    private const string GetMethodNamePrefix = "Get";
+    private const string GetMethodNamePrefix = "GetNetworkDataFromAction";
 
     /// <summary>
     /// The prefix of a method name that applies network data into an FSM action.
     /// </summary>
-    private const string ApplyMethodNamePrefix = "Apply";
+    private const string ApplyMethodNamePrefix = "ApplyNetworkDataFromAction";
 
     /// <summary>
     /// Binding flags for accessing the private static methods in this class.
@@ -129,15 +129,14 @@ internal static partial class EntityFsmActions {
                 continue;
             }
 
-            SupportedActionTypes.Add(parameterType);
-
             if (methodInfo.Name.StartsWith(GetMethodNamePrefix)) {
+                SupportedActionTypes.Add(parameterType);
                 TypeGetMethodInfos.Add(parameterType, methodInfo);
             } else if (methodInfo.Name.StartsWith(ApplyMethodNamePrefix)) {
+                SupportedActionTypes.Add(parameterType);
                 TypeApplyMethodInfos.Add(parameterType, methodInfo);
-            } else {
-                throw new Exception("Method was defined that does not adhere to the method naming");
             }
+            // Any other is a helper with an action as its second parameter
         }
 
         _flingPoolHook = new ILHook(
