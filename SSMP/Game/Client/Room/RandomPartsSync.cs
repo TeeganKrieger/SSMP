@@ -105,15 +105,21 @@ internal class RandomPartsSync {
     private void Find() {
         foreach (var path in _timers.Where(t => !t.Value.Component).Select(t => t.Key).ToArray()) _timers.Remove(path);
 
-        foreach (var component in Object.FindObjectsByType<ActivateRandomChildrenTimer>(FindObjectsSortMode.None)) {
+        // Also the inactive ones: a timer that only comes on for a short time (the threads of the needle throw at the
+        // end of Lost Lace) is then known before its first pick
+        foreach (var component in Object.FindObjectsByType<ActivateRandomChildrenTimer>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None
+                 )) {
             // One that asks where the hero is belongs to that player, like those of the hero and the screen
             if (component.gameObject.scene.name == "DontDestroyOnLoad" ||
                 RadiusField?.GetValue(component) is not float radius || radius > Mathf.Epsilon ||
                 TriggerField?.GetValue(component) is Object trigger && trigger ||
-                component.GetComponentInParent<HeroController>() || component.GetComponentInParent<HealthManager>() ||
+                component.GetComponentInParent<HeroController>(true) ||
+                component.GetComponentInParent<HealthManager>(true) ||
                 _timers.Values.Any(t => t.Component == component)) continue;
 
-            _timers[RoomSync.PathOf(component.transform)] = new Timer { Component = component };
+            // The first one of a path stays, so that a second one does not take its place every time
+            _timers.TryAdd(RoomSync.PathOf(component.transform), new Timer { Component = component });
         }
     }
 
