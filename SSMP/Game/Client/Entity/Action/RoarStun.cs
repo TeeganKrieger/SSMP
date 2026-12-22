@@ -48,7 +48,7 @@ internal static class RoarStun {
     private static int _serial;
 
     /// <summary>A roar of an enemy of the scene host is over, whether it held the local hero or not.</summary>
-    public static event Action? Ended;
+    public static event System.Action? Ended;
 
     public static void NotifyEnded() => Ended?.Invoke();
 
