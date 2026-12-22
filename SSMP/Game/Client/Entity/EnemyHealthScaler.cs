@@ -117,7 +117,7 @@ internal class EnemyHealthScaler {
         AddHook(typeof(AddHP), "OnEnter", AddHPOnEnter);
         AddHook(typeof(SubtractHP), "OnEnter", SubtractHPOnEnter);
         AddHook(typeof(GetHP), "OnEnter", GetHPOnEnter);
-        AddHook(typeof(GetHPEveryFrame), "OnEnter", GetHPEveryFrameOnEnterOrUpdate);
+        // Not OnEnter: it writes no value, so the old one (already unscaled) would be divided again
         AddHook(typeof(GetHPEveryFrame), "OnUpdate", GetHPEveryFrameOnEnterOrUpdate);
         AddHook(typeof(CompareHP), "OnEnter", CompareHPOnEnterOrUpdate);
         AddHook(typeof(CompareHP), "OnUpdate", CompareHPOnEnterOrUpdate);
