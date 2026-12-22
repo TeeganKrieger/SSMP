@@ -1958,6 +1958,6 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
   another player is in the room: `waits` (not locked), `lets_go` (the player walked out of its picture), `locks` (the
   player is in the picture now).
 * `entity_action_over_limit` (scene host): `ssmpId`, `object`, `state`, `action`. An enemy did one action more than 20
-  times in a frame; after that only the last one is sent.
+  times in a frame (logged every 5 s at most); after that only the last one is sent. Moves of itself: after 2.
 * `defeated_boss_left_to_player` (scene client): `scene`, `object`. The beaten captain of Bay Town stays for the talk
   of this player, whatever the scene host does.

@@ -399,6 +399,14 @@ internal class EnemyHealthScaler {
             : healthManager.initHp;
 
     /// <summary>
+    /// The HP an enemy has left as its FSMs count it, without the scaling for the number of players.
+    /// </summary>
+    public static int UnscaledHp(HealthManager healthManager) =>
+        _current != null && _current._factors.TryGetValue(healthManager, out var factor)
+            ? ToFsmHp(healthManager.hp, factor)
+            : healthManager.hp;
+
+    /// <summary>
     /// Set the applied factor of a record, scaling initHp and updating the factor lookup for the FSM hooks.
     /// </summary>
     private void SetFactor(ScaleRecord record, float factor) {

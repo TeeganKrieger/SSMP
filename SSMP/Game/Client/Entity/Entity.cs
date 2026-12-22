@@ -802,6 +802,22 @@ internal class Entity {
     private const int MaxSendsPerFrame = 20;
 
     /// <summary>
+    /// The same for actions of which only the last one counts, because it overwrites the ones before.
+    /// </summary>
+    private const int MaxOverwritingSendsPerFrame = 2;
+
+    private static bool IsOverwriting(FsmStateAction action) =>
+        action switch {
+            // Only of itself: a loop can also place one object after the other
+            SetPosition { gameObject.OwnerOption: OwnerDefaultOption.UseOwner } => true,
+            RandomFloat => true,
+            _ => false
+        };
+
+    /// <summary>Unscaled time from which an action over the limit is logged again.</summary>
+    private float _nextLimitLog;
+
+    /// <summary>
     /// The frame in which each action was last entered, and how often in it.
     /// </summary>
     private readonly Dictionary<FsmStateAction, (int Frame, int Count)> _sends = new();
@@ -818,11 +834,13 @@ internal class Entity {
         var frame = Time.frameCount;
         var count = _sends.TryGetValue(action, out var last) && last.Frame == frame ? last.Count + 1 : 1;
         _sends[action] = (frame, count);
-        if (count <= MaxSendsPerFrame) {
+        if (count <= (IsOverwriting(action) ? MaxOverwritingSendsPerFrame : MaxSendsPerFrame)) {
             return false;
         }
 
-        if (_overLimit.Add(action) && count == MaxSendsPerFrame + 1) {
+        _overLimit.Add(action);
+        if (count > MaxSendsPerFrame && Time.unscaledTime >= _nextLimitLog) {
+            _nextLimitLog = Time.unscaledTime + 5f;
             TestEventLog.Log(
                 "entity_action_over_limit", ("ssmpId", Id), ("object", Object.Host != null ? Object.Host.name : null),
                 ("state", action.State?.Name), ("action", action.GetType().Name)

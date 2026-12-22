@@ -140,13 +140,21 @@ internal static class Conductors {
         }
 
         var total = 0;
+        var left = 0;
         foreach (var name in new[] { "Head", "Butt" }) {
             var part = conductor.FsmVariables.FindFsmGameObject(name)?.Value;
             var health = part == null ? null : part.GetComponent<HealthManager>();
             if (health == null) return;
 
             total += EnemyHealthScaler.UnscaledMaxHp(health);
+
+            // Read in the intro. The phases read it only from their second frame on: a zero would end them at once
+            var hp = EnemyHealthScaler.UnscaledHp(health);
+            left += hp;
+            if (conductor.FsmVariables.FindFsmInt(name + " HP") is { } current) current.Value = hp;
         }
+
+        if (conductor.FsmVariables.FindFsmInt("Total HP") is { } sum) sum.Value = left;
 
         if (conductor.FsmVariables.FindFsmInt("P1 HP") is { } first) first.Value = (int) (total * 0.75f);
         if (conductor.FsmVariables.FindFsmInt("P2 HP") is { } second) second.Value = (int) (total * 0.4f);
