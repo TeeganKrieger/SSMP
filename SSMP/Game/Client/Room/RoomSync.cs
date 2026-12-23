@@ -231,6 +231,7 @@ internal class RoomSync {
         SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
+        Add(typeof(GrassCut), nameof(GrassCut.Cut), OnGrassCut);
         Add(typeof(TempPressurePlate), "PreActivate", OnTempPlate);
         Add(typeof(GetChildCount), nameof(GetChildCount.OnEnter), OnGetChildCount);
         Add(typeof(Lever), nameof(Lever.Hit), OnLeverHit);
@@ -301,6 +302,11 @@ internal class RoomSync {
         }
     }
 
+    private static void OnGrassCut(Action<GrassCut, Collider2D> orig, GrassCut self, Collider2D collision) {
+        RoomBroken.Note(self);
+        orig(self, collision);
+    }
+
     private void Clear() {
         _payGuard.Clear();
         _conductor.Clear();
@@ -317,6 +323,7 @@ internal class RoomSync {
         _looks.Clear();
         _needs.Clear();
         _centipede.Clear();
+        RoomBroken.Forget();
         _later.Clear();
         foreach (var opening in _openings) opening.Clear();
         _saviourRoom.Clear();
@@ -948,11 +955,12 @@ internal class RoomSync {
             }
 
             _needs.Repeat();
+        }
 
-            foreach (var message in RoomBroken.Answers().ToArray()) {
-                count++;
-                _answers.Enqueue(() => message);
-            }
+        // Broken stays broken while anybody is in the room, fight or not
+        foreach (var message in RoomBroken.Answers().ToArray()) {
+            count++;
+            _answers.Enqueue(() => message);
         }
 
         foreach (var message in _centipede.Answers().ToArray()) {
