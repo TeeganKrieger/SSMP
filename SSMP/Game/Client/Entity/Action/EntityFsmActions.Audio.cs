@@ -305,6 +305,10 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, EnemySingControl action) {
+        // The sing that the black thread forces before its attack: the game shows no threads and no lyrics for it
+        var enemy = action.Fsm.GetOwnerDefaultTarget(action.enemyGameObject);
+        var state = enemy == null ? null : enemy.GetComponent<BlackThreadState>();
+        data.Packet.Write(state != null && state.IsInForcedSing);
         return true;
     }
 
@@ -338,6 +342,12 @@ internal static partial class EntityFsmActions {
             }
 
             source.Play();
+        }
+
+        // Only the scene host's game knows of a forced sing. Without this the clients got the threads and their shake
+        if (data != null && data.Packet.Remaining >= 1 && data.Packet.ReadBool()) {
+            TestEventLog.Log("enemy_sing_forced", ("object", enemy.name), ("state", action.State.Name));
+            return;
         }
 
         var lyrics = enemy.GetComponent<NeedolinTextOwner>();
