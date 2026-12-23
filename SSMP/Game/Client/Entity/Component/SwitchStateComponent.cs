@@ -74,6 +74,17 @@ internal class SwitchStateComponent : EntityComponent {
     /// </summary>
     private readonly Dictionary<Key, bool> _values = new();
 
+    /// <summary>
+    /// Boss only: which room objects were active (themselves) when the room was loaded.
+    /// </summary>
+    private readonly Dictionary<GameObject, bool> _loadedActive = new();
+
+    /// <summary>
+    /// Scene host: room objects that were switched along with their parent and are still as the room was loaded. A
+    /// player who enters has them like that anyway, so they join the record only once they differ.
+    /// </summary>
+    private readonly Dictionary<Key, GameObject> _unchanged = new();
+
     private bool _dirty;
     private float _nextSample;
     private readonly bool _isBoss;
@@ -92,6 +103,15 @@ internal class SwitchStateComponent : EntityComponent {
                 _childPaths[child] = child.parent == root
                     ? Segment(child)
                     : _childPaths[child.parent] + "\n" + Segment(child);
+            }
+        }
+
+        // Before the fight and before any record is applied here. Bosses only: it walks the whole room
+        if (!isBoss) return;
+
+        foreach (var sceneRoot in gameObject.Host.scene.GetRootGameObjects()) {
+            foreach (var transform in sceneRoot.GetComponentsInChildren<Transform>(true)) {
+                _loadedActive[transform.gameObject] = transform.gameObject.activeSelf;
             }
         }
     }
@@ -190,12 +210,15 @@ internal class SwitchStateComponent : EntityComponent {
 
         foreach (var child in parent.GetComponentsInChildren<Transform>(true)) {
             if (child != parent.transform) {
-                Track(child.gameObject, kind);
+                Track(child.gameObject, kind, true);
             }
         }
     }
 
-    private void Track(GameObject? target, Kind kind) {
+    /// <param name="target">The switched object.</param>
+    /// <param name="kind">What is switched on it.</param>
+    /// <param name="withParent">Whether it was switched as one of all below another object.</param>
+    private void Track(GameObject? target, Kind kind, bool withParent = false) {
         var host = GameObject.Host;
         // The entity object itself has its own sync (active state, mesh renderer, collider), so do other entities.
         // Never the hero, and nothing outside the scene of the entity (camera, managers)
@@ -211,12 +234,29 @@ internal class SwitchStateComponent : EntityComponent {
             : target.transform.IsChildOf(host.transform)
                 ? new Key(false, ChildPath(target.transform, host.transform), kind)
                 : new Key(true, ScenePath(target.transform), kind);
+        // Sample on the next update, after the action has run
+        _nextSample = 0f;
+
+        // A large object switched with all below it (Widow's bells) would fill the record with parts that never change
+        if (withParent && kind == Kind.Active && key.Outside && !_targets.ContainsKey(key) &&
+            _loadedActive.ContainsKey(target)) {
+            _unchanged[key] = target;
+            return;
+        }
+
+        _unchanged.Remove(key);
+        Add(key, target);
+    }
+
+    /// <summary>Put a target in the record, if there is room for it.</summary>
+    private void Add(Key key, GameObject target) {
         if (!_targets.ContainsKey(key) && IsFull(target.transform)) {
             if (!_fullLogged) {
                 _fullLogged = true;
                 TestEventLog.Log(
                     "entity_switch_state_full",
-                    ("ssmpId", EntityId), ("object", host.name), ("dropped", key.Path.Replace('\n', '/'))
+                    ("ssmpId", EntityId), ("object", GameObject.Host != null ? GameObject.Host.name : null),
+                    ("dropped", key.Path.Replace('\n', '/'))
                 );
             }
 
@@ -224,8 +264,23 @@ internal class SwitchStateComponent : EntityComponent {
         }
 
         _targets[key] = target;
-        // Sample on the next update, after the action has run
-        _nextSample = 0f;
+    }
+
+    /// <summary>Move the objects that no longer are as the room was loaded into the record.</summary>
+    private void AddChanged() {
+        List<Key>? changed = null;
+        foreach (var (key, target) in _unchanged) {
+            if (Read(target, key.Kind) != _loadedActive[target]) (changed ??= []).Add(key);
+        }
+
+        if (changed == null) return;
+
+        foreach (var key in changed) {
+            var target = _unchanged[key];
+            _unchanged.Remove(key);
+            // Destroyed by the game: no object to watch from here on
+            if (target != null) Add(key, target);
+        }
     }
 
     /// <summary>Whether the record has no room for a new target.</summary>
@@ -253,6 +308,8 @@ internal class SwitchStateComponent : EntityComponent {
         }
 
         _deathNoted = true;
+        // All of these are room objects
+        _unchanged.Clear();
         var removed = new List<Key>();
         foreach (var key in _values.Keys) {
             if (key.Outside) removed.Add(key);
@@ -284,7 +341,7 @@ internal class SwitchStateComponent : EntityComponent {
             OnBossDeath();
         }
 
-        if (IsControlled || _targets.Count == 0 || Time.unscaledTime < Mathf.Min(_nextSample, _delayedSample)) {
+        if (IsControlled || _targets.Count + _unchanged.Count == 0 || Time.unscaledTime < Mathf.Min(_nextSample, _delayedSample)) {
             return;
         }
 
@@ -295,6 +352,8 @@ internal class SwitchStateComponent : EntityComponent {
 
         _nextSample = Time.unscaledTime + SampleInterval;
         if (Time.unscaledTime >= _delayedSample) _delayedSample = float.MaxValue;
+
+        AddChanged();
 
         // No sound plays while the game is paused, which ends none of them
         var paused = AudioListener.pause || Time.timeScale <= 0f;
@@ -404,6 +463,7 @@ internal class SwitchStateComponent : EntityComponent {
         }
 
         _targets.Clear();
+        _unchanged.Clear();
         _dirty = false;
     }
 
