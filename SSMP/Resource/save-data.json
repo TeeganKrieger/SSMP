@@ -58944,7 +58944,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -58958,7 +58958,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -59028,7 +59028,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {
@@ -59042,7 +59042,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "world"
+        "Class": "personal"
       }
     },
     {

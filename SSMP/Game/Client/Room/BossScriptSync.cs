@@ -58,6 +58,7 @@ internal class BossScriptSync {
     private float _nextCheck;
     private float _nextSend;
     private float _nextSearch;
+    private readonly HuskWatch _husks = new();
 
     public BossScriptSync(Func<bool?> isSceneHost, Action<string> send) {
         _isSceneHost = isSceneHost;
@@ -69,6 +70,7 @@ internal class BossScriptSync {
         _hostState = null;
         _wasOther = false;
         _nextSearch = 0f;
+        _husks.Clear();
     }
 
     /// <summary>Where the script of the scene host is.</summary>
@@ -81,6 +83,8 @@ internal class BossScriptSync {
 
         _nextCheck = Time.unscaledTime + 0.25f;
         if (SceneUtil.GetCurrentSceneName() != Scene || _isSceneHost() is not { } host) return;
+
+        _husks.Update(host);
 
         if (_script == null) {
             // The boss scene may load later, or not at all

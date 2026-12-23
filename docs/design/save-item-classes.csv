@@ -3771,14 +3771,14 @@ bool,Ward_01,under_lift_large,world,gate
 int,Ward_01,under_lift_large,world,gate
 bool,Ward_02,Pipe_Vent_Hatch,world,gate
 bool,Ward_02,Remasker New Sharp,personal,visual
-bool,Ward_02,Slasher 1,world,default
-bool,Ward_02,Slasher 2,world,default
+bool,Ward_02,Slasher 1,personal,transient
+bool,Ward_02,Slasher 2,personal,transient
 bool,Ward_02,break_spool_side,personal,loot_breakable
 bool,Ward_02,break_spool_upright,personal,loot_breakable
 bool,Ward_02,lock_machine,world,gate
 bool,Ward_02_boss,Remasker New,personal,visual
-bool,Ward_02_boss,Slasher 1,world,default
-bool,Ward_02_boss,Slasher 2,world,default
+bool,Ward_02_boss,Slasher 1,personal,transient
+bool,Ward_02_boss,Slasher 2,personal,transient
 bool,Ward_02b,Collectable Item Pickup,personal,pickup
 bool,Ward_02b,Husk Dummy,world,default
 bool,Ward_02b,Remasker New,personal,visual
