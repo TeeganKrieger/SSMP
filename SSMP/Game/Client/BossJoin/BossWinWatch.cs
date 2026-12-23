@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Client.Entity;
 using SSMP.Networking.Packet.Data;
@@ -125,15 +126,17 @@ internal class BossWinWatch {
     }
 
     /// <summary>
-    /// The journal record of a boss: the one of its death effects, else the one its own script enters.
+    /// The journal record of a boss: the one of its death effects, else the one its own script enters, else the one
+    /// the script of its prepared corpse enters (Blue Angel).
     /// </summary>
     private static string RecordOf(GameObject boss) {
         var effects = boss.GetComponent<EnemyDeathEffects>();
         var record = effects == null ? null : EnemyDeathEffectsAccess.JournalRecordOf(effects);
         if (record != null) return record.name;
 
-        foreach (var action in boss.GetComponents<PlayMakerFSM>()
-                     .SelectMany(fsm => fsm.FsmStates).SelectMany(state => state.Actions)) {
+        var corpses = boss.GetComponentsInChildren<PlayMakerFSM>(true)
+                          .Where(fsm => fsm.gameObject != boss && fsm.name.StartsWith("Corpse "));
+        foreach (var action in boss.GetComponents<PlayMakerFSM>().Concat(corpses).SelectMany(Actions)) {
             var value = action switch {
                 RecordJournalKill kill => kill.Record?.Value,
                 RecordJournalKillV2 kill => kill.Record?.Value,
@@ -143,5 +146,11 @@ internal class BossWinWatch {
         }
 
         return "";
+    }
+
+    private static IEnumerable<FsmStateAction> Actions(PlayMakerFSM fsm) {
+        // A corpse that waits to be used has its actions not loaded yet
+        EntityInitializer.CheckPreProcessFsm(fsm);
+        return fsm.FsmStates.SelectMany(state => state.Actions);
     }
 }
