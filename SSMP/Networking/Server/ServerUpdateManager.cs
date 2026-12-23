@@ -707,7 +707,7 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
             collection.DataInstances.Add(
                 new BossRewardData {
                     Flag = data.Flag, Rewards = [..data.Rewards], Reason = data.Reason, Player = data.Player,
-                    Present = data.Present
+                    Present = data.Present, Record = data.Record
                 }
             );
         }

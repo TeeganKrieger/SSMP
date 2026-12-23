@@ -1026,6 +1026,10 @@ client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
   a boss name, no message. `boss_reward_unnamed`: a reward without a name, not said.
 * `boss_reward_icon` (client): `reward`, `sprite` (name of the game sprite put beside the reward's name, empty where
   none was found). `boss_message` has `icons`, the number shown.
+* `boss_defeat_announced` also has `record` (journal record of the boss, empty if unknown; the message then uses the
+  table name). Its `flag` is `boss:<EntityType>` for a boss without a defeat flag. `boss_win_seen` (scene host):
+  `scene`, `boss`, `record`, such a boss is beaten. `boss_won` (server): `scene`, `boss`, `by`, once until the room was
+  empty.
 * `boss_reward_granted` also has `present`: false means no screen, popup or hero reaction.
 * `boss_reward_granted` (every client that applies one): `flag`, `reward`, `player`, `reason` `live`|`catchup`
   (`table` as player for the table catch-up), `applied`, `alreadyOwned` when it was owned. `boss_reward_unsupported`: id

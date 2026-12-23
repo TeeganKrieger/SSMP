@@ -87,6 +87,7 @@ internal class BossJoinManager {
     private Hook? _takeDamageHook;
     private Hook? _enemyDamageHook;
     private readonly ScriptedDeaths _scriptedDeaths = new();
+    private readonly BossWinWatch _wins;
 
     /// <summary>When the running fight of the current scene was heard of.</summary>
     private float _fightSince;
@@ -155,6 +156,7 @@ internal class BossJoinManager {
         _arenaSync = arenaSync;
         _teleportManager = teleportManager;
         _bossDeathManager = bossDeathManager;
+        _wins = new BossWinWatch(_scriptedDeaths, fill => Send(BossJoinKind.Boss, fill));
 
         _bossDeathManager.InOpenFightRoom = () => State is { Open: true };
     }
@@ -385,7 +387,12 @@ internal class BossJoinManager {
         var camera = GameCameras.SilentInstance != null ? GameCameras.SilentInstance.mainCamera : null;
         foreach (var entity in _entityManager.ActiveEntities) {
             var boss = BossObject(entity);
-            if (boss == null || !IsAlive(entity, boss.GetComponent<HealthManager>())) continue;
+            if (boss == null) continue;
+
+            var health = boss.GetComponent<HealthManager>();
+            if (!IsAlive(entity, health)) continue;
+
+            _wins.Watch(entity.Type, health);
 
             // A boss that waits or is away for a moment is alive too
             anyAlive = true;
@@ -401,6 +408,8 @@ internal class BossJoinManager {
 
         _near = near;
         _bossDead = _seenBoss && !anyAlive;
+
+        _wins.Check(scene, _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost);
 
         var boundsUnknown = _arenaSync.BoundsUnknown;
         var inside = IsBetweenWalls();
@@ -469,6 +478,7 @@ internal class BossJoinManager {
 
         _scene = scene;
         _scriptedDeaths.Clear();
+        _wins.Clear();
         _seenBoss = _near = _bossDead = false;
         _nearUntil = 0f;
         _nearAt = null;

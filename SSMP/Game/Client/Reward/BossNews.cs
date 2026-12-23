@@ -5,7 +5,6 @@ using GlobalEnums;
 using SSMP.Ui;
 using SSMP.Ui.Chat;
 using SSMP.Util;
-using TeamCherry.Localization;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
 
@@ -41,20 +40,23 @@ internal class BossNews {
         _announced.Clear();
     }
 
-    public void OnDefeat(string flag, string players, bool present) {
-        if (!BossNames.ByFlag.TryGetValue(flag, out var boss)) {
-            TestEventLog.Log("boss_message_unnamed", ("flag", flag));
+    public void OnDefeat(string flag, string players, bool present, string record) {
+        if (present) return;
+
+        // The game's own name of the boss in the player's language, else the one of the table
+        var listed = BossNames.ByFlag.TryGetValue(flag, out var boss);
+        var name = !listed ? "" : JournalName(record) ?? boss.Name;
+        if (name.Length == 0) {
+            TestEventLog.Log("boss_message_unnamed", ("flag", flag), ("record", record));
             return;
         }
 
-        if (present) return;
-
         var now = Time.unscaledTime;
-        if (_announced.TryGetValue(boss.Name, out var last) && now - last < RepeatSeconds) return;
-        _announced[boss.Name] = now;
+        if (_announced.TryGetValue(name, out var last) && now - last < RepeatSeconds) return;
+        _announced[name] = now;
 
         var news = Get(flag);
-        news.Defeat = $"{players} {(boss.Won ? "won against" : "defeated")} {DisplayName(boss)}.";
+        news.Defeat = $"{players} {(boss.Won ? "won against" : "defeated")} {name}.";
         news.Due = now + DefeatWait;
     }
 
@@ -71,7 +73,8 @@ internal class BossNews {
 
     /// <summary>Called a few times a second.</summary>
     public void Update() {
-        if (_news.Count == 0) return;
+        // Nothing lands in the middle of the ending of Lost Lace
+        if (_news.Count == 0 || Ending.EndingSync.InSequence) return;
 
         var gameManager = global::GameManager.SilentInstance;
         if (gameManager == null || gameManager.GameState != GameState.PLAYING || gameManager.IsInSceneTransition ||
@@ -116,23 +119,17 @@ internal class BossNews {
     private static string Join(List<string> names) =>
         names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];
 
-    /// <summary>The title of the game's title card in the player's language, else the name of the table.</summary>
-    private static string DisplayName(BossNames.Entry boss) {
-        if (boss.TitleKey.Length == 0) return boss.Name;
+    private static string? JournalName(string record) {
+        if (record.Length == 0) return null;
 
         try {
-            var parts = new[] { "_SUPER", "_MAIN", "_SUB" }
-                        .Select(suffix => boss.TitleKey + suffix)
-                        .Where(key => Language.Has(key, "Titles"))
-                        .Select(key => Language.Get(key, "Titles").Trim())
-                        .Where(part => part.Length > 0)
-                        .ToList();
-            if (parts.Count > 0) return string.Join(" ", parts);
+            var entry = EnemyJournalManager.GetAllEnemies().FirstOrDefault(e => e.name == record);
+            if (entry != null && !entry.DisplayName.IsEmpty) return entry.DisplayName;
         } catch (Exception e) {
-            Logger.Debug($"No boss title for {boss.TitleKey}: {e.Message}");
+            Logger.Debug($"No journal name for {record}: {e.Message}");
         }
 
-        return boss.Name;
+        return null;
     }
 
     /// <summary>

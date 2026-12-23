@@ -76,9 +76,9 @@ internal class ServerBossRewardManager {
     /// Tell every player that a boss is defeated: who was in the room (they get no message, but keep what the room
     /// shows for a reward) and the names to put into the message of the others.
     /// </summary>
-    /// <param name="flag">The defeat flag of the boss.</param>
+    /// <param name="flag">The defeat flag of the boss, or <c>boss:EntityType</c> for one without a flag.</param>
     /// <param name="room">The players that were in the room at the moment of the defeat.</param>
-    public void AnnounceDefeat(string flag, IReadOnlyList<(ushort Id, string Name)> room) {
+    public void AnnounceDefeat(string flag, IReadOnlyList<(ushort Id, string Name)> room, string record = "") {
         if (room.Count == 0) {
             return;
         }
@@ -89,16 +89,21 @@ internal class ServerBossRewardManager {
             _netServer.GetUpdateManagerForClient(player.Id)?.AddBossReward(
                 new BossRewardData {
                     Flag = flag, Reason = BossRewardData.ReasonDefeat, Player = names,
-                    Present = present.Contains(player.Id)
+                    Present = present.Contains(player.Id), Record = record
                 }
             );
         }
 
         TestEventLog.Log(
             "boss_defeat_announced",
-            ("flag", flag), ("names", names), ("present", present.ToList())
+            ("flag", flag), ("names", names), ("present", present.ToList()), ("record", record)
         );
     }
+
+    /// <summary>
+    /// Announce the defeat of a boss that has no defeat flag, as the scene host saw it.
+    /// </summary>
+    public void AnnounceWin(ushort id, string boss, string record) => AnnounceDefeat("boss:" + boss, RoomOf(id), record);
 
     private static string JoinNames(List<string> names) =>
         names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];
