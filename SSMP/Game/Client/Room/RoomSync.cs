@@ -641,11 +641,6 @@ internal class RoomSync {
         _applying = true;
         var how = "played";
         switch (parts[0]) {
-            case RoomBroken.Type:
-                how = RoomBroken.Apply(parts);
-                if (how == "") return;
-
-                break;
             case "plate":
                 var plate = FindByPath<TempPressurePlate>(parts[1]);
                 // Sinks and opens what it opens, for as long as the gate or lift takes to raise it again
@@ -1060,7 +1055,8 @@ internal class RoomSync {
             return;
         }
 
-        if (parts.Length < 3) return;
+        // What is broken needs no value: only its path is said
+        if (parts.Length < (parts[0] == RoomBroken.Type ? 2 : 3)) return;
 
         var how = "applied";
         switch (parts[0]) {
@@ -1175,6 +1171,10 @@ internal class RoomSync {
                 how = _looks.Apply(parts);
                 if (how == "") return;
 
+                break;
+            case RoomBroken.Type:
+                how = RoomBroken.Apply(parts);
+                if (how == "") how = "not_needed";
                 break;
             case CentipedeRoom.Type:
                 how = _centipede.Apply(parts);
