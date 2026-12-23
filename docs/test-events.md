@@ -2338,3 +2338,11 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * No new events. Everything a spawn or fling action of another player's tool takes from the pool is a copy named
   `REMOTE <original>`; `remote_own_screen_removed` lists what was taken off it. The cached tool prefabs have the
   recycler of their original again, so no `REMOTE ...(Clone)` stays active after its own time.
+
+## Tool poses and the flier of others
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `tool_pose` | `clip`, `side` = `sent` | A tool plays a pose on a child of the own hero (rate limited). |
+| `remote_tool_pose` | `clip` | The pose was shown on another player's figure. |
+| `remote_flier` | `action` = `attached`/`removed`, `reason` = `death`/`left`/`owner_gone`/`scene` | Another player's Cogfly was bound to that player or taken away. |

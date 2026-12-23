@@ -843,5 +843,8 @@ internal enum AnimationClip {
     ToolSnarePlaced,
 
     // What the own Bell Beast looks like
-    BellBeast
+    BellBeast,
+
+    // A pose of the own hero that a tool plays on a child of the hero
+    ToolPose
 }

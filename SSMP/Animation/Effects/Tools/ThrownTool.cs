@@ -64,7 +64,7 @@ internal class ThrownTool : BaseAttackTool {
         var usage = tool.Usage;
         if (!usage.ThrowPrefab) {
             // Tools without a throw prefab are driven by the hero's tool FSM
-            FsmToolReplica.Play(tool, playerObject, EffectIsOnWall(effectInfo));
+            FsmToolReplica.Play(tool, playerObject, EffectIsOnWall(effectInfo), EffectIsPoisoned(effectInfo));
             return;
         }
 
@@ -125,6 +125,9 @@ internal class ThrownTool : BaseAttackTool {
 
         // Only a visual replica: the attacker's own client applies the real damage to enemies
         FixRemoteAttack(projectile);
+        if (projectile.TryGetComponent<ClockworkHatchling>(out _)) {
+            RemoteFlier.Attach(projectile, playerObject);
+        }
 
         TestEventLog.Log(
             "remote_tool_throw", ("tool", _toolName), ("right", throwRight), ("wall", onWall),
