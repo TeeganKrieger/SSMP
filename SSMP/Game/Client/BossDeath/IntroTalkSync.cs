@@ -9,6 +9,7 @@ using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Arena;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Client.Entity.Action;
+using SSMP.Hooks;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using SSMP.Ui;
@@ -144,6 +145,7 @@ internal class IntroTalkSync {
 
     public void RegisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+        EventHooks.SparesDeath = SparesDeath;
         try {
             _talkHook = new Hook(
                 typeof(PlayMakerNPC).GetMethod(
@@ -199,6 +201,7 @@ internal class IntroTalkSync {
 
     public void DeregisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+        EventHooks.SparesDeath = null;
         _talkHook?.Dispose();
         _talkHook = null;
         _stateHook?.Dispose();
@@ -512,13 +515,39 @@ internal class IntroTalkSync {
     }
 
     /// <summary>
+    /// Nobody in the room of a running duel loses their rosaries. Whether a death kills is up to what dealt the last
+    /// hit, and only the duellist's own say that it does not: anything else in the room would kill for real, a
+    /// bystander as much as a fighter. Asked at the death itself, so nothing that was set before has to still be there.
+    /// </summary>
+    private bool SparesDeath() {
+        try {
+            if (!_netClient.IsConnected) return false;
+
+            var scene = SceneUtil.GetCurrentSceneName();
+            var intro = BossStarterTable.TalkIntros.FirstOrDefault(
+                i => i.Duel != null && i.Scene == scene && _arenaSync.IsFightStarted(i.Key)
+            );
+            if (intro == null) return false;
+
+            // Where to wake up in the room, which a room loaded anew has forgotten
+            if (FindBoss(intro.Boss) is { } boss) NonLethal(intro, boss);
+            TestEventLog.Log("intro_talk_death_spared", ("scene", scene));
+            return true;
+        } catch (Exception e) {
+            Logger.Warn($"Could not check a death in a duel: {e.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Losing a duel does not kill: what the scene host's boss sets when its fight begins, for the other players in the
-    /// room. The game clears it on the next scene change.
+    /// room. The game clears it on the next scene change. It only says where to wake up, not that a death does not kill.
     /// </summary>
     private void NonLethal(BossStarterTable.TalkIntro intro, Entity.Entity boss) {
-        var fsm = boss.Object.Client == null
+        var local = Local(boss);
+        var fsm = local == null
             ? null
-            : boss.Object.Client.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+            : local.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
         var gameManager = global::GameManager.instance;
         if (fsm == null || !gameManager) return;
 
