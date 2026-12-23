@@ -121,6 +121,8 @@ internal class ServerNetStatsReporter {
                         bytesOut = rates?.BytesOut,
                         entityIn = rates?.EntityIn,
                         entityOut = rates?.EntityOut,
+                        delayed = updateManager.Stats.SimulatedDelayed,
+                        dropped = updateManager.Stats.SimulatedDropped,
                         sceneEntities = string.IsNullOrEmpty(player.CurrentScene)
                             ? 0
                             : _countSceneEntities(player.CurrentScene)

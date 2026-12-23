@@ -926,7 +926,12 @@ Logged every 5 s while the server runs (also by the server inside a hosting game
 | --- | --- | --- |
 | `role` | string | Always `server`. |
 | `players` | int | Number of players in `clients`. |
-| `clients` | array | Per player: `id`, `name`, `scene`, `isSceneHost`, `rtt` (ms), `pktIn`, `pktOut`, `bytesIn`, `bytesOut`, `entityIn`, `entityOut` (per second from the server's view of that connection, null in the first report for a player), `sceneEntities` (entities the server stores for the player's scene). |
+| `clients` | array | Per player: `id`, `name`, `scene`, `isSceneHost`, `rtt` (ms), `pktIn`, `pktOut`, `bytesIn`, `bytesOut`, `entityIn`, `entityOut` (per second from the server's view of that connection, null in the first report for a player), `sceneEntities` (entities the server stores for the player's scene), `delayed`, `dropped` (datagrams of this connection that the network simulator held back / threw away, both directions, since the connection began). |
+
+### `netsim_changed` (server, new)
+
+The network simulator was switched on, changed or off by `/netsim` or a test tool (see `network-simulator.md`). Fields:
+`on`, `settings` (the rule that was set, or `off`).
 
 ## Black thread HP (new)
 

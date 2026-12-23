@@ -41,6 +41,20 @@ internal class NetStats {
     /// Record a sent datagram.
     /// </summary>
     /// <param name="bytes">The number of bytes sent.</param>
+    private long _simulatedDelayed;
+
+    private long _simulatedDropped;
+
+    /// <summary>Datagrams that the network simulator held back, both directions.</summary>
+    public long SimulatedDelayed => Interlocked.Read(ref _simulatedDelayed);
+
+    /// <summary>Datagrams that the network simulator dropped, both directions.</summary>
+    public long SimulatedDropped => Interlocked.Read(ref _simulatedDropped);
+
+    public void AddSimulatedDelayed() => Interlocked.Increment(ref _simulatedDelayed);
+
+    public void AddSimulatedDropped() => Interlocked.Increment(ref _simulatedDropped);
+
     public void AddSent(int bytes) {
         Interlocked.Increment(ref _packetsSent);
         Interlocked.Add(ref _bytesSent, bytes);

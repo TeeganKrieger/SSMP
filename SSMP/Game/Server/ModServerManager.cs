@@ -59,6 +59,7 @@ internal class ModServerManager : ServerManager {
         _uiManager = uiManager;
         _modSettings = modSettings;
         _settingsCommand = new SettingsCommand(this, InternalServerSettings);
+        NetworkSimulator.IsHostPlayer = id => Players.Any(p => p.Id == id && p.AuthKey == _modSettings.AuthKey);
     }
 
     /// <inheritdoc />

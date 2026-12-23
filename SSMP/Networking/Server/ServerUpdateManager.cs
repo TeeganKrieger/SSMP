@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using SSMP.Game;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Settings;
@@ -9,6 +10,8 @@ using SSMP.Math;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Packet.Update;
+using SSMP.Networking.Transport.Common;
+using SSMP.Networking.Transport.SteamP2P;
 
 namespace SSMP.Networking.Server;
 
@@ -27,6 +30,43 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
 
     /// <inheritdoc />
     protected override ClientUpdatePacketId[] EntityPacketIds => EntityIds;
+
+    /// <summary>
+    /// The ID of the client that this sends to, for the network simulator.
+    /// </summary>
+    public int ClientId { get; set; } = -1;
+
+    /// <summary>
+    /// Whether the connection is that of the player who hosts in this game. Loopback alone does not tell: a second
+    /// game on the same machine uses it too.
+    /// </summary>
+    public static bool IsHostConnection(IEncryptedTransportClient transportClient, int clientId) =>
+        transportClient is SteamEncryptedTransportClient steam
+            ? steam.IsLocalUser
+            : clientId >= 0 && transportClient.EndPoint is { } endPoint && IPAddress.IsLoopback(endPoint.Address) &&
+              NetworkSimulator.IsHostPlayer?.Invoke((ushort) clientId) == true;
+
+    /// <inheritdoc />
+    protected override bool Simulate(
+        NetworkSimulator.Simulation simulation,
+        object? transport,
+        byte[] buffer,
+        bool isReliable
+    ) {
+        if (transport is not IEncryptedTransportClient client) {
+            return false;
+        }
+
+        return simulation.Take(
+            client, false, ClientId, IsHostConnection(client, ClientId), isReliable && !client.RequiresReliability, Stats,
+            buffer, buffer.Length, data => {
+                // A connection that stopped since then gets nothing anymore
+                if (IsUpdating) {
+                    Write(data, isReliable);
+                }
+            }
+        );
+    }
 
     /// <summary>
     /// The outgoing packet currently indexed by <see cref="_entityUpdatesById"/>.

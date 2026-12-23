@@ -7,6 +7,7 @@ using SSMP.Logging;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Packet.Update;
+using SSMP.Networking.Server;
 using SSMP.Networking.Transport.Common;
 
 namespace SSMP.Networking;
@@ -588,6 +589,37 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         var length = buffer.Length;
 
         Stats.AddSent(length);
+
+        // The last packet of a connection that stops goes out directly: the transport is closed right after it
+        var simulation = NetworkSimulator.Active;
+        if (simulation != null && _isUpdating && Simulate(simulation, _transportSender, buffer, isReliable)) {
+            return;
+        }
+
+        Write(buffer, isReliable);
+    }
+
+    /// <summary>
+    /// Whether this update manager is sending.
+    /// </summary>
+    protected bool IsUpdating => _isUpdating;
+
+    /// <summary>
+    /// Give a datagram to the network simulator. Only the server's side does that.
+    /// </summary>
+    /// <returns>Whether the simulator took it.</returns>
+    protected virtual bool Simulate(
+        NetworkSimulator.Simulation simulation,
+        object? transport,
+        byte[] buffer,
+        bool isReliable
+    ) => false;
+
+    /// <summary>
+    /// Write a datagram to the transport.
+    /// </summary>
+    protected void Write(byte[] buffer, bool isReliable) {
+        var length = buffer.Length;
 
         lock (_transportSendLock) {
             switch (_transportSender) {
