@@ -62,6 +62,7 @@ internal class RoomSync {
     private readonly StartSignalSync _starts;
     private readonly BossWakeSync _wakes;
     private readonly SharedRoomOpening[] _openings;
+    private readonly KitchenGongSync _kitchenGong;
     private readonly FollowSync _follow;
     private readonly SilkHairSync _silkHair;
     private readonly PyreSync _pyre;
@@ -119,7 +120,8 @@ internal class RoomSync {
         _randomParts = new RandomPartsSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _openings = [
             new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message)),
-            new LostLaceRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message))
+            new LostLaceRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message)),
+            _kitchenGong = new KitchenGongSync(othersInScene, message => Send(RoomDataKind.Pulse, message))
         ];
         _shakra = new ShakraDuelSync(
             entityManager, othersInScene,
@@ -167,6 +169,11 @@ internal class RoomSync {
     /// <summary>Whether these gates may close now for the local player.</summary>
     public Func<IReadOnlyList<PlayMakerFSM>, bool> MayCloseGates {
         set => _conductor.MayCloseGates = value;
+    }
+
+    /// <summary>Whether a door that a battle does not close itself may close now for the local player.</summary>
+    public KitchenGongSync.DoorTest MayCloseBattleDoors {
+        set => _kitchenGong.MayClose = value;
     }
 
     private static string CurrentScene => SceneUtil.GetCurrentSceneName();

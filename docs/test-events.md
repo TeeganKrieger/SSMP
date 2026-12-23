@@ -1837,6 +1837,8 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `shared_room_held` / `shared_room_released` (`SharedRoomOpening`): `scene`. Who entered while others were in the room waits with the own opening (Lost Lace) until they said whether it is open; released: it is not, the own one may start.
 * `shared_room_view` (`SilkRoomSync`): `scene`, `zone`. The camera zone of the intro was switched on for a player who did not challenge.
 * `shared_room_part` (`SharedRoomOpening`): `scene`, `part`. A later part of the opening was shown here too: Grand Mother Silk's 'Intro Shake' (rumble) and 'Silk Enter' (big shake).
+* `shared_room_door` (`KitchenGongSync`): `scene`, `x`. Disgraced Chef Lugoli, for a player whose gong was struck by somebody else (`shared_room_opened` with `scene` Dust_Chef): the gate that only the gong closes falls now, because this player is inside (or may not join). Not there for who hit the gong themselves (their own FSM does it).
+* `entity_animation_stopped` (`Tk2dStopAnimation` replayed on a client copy): `object`, `clip`, `frame`. The scene host's enemy stopped its animation, so the copy stands at the same frame (Lugoli's background cooks stop working at the gong).
 * `silk_hair_follows` (`SilkHairSync`): `target`, `count`, `fields`. Grand Mother Silk's loose hair now follows her copy (or her original, for a new scene host).
 * `room_follow_moved` (`FollowSync`): `scene`, `object`, `target`. A room object that follows an enemy was pointed at the copy (scene client) or back at the original (new scene host). Every room.
 * `defeat_npc_attached` (`IntroTalkSync`): `scene`, `object`. Scene client in Bay_01: the talk after the fight now moves the visible captain.
