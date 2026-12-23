@@ -2483,3 +2483,9 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 * `hero_hurt_sent` (client): `lost` (masks incl. lifeblood gone when the game reported the hit; 0 if none, or if they go after it), `health`, `hazard`. One per
   `remote_hero_hurt` on each watcher.
 
+
+## The Linecaster of others
+
+* `tool_lure` (thrower): what is out changed. `pieces` is a bit set: 1 lure, 2 reelbug, 4 taut thread, 8 silk at the
+  hand, 16 loose thread; 0 all taken away.
+* `remote_tool_lure` (watcher): a picture of another player's Linecaster appeared or was removed. `shown`.
