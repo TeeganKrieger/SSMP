@@ -76,6 +76,7 @@ internal static class EffectReplay {
         { "PlayParticleEmitter", "particle" },
         { "PlayParticleEmitterInState", "particle" },
         { "StopParticleEmitter", "particle_stop" },
+        { "StopParticleEmitterOnExit", "particle_stop" },
         { "PlayAudioEvent", "sound" },
         { "PlayAudioEventRandom", "sound" },
         { "AudioPlayRandomVoice", "sound" },

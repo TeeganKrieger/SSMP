@@ -530,13 +530,9 @@ internal class Entity {
     private ConstrainPosition? _clientLimits;
 
     /// <summary>
-    /// Processes the given FSM for the host entity by hooking supported FSM actions.
+    /// Hook the supported actions of an FSM of the host object.
     /// </summary>
-    /// <param name="fsm">The Playmaker FSM to process.</param>
-    private void ProcessHostFsm(PlayMakerFSM fsm) {
-
-        EntityInitializer.CheckPreProcessFsm(fsm);
-
+    private void HookHostActions(PlayMakerFSM fsm) {
         // An FSM that every player runs for their own copy is not replayed from the scene host
         var states = KeepsOwnFsm(fsm) ? [] : fsm.FsmStates;
         for (var i = 0; i < states.Length; i++) {
@@ -586,6 +582,41 @@ internal class Entity {
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The game can load the actions of an FSM anew after they were hooked (suspected for an enemy that is switched
+    /// off when the room loads): the same states, new action objects, which the lookups by object do not know. Called
+    /// for an action that was not found: if it is one of this enemy's own, hook its FSM again.
+    /// </summary>
+    private void RehookReloadedFsm(FsmStateAction self) {
+        if (self.Fsm == null || Object.Host == null || self.Fsm.GameObject != Object.Host) {
+            return;
+        }
+
+        foreach (var fsm in _fsms.Host) {
+            if (fsm == null || fsm.Fsm != self.Fsm || KeepsOwnFsm(fsm)) {
+                continue;
+            }
+
+            HookHostActions(fsm);
+            TestEventLog.Log(
+                "entity_fsm_rehooked", ("ssmpId", Id), ("object", Object.Host.name), ("fsm", fsm.FsmName),
+                ("state", self.State?.Name), ("action", self.GetType().Name)
+            );
+            return;
+        }
+    }
+
+    /// <summary>
+    /// Processes the given FSM for the host entity by hooking supported FSM actions.
+    /// </summary>
+    /// <param name="fsm">The Playmaker FSM to process.</param>
+    private void ProcessHostFsm(PlayMakerFSM fsm) {
+
+        EntityInitializer.CheckPreProcessFsm(fsm);
+
+        HookHostActions(fsm);
 
         var snapshot = new FsmSnapshot {
             CurrentState = fsm.ActiveStateName,
@@ -911,7 +942,10 @@ internal class Entity {
         }
 
         if (!_hookedActions.TryGetValue(self, out var hookedEntityAction)) {
-            return;
+            RehookReloadedFsm(self);
+            if (!_hookedActions.TryGetValue(self, out hookedEntityAction)) {
+                return;
+            }
         }
 
         if (IsOverLimit(self)) {
@@ -953,7 +987,15 @@ internal class Entity {
     /// </summary>
     /// <param name="self">The FSM action instance that was entered.</param>
     private void OnSwitchActionEntered(FsmStateAction self) {
-        if (!_isControlled && _switchActions.Contains(self)) {
+        if (_isControlled) {
+            return;
+        }
+
+        if (!_switchActions.Contains(self)) {
+            RehookReloadedFsm(self);
+        }
+
+        if (_switchActions.Contains(self)) {
             _switches?.Note(self);
         }
     }
@@ -963,7 +1005,15 @@ internal class Entity {
     /// </summary>
     /// <param name="self">The FSM action instance that was entered.</param>
     private void OnVariableActionEntered(FsmStateAction self) {
-        if (!_isControlled && _variableActions.Contains(self)) {
+        if (_isControlled) {
+            return;
+        }
+
+        if (!_variableActions.Contains(self)) {
+            RehookReloadedFsm(self);
+        }
+
+        if (_variableActions.Contains(self)) {
             _variables?.Note(self);
         }
     }
