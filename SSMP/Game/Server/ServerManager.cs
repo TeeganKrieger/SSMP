@@ -204,6 +204,11 @@ internal abstract class ServerManager : IServerManager {
     private readonly IServerCommand _worldDataCommand;
 
     /// <summary>
+    /// The command for simulating a bad connection.
+    /// </summary>
+    private readonly IServerCommand _netSimCommand;
+
+    /// <summary>
     /// The server-side manager for teleporting players.
     /// </summary>
     private readonly ServerTeleportManager _teleportManager;
@@ -347,6 +352,12 @@ internal abstract class ServerManager : IServerManager {
         ServerShutdownEvent += _bossDeathManager.Reset;
         _teleportCommand = new TeleportCommand(this, _teleportManager);
         _worldDataCommand = new WorldDataCommand(this);
+        _netSimCommand = new NetSimCommand();
+        NetworkSimulator.Changed += message => {
+            foreach (var playerData in _playerData.Values) {
+                NetServer.GetUpdateManagerForClient(playerData.Id)?.AddChatMessage(message);
+            }
+        };
     }
 
     /// <summary>
@@ -483,6 +494,7 @@ internal abstract class ServerManager : IServerManager {
         CommandManager.RegisterCommand(_difficultyCommand);
         CommandManager.RegisterCommand(_teleportCommand);
         CommandManager.RegisterCommand(_worldDataCommand);
+        CommandManager.RegisterCommand(_netSimCommand);
 
         if (FullSynchronisation) {
             CommandManager.RegisterCommand(_copySaveCommand);
@@ -505,6 +517,7 @@ internal abstract class ServerManager : IServerManager {
         CommandManager.DeregisterCommand(_difficultyCommand);
         CommandManager.DeregisterCommand(_teleportCommand);
         CommandManager.DeregisterCommand(_worldDataCommand);
+        CommandManager.DeregisterCommand(_netSimCommand);
 
         if (FullSynchronisation) {
             CommandManager.DeregisterCommand(_copySaveCommand);

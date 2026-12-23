@@ -37,6 +37,11 @@ internal class SteamEncryptedTransportClient : IReliableTransportClient {
     /// <inheritdoc />
     public bool RequiresSequencing => true;
 
+    /// <summary>
+    /// Whether this is the connection of the Steam user who hosts.
+    /// </summary>
+    public bool IsLocalUser => SteamManager.IsInitialized && _steamIdStruct == SteamUser.GetSteamID();
+
     /// <inheritdoc />
     public event Action<byte[], int>? DataReceivedEvent;
 

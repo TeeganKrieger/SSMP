@@ -173,23 +173,58 @@ internal class NetServer : INetServer {
     /// </summary>
     private void OnClientConnected(IEncryptedTransportClient transportClient) {
         transportClient.DataReceivedEvent += (buffer, length) => {
-            // Reset the timeout of the connection on arrival, independent of how long processing takes
-            foreach (var client in _clientsById.Values) {
-                if (client.TransportClient == transportClient) {
-                    client.UpdateManager.MarkDataReceived();
-                    break;
-                }
+            var simulation = NetworkSimulator.Active;
+            if (simulation != null && SimulateReceive(simulation, transportClient, buffer, length)) {
+                return;
             }
 
-            _receivedQueue.Enqueue(
-                new ReceivedData {
-                    TransportClient = transportClient,
-                    Buffer = buffer,
-                    NumReceived = length
-                }
-            );
-            _processingWaitHandle.Set();
+            Receive(transportClient, buffer, length);
         };
+    }
+
+    /// <summary>
+    /// Queue arrived data for processing.
+    /// </summary>
+    private void Receive(IEncryptedTransportClient transportClient, byte[] buffer, int length) {
+        // Reset the timeout of the connection on arrival, independent of how long processing takes
+        foreach (var client in _clientsById.Values) {
+            if (client.TransportClient == transportClient) {
+                client.UpdateManager.MarkDataReceived();
+                break;
+            }
+        }
+
+        _receivedQueue.Enqueue(
+            new ReceivedData {
+                TransportClient = transportClient,
+                Buffer = buffer,
+                NumReceived = length
+            }
+        );
+        _processingWaitHandle.Set();
+    }
+
+    /// <summary>
+    /// Give arrived data to the network simulator, which lets it arrive later or not at all.
+    /// </summary>
+    /// <returns>Whether the simulator took it.</returns>
+    private bool SimulateReceive(
+        NetworkSimulator.Simulation simulation,
+        IEncryptedTransportClient transportClient,
+        byte[] buffer,
+        int length
+    ) {
+        var client = _clientsById.Values.FirstOrDefault(c => c.TransportClient == transportClient);
+        var id = client?.Id ?? -1;
+        return simulation.Take(
+            transportClient, true, id, ServerUpdateManager.IsHostConnection(transportClient, id),
+            !transportClient.RequiresReliability, client?.UpdateManager.Stats, buffer, length,
+            data => {
+                if (IsStarted) {
+                    Receive(transportClient, data, data.Length);
+                }
+            }
+        );
     }
 
     /// <summary>
@@ -322,6 +357,7 @@ internal class NetServer : INetServer {
     /// <returns>A new net server client instance.</returns>
     private NetServerClient CreateNewClient(IEncryptedTransportClient transportClient) {
         var netServerClient = new NetServerClient(transportClient, _packetManager);
+        netServerClient.UpdateManager.ClientId = netServerClient.Id;
 
         netServerClient.ChunkSender.Start();
 
@@ -352,6 +388,7 @@ internal class NetServer : INetServer {
         }
 
         client.Dispose();
+        NetworkSimulator.Active?.Close(client.TransportClient);
         _transportServer?.DisconnectClient(client.TransportClient);
         _clientsById.TryRemove(id, out _);
 
@@ -498,6 +535,9 @@ internal class NetServer : INetServer {
 
         IsStarted = false;
 
+        // A restart is always clean, and nothing may be sent to the closing transport later
+        NetworkSimulator.Reset(true);
+
         // Request cancellation for the processing thread
         _taskTokenSource?.Cancel();
 
@@ -561,6 +601,7 @@ internal class NetServer : INetServer {
         }
 
         client.Dispose();
+        NetworkSimulator.Active?.Close(client.TransportClient);
         _transportServer?.DisconnectClient(client.TransportClient);
         _clientsById.TryRemove(id, out _);
 
