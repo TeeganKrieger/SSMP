@@ -2332,3 +2332,6 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `remote_own_screen_removed` (watcher, once per kind and object): something of another player's effect that would have
   acted on the own screen, controller, audio mix or hero and was left out. Fields: `what` (a component, an FSM action, a
   shake event or `sprite <name>` for a sprite that covers the screen), `object`.
+* `boss_headpiece_hidden` (The Unravelled, branch fix/s41-unravelled-late): the own room script had not pulled the
+  headpiece away although the fight is past that, or won; it was switched off. `scene`, `own`, `host` (null on the
+  scene host or when never heard).
