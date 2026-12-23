@@ -2387,3 +2387,24 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   its own range and takes the nearest end of it instead. `object`, `state`, `from`, `to` (x). Blue Angel: kill the only
   fighter while the other player stands at x 70; the boss must go on attacking and, 5 s later, the server logs
   `boss_reset` (`kind` forced) and the other player `boss_reset_reload`.
+
+## The History page of the inventory
+
+A sixth pane, "History", after the Map. Server events come from the server, the others from the player's own game.
+Files are in SSMP's config folder under `history/` (never among the game's save files).
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `history_server_loaded` | `entries`, `dropped` | The host read the file of its save slot; `dropped` are entries from later than the save. |
+| `history_server_recorded` | `kind`, `subject`, `players` | The server noted a shared entry (boss, station, join, leave). |
+| `history_list_sent` | `player`, `entries` | The list went to a player that joined. |
+| `history_loaded` | `entries`, `dropped`, `path` | The player's own entries of the save slot were read. |
+| `history_recorded` | `kind`, `subject` | The player got something that is noted. |
+| `history_bulk_skipped` | `count` | More than 6 new things at once: taken for a restored save, not noted. |
+| `history_pane_attached` | `panes` | The pane was added to the inventory (6). |
+| `history_pane_opened` | `lines` | The pane was opened; headings count as lines. |
+| `history_pane_failed` | `error` or `stage`, `message` | The page failed and is switched off; the inventory goes on without it. |
+| `history_inv_pane_clamped` | `from`, `to` | The inventory noted pane 5 as the open one; the save keeps a pane of the game. |
+| `history_file_damaged` / `history_file_write_failed` | `path`, `error` | A history file could not be read (starts empty) or written. |
+| `history_file_retired` | `path` | The slot was cleared or got a new game; the file was renamed to `.old`. |
+

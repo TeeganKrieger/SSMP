@@ -28,6 +28,8 @@ using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Packet.Update;
 using SSMP.Networking.Server;
 using SSMP.Networking.Transport.Common;
+using SSMP.Game.History;
+using SSMP.Game.Server.History;
 using SSMP.Game.Server.Save;
 using SSMP.Game.Client.Save;
 using SSMP.Util;
@@ -219,6 +221,11 @@ internal abstract class ServerManager : IServerManager {
     private readonly ServerBossRewardManager _bossRewardManager;
 
     /// <summary>
+    /// The shared part of the History page.
+    /// </summary>
+    protected readonly ServerHistory History;
+
+    /// <summary>
     /// Arena states and membership per scene.
     /// </summary>
     internal ServerArenaManager ArenaManager { get; }
@@ -328,6 +335,11 @@ internal abstract class ServerManager : IServerManager {
 
         _teleportManager = new ServerTeleportManager(this, NetServer, InternalServerSettings);
         _bossRewardManager = new ServerBossRewardManager(this, NetServer, InternalServerSettings, ServerSaveData);
+        History = new ServerHistory(NetServer, () => _playerData.Values);
+        _bossRewardManager.DefeatAnnounced += History.OnBossDefeated;
+        PlayerConnectEvent += player => History.OnJoin((ServerPlayerData) player);
+        PlayerDisconnectEvent += player => History.OnLeave((ServerPlayerData) player);
+        PlayerEnterSceneEvent += player => History.OnEnterScene(player.Id);
         ArenaManager = new ServerArenaManager(
             this, NetServer, id => _playerData.TryGetValue(id, out var p) ? p : null, () => _playerData.Values
         );
@@ -654,6 +666,7 @@ internal abstract class ServerManager : IServerManager {
 
             SaveDataMapping.Instance.LogClassTable("server");
 
+            History.Open(GetHistoryPath());
             RegisterCommands();
             RegisterPacketHandlers();
 
@@ -678,6 +691,11 @@ internal abstract class ServerManager : IServerManager {
     }
 
     /// <summary>
+    /// The file that keeps the shared history over a restart, null to keep it in memory only.
+    /// </summary>
+    protected virtual string? GetHistoryPath() => null;
+
+    /// <summary>
     /// Stops the currently running server.
     /// </summary>
     public void Stop() {
@@ -693,6 +711,7 @@ internal abstract class ServerManager : IServerManager {
         if (!NetServer.IsStarted) return;
 
         _netStatsReporter.Stop();
+        History.Close();
 
         // Before shutting down, send TCP packets to all clients indicating
         // that the server is shutting down
@@ -2390,7 +2409,16 @@ internal abstract class ServerManager : IServerManager {
                               ServerSaveData.GlobalSaveData.TryGetValue(packet.SaveDataIndex, out var previousValue) &&
                               SaveDataMapping.IsSharedDefeatValue(pdVarName, previousValue);
 
+            var opens = pdVarName != null && WorldEvents.Opened.ContainsKey(pdVarName) &&
+                        !(ServerSaveData.GlobalSaveData.TryGetValue(packet.SaveDataIndex, out var shut) &&
+                          EncodeUtil.DecodeSaveDataValue(pdVarName, shut) is true) &&
+                        EncodeUtil.DecodeSaveDataValue(pdVarName, packet.Value) is true;
+
             ServerSaveData.GlobalSaveData[packet.SaveDataIndex] = packet.Value;
+
+            if (opens) {
+                History.OnWorldOpened(pdVarName!, id);
+            }
 
             // A semi-persistent scene item stays in the shared world until a player rests at a bench
             var isSemi = packet.IsSemiPersistent && pdVarName == null && persistentItemData != null;

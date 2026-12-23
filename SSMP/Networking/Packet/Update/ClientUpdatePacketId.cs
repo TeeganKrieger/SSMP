@@ -138,4 +138,9 @@ internal enum ClientUpdatePacketId {
     /// Devices and moving objects of the room.
     /// </summary>
     Room = 26,
+
+    /// <summary>
+    /// Entries of the shared history (the History page of the inventory).
+    /// </summary>
+    History = 27,
 }

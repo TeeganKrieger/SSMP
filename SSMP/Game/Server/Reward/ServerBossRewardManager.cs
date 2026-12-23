@@ -73,6 +73,11 @@ internal class ServerBossRewardManager {
     }
 
     /// <summary>
+    /// A defeat was announced: flag, journal record, names of the players in the room and their IDs.
+    /// </summary>
+    public event System.Action<string, string, string, ICollection<ushort>>? DefeatAnnounced;
+
+    /// <summary>
     /// Tell every player that a boss is defeated: who was in the room (they get no message, but keep what the room
     /// shows for a reward) and the names to put into the message of the others.
     /// </summary>
@@ -93,6 +98,8 @@ internal class ServerBossRewardManager {
                 }
             );
         }
+
+        DefeatAnnounced?.Invoke(flag, record, names, present);
 
         TestEventLog.Log(
             "boss_defeat_announced",

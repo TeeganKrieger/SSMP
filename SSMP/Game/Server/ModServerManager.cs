@@ -14,6 +14,7 @@ using SSMP.Networking.Transport.HolePunch;
 using SSMP.Networking.Transport.SteamP2P;
 using SSMP.Networking.Transport.UDP;
 using SSMP.Game.Server.Save;
+using SSMP.Game.Client.History;
 using SSMP.Game.Client.Save;
 using SSMP.Hooks;
 using SSMP.Logging;
@@ -78,6 +79,7 @@ internal class ModServerManager : ServerManager {
             OnRequestServerStartHost(port, _modSettings.FullSynchronisation, transportType);
         _uiManager.RequestServerStopHostEvent += Stop;
         SaveManager.HostWorldSeedNeeded += SeedWorldFromHost;
+        WatchSaveForHistory();
         PlayerConnectEvent += _ => UpdateMatchmakingRemotePlayerCount();
         PlayerDisconnectEvent += _ => UpdateMatchmakingRemotePlayerCount();
         ServerShutdownEvent += () => UpdateMatchmakingRemotePlayerCount(0);
@@ -223,6 +225,26 @@ internal class ModServerManager : ServerManager {
     /// </summary>
     private HolePunchEncryptedTransportServer CreateHolePunchServer() {
         return new HolePunchEncryptedTransportServer(_uiManager.ConnectInterface.MmsClient);
+    }
+
+    /// <inheritdoc />
+    protected override string? GetHistoryPath() {
+        var gameManager = global::GameManager.instance;
+        return gameManager == null || gameManager.profileID <= 0 ? null : HistoryPaths.World(gameManager.profileID);
+    }
+
+    /// <summary>
+    /// Keep the history informed about the hosted save: its play time and whether its slot got a new character.
+    /// </summary>
+    private void WatchSaveForHistory() {
+        var playTime = 0f;
+        MonoBehaviourUtil.Instance.OnUpdateEvent += () => {
+            var gameManager = global::GameManager.SilentInstance;
+            var pd = PlayerData.instance;
+            if (gameManager != null && pd != null) playTime = Mathf.Max(pd.playTime, gameManager.PlayTime);
+        };
+        History.PlayTime = () => playTime;
+        HistoryPaths.SlotCleared += History.Clear;
     }
 
     /// <inheritdoc />
