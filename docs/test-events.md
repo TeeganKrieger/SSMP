@@ -1791,6 +1791,14 @@ Fields: `scene`, `running`, `open` (fight without doors).
 The offer appeared (`shown` true, `boss`, `mode`) or went (`shown` false, `reason`: `no_fight`, `off`, `dead`,
 `spectating`, `locked_out`, `memory`, `inside`, `no_hero`). Fields: `scene`.
 
+### `join_prompt_source`, `join_prompt`, `join_prompt_missing` (client, new)
+
+The offer in the look of the game's button prompts. `join_prompt_source`: the game's prompt object was copied
+(`object`, `layer`, `prompts`: the game's own prompts, `FIRST BIND: Bind [CAST]` among them). `join_prompt`: `state`
+(`large`, `small`, `hidden`), for a shown one `prompt`, `text`, `button` (the Needolin button's picture belongs to it)
+and `hud` (false: the HUD is away and nothing is drawn). `join_prompt_missing`: the object was not found (`why`), the
+offer is the plain text; logged once.
+
 ### `boss_join_input`, `boss_join_waiting`, `boss_join_request`, `boss_join_cancelled` (client, new)
 
 `input`: `source` (`DoubleTap`, `Hold`, `Auto`). `waiting`: the hero is not controllable yet (`reason`). `request`:
