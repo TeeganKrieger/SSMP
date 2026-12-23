@@ -156,7 +156,7 @@ internal class BossJoinManager {
         _teleportManager = teleportManager;
         _bossDeathManager = bossDeathManager;
 
-        _bossDeathManager.InOpenFightRoom = () => State is { Open: true } && IsBetweenWalls() != false;
+        _bossDeathManager.InOpenFightRoom = () => State is { Open: true };
     }
 
     /// <summary>
@@ -255,8 +255,6 @@ internal class BossJoinManager {
         }
 
         var position = new Vector2(data.Position.X, data.Position.Y);
-        // Walls that moved since the target stood there must not have the hero inside them or behind them
-        if (BodyWalls.TryGetInner(out var left, out var right)) position.x = Mathf.Clamp(position.x, left, right);
         // Not controllable any more: stays pending and asks again
         if (!_teleportManager.TryJoinAt(position, out _)) return;
 
@@ -541,8 +539,10 @@ internal class BossJoinManager {
         _atBoss = IsAtBoss(state) | StayedInFight(state, hero);
         // Everybody in the room is asked who has not joined. Behind shut doors, being inside is joining, except after a
         // respawn there; without doors only taking part is
-        var open = IsBetweenWalls() == null && (state.Open || _arenaSync.BoundsUnknown);
+        var open = state.Open || _arenaSync.BoundsUnknown;
         if (_atBoss && !_respawned && (!open || _tookPart)) return "inside";
+        // Walls that start a fight before any hit have nobody who took part yet: who is between them is in it
+        if (IsBetweenWalls() == true && !_respawned) return "inside";
 
         return null;
     }
@@ -551,7 +551,6 @@ internal class BossJoinManager {
     /// Inside the arena, or near the boss where there are no doors or no known bounds.
     /// </summary>
     private bool IsAtBoss(BossJoinData state) {
-        if (IsBetweenWalls() is { } between) return between;
         if (!state.Open && !_arenaSync.BoundsUnknown) return _arenaSync.IsHeroInRunningArena;
 
         // A boss that moves back and forth at the edge must not make the offer flicker
@@ -564,7 +563,7 @@ internal class BossJoinManager {
     /// fight until they walk away or die.
     /// </summary>
     private bool StayedInFight(BossJoinData state, HeroController hero) {
-        if (!state.Open && !_arenaSync.BoundsUnknown || IsBetweenWalls() != null) return false;
+        if (!state.Open && !_arenaSync.BoundsUnknown) return false;
 
         var position = (Vector2) hero.transform.position;
         if (_near) _nearAt = position;
