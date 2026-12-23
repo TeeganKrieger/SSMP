@@ -321,6 +321,8 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SetParent action) {
+        // Whether it got a parent: the copy's own variable for it may be empty
+        data.Packet.Write(action.parent.Value != null);
         return true;
     }
 
@@ -329,6 +331,13 @@ internal static partial class EntityFsmActions {
         var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
         if (gameObject == null) {
             return;
+        }
+
+        // Null: the first initialisation of the copy, which says nothing about the scene host's entity
+        if (data != null) {
+            var home = data.Packet.ReadBool();
+            var folder = EntityInitializer.GetOriginalParent(gameObject);
+            if (folder != null) Room.LeftChildren.Note(gameObject, folder, home);
         }
 
         var parent = action.parent.Value;

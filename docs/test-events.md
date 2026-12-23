@@ -2311,3 +2311,11 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 ## Map icons on the overview of all areas
 
 * `map_overview_icons_shown` (client): `players`, icons of other players put on the overview.
+## Enemies that go back into a folder of the room (The Unravelled, branch fix/s39-unravelled)
+
+* `folder_child_left` (scene client): the scene host's entity was taken out of the folder of its original. `folder`,
+  `object` (the copy).
+* `folder_count_corrected` (scene client): an own room script counted the children of that folder and those that are
+  away were left out. `folder`, `counted` (with the originals), `result` (as on the scene host).
+* `client_corpse_left_out` (client): the death packet said that the scene host's special death left no corpse, so the
+  copy left none either. `object`, `ssmpId`.

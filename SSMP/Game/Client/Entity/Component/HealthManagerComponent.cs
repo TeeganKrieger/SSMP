@@ -751,6 +751,9 @@ internal class HealthManagerComponent : EntityComponent {
             }
 
             data.Packet.Write(follow);
+            // A special death that is real without the engine's death (the husks of The Unravelled, whose FSM keeps
+            // them for later): no corpse here, so none on the copy either, whose Die is always the whole death
+            data.Packet.Write(!_isBoss && self.hasSpecialDeath && !overrideSpecialDeath && corpse == null);
             if (follow == FollowCorpse) {
                 _followHostCorpse = corpse;
                 _followStart = Time.unscaledTime;
@@ -1640,6 +1643,8 @@ internal class HealthManagerComponent : EntityComponent {
                     Arena.ArenaSync.NoteBossDead(EntityId);
                 }
 
+                var noCorpse = data.Packet.ReadBool();
+
                 if (follow == FollowObject) {
                     // The host object stays active (bind sequence): keep the client copy alive and visible, the entity
                     // sync mirrors it until the host object ends. No interaction of its own on this client.
@@ -1694,6 +1699,13 @@ internal class HealthManagerComponent : EntityComponent {
                     PrepareClientCorpse(_clientDeathEffects!);
                 }
 
+                var noCorpseEffects = noCorpse ? _clientDeathEffects : null;
+                var noCorpseBefore = noCorpseEffects != null && noCorpseEffects.doNotSpawnCorpse;
+                if (noCorpseEffects != null) {
+                    noCorpseEffects.doNotSpawnCorpse = true;
+                    TestEventLog.Log("client_corpse_left_out", ("object", client.gameObject.name), ("ssmpId", EntityId));
+                }
+
                 try {
                     client.Die(
                         attackDirection, attackType, NailElements.None, null, ignoreEvasion, 1f,
@@ -1702,6 +1714,8 @@ internal class HealthManagerComponent : EntityComponent {
                 } catch (Exception e) {
                     Logger.Error($"Exception in client Die of entity {client.gameObject.name}:\n{e}");
                     throw;
+                } finally {
+                    if (noCorpseEffects != null) noCorpseEffects.doNotSpawnCorpse = noCorpseBefore;
                 }
 
                 if (expectCorpse && _clientCorpse == null) {
