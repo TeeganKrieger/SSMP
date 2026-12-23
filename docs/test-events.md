@@ -2253,6 +2253,9 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   25 s). Each new state that sounds like dying starts the time over while the boss does not go round its attacks. Also
   for enemies with a "Death Checker" FSM; while that one has not decided (`Init`, `Idle`, `Count HP`: the two Conchflies
   share their HP) nothing is counted.
+* `arena_gate_inactive` (scene client, once per gate): `scene`, `key`, `closed`, `inactive`. The host's state of a gate
+  cannot be applied because the gate is off here; `inactive` is the topmost object that is off, null if all are on and
+  only the FSM is disabled.
 * `arena_gate_waiting` (scene client): `scene`, `key`, `fsmState`. A gate is to close but a player stands where it may not.
 * `arena_gate_reapplied` (scene client): `scene`, `key`, `fromState`, `fsmState`. A gate that was told to close was still
   open 3 s later and got `BG QUICK CLOSE`.

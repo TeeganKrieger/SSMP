@@ -20,6 +20,7 @@ internal class AudioComponent : EntityComponent {
     private class Pending {
         public float Expires;
         public float AppliedUntil = -1f;
+        public bool Started;
     }
 
     private const float SampleInterval = 0.25f;
@@ -55,6 +56,9 @@ internal class AudioComponent : EntityComponent {
     private readonly Dictionary<string, Sound> _sampled = new();
 
     private readonly Dictionary<string, Pending> _pending = new();
+
+    /// <summary>Scene host: where each loop was at the previous sample, see <see cref="Read"/>.</summary>
+    private readonly Dictionary<string, int> _positions = new();
     private readonly List<string> _done = [];
     private float _nextSample;
     private float _nextSend;
@@ -115,7 +119,9 @@ internal class AudioComponent : EntityComponent {
         foreach (var (path, source) in _hostSources) {
             if (source == null) continue;
 
-            var now = Read(source);
+            var position = source.loop ? source.timeSamples : 0;
+            var now = Read(source, position, _positions.TryGetValue(path, out var before) ? before : null);
+            _positions[path] = position;
             var value = now;
             var known = _record.TryGetValue(path, out var last);
             // A fade is sent when it has arrived, so the others are told its end only
@@ -207,7 +213,7 @@ internal class AudioComponent : EntityComponent {
                 continue;
             }
 
-            Write(source, _record[path], GameObject.Client);
+            Write(source, _record[path], GameObject.Client, ref pending.Started);
             if (pending.AppliedUntil < 0f) pending.AppliedUntil = time + HoldTime;
             if (time >= pending.AppliedUntil) _done.Add(path);
         }
@@ -224,6 +230,7 @@ internal class AudioComponent : EntityComponent {
     /// </summary>
     public void ApplyToClientCopy() {
         _sampled.Clear();
+        _positions.Clear();
         foreach (var path in _record.Keys) {
             _pending[path] = new Pending { Expires = Time.unscaledTime + WaitForSource };
         }
@@ -235,13 +242,15 @@ internal class AudioComponent : EntityComponent {
     protected override void InitializeHost() {
         _pending.Clear();
         _sampled.Clear();
+        _positions.Clear();
         _nextSample = Time.unscaledTime + SampleInterval;
         if (_record.Count == 0) return;
 
         var written = new List<string>();
         foreach (var (path, sound) in _record) {
+            var started = false;
             if (_hostSources.TryGetValue(path, out var source) && source != null &&
-                Write(source, sound, GameObject.Host)) {
+                Write(source, sound, GameObject.Host, ref started)) {
                 written.Add(Describe(path, sound));
             }
         }
@@ -265,13 +274,17 @@ internal class AudioComponent : EntityComponent {
     private static bool Differs(float now, float last) =>
         Mathf.Abs(now - last) >= Audible || now <= Settled != last <= Settled;
 
-    private static Sound Read(AudioSource source) => new(
-        source.enabled, source.loop && source.isPlaying, source.loop, source.volume, source.pitch,
-        source.loop && source.clip != null ? source.clip.name : ""
+    /// <summary>
+    /// isPlaying is also true while the source only plays a one-shot (the voice lines of Lace, on the source that keeps
+    /// her stun loop). Its own clip runs only if its position is past the start and moves.
+    /// </summary>
+    private static Sound Read(AudioSource source, int position, int? before) => new(
+        source.enabled, source.loop && source.isPlaying && position > 0 && position != before, source.loop,
+        source.volume, source.pitch, source.loop && source.clip != null ? source.clip.name : ""
     );
 
     /// <returns>Whether anything had to be changed.</returns>
-    private static bool Write(AudioSource source, Sound sound, GameObject? owner) {
+    private static bool Write(AudioSource source, Sound sound, GameObject? owner, ref bool started) {
         var changed = false;
         if (source.enabled != sound.Enabled) {
             source.enabled = sound.Enabled;
@@ -302,20 +315,24 @@ internal class AudioComponent : EntityComponent {
             changed = true;
         }
 
+        // Its own clip, not a one-shot: Stop would cut a voice line off, and a voice line is no reason not to start
+        var running = source.isPlaying && source.timeSamples > 0;
         if (!sound.Playing) {
-            if (!source.isPlaying) return changed;
+            if (!running) return changed;
 
             source.Stop();
             return true;
         }
 
         // Nothing of a dead boss is started again
-        if (source.isPlaying || !source.isActiveAndEnabled || source.clip == null || owner != null &&
+        // Started once per state: the position of a loop that was just started still reads as not running
+        if (started || running || !source.isActiveAndEnabled || source.clip == null || owner != null &&
             owner.TryGetComponent<HealthManager>(out var health) && health.isDead) {
             return changed;
         }
 
         source.Play();
+        started = true;
         return true;
     }
 

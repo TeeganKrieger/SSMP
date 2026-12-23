@@ -54,6 +54,7 @@ internal partial class ArenaSync {
         /// <summary>When to look whether a gate that was told to close is shut, 0 for not.</summary>
         public float VerifyAt;
         public bool WaitLogged;
+        public bool InactiveLogged;
         /// <summary>This client's own FSMs closed it (not the state of another player).</summary>
         public bool LocalClose;
         public Rect? Footprint;
@@ -66,6 +67,9 @@ internal partial class ArenaSync {
     private readonly Dictionary<string, BattleArena> _arenas = new();
     private readonly Dictionary<BattleScene, BattleArena> _byScene = new();
     private readonly Dictionary<string, Gate> _gates = new();
+
+    /// <summary>Scene client: the gates that were shut already when this player entered.</summary>
+    private readonly HashSet<string> _shutBefore = [];
 
     /// <summary>The latest states that the server sent for the current scene.</summary>
     private readonly Dictionary<(ArenaDataKind, string), ArenaData> _received = new();
@@ -191,6 +195,7 @@ internal partial class ArenaSync {
         _gates.Clear();
         ClearHeldGates();
         _received.Clear();
+        _shutBefore.Clear();
         ClearBossGates();
         ClearRoomDoor();
         _finalParry.Clear();
@@ -256,6 +261,13 @@ internal partial class ArenaSync {
         );
 
         if (data.Kind == ArenaDataKind.Gate && !IsHost) {
+            // What comes in this soon after entering happened before: no slam for it
+            if (data.State == (byte) ArenaGateState.Closed && Time.unscaledTime - _sceneLoadedAt < QuietBreakSeconds) {
+                _shutBefore.Add(data.Key);
+            } else {
+                _shutBefore.Remove(data.Key);
+            }
+
             var gate = FindGate(data.Key);
             if (gate != null) gate.Pending = true;
         }
@@ -899,7 +911,12 @@ internal partial class ArenaSync {
     private void UpdateGates() {
         foreach (var gate in _gates.Values) {
             VerifyShut(gate);
-            if (!gate.Pending || gate.Fsm == null || !gate.Fsm.isActiveAndEnabled) continue;
+            if (!gate.Pending || gate.Fsm == null) continue;
+            if (!gate.Fsm.isActiveAndEnabled) {
+                LogInactiveGate(gate);
+                continue;
+            }
+
             if (!_received.TryGetValue((ArenaDataKind.Gate, gate.Key), out var data)) continue;
 
             var close = data.State == (byte) ArenaGateState.Closed;
@@ -923,8 +940,9 @@ internal partial class ArenaSync {
                 continue;
             }
 
+            var quick = close && _shutBefore.Remove(gate.Key) && Listens(gate.Fsm.Fsm, GateQuickClose);
             _applyingGate = gate;
-            gate.Fsm.SendEvent(close ? GateClose : GateOpen);
+            gate.Fsm.SendEvent(close ? quick ? GateQuickClose : GateClose : GateOpen);
             _applyingGate = null;
             gate.Pending = false;
             gate.WaitLogged = false;
@@ -935,6 +953,29 @@ internal partial class ArenaSync {
             );
         }
     }
+
+    /// <summary>
+    /// A state for a gate that is off here waits, and nothing else shows it: say once which object is off.
+    /// </summary>
+    private void LogInactiveGate(Gate gate) {
+        if (gate.InactiveLogged || !_received.TryGetValue((ArenaDataKind.Gate, gate.Key), out var data)) return;
+
+        gate.InactiveLogged = true;
+        string? off = null;
+        for (var t = gate.Fsm.transform; t != null; t = t.parent) {
+            if (!t.gameObject.activeSelf) off = t.name;
+        }
+
+        TestEventLog.Log(
+            "arena_gate_inactive",
+            ("scene", CurrentScene), ("key", gate.Key), ("closed", data.State == (byte) ArenaGateState.Closed),
+            ("inactive", off)
+        );
+    }
+
+    private static bool Listens(PmFsm fsm, string name) =>
+        fsm.GlobalTransitions.Any(t => t.EventName == name) ||
+        fsm.States.Any(s => s.Transitions.Any(t => t.EventName == name));
 
     /// <summary>
     /// Whether doors that a battle does not close itself may close on the local player now, or null once it is over.
