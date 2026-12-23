@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SSMP.Game.Client.Entity;
+using SSMP.Util;
+using UnityEngine;
 
 namespace SSMP.Game.Client.Room;
 
@@ -65,7 +68,8 @@ internal static class Conductors {
             ["ATTACK"],
             ["DANCER STUNNED"],
             ["Light Open", "Beat Start Pause", "Death Pause", "Final Kill", "Combo Look"],
-            ResumeDancers
+            ResumeDancers,
+            Prepare: PrepareDancers
         ),
         // Clover Dancers: started by the talk with the Green Prince
         new(
@@ -79,7 +83,8 @@ internal static class Conductors {
                 "Green Prince Boss NPC", "Dialogue", "Wait for Enter",
                 ["Take Hero Control", "Turn Hero", "Convo 1", "Turn To Hornet", "Convo 2"],
                 "Encountered Start", "Encountered?"
-            )
+            ),
+            Prepare: PrepareDancers
         ),
         // Bell Eater: the body walls, the camera and the Bell Beast of the end are told by the room
         new(
@@ -161,6 +166,38 @@ internal static class Conductors {
         if (conductor.FsmVariables.FindFsmInt("P1 HP") is { } first) first.Value = (int) (total * 0.75f);
         if (conductor.FsmVariables.FindFsmInt("P2 HP") is { } second) second.Value = (int) (total * 0.4f);
     }
+
+    /// <summary>
+    /// The stunned dancer writes itself into the conductor, which only happened on the previous scene host. The death
+    /// is ordered from there: without it nobody dies and the fight stays in "Dancer Death" for good. The one that is
+    /// already dying or stunned by its stagger comes first, else "Dancer A", who in Verdania leaves the body that ends
+    /// the fight.
+    /// </summary>
+    private static void PrepareDancers(PlayMakerFSM conductor, string state) {
+        var stunned = conductor.FsmVariables.FindFsmGameObject("Stunned Dancer");
+        if (stunned == null || stunned.Value != null) return;
+
+        var dancers = conductor.GetComponentsInChildren<HealthManager>(true)
+                               .Where(h => h.name.StartsWith("Dancer ", StringComparison.Ordinal))
+                               .ToList();
+        // In Verdania the first death is the end: whoever is left fades away and must not be killed too
+        if (conductor.gameObject.scene.name.StartsWith("Clover", StringComparison.Ordinal) &&
+            dancers.Any(h => h.isDead || h.hp <= 0)) return;
+
+        var dancer = dancers.Where(h => !h.isDead && h.hp > 0 && h.gameObject.activeInHierarchy &&
+                                        !InState(h, "Fade Away"))
+                            .OrderBy(h => InState(h, "Death Stagger", "Death Steam", "Death Blow") ? 0 :
+                                InState(h, "Stun Stagger", "Die Ready") ? 1 : 2)
+                            .ThenBy(h => h.name, StringComparer.Ordinal)
+                            .FirstOrDefault();
+        if (dancer == null) return;
+
+        stunned.Value = dancer.gameObject;
+        TestEventLog.Log("conductor_stunned_dancer_filled", ("dancer", dancer.name), ("state", state));
+    }
+
+    private static bool InState(HealthManager dancer, params string[] states) =>
+        dancer.GetComponents<PlayMakerFSM>().Any(f => Array.IndexOf(states, f.ActiveStateName) >= 0);
 
     private static string? ResumeClover(string state, int phase) {
         if (state is "Init" or "Deactivate Positions" or "Encountered?" or "Dormant") return null;

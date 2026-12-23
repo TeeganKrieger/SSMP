@@ -1879,6 +1879,8 @@ by walking in, and of the Clover Dancers in `Clover_10`, started by the talk wit
   without this player's talk: their NPC leaves as in a rematch and their doors close (`waiting_gates` while outside).
 * `conductor_resumed` (new scene host): `scene`, `from` (last state of the old host), `state`, `phase`.
 * `conductor_dancer_placed` (new scene host): `dancer`, `at`. A dancer that never danced here was told its position.
+* `conductor_stunned_dancer_filled` (new scene host of a dancer fight): `dancer`, `state`. The conductor did not know
+  which dancer is stunned, so it could not order a death.
 
 ## Room devices and room state (`RoomSync`)
 
