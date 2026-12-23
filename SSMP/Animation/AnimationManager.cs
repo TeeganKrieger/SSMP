@@ -911,6 +911,7 @@ internal class AnimationManager {
         EventHooks.HeroControllerDie += OnDeath;
         EventHooks.UseLavaBell += OnMagmaBell;
         RemoteHitGuard.Register();
+        OwnScreen.Register();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         HeroController.OnHeroInstanceSet += CreateHeroHooks;
@@ -929,6 +930,7 @@ internal class AnimationManager {
         EventHooks.HeroControllerDie -= OnDeath;
         EventHooks.UseLavaBell -= OnMagmaBell;
         RemoteHitGuard.Deregister();
+        OwnScreen.Deregister();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         if (_damageHero) {
             _damageHero!.OnTakenDamageExtra -= OnHeroDamaged;

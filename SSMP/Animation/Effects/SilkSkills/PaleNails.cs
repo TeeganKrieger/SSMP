@@ -475,6 +475,7 @@ internal class PaleNails : BaseSilkSkill {
         // Set name and remove components
         antic = Object.Instantiate(localAntic, effects.transform);
         antic.name = AnticName;
+        OwnScreen.Strip(antic);
 
         antic.DestroyComponent<ToolEquipChecker>();
 

@@ -2319,3 +2319,9 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   away were left out. `folder`, `counted` (with the originals), `result` (as on the scene host).
 * `client_corpse_left_out` (client): the death packet said that the scene host's special death left no corpse, so the
   copy left none either. `object`, `ssmpId`.
+
+## The own screen of a player stays his (branch fix/s40-ownscreen)
+
+* `remote_own_screen_removed` (watcher, once per kind and object): something of another player's effect that would have
+  acted on the own screen, controller, audio mix or hero and was left out. Fields: `what` (a component, an FSM action, a
+  shake event or `sprite <name>` for a sprite that covers the screen), `object`.

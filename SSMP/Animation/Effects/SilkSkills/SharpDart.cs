@@ -157,6 +157,7 @@ internal class SharpDart : BaseSilkSkill {
 
         particles = Object.Instantiate(localParticles, effects.transform);
         particles.name = VoltParticlesName;
+        OwnScreen.Strip(particles);
 
         // Set up components
         if (particles.TryGetComponent<ParticleSystem>(out var system)) {

@@ -159,6 +159,7 @@ internal abstract class DamageAnimationEffect : AnimationEffect {
         }
 
         RemoveHookFsms(target, false);
+        OwnScreen.Strip(target);
     }
 
     private static bool IsOutside(Object reference, GameObject copy) {
