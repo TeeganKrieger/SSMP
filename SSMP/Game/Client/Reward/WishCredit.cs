@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using SSMP.Ui;
 using SSMP.Util;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -74,7 +75,7 @@ internal class WishCredit {
         if (Time.unscaledTime < _next) return;
         _next = Time.unscaledTime + Interval;
 
-        // The banner of an ended wish or a new item does not belong into a cutscene
+        // The message of a new item does not belong into a cutscene
         var hero = HeroController.SilentInstance;
         if (hero == null || hero.controlReqlinquished) return;
 
@@ -89,8 +90,10 @@ internal class WishCredit {
             if (quest == null || !quest.IsAccepted || quest.IsCompleted) continue;
 
             if (!wish.Items) {
-                // Forced, as the boss's script does it
-                quest.TryEndQuest(null, false, true);
+                // Forced, as the boss's script does it, but without the banner: it covers the screen until a button is
+                // pressed, while this player goes on playing somewhere else
+                quest.TryEndQuest(null, false, true, false);
+                UiManager.InternalChatBox.AddMessage($"Wish granted: {quest.GetPopupName()}");
                 TestEventLog.Log("wish_credited", ("quest", wish.Quest), ("scene", scene));
                 continue;
             }
