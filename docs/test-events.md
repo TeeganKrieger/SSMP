@@ -1984,6 +1984,8 @@ position, rotation and scale to the other players.
 
 Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSMs:
 
+* `core_hit`: `core`, `damage`, `hp`. This player hit a black thread core.
+* `core_hp_applied`: `core`, `hp`. The damage of other players was taken from this player's core (0 breaks it).
 * `pyre_hit_sent`: `arm` (0-3 BL, BR, TL, TR; -1 the core), `damage`, `left`. A player who is not the scene host hit a
   part; told to the scene host.
 * `pyre_hit_applied` (scene host): `arm`, `damage`, `taken` (false: the part was not waiting for a hit within 3 s).

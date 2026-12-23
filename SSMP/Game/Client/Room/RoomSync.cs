@@ -82,6 +82,7 @@ internal class RoomSync {
     private readonly FollowSync _follow;
     private readonly SilkHairSync _silkHair;
     private readonly PyreSync _pyre;
+    private readonly CoreSync _coreSync;
     private readonly WispSync _wisps;
     private readonly RandomPartsSync _randomParts;
     private readonly HeartEndingSync _hearts;
@@ -136,6 +137,7 @@ internal class RoomSync {
         _cameraZones = new CameraZones(othersInScene);
         _needs = new RoomNeeds(_looks, entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _pyre = new PyreSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
+        _coreSync = new CoreSync(othersInScene, message => Send(RoomDataKind.Pulse, message));
         _hearts = new HeartEndingSync(
             entityManager, () => _netClient.IsConnected, _othersInScene,
             message => {
@@ -279,6 +281,7 @@ internal class RoomSync {
         _conductor.Clear();
         _wakes.Clear();
         _pyre.Clear();
+        _coreSync.Clear();
         _wisps.Clear();
         _randomParts.Clear();
         _hearts.Clear();
@@ -326,6 +329,7 @@ internal class RoomSync {
         _follow.Update();
         _silkHair.Update();
         _pyre.Update();
+        _coreSync.Update();
         _wisps.Update();
         _randomParts.Update();
         _hearts.Update();
@@ -524,6 +528,11 @@ internal class RoomSync {
 
         if (parts[0] == RoomNeeds.PulseType) {
             _needs.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == CoreSync.PulseType) {
+            _coreSync.OnPulse(parts);
             return;
         }
 
