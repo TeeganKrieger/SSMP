@@ -9,9 +9,10 @@ namespace SSMP.Game.Client.Entity.Component;
 
 /// <inheritdoc />
 /// Carries the component fields that FSM actions set, usually once in a setup state: special death, death reset, damage
-/// override, drops, recoil, corpse and nail bounce switches. The hidden original of a client never ran those states, so
+/// override, drops, recoil, corpse and nail bounce switches, and the bounds it is held in. The hidden original of a client never ran those states, so
 /// a new scene host would keep the values of the scene file (Savage Beastfly: a special death that its init state
-/// switches off, so that nothing ever killed it).
+/// switches off, so that nothing ever killed it; Rock Roller: bounds that only its way out of the wall switches on, so
+/// that it slid off its ledge).
 /// <remarks>
 /// Not here: invincibility, damage to the hero, collider, layer and HP have components of their own, and FSM variables
 /// (stun settings) travel with the FSM snapshot.
@@ -44,7 +45,8 @@ internal class SetupFieldsComponent : EntityComponent {
 
     /// <summary>The fields of one object, as sent.</summary>
     private record struct Values(
-        ushort Bits, int Small, int Medium, int Large, int Smooth, int Shards, float RecoilSpeed, Vector3 EffectOrigin
+        ushort Bits, int Small, int Medium, int Large, int Smooth, int Shards, float RecoilSpeed, Vector3 EffectOrigin,
+        Vector4 Limits
     );
 
     /// <summary>The last values sent (scene host), null before the first.</summary>
@@ -112,6 +114,10 @@ internal class SetupFieldsComponent : EntityComponent {
         data.Packet.Write(values.EffectOrigin.x);
         data.Packet.Write(values.EffectOrigin.y);
         data.Packet.Write(values.EffectOrigin.z);
+        data.Packet.Write(values.Limits.x);
+        data.Packet.Write(values.Limits.y);
+        data.Packet.Write(values.Limits.z);
+        data.Packet.Write(values.Limits.w);
         SendData(data);
 
         TestEventLog.Log(
@@ -126,7 +132,8 @@ internal class SetupFieldsComponent : EntityComponent {
         var values = new Values(
             packet.ReadUShort(), packet.ReadUShort(), packet.ReadUShort(), packet.ReadUShort(), packet.ReadUShort(),
             packet.ReadUShort(), packet.ReadFloat(),
-            new Vector3(packet.ReadFloat(), packet.ReadFloat(), packet.ReadFloat())
+            new Vector3(packet.ReadFloat(), packet.ReadFloat(), packet.ReadFloat()),
+            new Vector4(packet.ReadFloat(), packet.ReadFloat(), packet.ReadFloat(), packet.ReadFloat())
         );
         if (!IsControlled) {
             return;
@@ -149,14 +156,16 @@ internal class SetupFieldsComponent : EntityComponent {
 
     private static string Describe(Values v) =>
         $"specialDeath={(v.Bits & 1) != 0} deathReset={(v.Bits & 2) != 0} bits={v.Bits} " +
-        $"drops={v.Small},{v.Medium},{v.Large},{v.Smooth},{v.Shards} recoilSpeed={v.RecoilSpeed}";
+        $"drops={v.Small},{v.Medium},{v.Large},{v.Smooth},{v.Shards} recoilSpeed={v.RecoilSpeed} " +
+        $"limitX={(v.Bits & (1 << 11)) != 0} limitY={(v.Bits & (1 << 12)) != 0} limits={v.Limits}";
 
-    // Bits: 0-3 health manager, 4-8 recoil, 9 no corpse, 10 nail bounce switch
+    // Bits: 0-3 health manager, 4-8 recoil, 9 no corpse, 10 nail bounce switch, 11-12 bounds in x and y
     private static Values Read(GameObject gameObject) {
         var health = gameObject.GetComponent<HealthManager>();
         var recoil = gameObject.GetComponent<Recoil>();
         var effects = gameObject.GetComponent<EnemyDeathEffects>();
         var bouncer = gameObject.GetComponent<NonBouncer>();
+        var limits = gameObject.GetComponent<ConstrainPosition>();
 
         var bits = 0;
         void Bit(int index, object? target, FieldInfo? field) {
@@ -175,13 +184,18 @@ internal class SetupFieldsComponent : EntityComponent {
 
         Bit(9, effects, NoCorpseField);
         Bit(10, bouncer, NonBouncerField);
+        if (limits != null) {
+            if (limits.constrainX) bits |= 1 << 11;
+            if (limits.constrainY) bits |= 1 << 12;
+        }
 
         int Int(int index) => health != null && HealthInts[index]?.GetValue(health) is int value ? value : 0;
 
         return new Values(
             (ushort) bits, Int(0), Int(1), Int(2), Int(3), Int(4),
             recoil != null && RecoilSpeedField?.GetValue(recoil) is float speed ? speed : 0f,
-            health != null && EffectOriginField?.GetValue(health) is Vector3 origin ? origin : Vector3.zero
+            health != null && EffectOriginField?.GetValue(health) is Vector3 origin ? origin : Vector3.zero,
+            limits != null ? new Vector4(limits.xMin, limits.xMax, limits.yMin, limits.yMax) : Vector4.zero
         );
     }
 
@@ -206,6 +220,16 @@ internal class SetupFieldsComponent : EntityComponent {
             Set(health, HealthInts[i], ints[i]);
         }
 
+        // Only the original: the copy replays the calls that switch its bounds
+        var limits = gameObject.GetComponent<ConstrainPosition>();
+        if (limits != null) {
+            limits.constrainX = (values.Bits & (1 << 11)) != 0;
+            limits.constrainY = (values.Bits & (1 << 12)) != 0;
+            limits.xMin = values.Limits.x;
+            limits.xMax = values.Limits.y;
+            limits.yMin = values.Limits.z;
+            limits.yMax = values.Limits.w;
+        }
     }
 
     private static void Set(UnityEngine.Object? target, FieldInfo? field, object value) {
