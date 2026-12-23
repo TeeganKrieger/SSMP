@@ -46,7 +46,12 @@ end state that can be left (Trobbio, Voltvyrm, Captain Blueblood, Garmond).
 ## The offer
 Shown 1 s after the conditions hold (a fight from hits in a room whose doors may still shut: 4 s after its start; a
 room with a gate that has been shut since it loaded, as Widow's, does not count): "Moss Mother has started. Double tap [Y] to join" for 6 s, then a small reminder
-for the rest of the fight. Not shown to players inside the arena (no doors: with the boss in their camera view), dead,
+for the rest of the fight.
+The offer looks like the game's button prompts ("Bind" at the start of the game): an own copy of their object
+(`JoinPrompt`), with "Double tap" above the picture of the Needolin button as bound on the device in use, "Join the
+fight against Moss Mother" beside it, and after 6 s "Join the boss fight", smaller and lower. It fades as the game's
+prompts do, goes with the HUD, and moves up while a prompt of the game is shown. Where the game's object is not found,
+the offer is the plain text above. Not shown to players inside the arena (no doors: with the boss in their camera view), dead,
 spectating, locked out, in a memory, or in a menu, pause or chat (then it takes no input either). Mode `auto`:
 teleports 3 s after the offer, once per visit of the scene and fight, and never a player who died in this fight.
 Where the arena's bounds are unknown (one gate), "inside" means near the boss, for the offer and the target.

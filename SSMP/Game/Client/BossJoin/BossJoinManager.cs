@@ -133,6 +133,7 @@ internal class BossJoinManager {
     /// <summary>Whether this player is where the fight is, also while it is offered to them.</summary>
     private bool _atBoss;
 
+    private JoinPrompt? _prompt;
     private ComponentGroup? _textGroup;
     private ITextComponent? _text;
     private ComponentGroup? _smallGroup;
@@ -496,6 +497,8 @@ internal class BossJoinManager {
         _reported = default;
         _sentPosition = null;
         _nextWalls = 0f;
+        // Gone at once with the room, as the game's own prompts
+        if (_prompt != null) _prompt.Hide(true);
         _autoDone = false;
         _tookPart = _respawned = _atBoss = false;
         _pending = Source.None;
@@ -763,15 +766,17 @@ internal class BossJoinManager {
         var button = NeedolinButtonName();
         if (holdProgress > 0f) {
             var filled = (int) (holdProgress * 20);
-            ShowText($"Joining  [{new string('|', filled)}{new string('.', 20 - filled)}]", false);
+            var bar = $"Joining  [{new string('|', filled)}{new string('.', 20 - filled)}]";
+            ShowText(bar, false);
         } else if (_pending != Source.None) {
             ShowText(controllable ? "Joining..." : $"Joining when you can. {why}", false);
         } else if (auto && !_autoDone) {
             ShowText($"{name} has started. Joining in {Mathf.CeilToInt(AutoSeconds - (now - _offerSince))}", false);
         } else if (now - _offerSince < FullTextSeconds) {
-            ShowText($"{name} has started. Double tap {button} to join", false);
+            var fight = _bossName == null ? "Join the boss fight" : $"Join the fight against {_bossName}";
+            ShowText($"{name} has started. Double tap {button} to join", false, fight);
         } else {
-            ShowText($"Double tap {button}: join the boss fight", true);
+            ShowText($"Double tap {button}: join the boss fight", true, "Join the boss fight");
         }
     }
 
@@ -793,8 +798,24 @@ internal class BossJoinManager {
         return $"[{key}]";
     }
 
-    private void ShowText(string? text, bool small) {
+    /// <summary>
+    /// Show the offer in the game's prompt style, or as plain text where that is not to be had.
+    /// </summary>
+    /// <param name="text">The plain text, which the prompt shows as it is when it is no offer of the button.</param>
+    /// <param name="small">The small form.</param>
+    /// <param name="offer">What the double tap does; null when the text is not about the button.</param>
+    private void ShowText(string? text, bool small, string? offer = null) {
         try {
+            var prompt = text == null ? null : JoinPrompt.Get();
+            if (prompt != null) {
+                _prompt = prompt;
+                prompt.Show(offer == null ? "" : "Double tap", offer ?? text!, offer != null, small);
+                _textGroup?.SetActive(false);
+                _smallGroup?.SetActive(false);
+                return;
+            }
+
+            if (text == null && _prompt != null) _prompt.Hide(false);
             if (_textGroup == null) {
                 if (text == null) return;
 
