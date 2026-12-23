@@ -63,6 +63,18 @@ internal class PromotedBossWatch {
     /// <summary>Maximum number of <c>promoted_fsm_stuck</c> events per boss.</summary>
     private const int MaxStuckEvents = 6;
 
+    /// <summary>Seconds in a state without any movement before the state is entered again.</summary>
+    private const float StillRestartSeconds = 8f;
+
+    /// <summary>The same, for states that the landing and animation recoveries above get to try first.</summary>
+    private const float StillWaitingRestartSeconds = 12f;
+
+    /// <summary>Seconds after the state was entered again, still without movement, before it is left.</summary>
+    private const float StillLeaveSeconds = 6f;
+
+    /// <summary>Maximum number of still states restarted or left per boss and promotion.</summary>
+    private const int MaxStillRecoveries = 8;
+
     /// <summary>Terrain layers that <c>CheckCollisionSide</c> checks (layers 8 and 25).</summary>
     private const int TerrainMask = 33554688;
 
@@ -92,6 +104,9 @@ internal class PromotedBossWatch {
     private int _stuckEvents;
     private int _recoveries;
     private int _animationRecoveries;
+    private int _stillRecoveries;
+    private readonly float[] _restartedAt;
+    private readonly bool[] _left;
 
     public PromotedBossWatch(ushort id, GameObject host, List<PlayMakerFSM> fsms) {
         _id = id;
@@ -105,6 +120,8 @@ internal class PromotedBossWatch {
         _logged = new bool[fsms.Count];
         _completeSent = new bool[fsms.Count];
         _resumed = new bool[fsms.Count];
+        _restartedAt = new float[fsms.Count];
+        _left = new bool[fsms.Count];
         _lastPosition = host.transform.position;
         _lastMoved = Time.unscaledTime;
     }
@@ -218,6 +235,10 @@ internal class PromotedBossWatch {
             }
 
             var stateName = fsm.ActiveStateName;
+            if (GamePatcher.HeroDeadName.IsMatch(stateName) && LeaveHeroDeadState(fsm)) {
+                continue;
+            }
+
             if (stateName != _states[i]) {
                 _states[i] = stateName;
                 _stateSince[i] = now;
@@ -226,6 +247,8 @@ internal class PromotedBossWatch {
                 _logged[i] = false;
                 _completeSent[i] = false;
                 _resumed[i] = false;
+                _restartedAt[i] = 0f;
+                _left[i] = false;
                 continue;
             }
 
@@ -247,6 +270,10 @@ internal class PromotedBossWatch {
                 continue;
             }
 
+            if (TryUnstickStill(i, fsm, state, inState, waiting, now)) {
+                continue;
+            }
+
             if (_recoveries < MaxRecoveries) {
                 TryRecover(i, fsm, state, body, inState, now);
             }
@@ -264,6 +291,7 @@ internal class PromotedBossWatch {
         }
 
         StartTrace("promotion");
+        ClearHeroDeath();
         for (var i = 0; i < _fsms.Count; i++) {
             var fsm = _fsms[i];
             if (fsm == null || !fsm.enabled || !fsm.Fsm.Started) {
@@ -307,6 +335,208 @@ internal class PromotedBossWatch {
             ("start", start), ("to", fsm.Fsm.ActiveStateName),
             ("states", string.Join(";", fsm.FsmStates.Select(s =>
                 $"{s.Name}[{string.Join(",", s.Transitions.Select(t => $"{t.EventName}->{t.ToState}"))}]")))
+        );
+    }
+
+    /// <summary>Whether any player in this room is alive: the fight goes on.</summary>
+    private static bool AnyPlayerAlive() =>
+        PlayerTargetRegistry.GetTrackedPlayers().Any(p => !PlayerTargetRegistry.IsPlayerDead(p));
+
+    /// <summary>
+    /// Takes over nothing that only fits a dead player: the flags the previous host's copy set for its own death
+    /// ("Hornet Dead") are cleared and a state entered because of them is left, while a player still fights.
+    /// </summary>
+    private void ClearHeroDeath() {
+        if (!AnyPlayerAlive()) {
+            return;
+        }
+
+        foreach (var fsm in _fsms) {
+            if (fsm == null) {
+                continue;
+            }
+
+            foreach (var flag in fsm.FsmVariables.BoolVariables) {
+                if (!flag.Value || !GamePatcher.HeroDeadName.IsMatch(flag.Name)) {
+                    continue;
+                }
+
+                flag.Value = false;
+                TestEventLog.Log(
+                    "promoted_state_restarted",
+                    ("object", (object?)_host.name), ("ssmpId", _id), ("fsm", fsm.FsmName),
+                    ("state", fsm.ActiveStateName), ("reason", "hero_dead_flag_cleared"), ("flag", flag.Name)
+                );
+            }
+
+            if (fsm.enabled && fsm.Fsm.Started && GamePatcher.HeroDeadName.IsMatch(fsm.ActiveStateName)) {
+                LeaveHeroDeadState(fsm);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Leaves a "player is dead" state for the state that led into it (the boss's choice or idle state), after clearing
+    /// the flag it decided on. Such a state has no exit of its own.
+    /// </summary>
+    private bool LeaveHeroDeadState(PlayMakerFSM fsm) {
+        var from = fsm.ActiveStateName;
+        if (!IsAlive() || !AnyPlayerAlive()) {
+            return false;
+        }
+
+        var target = fsm.FsmStates
+                         .Where(s => s.Transitions.Any(t => t.ToState == from) && !GamePatcher.HeroDeadName.IsMatch(s.Name))
+                         .Where(s => !IsNoResumeState(s.Name) && !IsUnsafeState(s))
+                         .OrderByDescending(IsRestingState)
+                         .FirstOrDefault()
+                     ?? fsm.FsmStates.FirstOrDefault(s => !IsNoResumeState(s.Name) && IsRestingState(s));
+        if (target == null) {
+            return false;
+        }
+
+        foreach (var flag in fsm.FsmVariables.BoolVariables) {
+            if (GamePatcher.HeroDeadName.IsMatch(flag.Name)) {
+                flag.Value = false;
+            }
+        }
+
+        LogStillLeft(fsm, from, "hero_dead_state", "set_state", target.Name);
+        fsm.SetState(target.Name);
+        return true;
+    }
+
+    private static readonly Regex RestsOnPurposeName = new(
+        @"wait|await|ready|hidden|inactive|pause|convo|title|\brest\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled
+    );
+
+    private static readonly Regex HitEventName = new(
+        @"HIT|DAMAGE|PARRY|STUN|DEAD|DEATH|HERO|HORNET|BLOCK|CLASH",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled
+    );
+
+    private static readonly Regex EndEventName = new(
+        @"END|LAND|FINISH|COMPLETE|DONE|STOP", RegexOptions.IgnoreCase | RegexOptions.Compiled
+    );
+
+    /// <summary>Action types (by name part) with a lasting effect.</summary>
+    private static readonly string[] PermanentActionParts = [
+        "Reward", "Collect", "Pickup", "PlayerData", "Save", "Death", "Kill", "Corpse", "Currency", "GiveItem"
+    ];
+
+    /// <summary>Action types (by name part) of a state that is in the middle of a move.</summary>
+    private static readonly string[] MovingActionParts = [
+        "Velocity", "Accelerate", "Decelerate", "Chase", "Tween", "Translate", "MoveTowards", "MoveBy",
+        "AnimatePosition", "AnimateX", "AnimateY", "AnimateRigidBody", "CheckCollision", "RayCast", "FlyTo"
+    ];
+
+    /// <summary>
+    /// Last line of defence, for a move that cannot end here (its tween, coroutine or cached values were left behind):
+    /// the body has not moved and the state has not changed for a while, no timer runs, and the state is one that ends
+    /// by itself. It is entered again first; if that does not help, its own exit event is sent, so the states that
+    /// clean up after the move run as usual.
+    /// </summary>
+    private bool TryUnstickStill(
+        int index, PlayMakerFSM fsm, FsmState state, float inState, bool waiting, float now
+    ) {
+        var after = waiting ? StillWaitingRestartSeconds : StillRestartSeconds;
+        if (_stillRecoveries >= MaxStillRecoveries || _left[index] || inState < after || now - _lastMoved < after ||
+            Time.timeScale <= 0f || !IsAlive() || !IsMidMove(state) || IsTimerRunning(fsm, state, inState)) {
+            return false;
+        }
+
+        if (_restartedAt[index] <= 0f && !IsUnsafeState(state)) {
+            _restartedAt[index] = now;
+            _stillRecoveries++;
+            TestEventLog.Log(
+                "promoted_state_restarted",
+                ("object", (object?)_host.name), ("ssmpId", _id), ("fsm", fsm.FsmName), ("state", state.Name),
+                ("reason", "still"), ("secondsInState", System.Math.Round(inState, 1))
+            );
+            fsm.SetState(state.Name);
+            StartTrace("restart");
+            return true;
+        }
+
+        if (now - _restartedAt[index] < StillLeaveSeconds) {
+            return false;
+        }
+
+        _left[index] = true;
+        _stillRecoveries++;
+        var exit = FindExit(fsm, state);
+        if (exit != null) {
+            LogStillLeft(fsm, state.Name, "still", "event " + exit.EventName, exit.ToState);
+            fsm.Fsm.Event(exit.FsmEvent);
+            return true;
+        }
+
+        LogStillLeft(fsm, state.Name, "still", "resting_state", "");
+        return ResumeAtRest(index, fsm, state, "still");
+    }
+
+    /// <summary>
+    /// Whether the state ends by itself in normal play. States that rest on purpose (idle, stunned, talking, dormant,
+    /// phase change) and states that only wait for something to happen are not.
+    /// </summary>
+    private static bool IsMidMove(FsmState state) {
+        if (IsNoResumeState(state.Name) || RestsOnPurposeName.IsMatch(state.Name) || RestingName.IsMatch(state.Name)) {
+            return false;
+        }
+
+        return state.Transitions.Any(t => t.EventName == "FINISHED") ||
+               GetAnimationCompleteEvent(state) != null ||
+               state.Actions.Any(a => a.Enabled && MovingActionParts.Any(p => a.GetType().Name.Contains(p)));
+    }
+
+    /// <summary>Whether a delayed event or a wait of the state is still due.</summary>
+    private static bool IsTimerRunning(PlayMakerFSM fsm, FsmState state, float inState) {
+        if (fsm.Fsm.DelayedEvents is { Count: > 0 }) {
+            return true;
+        }
+
+        foreach (var action in state.ActiveActions) {
+            var type = action.GetType();
+            if (!type.Name.StartsWith("Wait") && !type.Name.Contains("Delay") && !type.Name.Contains("Timer")) {
+                continue;
+            }
+
+            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Instance)) {
+                if (field.FieldType == typeof(FsmFloat) && field.GetValue(action) is FsmFloat time &&
+                    (field.Name.IndexOf("time", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     field.Name.IndexOf("delay", StringComparison.OrdinalIgnoreCase) >= 0) &&
+                    time.Value >= inState) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The transition by which the state normally ends: finished, else an "end" or "land" event, else the first one
+    /// that does not report a hit or a death. Never into a state that must not be entered this way.
+    /// </summary>
+    private static FsmTransition? FindExit(PlayMakerFSM fsm, FsmState state) =>
+        state.Transitions
+            .Where(t => t.FsmEvent != null && !HitEventName.IsMatch(t.EventName))
+            // Spawning is part of a normal move; deaths, rewards and saved data are not
+            .Where(t => fsm.GetStateOrNull(t.ToState) is { } to && !IsNoResumeState(to.Name) && !IsPermanentState(to))
+            .OrderBy(t => t.EventName == "FINISHED" ? 0 : EndEventName.IsMatch(t.EventName) ? 1 : 2)
+            .FirstOrDefault();
+
+    private static bool IsPermanentState(FsmState state) =>
+        state.Actions.Any(a => PermanentActionParts.Any(p => a.GetType().Name.Contains(p)));
+
+    private void LogStillLeft(PlayMakerFSM fsm, string state, string reason, string via, string to) {
+        TestEventLog.Log(
+            "promoted_state_stuck_left",
+            ("object", (object?)_host.name), ("ssmpId", _id), ("fsm", fsm.FsmName), ("state", state),
+            ("reason", reason), ("via", via), ("to", to),
+            ("position", _host.transform.position.ToString()),
+            ("sincePromotion", System.Math.Round(Time.unscaledTime - _promotedAt, 1))
         );
     }
 
