@@ -30948,7 +30948,7 @@
         "IgnoreSceneHost": false,
         "VarType": "System.Boolean",
         "Additive": false,
-        "Class": "personal"
+        "Class": "world"
       }
     },
     {
