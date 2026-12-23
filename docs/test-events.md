@@ -2239,3 +2239,8 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 
 * `promoted_capture_rewound` also carries `hpFrom`, `hp` and `hpSource`: `action` (the amount of the FSM's own `AddHP`
   taken off), `seen` (the value before the raise), `full` or `none` (not raised).
+
+## Attacks of other players stay away from the own hero (branch fix/s32-players)
+
+* `remote_attack_local_ref` (client): `removed`, once per name. Something a copied attack of another player would have
+  done to the own hero (an FSM of the Seafarer hook, a hit event) and that was taken off it.

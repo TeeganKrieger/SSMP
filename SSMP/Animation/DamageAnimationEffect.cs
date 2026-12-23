@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using HutongGames.PlayMaker.Actions;
 using SSMP.Internals;
 using SSMP.Util;
 using UnityEngine;
 using UnityEngine.Events;
+using Logger = SSMP.Logging.Logger;
+using Object = UnityEngine.Object;
 
 namespace SSMP.Animation;
 
@@ -136,10 +139,14 @@ internal abstract class DamageAnimationEffect : AnimationEffect {
             damageEnemies.deathEndDamage = false;
             // A teammate's hit must not freeze the local game or report back to the local hero's FSMs
             damageEnemies.firstHitFreeze = GlobalEnums.FreezeMomentTypes.None;
-            if (damageEnemies.dealtDamageFSM != null && HeroController.SilentInstance != null &&
-                damageEnemies.dealtDamageFSM.gameObject == HeroController.SilentInstance.gameObject) {
+            // Whatever a hit does outside of the copy belongs to the local player (e.g. the hero's FSMs)
+            if (damageEnemies.dealtDamageFSM != null && IsOutside(damageEnemies.dealtDamageFSM, target)) {
+                LogLocalReference(damageEnemies.dealtDamageFSM.FsmName);
                 damageEnemies.dealtDamageFSM = null;
             }
+
+            SwitchOffOutsideListeners(damageEnemies.DealtDamage, target);
+            SwitchOffOutsideListeners(damageEnemies.Tinked, target);
 
             damageEnemies.deathEventTarget = null;
             damageEnemies.deathEvent = string.Empty;
@@ -149,6 +156,66 @@ internal abstract class DamageAnimationEffect : AnimationEffect {
 
             damageEnemies.DamagedEnemyHealthManager -= DamagedEnemyHealthManagerDelegate;
             damageEnemies.DamagedEnemyHealthManager += DamagedEnemyHealthManagerDelegate;
+        }
+
+        RemoveHookFsms(target, false);
+    }
+
+    private static bool IsOutside(Object reference, GameObject copy) {
+        var transform = reference switch {
+            Component component => component.transform,
+            GameObject gameObject => gameObject.transform,
+            _ => null
+        };
+        return transform != null && !transform.IsChildOf(copy.transform);
+    }
+
+    private static void SwitchOffOutsideListeners(UnityEvent? unityEvent, GameObject copy) {
+        if (unityEvent == null) return;
+
+        for (var i = 0; i < unityEvent.GetPersistentEventCount(); i++) {
+            var listener = unityEvent.GetPersistentTarget(i);
+            if (listener == null || !IsOutside(listener, copy)) continue;
+
+            LogLocalReference($"{listener.name}.{unityEvent.GetPersistentMethodName(i)}");
+            unityEvent.SetPersistentListenerState(i, UnityEventCallState.Off);
+        }
+    }
+
+    /// <summary>
+    /// Remove the FSMs of a copied attack that would move the local hero: those of the Seafarer crests' hook, which
+    /// on a hit plays "Slash Hook" on the own hero and pulls it after the enemy.
+    /// </summary>
+    /// <param name="target">The copy of the attack.</param>
+    /// <param name="all">Whether to remove all FSMs, for an attack of a crest that is known to have the hook.</param>
+    protected internal static void RemoveHookFsms(GameObject target, bool all) {
+        foreach (var fsm in target.GetComponentsInChildren<PlayMakerFSM>(true)) {
+            if (!all && !HasHookAction(fsm)) continue;
+
+            LogLocalReference("FSM " + fsm.FsmName + " of " + fsm.gameObject.name);
+            Object.DestroyImmediate(fsm);
+        }
+    }
+
+    private static bool HasHookAction(PlayMakerFSM fsm) {
+        try {
+            foreach (var state in fsm.FsmStates) {
+                foreach (var action in state.Actions) {
+                    if (action is SeafarerHookFollow or CheckSeafarerHookCondition) return true;
+                }
+            }
+        } catch (Exception e) {
+            Logger.Warn($"Could not check the FSM of an attack copy: {e.Message}");
+        }
+
+        return false;
+    }
+
+    private static readonly HashSet<string> LoggedReferences = [];
+
+    private static void LogLocalReference(string what) {
+        if (LoggedReferences.Add(what)) {
+            TestEventLog.Log("remote_attack_local_ref", ("removed", what));
         }
     }
 

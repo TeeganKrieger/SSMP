@@ -367,6 +367,7 @@ internal class NeedleStrike : DamageAnimationEffect {
             // _seafarerAudioEvent ??= GetOrFindNailArtsFsm().GetFirstAction<PlayAudioEvent>("Drill Sfx");
 
             var strikeObj = Object.Instantiate(_chargeSlashSeafarer, playerAttacks.transform);
+            RemoveHookFsms(strikeObj, true);
             // All damagers of the strike, not only the ones that also get a hit box for PvP below
             FixRemoteAttack(strikeObj);
             SlashBase.ImbueStrike(playerObject, strikeObj, slashEffects);
