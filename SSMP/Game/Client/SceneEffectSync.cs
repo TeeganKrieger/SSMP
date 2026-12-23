@@ -288,14 +288,20 @@ internal class SceneEffectSync {
     /// <summary>
     /// The room got this darkness level, by an own FSM or the one of the scene host.
     /// </summary>
-    public static void RememberDarkness(int level) {
+    public static void RememberDarkness(int level) => _darkness = level;
+
+    /// <summary>
+    /// Whether the room has this level by itself. Only asked once the room is entered: before that the game still
+    /// knows the manager of the room that was left.
+    /// </summary>
+    private static bool IsOwnDarkness(int level) {
         var gameManager = global::GameManager.instance;
         var manager = gameManager == null ? null : gameManager.sm;
-        _darkness = manager != null && manager.darknessLevel == level ? null : level;
+        return manager != null && manager.darknessLevel == level;
     }
 
     private void SendDarkness() {
-        if (_darkness is not { } level) {
+        if (_darkness is not { } level || IsOwnDarkness(level)) {
             return;
         }
 
@@ -315,8 +321,8 @@ internal class SceneEffectSync {
         DarknessRegion.SetDarknessLevel(level);
         RememberDarkness(level);
         yield return WaitForSceneEntry(scene);
-        // Gone again if the room got its own level back in the meantime
-        if (scene != _sceneCount || _darkness is not { } latest) {
+        // Nothing to do if the room got its own level back in the meantime
+        if (scene != _sceneCount || _darkness is not { } latest || IsOwnDarkness(latest)) {
             yield break;
         }
 
@@ -612,8 +618,9 @@ internal class SceneEffectSync {
         }
 
         if (data.Kind == SceneEffectData.KindDarkness) {
-            // Players who were here before have had it already, and may stand in a darker or lighter part since
-            if (scene == data.Scene && !_entityManager.IsSceneHost &&
+            // Players who were here before have had it already, and may stand in a darker or lighter part since.
+            // Who comes from a room of their own may not know yet that this one has another scene host.
+            if (scene == data.Scene &&
                 Time.unscaledTime - _sceneChangedAt < EntrySeconds &&
                 int.TryParse(data.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out var level)) {
                 MonoBehaviourUtil.Instance.StartCoroutine(ApplyDarkness(level, _sceneCount));
