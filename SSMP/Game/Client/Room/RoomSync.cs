@@ -14,6 +14,7 @@ using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Packet.Update;
 using SSMP.Util;
+using HutongGames.PlayMaker.Actions;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Logger = SSMP.Logging.Logger;
@@ -220,6 +221,7 @@ internal class RoomSync {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         Add(typeof(TempPressurePlate), "PreActivate", OnTempPlate);
+        Add(typeof(GetChildCount), nameof(GetChildCount.OnEnter), OnGetChildCount);
         Add(typeof(Lever), nameof(Lever.Hit), OnLeverHit);
         Add(typeof(Lever_tk2d), nameof(Lever_tk2d.Hit), OnOldLeverHit);
         Add(typeof(TrapPressurePlate), "OnInsideStateChanged", OnTrapPlate);
@@ -245,6 +247,11 @@ internal class RoomSync {
         _cameraZones.RegisterHooks();
         _looks.RegisterHooks();
         Clear();
+    }
+
+    private void OnGetChildCount(Action<GetChildCount> orig, GetChildCount self) {
+        orig(self);
+        LeftChildren.Correct(self, _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost);
     }
 
     public void DeregisterHooks() {
