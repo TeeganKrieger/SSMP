@@ -270,11 +270,44 @@ internal class PromotedBossWatch {
                 continue;
             }
 
+            if (IsRangeCheck(fsm)) {
+                RestartRangeCheck(fsm);
+                continue;
+            }
+
             var state = fsm.Fsm.ActiveState;
             if (state != null && IsPhysicsWait(state) && !IsNoResumeState(state.Name)) {
                 ResumeAtRest(i, fsm, state, "promotion");
             }
         }
+    }
+
+    /// <summary>
+    /// An FSM that watches whether the player is still there, and puts the boss back to sleep otherwise (Pinstress'
+    /// "Battle Range Check"). Its state is about the player of the previous host.
+    /// </summary>
+    private static bool IsRangeCheck(PlayMakerFSM fsm) =>
+        fsm.FsmName != "Control" && fsm.FsmName.IndexOf("Range Check", StringComparison.OrdinalIgnoreCase) >= 0;
+
+    /// <summary>
+    /// Start the check over with all its actions, so it asks about this player: taken over while the leaving host was
+    /// out of range, it runs out and the fight ends under the player who is in the middle of it.
+    /// </summary>
+    private void RestartRangeCheck(PlayMakerFSM fsm) {
+        var from = fsm.Fsm.ActiveStateName;
+        var start = fsm.Fsm.StartState;
+        if (string.IsNullOrEmpty(start)) {
+            return;
+        }
+
+        fsm.SetState(start);
+        TestEventLog.Log(
+            "promoted_range_check_restarted",
+            ("object", (object?) _host.name), ("ssmpId", _id), ("fsm", fsm.FsmName), ("from", from),
+            ("start", start), ("to", fsm.Fsm.ActiveStateName),
+            ("states", string.Join(";", fsm.FsmStates.Select(s =>
+                $"{s.Name}[{string.Join(",", s.Transitions.Select(t => $"{t.EventName}->{t.ToState}"))}]")))
+        );
     }
 
     /// <summary>

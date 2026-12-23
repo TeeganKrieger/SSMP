@@ -2083,3 +2083,13 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `heart_ending_exit`: `scene`, `object`, `state`, `waited`, `heard`. The safety net: a player with control stood in a
   memory with a dead boss and no ending running (10 s after a heard ending that did not start, else 30 s), so the room's
   own way out was taken. The flags of the room's heart ending (defeated, heart appeared) are set first.
+* `shared_roll_target_found`: `path`, `scene`. A client found the room object a replayed send goes to, which its copy
+  did not hold (also in an extra scene loaded on top of the room: the floors of the Savage Beastfly arena).
+  `shared_roll_no_target` for them means the send was lost.
+* `followed_quest_test`: `object`, `state`, `test`, `quest`, `event`. A quest question of a room that the player only has
+  an extra scene of because of another player was answered as for who has the quest, in a state that switches objects.
+* `followed_quest_activator`: `object`. The same for an activator that switches ground.
+* `promoted_range_check_restarted` (new scene host): `object`, `ssmpId`, `fsm`, `from`, `start`, `to`, `states` (all
+  states with their transitions). A range check of a boss was started over at the takeover.
+* `entity_hp_raised` (scene host, max 2 per second): `object`, `ssmpId`, `from`, `to`, `states` (FSM:state). A boss's HP
+  went up.
