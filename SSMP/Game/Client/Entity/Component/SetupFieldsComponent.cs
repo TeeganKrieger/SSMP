@@ -1,0 +1,227 @@
+using System;
+using System.Reflection;
+using SSMP.Networking.Client;
+using SSMP.Networking.Packet.Data;
+using SSMP.Util;
+using UnityEngine;
+
+namespace SSMP.Game.Client.Entity.Component;
+
+/// <inheritdoc />
+/// Carries the component fields that FSM actions set, usually once in a setup state: special death, death reset, damage
+/// override, drops, recoil, corpse and nail bounce switches. The hidden original of a client never ran those states, so
+/// a new scene host would keep the values of the scene file (Savage Beastfly: a special death that its init state
+/// switches off, so that nothing ever killed it).
+/// <remarks>
+/// Not here: invincibility, damage to the hero, collider, layer and HP have components of their own, and FSM variables
+/// (stun settings) travel with the FSM snapshot.
+/// </remarks>
+internal class SetupFieldsComponent : EntityComponent {
+    private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    private static FieldInfo? Of<T>(string name) => typeof(T).GetField(name, Flags);
+
+    private static readonly FieldInfo?[] HealthBools = [
+        Of<HealthManager>("hasSpecialDeath"), Of<HealthManager>("deathReset"), Of<HealthManager>("damageOverride"),
+        Of<HealthManager>("preventInvincibleEffect")
+    ];
+
+    private static readonly FieldInfo?[] HealthInts = [
+        Of<HealthManager>("smallGeoDrops"), Of<HealthManager>("mediumGeoDrops"), Of<HealthManager>("largeGeoDrops"),
+        Of<HealthManager>("largeSmoothGeoDrops"), Of<HealthManager>("shellShardDrops")
+    ];
+
+    private static readonly FieldInfo? EffectOriginField = Of<HealthManager>("effectOrigin");
+
+    private static readonly FieldInfo?[] RecoilBools = [
+        Of<Recoil>("FreezeInPlace"), Of<Recoil>("IsUpBlocked"), Of<Recoil>("IsDownBlocked"),
+        Of<Recoil>("IsLeftBlocked"), Of<Recoil>("IsRightBlocked")
+    ];
+
+    private static readonly FieldInfo? RecoilSpeedField = Of<Recoil>("recoilSpeedBase");
+    private static readonly FieldInfo? NoCorpseField = Of<EnemyDeathEffects>("doNotSpawnCorpse");
+    private static readonly FieldInfo? NonBouncerField = Of<NonBouncer>("active");
+
+    /// <summary>The fields of one object, as sent.</summary>
+    private record struct Values(
+        ushort Bits, int Small, int Medium, int Large, int Smooth, int Shards, float RecoilSpeed, Vector3 EffectOrigin
+    );
+
+    /// <summary>The last values sent (scene host), null before the first.</summary>
+    private Values? _sent;
+
+    /// <summary>The last values of the scene host (scene client), put on the original again at a takeover.</summary>
+    private Values? _received;
+
+    /// <summary>Whether the received values are put on the original once more after it was switched on.</summary>
+    private bool _applyAgain;
+
+    private float _nextCheck;
+
+    public SetupFieldsComponent(
+        NetClient netClient,
+        ushort entityId,
+        HostClientPair<GameObject> gameObject
+    ) : base(netClient, entityId, gameObject) {
+    }
+
+    /// <inheritdoc />
+    protected override void InitializeHost() {
+        _sent = null;
+        _applyAgain = _received.HasValue;
+        if (_received is { } values) {
+            Apply(GameObject.Host, values);
+            TestEventLog.Log(
+                "setup_fields_taken_over",
+                ("ssmpId", EntityId), ("object", GameObject.Host != null ? GameObject.Host.name : null),
+                ("values", Describe(values))
+            );
+        }
+    }
+
+    /// <inheritdoc />
+    public override void OnUpdate() {
+        if (IsControlled || GameObject.Host == null || !GameObject.Host.activeInHierarchy ||
+            Time.unscaledTime < _nextCheck) {
+            return;
+        }
+
+        _nextCheck = Time.unscaledTime + 0.1f;
+
+        // Again, in case starting the original's components and FSMs put their own values there
+        if (_applyAgain) {
+            _applyAgain = false;
+            Apply(GameObject.Host, _received!.Value);
+        }
+
+        var values = Read(GameObject.Host);
+        if (values == _sent) {
+            return;
+        }
+
+        _sent = values;
+
+        var data = new EntityNetworkData { Type = EntityComponentType.SetupFields };
+        data.Packet.Write(values.Bits);
+        data.Packet.Write((ushort) Mathf.Clamp(values.Small, 0, ushort.MaxValue));
+        data.Packet.Write((ushort) Mathf.Clamp(values.Medium, 0, ushort.MaxValue));
+        data.Packet.Write((ushort) Mathf.Clamp(values.Large, 0, ushort.MaxValue));
+        data.Packet.Write((ushort) Mathf.Clamp(values.Smooth, 0, ushort.MaxValue));
+        data.Packet.Write((ushort) Mathf.Clamp(values.Shards, 0, ushort.MaxValue));
+        data.Packet.Write(values.RecoilSpeed);
+        data.Packet.Write(values.EffectOrigin.x);
+        data.Packet.Write(values.EffectOrigin.y);
+        data.Packet.Write(values.EffectOrigin.z);
+        SendData(data);
+
+        TestEventLog.Log(
+            "setup_fields_sent",
+            ("ssmpId", EntityId), ("object", GameObject.Host.name), ("values", Describe(values))
+        );
+    }
+
+    /// <inheritdoc />
+    public override void Update(EntityNetworkData data, bool alreadyInSceneUpdate) {
+        var packet = data.Packet;
+        var values = new Values(
+            packet.ReadUShort(), packet.ReadUShort(), packet.ReadUShort(), packet.ReadUShort(), packet.ReadUShort(),
+            packet.ReadUShort(), packet.ReadFloat(),
+            new Vector3(packet.ReadFloat(), packet.ReadFloat(), packet.ReadFloat())
+        );
+        if (!IsControlled) {
+            return;
+        }
+
+        _received = values;
+
+        // The original as well: it is inactive now and takes over with these when this player becomes scene host
+        Apply(GameObject.Host, values);
+        Apply(GameObject.Client, values);
+
+        TestEventLog.Log(
+            "setup_fields_applied",
+            ("ssmpId", EntityId), ("object", GameObject.Client != null ? GameObject.Client.name : null),
+            ("values", Describe(values))
+        );
+    }
+
+    private static string Describe(Values v) =>
+        $"specialDeath={(v.Bits & 1) != 0} deathReset={(v.Bits & 2) != 0} bits={v.Bits} " +
+        $"drops={v.Small},{v.Medium},{v.Large},{v.Smooth},{v.Shards} recoilSpeed={v.RecoilSpeed}";
+
+    // Bits: 0-3 health manager, 4-8 recoil, 9 no corpse, 10 nail bounce switch
+    private static Values Read(GameObject gameObject) {
+        var health = gameObject.GetComponent<HealthManager>();
+        var recoil = gameObject.GetComponent<Recoil>();
+        var effects = gameObject.GetComponent<EnemyDeathEffects>();
+        var bouncer = gameObject.GetComponent<NonBouncer>();
+
+        var bits = 0;
+        void Bit(int index, object? target, FieldInfo? field) {
+            if (target as UnityEngine.Object != null && field?.GetValue(target) is true) {
+                bits |= 1 << index;
+            }
+        }
+
+        for (var i = 0; i < HealthBools.Length; i++) {
+            Bit(i, health, HealthBools[i]);
+        }
+
+        for (var i = 0; i < RecoilBools.Length; i++) {
+            Bit(4 + i, recoil, RecoilBools[i]);
+        }
+
+        Bit(9, effects, NoCorpseField);
+        Bit(10, bouncer, NonBouncerField);
+
+        int Int(int index) => health != null && HealthInts[index]?.GetValue(health) is int value ? value : 0;
+
+        return new Values(
+            (ushort) bits, Int(0), Int(1), Int(2), Int(3), Int(4),
+            recoil != null && RecoilSpeedField?.GetValue(recoil) is float speed ? speed : 0f,
+            health != null && EffectOriginField?.GetValue(health) is Vector3 origin ? origin : Vector3.zero
+        );
+    }
+
+    private static void Apply(GameObject? gameObject, Values values) {
+        if (gameObject == null) {
+            return;
+        }
+
+        var health = gameObject.GetComponent<HealthManager>();
+        var recoil = gameObject.GetComponent<Recoil>();
+        var effects = gameObject.GetComponent<EnemyDeathEffects>();
+        var bouncer = gameObject.GetComponent<NonBouncer>();
+
+        void Set(UnityEngine.Object? target, FieldInfo? field, object value) {
+            if (target != null) {
+                field?.SetValue(target, value);
+            }
+        }
+
+        bool Bit(int index) => (values.Bits & (1 << index)) != 0;
+
+        for (var i = 0; i < HealthBools.Length; i++) {
+            Set(health, HealthBools[i], Bit(i));
+        }
+
+        for (var i = 0; i < RecoilBools.Length; i++) {
+            Set(recoil, RecoilBools[i], Bit(4 + i));
+        }
+
+        Set(effects, NoCorpseField, Bit(9));
+        Set(bouncer, NonBouncerField, Bit(10));
+
+        int[] ints = [values.Small, values.Medium, values.Large, values.Smooth, values.Shards];
+        for (var i = 0; i < HealthInts.Length; i++) {
+            Set(health, HealthInts[i], ints[i]);
+        }
+
+        Set(recoil, RecoilSpeedField, values.RecoilSpeed);
+        Set(health, EffectOriginField, values.EffectOrigin);
+    }
+
+    /// <inheritdoc />
+    public override void Destroy() {
+    }
+}
