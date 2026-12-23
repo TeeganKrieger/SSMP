@@ -107,12 +107,14 @@ internal class RoomLooks {
     }
 
     /// <summary>
-    /// Whether the object may follow the host: not an enemy, the hero, or what follows the player's own save.
+    /// Whether the object may follow the host: not an enemy, the hero, or what follows the player's own save. What
+    /// only holds a pickup (the whole scene of a fight, with the spot for its reward) may; the pickup decides for
+    /// itself.
     /// </summary>
-    private static bool MayFollow(GameObject target) =>
+    internal static bool MayFollow(GameObject target) =>
         target.scene.name != "DontDestroyOnLoad" && !IsOfEnemy(target.transform) &&
         target.GetComponentInParent<HeroController>(true) == null && !target.GetComponent<HealthManager>() &&
-        !target.GetComponent<PersistentBoolItem>() && !target.GetComponentInChildren<CollectableItemPickup>(true);
+        !target.GetComponent<PersistentBoolItem>() && !target.GetComponent<CollectableItemPickup>();
 
     private GameObject? Note(FsmStateAction action, FsmOwnerDefault owner, string kind) {
         var target = action.Fsm.GetOwnerDefaultTarget(owner);
@@ -182,6 +184,9 @@ internal class RoomLooks {
         var on = value > 0.5f;
         switch (kind) {
             case Active:
+                // Never a pickup of this player's taken out of reach
+                if (!on && target.GetComponentInChildren<CollectableItemPickup>(true)) return "kept";
+
                 // Never a wall that shuts this player out of the fight, or one on top of them
                 if (on && (IsSolid(target.GetComponent<Collider2D>()) || IsWallAtHero(target))) return "solid";
 
@@ -224,16 +229,27 @@ internal class RoomLooks {
     private static bool IsSolid(Collider2D? collider) =>
         collider != null && !collider.isTrigger && collider.gameObject.layer == (int) GlobalEnums.PhysLayers.TERRAIN;
 
-    private static bool IsWallAtHero(GameObject target) {
+    internal static bool IsWallAtHero(GameObject target) {
         var hero = HeroController.SilentInstance;
         if (hero == null) return false;
 
         var position = (Vector2) hero.transform.position;
-        return target.GetComponentsInChildren<Collider2D>(true).Where(IsSolid).Any(c =>
+        return target.GetComponentsInChildren<Collider2D>(true).Where(c => IsSolid(c) && WouldBeOn(c, target)).Any(c =>
             ArenaBounds.Footprint(c) is { } area && position.x > area.xMin - WallDistance &&
             position.x < area.xMax + WallDistance && position.y > area.yMin - WallDistance &&
             position.y < area.yMax + WallDistance
         );
+    }
+
+    /// <summary>Whether the collider is there once the object is switched on.</summary>
+    private static bool WouldBeOn(Collider2D collider, GameObject target) {
+        if (!collider.enabled) return false;
+
+        for (var t = collider.transform; t != null && t.gameObject != target; t = t.parent) {
+            if (!t.gameObject.activeSelf) return false;
+        }
+
+        return true;
     }
 
     private static string Play(GameObject owner, string[] parts) {

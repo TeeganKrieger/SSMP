@@ -70,6 +70,7 @@ internal class RoomSync {
     private readonly SharedRoomOpening[] _openings;
     private readonly KitchenGongSync _kitchenGong;
     private readonly RoomLooks _looks = new();
+    private readonly RoomNeeds _needs;
     private readonly FollowSync _follow;
     private readonly SilkHairSync _silkHair;
     private readonly PyreSync _pyre;
@@ -125,6 +126,7 @@ internal class RoomSync {
         _follow = new FollowSync(entityManager);
         _silkHair = new SilkHairSync(entityManager);
         _cameraZones = new CameraZones(othersInScene);
+        _needs = new RoomNeeds(_looks, entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _pyre = new PyreSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _hearts = new HeartEndingSync(
             entityManager, () => _netClient.IsConnected, _othersInScene,
@@ -272,6 +274,7 @@ internal class RoomSync {
         _cogworkGates.Clear();
         _cameraZones.Clear();
         _looks.Clear();
+        _needs.Clear();
         foreach (var opening in _openings) opening.Clear();
         _saviourRoom.Clear();
         _watched.Clear();
@@ -288,6 +291,9 @@ internal class RoomSync {
         _enteredAt = Time.unscaledTime;
         _requested = false;
     }
+
+    /// <summary>This player is about to become the scene host of the current room.</summary>
+    public void OnBecomingSceneHost() => _needs.OnBecomingHost();
 
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
         _additive.OnRoomChanged(newScene.name);
@@ -313,6 +319,7 @@ internal class RoomSync {
         _cogworkGates.Update();
         _cameraZones.Update();
         _saviourRoom.Update();
+        _needs.Update();
 
         // A few per frame, so that a room with much in it does not make one huge packet
         for (var i = 0; i < AnswersPerUpdate && _answers.Count > 0; i++) {
@@ -497,6 +504,11 @@ internal class RoomSync {
 
         if (_openings.FirstOrDefault(o => o.PulseType == parts[0]) is { } opened) {
             opened.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == RoomNeeds.PulseType) {
+            _needs.OnPulse(parts);
             return;
         }
 
@@ -851,6 +863,14 @@ internal class RoomSync {
                 count++;
                 _answers.Enqueue(() => message);
             }
+
+            // Also what the fight needs, however it was switched; and kept by the entrant for a takeover
+            foreach (var (mark, path) in _needs.Entries()) {
+                count++;
+                _answers.Enqueue(() => $"{RoomLooks.Type}|{path}|a|{(mark == '0' ? '0' : '1')}");
+            }
+
+            _needs.Repeat();
         }
 
         // A heart ending that started: the entrant plays it too
