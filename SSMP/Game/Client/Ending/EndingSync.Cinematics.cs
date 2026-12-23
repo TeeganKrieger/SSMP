@@ -23,6 +23,12 @@ internal partial class EndingSync {
     /// <summary>The same, while one of them is still in the extra cutscene that only their save shows.</summary>
     private const float LongBarrierSeconds = 240f;
 
+    /// <summary>
+    /// The completion screen waits for a key press without end, and a follower's press takes only themselves. A player
+    /// who does not press comes back by themselves after this long.
+    /// </summary>
+    private const float CompletionSeconds = 60f;
+
     private const int CutsceneRank = 1;
     private const int ExtraRank = 2;
     private const int CompletionRank = 4;
@@ -133,6 +139,19 @@ internal partial class EndingSync {
         }
 
         UpdateSkips();
+        LeaveCompletionScreen();
+    }
+
+    private void LeaveCompletionScreen() {
+        if (_returning || !_recorded || RankOf(CurrentScene) != CompletionRank ||
+            Time.unscaledTime - _sceneSince < CompletionSeconds) return;
+
+        var gameManager = global::GameManager.SilentInstance;
+        // The same as the screen does when it is closed
+        if (gameManager == null || ReturnInstead(true, null) is not { } wayBack) return;
+
+        TestEventLog.Log("ending_completion_timeout", ("scene", CurrentScene));
+        gameManager.StartCoroutine(wayBack);
     }
 
     private static void LogTogether(int rank, float since, bool timeout) {
