@@ -167,7 +167,10 @@ internal class ServerHistory {
 
             var key = KeyOf(player.AuthKey);
             var first = true;
-            var news = _state.Entries.Where(e => e.Who != key).ToList();
+            // Who came and went before the reader's own first visit is of no interest to them
+            var news = _state.Entries
+                             .Where(e => e.Who != key && !(IsComing(e) && For(e, key).Mark == HistoryMark.BeforeYouJoined))
+                             .ToList();
             foreach (var entry in news.Skip(System.Math.Max(0, news.Count - MaxSent))) {
                 manager.AddHistory(new HistoryData { Entry = For(entry, key), First = first });
                 first = false;

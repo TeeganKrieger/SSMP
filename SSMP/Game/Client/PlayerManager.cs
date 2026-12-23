@@ -578,6 +578,8 @@ internal class PlayerManager : IPlayerManager {
 
         if (textMeshObject) {
             textMeshObject.text = name.ToUpper();
+            // A long name stays on one line, centred over its player
+            textMeshObject.enableWordWrapping = false;
             ChangeNameColor(textMeshObject, team);
         }
 

@@ -15,13 +15,24 @@ namespace SSMP.Game.Client.History;
 /// An entry whose thing has no name is left out; a flag or object name is never shown.
 /// </summary>
 internal static class HistoryText {
+    /// <summary>The white signs of the inventory's panes, for lines without a picture of their own.</summary>
+    internal enum Sign {
+        Inventory,
+        Tools,
+        Tasks,
+        Journal,
+        Map
+    }
+
     internal class Line {
         public bool Heading;
         public string Text = "";
         public string Time = "";
 
-        /// <summary>Looked for only when the line comes into view.</summary>
+        /// <summary>The thing's own picture, looked for only when the line comes into view. Null: the sign.</summary>
         public Lazy<Sprite?>? Icon;
+
+        public Sign Sign;
     }
 
     /// <summary>Seconds in which two entries that read the same are one (a boss with two flags).</summary>
@@ -58,12 +69,12 @@ internal static class HistoryText {
                     HistoryMark.BeforeYouJoined => " before you joined",
                     _ => ""
                 };
-                // Smaller, not coloured: a colour tag has its own alpha and would not fade with the page
-                if (note.Length > 0) sentence += $" <size=80%>({note.Trim()})</size>";
+                // The text mesh takes the smaller alpha of the tag and the text, so the note fades with the page
+                if (note.Length > 0) sentence += $" <color=#9A9A9A>{note.Trim()}</color>";
 
                 line = new Line {
                     Text = sentence, Time = when.ToString("HH:mm", CultureInfo.InvariantCulture),
-                    Icon = new Lazy<Sprite?>(() => Icon(entry))
+                    Icon = new Lazy<Sprite?>(() => Icon(entry)), Sign = SignOf(entry.Kind)
                 };
             } catch (Exception e) {
                 Logger.Debug($"History entry {entry.Kind} {entry.Subject} left out: {e.Message}");
@@ -149,7 +160,18 @@ internal static class HistoryText {
     private static FullQuestBase? Wish(string name) =>
         QuestManager.GetAllQuests().OfType<FullQuestBase>().FirstOrDefault(q => q != null && q.name == name);
 
-    /// <summary>The game's own picture of the thing, null where it has none at hand.</summary>
+    private static Sign SignOf(HistoryKind kind) => kind switch {
+        HistoryKind.Boss => Sign.Journal,
+        HistoryKind.World => Sign.Map,
+        HistoryKind.Tool or HistoryKind.Crest or HistoryKind.Upgrade => Sign.Tools,
+        HistoryKind.Wish => Sign.Tasks,
+        _ => Sign.Inventory
+    };
+
+    /// <summary>
+    /// The game's own picture of the thing, null where it has none at hand. A boss has none on purpose: the journal's
+    /// portraits are square pictures, and not every boss has one.
+    /// </summary>
     private static Sprite? Icon(HistoryEntry entry) {
         try {
             return entry.Kind switch {
@@ -157,15 +179,30 @@ internal static class HistoryText {
                 HistoryKind.Crest => RewardIcons.For("crest:" + entry.Subject),
                 HistoryKind.Item => RewardIcons.For("item:" + entry.Subject),
                 HistoryKind.Ability when entry.Subject == "hasNeedolin" => RewardIcons.For("pd:hasNeedolin"),
-                HistoryKind.Upgrade when entry.Subject.StartsWith("heart:") => RewardIcons.For(SilkHearts.RewardId),
+                HistoryKind.Upgrade => entry.Subject.Split(':')[0] switch {
+                    "heart" => RewardIcons.For(SilkHearts.RewardId),
+                    "masks" => InventoryPicture("Heart Pieces/Pieces 4"),
+                    "shard" => InventoryPicture("Heart Pieces/Pieces 1"),
+                    "spool" => InventoryPicture("Spool Pieces/Full"),
+                    "fragment" => InventoryPicture("Spool Pieces/Half"),
+                    _ => null
+                },
                 HistoryKind.Wish => Wish(entry.Subject)?.QuestType?.Icon,
-                HistoryKind.Boss when entry.Record.Length > 0 =>
-                    EnemyJournalManager.GetAllEnemies().FirstOrDefault(e => e.name == entry.Record)?.IconSprite,
                 _ => null
             };
         } catch (Exception e) {
             Logger.Debug($"No history icon for {entry.Kind} {entry.Subject}: {e.Message}");
             return null;
         }
+    }
+
+    /// <summary>A picture the inventory pane holds, also while it shows none of it. Only read.</summary>
+    private static Sprite? InventoryPicture(string name) {
+        var list = InventoryPaneList._instance;
+        if (list == null) return null;
+
+        var part = list.GetPane(InventoryPaneList.PaneTypes.Inv).transform.Find("Inv_Items/Needle Shift/" + name);
+        var renderer = part == null ? null : part.GetComponent<SpriteRenderer>();
+        return renderer == null ? null : renderer.sprite;
     }
 }

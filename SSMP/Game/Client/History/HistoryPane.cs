@@ -21,6 +21,8 @@ internal class HistoryPane : InventoryPane {
     /// <summary>Place of the content, relative to the inventory: centred under the pane name.</summary>
     private const float CentreX = 4.05f;
 
+    private const float PictureX = CentreX - 7f;
+
     private const float FirstRowY = -3.2f;
     private const float RowHeight = 1.12f;
 
@@ -38,6 +40,8 @@ internal class HistoryPane : InventoryPane {
     private readonly List<(TextMeshPro Text, MeshRenderer Renderer)> _texts = [];
 
     private NestedFadeGroup _group = null!;
+
+    private readonly Dictionary<HistoryText.Sign, Sprite?> _signs = new();
     private TextMeshPro _empty = null!;
     private SpriteRenderer _more = null!;
     private SpriteRenderer _less = null!;
@@ -83,6 +87,16 @@ internal class HistoryPane : InventoryPane {
             // A name the game can resolve; the list shows Title instead
             pane.displayName = list.GetPane(InventoryPaneList.PaneTypes.Quests).displayName;
             pane.listIcon = MakeListIcon(list.GetPane(InventoryPaneList.PaneTypes.Quests).ListIcon);
+            foreach (var (sign, type) in new[] {
+                         (HistoryText.Sign.Inventory, InventoryPaneList.PaneTypes.Inv),
+                         (HistoryText.Sign.Tools, InventoryPaneList.PaneTypes.Tools),
+                         (HistoryText.Sign.Tasks, InventoryPaneList.PaneTypes.Quests),
+                         (HistoryText.Sign.Journal, InventoryPaneList.PaneTypes.Journal),
+                         (HistoryText.Sign.Map, InventoryPaneList.PaneTypes.Map)
+                     }) {
+                pane._signs[sign] = list.GetPane(type).ListIcon;
+            }
+
             pane.BuildContent(source.GetComponent<TextMeshPro>());
             pane.OnPaneStart += pane.Open;
             pane.OnInputUp += () => pane.Scroll(-1);
@@ -100,7 +114,7 @@ internal class HistoryPane : InventoryPane {
             _rows.Add(new Row {
                 Text = MakeText(source, TextAlignmentOptions.Left),
                 Time = MakeText(source, TextAlignmentOptions.Right),
-                Icon = MakeSprite(source, null, new Vector2(CentreX - 7f, y))
+                Icon = MakeSprite(source, null, new Vector2(PictureX, y))
             });
             Place(_rows[i].Time, CentreX + 6.6f, y, 1.8f);
         }
@@ -222,19 +236,36 @@ internal class HistoryPane : InventoryPane {
             row.Time.text = line?.Time ?? "";
             SetColour(row.Time, new Color(0.6f, 0.6f, 0.6f, 1f));
 
-            var icon = line?.Icon?.Value;
-            row.Icon.sprite = icon;
-            if (icon != null) {
-                var size = icon.bounds.size;
-                var scale = 0.9f / Mathf.Max(0.01f, Mathf.Max(size.x, size.y));
-                row.Icon.transform.localScale = new Vector3(scale, scale, 1f);
-            }
+            ShowPicture(row.Icon, line, y);
         }
 
         Fade();
         _empty.gameObject.SetActive(_lines.Count == 0);
         _less.gameObject.SetActive(_offset > 0);
         _more.gameObject.SetActive(_offset + Rows < _lines.Count);
+    }
+
+    /// <summary>The line's own picture, else the sign of its kind; a heading has none.</summary>
+    private void ShowPicture(SpriteRenderer renderer, HistoryText.Line? line, float y) {
+        Sprite? sprite = null;
+        var height = 0.9f;
+        if (line is { Heading: false }) {
+            sprite = line.Icon?.Value;
+            if (sprite == null) {
+                _signs.TryGetValue(line.Sign, out sprite);
+                // The pane signs are ornamented and weigh more than the small pictures
+                height = 0.75f;
+            }
+        }
+
+        renderer.sprite = sprite;
+        if (sprite == null) return;
+
+        var bounds = sprite.bounds;
+        var scale = height / Mathf.Max(0.01f, Mathf.Max(bounds.size.x, bounds.size.y));
+        renderer.transform.localScale = new Vector3(scale, scale, 1f);
+        // Some pictures of the inventory are drawn off their pivot
+        renderer.transform.localPosition = new Vector3(PictureX, y, 0f) - bounds.center * scale;
     }
 
     /// <summary>Colour without the alpha, which <see cref="Fade"/> sets.</summary>
