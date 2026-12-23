@@ -163,10 +163,7 @@ internal partial class GamePatcher {
     private static bool OnAlertRangeIsHeroInRange(Func<AlertRange, bool> orig, AlertRange self) {
         if (IsDuelExit(self)) return AreAllPlayersInside(self);
         // Garmond gives up her spar when the player is gone: one who is far back must not end it for the fighters
-        if (IsSparRange(self)) {
-            return orig(self) || GetNearestPlayerInsideAlertRange(self) is { } inside &&
-                !PlayerTargetRegistry.IsPlayerDead(inside);
-        }
+        if (IsSparRange(self)) return orig(self) || IsLivingPlayerInside(self);
 
         var owner = GetEnemyTargetOwner(self.gameObject);
         if (owner == null) {
@@ -237,6 +234,21 @@ internal partial class GamePatcher {
     private static bool IsSparRange(AlertRange range) =>
         range.name == "Spar Unalert Range" &&
         range.gameObject.scene.name.StartsWith("Library_09", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether any player who lives is in the range. Not only the nearest: that may be the one who just lost, who
+    /// lies where they fell, and the fighter behind them would not count.
+    /// </summary>
+    private static bool IsLivingPlayerInside(AlertRange range) {
+        foreach (var player in PlayerTargetRegistry.GetTrackedPlayers()) {
+            if (player != null && IsPlayerInsideAlertRange(range, player) &&
+                !PlayerTargetRegistry.IsPlayerDead(player)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static bool AreAllPlayersInside(AlertRange range) {
         var any = false;
