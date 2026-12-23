@@ -585,6 +585,11 @@ internal class RoomSync {
         _applying = true;
         var how = "played";
         switch (parts[0]) {
+            case RoomBroken.Type:
+                how = RoomBroken.Apply(parts);
+                if (how == "") return;
+
+                break;
             case "plate":
                 var plate = FindByPath<TempPressurePlate>(parts[1]);
                 // Sinks and opens what it opens, for as long as the gate or lift takes to raise it again
@@ -892,6 +897,11 @@ internal class RoomSync {
             }
 
             _needs.Repeat();
+
+            foreach (var message in RoomBroken.Answers().ToArray()) {
+                count++;
+                _answers.Enqueue(() => message);
+            }
         }
 
         foreach (var message in _centipede.Answers().ToArray()) {
