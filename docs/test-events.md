@@ -2365,3 +2365,7 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 | `tool_pose` | `clip`, `side` = `sent` | A tool plays a pose on a child of the own hero (rate limited). |
 | `remote_tool_pose` | `clip` | The pose was shown on another player's figure. |
 | `remote_flier` | `action` = `attached`/`removed`, `reason` = `death`/`left`/`owner_gone`/`scene` | Another player's Cogfly was bound to that player or taken away. |
+* `enemy_target_out_of_reach` (scene host, at most one per 10 s): a teleport state that retries reads its target outside
+  its own range and takes the nearest end of it instead. `object`, `state`, `from`, `to` (x). Blue Angel: kill the only
+  fighter while the other player stands at x 70; the boss must go on attacking and, 5 s later, the server logs
+  `boss_reset` (`kind` forced) and the other player `boss_reset_reload`.
