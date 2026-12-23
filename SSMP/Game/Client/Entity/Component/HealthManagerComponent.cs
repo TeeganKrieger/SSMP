@@ -1230,7 +1230,15 @@ internal class HealthManagerComponent : EntityComponent {
         var interactive = interactions > 0 ||
                           corpse.GetComponentsInChildren<CollectableItemPickup>(true).Any(p => !ownPickups.Contains(p));
         _followStripped.Clear();
+        var holders = 0;
         foreach (var fsm in corpse.GetComponentsInChildren<PlayMakerFSM>(true)) {
+            // What holds this player's own item is this player's too and runs in full (Blue Angel's bubble floats it
+            // down into reach)
+            if (fsm.gameObject != corpse && ownPickups.Any(p => p.transform.IsChildOf(fsm.transform))) {
+                holders++;
+                continue;
+            }
+
             unsafeAction ??= CorpseFsmCheck.FindUnsafeAction(fsm);
             if (!interactive) {
                 // It runs without what only the scene host may do
@@ -1282,7 +1290,7 @@ internal class HealthManagerComponent : EntityComponent {
             ("fsmsDisabled", fsms), ("fsmsRunning", fsmsRunning), ("unsafeAction", unsafeAction),
             ("actionsDisabled", _followStripped.Count),
             ("interactionsDisabled", interactions), ("pickupsDisabled", pickups), ("ownPickups", ownPickups.Count),
-            ("bodiesFrozen", bodies)
+            ("ownHolders", holders), ("bodiesFrozen", bodies)
         );
     }
 
