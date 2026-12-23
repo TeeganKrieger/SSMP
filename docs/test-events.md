@@ -2154,3 +2154,10 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `arena_gate_waiting` (scene client): `scene`, `key`, `fsmState`. A gate is to close but a player stands where it may not.
 * `arena_gate_reapplied` (scene client): `scene`, `key`, `fromState`, `fsmState`. A gate that was told to close was still
   open 3 s later and got `BG QUICK CLOSE`.
+* `arena_gate_kept` (new scene host): `scene`, `key`, `reason` (`arena_running`, `fight`). A gate the previous host
+  reported shut, which this player's room never closed, stays shut for all while the fight goes on.
+* `arena_gate_released` (changed, has `reason`): `boss_dead` / `arena_completed` (6 s after, if the game did not open it),
+  `own_event` (the gate's normal open event came), `no_living_boss` (10 s without a living awake boss or running arena),
+  `nobody_fights` (10 s without a living player in the area between the gates), `no_gate` (not found in this room).
+* `setup_fields_applied`: the scene client's copy now only gets recoil, nail bounce and effect origin; the rest is put on
+  the hidden original only.

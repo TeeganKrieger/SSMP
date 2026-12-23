@@ -134,9 +134,11 @@ internal class SetupFieldsComponent : EntityComponent {
 
         _received = values;
 
-        // The original as well: it is inactive now and takes over with these when this player becomes scene host
+        // The original: it is inactive now and takes over with these when this player becomes scene host
         Apply(GameObject.Host, values);
-        Apply(GameObject.Client, values);
+        // The copy only moves and is hit like the scene host's. Its drops (cleared for arena waves, ArenaDrops) and its
+        // own death path (special death, death reset, damage override, corpse) stay as they are
+        ApplyMovement(GameObject.Client, values);
 
         TestEventLog.Log(
             "setup_fields_applied",
@@ -188,37 +190,44 @@ internal class SetupFieldsComponent : EntityComponent {
             return;
         }
 
+        ApplyMovement(gameObject, values);
+
         var health = gameObject.GetComponent<HealthManager>();
-        var recoil = gameObject.GetComponent<Recoil>();
         var effects = gameObject.GetComponent<EnemyDeathEffects>();
-        var bouncer = gameObject.GetComponent<NonBouncer>();
-
-        void Set(UnityEngine.Object? target, FieldInfo? field, object value) {
-            if (target != null) {
-                field?.SetValue(target, value);
-            }
-        }
-
-        bool Bit(int index) => (values.Bits & (1 << index)) != 0;
 
         for (var i = 0; i < HealthBools.Length; i++) {
-            Set(health, HealthBools[i], Bit(i));
+            Set(health, HealthBools[i], (values.Bits & (1 << i)) != 0);
         }
 
-        for (var i = 0; i < RecoilBools.Length; i++) {
-            Set(recoil, RecoilBools[i], Bit(4 + i));
-        }
-
-        Set(effects, NoCorpseField, Bit(9));
-        Set(bouncer, NonBouncerField, Bit(10));
+        Set(effects, NoCorpseField, (values.Bits & (1 << 9)) != 0);
 
         int[] ints = [values.Small, values.Medium, values.Large, values.Smooth, values.Shards];
         for (var i = 0; i < HealthInts.Length; i++) {
             Set(health, HealthInts[i], ints[i]);
         }
 
+    }
+
+    private static void Set(UnityEngine.Object? target, FieldInfo? field, object value) {
+        if (target != null) {
+            field?.SetValue(target, value);
+        }
+    }
+
+    /// <summary>Recoil, nail bounce and effect origin: safe on the copy as well as on the original.</summary>
+    private static void ApplyMovement(GameObject? gameObject, Values values) {
+        if (gameObject == null) {
+            return;
+        }
+
+        var recoil = gameObject.GetComponent<Recoil>();
+        for (var i = 0; i < RecoilBools.Length; i++) {
+            Set(recoil, RecoilBools[i], (values.Bits & (1 << (4 + i))) != 0);
+        }
+
         Set(recoil, RecoilSpeedField, values.RecoilSpeed);
-        Set(health, EffectOriginField, values.EffectOrigin);
+        Set(gameObject.GetComponent<NonBouncer>(), NonBouncerField, (values.Bits & (1 << 10)) != 0);
+        Set(gameObject.GetComponent<HealthManager>(), EffectOriginField, values.EffectOrigin);
     }
 
     /// <inheritdoc />

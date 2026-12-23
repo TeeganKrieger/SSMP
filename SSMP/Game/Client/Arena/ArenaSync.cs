@@ -182,6 +182,7 @@ internal partial class ArenaSync {
         _arenas.Clear();
         _byScene.Clear();
         _gates.Clear();
+        ClearHeldGates();
         _received.Clear();
         ClearBossGates();
         ClearRoomDoor();
@@ -631,6 +632,7 @@ internal partial class ArenaSync {
         }
 
         _lastHost = host;
+        if (!host) ClearHeldGates();
 
         ApplyBroken();
         TickGateWatches();
@@ -779,40 +781,6 @@ internal partial class ArenaSync {
             }
         }
 
-    }
-
-    /// <summary>
-    /// Scene host: a gate that the previous host reported closed stays closed only if this player's own FSMs closed it,
-    /// which means they run that fight and will open it. Otherwise nobody would ever open it: release it for all.
-    /// </summary>
-    private void ReleaseGates() {
-        List<(ArenaDataKind, string)>? done = null;
-        foreach (var pair in _received) {
-            if (pair.Key.Item1 != ArenaDataKind.Gate) continue;
-
-            (done ??= []).Add(pair.Key);
-            if (pair.Value.State != (byte) ArenaGateState.Closed) continue;
-
-            var gate = FindGate(pair.Key.Item2);
-            if (gate is { LocalClose: true }) {
-                gate.WasClosed = true;
-                continue;
-            }
-
-            if (gate is { Closed: true }) {
-                gate.WasClosed = false;
-                gate.Fsm.SendEvent(GateOpen);
-            }
-
-            Send(ArenaDataKind.Gate, pair.Key.Item2, (byte) ArenaGateState.Open, 0);
-            TestEventLog.Log("arena_gate_released", ("scene", CurrentScene), ("key", pair.Key.Item2));
-        }
-
-        if (done == null) return;
-
-        foreach (var key in done) {
-            _received.Remove(key);
-        }
     }
 
     /// <summary>
