@@ -2149,8 +2149,13 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   9 no corpse, 10 nail bounce switch; `drops` geo small/medium/large/large smooth/shards; `recoilSpeed`).
 * `boss_zero_hp_offered` (scene host): `ssmpId`, `object`, `hp`. A boss at zero HP whose FSM never took `ZERO HP` is in a
   state that reacts to it now; `Die` is called again.
-* `boss_special_death_forced` (scene host): `ssmpId`, `object`, `hp`, `reason` (`no_handler`: no FSM reacts to
-  `ZERO HP`, after 5 s; `never_taken`: one does but was never in such a state, after 30 s), `states` (FSM:state).
+* `boss_special_death_forced` (scene host): `ssmpId`, `object`, `hp`, `seconds` (at zero HP while killable), `cycling`,
+  `states` (FSM:state), `reason`: `no_handler` (no FSM reacts to `ZERO HP`, 5 s), `waits_in_death_state` (the same, but
+  an FSM sits in a state that sounds like dying, "Death Checker: Ready To Die", 25 s), `never_taken` (one reacts but
+  never was in such a state, 25 s), `taken_not_ending` (the taker never moved on, or the main FSM goes on attacking,
+  25 s). Each new state that sounds like dying starts the time over while the boss does not go round its attacks. Also
+  for enemies with a "Death Checker" FSM; while that one has not decided (`Init`, `Idle`, `Count HP`: the two Conchflies
+  share their HP) nothing is counted.
 * `arena_gate_waiting` (scene client): `scene`, `key`, `fsmState`. A gate is to close but a player stands where it may not.
 * `arena_gate_reapplied` (scene client): `scene`, `key`, `fromState`, `fsmState`. A gate that was told to close was still
   open 3 s later and got `BG QUICK CLOSE`.
@@ -2161,3 +2166,13 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   `nobody_fights` (10 s without a living player in the area between the gates), `no_gate` (not found in this room).
 * `setup_fields_applied`: the scene client's copy now only gets recoil, nail bounce and effect origin; the rest is put on
   the hidden original only.
+
+## Hits and decisions that must reach the scene host (branch fix/s31-specialdeath2)
+
+* `entity_hit_forwarded` (scene client, 5 per second): `ssmpId`, `object`, `passedOn`. A hit of this player that left the
+  copy's HP as it was (at the floor, or passed on to another object) is sent on its own.
+* `entity_hit_applied` (scene host, 5 per second): `ssmpId`, `object`, `passedOn`, `hp`, `targetHp`. `HIT`,
+  `TOOK DAMAGE`, the passed on damage and, at zero HP, `ZERO HP` as for an own hit.
+* `boss_decision_delivered` (scene host): `ssmpId`, `object`, `target`, `fsm`, `from`, `state`, `event`. 2 s after
+  "Death Checker" told the room's object and it was not listening, its FSM was put into the listening state ahead and
+  told again.

@@ -175,7 +175,8 @@ internal enum EntityComponentType : ushort {
     SilkBlades,
     RootBody,
     BlackThread,
-    SetupFields
+    SetupFields,
+    Hit
 }
 
 /// <summary>What the data of a component means when it arrives again or out of order (see ReceiveOrder).</summary>
@@ -207,7 +208,8 @@ internal static class ComponentDataKinds {
             EntityComponentType.Health => ComponentDataKind.Difference,
             // Climber sends nothing
             EntityComponentType.Fsm or EntityComponentType.Death or EntityComponentType.Climber or
-                EntityComponentType.EnemySpawner or EntityComponentType.ChallengePrompt => ComponentDataKind.Event
+                EntityComponentType.EnemySpawner or EntityComponentType.ChallengePrompt or
+                EntityComponentType.Hit => ComponentDataKind.Event
         };
 #pragma warning restore CS8524
 }

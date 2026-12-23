@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
 using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Reward;
 using SSMP.Networking.Client;
@@ -319,6 +321,9 @@ internal class HealthManagerComponent : EntityComponent {
         }
 
         _healthManagerDieHook = new Hook(dieMethod, HealthManagerOnDie);
+        if (_healthManager.Client != null) {
+            LocalHitForwarder.Register(_healthManager.Client, OnUnseenLocalHit);
+        }
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
     }
 
@@ -625,8 +630,9 @@ internal class HealthManagerComponent : EntityComponent {
         Logger.Debug("HealthManager Die was called on host entity");
 
         // ZERO HP is about to be sent: remember that an FSM was there to take it (see CheckUnhandledDeath)
-        if (self.hasSpecialDeath && !overrideSpecialDeath && AcceptsZeroHpNow(self)) {
-            _zeroHpTaken = true;
+        if (self.hasSpecialDeath && !overrideSpecialDeath && ZeroHpAcceptor(self) is { } taker) {
+            _zeroHpTaker = taker;
+            _zeroHpTakenIn = taker.ActiveStateName;
         }
 
         // A host object that took over mid-fight never ran the init state that pre-spawns its corpse. A regular host
@@ -783,7 +789,7 @@ internal class HealthManagerComponent : EntityComponent {
             RetryRemoteKill();
         }
 
-        if (!IsControlled && _isBoss) {
+        if (!IsControlled && (_isBoss || HasDeathDecider())) {
             CheckUnhandledDeath();
         }
 
@@ -1723,6 +1729,13 @@ internal class HealthManagerComponent : EntityComponent {
             case EntityComponentType.Health:
                 UpdateHealth(data, alreadyInSceneUpdate);
                 break;
+            case EntityComponentType.Hit:
+                // Something that happened: an entrant gets nothing of the past
+                if (!alreadyInSceneUpdate) {
+                    ApplyRemoteHit(data.Packet.ReadInt(), data.SenderId);
+                }
+
+                break;
             case EntityComponentType.Invincibility: {
                 var newInvincible = data.Packet.ReadBool();
                 var newInvincibleFromDir = data.Packet.ReadByte();
@@ -1862,6 +1875,49 @@ internal class HealthManagerComponent : EntityComponent {
     }
 
     /// <summary>
+    /// A hit of this player that left the HP of the copy as it was (see <see cref="LocalHitForwarder"/>).
+    /// </summary>
+    private void OnUnseenLocalHit(int passedOn) {
+        if (!IsControlled) {
+            return;
+        }
+
+        var data = new EntityNetworkData { Type = EntityComponentType.Hit };
+        data.Packet.Write(passedOn);
+        SendData(data);
+
+        ForwardedHitLog.Log(("ssmpId", EntityId), ("object", _healthManager.Client!.name), ("passedOn", passedOn));
+    }
+
+    /// <summary>Scene host: does what the game's own hit does besides the HP change, for another player's hit.</summary>
+    private void ApplyRemoteHit(int passedOn, ushort sender) {
+        var host = _healthManager.Host;
+        if (IsControlled || host == null || host.isDead || !host.gameObject.activeInHierarchy) {
+            return;
+        }
+
+        DeliverRemoteHitEvents(host, afterDeath: false);
+        var target = LocalHitForwarder.TargetOf(host);
+        if (target != null && passedOn > 0) {
+            target.hp = System.Math.Max(target.hp - passedOn, -1000);
+        }
+
+        if (host.hp <= 0 && host.hasSpecialDeath) {
+            host.Die(null, AttackTypes.Generic, true);
+            DeliverRemoteHitEvents(host, afterDeath: true);
+        }
+
+        GamePatcher.NoteRemoteEnemyHit(GameObject.Host, sender);
+        AppliedHitLog.Log(
+            ("ssmpId", EntityId), ("object", host.gameObject.name), ("passedOn", passedOn), ("hp", host.hp),
+            ("targetHp", target != null ? target.hp : null)
+        );
+    }
+
+    private static readonly RateLimitedEventLog ForwardedHitLog = new("entity_hit_forwarded", 5);
+    private static readonly RateLimitedEventLog AppliedHitLog = new("entity_hit_applied", 5);
+
+    /// <summary>
     /// Beaten enemies that stay are given 9999 HP, and their next fight starts by going back to the normal value. No
     /// hit takes that much and leaves the enemy alive.
     /// </summary>
@@ -1976,8 +2032,14 @@ internal class HealthManagerComponent : EntityComponent {
     /// <summary>Seconds a boss stays at zero HP before a special death that no FSM handles is replaced by a death.</summary>
     private const float UnhandledDeathSeconds = 5f;
 
-    /// <summary>The same, when an FSM handles <c>ZERO HP</c> but never was in a state to take it.</summary>
-    private const float MissedDeathSeconds = 30f;
+    /// <summary>
+    /// The upper limit, when something speaks for a death still to come: an FSM handles <c>ZERO HP</c>, or one is in a
+    /// state that sounds like dying. A helper FSM can wait in such a state for ever ("Death Checker: Ready To Die").
+    /// </summary>
+    private const float MissedDeathSeconds = 25f;
+
+    /// <summary>Returns to states seen before (at zero HP) from which an FSM counts as going round its attacks.</summary>
+    private const int CyclingReturns = 3;
 
     /// <summary>States that show that a death, or a change of phase, is under way.</summary>
     private static readonly Regex DyingStateName = new(
@@ -1988,13 +2050,21 @@ internal class HealthManagerComponent : EntityComponent {
     private static readonly FieldInfo? ZeroHpTargetField =
         typeof(HealthManager).GetField("zeroHPEventOverride", BindingFlags.Instance | BindingFlags.NonPublic);
 
-    /// <summary>Since when the boss could die at zero HP and nothing happens, negative if not.</summary>
-    private float _zeroSince = -1f;
+    /// <summary>Seconds at zero HP, counted only while the boss could be killed.</summary>
+    private float _zeroSeconds;
+
+    /// <summary>The last check at zero HP, negative before the first.</summary>
+    private float _zeroChecked = -1f;
 
     private float _nextZeroHpOffer;
 
-    /// <summary>Whether an FSM was in a state that reacts to <c>ZERO HP</c> when it was sent.</summary>
-    private bool _zeroHpTaken;
+    /// <summary>The FSM that was in a state that reacts to <c>ZERO HP</c> when it was sent, and that state.</summary>
+    private PlayMakerFSM? _zeroHpTaker;
+
+    private string _zeroHpTakenIn = "";
+
+    /// <summary>What each FSM did since the HP reached zero.</summary>
+    private readonly Dictionary<PlayMakerFSM, (string State, HashSet<string> Seen, int Returns)> _zeroStates = new();
 
     /// <summary>The object that gets <c>ZERO HP</c>: the boss itself unless it names another one.</summary>
     private static GameObject ZeroHpTarget(HealthManager host) {
@@ -2002,67 +2072,211 @@ internal class HealthManagerComponent : EntityComponent {
         return other != null ? other : host.gameObject;
     }
 
-    private static bool AcceptsZeroHpNow(HealthManager host) =>
-        ZeroHpTarget(host).GetComponents<PlayMakerFSM>().Any(fsm => fsm.enabled &&
+    private const string DeathDeciderName = "Death Checker";
+
+    private bool? _hasDeathDecider;
+
+    /// <summary>
+    /// Enemies outside the boss list that have their death decided by an FSM of its own need the safety net too (the
+    /// Conchfly shares "Death Checker" with its raging form).
+    /// </summary>
+    private bool HasDeathDecider() => _hasDeathDecider ??= GameObject.Host != null &&
+        GameObject.Host.GetComponents<PlayMakerFSM>().Any(fsm => fsm.FsmName == DeathDeciderName);
+
+    /// <summary>Seconds after the decision in which the room's own FSM has its chance.</summary>
+    private const float UntoldSeconds = 2f;
+
+    private bool _deciderDelivered;
+
+    /// <summary>
+    /// The decider has told an object of the room that the boss is dead ("Notify Parent": <c>KILL HIT</c> to "Boss
+    /// Scene"), but that object's FSM has not got to the state that listens: it ran on the previous scene host only.
+    /// It is put there and told again. Only for a state still ahead of the current one, never one already passed.
+    /// </summary>
+    private bool DeliverDecision(HealthManager host) {
+        var decider = host.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == DeathDeciderName);
+        var state = decider != null ? decider.Fsm.ActiveState : null;
+        if (state == null) {
+            return false;
+        }
+
+        foreach (var send in state.Actions.OfType<SendEventByName>()) {
+            if (send.eventTarget?.target != FsmEventTarget.EventTarget.GameObject) {
+                continue;
+            }
+
+            var target = decider!.Fsm.GetOwnerDefaultTarget(send.eventTarget.gameObject);
+            var name = send.sendEvent.Value;
+            if (target == null || target == host.gameObject || target.GetComponent<HealthManager>() != null) {
+                continue;
+            }
+
+            foreach (var fsm in target.GetComponents<PlayMakerFSM>()) {
+                var listening = fsm.FsmStates.FirstOrDefault(s => s.Transitions.Any(t => t.EventName == name));
+                var from = fsm.Fsm.ActiveState;
+                if (listening == null || from == null || !fsm.enabled || listening.Name == from.Name ||
+                    !LeadsTo(fsm, from, listening.Name)) {
+                    continue;
+                }
+
+                TestEventLog.Log(
+                    "boss_decision_delivered",
+                    ("ssmpId", EntityId), ("object", host.gameObject.name), ("target", target.name),
+                    ("fsm", fsm.FsmName), ("from", from.Name), ("state", listening.Name), ("event", name)
+                );
+                fsm.SetState(listening.Name);
+                fsm.SendEvent(name);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool LeadsTo(PlayMakerFSM fsm, FsmState from, string to) {
+        var seen = new HashSet<string> { from.Name };
+        var queue = new Queue<FsmState>();
+        queue.Enqueue(from);
+        while (queue.Count > 0) {
+            foreach (var transition in queue.Dequeue().Transitions) {
+                if (transition.ToState == to) {
+                    return true;
+                }
+
+                if (transition.ToState != null && seen.Add(transition.ToState) &&
+                    fsm.Fsm.GetState(transition.ToState) is { } next) {
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The FSM that would take <c>ZERO HP</c> if it were sent now, or null.</summary>
+    private static PlayMakerFSM? ZeroHpAcceptor(HealthManager host) =>
+        ZeroHpTarget(host).GetComponents<PlayMakerFSM>().FirstOrDefault(fsm => fsm.enabled &&
             (fsm.FsmGlobalTransitions.Any(t => t.EventName == "ZERO HP") ||
              (fsm.Fsm.ActiveState?.Transitions.Any(t => t.EventName == "ZERO HP") ?? false)));
 
+    private void ResetZeroHp() {
+        _zeroSeconds = 0f;
+        _zeroChecked = -1f;
+        _zeroHpTaker = null;
+        _zeroStates.Clear();
+        _deciderDelivered = false;
+    }
+
+    /// <summary>
+    /// Follows the states of the FSMs at zero HP. A state entered for the first time that sounds like dying is a step
+    /// towards the end; going back to states seen before is not, whatever they are called.
+    /// </summary>
+    private bool TrackZeroStates(HealthManager host) {
+        var step = false;
+        foreach (var fsm in host.GetComponents<PlayMakerFSM>()) {
+            if (!fsm.enabled || fsm.FsmName == "Stun Control") {
+                continue;
+            }
+
+            var state = fsm.ActiveStateName;
+            if (!_zeroStates.TryGetValue(fsm, out var track)) {
+                _zeroStates[fsm] = (state, [state], 0);
+                continue;
+            }
+
+            if (track.State == state) {
+                continue;
+            }
+
+            var isNew = track.Seen.Add(state);
+            _zeroStates[fsm] = (state, track.Seen, track.Returns + (isNew ? 0 : 1));
+            step |= isNew && DyingStateName.IsMatch(state);
+        }
+
+        return step;
+    }
+
+    private bool IsCycling(PlayMakerFSM fsm) =>
+        _zeroStates.TryGetValue(fsm, out var track) && track.Returns >= CyclingReturns;
+
     /// <summary>
     /// Safety net of the scene host: a boss that everybody saw reach zero HP and whose special death nobody runs would
-    /// keep fighting for ever. If no FSM reacts to <c>ZERO HP</c> in any state, it dies the normal way after
-    /// <see cref="UnhandledDeathSeconds"/>. If one does but was never in a state to take it, the event is offered again
-    /// whenever it is, and only after <see cref="MissedDeathSeconds"/> the boss dies. A boss that took the event (phase
-    /// change, scripted end) is left alone.
+    /// keep fighting for ever. The time counts from zero HP, while the boss could be killed. It dies after
+    /// <see cref="UnhandledDeathSeconds"/> if nothing speaks for a death to come, and after
+    /// <see cref="MissedDeathSeconds"/> if an FSM handles <c>ZERO HP</c> without having taken it, or waits in a state
+    /// that sounds like dying; each new step towards an end starts that over. A boss whose FSM took the event and moved
+    /// on (phase change, scripted end) is left alone, unless its main FSM goes on attacking.
     /// </summary>
     private void CheckUnhandledDeath() {
         var host = _healthManager.Host;
         if (host == null || host.isDead || host.hp > 0) {
-            _zeroSince = -1f;
-            _zeroHpTaken = false;
+            ResetZeroHp();
             return;
         }
 
         var now = Time.unscaledTime;
-        if (!host.hasSpecialDeath || !host.gameObject.activeInHierarchy || host.IsInvincible ||
-            !host.GetComponents<Collider2D>().Any(collider => collider.enabled) ||
-            host.GetComponents<PlayMakerFSM>().Any(fsm => fsm.enabled && DyingStateName.IsMatch(fsm.ActiveStateName))) {
-            _zeroSince = -1f;
-            return;
+        var passed = _zeroChecked < 0f ? 0f : Mathf.Min(now - _zeroChecked, 0.5f);
+        _zeroChecked = now;
+
+        var step = TrackZeroStates(host);
+        var main = host.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+        var cycling = main != null && IsCycling(main);
+        if (step && !cycling) {
+            _zeroSeconds = 0f;
         }
 
-        if (_zeroSince < 0f) {
-            _zeroSince = now;
+        // Invincible or out of reach (a long ending, between phases, burrowed): the time stands still
+        if (!host.hasSpecialDeath || !host.gameObject.activeInHierarchy || host.IsInvincible ||
+            !host.GetComponents<Collider2D>().Any(collider => collider.enabled)) {
             return;
         }
 
         var handled = HandlesZeroHp(ZeroHpTarget(host));
-        if (handled) {
-            if (_zeroHpTaken) {
-                return;
-            }
-
-            if (now >= _nextZeroHpOffer && AcceptsZeroHpNow(host)) {
-                _nextZeroHpOffer = now + 1f;
-                TestEventLog.Log(
-                    "boss_zero_hp_offered", ("ssmpId", EntityId), ("object", host.gameObject.name), ("hp", host.hp)
-                );
-                host.Die(null, AttackTypes.Generic, true);
-                return;
-            }
-        }
-
-        if (now - _zeroSince < (handled ? MissedDeathSeconds : UnhandledDeathSeconds)) {
+        // A death decider that has not decided yet: one of the two Conchflies can be below zero for a long time while
+        // their shared HP is not used up ("Death Checker" adds both and only then goes to "Ready To Die")
+        if (!handled && host.GetComponents<PlayMakerFSM>().Any(
+                fsm => fsm.FsmName == DeathDeciderName && fsm.ActiveStateName is "Init" or "Idle" or "Count HP")) {
             return;
         }
 
-        _zeroSince = -1f;
-        _remoteKillPending = false;
+        _zeroSeconds += passed;
+
+        if (_zeroSeconds >= UntoldSeconds && !_deciderDelivered && DeliverDecision(host)) {
+            // The room runs the death from here: give it the time of a scripted end
+            _deciderDelivered = true;
+            _zeroSeconds = 0f;
+        }
+
+        if (_zeroHpTaker != null && _zeroHpTaker.ActiveStateName != _zeroHpTakenIn &&
+            !(cycling && main != _zeroHpTaker)) {
+            return;
+        }
+
+        if (handled && _zeroHpTaker == null && now >= _nextZeroHpOffer && ZeroHpAcceptor(host) != null) {
+            _nextZeroHpOffer = now + 1f;
+            TestEventLog.Log(
+                "boss_zero_hp_offered", ("ssmpId", EntityId), ("object", host.gameObject.name), ("hp", host.hp)
+            );
+            host.Die(null, AttackTypes.Generic, true);
+            return;
+        }
+
+        var dying = (_deciderDelivered || !cycling) && host.GetComponents<PlayMakerFSM>()
+            .Any(fsm => fsm.enabled && DyingStateName.IsMatch(fsm.ActiveStateName));
+        if (_zeroSeconds < (handled || dying || _deciderDelivered ? MissedDeathSeconds : UnhandledDeathSeconds)) {
+            return;
+        }
+
         TestEventLog.Log(
             "boss_special_death_forced",
             ("ssmpId", EntityId), ("object", host.gameObject.name), ("hp", host.hp),
-            ("reason", handled ? "never_taken" : "no_handler"),
+            ("reason", _zeroHpTaker != null ? "taken_not_ending" : handled ? "never_taken" :
+                dying ? "waits_in_death_state" : "no_handler"),
+            ("seconds", System.Math.Round(_zeroSeconds, 1)), ("cycling", cycling),
             ("states", string.Join(",", host.GetComponents<PlayMakerFSM>().Select(f => $"{f.FsmName}:{f.ActiveStateName}")))
         );
+        ResetZeroHp();
+        _remoteKillPending = false;
         host.hasSpecialDeath = false;
         host.Die(null, AttackTypes.Generic, true);
     }
@@ -2182,6 +2396,10 @@ internal class HealthManagerComponent : EntityComponent {
 
         _healthManagerDieHook?.Dispose();
         _healthManagerDieHook = null;
+
+        if (_healthManager.Client is { } copy) {
+            LocalHitForwarder.Unregister(copy);
+        }
 
         BlackThreadHpGuard.Unprotect(_healthManager.Host);
         BlackThreadHpGuard.Unprotect(_healthManager.Client);
