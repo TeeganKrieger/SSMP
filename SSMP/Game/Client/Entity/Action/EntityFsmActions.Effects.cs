@@ -175,6 +175,22 @@ internal static partial class EntityFsmActions {
     }
 
     /// <summary>
+    /// For the test events: where the object that is not visible stands, seen from the local camera. Tells a shake that
+    /// is skipped off the screen, as the game does, from one of a copy that should be seen.
+    /// </summary>
+    private static string? WhereHidden(FsmStateAction action, FsmOwnerDefault target) {
+        var go = action.Fsm.GetOwnerDefaultTarget(target);
+        var camera = Camera.main;
+        if (go == null || camera == null) {
+            return null;
+        }
+
+        var offset = go.transform.position - camera.transform.position;
+        var renderer = go.GetComponent<Renderer>();
+        return $"dx {offset.x:F0} dy {offset.y:F0} enabled {renderer != null && renderer.enabled}";
+    }
+
+    /// <summary>
     /// Get the object and range of an action with a range, or null if the action has no (usable) range.
     /// </summary>
     private static GameObject GetRangeTarget(FsmStateAction action, FsmOwnerDefault target, FsmVector2 range) {
@@ -276,7 +292,7 @@ internal static partial class EntityFsmActions {
         }
 
         if (IsRendererHidden(action, action.VisibleRenderer)) {
-            EffectReplay.LogReplayed(action, "skipped_not_visible");
+            EffectReplay.LogReplayed(action, "skipped_not_visible", WhereHidden(action, action.VisibleRenderer));
             return;
         }
 
@@ -300,7 +316,7 @@ internal static partial class EntityFsmActions {
         }
 
         if (IsRendererHidden(action, action.VisibleRenderer)) {
-            EffectReplay.LogReplayed(action, "skipped_not_visible");
+            EffectReplay.LogReplayed(action, "skipped_not_visible", WhereHidden(action, action.VisibleRenderer));
             return;
         }
 
