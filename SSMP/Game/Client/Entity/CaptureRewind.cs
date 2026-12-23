@@ -29,6 +29,12 @@ internal class CaptureRewind {
     /// <summary>What the capture switches on, should it not be found through its actions.</summary>
     private static readonly string[] CaptureObjects = ["Capture Cage", "Cage Rune", "Capture Glow 2", "Black Wipe"];
 
+    /// <summary>
+    /// Set while the captor holds somebody. Its death lets go of them and ends there: left on, the kill of those who
+    /// stayed is never saved and the captor hangs dying.
+    /// </summary>
+    private const string HoldsVariable = "Catching Hero";
+
     private readonly ushort _id;
     private readonly GameObject _host;
     private readonly PlayMakerFSM _fsm;
@@ -82,13 +88,22 @@ internal class CaptureRewind {
             var hp = health != null ? health.hp : 0;
             var source = health != null ? RestoreHp(health, hpBeforeRaise) : "none";
 
+            // On every FSM of the captor: the variables of the previous host were put on all of them
+            var held = false;
+            foreach (var fsm in _host.GetComponents<PlayMakerFSM>()) {
+                if (fsm.FsmVariables.FindFsmBool(HoldsVariable) is not { Value: true } holds) continue;
+
+                holds.Value = false;
+                held = true;
+            }
+
             _fsm.SetState(target);
             TestEventLog.Log(
                 "promoted_capture_rewound",
                 ("ssmpId", _id), ("object", _host.name), ("from", state), ("to", target),
                 ("now", _fsm.ActiveStateName), ("hpFrom", hp), ("hp", health != null ? health.hp : 0),
                 ("hpSource", source), ("hpSeen", hpBeforeRaise), ("initHp", health != null ? health.initHp : 0),
-                ("wasInvincible", wasInvincible)
+                ("wasInvincible", wasInvincible), ("held", held)
             );
         } catch (Exception e) {
             Logger.Warn($"Could not end the capture of entity {_id}: {e}");
