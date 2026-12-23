@@ -163,7 +163,7 @@ internal partial class GamePatcher {
     private static bool OnAlertRangeIsHeroInRange(Func<AlertRange, bool> orig, AlertRange self) {
         if (IsDuelExit(self)) return AreAllPlayersInside(self);
         // Garmond gives up her spar when the player is gone: one who is far back must not end it for the fighters
-        if (IsSparRange(self)) return orig(self) || IsLivingPlayerInside(self);
+        if (IsSparRange(self)) return orig(self) || IsLivingPlayerInside(self) || IsSparRangeHeld();
 
         var owner = GetEnemyTargetOwner(self.gameObject);
         if (owner == null) {
@@ -230,6 +230,22 @@ internal partial class GamePatcher {
     }
 
     private static readonly ConditionalWeakTable<AlertRange, BoxedBool> DuelExits = new();
+
+    /// <summary>How long a living player in the room has to come into the range after a fighter is gone.</summary>
+    private const float SparGraceSeconds = 10f;
+
+    private static float _sparHeldUntil;
+
+    /// <summary>
+    /// A fighter of the duel is gone, or this game has just taken it over: the duel does not end for an empty range
+    /// right away while somebody who lives is in the room. One who is in the range is in the fight as always.
+    /// </summary>
+    internal static void HoldSparRange() => _sparHeldUntil = Time.unscaledTime + SparGraceSeconds;
+
+    private static bool IsSparRangeHeld() => Time.unscaledTime < _sparHeldUntil &&
+                                             PlayerTargetRegistry.GetTrackedPlayers().Any(
+                                                 p => p != null && !PlayerTargetRegistry.IsPlayerDead(p)
+                                             );
 
     private static bool IsSparRange(AlertRange range) =>
         range.name == "Spar Unalert Range" &&

@@ -59,6 +59,18 @@ internal class IntroTalkSync {
     /// <summary>How long a duel that counts as running may be without its boss before it is ended.</summary>
     private const float GoneSeconds = 3f;
 
+    /// <summary>
+    /// How long the boss of a duel that is over may be away from where it is talked to before it is set back there:
+    /// while nobody is near, while somebody could see it, and while it is on its way.
+    /// </summary>
+    private const float AwaySeconds = 4f;
+
+    private const float SeenAwaySeconds = 12f;
+    private const float UnderwaySeconds = 20f;
+    private const float SeenDistance = 22f;
+    private const float HomeHeight = 1.5f;
+    private const int MaxReturns = 3;
+
     /// <summary>How often a player who has lost says so, and how long that counts.</summary>
     private const float OutSeconds = 1f;
     private const float OutValidSeconds = 3f;
@@ -101,6 +113,13 @@ internal class IntroTalkSync {
         /// <summary>The other players who have lost this duel, with when they last said so.</summary>
         public readonly Dictionary<string, float> Out = new();
         public float LostAllSince = -1f;
+        /// <summary>A duel ran in this room and its boss has not been back where it is talked to since.</summary>
+        public bool Duelled;
+        /// <summary>Scene host: since when that boss has been away, or -1, and how often it was set back.</summary>
+        public float AwaySince = -1f;
+        public int Returns;
+        /// <summary>The other players in the room while the duel ran.</summary>
+        public int Others;
     }
 
     /// <summary>The duel this player has lost and not joined again. Kept over the room being loaded anew.</summary>
@@ -224,7 +243,11 @@ internal class IntroTalkSync {
         if (parts[1] == "start") Get(intro).Requested = Time.unscaledTime + RequestSeconds;
         else if (parts[1] == "arrive") Get(intro).Arrived = Time.unscaledTime + RequestSeconds;
         else if (parts[1] == "over" && intro.Duel != null) SayGone(intro.Duel);
-        else if (parts[1] == "out" && parts.Length > 3) Get(intro).Out[parts[3]] = Time.unscaledTime;
+        else if (parts[1] == "out" && parts.Length > 3) {
+            var known = Get(intro).Out;
+            if (!known.ContainsKey(parts[3])) GamePatcher.HoldSparRange();
+            known[parts[3]] = Time.unscaledTime;
+        }
     }
 
     private bool IsHost => _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
@@ -387,6 +410,21 @@ internal class IntroTalkSync {
     private void Duel(BossStarterTable.TalkIntro intro, Entity.Entity boss, State state, bool started) {
         var duel = intro.Duel!;
         var hero = HeroController.instance;
+        // A fighter who is gone may leave nobody in the range: who is in the room gets the time to come there
+        if (started) {
+            var others = _others();
+            if (others < state.Others || hero != null && hero.cState.dead && _lost != intro.Key) {
+                GamePatcher.HoldSparRange();
+            }
+
+            state.Others = others;
+            state.Duelled = true;
+            state.AwaySince = -1f;
+            state.Returns = 0;
+        } else {
+            state.Others = 0;
+        }
+
         if (started && hero != null && hero.cState.dead) _lost = intro.Key;
 
         if (started && _lost == intro.Key && !IsHost && OthersInScene && Time.unscaledTime >= _nextOut) {
@@ -423,6 +461,8 @@ internal class IntroTalkSync {
             return;
         }
 
+        if (!started && state.Duelled) BringHome(intro, state, host, fsm);
+
         if (!running) return;
 
         var now = fsm.ActiveStateName;
@@ -433,6 +473,7 @@ internal class IntroTalkSync {
         if (lost && started && !allOut) {
             // Somebody has not lost: it was one player's defeat only
             if (fsm.FsmVariables.FindFsmBool(duel.LostBool) is { } gaveUp) gaveUp.Value = false;
+            GamePatcher.HoldSparRange();
             fsm.SetState(duel.FightState);
             state.LostAllSince = -1f;
             TestEventLog.Log("intro_talk_duel_resumed", ("scene", intro.Scene));
@@ -457,6 +498,63 @@ internal class IntroTalkSync {
 
         if (started) End(intro, state, left ? "left" : lost ? "lost" : "all_lost");
     }
+
+    /// <summary>
+    /// Scene host, after a duel: whatever became of its boss, it has to end up where it can be talked to. It is given
+    /// the time to walk there itself. One that does not (it fell, its script stopped or started over and put it away)
+    /// is set there and taken through the end of a fight and its own appearing.
+    /// </summary>
+    private void BringHome(BossStarterTable.TalkIntro intro, State state, GameObject boss, PlayMakerFSM fsm) {
+        var home = intro.Duel!.Home;
+        var now = fsm.isActiveAndEnabled ? fsm.ActiveStateName : "";
+        var health = boss.GetComponent<HealthManager>();
+        if (health != null && (health.isDead || health.hp <= 0) || home.Dead.Any(now.StartsWith)) {
+            state.AwaySince = -1f;
+            return;
+        }
+
+        var position = boss.transform.position;
+        var onFloor = position.x >= home.MinX && position.x <= home.MaxX &&
+                      Mathf.Abs(position.y - home.Spot.y) <= HomeHeight;
+        if (onFloor && now == home.Resting && boss.activeInHierarchy) {
+            state.Duelled = false;
+            state.AwaySince = -1f;
+            return;
+        }
+
+        if (state.AwaySince < 0f) state.AwaySince = Time.unscaledTime;
+        var wait = onFloor && home.Underway.Contains(now) ? UnderwaySeconds
+            : IsNearPlayer(position) || IsNearPlayer(home.Spot) ? SeenAwaySeconds
+            : AwaySeconds;
+        if (Time.unscaledTime - state.AwaySince < wait || state.Returns >= MaxReturns) return;
+
+        state.AwaySince = -1f;
+        state.Returns++;
+        if (!boss.activeSelf) boss.SetActive(true);
+        boss.transform.position = new Vector3(home.Spot.x, home.Spot.y, position.z);
+        var body = boss.GetComponent<Rigidbody2D>();
+        if (body != null) {
+            body.position = home.Spot;
+            body.linearVelocity = Vector2.zero;
+        }
+
+        // A script that ran in circles was switched off by the game
+        if (!fsm.enabled) fsm.enabled = true;
+        var room = fsm.FsmVariables.FindFsmGameObject("Parent");
+        if (room != null && room.Value == null && boss.transform.parent != null) {
+            room.Value = boss.transform.parent.gameObject;
+        }
+
+        fsm.SetState(home.Cleanup);
+        fsm.SetState(home.Appear);
+        TestEventLog.Log(
+            "intro_talk_boss_brought_home", ("scene", intro.Scene), ("from", now),
+            ("x", System.Math.Round(position.x, 1)), ("y", System.Math.Round(position.y, 1))
+        );
+    }
+
+    private static bool IsNearPlayer(Vector2 point) => PlayerTargetRegistry.GetTrackedPlayers()
+        .Any(p => p != null && Vector2.Distance(p.transform.position, point) < SeenDistance);
 
     /// <summary>Scene host: end the record of a duel and the offer to join it.</summary>
     private void End(BossStarterTable.TalkIntro intro, State state, string why) {
