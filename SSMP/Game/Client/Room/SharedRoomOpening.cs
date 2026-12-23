@@ -61,7 +61,7 @@ internal abstract class SharedRoomOpening {
     protected virtual string[] EntryStates => [];
 
     /// <summary>Whether the room is still as this player found it.</summary>
-    private bool IsUntouched => _held || Room!.ActiveStateName == "Idle" || EntryStates.Contains(Room.ActiveStateName);
+    protected virtual bool IsUntouched => _held || Room!.ActiveStateName == "Idle" || EntryStates.Contains(Room.ActiveStateName);
 
     /// <summary>The room FSM, once found.</summary>
     protected PlayMakerFSM? Room { get; private set; }

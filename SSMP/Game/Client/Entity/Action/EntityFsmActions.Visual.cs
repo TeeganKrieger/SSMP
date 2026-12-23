@@ -263,6 +263,54 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region Tk2dStopAnimation
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, Tk2dStopAnimation action) {
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (gameObject == null || IsObjectInRegistry(gameObject)) {
+            return false;
+        }
+
+        var animator = gameObject.GetComponent<tk2dSpriteAnimator>();
+        if (animator == null || animator.CurrentClip == null) {
+            return false;
+        }
+
+        data.Packet.Write(animator.CurrentClip.name);
+        data.Packet.Write((byte) Mathf.Clamp(animator.CurrentFrame, 0, byte.MaxValue));
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, Tk2dStopAnimation action) {
+        // Never while a copy is set up: which clip it stops is only known from the scene host
+        if (data == null) {
+            return;
+        }
+
+        var clip = data.Packet.ReadString();
+        var frame = data.Packet.ReadByte();
+
+        var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var animator = gameObject == null ? null : gameObject.GetComponent<tk2dSpriteAnimator>();
+        // Only the clip that the scene host stopped: the stop must not freeze a clip that was started after it
+        if (animator == null || animator.CurrentClip == null || animator.CurrentClip.name != clip) {
+            return;
+        }
+
+        if (frame < animator.CurrentClip.frames.Length) {
+            animator.SetFrame(frame);
+        }
+
+        animator.Stop();
+        TestEventLog.Log(
+            "entity_animation_stopped", ("object", gameObject!.name), ("clip", clip), ("frame", (int) frame)
+        );
+    }
+
+    #endregion
+
     #region Tk2dPlayFrame
 
     /// <summary>Builds network data from the FSM action.</summary>
