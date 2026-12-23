@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SSMP.Game.Client.Entity;
 using TeamCherry.Localization;
 using Logger = SSMP.Logging.Logger;
 
@@ -26,10 +27,15 @@ internal static class BossNames {
         public string Title { get; }
 
         /// <summary>
-        /// The name where the journal has none: the title card's in the player's language. <see cref="Name"/> where
-        /// there is no title, or where it says the same, as it has the article that a sentence needs.
+        /// The name to say: the journal's, else the title card's, in the player's language. <see cref="Name"/> where
+        /// that says the same or there is neither, as it has the article that a sentence needs.
         /// </summary>
-        public string Shown() {
+        /// <param name="journal">The name in the journal, null where the record is not known.</param>
+        public string Shown(string? journal = null) {
+            if (journal != null) {
+                return Name.Equals("the " + journal, StringComparison.OrdinalIgnoreCase) ? Name : journal;
+            }
+
             if (Title.Length == 0) return Name;
 
             var key = Title;
@@ -59,6 +65,70 @@ internal static class BossNames {
 
         /// <summary>A fight that does not end in a death.</summary>
         public bool Won { get; }
+    }
+
+    /// <summary>
+    /// The entry of <see cref="ByFlag"/> of a boss that is only known by its type, as in a running fight. A type that
+    /// is not here (Blue Angel, the Kelp Pirate Hulk, the Blueblood Whale) is named by the journal or not at all.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<EntityType, string> FlagByType = new Dictionary<EntityType, string> {
+        [EntityType.MossMother] = "defeatedMossMother",
+        [EntityType.BellBeast] = "defeatedBellBeast",
+        [EntityType.SavageBeastfly] = "defeatedBoneFlyerGiant",
+        [EntityType.ForebrothersSignisAndGron] = "defeatedDockForemen",
+        [EntityType.FourthChorus] = "defeatedSongGolem",
+        [EntityType.SkullTyrant] = "skullKingDefeated",
+        [EntityType.GurrTheOutcast] = "defeatedAntTrapper",
+        [EntityType.LastClaw] = "boss:LastClaw",
+        [EntityType.SkarrsingerKarmelita] = "defeatedAntQueen",
+        [EntityType.Moorwing] = "defeatedVampireGnatBoss",
+        [EntityType.FatherOfTheFlame] = "defeatedWispPyreEffigy",
+        [EntityType.Crawfather] = "defeatedCrowCourt",
+        [EntityType.DisgracedChefLugoli] = "defeatedRoachkeeperChef",
+        [EntityType.GroalTheGreat] = "DefeatedSwampShaman",
+        [EntityType.SisterSplinter] = "defeatedSplinterQueen",
+        [EntityType.ShrineGuardianSeth] = "defeatedSeth",
+        [EntityType.Nyleth] = "defeatedFlowerQueen",
+        [EntityType.LastJudge] = "defeatedLastJudge",
+        [EntityType.GreatConchflies] = "defeatedCoralDrillers",
+        [EntityType.RagingConchfly] = "defeatedCoralDrillerSolo",
+        [EntityType.CrustKingKhann] = "defeatedCoralKing",
+        [EntityType.WatcherAtTheEdge] = "defeatedGreyWarrior",
+        [EntityType.Voltvyrm] = "defeatedZapCoreEnemy",
+        [EntityType.SecondSentinel] = "defeatedSongChevalierBoss",
+        [EntityType.TheUnravelled] = "wardBossDefeated",
+        [EntityType.CogworkDancers] = "defeatedCogworkDancers",
+        [EntityType.Trobbio] = "defeatedTrobbio",
+        [EntityType.TormentedTrobbio] = "defeatedTormentedTrobbio",
+        [EntityType.Broodmother] = "defeatedBroodMother",
+        [EntityType.PlasmifiedZango] = "boss:PlasmifiedZango",
+        [EntityType.Palestag] = "defeatedWhiteCloverstag",
+        [EntityType.CloverDancers] = "defeatedCloverDancers",
+        [EntityType.GargantGloom] = "boss:GargantGloom",
+        [EntityType.SummonedSaviour] = "boss:SummonedSaviour",
+        [EntityType.BellEater] = "boss:BellEater",
+        [EntityType.Shakra] = "boss:Shakra",
+        [EntityType.GarmondAndZaza] = "boss:GarmondAndZaza",
+        [EntityType.LostGarmond] = "garmondBlackThreadDefeated",
+        [EntityType.Pinstress] = "pinstressDuel",
+        [EntityType.Widow] = "spinnerDefeated",
+        [EntityType.FirstSinner] = "defeatedFirstWeaver",
+        [EntityType.Phantom] = "defeatedPhantom",
+        [EntityType.Lace] = "defeatedLace1",
+        [EntityType.GrandMotherSilk] = "boss:GrandMotherSilk",
+        [EntityType.LostLace] = "boss:LostLace",
+        [EntityType.BayPirateBoss] = "bayPirateBossDefeated_posX",
+        [EntityType.BayGullHuge] = "defeatedBayGull"
+    };
+
+    /// <summary>
+    /// The name of a boss by its type, the same as in the messages; null where none is certain.
+    /// </summary>
+    /// <param name="type">The boss.</param>
+    /// <param name="journal">The name in the journal, null where the record is not known.</param>
+    public static string? Of(EntityType type, string? journal) {
+        var name = FlagByType.TryGetValue(type, out var flag) ? ByFlag[flag].Shown(journal) : journal;
+        return string.IsNullOrEmpty(name) ? null : name;
     }
 
     public static readonly IReadOnlyDictionary<string, Entry> ByFlag = new Dictionary<string, Entry> {
