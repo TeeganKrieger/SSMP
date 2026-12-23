@@ -40,6 +40,12 @@ internal class HeartEndingSync {
     /// <summary>An ending that runs longer than this hangs, whatever it waits for.</summary>
     private const float LongestEnding = 180f;
 
+    /// <summary>
+    /// How often the scene host says that an ending runs. An entrant asks for the state of the room only once, and in
+    /// Memory_Coral_Tower no answer to that was ever seen.
+    /// </summary>
+    private const float Repeat = 2f;
+
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     /// <summary>The flag that puts the heart into the room outside, set together with the defeat flag.</summary>
@@ -65,6 +71,7 @@ internal class HeartEndingSync {
     private float _startUntil;
     private float _idleSince;
     private float _nextCheck;
+    private float _nextRepeat;
     private bool _exited;
 
     public HeartEndingSync(EntityManager entityManager, Func<bool> connected, Action<string> send) {
@@ -136,6 +143,12 @@ internal class HeartEndingSync {
     }
 
     public void Update() {
+        // Before anything about the local hero: the one who says it is in the ending itself
+        if (_ending != null && _entityManager.IsSceneHost && Time.unscaledTime >= _nextRepeat) {
+            _nextRepeat = Time.unscaledTime + Repeat;
+            _send(Message()!);
+        }
+
         var gameManager = global::GameManager.SilentInstance;
         var hero = HeroController.SilentInstance;
         if (gameManager == null || hero == null || gameManager.GameState != GameState.PLAYING ||
@@ -217,7 +230,8 @@ internal class HeartEndingSync {
 
     /// <summary>
     /// A player with control, in a memory whose boss is dead, and no ending running here: after a while the room's own
-    /// exit is taken.
+    /// exit is taken. That the boss is dead is known from the fight, from a heard ending, or from the room itself (for
+    /// who entered after the kill).
     /// </summary>
     private void WatchForStranded(global::GameManager gameManager, HeroController hero) {
         var running = _local != null && RunFsmField?.GetValue(_local) is HutongGames.PlayMaker.Fsm { Finished: false };
@@ -225,7 +239,7 @@ internal class HeartEndingSync {
         // A hanging ending keeps the control of the hero, so that is no sign of something going on then
         if (_exited || !gameManager.IsMemoryScene() || _startUntil > 0f ||
             !hangs && (running || !hero.acceptingInput || hero.controlReqlinquished ||
-                       _ending == null && (!ArenaSync.BossDied || IsBossAlive()))) {
+                       _ending == null && !(ArenaSync.BossDied && !IsBossAlive()) && !IsRoomBeaten())) {
             _idleSince = 0f;
             return;
         }
@@ -249,6 +263,31 @@ internal class HeartEndingSync {
             return;
         }
     }
+
+    /// <summary>
+    /// Whether this memory is over: the own defeat flag of its heart ending is set and that very boss is dead. A memory
+    /// that is visited again, or a fight again after the defeat, has a boss with health (also while it waits for its
+    /// intro), so nobody is thrown out of that.
+    /// </summary>
+    private bool IsRoomBeaten() {
+        foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None
+                 )) {
+            var beaten = fsm.FsmStates.Any(state =>
+                state.Actions.Any(IsHeartEnding) &&
+                state.Actions.OfType<HutongGames.PlayMaker.Actions.SetPlayerDataBool>()
+                    .Any(set => set.value.Value && PlayerData.instance.GetBool(set.boolName.Value)));
+            if (!beaten) continue;
+
+            var entity = _entityManager.ActiveEntities.FirstOrDefault(e => e.Object.Host == fsm.gameObject);
+            if (entity != null && (IsDead(entity.Object.Host) || IsDead(entity.Object.Client))) return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsDead(GameObject? body) =>
+        body != null && body.TryGetComponent<HealthManager>(out var health) && (health.isDead || health.hp <= 0);
 
     /// <summary>Whether another boss of the room still fights, when only one of them is dead.</summary>
     private bool IsBossAlive() => _entityManager.ActiveEntities.Any(entity => {
