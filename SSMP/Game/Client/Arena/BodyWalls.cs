@@ -23,8 +23,11 @@ internal static class BodyWalls {
         )
     ];
 
-    /// <summary>How far from the inner side of a wall the hero has to be to count as inside.</summary>
-    private const float Margin = 0.5f;
+    /// <summary>
+    /// How far from the inner side of a wall the hero has to be to count as inside. Less than half the hero's width:
+    /// who stands right against a wall is inside as well.
+    /// </summary>
+    private const float Margin = 0.1f;
 
     /// <summary>Seconds until walls that were not found are looked for again.</summary>
     private const float RetrySeconds = 1f;
