@@ -1,4 +1,5 @@
 using System.Collections;
+using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
@@ -14,6 +15,21 @@ using Random = UnityEngine.Random;
 namespace SSMP.Game.Client.Entity.Action;
 
 internal static partial class EntityFsmActions {
+    /// <summary>
+    /// What a black threaded enemy spawns gets the black effect and hurts like it. The game does this inside its spawn
+    /// and fling actions, which do not run on the copy: without it the projectiles of the copy stay plain.
+    /// </summary>
+    private static void ThreadSpawn(FsmStateAction action, GameObject spawned) {
+        var owner = action.Fsm.GameObject;
+        BlackThreadState.HandleDamagerSpawn(owner, spawned);
+
+        if (owner.TryGetComponent<BlackThreadState>(out var thread) && thread.IsVisiblyThreaded) {
+            ThreadedSpawnLog.Log(("object", spawned.name), ("owner", owner.name));
+        }
+    }
+
+    private static readonly RateLimitedEventLog ThreadedSpawnLog = new("black_thread_spawn", 10);
+
     #region SpawnObjectFromGlobalPool
 
     /// <summary>Builds network data from the FSM action.</summary>
@@ -87,6 +103,7 @@ internal static partial class EntityFsmActions {
 
         var spawnedObject = action.gameObject.Value.Spawn(position, Quaternion.Euler(euler));
         action.storeObject.Value = spawnedObject;
+        ThreadSpawn(action, spawnedObject);
         HomingShots.Read(data, spawnedObject);
         SharedRolls.SeedSpawn(spawnedObject, SharedRolls.ReadSpawn(data));
     }
@@ -209,6 +226,7 @@ internal static partial class EntityFsmActions {
                 new Vector3(position.x + originVariationX, position.y + originVariationY, position.z),
                 Quaternion.Euler(Vector3.zero)
             );
+            ThreadSpawn(action, go);
 
             var x = speed * Mathf.Cos(angle * ((float) System.Math.PI / 180f));
             var y = speed * Mathf.Sin(angle * ((float) System.Math.PI / 180f));
@@ -343,6 +361,7 @@ internal static partial class EntityFsmActions {
                 new Vector3(position.x + originVariationX, position.y + originVariationY, position.z),
                 Quaternion.Euler(Vector3.zero)
             );
+            ThreadSpawn(action, go);
 
             var rigidBody = go.GetComponent<Rigidbody2D>();
             if (rigidBody != null) {

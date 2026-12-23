@@ -243,6 +243,40 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region RandomlyFlipScale
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, HutongGames.PlayMaker.Actions.RandomlyFlipScale action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        // The scale of the enemy object itself is synced
+        if (target == null || target == action.Fsm.GameObject) {
+            return false;
+        }
+
+        // The side and not the flip: the size may be animated, and flips add up over the attacks
+        data.Packet.Write(target.transform.localScale.x < 0f);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, HutongGames.PlayMaker.Actions.RandomlyFlipScale action) {
+        // Without data the copy is only being set up
+        if (data == null) {
+            return;
+        }
+
+        var mirrored = data.Packet.ReadBool();
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (target != null) {
+            var scale = target.transform.localScale;
+            scale.x = mirrored ? -Mathf.Abs(scale.x) : Mathf.Abs(scale.x);
+            target.transform.localScale = scale;
+            EffectReplay.LogReplayed(action, "replayed", target.name);
+        }
+    }
+
+    #endregion
+
     #region SetMeshRenderer
 
     /// <summary>Builds network data from the FSM action.</summary>
