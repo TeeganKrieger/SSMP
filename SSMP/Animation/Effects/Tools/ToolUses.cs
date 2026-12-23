@@ -3,6 +3,7 @@ using System.Reflection;
 using GlobalSettings;
 using MonoMod.RuntimeDetour;
 using SSMP.Util;
+using UnityEngine;
 using Logger = SSMP.Logging.Logger;
 
 namespace SSMP.Animation.Effects.Tools;
@@ -24,6 +25,9 @@ internal static class ToolUses {
     /// <summary>The counting tool that was last pressed and has not counted yet.</summary>
     private static string? _pressed;
 
+    /// <summary>The tool whose count was sent because no press was waiting for it, and the frame of that.</summary>
+    private static (string Tool, int Frame) _countedFirst;
+
     public static void Hook() {
         Unhook();
         try {
@@ -41,26 +45,31 @@ internal static class ToolUses {
         _hook = null;
         _counting = false;
         _pressed = null;
+        _countedFirst = default;
     }
 
     /// <summary>
     /// Whether this report of a used tool is to be shown to the other players. A report from the ammo count belongs
     /// to the press before it; only a further one is another shot (the second rod of Quickswing, the next rosaries of
-    /// the cannon).
+    /// the cannon). The Silk Snare counts before the game reports the press, within the same frame.
     /// </summary>
     public static bool IsNewUse(ToolItem tool) {
-        if (!_counting) {
-            _pressed = tool.IsCustomUsage ? tool.name : null;
-            return true;
+        bool repeat;
+        if (_counting) {
+            repeat = _pressed == tool.name || tool.name == Drill;
+            _pressed = null;
+            if (!repeat) _countedFirst = (tool.name, Time.frameCount);
+        } else {
+            repeat = _countedFirst == (tool.name, Time.frameCount);
+            _countedFirst = default;
+            _pressed = !repeat && tool.IsCustomUsage ? tool.name : null;
         }
 
-        var follows = _pressed == tool.name || tool.name == Drill;
-        _pressed = null;
-        if (follows) {
+        if (repeat) {
             TestEventLog.Log("tool_use_counted", ("tool", tool.name));
         }
 
-        return !follows;
+        return !repeat;
     }
 
     private static void OnCustomUsage(Action<ToolItem, int> orig, ToolItem self, int amount) {
