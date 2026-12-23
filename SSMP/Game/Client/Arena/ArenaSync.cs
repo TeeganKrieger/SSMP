@@ -913,6 +913,17 @@ internal partial class ArenaSync {
     }
 
     /// <summary>
+    /// Whether doors that a battle does not close itself may close on the local player now, or null once it is over.
+    /// </summary>
+    public bool? MayCloseBattleDoors(BattleScene scene, IReadOnlyList<Rect> doors, out bool lockedOut) {
+        lockedOut = IsLockedOut;
+        var arena = GetArena(scene);
+        if (arena.Phase == ArenaPhase.Completed) return null;
+
+        return ArenaDoorPolicy.MayClose(arena.Inside, arena.Trigger, arena.Gates.Concat(doors).ToList(), lockedOut);
+    }
+
+    /// <summary>
     /// Whether these gates may close now, for a fight without a BattleScene whose room FSM is about to close them.
     /// </summary>
     public bool MayCloseNow(IReadOnlyList<PlayMakerFSM> gates) {
