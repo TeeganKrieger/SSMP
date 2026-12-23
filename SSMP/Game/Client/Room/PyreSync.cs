@@ -20,6 +20,7 @@ internal class PyreSync {
 
     private const string Scene = "Belltown_08";
     private const string ArmFsm = "wisp_brazier_arm";
+    private const string BossName = "Wisp Pyre Effigy";
     private const float ResendSeconds = 1f;
     private const float ApplySeconds = 3f;
 
@@ -66,6 +67,15 @@ internal class PyreSync {
         _entityManager = entityManager;
         _othersInScene = othersInScene;
         _send = send;
+    }
+
+    /// <summary>Whether the object is Father of the Flame or a part of him, the original or a copy.</summary>
+    public static bool IsPart(Transform? transform) {
+        for (; transform != null; transform = transform.parent) {
+            if (transform.name.StartsWith(BossName, StringComparison.Ordinal)) return true;
+        }
+
+        return false;
     }
 
     public void Clear() {
@@ -310,13 +320,10 @@ internal class PyreSync {
         if (state != "Idle" && state != "Recover") return false;
 
         _last[index] = target;
-        if (target <= 0) {
-            // Its own hit breaks it, with all that belongs to that
-            Damage(arm, hp);
-        } else {
-            var variable = arm.FsmVariables.FindFsmInt("HP");
-            if (variable != null) variable.Value = target;
-        }
+        // As a hit of its own, so that it shows, shakes and breaks as it does at the scene host
+        Damage(arm, hp - System.Math.Max(target, 0));
+        // It can break from the number of its hits alone, which is no hit of this player
+        _last[index] = Hp(arm);
 
         TestEventLog.Log("pyre_arm_followed", ("arm", index), ("hp", target), ("was", hp));
         return true;
@@ -356,6 +363,7 @@ internal class PyreCoreHit : MonoBehaviour, IHitResponder {
 
     public IHitResponder.HitResponse Hit(HitInstance damageInstance) {
         if (OnCoreHit == null || damageInstance.DamageDealt <= 0 || Time.unscaledTime < _next ||
+            RemoteAttackComponent.IsRemoteAttack(damageInstance.Source) ||
             damageInstance.IsManualTrigger && !damageInstance.IsNailDamage) return IHitResponder.Response.None;
 
         _next = Time.unscaledTime + 0.1f;
