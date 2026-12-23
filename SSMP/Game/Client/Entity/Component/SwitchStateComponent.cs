@@ -53,6 +53,9 @@ internal class SwitchStateComponent : EntityComponent {
     /// <summary>Whether it was logged that the record is full.</summary>
     private bool _fullLogged;
 
+    /// <summary>The children that were made for the copy, each only once.</summary>
+    private readonly HashSet<string> _made = [];
+
     /// <summary>When a delayed activation is due, to be sent without waiting for the next sample.</summary>
     private float _delayedSample = float.MaxValue;
 
@@ -605,6 +608,8 @@ internal class SwitchStateComponent : EntityComponent {
                         create.gameObject?.Value is not { } prefab || prefab.name + "(Clone)" != name) {
                         continue;
                     }
+
+                    if (!_made.Add(key.Path)) return null;
 
                     var child = Object.Instantiate(prefab, copy.transform.position, Quaternion.identity);
                     child.SetActive(false);
