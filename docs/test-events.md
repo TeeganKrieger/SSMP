@@ -2232,3 +2232,8 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `promoted_boss_rescued` now also covers an enemy that fell through a floor above y 0 or went far out of reach; the
   place it goes back to is the last one it stood on. From the third rescue on the body is only held for 1.5 s.
 * `promoted_boss_floor_rescued` also: a solid body that took over with its middle inside the floor was stood on top.
+
+## A capture's raised HP
+
+* `promoted_capture_rewound` also carries `hpFrom`, `hp` and `hpSource`: `action` (the amount of the FSM's own `AddHP`
+  taken off), `seen` (the value before the raise), `full` or `none` (not raised).

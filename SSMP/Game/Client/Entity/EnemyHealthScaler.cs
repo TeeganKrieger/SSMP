@@ -406,6 +406,12 @@ internal class EnemyHealthScaler {
             ? ToFsmHp(healthManager.hp, factor)
             : healthManager.hp;
 
+    /// <summary>An amount of HP that FSMs work with, in the real HP of this enemy.</summary>
+    public static int RealHp(HealthManager healthManager, int value) =>
+        _current != null && _current._factors.TryGetValue(healthManager, out var factor)
+            ? ToRealHp(value, factor)
+            : value;
+
     /// <summary>
     /// Set the applied factor of a record, scaling initHp and updating the factor lookup for the FSM hooks.
     /// </summary>

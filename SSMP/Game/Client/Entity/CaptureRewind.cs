@@ -18,6 +18,9 @@ internal class CaptureRewind {
     private const string FirstState = "Catch Start";
     private const string LastState = "Start Caged Sequence";
 
+    /// <summary>A raise of HP this large only serves to make the captor unkillable.</summary>
+    private const int UnkillableRaise = 1000;
+
     /// <summary>What the capture switches on, should it not be found through its actions.</summary>
     private static readonly string[] CaptureObjects = ["Capture Cage", "Cage Rune", "Capture Glow 2", "Black Wipe"];
 
@@ -51,7 +54,8 @@ internal class CaptureRewind {
     }
 
     /// <summary>After the takeover: end a capture that was under way.</summary>
-    public void Apply() {
+    /// <param name="hpBeforeRaise">The HP seen before it jumped up, if this client saw that.</param>
+    public void Apply(int? hpBeforeRaise) {
         try {
             var state = _fsm.ActiveStateName;
             var capture = CaptureStates();
@@ -74,15 +78,58 @@ internal class CaptureRewind {
             var renderer = _host.GetComponent<Renderer>();
             if (renderer != null) renderer.enabled = true;
 
+            var hp = health != null ? health.hp : 0;
+            var source = health != null ? RestoreHp(health, hpBeforeRaise) : "none";
+
             _fsm.SetState(target);
             TestEventLog.Log(
                 "promoted_capture_rewound",
                 ("ssmpId", _id), ("object", _host.name), ("from", state), ("to", target),
-                ("now", _fsm.ActiveStateName)
+                ("now", _fsm.ActiveStateName), ("hpFrom", hp), ("hp", health != null ? health.hp : 0),
+                ("hpSource", source)
             );
         } catch (Exception e) {
             Logger.Warn($"Could not end the capture of entity {_id}: {e}");
         }
+    }
+
+    /// <summary>
+    /// The capture raises the captor's HP far out of reach and the game leaves it there, as its only victim is carried
+    /// off with the room. For those who stay it goes back: by the amount of the FSM's own action, else to what was seen
+    /// before the raise, else to full.
+    /// </summary>
+    /// <returns>Which of these it was, "none" if the HP was not raised.</returns>
+    private string RestoreHp(HealthManager health, int? hpBeforeRaise) {
+        var full = health.initHp;
+        if (health.hp <= full + UnkillableRaise) return "none";
+
+        var raise = _host.GetComponents<PlayMakerFSM>()
+            .SelectMany(f => f.FsmStates)
+            .SelectMany(s => s.Actions)
+            .OfType<AddHP>()
+            .Where(a => a.amount is { IsNone: false } && a.amount.Value >= UnkillableRaise &&
+                        _fsm.Fsm.GetOwnerDefaultTarget(a.target) == _host)
+            .Select(a => EnemyHealthScaler.RealHp(health, a.amount.Value))
+            .DefaultIfEmpty(0)
+            .Max();
+
+        var hp = health.hp;
+        // Caught more than once without a way back in between
+        while (raise > 0 && hp > full && hp > raise) hp -= raise;
+
+        string source;
+        if (raise > 0 && hp <= full) {
+            source = "action";
+        } else if (hpBeforeRaise is { } seen && seen <= full) {
+            hp = seen;
+            source = "seen";
+        } else {
+            hp = full;
+            source = "full";
+        }
+
+        health.hp = hp;
+        return source;
     }
 
     /// <summary>The states from the catch to the end of the capture.</summary>
