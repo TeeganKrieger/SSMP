@@ -90,6 +90,10 @@ rooms that give an ability; a player who never was in one gets the chat line and
 
 * `BindSequence.cs`: on the players who do not bind, the benches of Belltown_Shrine are blocked from the death until the
   binder is back in the room (plus 8 s to wake up).
+* The room of the others was loaded for the fight, and only the memory loads it anew, for the binder alone (gates,
+  camera lock, darkness stayed). 2 s after the binder left the scene or the game, their gates open and the room is loaded
+  again with the hero where it stands. A player who is dead or in a menu gets it once they can move. A player who entered
+  during the bind does it when somebody leaves, or 60 s after the defeat.
 * A player who takes the room over after the binder left does not show the body of Widow again (`Entity.MakeHost`).
 
 ## 2. Binder hero animation
