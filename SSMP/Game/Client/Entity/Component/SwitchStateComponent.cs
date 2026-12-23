@@ -4,6 +4,7 @@ using HutongGames.PlayMaker.Actions;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
+using TeamCherry.NestedFadeGroup;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -28,7 +29,10 @@ internal class SwitchStateComponent : EntityComponent {
         Loop,
 
         /// <summary>Whether a sound source is on at all.</summary>
-        Sound
+        Sound,
+
+        /// <summary>Whether a fade group shows at all (the perch lights of Crawfather's jurors).</summary>
+        Alpha
     }
 
     /// <summary>
@@ -127,7 +131,7 @@ internal class SwitchStateComponent : EntityComponent {
             or ActivateAllChildrenV2 or SetMeshRenderer or SetSpriteRenderer or SetMeshRendererChildren
             or SetCollider or SetCircleCollider or SetPolygonCollider or SetColliderV2 or ActivateBoxCollider2D
             or SetAllPolygonColliders or SetVisibility or SetMeshRendererEveryFrame
-            or AudioPlaySimple or AudioPlaySimpleV2 or SetAudioSource;
+            or AudioPlaySimple or AudioPlaySimpleV2 or SetAudioSource or FadeNestedFadeGroup;
 
     /// <summary>
     /// Scene host: record the targets of an action that was just entered.
@@ -200,6 +204,10 @@ internal class SwitchStateComponent : EntityComponent {
             // A loop that plays as soon as its source is on (the wings of the Moss Mother)
             case SetAudioSource audio:
                 Track(action.Fsm.GetOwnerDefaultTarget(audio.gameObject), Kind.Sound);
+                break;
+            case FadeNestedFadeGroup fade:
+                var faded = action.Fsm.GetOwnerDefaultTarget(fade.Target);
+                if (faded != null && faded.GetComponent<NestedFadeGroupBase>() != null) Track(faded, Kind.Alpha);
                 break;
         }
     }
@@ -441,6 +449,8 @@ internal class SwitchStateComponent : EntityComponent {
             if (target == null && value && key.Path.Length > 0) target = MakeChild(key);
             if (target == null) {
                 missing.Add(key.Path.Replace('\n', '/'));
+            } else if (kind == Kind.Alpha && !alreadyInSceneUpdate) {
+                // A player who is here gets the fade itself replayed, this would cut it short
             } else if (Write(target, key.Kind, value)) {
                 changed[key] = value;
             }
@@ -538,6 +548,10 @@ internal class SwitchStateComponent : EntityComponent {
             return target.TryGetComponent<AudioSource>(out var sound) && sound.enabled;
         }
 
+        if (kind == Kind.Alpha) {
+            return target.TryGetComponent<NestedFadeGroupBase>(out var group) && group.AlphaSelf > 0.01f;
+        }
+
         return target.TryGetComponent<Collider2D>(out var collider) && collider.enabled;
     }
 
@@ -555,6 +569,12 @@ internal class SwitchStateComponent : EntityComponent {
             }
 
             renderer.enabled = value;
+        } else if (kind == Kind.Alpha) {
+            if (!target.TryGetComponent<NestedFadeGroupBase>(out var group)) {
+                return false;
+            }
+
+            group.AlphaSelf = value ? 1f : 0f;
         } else if (kind == Kind.Loop) {
             if (!target.TryGetComponent<AudioSource>(out var source)) {
                 return false;

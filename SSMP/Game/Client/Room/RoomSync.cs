@@ -69,6 +69,7 @@ internal class RoomSync {
     private readonly BossWakeSync _wakes;
     private readonly SharedRoomOpening[] _openings;
     private readonly KitchenGongSync _kitchenGong;
+    private readonly RoomLooks _looks = new();
     private readonly FollowSync _follow;
     private readonly SilkHairSync _silkHair;
     private readonly PyreSync _pyre;
@@ -220,6 +221,7 @@ internal class RoomSync {
         _shakra.RegisterHooks();
         _hearts.RegisterHooks();
         _cameraZones.RegisterHooks();
+        _looks.RegisterHooks();
         Clear();
     }
 
@@ -238,6 +240,7 @@ internal class RoomSync {
         _shakra.DeregisterHooks();
         _hearts.DeregisterHooks();
         _cameraZones.DeregisterHooks();
+        _looks.DeregisterHooks();
         Clear();
     }
 
@@ -267,6 +270,7 @@ internal class RoomSync {
         _hearts.Clear();
         _cogworkGates.Clear();
         _cameraZones.Clear();
+        _looks.Clear();
         foreach (var opening in _openings) opening.Clear();
         _saviourRoom.Clear();
         _watched.Clear();
@@ -815,6 +819,14 @@ internal class RoomSync {
             State("F", fsm, fsm.FsmName, fsm.ActiveStateName, bits.ToString(), positions);
         }
 
+        // What the room's FSMs set up for a fight, last: it may switch off what is said above
+        if (IsBossAlive()) {
+            foreach (var message in _looks.Answers().ToArray()) {
+                count++;
+                _answers.Enqueue(() => message);
+            }
+        }
+
         // A heart ending that started: the entrant plays it too
         if (_hearts.Message() is { } ending) {
             count++;
@@ -843,6 +855,9 @@ internal class RoomSync {
             _answers.Enqueue(() => component && value() is { } now ? $"{type}|{path}|{now}" : null);
         }
     }
+
+    private bool IsBossAlive() =>
+        _entityManager.ActiveEntities.Any(e => BossRegistry.IsLivingActiveBoss(e, true));
 
     private static bool StartsAtRandom(Animator animator) => animator.GetComponent<PlayFromRandomFrameMecanim>();
 
@@ -1006,6 +1021,11 @@ internal class RoomSync {
                 if (!mirrored) return;
 
                 SharedRolls.SetFacing(mirrored!.gameObject, Parse(parts[2]), Parse(parts[3]));
+                break;
+            case RoomLooks.Type when parts.Length >= 4:
+                how = _looks.Apply(parts);
+                if (how == "") return;
+
                 break;
             case "F" when parts.Length >= 6:
                 how = ApplyFsm(parts);
