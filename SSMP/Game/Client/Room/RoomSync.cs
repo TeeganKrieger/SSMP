@@ -126,7 +126,7 @@ internal class RoomSync {
         _cameraZones = new CameraZones(othersInScene);
         _pyre = new PyreSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _hearts = new HeartEndingSync(
-            entityManager, () => _netClient.IsConnected,
+            entityManager, () => _netClient.IsConnected, _othersInScene,
             message => {
                 if (_othersInScene()) Send(RoomDataKind.Pulse, message);
             }

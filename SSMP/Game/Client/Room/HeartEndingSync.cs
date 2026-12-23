@@ -21,6 +21,9 @@ namespace SSMP.Game.Client.Room;
 /// scene host, so everybody else was left in the arena. Here everybody is told and plays the ending with their own copy
 /// of the original boss, with their own hero and their own save.
 ///
+/// Some bosses run it on their corpse (Karmelita, Clover Dancers). A corpse that runs by itself on this client is left
+/// alone. One whose FSM was kept off (<see cref="CorpseFsmCheck"/>) is played here.
+///
 /// Also the way out for a player who is left in a memory with a beaten boss and no ending: the room's own exit.
 /// </summary>
 internal class HeartEndingSync {
@@ -36,6 +39,20 @@ internal class HeartEndingSync {
 
     /// <summary>The same when only a boss is known to be dead.</summary>
     private const float ExitAfterDeath = 30f;
+
+    /// <summary>How long a corpse that was kept off gets before it is played here.</summary>
+    private const float CorpseGrace = 3f;
+
+    /// <summary>An ending heard this soon after entering was running already: this player was not in the fight.</summary>
+    private const float LateEntry = 15f;
+
+    /// <summary>The exit of a late entrant who has no corpse to play the ending on.</summary>
+    private const float ExitAsLateEntrant = 20f;
+
+    /// <summary>
+    /// The exit where the own corpse may still play the ending in its own time: only once the others have left.
+    /// </summary>
+    private const float ExitAfterOthersLeft = 60f;
 
     /// <summary>An ending that runs longer than this hangs, whatever it waits for.</summary>
     private const float LongestEnding = 180f;
@@ -59,6 +76,7 @@ internal class HeartEndingSync {
     private readonly EntityManager _entityManager;
     private readonly Func<bool> _connected;
     private readonly Action<string> _send;
+    private readonly Func<bool> _othersInScene;
     private Hook? _hook;
 
     /// <summary>The ending of this room, run by this player or heard of.</summary>
@@ -73,9 +91,23 @@ internal class HeartEndingSync {
     private float _nextCheck;
     private float _nextRepeat;
     private bool _exited;
+    private float _enteredAt;
 
-    public HeartEndingSync(EntityManager entityManager, Func<bool> connected, Action<string> send) {
+    /// <summary>The heard ending is not on a synced enemy but on a corpse.</summary>
+    private bool _onCorpse;
+
+    private bool _lateEntrant;
+    private bool _corpsePlayed;
+    private float _corpseOffSince;
+
+    /// <summary>When another player was last seen here while this one waits for the ending of their own corpse.</summary>
+    private float _othersSeen;
+
+    public HeartEndingSync(
+        EntityManager entityManager, Func<bool> connected, Func<bool> othersInScene, Action<string> send
+    ) {
         _entityManager = entityManager;
+        _othersInScene = othersInScene;
         _connected = connected;
         _send = send;
     }
@@ -103,6 +135,12 @@ internal class HeartEndingSync {
         _startUntil = 0f;
         _idleSince = 0f;
         _exited = false;
+        _enteredAt = Time.unscaledTime;
+        _onCorpse = false;
+        _lateEntrant = false;
+        _corpsePlayed = false;
+        _corpseOffSince = 0f;
+        _othersSeen = 0f;
     }
 
     /// <summary>What a player who enters the room is told, null without an ending.</summary>
@@ -139,6 +177,7 @@ internal class HeartEndingSync {
 
         _ending = (parts[1], parts[2], parts[3]);
         _startUntil = Time.unscaledTime + StartWait;
+        _lateEntrant = Time.unscaledTime - _enteredAt < LateEntry;
         TestEventLog.Log("heart_ending_heard", ("scene", SceneUtil.GetCurrentSceneName()), ("object", parts[1]));
     }
 
@@ -163,6 +202,7 @@ internal class HeartEndingSync {
         if (Time.unscaledTime < _nextCheck) return;
 
         _nextCheck = Time.unscaledTime + 0.5f;
+        if (_onCorpse && _local == null && !_corpsePlayed) PlayCorpse();
         WatchForStranded(gameManager, hero);
     }
 
@@ -170,16 +210,24 @@ internal class HeartEndingSync {
         var (path, fsmName, stateName) = _ending!.Value;
         var fsm = RoomSync.FindByPath<Transform>(path)?.GetComponents<PlayMakerFSM>()
             .FirstOrDefault(f => f.FsmName == fsmName);
-        if (fsm == null || !_entityManager.IsSceneRoleDetermined) {
-            // The room may still be loading
-            if (Time.unscaledTime > _startUntil) Skip("not_found");
+        var entity = fsm == null
+            ? null
+            : _entityManager.ActiveEntities.FirstOrDefault(e => e.Object.Host == fsm.gameObject);
+        if (fsm != null && entity == null && _entityManager.IsSceneRoleDetermined) {
+            // A corpse, or a room object: see PlayCorpse
+            _onCorpse = true;
+            _startUntil = 0f;
+            TestEventLog.Log("heart_ending_on_corpse", ("object", path), ("late", _lateEntrant));
             return;
         }
 
-        var entity = _entityManager.ActiveEntities.FirstOrDefault(e => e.Object.Host == fsm.gameObject);
-        if (entity == null) {
-            // A room object that is no synced enemy runs on its own for everybody
-            Skip("not_an_enemy");
+        if (fsm == null || entity == null || !_entityManager.IsSceneRoleDetermined) {
+            // The room may still be loading. A corpse that is not here can still come
+            if (Time.unscaledTime > _startUntil) {
+                _onCorpse = fsm == null;
+                Skip("not_found");
+            }
+
             return;
         }
 
@@ -223,6 +271,64 @@ internal class HeartEndingSync {
         if (_local == null) TestEventLog.Log("heart_ending_failed", ("object", path), ("state", stateName));
     }
 
+    /// <summary>The corpses (and other objects that are no synced enemy) that have the heard ending here.</summary>
+    private List<PlayMakerFSM> Corpses(string path, string fsmName) {
+        var name = path.Substring(path.LastIndexOf('/') + 1);
+        return Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)
+            .Where(f => f.FsmName == fsmName && f.name == name && IsOnNoEnemy(f) &&
+                        f.FsmStates.Any(s => s.Actions.Any(IsHeartEnding)))
+            .ToList();
+    }
+
+    /// <summary>Whether the FSM can get to its ending by itself: on, and the template not taken out of it.</summary>
+    private static bool RunsByItself(PlayMakerFSM fsm) =>
+        fsm.enabled && fsm.FsmStates.Any(s => s.Actions.Any(a => a.Enabled && IsHeartEnding(a)));
+
+    private bool IsOnNoEnemy(PlayMakerFSM fsm) => _entityManager.ActiveEntities.All(
+        e => e.Object.Host != fsm.gameObject && e.Object.Client != fsm.gameObject
+    );
+
+    /// <summary>
+    /// The heard ending is on a corpse. If no corpse here runs by itself, the one that was kept off is put into the
+    /// ending's state: the own hero, the own save, once.
+    /// </summary>
+    private void PlayCorpse() {
+        var (path, fsmName, stateName) = _ending!.Value;
+        var corpses = Corpses(path, fsmName);
+        if (corpses.Count == 0 || corpses.Any(RunsByItself)) {
+            _corpseOffSince = 0f;
+            return;
+        }
+
+        if (_corpseOffSince <= 0f) _corpseOffSince = Time.unscaledTime;
+        if (Time.unscaledTime - _corpseOffSince < CorpseGrace) return;
+
+        var fsm = corpses[0];
+        var state = fsm.FsmStates.FirstOrDefault(s => s.Name == stateName);
+        if (state == null) return;
+
+        _corpsePlayed = true;
+        try {
+            // The check for a followed corpse takes out what gives, saves or takes the hero: all of it is wanted now
+            foreach (var action in state.Actions) action.Enabled = true;
+            foreach (var other in fsm.GetComponentsInChildren<PlayMakerFSM>(true)) {
+                if (other != fsm) other.enabled = true;
+            }
+
+            foreach (var interactable in fsm.GetComponentsInChildren<InteractableBase>(true)) interactable.enabled = true;
+
+            EntityInitializer.InitializeFsm(fsm);
+            fsm.Fsm.RestartOnEnable = false;
+            fsm.Fsm.Started = true;
+            fsm.enabled = true;
+            fsm.SetState(stateName);
+        } catch (Exception e) {
+            Logger.Error($"Could not play the heart ending on a corpse:\n{e}");
+        }
+
+        if (_local == null) TestEventLog.Log("heart_ending_failed", ("object", path), ("state", stateName));
+    }
+
     private void Skip(string reason) {
         _startUntil = 0f;
         TestEventLog.Log("heart_ending_skipped", ("object", _ending!.Value.Path), ("reason", reason));
@@ -244,13 +350,31 @@ internal class HeartEndingSync {
             return;
         }
 
+        var after = _ending != null && _local == null && !_onCorpse ? ExitAfterEnding : ExitAfterDeath;
+        if (!hangs && _local == null) {
+            if (_corpsePlayed) {
+                after = ExitAfterEnding;
+            } else if (_onCorpse && _lateEntrant && Corpses(_ending!.Value.Path, _ending.Value.Fsm).Count == 0) {
+                after = ExitAsLateEntrant;
+            } else if (_onCorpse || _ending == null && IsCorpseRoom()) {
+                // Not without a limit: two players without an ending would wait for each other for good
+                if (_othersInScene()) {
+                    _othersSeen = Time.unscaledTime;
+                    after = LongestEnding;
+                } else {
+                    after = Mathf.Min(
+                        LongestEnding,
+                        ExitAfterOthersLeft + (_idleSince > 0f ? Mathf.Max(0f, _othersSeen - _idleSince) : 0f)
+                    );
+                }
+            }
+        }
+
         if (_idleSince <= 0f) _idleSince = Time.unscaledTime;
         var waited = Time.unscaledTime - _idleSince;
-        if (waited < (_ending != null && _local == null ? ExitAfterEnding : ExitAfterDeath)) return;
+        if (waited < after) return;
 
         _idleSince = 0f;
-        if (!hangs && HasOwnEnding()) return;
-
         foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)) {
             var exit = ExitState(fsm);
             if (exit == null) continue;
@@ -281,7 +405,10 @@ internal class HeartEndingSync {
                     .Any(set => set.value.Value && PlayerData.instance.GetBool(set.boolName.Value)));
             if (!beaten) continue;
 
-            var entity = _entityManager.ActiveEntities.FirstOrDefault(e => e.Object.Host == fsm.gameObject);
+            // The boss itself, or the boss that carries the corpse
+            var entity = _entityManager.ActiveEntities.FirstOrDefault(
+                e => e.Object.Host != null && fsm.transform.IsChildOf(e.Object.Host.transform)
+            );
             if (entity != null && (IsDead(entity.Object.Host) || IsDead(entity.Object.Client))) return true;
         }
 
@@ -291,14 +418,10 @@ internal class HeartEndingSync {
     private static bool IsDead(GameObject? body) =>
         body != null && body.TryGetComponent<HealthManager>(out var health) && (health.isDead || health.hp <= 0);
 
-    /// <summary>
-    /// Whether this game has the ending on an object of its own that is no synced enemy (the corpse of the Clover
-    /// Dancers): it plays by itself, once the player gets to it.
-    /// </summary>
-    private bool HasOwnEnding() => Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None).Any(fsm =>
-        fsm.FsmStates.Any(state => state.Actions.Any(IsHeartEnding)) &&
-        _entityManager.ActiveEntities.All(e => e.Object.Host != fsm.gameObject && e.Object.Client != fsm.gameObject)
-    );
+    /// <summary>Whether the ending of this room is not on the boss itself but on what is left of it.</summary>
+    private bool IsCorpseRoom() => Object
+        .FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+        .Any(fsm => fsm.FsmStates.Any(s => s.Actions.Any(IsHeartEnding)) && IsOnNoEnemy(fsm));
 
     /// <summary>Whether another boss of the room still fights, when only one of them is dead.</summary>
     private bool IsBossAlive() => _entityManager.ActiveEntities.Any(entity => {
@@ -338,7 +461,12 @@ internal class HeartEndingSync {
             if (!state.Actions.Any(IsHeartEnding)) continue;
 
             foreach (var set in state.Actions.OfType<HutongGames.PlayMaker.Actions.SetPlayerDataBool>()) {
-                if (!set.value.Value) continue;
+                // Karmelita: one flag takes its value from another, read in the same state
+                var source = set.value.UseVariable
+                    ? state.Actions.OfType<HutongGames.PlayMaker.Actions.GetPlayerDataBool>()
+                        .FirstOrDefault(get => get.storeValue.Name == set.value.Name)
+                    : null;
+                if (source != null ? !PlayerData.instance.GetBool(source.boolName.Value) : !set.value.Value) continue;
 
                 PlayerData.instance.SetBool(set.boolName.Value, true);
                 if (AppearedFlags.TryGetValue(set.boolName.Value, out var appeared)) {

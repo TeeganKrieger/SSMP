@@ -2124,3 +2124,6 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   ending.
 * `room_state_asked`: `scene`, `after`. An entrant asked the scene host how the room is. `room_state_request`: `scene`,
   `sceneHost`. The question arrived (answered with `room_state_sent` by the scene host).
+* `heart_ending_on_corpse`: `object`, `late`. The heard ending is on a corpse. It runs by itself here, or after 3 s of
+  being kept off it is played (`heart_ending_started` with `heard` true follows). `heart_ending_exit` for such a room
+  comes 60 s after the others left (20 s for a late entrant without a corpse, 10 s after a corpse that did not start).
