@@ -157,7 +157,7 @@ internal class ServerTlsServer : AbstractTlsServer {
         if (File.Exists(CertificateFilePath)) {
             Logger.Info("Certificate file exists, loading...");
             var cert = LoadCertificate();
-            if (cert != null) {
+            if (cert != null && BelongsToKeyPair(cert)) {
                 return cert;
             }
         }
@@ -172,6 +172,27 @@ internal class ServerTlsServer : AbstractTlsServer {
         WriteObjectAsPemToFile(CertificateFilePath, generatedCertificate);
 
         return generatedCertificate;
+    }
+
+    /// <summary>
+    /// Whether the certificate was made for our key pair. The two are separate files, so they can get mixed up (two
+    /// games that share a folder and create them at the same time, or one file that was replaced). Clients refuse
+    /// such a pair, and nobody could ever join, not even the host itself.
+    /// </summary>
+    /// <param name="certificate">The loaded certificate.</param>
+    /// <returns>True if they belong together; otherwise false.</returns>
+    private bool BelongsToKeyPair(X509Certificate certificate) {
+        try {
+            if (certificate.GetPublicKey().Equals(_keyPair.Public)) {
+                return true;
+            }
+        } catch (Exception e) {
+            Logger.Error($"Could not read public key of certificate:\n{e}");
+            return false;
+        }
+
+        Logger.Warn("Certificate does not belong to the key pair, replacing it");
+        return false;
     }
 
     /// <summary>
