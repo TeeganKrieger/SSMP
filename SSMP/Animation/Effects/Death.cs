@@ -1,5 +1,8 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Internals;
 using SSMP.Util;
@@ -147,6 +150,8 @@ internal class Death : AnimationEffect {
     /// </summary>
     /// <param name="playerObject">The GameObject representing the player.</param>
     private static IEnumerator PlayDeath(GameObject playerObject) {
+        SpawnBurst(playerObject);
+
         // Get/create a death particle system
         if (!CreateParticles(playerObject, out var particles)) {
             yield break;
@@ -168,6 +173,97 @@ internal class Death : AnimationEffect {
 
         emission.enabled = false;
         SpawnCocoonParticles(playerObject);
+    }
+
+    /// <summary>
+    /// Children of the death prefab with these in their name act on the screen or camera of whoever sees them.
+    /// </summary>
+    private static readonly string[] ScreenNames = ["fade", "black", "screen", "vignette", "cam", "hud", "map"];
+
+    /// <summary>
+    /// Show the burst of silk of the game's death sequence: the particles of its prefab and the parts that its FSM
+    /// switches on, copied one by one, since the sequence itself would take over the camera and the screen.
+    /// </summary>
+    private static void SpawnBurst(GameObject playerObject) {
+        var prefab = HeroController.instance.heroDeathPrefab;
+        if (prefab == null) {
+            return;
+        }
+
+        var parts = new Dictionary<GameObject, float>();
+        var fsm = prefab.LocateMyFSM("Hero Death Anim");
+        if (fsm != null) {
+            var delay = 0f;
+            var visited = new HashSet<string>();
+            var name = fsm.Fsm.StartState;
+            while (name != null && visited.Add(name)) {
+                var state = fsm.FsmStates.FirstOrDefault(s => s.Name == name);
+                if (state == null) {
+                    break;
+                }
+
+                var wait = 0f;
+                foreach (var action in state.Actions) {
+                    var target = action switch {
+                        ActivateGameObject activate when activate.activate is { Value: true } =>
+                            activate.gameObject?.GameObject?.Value,
+                        PlayParticleEmitter emitter => emitter.gameObject?.GameObject?.Value,
+                        _ => null
+                    };
+                    if (target && target != prefab && target!.transform.IsChildOf(prefab.transform)) {
+                        parts.TryAdd(target, delay);
+                    }
+
+                    if (action is Wait timer) {
+                        wait = timer.time.Value;
+                    }
+                }
+
+                delay += wait;
+                var next = state.Transitions.FirstOrDefault(t => t.EventName == "FINISHED") ??
+                           state.Transitions.FirstOrDefault();
+                name = next?.ToState;
+            }
+        }
+
+        foreach (Transform child in prefab.transform) {
+            if (child.gameObject.activeSelf && child.GetComponentInChildren<ParticleSystem>(true)) {
+                parts.TryAdd(child.gameObject, 0f);
+            }
+        }
+
+        var shown = new List<string>();
+        foreach (var (part, delay) in parts) {
+            if (ScreenNames.Any(word => part.name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0)) {
+                continue;
+            }
+
+            shown.Add($"{part.name}@{delay:0.0}");
+            MonoBehaviourUtil.Instance.StartCoroutine(
+                ShowPart(playerObject, part, part.transform.position - prefab.transform.position, delay));
+        }
+
+        TestEventLog.Log(
+            "remote_death_burst",
+            ("player", playerObject.transform.parent?.name),
+            ("parts", string.Join(",", shown)));
+    }
+
+    private static IEnumerator ShowPart(GameObject playerObject, GameObject part, Vector3 offset, float delay) {
+        var position = playerObject.transform.position + offset;
+        var sceneName = SceneUtil.GetCurrentSceneName();
+        yield return new WaitForSeconds(delay);
+        // The room may be another one by now
+        if (SceneUtil.GetCurrentSceneName() != sceneName || playerObject == null) yield break;
+
+        var copy = RemoteCopy.Create(part, GetPlayerEffects(playerObject).transform);
+        copy.transform.SetParent(null, true);
+        copy.transform.position = position;
+        foreach (var particles in copy.GetComponentsInChildren<ParticleSystem>()) {
+            particles.Play();
+        }
+
+        copy.DestroyAfterTime(4f);
     }
 
     /// <summary>

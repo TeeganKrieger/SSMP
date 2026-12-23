@@ -1,0 +1,252 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
+using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Arena;
+using SSMP.Game.Client.Entity;
+using SSMP.Util;
+using TeamCherry.NestedFadeGroup;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.Room;
+
+/// <summary>
+/// The intro of a fight sets the room up with the room's own FSMs (camera zones, stage, darkness, walls of the organ,
+/// music), which run only for who was there. What those FSMs switched, faded or played since the room was loaded is
+/// noted, and the scene host says how it is now to a player who enters while a boss is alive. Everything that no FSM
+/// switched keeps the state it was loaded with for both, so there is nothing to say about it. Switches of enemies are
+/// their own (see <see cref="Entity.Component.SwitchStateComponent"/>).
+/// </summary>
+internal class RoomLooks {
+    /// <summary>The first part of an answer about one thing.</summary>
+    public const string Type = "O";
+
+    private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    private const int MaxNoted = 256;
+
+    /// <summary>How close to the hero a wall may appear.</summary>
+    private const float WallDistance = 1.5f;
+
+    private const string Active = "a";
+    private const string Renderer = "r";
+    private const string Collider = "c";
+    private const string Alpha = "f";
+    private const string Sound = "s";
+
+    /// <summary>What was switched or faded, in the order in which it first was: a parent before its parts.</summary>
+    private readonly List<(GameObject Target, string Kind)> _noted = [];
+
+    /// <summary>The last music and the last sound snapshot that a room FSM asked for.</summary>
+    private readonly Dictionary<Type, (FsmStateAction Action, int Index)> _sounds = new();
+
+    private readonly List<Hook> _hooks = [];
+
+    public void RegisterHooks() {
+        Add<ActivateGameObject>(a => {
+            var target = Note(a, a.gameObject, Active);
+            if (a.recursive.Value) NoteChildren(a, target);
+        });
+        Add<ActivateGameObjectDelay>(a => Note(a, a.gameObject, Active));
+        Add<HutongGames.PlayMaker.Actions.ActivateAllChildren>(a => NoteChildren(a, a.gameObject.Value));
+        Add<ActivateAllChildrenV2>(a => NoteChildren(a, a.gameObject.Value));
+        Add<SetMeshRenderer>(a => Note(a, a.gameObject, Renderer));
+        Add<SetSpriteRenderer>(a => Note(a, a.gameObject, Renderer));
+        Add<SetCollider>(a => Note(a, a.gameObject, Collider));
+        Add<SetCircleCollider>(a => Note(a, a.gameObject, Collider));
+        Add<SetPolygonCollider>(a => Note(a, a.gameObject, Collider));
+        Add<FadeNestedFadeGroup>(a => Note(a, a.Target, Alpha));
+        Add<ApplyMusicCue>(NoteSound);
+        Add<TransitionToAudioSnapshot>(NoteSound);
+    }
+
+    public void DeregisterHooks() {
+        foreach (var hook in _hooks) hook.Dispose();
+        _hooks.Clear();
+    }
+
+    public void Clear() {
+        _noted.Clear();
+        _sounds.Clear();
+    }
+
+    private void Add<T>(System.Action<T> note) where T : FsmStateAction {
+        try {
+            _hooks.Add(new Hook(
+                typeof(T).GetMethod("OnEnter", Members), (System.Action<System.Action<T>, T>) ((orig, self) => {
+                    orig(self);
+                    try {
+                        if (IsRoomFsm(self)) note(self);
+                    } catch (Exception e) {
+                        Logger.Debug($"Could not note what {typeof(T).Name} changed: {e.Message}");
+                    }
+                })
+            ));
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook {typeof(T).Name} for the looks of rooms: {e.Message}");
+        }
+    }
+
+    private static bool IsRoomFsm(FsmStateAction action) {
+        var owner = action.Fsm?.GameObject;
+        return owner != null && owner.scene.name != "DontDestroyOnLoad" && !IsOfEnemy(owner.transform) &&
+               !ClientHeroGuard.IsLocalHero(owner);
+    }
+
+    private static bool IsOfEnemy(Transform transform) {
+        for (var t = transform; t != null; t = t.parent) {
+            if (RegisterRelay.IsSyncedEntity?.Invoke(t.gameObject) == true) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the object may follow the host: not an enemy, the hero, or what follows the player's own save.
+    /// </summary>
+    private static bool MayFollow(GameObject target) =>
+        target.scene.name != "DontDestroyOnLoad" && !IsOfEnemy(target.transform) &&
+        target.GetComponentInParent<HeroController>(true) == null && !target.GetComponent<HealthManager>() &&
+        !target.GetComponent<PersistentBoolItem>() && !target.GetComponentInChildren<CollectableItemPickup>(true);
+
+    private GameObject? Note(FsmStateAction action, FsmOwnerDefault owner, string kind) {
+        var target = action.Fsm.GetOwnerDefaultTarget(owner);
+        Note(target, kind);
+        return target;
+    }
+
+    private void NoteChildren(FsmStateAction action, GameObject? parent) {
+        if (parent == null) return;
+
+        foreach (Transform child in parent.transform) {
+            Note(child.gameObject, Active);
+        }
+    }
+
+    private void Note(GameObject? target, string kind) {
+        if (target == null || _noted.Contains((target, kind))) return;
+
+        if (_noted.Count >= MaxNoted) _noted.RemoveAll(n => n.Target == null);
+        // Not what was made while playing: the other player does not find it
+        if (_noted.Count >= MaxNoted || target.transform.root.name.EndsWith("(Clone)", StringComparison.Ordinal) ||
+            !MayFollow(target)) return;
+
+        _noted.Add((target, kind));
+    }
+
+    private void NoteSound(FsmStateAction action) {
+        var index = Array.IndexOf(action.State.Actions, action);
+        if (index >= 0) _sounds[action.GetType()] = (action, index);
+    }
+
+    /// <summary>Scene host: the answers for how the noted things are now.</summary>
+    public IEnumerable<string> Answers() {
+        foreach (var (target, kind) in _noted) {
+            if (target == null || Read(target, kind) is not { } value) continue;
+
+            yield return $"{Type}|{RoomSync.PathOf(target.transform)}|{kind}|" +
+                         value.ToString("0.###", CultureInfo.InvariantCulture);
+        }
+
+        foreach (var (action, index) in _sounds.Values) {
+            var owner = action.Fsm?.GameObject;
+            if (owner == null) continue;
+
+            yield return $"{Type}|{RoomSync.PathOf(owner.transform)}|{Sound}|{action.Fsm!.Name}|" +
+                         $"{action.State.Name}|{index.ToString(CultureInfo.InvariantCulture)}";
+        }
+    }
+
+    /// <summary>What the host said about one thing.</summary>
+    /// <returns>What was done, empty if it already was so.</returns>
+    public string Apply(string[] parts) {
+        var kind = parts[2];
+        var owner = RoomSync.FindByPath<Transform>(parts[1]);
+        if (owner == null) return "missing";
+
+        if (kind == Sound) return parts.Length >= 6 ? Play(owner!.gameObject, parts) : "";
+
+        var target = owner!.gameObject;
+        var value = float.Parse(parts[3], CultureInfo.InvariantCulture);
+        if (!MayFollow(target)) return "";
+
+        // Noted too: who becomes scene host has to say it
+        Note(target, kind);
+        if (Read(target, kind) is not { } own || Mathf.Abs(own - value) < 0.01f) return "";
+
+        var on = value > 0.5f;
+        switch (kind) {
+            case Active:
+                // Never a wall that shuts this player out of the fight, or one on top of them
+                if (on && (IsSolid(target.GetComponent<Collider2D>()) || IsWallAtHero(target))) return "solid";
+
+                target.SetActive(on);
+                break;
+            case Renderer:
+                target.GetComponent<Renderer>().enabled = on;
+                break;
+            case Collider:
+                var collider = target.GetComponent<Collider2D>();
+                if (on && IsSolid(collider)) return "solid";
+
+                collider.enabled = on;
+                break;
+            case Alpha:
+                target.GetComponent<NestedFadeGroupBase>().AlphaSelf = value;
+                break;
+        }
+
+        return on ? "on" : kind == Alpha ? "faded" : "off";
+    }
+
+    private static float? Read(GameObject target, string kind) {
+        switch (kind) {
+            case Active:
+                return target.activeSelf ? 1f : 0f;
+            case Renderer:
+                return target.TryGetComponent<UnityEngine.Renderer>(out var renderer)
+                    ? renderer.enabled ? 1f : 0f
+                    : null;
+            case Collider:
+                return target.TryGetComponent<Collider2D>(out var collider) ? collider.enabled ? 1f : 0f : null;
+            case Alpha:
+                return target.TryGetComponent<NestedFadeGroupBase>(out var group) ? group.AlphaSelf : null;
+            default:
+                return null;
+        }
+    }
+
+    private static bool IsSolid(Collider2D? collider) =>
+        collider != null && !collider.isTrigger && collider.gameObject.layer == (int) GlobalEnums.PhysLayers.TERRAIN;
+
+    private static bool IsWallAtHero(GameObject target) {
+        var hero = HeroController.SilentInstance;
+        if (hero == null) return false;
+
+        var position = (Vector2) hero.transform.position;
+        return target.GetComponentsInChildren<Collider2D>(true).Where(IsSolid).Any(c =>
+            ArenaBounds.Footprint(c) is { } area && position.x > area.xMin - WallDistance &&
+            position.x < area.xMax + WallDistance && position.y > area.yMin - WallDistance &&
+            position.y < area.yMax + WallDistance
+        );
+    }
+
+    private static string Play(GameObject owner, string[] parts) {
+        var fsm = owner.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == parts[3]);
+        if (fsm == null) return "missing";
+
+        EntityInitializer.CheckPreProcessFsm(fsm);
+        var actions = fsm.FsmStates.FirstOrDefault(s => s.Name == parts[4])?.Actions;
+        var index = int.Parse(parts[5], CultureInfo.InvariantCulture);
+        if (actions == null || index < 0 || index >= actions.Length ||
+            actions[index] is not (ApplyMusicCue or TransitionToAudioSnapshot)) return "missing";
+
+        actions[index].OnEnter();
+        return "played";
+    }
+}

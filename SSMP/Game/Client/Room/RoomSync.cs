@@ -69,6 +69,7 @@ internal class RoomSync {
     private readonly BossWakeSync _wakes;
     private readonly SharedRoomOpening[] _openings;
     private readonly KitchenGongSync _kitchenGong;
+    private readonly RoomLooks _looks = new();
     private readonly FollowSync _follow;
     private readonly SilkHairSync _silkHair;
     private readonly PyreSync _pyre;
@@ -205,6 +206,7 @@ internal class RoomSync {
         Add(typeof(ArmSpikePlat), nameof(ArmSpikePlat.DoLandRotate), OnLandRotate);
         Add(typeof(ArmSpikePlat), nameof(ArmSpikePlat.DoHitRotate), OnHitRotate);
         Add(typeof(TimedActivator), nameof(TimedActivator.StartActiveTimer), OnTimedActivator);
+        Add(typeof(LiftControl), nameof(LiftControl.MoveToNextStop), OnLiftRide);
         Add(typeof(TimedTicker), "Tick", OnTick);
         Add(typeof(TickedPendulum), "StartTick", OnPendulumStart);
         Add(typeof(TickedPendulum), "PlaySound", OnPendulumSwing);
@@ -220,6 +222,7 @@ internal class RoomSync {
         _shakra.RegisterHooks();
         _hearts.RegisterHooks();
         _cameraZones.RegisterHooks();
+        _looks.RegisterHooks();
         Clear();
     }
 
@@ -238,6 +241,7 @@ internal class RoomSync {
         _shakra.DeregisterHooks();
         _hearts.DeregisterHooks();
         _cameraZones.DeregisterHooks();
+        _looks.DeregisterHooks();
         Clear();
     }
 
@@ -267,6 +271,7 @@ internal class RoomSync {
         _hearts.Clear();
         _cogworkGates.Clear();
         _cameraZones.Clear();
+        _looks.Clear();
         foreach (var opening in _openings) opening.Clear();
         _saviourRoom.Clear();
         _watched.Clear();
@@ -473,6 +478,17 @@ internal class RoomSync {
         if (wasIdle && IsHeroWithin(self, 25f)) Pulse("timed", self);
     }
 
+    /// <summary>
+    /// The ride itself: stepping into the cage or pressing its button. Call plates are pulses of their own.
+    /// </summary>
+    private void OnLiftRide(Action<LiftControl> orig, LiftControl self) {
+        var before = Get(self, "currentStop");
+        orig(self);
+        if (Get(self, "currentStop") is int stop && !Equals(before, stop)) {
+            Pulse("lift", self, stop.ToString(Invariant));
+        }
+    }
+
     private void ApplyPulse(string[] parts) {
         if (parts[0] == "wake") {
             _wakes.OnPulse(parts);
@@ -593,6 +609,20 @@ internal class RoomSync {
                     if (parts[0] == "land") arm.DoLandRotate();
                     else arm.DoHitRotate((HitInstance.HitDirection) int.Parse(parts[2], Invariant));
                 } else how = "not_needed";
+
+                break;
+            case "lift":
+                var lift = FindByPath<LiftControl>(parts[1]);
+                if (!lift || !lift!.isActiveAndEnabled || Get(lift, "isUnlocked") is not true) {
+                    how = "not_needed";
+                    break;
+                }
+
+                var hero = HeroController.instance;
+                var isRiding = hero && hero.transform.IsChildOf(lift.transform);
+                // Not turned round under the local player while she rides it
+                if (isRiding && Get(lift, "moveRoutine") != null) how = "riding";
+                else RoomLiveState.RideTo(lift, int.Parse(parts[2], Invariant), isRiding);
 
                 break;
             case "timed":
@@ -815,6 +845,14 @@ internal class RoomSync {
             State("F", fsm, fsm.FsmName, fsm.ActiveStateName, bits.ToString(), positions);
         }
 
+        // What the room's FSMs set up for a fight, last: it may switch off what is said above
+        if (IsBossAlive()) {
+            foreach (var message in _looks.Answers().ToArray()) {
+                count++;
+                _answers.Enqueue(() => message);
+            }
+        }
+
         // A heart ending that started: the entrant plays it too
         if (_hearts.Message() is { } ending) {
             count++;
@@ -843,6 +881,9 @@ internal class RoomSync {
             _answers.Enqueue(() => component && value() is { } now ? $"{type}|{path}|{now}" : null);
         }
     }
+
+    private bool IsBossAlive() =>
+        _entityManager.ActiveEntities.Any(e => BossRegistry.IsLivingActiveBoss(e, true));
 
     private static bool StartsAtRandom(Animator animator) => animator.GetComponent<PlayFromRandomFrameMecanim>();
 
@@ -918,11 +959,19 @@ internal class RoomSync {
                 var track = FindByPath<LoopMovementTrack>(parts[1]);
                 if (!track || Get(track!, "loopTime") is not (float loopTime and > 0f)) return;
 
+                var offset = Parse(parts[2]) * loopTime - Time.time;
                 if (Get(track!, "childrenToMove") is Transform[] moved &&
                     moved.Any(t => t && IsHeroWithin(t, HeroDistance))) {
                     how = "hero_near";
+                    // Taken over once she is away from them
+                    _toAlign.Add((track!, HeroDistance, () => {
+                        if (moved.Any(t => t && IsHeroWithin(t, HeroDistance))) return false;
+
+                        _trackOffsets[track!] = offset;
+                        return true;
+                    }));
                 } else {
-                    _trackOffsets[track!] = Parse(parts[2]) * loopTime - Time.time;
+                    _trackOffsets[track!] = offset;
                 }
 
                 break;
@@ -1006,6 +1055,11 @@ internal class RoomSync {
                 if (!mirrored) return;
 
                 SharedRolls.SetFacing(mirrored!.gameObject, Parse(parts[2]), Parse(parts[3]));
+                break;
+            case RoomLooks.Type when parts.Length >= 4:
+                how = _looks.Apply(parts);
+                if (how == "") return;
+
                 break;
             case "F" when parts.Length >= 6:
                 how = ApplyFsm(parts);

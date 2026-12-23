@@ -1,10 +1,12 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using GlobalEnums;
 using GlobalSettings;
 using SSMP.Api.Client;
 using SSMP.Game.Settings;
 using SSMP.Hooks;
 using SSMP.Networking.Client;
+using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
 using Math_Vector2 = SSMP.Math.Vector2;
@@ -42,6 +44,11 @@ internal class MapManager : IMapManager {
     /// icon active.
     /// </summary>
     private bool _lastSentMapIcon;
+
+    /// <summary>
+    /// Whether to report our icon again although nothing changed, for a player who joined.
+    /// </summary>
+    private bool _resend;
 
     /// <summary>
     /// Whether we should display the map icons. True if the map is opened, false otherwise.
@@ -113,7 +120,8 @@ internal class MapManager : IMapManager {
             }
         }
     
-        if (hasMapIcon != _lastSentMapIcon) {
+        if (hasMapIcon != _lastSentMapIcon || _resend) {
+            _resend = false;
             _lastSentMapIcon = hasMapIcon;
     
             _netClient.UpdateManager.UpdatePlayerMapIcon(hasMapIcon);
@@ -140,6 +148,15 @@ internal class MapManager : IMapManager {
             // Update the last position, since it changed
             _lastPosition = newPosition;
         }
+    }
+
+    /// <summary>
+    /// Report the icon and position again with the next update. The server only passes on changes, so a player who
+    /// joined after ours would never learn that we have an icon.
+    /// </summary>
+    public void Resend() {
+        _resend = true;
+        _lastPosition = Vector2.zero;
     }
 
     /// <summary>
@@ -293,6 +310,11 @@ internal class MapManager : IMapManager {
         // Otherwise, we have opened the map
         _displayingIcons = true;
         UpdateMapIconsActive();
+
+        TestEventLog.Log(
+            "map_icons_shown",
+            ("players", _mapEntries.Values.Count(entry => entry.HasMapIcon && entry.GameObject != null))
+        );
     }
 
     /// <summary>
@@ -330,7 +352,8 @@ internal class MapManager : IMapManager {
         // Create a new player icon relative to the game map
         var mapIcon = Object.Instantiate(
             compassIconPrefab,
-            gameMap.gameObject.transform
+            // The position is relative to the parent of the game's own icon
+            compassIconPrefab.transform.parent
         );
         mapIcon.SetActive(_displayingIcons);
 

@@ -412,7 +412,8 @@ public static class EventHooks {
         );
 
         _gameMapPositionCompassAndCorpseHook = new Hook(
-            typeof(GameMap).GetMethod(nameof(GameMap.PositionCompassAndCorpse)),
+            // The variant that both the world map and the quick map go through (the quick map skips the public one)
+            typeof(GameMap).GetMethod(nameof(GameMap.PositionCompassAndCorpseNoUpdate), BindingFlags),
             OnGameMapPositionCompassAndCorpse
         );
         _gameMapCloseQuickMapHook = new Hook(

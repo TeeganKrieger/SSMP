@@ -1801,8 +1801,10 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 A received world value was shown on an object of the current room. Fields: `scene`, `kind` (`item` persistent bool,
 `item_int` persistent int of a script, `flag` PlayerData bool), `object`, `how`: `live` (with animation and sound),
 `loaded` (silently, as when the room loads: within 3 s of entering or with the join overlay), `fsm_restart` (FSM object,
-its first states ran again), `hero_near` (sliding platform not moved under the hero), `riding` (lift the local player stands on), `waiting` (lock or
-toll held back until the local player has finished talking or paying), `failed`.
+its first states ran again), `hero_near` (sliding platform not moved under or into the hero; it already saves the new place),
+`hero_left` (that platform moved now that the hero is away), `riding` (lift the local player stands on), `waiting` (lock or
+toll held back until the local player has finished talking or paying), `failed`. `item` also covers moss cocoons and
+black thread cores (things with hit points): `live` they die as from a hit, with drops for this player too.
 
 ## A boss woken by a player who is not the scene host (`BossWakeSync`)
 
@@ -1849,6 +1851,7 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `shared_room_view` (`SilkRoomSync`): `scene`, `zone`. The camera zone of the intro was switched on for a player who did not challenge.
 * `shared_room_part` (`SharedRoomOpening`): `scene`, `part`. A later part of the opening was shown here too: Grand Mother Silk's 'Intro Shake' (rumble) and 'Silk Enter' (big shake).
 * `shared_room_door` (`KitchenGongSync`): `scene`, `x`. Disgraced Chef Lugoli, for a player whose gong was struck by somebody else (`shared_room_opened` with `scene` Dust_Chef): the gate that only the gong closes falls now, because this player is inside (or may not join). Not there for who hit the gong themselves (their own FSM does it).
+* `room_state_received` with `type` `O` (`RoomLooks`): `object` (path), `how` = `on`, `off`, `faded` (fade group), `played` (music or sound snapshot), `solid` (a wall that is left off, so that it shuts nobody out), `missing`. A player who entered while a boss is alive gets what the scene host's room FSMs switched, faded or played since the room was loaded. Nothing is logged for what already matched. In `entity_switch_state_*`, the kind `Alpha` is an enemy's fade group (perch lights of Crawfather's jurors); it is written on entry only.
 * `entity_animation_stop_sent` (scene host) / `entity_animation_stopped` (`Tk2dStopAnimation` replayed on a client copy): `object`, `clip`, `frame`, and on the client `applied` and `current` (the copy's clip; `applied` false: it plays another one and is left alone). The scene host's enemy stopped its animation, so the copy stands at the same frame (Lugoli's background cooks stop working at the gong).
 * `silk_hair_follows` (`SilkHairSync`): `target`, `count`, `fields`. Grand Mother Silk's loose hair now follows her copy (or her original, for a new scene host).
 * `room_follow_moved` (`FollowSync`): `scene`, `object`, `target`. A room object that follows an enemy was pointed at the copy (scene client) or back at the original (new scene host). Every room.
@@ -1881,7 +1884,8 @@ by walking in, and of the Clover Dancers in `Clover_10`, started by the talk wit
 
 A device the local player set off was reported, or another player's was played. Fields: `scene`, `type` (`plate`
 timed pressure plate, `lever`/`oldlever` lever that saves nothing, `trap` trap plate, `drop` flipping platform,
-`land`/`turn` turning spike platform, `timed` timed switch), `object` (sent), `how` (applied: `played`, `not_needed`).
+`land`/`turn` turning spike platform, `timed` timed switch, `lift` ride of a lift by its cage or button), `object`
+(sent), `how` (applied: `played`, `not_needed`, `riding` not turned round under the local player).
 
 ### `room_state_sent` / `room_state_received`
 
@@ -2183,3 +2187,14 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   played a clip on every child of an object (Voltvyrm's ceiling tendrils).
 * `entity_copy_kept_at_root` (scene client): `object`, `parent`. A replayed `SetParent` would have put an enemy's copy
   under a parent; it stays without one, so that the synced world positions place it.
+
+## The other player's looks (branch fix/s31-looks)
+
+* `map_icons_shown` (client): `players`, the other players' icons switched on with the opened map (world or quick map).
+  After a player joins, the others report their icon and position again.
+* `name_tags` (client): `hidden`. The own screen began or ended a cutscene, the shared ending or a scene with hidden HUD
+  and held hero; name tags are not drawn during it.
+* `remote_death_burst` (client): `player`, `parts` (child of the game's death prefab `@` delay in seconds, shown at the
+  dead player; empty if none was found).
+* `remote_tool_fsm` (client): `tool`, `spawns`, `snare` (whether a Silk Snare was set down for a tool without a throw
+  prefab).
