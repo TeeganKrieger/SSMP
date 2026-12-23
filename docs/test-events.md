@@ -2286,3 +2286,10 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   path is empty for the boss object itself). Sent when a source changed; a fading volume or pitch once it has arrived.
 * `entity_audio_applied` (scene client): the same with `onEntry`. Only loops are started or stopped, never one-shots.
 * `entity_audio_taken_over` (new scene host): `changed`: what had to be set on the original.
+
+## Silk Heart in the room of the boss
+
+* `silk_heart_offered`: `scene`. Scene host: its heart is there, said every 2 s (logged once per visit).
+* `silk_heart_shown`: `scene`, `object`, `active`. Another player: the own heart was switched on. `active` false: its
+  parent is off.
+* `silk_heart_taken`: `scene`. This player touched the heart; it is not switched on for them again.
