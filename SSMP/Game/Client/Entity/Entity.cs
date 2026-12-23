@@ -2564,6 +2564,7 @@ internal class Entity {
         var fsm = _fsms.Host[fsmIndex];
         if (fsmIndex < _fsms.Client.Count) {
             FillObjectVariables(_fsms.Client[fsmIndex], fsm, Object.Client, Object.Host);
+            AdoptMadeChildren(_fsms.Client[fsmIndex], fsm);
         }
 
         var hero = HeroController.instance;
@@ -2582,6 +2583,52 @@ internal class Entity {
                     FillEmptyChaseTarget(action, hero.gameObject);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// A child that the copy's FSM made and the original lacks: the original never ran the state that makes it, or ran
+    /// it while being switched on, which Unity does not let it attach (Cogwork Dancers' blade sphere). The original
+    /// gets its own, or the loose one it made, so that the new scene host attacks with it and the others find it.
+    /// </summary>
+    private void AdoptMadeChildren(PlayMakerFSM? from, PlayMakerFSM to) {
+        if (from == null || Object.Host == null || Object.Client == null) {
+            return;
+        }
+
+        foreach (var variable in from.FsmVariables.GameObjectVariables) {
+            var made = variable.Value;
+            if (made == null || made.transform.parent != Object.Client.transform ||
+                !made.name.EndsWith("(Clone)", StringComparison.Ordinal) || EntityRegistry.TryGetEntry(made, out _)) {
+                continue;
+            }
+
+            var own = to.FsmVariables.FindFsmGameObject(variable.Name);
+            if (own == null) {
+                continue;
+            }
+
+            var current = own.Value;
+            if (current != null) {
+                // Only one that was left without a parent is moved, anything else is what the original works with
+                if (current.transform.parent != null || current.name != made.name) continue;
+
+                current.transform.SetParent(Object.Host.transform, true);
+            } else {
+                var existing = Object.Host.transform.Find(made.name);
+                if (existing != null) {
+                    current = existing.gameObject;
+                } else {
+                    current = UnityEngine.Object.Instantiate(made, Object.Host.transform);
+                    current.name = made.name;
+                }
+
+                own.Value = current;
+            }
+
+            TestEventLog.Log(
+                "entity_child_made", ("ssmpId", Id), ("object", Object.Host.name), ("child", current.name)
+            );
         }
     }
 
