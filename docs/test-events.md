@@ -2335,3 +2335,9 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `boss_headpiece_hidden` (The Unravelled, branch fix/s41-unravelled-late): the own room script had not pulled the
   headpiece away although the fight is past that, or won; it was switched off. `scene`, `own`, `host` (null on the
   scene host or when never heard).
+
+## What the copies of tools spawn (branch fix/s41-toolspawns)
+
+* No new events. Everything a spawn or fling action of another player's tool takes from the pool is a copy named
+  `REMOTE <original>`; `remote_own_screen_removed` lists what was taken off it. The cached tool prefabs have the
+  recycler of their original again, so no `REMOTE ...(Clone)` stays active after its own time.

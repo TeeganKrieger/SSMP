@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using GlobalSettings;
 using UnityEngine;
+using UnityEngine.Events;
 
 namespace SSMP.Animation.Effects.Tools;
 
@@ -106,7 +107,27 @@ internal abstract class BaseAttackTool : DamageAnimationEffect {
 
         spawned.SetActive(false);
         spawned.name = name;
+        RestoreRecycler(spawned, original);
         return spawned;
+    }
+
+    /// <summary>
+    /// Give the cached prefab the recycler of the original again, which was taken off the instance it was made from.
+    /// Without it what is spawned from it for a throw, like the burst of the Plasmium Phial, never goes away.
+    /// </summary>
+    private static void RestoreRecycler(GameObject prefab, GameObject original) {
+        if (!original.TryGetComponent<AutoRecycleSelf>(out var source)) return;
+
+        // The one that was removed is only gone at the end of the frame, and the first spawn is before that
+        foreach (var removed in prefab.GetComponents<AutoRecycleSelf>()) {
+            Object.DestroyImmediate(removed);
+        }
+
+        var recycler = prefab.AddComponent<AutoRecycleSelf>();
+        recycler.afterEvent = source.afterEvent;
+        recycler.timeToWait = source.timeToWait;
+        recycler.unscaledTime = source.unscaledTime;
+        recycler.OnBeforeRecycle = new UnityEvent();
     }
 
     /// <summary>

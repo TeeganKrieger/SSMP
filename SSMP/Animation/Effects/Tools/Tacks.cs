@@ -207,7 +207,7 @@ internal class Tacks : BaseAttackTool {
             _modifiedPrefab.DestroyComponent<ToolItemLimiter>();
             _modifiedPrefab.DestroyComponent<EventRegister>();
 
-            var recycler = _modifiedPrefab.AddComponent<AutoRecycleSelf>();
+            var recycler = _modifiedPrefab.AddComponentIfNotPresent<AutoRecycleSelf>();
             recycler.afterEvent = GlobalEnums.AfterEvent.LEVEL_UNLOAD;
 
             // Modify FSM to remove poison check
