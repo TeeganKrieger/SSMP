@@ -2181,3 +2181,5 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   (`SetRandomRotation`, `TranslateRandom`) or flung debris (`FlingObjects`, `FlingObjectsV2`).
 * `entity_children_animated` (scene client): `object`, `clip`, `children`. A replayed `Tk2dPlayAnimationChildren`
   played a clip on every child of an object (Voltvyrm's ceiling tendrils).
+* `entity_copy_kept_at_root` (scene client): `object`, `parent`. A replayed `SetParent` would have put an enemy's copy
+  under a parent; it stays without one, so that the synced world positions place it.

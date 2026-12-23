@@ -1,5 +1,6 @@
 using HutongGames.PlayMaker.Actions;
 using SSMP.Networking.Packet.Data;
+using SSMP.Util;
 using Logger = SSMP.Logging.Logger;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -331,14 +332,29 @@ internal static partial class EntityFsmActions {
         }
 
         var parent = action.parent.Value;
-        gameObject.transform.parent = parent != null ? parent.transform : null;
+        // A client copy that was made without a parent stays so: the positions of its entity are world positions, which
+        // the interpolation writes as local ones. Under a parent (a bone worm in its nest) it would show elsewhere
+        var keptAtRoot = parent != null && EntityInitializer.GetOriginalParent(gameObject) != null;
+        if (keptAtRoot) {
+            if (action.resetLocalPosition.Value) {
+                gameObject.transform.position = parent!.transform.position;
+            }
 
-        if (action.resetLocalPosition.Value) {
-            gameObject.transform.localPosition = Vector3.zero;
-        }
+            if (action.resetLocalRotation.Value) {
+                gameObject.transform.rotation = parent!.transform.rotation;
+            }
 
-        if (action.resetLocalRotation.Value) {
-            gameObject.transform.localRotation = Quaternion.identity;
+            TestEventLog.Log("entity_copy_kept_at_root", ("object", gameObject.name), ("parent", parent!.name));
+        } else {
+            gameObject.transform.parent = parent != null ? parent.transform : null;
+
+            if (action.resetLocalPosition.Value) {
+                gameObject.transform.localPosition = Vector3.zero;
+            }
+
+            if (action.resetLocalRotation.Value) {
+                gameObject.transform.localRotation = Quaternion.identity;
+            }
         }
 
         if (parent == null) {
