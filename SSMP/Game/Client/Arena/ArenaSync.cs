@@ -88,7 +88,13 @@ internal partial class ArenaSync {
         _netClient = netClient;
         _entityManager = entityManager;
         _othersInScene = othersInScene;
+        _finalParry = new Reward.FinalParry(
+            () => IsHost, state => Send(ArenaDataKind.FinalParry, "final_parry", state, 0)
+        );
     }
+
+    /// <summary>The parry prompt that ends a boss, for every player in the room.</summary>
+    private readonly Reward.FinalParry _finalParry;
 
     /// <summary>
     /// Whether the local player may not get into the running fight (boss death mode RespawnOutside).
@@ -187,6 +193,7 @@ internal partial class ArenaSync {
         _received.Clear();
         ClearBossGates();
         ClearRoomDoor();
+        _finalParry.Clear();
         _gateWatches.Clear();
         _brokenApplied.Clear();
         _sceneLoadedAt = Time.unscaledTime;
@@ -208,6 +215,11 @@ internal partial class ArenaSync {
     private void OnArenaData(ArenaData data) {
         var scene = SceneUtil.GetCurrentSceneName();
         if (data.Scene != scene) {
+            return;
+        }
+
+        if (data.Kind == ArenaDataKind.FinalParry) {
+            _finalParry.OnData((ArenaParryState) data.State);
             return;
         }
 
@@ -605,6 +617,7 @@ internal partial class ArenaSync {
 
     private void OnUpdate() {
         TickRoomDoor();
+        _finalParry.Tick();
         if (Time.unscaledTime < _nextTick) return;
 
         _nextTick = Time.unscaledTime + TickInterval;

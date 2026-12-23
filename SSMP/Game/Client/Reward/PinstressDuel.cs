@@ -1,0 +1,121 @@
+using System;
+using System.Collections.Generic;
+using SSMP.Game.Client.Entity;
+using SSMP.Util;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace SSMP.Game.Client.Reward;
+
+/// <summary>
+/// The duel with Pinstress is accepted by one player, and only their Pinstress hears that it ended: for the others she
+/// stays asleep in the snow, so they get neither her talk nor her gift. Everyone who saw the duel end gets her as the
+/// one who accepted has her. The gift is the reward of her quest, which each player ends by talking to her.
+/// </summary>
+internal class PinstressDuel {
+    private const string Scene = "Peak_07";
+    private const string Boss = "Pinstress Boss";
+    private const string Npc = "NPC Control";
+    private const string Quest = "Pinstress Battle";
+
+    /// <summary>The state of her talk script right after the duel.</summary>
+    private const string EndedState = "Set Battle Ended";
+
+    /// <summary>States of her talk script in which nothing has told it that a duel is over.</summary>
+    private static readonly string[] WaitingStates = [
+        "Snow Sleep", "Set Snow Sleep", "Hit", "Battle Start", "Meet Ready", "Set Sitting", "Sitting Asleep",
+        "Sitting Awake", "Back to Sleep"
+    ];
+
+    /// <summary>Seconds the boss has to be seen standing before her fall counts: a late copy arrives fallen.</summary>
+    private const float SeenSeconds = 3f;
+
+    /// <summary>Seconds after her fall until she is talkable (the host's own script goes first).</summary>
+    private const float SettleSeconds = 8f;
+
+    private readonly HashSet<PlayMakerFSM> _exempted = [];
+
+    private int _room;
+    private float _aliveSince;
+    private float _endedAt;
+
+    /// <summary>The save slot that saw a duel end, kept for coming back into the room.</summary>
+    private int _foughtProfile = -1;
+
+    public void Reset() {
+        _room = 0;
+        _foughtProfile = -1;
+        _exempted.Clear();
+    }
+
+    /// <summary>Called a few times a second while the game is played.</summary>
+    public void Update(PlayerData pd) {
+        var scene = SceneManager.GetActiveScene();
+        if (scene.name != Scene) {
+            _room = 0;
+            return;
+        }
+
+        if (Teleport.TeleportRecovery.IsTransitionState()) return;
+
+        if (_room != scene.handle) {
+            _room = scene.handle;
+            _aliveSince = _endedAt = -1f;
+            _exempted.Clear();
+        }
+
+        var quest = QuestManager.GetQuest(Quest);
+        if (quest == null || quest.IsCompleted) return;
+
+        // Her body does not take the interaction of the other players away
+        var npcs = new List<PlayMakerFSM>();
+        foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)) {
+            if (fsm.FsmName != Npc || fsm.transform.parent == null ||
+                !fsm.transform.parent.name.StartsWith(Boss, StringComparison.Ordinal)) continue;
+
+            npcs.Add(fsm);
+            if (_exempted.Add(fsm)) BossDeathTracker.AddExempt(fsm.transform);
+        }
+
+        var now = Time.unscaledTime;
+        WatchDuel(pd, now);
+        if (_foughtProfile != pd.profileID || _endedAt >= 0f && now - _endedAt < SettleSeconds) return;
+
+        foreach (var npc in npcs) {
+            var state = npc.ActiveStateName;
+            if (Array.IndexOf(WaitingStates, state) < 0) continue;
+
+            npc.SetState(EndedState);
+            TestEventLog.Log("pinstress_talk_opened", ("object", npc.transform.parent.name), ("from", state));
+        }
+    }
+
+    /// <summary>Note that this player saw her stand and fall in this room.</summary>
+    private void WatchDuel(PlayerData pd, float now) {
+        if (_endedAt >= 0f) return;
+
+        var alive = false;
+        var fallen = false;
+        foreach (var health in Object.FindObjectsByType<HealthManager>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None
+                 )) {
+            if (!health.name.StartsWith(Boss, StringComparison.Ordinal)) continue;
+
+            if (health.isDead || health.hp <= 0) fallen = true;
+            else if (health.gameObject.activeInHierarchy) alive = true;
+        }
+
+        if (fallen) {
+            if (_aliveSince < 0f || now - _aliveSince < SeenSeconds) return;
+
+            _endedAt = now;
+            _foughtProfile = pd.profileID;
+            TestEventLog.Log("pinstress_duel_ended");
+        } else if (!alive) {
+            _aliveSince = -1f;
+        } else if (_aliveSince < 0f) {
+            _aliveSince = now;
+        }
+    }
+}

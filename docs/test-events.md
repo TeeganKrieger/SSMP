@@ -2208,3 +2208,8 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   `invincibilitySources`. The player had control but could not be hurt for 20 s.
 * `hero_invulnerability_source_gone` (any client): `scene`. An invulnerability source was destroyed without being
   taken back.
+* `pinstress_duel_ended` (every player who saw it): her fall was seen in Peak_07. `pinstress_talk_opened`: `object`
+  (copy or original), `from` (the state her talk script was stuck in).
+* `final_parry_prompt` (not the scene host): Phantom waits for the parry, this player is asked too.
+  `final_parry_pressed`: this player pressed it. `final_parry_remote` (scene host): another player's press was given to
+  the boss; `state`.

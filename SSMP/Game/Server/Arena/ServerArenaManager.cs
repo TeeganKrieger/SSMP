@@ -204,6 +204,16 @@ internal class ServerArenaManager {
                 }
 
                 break;
+            case ArenaDataKind.FinalParry:
+                // The question goes from the scene host to the room, the answer back to them
+                foreach (var other in _getPlayers()) {
+                    if (other.Id != id && other.CurrentScene == player.CurrentScene &&
+                        (player.IsSceneHost || other.IsSceneHost)) {
+                        _netServer.GetUpdateManagerForClient(other.Id)?.AddArenaData(data);
+                    }
+                }
+
+                break;
             case ArenaDataKind.StartRequest:
                 foreach (var other in _getPlayers()) {
                     if (other.Id != id && other.IsSceneHost && other.CurrentScene == player.CurrentScene) {
