@@ -2335,3 +2335,6 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `boss_headpiece_hidden` (The Unravelled, branch fix/s41-unravelled-late): the own room script had not pulled the
   headpiece away although the fight is past that, or won; it was switched off. `scene`, `own`, `host` (null on the
   scene host or when never heard).
+- `shared_room_opened` / `shared_room_gate` / `shared_room_won` with `scene=Bay_Cave_10` (Blue Angel): another player
+  hooked her and this game turns the cave into the arena (`seconds` below 4: with the cliff break, else finished); the way
+  out closed behind a player who was outside; the corpse's signal was missing and the room ended the fight itself.
