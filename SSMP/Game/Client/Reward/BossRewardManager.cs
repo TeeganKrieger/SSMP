@@ -72,6 +72,7 @@ internal class BossRewardManager {
     private readonly RoomItemSpawner _roomItems = new();
 
     private readonly AbilityScreen _screen = new();
+    private readonly PinstressDuel _pinstress = new();
 
     private float _nextPoll;
     private float _nextCatchup;
@@ -150,6 +151,7 @@ internal class BossRewardManager {
         _pending.Clear();
         _screen.Reset();
         BindSequence.Reset();
+        _pinstress.Reset();
     }
 
     /// <summary>
@@ -189,6 +191,7 @@ internal class BossRewardManager {
                 ResetBaseline(pd);
             }
 
+            _pinstress.Update(pd);
             ApplyPending(pd);
             _roomItems.Poll(pd, IsSceneHost);
 
@@ -259,7 +262,8 @@ internal class BossRewardManager {
                 newDefeats.Add(name);
             }
 
-            if (IsCandidateBool(name)) {
+            // A flag of the table can be its own reward (the tamed Giant Flea)
+            if (IsCandidateBool(name) || BossRewardTable.TryGet(name, "pd:" + name, out _, out _)) {
                 newGrants.Add("pd:" + name);
             }
         }

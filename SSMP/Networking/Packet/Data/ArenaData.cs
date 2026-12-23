@@ -19,7 +19,20 @@ internal enum ArenaDataKind : byte {
     /// <summary>A gate of a room whose boss died, as the scene host has it (same direction as Gate).</summary>
     DeadBossGate = 6,
     /// <summary>A room object started a boss fight (same direction).</summary>
-    FightStarted = 7
+    FightStarted = 7,
+    /// <summary>
+    /// The parry that ends a boss, <see cref="ArenaParryState"/> (scene host to the others, and back). Not stored.
+    /// </summary>
+    FinalParry = 8
+}
+
+/// <summary>
+/// The state of a <see cref="ArenaDataKind.FinalParry"/>.
+/// </summary>
+internal enum ArenaParryState : byte {
+    Over = 0,
+    Asked = 1,
+    Parried = 2
 }
 
 /// <summary>

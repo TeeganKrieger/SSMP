@@ -2176,3 +2176,8 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `boss_decision_delivered` (scene host): `ssmpId`, `object`, `target`, `fsm`, `from`, `state`, `event`. 2 s after
   "Death Checker" told the room's object and it was not listening, its FSM was put into the listening state ahead and
   told again.
+* `pinstress_duel_ended` (every player who saw it): her fall was seen in Peak_07. `pinstress_talk_opened`: `object`
+  (copy or original), `from` (the state her talk script was stuck in).
+* `final_parry_prompt` (not the scene host): Phantom waits for the parry, this player is asked too.
+  `final_parry_pressed`: this player pressed it. `final_parry_remote` (scene host): another player's press was given to
+  the boss; `state`.

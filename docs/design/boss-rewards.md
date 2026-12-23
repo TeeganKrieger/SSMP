@@ -53,6 +53,7 @@ entries without a rebuild (`boss_reward_table` logs the source). Seed (see also 
 | flag | boss | reward | enabled | confidence |
 | --- | --- | --- | --- | --- |
 | `spinnerDefeated` | Widow | `pd:hasNeedolin` | yes | confirmed (owner observation, guides agree; no C# sets `hasNeedolin`, the bind FSM does) |
+| `tamedGiantFlea` | Huge Flea (the flag is the reward; no death) | `pd:tamedGiantFlea`, `pd:uncagedGiantFlea` | yes | observed live |
 | `defeatedPhantom` | Phantom | `pd:hasParry`, `tool:Parry` (Cross Stitch), `pd:hasSilkSpecial` | yes | observed live |
 | `defeatedFirstWeaver` | First Sinner | `pd:hasSilkBomb`, `tool:Silk Bomb`, `pd:hasSilkSpecial` (Rune Rage) | yes | bool observed live, tool inferred |
 | `defeatedBellBeast` | Bell Beast | `pdint:silkRegenMax` (Silk Heart) | yes | counted, see Silk Hearts |
@@ -95,6 +96,19 @@ rooms that give an ability; a player who never was in one gets the chat line and
   again with the hero where it stands. A player who is dead or in a menu gets it once they can move. A player who entered
   during the bind does it when somebody leaves, or 60 s after the defeat.
 * A player who takes the room over after the binder left does not show the body of Widow again (`Entity.MakeHost`).
+
+## Pinstress
+
+Only the accepter's talk script hears that the duel ended; for the others she stays in `Snow Sleep`
+(`PinstressDuel.cs`). Who saw her stand and fall in Peak_07 has her talk script put into `Set Battle Ended` 8 s later,
+and again on coming back while their quest is open (kept in memory only, not across a restart of the game). Talking to
+her then runs the game's own end: quest ended, reward given, once per save.
+
+## Phantom: the final parry
+
+Only the scene host runs the boss. While its script waits in `Parry Ready`, the others in the room get the reminder and
+a chat line; a Quick Cast press of any of them is given to the boss (`FinalParry.cs`, `ArenaDataKind.FinalParry`). The
+boss keeps its own 1.5 s limit (in slowed time).
 
 ## 2. Binder hero animation
 

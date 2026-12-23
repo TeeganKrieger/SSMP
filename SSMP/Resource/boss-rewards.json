@@ -15,6 +15,25 @@
       ]
     },
     {
+      "flag": "tamedGiantFlea",
+      "boss": "Huge Flea",
+      "scene": "Arborium_08",
+      "rewards": [
+        {
+          "id": "pd:tamedGiantFlea",
+          "enabled": true,
+          "confidence": "observed",
+          "note": "A win without a death: only the scene host's script records it (live s30). One bool per player, so it never counts twice."
+        },
+        {
+          "id": "pd:uncagedGiantFlea",
+          "enabled": true,
+          "confidence": "inferred",
+          "note": "Set when the cage is opened, which a tamed flea needs."
+        }
+      ]
+    },
+    {
       "flag": "defeatedPhantom",
       "boss": "Phantom",
       "scene": "Organ_01",
