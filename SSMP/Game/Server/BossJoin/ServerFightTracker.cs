@@ -210,6 +210,13 @@ internal class ServerFightTracker {
         }
     }
 
+    /// <summary>Whether anybody died in the fight that runs in the scene.</summary>
+    public bool HasAnyDied(string scene) {
+        lock (_lock) {
+            return _rooms.TryGetValue(scene, out var room) && room.Died.Count > 0;
+        }
+    }
+
     /// <summary>Whether the player died in the fight that runs in the scene.</summary>
     public bool HasDied(string scene, ushort id) {
         lock (_lock) {

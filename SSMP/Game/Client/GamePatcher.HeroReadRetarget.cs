@@ -200,10 +200,13 @@ internal partial class GamePatcher {
     private static void OnHeroReadAction(Action<FsmStateAction> orig, FsmStateAction self) {
         var swap = default(HeroReadSwap);
         var substituted = EnemyApprovedTargets.Count > 0 && TrySubstituteHeroRead(self, ref swap);
+        var reach = default(HeroReadSwap);
+        var reached = TrySubstituteOutOfReach(self, ref reach);
 
         try {
             orig(self);
         } finally {
+            if (reached) reach.Restore();
             if (substituted) swap.Restore();
         }
 

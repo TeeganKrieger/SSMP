@@ -2376,3 +2376,7 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 ## Speed of tool copies
 
 * `remote_tool_fsm` also has `moved`: copies that were given the speed the tool FSM sets after spawning them.
+* `enemy_target_out_of_reach` (scene host, at most one per 10 s): a teleport state that retries reads its target outside
+  its own range and takes the nearest end of it instead. `object`, `state`, `from`, `to` (x). Blue Angel: kill the only
+  fighter while the other player stands at x 70; the boss must go on attacking and, 5 s later, the server logs
+  `boss_reset` (`kind` forced) and the other player `boss_reset_reload`.

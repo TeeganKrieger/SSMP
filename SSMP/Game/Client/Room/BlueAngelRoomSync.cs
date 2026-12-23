@@ -34,6 +34,14 @@ internal class BlueAngelRoomSync : SharedRoomOpening {
     private const string Fade = "Blue Arena Fades In";
     private const string Break = "Cliff Breaks";
     private const string Fight = "Boss Entry";
+    private const string CaveScene = "Bay_Cave_10";
+    private const string IntroObject = "Boss Scene";
+    private const string IntroFsm = "Intro Sequence";
+
+    /// <summary>The battle gate of the cave: whoever fights is left of it.</summary>
+    private const float GateX = 52.5f;
+
+    private static PlayMakerFSM? _intro;
     private const string Lure = "Lure X";
     private const string Defeated = "BOSS DEFEATED";
 
@@ -46,8 +54,8 @@ internal class BlueAngelRoomSync : SharedRoomOpening {
     }
 
     public override string PulseType => "blueangel";
-    protected override string Scene => "Bay_Cave_10";
-    protected override (string Path, string Fsm) RoomFsm => ("Boss Scene", "Intro Sequence");
+    protected override string Scene => CaveScene;
+    protected override (string Path, string Fsm) RoomFsm => (IntroObject, IntroFsm);
 
     // Also the states after the win: nobody is told to open the arena then
     protected override string[] BeforeOpen { get; } = [
@@ -58,6 +66,24 @@ internal class BlueAngelRoomSync : SharedRoomOpening {
     protected override bool IsUntouched => Room!.ActiveStateName is "Unencountered" or "Encountered";
 
     private static bool IsWon => PlayerData.instance != null && PlayerData.instance.GetBool("defeatedBlueAngel");
+
+    /// <summary>
+    /// Whether the hero is in the boss's cave while her fight runs in this game, null otherwise. The battle gate is
+    /// left off for who did not go in, so without this everybody in the room would count as part of the fight.
+    /// </summary>
+    public static bool? IsHeroInCave() {
+        var hero = HeroController.SilentInstance;
+        if (hero == null || SceneUtil.GetCurrentSceneName() != CaveScene || IsWon) return null;
+
+        if (_intro == null) {
+            var found = GameObject.Find(IntroObject);
+            _intro = found == null ? null : found.LocateMyFSM(IntroFsm);
+        }
+
+        if (_intro == null || _intro.ActiveStateName != Fight) return null;
+
+        return hero.transform.position.x <= GateX;
+    }
 
     public override void Clear() {
         base.Clear();

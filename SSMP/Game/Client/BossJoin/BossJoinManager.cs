@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using GlobalEnums;
 using InControl;
 using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Room;
 using SSMP.Api.Server;
 using SSMP.Game.Client.Arena;
 using SSMP.Game.Client.BossDeath;
@@ -161,10 +162,12 @@ internal class BossJoinManager {
 
     /// <summary>
     /// Whether the hero is between the walls that shut the arena of this scene, null where there are no such walls.
+    /// Blue Angel's cave counts too: its gate is left off for who did not go in.
     /// </summary>
     private static bool? IsBetweenWalls() {
         var hero = HeroController.SilentInstance;
-        if (hero == null || !BodyWalls.TryGetInner(out var left, out var right)) return null;
+        if (hero == null) return null;
+        if (!BodyWalls.TryGetInner(out var left, out var right)) return BlueAngelRoomSync.IsHeroInCave();
 
         var x = hero.transform.position.x;
         return x >= left && x <= right;

@@ -32,6 +32,9 @@ Wipe: no member alive in the fight. Members who left the scene (teleport, quit, 
 for 8 s count as gone. An emptied scene resets by itself. If other players are still in it, the server drops the
 scene's entity and arena state and they load the scene again where they stand.
 
+In Blue Angel's cave who is left of the battle gate (x 52.5) is inside the fight, in every mode. In the normal mode,
+which otherwise keeps no record, the cave alone is reset this way 5 s after everybody inside has died and left.
+
 ## Scene host
 A dying scene host already hands the role to another player in the scene; this stays. A spectator or dead member is
 only picked if nobody else is there, so boss logic never depends on a dead hero.
