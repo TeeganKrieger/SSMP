@@ -58,12 +58,23 @@ internal static class HomingShots {
         /// <summary>The scene host, on a client.</summary>
         public ushort? HostId;
 
-        public bool Bound;
+        private bool _bound;
+
+        public bool Bound {
+            get => _bound;
+            set {
+                if (_bound != value) _inFlight += value ? 1 : -1;
+                _bound = value;
+            }
+        }
 
         private void OnDisable() => Bound = false;
     }
 
     private static readonly List<Hook> Hooks = [];
+
+    /// <summary>How many shots have a target now. The aiming actions of every enemy pass here, mostly for none.</summary>
+    private static int _inFlight;
 
     /// <summary>
     /// Whether objects of a name steer at the hero.
@@ -99,7 +110,7 @@ internal static class HomingShots {
     /// <summary>
     /// Whether the object is a shot that was given a target, or part of one. The enemy targeting leaves these alone.
     /// </summary>
-    public static bool IsBound(GameObject obj) => obj.GetComponentInParent<Shot>() is { Bound: true };
+    public static bool IsBound(GameObject obj) => _inFlight > 0 && obj.GetComponentInParent<Shot>() is { Bound: true };
 
     /// <summary>
     /// On the scene host, after a spawn: pick the target of a homing shot and write it.
@@ -219,7 +230,7 @@ internal static class HomingShots {
     private static void OnAim(System.Action<FsmStateAction> orig, FsmStateAction self) {
         var obj = self.Fsm?.GameObject;
         var hero = HeroController.instance;
-        var shot = obj != null ? obj.GetComponentInParent<Shot>() : null;
+        var shot = _inFlight > 0 && obj != null ? obj.GetComponentInParent<Shot>() : null;
         if (hero == null || shot == null || !shot.Bound || Current(shot) is not { } target ||
             target == hero.gameObject) {
             orig(self);
