@@ -63,6 +63,7 @@ internal partial class GamePatcher {
     /// <summary>
     /// Hook for filtering local-only PlayMaker method calls such as hero recoil and bounce feedback.
     /// </summary>
+    private Hook? _audioOneShotHook;
     private Hook? _callMethodProperDoMethodCallHook;
 
     /// <summary>
@@ -140,6 +141,10 @@ internal partial class GamePatcher {
 
         _callMethodProperDoMethodCallHook = TryCreateHook(
             typeof(CallMethodProper), "DoMethodCall", CallMethodProperOnDoMethodCall
+        );
+
+        _audioOneShotHook = TryCreateHook(
+            typeof(AudioPlayerOneShot), "DoPlayRandomClip", AudioPlayerOneShotOnDoPlayRandomClip
         );
 
         _cameraLockAreaIsInApplicableGameStateHook = TryCreateHook(
@@ -298,6 +303,8 @@ internal partial class GamePatcher {
 
         _callMethodProperDoMethodCallHook?.Dispose();
         _callMethodProperDoMethodCallHook = null;
+        _audioOneShotHook?.Dispose();
+        _audioOneShotHook = null;
 
         _cameraLockAreaIsInApplicableGameStateHook?.Dispose();
         _cameraLockAreaIsInApplicableGameStateHook = null;
@@ -837,6 +844,19 @@ internal partial class GamePatcher {
         } catch (Exception e) {
             Logger.Error($"Could not change HealthManager#TakeDamage IL:\n{e}");
         }
+    }
+
+    /// <summary>
+    /// A sound placed at an object that is gone (a boss body that was removed) throws every frame, as the action never
+    /// finishes: it plays nothing instead.
+    /// </summary>
+    private static void AudioPlayerOneShotOnDoPlayRandomClip(
+        Action<AudioPlayerOneShot> orig,
+        AudioPlayerOneShot self
+    ) {
+        if (self.spawnPoint.Value == null || self.audioPlayer.Value == null) return;
+
+        orig(self);
     }
 
     /// <summary>
