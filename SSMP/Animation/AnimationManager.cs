@@ -744,6 +744,7 @@ internal class AnimationManager {
         { AnimationClip.ToolSnarePlaced, new SnarePlaced() },
         { AnimationClip.BellBeast, new BellBeastMirror() },
         { AnimationClip.ToolPose, new ToolPose() },
+        { AnimationClip.RideHidden, new RideHidden() },
 
         // Needle Art charge, raised by watching the hero's charge effects
         { AnimationClip.NailArtCharge, new NailCharge(NailCharge.Stage.Charging) },
@@ -1007,6 +1008,7 @@ internal class AnimationManager {
         _sentStatus = HeroStatus.Status.None;
         _sentSong = null;
         BellBeastMirror.Reset();
+        RideHidden.Reset();
     }
 
     /// <summary>
@@ -1110,6 +1112,7 @@ internal class AnimationManager {
             OnAnimationEvent(_heroAnimator.CurrentClip);
         }
         BellBeastMirror.Tick(info => SendIfConnected(AnimationClip.BellBeast, info));
+        RideHidden.Tick(hero, info => SendIfConnected(AnimationClip.RideHidden, info));
 
         var stage = NailCharge.GetLocalStage(hero);
         if (stage == _sentChargeStage) {
@@ -1132,6 +1135,8 @@ internal class AnimationManager {
         var playerData = PlayerData.instance;
         var health = playerData.health + playerData.healthBlue;
         SendIfConnected(AnimationClip.HeroHurt, HeroHurt.Encode(_lastHealth - health));
+        TestEventLog.Log("hero_hurt_sent", ("lost", _lastHealth - health), ("health", health),
+            ("hazard", info.hazardType.ToString()));
         _lastHealth = health;
     }
 

@@ -2466,3 +2466,12 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 * `world_rolls_restored` (guest): `count`. The own game rolled who is where (`TimePasses`); the hosting player's values were put back.
 * `save_update_relayed` with `outcome: "rejected_roll"` (server): a roll from a player who is not hosting.
+
+## Rides, and hits (branch fix/s55-rides)
+
+* `ride_hidden`: `hidden`, `side` = `sent` (the traveller, with `scene` when hidden) or `shown_to_me` (the watcher).
+  In a Bellway, Ventrica or submarine room, or while `travelling`, the own hero is not drawn and has no control: the
+  others hide its figure and name until it is drawn again, or 2 s without a report.
+* `hero_hurt_sent` (client): `lost` (masks incl. lifeblood gone when the game reported the hit; 0 if none, or if they go after it), `health`, `hazard`. One per
+  `remote_hero_hurt` on each watcher.
+
