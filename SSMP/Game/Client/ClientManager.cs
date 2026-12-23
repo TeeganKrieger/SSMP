@@ -1093,6 +1093,7 @@ internal class ClientManager : IClientManager {
             Username = playerConnect.Username,
         };
         _playerData[playerConnect.Id] = playerData;
+        _mapManager.Resend();
 
         UiManager.InternalChatBox.AddMessage($"Player '{playerConnect.Username}' connected to the server");
 

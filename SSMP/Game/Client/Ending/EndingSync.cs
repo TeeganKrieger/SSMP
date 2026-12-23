@@ -113,10 +113,16 @@ internal partial class EndingSync {
     private System.Action? _restoreRoom;
     private readonly HashSet<Renderer> _hidden = [];
 
+    private static EndingSync? _current;
+
+    /// <summary>Whether the own player leads or follows the ending sequence right now.</summary>
+    public static bool InSequence => _current is { _role: not Role.None };
+
     public EndingSync(NetClient netClient, Dictionary<ushort, ClientPlayerData> players, Func<string> username) {
         _netClient = netClient;
         _players = players;
         _username = username;
+        _current = this;
     }
 
     /// <summary>The sequence is only run by the players' own input and by this class, never set from outside.</summary>
