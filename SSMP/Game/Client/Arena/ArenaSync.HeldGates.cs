@@ -34,6 +34,11 @@ internal partial class ArenaSync {
     private float _insideSeen;
     private float _endSeen;
 
+    private static ArenaSync? _current;
+
+    /// <summary>The area between the shut doors of the current fight, null when it cannot be told.</summary>
+    public static Rect? FightArea() => _current?.GateArenaArea();
+
     private void ClearHeldGates() {
         _heldGates.Clear();
         _endSeen = 0f;

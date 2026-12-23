@@ -1,3 +1,5 @@
+using System.Linq;
+using SSMP.Game.Client.Arena;
 using SSMP.Util;
 using UnityEngine;
 
@@ -27,6 +29,14 @@ internal class FallGuard {
 
     private const int MaxLoggedRescues = 10;
 
+    /// <summary>How long an arena enemy has to hang motionless outside before it is brought back.</summary>
+    private const float OutsideTime = 10f;
+
+    /// <summary>One closer than this to a living player is within reach and stays where it is.</summary>
+    private const float NearPlayer = 20f;
+
+    private const int MaxReturns = 2;
+
     /// <summary>How long after the takeover a boss that ended up under the floor is lifted out.</summary>
     private const float FloorWatchTime = 12f;
 
@@ -49,6 +59,13 @@ internal class FallGuard {
     private Vector3 _stillAt;
     private float _stillSince;
 
+    private readonly bool _inArena;
+    private Vector3? _lastInside;
+    private Vector3 _outsideAt;
+    private float _outsideSince = -1f;
+    private float _nextOutsideCheck;
+    private int _returns;
+
     public FallGuard(ushort id, GameObject host) {
         _id = id;
         _host = host;
@@ -61,6 +78,7 @@ internal class FallGuard {
         _floorWatchEnd = Time.time + FloorWatchTime;
         _renderer = host.GetComponent<Renderer>();
         _collider = host.GetComponent<Collider2D>();
+        _inArena = host.GetComponentInParent<BattleWave>(true) != null;
     }
 
     /// <summary>Called every frame while the entity is simulated by this client.</summary>
@@ -70,6 +88,7 @@ internal class FallGuard {
         }
 
         var position = _host.transform.position;
+        CheckOutside(position);
         if (Time.time < _floorWatchEnd) {
             CheckUnderFloor(position);
         }
@@ -88,6 +107,75 @@ internal class FallGuard {
         if (_lastGood.y >= 0f && (position.y < LastLine || position.y < FallLine && falling)) {
             Rescue();
         }
+    }
+
+    /// <summary>
+    /// An enemy of an arena that left it (a door that was open for a moment, a move through a wall) and hangs there
+    /// keeps the wave from ending: put it back where it last was with the players.
+    /// </summary>
+    private void CheckOutside(Vector3 position) {
+        if (Time.time < _nextOutsideCheck) {
+            return;
+        }
+
+        _nextOutsideCheck = Time.time + 0.5f;
+
+        if (!_inArena || _returns >= MaxReturns || _health == null || _health.isDead || _health.hp <= 0 ||
+            _renderer != null && !_renderer.enabled || _collider != null && !_collider.enabled) {
+            _outsideSince = -1f;
+            return;
+        }
+
+        if (!IsOutside(position)) {
+            _lastInside = position;
+            _outsideSince = -1f;
+            return;
+        }
+
+        if (_lastInside == null || _outsideSince < 0f || (position - _outsideAt).sqrMagnitude > 0.25f) {
+            _outsideAt = position;
+            _outsideSince = Time.time;
+            return;
+        }
+
+        if (Time.time - _outsideSince < OutsideTime) {
+            return;
+        }
+
+        var target = _lastInside.Value;
+        _returns++;
+        _outsideSince = -1f;
+        _host.transform.position = target;
+        if (_body != null) {
+            _body.position = target;
+            _body.linearVelocity = Vector2.zero;
+        }
+
+        TestEventLog.Log(
+            "promoted_enemy_returned",
+            ("ssmpId", _id), ("object", _host.name), ("from", position.ToString()), ("to", target.ToString())
+        );
+    }
+
+    /// <summary>
+    /// Far from every living player and on the other side of the arena's doors; where the doors are not known, with
+    /// terrain between it and every one of them.
+    /// </summary>
+    private bool IsOutside(Vector3 position) {
+        var players = PlayerTargetRegistry.GetTrackedPlayers()
+            .Where(p => !PlayerTargetRegistry.IsPlayerDead(p))
+            .Select(p => (Vector2) p.transform.position)
+            .ToList();
+        if (players.Count == 0 || players.Any(p => Vector2.Distance(p, position) < NearPlayer)) {
+            return false;
+        }
+
+        if (ArenaSync.FightArea() is { } area) {
+            return !area.Contains((Vector2) position);
+        }
+
+        var mask = LayerMask.GetMask("Terrain");
+        return players.All(p => Physics2D.Linecast(position, p, mask));
     }
 
     /// <summary>

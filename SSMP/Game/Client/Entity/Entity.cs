@@ -1852,6 +1852,9 @@ internal class Entity {
             _animator.Host.playAutomatically = false;
         }
 
+        // Looks at the original as it is before the previous host's body state goes on it
+        var capture = CaptureRewind.For(Id, Object.Host, _fsms.Host);
+
         // The initialisation below runs "Dormant" and the like, which would hide or move a boss that is fighting
         var bodyState = new BodyStateGuard(Object.Host, Object.Client);
 
@@ -1999,7 +2002,10 @@ internal class Entity {
         _netClient.UpdateManager.UpdateEntityIsActive(Id, _lastIsActive);
 
         // Bosses and the enemies of an arena must not be lost to a fall that the takeover caused
-        _fallGuard = BossRegistry.IsBoss(Type) || Object.Host.GetComponentInParent<BattleWave>(true) != null
+        // Also strong enemies outside the boss list (Rock Roller): their fall would be saved as their defeat
+        _fallGuard = BossRegistry.IsBoss(Type) || Object.Host.GetComponentInParent<BattleWave>(true) != null ||
+                     Type == EntityType.Flintbeetle ||
+                     Object.Host.GetComponent<HealthManager>() is { hp: >= 100 }
             ? new FallGuard(Id, Object.Host)
             : null;
 
@@ -2011,6 +2017,8 @@ internal class Entity {
                 healthComponent.FallGuard = _fallGuard;
             }
         }
+
+        capture?.Apply();
 
         if (BossRegistry.IsBoss(Type)) {
             LogPromotedBossState(clientActive, restoredActive);
