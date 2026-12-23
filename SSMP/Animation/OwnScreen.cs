@@ -173,6 +173,11 @@ internal static class OwnScreen {
         } finally {
             spawn.gameObject = original;
         }
+
+        // The handlers that undo its damage to enemies are not copied from the template with it
+        if (spawn.storeObject?.Value is { } spawned && spawned != null) {
+            DamageAnimationEffect.FixRemoteAttack(spawned);
+        }
     }
 
     private static GameObject Template(GameObject original) {
