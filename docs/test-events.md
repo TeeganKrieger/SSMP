@@ -2213,3 +2213,14 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `final_parry_prompt` (not the scene host): Phantom waits for the parry, this player is asked too.
   `final_parry_pressed`: this player pressed it. `final_parry_remote` (scene host): another player's press was given to
   the boss; `state`.
+
+## Bosses with a death decider (Conchflies)
+
+Such a boss is never killed by force (no `boss_special_death_forced`).
+
+* `boss_decider_pushed` (scene host): `ssmpId`, `object`, `hp`, `fsm`, `state`. 5 s of killable time in one state at
+  zero HP without a hit: the decider was sent `TOOK DAMAGE`.
+* `boss_decision_delivered` (scene host): the room had not heard the report: its FSM was put into the listening state
+  and the decider entered its reporting state again.
+* `boss_decider_stuck` (scene host): `ssmpId`, `object`, `hp`, `fsm`, `state`. Still not dead after 60 s; nothing more
+  is done.

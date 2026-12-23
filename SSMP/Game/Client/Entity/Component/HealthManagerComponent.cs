@@ -2038,6 +2038,9 @@ internal class HealthManagerComponent : EntityComponent {
     /// </summary>
     private const float MissedDeathSeconds = 25f;
 
+    /// <summary>With the main FSM going on attacking, a later hit or state may still end it the game's way.</summary>
+    private const float CyclingDeathSeconds = 15f;
+
     /// <summary>Returns to states seen before (at zero HP) from which an FSM counts as going round its attacks.</summary>
     private const int CyclingReturns = 3;
 
@@ -2083,39 +2086,112 @@ internal class HealthManagerComponent : EntityComponent {
     private bool HasDeathDecider() => _hasDeathDecider ??= GameObject.Host != null &&
         GameObject.Host.GetComponents<PlayMakerFSM>().Any(fsm => fsm.FsmName == DeathDeciderName);
 
-    /// <summary>Seconds after the decision in which the room's own FSM has its chance.</summary>
+    /// <summary>Killable seconds in one state of a death decider without progress after which it is pushed on.</summary>
+    private const float DeciderPushSeconds = 5f;
+
+    /// <summary>Seconds in the reporting state after which the room is taken not to have heard it.</summary>
     private const float UntoldSeconds = 2f;
 
-    private bool _deciderDelivered;
+    /// <summary>Killable seconds after which a death that still has not happened is logged.</summary>
+    private const float DeciderStuckSeconds = 60f;
+
+    private static readonly Regex DeathReportName = new(@"KILL|DEAD|DEATH|\bDIE", RegexOptions.IgnoreCase);
+
+    private string? _deciderState;
+    private float _deciderTotal;
+    private bool _deciderStuckLogged;
 
     /// <summary>
-    /// The decider has told an object of the room that the boss is dead ("Notify Parent": <c>KILL HIT</c> to "Boss
-    /// Scene"), but that object's FSM has not got to the state that listens: it ran on the previous scene host only.
-    /// It is put there and told again. Only for a state still ahead of the current one, never one already passed.
+    /// The FSM that decides the death and reports it to an object of the room (the Conchflies' "Death Checker": their
+    /// HP is shared and only "Boss Scene" ends the fight), or null.
     /// </summary>
-    private bool DeliverDecision(HealthManager host) {
-        var decider = host.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == DeathDeciderName);
-        var state = decider != null ? decider.Fsm.ActiveState : null;
-        if (state == null) {
-            return false;
-        }
+    private static PlayMakerFSM? FindDecider(HealthManager host) => host.GetComponents<PlayMakerFSM>().FirstOrDefault(
+        fsm => fsm.enabled && (fsm.FsmName == DeathDeciderName || fsm.FsmName != "Control" &&
+            fsm.FsmStates.Any(s => s.Transitions.Any(t => t.EventName == "TOOK DAMAGE")) &&
+            fsm.FsmStates.Any(s => Reports(host, fsm, s).Any(r => DeathReportName.IsMatch(r.Event))))
+    );
 
+    /// <summary>The events a state sends to other objects of the room that are no enemies.</summary>
+    private static IEnumerable<(GameObject Target, string Event)> Reports(
+        HealthManager host, PlayMakerFSM fsm, FsmState state
+    ) {
         foreach (var send in state.Actions.OfType<SendEventByName>()) {
             if (send.eventTarget?.target != FsmEventTarget.EventTarget.GameObject) {
                 continue;
             }
 
-            var target = decider!.Fsm.GetOwnerDefaultTarget(send.eventTarget.gameObject);
-            var name = send.sendEvent.Value;
-            if (target == null || target == host.gameObject || target.GetComponent<HealthManager>() != null) {
-                continue;
+            var target = fsm.Fsm.GetOwnerDefaultTarget(send.eventTarget.gameObject);
+            if (target != null && target != host.gameObject && target.GetComponent<HealthManager>() == null) {
+                yield return (target, send.sendEvent.Value);
             }
+        }
+    }
 
+    /// <summary>
+    /// Scene host: a boss with a death decider is never killed by force, as that ends only one body and not the fight.
+    /// The decider is pushed on instead: what it waits for is sent to it (the next hit's <c>TOOK DAMAGE</c>), and a
+    /// report the room did not hear is made again.
+    /// </summary>
+    private void PushDecider(HealthManager host, PlayMakerFSM decider, float passed) {
+        var state = decider.Fsm.ActiveState;
+        if (state == null) {
+            return;
+        }
+
+        if (state.Name != _deciderState) {
+            _deciderState = state.Name;
+            _zeroSeconds = 0f;
+        }
+
+        _zeroSeconds += passed;
+        _deciderTotal += passed;
+
+        if (_deciderTotal >= DeciderStuckSeconds && !_deciderStuckLogged && state.Name != "Idle") {
+            _deciderStuckLogged = true;
+            TestEventLog.Log(
+                "boss_decider_stuck",
+                ("ssmpId", EntityId), ("object", host.gameObject.name), ("hp", host.hp), ("fsm", decider.FsmName),
+                ("state", state.Name)
+            );
+        }
+
+        var reports = Reports(host, decider, state).Any();
+        if (_zeroSeconds < (reports ? UntoldSeconds : DeciderPushSeconds)) {
+            return;
+        }
+
+        // A state that reports and was heard ends the fight right away: still here means nobody heard it
+        if (reports && DeliverDecision(host, decider, state)) {
+            // Not again before the room had the time of a scripted end
+            _zeroSeconds = -MissedDeathSeconds;
+            return;
+        }
+
+        _zeroSeconds = 0f;
+        if (!state.Transitions.Any(t => t.EventName == "TOOK DAMAGE")) {
+            return;
+        }
+
+        TestEventLog.Log(
+            "boss_decider_pushed",
+            ("ssmpId", EntityId), ("object", host.gameObject.name), ("hp", host.hp), ("fsm", decider.FsmName),
+            ("state", state.Name)
+        );
+        decider.Fsm.Event("TOOK DAMAGE");
+    }
+
+    /// <summary>
+    /// The room's own FSM ran on the previous scene host only and may still wait at the start of the fight ("Boss
+    /// Scene" in "Restart Ready"). It is put into the state that listens and the decider enters its state again, so
+    /// that the report comes from the dying boss: the room kills the sender. Never for a state already passed.
+    /// </summary>
+    private bool DeliverDecision(HealthManager host, PlayMakerFSM decider, FsmState state) {
+        foreach (var (target, name) in Reports(host, decider, state).ToList()) {
             foreach (var fsm in target.GetComponents<PlayMakerFSM>()) {
                 var listening = fsm.FsmStates.FirstOrDefault(s => s.Transitions.Any(t => t.EventName == name));
                 var from = fsm.Fsm.ActiveState;
-                if (listening == null || from == null || !fsm.enabled || listening.Name == from.Name ||
-                    !LeadsTo(fsm, from, listening.Name)) {
+                if (listening == null || from == null || !fsm.enabled ||
+                    listening.Name != from.Name && !LeadsTo(fsm, from, listening.Name)) {
                     continue;
                 }
 
@@ -2124,14 +2200,22 @@ internal class HealthManagerComponent : EntityComponent {
                     ("ssmpId", EntityId), ("object", host.gameObject.name), ("target", target.name),
                     ("fsm", fsm.FsmName), ("from", from.Name), ("state", listening.Name), ("event", name)
                 );
-                fsm.SetState(listening.Name);
-                fsm.SendEvent(name);
+                if (listening.Name != from.Name) {
+                    fsm.SetState(listening.Name);
+                }
+
+                decider.SetState(state.Name);
                 return true;
             }
         }
 
         return false;
     }
+
+    /// <summary>Whether a script of the room above the boss waits to be told of its death.</summary>
+    private static bool RoomListens(HealthManager host) =>
+        host.GetComponentsInParent<PlayMakerFSM>(true).Any(fsm => fsm.gameObject != host.gameObject &&
+            fsm.FsmStates.Any(s => s.Transitions.Any(t => t.EventName == "KILL HIT")));
 
     private static bool LeadsTo(PlayMakerFSM fsm, FsmState from, string to) {
         var seen = new HashSet<string> { from.Name };
@@ -2164,7 +2248,9 @@ internal class HealthManagerComponent : EntityComponent {
         _zeroChecked = -1f;
         _zeroHpTaker = null;
         _zeroStates.Clear();
-        _deciderDelivered = false;
+        _deciderState = null;
+        _deciderTotal = 0f;
+        _deciderStuckLogged = false;
     }
 
     /// <summary>
@@ -2231,21 +2317,13 @@ internal class HealthManagerComponent : EntityComponent {
             return;
         }
 
-        var handled = HandlesZeroHp(ZeroHpTarget(host));
-        // A death decider that has not decided yet: one of the two Conchflies can be below zero for a long time while
-        // their shared HP is not used up ("Death Checker" adds both and only then goes to "Ready To Die")
-        if (!handled && host.GetComponents<PlayMakerFSM>().Any(
-                fsm => fsm.FsmName == DeathDeciderName && fsm.ActiveStateName is "Init" or "Idle" or "Count HP")) {
+        if (FindDecider(host) is { } decider) {
+            PushDecider(host, decider, passed);
             return;
         }
 
+        var handled = HandlesZeroHp(ZeroHpTarget(host));
         _zeroSeconds += passed;
-
-        if (_zeroSeconds >= UntoldSeconds && !_deciderDelivered && DeliverDecision(host)) {
-            // The room runs the death from here: give it the time of a scripted end
-            _deciderDelivered = true;
-            _zeroSeconds = 0f;
-        }
 
         if (_zeroHpTaker != null && _zeroHpTaker.ActiveStateName != _zeroHpTakenIn &&
             !(cycling && main != _zeroHpTaker)) {
@@ -2261,9 +2339,11 @@ internal class HealthManagerComponent : EntityComponent {
             return;
         }
 
-        var dying = (_deciderDelivered || !cycling) && host.GetComponents<PlayMakerFSM>()
+        var dying = !cycling && host.GetComponents<PlayMakerFSM>()
             .Any(fsm => fsm.enabled && DyingStateName.IsMatch(fsm.ActiveStateName));
-        if (_zeroSeconds < (handled || dying || _deciderDelivered ? MissedDeathSeconds : UnhandledDeathSeconds)) {
+        var limit = handled || dying || RoomListens(host) ? MissedDeathSeconds :
+            cycling ? CyclingDeathSeconds : UnhandledDeathSeconds;
+        if (_zeroSeconds < limit) {
             return;
         }
 
