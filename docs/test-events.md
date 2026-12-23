@@ -2105,6 +2105,8 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `ending_follower_ended`: `leader`, `reason`: `leader_left`, `leader_gone`, `leader_silent` (8 s without a message),
   `disconnect`, `error`, `left_scene` (with `scene`; also logged by a leader who leaves early), `leader_died` (logged by
   a leader who dies while still holding her). There is no time limit while the leader is heard.
+* `ending_lace_raised`: `from`. This player came into the room after she fell; a player of the room said so, and she
+  rises here too (about 15 s until `Take`, none while somebody else has her).
 * `ending_held`: `leader`. Another player has her and this one does not follow (came in since): no `Take` prompt here.
 * `ending_released`: `leader`, `reason` (`leader_left`, `leader_gone`, `leader_silent`): `Take` is free again.
 * `ending_joined`: `player`, `leader`. Another player takes part; the cutscenes wait for them.
