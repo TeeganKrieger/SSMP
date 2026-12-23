@@ -59,6 +59,7 @@ internal static partial class EntityFsmActions {
         data.Packet.Write(euler.z);
 
         HomingShots.Write(data, action.storeObject.Value);
+        SharedRolls.WriteSpawn(data, action.storeObject.Value);
 
         return true;
     }
@@ -87,6 +88,7 @@ internal static partial class EntityFsmActions {
         var spawnedObject = action.gameObject.Value.Spawn(position, Quaternion.Euler(euler));
         action.storeObject.Value = spawnedObject;
         HomingShots.Read(data, spawnedObject);
+        SharedRolls.SeedSpawn(spawnedObject, SharedRolls.ReadSpawn(data));
     }
 
     #endregion

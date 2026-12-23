@@ -2232,3 +2232,5 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `promoted_boss_rescued` now also covers an enemy that fell through a floor above y 0 or went far out of reach; the
   place it goes back to is the last one it stood on. From the third rescue on the body is only held for 1.5 s.
 * `promoted_boss_floor_rescued` also: a solid body that took over with its middle inside the floor was stood on top.
+* `shared_roll_spawn` (both sides, at most 2 per second): `object`, `seed`. A spawned projectile whose FSM rolls on
+  its way (Nyleth's pollen shots) got the same seed in every game; its rolls then log `shared_roll`.
