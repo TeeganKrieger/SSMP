@@ -144,9 +144,9 @@ internal class ServerTeleportManager {
             reason = "You fell in this boss fight, you can join again when it is over";
         } else if (player.CurrentScene != target.CurrentScene && IsInBossFight(target)) {
             reason = $"'{target.Username}' is in a boss fight, joining boss fights is not supported";
-        } else if (IsMemoryScene(player.CurrentScene)) {
+        } else if (player.CurrentScene != target.CurrentScene && IsMemoryScene(player.CurrentScene)) {
             reason = $"'{player.Username}' is in a memory, teleporting out of memories is not supported";
-        } else if (IsMemoryScene(target.CurrentScene)) {
+        } else if (player.CurrentScene != target.CurrentScene && IsMemoryScene(target.CurrentScene)) {
             reason = $"'{target.Username}' is in a memory, teleporting into memories is not supported";
         }
 

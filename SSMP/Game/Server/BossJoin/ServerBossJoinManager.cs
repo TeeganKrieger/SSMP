@@ -91,7 +91,6 @@ internal class ServerBossJoinManager {
 
         string? reason = null;
         if (_settings.BossJoinMode == (byte) BossJoinMode.Off) reason = "joining is turned off";
-        else if (scene.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase)) reason = "not in a memory";
         else if (!_tracker.IsFightRunning(scene)) reason = "no boss fight runs here";
         else if (_isLockedOut(player.Id, scene)) reason = "you fell in this fight";
         else if (_isOut(player.Id) || _tracker.IsFallen(scene, player.Id)) reason = "you are in the fight already";
