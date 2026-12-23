@@ -270,6 +270,11 @@ internal class BossJoinManager {
         );
     }
 
+    /// <summary>Scene host: the fight ended without a winner, there is nothing left to join.</summary>
+    public void ReportOver() {
+        if (_netClient.IsConnected) Send(BossJoinKind.Over);
+    }
+
     private void Send(BossJoinKind kind, Action<BossJoinData>? fill = null) {
         var data = new BossJoinData { Kind = kind, Scene = SceneUtil.GetCurrentSceneName() };
         fill?.Invoke(data);

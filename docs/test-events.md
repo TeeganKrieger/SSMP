@@ -1854,6 +1854,9 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `intro_talk_arrived` (scene host): `by` (`other_player`). Its room was sent the walk up, and the boss comes.
 * `intro_talk_non_lethal` (client): `marker`. The duel started; losing it does not kill this player either.
 * `intro_talk_stuck_released` (client): `npc` (with its parent), `destroyed`. The safety net: the NPC of a talk on an enemy whose script runs elsewhere was switched off or destroyed and held the player for 5 s; it was ended and control given back. Always a fault to look into.
+* `intro_talk_duel_over` (scene host, branch fix/s44-garmond): the duel ended without a winner and can be asked for
+  again. `why` (`left`: the boss gave up, `lost`: it beat the player, `all_lost`: everybody in the room had lost).
+* `intro_talk_late` (client): `npc`. A talk ended while a fight still counted as running; control given back.
 * `defeated_boss_hidden`: `object`. Blueblood waits for his last talk at the scene host, but this player had it and their room went on: the copy is hidden.
 * `shared_room_opened` / `shared_room_gate` (`SharedRoomOpening`): `seconds` (how long ago it began for the other player; the animation starts from there). Another player started Grand Mother Silk (the cocoon bursts here too; the way out collapses once this player is past it) or Lost Lace (the darkness goes, the silk figure screams).
 * `shared_room_held` / `shared_room_released` (`SharedRoomOpening`): `scene`. Who entered while others were in the room waits with the own opening (Lost Lace) until they said whether it is open; released: it is not, the own one may start.

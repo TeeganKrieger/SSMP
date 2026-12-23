@@ -266,6 +266,17 @@ internal class ServerFightTracker {
         Update(scene, openEnded || membershipChanged);
     }
 
+    /// <summary>A fight without doors that nobody won is over (a lost duel): there is nothing to join.</summary>
+    public void OnOver(string scene) {
+        lock (_lock) {
+            if (!_rooms.TryGetValue(scene, out var room) || !room.Open) return;
+
+            End(scene, room, "over");
+        }
+
+        Update(scene, true);
+    }
+
     /// <summary>
     /// A boss and a player hit each other, or walls that are not gates stand (<see cref="BossJoinData.Walled"/>): this
     /// starts a fight unless an arena runs, and keeps one alive. Walls only do so while somebody alive is between them.
