@@ -840,5 +840,8 @@ internal enum AnimationClip {
     SlashTearAntic,
 
     // Where the own Silk Snare was set down
-    ToolSnarePlaced
+    ToolSnarePlaced,
+
+    // What the own Bell Beast looks like
+    BellBeast
 }
