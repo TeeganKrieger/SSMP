@@ -158,6 +158,9 @@ internal class RoomSync {
         _openings = [
             new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip),
             new LostLaceRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip),
+            new NylethRoomSync(
+                entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip
+            ),
             new BlueAngelRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip),
             _kitchenGong = new KitchenGongSync(
                 othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip
