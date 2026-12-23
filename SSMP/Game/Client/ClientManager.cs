@@ -1398,6 +1398,7 @@ internal class ClientManager : IClientManager {
         if (hostTransfer.Demote) {
             _entityManager.InitializeSceneClient(hostTransfer.SceneHostEpoch);
         } else {
+            _roomSync.OnBecomingSceneHost();
             _entityManager.BecomeSceneHost(hostTransfer.SceneHostEpoch);
         }
 
