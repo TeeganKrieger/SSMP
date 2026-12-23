@@ -234,7 +234,12 @@ internal static class CopyUtil {
             normalizedUvs = SmartCopyArray(original.normalizedUvs, objectDict),
             indices = SmartCopyArray(original.indices, objectDict),
             material = SmartCopyMaterial(original.material, objectDict),
-            materialInst = SmartCopyMaterial(original.materialInst, objectDict),
+            // The game sets this up for a collection only once it is drawn, and a copy is never set up again: without it
+            // the other player is a magenta box (the singing pose at the Bell Beast, the clips of a sprite collection
+            // that this player had not used yet)
+            materialInst = SmartCopyMaterial(
+                original.materialInst != null ? original.materialInst : original.material, objectDict
+            ),
             materialId = original.materialId,
             sourceTextureGUID = original.sourceTextureGUID,
             extractRegion = original.extractRegion,
