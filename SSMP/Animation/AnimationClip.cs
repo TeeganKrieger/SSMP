@@ -846,5 +846,8 @@ internal enum AnimationClip {
     BellBeast,
 
     // A pose of the own hero that a tool plays on a child of the hero
-    ToolPose
+    ToolPose,
+
+    // A ride hid or showed the own hero
+    RideHidden
 }
