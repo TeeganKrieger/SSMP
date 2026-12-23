@@ -716,8 +716,10 @@ internal class BossJoinManager {
         }
 
         // Never pulls back somebody who died in this fight
-        // Nor moves somebody who stands at the fight already
-        var auto = (BossJoinMode) _settings.BossJoinMode == BossJoinMode.Auto && State is { Died: false } && !_atBoss;
+        // Nor moves somebody who stands at the fight already. Where walls of a body mark the fight, they decide: a part
+        // of the Bell Eater is in sight from far outside
+        var auto = (BossJoinMode) _settings.BossJoinMode == BossJoinMode.Auto && State is { Died: false } &&
+                   (!_atBoss || IsBetweenWalls() == false);
         if (auto && !_autoDone && now - _offerSince >= AutoSeconds) {
             _autoDone = true;
             Want(Source.Auto);
