@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using GlobalEnums;
 using InControl;
 using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Reward;
 using SSMP.Game.Client.Room;
 using SSMP.Api.Server;
 using SSMP.Game.Client.Arena;
@@ -99,6 +99,9 @@ internal class BossJoinManager {
     private bool _near;
     private bool _bossDead;
     private string? _bossName;
+
+    /// <summary>The journal record of each boss body seen in the scene, looked up once.</summary>
+    private readonly Dictionary<HealthManager, (EntityType Type, string Record)> _records = new();
     private (bool, bool, bool, bool?) _reported;
     private Vector2? _sentPosition;
     private float _nextScan;
@@ -418,7 +421,7 @@ internal class BossJoinManager {
             if (!boss.activeInHierarchy) continue;
 
             _seenBoss = true;
-            _bossName = Regex.Replace(entity.Type.ToString(), "(?<=[a-z])(?=[A-Z])", " ");
+            _bossName = NameOf(entity.Type, health!);
             if (camera == null) continue;
 
             var view = camera.WorldToViewportPoint(boss.transform.position);
@@ -492,6 +495,17 @@ internal class BossJoinManager {
         return _sentPosition != null && Vector2.Distance(position, _sentPosition.Value) < 1f ? null : position;
     }
 
+    /// <summary>
+    /// The name the messages use. Bodies with records of their own (Signis and Gron) are named together.
+    /// </summary>
+    private string? NameOf(EntityType type, HealthManager health) {
+        if (!_records.ContainsKey(health)) _records[health] = (type, BossWinWatch.RecordOf(health.gameObject));
+
+        var records = _records.Values.Where(r => r.Type == type && r.Record.Length > 0)
+                              .Select(r => r.Record).Distinct().ToList();
+        return BossNames.Of(type, records.Count == 1 ? BossNews.JournalName(records[0]) : null);
+    }
+
     private void ResetScene(string scene) {
         // States of other scenes are old: the server sends the state on entering
         foreach (var other in _states.Keys.Where(s => s != scene).ToList()) _states.Remove(other);
@@ -503,6 +517,7 @@ internal class BossJoinManager {
         _nearUntil = 0f;
         _nearAt = null;
         _bossName = null;
+        _records.Clear();
         _reported = default;
         _sentPosition = null;
         _nextWalls = 0f;
@@ -771,7 +786,8 @@ internal class BossJoinManager {
     }
 
     private void ShowOffer(float now, bool auto, float holdProgress, bool controllable, string why) {
-        var name = _bossName ?? "A boss fight";
+        // The names stand inside a sentence, some with "the"
+        var name = _bossName == null ? "A boss fight" : char.ToUpper(_bossName[0]) + _bossName.Substring(1);
         var button = NeedolinButtonName();
         if (holdProgress > 0f) {
             var filled = (int) (holdProgress * 20);

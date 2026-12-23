@@ -148,7 +148,7 @@ internal class BossWinWatch {
     /// The journal record of a boss: the one of its death effects, else the one its own script enters, else the one
     /// the script of its prepared corpse enters (Blue Angel).
     /// </summary>
-    private static string RecordOf(GameObject boss) {
+    internal static string RecordOf(GameObject boss) {
         var effects = boss.GetComponent<EnemyDeathEffects>();
         var record = effects == null ? null : EnemyDeathEffectsAccess.JournalRecordOf(effects);
         if (record != null) return record.name;
