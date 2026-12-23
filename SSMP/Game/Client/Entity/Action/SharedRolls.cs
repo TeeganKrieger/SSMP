@@ -409,6 +409,62 @@ internal static class SharedRolls {
     }
 
     /// <summary>
+    /// The random actions that decide how a spawned projectile flies.
+    /// </summary>
+    private static readonly HashSet<string> FlightRolls = [
+        "FloatAddRandom", "RandomFloat", "RandomFloatEither", "RandomFloatV2", "RandomInt", "RandomlyFlipFloat",
+        "RandomVector2", "RandomVector3", "RandomWait", "SelectRandomFloat", "SetRandomRotation", "Vector2RandomValue",
+        "WaitRandom"
+    ];
+
+    private static readonly Dictionary<string, bool> Wanderers = new();
+    private static readonly RateLimitedEventLog SpawnLog = new("shared_roll_spawn", 2);
+
+    /// <summary>
+    /// On the scene host, after a pool spawn: seed a projectile that rolls on its way (the wavering pollen shots of
+    /// Nyleth) and write the seed. Each game flies its own copy, which hits its own hero.
+    /// </summary>
+    public static void WriteSpawn(EntityNetworkData data, GameObject? spawned) {
+        var wanders = spawned != null && Wanders(spawned);
+        data.Packet.Write(wanders);
+        if (!wanders) return;
+
+        var seed = SeedSource.Next();
+        data.Packet.Write(seed);
+        SeedSpawn(spawned!, seed);
+    }
+
+    /// <summary>
+    /// The seed that <see cref="WriteSpawn"/> wrote, if any.
+    /// </summary>
+    public static int? ReadSpawn(EntityNetworkData data) =>
+        data.Packet.ReadBool() ? data.Packet.ReadInt() : null;
+
+    /// <summary>
+    /// Seed a spawned projectile. It takes no other player's hero as its own: only its rolls are shared.
+    /// </summary>
+    public static void SeedSpawn(GameObject spawned, int? seed) {
+        if (seed is not { } value) return;
+
+        Begin(spawned, spawned, value, null);
+        SpawnLog.Log(("object", spawned.name), ("seed", value));
+    }
+
+    /// <summary>
+    /// Whether the object is a moving body whose FSMs roll. Looked up once per name.
+    /// </summary>
+    private static bool Wanders(GameObject spawned) {
+        if (Wanderers.TryGetValue(spawned.name, out var known)) return known;
+
+        var wanders = spawned.GetComponent<Rigidbody2D>() != null &&
+                      spawned.GetComponentsInChildren<PlayMakerFSM>(true).Any(fsm => fsm.Fsm.States.Any(state =>
+                          state.Actions.Any(action => FlightRolls.Contains(action.GetType().Name))
+                      ));
+        Wanderers[spawned.name] = wanders;
+        return wanders;
+    }
+
+    /// <summary>
     /// Seed a room object that no entity sends to (the conductor of a fight does), the same on every machine.
     /// </summary>
     /// <param name="target">The object.</param>

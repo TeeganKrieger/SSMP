@@ -253,6 +253,8 @@ internal static partial class EntityFsmActions {
                 data.Packet.Write(velocity.x);
                 data.Packet.Write(velocity.y);
             }
+
+            SharedRolls.WriteSpawn(data, spawned);
         }
 
         return true;
@@ -277,6 +279,7 @@ internal static partial class EntityFsmActions {
             var scale = new Vector3(data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat());
             var hasVelocity = data.Packet.ReadBool();
             var velocity = hasVelocity ? new Vector2(data.Packet.ReadFloat(), data.Packet.ReadFloat()) : Vector2.zero;
+            var seed = SharedRolls.ReadSpawn(data);
 
             if (prefab == null) {
                 continue;
@@ -284,6 +287,7 @@ internal static partial class EntityFsmActions {
 
             var spawned = pooled ? prefab.Spawn(position, rotation) : Object.Instantiate(prefab, position, rotation);
             spawned.transform.localScale = scale;
+            SharedRolls.SeedSpawn(spawned, seed);
 
             if (hasVelocity) {
                 var rigidBody = spawned.GetComponent<Rigidbody2D>();

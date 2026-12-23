@@ -342,6 +342,8 @@ internal static partial class EntityFsmActions {
         data.Packet.Write(euler.y);
         data.Packet.Write(euler.z);
         data.Packet.Write((byte) Mathf.Clamp(action.amount.Value, 0, 255));
+        // Of several spawns only the last one is stored, so only a single one can be seeded on both sides
+        SharedRolls.WriteSpawn(data, action.amount.Value == 1 ? action.storeObject.Value : null);
 
         return true;
     }
@@ -355,6 +357,7 @@ internal static partial class EntityFsmActions {
         var position = new Vector3(data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat());
         var euler = new Vector3(data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat());
         var amount = data.Packet.ReadByte();
+        var seed = SharedRolls.ReadSpawn(data);
 
         var prefab = action.gameObject.Value;
         if (prefab == null) {
@@ -365,6 +368,7 @@ internal static partial class EntityFsmActions {
             var spawned = prefab.Spawn(position);
             spawned.transform.eulerAngles = euler;
             action.storeObject.Value = spawned;
+            SharedRolls.SeedSpawn(spawned, seed);
 
             if (action.setParent != null && !action.setParent.IsNone) {
                 var parent = action.setParent.Value;
