@@ -624,6 +624,9 @@ internal class SaveManager {
             return;
         }
 
+        // A guest's own roll is not the world's, see SaveDataMapping.SharedRolls
+        if (!IsHostingServer && SaveDataMapping.SharedRolls.Contains(name)) return;
+
         // Host-authoritative world: only the hosting player may change world values arbitrarily. Everybody else
         // sends monotonic progress only (a flag that became true, an int that increased, a set that grew)
         if (varProps.Class == SaveDataMapping.SaveClass.World && !IsHostingServer &&
@@ -2358,6 +2361,9 @@ internal class SaveManager {
     /// </summary>
     private Hook? _semiResetHook;
 
+    /// <summary>Hook for <c>GameManager.TimePasses</c>, which rolls who is where.</summary>
+    private Hook? _timePassesHook;
+
     /// <summary>
     /// Hook for <c>GameManager.PlayerDead</c>, whose coroutine resets the semi-persistent items of the local player
     /// (twice) as part of dying. That is local only: one player dying does not respawn the enemies of the others.
@@ -2424,11 +2430,46 @@ internal class SaveManager {
         } catch (Exception e) {
             Logger.Error($"Could not hook the semi-persistent reset, bench resets are not shared:\n{e}");
         }
+
+        try {
+            _timePassesHook = new Hook(
+                typeof(global::GameManager).GetMethod(nameof(global::GameManager.TimePasses)),
+                (Action<Action<global::GameManager>, global::GameManager>) OnTimePasses
+            );
+        } catch (Exception e) {
+            Logger.Error($"Could not hook the passing of time, rolls are not shared:\n{e}");
+        }
+    }
+
+    /// <summary>
+    /// The game just rolled who is where (e.g. whether the Skull Tyrant invades Bone Bottom): while connected, a guest
+    /// takes the hosting player's rolls back.
+    /// </summary>
+    private void OnTimePasses(Action<global::GameManager> orig, global::GameManager self) {
+        orig(self);
+        if (!_netClient.IsConnected || IsHostingServer || _joinPending || _worldFinalized) return;
+
+        try {
+            var taken = 0;
+            foreach (var name in SaveDataMapping.SharedRolls) {
+                if (!SaveDataMapping.PlayerDataIndices.TryGetValue(name, out var index) ||
+                    !_knownServerValues.TryGetValue(index, out var known)) continue;
+
+                UpdateSaveWithData(index, known, false);
+                taken++;
+            }
+
+            if (taken > 0) TestEventLog.Log("world_rolls_restored", ("count", taken));
+        } catch (Exception e) {
+            Logger.Warn($"Could not take over the host's rolls:\n{e}");
+        }
     }
 
     private void DeregisterSemiResetHooks() {
         _semiResetHook?.Dispose();
         _semiResetHook = null;
+        _timePassesHook?.Dispose();
+        _timePassesHook = null;
         _playerDeadHook?.Dispose();
         _playerDeadHook = null;
         _deathSequenceDepth = 0;

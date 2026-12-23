@@ -2307,6 +2307,12 @@ internal abstract class ServerManager : IServerManager {
             return;
         }
 
+        // Everybody's game rolls for itself, only the hosting player's roll counts
+        if (pdVarName != null && SaveDataMapping.SharedRolls.Contains(pdVarName) && !IsHostPlayer(playerData)) {
+            LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "rejected_roll", 0);
+            return;
+        }
+
         // Validate and normalize the packet value by decoding and re-encoding it
         var normalizedValue = ValidateAndNormalizeSaveData(packet.SaveDataIndex, packet.Value, pdVarName);
         if (normalizedValue == null) {
