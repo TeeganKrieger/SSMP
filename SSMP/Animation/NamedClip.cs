@@ -16,6 +16,9 @@ internal static class NamedClip {
 
     private static readonly Dictionary<tk2dSpriteAnimationClip, string> Libraries = new();
 
+    private static readonly Dictionary<(string Library, string Name),
+        (tk2dSpriteAnimation Library, tk2dSpriteAnimationClip Clip)> Found = new();
+
     private static bool _listed;
 
     /// <returns>The effect info, or null if the name does not fit.</returns>
@@ -42,10 +45,19 @@ internal static class NamedClip {
     public static tk2dSpriteAnimationClip? Find(string library, string name) {
         if (library.Length == 0) return null;
 
-        return Resources.FindObjectsOfTypeAll<tk2dSpriteAnimation>()
-                        .Where(l => l.name == library && l.clips != null)
-                        .SelectMany(l => l.clips)
-                        .FirstOrDefault(c => c != null && c.name == name && c.frames is { Length: > 0 });
+        // Looking through everything that is loaded takes a moment, a pose may come many times. A library that was
+        // unloaded with its scene leaves clips without pictures
+        if (Found.TryGetValue((library, name), out var known) && known.Library) return known.Clip;
+
+        var source = Resources.FindObjectsOfTypeAll<tk2dSpriteAnimation>()
+                              .FirstOrDefault(l => l.name == library && l.clips != null && l.clips.Any(IsIt));
+        if (!source) return null;
+
+        var clip = source!.clips.First(IsIt);
+        Found[(library, name)] = (source, clip);
+        return clip;
+
+        bool IsIt(tk2dSpriteAnimationClip? c) => c != null && c.name == name && c.frames is { Length: > 0 };
     }
 
     /// <summary>
