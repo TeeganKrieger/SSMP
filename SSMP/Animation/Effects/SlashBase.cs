@@ -177,6 +177,11 @@ internal abstract class SlashBase : ParryableEffect {
             Object.DestroyImmediate(heroDownAttack);
         }
 
+        // Before the copy wakes up: the Seafarer slashes hook into enemies with the own hero
+        if (crestType.IsSeafarer()) {
+            RemoveHookFsms(slashObj, true);
+        }
+
         slashParent.SetActive(true);
 
         var relAudioSource = AudioUtil.GetAudioSourceObject(playerObject);

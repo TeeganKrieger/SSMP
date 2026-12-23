@@ -2242,3 +2242,8 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `enemy_sing_forced` (scene client): `object`, `state`. A replayed sing that the black thread forced on the scene
   host: no threads, lyrics or shake, as in the host's game. `effect_replayed` with `skipped_not_visible` now says in
   `detail` where the object stands from the camera (`dx`, `dy`) and whether its renderer is enabled.
+
+## Attacks of other players stay away from the own hero (branch fix/s32-players)
+
+* `remote_attack_local_ref` (client): `removed`, once per name. Something a copied attack of another player would have
+  done to the own hero (an FSM of the Seafarer hook, a hit event) and that was taken off it.

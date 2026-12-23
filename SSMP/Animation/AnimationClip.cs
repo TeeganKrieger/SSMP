@@ -830,5 +830,12 @@ internal enum AnimationClip {
     HazardDeathEnd,
     HeroStatus,
     HarpoonNeedleShown,
-    NeedolinSong
+    NeedolinSong,
+
+    // Clips of the own hero while the Seafarer crests' slash hooks or tears an enemy
+    SlashHook,
+    SlashAltHook,
+    HookCancel,
+    SlashTear,
+    SlashTearAntic
 }
