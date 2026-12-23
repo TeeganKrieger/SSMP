@@ -249,6 +249,8 @@ internal class HeartEndingSync {
         if (waited < (_ending != null && _local == null ? ExitAfterEnding : ExitAfterDeath)) return;
 
         _idleSince = 0f;
+        if (!hangs && HasOwnEnding()) return;
+
         foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)) {
             var exit = ExitState(fsm);
             if (exit == null) continue;
@@ -288,6 +290,15 @@ internal class HeartEndingSync {
 
     private static bool IsDead(GameObject? body) =>
         body != null && body.TryGetComponent<HealthManager>(out var health) && (health.isDead || health.hp <= 0);
+
+    /// <summary>
+    /// Whether this game has the ending on an object of its own that is no synced enemy (the corpse of the Clover
+    /// Dancers): it plays by itself, once the player gets to it.
+    /// </summary>
+    private bool HasOwnEnding() => Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None).Any(fsm =>
+        fsm.FsmStates.Any(state => state.Actions.Any(IsHeartEnding)) &&
+        _entityManager.ActiveEntities.All(e => e.Object.Host != fsm.gameObject && e.Object.Client != fsm.gameObject)
+    );
 
     /// <summary>Whether another boss of the room still fights, when only one of them is dead.</summary>
     private bool IsBossAlive() => _entityManager.ActiveEntities.Any(entity => {
