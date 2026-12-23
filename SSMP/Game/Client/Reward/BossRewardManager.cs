@@ -73,6 +73,7 @@ internal class BossRewardManager {
 
     private readonly AbilityScreen _screen = new();
     private readonly PinstressDuel _pinstress = new();
+    private readonly WishCredit _wishes = new();
 
     private float _nextPoll;
     private float _nextCatchup;
@@ -192,6 +193,7 @@ internal class BossRewardManager {
             }
 
             _pinstress.Update(pd);
+            _wishes.Update(pd);
             ApplyPending(pd);
             _roomItems.Poll(pd, IsSceneHost);
 

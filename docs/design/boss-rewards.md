@@ -104,6 +104,24 @@ Only the accepter's talk script hears that the duel ended; for the others she st
 and again on coming back while their quest is open (kept in memory only, not across a restart of the game). Talking to
 her then runs the game's own end: quest ended, reward given, once per save.
 
+## Wishes of a boss that others killed
+
+Quests are personal (`QuestCompletionData`), a boss's death is world state. Rule: **a player who accepted the wish gets
+it ended** once the boss's flag is in their PlayerData (live, or on joining), in the room or not (`WishCredit.cs`,
+`wish_credited`). Chosen over bringing the boss back for one player: that would undo the shared kill. A wish that was not
+accepted is never touched; accepting it later ends it at once.
+
+| wish | how the game ends it | player who did not run that script |
+| --- | --- | --- |
+| Tormented Trobbio | `EndQuest` in the corpse script (`Complete Quest`), no board or NPC | credited (flag `defeatedTormentedTrobbio`) |
+| The Threadspun Town (Widow, main quest) | `EndQuest` at the end of the bind | credited (`spinnerDefeated`), after leaving the shrine and memory |
+| Pinstress Battle | talk to her after the duel | `PinstressDuel.cs`; absent players still have their own duel |
+| Beastfly Hunt, Broodmother Hunt, Skull King | boss remains, handed in at a board | the room keeps a pickup for who comes later (scene data) |
+| Giant Gull Hunt | boss remains | shared reward `item:Giant Gull Remains` |
+
+Not checked yet: Garmond Black Threaded (`garmondBlackThreadDefeated`, Coral_33 has a "Garmond Defeated Scene"), Song
+Knight (no world flag seen), Rock Rollers (three items), Ant Trapper, and the other main quests.
+
 ## Phantom: the final parry
 
 Only the scene host runs the boss. While its script waits in `Parry Ready`, the others in the room get the reminder and
