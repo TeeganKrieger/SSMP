@@ -336,18 +336,21 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, Tk2dStopAnimation action) {
+        // Also for the entity itself, unlike a play: the animation synchronisation carries the clips that are played,
+        // not that one was stopped
         var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
-        if (gameObject == null || IsObjectInRegistry(gameObject)) {
-            return false;
-        }
-
-        var animator = gameObject.GetComponent<tk2dSpriteAnimator>();
+        var animator = gameObject == null ? null : gameObject.GetComponent<tk2dSpriteAnimator>();
         if (animator == null || animator.CurrentClip == null) {
             return false;
         }
 
-        data.Packet.Write(animator.CurrentClip.name);
-        data.Packet.Write((byte) Mathf.Clamp(animator.CurrentFrame, 0, byte.MaxValue));
+        var clip = animator.CurrentClip.name;
+        var frame = (byte) Mathf.Clamp(animator.CurrentFrame, 0, byte.MaxValue);
+        data.Packet.Write(clip);
+        data.Packet.Write(frame);
+        TestEventLog.Log(
+            "entity_animation_stop_sent", ("object", gameObject!.name), ("clip", clip), ("frame", (int) frame)
+        );
         return true;
     }
 
@@ -363,18 +366,21 @@ internal static partial class EntityFsmActions {
 
         var gameObject = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
         var animator = gameObject == null ? null : gameObject.GetComponent<tk2dSpriteAnimator>();
+        var current = animator == null || animator.CurrentClip == null ? null : animator.CurrentClip.name;
         // Only the clip that the scene host stopped: the stop must not freeze a clip that was started after it
-        if (animator == null || animator.CurrentClip == null || animator.CurrentClip.name != clip) {
-            return;
+        var applies = current == clip;
+        if (applies) {
+            if (frame < animator!.CurrentClip.frames.Length) {
+                animator.SetFrame(frame);
+            }
+
+            animator.Stop();
         }
 
-        if (frame < animator.CurrentClip.frames.Length) {
-            animator.SetFrame(frame);
-        }
-
-        animator.Stop();
         TestEventLog.Log(
-            "entity_animation_stopped", ("object", gameObject!.name), ("clip", clip), ("frame", (int) frame)
+            "entity_animation_stopped",
+            ("object", gameObject == null ? null : gameObject.name), ("clip", clip), ("frame", (int) frame),
+            ("applied", applies), ("current", current)
         );
     }
 
