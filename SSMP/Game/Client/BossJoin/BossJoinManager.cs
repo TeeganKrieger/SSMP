@@ -356,7 +356,7 @@ internal class BossJoinManager {
         foreach (var entity in _entityManager.ActiveEntities) {
             var boss = BossObject(entity);
             if (boss != null && transform.IsChildOf(boss.transform)) {
-                return IsAlive(entity, boss.GetComponent<HealthManager>());
+                return IsAlive(entity, boss.GetComponent<HealthManager>()) && !_scriptedDeaths.IsDying(entity.Type);
             }
         }
 
@@ -406,6 +406,12 @@ internal class BossJoinManager {
             if (!IsAlive(entity, health)) continue;
 
             if (follows) _wins.Watch(entity.Type, health);
+
+            // Dead for everybody already, while its death plays. Seen, also by who comes into that
+            if (_scriptedDeaths.IsDying(entity.Type)) {
+                _seenBoss = true;
+                continue;
+            }
 
             // A boss that waits or is away for a moment is alive too
             anyAlive = true;
