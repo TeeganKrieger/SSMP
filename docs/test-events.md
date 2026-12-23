@@ -2166,3 +2166,13 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   `nobody_fights` (10 s without a living player in the area between the gates), `no_gate` (not found in this room).
 * `setup_fields_applied`: the scene client's copy now only gets recoil, nail bounce and effect origin; the rest is put on
   the hidden original only.
+
+## Hits and decisions that must reach the scene host (branch fix/s31-specialdeath2)
+
+* `entity_hit_forwarded` (scene client, 5 per second): `ssmpId`, `object`, `passedOn`. A hit of this player that left the
+  copy's HP as it was (at the floor, or passed on to another object) is sent on its own.
+* `entity_hit_applied` (scene host, 5 per second): `ssmpId`, `object`, `passedOn`, `hp`, `targetHp`. `HIT`,
+  `TOOK DAMAGE`, the passed on damage and, at zero HP, `ZERO HP` as for an own hit.
+* `boss_decision_delivered` (scene host): `ssmpId`, `object`, `target`, `fsm`, `from`, `state`, `event`. 2 s after
+  "Death Checker" told the room's object and it was not listening, its FSM was put into the listening state ahead and
+  told again.

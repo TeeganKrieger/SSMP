@@ -745,6 +745,7 @@ internal class Entity {
             _components[EntityComponentType.Death] = hmComponent;
             _components[EntityComponentType.Health] = hmComponent;
             _components[EntityComponentType.Invincibility] = hmComponent;
+            _components[EntityComponentType.Hit] = hmComponent;
 
             Arena.ArenaDrops.MatchCopy(hostHealthManager, clientHealthManager, Id);
 

@@ -38,6 +38,7 @@ internal partial class GamePatcher {
     /// <summary>Whether the hero death register event is being delivered right now.</summary>
     private static bool _heroDying;
 
+    private Hook? _heroDeadEventHook;
     private Hook? _heroDeathRegisterHook;
     private Hook? _heroDeadStateHook;
     private Hook? _heroDeathEventHook;
@@ -47,6 +48,8 @@ internal partial class GamePatcher {
         try {
             _heroDeadStateHook = new Hook(
                 typeof(GetHeroCState).GetMethod(nameof(GetHeroCState.OnEnter), flags), OnGetHeroCStateEnter);
+            _heroDeadEventHook = new Hook(
+                typeof(GetHeroCStateEvent).GetMethod("DoAction", flags), OnGetHeroCStateEvent);
             _heroDeathEventHook = new Hook(
                 typeof(HutongGames.PlayMaker.Fsm).GetMethod(nameof(HutongGames.PlayMaker.Fsm.ProcessEvent), flags), OnFsmProcessEvent);
             _heroDeathRegisterHook = new Hook(
@@ -58,6 +61,8 @@ internal partial class GamePatcher {
 
     private void DisposeHeroDeathHooks() {
         _heroDeadStateHook?.Dispose();
+        _heroDeadEventHook?.Dispose();
+        _heroDeadEventHook = null;
         _heroDeathEventHook?.Dispose();
         _heroDeathRegisterHook?.Dispose();
         _heroDeadStateHook = _heroDeathEventHook = _heroDeathRegisterHook = null;
@@ -115,6 +120,25 @@ internal partial class GamePatcher {
     private static bool IsRoomObject(GameObject? gameObject) =>
         gameObject != null && gameObject.scene.name != "DontDestroyOnLoad" &&
         gameObject.GetComponentInParent<HeroController>() == null;
+
+    /// <summary>
+    /// The same question asked as an event ("Death Checker: Notify Parent" cancels the death of the Conchflies when the
+    /// hero is dead).
+    /// </summary>
+    private static void OnGetHeroCStateEvent(Action<GetHeroCStateEvent> orig, GetHeroCStateEvent self) {
+        if (self.VariableName.Value != "dead" || !OthersFightOn()) {
+            orig(self);
+            return;
+        }
+
+        if (!self.StoreValue.IsNone) {
+            self.StoreValue.Value = false;
+        }
+
+        TestEventLog.Log(
+            "hero_death_ignored", ("object", self.Fsm.GameObject.name), ("state", self.State.Name));
+        self.Fsm.Event(self.FalseEvent);
+    }
 
     private static void OnGetHeroCStateEnter(Action<GetHeroCState> orig, GetHeroCState self) {
         orig(self);
