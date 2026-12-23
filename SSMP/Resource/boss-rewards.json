@@ -59,6 +59,21 @@
       ]
     },
     {
+      "flag": "defeatedSongChevalierBoss",
+      "boss": "Second Sentinel",
+      "scene": "Hang_07",
+      "otherScenes": ["Hang_17b"],
+      "rewards": [
+        {
+          "id": "tool:Reserve Bind",
+          "enabled": true,
+          "pickup": true,
+          "confidence": "observed",
+          "note": "Given by the talk with the dying knight, which only the scene host hears (corpse script). The catch-up waits until the player left the room, so their own talk gives it first."
+        }
+      ]
+    },
+    {
       "flag": "defeatedFirstWeaver",
       "boss": "First Sinner",
       "scene": "Slab_10b",

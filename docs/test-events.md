@@ -2267,3 +2267,4 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 
 * `wish_credited` (any player): an accepted wish was ended because its boss is beaten and the game's own script only ran for another player: `quest`, `scene`.
 * `final_parry_prompt_hidden` (any player whose reminder was asked for by the scene host): `reason`: `pressed`, `over` (parried by anyone, failed, or a new scene host), `timeout`, `cannot_parry` (dead or spectating), `left` (room or session left).
+* `wish_item_credited` (any player): an accepted wish was given an item of a dead boss that this player can no longer take: `quest`, `item` (how many are held now), `scene`.
