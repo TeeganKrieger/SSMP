@@ -2416,7 +2416,7 @@ internal class SaveManager {
 
     /// <summary>
     /// What put the hero on a bench without resting while a respawn reset is pending: "respawn" (after a death) or
-    /// "join" (loading the save when joining). Only used for the test event.
+    /// "join" (loading the save when joining, where the game's reset does not run at all).
     /// </summary>
     private static string _respawnResetReason = "respawn";
 
@@ -2567,6 +2567,16 @@ internal class SaveManager {
     /// </remarks>
     private void OnResetSemiPersistentItems(Action<global::GameManager> orig, global::GameManager self) {
         var itemsBefore = CountSemiPersistentItems();
+        if (_respawnResetArmedAt >= 0f && _respawnResetReason == "join" && !_applyingRemoteSemiReset &&
+            _netClient.IsConnected && _deathSequenceDepth == 0) {
+            // Loading in at a bench when joining. The own stale items went before the host's world was applied: what is
+            // set now is the host's, and the game's reset would make killed enemies live again for this player alone
+            _respawnResetArmedAt = -1f;
+            _respawnHeroFreeSince = -1f;
+            TestEventLog.Log("semi_reset_skipped", ("reason", "join"), ("items", itemsBefore), ("kept", true));
+            return;
+        }
+
         try {
             orig(self);
         } catch (Exception e) {
