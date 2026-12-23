@@ -43,6 +43,9 @@ internal class PinstressDuel {
     /// <summary>The save slot that saw a duel end, kept for coming back into the room.</summary>
     private int _foughtProfile = -1;
 
+    /// <summary>Called when this player saw the duel end.</summary>
+    public Action? Ended;
+
     public void Reset() {
         _room = 0;
         _foughtProfile = -1;
@@ -112,6 +115,7 @@ internal class PinstressDuel {
             _endedAt = now;
             _foughtProfile = pd.profileID;
             TestEventLog.Log("pinstress_duel_ended");
+            Ended?.Invoke();
         } else if (!alive) {
             _aliveSince = -1f;
         } else if (_aliveSince < 0f) {

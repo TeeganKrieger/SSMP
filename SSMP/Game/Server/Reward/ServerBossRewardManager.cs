@@ -23,6 +23,11 @@ internal class ServerBossRewardManager {
     private readonly ServerSettings _serverSettings;
     private readonly ServerSaveData _saveData;
 
+    /// <summary>The name under which the end of the Pinstress duel is reported.</summary>
+    public const string PinstressDuelFlag = "pinstressDuel";
+
+    private const string FleaFlag = "tamedGiantFlea";
+
     /// <summary>
     /// Players that were sent the catch-up since they connected.
     /// </summary>
@@ -67,7 +72,55 @@ internal class ServerBossRewardManager {
         }
     }
 
+    /// <summary>
+    /// Tell every player that a boss is defeated: who was in the room (they get no message, but keep what the room
+    /// shows for a reward) and the names to put into the message of the others.
+    /// </summary>
+    /// <param name="flag">The defeat flag of the boss.</param>
+    /// <param name="room">The players that were in the room at the moment of the defeat.</param>
+    public void AnnounceDefeat(string flag, IReadOnlyList<(ushort Id, string Name)> room) {
+        if (room.Count == 0) {
+            return;
+        }
+
+        var names = JoinNames(room.Select(p => p.Name).ToList());
+        var present = room.Select(p => p.Id).ToHashSet();
+        foreach (var player in _serverManager.Players) {
+            _netServer.GetUpdateManagerForClient(player.Id)?.AddBossReward(
+                new BossRewardData {
+                    Flag = flag, Reason = BossRewardData.ReasonDefeat, Player = names,
+                    Present = present.Contains(player.Id)
+                }
+            );
+        }
+
+        TestEventLog.Log(
+            "boss_defeat_announced",
+            ("flag", flag), ("names", names), ("present", present.ToList())
+        );
+    }
+
+    private static string JoinNames(List<string> names) =>
+        names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];
+
+    /// <summary>
+    /// The players that are in the same scene as the given player, with that player.
+    /// </summary>
+    private List<(ushort Id, string Name)> RoomOf(ushort id) {
+        var scene = _serverManager.Players.OfType<ServerPlayerData>().FirstOrDefault(p => p.Id == id)?.CurrentScene;
+        return _serverManager.Players.OfType<ServerPlayerData>()
+                             .Where(p => p.Id == id || (!string.IsNullOrEmpty(scene) && p.CurrentScene == scene))
+                             .Select(p => (p.Id, p.Username))
+                             .ToList();
+    }
+
     private void OnBossReward(ushort id, BossRewardData data) {
+        // A duel without a defeat flag: the players who saw it end report it
+        if (data.Flag == PinstressDuelFlag) {
+            AnnounceDefeat(data.Flag, RoomOf(id));
+            return;
+        }
+
         if (!_serverSettings.ShareBossRewards || string.IsNullOrEmpty(data.Flag) || data.Rewards.Count == 0) {
             return;
         }
@@ -91,6 +144,12 @@ internal class ServerBossRewardManager {
             return;
         }
 
+        var room = RoomOf(id);
+        // A win without a death has no shared world flag: the reward report of the scene host is the only word of it
+        if (added.Contains("pd:" + FleaFlag)) {
+            AnnounceDefeat(data.Flag, room);
+        }
+
         var recipients = new List<ushort>();
         foreach (var player in _serverManager.Players) {
             if (player.Id == id) {
@@ -100,7 +159,8 @@ internal class ServerBossRewardManager {
             recipients.Add(player.Id);
             _netServer.GetUpdateManagerForClient(player.Id)?.AddBossReward(
                 new BossRewardData {
-                    Flag = data.Flag, Rewards = added, Reason = BossRewardData.ReasonLive, Player = senderName
+                    Flag = data.Flag, Rewards = added, Reason = BossRewardData.ReasonLive, Player = senderName,
+                    Present = room.Any(p => p.Id == player.Id)
                 }
             );
         }

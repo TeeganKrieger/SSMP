@@ -83,7 +83,11 @@ rewards are skipped (`alreadyOwned`). The player's own save keeps it (personal f
 **enabled** table entry whose defeat flag the player has (own save or world overlay) but whose reward is missing is
 queued with `reason catchup`; this fixes a joiner whose save lacks the ability although the world says the boss is gone.
 Event `boss_reward_granted`: `flag`, `reward`, `player`, `reason` (`live`|`catchup`), `applied`.
-A player who gets Needolin this way also gets the game's own screen (`AbilityScreen.cs`): once, when nothing is in the
+Only players who were in the room of the boss (at the defeat, or when the reward was reported) see anything the game
+shows for a reward. Everybody else gets it silently (`ToolItem.Unlock` without popup flags, `CollectableItem.Get(false)`,
+no ability screen) and the chat line of `BossNews.cs`: "A and B defeated Widow. You received the Needolin."
+
+A player in the room who gets Needolin this way also gets the game's own screen (`AbilityScreen.cs`): once, when nothing is in the
 way (playing, on the ground, no menu, message, cutscene, memory, spectating or boss fight), in the boss room not before
 the 10 s the binder's own screen needs, and it closes by itself after 60 s. The screen's prefab is only loaded with
 rooms that give an ability; a player who never was in one gets the chat line and the screen waits (not saved).

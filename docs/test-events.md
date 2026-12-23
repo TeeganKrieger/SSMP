@@ -1021,6 +1021,10 @@ client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
   `shared`, `scene`, `secondsAfterFlag`.
 * `boss_reward_sent` (scene host): `flag`, `reward`, `boss`.
 * `boss_reward_relayed` (server): `flag`, `rewards`, `from`, `to`. `boss_reward_catchup_sent` (server): `player`, `flags`.
+* `boss_defeat_announced` (server): `flag`, `names`, `present` (IDs of the players in the room at the defeat; they
+  get no message). `boss_message` (client): `flag`, `text`, the chat line shown. `boss_message_unnamed`: a flag without
+  a boss name, no message. `boss_reward_unnamed`: a reward without a name, not said.
+* `boss_reward_granted` also has `present`: false means no screen, popup or hero reaction.
 * `boss_reward_granted` (every client that applies one): `flag`, `reward`, `player`, `reason` `live`|`catchup`
   (`table` as player for the table catch-up), `applied`, `alreadyOwned` when it was owned. `boss_reward_unsupported`: id
   that cannot be granted.

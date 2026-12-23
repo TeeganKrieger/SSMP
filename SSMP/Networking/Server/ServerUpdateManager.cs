@@ -706,7 +706,8 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
             var collection = GetOrCreateCollection<BossRewardData>(ClientUpdatePacketId.BossReward);
             collection.DataInstances.Add(
                 new BossRewardData {
-                    Flag = data.Flag, Rewards = [..data.Rewards], Reason = data.Reason, Player = data.Player
+                    Flag = data.Flag, Rewards = [..data.Rewards], Reason = data.Reason, Player = data.Player,
+                    Present = data.Present
                 }
             );
         }

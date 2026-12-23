@@ -75,6 +75,20 @@ internal class BossRewardManager {
     private readonly PinstressDuel _pinstress = new();
     private readonly WishCredit _wishes = new();
 
+    private readonly BossNews _news = new();
+
+    /// <summary>Defeat flags of bosses whose room this player was in when they fell.</summary>
+    private readonly HashSet<string> _witnessed = [];
+
+    /// <summary>Defeat flags the server has sent its notice for.</summary>
+    private readonly HashSet<string> _noticed = [];
+
+    /// <summary>
+    /// How long a reward of a boss that nobody said this player saw waits for the server's word about it, which may come
+    /// after the flag: without the wait a player in the room could be taken for one elsewhere.
+    /// </summary>
+    private const float NoticeWaitSeconds = 3f;
+
     private float _nextPoll;
     private float _nextCatchup;
 
@@ -98,7 +112,7 @@ internal class BossRewardManager {
     private readonly Dictionary<string, Window> _windows = new();
 
     /// <summary>Rewards that arrived (or were found by the catch-up) and wait for the game to be ready.</summary>
-    private readonly Queue<(string Flag, string Id, string Reason, string Player)> _pending = new();
+    private readonly Queue<(string Flag, string Id, string Reason, string Player, float Since)> _pending = new();
 
     /// <summary>Reward ids that this manager applied itself, so the detection does not report them again.</summary>
     private readonly HashSet<string> _applied = [];
@@ -121,6 +135,9 @@ internal class BossRewardManager {
         _entityManager = entityManager;
         _serverSettings = serverSettings;
         _username = username;
+        _pinstress.Ended = () => _netClient.UpdateManager.AddBossReward(
+            Server.Reward.ServerBossRewardManager.PinstressDuelFlag, []
+        );
     }
 
     /// <summary>
@@ -139,6 +156,9 @@ internal class BossRewardManager {
         _windows.Clear();
         _recentGrants.Clear();
         _applied.Clear();
+        _witnessed.Clear();
+        _noticed.Clear();
+        _news.Reset();
         _hearts.RegisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
     }
@@ -153,19 +173,32 @@ internal class BossRewardManager {
         _screen.Reset();
         BindSequence.Reset();
         _pinstress.Reset();
+        _witnessed.Clear();
+        _noticed.Clear();
+        _news.Reset();
     }
 
     /// <summary>
     /// A reward packet from the server.
     /// </summary>
     public void OnBossReward(BossRewardData data) {
+        if (data.Present) {
+            _witnessed.Add(data.Flag);
+        }
+
+        if (data.Reason == BossRewardData.ReasonDefeat) {
+            _noticed.Add(data.Flag);
+            _news.OnDefeat(data.Flag, data.Player, data.Present);
+            return;
+        }
+
         if (!_serverSettings.ShareBossRewards) {
             return;
         }
 
         var reason = data.Reason == BossRewardData.ReasonCatchup ? "catchup" : "live";
         foreach (var id in data.Rewards) {
-            _pending.Enqueue((data.Flag, id, reason, data.Player));
+            _pending.Enqueue((data.Flag, id, reason, data.Player, Time.unscaledTime));
         }
     }
 
@@ -179,6 +212,7 @@ internal class BossRewardManager {
         try {
             BindSequence.Update();
             _screen.Update();
+            _news.Update();
         } catch (Exception e) {
             Logger.Warn($"Bind sequence error: {e.Message}");
         }
@@ -442,22 +476,29 @@ internal class BossRewardManager {
 
                 if (!OwnsReward(pd, flag, reward.Id, out var supported) && supported &&
                     !_pending.Any(p => p.Id == reward.Id)) {
-                    _pending.Enqueue((flag, reward.Id, "catchup", "table"));
+                    _pending.Enqueue((flag, reward.Id, "catchup", "table", Time.unscaledTime));
                 }
             }
         }
     }
 
     private void ApplyPending(PlayerData pd) {
-        while (_pending.Count > 0) {
-            var (flag, id, reason, player) = _pending.Dequeue();
+        for (var left = _pending.Count; left > 0; left--) {
+            var entry0 = _pending.Dequeue();
+            var (flag, id, reason, player, since) = entry0;
+            var present = _witnessed.Contains(flag);
+            if (!present && !_noticed.Contains(flag) && Time.unscaledTime - since < NoticeWaitSeconds) {
+                _pending.Enqueue(entry0);
+                continue;
+            }
+
             if (!OwnsReward(pd, flag, id, out var supported)) {
                 if (!supported) {
                     TestEventLog.Log("boss_reward_unsupported", ("flag", flag), ("reward", id));
                     continue;
                 }
 
-                var ok = Grant(pd, id);
+                var ok = Grant(pd, id, present);
                 if (ok) {
                     _applied.Add(id);
                     if (BossRewardTable.TryGet(flag, id, out _, out var entry) &&
@@ -470,19 +511,18 @@ internal class BossRewardManager {
                         _boolBaseline[id.Substring(3)] = true;
                     }
 
-                    _screen.OnGranted(id);
-                    var bossName = BossRewardTable.ByFlag.TryGetValue(flag, out var b) ? b.Name : flag;
-                    // Hearts are only counted: which boss this one is from is not known
-                    UiManager.InternalChatBox.AddMessage(
-                        id == SilkHearts.RewardId
-                            ? "Received Silk Heart"
-                            : $"Received {id.Substring(id.IndexOf(':') + 1)} ({bossName})"
-                    );
+                    // Somebody who was not there gets no screen that takes over, only the message
+                    if (present) {
+                        _screen.OnGranted(id);
+                    }
+
+                    _news.OnReceived(flag, id);
                 }
 
                 TestEventLog.Log(
                     "boss_reward_granted",
-                    ("flag", flag), ("reward", id), ("player", player), ("reason", reason), ("applied", ok)
+                    ("flag", flag), ("reward", id), ("player", player), ("reason", reason), ("applied", ok),
+                    ("present", present)
                 );
             } else {
                 TestEventLog.Log(
@@ -549,9 +589,10 @@ internal class BossRewardManager {
     }
 
     /// <summary>
-    /// Give the reward through the game's own API.
+    /// Give the reward through the game's own API. A player who was in the room sees what the game shows for it;
+    /// anybody else gets it silently (no popup, tool tutorial or hero reaction), the chat message says it.
     /// </summary>
-    private bool Grant(PlayerData pd, string id) {
+    private bool Grant(PlayerData pd, string id, bool present) {
         var split = id.IndexOf(':');
         var kind = id.Substring(0, split);
         var name = id.Substring(split + 1);
@@ -562,13 +603,16 @@ internal class BossRewardManager {
                     pd.InvPaneHasNew = true;
                     return true;
                 case "tool":
-                    ToolItemManager.GetToolByName(name).Get();
+                    var tool = ToolItemManager.GetToolByName(name);
+                    if (present) tool.Get();
+                    else tool.Unlock(null, ToolItem.PopupFlags.None);
+
                     return true;
                 case "crest":
                     ToolItemManager.GetCrestByName(name).Unlock();
                     return true;
                 case "item":
-                    CollectableItemManager.GetItemByName(name).Get();
+                    CollectableItemManager.GetItemByName(name).Get(present);
                     return true;
                 case "pdint" when id == SilkHearts.RewardId:
                     return _hearts.Grant();
