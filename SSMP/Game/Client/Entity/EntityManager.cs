@@ -154,6 +154,7 @@ internal class EntityManager {
         FsmActionHooks.RegisterHooks();
         MusicComponent.RegisterHooks();
         BlackThreadHpGuard.RegisterHooks();
+        Component.BlackThreadComponent.RegisterHooks();
         EnemyDeathEffectsGuard.RegisterHooks();
         EffectReplay.Register();
         ClientGrab.Register(() => _sceneRoleDetermined && !IsSceneHost);
@@ -190,6 +191,7 @@ internal class EntityManager {
         FsmActionHooks.DeregisterHooks();
         MusicComponent.DeregisterHooks();
         BlackThreadHpGuard.DeregisterHooks();
+        Component.BlackThreadComponent.DeregisterHooks();
         EnemyDeathEffectsGuard.DeregisterHooks();
         EffectReplay.Deregister();
         ClientGrab.Deregister();
