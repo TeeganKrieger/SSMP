@@ -2132,7 +2132,7 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   `sceneHost`. The question arrived (answered with `room_state_sent` by the scene host).
 * `heart_ending_on_corpse`: `object`, `late`. The heard ending is on a corpse. It runs by itself here, or after 3 s of
   being kept off it is played (`heart_ending_started` with `heard` true follows). `heart_ending_exit` for such a room
-  comes 60 s after the others left (20 s for a late entrant without a corpse, 10 s after a corpse that did not start).
+  comes 60 s after the others left (a late entrant gets the corpse that was stored under its boss, played like a kept off one; without any, 5 s, 10 s after a corpse that did not start).
 
 ## Boss that stops after a host change (branch fix/s31-bossfreeze)
 
@@ -2234,3 +2234,8 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `promoted_boss_floor_rescued` also: a solid body that took over with its middle inside the floor was stood on top.
 * `shared_roll_spawn` (both sides, at most 2 per second): `object`, `seed`. A spawned projectile whose FSM rolls on
   its way (Nyleth's pollen shots) got the same seed in every game; its rolls then log `shared_roll`.
+
+## A capture's raised HP
+
+* `promoted_capture_rewound` also carries `hpFrom`, `hp` and `hpSource`: `action` (the amount of the FSM's own `AddHP`
+  taken off), `seen` (the value before the raise), `full` or `none` (not raised).

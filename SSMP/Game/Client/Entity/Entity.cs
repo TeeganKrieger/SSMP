@@ -2017,7 +2017,11 @@ internal class Entity {
             }
         }
 
-        capture?.Apply();
+        capture?.Apply(
+            _components.TryGetValue(EntityComponentType.Health, out var health)
+                ? (health as HealthManagerComponent)?.HpBeforeRaise
+                : null
+        );
 
         if (BossRegistry.IsBoss(Type)) {
             LogPromotedBossState(clientActive, restoredActive);
