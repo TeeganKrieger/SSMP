@@ -316,6 +316,7 @@ internal class RoomSync {
             _entityManager.IsSceneHost || !_othersInScene()) return;
 
         _requested = true;
+        TestEventLog.Log("room_state_asked", ("scene", CurrentScene), ("after", since));
         Send(RoomDataKind.StateRequest, "");
     }
 
@@ -723,6 +724,7 @@ internal class RoomSync {
 
     /// <summary>Scene host: say how the room is.</summary>
     private void Answer() {
+        TestEventLog.Log("room_state_request", ("scene", CurrentScene), ("sceneHost", _entityManager.IsSceneHost));
         if (!_entityManager.IsSceneHost || Time.unscaledTime - _lastAnswer < 0.2f) return;
 
         _lastAnswer = Time.unscaledTime;

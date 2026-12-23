@@ -2119,3 +2119,8 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   black thread was put on the original; a running attack is cut.
 * `black_thread_skipped` (scene client): `ssmpId`, `reason` (`no_attack_object`: the copy has no such attack, e.g. this
   game is not in act 3).
+* While an ending is known, the scene host repeats it every 2 s (no event), so a player who enters later gets it.
+  `heart_ending_exit` also comes for a player whose own defeat flag is set and whose memory has the dead boss of that
+  ending.
+* `room_state_asked`: `scene`, `after`. An entrant asked the scene host how the room is. `room_state_request`: `scene`,
+  `sceneHost`. The question arrived (answered with `room_state_sent` by the scene host).
