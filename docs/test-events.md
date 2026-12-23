@@ -2226,3 +2226,9 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   and the decider entered its reporting state again.
 * `boss_decider_stuck` (scene host): `ssmpId`, `object`, `hp`, `fsm`, `state`. Still not dead after 60 s; nothing more
   is done.
+
+## Fall protection after a takeover (rolling and jumping enemies)
+
+* `promoted_boss_rescued` now also covers an enemy that fell through a floor above y 0 or went far out of reach; the
+  place it goes back to is the last one it stood on. From the third rescue on the body is only held for 1.5 s.
+* `promoted_boss_floor_rescued` also: a solid body that took over with its middle inside the floor was stood on top.

@@ -24,8 +24,25 @@ internal class FallGuard {
     /// <summary>Downward speed (units/s) that counts as falling.</summary>
     private const float FallSpeed = 5f;
 
-    /// <summary>After this many rescues the body is made kinematic, so it cannot fall on until its FSM sets it up.</summary>
+    /// <summary>After this many rescues the body is held for a moment, so its FSM can set it up where it is.</summary>
     private const int DynamicRescues = 2;
+
+    /// <summary>
+    /// How long it is held. Not for good: a jump of a kinematic body has no gravity to end it, and the boss rises out of
+    /// the room.
+    /// </summary>
+    private const float HoldTime = 1.5f;
+
+    /// <summary>A grounded spot this far below the height at the takeover is another floor, not one to go back to.</summary>
+    private const float LowerFloor = 8f;
+
+    /// <summary>This far below the last good spot, with every player this far above it, it fell through.</summary>
+    private const float DropDepth = 12f;
+
+    /// <summary>This far above the last good spot, with every player far below, it is out of reach.</summary>
+    private const float OutOfReach = 60f;
+
+    private const float LostTime = 2f;
 
     private const int MaxLoggedRescues = 10;
 
@@ -49,6 +66,8 @@ internal class FallGuard {
     private readonly Rigidbody2D? _body;
 
     private Vector3 _lastGood;
+    private float _heldUntil;
+    private float _lostSince = -1f;
     private int _rescues;
 
     /// <summary>The height the previous scene host had it at.</summary>
@@ -79,6 +98,74 @@ internal class FallGuard {
         _renderer = host.GetComponent<Renderer>();
         _collider = host.GetComponent<Collider2D>();
         _inArena = host.GetComponentInParent<BattleWave>(true) != null;
+        LiftOutOfTerrain();
+    }
+
+    /// <summary>
+    /// A solid body that takes over with its middle inside the floor would be thrown out of it or fall through: stand it
+    /// on top, at rest.
+    /// </summary>
+    private void LiftOutOfTerrain() {
+        if (_body == null || _body.bodyType != RigidbodyType2D.Dynamic || _collider == null || !_collider.enabled ||
+            _collider.isTrigger || !_host.activeInHierarchy) {
+            return;
+        }
+
+        var mask = LayerMask.GetMask("Terrain");
+        Vector2 center = _collider.bounds.center;
+        var terrain = Physics2D.OverlapPoint(center, mask);
+        if (terrain == null) {
+            return;
+        }
+
+        var from = _host.transform.position;
+        var lift = terrain.bounds.max.y + 0.05f - _collider.bounds.min.y;
+        // A wall or a whole tilemap: its top says nothing about where to stand
+        if (lift <= 0f || lift > 10f) {
+            return;
+        }
+
+        var target = from + new Vector3(0f, lift, 0f);
+        _host.transform.position = target;
+        _body.position = target;
+        _body.linearVelocity = Vector2.zero;
+        _lastGood = target;
+        TestEventLog.Log(
+            "promoted_boss_floor_rescued",
+            ("ssmpId", _id), ("object", _host.name), ("from", from.ToString()), ("to", target.ToString())
+        );
+    }
+
+    /// <summary>Whether terrain is right under the body.</summary>
+    private bool IsGrounded() {
+        if (_collider == null || !_collider.enabled) {
+            return false;
+        }
+
+        var bounds = _collider.bounds;
+        var mask = LayerMask.GetMask("Terrain");
+        return Physics2D.Raycast(new Vector2(bounds.center.x, bounds.min.y + 0.1f), Vector2.down, 0.4f, mask);
+    }
+
+    /// <summary>Whether it is where no player can get to it: fallen through a floor or gone up and away.</summary>
+    private bool IsLost(Vector3 position) {
+        // Flyers have no gravity; burrowers and the like go under the floor as kinematic bodies on purpose
+        if (_body == null || _body.gravityScale <= 0f) {
+            return false;
+        }
+
+        var below = _body.bodyType == RigidbodyType2D.Dynamic && position.y < _lastGood.y - DropDepth;
+        var above = position.y > _lastGood.y + OutOfReach;
+        if (!below && !above) {
+            return false;
+        }
+
+        var players = PlayerTargetRegistry.GetTrackedPlayers()
+            .Where(p => !PlayerTargetRegistry.IsPlayerDead(p))
+            .Select(p => p.transform.position.y)
+            .ToList();
+        return players.Count > 0 &&
+               players.All(y => below ? y > position.y + DropDepth : y < position.y - DropDepth * 2f);
     }
 
     /// <summary>Called every frame while the entity is simulated by this client.</summary>
@@ -95,8 +182,27 @@ internal class FallGuard {
 
         var falling = _body != null && _body.bodyType == RigidbodyType2D.Dynamic &&
                       _body.linearVelocity.y < -FallSpeed;
+        if (_heldUntil > 0f && Time.time >= _heldUntil) {
+            _heldUntil = 0f;
+            if (_body != null) {
+                _body.linearVelocity = Vector2.zero;
+                _body.bodyType = RigidbodyType2D.Dynamic;
+            }
+        }
+
+        if (!IsLost(position)) {
+            _lostSince = -1f;
+        } else if (_lostSince < 0f) {
+            _lostSince = Time.time;
+        } else if (Time.time - _lostSince >= LostTime) {
+            _lostSince = -1f;
+            Rescue();
+            return;
+        }
+
         if (position.y >= 0f) {
-            if (!falling) {
+            // Only a spot it stands on: a slow fall through a floor would else become the place to go back to
+            if (!falling && position.y > _takeoverY - LowerFloor && IsGrounded()) {
                 _lastGood = position;
             }
 
@@ -244,8 +350,9 @@ internal class FallGuard {
         _host.transform.position = _lastGood;
         if (_body != null) {
             _body.position = _lastGood;
-            if (_rescues > DynamicRescues) {
+            if (_rescues > DynamicRescues && _body.bodyType == RigidbodyType2D.Dynamic) {
                 _body.bodyType = RigidbodyType2D.Kinematic;
+                _heldUntil = Time.time + HoldTime;
             }
 
             _body.linearVelocity = Vector2.zero;
