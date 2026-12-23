@@ -2049,6 +2049,11 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `bind_bench_held` / `bind_bench_released` (player who does not bind Widow): the benches of Belltown_Shrine cannot be
   used until the binder is done. `binder`; `reason`: `binder_back`, `binder_gone` (disconnected), `binder_away`,
   `left_room`, `timeout`, `disconnect`.
+* `bind_gates_opened` (player who does not bind Widow): the battle gates and camera lock were opened after the binder
+  left. `gates` (number of gates told to open), `defeated` (false: Widow does not count as defeated for this player, so
+  the room is not loaded again).
+* `bind_room_reload` (same player, after it): the room is loaded again, as the memory does for the binder
+  (`teleport_started` and `teleport` follow). `watched` (saw the death; false: entered during the bind), `binderGone`.
 * `bind_boss_put_away` (new scene host): `ssmpId`. The binder left for the memory, the body of Widow is not shown
   again by the player who takes the room over.
 * `ability_screen`: `state` (`shown`, `closed`, `no_prefab`), `ability`, `reason` of a close (`button`, `timeout` after

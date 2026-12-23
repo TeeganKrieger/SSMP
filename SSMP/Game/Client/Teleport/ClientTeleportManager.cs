@@ -139,6 +139,7 @@ internal class ClientTeleportManager {
         _entityManager = entityManager;
         _playerData = playerData;
         _fullSyncFunc = fullSyncFunc;
+        Reward.BindSequence.ReloadRoom = TryReloadScene;
     }
 
     /// <summary>

@@ -149,7 +149,7 @@ internal class BossRewardManager {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         _pending.Clear();
         _screen.Reset();
-        BindSequence.Release("disconnect");
+        BindSequence.Reset();
     }
 
     /// <summary>
