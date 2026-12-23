@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using SSMP.Game.Client.Arena;
 using SSMP.Util;
@@ -46,6 +47,9 @@ internal class FallGuard {
 
     private const int MaxLoggedRescues = 10;
 
+    /// <summary>Grounded spots no further apart in height than this are the same floor.</summary>
+    private const float SameFloor = 1.5f;
+
     /// <summary>How long an arena enemy has to hang motionless outside before it is brought back.</summary>
     private const float OutsideTime = 10f;
 
@@ -66,6 +70,9 @@ internal class FallGuard {
     private readonly Rigidbody2D? _body;
 
     private Vector3 _lastGood;
+
+    /// <summary>The spots it was seen standing on, one for every unit of x and y.</summary>
+    private readonly Dictionary<Vector2Int, Vector3> _grounded = new();
     private float _heldUntil;
     private float _lostSince = -1f;
     private int _rescues;
@@ -129,11 +136,30 @@ internal class FallGuard {
         _host.transform.position = target;
         _body.position = target;
         _body.linearVelocity = Vector2.zero;
-        _lastGood = target;
+        Stood(target);
         TestEventLog.Log(
             "promoted_boss_floor_rescued",
             ("ssmpId", _id), ("object", _host.name), ("from", from.ToString()), ("to", target.ToString())
         );
+    }
+
+    private void Stood(Vector3 position) {
+        _lastGood = position;
+        _grounded[new Vector2Int(Mathf.RoundToInt(position.x), Mathf.RoundToInt(position.y))] = position;
+    }
+
+    /// <summary>
+    /// Where to put it back: the spot in the middle of what it was seen standing on of the last floor. The last spot
+    /// itself is the edge it went over, and one that walks would go over it again at once.
+    /// </summary>
+    private Vector3 ReturnSpot() {
+        var floor = _grounded.Values.Where(p => Mathf.Abs(p.y - _lastGood.y) < SameFloor).ToList();
+        if (floor.Count == 0) {
+            return _lastGood;
+        }
+
+        var middle = (floor.Min(p => p.x) + floor.Max(p => p.x)) / 2f;
+        return floor.OrderBy(p => Mathf.Abs(p.x - middle)).First();
     }
 
     /// <summary>Whether terrain is right under the body.</summary>
@@ -203,7 +229,7 @@ internal class FallGuard {
         if (position.y >= 0f) {
             // Only a spot it stands on: a slow fall through a floor would else become the place to go back to
             if (!falling && position.y > _takeoverY - LowerFloor && IsGrounded()) {
-                _lastGood = position;
+                Stood(position);
             }
 
             return;
@@ -347,9 +373,10 @@ internal class FallGuard {
 
         var from = _host.transform.position;
         _rescues++;
-        _host.transform.position = _lastGood;
+        var target = ReturnSpot();
+        _host.transform.position = target;
         if (_body != null) {
-            _body.position = _lastGood;
+            _body.position = target;
             if (_rescues > DynamicRescues && _body.bodyType == RigidbodyType2D.Dynamic) {
                 _body.bodyType = RigidbodyType2D.Kinematic;
                 _heldUntil = Time.time + HoldTime;
@@ -362,7 +389,7 @@ internal class FallGuard {
             TestEventLog.Log(
                 "promoted_boss_rescued",
                 ("ssmpId", _id), ("object", _host.name), ("hp", _health.hp), ("count", _rescues),
-                ("from", from.ToString()), ("to", _lastGood.ToString()),
+                ("from", from.ToString()), ("to", target.ToString()),
                 ("bodyType", _body != null ? _body.bodyType.ToString() : null)
             );
         }
