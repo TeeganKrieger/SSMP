@@ -100,7 +100,12 @@ internal static partial class EntityFsmActions {
     /// Track a particle effect that ends with the state. No time limit: a particle that stays is only cosmetic.
     /// </summary>
     private static void TrackParticles(FsmStateAction action, System.Action stop) {
-        TrackEffect(action, true, 0f, reason => stop());
+        TrackEffect(action, true, 0f, reason => {
+            // The same action again: what it started just now must not be ended
+            if (reason != "restarted") {
+                stop();
+            }
+        });
     }
 
     #region PlayParticleEmitterChildren
@@ -186,7 +191,7 @@ internal static partial class EntityFsmActions {
 
         if (action.checkEveryFrame || action.stopOnStateExit) {
             var tracked = TrackEffect(action, true, 0f, reason => {
-                if (action.stopOnStateExit && go != null) {
+                if (action.stopOnStateExit && go != null && reason != "restarted") {
                     ForChildSystems(go, system => system.Stop());
                 }
             });
@@ -276,7 +281,7 @@ internal static partial class EntityFsmActions {
         }
 
         var tracked = TrackEffect(action, true, 0f, reason => {
-            if (action.stopOnExit && system != null) {
+            if (action.stopOnExit && system != null && reason != "restarted") {
                 system.Stop();
             }
         });
@@ -574,7 +579,7 @@ internal static partial class EntityFsmActions {
 
         if (action.EveryFrame || action.stopOnExit) {
             var tracked = TrackEffect(action, true, 0f, reason => {
-                if (action.stopOnExit) {
+                if (action.stopOnExit && reason != "restarted") {
                     Set(false);
                 }
             });

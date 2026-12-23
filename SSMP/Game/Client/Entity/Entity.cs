@@ -551,14 +551,16 @@ internal class Entity {
                     continue;
                 }
 
-                if (action.Fsm != null && SwitchStateComponent.IsSwitchAction(action)) {
+                // Not only with its FSM set: the components are made from these sets right after, and an FSM that
+                // was not ready yet would leave the enemy without them for good. Note checks the FSM itself
+                if (SwitchStateComponent.IsSwitchAction(action)) {
                     _switchActions.Add(action);
                     if (_hookedSwitchTypes.Add(action.GetType())) {
                         FsmActionHooks.RegisterFsmStateActionType(action.GetType(), OnSwitchActionEntered);
                     }
                 }
 
-                if (action.Fsm != null && BossRegistry.IsBoss(Type) && SceneVariableComponent.IsVariableAction(action)) {
+                if (BossRegistry.IsBoss(Type) && SceneVariableComponent.IsVariableAction(action)) {
                     _variableActions.Add(action);
                     if (_hookedVariableTypes.Add(action.GetType())) {
                         FsmActionHooks.RegisterFsmStateActionType(action.GetType(), OnVariableActionEntered);
