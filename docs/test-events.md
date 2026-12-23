@@ -1598,6 +1598,9 @@ the scene host and stored by the server, so players who enter later get it (Moss
 `Trap Cocoons`). `_sent` (scene host, on change): `ssmpId`, `object`, `targets` (`path:Kind=0|1, ...`). `_applied`
 (client): `ssmpId`, `object`, `onEntry` (from the scene entry packet), `changed` (only what differed), `missing` (paths
 not found). `_taken_over` (new scene host): `ssmpId`, `object`, `targets`, `changed` (applied to the original object).
+For a boss, a room object that was switched along with its parent (all below an object at once) is only recorded once
+it differs from how the room was loaded (Widow: `Ground Bells/Holder N/Bells N/set1`..`set4` and `thread` are not in
+`targets`).
 
 ### `effect_sent` (scene host, rate limited, new)
 
@@ -2046,6 +2049,11 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `bind_bench_held` / `bind_bench_released` (player who does not bind Widow): the benches of Belltown_Shrine cannot be
   used until the binder is done. `binder`; `reason`: `binder_back`, `binder_gone` (disconnected), `binder_away`,
   `left_room`, `timeout`, `disconnect`.
+* `bind_gates_opened` (player who does not bind Widow): the battle gates and camera lock were opened after the binder
+  left. `gates` (number of gates told to open), `defeated` (false: Widow does not count as defeated for this player, so
+  the room is not loaded again).
+* `bind_room_reload` (same player, after it): the room is loaded again, as the memory does for the binder
+  (`teleport_started` and `teleport` follow). `watched` (saw the death; false: entered during the bind), `binderGone`.
 * `bind_boss_put_away` (new scene host): `ssmpId`. The binder left for the memory, the body of Widow is not shown
   again by the player who takes the room over.
 * `ability_screen`: `state` (`shown`, `closed`, `no_prefab`), `ability`, `reason` of a close (`button`, `timeout` after
@@ -2073,3 +2081,25 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   is handled now. Fields: `side`, `left`.
 - `net_early_entity_applied` (client): reliable entity data that arrived before the scene host was known is applied
   after the scene snapshot. Field: `ssmpId`.
+
+## Heart endings of the memory fights
+
+* `heart_ending_started`: `scene`, `object`, `template`, `heard`, `runs`, `states`. A boss here runs the shared heart
+  ending. `heard` false: by itself (the scene host), true: played with the own copy after the message. `runs` false: the
+  template was not there to run.
+* `heart_ending_heard`: `scene`, `object`. Another player's boss started the ending (also told to a late entrant).
+* `heart_ending_skipped`: `object`, `reason` (`not_found`, `not_an_enemy`, `runs_itself`).
+* `heart_ending_failed`: `object`, `state`. The own copy was set into the state and no template started.
+* `heart_ending_exit`: `scene`, `object`, `state`, `waited`, `heard`. The safety net: a player with control stood in a
+  memory with a dead boss and no ending running (10 s after a heard ending that did not start, else 30 s), so the room's
+  own way out was taken. The flags of the room's heart ending (defeated, heart appeared) are set first.
+* `shared_roll_target_found`: `path`, `scene`. A client found the room object a replayed send goes to, which its copy
+  did not hold (also in an extra scene loaded on top of the room: the floors of the Savage Beastfly arena).
+  `shared_roll_no_target` for them means the send was lost.
+* `followed_quest_test`: `object`, `state`, `test`, `quest`, `event`. A quest question of a room that the player only has
+  an extra scene of because of another player was answered as for who has the quest, in a state that switches objects.
+* `followed_quest_activator`: `object`. The same for an activator that switches ground.
+* `promoted_range_check_restarted` (new scene host): `object`, `ssmpId`, `fsm`, `from`, `start`, `to`, `states` (all
+  states with their transitions). A range check of a boss was started over at the takeover.
+* `entity_hp_raised` (scene host, max 2 per second): `object`, `ssmpId`, `from`, `to`, `states` (FSM:state). A boss's HP
+  went up.

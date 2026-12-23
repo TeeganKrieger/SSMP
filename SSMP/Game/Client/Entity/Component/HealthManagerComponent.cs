@@ -216,6 +216,7 @@ internal class HealthManagerComponent : EntityComponent {
     /// Rate limited test event for a local HP change of the copy that is mirrored to the hidden original.
     /// </summary>
     private static readonly RateLimitedEventLog OriginalHpLog = new("entity_original_hp", 2);
+    private static readonly RateLimitedEventLog RaisedHpLog = new("entity_hp_raised", 2);
 
     /// <summary>
     /// Rate limited test event for host Die calls that did not kill the entity (special death).
@@ -834,6 +835,15 @@ internal class HealthManagerComponent : EntityComponent {
                 OriginalHpLog.Log(("object", original.gameObject.name), ("ssmpId", EntityId), ("hp", newHp));
             }
 
+            // What healed a boss: the scene host's HP has gone back up by itself after a takeover (Pinstress)
+            if (!IsControlled && _isBoss && newHp > previousHp) {
+                RaisedHpLog.Log(
+                    ("object", observedHealthManager.gameObject.name), ("ssmpId", EntityId), ("from", previousHp),
+                    ("to", newHp), ("states", string.Join(",", observedHealthManager.GetComponents<PlayMakerFSM>()
+                        .Select(f => $"{f.FsmName}:{f.ActiveStateName}")))
+                );
+            }
+
             // Obtain a pooled network data instance to avoid new allocations
             var hpData = ObjectPool<EntityNetworkData>.Get();
             hpData.Type = EntityComponentType.Health;
@@ -907,7 +917,13 @@ internal class HealthManagerComponent : EntityComponent {
     /// Bosses whose object stays for their death sequence although their death effects destroy it by default (the
     /// FSM runs the bind sequence on the object itself).
     /// </summary>
-    private static readonly string[] StayingBosses = ["Spinner Boss"];
+    private static readonly string[] StayingBosses = ["Spinner Boss", DefeatedBossNpc];
+
+    /// <summary>
+    /// A staying boss that lives on as a character after the fight and stands there for everybody: the original of a
+    /// client counts as dead, so that a takeover does not treat her as a boss that still fights.
+    /// </summary>
+    private const string DefeatedBossNpc = "Pinstress Boss";
 
     /// <summary>
     /// Whether the boss object is known to stay for its death sequence, see <see cref="StayingBosses"/>.
@@ -1610,6 +1626,10 @@ internal class HealthManagerComponent : EntityComponent {
                     Reward.BindSequence.NoteDeath(GameObject.Client.name, data.SenderId);
                     // The copy never dies here, so its item drop would never fire
                     ClientItemDrops.Drop(_healthManager.Client, _healthManager.Host, EntityId);
+                    if (GameObject.Host != null && GameObject.Host.name == DefeatedBossNpc) {
+                        MarkOriginalDead();
+                    }
+
                     TestEventLog.Log(
                         "boss_death_follow_applied",
                         ("object", GameObject.Client.name), ("mode", "object")
