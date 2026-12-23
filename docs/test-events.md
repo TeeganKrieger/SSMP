@@ -2243,7 +2243,8 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 ## A capture's raised HP
 
 * `promoted_capture_rewound` also carries `hpFrom`, `hp` and `hpSource`: `action` (the amount of the FSM's own `AddHP`
-  taken off), `seen` (the value before the raise), `full` or `none` (not raised).
+  taken off), `seen` (the value before the raise), `full` or `none` (not raised). With them `hpSeen`, `initHp` (after
+  the repair) and `wasInvincible` (before it was taken off).
 * `enemy_sing_forced` (scene client): `object`, `state`. A replayed sing that the black thread forced on the scene
   host: no threads, lyrics or shake, as in the host's game. `effect_replayed` with `skipped_not_visible` now says in
   `detail` where the object stands from the camera (`dx`, `dy`) and whether its renderer is enabled.
