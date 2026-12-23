@@ -743,6 +743,7 @@ internal class AnimationManager {
         { AnimationClip.NeedolinSong, new NeedolinSong() },
         { AnimationClip.ToolSnarePlaced, new SnarePlaced() },
         { AnimationClip.BellBeast, new BellBeastMirror() },
+        { AnimationClip.ToolPose, new ToolPose() },
 
         // Needle Art charge, raised by watching the hero's charge effects
         { AnimationClip.NailArtCharge, new NailCharge(NailCharge.Stage.Charging) },
@@ -912,6 +913,7 @@ internal class AnimationManager {
         EventHooks.UseLavaBell += OnMagmaBell;
         RemoteHitGuard.Register();
         OwnScreen.Register();
+        RemoteFlier.Register();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         HeroController.OnHeroInstanceSet += CreateHeroHooks;
@@ -931,6 +933,7 @@ internal class AnimationManager {
         EventHooks.UseLavaBell -= OnMagmaBell;
         RemoteHitGuard.Deregister();
         OwnScreen.Deregister();
+        RemoteFlier.Deregister();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         if (_damageHero) {
             _damageHero!.OnTakenDamageExtra -= OnHeroDamaged;
@@ -1100,6 +1103,11 @@ internal class AnimationManager {
         _lastHealth = playerData.health + playerData.healthBlue;
 
         SendStates(hero);
+        // The tool is done. The hero may still play the clip it played while hidden, which would not be sent again
+        if (ToolPose.TakeEnded(hero) && _heroAnimator != null && _heroAnimator.CurrentClip != null) {
+            _lastAnimationClip = null;
+            OnAnimationEvent(_heroAnimator.CurrentClip);
+        }
         BellBeastMirror.Tick(info => SendIfConnected(AnimationClip.BellBeast, info));
 
         var stage = NailCharge.GetLocalStage(hero);
@@ -1310,7 +1318,12 @@ internal class AnimationManager {
     /// <summary>
     /// Callback for when a player leaves the scene. Destroys leftover effect objects.
     /// </summary>
-    public void OnPlayerLeaveScene(ClientPlayerData player) => Tacks.DestroyPlayerTacks(player.PlayerObject);
+    public void OnPlayerLeaveScene(ClientPlayerData player) {
+        Tacks.DestroyPlayerTacks(player.PlayerObject);
+        if (player.PlayerObject != null) {
+            RemoteFlier.Remove(player.PlayerObject, "left");
+        }
+    }
 
     #endregion
 
@@ -1337,6 +1350,7 @@ internal class AnimationManager {
     ) {
         // Fires for every sprite animator in the scene, so reject non-hero animators first and as cheaply as possible
         if (!ReferenceEquals(animator, _heroAnimator)) {
+            OnToolAnimator(animator, clip);
             return;
         }
 
@@ -1405,6 +1419,23 @@ internal class AnimationManager {
         }
 
         _lastAnimationClip = clipName;
+    }
+
+    /// <summary>
+    /// Send the poses that tools play on the children of the hero while the hero itself is hidden.
+    /// </summary>
+    private void OnToolAnimator(tk2dSpriteAnimator animator, tk2dSpriteAnimationClip? clip) {
+        if (!_netClient.IsConnected || _stopSendingAnimationUntilSceneChange || clip?.frames is not { Length: > 0 }) {
+            return;
+        }
+
+        if (!ToolPose.TryGetInfo(animator, clip, out var info)) {
+            return;
+        }
+
+        _netClient.UpdateManager.UpdatePlayerAnimation(AnimationClip.ToolPose, 0, info);
+        // What the hero plays next has to be sent, also if it is what it played before the tool
+        _lastAnimationClip = null;
     }
 
     /// <summary>

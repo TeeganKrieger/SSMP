@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using HutongGames.PlayMaker.Actions;
+using SSMP.Animation.Effects.Tools;
 using SSMP.Internals;
 using SSMP.Util;
 using UnityEngine;
@@ -59,6 +60,8 @@ internal class Death : AnimationEffect {
         if (playerObject.TryGetComponent<RemoteMovement>(out var movement)) {
             movement.StopLoops();
         }
+
+        RemoteFlier.Remove(playerObject, "death");
 
         var effects = GetPlayerEffects(playerObject).transform;
         foreach (Transform child in effects) {

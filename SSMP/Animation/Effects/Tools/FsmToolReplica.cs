@@ -1,7 +1,9 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
+using GlobalSettings;
 using SSMP.Internals;
 using SSMP.Util;
 using UnityEngine;
@@ -19,6 +21,13 @@ internal class FsmToolReplica : BaseAttackTool {
     /// Maximum number of states that are followed from the start state.
     /// </summary>
     private const int MaxSteps = 16;
+
+    /// <summary>
+    /// States that all tools end in. The states after them belong to no particular tool.
+    /// </summary>
+    private static readonly HashSet<string> EndStates = [
+        "Return Control", "Return Control Canceled", "Cancel?", "Cooldown", "Idle", "Take Control", "Tool Choice"
+    ];
 
     /// <summary>
     /// Cached copies of spawned prefabs without limiter components, by original prefab instance id.
@@ -41,7 +50,8 @@ internal class FsmToolReplica : BaseAttackTool {
     /// <param name="tool">The tool that was used.</param>
     /// <param name="playerObject">The remote player object.</param>
     /// <param name="onWall">Whether the remote player was on a wall.</param>
-    public static void Play(ToolItem tool, GameObject playerObject, bool onWall) {
+    /// <param name="poison">Whether the remote player had the Poison Pouch equipped.</param>
+    public static void Play(ToolItem tool, GameObject playerObject, bool onWall, bool poison) {
         var hero = HeroController.instance;
         var fsm = hero ? hero.toolsFSM : null;
         if (!fsm) return;
@@ -61,13 +71,30 @@ internal class FsmToolReplica : BaseAttackTool {
         var log = Logged.Add(tool.name) ? new StringBuilder($"Tool '{tool.name}' FSM path ({eventName}):") : null;
         var visited = new HashSet<FsmState>();
         var spawned = 0;
-        for (var step = 0; state != null && step < MaxSteps && visited.Add(state); step++) {
+        // What the states on the path put into variables. The own variables of the tool FSM hold what the last tool
+        // of the watcher left there, so they can't be read for these
+        var variables = new Dictionary<string, GameObject?>();
+        for (var step = 0;
+             state != null && step < MaxSteps && !EndStates.Contains(state.Name) && visited.Add(state);
+             step++) {
             log?.Append(' ').Append(state.Name);
 
+            var poisonOnly = false;
             foreach (var action in state.Actions) {
+                // The actions after a check for the Poison Pouch are only run with it equipped
+                if (action is CheckIfToolEquipped { falseEvent: { Name: "FINISHED" } } check &&
+                    check.Tool.Value == Gameplay.PoisonPouchTool) {
+                    poisonOnly = true;
+                }
+
+                if (poisonOnly && !poison) break;
+
                 var replicated = action switch {
                     SpawnProjectileV2 projectile => SpawnProjectile(projectile, hero!, playerObject, onWall),
-                    SpawnObjectFromGlobalPool pool => SpawnFromPool(pool, hero!, playerObject),
+                    SpawnObjectFromGlobalPool pool => SpawnFromPool(pool, hero!, playerObject, variables, poison),
+                    SetGameObject set => Remember(variables, set.variable, set.gameObject.Value),
+                    BoolTestToGameObject test => Remember(variables, test.StoreResult,
+                        Choose(test, playerObject, poison)),
                     _ => false
                 };
 
@@ -85,6 +112,34 @@ internal class FsmToolReplica : BaseAttackTool {
         }
 
         TestEventLog.Log("remote_tool_fsm", ("tool", tool.name), ("spawns", spawned));
+    }
+
+    /// <summary>
+    /// Keep the value that the path gives to a variable.
+    /// </summary>
+    /// <returns>False, nothing was spawned.</returns>
+    private static bool Remember(Dictionary<string, GameObject?> variables, FsmGameObject variable,
+        GameObject? value) {
+        variables[variable.Name] = value;
+        return false;
+    }
+
+    /// <summary>
+    /// Make the choice of a <see cref="BoolTestToGameObject"/> action for the remote player.
+    /// </summary>
+    private static GameObject? Choose(BoolTestToGameObject action, GameObject playerObject, bool poison) {
+        var value = action.Test.Name switch {
+            "Is Poison" => poison,
+            "Wall Ahead" => Physics2D.Raycast(
+                playerObject.transform.position,
+                playerObject.transform.localScale.x < 0 ? Vector2.right : Vector2.left,
+                1.5f,
+                1 << (int) GlobalEnums.PhysLayers.TERRAIN
+            ).collider != null,
+            _ => false
+        };
+
+        return value == action.ExpectedValue.Value ? action.TrueGameObject.Value : action.FalseGameObject.Value;
     }
 
     /// <summary>
@@ -286,14 +341,21 @@ internal class FsmToolReplica : BaseAttackTool {
     }
 
     private static bool SpawnFromPool(SpawnObjectFromGlobalPool action, HeroController hero,
-        GameObject playerObject) {
+        GameObject playerObject, Dictionary<string, GameObject?> variables, bool poison) {
         var prefabValue = action.gameObject.Value;
+        if (action.gameObject.UseVariable && !variables.TryGetValue(action.gameObject.Name, out prefabValue)) {
+            return false;
+        }
+
         if (!prefabValue) return false;
 
         var prefab = GetPrefab(prefabValue, playerObject);
         if (!prefab) return false;
 
         var spawnPoint = action.spawnPoint.Value;
+        if (action.spawnPoint.UseVariable && variables.TryGetValue(action.spawnPoint.Name, out var chosen)) {
+            spawnPoint = chosen;
+        }
         var offset = action.position.IsNone ? Vector3.zero : action.position.Value;
         var rotation = action.rotation.IsNone ? Vector3.zero : action.rotation.Value;
 
@@ -312,6 +374,41 @@ internal class FsmToolReplica : BaseAttackTool {
 
         spawned.transform.eulerAngles = rotation;
         FixRemoteAttack(spawned);
+        if (spawned.TryGetComponent<FlintUseEffects>(out var flint)) {
+            MonoBehaviourUtil.Instance.StartCoroutine(PlayFlint(flint, playerObject, poison));
+        }
+
         return true;
+    }
+
+    /// <summary>
+    /// Run the copy of the Flintslate effect. The tool FSM does this with methods that follow the local hero and
+    /// take its frost away, so the parts of the effect are switched here.
+    /// </summary>
+    private static IEnumerator PlayFlint(FlintUseEffects flint, GameObject playerObject, bool poison) {
+        var group = flint.effectGroups[(int) (poison ? NailElements.Poison : NailElements.Fire)];
+        flint.enabled = false;
+
+        var transform = flint.transform;
+        var scale = transform.localScale;
+        scale.x = Mathf.Abs(scale.x) * Mathf.Sign(playerObject.transform.localScale.x);
+        transform.localScale = scale;
+
+        if (group.Parent) group.Parent.SetActive(true);
+        foreach (var renderer in flint.tintSpriteRenderers) renderer.color = group.EffectTintColor;
+        foreach (var sprite in flint.tintTK2DSprites) sprite.color = group.EffectTintColor;
+        group.StartPt1();
+
+        // The time between the two strikes in the tool FSM
+        yield return new WaitForSeconds(0.35f);
+        if (!flint) yield break;
+        group.StopPt1();
+        group.StartPt2();
+
+        yield return new WaitForSeconds(2f);
+        if (!flint) yield break;
+        group.Reset();
+        flint.enabled = true;
+        flint.gameObject.Recycle();
     }
 }

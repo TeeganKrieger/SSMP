@@ -2348,3 +2348,11 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 - `shared_room_opened` / `shared_room_gate` / `shared_room_won` with `scene=Bay_Cave_10` (Blue Angel): another player
   hooked her and this game turns the cave into the arena (`seconds` below 4: with the cliff break, else finished); the way
   out closed behind a player who was outside; the corpse's signal was missing and the room ended the fight itself.
+
+## Tool poses and the flier of others
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `tool_pose` | `clip`, `side` = `sent` | A tool plays a pose on a child of the own hero (rate limited). |
+| `remote_tool_pose` | `clip` | The pose was shown on another player's figure. |
+| `remote_flier` | `action` = `attached`/`removed`, `reason` = `death`/`left`/`owner_gone`/`scene` | Another player's Cogfly was bound to that player or taken away. |
