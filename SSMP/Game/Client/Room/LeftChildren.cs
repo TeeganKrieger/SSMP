@@ -58,6 +58,9 @@ internal static class LeftChildren {
 
         if (leaving.Count == 0 || returning.Count == 0) return;
 
+        // Before it is switched on, which reads a save's note that it was killed
+        if (fsm.TryGetComponent<HealthManager>(out var health)) HuskWatch.Revive(health);
+
         var filled = 0;
         foreach (var (_, move) in returning) {
             if (move.parent.Value != null) continue;
