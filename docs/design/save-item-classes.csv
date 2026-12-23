@@ -346,6 +346,77 @@ bool,Aspid_01,Geo Small Persistent (1),personal,currency
 bool,Aspid_01,Geo Small Persistent (2),personal,currency
 bool,Aspid_01,one way break from moss,world,gate
 bool,Aspid_01,thread_memory vassal,personal,collectible
+bool,Bay_Cave_09,Bay Prawn Kelp,world,default
+bool,Bay_Cave_11,Bay Pirate Cannon Kelp Variant,world,default
+bool,Bay_Cave_11,Bay Pirate Crab Kelp Variant,world,default
+bool,Bay_Cave_11,Bay Pirate Hook Fly Kelp Variant,world,default
+bool,Bay_Cave_11,Bay Pirate Hook Fly Kelp Variant (1),world,default
+bool,Bay_Cave_11,Bay Pirate Hookshot Kelp Variant,world,default
+bool,Bay_Fort_02,Bay Pirate Cannon,world,default
+bool,Bay_Fort_02,Bay Pirate Crab,world,default
+bool,Bay_Fort_02,Bay Pirate Hook Fly Variant (1),world,default
+bool,Bay_Fort_02,Bay Pirate Hookshot (3),world,default
+bool,Bay_Fort_02,Bay Prawn (6),world,default
+bool,Bay_Fort_02,Bay Prawn (7),world,default
+bool,Bay_Fort_02,Bay Squid (2),world,default
+bool,Bay_Fort_03,Bay Pirate Cannon,world,default
+bool,Bay_Fort_03,Bay Pirate Cannon (1),world,default
+bool,Bay_Fort_03,Bay Pirate Hook Fly Variant,world,default
+bool,Bay_Fort_03,Bay Prawn (5),world,default
+bool,Bay_Fort_03,Bay Prawn (6),world,default
+bool,Bay_Fort_03,Bay Prawn (7),world,default
+bool,Bay_Fort_04,Bay Pirate Cannon,world,default
+bool,Bay_Fort_04,Bay Pirate Hook Fly Variant,world,default
+bool,Bay_Fort_04,Bay Pirate Hook Fly Variant (1),world,default
+bool,Bay_Fort_04,Bay Pirate Hookshot,world,default
+bool,Bay_Fort_04,Bay Pirate Hookshot (1),world,default
+bool,Bay_Fort_05,Bay Pirate Cannon,world,default
+bool,Bay_Fort_05,Bay Pirate Crab (1),world,default
+bool,Bay_Fort_05,Bay Pirate Hook Fly Variant,world,default
+bool,Bay_Fort_05,Bay Pirate Hookshot,world,default
+bool,Bay_Fort_05,Bay Pirate Hookshot (1),world,default
+bool,Bay_Fort_07,Bay Pirate Cannon (1),world,default
+bool,Bay_Fort_07,Bay Pirate Hookshot,world,default
+bool,Bay_Fort_07,Bay Pirate Hookshot (1),world,default
+bool,Bay_Fort_08,Bay Pirate Cannon,world,default
+bool,Bay_Fort_08,Bay Pirate Hookshot,world,default
+bool,Bay_Fort_08,Bay Pirate Hookshot (1),world,default
+bool,Bay_Fort_08,Bay Pirate Hulk,world,default
+bool,Bay_Fort_10,Bay Pirate Cannon,world,default
+bool,Bay_Fort_10,Bay Pirate Cannon (1),world,default
+bool,Bay_Fort_10,Bay Pirate Hook Fly Variant,world,default
+bool,Bay_Fort_10,Bay Pirate Hookshot,world,default
+bool,Bay_Fort_12,Bay Pirate Bomber,world,default
+bool,Bay_Fort_12,Bay Pirate Cannon,world,default
+bool,Bay_Fort_12,Bay Pirate Cannon (1),world,default
+bool,Bay_Fort_12,Bay Pirate Crab,world,default
+bool,Bay_Fort_12,Bay Pirate Hook Fly Variant (1),world,default
+bool,Bay_Fort_12,Bay Pirate Hookshot,world,default
+bool,Bay_Fort_12,Bay Pirate Hookshot (1),world,default
+bool,Bay_Island_Basement,Woodtock Adult (1),world,default
+bool,Bay_Island_Test,Bay Gull Large (1),world,default
+bool,Bay_Island_Test,Bay Pirate Bomber,world,default
+bool,Bay_Island_Test,Bay Pirate Cannon,world,default
+bool,Bay_Island_Test,Bay Pirate Crab,world,default
+bool,Bay_Island_Test,Bay Pirate Hook Fly Variant,world,default
+bool,Bay_Island_Test,Bay Pirate Hook Fly Variant (1),world,default
+bool,Bay_Island_Twins,Bay Squid (1),world,default
+bool,Bay_Mansion,Bay Squid (1),world,default
+bool,Bay_Ship_02,Bay Pirate Cannon - Shard Reactor,world,default
+bool,Bay_Ship_03,Bay Pirate Crab (2),world,default
+bool,Bay_Ship_03,Bay Pirate Hook Fly Variant,world,default
+bool,Bay_Ship_03,Bay Pirate Hookshot (3),world,default
+bool,Bay_Ship_04,Bay Pirate Cannon,world,default
+bool,Bay_Ship_04,Bay Pirate Crab,world,default
+bool,Bay_Ship_04,Bay Pirate Hookshot (1),world,default
+bool,Bay_Ship_04,Bay Pirate Hookshot (2),world,default
+bool,Bay_Ship_04,Bay Pirate Hookshot (3),world,default
+bool,Bay_Ship_08,Bay Pirate Bomber,world,default
+bool,Bay_Ship_08,Bay Pirate Bomber (1),world,default
+bool,Bay_Ship_08,Bay Pirate Cannon,world,default
+bool,Bay_Ship_08,Bay Pirate Crab,world,default
+bool,Bay_Ship_08,Bay Pirate Hook Fly Variant,world,default
+bool,Bay_Ship_08,Bay Pirate Hookshot (1),world,default
 int,Bellshrine,Bellshrine Sequence,world,gate
 int,Bellshrine_02,Bellshrine Sequence,world,gate
 int,Bellshrine_03,Bellshrine Sequence,world,gate
