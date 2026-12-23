@@ -524,10 +524,12 @@ internal static partial class EntityFsmActions {
     /// Stop the sound of a source when the state is left, unless another sound was put on it since.
     /// </summary>
     private static void TrackLoopedSound(FsmStateAction action, AudioSource source, AudioClip clip) {
+        // As it was before: the source may be a loop of its own
+        var loop = source.loop;
         TrackEffect(action, true, 0f, reason => {
             if (reason != "restarted" && source != null && source.clip == clip) {
                 source.Stop();
-                source.loop = false;
+                source.loop = loop;
             }
         });
     }
