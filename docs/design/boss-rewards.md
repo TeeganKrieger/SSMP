@@ -180,6 +180,10 @@ the catch-up adds one (`silk_heart_added shared=true`), but not in a room of a h
 the hero is not in control: Bell Beast leaves a heart for every player, who should take it themselves. A heart of the game that would be one too many is
 left out (`silk_heart_already_owned`). Never sent over the network.
 
+The heart in the room of the boss: the room FSM of The Unravelled and Lace only switches it on for the scene host, which
+repeats a room message while its heart is there; the others switch on their own (`SilkHeartOfferSync.cs`), so each takes
+it with their own memory, as with Bell Beast. Leaving without taking it gives the heart by the catch-up, not the memory.
+
 ## Room objects that start a fight or give the reward
 
 `BossStarterGuard` (table `BossStarterTable`): the First Sinner shrine can only be used by the scene host, by nobody

@@ -2294,3 +2294,9 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `beast_shown` (owner): `clip`, empty when the own beast is hidden. Sent to the others.
 * `remote_beast` (watcher): `clip`, `x`, `y` when the picture takes a new clip; empty `clip` when it is removed.
 * `remote_beast_missing` (watcher): the room of the own game has no beast to take the sprites from.
+## Silk Heart in the room of the boss
+
+* `silk_heart_offered`: `scene`. Scene host: its heart is there, said every 2 s (logged once per visit).
+* `silk_heart_shown`: `scene`, `object`, `active`. Another player: the own heart was switched on. `active` false: its
+  parent is off.
+* `silk_heart_taken`: `scene`. This player touched the heart; it is not switched on for them again.

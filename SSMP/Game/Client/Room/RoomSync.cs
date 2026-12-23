@@ -86,6 +86,7 @@ internal class RoomSync {
     private readonly WispSync _wisps;
     private readonly RandomPartsSync _randomParts;
     private readonly HeartEndingSync _hearts;
+    private readonly SilkHeartOfferSync _silkHearts;
     private readonly CameraZones _cameraZones;
     private readonly SaviourRoomSync _saviourRoom;
     private readonly ShakraDuelSync _shakra;
@@ -141,6 +142,11 @@ internal class RoomSync {
         _hearts = new HeartEndingSync(
             entityManager, () => _netClient.IsConnected, _othersInScene,
             message => {
+                if (_othersInScene()) Send(RoomDataKind.Pulse, message);
+            }
+        );
+        _silkHearts = new SilkHeartOfferSync(
+            entityManager, message => {
                 if (_othersInScene()) Send(RoomDataKind.Pulse, message);
             }
         );
@@ -255,6 +261,7 @@ internal class RoomSync {
         _wakes.DeregisterHooks();
         _shakra.DeregisterHooks();
         _hearts.DeregisterHooks();
+        _silkHearts.Forget();
         _cameraZones.DeregisterHooks();
         _looks.DeregisterHooks();
         Clear();
@@ -285,6 +292,7 @@ internal class RoomSync {
         _wisps.Clear();
         _randomParts.Clear();
         _hearts.Clear();
+        _silkHearts.Clear();
         _cogworkGates.Clear();
         _cameraZones.Clear();
         _looks.Clear();
@@ -333,6 +341,7 @@ internal class RoomSync {
         _wisps.Update();
         _randomParts.Update();
         _hearts.Update();
+        _silkHearts.Update();
         _cogworkGates.Update();
         _cameraZones.Update();
         _saviourRoom.Update();
@@ -548,6 +557,11 @@ internal class RoomSync {
 
         if (parts[0] == HeartEndingSync.PulseType) {
             _hearts.OnMessage(parts);
+            return;
+        }
+
+        if (parts[0] == SilkHeartOfferSync.PulseType) {
+            _silkHearts.OnMessage();
             return;
         }
 
