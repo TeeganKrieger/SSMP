@@ -2176,3 +2176,14 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `boss_decision_delivered` (scene host): `ssmpId`, `object`, `target`, `fsm`, `from`, `state`, `event`. 2 s after
   "Death Checker" told the room's object and it was not listening, its FSM was put into the listening state ahead and
   told again.
+
+## The other player's looks (branch fix/s31-looks)
+
+* `map_icons_shown` (client): `players`, the other players' icons switched on with the opened map (world or quick map).
+  After a player joins, the others report their icon and position again.
+* `name_tags` (client): `hidden`. The own screen began or ended a cutscene, the shared ending or a scene with hidden HUD
+  and held hero; name tags are not drawn during it.
+* `remote_death_burst` (client): `player`, `parts` (child of the game's death prefab `@` delay in seconds, shown at the
+  dead player; empty if none was found).
+* `remote_tool_fsm` (client): `tool`, `spawns`, `snare` (whether a Silk Snare was set down for a tool without a throw
+  prefab).

@@ -80,9 +80,78 @@ internal class FsmToolReplica : BaseAttackTool {
             state = NextState(state);
         }
 
+        var snare = SpawnSnare(state: FindStartState(fsm!, eventName)!, playerObject);
+        if (snare) spawned++;
+
         if (log != null) {
             Logger.Debug(log.Append($" => {spawned} spawn(s)").ToString());
         }
+
+        TestEventLog.Log(
+            "remote_tool_fsm", ("tool", tool.name), ("spawns", spawned), ("snare", snare));
+    }
+
+    /// <summary>
+    /// The snare that the Silk Snare tool sets down. Its spawn is behind a branch of the tool FSM (the checks for the
+    /// ground), so all states that follow are searched for an object that is a snare.
+    /// </summary>
+    private static bool SpawnSnare(FsmState state, GameObject playerObject) {
+        var prefabValue = FindSnare(state);
+        if (!prefabValue) return false;
+
+        var prefab = GetPrefab(prefabValue!, playerObject);
+        if (!prefab) return false;
+
+        var position = playerObject.transform.position;
+        // It lies on the ground below the player
+        var ground = Physics2D.Raycast(position, Vector2.down, 6f, 1 << (int) GlobalEnums.PhysLayers.TERRAIN);
+        if (ground.collider) position.y = ground.point.y;
+
+        var spawned = prefab!.Spawn(position);
+        if (!spawned) return false;
+
+        FixRemoteAttack(spawned);
+
+        var snare = spawned.GetComponent<SilkSnare>();
+        // A new snare ends those next to it, one frame after it appears. A copy must not end the own snare
+        if (snare.appearRoutine != null) {
+            snare.StopCoroutine(snare.appearRoutine);
+            snare.appearRoutine = null;
+        }
+
+        SilkSnare._activeSnares.Remove(snare);
+        return true;
+    }
+
+    /// <summary>
+    /// Search the given state and all that can follow it for a reference to a snare prefab.
+    /// </summary>
+    private static GameObject? FindSnare(FsmState start) {
+        var queue = new Queue<FsmState>();
+        var visited = new HashSet<FsmState> { start };
+        queue.Enqueue(start);
+
+        while (queue.Count > 0) {
+            var state = queue.Dequeue();
+            foreach (var action in state.Actions) {
+                foreach (var field in action.GetType().GetFields()) {
+                    var value = field.GetValue(action) switch {
+                        FsmGameObject variable => variable.Value,
+                        GameObject obj => obj,
+                        _ => null
+                    };
+
+                    if (value && value!.GetComponent<SilkSnare>()) return value;
+                }
+            }
+
+            foreach (var transition in state.Transitions) {
+                var next = transition.ToFsmState;
+                if (next != null && visited.Add(next)) queue.Enqueue(next);
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
