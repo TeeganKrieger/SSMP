@@ -19,7 +19,7 @@ namespace SSMP.Game.Server.BossDeath;
 /// who is locked out and who spectates, decides when the fight is won or wiped and resets a wiped scene that does not
 /// empty by itself. With <see cref="BossDeathMode.Normal"/> it keeps nothing. Contains no Unity or game code.
 /// </summary>
-internal class ServerBossDeathManager {
+internal partial class ServerBossDeathManager {
     /// <summary>A living member who is outside the arena bounds for this long counts as gone.</summary>
     private const double OutsideSeconds = 8;
 
@@ -240,6 +240,7 @@ internal class ServerBossDeathManager {
     private void EvaluateLocked(string scene) {
         lock (_lock) {
             if (Mode == BossDeathMode.Normal) {
+                CheckLeftRoom(scene);
                 return;
             }
 
