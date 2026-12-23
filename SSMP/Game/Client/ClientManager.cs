@@ -247,11 +247,9 @@ internal class ClientManager : IClientManager {
     private bool _sceneHostDetermined;
 
     /// <summary>
-    /// Reliable entity data that arrived before the scene host was determined: acknowledged already, so it is kept.
+    /// Entity data that arrived before the scene host was determined.
     /// </summary>
-    private readonly Queue<ReliableEntityUpdate> _earlyEntityUpdates = new();
-
-    private const int MaxEarlyEntityUpdates = 4096;
+    private readonly Entity.EarlyEntityData _earlyEntityData = new();
 
     #endregion
 
@@ -797,7 +795,7 @@ internal class ClientManager : IClientManager {
         // Clear the player data dictionary
         Logger.Info($"Clearing {_playerData.Count} player(s) from store");
         _playerData.Clear();
-        _earlyEntityUpdates.Clear();
+        _earlyEntityData.Clear();
 
         _uiManager.OnClientDisconnect();
 
@@ -1158,6 +1156,13 @@ internal class ClientManager : IClientManager {
     private void OnPlayerAlreadyInScene(ClientPlayerAlreadyInScene alreadyInScene) {
         Logger.Info("Received AlreadyInScene packet");
 
+        // A snapshot that comes late can belong to the room before this one
+        if (alreadyInScene.SceneName != SceneUtil.GetCurrentSceneName()) {
+            Logger.Info($"  AlreadyInScene is for {alreadyInScene.SceneName}, ignoring");
+            TestEventLog.Log("net_stale_snapshot", ("scene", alreadyInScene.SceneName));
+            return;
+        }
+
         foreach (var playerEnterScene in alreadyInScene.PlayerEnterSceneList) {
             Logger.Info($"Updating already in scene player with ID: {playerEnterScene.Id}");
             OnPlayerEnterScene(playerEnterScene);
@@ -1197,16 +1202,10 @@ internal class ClientManager : IClientManager {
             // we are the scene host
             _sceneHostDetermined = true;
 
-            // Only what was sent after this snapshot: older data is in it, or belongs to the previous scene
-            while (_earlyEntityUpdates.Count > 0) {
-                var early = _earlyEntityUpdates.Dequeue();
-                if (early.ReceivedOrder < alreadyInScene.ReceivedOrder) {
-                    continue;
-                }
-
+            _earlyEntityData.Drain(alreadyInScene.ReceivedOrder, OnEntityUpdate, early => {
                 TestEventLog.Log("net_early_entity_applied", ("ssmpId", early.Id));
                 OnReliableEntityUpdate(early);
-            }
+            });
         }
     }
 
@@ -1347,6 +1346,7 @@ internal class ClientManager : IClientManager {
 
         // We only propagate entity updates to the entity manager if we have determined the scene host
         if (!_sceneHostDetermined) {
+            _earlyEntityData.Add(entityUpdate);
             return;
         }
 
@@ -1366,11 +1366,7 @@ internal class ClientManager : IClientManager {
 
         // We only propagate entity updates to the entity manager if we have determined the scene host
         if (!_sceneHostDetermined) {
-            if (_earlyEntityUpdates.Count >= MaxEarlyEntityUpdates) {
-                _earlyEntityUpdates.Dequeue();
-            }
-
-            _earlyEntityUpdates.Enqueue(entityUpdate);
+            _earlyEntityData.Add(entityUpdate);
             return;
         }
 
@@ -1550,7 +1546,7 @@ internal class ClientManager : IClientManager {
 
         // Reset the status of whether we determined the scene host or not
         _sceneHostDetermined = false;
-        _earlyEntityUpdates.Clear();
+        _earlyEntityData.Clear();
 
         // If the old scene is a gameplay scene, we need to notify the server that we left
         if (!SceneUtil.IsNonGameplayScene(oldScene.name) && oldScene.name == _lastScene) {
@@ -1727,6 +1723,10 @@ internal class ClientManager : IClientManager {
         }
 
         _saveManager.ApplyRemoteSemiReset(data.Removed);
+
+        foreach (var newer in data.Newer) {
+            OnSaveUpdate(newer);
+        }
     }
 
     /// <summary>

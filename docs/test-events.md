@@ -2081,6 +2081,8 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   is handled now. Fields: `side`, `left`.
 - `net_early_entity_applied` (client): reliable entity data that arrived before the scene host was known is applied
   after the scene snapshot. Field: `ssmpId`.
+- `net_stale_snapshot` (client): a scene snapshot for another room than the current one arrived late and was
+  ignored. Field: `scene`.
 
 ## Heart endings of the memory fights
 

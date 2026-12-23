@@ -14,8 +14,21 @@ namespace SSMP.Networking.Packet.Update;
 /// difference (health, additive save data), are left alone.
 /// </summary>
 internal class ReceiveOrder {
-    private const int PacketHistory = 1024;
-    private const int ResendHistory = 4096;
+    /// <summary>
+    /// How many packets back a repeat is recognised: over two minutes at 60 packets a second, while a connection ends
+    /// after 5 s of silence. Anything older counts as new: an event could then come twice, which is better than never,
+    /// and values are still kept in order by <see cref="Newest"/>.
+    /// </summary>
+    private const int History = 8192;
+
+    /// <summary>What arrived of the packet with one order.</summary>
+    private struct Arrival {
+        public long Order;
+        public bool Packet;
+
+        /// <summary>The parts of its data that arrived in a resend, one bit each.</summary>
+        public ulong Parts;
+    }
 
     private enum Field : byte {
         PlayerPosition, PlayerScale, PlayerMap, PlayerAnimation, PlayerPresence, PlayerConnection, PlayerMapIcon,
@@ -50,8 +63,10 @@ internal class ReceiveOrder {
     private readonly Dictionary<ulong, long> _newest = new();
     private readonly Dictionary<(ArenaDataKind, string, string), long> _newestArena = new();
     private readonly Dictionary<string, long> _leftScenes = new();
-    private readonly long[] _packets = new long[PacketHistory];
-    private readonly long[] _resends = new long[ResendHistory];
+    private readonly Arrival[] _arrivals = new Arrival[History];
+
+    /// <summary>The newest semi-persistent value of each index, in case a bench reset from before it comes late.</summary>
+    private readonly Dictionary<ushort, (long Order, SaveUpdate Value)> _semiValues = new();
 
     private string? _enteredScene;
     private HostTransfer? _hostTransfer;
@@ -65,8 +80,8 @@ internal class ReceiveOrder {
         _newest.Clear();
         _newestArena.Clear();
         _leftScenes.Clear();
-        Array.Clear(_packets, 0, _packets.Length);
-        Array.Clear(_resends, 0, _resends.Length);
+        Array.Clear(_arrivals, 0, _arrivals.Length);
+        _semiValues.Clear();
         _enteredScene = null;
         _hostTransfer = null;
         _highest = 1L << 32;
@@ -86,12 +101,18 @@ internal class ReceiveOrder {
 
     /// <summary>Notes an arrived packet; false if it had arrived before.</summary>
     public bool AddPacket(long order) {
-        ref var slot = ref _packets[order % PacketHistory];
-        if (slot == order) {
+        ref var arrival = ref _arrivals[order % History];
+        if (arrival.Order > order) {
+            return true;
+        }
+
+        if (arrival.Order < order) {
+            arrival = new Arrival { Order = order };
+        } else if (arrival.Packet) {
             return false;
         }
 
-        slot = order;
+        arrival.Packet = true;
         return true;
     }
 
@@ -99,17 +120,21 @@ internal class ReceiveOrder {
     /// Notes resent data from the packet with the given order; false if that packet or this data arrived before.
     /// </summary>
     public bool AddResend(long order, byte part) {
-        if (_packets[order % PacketHistory] == order) {
+        ref var arrival = ref _arrivals[order % History];
+        if (arrival.Order > order) {
+            return true;
+        }
+
+        if (arrival.Order < order) {
+            arrival = new Arrival { Order = order };
+        }
+
+        var bit = part < 64 ? 1UL << part : 0;
+        if (arrival.Packet || (arrival.Parts & bit) != 0) {
             return false;
         }
 
-        var key = order * 256 + part;
-        ref var slot = ref _resends[key % ResendHistory];
-        if (slot == key) {
-            return false;
-        }
-
-        slot = key;
+        arrival.Parts |= bit;
         return true;
     }
 
@@ -166,9 +191,27 @@ internal class ReceiveOrder {
                     return false;
                 }
 
-                return Newest(Field.Save, order, save.SaveDataIndex);
-            case SemiResetData:
+                if (!Newest(Field.Save, order, save.SaveDataIndex)) {
+                    return false;
+                }
+
+                if (save.IsSemiPersistent) {
+                    _semiValues[save.SaveDataIndex] = (order, save);
+                }
+
+                return true;
+            case SemiResetData semiReset:
                 Newest(Field.SemiReset, order);
+
+                // The reset removes all semi-persistent values, also newer ones that overtook it: the handler puts
+                // those back
+                semiReset.Newer.Clear();
+                foreach (var (value, save) in _semiValues.Values) {
+                    if (value >= order) {
+                        semiReset.Newer.Add(save);
+                    }
+                }
+
                 return true;
             case ClientPlayerEnterScene enter:
                 return FilterEnter(enter, order);
@@ -266,6 +309,8 @@ internal class ReceiveOrder {
     }
 
     private void FilterEntity(EntityUpdate update, long order) {
+        update.ReceivedOrder = order;
+
         var types = update.UpdateTypes;
         if (types.Contains(EntityUpdateType.Position) && !Newest(Field.EntityPosition, order, update.Id)) {
             types.Remove(EntityUpdateType.Position);

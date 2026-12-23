@@ -295,7 +295,7 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         _lastReceiveTime = DateTime.UtcNow;
 
         // Before anything reads the data: drop what arrived before or is out of date
-        packet.ApplyOrder(_receiveOrder, _requiresSequencing);
+        packet.ApplyOrder(_receiveOrder);
 
         // For Steam (no sequencing): Estimate RTT by completing the round-trip for last sent sequence.
         // Note: _localSequence is post-incremented after OnSendPacket, so the last sequence
@@ -345,7 +345,7 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
             sequence = _localSequence++;
             CurrentUpdatePacket.Sequence = sequence;
             // The last packet of a connection takes everything that still waits
-            CurrentUpdatePacket.TakeResends(ResendQueue, _isUpdating);
+            CurrentUpdatePacket.SetWaitingResends(ResendQueue, _isUpdating);
 
             // Transports requiring sequencing: Configure ACK data
             if (_requiresSequencing) {

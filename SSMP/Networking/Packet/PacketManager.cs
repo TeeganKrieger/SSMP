@@ -117,12 +117,24 @@ internal class PacketManager {
     #region Client-related update packet handling
 
     public void HandleClientUpdatePacket(ClientUpdatePacket packet) {
+        // What was resent is older than the rest, and each piece keeps its own order
+        foreach (var resend in packet.Resends) {
+            HandleClientData(resend.Data, resend.AddonData);
+        }
+
+        HandleClientData(packet.GetPacketData(), packet.GetAddonPacketData());
+    }
+
+    private void HandleClientData(
+        Dictionary<ClientUpdatePacketId, IPacketData> packetData,
+        Dictionary<byte, AddonPacketData> addonData
+    ) {
         UnpackPacketDataDict(
-            packet.GetPacketData(), (id, data) =>
+            packetData, (id, data) =>
                 _clientUpdateRegistry.Execute(id, handler => handler(data))
         );
 
-        foreach (var pair in packet.GetAddonPacketData()) {
+        foreach (var pair in addonData) {
             HandleClientAddonPacket(
                 pair.Key, pair.Value.PacketData, _clientAddonUpdateRegistries, "client addon update"
             );
@@ -184,12 +196,24 @@ internal class PacketManager {
     #region Server-related update packet handling
 
     public void HandleServerUpdatePacket(ushort id, ServerUpdatePacket packet) {
+        foreach (var resend in packet.Resends) {
+            HandleServerData(id, resend.Data, resend.AddonData);
+        }
+
+        HandleServerData(id, packet.GetPacketData(), packet.GetAddonPacketData());
+    }
+
+    private void HandleServerData(
+        ushort id,
+        Dictionary<ServerUpdatePacketId, IPacketData> packetData,
+        Dictionary<byte, AddonPacketData> addonData
+    ) {
         UnpackPacketDataDict(
-            packet.GetPacketData(), (packetId, data) =>
+            packetData, (packetId, data) =>
                 _serverUpdateRegistry.Execute(packetId, handler => handler(id, data))
         );
 
-        foreach (var pair in packet.GetAddonPacketData()) {
+        foreach (var pair in addonData) {
             HandleServerAddonPacket(
                 id, pair.Key, pair.Value.PacketData, _serverAddonUpdateRegistries, "server addon update"
             );

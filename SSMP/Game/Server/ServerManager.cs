@@ -953,7 +953,8 @@ internal abstract class ServerManager : IServerManager {
             entityUpdateList,
             reliableEntityUpdateList,
             FullSynchronisation && makeEnteringPlayerHost,
-            sceneHostEpoch
+            sceneHostEpoch,
+            playerData.CurrentScene
         );
 
         if (FullSynchronisation) {
@@ -2432,6 +2433,10 @@ internal abstract class ServerManager : IServerManager {
             ("removed", removed),
             ("recipients", recipients)
         );
+
+        foreach (var newer in packet.Newer) {
+            OnSaveUpdate(id, newer);
+        }
     }
 
     #region Boss defeat events
