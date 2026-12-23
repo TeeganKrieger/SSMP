@@ -2286,3 +2286,9 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   path is empty for the boss object itself). Sent when a source changed; a fading volume or pitch once it has arrived.
 * `entity_audio_applied` (scene client): the same with `onEntry`. Only loops are started or stopped, never one-shots.
 * `entity_audio_taken_over` (new scene host): `changed`: what had to be set on the original.
+
+## The Bell Beast on the other screen
+
+* `beast_shown` (owner): `clip`, empty when the own beast is hidden. Sent to the others.
+* `remote_beast` (watcher): `clip`, `x`, `y` when the picture takes a new clip; empty `clip` when it is removed.
+* `remote_beast_missing` (watcher): the room of the own game has no beast to take the sprites from.
