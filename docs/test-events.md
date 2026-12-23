@@ -1598,6 +1598,9 @@ the scene host and stored by the server, so players who enter later get it (Moss
 `Trap Cocoons`). `_sent` (scene host, on change): `ssmpId`, `object`, `targets` (`path:Kind=0|1, ...`). `_applied`
 (client): `ssmpId`, `object`, `onEntry` (from the scene entry packet), `changed` (only what differed), `missing` (paths
 not found). `_taken_over` (new scene host): `ssmpId`, `object`, `targets`, `changed` (applied to the original object).
+For a boss, a room object that was switched along with its parent (all below an object at once) is only recorded once
+it differs from how the room was loaded (Widow: `Ground Bells/Holder N/Bells N/set1`..`set4` and `thread` are not in
+`targets`).
 
 ### `effect_sent` (scene host, rate limited, new)
 
