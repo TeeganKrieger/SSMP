@@ -71,6 +71,7 @@ internal class ThrownTool : BaseAttackTool {
         if (!Prefabs.TryGetValue(_toolName, out var prefab) || !prefab) {
             prefab = PreparePrefab(
                 EffectUtils.SpawnGlobalPoolObject(usage.ThrowPrefab, playerObject.transform, 0),
+                usage.ThrowPrefab,
                 "REMOTE " + _toolName.ToUpperInvariant()
             );
             if (!prefab) return;
@@ -85,13 +86,14 @@ internal class ThrownTool : BaseAttackTool {
 
         // The sprite faces right if the object scale is negative. Being on a wall inverts the throw direction
         var throwRight = playerObject.transform.localScale.x < 0;
-        if (EffectIsOnWall(effectInfo)) {
+        var onWall = EffectIsOnWall(effectInfo);
+        if (onWall) {
             throwRight = !throwRight;
         }
 
         var sign = throwRight ? 1f : -1f;
 
-        var position = playerObject.transform.position + new Vector3(usage.ThrowOffset.x * sign, usage.ThrowOffset.y);
+        var position = SpawnPosition(playerObject, usage.ThrowOffset, onWall);
         var projectile = prefab!.Spawn(position);
         if (!projectile) return;
 
@@ -123,5 +125,24 @@ internal class ThrownTool : BaseAttackTool {
 
         // Only a visual replica: the attacker's own client applies the real damage to enemies
         FixRemoteAttack(projectile);
+
+        TestEventLog.Log(
+            "remote_tool_throw", ("tool", _toolName), ("right", throwRight), ("wall", onWall),
+            ("x", position.x), ("y", position.y));
+    }
+
+    /// <summary>
+    /// Where the game throws from: an offset on the throw point of the hero, which is mirrored with the hero. The
+    /// same point is taken relative to the remote player and the way that player faces.
+    /// </summary>
+    private static Vector3 SpawnPosition(GameObject playerObject, Vector2 offset, bool onWall) {
+        var hero = HeroController.instance;
+        var point = onWall ? hero.toolThrowWallPoint : hero.toolThrowPoint;
+        if (onWall) {
+            offset.x *= -1f;
+        }
+
+        var local = hero.transform.InverseTransformPoint(point.TransformPoint(offset));
+        return playerObject.transform.TransformPoint(local);
     }
 }

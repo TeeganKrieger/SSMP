@@ -837,5 +837,8 @@ internal enum AnimationClip {
     SlashAltHook,
     HookCancel,
     SlashTear,
-    SlashTearAntic
+    SlashTearAntic,
+
+    // Where the own Silk Snare was set down
+    ToolSnarePlaced
 }

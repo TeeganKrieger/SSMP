@@ -23,7 +23,9 @@ internal class ThreefoldPin : BaseAttackTool {
         if (!_modifiedPrefab) {
             var prefab = fsm.GetFirstAction<SpawnObjectFromGlobalPool>("TriPin Ground L");
 
-            _modifiedPrefab = PreparePrefab(EffectUtils.SpawnGlobalPoolObject(prefab, playerObject.transform, 0), "THREEFOLD PIN");
+            _modifiedPrefab = PreparePrefab(
+                EffectUtils.SpawnGlobalPoolObject(prefab, playerObject.transform, 0), prefab.gameObject.Value,
+                "THREEFOLD PIN");
             if (!_modifiedPrefab) return;
         }
 

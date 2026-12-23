@@ -25,7 +25,8 @@ internal class StraightPin : BaseAttackTool {
         // Set up modified prefab
         if (!_modifiedPrefab) {
             var prefab = tool.usageOptions.ThrowPrefab;
-            _modifiedPrefab = PreparePrefab(EffectUtils.SpawnGlobalPoolObject(prefab, playerObject.transform, 0), "STRAIGHT PIN");
+            _modifiedPrefab = PreparePrefab(
+                EffectUtils.SpawnGlobalPoolObject(prefab, playerObject.transform, 0), prefab, "STRAIGHT PIN");
             if (!_modifiedPrefab) return;
         }
 

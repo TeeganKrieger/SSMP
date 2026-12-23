@@ -741,6 +741,7 @@ internal class AnimationManager {
         { AnimationClip.HazardDeathEnd, new HazardDeathEffect(true) },
         { AnimationClip.HeroStatus, new HeroStatus() },
         { AnimationClip.NeedolinSong, new NeedolinSong() },
+        { AnimationClip.ToolSnarePlaced, new SnarePlaced() },
 
         // Needle Art charge, raised by watching the hero's charge effects
         { AnimationClip.NailArtCharge, new NailCharge(NailCharge.Stage.Charging) },
@@ -938,6 +939,7 @@ internal class AnimationManager {
         HeroController.OnHeroInstanceSet -= CreateHeroHooks;
         FsmStateActionInjector.UninjectAll();
         MagnetiteDice.Unhook();
+        SnarePlaced.Unhook();
         ToolItemManager.BoundAttackToolUsed -= AttackToolUsed;
 
         var benchRegister = FindBenchEventRegister(HeroController.SilentInstance);
@@ -1169,6 +1171,10 @@ internal class AnimationManager {
 
         LogTrace($"Playing animation effect for animation clip: {animationClip}, {effect.GetType()}");
         try {
+            if (effect is BaseAttackTool) {
+                BaseAttackTool.ApplyFacing(playerObject, effectInfo);
+            }
+
             effect.Play(playerObject, crestType, effectInfo);
         } catch (System.Exception e) {
             // One effect that fails must not take the rest of the player's update with it
@@ -1779,6 +1785,7 @@ internal class AnimationManager {
     /// <param name="hero">The hero whose tool FSMs are hooked.</param>
     private void CreateToolHooks(HeroController hero) {
         MagnetiteDice.Hook(OnDiceEnable);
+        SnarePlaced.Hook(info => SendIfConnected(AnimationClip.ToolSnarePlaced, info));
         MagmaBell.HookRecharge(OnMagmaBellRecharge);
 
         FsmStateActionInjector.Inject(hero.toolsFSM.GetState("Flea Brew Burst"), OnFleaBrew, 0, "Flea Brew");

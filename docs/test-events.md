@@ -2204,8 +2204,7 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   and held hero; name tags are not drawn during it.
 * `remote_death_burst` (client): `player`, `parts` (child of the game's death prefab `@` delay in seconds, shown at the
   dead player; empty if none was found).
-* `remote_tool_fsm` (client): `tool`, `spawns`, `snare` (whether a Silk Snare was set down for a tool without a throw
-  prefab).
+* `remote_tool_fsm` (client): `tool`, `spawns`. The Silk Snare copy is no longer set down here, see `remote_snare`.
 ## Takeover, part 2: stragglers, captures, stuck invulnerability
 
 * `promoted_enemy_returned` (new scene host): `ssmpId`, `object`, `from`, `to`. An arena enemy hung motionless for
@@ -2268,3 +2267,9 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `wish_credited` (any player): an accepted wish was ended because its boss is beaten and the game's own script only ran for another player: `quest`, `scene`.
 * `final_parry_prompt_hidden` (any player whose reminder was asked for by the scene host): `reason`: `pressed`, `over` (parried by anyone, failed, or a new scene host), `timeout`, `cannot_parry` (dead or spectating), `left` (room or session left).
 * `wish_item_credited` (any player): an accepted wish was given an item of a dead boss that this player can no longer take: `quest`, `item` (how many are held now), `scene`.
+
+## Thrown tools and the Silk Snare on the other screen
+
+* `remote_tool_throw` (watcher): `tool`, `right`, `wall`, `x`, `y`. Direction and spawn point of a thrown tool copy.
+* `snare_placed` (thrower): `name`, `x`, `y`. The own Silk Snare stands; sent to the others.
+* `remote_snare` (watcher): `name`, `x`, `y`, `placed`. The copy set down at that place.

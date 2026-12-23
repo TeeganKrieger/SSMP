@@ -62,10 +62,28 @@ internal abstract class BaseAttackTool : DamageAnimationEffect {
     /// </summary>
     /// <returns>The tool info.</returns>
     public static byte[] GetToolInfo() {
+        var hero = HeroController.instance;
         return [
             (byte) (HasPoison() ? 1 : 0),
-            (byte) (HeroController.instance.IsOnWall() ? 1 : 0)
+            // Only a wall slide turns a throw around in the game, not clinging or scrambling
+            (byte) (hero.cState.wallSliding ? 1 : 0),
+            (byte) (hero.cState.facingRight ? 1 : 0)
         ];
+    }
+
+    /// <summary>
+    /// Turn the remote player the way the thrower faced when the tool was used. The tool effects read the direction
+    /// from the player object, whose scale is sent separately and can still be from before a turn.
+    /// </summary>
+    /// <param name="playerObject">The remote player object.</param>
+    /// <param name="effectInfo">The effect info sent over the network.</param>
+    public static void ApplyFacing(GameObject playerObject, byte[]? effectInfo) {
+        if (effectInfo is not { Length: > 2 }) return;
+
+        var scale = playerObject.transform.localScale;
+        // A negative scale faces right
+        scale.x = effectInfo[2] == 1 ? -Mathf.Abs(scale.x) : Mathf.Abs(scale.x);
+        playerObject.transform.localScale = scale;
     }
 
     /// <inheritdoc/>
@@ -79,8 +97,12 @@ internal abstract class BaseAttackTool : DamageAnimationEffect {
     /// <param name="spawned">The spawned copy, or null if spawning failed.</param>
     /// <param name="name">The name to give the prefab.</param>
     /// <returns>The deactivated, renamed prefab, or null if spawning failed.</returns>
-    protected static GameObject? PreparePrefab(GameObject? spawned, string name) {
+    protected static GameObject? PreparePrefab(GameObject? spawned, GameObject original, string name) {
         if (!spawned) return null;
+
+        // The copy was spawned on the remote player, so it took over the mirroring of the way that player faced at
+        // that moment. Left like that every later throw from this cached copy flies the wrong way
+        spawned!.transform.localScale = original.transform.localScale;
 
         spawned.SetActive(false);
         spawned.name = name;
