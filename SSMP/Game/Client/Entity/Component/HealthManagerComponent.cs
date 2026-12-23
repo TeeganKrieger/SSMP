@@ -93,6 +93,11 @@ internal class HealthManagerComponent : EntityComponent {
     private int _lastHp;
 
     /// <summary>
+    /// The HP before the last raise too large to be healing (a jailer that is made unkillable for its capture), or null.
+    /// </summary>
+    public int? HpBeforeRaise { get; private set; }
+
+    /// <summary>
     /// How often Die was called on the host object, to detect entities that die repeatedly.
     /// </summary>
     private int _hostDieCount;
@@ -836,6 +841,7 @@ internal class HealthManagerComponent : EntityComponent {
             _hasPendingControlledHealCorrection = false;
             var previousHp = _lastHp;
             _lastHp = newHp;
+            NoteRaise(previousHp, newHp);
 
             // The scene host's refill was run on this copy too: it is no hit of this player
             if (IsControlled && IsRefill(previousHp, newHp)) {
@@ -1786,6 +1792,7 @@ internal class HealthManagerComponent : EntityComponent {
         var previousHp = data.Packet.ReadInt();
         var newHp = data.Packet.ReadInt();
         var healthEpoch = data.Packet.ReadUInt();
+        NoteRaise(previousHp, newHp);
 
         if (alreadyInSceneUpdate) {
             // The snapshot's epoch is the one the last HP update of this entity was stamped with, which can be many
@@ -1924,6 +1931,10 @@ internal class HealthManagerComponent : EntityComponent {
     private static bool IsRefill(int previousHp, int newHp) => newHp > 0 && previousHp - newHp > RefillDrop;
 
     private const int RefillDrop = 5000;
+
+    private void NoteRaise(int previousHp, int newHp) {
+        if (previousHp > 0 && newHp - previousHp > RefillDrop) HpBeforeRaise = previousHp;
+    }
 
     /// <summary>
     /// Scene host: reproduces the FSM events the game sends from <c>HealthManager.TakeDamage</c> for a hit of a remote
