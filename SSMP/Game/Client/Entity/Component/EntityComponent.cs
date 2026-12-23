@@ -174,7 +174,8 @@ internal enum EntityComponentType : ushort {
     SceneVariables,
     SilkBlades,
     RootBody,
-    BlackThread
+    BlackThread,
+    SetupFields
 }
 
 /// <summary>What the data of a component means when it arrives again or out of order (see ReceiveOrder).</summary>
@@ -201,7 +202,8 @@ internal static class ComponentDataKinds {
                 EntityComponentType.Music or EntityComponentType.DreamPlatform or
                 EntityComponentType.HazardRespawn or EntityComponentType.Layer or EntityComponentType.SwitchState or
                 EntityComponentType.Body or EntityComponentType.SceneVariables or EntityComponentType.SilkBlades or
-                EntityComponentType.RootBody or EntityComponentType.BlackThread => ComponentDataKind.State,
+                EntityComponentType.RootBody or EntityComponentType.BlackThread or
+                EntityComponentType.SetupFields => ComponentDataKind.State,
             EntityComponentType.Health => ComponentDataKind.Difference,
             // Climber sends nothing
             EntityComponentType.Fsm or EntityComponentType.Death or EntityComponentType.Climber or

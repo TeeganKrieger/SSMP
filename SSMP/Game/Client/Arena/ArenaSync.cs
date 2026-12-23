@@ -38,6 +38,8 @@ internal partial class ArenaSync {
     /// <summary>The membership key of a fight that only FSMs and gates make up.</summary>
     private const string GateArenaKey = "gates";
 
+    private const float GateVerifySeconds = 3f;
+
     private const string GateClose = "BG CLOSE";
     private const string GateOpen = "BG OPEN";
     private const string GateQuickOpen = "BG QUICK OPEN";
@@ -49,6 +51,9 @@ internal partial class ArenaSync {
         public bool Closed;
         public bool WasClosed;
         public bool Pending;
+        /// <summary>When to look whether a gate that was told to close is shut, 0 for not.</summary>
+        public float VerifyAt;
+        public bool WaitLogged;
         /// <summary>This client's own FSMs closed it (not the state of another player).</summary>
         public bool LocalClose;
         public Rect? Footprint;
@@ -177,6 +182,7 @@ internal partial class ArenaSync {
         _arenas.Clear();
         _byScene.Clear();
         _gates.Clear();
+        ClearHeldGates();
         _received.Clear();
         ClearBossGates();
         ClearRoomDoor();
@@ -626,6 +632,7 @@ internal partial class ArenaSync {
         }
 
         _lastHost = host;
+        if (!host) ClearHeldGates();
 
         ApplyBroken();
         TickGateWatches();
@@ -777,40 +784,6 @@ internal partial class ArenaSync {
     }
 
     /// <summary>
-    /// Scene host: a gate that the previous host reported closed stays closed only if this player's own FSMs closed it,
-    /// which means they run that fight and will open it. Otherwise nobody would ever open it: release it for all.
-    /// </summary>
-    private void ReleaseGates() {
-        List<(ArenaDataKind, string)>? done = null;
-        foreach (var pair in _received) {
-            if (pair.Key.Item1 != ArenaDataKind.Gate) continue;
-
-            (done ??= []).Add(pair.Key);
-            if (pair.Value.State != (byte) ArenaGateState.Closed) continue;
-
-            var gate = FindGate(pair.Key.Item2);
-            if (gate is { LocalClose: true }) {
-                gate.WasClosed = true;
-                continue;
-            }
-
-            if (gate is { Closed: true }) {
-                gate.WasClosed = false;
-                gate.Fsm.SendEvent(GateOpen);
-            }
-
-            Send(ArenaDataKind.Gate, pair.Key.Item2, (byte) ArenaGateState.Open, 0);
-            TestEventLog.Log("arena_gate_released", ("scene", CurrentScene), ("key", pair.Key.Item2));
-        }
-
-        if (done == null) return;
-
-        foreach (var key in done) {
-            _received.Remove(key);
-        }
-    }
-
-    /// <summary>
     /// After a takeover: the originals of enemies that died while this player was a client are still in their waves,
     /// so the wave would never end. Take them out and let the game count.
     /// </summary>
@@ -884,20 +857,55 @@ internal partial class ArenaSync {
     /// <summary>
     /// Scene client: apply the gates of arenas that only FSMs drive.
     /// </summary>
+    /// <summary>
+    /// A gate that was told to close and is still open after a while (its state did not take the event) is told once
+    /// more, with the quick close that every gate takes from its resting states.
+    /// </summary>
+    private void VerifyShut(Gate gate) {
+        if (gate.VerifyAt <= 0f || Time.unscaledTime < gate.VerifyAt) return;
+
+        gate.VerifyAt = 0f;
+        if (gate.Fsm == null || !gate.Fsm.isActiveAndEnabled || IsShut(gate.Fsm.gameObject) ||
+            !_received.TryGetValue((ArenaDataKind.Gate, gate.Key), out var data) ||
+            data.State != (byte) ArenaGateState.Closed ||
+            gate.Footprint != null && !MayClose(gate, gate.Footprint.Value)) {
+            return;
+        }
+
+        var before = gate.Fsm.ActiveStateName;
+        _applyingGate = gate;
+        gate.Fsm.SendEvent(GateQuickClose);
+        _applyingGate = null;
+        TestEventLog.Log(
+            "arena_gate_reapplied",
+            ("scene", CurrentScene), ("key", gate.Key), ("fromState", before), ("fsmState", gate.Fsm.ActiveStateName)
+        );
+    }
+
     private void UpdateGates() {
         foreach (var gate in _gates.Values) {
+            VerifyShut(gate);
             if (!gate.Pending || gate.Fsm == null || !gate.Fsm.isActiveAndEnabled) continue;
             if (!_received.TryGetValue((ArenaDataKind.Gate, gate.Key), out var data)) continue;
 
             var close = data.State == (byte) ArenaGateState.Closed;
-            // Opening an open gate does nothing, while a gate that starts closed never reported it
-            if (close && gate.Closed) {
+            // Opening an open gate does nothing, while a gate that starts closed never reported it. Only a gate that
+            // really is shut: its own room may have sent it a close event that its state did not take
+            if (close && gate.Closed && IsShut(gate.Fsm.gameObject)) {
                 gate.Pending = false;
                 continue;
             }
 
             if (close && gate.Footprint != null &&
                 !MayClose(gate, gate.Footprint.Value)) {
+                if (!gate.WaitLogged) {
+                    gate.WaitLogged = true;
+                    TestEventLog.Log(
+                        "arena_gate_waiting",
+                        ("scene", CurrentScene), ("key", gate.Key), ("fsmState", gate.Fsm.ActiveStateName)
+                    );
+                }
+
                 continue;
             }
 
@@ -905,6 +913,8 @@ internal partial class ArenaSync {
             gate.Fsm.SendEvent(close ? GateClose : GateOpen);
             _applyingGate = null;
             gate.Pending = false;
+            gate.WaitLogged = false;
+            gate.VerifyAt = close ? Time.unscaledTime + GateVerifySeconds : 0f;
             TestEventLog.Log(
                 "arena_gate_applied",
                 ("scene", CurrentScene), ("key", gate.Key), ("closed", close), ("fsmState", gate.Fsm.ActiveStateName)

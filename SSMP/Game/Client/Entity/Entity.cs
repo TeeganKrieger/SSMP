@@ -833,6 +833,11 @@ internal class Entity {
         _clientBody = Object.Client.GetComponent<Rigidbody2D>();
         _components[EntityComponentType.Layer] = new LayerComponent(_netClient, Id, Object);
 
+        if (!_localFsm && (Object.Host.GetComponent<HealthManager>() != null ||
+                           Object.Host.GetComponent<Recoil>() != null)) {
+            _components[EntityComponentType.SetupFields] = new SetupFieldsComponent(_netClient, Id, Object);
+        }
+
         if (!_localFsm && _switchActions.Count > 0) {
             _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(_netClient, Id, Object, BossRegistry.IsBoss(Type));
         }

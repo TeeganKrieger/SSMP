@@ -2140,3 +2140,24 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   `reason` `hero_dead_state`: a "player is dead" state was left while a player lives (`via` `set_state`).
 * `hero_death_ignored` has a new form with `flag`: the register event "HERO DEATH" did not set that flag on a boss FSM
   because another player fights on. The old form also covers events the register itself sends now.
+
+## Setup fields, unhandled special deaths, gates on return (branch fix/s31-specialdeath)
+
+* `setup_fields_sent` (scene host, on change and once after becoming host) / `setup_fields_applied` (scene client) /
+  `setup_fields_taken_over` (new scene host): `ssmpId`, `object`, `values` (`specialDeath`, `deathReset`, `bits`: 0 special
+  death, 1 death reset, 2 damage override, 3 no invincible effect, 4 recoil freeze, 5-8 recoil blocked up/down/left/right,
+  9 no corpse, 10 nail bounce switch; `drops` geo small/medium/large/large smooth/shards; `recoilSpeed`).
+* `boss_zero_hp_offered` (scene host): `ssmpId`, `object`, `hp`. A boss at zero HP whose FSM never took `ZERO HP` is in a
+  state that reacts to it now; `Die` is called again.
+* `boss_special_death_forced` (scene host): `ssmpId`, `object`, `hp`, `reason` (`no_handler`: no FSM reacts to
+  `ZERO HP`, after 5 s; `never_taken`: one does but was never in such a state, after 30 s), `states` (FSM:state).
+* `arena_gate_waiting` (scene client): `scene`, `key`, `fsmState`. A gate is to close but a player stands where it may not.
+* `arena_gate_reapplied` (scene client): `scene`, `key`, `fromState`, `fsmState`. A gate that was told to close was still
+  open 3 s later and got `BG QUICK CLOSE`.
+* `arena_gate_kept` (new scene host): `scene`, `key`, `reason` (`arena_running`, `fight`). A gate the previous host
+  reported shut, which this player's room never closed, stays shut for all while the fight goes on.
+* `arena_gate_released` (changed, has `reason`): `boss_dead` / `arena_completed` (6 s after, if the game did not open it),
+  `own_event` (the gate's normal open event came), `no_living_boss` (10 s without a living awake boss or running arena),
+  `nobody_fights` (10 s without a living player in the area between the gates), `no_gate` (not found in this room).
+* `setup_fields_applied`: the scene client's copy now only gets recoil, nail bounce and effect origin; the rest is put on
+  the hidden original only.
