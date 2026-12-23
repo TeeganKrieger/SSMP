@@ -24,6 +24,15 @@ internal class AudioComponent : EntityComponent {
 
     private const float SampleInterval = 0.25f;
 
+    /// <summary>
+    /// Least time between two records. Voice loops start and stop with every bark, several times in a second, and the
+    /// players who are here hear that from the replayed actions anyway.
+    /// </summary>
+    private const float SendInterval = 1.5f;
+
+    /// <summary>A smaller change of volume or pitch is no reason to send (the random pitch of each voice line).</summary>
+    private const float Audible = 0.1f;
+
     /// <summary>Most sources per entity.</summary>
     private const int MaxSources = 32;
 
@@ -48,6 +57,7 @@ internal class AudioComponent : EntityComponent {
     private readonly Dictionary<string, Pending> _pending = new();
     private readonly List<string> _done = [];
     private float _nextSample;
+    private float _nextSend;
 
     public AudioComponent(
         NetClient netClient,
@@ -115,7 +125,8 @@ internal class AudioComponent : EntityComponent {
             }
 
             _sampled[path] = now;
-            if (known && value == last) continue;
+            // What is left out here is looked at again with the next sample, so the last change always gets through
+            if (Time.unscaledTime < _nextSend || known && !Differs(value, last)) continue;
 
             _record[path] = value;
             changed.Add(Describe(path, value));
@@ -123,6 +134,7 @@ internal class AudioComponent : EntityComponent {
 
         if (changed.Count == 0) return;
 
+        _nextSend = Time.unscaledTime + SendInterval;
         var data = new EntityNetworkData {
             Type = EntityComponentType.Audio
         };
@@ -244,6 +256,14 @@ internal class AudioComponent : EntityComponent {
     /// <inheritdoc />
     public override void Destroy() {
     }
+
+    private static bool Differs(Sound now, Sound last) =>
+        now.Enabled != last.Enabled || now.Playing != last.Playing || now.Loop != last.Loop || now.Clip != last.Clip ||
+        Differs(now.Volume, last.Volume) || Differs(now.Pitch, last.Pitch);
+
+    /// <summary>Silence is told apart from a low volume: a source that has faded out stays out.</summary>
+    private static bool Differs(float now, float last) =>
+        Mathf.Abs(now - last) >= Audible || now <= Settled != last <= Settled;
 
     private static Sound Read(AudioSource source) => new(
         source.enabled, source.loop && source.isPlaying, source.loop, source.volume, source.pitch,

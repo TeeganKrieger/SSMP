@@ -2302,7 +2302,8 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 ## Sound sources of a boss
 
 * `entity_audio_sent` (scene host): `ssmpId`, `object`, `changed` (`path:[off] [playing] [loop] v= p=` per source; the
-  path is empty for the boss object itself). Sent when a source changed; a fading volume or pitch once it has arrived.
+  path is empty for the boss object itself). Sent when a source changed, at most once in
+  1.5 s per boss; a fading volume or pitch once it has arrived, and only if it moved by 0.1 or to or from silence.
 * `entity_audio_applied` (scene client): the same with `onEntry`. Only loops are started or stopped, never one-shots.
 * `entity_audio_taken_over` (new scene host): `changed`: what had to be set on the original.
 
