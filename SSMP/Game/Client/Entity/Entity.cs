@@ -1897,9 +1897,8 @@ internal class Entity {
         bodyState.Restore(Id);
 
         var isBoss = BossRegistry.IsBoss(Type);
-        if (isBoss) {
-            RepairCollisionHandleFlags();
-        }
+        // For every enemy: one that rolls or walks turns at what these report, and would roll on over the edge
+        RepairCollisionHandleFlags();
 
         var restartOnEnable = _fsms.Host.Select(fsm => fsm.Fsm.RestartOnEnable).ToArray();
         for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
@@ -2083,7 +2082,9 @@ internal class Entity {
             try {
                 foreach (var state in fsm.FsmStates) {
                     foreach (var action in state.Actions) {
-                        if (action.GetType().Name.StartsWith("CheckCollisionSide")) {
+                        var name = action.GetType().Name;
+                        if (name.StartsWith("CheckCollisionSide") || name.StartsWith("Trigger2dEvent") ||
+                            name.StartsWith("Collision2dEvent")) {
                             action.OnPreprocess();
                         }
                     }
