@@ -69,6 +69,28 @@ internal class KitchenGongSync : SharedRoomOpening {
         Tick();
     }
 
+    /// <summary>
+    /// The area that a gate fills once it is closed. What blocks the way is switched off while the gate is open (so it
+    /// has no bounds yet) and stands beside the gate's own position.
+    /// </summary>
+    private static Rect GetDoorArea(Gate gate) {
+        var position = gate.transform.position;
+        var min = new Vector2(position.x - 0.5f, position.y - 3f);
+        var max = new Vector2(position.x + 0.5f, position.y + 3f);
+
+        foreach (var box in gate.GetComponentsInChildren<BoxCollider2D>(true)) {
+            if (box.isTrigger) continue;
+
+            foreach (var corner in new[] { new Vector2(-0.5f, -0.5f), new Vector2(-0.5f, 0.5f), new Vector2(0.5f, -0.5f), new Vector2(0.5f, 0.5f) }) {
+                Vector2 point = box.transform.TransformPoint(box.offset + Vector2.Scale(box.size, corner));
+                min = Vector2.Min(min, point);
+                max = Vector2.Max(max, point);
+            }
+        }
+
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+    }
+
     protected override void Tick() {
         if (!_doorWaits || MayClose == null) return;
 
@@ -77,8 +99,7 @@ internal class KitchenGongSync : SharedRoomOpening {
         if (scene == null || scene.gates == null) return;
 
         var gates = scene.gates.GetComponentsInChildren<Gate>(true);
-        var doors = gates.Select(g => new Rect(g.transform.position.x - 0.5f, g.transform.position.y - 3f, 1f, 6f))
-                         .ToArray();
+        var doors = gates.Select(GetDoorArea).ToArray();
         var may = MayClose(scene, doors, out var lockedOut);
         if (may == null) {
             _doorWaits = false;
