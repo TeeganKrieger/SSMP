@@ -16,6 +16,12 @@ A player in the scene of a running boss fight who is not in it is offered to joi
   A boss that is away or untouchable does not end it: only 60 s without a living boss and without a hit, or 180 s
   without any hit. Damage from a projectile that is not part of the boss object does not count; hitting the boss does.
 
+* **Walls that are not gates** (table in `BodyWalls`: only the Bell Eater's two body walls): the walls shut the arena
+  before any hit, so the scene host reports them once they stand (both solid, the fight's conductor awake) and the
+  second source starts as from a hit (`source` `walls`), while somebody alive is between them. In such a room only who
+  is between the walls is inside, for the members, the offer and its target; everyone else is outside. The collapse
+  behind the arena falls for an entrant only between the walls.
+
 In `bossdeathmode` spectate and respawnoutside the second source works like a fight with doors, except that a locked
 out player is sent back to the bench on entering the room (no doors to close).
 

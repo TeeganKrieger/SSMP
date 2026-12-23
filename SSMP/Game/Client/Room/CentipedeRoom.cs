@@ -9,7 +9,8 @@ namespace SSMP.Game.Client.Room;
 /// <summary>
 /// The room of the Bell Eater, for who enters the running fight. The segments of the body walls are woken once by the
 /// walls in the intro, which the entrant does not see, so they stay as they were loaded. The collapse behind the arena
-/// is a wall across the way in: it falls for the entrant only once they are past it, never in front of them.
+/// is a wall across the way in: it falls for the entrant only once they are between the body walls
+/// (<see cref="BodyWalls"/>). Until then the way back out stays open.
 /// </summary>
 internal class CentipedeRoom {
     /// <summary>The first part of an answer about this room.</summary>
@@ -20,16 +21,13 @@ internal class CentipedeRoom {
     private const string Blocker = "Collapse Blocker";
     private const string SegmentFsm = "centipede_boss_seg";
 
-    /// <summary>How far past the collapse the hero is when it falls.</summary>
-    private const float Past = 2f;
-
     /// <summary>The states of the fight's conductor in which the room is not set up for it.</summary>
     private static readonly string[] NotFighting = ["", "Init", "Briefly Activate Bell Beast NPC", "Dormant"];
 
     /// <summary>Segments that die are told by the fight itself.</summary>
     private static readonly string[] Dying = ["Init", "Death", "Final Explode Pause", "Explode"];
 
-    /// <summary>The path of the collapse that waits for the hero to be past it, or null.</summary>
+    /// <summary>The path of the collapse that waits for the hero to be inside the arena, or null.</summary>
     private string? _pending;
 
     private float _next;
@@ -97,14 +95,10 @@ internal class CentipedeRoom {
         var target = RoomSync.FindByPath<Transform>(_pending);
         if (target == null) return;
 
-        // The right end of the walls: the arena lies to that side
-        var ends = target!.GetComponentsInChildren<Collider2D>(true)
-                          .Where(c => !c.isTrigger && c.gameObject.layer == (int) GlobalEnums.PhysLayers.TERRAIN)
-                          .Select(ArenaBounds.Footprint)
-                          .Where(area => area.HasValue)
-                          .Select(area => area!.Value.xMax)
-                          .ToList();
-        if (ends.Count == 0 || hero.transform.position.x < ends.Max() + Past) return;
+        // Never in front of the hero: they stand between the collapse and the left body wall until they are teleported
+        // in or leave
+        var x = hero.transform.position.x;
+        if (!BodyWalls.TryGetInner(out var left, out _) || x < left) return;
 
         target.gameObject.SetActive(true);
         TestEventLog.Log("room_collapse_closed", ("scene", Scene), ("x", hero.transform.position.x));

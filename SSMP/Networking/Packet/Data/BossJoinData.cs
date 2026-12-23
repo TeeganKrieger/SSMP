@@ -52,6 +52,15 @@ internal class BossJoinData : IPacketData {
     /// <summary>Hit: the scene has an arena with doors that may still close.</summary>
     public bool HasDoors { get; set; }
 
+    /// <summary>
+    /// Report: the arena of the scene is shut by walls that are not gates, so membership goes by
+    /// <see cref="Inside"/>. Hit: no hit, the scene host saw those walls stand.
+    /// </summary>
+    public bool Walled { get; set; }
+
+    /// <summary>Report: the sender is between those walls.</summary>
+    public bool Inside { get; set; }
+
     /// <summary>Answer: the request was granted.</summary>
     public bool Granted { get; set; }
 
@@ -76,6 +85,8 @@ internal class BossJoinData : IPacketData {
         packet.Write(Near);
         packet.Write(BossDead);
         packet.Write(HasDoors);
+        packet.Write(Walled);
+        packet.Write(Inside);
         packet.Write(Granted);
         packet.Write(HasPosition);
         if (HasPosition) {
@@ -97,6 +108,8 @@ internal class BossJoinData : IPacketData {
         Near = packet.ReadBool();
         BossDead = packet.ReadBool();
         HasDoors = packet.ReadBool();
+        Walled = packet.ReadBool();
+        Inside = packet.ReadBool();
         Granted = packet.ReadBool();
         HasPosition = packet.ReadBool();
         if (HasPosition) {

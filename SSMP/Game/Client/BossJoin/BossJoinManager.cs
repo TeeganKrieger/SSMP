@@ -97,10 +97,11 @@ internal class BossJoinManager {
     private bool _near;
     private bool _bossDead;
     private string? _bossName;
-    private (bool, bool, bool) _reported;
+    private (bool, bool, bool, bool?) _reported;
     private Vector2? _sentPosition;
     private float _nextScan;
     private float _nextHit;
+    private float _nextWalls;
     private float _nextPosition;
     private float _nextRefresh;
 
@@ -155,7 +156,18 @@ internal class BossJoinManager {
         _teleportManager = teleportManager;
         _bossDeathManager = bossDeathManager;
 
-        _bossDeathManager.InOpenFightRoom = () => State is { Open: true };
+        _bossDeathManager.InOpenFightRoom = () => State is { Open: true } && IsBetweenWalls() != false;
+    }
+
+    /// <summary>
+    /// Whether the hero is between the walls that shut the arena of this scene, null where there are no such walls.
+    /// </summary>
+    private static bool? IsBetweenWalls() {
+        var hero = HeroController.SilentInstance;
+        if (hero == null || !BodyWalls.TryGetInner(out var left, out var right)) return null;
+
+        var x = hero.transform.position.x;
+        return x >= left && x <= right;
     }
 
     private BossJoinData? State =>
@@ -243,6 +255,8 @@ internal class BossJoinManager {
         }
 
         var position = new Vector2(data.Position.X, data.Position.Y);
+        // Walls that moved since the target stood there must not have the hero inside them or behind them
+        if (BodyWalls.TryGetInner(out var left, out var right)) position.x = Mathf.Clamp(position.x, left, right);
         // Not controllable any more: stays pending and asks again
         if (!_teleportManager.TryJoinAt(position, out _)) return;
 
@@ -386,7 +400,8 @@ internal class BossJoinManager {
         _bossDead = _seenBoss && !anyAlive;
 
         var boundsUnknown = _arenaSync.BoundsUnknown;
-        var report = (_near, _bossDead, boundsUnknown);
+        var inside = IsBetweenWalls();
+        var report = (_near, _bossDead, boundsUnknown, inside);
         var refresh = report != default && Time.unscaledTime >= _nextRefresh;
         if (Time.unscaledTime >= _nextRefresh) _sentPosition = null;
 
@@ -404,11 +419,29 @@ internal class BossJoinManager {
             data.Near = near;
             data.BossDead = _bossDead;
             data.BoundsUnknown = boundsUnknown;
+            data.Walled = inside != null;
+            data.Inside = inside == true;
             if (position == null) return;
 
             data.HasPosition = true;
             data.Position = new SSMP.Math.Vector2(position.Value.x, position.Value.y);
         });
+    }
+
+    /// <summary>
+    /// Scene host: walls that are not gates start a fight without doors like a hit does, and keep it alive. Sent after
+    /// the report, so that the server knows who is inside.
+    /// </summary>
+    private void ReportWalls(string scene) {
+        if (Time.unscaledTime < _nextWalls || !_entityManager.IsSceneRoleDetermined || !_entityManager.IsSceneHost ||
+            _bossDead || !BodyWalls.Stand()) return;
+
+        var state = State;
+        if (state is { Open: false }) return;
+
+        _nextWalls = Time.unscaledTime + (state == null ? 1f : HitRefreshSeconds);
+        Send(BossJoinKind.Hit, data => data.Walled = true);
+        if (state == null) TestEventLog.Log("boss_walls_reported", ("scene", scene));
     }
 
     /// <summary>
@@ -439,6 +472,7 @@ internal class BossJoinManager {
         _bossName = null;
         _reported = default;
         _sentPosition = null;
+        _nextWalls = 0f;
         _autoDone = false;
         _tookPart = _respawned = _atBoss = false;
         _pending = Source.None;
@@ -473,6 +507,7 @@ internal class BossJoinManager {
             if (Time.unscaledTime >= _nextScan) {
                 _nextScan = Time.unscaledTime + ScanInterval;
                 Scan(scene);
+                ReportWalls(scene);
             }
 
             UpdateOffer();
@@ -506,7 +541,7 @@ internal class BossJoinManager {
         _atBoss = IsAtBoss(state) | StayedInFight(state, hero);
         // Everybody in the room is asked who has not joined. Behind shut doors, being inside is joining, except after a
         // respawn there; without doors only taking part is
-        var open = state.Open || _arenaSync.BoundsUnknown;
+        var open = IsBetweenWalls() == null && (state.Open || _arenaSync.BoundsUnknown);
         if (_atBoss && !_respawned && (!open || _tookPart)) return "inside";
 
         return null;
@@ -516,6 +551,7 @@ internal class BossJoinManager {
     /// Inside the arena, or near the boss where there are no doors or no known bounds.
     /// </summary>
     private bool IsAtBoss(BossJoinData state) {
+        if (IsBetweenWalls() is { } between) return between;
         if (!state.Open && !_arenaSync.BoundsUnknown) return _arenaSync.IsHeroInRunningArena;
 
         // A boss that moves back and forth at the edge must not make the offer flicker
@@ -528,7 +564,7 @@ internal class BossJoinManager {
     /// fight until they walk away or die.
     /// </summary>
     private bool StayedInFight(BossJoinData state, HeroController hero) {
-        if (!state.Open && !_arenaSync.BoundsUnknown) return false;
+        if (!state.Open && !_arenaSync.BoundsUnknown || IsBetweenWalls() != null) return false;
 
         var position = (Vector2) hero.transform.position;
         if (_near) _nearAt = position;
