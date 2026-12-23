@@ -40,6 +40,9 @@ internal class RoomSync {
     /// </summary>
     private const float AskWindow = 20f;
 
+    /// <summary>How long the state of a room FSM is kept for the object to be switched on.</summary>
+    private const float LaterSeconds = 6f;
+
     /// <summary>Objects closer than this to the hero are not moved.</summary>
     private const float HeroDistance = 8f;
 
@@ -71,6 +74,11 @@ internal class RoomSync {
     private readonly KitchenGongSync _kitchenGong;
     private readonly RoomLooks _looks = new();
     private readonly RoomNeeds _needs;
+    private readonly CentipedeRoom _centipede = new();
+
+    /// <summary>States of room FSMs that are switched off yet, and until when they are waited for.</summary>
+    private readonly List<(string[] Parts, float Until)> _later = [];
+    private float _nextLater;
     private readonly FollowSync _follow;
     private readonly SilkHairSync _silkHair;
     private readonly PyreSync _pyre;
@@ -278,6 +286,8 @@ internal class RoomSync {
         _cameraZones.Clear();
         _looks.Clear();
         _needs.Clear();
+        _centipede.Clear();
+        _later.Clear();
         foreach (var opening in _openings) opening.Clear();
         _saviourRoom.Clear();
         _watched.Clear();
@@ -323,6 +333,8 @@ internal class RoomSync {
         _cameraZones.Update();
         _saviourRoom.Update();
         _needs.Update();
+        _centipede.Update();
+        ApplyLater();
 
         // A few per frame, so that a room with much in it does not make one huge packet
         for (var i = 0; i < AnswersPerUpdate && _answers.Count > 0; i++) {
@@ -873,7 +885,18 @@ internal class RoomSync {
                 _answers.Enqueue(() => $"{RoomLooks.Type}|{path}|a|{(mark == '0' ? '0' : '1')}");
             }
 
+            // What they play, after the objects they are on are switched on
+            foreach (var path in _needs.Particles()) {
+                count++;
+                _answers.Enqueue(() => $"{RoomLooks.Type}|{path}|p|1");
+            }
+
             _needs.Repeat();
+        }
+
+        foreach (var message in _centipede.Answers().ToArray()) {
+            count++;
+            _answers.Enqueue(() => message);
         }
 
         // A heart ending that started: the entrant plays it too
@@ -1084,9 +1107,20 @@ internal class RoomSync {
                 if (how == "") return;
 
                 break;
+            case CentipedeRoom.Type:
+                how = _centipede.Apply(parts);
+                if (how == "") return;
+
+                break;
             case "F" when parts.Length >= 6:
                 how = ApplyFsm(parts);
                 if (how == "") return;
+
+                // Its part of the room may be switched on by an answer that is still to come
+                if (how == "later") {
+                    _later.Add((parts, Time.unscaledTime + LaterSeconds));
+                    return;
+                }
 
                 break;
             default:
@@ -1096,6 +1130,25 @@ internal class RoomSync {
         TestEventLog.Log(
             "room_state_received", ("scene", CurrentScene), ("type", parts[0]), ("object", parts[1]), ("how", how)
         );
+    }
+
+    private void ApplyLater() {
+        if (_later.Count == 0 || Time.unscaledTime < _nextLater) return;
+
+        _nextLater = Time.unscaledTime + 0.2f;
+        for (var i = _later.Count - 1; i >= 0; i--) {
+            var (parts, until) = _later[i];
+            var how = ApplyFsm(parts);
+            if (how == "later" && Time.unscaledTime < until) continue;
+
+            _later.RemoveAt(i);
+            if (how == "") continue;
+
+            TestEventLog.Log(
+                "room_state_received", ("scene", CurrentScene), ("type", parts[0]), ("object", parts[1]),
+                ("how", how == "later" ? "inactive" : how)
+            );
+        }
     }
 
     /// <summary>
@@ -1124,7 +1177,8 @@ internal class RoomSync {
     private string ApplyFsm(string[] parts) {
         var owner = FindByPath<Transform>(parts[1]);
         var fsm = owner ? owner!.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == parts[2]) : null;
-        if (!fsm || !fsm!.isActiveAndEnabled || string.IsNullOrEmpty(fsm.ActiveStateName)) return "";
+        if (!fsm) return "";
+        if (!fsm!.isActiveAndEnabled || string.IsNullOrEmpty(fsm.ActiveStateName)) return "later";
         // Its states hide the hero: an entrant is left out of the sequence
         if (RegisterRelay.IsSyncedEntity?.Invoke(fsm.gameObject) == true || EndingSync.IsSequence(fsm)) return "";
 
@@ -1137,6 +1191,8 @@ internal class RoomSync {
             for (var i = 0; i < bits.Length; i++) {
                 var active = bits[i] == '1';
                 if (children[i].gameObject.activeSelf == active || IsOwnState(children[i])) continue;
+                // Never a wall on top of this player
+                if (active && RoomLooks.IsWallAtHero(children[i].gameObject)) continue;
 
                 children[i].gameObject.SetActive(active);
                 changed = true;
