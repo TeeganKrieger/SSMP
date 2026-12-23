@@ -47,7 +47,10 @@ internal class HeartEndingSync {
     private const float LateEntry = 15f;
 
     /// <summary>The exit of a late entrant who has no corpse to play the ending on.</summary>
-    private const float ExitAsLateEntrant = 20f;
+    private const float ExitAsLateEntrant = 5f;
+
+    /// <summary>How long a late entrant's room is searched for a corpse that another player's message names.</summary>
+    private const float LateCorpseWait = 3f;
 
     /// <summary>
     /// The exit where the own corpse may still play the ending in its own time: only once the others have left.
@@ -176,8 +179,9 @@ internal class HeartEndingSync {
         if (parts.Length < 4 || _ending != null) return;
 
         _ending = (parts[1], parts[2], parts[3]);
-        _startUntil = Time.unscaledTime + StartWait;
         _lateEntrant = Time.unscaledTime - _enteredAt < LateEntry;
+        // A path without a parent is a corpse that lies loose in the room: a late entrant never gets that one
+        _startUntil = Time.unscaledTime + (_lateEntrant && parts[1].IndexOf('/') < 0 ? LateCorpseWait : StartWait);
         TestEventLog.Log("heart_ending_heard", ("scene", SceneUtil.GetCurrentSceneName()), ("object", parts[1]));
     }
 
@@ -218,6 +222,14 @@ internal class HeartEndingSync {
             _onCorpse = true;
             _startUntil = 0f;
             TestEventLog.Log("heart_ending_on_corpse", ("object", path), ("late", _lateEntrant));
+            return;
+        }
+
+        if (fsm == null && _lateEntrant && _entityManager.IsSceneRoleDetermined &&
+            StoredCorpses(path, fsmName).Count > 0) {
+            _onCorpse = true;
+            _startUntil = 0f;
+            TestEventLog.Log("heart_ending_on_corpse", ("object", path), ("late", true));
             return;
         }
 
@@ -280,6 +292,41 @@ internal class HeartEndingSync {
             .ToList();
     }
 
+    /// <summary>
+    /// The corpses that the bosses of this room were loaded with and never used here: still switched off under their
+    /// boss. That is all a late entrant has of the corpse with the ending.
+    /// </summary>
+    private List<PlayMakerFSM> StoredCorpses(string path, string fsmName) {
+        var name = path.Substring(path.LastIndexOf('/') + 1);
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        return Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            .Where(f => f.FsmName == fsmName && f.name == name && !f.gameObject.activeInHierarchy &&
+                        f.gameObject.scene == scene && BossOf(f) != null && IsOnNoEnemy(f) &&
+                        f.FsmStates.Any(s => s.Actions.Any(IsHeartEnding)))
+            .ToList();
+    }
+
+    private Entity.Entity? BossOf(PlayMakerFSM fsm) => _entityManager.ActiveEntities.FirstOrDefault(
+        e => e.Object.Host != null && fsm.transform.IsChildOf(e.Object.Host.transform)
+    );
+
+    /// <summary>
+    /// Bring a stored corpse to where the boss was seen, without its own dying (the launch and fall of the corpse).
+    /// </summary>
+    private void SetUpStoredCorpse(PlayMakerFSM fsm) {
+        var copy = BossOf(fsm)?.Object.Client;
+        var corpse = fsm.gameObject;
+        corpse.transform.SetParent(null, true);
+        if (copy != null) corpse.transform.position = copy.transform.position;
+
+        if (corpse.TryGetComponent<Corpse>(out var dying)) dying.enabled = false;
+        foreach (var damage in corpse.GetComponentsInChildren<DamageHero>(true)) damage.enabled = false;
+        if (corpse.TryGetComponent<Rigidbody2D>(out var body)) {
+            body.bodyType = RigidbodyType2D.Kinematic;
+            body.linearVelocity = Vector2.zero;
+        }
+    }
+
     /// <summary>Whether the FSM can get to its ending by itself: on, and the template not taken out of it.</summary>
     private static bool RunsByItself(PlayMakerFSM fsm) =>
         fsm.enabled && fsm.FsmStates.Any(s => s.Actions.Any(a => a.Enabled && IsHeartEnding(a)));
@@ -295,7 +342,9 @@ internal class HeartEndingSync {
     private void PlayCorpse() {
         var (path, fsmName, stateName) = _ending!.Value;
         var corpses = Corpses(path, fsmName);
-        if (corpses.Count == 0 || corpses.Any(RunsByItself)) {
+        var stored = corpses.Count == 0 && _lateEntrant;
+        if (stored) corpses = StoredCorpses(path, fsmName);
+        if (corpses.Count == 0 || !stored && corpses.Any(RunsByItself)) {
             _corpseOffSince = 0f;
             return;
         }
@@ -317,10 +366,13 @@ internal class HeartEndingSync {
 
             foreach (var interactable in fsm.GetComponentsInChildren<InteractableBase>(true)) interactable.enabled = true;
 
+            if (stored) SetUpStoredCorpse(fsm);
+
             EntityInitializer.InitializeFsm(fsm);
             fsm.Fsm.RestartOnEnable = false;
             fsm.Fsm.Started = true;
             fsm.enabled = true;
+            if (stored) fsm.gameObject.SetActive(true);
             fsm.SetState(stateName);
         } catch (Exception e) {
             Logger.Error($"Could not play the heart ending on a corpse:\n{e}");
