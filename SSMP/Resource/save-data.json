@@ -67095,6 +67095,566 @@
         "Additive": false,
         "Class": "world"
       }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn Kelp",
+        "sceneName": "Bay_Cave_09"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Cannon",
+        "sceneName": "Bay_Fort_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Crab",
+        "sceneName": "Bay_Fort_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hook Fly Variant (1)",
+        "sceneName": "Bay_Fort_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (3)",
+        "sceneName": "Bay_Fort_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn (6)",
+        "sceneName": "Bay_Fort_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn (7)",
+        "sceneName": "Bay_Fort_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Squid (2)",
+        "sceneName": "Bay_Fort_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Cannon",
+        "sceneName": "Bay_Fort_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Cannon (1)",
+        "sceneName": "Bay_Fort_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hook Fly Variant",
+        "sceneName": "Bay_Fort_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn (5)",
+        "sceneName": "Bay_Fort_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn (6)",
+        "sceneName": "Bay_Fort_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Prawn (7)",
+        "sceneName": "Bay_Fort_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Cannon",
+        "sceneName": "Bay_Fort_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Crab (1)",
+        "sceneName": "Bay_Fort_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hook Fly Variant",
+        "sceneName": "Bay_Fort_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot",
+        "sceneName": "Bay_Fort_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (1)",
+        "sceneName": "Bay_Fort_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Cannon (1)",
+        "sceneName": "Bay_Fort_07"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot",
+        "sceneName": "Bay_Fort_07"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (1)",
+        "sceneName": "Bay_Fort_07"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Cannon",
+        "sceneName": "Bay_Fort_10"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Cannon (1)",
+        "sceneName": "Bay_Fort_10"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hook Fly Variant",
+        "sceneName": "Bay_Fort_10"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot",
+        "sceneName": "Bay_Fort_10"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Woodtock Adult (1)",
+        "sceneName": "Bay_Island_Basement"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Gull Large (1)",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Squid (1)",
+        "sceneName": "Bay_Island_Twins"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Squid (1)",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Cannon - Shard Reactor",
+        "sceneName": "Bay_Ship_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Crab (2)",
+        "sceneName": "Bay_Ship_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hook Fly Variant",
+        "sceneName": "Bay_Ship_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (3)",
+        "sceneName": "Bay_Ship_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Cannon",
+        "sceneName": "Bay_Ship_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Crab",
+        "sceneName": "Bay_Ship_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (1)",
+        "sceneName": "Bay_Ship_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (2)",
+        "sceneName": "Bay_Ship_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (3)",
+        "sceneName": "Bay_Ship_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Pirate Hookshot (1)",
+        "sceneName": "Bay_Ship_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
     }
   ],
   "persistentIntItems": [

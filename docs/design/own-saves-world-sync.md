@@ -10,7 +10,7 @@ Companion files (generated, see `docs/design/tools/classify_save_fields.py`):
 
 * `docs/design/save-field-classes.json` - every PlayerData field of the game DLL (1521, of which 1327 are in
   `save-data.json`), class, category, reason, merge rule, plus the persistent item rules and counts.
-* `docs/design/save-item-classes.csv` - every persistent bool/int/geo rock item of `save-data.json` (3938) with its class.
+* `docs/design/save-item-classes.csv` - every persistent bool/int/geo rock item of `save-data.json` (4471) with its class.
 
 Game build checked: 1.1.33404 (`game-ref/Managed/Assembly-CSharp.dll`, inspected with Mono.Cecil, nothing of it is
 committed).
@@ -115,7 +115,8 @@ Bay/Seafarers content (`bay*`, `Bay*`, `Boatbug*`, `tavern*`, `smeebug*`, `Disco
 `tempRespawn*`, `nonLethalRespawn*`, `hazardRespawnLocation`, `disablePause`, ...). They are not synced today at all. They are
 classified in the JSON with `inSaveData: false`; step 1 adds them to the mapping (world ones are the ones that matter).
 
-Scene items (3938 in `save-data.json`; `save-item-classes.csv`):
+Scene items (`save-item-classes.csv` now has 4471 rows: 2490 world, 1981 personal; the table below is the breakdown of
+the first classification):
 
 | Class | Count | Categories |
 | --- | --- | --- |
@@ -449,6 +450,11 @@ host-authoritative world. When any player rests at a bench they are reset for ev
   contain semi items, the host seed (`SeedWorldFromHost`, server start) does and flags them.
 * Edge cases: a death resets only the dying player's own scene data (the server still has the items; the other players keep them).
   A reset while a join is pending only clears local data and the known values.
+
+Enemy death flags (#113): 39 semi-persistent enemies of the Bay rooms were added as world items from a room survey.
+Not listed: 32 that belong to arena waves (a death resets them only for the player who died, a half empty wave could
+not be finished), 5 of `Bay_01_boss` (not loaded in the survey, semi flag unknown; the game would save them under `Bay_01`) and
+48 names that are only prefab references without an object in their scene, so there is no item to read or write.
 
 ## 6. Implementation plan
 
