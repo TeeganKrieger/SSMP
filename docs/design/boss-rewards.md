@@ -54,6 +54,7 @@ entries without a rebuild (`boss_reward_table` logs the source). Seed (see also 
 | --- | --- | --- | --- | --- |
 | `spinnerDefeated` | Widow | `pd:hasNeedolin` | yes | confirmed (owner observation, guides agree; no C# sets `hasNeedolin`, the bind FSM does) |
 | `tamedGiantFlea` | Huge Flea (the flag is the reward; no death) | `pd:tamedGiantFlea`, `pd:uncagedGiantFlea` | yes | observed live |
+| `defeatedSongChevalierBoss` | Second Sentinel | `tool:Reserve Bind` | yes | corpse script dump |
 | `defeatedPhantom` | Phantom | `pd:hasParry`, `tool:Parry` (Cross Stitch), `pd:hasSilkSpecial` | yes | observed live |
 | `defeatedFirstWeaver` | First Sinner | `pd:hasSilkBomb`, `tool:Silk Bomb`, `pd:hasSilkSpecial` (Rune Rage) | yes | bool observed live, tool inferred |
 | `defeatedBellBeast` | Bell Beast | `pdint:silkRegenMax` (Silk Heart) | yes | counted, see Silk Hearts |
@@ -116,11 +117,14 @@ accepted is never touched; accepting it later ends it at once.
 | Tormented Trobbio | `EndQuest` in the corpse script (`Complete Quest`), no board or NPC | credited (flag `defeatedTormentedTrobbio`) |
 | The Threadspun Town (Widow, main quest) | `EndQuest` at the end of the bind | credited (`spinnerDefeated`), after leaving the shrine and memory |
 | Pinstress Battle | talk to her after the duel | `PinstressDuel.cs`; absent players still have their own duel |
+| Song Knight (Second Sentinel) | talk with the dying knight (`TryEndQuest`, then Reserve Bind) | credited (`defeatedSongChevalierBoss`) after leaving Hang_07/17b; Reserve Bind is a shared reward |
+| Rock Rollers (three items) | each roller drops one in each game (`PersistentEnemyItemDrop`), gone with the room | missing items given for the dead rollers (`wish_item_credited`) |
+| Ant Trapper (one item) | item of the boss room | missing item given (`defeatedAntTrapper`) after leaving the room |
 | Beastfly Hunt, Broodmother Hunt, Skull King | boss remains, handed in at a board | the room keeps a pickup for who comes later (scene data) |
 | Giant Gull Hunt | boss remains | shared reward `item:Giant Gull Remains` |
 
-Not checked yet: Garmond Black Threaded (`garmondBlackThreadDefeated`, Coral_33 has a "Garmond Defeated Scene"), Song
-Knight (no world flag seen), Rock Rollers (three items), Ant Trapper, and the other main quests.
+Garmond Black Threaded needs nothing: it ends at the memento in "Garmond Defeated Scene", shown by the shared flag.
+Not checked yet: the other main quests.
 
 ## Phantom: the final parry
 

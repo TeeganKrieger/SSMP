@@ -46,6 +46,9 @@ internal static class BossRewardTable {
         [JsonProperty("flag")] public string Flag { get; set; } = "";
         [JsonProperty("boss")] public string Name { get; set; } = "";
         [JsonProperty("scene")] public string Scene { get; set; } = "";
+
+        /// <summary>Further scenes the fight can happen in.</summary>
+        [JsonProperty("otherScenes")] public List<string> OtherScenes { get; set; } = [];
         [JsonProperty("rewards")] public List<Reward> Rewards { get; set; } = [];
     }
 

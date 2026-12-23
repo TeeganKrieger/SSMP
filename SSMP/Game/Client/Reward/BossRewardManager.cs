@@ -435,8 +435,8 @@ internal class BossRewardManager {
                     continue;
                 }
 
-                if (reward.Pickup &&
-                    UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == boss.Scene) {
+                var here = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+                if (reward.Pickup && (here == boss.Scene || boss.OtherScenes.Contains(here))) {
                     continue;
                 }
 

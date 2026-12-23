@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using SSMP.Util;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -6,36 +7,60 @@ using UnityEngine.SceneManagement;
 namespace SSMP.Game.Client.Reward;
 
 /// <summary>
-/// Quests are personal, but a boss is dead for everyone. Where the game ends a wish in the boss's own death script,
-/// only the scene host hears it: the wish of everyone else would stay open with no boss left to fight. So a player
-/// who accepted such a wish gets it ended as soon as the boss's flag is theirs, whether they were in the room,
-/// elsewhere or join later. A wish that was not accepted is never touched.
-/// Wishes that a player ends at an NPC, at a board or with an item still in the room need nothing here.
+/// Quests are personal, but a boss is dead for everyone. Where the game ends a wish in the boss's own script, only
+/// one player hears it; where a boss drops the item a wish asks for, a player who did not take it in the room cannot
+/// get it later. So a player who accepted such a wish gets it ended, or the missing item, once the boss's flag is
+/// theirs and they are not in its room: whether they were there, elsewhere or join later. A wish that was not
+/// accepted is never touched, and nobody gets more than the dead bosses are worth.
+/// Wishes that a player ends at an NPC, at a board or with a thing that stays in the room need nothing here.
 /// </summary>
 internal class WishCredit {
     /// <summary>
-    /// A wish that only the player who runs the boss's script gets ended.
+    /// A boss of a wish.
     /// </summary>
+    private class Boss {
+        public Func<PlayerData, bool> Down = _ => false;
+
+        /// <summary>
+        /// Start of scene names in which this player may still get it from the game itself: the script that ends the
+        /// wish runs, or the item lies there. The credit waits until they are left.
+        /// </summary>
+        public string[] Rooms = [];
+    }
+
     private class Wish {
         public string Quest = "";
 
-        /// <summary>Whether the boss of this wish is beaten.</summary>
-        public Func<PlayerData, bool> BossDown = _ => false;
+        /// <summary>Whether each boss owes one item of the wish; otherwise the boss's death ends the wish.</summary>
+        public bool Items;
 
-        /// <summary>
-        /// Start of scene names in which the game's own script may still end the wish for this player, long after
-        /// the flag: the credit waits until they are left.
-        /// </summary>
-        public string[] NotIn = [];
+        public Boss[] Bosses = [];
     }
 
     private static readonly Wish[] Wishes = [
         // Ended in the state of the corpse script that sets the flag
-        new() { Quest = "Tormented Trobbio", BossDown = pd => pd.defeatedTormentedTrobbio },
+        new() { Quest = "Tormented Trobbio", Bosses = [new() { Down = pd => pd.defeatedTormentedTrobbio }] },
         // Ended at the end of the bind, in the memory and the shrine
         new() {
-            Quest = "The Threadspun Town", BossDown = pd => pd.spinnerDefeated,
-            NotIn = ["Belltown_Shrine", "Memory_"]
+            Quest = "The Threadspun Town",
+            Bosses = [new() { Down = pd => pd.spinnerDefeated, Rooms = ["Belltown_Shrine", "Memory_"] }]
+        },
+        // Ended by the talk with the dying knight; the flag may be set at his death
+        new() {
+            Quest = "Song Knight",
+            Bosses = [new() { Down = pd => pd.defeatedSongChevalierBoss, Rooms = ["Hang_07", "Hang_17b"] }]
+        },
+        new() {
+            Quest = "Rock Rollers", Items = true,
+            Bosses = [
+                new() { Down = pd => pd.rockRollerDefeated_bone01, Rooms = ["Bone_01"] },
+                new() { Down = pd => pd.rockRollerDefeated_bone06, Rooms = ["Bone_04", "Bone_06"] },
+                new() { Down = pd => pd.rockRollerDefeated_bone07, Rooms = ["Bone_07"] }
+            ]
+        },
+        new() {
+            Quest = "Ant Trapper", Items = true,
+            Bosses = [new() { Down = pd => pd.defeatedAntTrapper, Rooms = ["Bone_East_18b"] }]
         }
     ];
 
@@ -49,20 +74,34 @@ internal class WishCredit {
         if (Time.unscaledTime < _next) return;
         _next = Time.unscaledTime + Interval;
 
-        // The banner of an ended wish does not belong into a cutscene
+        // The banner of an ended wish or a new item does not belong into a cutscene
         var hero = HeroController.SilentInstance;
         if (hero == null || hero.controlReqlinquished) return;
 
         var scene = SceneManager.GetActiveScene().name;
         foreach (var wish in Wishes) {
-            if (!wish.BossDown(pd) || Array.Exists(wish.NotIn, start => scene.StartsWith(start))) continue;
+            var owed = wish.Bosses.Count(boss =>
+                boss.Down(pd) && !Array.Exists(boss.Rooms, room => scene.StartsWith(room))
+            );
+            if (owed == 0) continue;
 
             var quest = QuestManager.GetQuest(wish.Quest);
             if (quest == null || !quest.IsAccepted || quest.IsCompleted) continue;
 
-            // Forced, as the boss's script does it
-            quest.TryEndQuest(null, false, true);
-            TestEventLog.Log("wish_credited", ("quest", wish.Quest), ("scene", scene));
+            if (!wish.Items) {
+                // Forced, as the boss's script does it
+                quest.TryEndQuest(null, false, true);
+                TestEventLog.Log("wish_credited", ("quest", wish.Quest), ("scene", scene));
+                continue;
+            }
+
+            // The items are only used up when the wish is handed in, so what is held is what was received
+            var held = quest.Counters.FirstOrDefault();
+            for (var i = held; i < owed && quest.CanGetMore(); i++) {
+                // As the boss's own drop, which gives the wish
+                quest.Get();
+                TestEventLog.Log("wish_item_credited", ("quest", wish.Quest), ("item", i + 1), ("scene", scene));
+            }
         }
     }
 }
