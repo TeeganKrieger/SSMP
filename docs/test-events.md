@@ -2444,3 +2444,8 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 * `boss_corpse_effects` (scene client): `corpse`, `state`, `actions`. A corpse with a talk or a pickup keeps its FSMs
   off; the blasts, smoke, sounds and shake of the states the host's corpse went through were run on it.
+* Blue Angel's grab: `blue_angel_grab_skipped` (`object`, `event`) for a player outside the cave, whose lens and cutscene
+  do not react. `blue_angel_grab_ended_for_boss` (`state`, scene host): the boss waited for a catch that this player is
+  not in (the previous host's). Test: host fights, client on the far ledge (x 70) through several lens grabs: only the
+  host is caught. Then the client fights too: each is caught by their own lens only. Kill or quit the caught scene host:
+  the boss comes back for the other.

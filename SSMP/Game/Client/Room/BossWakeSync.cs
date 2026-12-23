@@ -223,6 +223,9 @@ internal partial class BossWakeSync {
 
         var scene = CurrentScene;
         var name = sender.name;
+        // Blue Angel's catch is this player's own: her boss must not be released by another one's
+        if (name == "Grab Cutscene Control") return false;
+
         return !StartSignals.All.Any(s => s.Scene == scene && s.Object == name && s.Fsm == fsm.Name) &&
                !Conductors.All.Any(c => c.Scene == scene && c.Object == name && c.Fsm == fsm.Name) &&
                !BossStarterTable.Starters.Any(s => s.Scene == scene && s.Object == name) &&
