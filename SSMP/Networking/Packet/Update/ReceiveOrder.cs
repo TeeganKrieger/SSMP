@@ -24,6 +24,11 @@ internal class ReceiveOrder {
     /// <summary>What arrived of the packet with one order.</summary>
     private struct Arrival {
         public long Order;
+
+        /// <summary>The packet itself arrived.</summary>
+        public bool Seen;
+
+        /// <summary>Its data was handled, so that none of it is wanted from a resend.</summary>
         public bool Packet;
 
         /// <summary>The parts of its data that arrived in a resend, one bit each.</summary>
@@ -108,11 +113,24 @@ internal class ReceiveOrder {
 
         if (arrival.Order < order) {
             arrival = new Arrival { Order = order };
-        } else if (arrival.Packet) {
+        } else if (arrival.Seen) {
             return false;
         }
 
-        arrival.Packet = true;
+        arrival.Seen = true;
+        // With a resend here already the reliable data comes from the resends, the rest of which are still to come
+        arrival.Packet = arrival.Parts == 0;
+        return true;
+    }
+
+    /// <summary>Whether data of the packet with the given order arrived in a resend before the packet itself.</summary>
+    public bool WasResent(long order) {
+        var arrival = _arrivals[order % History];
+        if (arrival.Order != order || arrival.Parts == 0) {
+            return false;
+        }
+
+        TestEventLog.Log("net_late_original");
         return true;
     }
 
@@ -201,7 +219,10 @@ internal class ReceiveOrder {
 
                 return true;
             case SemiResetData semiReset:
-                Newest(Field.SemiReset, order);
+                // One from before a reset that was applied already would put back what that one removed
+                if (!Newest(Field.SemiReset, order)) {
+                    return false;
+                }
 
                 // The reset removes all semi-persistent values, also newer ones that overtook it: the handler puts
                 // those back
@@ -325,14 +346,6 @@ internal class ReceiveOrder {
         }
     }
 
-    /// <summary>Component data that holds the whole state of the component, so that only the newest counts.</summary>
-    private static bool IsState(EntityComponentType type) => type is
-        EntityComponentType.SwitchState or EntityComponentType.Invincibility or EntityComponentType.Body or
-        EntityComponentType.ChildrenActivation or EntityComponentType.Collider or EntityComponentType.DamageHero or
-        EntityComponentType.GravityScale or EntityComponentType.Layer or EntityComponentType.MeshRenderer or
-        EntityComponentType.RootBody or EntityComponentType.Rotation or EntityComponentType.SpriteRenderer or
-        EntityComponentType.Velocity or EntityComponentType.ZPosition;
-
     private void FilterReliableEntity(ReliableEntityUpdate update, long order) {
         update.ReceivedOrder = order;
 
@@ -343,7 +356,7 @@ internal class ReceiveOrder {
 
         var data = update.GenericData;
         for (var i = data.Count - 1; i >= 0; i--) {
-            if (IsState(data[i].Type) && !Newest(Field.EntityData, order, update.Id, (ushort) data[i].Type)) {
+            if (ComponentDataKinds.Of(data[i].Type) == ComponentDataKind.State && !Newest(Field.EntityData, order, update.Id, (ushort) data[i].Type)) {
                 data.RemoveAt(i);
             }
         }

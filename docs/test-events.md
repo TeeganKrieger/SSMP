@@ -2081,6 +2081,12 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   is handled now. Fields: `side`, `left`.
 - `net_early_entity_applied` (client): reliable entity data that arrived before the scene host was known is applied
   after the scene snapshot. Field: `ssmpId`.
+- `net_late_original` (client and server): a packet arrived after its own resend; its reliable data is left to the
+  resends.
+- `save_update_relayed` with `outcome: "rejected_lower"` (server): a world PlayerData value from a player who is not
+  hosting would have taken back stored progress (a flag back to false, a counter going down).
+- `scene_host_transfer` with `reason: "leave_scene"` can come when the player enters the next room, before its leave
+  message arrived.
 - `net_stale_snapshot` (client): a scene snapshot for another room than the current one arrived late and was
   ignored. Field: `scene`.
 

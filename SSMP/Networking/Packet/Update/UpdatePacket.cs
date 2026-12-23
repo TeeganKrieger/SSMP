@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SSMP.Logging;
 using SSMP.Networking.Packet.Data;
 
@@ -314,6 +315,11 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
             return;
         }
 
+        // Too late: it was declared lost and its reliable data is sent again, events must not run twice
+        if (order.WasResent(packetOrder)) {
+            RemoveReliable();
+        }
+
         // Newest first, so that older data in the same packet is recognised
         Filter(order, NormalPacketData, packetOrder);
 
@@ -335,6 +341,19 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
             }
 
             Filter(order, entry.Data, entryOrder);
+        }
+    }
+
+    private void RemoveReliable() {
+        foreach (var id in NormalPacketData.Where(pair => pair.Value.IsReliable).Select(pair => pair.Key).ToList()) {
+            NormalPacketData.Remove(id);
+        }
+
+        foreach (var addon in AddonPacketData.Values) {
+            foreach (var id in addon.PacketData.Where(pair => pair.Value.IsReliable).Select(pair => pair.Key)
+                                   .ToList()) {
+                addon.PacketData.Remove(id);
+            }
         }
     }
 

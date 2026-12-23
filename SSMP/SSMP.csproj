@@ -11,6 +11,8 @@
         <TargetFramework>netstandard2.1</TargetFramework>
         <LangVersion>latest</LangVersion>
         <Nullable>enable</Nullable>
+        <!--A switch over an enum that misses a value, e.g. ComponentDataKinds.Of-->
+        <WarningsAsErrors>$(WarningsAsErrors);CS8509</WarningsAsErrors>
         <!--Allow access of private members at runtime.-->
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <!--Shortens and anonymizes paths in debug symbols relative to the project directory. Breakpoints will not work, however.-->
