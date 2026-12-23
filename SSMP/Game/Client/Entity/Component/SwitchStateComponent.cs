@@ -21,7 +21,10 @@ internal class SwitchStateComponent : EntityComponent {
     private enum Kind : byte {
         Active,
         Renderer,
-        Collider
+        Collider,
+
+        /// <summary>A looping sound that plays. An intro starts the loops of a fight (the fire of Father of the Flame).</summary>
+        Loop
     }
 
     /// <summary>
@@ -82,7 +85,7 @@ internal class SwitchStateComponent : EntityComponent {
     public static bool IsSwitchAction(FsmStateAction action) =>
         action is ActivateGameObject or ActivateGameObjectDelay or HutongGames.PlayMaker.Actions.ActivateAllChildren
             or ActivateAllChildrenV2 or SetMeshRenderer or SetSpriteRenderer or SetMeshRendererChildren
-            or SetCollider or SetCircleCollider or SetPolygonCollider;
+            or SetCollider or SetCircleCollider or SetPolygonCollider or AudioPlaySimple or AudioPlaySimpleV2;
 
     /// <summary>
     /// Scene host: record the targets of an action that was just entered.
@@ -128,6 +131,18 @@ internal class SwitchStateComponent : EntityComponent {
             case SetPolygonCollider polygon:
                 Track(action.Fsm.GetOwnerDefaultTarget(polygon.gameObject), Kind.Collider);
                 break;
+            case AudioPlaySimple { oneShotClip: not { Value: not null } } play:
+                TrackLoop(action.Fsm.GetOwnerDefaultTarget(play.gameObject));
+                break;
+            case AudioPlaySimpleV2 { oneShotClip: not { Value: not null } } playV2:
+                TrackLoop(action.Fsm.GetOwnerDefaultTarget(playV2.gameObject));
+                break;
+        }
+    }
+
+    private void TrackLoop(GameObject? target) {
+        if (target != null && target.TryGetComponent<AudioSource>(out var source) && source.loop) {
+            Track(target, Kind.Loop);
         }
     }
 
@@ -217,7 +232,13 @@ internal class SwitchStateComponent : EntityComponent {
 
         _nextSample = Time.unscaledTime + SampleInterval;
 
+        // No sound plays while the game is paused, which ends none of them
+        var paused = AudioListener.pause || Time.timeScale <= 0f;
         foreach (var (key, target) in _targets) {
+            if (paused && key.Kind == Kind.Loop) {
+                continue;
+            }
+
             var value = Read(target, key.Kind);
             if (!_values.TryGetValue(key, out var last) || last != value) {
                 _values[key] = value;
@@ -369,6 +390,10 @@ internal class SwitchStateComponent : EntityComponent {
             return target.TryGetComponent<Renderer>(out var renderer) && renderer.enabled;
         }
 
+        if (kind == Kind.Loop) {
+            return target.TryGetComponent<AudioSource>(out var source) && source.isPlaying;
+        }
+
         return target.TryGetComponent<Collider2D>(out var collider) && collider.enabled;
     }
 
@@ -386,6 +411,16 @@ internal class SwitchStateComponent : EntityComponent {
             }
 
             renderer.enabled = value;
+        } else if (kind == Kind.Loop) {
+            if (!target.TryGetComponent<AudioSource>(out var source)) {
+                return false;
+            }
+
+            if (value) {
+                source.Play();
+            } else {
+                source.Stop();
+            }
         } else {
             if (!target.TryGetComponent<Collider2D>(out var collider)) {
                 return false;
