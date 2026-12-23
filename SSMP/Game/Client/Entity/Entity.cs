@@ -149,6 +149,9 @@ internal class Entity {
     /// </summary>
     private readonly HashSet<FsmStateAction> _switchActions;
     private readonly HashSet<FsmStateAction> _variableActions = [];
+
+    /// <summary>The first action of each FSM when it was hooked, and whether it was ready then.</summary>
+    private readonly Dictionary<PlayMakerFSM, (FsmStateAction? Action, bool Ready)> _hookedWith = [];
     private readonly HashSet<Type> _hookedVariableTypes = [];
     private SceneVariableComponent? _variables;
 
@@ -533,6 +536,9 @@ internal class Entity {
     /// Hook the supported actions of an FSM of the host object.
     /// </summary>
     private void HookHostActions(PlayMakerFSM fsm) {
+        var first = FirstAction(fsm);
+        _hookedWith[fsm] = (first, first?.Fsm != null);
+
         // An FSM that every player runs for their own copy is not replayed from the scene host
         var states = KeepsOwnFsm(fsm) ? [] : fsm.FsmStates;
         for (var i = 0; i < states.Length; i++) {
@@ -586,26 +592,47 @@ internal class Entity {
 
     /// <summary>
     /// The game can load the actions of an FSM anew after they were hooked (suspected for an enemy that is switched
-    /// off when the room loads): the same states, new action objects, which the lookups by object do not know. Called
-    /// for an action that was not found: if it is one of this enemy's own, hook its FSM again.
+    /// off when the room loads): the same states, new action objects, which the lookups by object do not know. Or the
+    /// actions were not ready yet, so none was hooked. Checked by one action per FSM, so that it costs nothing: an
+    /// action that is not found is usually one that is left out on purpose.
     /// </summary>
-    private void RehookReloadedFsm(FsmStateAction self) {
-        if (self.Fsm == null || Object.Host == null || self.Fsm.GameObject != Object.Host) {
-            return;
-        }
+    private void RehookReloadedFsms() {
+        for (var i = 0; i < _fsms.Host.Count; i++) {
+            var fsm = _fsms.Host[i];
+            if (fsm == null || !_hookedWith.TryGetValue(fsm, out var before)) {
+                continue;
+            }
 
-        foreach (var fsm in _fsms.Host) {
-            if (fsm == null || fsm.Fsm != self.Fsm || KeepsOwnFsm(fsm)) {
+            var first = FirstAction(fsm);
+            if (first == null || (ReferenceEquals(first, before.Action) && (before.Ready || first.Fsm == null))) {
                 continue;
             }
 
             HookHostActions(fsm);
             TestEventLog.Log(
                 "entity_fsm_rehooked", ("ssmpId", Id), ("object", Object.Host.name), ("fsm", fsm.FsmName),
-                ("state", self.State?.Name), ("action", self.GetType().Name)
+                ("state", fsm.ActiveStateName), ("reason", ReferenceEquals(first, before.Action) ? "not_ready" : "reloaded")
             );
+        }
+    }
+
+    private static FsmStateAction? FirstAction(PlayMakerFSM fsm) {
+        foreach (var state in fsm.FsmStates) {
+            if (state.Actions.Length > 0) return state.Actions[0];
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The FSM of an action that was not found may have been loaded anew since the last frame.
+    /// </summary>
+    private void RehookReloadedFsm(FsmStateAction self) {
+        if (self.Fsm == null || Object.Host == null || self.Fsm.GameObject != Object.Host) {
             return;
         }
+
+        RehookReloadedFsms();
     }
 
     /// <summary>
@@ -1099,6 +1126,7 @@ internal class Entity {
         }
 
         SendOverLimit();
+        RehookReloadedFsms();
 
         var hostObjectActive = Object.Host.activeSelf;
 
