@@ -167,9 +167,13 @@ internal class SwitchStateComponent : EntityComponent {
             return;
         }
 
+        // A child made after the start (the Cogwork Dancers' blade sphere) belongs to the entity as well: as a room
+        // object it would be looked up below the original on the other screens, which is switched off
         var key = _childPaths.TryGetValue(target.transform, out var path)
             ? new Key(false, path, kind)
-            : new Key(true, ScenePath(target.transform), kind);
+            : target.transform.IsChildOf(host.transform)
+                ? new Key(false, ChildPath(target.transform, host.transform), kind)
+                : new Key(true, ScenePath(target.transform), kind);
         if (_targets.Count >= MaxTargets && !_targets.ContainsKey(key)) {
             return;
         }
@@ -452,6 +456,16 @@ internal class SwitchStateComponent : EntityComponent {
         }
 
         return transform.name + "\t" + index;
+    }
+
+    /// <summary>The path of a child below the given root, as in <see cref="_childPaths"/>.</summary>
+    private static string ChildPath(Transform child, Transform root) {
+        var path = Segment(child);
+        for (var parent = child.parent; parent != root; parent = parent.parent) {
+            path = Segment(parent) + "\n" + path;
+        }
+
+        return path;
     }
 
     private static string ScenePath(Transform transform) {
