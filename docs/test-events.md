@@ -2107,6 +2107,8 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `ending_cutscene_started`: `scene`, `players` (how many take part).
 * `ending_skip_sent` (leader): `scene`. `ending_skip_applied` (follower): `scene`, the leader's skip.
   `ending_skip_ignored` (follower): `scene`, the own skip does nothing in the cutscene and credits.
+* `ending_completion_timeout`: `scene`. Nobody pressed a key on the completion screen for 60 s: the way back starts by
+  itself. A leader's press takes the followers along (`ending_skip_applied`), a follower's press only themselves.
 * `ending_way_back_started`: `from`. Instead of the main menu.
 * `ending_way_back_finished`: `scene`, `x`, `y`, `target`, `wantedScene`, `wantedGate`, `saved`. Back in the game.
   `target` is `outside` (in front of the entrance to the boss room) or `own_respawn` (last resort). `wantedGate` is
