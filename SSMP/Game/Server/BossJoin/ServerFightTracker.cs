@@ -43,6 +43,12 @@ internal class ServerFightTracker {
     /// <summary>Bosses that are one wave of a fight that goes on (Last Claw in Karmelita's memory).</summary>
     private static readonly HashSet<string> WaveBosses = ["LastClaw"];
 
+    /// <summary>
+    /// Bosses of which a room has several that have nothing to do with each other: each win ends the fight and is
+    /// passed on, and the next one can be fought right away. The client has the same list (BossWinWatch).
+    /// </summary>
+    private static readonly HashSet<string> OwnBodies = ["GargantGloom"];
+
     private class Info {
         public bool Near;
         /// <summary>
@@ -69,8 +75,9 @@ internal class ServerFightTracker {
         public ushort? Starter;
         public DateTime? NoBossSince;
         /// <summary>
-        /// A boss without a defeat flag was beaten for good: nothing starts here again until the room was empty. Its
-        /// parts may look alive and its walls may stand for a while (the Bell Eater).
+        /// A boss without a defeat flag was beaten for good. Its parts may look alive and its walls may stand for a
+        /// while (the Bell Eater), so only the scene host, who knows a dying boss from a living one, starts a new fight
+        /// here, until the room was empty.
         /// </summary>
         public bool Finished;
         /// <summary>Who died in the fight that runs, also after leaving the scene.</summary>
@@ -302,9 +309,9 @@ internal class ServerFightTracker {
                 room.Records.Add(data.Record);
             }
 
-            won = data.Won && room.Beaten.Add(data.Boss);
+            won = data.Won && (OwnBodies.Contains(data.Boss) || room.Beaten.Add(data.Boss));
             if (won && !WaveBosses.Contains(data.Boss)) {
-                room.Finished = true;
+                room.Finished = !OwnBodies.Contains(data.Boss);
                 ended = room.Open || room.Arena && !room.Won;
                 room.Won = true;
                 room.BossDiedAt = DateTime.UtcNow;
@@ -351,6 +358,7 @@ internal class ServerFightTracker {
         var scene = data.Scene;
         var running = _arenas.IsRunning(scene);
         var started = false;
+        var byHost = _getPlayers().Any(p => p.Id == id && p.IsSceneHost);
         lock (_lock) {
             var room = GetRoom(scene);
             var now = DateTime.UtcNow;
@@ -369,10 +377,16 @@ internal class ServerFightTracker {
                 if (!data.Walled || counts) {
                     room.LastHit = now;
                 }
-            } else if (!running && counts && !room.Finished &&
+            } else if (!running && counts && (!room.Finished || byHost) &&
                        !((now - room.BossDiedAt)?.TotalSeconds < DeadSeconds) &&
                        !scene.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase)) {
                 room.Open = started = true;
+                // The boss is back after a win without the room having been empty: the new fight has its own win
+                if (room.Finished) {
+                    room.Finished = false;
+                    room.Beaten.Clear();
+                }
+
                 room.Won = false;
                 room.NoBossSince = null;
                 room.LastHit = now;
