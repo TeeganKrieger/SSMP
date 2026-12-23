@@ -946,6 +946,7 @@ internal class AnimationManager {
         FsmStateActionInjector.UninjectAll();
         MagnetiteDice.Unhook();
         SnarePlaced.Unhook();
+        ToolUses.Unhook();
         ToolItemManager.BoundAttackToolUsed -= AttackToolUsed;
 
         var benchRegister = FindBenchEventRegister(HeroController.SilentInstance);
@@ -1822,6 +1823,7 @@ internal class AnimationManager {
     private void CreateToolHooks(HeroController hero) {
         MagnetiteDice.Hook(OnDiceEnable);
         SnarePlaced.Hook(info => SendIfConnected(AnimationClip.ToolSnarePlaced, info));
+        ToolUses.Hook();
         MagmaBell.HookRecharge(OnMagmaBellRecharge);
 
         FsmStateActionInjector.Inject(hero.toolsFSM.GetState("Flea Brew Burst"), OnFleaBrew, 0, "Flea Brew");
@@ -1851,6 +1853,10 @@ internal class AnimationManager {
 
         var tool = ToolItemManager.GetBoundAttackTool(binding, ToolEquippedReadSource.Active);
         if (tool == null || !BaseAttackTool.TryGetToolClip(tool.name, out var toolClip)) {
+            return;
+        }
+
+        if (!ToolUses.IsNewUse(tool)) {
             return;
         }
 

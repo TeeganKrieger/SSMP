@@ -2425,3 +2425,10 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 * Blue Angel (#140, #146): on a scene client `boss_death_follow_applied` has `ownHolders` 1 and the bubble floats down to
   y 10.5 for both. With no hit dealt, `boss_fight_running` (`source` walls) is logged once her fight is on with somebody
   in the cave. `boss_defeat_announced` for `defeatedBlueAngel` has `record` `Blueblood Angel`.
+
+## One use of a tool, one copy (branch fix/s48-rod)
+
+* `tool_use_counted` (client, thrower): `tool`. The tool FSM took the ammo of a use that was already sent at the
+  button press (the Silk Snare counts first, then the press is the second report); nothing is sent again. Lightning Rod, Rosary Cannon (first shot), Delver's Drill, Silk Snare. The
+  watcher logs one `remote_tool_fsm` per use; a further shot (Quickswing rod, more cannon shots) has one each.
+
