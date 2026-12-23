@@ -2082,4 +2082,4 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `heart_ending_failed`: `object`, `state`. The own copy was set into the state and no template started.
 * `heart_ending_exit`: `scene`, `object`, `state`, `waited`, `heard`. The safety net: a player with control stood in a
   memory with a dead boss and no ending running (10 s after a heard ending that did not start, else 30 s), so the room's
-  own way out was taken. The defeat flag of the ending is set if the ending is known.
+  own way out was taken. The flags of the room's heart ending (defeated, heart appeared) are set first.

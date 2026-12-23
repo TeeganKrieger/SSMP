@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using GlobalEnums;
@@ -37,6 +38,12 @@ internal class HeartEndingSync {
     private const float ExitAfterDeath = 30f;
 
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    /// <summary>The flag that puts the heart into the room outside, set together with the defeat flag.</summary>
+    private static readonly Dictionary<string, string> AppearedFlags = new() {
+        { "defeatedCoralKing", "coralKingHeartAppeared" },
+        { "defeatedFlowerQueen", "flowerQueenHeartAppeared" }
+    };
 
     private static readonly FieldInfo? RunFsmField = typeof(RunFSMAction).GetField("runFsm", Members);
 
@@ -93,10 +100,8 @@ internal class HeartEndingSync {
 
     private void OnRunFsm(Action<RunFSM> orig, RunFSM self) {
         try {
-            var template = self.fsmTemplateControl?.fsmTemplate;
-            if (_connected() && template != null &&
-                template.name.IndexOf(TemplateName, StringComparison.OrdinalIgnoreCase) >= 0 &&
-                self.Fsm?.GameObject != null && self.State != null) {
+            if (_connected() && IsHeartEnding(self) && self.Fsm?.GameObject != null && self.State != null) {
+                var template = self.fsmTemplateControl.fsmTemplate;
                 _local = self;
                 var heard = _ending != null;
                 _ending = (RoomSync.PathOf(self.Fsm.GameObject.transform), self.Fsm.Name, self.State.Name);
@@ -178,7 +183,6 @@ internal class HeartEndingSync {
             foreach (var damage in boss.GetComponentsInChildren<DamageHero>(true)) damage.enabled = false;
             if (boss.TryGetComponent<HealthManager>(out var health)) {
                 health.IsInvincible = true;
-                health.hp = 0;
             }
 
             if (boss.TryGetComponent<Rigidbody2D>(out var body)) {
@@ -223,14 +227,8 @@ internal class HeartEndingSync {
         if (waited < (_ending != null && _local == null ? ExitAfterEnding : ExitAfterDeath)) return;
 
         _idleSince = 0f;
-        // The room's way out after a fight is a state that loads a scene, reached by an "END ..." event
         foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)) {
-            if (fsm.gameObject.scene != UnityEngine.SceneManagement.SceneManager.GetActiveScene()) continue;
-
-            var exit = fsm.FsmStates.SelectMany(s => s.Transitions)
-                .Where(t => t.EventName.StartsWith("END ", StringComparison.Ordinal))
-                .Select(t => fsm.FsmStates.FirstOrDefault(s => s.Name == t.ToState))
-                .FirstOrDefault(s => s != null && s.Actions.Any(a => a is BeginSceneTransition));
+            var exit = ExitState(fsm);
             if (exit == null) continue;
 
             _exited = true;
@@ -244,17 +242,44 @@ internal class HeartEndingSync {
         }
     }
 
-    /// <summary>The defeat flags that the ending sets when it starts, for a player who did not play it.</summary>
-    private void ApplyFlags() {
-        if (_ending is not { } ending) return;
+    /// <summary>
+    /// The room's way out after a fight: a state that loads a scene, reached by an "END ..." event or named for leaving
+    /// the memory.
+    /// </summary>
+    private static FsmState? ExitState(PlayMakerFSM fsm) {
+        if (fsm.gameObject.scene != UnityEngine.SceneManagement.SceneManager.GetActiveScene()) return null;
 
-        var fsm = RoomSync.FindByPath<Transform>(ending.Path)?.GetComponents<PlayMakerFSM>()
-            .FirstOrDefault(f => f.FsmName == ending.Fsm);
-        var state = fsm?.FsmStates.FirstOrDefault(s => s.Name == ending.State);
-        if (state == null) return;
+        var ends = fsm.FsmStates.SelectMany(s => s.Transitions)
+            .Where(t => t.EventName.StartsWith("END ", StringComparison.Ordinal))
+            .Select(t => t.ToState)
+            .ToList();
+        return fsm.FsmStates.FirstOrDefault(
+            s => (ends.Contains(s.Name) || s.Name.StartsWith("Exit Memory", StringComparison.Ordinal)) &&
+                 s.Actions.Any(a => a is BeginSceneTransition)
+        );
+    }
 
-        foreach (var set in state.Actions.OfType<HutongGames.PlayMaker.Actions.SetPlayerDataBool>()) {
-            if (set.value.Value) PlayerData.instance.SetBool(set.boolName.Value, true);
+    /// <summary>
+    /// The flags that the heart ending of this room sets, for a player who did not play it: without them the heart does
+    /// not wait outside.
+    /// </summary>
+    private static void ApplyFlags() {
+        var fsms = Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var state in fsms.SelectMany(f => f.FsmStates)) {
+            if (!state.Actions.Any(IsHeartEnding)) continue;
+
+            foreach (var set in state.Actions.OfType<HutongGames.PlayMaker.Actions.SetPlayerDataBool>()) {
+                if (!set.value.Value) continue;
+
+                PlayerData.instance.SetBool(set.boolName.Value, true);
+                if (AppearedFlags.TryGetValue(set.boolName.Value, out var appeared)) {
+                    PlayerData.instance.SetBool(appeared, true);
+                }
+            }
         }
     }
+
+    private static bool IsHeartEnding(FsmStateAction action) =>
+        action is RunFSM run && run.fsmTemplateControl?.fsmTemplate != null &&
+        run.fsmTemplateControl.fsmTemplate.name.IndexOf(TemplateName, StringComparison.OrdinalIgnoreCase) >= 0;
 }
