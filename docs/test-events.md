@@ -2049,3 +2049,7 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `room_state_received` of type `M`: an object that a seeded random flip mirrors (the vine parents of Blueblood Whale)
   was faced as the scene host has it, for a player who entered.
 * `room_entrant_let_go`: `scene`. A player who entered a running fight got control and HUD back; the way in had left that to the intro (Lost Lace).
+* `homing_shot_target` (`object`, `player`): a shot of the Blueblood Whale's swarm was bound to the player it steers
+  at (`local` = this game's own hero). The same shot must name the same player in every game.
+* `entity_attack_object_replayed` with `action` = `AnimatorPlay`: a clip of an object's animator that the scene host's
+  enemy started was started on this client (the water of Blueblood Whale's emerge).
