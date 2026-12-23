@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using SSMP.Networking.Chunk;
 using SSMP.Networking.Packet;
+using SSMP.Networking.Packet.Update;
 using SSMP.Networking.Transport.Common;
 
 namespace SSMP.Networking.Server;
@@ -11,9 +13,15 @@ namespace SSMP.Networking.Server;
 /// </summary>
 internal class NetServerClient : IDisposable {
     /// <summary>
-    /// Leftover bytes of a packet that was split over received datagrams, used by the server's processing thread.
+    /// Puts fragmented packets of this client together, used by the server's processing thread.
     /// </summary>
-    public byte[]? LeftoverData;
+    public readonly FragmentAssembler Fragments = new();
+
+    /// <summary>
+    /// Packets with reliable data that arrived before the client was registered. They are acknowledged already, so
+    /// they are handled once it is. Used by the server's processing thread only.
+    /// </summary>
+    public readonly Queue<ServerUpdatePacket> Early = new();
 
     /// <summary>
     /// Lock object for atomic static ID generation.

@@ -2072,6 +2072,24 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `entity_attack_object_replayed` with `action` = `AnimatorPlay`: a clip of an object's animator that the scene host's
   enemy started was started on this client (the water of Blueblood Whale's emerge).
 
+## Bad connections
+
+- `net_stale_dropped` (client and server): a value arrived after a newer one of the same kind was applied and was left
+  out. Fields: `field` (for example `PlayerPosition`, `Save`, `EntityActive`), `behind` (packets), `count` (dropped since
+  the last such event of this connection). At most one per connection every 5 s.
+- `net_early_applied` (client and server): a packet with reliable data that arrived before the connection was accepted
+  is handled now. Fields: `side`, `left`.
+- `net_early_entity_applied` (client): reliable entity data that arrived before the scene host was known is applied
+  after the scene snapshot. Field: `ssmpId`.
+- `net_late_original` (client and server): a packet arrived after its own resend; its reliable data is left to the
+  resends.
+- `save_update_relayed` with `outcome: "rejected_lower"` (server): a world PlayerData value from a player who is not
+  hosting would have taken back stored progress (a flag back to false, a counter going down).
+- `scene_host_transfer` with `reason: "leave_scene"` can come when the player enters the next room, before its leave
+  message arrived.
+- `net_stale_snapshot` (client): a scene snapshot for another room than the current one arrived late and was
+  ignored. Field: `scene`.
+
 ## Heart endings of the memory fights
 
 * `heart_ending_started`: `scene`, `object`, `template`, `heard`, `runs`, `states`. A boss here runs the shared heart

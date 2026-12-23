@@ -86,6 +86,12 @@ internal class ClientPlayerAlreadyInScene : IPacketData {
     /// </summary>
     public bool SceneHost { get; set; }
 
+    /// <summary>The room this is about.</summary>
+    public string SceneName { get; set; } = "";
+
+    /// <summary>When this was sent, in the order of the connection it arrived on; not part of the packet.</summary>
+    public long ReceivedOrder { get; set; }
+
     /// <summary>
     /// The current scene host epoch.
     /// </summary>
@@ -137,6 +143,7 @@ internal class ClientPlayerAlreadyInScene : IPacketData {
 
         packet.Write(SceneHost);
         packet.Write(SceneHostEpoch);
+        packet.Write(SceneName);
     }
 
     /// <inheritdoc />
@@ -191,6 +198,7 @@ internal class ClientPlayerAlreadyInScene : IPacketData {
 
         SceneHost = packet.ReadBool();
         SceneHostEpoch = packet.ReadUInt();
+        SceneName = packet.ReadString();
     }
 }
 

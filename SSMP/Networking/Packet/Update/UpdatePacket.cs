@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SSMP.Logging;
 using SSMP.Networking.Packet.Data;
 
@@ -29,12 +30,15 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
     /// <summary>
     /// Resend packet data indexed by sequence number it originates from.
     /// </summary>
-    private readonly Dictionary<ushort, Dictionary<TPacketId, IPacketData>> _resendPacketData = new();
-
     /// <summary>
-    /// Resend addon packet data indexed by sequence number it originates from.
+    /// Reliable data of lost packets that this packet carries, oldest first when sending.
     /// </summary>
-    private readonly Dictionary<ushort, Dictionary<byte, AddonPacketData>> _resendAddonPacketData = new();
+    private readonly List<ResendEntry> _resends = new();
+
+    /// <summary>The connection's waiting resends, of which this packet takes what fits when it is written.</summary>
+    private List<ResendEntry>? _waiting;
+
+    private int _resendBudget;
 
     /// <summary>
     /// Write header info into the given packet (sequence number, acknowledgement number and ack field).
@@ -86,62 +90,23 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
 
         base.CreatePacket(packet);
 
-        // Put the length of the resend data as an ushort in the packet
-        var resendLength = (ushort) _resendPacketData.Count;
-        if (_resendPacketData.Count > ushort.MaxValue) {
-            resendLength = ushort.MaxValue;
-
-            Logger.Error("Length of resend packet data dictionary does not fit in ushort");
+        if (_waiting != null) {
+            TakeResends(_waiting, packet.Length);
+            _waiting = null;
         }
 
-        packet.Write(resendLength);
-
-        // Add each entry of lost data to resend to the packet
-        foreach (var seqPacketDataPair in _resendPacketData) {
-            var seq = seqPacketDataPair.Key;
-            var packetData = seqPacketDataPair.Value;
-
-            // Make sure to not put more resend data in the packet than we specified
-            if (resendLength-- == 0) {
-                break;
-            }
-
-            // First write the sequence number it belongs to
-            packet.Write(seq);
-
-            // Then write the reliable packet data and note that this packet now contains reliable data
-            WritePacketData(packet, packetData);
+        // Then the resent data, each with the sequence number of the packet it was first sent in
+        packet.Write((ushort) _resends.Count);
+        foreach (var entry in _resends) {
+            packet.Write(entry.Origin);
+            packet.Write(entry.Part);
+            packet.Write(entry.Bytes!);
             ContainsReliableData = true;
         }
 
-        // Put the length of the addon resend data as an ushort in the packet
-        resendLength = (ushort) _resendAddonPacketData.Count;
-        if (_resendAddonPacketData.Count > ushort.MaxValue) {
-            resendLength = ushort.MaxValue;
-
-            Logger.Error("Length of addon resend packet data dictionary does not fit in ushort");
-        }
-
-        packet.Write(resendLength);
-
-        // Add each entry of lost addon data to resend to the packet
-        foreach (var seqAddonDictPair in _resendAddonPacketData) {
-            var seq = seqAddonDictPair.Key;
-            var addonDataDict = seqAddonDictPair.Value;
-
-            // Make sure to not put more resend data in the packet than we specified
-            if (resendLength-- == 0) {
-                break;
-            }
-
-            // First write the sequence number it belongs to
-            packet.Write(seq);
-
-            // Then write the reliable addon data for all addons and note that this packet
-            // now contains reliable data
-            WriteAddonDataDict(packet, addonDataDict);
-            ContainsReliableData = true;
-        }
+        // Where the resent addon data used to be; keeps the handshake readable for other builds, which are then
+        // refused by the version check
+        packet.Write((ushort) 0);
 
         packet.WriteLength();
     }
@@ -162,35 +127,16 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
         }
 
         try {
-            // Read the length of the resend data
             var resendLength = packet.ReadUShort();
 
             while (resendLength-- > 0) {
-                // Read the sequence number of the packet it was lost from
-                var seq = packet.ReadUShort();
-
-                // Create a new dictionary for the packet data and read the data from the packet into it
-                var packetData = new Dictionary<TPacketId, IPacketData>();
-                ReadPacketData(packet, packetData);
-
-                // Input the data into the resend dictionary keyed by its sequence number
-                _resendPacketData[seq] = packetData;
+                var entry = new ResendEntry(packet.ReadUShort(), packet.ReadByte());
+                ReadPacketData(packet, entry.Data);
+                ReadAddonDataDict(packet, entry.AddonData);
+                _resends.Add(entry);
             }
 
-            // Read the length of the addon resend data
-            resendLength = packet.ReadUShort();
-
-            while (resendLength-- > 0) {
-                // Read the sequence number of the packet it was lost from
-                var seq = packet.ReadUShort();
-
-                // Create a new dictionary for the addon data and read the data from the packet into it
-                var addonDataDict = new Dictionary<byte, AddonPacketData>();
-                ReadAddonDataDict(packet, addonDataDict);
-
-                // Input the dictionary into the resend dictionary keyed by its sequence number
-                _resendAddonPacketData[seq] = addonDataDict;
-            }
+            packet.ReadUShort();
         } catch (Exception e) {
             Logger.Debug($"Exception while reading update packet resend data:\n{e}");
             return false;
@@ -203,187 +149,267 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
     /// Set the reliable packet data contained in the lost packet as resend data in this one.
     /// </summary>
     /// <param name="lostPacket">The update packet instance that was lost.</param>
-    public void SetLostReliableData(UpdatePacket<TPacketId> lostPacket) {
-        // Retrieve the lost packet data
+    /// <param name="queue">The waiting resends of the connection, to which the pieces are added.</param>
+    public void SetLostReliableData(UpdatePacket<TPacketId> lostPacket, List<ResendEntry> queue) {
+        // What the lost packet resent itself keeps the sequence number it was first sent with
+        foreach (var entry in lostPacket._resends) {
+            Enqueue(queue, entry);
+        }
+
+        // The reliable data of the lost packet, in the order its handlers run, packed into pieces of about one
+        // datagram. Nothing is left out for being old: every piece is handled by the receiver as a packet of its own,
+        // older than what comes after it, and values that are out of date are dropped there
+        var data = new Dictionary<TPacketId, IPacketData>();
+        var addonData = new Dictionary<byte, AddonPacketData>();
+        var size = 0;
+        byte part = 0;
+
+        void Flush() {
+            if (data.Count == 0 && addonData.Count == 0) {
+                return;
+            }
+
+            var packet = new Packet();
+            WritePacketData(packet, data);
+            WriteAddonDataDict(packet, addonData);
+            Enqueue(queue, new ResendEntry(lostPacket.Sequence, part++) { Bytes = packet.ToArray() });
+
+            data.Clear();
+            addonData.Clear();
+            size = 0;
+        }
+
+        void Reserve(IPacketData packetData) {
+            var measure = new Packet();
+            packetData.WriteData(measure);
+
+            if (size > 0 && size + measure.Length > ResendBudget) {
+                Flush();
+            }
+
+            size += measure.Length;
+        }
+
         var lostPacketData = lostPacket.GetPacketData();
+        var packetIds = new List<TPacketId>(lostPacketData.Keys);
+        packetIds.Sort();
 
-        // Finally, put the packet data dictionary in the resend dictionary keyed by its sequence number
-        var reliablePacketData = CopyReliableDataDict(
-            lostPacketData,
-            t => NormalPacketData.ContainsKey(t)
-        );
-
-        foreach (var (packetId, lostData) in lostPacketData) {
-            if (lostData is not PacketDataCollection<ReliableEntityUpdate> lostEntityUpdates
-                || !NormalPacketData.TryGetValue(packetId, out var currentData)
-                || currentData is not PacketDataCollection<ReliableEntityUpdate> currentEntityUpdates) {
+        foreach (var packetId in packetIds) {
+            var lostData = lostPacketData[packetId];
+            if (!lostData.IsReliable) {
                 continue;
             }
 
-            var resendEntityUpdates = new PacketDataCollection<ReliableEntityUpdate>();
-            var currentHostFsmDataByEntity = new Dictionary<ushort, IReadOnlyDictionary<byte, EntityHostFsmData>>();
-
-            foreach (var currentEntityUpdate in currentEntityUpdates.DataInstances) {
-                var reliableEntityUpdate = (ReliableEntityUpdate) currentEntityUpdate;
-                if (reliableEntityUpdate.UpdateTypes.Contains(EntityUpdateType.HostFsm)) {
-                    currentHostFsmDataByEntity[reliableEntityUpdate.Id] = reliableEntityUpdate.HostFsmData;
-                }
+            if (lostData is not RawPacketDataCollection collection) {
+                Reserve(lostData);
+                data[packetId] = lostData;
+                continue;
             }
 
-            foreach (var lostEntityUpdate in lostEntityUpdates.DataInstances) {
-                var reliableEntityUpdate = (ReliableEntityUpdate) lostEntityUpdate;
-                if (!currentHostFsmDataByEntity.TryGetValue(reliableEntityUpdate.Id, out var newerHostFsmData)
-                    || !reliableEntityUpdate.UpdateTypes.Contains(EntityUpdateType.HostFsm)) {
-                    resendEntityUpdates.DataInstances.Add(reliableEntityUpdate);
+            foreach (var instance in collection.DataInstances) {
+                Reserve(instance);
+                if (!data.TryGetValue(packetId, out var piece)) {
+                    piece = (IPacketData) collection.CreateEmpty();
+                    data[packetId] = piece;
+                }
+
+                ((RawPacketDataCollection) piece).DataInstances.Add(instance);
+            }
+        }
+
+        // The reliable data of each addon
+        foreach (var (addonId, addonPacketData) in lostPacket.GetAddonPacketData()) {
+            var reliable = addonPacketData.GetEmptyCopy();
+            foreach (var (rawPacketId, packetData) in addonPacketData.PacketData) {
+                // An addon can say that only the newest of its data counts
+                if (!packetData.IsReliable || packetData.DropReliableDataIfNewerExists
+                    && AddonPacketData.TryGetValue(addonId, out var current)
+                    && current.PacketData.ContainsKey(rawPacketId)) {
                     continue;
                 }
 
-                var reliableCopy = reliableEntityUpdate.CloneWithoutSupersededHostFsm(newerHostFsmData);
-                if (reliableCopy != null) {
-                    resendEntityUpdates.DataInstances.Add(reliableCopy);
-                }
+                Reserve(packetData);
+                reliable.PacketData[rawPacketId] = packetData;
             }
 
-            if (resendEntityUpdates.DataInstances.Count > 0) {
-                reliablePacketData[packetId] = resendEntityUpdates;
-            } else {
-                reliablePacketData.Remove(packetId);
+            if (reliable.PacketData.Count > 0) {
+                addonData[addonId] = reliable;
             }
         }
 
-        _resendPacketData[lostPacket.Sequence] = reliablePacketData;
-
-        // Retrieve the lost addon data
-        var lostAddonData = lostPacket.GetAddonPacketData();
-        // Create a new dictionary of addon data in which we store all reliable data from the lost packet
-        // for all addons in the dictionary
-        var toResendAddonData = new Dictionary<byte, AddonPacketData>();
-
-        foreach (var idLostDataPair in lostAddonData) {
-            var addonId = idLostDataPair.Key;
-            var addonPacketData = idLostDataPair.Value;
-
-            // Construct a new AddonPacketData instance that holds the reliable data only
-            var newAddonPacketData = addonPacketData.GetEmptyCopy();
-            newAddonPacketData.PacketData = CopyReliableDataDict(
-                addonPacketData.PacketData,
-                rawPacketId =>
-                    AddonPacketData.TryGetValue(addonId, out var existingAddonData)
-                    && existingAddonData.PacketData.ContainsKey(rawPacketId)
-            );
-
-            toResendAddonData[addonId] = newAddonPacketData;
-        }
-
-        // Put the addon data dictionary in the resend dictionary keyed by its sequence number
-        _resendAddonPacketData[lostPacket.Sequence] = toResendAddonData;
+        Flush();
     }
 
     /// <summary>
-    /// Copy all reliable data in the given dictionary of lost packet data into a new dictionary.
+    /// Inserts an entry so that the queue stays oldest first, by the sequence numbers with their wrap-around.
     /// </summary>
-    /// <param name="lostPacketData">The dictionary containing all packet data from a lost packet.</param>
-    /// <param name="reliabilityCheck">Function that checks whether for a given key there is newer data
-    /// available. If it returns true, lost data will be dropped.</param>
-    /// <typeparam name="TKey">The key parameter of the dictionaries to copy.</typeparam>
-    /// <returns>A new dictionary containing only the reliable data.</returns>
-    private Dictionary<TKey, IPacketData> CopyReliableDataDict<TKey>(
-        Dictionary<TKey, IPacketData> lostPacketData,
-        Func<TKey, bool> reliabilityCheck
-    ) {
-        // Create a new dictionary of packet data in which we store all reliable data
-        var reliablePacketData = new Dictionary<TKey, IPacketData>();
-
-        foreach (var keyDataPair in lostPacketData) {
-            var key = keyDataPair.Key;
-            var data = keyDataPair.Value;
-
-            // Check if the packet data is supposed to be reliable
-            if (!data.IsReliable) {
-                continue;
+    private static void Enqueue(List<ResendEntry> queue, ResendEntry entry) {
+        var index = queue.Count;
+        while (index > 0) {
+            var previous = queue[index - 1];
+            var difference = (short) (previous.Origin - entry.Origin);
+            if (difference < 0 || difference == 0 && previous.Part < entry.Part) {
+                break;
             }
 
-            // Check whether we can drop it since a newer version of that data already exists
-            if (data.DropReliableDataIfNewerExists && reliabilityCheck(key)) {
-                continue;
-            }
-
-            // Logger.Info($"  Resending {data.GetType()} data");
-            reliablePacketData[key] = data;
+            index--;
         }
 
-        return reliablePacketData;
+        queue.Insert(index, entry);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Lets this packet carry the oldest waiting resends, up to about one datagram of them; the rest follows in the
+    /// next packets. The last packet of a connection takes all that fit.
+    /// </summary>
+    public void SetWaitingResends(List<ResendEntry> queue, bool limited) {
+        _waiting = queue;
+        _resendBudget = limited ? ResendBudget : MaxPacketBytes;
+    }
+
+    /// <summary>
+    /// Moves entries from the queue into this packet, never beyond what a packet can hold.
+    /// </summary>
+    private void TakeResends(List<ResendEntry> queue, int currentLength) {
+        var size = 0;
+        var count = 0;
+        while (count < queue.Count) {
+            var length = queue[count].Bytes!.Length + ResendHeaderBytes;
+            if (currentLength + size + length > MaxPacketBytes || count > 0 && size + length > _resendBudget) {
+                break;
+            }
+
+            size += length;
+            _resends.Add(queue[count]);
+            count++;
+        }
+
+        queue.RemoveRange(0, count);
+
+        // A single value that fills a packet by itself would hold up the queue forever
+        if (count == 0 && queue.Count > 0 && queue[0].Bytes!.Length + ResendHeaderBytes > MaxPacketBytes - 1000) {
+            Logger.Error($"Resent data of {queue[0].Bytes!.Length} bytes does not fit in a packet, it is lost");
+            queue.RemoveAt(0);
+        }
+    }
+
     protected override void CacheAllPacketData() {
         base.CacheAllPacketData();
-
-        void AddResendData<TKey>(
-            Dictionary<TKey, IPacketData> dataDict,
-            Dictionary<TKey, IPacketData> cachedData
-        ) {
-            foreach (var packetIdDataPair in dataDict) {
-                // Get the ID and the data itself
-                var packetId = packetIdDataPair.Key;
-                var packetData = packetIdDataPair.Value;
-
-                // Check whether for this ID there already exists data
-                if (cachedData.TryGetValue(packetId, out var existingPacketData)) {
-                    // If the existing data is a PacketDataCollection, we can simply add all the data instance to it
-                    // If not, we simply discard the resent data, since it is older
-                    if (existingPacketData is RawPacketDataCollection existingPacketDataCollection
-                        && packetData is RawPacketDataCollection packetDataCollection) {
-                        existingPacketDataCollection.DataInstances.AddRange(packetDataCollection.DataInstances);
-                    }
-                } else {
-                    // If no data exists for this ID, we can simply set the resent data for that key
-                    cachedData[packetId] = packetData;
-                }
-            }
-        }
-
-        // Iteratively add the resent packet data, but make sure to merge it with existing data
-        foreach (var resentPacketData in _resendPacketData.Values) {
-            AddResendData(resentPacketData, CachedAllPacketData!);
-        }
-
-        // Iteratively add the resent addon data, but make sure to merge it with existing data
-        foreach (var resentAddonData in _resendAddonPacketData.Values) {
-            foreach (var addonIdDataPair in resentAddonData) {
-                var addonId = addonIdDataPair.Key;
-                var addonPacketData = addonIdDataPair.Value;
-
-                if (CachedAllAddonData!.TryGetValue(addonId, out var existingAddonPacketData)) {
-                    AddResendData(addonPacketData.PacketData, existingAddonPacketData.PacketData);
-                } else {
-                    CachedAllAddonData[addonId] = addonPacketData;
-                }
-            }
-        }
-
         IsAllPacketDataCached = true;
     }
 
     /// <summary>
-    /// Drops resend data that is duplicate, i.e. that we already received in an earlier packet.
-    /// Optimized to minimize iterations and avoid allocations when possible.
+    /// The resent data of a received packet, oldest first. Each piece is handled like a packet of its own, before the
+    /// packet's current data.
     /// </summary>
-    /// <param name="receivedSequenceNumbers">A list containing sequence numbers that were already
-    /// received. Uses List for efficient linear iteration.</param>
-    public void DropDuplicateResendData(List<ushort> receivedSequenceNumbers) {
-        // Handle packet data duplicates
-        if (_resendPacketData.Count > 0) {
-            foreach (var seq in receivedSequenceNumbers) {
-                _resendPacketData.Remove(seq);
-            }
+    public IReadOnlyList<ResendEntry> Resends => _resends;
+
+    public void ApplyOrder(ReceiveOrder order) {
+        var packetOrder = order.Order(Sequence);
+
+        // Slices are numbered and handled by the chunk receiver, they carry nothing that goes out of date
+        if (!order.AddPacket(packetOrder)) {
+            NormalPacketData.Clear();
+            AddonPacketData.Clear();
+            _resends.Clear();
+            return;
         }
 
-        // Handle addon data duplicates
-        if (_resendAddonPacketData.Count > 0) {
-            foreach (var seq in receivedSequenceNumbers) {
-                _resendAddonPacketData.Remove(seq);
+        // Too late: it was declared lost and its reliable data is sent again, events must not run twice
+        if (order.WasResent(packetOrder)) {
+            RemoveReliable();
+        }
+
+        // Newest first, so that older data in the same packet is recognised
+        Filter(order, NormalPacketData, packetOrder);
+
+        if (_resends.Count == 0) {
+            return;
+        }
+
+        _resends.Sort((a, b) => {
+            var age = ((ushort) (Sequence - b.Origin)).CompareTo((ushort) (Sequence - a.Origin));
+            return age != 0 ? age : a.Part.CompareTo(b.Part);
+        });
+
+        for (var i = _resends.Count - 1; i >= 0; i--) {
+            var entry = _resends[i];
+            var entryOrder = packetOrder - (ushort) (Sequence - entry.Origin);
+            if (!order.AddResend(entryOrder, entry.Part)) {
+                _resends.RemoveAt(i);
+                continue;
+            }
+
+            Filter(order, entry.Data, entryOrder);
+        }
+    }
+
+    private void RemoveReliable() {
+        foreach (var id in NormalPacketData.Where(pair => pair.Value.IsReliable).Select(pair => pair.Key).ToList()) {
+            NormalPacketData.Remove(id);
+        }
+
+        foreach (var addon in AddonPacketData.Values) {
+            foreach (var id in addon.PacketData.Where(pair => pair.Value.IsReliable).Select(pair => pair.Key)
+                                   .ToList()) {
+                addon.PacketData.Remove(id);
             }
         }
     }
+
+    private static void Filter(ReceiveOrder order, Dictionary<TPacketId, IPacketData> data, long packetOrder) {
+        List<TPacketId>? old = null;
+        foreach (var pair in data) {
+            if (!order.Filter(pair.Value, packetOrder)) {
+                (old ??= []).Add(pair.Key);
+            }
+        }
+
+        if (old == null) {
+            return;
+        }
+
+        foreach (var key in old) {
+            data.Remove(key);
+        }
+    }
+
+    /// <summary>
+    /// Whether this received packet has data that is lost for good if it is acknowledged and not handled.
+    /// </summary>
+    public bool HasReliableData() {
+        if (_resends.Count > 0 || AddonPacketData.Count > 0) {
+            return true;
+        }
+
+        foreach (var pair in NormalPacketData) {
+            if (pair.Value.IsReliable) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Reliable data of one lost packet, or a piece of it.
+    /// </summary>
+    internal class ResendEntry(ushort origin, byte part) {
+        public ushort Origin { get; } = origin;
+        public byte Part { get; } = part;
+
+        /// <summary>The data as it is written in a packet; only on the sending side.</summary>
+        public byte[]? Bytes { get; init; }
+
+        public Dictionary<TPacketId, IPacketData> Data { get; } = new();
+        public Dictionary<byte, AddonPacketData> AddonData { get; } = new();
+    }
+
+    private const int ResendBudget = 1000;
+
+    /// <summary>The length of a packet is a ushort; some room for the counts around the data.</summary>
+    private const int MaxPacketBytes = ushort.MaxValue - 16;
+
+    /// <summary>The sequence number and part of a resend entry.</summary>
+    private const int ResendHeaderBytes = 3;
 }

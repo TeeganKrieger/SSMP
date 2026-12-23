@@ -46,7 +46,7 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
         }
 
         lock (Lock) {
-            CurrentUpdatePacket.SetLostReliableData(lostPacket);
+            CurrentUpdatePacket.SetLostReliableData(lostPacket, ResendQueue);
         }
     }
 

@@ -18,6 +18,12 @@ internal class SemiResetData : IPacketData {
     /// </summary>
     public ushort Removed { get; set; }
 
+    /// <summary>
+    /// Semi-persistent values that were sent after this reset but arrived before it, to be applied again after it; not
+    /// part of the packet.
+    /// </summary>
+    public System.Collections.Generic.List<SaveUpdate> Newer { get; } = [];
+
     /// <inheritdoc />
     public void WriteData(IPacket packet) {
         packet.Write(Removed);

@@ -62,6 +62,14 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     /// </summary>
     private List<ushort>? _receivedSequences;
 
+    /// <summary>The order of what arrives on this connection.</summary>
+    private readonly ReceiveOrder _receiveOrder = new();
+
+    /// <summary>Data of lost packets that waits to be sent again; guarded by <see cref="Lock"/>.</summary>
+    protected readonly List<UpdatePacket<TPacketId>.ResendEntry> ResendQueue = new();
+
+    private int _fragmentedMessages;
+
     /// <summary>
     /// Thread for running the precise send loop.
     /// Replaces System.Timers.Timer for better consistency and reduced jitter.
@@ -286,6 +294,9 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         // Reset the connection timeout timer
         _lastReceiveTime = DateTime.UtcNow;
 
+        // Before anything reads the data: drop what arrived before or is out of date
+        packet.ApplyOrder(_receiveOrder);
+
         // For Steam (no sequencing): Estimate RTT by completing the round-trip for last sent sequence.
         // Note: _localSequence is post-incremented after OnSendPacket, so the last sequence
         // that was tracked via OnSendPacket is (_localSequence - 1).
@@ -313,9 +324,6 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         // Add sequence to received set and manage window size
         AddReceivedSequence(sequence);
 
-        // Check for duplicate resend data using O(1) HashSet lookup
-        packet.DropDuplicateResendData(_receivedSequences!);
-
         if (IsSequenceGreaterThan(sequence, _remoteSequence)) {
             _remoteSequence = sequence;
         }
@@ -330,11 +338,17 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     private void CreateAndSendPacket() {
         var rawPacket = new Packet.Packet();
         TOutgoing packetToSend;
+        ushort sequence;
 
         lock (Lock) {
-            // Transports requiring sequencing: Configure sequence and ACK data
+            // Also without sequencing: the receiver orders values by it
+            sequence = _localSequence++;
+            CurrentUpdatePacket.Sequence = sequence;
+            // The last packet of a connection takes everything that still waits
+            CurrentUpdatePacket.SetWaitingResends(ResendQueue, _isUpdating);
+
+            // Transports requiring sequencing: Configure ACK data
             if (_requiresSequencing) {
-                CurrentUpdatePacket.Sequence = _localSequence;
                 CurrentUpdatePacket.Ack = _remoteSequence;
                 // TODO: PopulateAckField is called while Lock is already held and still re-locks internally.
                 // TODO: Flatten this re-entrant lock boundary in a dedicated concurrency cleanup pass.
@@ -361,18 +375,13 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         }
 
         // Track send time for RTT measurement (all transports)
-        _rttTracker?.OnSendPacket(_localSequence);
+        _rttTracker?.OnSendPacket(sequence);
 
         // Transports requiring sequencing: reliability and sequence increment
         if (_requiresSequencing) {
             if (RequiresReliability) {
-                _reliabilityManager!.OnSendPacket(_localSequence, packetToSend);
+                _reliabilityManager!.OnSendPacket(sequence, packetToSend);
             }
-        }
-
-        // For Steam: increment sequence for RTT tracking purposes only
-        lock (Lock) {
-            _localSequence++;
         }
 
         foreach (var entityPacketId in EntityPacketIds) {
@@ -436,19 +445,15 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         }
 
         // Copy directly into fragment buffers, avoiding an intermediate ToArray() of the full packet
-        var remaining = packet.Length;
-        var offset = 0;
+        const int payload = PacketMtu - FragmentAssembler.HeaderSize;
+        var count = (packet.Length + payload - 1) / payload;
+        var messageId = (ushort) Interlocked.Increment(ref _fragmentedMessages);
 
-        while (remaining > 0) {
-            var chunkSize = System.Math.Min(remaining, PacketMtu);
-            var fragment = new byte[chunkSize];
-
-            packet.CopyTo(fragment, 0, offset, chunkSize);
-
+        for (var i = 0; i < count; i++) {
+            var offset = i * payload;
+            var size = System.Math.Min(packet.Length - offset, payload);
+            var fragment = FragmentAssembler.CreateFragment(packet, messageId, i, count, offset, size);
             SendPacket(new Packet.Packet(fragment), isReliable);
-
-            offset += chunkSize;
-            remaining -= chunkSize;
         }
     }
 
@@ -471,6 +476,8 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
             _receivedSequences?.Clear();
             _localSequence = 0;
             _remoteSequence = 0;
+            _receiveOrder.Reset();
+            ResendQueue.Clear();
             CurrentUpdatePacket = new TOutgoing();
 
             _rttTracker?.Reset();
@@ -737,8 +744,9 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     protected void SendSlicePacket(TOutgoing slicePacket) {
         var rawPacket = new Packet.Packet();
         lock (Lock) {
+            slicePacket.Sequence = _localSequence;
+
             if (_requiresSequencing) {
-                slicePacket.Sequence = _localSequence;
                 slicePacket.Ack = _remoteSequence;
 
                 var ackField = slicePacket.AckField;
@@ -755,8 +763,7 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
                 return;
             }
 
-            if (_requiresSequencing)
-                _localSequence++;
+            _localSequence++;
         }
 
         SendPacket(rawPacket, slicePacket.ContainsReliableData);

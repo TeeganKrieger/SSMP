@@ -2,6 +2,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
+using SSMP.Util;
 using UnityEngine;
 
 namespace SSMP.Game.Client.Entity.Component;
@@ -174,4 +175,37 @@ internal enum EntityComponentType : ushort {
     SilkBlades,
     RootBody,
     BlackThread
+}
+
+/// <summary>What the data of a component means when it arrives again or out of order (see ReceiveOrder).</summary>
+internal enum ComponentDataKind {
+    /// <summary>The whole state of the component: only the newest counts.</summary>
+    State,
+
+    /// <summary>A change to the last value: all are needed.</summary>
+    Difference,
+
+    /// <summary>Something that happened: all are needed, in order.</summary>
+    Event
+}
+
+internal static class ComponentDataKinds {
+    // A new component type has to be given a kind here, or the build fails (CS8509 is an error in SSMP.csproj)
+#pragma warning disable CS8524 // values without a name
+    public static ComponentDataKind Of(EntityComponentType type) =>
+        (int) type >= EnumCache<EntityComponentType>.Count ? ComponentDataKind.Event : type switch {
+            EntityComponentType.Invincibility or EntityComponentType.Rotation or EntityComponentType.Collider or
+                EntityComponentType.DamageHero or EntityComponentType.MeshRenderer or EntityComponentType.Velocity or
+                EntityComponentType.GravityScale or EntityComponentType.ZPosition or
+                EntityComponentType.ChildrenActivation or EntityComponentType.SpriteRenderer or
+                EntityComponentType.Music or EntityComponentType.DreamPlatform or
+                EntityComponentType.HazardRespawn or EntityComponentType.Layer or EntityComponentType.SwitchState or
+                EntityComponentType.Body or EntityComponentType.SceneVariables or EntityComponentType.SilkBlades or
+                EntityComponentType.RootBody or EntityComponentType.BlackThread => ComponentDataKind.State,
+            EntityComponentType.Health => ComponentDataKind.Difference,
+            // Climber sends nothing
+            EntityComponentType.Fsm or EntityComponentType.Death or EntityComponentType.Climber or
+                EntityComponentType.EnemySpawner or EntityComponentType.ChallengePrompt => ComponentDataKind.Event
+        };
+#pragma warning restore CS8524
 }

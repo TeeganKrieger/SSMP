@@ -744,6 +744,19 @@ internal abstract class ServerManager : IServerManager {
 
         Logger.Info($"Received EnterScene data from ({id}, {playerData.Username}), new scene: {newSceneName}");
 
+        // The leave of the last room can arrive after this: that room needs its new scene host now
+        var previousScene = playerData.CurrentScene;
+        if (FullSynchronisation && previousScene != newSceneName) {
+            if (playerData.IsSceneHost && previousScene.Length > 0) {
+                var others = GetOtherScenePlayers(id, previousScene);
+                if (others.Count > 0) {
+                    TransferSceneHost(previousScene, others, id, "leave_scene", out _);
+                }
+            }
+
+            playerData.IsSceneHost = false;
+        }
+
         // Store it in their PlayerData object
         playerData.CurrentScene = newSceneName;
         playerData.Position = playerEnterScene.Position;
@@ -953,7 +966,8 @@ internal abstract class ServerManager : IServerManager {
             entityUpdateList,
             reliableEntityUpdateList,
             FullSynchronisation && makeEnteringPlayerHost,
-            sceneHostEpoch
+            sceneHostEpoch,
+            playerData.CurrentScene
         );
 
         if (FullSynchronisation) {
@@ -1449,13 +1463,16 @@ internal abstract class ServerManager : IServerManager {
             playerData.CurrentScene = "";
         }
 
+        // In another room already: the host status belongs to that one
+        var moved = !disconnected && playerData.CurrentScene.Length > 0;
+
         var username = playerData.Username;
 
         // Keep track of whether the scene that the player has left is now empty
         var scenePlayers = GetOtherScenePlayers(id, sceneName);
         var isSceneNowEmpty = scenePlayers.Count == 0;
 
-        if (FullSynchronisation && playerData.IsSceneHost && scenePlayers.Count > 0) {
+        if (FullSynchronisation && !moved && playerData.IsSceneHost && scenePlayers.Count > 0) {
             // The departing player is not sent a demote: it has left the scene (or the server)
             playerData.IsSceneHost = false;
             newHostId = TransferSceneHost(
@@ -1484,7 +1501,9 @@ internal abstract class ServerManager : IServerManager {
         if (FullSynchronisation) {
             // In case there were no other players to make scene host, we still need to reset the leaving
             // player's status of scene host
-            playerData.IsSceneHost = false;
+            if (!moved) {
+                playerData.IsSceneHost = false;
+            }
 
             // If the scene is now empty, we can remove all data from stored entities in that scene
             if (isSceneNowEmpty) {
@@ -2276,6 +2295,13 @@ internal abstract class ServerManager : IServerManager {
 
         packet.Value = normalizedValue;
 
+        // Only the hosting player takes world progress back: from anyone else a lower value is one that came late
+        if (pdVarName != null && !IsHostPlayer(playerData) && IsLowerThanStored(packet, pdVarName, varProps)) {
+            Logger.Debug("  Value is lower than the stored progress, not storing or broadcasting");
+            LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "rejected_lower", 0);
+            return;
+        }
+
         // Check whether this save update requires the player to be scene host and do the check for it. Players that
         // are not scene host may still make progress in the world (pull a lever, break a wall, pick up an item): such
         // changes are accepted from a player in the item's scene if they are new for the server.
@@ -2432,6 +2458,10 @@ internal abstract class ServerManager : IServerManager {
             ("removed", removed),
             ("recipients", recipients)
         );
+
+        foreach (var newer in packet.Newer) {
+            OnSaveUpdate(id, newer);
+        }
     }
 
     #region Boss defeat events
@@ -2890,6 +2920,32 @@ internal abstract class ServerManager : IServerManager {
     }
 
     #endregion
+
+    /// <summary>Whether this player runs the server. A dedicated server has no such player.</summary>
+    protected virtual bool IsHostPlayer(ServerPlayerData playerData) => false;
+
+    /// <summary>
+    /// Whether a world PlayerData value takes back stored progress: a bool that became false, a counter that only
+    /// grows and went down, a set once value that was cleared.
+    /// </summary>
+    private bool IsLowerThanStored(SaveUpdate packet, string pdVarName, SaveDataMapping.VarProperties varProps) {
+        if (varProps.Additive ||
+            !ServerSaveData.GlobalSaveData.TryGetValue(packet.SaveDataIndex, out var stored)) {
+            return false;
+        }
+
+        try {
+            return (EncodeUtil.DecodeSaveDataValue(pdVarName, packet.Value),
+                    EncodeUtil.DecodeSaveDataValue(pdVarName, stored)) switch {
+                (false, true) => true,
+                (int value, int known) => varProps.Merge == "max" && value < known,
+                (float value, float known) => varProps.Merge == "setonce" && value == 0f && known != 0f,
+                _ => false
+            };
+        } catch (Exception) {
+            return false;
+        }
+    }
 
     /// <summary>
     /// Whether a save update from a player that is not scene host is progress that should be accepted: a persistent

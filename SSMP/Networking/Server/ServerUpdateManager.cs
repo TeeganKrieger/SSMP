@@ -87,7 +87,7 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
         }
 
         lock (Lock) {
-            CurrentUpdatePacket.SetLostReliableData(lostPacket);
+            CurrentUpdatePacket.SetLostReliableData(lostPacket, ResendQueue);
         }
     }
 
@@ -251,15 +251,18 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     /// <param name="reliableEntityUpdateList">An enumerable of ReliableEntityUpdate instances to add.</param>
     /// <param name="sceneHost">Whether the player is the scene host.</param>
     /// <param name="sceneHostEpoch">The current scene host epoch.</param>
+    /// <param name="sceneName">The scene this is about.</param>
     public void AddPlayerAlreadyInSceneData(
         IEnumerable<ClientPlayerEnterScene> playerEnterSceneList,
         IEnumerable<EntitySpawn> entitySpawnList,
         IEnumerable<EntityUpdate> entityUpdateList,
         IEnumerable<ReliableEntityUpdate> reliableEntityUpdateList,
         bool sceneHost,
-        uint sceneHostEpoch
+        uint sceneHostEpoch,
+        string sceneName
     ) {
         var alreadyInScene = new ClientPlayerAlreadyInScene {
+            SceneName = sceneName,
             SceneHost = sceneHost,
             SceneHostEpoch = sceneHostEpoch
         };
