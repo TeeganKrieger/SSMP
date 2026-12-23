@@ -328,6 +328,17 @@ internal class SaveDataMapping {
     }
 
     /// <summary>
+    /// Random rolls of the game (<c>GameManager.TimePasses</c>) that decide which enemies or bystanders are in a room.
+    /// Only the hosting player sends them, the others take that roll back after their own. The merge of the save on
+    /// leaving keeps a player's own value.
+    /// </summary>
+    public static readonly HashSet<string> SharedRolls = [
+        "skullKingWillInvade", "enemyGroupAnt04", "halfwayCrowEnemyGroup", "pilgrimGroupBonegrave",
+        "pilgrimGroupShellgrave", "pilgrimGroupGreymoorField", "bonetownCrowd", "belltownCrowd", "halfwayCrowd",
+        "pilgrimRestCrowd", "shermaWoundedPilgrim", "pinstressInsideSitting"
+    ];
+
+    /// <summary>
     /// Derive how values are synced from their class (own saves design): world PlayerData is shared state, so it is
     /// stored globally on the server (<see cref="SyncType.Server"/>) and synced; personal values (and all geo rocks,
     /// decision D3) are not synced. Merge rules that can only go one way
@@ -335,6 +346,14 @@ internal class SaveDataMapping {
     /// state) only by the scene host (players that are not scene host can only send progress).
     /// </summary>
     private void ApplyClassPolicy() {
+        // Rolled by every game for itself, but they decide who is in a room: the hosting player's roll counts
+        foreach (var name in SharedRolls) {
+            if (!PlayerDataVarProperties.TryGetValue(name, out var roll)) continue;
+
+            roll.Class = SaveClass.World;
+            roll.Merge = "session";
+        }
+
         // Personal values are never synced: they live in the player's own save
         foreach (var varProps in PlayerDataVarProperties.Values.Concat(PersistentBoolVarProperties.Values)
                                                         .Concat(PersistentIntVarProperties.Values)) {
@@ -356,6 +375,11 @@ internal class SaveDataMapping {
             varProps.SyncType = SyncType.Server;
             varProps.Additive = false;
             varProps.IgnoreSceneHost = varProps.Merge != "session";
+        }
+
+        // Whether the hosting player is host of a scene has nothing to do with a roll; who may send it is checked
+        foreach (var name in SharedRolls) {
+            if (PlayerDataVarProperties.TryGetValue(name, out var roll)) roll.IgnoreSceneHost = true;
         }
     }
 

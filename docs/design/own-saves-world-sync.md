@@ -456,6 +456,11 @@ Not listed: 32 that belong to arena waves (a death resets them only for the play
 not be finished), 5 of `Bay_01_boss` (not loaded in the survey, semi flag unknown; the game would save them under `Bay_01`) and
 48 names that are only prefab references without an object in their scene, so there is no item to read or write.
 
+Shared rolls (#160): twelve values that `GameManager.TimePasses` rolls and that decide who is in a room (e.g.
+`skullKingWillInvade`) are world values with merge `session`, set in code (`SaveDataMapping.SharedRolls`), not in the
+class table. Only the hosting player sends them; a guest's own roll is replaced by the host's. On a dedicated server
+nobody hosts, so every player keeps their own roll.
+
 ## 6. Implementation plan
 
 Each step is independently testable and keeps the Release build at 0 errors. New events are documented in

@@ -2455,3 +2455,8 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
   not in (the previous host's). Test: host fights, client on the far ledge (x 70) through several lens grabs: only the
   host is caught. Then the client fights too: each is caught by their own lens only. Kill or quit the caught scene host:
   the boss comes back for the other.
+
+## Shared rolls (`SaveDataMapping.SharedRolls`)
+
+* `world_rolls_restored` (guest): `count`. The own game rolled who is where (`TimePasses`); the hosting player's values were put back.
+* `save_update_relayed` with `outcome: "rejected_roll"` (server): a roll from a player who is not hosting.
