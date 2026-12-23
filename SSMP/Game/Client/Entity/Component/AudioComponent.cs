@@ -1,0 +1,326 @@
+using System.Collections.Generic;
+using SSMP.Networking.Client;
+using SSMP.Networking.Packet.Data;
+using SSMP.Util;
+using UnityEngine;
+
+namespace SSMP.Game.Client.Entity.Component;
+
+/// <inheritdoc />
+/// Keeps how the sound sources of a boss and of its children stand: on, playing, looping, clip, volume and pitch. The
+/// replayed FSM actions only reach the players that are in the scene at that moment, so a player who enters a running
+/// fight had the copy as the room made it (Karmelita's dance and blade loops play, the wings of the Moss Mother are
+/// faded out). The scene host records the sources and sends the whole record when a value has changed; the server keeps
+/// the last one for later entrants. Only loops are started or stopped, so no one-shot sound is played late.
+internal class AudioComponent : EntityComponent {
+    /// <summary>The state of one source.</summary>
+    private record struct Sound(bool Enabled, bool Playing, bool Loop, float Volume, float Pitch, string Clip);
+
+    /// <summary>A received state that still has to be written to the copy.</summary>
+    private class Pending {
+        public float Expires;
+        public float AppliedUntil = -1f;
+    }
+
+    private const float SampleInterval = 0.25f;
+
+    /// <summary>Most sources per entity.</summary>
+    private const int MaxSources = 32;
+
+    /// <summary>How long to wait for a source of the copy to be switched on.</summary>
+    private const float WaitForSource = 5f;
+
+    /// <summary>How long a state is written again, over what the copy does itself as it comes on.</summary>
+    private const float HoldTime = 1f;
+
+    /// <summary>A volume or pitch that moves more than this between two samples is still fading.</summary>
+    private const float Settled = 0.001f;
+
+    private readonly Dictionary<string, AudioSource> _hostSources;
+    private readonly Dictionary<string, AudioSource> _clientSources;
+
+    /// <summary>The last sent (scene host) or received (client) states.</summary>
+    private readonly Dictionary<string, Sound> _record = new();
+
+    /// <summary>Scene host: the previous sample, to tell a fade from a value that stays.</summary>
+    private readonly Dictionary<string, Sound> _sampled = new();
+
+    private readonly Dictionary<string, Pending> _pending = new();
+    private readonly List<string> _done = [];
+    private float _nextSample;
+
+    public AudioComponent(
+        NetClient netClient,
+        ushort entityId,
+        HostClientPair<GameObject> gameObject
+    ) : base(netClient, entityId, gameObject) {
+        _hostSources = Find(gameObject.Host);
+        _clientSources = Find(gameObject.Client);
+    }
+
+    /// <summary>The sources of the object and its children as they are at the start, by their path.</summary>
+    private static Dictionary<string, AudioSource> Find(GameObject root) {
+        var sources = new Dictionary<string, AudioSource>();
+        foreach (var source in root.GetComponentsInChildren<AudioSource>(true)) {
+            var path = "";
+            var current = source.transform;
+            // Other entities below this one have their own sync
+            var other = false;
+            while (current != root.transform && !other) {
+                other = EntityRegistry.TryGetEntry(current.gameObject, out _);
+                var parent = current.parent;
+                var index = 0;
+                for (var i = 0; i < parent.childCount && parent.GetChild(i) != current; i++) {
+                    if (parent.GetChild(i).name == current.name) index++;
+                }
+
+                path = current.name + "#" + index + "/" + path;
+                current = parent;
+            }
+
+            if (!other && sources.Count < MaxSources && !sources.ContainsKey(path)) {
+                sources[path] = source;
+            }
+        }
+
+        return sources;
+    }
+
+    /// <inheritdoc />
+    public override void OnUpdate() {
+        var host = GameObject.Host;
+        if (IsControlled || host == null || !host.activeInHierarchy || Time.unscaledTime < _nextSample) {
+            return;
+        }
+
+        // No sound plays while the game is paused, which ends none of them; a scene that is torn down is no state
+        if (AudioListener.pause || Time.timeScale <= 0f ||
+            SSMP.Game.Client.Teleport.TeleportRecovery.IsTransitionState()) {
+            return;
+        }
+
+        _nextSample = Time.unscaledTime + SampleInterval;
+
+        var changed = new List<string>();
+        foreach (var (path, source) in _hostSources) {
+            if (source == null) continue;
+
+            var now = Read(source);
+            var value = now;
+            var known = _record.TryGetValue(path, out var last);
+            // A fade is sent when it has arrived, so the others are told its end only
+            if (known && _sampled.TryGetValue(path, out var previous)) {
+                if (Mathf.Abs(now.Volume - previous.Volume) > Settled) value.Volume = last.Volume;
+                if (Mathf.Abs(now.Pitch - previous.Pitch) > Settled) value.Pitch = last.Pitch;
+            }
+
+            _sampled[path] = now;
+            if (known && value == last) continue;
+
+            _record[path] = value;
+            changed.Add(Describe(path, value));
+        }
+
+        if (changed.Count == 0) return;
+
+        var data = new EntityNetworkData {
+            Type = EntityComponentType.Audio
+        };
+        data.Packet.Write((byte) _record.Count);
+        foreach (var (path, sound) in _record) {
+            data.Packet.Write(path);
+            data.Packet.Write(sound.Enabled);
+            data.Packet.Write(sound.Playing);
+            data.Packet.Write(sound.Loop);
+            data.Packet.Write(sound.Volume);
+            data.Packet.Write(sound.Pitch);
+            data.Packet.Write(sound.Clip);
+        }
+
+        SendData(data);
+        TestEventLog.Log(
+            "entity_audio_sent",
+            ("ssmpId", EntityId), ("object", host.name), ("changed", string.Join(", ", changed))
+        );
+    }
+
+    /// <inheritdoc />
+    public override void Update(EntityNetworkData data, bool alreadyInSceneUpdate) {
+        // The scene host is the source of these values
+        if (!IsControlled) return;
+
+        var count = data.Packet.ReadByte();
+        var changed = new List<string>();
+        for (var i = 0; i < count; i++) {
+            var path = data.Packet.ReadString();
+            var sound = new Sound(
+                data.Packet.ReadBool(), data.Packet.ReadBool(), data.Packet.ReadBool(),
+                data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadString()
+            );
+
+            // Only what the scene host changed: the copy's own replayed actions are not undone on every send
+            if (_record.TryGetValue(path, out var last) && last == sound) continue;
+
+            _record[path] = sound;
+            _pending[path] = new Pending { Expires = Time.unscaledTime + WaitForSource };
+            changed.Add(Describe(path, sound));
+        }
+
+        if (changed.Count > 0) {
+            TestEventLog.Log(
+                "entity_audio_applied",
+                ("ssmpId", EntityId), ("object", GameObject.Client != null ? GameObject.Client.name : null),
+                ("onEntry", alreadyInSceneUpdate), ("changed", string.Join(", ", changed))
+            );
+        }
+
+        ClientTick();
+    }
+
+    /// <summary>
+    /// Scene client: write what is still pending. A source only takes it once its object is on.
+    /// </summary>
+    public void ClientTick() {
+        if (_pending.Count == 0) return;
+
+        var time = Time.unscaledTime;
+        foreach (var (path, pending) in _pending) {
+            if (!_clientSources.TryGetValue(path, out var source) || source == null) {
+                _done.Add(path);
+                continue;
+            }
+
+            if (!source.gameObject.activeInHierarchy) {
+                if (time > pending.Expires) _done.Add(path);
+                continue;
+            }
+
+            Write(source, _record[path], GameObject.Client);
+            if (pending.AppliedUntil < 0f) pending.AppliedUntil = time + HoldTime;
+            if (time >= pending.AppliedUntil) _done.Add(path);
+        }
+
+        foreach (var path in _done) {
+            _pending.Remove(path);
+        }
+
+        _done.Clear();
+    }
+
+    /// <summary>
+    /// This player was the scene host and is a client now: the client copy gets what changed meanwhile.
+    /// </summary>
+    public void ApplyToClientCopy() {
+        _sampled.Clear();
+        foreach (var path in _record.Keys) {
+            _pending[path] = new Pending { Expires = Time.unscaledTime + WaitForSource };
+        }
+    }
+
+    /// <summary>
+    /// Taking over as scene host: the original object never got the replayed actions.
+    /// </summary>
+    protected override void InitializeHost() {
+        _pending.Clear();
+        _sampled.Clear();
+        _nextSample = Time.unscaledTime + SampleInterval;
+        if (_record.Count == 0) return;
+
+        var written = new List<string>();
+        foreach (var (path, sound) in _record) {
+            if (_hostSources.TryGetValue(path, out var source) && source != null &&
+                Write(source, sound, GameObject.Host)) {
+                written.Add(Describe(path, sound));
+            }
+        }
+
+        TestEventLog.Log(
+            "entity_audio_taken_over",
+            ("ssmpId", EntityId), ("object", GameObject.Host != null ? GameObject.Host.name : null),
+            ("changed", string.Join(", ", written))
+        );
+    }
+
+    /// <inheritdoc />
+    public override void Destroy() {
+    }
+
+    private static Sound Read(AudioSource source) => new(
+        source.enabled, source.loop && source.isPlaying, source.loop, source.volume, source.pitch,
+        source.loop && source.clip != null ? source.clip.name : ""
+    );
+
+    /// <returns>Whether anything had to be changed.</returns>
+    private static bool Write(AudioSource source, Sound sound, GameObject? owner) {
+        var changed = false;
+        if (source.enabled != sound.Enabled) {
+            source.enabled = sound.Enabled;
+            changed = true;
+        }
+
+        if (source.loop != sound.Loop) {
+            source.loop = sound.Loop;
+            changed = true;
+        }
+
+        if (Mathf.Abs(source.volume - sound.Volume) > Settled) {
+            source.volume = sound.Volume;
+            changed = true;
+        }
+
+        if (Mathf.Abs(source.pitch - sound.Pitch) > Settled) {
+            source.pitch = sound.Pitch;
+            changed = true;
+        }
+
+        // A source without loop plays one-shots: those are never started or cut off here
+        if (!sound.Loop) return changed;
+
+        if (sound.Clip.Length > 0 && (source.clip == null || source.clip.name != sound.Clip) &&
+            FindClip(sound.Clip) is { } clip) {
+            source.clip = clip;
+            changed = true;
+        }
+
+        if (!sound.Playing) {
+            if (!source.isPlaying) return changed;
+
+            source.Stop();
+            return true;
+        }
+
+        // Nothing of a dead boss is started again
+        if (source.isPlaying || !source.isActiveAndEnabled || source.clip == null || owner != null &&
+            owner.TryGetComponent<HealthManager>(out var health) && health.isDead) {
+            return changed;
+        }
+
+        source.Play();
+        return true;
+    }
+
+    private static readonly Dictionary<string, AudioClip?> Clips = new();
+
+    /// <summary>A loaded clip by name, for a clip that the scene host's FSM put on the source.</summary>
+    private static AudioClip? FindClip(string name) {
+        // A clip of an unloaded boss room is destroyed and searched again
+        if (Clips.TryGetValue(name, out var known) && (known != null || ReferenceEquals(known, null))) {
+            return known;
+        }
+
+        AudioClip? found = null;
+        foreach (var clip in Resources.FindObjectsOfTypeAll<AudioClip>()) {
+            if (clip.name != name) continue;
+
+            found = clip;
+            break;
+        }
+
+        Clips[name] = found;
+        return found;
+    }
+
+    private static string Describe(string path, Sound sound) =>
+        $"{path.Replace("#0", "").TrimEnd('/')}:{(sound.Enabled ? "" : "off ")}{(sound.Playing ? "playing " : "")}" +
+        $"{(sound.Loop ? "loop " : "")}v={sound.Volume:0.##} p={sound.Pitch:0.##}";
+}

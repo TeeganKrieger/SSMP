@@ -165,6 +165,9 @@ internal class Entity {
     /// </summary>
     private SwitchStateComponent? _switches;
 
+    /// <summary>Bosses only: their sound sources.</summary>
+    private AudioComponent? _audio;
+
     /// <summary>
     /// Whether the unity game object for the host entity was originally active.
     /// </summary>
@@ -849,6 +852,12 @@ internal class Entity {
             _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(_netClient, Id, Object, BossRegistry.IsBoss(Type));
         }
 
+        // Where a stand-in already drives the sounds of the copy (walkers, crawlers), it stays the only one
+        if (!_localFsm && BossRegistry.IsBoss(Type) && Object.Client.GetComponent<ClientEnemySounds>() == null &&
+            Object.Host.GetComponentInChildren<AudioSource>(true) != null) {
+            _components[EntityComponentType.Audio] = _audio = new AudioComponent(_netClient, Id, Object);
+        }
+
         if (!_localFsm && Object.Host.TryGetComponent<BlackThreadState>(out var hostThread) &&
             Object.Client.TryGetComponent<BlackThreadState>(out var clientThread)) {
             _components[EntityComponentType.BlackThread] = new BlackThreadComponent(
@@ -1213,6 +1222,7 @@ internal class Entity {
             }
 
             _positionWatch.Tick();
+            _audio?.ClientTick();
 
             if (_isSceneHostDetermined) MirrorCopyOnOriginal();
 
@@ -2271,6 +2281,7 @@ internal class Entity {
 
         _switches?.ApplyToClientCopy();
         ActivateObject(Object.Client, hostActive);
+        _audio?.ApplyToClientCopy();
     }
 
     /// <summary>

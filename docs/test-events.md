@@ -2278,3 +2278,10 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `remote_tool_throw` (watcher): `tool`, `right`, `wall`, `x`, `y`. Direction and spawn point of a thrown tool copy.
 * `snare_placed` (thrower): `name`, `x`, `y`. The own Silk Snare stands; sent to the others.
 * `remote_snare` (watcher): `name`, `x`, `y`, `placed`. The copy set down at that place.
+
+## Sound sources of a boss
+
+* `entity_audio_sent` (scene host): `ssmpId`, `object`, `changed` (`path:[off] [playing] [loop] v= p=` per source; the
+  path is empty for the boss object itself). Sent when a source changed; a fading volume or pitch once it has arrived.
+* `entity_audio_applied` (scene client): the same with `onEntry`. Only loops are started or stopped, never one-shots.
+* `entity_audio_taken_over` (new scene host): `changed`: what had to be set on the original.
