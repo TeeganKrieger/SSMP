@@ -363,8 +363,11 @@ internal static class SharedRolls {
         // The variable of the copy may be empty or hold the previous choice (the strand pattern of this volley)
         if (path.Length > 0 && (target == null || PathOf(target.transform) != path) &&
             eventTarget.gameObject is { OwnerOption: OwnerDefaultOption.SpecifyGameObject }) {
-            var found = Find(path);
-            if (found != null) eventTarget.gameObject.GameObject.Value = target = found;
+            var found = Find(path, action.Fsm.GameObject.scene);
+            if (found != null) {
+                eventTarget.gameObject.GameObject.Value = target = found;
+                TestEventLog.Log("shared_roll_target_found", ("path", path), ("scene", found.scene.name));
+            }
         }
 
         if (target == null) {
@@ -504,14 +507,24 @@ internal static class SharedRolls {
         return path;
     }
 
-    private static GameObject? Find(string path) {
+    /// <summary>
+    /// The object at the path, first in the sender's scene. A boss arena can be an extra scene that is loaded on top of
+    /// the room (the Savage Beastfly's floors), which is not the active one.
+    /// </summary>
+    private static GameObject? Find(string path, Scene sender) {
         var split = path.IndexOf('/');
         var rootName = split < 0 ? path : path.Substring(0, split);
-        foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects()) {
-            if (root.name != rootName) continue;
+        var scenes = Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt)
+                               .Where(scene => scene != sender);
+        foreach (var scene in new[] { sender }.Concat(scenes)) {
+            if (!scene.IsValid() || !scene.isLoaded) continue;
 
-            var found = split < 0 ? root.transform : root.transform.Find(path.Substring(split + 1));
-            if (found != null) return found.gameObject;
+            foreach (var root in scene.GetRootGameObjects()) {
+                if (root.name != rootName) continue;
+
+                var found = split < 0 ? root.transform : root.transform.Find(path.Substring(split + 1));
+                if (found != null) return found.gameObject;
+            }
         }
 
         return null;

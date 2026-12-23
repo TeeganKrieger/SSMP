@@ -248,9 +248,16 @@ internal class AdditiveSceneSync {
         Set(self, "loadAlt", claimed != main);
         Log(self, claimed, "instead_of_" + (own.Length == 0 ? "nothing" : own));
         // Only the main scene tells which of the own values the other player passed with
-        _tests.Follow(room, path, claimed, claimed == main ? FailedValues(self) : new Dictionary<string, bool>());
+        _tests.Follow(
+            room, path, claimed, claimed == main ? FailedValues(self) : new Dictionary<string, bool>(),
+            claimed == main ? FailedQuests(self) : []
+        );
         return true;
     }
+
+    /// <summary>The quest tests of the loader that the own player fails.</summary>
+    private static List<QuestTest> FailedQuests(SceneAdditiveLoadConditional loader) =>
+        (Field(loader, "questTests") as QuestTest[] ?? []).Where(t => t.Quest && !t.IsFulfilled).ToList();
 
     /// <summary>
     /// The own values the loader's test failed on, with what it wanted. From the first group that no world value fails.
