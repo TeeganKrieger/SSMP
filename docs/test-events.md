@@ -653,6 +653,12 @@ Logged after a scene host transfer packet was applied (becoming host or being de
 | `becameHost` | bool | True if this client became the scene host, false if it was demoted. |
 | `entities` | array | One object per registered entity: `{"id":<int>,"type":"<EntityType>","activeHost":<bool>,"activeClient":<bool>}` (active in hierarchy). After becoming host, active enemies should have `activeHost:true, activeClient:false`; after demotion the opposite. |
 
+### `promoted_fsm_reloaded` (client)
+
+Logged when an entity takes over as scene host and switching its original on made FSMs anew (an original that was
+never awake here, seen with template FSMs): their variables and states were restored once more. `ssmpId`, `object`,
+`states` (per FSM, `name:state of the previous host>state now`).
+
 ### `promoted_boss_state` (client)
 
 Logged when a boss entity takes over as scene host: `ssmpId`, `type`, `object`, `clientActiveUsed` (active state used
@@ -1867,7 +1873,11 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `intro_talk_non_lethal` (client): `marker`. The duel started; losing it does not kill this player either.
 * `intro_talk_stuck_released` (client): `npc` (with its parent), `destroyed`. The safety net: the NPC of a talk on an enemy whose script runs elsewhere was switched off or destroyed and held the player for 5 s; it was ended and control given back. Always a fault to look into.
 * `intro_talk_duel_over` (scene host, branch fix/s44-garmond): the duel ended without a winner and can be asked for
-  again. `why` (`left`: the boss gave up, `lost`: it beat the player, `all_lost`: everybody in the room had lost).
+  again. `why` (`left`: the boss gave up, `lost`: it beat the player, `all_lost`: everybody in the room had lost,
+  `gone`: the duel still counted as running but the scene host's boss was off or back in `Dormant` for 3 s; every
+  player in the room is told so in the chat).
+* `intro_talk_duel_resumed` (scene host): the boss had given up on one player while somebody else had not lost; it was
+  put back into the fight.
 * `intro_talk_late` (client): `npc`. A talk ended while a fight still counted as running; control given back.
 * `defeated_boss_hidden`: `object`. Blueblood waits for his last talk at the scene host, but this player had it and their room went on: the copy is hidden.
 * `shared_room_opened` / `shared_room_gate` (`SharedRoomOpening`): `seconds` (how long ago it began for the other player; the animation starts from there). Another player started Grand Mother Silk (the cocoon bursts here too; the way out collapses once this player is past it) or Lost Lace (the darkness goes, the silk figure screams).

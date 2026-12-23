@@ -86,8 +86,14 @@ internal static class BossStarterTable {
     /// <param name="LostState">The boss's state once it has beaten the player; the game leaves it there.</param>
     /// <param name="LostBool">What sent it there.</param>
     /// <param name="LeftState">The state in which it gives up and goes back to talking.</param>
+    /// <param name="FightState">The state it fights on from when somebody else has not lost.</param>
+    /// <param name="GoneStates">The states of a boss that no running fight can be in.</param>
     /// <param name="Range">The range that the fighting players are in.</param>
-    internal record Duel(string LostState, string LostBool, string LeftState, string Range);
+    /// <param name="Name">What the players call it.</param>
+    internal record Duel(
+        string LostState, string LostBool, string LeftState, string FightState, string[] GoneStates, string Range,
+        string Name
+    );
 
     public static readonly TalkIntro[] TalkIntros = [
         new(
@@ -109,7 +115,10 @@ internal static class BossStarterTable {
             [],
             "Battle Start", "BATTLE START", [], [], [],
             new Arrival("Control", ["Start Garmond", "Seen"], "Idle", "ENTER"),
-            new Duel("Hornet Defeated", "Hornet Defeated", "Citadel Unalart Idle", "Spar Unalert Range")
+            new Duel(
+                "Hornet Defeated", "Hornet Defeated", "Citadel Unalart Idle", "Idle", ["Init", "Dormant"],
+                "Spar Unalert Range", "Garmond"
+            )
         )
     ];
 

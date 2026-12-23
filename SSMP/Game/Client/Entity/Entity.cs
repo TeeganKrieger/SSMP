@@ -1767,6 +1767,125 @@ internal class Entity {
         }
     }
 
+    /// <summary>Puts the variables of the previous scene host on an FSM of the host object.</summary>
+    private void RestoreSnapshotVariables(int fsmIndex) {
+        var fsm = _fsms.Host[fsmIndex];
+        var snapshot = _fsmSnapshots[fsmIndex];
+        FillHostObjectVariables(fsmIndex);
+
+        for (var i = 0; i < snapshot.Floats.Length; i++) {
+            fsm.FsmVariables.FloatVariables[i].Value = snapshot.Floats[i];
+        }
+
+        for (var i = 0; i < snapshot.Ints.Length; i++) {
+            fsm.FsmVariables.IntVariables[i].Value = snapshot.Ints[i];
+        }
+
+        for (var i = 0; i < snapshot.Bools.Length; i++) {
+            fsm.FsmVariables.BoolVariables[i].Value = snapshot.Bools[i];
+        }
+
+        for (var i = 0; i < snapshot.Strings.Length; i++) {
+            fsm.FsmVariables.StringVariables[i].Value = snapshot.Strings[i];
+        }
+
+        for (var i = 0; i < snapshot.Vector2s.Length; i++) {
+            fsm.FsmVariables.Vector2Variables[i].Value = snapshot.Vector2s[i];
+        }
+
+        for (var i = 0; i < snapshot.Vector3s.Length; i++) {
+            fsm.FsmVariables.Vector3Variables[i].Value = snapshot.Vector3s[i];
+        }
+    }
+
+    /// <summary>Resumes an FSM of the host object in the state of the previous scene host.</summary>
+    private void ResumeSnapshotState(int fsmIndex, bool isBoss) {
+        var fsm = _fsms.Host[fsmIndex];
+        var snapshot = _fsmSnapshots[fsmIndex];
+
+        // Before setting the state, we replace the actions of the to-be state to only include the ones that
+        // should be executed again (including actions with "everyFrame" on true or that continuously check
+        // collisions for example).
+        if (string.IsNullOrEmpty(snapshot.CurrentState)) {
+            //.Debug("Not setting FSM state, because current state is empty");
+            return;
+        }
+
+        var state = fsm.GetStateOrNull(snapshot.CurrentState);
+        if (state == null) {
+            return;
+        }
+
+        var oldActions = state.Actions;
+        // Bodies of bosses keep what the previous host's state entry set up (gravity, kinematic): the original
+        // never ran that entry, so run the one-shot physics setup actions of the state again as well
+        var newActions = oldActions.Where(a =>
+            ActionRegistry.IsActionContinuous(a) || ActionRegistry.IsActionTransferSafeSetup(a) ||
+            (isBoss && PhysicsSetupActionTypes.Contains(a.GetType().Name))
+        ).ToArray();
+
+        // Replace the actions, set the state and reset the actions again
+        state.Actions = newActions;
+        try {
+            fsm.SetState(snapshot.CurrentState);
+        } catch (Exception e) {
+            // One action must not stop the takeover: the entity would stay without a scene host
+            Logger.Warn($"Could not resume '{snapshot.CurrentState}' of entity ({Id}, {Type}): {e}");
+            TestEventLog.Log(
+                "promoted_fsm_resume_failed",
+                ("ssmpId", Id), ("type", Type.ToString()), ("state", snapshot.CurrentState),
+                ("error", e.GetType().Name)
+            );
+            SkipFailedActions(fsm);
+        } finally {
+            state.Actions = oldActions;
+        }
+
+        // Enabling the host object would otherwise reset the FSM to its start state (OnEnable with
+        // RestartOnEnable) and re-enter the state with all actions (PlayMakerFSM.Start when not Started),
+        // replaying boss intros mid-fight
+        fsm.Fsm.RestartOnEnable = false;
+        fsm.Fsm.Started = true;
+    }
+
+    /// <summary>
+    /// An original that was never awake here (its room part was off when it was loaded) has its FSMs made anew from
+    /// their templates as it is switched on, without the variables and the state just restored: Garmond would sit out
+    /// his duel in "Dormant". Those are restored once more.
+    /// </summary>
+    private void RestoreReloadedFsms((HutongGames.PlayMaker.Fsm Fsm, FsmStateAction? First)[] before, bool isBoss) {
+        var reloaded = Enumerable.Range(0, _fsms.Host.Count)
+                                 .Where(i => !ReferenceEquals(_fsms.Host[i].Fsm, before[i].Fsm) ||
+                                             !ReferenceEquals(FirstAction(_fsms.Host[i]), before[i].First))
+                                 .ToArray();
+        if (reloaded.Length == 0) return;
+
+        var bodyState = new BodyStateGuard(Object.Host, Object.Client);
+        foreach (var fsmIndex in reloaded) {
+            EntityInitializer.InitializeFsm(_fsms.Host[fsmIndex]);
+            RestoreSnapshotVariables(fsmIndex);
+        }
+
+        bodyState.Restore(Id);
+        RehookReloadedFsms();
+
+        var folder = EntityInitializer.GetOriginalParent(Object.Client);
+        foreach (var fsmIndex in reloaded) {
+            if (folder != null) {
+                Room.LeftChildren.TakeOver(_fsms.Host[fsmIndex], folder, _fsmSnapshots[fsmIndex].CurrentState);
+            }
+
+            ResumeSnapshotState(fsmIndex, isBoss);
+        }
+
+        TestEventLog.Log(
+            "promoted_fsm_reloaded", ("ssmpId", Id), ("object", Object.Host.name),
+            ("states", string.Join(",", reloaded.Select(i =>
+                $"{_fsms.Host[i].FsmName}:{_fsmSnapshots[i].CurrentState}>{_fsms.Host[i].ActiveStateName}"
+            )))
+        );
+    }
+
     /// <summary>
     /// Makes the entity a host entity if the client user became the scene host.
     /// </summary>
@@ -1882,32 +2001,7 @@ internal class Entity {
             // Force initialize the host FSM, since it might have been disabled before initializing
             EntityInitializer.InitializeFsm(fsm);
 
-            var snapshot = _fsmSnapshots[fsmIndex];
-            FillHostObjectVariables(fsmIndex);
-
-            for (var i = 0; i < snapshot.Floats.Length; i++) {
-                fsm.FsmVariables.FloatVariables[i].Value = snapshot.Floats[i];
-            }
-
-            for (var i = 0; i < snapshot.Ints.Length; i++) {
-                fsm.FsmVariables.IntVariables[i].Value = snapshot.Ints[i];
-            }
-
-            for (var i = 0; i < snapshot.Bools.Length; i++) {
-                fsm.FsmVariables.BoolVariables[i].Value = snapshot.Bools[i];
-            }
-
-            for (var i = 0; i < snapshot.Strings.Length; i++) {
-                fsm.FsmVariables.StringVariables[i].Value = snapshot.Strings[i];
-            }
-
-            for (var i = 0; i < snapshot.Vector2s.Length; i++) {
-                fsm.FsmVariables.Vector2Variables[i].Value = snapshot.Vector2s[i];
-            }
-
-            for (var i = 0; i < snapshot.Vector3s.Length; i++) {
-                fsm.FsmVariables.Vector3Variables[i].Value = snapshot.Vector3s[i];
-            }
+            RestoreSnapshotVariables(fsmIndex);
         }
 
         bodyState.Restore(Id);
@@ -1926,52 +2020,7 @@ internal class Entity {
 
         var restartOnEnable = _fsms.Host.Select(fsm => fsm.Fsm.RestartOnEnable).ToArray();
         for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
-            var fsm = _fsms.Host[fsmIndex];
-            var snapshot = _fsmSnapshots[fsmIndex];
-
-            // Before setting the state, we replace the actions of the to-be state to only include the ones that
-            // should be executed again (including actions with "everyFrame" on true or that continuously check
-            // collisions for example).
-            if (string.IsNullOrEmpty(snapshot.CurrentState)) {
-                //.Debug("Not setting FSM state, because current state is empty");
-                continue;
-            }
-
-            var state = fsm.GetStateOrNull(snapshot.CurrentState);
-            if (state == null) {
-                continue;
-            }
-
-            var oldActions = state.Actions;
-            // Bodies of bosses keep what the previous host's state entry set up (gravity, kinematic): the original
-            // never ran that entry, so run the one-shot physics setup actions of the state again as well
-            var newActions = oldActions.Where(a =>
-                ActionRegistry.IsActionContinuous(a) || ActionRegistry.IsActionTransferSafeSetup(a) ||
-                (isBoss && PhysicsSetupActionTypes.Contains(a.GetType().Name))
-            ).ToArray();
-
-            // Replace the actions, set the state and reset the actions again
-            state.Actions = newActions;
-            try {
-                fsm.SetState(snapshot.CurrentState);
-            } catch (Exception e) {
-                // One action must not stop the takeover: the entity would stay without a scene host
-                Logger.Warn($"Could not resume '{snapshot.CurrentState}' of entity ({Id}, {Type}): {e}");
-                TestEventLog.Log(
-                    "promoted_fsm_resume_failed",
-                    ("ssmpId", Id), ("type", Type.ToString()), ("state", snapshot.CurrentState),
-                    ("error", e.GetType().Name)
-                );
-                SkipFailedActions(fsm);
-            } finally {
-                state.Actions = oldActions;
-            }
-
-            // Enabling the host object below would otherwise reset the FSM to its start state (OnEnable with
-            // RestartOnEnable) and re-enter the state with all actions (PlayMakerFSM.Start when not Started),
-            // replaying boss intros mid-fight
-            fsm.Fsm.RestartOnEnable = false;
-            fsm.Fsm.Started = true;
+            ResumeSnapshotState(fsmIndex, isBoss);
         }
 
         // We need to set the isKinematic property of rigid bodies to ensure physics work again after enabling
@@ -2006,7 +2055,9 @@ internal class Entity {
             KeepAliveBossActive();
         }
 
+        var loaded = _fsms.Host.Select(fsm => (fsm.Fsm, FirstAction(fsm))).ToArray();
         ActivateObject(Object.Host, clientActive);
+        RestoreReloadedFsms(loaded, isBoss);
 
         // shortcut: FSMs still inactive here keep RestartOnEnable off, so a later re-enable by the game won't reset
         // them; restore it on their enable if an enemy ever relies on that reset

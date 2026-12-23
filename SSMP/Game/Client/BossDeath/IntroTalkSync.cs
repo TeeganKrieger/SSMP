@@ -11,6 +11,7 @@ using SSMP.Game.Client.Entity;
 using SSMP.Game.Client.Entity.Action;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
+using SSMP.Ui;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -54,6 +55,9 @@ internal class IntroTalkSync {
     /// <summary>How long everybody has to have lost before a duel is ended.</summary>
     private const float LostAllSeconds = 3f;
 
+    /// <summary>How long a duel that counts as running may be without its boss before it is ended.</summary>
+    private const float GoneSeconds = 3f;
+
     /// <summary>How often a player who has lost says so, and how long that counts.</summary>
     private const float OutSeconds = 1f;
     private const float OutValidSeconds = 3f;
@@ -89,6 +93,10 @@ internal class IntroTalkSync {
         public float Arrived = -1f;
         public float NextArrive;
         public int Arrivals;
+        /// <summary>The boss of this room load: the room is loaded anew under the same name by a lost duel.</summary>
+        public GameObject? Boss;
+        /// <summary>Scene host: since when a duel counts as running that its boss is not in, or -1.</summary>
+        public float GoneSince = -1f;
         /// <summary>The other players who have lost this duel, with when they last said so.</summary>
         public readonly Dictionary<string, float> Out = new();
         public float LostAllSince = -1f;
@@ -212,6 +220,7 @@ internal class IntroTalkSync {
 
         if (parts[1] == "start") Get(intro).Requested = Time.unscaledTime + RequestSeconds;
         else if (parts[1] == "arrive") Get(intro).Arrived = Time.unscaledTime + RequestSeconds;
+        else if (parts[1] == "over" && intro.Duel != null) SayGone(intro.Duel);
         else if (parts[1] == "out" && parts.Length > 3) Get(intro).Out[parts[3]] = Time.unscaledTime;
     }
 
@@ -268,6 +277,17 @@ internal class IntroTalkSync {
         if (FindBoss(intro.Boss) is not { } boss) return;
 
         var state = Get(intro);
+        if (state.Boss != boss.Object.Host) {
+            // A new room for this player: they are let into a running fight as anyone who comes late
+            state.Boss = boss.Object.Host;
+            state.Done = false;
+            state.Off = null;
+            state.Sent = null;
+            state.Asked = -1f;
+            state.LocksOff = -1f;
+            state.GoneSince = -1f;
+        }
+
         var npc = NpcFsm(intro, boss);
         var npcState = npc != null && npc.isActiveAndEnabled ? npc.ActiveStateName : "";
         var started = _arenaSync.IsFightStarted(intro.Key);
@@ -355,9 +375,11 @@ internal class IntroTalkSync {
     }
 
     /// <summary>
-    /// A duel is over when its boss gives up, or when everybody in the room has lost it. The game would reload the room
+    /// A duel is over when its boss leaves, or when everybody in the room has lost it. The game would reload the room
     /// for the player who lost; the others stay, so the scene host takes the boss back to talking and ends the record.
-    /// A player who has lost and not joined again says so: the boss may keep them in its sights all the same.
+    /// A player who has lost and not joined again says so: the boss may keep them in its sights all the same. A boss
+    /// that gave up while somebody has not lost fights on, and a duel that its boss is no longer in is ended, so that
+    /// nobody is offered a fight that is gone.
     /// </summary>
     private void Duel(BossStarterTable.TalkIntro intro, Entity.Entity boss, State state, bool started) {
         var duel = intro.Duel!;
@@ -374,16 +396,46 @@ internal class IntroTalkSync {
         }
 
         var host = boss.Object.Host;
-        if (!IsHost || host == null) return;
+        if (!IsHost || host == null) {
+            state.GoneSince = -1f;
+            return;
+        }
 
         var fsm = host.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
-        if (fsm == null || !fsm.isActiveAndEnabled) return;
+        if (fsm == null) return;
+
+        var running = fsm.isActiveAndEnabled;
+        var gone = started && (!running || duel.GoneStates.Contains(fsm.ActiveStateName)) && hero != null &&
+                   IsPlainPlay(hero);
+        if (!gone) state.GoneSince = -1f;
+        else if (state.GoneSince < 0f) state.GoneSince = Time.unscaledTime;
+        else if (Time.unscaledTime - state.GoneSince >= GoneSeconds) {
+            state.GoneSince = -1f;
+            if (running) fsm.SetState(duel.LeftState);
+            End(intro, state, "gone");
+            _netClient.UpdateManager.AddRoomData(
+                new RoomData { Kind = RoomDataKind.Pulse, Scene = _scene, Payload = "talk|over|" + intro.Key }
+            );
+            SayGone(duel);
+            return;
+        }
+
+        if (!running) return;
 
         var now = fsm.ActiveStateName;
         var lost = now == duel.LostState;
         var left = now == duel.LeftState;
         var fresh = state.Out.Values.Count(said => Time.unscaledTime - said <= OutValidSeconds);
         var allOut = started && _lost == intro.Key && fresh >= _others();
+        if (lost && started && !allOut) {
+            // Somebody has not lost: it was one player's defeat only
+            if (fsm.FsmVariables.FindFsmBool(duel.LostBool) is { } gaveUp) gaveUp.Value = false;
+            fsm.SetState(duel.FightState);
+            state.LostAllSince = -1f;
+            TestEventLog.Log("intro_talk_duel_resumed", ("scene", intro.Scene));
+            return;
+        }
+
         if (!lost && !left && !allOut) {
             state.LostAllSince = -1f;
             return;
@@ -400,16 +452,21 @@ internal class IntroTalkSync {
             fsm.SetState(duel.LeftState);
         }
 
-        if (!started) return;
+        if (started) End(intro, state, left ? "left" : lost ? "lost" : "all_lost");
+    }
 
+    /// <summary>Scene host: end the record of a duel and the offer to join it.</summary>
+    private void End(BossStarterTable.TalkIntro intro, State state, string why) {
         _arenaSync.SendFightOver(intro.Key);
         _duelOver();
         state.Out.Clear();
         _lost = null;
-        TestEventLog.Log(
-            "intro_talk_duel_over", ("scene", intro.Scene), ("why", left ? "left" : lost ? "lost" : "all_lost")
-        );
+        TestEventLog.Log("intro_talk_duel_over", ("scene", intro.Scene), ("why", why));
     }
+
+    private static void SayGone(BossStarterTable.Duel duel) => UiManager.InternalChatBox.AddMessage(
+        $"The fight with {duel.Name} could not go on. It is over, {duel.Name} can be asked again."
+    );
 
     /// <summary>
     /// The player who walks up to a boss that has yet to come is not the scene host: the scene host's room is told,
