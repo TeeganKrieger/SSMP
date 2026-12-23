@@ -1913,6 +1913,13 @@ internal class Entity {
         bodyState.Restore(Id);
         _detachedParts.Restore();
 
+        // Before any state is resumed: its actions may already use the folder of the original
+        if (EntityInitializer.GetOriginalParent(Object.Client) is { } folder) {
+            for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
+                Room.LeftChildren.TakeOver(_fsms.Host[fsmIndex], folder, _fsmSnapshots[fsmIndex].CurrentState);
+            }
+        }
+
         var isBoss = BossRegistry.IsBoss(Type);
         // For every enemy: one that rolls or walks turns at what these report, and would roll on over the edge
         RepairCollisionHandleFlags();

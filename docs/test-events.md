@@ -2319,3 +2319,11 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   away were left out. `folder`, `counted` (with the originals), `result` (as on the scene host).
 * `client_corpse_left_out` (client): the death packet said that the scene host's special death left no corpse, so the
   copy left none either. `object`, `ssmpId`.
+
+## Change of scene host in the husk phases (The Unravelled, branch fix/s40-unravelled)
+
+* `folder_child_taken_over` (new scene host): the original of an enemy that leaves a folder and comes back to it got
+  the folder, and was taken out of it if the enemy is out. `object`, `folder`, `state`, `home`, `filled` (variables
+  that were empty).
+* `boss_script_resumed` (new scene host): the own room script was taken to where the previous scene host's was, or
+  entered again to repeat its order. `scene`, `own`, `host` (null: never heard), `to`.
