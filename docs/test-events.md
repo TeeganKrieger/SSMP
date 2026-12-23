@@ -2365,3 +2365,7 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 | `tool_pose` | `clip`, `side` = `sent` | A tool plays a pose on a child of the own hero (rate limited). |
 | `remote_tool_pose` | `clip` | The pose was shown on another player's figure. |
 | `remote_flier` | `action` = `attached`/`removed`, `reason` = `death`/`left`/`owner_gone`/`scene` | Another player's Cogfly was bound to that player or taken away. |
+
+## Speed of tool copies
+
+* `remote_tool_fsm` also has `moved`: copies that were given the speed the tool FSM sets after spawning them.
