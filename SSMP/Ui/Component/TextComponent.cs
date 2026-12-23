@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Sprites;
 using UnityEngine.UI;
 
 namespace SSMP.Ui.Component;
@@ -14,7 +15,17 @@ internal class TextComponent : Component, ITextComponent {
     /// <summary>
     /// Small pictures inside the line of text.
     /// </summary>
-    private readonly List<Image> _icons = [];
+    private readonly List<Icon> _icons = [];
+
+    private class Icon {
+        public Image Image = null!;
+        public string Through = "";
+        public string Room = "";
+        /// <summary>The offset of what is drawn from the middle of the sprite, which may have an empty border.</summary>
+        public Vector2 Offset;
+        /// <summary>The scale of the screen that the place was worked out for.</summary>
+        public float Scale;
+    }
 
     public TextComponent(
         ComponentGroup componentGroup,
@@ -56,11 +67,20 @@ internal class TextComponent : Component, ITextComponent {
     }
 
     /// <summary>
-    /// Put a picture into the line, centred at the given distance from the left edge. It moves, hides and fades with
-    /// the text.
+    /// Put a picture into the line. It moves, hides and fades with the text.
     /// </summary>
-    public void AddIcon(Sprite sprite, float x, float side) {
-        var child = CreateChildObject(new Vector2(side, side));
+    /// <param name="sprite">The picture.</param>
+    /// <param name="through">The text up to and with the room kept for the picture, without tags.</param>
+    /// <param name="room">The text that keeps the room, without tags.</param>
+    /// <param name="side">How large what is drawn may be.</param>
+    public void AddIcon(Sprite sprite, string through, string room, float side) {
+        // The game's sprites often have a wide empty border: only what is drawn counts for the size
+        var full = sprite.rect.size;
+        var padding = DataUtility.GetPadding(sprite);
+        var drawn = full - new Vector2(padding.x + padding.z, padding.y + padding.w);
+        var factor = side / Mathf.Max(1f, Mathf.Max(drawn.x, drawn.y));
+
+        var child = CreateChildObject(full * factor);
         var image = child.AddComponent<Image>();
         image.sprite = sprite;
         image.preserveAspect = true;
@@ -68,9 +88,11 @@ internal class TextComponent : Component, ITextComponent {
 
         var rect = image.rectTransform;
         rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
-        rect.anchoredPosition = new Vector2(x, 0f);
 
-        _icons.Add(image);
+        _icons.Add(new Icon {
+            Image = image, Through = through, Room = room,
+            Offset = new Vector2(padding.x - padding.z, padding.y - padding.w) * (factor / 2f)
+        });
         RefreshIcons();
     }
 
@@ -79,12 +101,32 @@ internal class TextComponent : Component, ITextComponent {
     /// sprite draws a white box).
     /// </summary>
     public void RefreshIcons() {
-        foreach (var image in _icons) {
+        foreach (var icon in _icons) {
+            var image = icon.Image;
             if (image == null) continue;
+
+            PlaceIcon(icon);
 
             image.enabled = image.sprite != null;
             image.color = new Color(1f, 1f, 1f, _textObject.color.a);
         }
+    }
+
+    /// <summary>
+    /// The letters are drawn for the pixels of the screen, so their widths do not simply scale with it: the place is
+    /// measured the way the text itself is drawn, and again when the scale changes.
+    /// </summary>
+    private void PlaceIcon(Icon icon) {
+        var scale = _textObject.pixelsPerUnit;
+        if (scale <= 0f || Mathf.Approximately(scale, icon.Scale)) return;
+
+        icon.Scale = scale;
+        var settings = _textObject.GetGenerationSettings(Vector2.zero);
+        settings.horizontalOverflow = HorizontalWrapMode.Overflow;
+        var generator = new TextGenerator();
+        var end = generator.GetPreferredWidth(icon.Through, settings) / scale;
+        var room = generator.GetPreferredWidth(icon.Room, settings) / scale;
+        icon.Image.rectTransform.anchoredPosition = new Vector2(end - room / 2f, 0f) - icon.Offset;
     }
 
     /// <summary>

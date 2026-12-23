@@ -68,7 +68,7 @@ internal class ChatBox : IChatBox {
     /// Invisible text that keeps the room of a picture, so that wrapping counts it. No space in it: it stays on the
     /// line of the word after it.
     /// </summary>
-    private const string IconSpacer = "<color=#00000000>Mi</color>";
+    private const string IconSpacer = "<color=#00000000>MM</color>";
 
     /// <summary>
     /// A vector for the size of new chat messages.
@@ -409,12 +409,9 @@ internal class ChatBox : IChatBox {
             if (index < 0) return;
 
             from = index + IconSpacer.Length;
-            var width = _textGenerator.GetPreferredWidth(StripRichTextTags(IconSpacer), _textGenSettings);
-            var end = _textGenerator.GetPreferredWidth(
-                StripRichTextTags(line.Substring(0, from)), _textGenSettings
-            );
             message.AddIcon(
-                _pendingIcons.Dequeue(), end - width / 2f, Mathf.Min(width, UiManager.ChatFontSize * 1.3f)
+                _pendingIcons.Dequeue(), StripRichTextTags(line.Substring(0, from)), StripRichTextTags(IconSpacer),
+                UiManager.ChatFontSize * 1.3f
             );
         }
     }

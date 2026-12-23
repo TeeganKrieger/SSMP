@@ -68,9 +68,10 @@ internal class ChatMessage {
     }
 
     /// <summary>
-    /// Put a picture into the line, centred at the given distance from its left edge.
+    /// Put a picture into the line, over the room at the end of the given beginning of it.
     /// </summary>
-    public void AddIcon(Sprite sprite, float x, float side) => _textComponent.AddIcon(sprite, x, side);
+    public void AddIcon(Sprite sprite, string through, string room, float side) =>
+        _textComponent.AddIcon(sprite, through, room, side);
 
     /// <summary>
     /// Displays the message and starts its fade timer.
@@ -79,6 +80,8 @@ internal class ChatMessage {
     public void Display(bool chatOpen) {
         _chatOpen = chatOpen;
         _textComponent.SetActive(true);
+        // Only now the text knows the scale of the screen
+        _textComponent.RefreshIcons();
         _waitElapsed = 0f;
         _fadeElapsed = 0f;
         _isFadedOut = false;
