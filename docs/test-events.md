@@ -1870,7 +1870,10 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `intro_talk_range_restored`: `npc`, `range`. The range that starts the talk was still off after a lost talk and is on again.
 * `intro_talk_arrival_asked` (client): `npc`. This player walked up to a boss that has yet to come; the scene host was told.
 * `intro_talk_arrived` (scene host): `by` (`other_player`). Its room was sent the walk up, and the boss comes.
-* `intro_talk_non_lethal` (client): `marker`. The duel started; losing it does not kill this player either.
+* `intro_talk_non_lethal` (every player): `marker`, the place in the room to wake up at. Logged by a client as the
+  duel starts, and by anybody whose death in it was spared.
+* `intro_talk_death_spared` (every player): `scene`. This player died in the room while the duel's record runs,
+  duellist or bystander: the death does not kill, whatever dealt it. `local_death` then says `nonLethal` true.
 * `intro_talk_stuck_released` (client): `npc` (with its parent), `destroyed`. The safety net: the NPC of a talk on an enemy whose script runs elsewhere was switched off or destroyed and held the player for 5 s; it was ended and control given back. Always a fault to look into.
 * `intro_talk_duel_over` (scene host, branch fix/s44-garmond): the duel ended without a winner and can be asked for
   again. `why` (`left`: the boss gave up, `lost`: it beat the player, `all_lost`: everybody in the room had lost,
