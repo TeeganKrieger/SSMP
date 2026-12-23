@@ -68,6 +68,11 @@ internal class ChatMessage {
     }
 
     /// <summary>
+    /// Put a picture into the line, centred at the given distance from its left edge.
+    /// </summary>
+    public void AddIcon(Sprite sprite, float x, float side) => _textComponent.AddIcon(sprite, x, side);
+
+    /// <summary>
     /// Displays the message and starts its fade timer.
     /// </summary>
     /// <param name="chatOpen">Whether the chat is currently open.</param>
@@ -98,6 +103,7 @@ internal class ChatMessage {
     /// <param name="chatOpen">Whether the chat is now open.</param>
     public void OnChatToggle(bool chatOpen) {
         _chatOpen = chatOpen;
+        _textComponent.RefreshIcons();
 
         if (chatOpen) {
             // Show message at full opacity when chat opens and pause fade

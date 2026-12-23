@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GlobalEnums;
 using SSMP.Ui;
+using SSMP.Ui.Chat;
 using SSMP.Util;
 using TeamCherry.Localization;
 using UnityEngine;
@@ -28,6 +29,7 @@ internal class BossNews {
     private class News {
         public string Defeat = "";
         public readonly List<string> Received = [];
+        public readonly Dictionary<string, Sprite> Icons = new();
         public float Due;
     }
 
@@ -62,6 +64,8 @@ internal class BossNews {
 
         var news = Get(flag);
         if (!news.Received.Contains(name)) news.Received.Add(name);
+        var icon = RewardIcons.For(rewardId);
+        if (icon != null) news.Icons[name] = icon;
         if (news.Defeat.Length == 0) news.Due = Time.unscaledTime + RewardWait;
     }
 
@@ -76,12 +80,28 @@ internal class BossNews {
         foreach (var (flag, news) in _news.Where(n => Time.unscaledTime >= n.Value.Due).ToList()) {
             _news.Remove(flag);
             var line = news.Defeat;
+            var icons = new List<Sprite>();
             if (news.Received.Count > 0) {
-                line = (line.Length > 0 ? line + " " : "") + $"You received {Join(news.Received)}.";
+                var names = new List<string>();
+                foreach (var name in news.Received) {
+                    // The game may have unloaded the picture since
+                    if (!news.Icons.TryGetValue(name, out var icon) || icon == null) {
+                        names.Add(name);
+                        continue;
+                    }
+
+                    // Directly before the name, after its article
+                    var start = name.StartsWith("the ", StringComparison.Ordinal) ? 4
+                        : name.StartsWith("a ", StringComparison.Ordinal) ? 2 : 0;
+                    names.Add(name.Insert(start, ChatBox.IconMarker.ToString()));
+                    icons.Add(icon);
+                }
+
+                line = (line.Length > 0 ? line + " " : "") + $"You received {Join(names)}.";
             }
 
-            UiManager.InternalChatBox.AddMessage(line);
-            TestEventLog.Log("boss_message", ("flag", flag), ("text", line));
+            UiManager.InternalChatBox.AddMessage(line, icons);
+            TestEventLog.Log("boss_message", ("flag", flag), ("text", line.Replace(ChatBox.IconMarker.ToString(), "")), ("icons", icons.Count));
         }
     }
 
