@@ -425,6 +425,11 @@ internal class NetServer : INetServer {
                 continue;
             }
 
+            if (IsConnectingAnew(client, serverUpdatePacket)) {
+                client = ReplaceClient(client);
+                id = client.Id;
+            }
+
             client.UpdateManager.Stats.AddReceivedBytes(packet.Length);
             client.UpdateManager.Stats.AddReceivedPacket(
                 serverUpdatePacket.TryGetSendingPacketData(ServerUpdatePacketId.EntitySpawn, out _) ||
@@ -462,6 +467,32 @@ internal class NetServer : INetServer {
                 client.Early.Enqueue(serverUpdatePacket);
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a registered client starts its handshake again. Over Steam a player who comes back before the old
+    /// connection timed out arrives on it, its chunks count as received already and the player waits on the join
+    /// screen for an answer that never comes. A repeat in a live connection is numbered ahead, not anew.
+    /// </summary>
+    private static bool IsConnectingAnew(NetServerClient client, ServerUpdatePacket packet) =>
+        client.IsRegistered && client.TransportClient is IReliableTransportClient &&
+        client.UpdateManager.IsFromNewStart(packet.Sequence) &&
+        packet.GetPacketData().TryGetValue(ServerUpdatePacketId.Slice, out var data) &&
+        data is SliceData { ChunkId: 0, SliceId: 0 };
+
+    /// <summary>
+    /// Ends the old connection of a transport client and starts a fresh one on it. The transport stays open: closing
+    /// it would cut off the player who is connecting.
+    /// </summary>
+    private NetServerClient ReplaceClient(NetServerClient old) {
+        TestEventLog.Log("net_client_restarted", ("id", old.Id));
+        ClientTimeoutEvent?.Invoke(old.Id);
+        old.Dispose();
+        _clientsById.TryRemove(old.Id, out _);
+
+        var client = CreateNewClient(old.TransportClient);
+        client.UpdateManager.ContinueNumbering(old.UpdateManager);
+        return client;
     }
 
     /// <summary>

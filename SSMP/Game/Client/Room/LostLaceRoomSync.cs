@@ -51,7 +51,8 @@ internal class LostLaceRoomSync : SharedRoomOpening {
     /// <summary>The coverings that go with a fade, and when that began.</summary>
     private readonly Dictionary<string, float> _fading = new();
 
-    public LostLaceRoomSync(Func<bool> othersInScene, Action<string> send) : base(othersInScene, send) {
+    public LostLaceRoomSync(Func<bool> othersInScene, Action<string> send, Func<float> roundTripSeconds)
+        : base(othersInScene, send, roundTripSeconds) {
     }
 
     public override string PulseType => "lostlaceroom";

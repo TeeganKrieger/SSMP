@@ -136,10 +136,13 @@ internal class RoomSync {
         );
         _wisps = new WispSync(entityManager, message => Send(RoomDataKind.Pulse, message));
         _randomParts = new RandomPartsSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
+        float RoundTrip() => netClient.UpdateManager.AverageRtt / 1000f;
         _openings = [
-            new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message)),
-            new LostLaceRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message)),
-            _kitchenGong = new KitchenGongSync(othersInScene, message => Send(RoomDataKind.Pulse, message))
+            new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip),
+            new LostLaceRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip),
+            _kitchenGong = new KitchenGongSync(
+                othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip
+            )
         ];
         _shakra = new ShakraDuelSync(
             entityManager, othersInScene,

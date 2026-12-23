@@ -30,7 +30,8 @@ internal class SilkRoomSync : SharedRoomOpening {
     private Transform? _view;
     private float _viewSince;
 
-    public SilkRoomSync(Func<bool> othersInScene, Action<string> send) : base(othersInScene, send) {
+    public SilkRoomSync(Func<bool> othersInScene, Action<string> send, Func<float> roundTripSeconds)
+        : base(othersInScene, send, roundTripSeconds) {
     }
 
     public override string PulseType => "silkroom";
