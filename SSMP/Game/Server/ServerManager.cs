@@ -1042,6 +1042,7 @@ internal abstract class ServerManager : IServerManager {
 
         if (playerUpdate.UpdateTypes.Contains(PlayerUpdateType.MapPosition)) {
             playerData.MapPosition = playerUpdate.MapPosition;
+            playerData.MapZone = playerUpdate.MapZone;
 
             // If the player does not have an active map icon, we do not send the map position update
             if (!playerData.HasMapIcon) {
@@ -1056,7 +1057,7 @@ internal abstract class ServerManager : IServerManager {
                     }
 
                     NetServer.GetUpdateManagerForClient(idPlayerDataPair.Key)?
-                        .UpdatePlayerMapPosition(id, playerUpdate.MapPosition);
+                        .UpdatePlayerMapPosition(id, playerUpdate.MapPosition, playerUpdate.MapZone);
                 }
             }
         }
@@ -1125,7 +1126,7 @@ internal abstract class ServerManager : IServerManager {
             if (playerData.HasMapIcon && playerData.MapPosition != null) {
                 // If the player now has a map icon, we also send the map position
                 NetServer.GetUpdateManagerForClient(idPlayerDataPair.Key)?
-                    .UpdatePlayerMapPosition(id, playerData.MapPosition);
+                    .UpdatePlayerMapPosition(id, playerData.MapPosition, playerData.MapZone);
             }
         }
     }

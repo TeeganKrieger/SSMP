@@ -39,6 +39,16 @@ internal class MapManager : IMapManager {
     private Vector2 _lastPosition;
 
     /// <summary>
+    /// The map zone that went with the last sent position.
+    /// </summary>
+    private byte _lastZone;
+
+    /// <summary>
+    /// The icons of other players on the overview of all areas.
+    /// </summary>
+    private readonly List<GameObject> _overviewIcons = [];
+
+    /// <summary>
     /// The value of the last sent whether the map icon was active. If true, we have sent to the server
     /// that we have a map icon active. Otherwise, we have sent to the server that we don't have a map
     /// icon active.
@@ -82,6 +92,9 @@ internal class MapManager : IMapManager {
 
         // Register when the player opens their map, which is when the compass position is calculated
         EventHooks.GameMapPositionCompassAndCorpse += OnPositionCompass;
+
+        // The overview of all areas has icons of its own
+        EventHooks.InventoryWideMapUpdatePositions += OnOverviewPositions;
     }
 
     /// <summary>
@@ -93,6 +106,8 @@ internal class MapManager : IMapManager {
         EventHooks.GameMapCloseQuickMap -= OnCloseQuickMap;
 
         EventHooks.GameMapPositionCompassAndCorpse -= OnPositionCompass;
+        EventHooks.InventoryWideMapUpdatePositions -= OnOverviewPositions;
+        RemoveOverviewIcons();
     }
 
     /// <summary>
@@ -139,14 +154,16 @@ internal class MapManager : IMapManager {
             return;
         }
     
-        // Only send update if the position changed
-        if (newPosition != _lastPosition) {
+        // Only send update if the position or the zone changed
+        var zone = (byte) global::GameManager.instance.gameMap.currentSceneMapZone;
+        if (newPosition != _lastPosition || zone != _lastZone) {
             var vec2 = new Math_Vector2(newPosition.x, newPosition.y);
     
-            _netClient.UpdateManager.UpdatePlayerMapPosition(vec2);
+            _netClient.UpdateManager.UpdatePlayerMapPosition(vec2, zone);
     
             // Update the last position, since it changed
             _lastPosition = newPosition;
+            _lastZone = zone;
         }
     }
 
@@ -251,7 +268,8 @@ internal class MapManager : IMapManager {
     /// </summary>
     /// <param name="id">The ID of the player.</param>
     /// <param name="position">The new position on the map.</param>
-    public void UpdatePlayerIcon(ushort id, Math_Vector2 position) {
+    /// <param name="zone">The map zone of the position.</param>
+    public void UpdatePlayerIcon(ushort id, Math_Vector2 position, byte zone) {
         // If there does not exist an entry for this id yet, we create it
         if (!_mapEntries.TryGetValue(id, out var mapEntry)) {
             _mapEntries[id] = mapEntry = new PlayerMapEntry();
@@ -259,6 +277,7 @@ internal class MapManager : IMapManager {
 
         // Always store the position in case we later get an active map icon without position
         mapEntry.Position = position;
+        mapEntry.Zone = (MapZone) zone;
 
         // If the player does not have an active map icon
         if (!mapEntry.HasMapIcon) {
@@ -315,6 +334,48 @@ internal class MapManager : IMapManager {
             "map_icons_shown",
             ("players", _mapEntries.Values.Count(entry => entry.HasMapIcon && entry.GameObject != null))
         );
+    }
+
+    /// <summary>
+    /// Put an icon for each other player on the overview of all areas, the way the game places its own there: in the
+    /// area of the player's zone. Like the own one it is placed when the overview is shown.
+    /// </summary>
+    private void OnOverviewPositions(InventoryWideMap wideMap) {
+        RemoveOverviewIcons();
+
+        var gameMap = GetGameMap();
+        var ownIcon = wideMap.compassIcon;
+        // The game hides the own icon while the player is lost without the map of the Abyss
+        if (gameMap == null || !ownIcon || gameMap.IsLostInAbyssPreMap()) {
+            return;
+        }
+
+        foreach (var entry in _mapEntries.Values) {
+            if (!entry.HasMapIcon || entry.GameObject == null) continue;
+
+            // Zones that no area of the overview stands for (and no zone at all) have no place for an icon
+            var zone = entry.Zone;
+            if (!wideMap.DefaultSelectables.Any(area => area.EnumerateMapZones().Contains(zone))) continue;
+
+            var icon = Object.Instantiate(ownIcon.gameObject, ownIcon.parent);
+            icon.name = "REMOTE MAP ICON";
+            var bounds = gameMap.GetPositionLocalBounds(new Vector2(entry.Position.X, entry.Position.Y), zone);
+            wideMap.PositionIcon(icon.transform, bounds, true, zone);
+            _overviewIcons.Add(icon);
+        }
+
+        TestEventLog.Log("map_overview_icons_shown", ("players", _overviewIcons.Count));
+    }
+
+    /// <summary>
+    /// Remove the icons of other players from the overview.
+    /// </summary>
+    private void RemoveOverviewIcons() {
+        foreach (var icon in _overviewIcons) {
+            if (icon) Object.Destroy(icon);
+        }
+
+        _overviewIcons.Clear();
     }
 
     /// <summary>
@@ -391,6 +452,8 @@ internal class MapManager : IMapManager {
     /// Remove all map icons.
     /// </summary>
     public void RemoveAllIcons() {
+        RemoveOverviewIcons();
+
         // Destroy all existing map icons
         foreach (var mapEntry in _mapEntries.Values) {
             if (mapEntry.GameObject != null) {
@@ -447,6 +510,11 @@ internal class MapManager : IMapManager {
 
         /// <inheritdoc />
         public Math_Vector2 Position { get; set; } = Math_Vector2.Zero;
+
+        /// <summary>
+        /// The map zone of the position.
+        /// </summary>
+        public MapZone Zone { get; set; }
 
         /// <summary>
         /// The game object corresponding to the map icon.

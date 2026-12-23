@@ -38,6 +38,11 @@ internal class ServerPlayerData : IServerPlayer {
     /// <inheritdoc />
     public Vector2? MapPosition { get; set; }
 
+    /// <summary>
+    /// The map zone of the map position.
+    /// </summary>
+    public byte MapZone { get; set; }
+
     /// <inheritdoc />
     public ushort AnimationId { get; set; }
 

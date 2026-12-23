@@ -144,11 +144,13 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     /// Update the player map position in the current packet.
     /// </summary>
     /// <param name="mapPosition">Vector2 representing the new map position.</param>
-    public void UpdatePlayerMapPosition(Vector2 mapPosition) {
+    /// <param name="mapZone">The map zone of the position.</param>
+    public void UpdatePlayerMapPosition(Vector2 mapPosition, byte mapZone) {
         lock (Lock) {
             var playerUpdate = FindOrCreatePlayerUpdate();
             playerUpdate.UpdateTypes.Add(PlayerUpdateType.MapPosition);
             playerUpdate.MapPosition = mapPosition;
+            playerUpdate.MapZone = mapZone;
         }
     }
 
