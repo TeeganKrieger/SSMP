@@ -115,8 +115,8 @@ internal class JoinPrompt : MonoBehaviour {
                 return null;
             }
 
-            foreach (var single in copy.GetComponentsInChildren<ControlReminderSingle>(true)) {
-                if (single != template) DestroyImmediate(single.gameObject);
+            foreach (var other in copy.GetComponentsInChildren<ControlReminderSingle>(true)) {
+                if (other != template) DestroyImmediate(other.gameObject);
             }
 
             doubleParent.SetActive(false);
@@ -130,8 +130,10 @@ internal class JoinPrompt : MonoBehaviour {
                              .ToDictionary(g => g.Key, g => g.First().AlphaSelf);
             var fades = copy.GetComponentsInChildren<NestedFadeGroupBase>(true);
             foreach (var fade in fades.OrderBy(f => f is NestedFadeGroup ? 1 : 0)) DestroyImmediate(fade);
-            DestroyImmediate(template.GetComponent<ControlReminderSingle>());
-            template.gameObject.SetActive(true);
+            // The template is that component: its object has to be taken before it goes
+            var single = template.gameObject;
+            DestroyImmediate(template);
+            single.SetActive(true);
 
             var view = copy.AddComponent<JoinPrompt>();
             view._layout = layout;

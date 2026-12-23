@@ -46,6 +46,7 @@ internal static class HistoryText {
         var lines = new List<Line>();
         var day = DateTime.MinValue;
         var last = "";
+        string? lastComing = null;
         var lastTime = 0L;
 
         foreach (var entry in entries.OrderByDescending(e => e.Time).ThenByDescending(e => e.Id)) {
@@ -64,7 +65,13 @@ internal static class HistoryText {
                     lines.Add(new Line { Heading = true, Text = Day(day, now.Date) });
                 }
 
-                var note = entry.Mark switch {
+                // Somebody who comes and goes several times in a row is one line, the latest
+                var coming = entry.Kind is HistoryKind.Joined or HistoryKind.Left;
+                if (coming && lines.Count > 0 && !lines[^1].Heading && lastComing == entry.Players) continue;
+
+                lastComing = coming ? entry.Players : null;
+
+                var note = coming ? "" : entry.Mark switch {
                     HistoryMark.Away => " while you were away",
                     HistoryMark.BeforeYouJoined => " before you joined",
                     _ => ""
