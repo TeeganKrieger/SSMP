@@ -68,6 +68,7 @@ internal class RoomSync {
     private readonly PyreSync _pyre;
     private readonly WispSync _wisps;
     private readonly RandomPartsSync _randomParts;
+    private readonly HeartEndingSync _hearts;
     private readonly CameraZones _cameraZones;
     private readonly SaviourRoomSync _saviourRoom;
     private readonly ShakraDuelSync _shakra;
@@ -116,6 +117,12 @@ internal class RoomSync {
         _silkHair = new SilkHairSync(entityManager);
         _cameraZones = new CameraZones(othersInScene);
         _pyre = new PyreSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
+        _hearts = new HeartEndingSync(
+            entityManager, () => _netClient.IsConnected,
+            message => {
+                if (_othersInScene()) Send(RoomDataKind.Pulse, message);
+            }
+        );
         _wisps = new WispSync(entityManager, message => Send(RoomDataKind.Pulse, message));
         _randomParts = new RandomPartsSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _openings = [
@@ -203,6 +210,7 @@ internal class RoomSync {
         _conductor.RegisterHooks();
         _wakes.RegisterHooks();
         _shakra.RegisterHooks();
+        _hearts.RegisterHooks();
         _cameraZones.RegisterHooks();
         Clear();
     }
@@ -220,6 +228,7 @@ internal class RoomSync {
         _conductor.DeregisterHooks();
         _wakes.DeregisterHooks();
         _shakra.DeregisterHooks();
+        _hearts.DeregisterHooks();
         _cameraZones.DeregisterHooks();
         Clear();
     }
@@ -247,6 +256,7 @@ internal class RoomSync {
         _pyre.Clear();
         _wisps.Clear();
         _randomParts.Clear();
+        _hearts.Clear();
         _cogworkGates.Clear();
         _cameraZones.Clear();
         foreach (var opening in _openings) opening.Clear();
@@ -286,6 +296,7 @@ internal class RoomSync {
         _pyre.Update();
         _wisps.Update();
         _randomParts.Update();
+        _hearts.Update();
         _cogworkGates.Update();
         _cameraZones.Update();
         _saviourRoom.Update();
@@ -470,6 +481,11 @@ internal class RoomSync {
 
         if (parts[0] == RandomPartsSync.PulseType) {
             _randomParts.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == HeartEndingSync.PulseType) {
+            _hearts.OnMessage(parts);
             return;
         }
 
@@ -788,6 +804,12 @@ internal class RoomSync {
             State("F", fsm, fsm.FsmName, fsm.ActiveStateName, bits.ToString(), positions);
         }
 
+        // A heart ending that started: the entrant plays it too
+        if (_hearts.Message() is { } ending) {
+            count++;
+            _answers.Enqueue(() => ending);
+        }
+
         // What the conductor of a fight last said
         foreach (var message in _conductor.History().ToArray()) {
             count++;
@@ -863,6 +885,11 @@ internal class RoomSync {
     private void ApplyState(string[] parts) {
         if (parts[0] == "signal") {
             _conductor.Apply(parts.Skip(1).ToArray(), true);
+            return;
+        }
+
+        if (parts[0] == HeartEndingSync.PulseType) {
+            _hearts.OnMessage(parts);
             return;
         }
 
@@ -1090,7 +1117,7 @@ internal class RoomSync {
         return path;
     }
 
-    private static T? FindByPath<T>(string path) where T : Component {
+    internal static T? FindByPath<T>(string path) where T : Component {
         foreach (var component in Object.FindObjectsByType<T>(
                      FindObjectsInactive.Include, FindObjectsSortMode.None
                  )) {

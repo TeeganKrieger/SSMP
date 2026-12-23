@@ -519,6 +519,27 @@ internal class Entity {
     /// </summary>
     public bool LeftToPlayer { get; set; }
 
+    /// <summary>
+    /// The local player plays this enemy's ending with the own original: the scene host's updates and a takeover leave
+    /// it alone.
+    /// </summary>
+    private bool _playsLocally;
+
+    public void PlayLocally() {
+        _playsLocally = true;
+        LeftToPlayer = true;
+        if (_animator.Host != null) _animator.Host.playAutomatically = false;
+        if (Object.Client == null) return;
+
+        // The ending is laid out around the boss, so the original stands where the copy was seen
+        if (!_hasParent) {
+            DetachFromInactiveParent();
+            Object.Host!.transform.position = Object.Client.transform.position;
+        }
+
+        Object.Client.SetActive(false);
+    }
+
     private static readonly FieldInfo? BoolDontSaveField = typeof(PersistentItem<bool>).GetField(
         "dontSave", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
     );
@@ -1130,6 +1151,9 @@ internal class Entity {
         SendOverLimit();
         RehookReloadedFsms();
 
+        // Its original is on and its copy off, by intent
+        if (_playsLocally) return;
+
         var hostObjectActive = Object.Host.activeSelf;
 
         if (_animatorPending && Time.unscaledTime >= _nextAnimatorInitTime) {
@@ -1718,6 +1742,9 @@ internal class Entity {
     /// Makes the entity a host entity if the client user became the scene host.
     /// </summary>
     public void MakeHost(uint sceneHostEpoch) {
+        // The ending goes on as it runs: resuming the previous host's state would start it over or hide the original
+        if (_playsLocally) return;
+
         LeftToPlayer = false;
 
         // Replayed shakes, rumble and particles belong to the previous host's FSM
@@ -2483,6 +2510,8 @@ internal class Entity {
     /// </summary>
     /// <param name="active">The new value for active.</param>
     public void UpdateIsActive(bool active) {
+        if (_playsLocally) return;
+
         // A local FSM copy is only activated by the host: the copy deactivates itself when the player is done
         // (the host talking to the NPC must not end the conversation of a client)
         if ((_localFsm || LeftToPlayer) && !active) {
@@ -2605,7 +2634,7 @@ internal class Entity {
     }
 
     /// <summary>Whether this is a client entity whose original is switched off, as it should be.</summary>
-    private bool IsOriginalOff() => _isControlled && Object.Host != null && !Object.Host.activeSelf;
+    private bool IsOriginalOff() => !_playsLocally && _isControlled && Object.Host != null && !Object.Host.activeSelf;
 
     /// <summary>
     /// An update of the scene host must not switch the original on. Switch it off right away, before it is drawn, and

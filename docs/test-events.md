@@ -2071,3 +2071,15 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   at (`local` = this game's own hero). The same shot must name the same player in every game.
 * `entity_attack_object_replayed` with `action` = `AnimatorPlay`: a clip of an object's animator that the scene host's
   enemy started was started on this client (the water of Blueblood Whale's emerge).
+
+## Heart endings of the memory fights
+
+* `heart_ending_started`: `scene`, `object`, `template`, `heard`, `runs`, `states`. A boss here runs the shared heart
+  ending. `heard` false: by itself (the scene host), true: played with the own copy after the message. `runs` false: the
+  template was not there to run.
+* `heart_ending_heard`: `scene`, `object`. Another player's boss started the ending (also told to a late entrant).
+* `heart_ending_skipped`: `object`, `reason` (`not_found`, `not_an_enemy`, `runs_itself`).
+* `heart_ending_failed`: `object`, `state`. The own copy was set into the state and no template started.
+* `heart_ending_exit`: `scene`, `object`, `state`, `waited`, `heard`. The safety net: a player with control stood in a
+  memory with a dead boss and no ending running (10 s after a heard ending that did not start, else 30 s), so the room's
+  own way out was taken. The defeat flag of the ending is set if the ending is known.
