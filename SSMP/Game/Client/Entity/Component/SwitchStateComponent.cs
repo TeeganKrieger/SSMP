@@ -5,6 +5,7 @@ using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace SSMP.Game.Client.Entity.Component;
 
@@ -37,10 +38,23 @@ internal class SwitchStateComponent : EntityComponent {
     /// </summary>
     private const float SampleInterval = 0.25f;
 
+    private const float DelayedSampleMargin = 0.02f;
+
     /// <summary>
-    /// Most targets per entity, so an FSM that switches ever new objects (spawned effects) cannot grow the record.
+    /// Most room objects and children made later per entity, so an FSM that switches ever new objects (spawned effects)
+    /// cannot grow the record. The entity's own children do not count against it: a boss that switches a large room
+    /// object with all below it (Widow's bells) must not lose its own attack warnings.
     /// </summary>
     private const int MaxTargets = 64;
+
+    /// <summary>Most targets per entity in all.</summary>
+    private const int MaxAllTargets = 200;
+
+    /// <summary>Whether it was logged that the record is full.</summary>
+    private bool _fullLogged;
+
+    /// <summary>When a delayed activation is due, to be sent without waiting for the next sample.</summary>
+    private float _delayedSample = float.MaxValue;
 
     /// <summary>
     /// The paths of the children of the host object as they were at the start: FSMs may unparent them later.
@@ -106,6 +120,8 @@ internal class SwitchStateComponent : EntityComponent {
                 break;
             case ActivateGameObjectDelay delayed:
                 Track(action.Fsm.GetOwnerDefaultTarget(delayed.gameObject), Kind.Active);
+                // The other players see the flash or attack this much later otherwise
+                _delayedSample = Mathf.Min(_delayedSample, Time.unscaledTime + delayed.delay.Value + DelayedSampleMargin);
                 break;
             case HutongGames.PlayMaker.Actions.ActivateAllChildren all:
                 TrackDescendants(all.gameObject.Value, Kind.Active);
@@ -167,16 +183,42 @@ internal class SwitchStateComponent : EntityComponent {
             return;
         }
 
+        // A child made after the start (the Cogwork Dancers' blade sphere) belongs to the entity as well: as a room
+        // object it would be looked up below the original on the other screens, which is switched off
         var key = _childPaths.TryGetValue(target.transform, out var path)
             ? new Key(false, path, kind)
-            : new Key(true, ScenePath(target.transform), kind);
-        if (_targets.Count >= MaxTargets && !_targets.ContainsKey(key)) {
+            : target.transform.IsChildOf(host.transform)
+                ? new Key(false, ChildPath(target.transform, host.transform), kind)
+                : new Key(true, ScenePath(target.transform), kind);
+        if (!_targets.ContainsKey(key) && IsFull(target.transform)) {
+            if (!_fullLogged) {
+                _fullLogged = true;
+                TestEventLog.Log(
+                    "entity_switch_state_full",
+                    ("ssmpId", EntityId), ("object", host.name), ("dropped", key.Path.Replace('\n', '/'))
+                );
+            }
+
             return;
         }
 
         _targets[key] = target;
         // Sample on the next update, after the action has run
         _nextSample = 0f;
+    }
+
+    /// <summary>Whether the record has no room for a new target.</summary>
+    private bool IsFull(Transform target) {
+        if (_childPaths.ContainsKey(target)) {
+            return _targets.Count >= MaxAllTargets;
+        }
+
+        var others = 0;
+        foreach (var (key, known) in _targets) {
+            if (key.Outside || known == null || !_childPaths.ContainsKey(known.transform)) others++;
+        }
+
+        return others >= MaxTargets || _targets.Count >= MaxAllTargets;
     }
 
     /// <summary>
@@ -221,7 +263,7 @@ internal class SwitchStateComponent : EntityComponent {
             OnBossDeath();
         }
 
-        if (IsControlled || _targets.Count == 0 || Time.unscaledTime < _nextSample) {
+        if (IsControlled || _targets.Count == 0 || Time.unscaledTime < Mathf.Min(_nextSample, _delayedSample)) {
             return;
         }
 
@@ -231,6 +273,7 @@ internal class SwitchStateComponent : EntityComponent {
         }
 
         _nextSample = Time.unscaledTime + SampleInterval;
+        if (Time.unscaledTime >= _delayedSample) _delayedSample = float.MaxValue;
 
         // No sound plays while the game is paused, which ends none of them
         var paused = AudioListener.pause || Time.timeScale <= 0f;
@@ -300,6 +343,8 @@ internal class SwitchStateComponent : EntityComponent {
             _values[key] = value;
 
             var target = Resolve(key, GameObject.Client);
+            if (target == null) target = FindLoose(key);
+            if (target == null && value) target = MakeChild(key);
             if (target == null) {
                 missing.Add(key.Path.Replace('\n', '/'));
             } else if (Write(target, key.Kind, value)) {
@@ -454,6 +499,16 @@ internal class SwitchStateComponent : EntityComponent {
         return transform.name + "\t" + index;
     }
 
+    /// <summary>The path of a child below the given root, as in <see cref="_childPaths"/>.</summary>
+    private static string ChildPath(Transform child, Transform root) {
+        var path = Segment(child);
+        for (var parent = child.parent; parent != root; parent = parent.parent) {
+            path = Segment(parent) + "\n" + path;
+        }
+
+        return path;
+    }
+
     private static string ScenePath(Transform transform) {
         var path = Segment(transform);
         for (var parent = transform.parent; parent != null; parent = parent.parent) {
@@ -507,6 +562,62 @@ internal class SwitchStateComponent : EntityComponent {
         }
 
         return current == null ? null : current.gameObject;
+    }
+
+    /// <summary>
+    /// A child that the copy's FSM has taken off the copy (Last Judge's chain and censer) and still holds: it is
+    /// switched where it stands.
+    /// </summary>
+    private GameObject? FindLoose(Key key) {
+        var copy = GameObject.Client;
+        if (copy == null || key.Outside || key.Path.Contains("\n")) {
+            return null;
+        }
+
+        var name = key.Path.Split('\t')[0];
+        foreach (var fsm in copy.GetComponents<PlayMakerFSM>()) {
+            foreach (var variable in fsm.FsmVariables.GameObjectVariables) {
+                var held = variable.Value;
+                if (held != null && held.transform.parent == null && held.scene.IsValid() && held.name == name) {
+                    return held;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Make a child of the copy that the scene host switches on and that the copy lacks, with the action of the copy's
+    /// own FSM that makes it: a player who came after that state never saw it run (Cogwork Dancers' blade sphere).
+    /// </summary>
+    private GameObject? MakeChild(Key key) {
+        var copy = GameObject.Client;
+        if (copy == null || key.Outside || key.Kind != Kind.Active || key.Path.Contains("\n")) {
+            return null;
+        }
+
+        var name = key.Path.Split('\t')[0];
+        foreach (var fsm in copy.GetComponents<PlayMakerFSM>()) {
+            foreach (var state in fsm.FsmStates) {
+                foreach (var action in state.Actions) {
+                    if (action is not CreateObject create || create.storeObject is not { IsNone: false } ||
+                        create.gameObject?.Value is not { } prefab || prefab.name + "(Clone)" != name) {
+                        continue;
+                    }
+
+                    var child = Object.Instantiate(prefab, copy.transform.position, Quaternion.identity);
+                    child.SetActive(false);
+                    child.transform.SetParent(copy.transform, true);
+                    create.storeObject.Value = child;
+                    TestEventLog.Log("entity_child_made", ("ssmpId", EntityId), ("object", copy.name), ("child", name));
+
+                    return Resolve(key, copy);
+                }
+            }
+        }
+
+        return null;
     }
 
     private static string Describe(Dictionary<Key, bool> values) {

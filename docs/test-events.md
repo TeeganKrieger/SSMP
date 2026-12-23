@@ -1723,6 +1723,8 @@ The rest of its FSM runs now.
 ### Boss state on the hidden original (client)
 
 * `entity_original_follows_copy` (client, once per enemy): `object`, `ssmpId`. The switched off original was moved after its copy, more than a unit from where it stood; room objects that read it see the copy's place.
+* `entity_child_made` (client, or the new scene host): `object`, `ssmpId`, `child`. An object the enemy made at runtime was missing on this copy or original and was made or moved there.
+* `entity_switch_state_full` (scene host, once per enemy): `object`, `ssmpId`, `dropped`. More switched room objects than are recorded; the named one and later ones do not reach the others. Expected: none.
 * `entity_original_hp` (client, rate limited): `object`, `ssmpId`, `hp`. A local HP change of the copy was mirrored to the original, which scene scripts poll.
 * `entity_original_woken` (client): `object`, `ssmpId`, and `source` (the update of the scene host that did it) or `clip` (found switched on in the entity update, at most every 5 s). The switched off original was on and is off again; its FSMs started over. Expected: none.
 * `entity_original_kept_off` (client, once per enemy): `object`, `ssmpId`. A damager update of the scene host named the enemy object itself as active; the original stays off.
