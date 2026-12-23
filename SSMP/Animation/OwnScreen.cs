@@ -40,7 +40,19 @@ internal static class OwnScreen {
         "TransitionToAudioSnapshot"
     ];
 
+    /// <summary>
+    /// The starts of the names of the FSM actions that take objects from the pool.
+    /// </summary>
+    private static readonly string[] SpawnActions = [
+        "SpawnObjectFromGlobalPool", "SpawnRandomObjects", "FlingObjectsFromGlobalPool", "SpawnProjectile"
+    ];
+
     private static readonly List<Hook> Hooks = [];
+
+    /// <summary>
+    /// How many spawn actions of copies are running.
+    /// </summary>
+    private static int _spawningForCopy;
 
     /// <summary>
     /// Copies of what the FSM of a copy spawns, by the instance id of the original.
@@ -68,6 +80,11 @@ internal static class OwnScreen {
             }
         }
 
+        // A rosary shot of another player would leave a rosary to pick up where it breaks
+        foreach (var projectile in copy.GetComponentsInChildren<SimpleProjectile>(true)) {
+            projectile.spawnFlingOnBreak = null;
+        }
+
         if (copy.GetComponentInChildren<SpriteRenderer>(true) != null) {
             copy.AddComponentIfNotPresent<Guard>().Check();
         }
@@ -85,13 +102,27 @@ internal static class OwnScreen {
                 if (!type.IsSubclassOf(typeof(FsmStateAction))) continue;
 
                 if (Actions.Contains(type.Name)) {
-                    Add(type, OnScreenAction, hooked);
+                    Add(type, "OnEnter", OnScreenAction, hooked);
                 } else if (type.Name is "SendEventByName" or "SendEventByNameV2") {
-                    Add(type, OnSendEvent, hooked);
-                } else if (type.Name == "SpawnObjectFromGlobalPool") {
-                    Add(type, OnSpawn, hooked);
+                    Add(type, "OnEnter", OnSendEvent, hooked);
+                } else if (type.Name == "CreateObject") {
+                    Add(type, "OnEnter", OnCreate, hooked);
+                } else if (Array.Exists(SpawnActions, start => type.Name.StartsWith(start))) {
+                    // The timed ones spawn while they are updated
+                    Add(type, "OnEnter", OnSpawnAction, hooked);
+                    Add(type, "OnUpdate", OnSpawnAction, hooked);
                 }
             }
+        }
+
+        var spawn = typeof(ObjectPool).GetMethod(
+            "Spawn", BindingFlags.Public | BindingFlags.Static, null,
+            [typeof(GameObject), typeof(Transform), typeof(Vector3), typeof(Quaternion), typeof(bool)], null
+        );
+        if (spawn == null) {
+            Logger.Error("Could not hook ObjectPool.Spawn: method does not exist");
+        } else {
+            Hooks.Add(new Hook(spawn, OnPoolSpawn));
         }
     }
 
@@ -110,17 +141,19 @@ internal static class OwnScreen {
 
     private static void Add(
         Type type,
+        string name,
         Action<Action<FsmStateAction>, FsmStateAction> detour,
         HashSet<RuntimeMethodHandle> hooked
     ) {
-        var method = type.GetMethod("OnEnter", BindingFlags.Public | BindingFlags.Instance);
-        // Inherited methods are hooked once
-        if (method == null || method.IsAbstract || !hooked.Add(method.MethodHandle)) return;
+        var method = type.GetMethod(name, BindingFlags.Public | BindingFlags.Instance);
+        // Inherited methods are hooked once, and those that every action has not at all
+        if (method == null || method.IsAbstract || method.DeclaringType == typeof(FsmStateAction) ||
+            !hooked.Add(method.MethodHandle)) return;
 
         try {
             Hooks.Add(new Hook(method, detour));
         } catch (Exception e) {
-            Logger.Error($"Could not hook {type.Name}.OnEnter:\n{e}");
+            Logger.Error($"Could not hook {type.Name}.{name}:\n{e}");
         }
     }
 
@@ -156,27 +189,57 @@ internal static class OwnScreen {
     }
 
     /// <summary>
-    /// What a copy spawns, like the explosion of a thrown bomb, comes from a copy of its own. The pool of the original
-    /// is the one the local hero's attacks come from, so it cannot be changed.
+    /// A spawn or fling action of a copy, like the one that throws the explosion of a bomb or the barbs of a shard. All
+    /// it takes from the pool while it runs comes from copies, see <see cref="OnPoolSpawn"/>.
     /// </summary>
-    private static void OnSpawn(Action<FsmStateAction> orig, FsmStateAction self) {
-        if (self is not SpawnObjectFromGlobalPool spawn || !OnCopy(self) || spawn.gameObject?.Value == null) {
+    private static void OnSpawnAction(Action<FsmStateAction> orig, FsmStateAction self) {
+        if (!OnCopy(self)) {
             orig(self);
             return;
         }
 
-        var original = spawn.gameObject;
-        var template = Template(original.Value);
-        spawn.gameObject = new FsmGameObject { Value = template };
+        _spawningForCopy++;
         try {
             orig(self);
         } finally {
-            spawn.gameObject = original;
+            _spawningForCopy--;
+        }
+    }
+
+    /// <summary>
+    /// The pool of the original is the one the local hero's attacks come from, so it cannot be changed: what is spawned
+    /// for a copy comes from a pool of its own. The handlers that undo its damage to enemies are not copied from the
+    /// template with it, nor do they stay on an object that waits in the pool, so they are put on every spawn.
+    /// </summary>
+    private static GameObject OnPoolSpawn(
+        Func<GameObject, Transform, Vector3, Quaternion, bool, GameObject> orig,
+        GameObject prefab,
+        Transform parent,
+        Vector3 position,
+        Quaternion rotation,
+        bool stealActiveSpawned
+    ) {
+        if (_spawningForCopy == 0 || prefab == null) {
+            return orig(prefab!, parent, position, rotation, stealActiveSpawned);
         }
 
-        // The handlers that undo its damage to enemies are not copied from the template with it
-        if (spawn.storeObject?.Value is { } spawned && spawned != null) {
+        var spawned = orig(Template(prefab), parent, position, rotation, stealActiveSpawned);
+        if (spawned != null) {
             DamageAnimationEffect.FixRemoteAttack(spawned);
+        }
+
+        return spawned!;
+    }
+
+    /// <summary>
+    /// CreateObject does not use the pool: what it makes is new and can be changed where it is.
+    /// </summary>
+    private static void OnCreate(Action<FsmStateAction> orig, FsmStateAction self) {
+        orig(self);
+
+        if (self is CreateObject create && OnCopy(self) && create.storeObject?.Value is { } created &&
+            created != null) {
+            DamageAnimationEffect.FixRemoteAttack(created);
         }
     }
 

@@ -2332,3 +2332,9 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `remote_own_screen_removed` (watcher, once per kind and object): something of another player's effect that would have
   acted on the own screen, controller, audio mix or hero and was left out. Fields: `what` (a component, an FSM action, a
   shake event or `sprite <name>` for a sprite that covers the screen), `object`.
+
+## What the copies of tools spawn (branch fix/s41-toolspawns)
+
+* No new events. Everything a spawn or fling action of another player's tool takes from the pool is a copy named
+  `REMOTE <original>`; `remote_own_screen_removed` lists what was taken off it. The cached tool prefabs have the
+  recycler of their original again, so no `REMOTE ...(Clone)` stays active after its own time.
