@@ -2338,8 +2338,9 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   earlier death, read from a save); it is alive again. `object`, `hp`. Husk deaths are no longer synced or stored.
 * `husk_sent_home` (scene host): a husk that was neither out and hittable nor home was put back into its folder.
   `object`, `script`.
-* `husks_stuck` (scene host): the last resort of the room. The script waited 12 s with no husk to hit. `state`,
-  `sentHome`, `home` (husks in the folder after), `respawn` (the husk gauntlet beside the fight). Always look into it.
+* `husks_stuck` (scene host): the last resort of the room. The fight's script waited 12 s with a husk away and none to
+  hit. `state`, `sentHome`, `home` (husks in the folder after). Always look into it. The husk gauntlet beside the fight
+  is left alone.
 ## The own screen of a player stays his (branch fix/s40-ownscreen)
 
 * `remote_own_screen_removed` (watcher, once per kind and object): something of another player's effect that would have
