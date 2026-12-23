@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using HutongGames.PlayMaker;
@@ -41,7 +42,11 @@ internal class RoomLiveState {
     /// <summary>Items that wait until the local player has finished talking or paying.</summary>
     private readonly List<(PersistentBoolItem Item, bool Overlay)> _waiting = [];
 
+    /// <summary>Sliding platforms that are moved once the hero is away from them.</summary>
+    private readonly List<(HitSlidePlatform Platform, PersistentIntItem Item, int Value)> _waitingPlatforms = [];
+
     public void OnSceneChanged() {
+        _waitingPlatforms.Clear();
         _waiting.Clear();
         _waitingFlags.Clear();
         _sceneLoadedAt = Time.unscaledTime;
@@ -52,6 +57,8 @@ internal class RoomLiveState {
 
     /// <summary>Show what had to wait.</summary>
     public void Update() {
+        if (_waitingPlatforms.Count > 0) MoveWaitingPlatforms();
+
         if (_waiting.Count == 0 && _waitingFlags.Count == 0 || IsHeroBusy()) return;
 
         var flags = _waitingFlags.ToArray();
@@ -77,8 +84,14 @@ internal class RoomLiveState {
     public void ApplyBool(Object owner, bool overlay) {
         // An item that did not start yet reads the value from the scene data by itself
         if (owner is not PersistentBoolItem item || !item || !HasStarted(item)) return;
-        // Enemies follow their entity or arena synchronisation
-        if (item.GetComponent<HealthManager>() || item.GetComponent<BattleScene>()) return;
+        if (item.GetComponent<BattleScene>()) return;
+
+        var health = item.GetComponent<HealthManager>();
+        if (health) {
+            // Enemies follow their entity or arena synchronisation, these are things of the room with hit points
+            if (IsBreakableWithHealth(item)) BreakWithHealth(item, health, overlay);
+            return;
+        }
 
         Opened?.Invoke(PayGuard.ItemKey(item.transform));
 
@@ -124,11 +137,13 @@ internal class RoomLiveState {
             if (lift && hero && hero.transform.IsChildOf(lift!.transform)) {
                 // The local player rides it: it goes where she sends it
                 how = "riding";
-            } else if (lift && !IsQuiet(overlay) && lift!.gameObject.activeInHierarchy) {
+            } else if (lift && !IsQuiet(overlay) && lift!.gameObject.activeInHierarchy &&
+                       Get(lift, "isUnlocked") is true) {
                 // The ride itself, not a jump to the other stop
-                lift.MoveToStop(value, false);
+                RideTo(lift, value, false);
                 how = "live";
-            } else if (item.GetComponent<HitSlidePlatform>() && IsHeroNear(item.transform.position)) {
+            } else if (item.TryGetComponent<HitSlidePlatform>(out var platform) && IsHeroNear(platform, value)) {
+                HoldBack(platform, item, value);
                 how = "hero_near";
             } else {
                 Raise(item, value);
@@ -139,6 +154,92 @@ internal class RoomLiveState {
         }
 
         Log("item_int", item.name, how);
+    }
+
+    /// <summary>
+    /// Not moved under or into the hero. The platform already counts as being there, so that leaving the room saves
+    /// the new place and not the one it is still shown at.
+    /// </summary>
+    private void HoldBack(HitSlidePlatform platform, PersistentIntItem item, int value) {
+        _waitingPlatforms.RemoveAll(w => w.Platform == platform);
+        // Below zero means its first node, which the script resolves itself once the hero is away
+        if (value >= 0 && Get(platform, "nodes") is ICollection nodes && value < nodes.Count) {
+            Set(platform, "currentNodeIndex", value);
+        }
+
+        _waitingPlatforms.Add((platform, item, value));
+    }
+
+    private void MoveWaitingPlatforms() {
+        for (var i = _waitingPlatforms.Count - 1; i >= 0; i--) {
+            var (platform, item, value) = _waitingPlatforms[i];
+            // Hit by the local player in the meantime: that move is the newer one
+            if (!platform || !item || value >= 0 && Get(platform, "currentNodeIndex") is int index && index != value) {
+                _waitingPlatforms.RemoveAt(i);
+                continue;
+            }
+
+            if (Get(platform, "moveRoutine") != null || IsHeroNear(platform, value)) continue;
+
+            _waitingPlatforms.RemoveAt(i);
+            try {
+                Raise(item, value);
+                Log("item_int", item.name, "hero_left");
+            } catch (Exception e) {
+                Logger.Warn($"Could not move '{item.name}' to its new place:\n{e}");
+            }
+        }
+    }
+
+    /// <summary>Next to the platform, or where it would appear.</summary>
+    private static bool IsHeroNear(HitSlidePlatform platform, int value) =>
+        IsHeroNear(platform.transform.position) ||
+        value >= 0 && Get(platform, "nodes") is IList nodes && value < nodes.Count &&
+        nodes[value] is Component node && node && IsHeroNear(node.transform.position);
+
+    /// <summary>
+    /// Move a lift as another player did. A lift with a button keeps it locked after a ride until the rider steps off
+    /// it, which a player who was not on it never does.
+    /// </summary>
+    public static void RideTo(LiftControl lift, int stop, bool isRiding) {
+        lift.MoveToStop(stop, isRiding);
+        if (!isRiding && Get(lift, "moveRoutine") != null) lift.StartCoroutine(ReleaseButton(lift));
+    }
+
+    private static IEnumerator ReleaseButton(LiftControl lift) {
+        while (lift && Get(lift, "moveRoutine") != null) yield return null;
+
+        var hero = HeroController.instance;
+        if (lift && hero && !hero.transform.IsChildOf(lift.transform) &&
+            Get(lift, "doorCloseButton") is SimpleButton button && button) {
+            button.SetLocked(false);
+        }
+    }
+
+    private static bool IsBreakableWithHealth(PersistentBoolItem item) =>
+        item.GetComponent<BlackThreadCore>() || item.name.StartsWith("MossBone Cocoon", StringComparison.Ordinal);
+
+    /// <summary>
+    /// A moss cocoon or black thread core that another player broke: it dies as from a hit, with what it drops for
+    /// this player too. Without the animation if it happened before this player came.
+    /// </summary>
+    private void BreakWithHealth(PersistentBoolItem item, HealthManager health, bool overlay) {
+        if (health.GetIsDead()) return;
+
+        var how = "loaded";
+        try {
+            if (!IsQuiet(overlay) && item.gameObject.activeInHierarchy) {
+                health.Die(null, AttackTypes.Generic, true);
+                how = "live";
+            }
+
+            if (!health.GetIsDead()) Raise(item, true);
+        } catch (Exception e) {
+            Logger.Warn($"Could not break '{item.name}':\n{e}");
+            how = "failed";
+        }
+
+        Log("item", item.name, how);
     }
 
     /// <summary>

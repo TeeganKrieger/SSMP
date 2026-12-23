@@ -1801,8 +1801,10 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 A received world value was shown on an object of the current room. Fields: `scene`, `kind` (`item` persistent bool,
 `item_int` persistent int of a script, `flag` PlayerData bool), `object`, `how`: `live` (with animation and sound),
 `loaded` (silently, as when the room loads: within 3 s of entering or with the join overlay), `fsm_restart` (FSM object,
-its first states ran again), `hero_near` (sliding platform not moved under the hero), `riding` (lift the local player stands on), `waiting` (lock or
-toll held back until the local player has finished talking or paying), `failed`.
+its first states ran again), `hero_near` (sliding platform not moved under or into the hero; it already saves the new place),
+`hero_left` (that platform moved now that the hero is away), `riding` (lift the local player stands on), `waiting` (lock or
+toll held back until the local player has finished talking or paying), `failed`. `item` also covers moss cocoons and
+black thread cores (things with hit points): `live` they die as from a hit, with drops for this player too.
 
 ## A boss woken by a player who is not the scene host (`BossWakeSync`)
 
@@ -1882,7 +1884,8 @@ by walking in, and of the Clover Dancers in `Clover_10`, started by the talk wit
 
 A device the local player set off was reported, or another player's was played. Fields: `scene`, `type` (`plate`
 timed pressure plate, `lever`/`oldlever` lever that saves nothing, `trap` trap plate, `drop` flipping platform,
-`land`/`turn` turning spike platform, `timed` timed switch), `object` (sent), `how` (applied: `played`, `not_needed`).
+`land`/`turn` turning spike platform, `timed` timed switch, `lift` ride of a lift by its cage or button), `object`
+(sent), `how` (applied: `played`, `not_needed`, `riding` not turned round under the local player).
 
 ### `room_state_sent` / `room_state_received`
 
