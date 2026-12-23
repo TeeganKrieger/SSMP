@@ -55,9 +55,10 @@ internal static class OwnScreen {
     private static int _spawningForCopy;
 
     /// <summary>
-    /// Copies of what the FSM of a copy spawns, by the instance id of the original.
+    /// Copies of what the FSM of a copy spawns, by the instance id of the original. They outlive the scene, see
+    /// <see cref="DropOrphanedTemplates"/>.
     /// </summary>
-    private static readonly Dictionary<int, GameObject> Templates = new();
+    private static readonly Dictionary<int, (GameObject Original, GameObject Copy)> Templates = new();
 
     private static readonly HashSet<string> Logged = [];
 
@@ -246,7 +247,9 @@ internal static class OwnScreen {
     private static GameObject Template(GameObject original) {
         // Already a copy
         if (original.GetComponent<RemoteAttackComponent>() != null) return original;
-        if (Templates.TryGetValue(original.GetInstanceID(), out var cached) && cached != null) return cached;
+        if (Templates.TryGetValue(original.GetInstanceID(), out var cached) && cached.Copy != null) return cached.Copy;
+
+        DropOrphanedTemplates();
 
         // Under an inactive holder nothing of it runs before it is stripped
         var holder = new GameObject("Remote Template");
@@ -264,8 +267,31 @@ internal static class OwnScreen {
         Object.DontDestroyOnLoad(copy);
         Object.Destroy(holder);
 
-        Templates[original.GetInstanceID()] = copy;
+        Templates[original.GetInstanceID()] = (original, copy);
         return copy;
+    }
+
+    /// <summary>
+    /// The original of a template can be an object of a scene. Once it is gone its id never comes again, and the copy
+    /// would stay loaded until the game is closed. One the pool still holds objects of is left until the pool is emptied.
+    /// </summary>
+    private static void DropOrphanedTemplates() {
+        List<int>? orphaned = null;
+        foreach (var pair in Templates) {
+            var (original, copy) = pair.Value;
+            if (original != null) continue;
+            if (copy != null && ObjectPool.instance != null && ObjectPool.instance.pooledObjects.ContainsKey(copy)) {
+                continue;
+            }
+
+            if (copy != null) Object.Destroy(copy);
+            (orphaned ??= []).Add(pair.Key);
+        }
+
+        if (orphaned == null) return;
+
+        foreach (var id in orphaned) Templates.Remove(id);
+        TestEventLog.Log("remote_templates_dropped", ("dropped", orphaned.Count), ("kept", Templates.Count));
     }
 
     private static void Log(string what, string on) {

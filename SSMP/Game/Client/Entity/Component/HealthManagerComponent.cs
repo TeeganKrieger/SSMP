@@ -1880,6 +1880,10 @@ internal class HealthManagerComponent : EntityComponent {
             }
 
             var currentHp = isControlled ? _lastHp : GetCurrentHp();
+            if (!isControlled) {
+                SendUnsentRaise(currentHp);
+            }
+
             var damage = System.Math.Max(previousHp - newHp, 0);
             var healing = System.Math.Max(newHp - previousHp, 0);
 
@@ -1927,6 +1931,25 @@ internal class HealthManagerComponent : EntityComponent {
                 LogRemoteHealth(previousHp, newHp, healthEpoch, staleEpoch ? "applied_stale_epoch" : "applied", targetHp);
             }
         }
+    }
+
+    /// <summary>
+    /// Scene host: a heal since the last <see cref="OnUpdate"/> is sent before another player's update is applied on top
+    /// of it. <see cref="ApplyHp"/> takes the result as already known, so the others would never get the heal.
+    /// </summary>
+    private void SendUnsentRaise(int currentHp) {
+        if (currentHp <= _lastHp || IsRefill(_lastHp, currentHp)) return;
+
+        var data = ObjectPool<EntityNetworkData>.Get();
+        data.Type = EntityComponentType.Health;
+        data.Packet.Write(_lastHp);
+        data.Packet.Write(currentHp);
+        data.Packet.Write(_currentHealthEpoch);
+        SendData(data);
+
+        TestEventLog.Log("entity_heal_flushed", ("ssmpId", EntityId), ("from", _lastHp), ("to", currentHp));
+        NoteRaise(_lastHp, currentHp);
+        _lastHp = currentHp;
     }
 
     /// <summary>

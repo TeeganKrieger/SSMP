@@ -2074,6 +2074,7 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
 * `promoted_walk_resumed` (new scene host): `ssmpId`, `object`, `state`, `x`, `scaleX`. An enemy that walks to and fro goes on doing so.
 * `save_item_gone`: `key`, `scene`, `value`. A saved object was destroyed in the frame it changed; its last value was read from the scene data.
 * `ending_control_held` (follower): `state`, `x`, `y`. The own hero had got control back during the sequence; it was taken again.
+* `entity_heal_flushed` (scene host): `ssmpId`, `from`, `to`. A heal that had not been sent yet was sent before another player's HP update was applied on it.
 * `entity_hp_refilled` (scene client): `ssmpId`, `from`, `to`. A beaten enemy went back to its normal HP; not sent as a hit.
 * `ending_rise_restored` (follower): `y`, `speed`, `gravity`, `body`. The own hero had lost the speed of the rise.
 * `ending_rise_ended` (follower): `leaderAtTop`, `y`. The rise was ended before the own hero was at the top.
@@ -2413,6 +2414,7 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   is left alone.
 ## The own screen of a player stays his (branch fix/s40-ownscreen)
 
+* `remote_templates_dropped` (watcher): `dropped`, `kept`. Copies of spawned objects whose original left with its scene were destroyed.
 * `remote_own_screen_removed` (watcher, once per kind and object): something of another player's effect that would have
   acted on the own screen, controller, audio mix or hero and was left out. Fields: `what` (a component, an FSM action, a
   shake event or `sprite <name>` for a sprite that covers the screen), `object`.
