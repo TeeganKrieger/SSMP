@@ -586,7 +586,9 @@ internal class BossJoinManager {
         if (hero.cState.dead || hero.cState.hazardDeath) return "dead";
         if (BossDeathManager.IsHolding) return "spectating";
         if (_bossDeathManager.IsLockedOut) return "locked_out";
-        if (ClientTeleportManager.IsMemoryScene(state.Scene)) return "memory";
+        // Who is in the memory already only moves within it; from outside there is no way in
+        if (ClientTeleportManager.IsMemoryScene(state.Scene) &&
+            state.Scene != UnityEngine.SceneManagement.SceneManager.GetActiveScene().name) return "memory";
         // Both are asked each time: they remember when and where the boss was near
         _atBoss = IsAtBoss(state) | StayedInFight(state, hero);
         // Everybody in the room is asked who has not joined. Behind shut doors, being inside is joining, except after a

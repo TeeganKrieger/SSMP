@@ -230,7 +230,7 @@ internal class ClientTeleportManager {
 
         // Memory scenes are left through the game's own memory exit sequence; a plain scene load from or into one
         // leaves the game stuck in EXITING_LEVEL
-        if (IsMemoryScene(data.SceneName)) {
+        if (IsMemoryScene(data.SceneName) && SceneManager.GetActiveScene().name != data.SceneName) {
             Refuse(data, "Cannot teleport into a memory", null);
             return;
         }
