@@ -23,7 +23,7 @@ internal class JoinPrompt : MonoBehaviour {
     private const float FadeOutSeconds = 0.5f;
 
     /// <summary>Size of the small form, as part of the large one.</summary>
-    private const float SmallScale = 0.65f;
+    private const float SmallScale = 0.75f;
 
     /// <summary>Height of the small form on the screen, from the bottom.</summary>
     private const float SmallHeight = 0.06f;
@@ -320,21 +320,31 @@ internal class JoinPrompt : MonoBehaviour {
     /// <summary>What the offer covers, without its backboard.</summary>
     private Bounds? Content() {
         Bounds? bounds = null;
-        foreach (var (_, mesh, _) in _texts) Add(mesh);
+        foreach (var (text, mesh, _) in _texts) {
+            // Not the bounds of the mesh: its unused corners lie in the middle of the text's box, which is far wider
+            // than what is written, and would push the offer to the left
+            if (text.text.Length == 0 || text.textInfo.characterCount == 0) continue;
+
+            var letters = text.textBounds;
+            var written = new Bounds(text.transform.TransformPoint(letters.min), Vector3.zero);
+            written.Encapsulate(text.transform.TransformPoint(letters.max));
+            Add(mesh, written);
+        }
+
         foreach (var (sprite, _) in _sprites) {
-            if (sprite != _backboard) Add(sprite);
+            if (sprite != _backboard) Add(sprite, sprite.bounds);
         }
 
         return bounds;
 
-        void Add(Renderer drawn) {
-            if (!drawn.enabled || !drawn.gameObject.activeInHierarchy || drawn.bounds.size == Vector3.zero) return;
+        void Add(Renderer drawn, Bounds covered) {
+            if (!drawn.enabled || !drawn.gameObject.activeInHierarchy || covered.size == Vector3.zero) return;
 
             if (bounds is { } all) {
-                all.Encapsulate(drawn.bounds);
+                all.Encapsulate(covered);
                 bounds = all;
             } else {
-                bounds = drawn.bounds;
+                bounds = covered;
             }
         }
     }
