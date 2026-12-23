@@ -26,6 +26,9 @@ internal class RoomNeeds {
 
     private const float Interval = 1f;
 
+    /// <summary>Least time between two messages: the variables of a fighting boss change all the time.</summary>
+    private const float SendInterval = 3f;
+
     private const int MaxObjects = 128;
 
     /// <summary>How often one object is switched on: what keeps switching itself off is left alone.</summary>
@@ -58,6 +61,7 @@ internal class RoomNeeds {
 
     private readonly Dictionary<string, string> _logged = new();
     private float _next;
+    private float _nextSend;
 
     private readonly RoomLooks _looks;
 
@@ -80,7 +84,7 @@ internal class RoomNeeds {
     /// <summary>Scene host: say the list again, somebody new is here.</summary>
     public void Repeat() {
         _sent = "";
-        _next = 0f;
+        _next = _nextSend = 0f;
     }
 
     public void Update() {
@@ -107,9 +111,10 @@ internal class RoomNeeds {
             if (entries.Count == 0 && IsBossLeft()) return;
 
             var list = string.Join("|", entries.Select(e => e.Mark + e.Path));
-            if (list == _sent) return;
+            if (list == _sent || Time.unscaledTime < _nextSend) return;
 
             _sent = list;
+            _nextSend = Time.unscaledTime + SendInterval;
             _send(PulseType + "|" + list);
             TestEventLog.Log(
                 "room_needed_sent", ("count", entries.Count), ("objects", entries.Select(e => e.Mark + e.Path).ToList())
