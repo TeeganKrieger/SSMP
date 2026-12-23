@@ -659,6 +659,12 @@ Logged when an entity takes over as scene host and switching its original on mad
 never awake here, seen with template FSMs): their variables and states were restored once more. `ssmpId`, `object`,
 `states` (per FSM, `name:state of the previous host>state now`).
 
+### `promoted_walk_back_restarted` (client)
+
+Logged when a new scene host takes over Garmond on his way back from a duel, or waiting to be asked: the way is gone
+again from its first state (`Citadel Unalart Idle`), which looks up where to. `ssmpId`, `from` (the previous host's
+state).
+
 ### `promoted_boss_state` (client)
 
 Logged when a boss entity takes over as scene host: `ssmpId`, `type`, `object`, `clientActiveUsed` (active state used

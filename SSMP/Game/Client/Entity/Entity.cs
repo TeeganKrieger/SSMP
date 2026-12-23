@@ -1886,6 +1886,32 @@ internal class Entity {
         );
     }
 
+    /// <summary>Garmond's way back from a duel to where he is talked to, from its first state on.</summary>
+    private static readonly string[] WalkBackStates = ["Citadel Unalart Idle", "Cit WalkTo", "Cit NPC"];
+
+    /// <summary>
+    /// A new scene host's Garmond does not know where to walk back to: the first state of the way looks that up, and
+    /// the states after it run only in part when resumed. He went after the hero instead, or kept the speed of the
+    /// walk past its end, and fell off the walkway where nobody could ask him again. The way is gone once more, whole.
+    /// </summary>
+    private void RestartWalkBack() {
+        if (Type != EntityType.GarmondAndZaza || !Object.Host.activeInHierarchy) return;
+
+        for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
+            var fsm = _fsms.Host[fsmIndex];
+            var state = _fsmSnapshots[fsmIndex].CurrentState;
+            if (fsm.FsmName != "Control" || !WalkBackStates.Contains(state)) continue;
+
+            // The room part that the start of the way is looked up in
+            var room = fsm.FsmVariables.FindFsmGameObject("Parent");
+            var parent = Object.Host.transform.parent;
+            if (room != null && room.Value == null && parent != null) room.Value = parent.gameObject;
+
+            fsm.SetState(WalkBackStates[0]);
+            TestEventLog.Log("promoted_walk_back_restarted", ("ssmpId", Id), ("from", state));
+        }
+    }
+
     /// <summary>
     /// Makes the entity a host entity if the client user became the scene host.
     /// </summary>
@@ -2069,6 +2095,7 @@ internal class Entity {
         }
 
         ResumeWalking();
+        RestartWalkBack();
 
         _lastIsActive = _hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy;
 
