@@ -84,6 +84,7 @@ internal partial class ArenaSync {
     private Gate? _applyingGate;
 
     public ArenaSync(NetClient netClient, EntityManager entityManager, Func<bool> othersInScene) {
+        _current = this;
         _netClient = netClient;
         _entityManager = entityManager;
         _othersInScene = othersInScene;

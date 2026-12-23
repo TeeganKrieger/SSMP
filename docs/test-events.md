@@ -2191,3 +2191,13 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   dead player; empty if none was found).
 * `remote_tool_fsm` (client): `tool`, `spawns`, `snare` (whether a Silk Snare was set down for a tool without a throw
   prefab).
+## Takeover, part 2: stragglers, captures, stuck invulnerability
+
+* `promoted_enemy_returned` (new scene host): `ssmpId`, `object`, `from`, `to`. An arena enemy hung motionless for
+  10 s beyond the fight's doors (or behind terrain), far from every player, and was put back.
+* `promoted_capture_rewound` (new scene host): `ssmpId`, `object`, `from`, `to`, `now`. A capture that was under way
+  for the leaving host (Slab jailers) was ended and the jailer put back into the fight.
+* `hero_invulnerability_removed` (any client): `scene`, `playerDataFlag`, `damageMode`, `flag`, `sources`,
+  `invincibilitySources`. The player had control but could not be hurt for 20 s.
+* `hero_invulnerability_source_gone` (any client): `scene`. An invulnerability source was destroyed without being
+  taken back.

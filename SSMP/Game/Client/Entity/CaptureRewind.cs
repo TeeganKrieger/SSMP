@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.Entity;
+
+/// <summary>
+/// The Slab jailers carry their victim off: only the captured player leaves, but the jailer stays for the others. Taken
+/// over in the middle of that capture, it waits for a hero it does not hold, invincible and with the black wipe up. It
+/// is put back into the fight instead.
+/// </summary>
+internal class CaptureRewind {
+    private const string FirstState = "Catch Start";
+    private const string LastState = "Start Caged Sequence";
+
+    /// <summary>What the capture switches on, should it not be found through its actions.</summary>
+    private static readonly string[] CaptureObjects = ["Capture Cage", "Cage Rune", "Capture Glow 2", "Black Wipe"];
+
+    private readonly ushort _id;
+    private readonly GameObject _host;
+    private readonly PlayMakerFSM _fsm;
+
+    /// <summary>The body as the original had it, before the state of the previous host is put on it.</summary>
+    private readonly bool _invincible;
+    private readonly bool _collider;
+    private readonly RigidbodyType2D _bodyType;
+    private readonly float _gravity;
+
+    private CaptureRewind(ushort id, GameObject host, PlayMakerFSM fsm) {
+        _id = id;
+        _host = host;
+        _fsm = fsm;
+        var health = host.GetComponent<HealthManager>();
+        _invincible = health != null && health.IsInvincible;
+        var collider = host.GetComponent<Collider2D>();
+        _collider = collider == null || collider.enabled;
+        var body = host.GetComponent<Rigidbody2D>();
+        _bodyType = body != null ? body.bodyType : RigidbodyType2D.Dynamic;
+        _gravity = body != null ? body.gravityScale : 1f;
+    }
+
+    /// <summary>For an entity that can capture a player, else null.</summary>
+    public static CaptureRewind? For(ushort id, GameObject host, List<PlayMakerFSM> fsms) {
+        var fsm = fsms.FirstOrDefault(f => f != null && f.FsmStates.Any(s => s.Name == LastState));
+        return fsm == null ? null : new CaptureRewind(id, host, fsm);
+    }
+
+    /// <summary>After the takeover: end a capture that was under way.</summary>
+    public void Apply() {
+        try {
+            var state = _fsm.ActiveStateName;
+            var capture = CaptureStates();
+            if (!capture.Any(s => s.Name == state)) return;
+
+            var target = StateBefore();
+            SwitchOff(capture);
+
+            var health = _host.GetComponent<HealthManager>();
+            if (health != null) health.IsInvincible = _invincible;
+            var collider = _host.GetComponent<Collider2D>();
+            if (collider != null) collider.enabled = _collider;
+            var body = _host.GetComponent<Rigidbody2D>();
+            if (body != null) {
+                body.bodyType = _bodyType;
+                body.gravityScale = _gravity;
+                body.linearVelocity = Vector2.zero;
+            }
+
+            var renderer = _host.GetComponent<Renderer>();
+            if (renderer != null) renderer.enabled = true;
+
+            _fsm.SetState(target);
+            TestEventLog.Log(
+                "promoted_capture_rewound",
+                ("ssmpId", _id), ("object", _host.name), ("from", state), ("to", target),
+                ("now", _fsm.ActiveStateName)
+            );
+        } catch (Exception e) {
+            Logger.Warn($"Could not end the capture of entity {_id}: {e}");
+        }
+    }
+
+    /// <summary>The states from the catch to the end of the capture.</summary>
+    private List<FsmState> CaptureStates() {
+        var found = new List<FsmState>();
+        var queue = new Queue<string>();
+        queue.Enqueue(FirstState);
+        while (queue.Count > 0) {
+            var state = _fsm.GetStateOrNull(queue.Dequeue());
+            if (state == null || found.Contains(state) || IsResting(state.Name)) continue;
+
+            found.Add(state);
+            foreach (var transition in state.Transitions) queue.Enqueue(transition.ToState);
+        }
+
+        if (_fsm.GetStateOrNull(LastState) is { } last && !found.Contains(last)) found.Add(last);
+
+        return found;
+    }
+
+    /// <summary>The nearest resting state that leads to the catch, else the start.</summary>
+    private string StateBefore() {
+        var seen = new HashSet<string> { FirstState };
+        var queue = new Queue<string>();
+        queue.Enqueue(FirstState);
+        while (queue.Count > 0) {
+            var name = queue.Dequeue();
+            foreach (var state in _fsm.FsmStates) {
+                if (!state.Transitions.Any(t => t.ToState == name) || !seen.Add(state.Name)) continue;
+                if (IsResting(state.Name)) return state.Name;
+
+                queue.Enqueue(state.Name);
+            }
+        }
+
+        return _fsm.Fsm.StartState;
+    }
+
+    private static bool IsResting(string name) => name.IndexOf("Idle", StringComparison.OrdinalIgnoreCase) >= 0;
+
+    private void SwitchOff(List<FsmState> capture) {
+        foreach (var action in capture.SelectMany(s => s.Actions).OfType<ActivateGameObject>()) {
+            if (action.activate is not { Value: true }) continue;
+
+            var target = _fsm.Fsm.GetOwnerDefaultTarget(action.gameObject);
+            if (target != null && target != _host) target.SetActive(false);
+        }
+
+        foreach (var child in _host.GetComponentsInChildren<Transform>(true)) {
+            if (CaptureObjects.Contains(child.name)) child.gameObject.SetActive(false);
+            // The catch switches it off and only the way back to fighting on again
+            if (child.name == "Idle Collider") child.gameObject.SetActive(true);
+            if (child.name == "Audio Loop RuneWave" && child.GetComponent<AudioSource>() is { } audio) audio.Stop();
+        }
+    }
+}

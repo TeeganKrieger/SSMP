@@ -29,6 +29,9 @@ internal class AbilityScreen {
     private float _calmSince = -1f;
 
     private PowerUpGetMsg? _open;
+
+    /// <summary>Whether this player is protected while reading the screen.</summary>
+    public static bool Protects { get; private set; }
     private float _openedAt;
     private bool _madeInvincible;
     private bool _missingLogged;
@@ -119,6 +122,7 @@ internal class AbilityScreen {
         _openedAt = Time.unscaledTime;
         _madeInvincible = !PlayerData.instance.isInvincible;
         PlayerData.instance.isInvincible = true;
+        Protects = true;
         TestEventLog.Log("ability_screen", ("state", "shown"), ("ability", skill.ToString()));
     }
 
@@ -148,5 +152,6 @@ internal class AbilityScreen {
     private void EndProtection() {
         if (_madeInvincible) PlayerData.instance.isInvincible = false;
         _madeInvincible = false;
+        Protects = false;
     }
 }
