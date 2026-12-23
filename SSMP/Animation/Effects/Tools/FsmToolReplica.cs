@@ -68,33 +68,87 @@ internal class FsmToolReplica : BaseAttackTool {
             return;
         }
 
-        var log = Logged.Add(tool.name) ? new StringBuilder($"Tool '{tool.name}' FSM path ({eventName}):") : null;
-        var visited = new HashSet<FsmState>();
-        var spawned = 0;
+        var walk = Walk(new Path(tool.name, state, hero!, playerObject, onWall, poison));
+        // Run to the first pause right away. Only tools that fire again after a moment have one
+        if (walk.MoveNext()) {
+            MonoBehaviourUtil.Instance.StartCoroutine(Rest(walk));
+        }
+    }
+
+    private static IEnumerator Rest(IEnumerator walk) {
+        do {
+            yield return walk.Current;
+        } while (walk.MoveNext());
+    }
+
+    /// <summary>
+    /// What is known while following the path of one use of a tool.
+    /// </summary>
+    private class Path {
+        public readonly string Tool;
+        public readonly FsmState Start;
+        public readonly HeroController Hero;
+        public readonly GameObject Player;
+        public readonly bool OnWall;
+        public readonly bool Poison;
+
         // What the states on the path put into variables. The own variables of the tool FSM hold what the last tool
         // of the watcher left there, so they can't be read for these
-        var variables = new Dictionary<string, GameObject?>();
-        for (var step = 0;
-             state != null && step < MaxSteps && !EndStates.Contains(state.Name) && visited.Add(state);
-             step++) {
+        public readonly Dictionary<string, GameObject?> Objects = [];
+        public readonly Dictionary<string, float> Floats = [];
+        public readonly Dictionary<string, int> Ints = [];
+
+        /// <summary>
+        /// The copies spawned so far, by the variable the tool FSM keeps them in.
+        /// </summary>
+        public readonly Dictionary<string, GameObject> Spawned = [];
+
+        public Path(string tool, FsmState start, HeroController hero, GameObject player, bool onWall, bool poison) {
+            Tool = tool;
+            Start = start;
+            Hero = hero;
+            Player = player;
+            OnWall = onWall;
+            Poison = poison;
+            // The tool FSM reads the scale of the hero into this, a negative scale faces right
+            Floats["X Scale"] = Mathf.Sign(player.transform.localScale.x);
+        }
+
+        public float Get(FsmFloat value) =>
+            value.UseVariable && Floats.TryGetValue(value.Name, out var known) ? known : value.Value;
+    }
+
+    private static IEnumerator Walk(Path path) {
+        var log = Logged.Add(path.Tool) ? new StringBuilder($"Tool '{path.Tool}' FSM path:") : null;
+        var visited = new HashSet<FsmState>();
+        var spawned = 0;
+        var moved = 0;
+        var state = path.Start;
+        var wait = 0f;
+        var repeating = false;
+        for (var step = 0; state != null && step < MaxSteps && !EndStates.Contains(state.Name); step++) {
+            visited.Add(state);
             log?.Append(' ').Append(state.Name);
 
             var poisonOnly = false;
+            string? fired = null;
             foreach (var action in state.Actions) {
+                if (!action.Enabled) continue;
+
                 // The actions after a check for the Poison Pouch are only run with it equipped
                 if (action is CheckIfToolEquipped { falseEvent: { Name: "FINISHED" } } check &&
                     check.Tool.Value == Gameplay.PoisonPouchTool) {
                     poisonOnly = true;
                 }
 
-                if (poisonOnly && !poison) break;
+                if (poisonOnly && !path.Poison) break;
 
                 var replicated = action switch {
-                    SpawnProjectileV2 projectile => SpawnProjectile(projectile, hero!, playerObject, onWall),
-                    SpawnObjectFromGlobalPool pool => SpawnFromPool(pool, hero!, playerObject, variables, poison),
-                    SetGameObject set => Remember(variables, set.variable, set.gameObject.Value),
-                    BoolTestToGameObject test => Remember(variables, test.StoreResult,
-                        Choose(test, playerObject, poison)),
+                    SpawnProjectileV2 projectile => SpawnProjectile(projectile, path),
+                    SpawnObjectFromGlobalPool pool => SpawnFromPool(pool, path),
+                    SetGameObject set => Remember(path.Objects, set.variable, set.gameObject.Value),
+                    BoolTestToGameObject test => Remember(path.Objects, test.StoreResult,
+                        Choose(test, path.Player, path.Poison)),
                     _ => false
                 };
 
@@ -102,16 +156,121 @@ internal class FsmToolReplica : BaseAttackTool {
                     spawned++;
                     log?.Append("[spawn ").Append(action.GetType().Name).Append(']');
                 }
+
+                if (Move(action, path)) moved++;
+                if (action is Wait pause) wait = pause.time.Value;
+
+                // An event that leaves the state: the actions after it don't run
+                var fsmEvent = Evaluate(action, path);
+                if (fsmEvent != null && Follow(state, fsmEvent.Name) != null) {
+                    fired = fsmEvent.Name;
+                    break;
+                }
             }
 
-            state = NextState(state);
+            var next = fired != null ? Follow(state, fired) : NextState(state);
+            // Going back is only right for a counted repeat, like the three shots of the Architect's Silkshot
+            if (fired == "REPEAT") {
+                repeating = true;
+                yield return new WaitForSeconds(wait);
+                if (!path.Player || !path.Player.activeInHierarchy) break;
+            } else if (next != null && visited.Contains(next) && !repeating) {
+                break;
+            }
+
+            state = next;
         }
 
         if (log != null) {
             Logger.Debug(log.Append($" => {spawned} spawn(s)").ToString());
         }
 
-        TestEventLog.Log("remote_tool_fsm", ("tool", tool.name), ("spawns", spawned));
+        TestEventLog.Log("remote_tool_fsm", ("tool", path.Tool), ("spawns", spawned), ("moved", moved));
+    }
+
+    /// <summary>
+    /// Do the arithmetic of an action on the known variables.
+    /// </summary>
+    /// <returns>The event the action would send, or null.</returns>
+    private static FsmEvent? Evaluate(FsmStateAction action, Path path) {
+        switch (action) {
+            case SetFloatValue set:
+                path.Floats[set.floatVariable.Name] = path.Get(set.floatValue);
+                break;
+            case RandomFloat random:
+                path.Floats[random.storeResult.Name] = Random.Range(path.Get(random.min), path.Get(random.max));
+                break;
+            case FloatAdd add when path.Floats.ContainsKey(add.floatVariable.Name):
+                path.Floats[add.floatVariable.Name] += path.Get(add.add);
+                break;
+            case FloatOperator { operation: FloatOperator.Operation.Multiply } multiply:
+                path.Floats[multiply.storeResult.Name] = path.Get(multiply.float1) * path.Get(multiply.float2);
+                break;
+            // Only for variables the path has set: others, like the silk count, are the watcher's own
+            case SetIntValue set:
+                path.Ints[set.intVariable.Name] = set.intValue.Value;
+                break;
+            case IntAdd add when path.Ints.ContainsKey(add.intVariable.Name):
+                path.Ints[add.intVariable.Name] += add.add.Value;
+                break;
+            case IntCompare compare when path.Ints.TryGetValue(compare.integer1.Name, out var value):
+                var other = compare.integer2.Value;
+                return value == other ? compare.equal : value < other ? compare.lessThan : compare.greaterThan;
+            case FloatCompare compare when path.Floats.TryGetValue(compare.float1.Name, out var number):
+                var limit = path.Get(compare.float2);
+                return Mathf.Abs(number - limit) <= compare.tolerance.Value ? compare.equal :
+                    number < limit ? compare.lessThan : compare.greaterThan;
+            case SendEventByScale byScale:
+                return path.Player.transform.localScale.x > 0 ? byScale.positiveEvent : byScale.negativeEvent;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Give a copy that was spawned before the speed or turn that the tool FSM gives it after spawning it.
+    /// </summary>
+    /// <returns>True if a copy was set in motion.</returns>
+    private static bool Move(FsmStateAction action, Path path) {
+        switch (action) {
+            case SetVelocityAsAngle velocity when Target(velocity.gameObject, path) is { } target &&
+                                                  target.TryGetComponent<Rigidbody2D>(out var body):
+                var angle = path.Get(velocity.angle) * Mathf.Deg2Rad;
+                body.linearVelocity = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * path.Get(velocity.speed);
+                return true;
+            case SetVelocity2d velocity when Target(velocity.gameObject, path) is { } target &&
+                                             target.TryGetComponent<Rigidbody2D>(out var body):
+                var current = body.linearVelocity;
+                body.linearVelocity = new Vector2(
+                    velocity.x.IsNone ? current.x : path.Get(velocity.x),
+                    velocity.y.IsNone ? current.y : path.Get(velocity.y)
+                );
+                return true;
+            case SetRotation rotation when Target(rotation.gameObject, path) is { } target && !rotation.zAngle.IsNone:
+                var euler = target.transform.eulerAngles;
+                euler.z = path.Get(rotation.zAngle);
+                target.transform.eulerAngles = euler;
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// The copy that an action on a spawned object means, null if it is about something else.
+    /// </summary>
+    private static GameObject? Target(FsmOwnerDefault? owner, Path path) {
+        if (owner is not { OwnerOption: OwnerDefaultOption.SpecifyGameObject }) return null;
+
+        return path.Spawned.TryGetValue(owner.GameObject.Name, out var spawned) && spawned ? spawned : null;
+    }
+
+    private static FsmState? Follow(FsmState state, string eventName) {
+        foreach (var transition in state.Transitions) {
+            if (transition.EventName == eventName) return transition.ToFsmState;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -282,8 +441,10 @@ internal class FsmToolReplica : BaseAttackTool {
     /// </summary>
     private static bool IsHeroPart(Transform hero, GameObject? obj) => obj && obj!.transform.IsChildOf(hero);
 
-    private static bool SpawnProjectile(SpawnProjectileV2 action, HeroController hero, GameObject playerObject,
-        bool onWall) {
+    private static bool SpawnProjectile(SpawnProjectileV2 action, Path path) {
+        var hero = path.Hero;
+        var playerObject = path.Player;
+        var onWall = path.OnWall;
         var prefabValue = action.Prefab.Value;
         if (!prefabValue) return false;
 
@@ -306,11 +467,13 @@ internal class FsmToolReplica : BaseAttackTool {
         var projectile = prefab!.Spawn(worldPosition, rotation);
         if (!projectile) return false;
 
+        if (action.StoreSpawned is { UseVariable: true } store) path.Spawned[store.Name] = projectile;
+
         projectile.transform.localScale = prefabValue.transform.localScale;
 
         if (projectile.TryGetComponent<Rigidbody2D>(out var body)) {
-            var speed = action.Speed.Value;
-            var angle = Random.Range(action.MinAngle.Value, action.MaxAngle.Value);
+            var speed = path.Get(action.Speed);
+            var angle = Random.Range(path.Get(action.MinAngle), path.Get(action.MaxAngle));
             var velocity = new Vector2(
                 speed * Mathf.Cos(angle * Mathf.Deg2Rad),
                 speed * Mathf.Sin(angle * Mathf.Deg2Rad)
@@ -340,8 +503,10 @@ internal class FsmToolReplica : BaseAttackTool {
         return true;
     }
 
-    private static bool SpawnFromPool(SpawnObjectFromGlobalPool action, HeroController hero,
-        GameObject playerObject, Dictionary<string, GameObject?> variables, bool poison) {
+    private static bool SpawnFromPool(SpawnObjectFromGlobalPool action, Path path) {
+        var hero = path.Hero;
+        var playerObject = path.Player;
+        var variables = path.Objects;
         var prefabValue = action.gameObject.Value;
         if (action.gameObject.UseVariable && !variables.TryGetValue(action.gameObject.Name, out prefabValue)) {
             return false;
@@ -372,10 +537,12 @@ internal class FsmToolReplica : BaseAttackTool {
         var spawned = prefab!.Spawn(position);
         if (!spawned) return false;
 
+        if (action.storeObject is { UseVariable: true } store) path.Spawned[store.Name] = spawned;
+
         spawned.transform.eulerAngles = rotation;
         FixRemoteAttack(spawned);
         if (spawned.TryGetComponent<FlintUseEffects>(out var flint)) {
-            MonoBehaviourUtil.Instance.StartCoroutine(PlayFlint(flint, playerObject, poison));
+            MonoBehaviourUtil.Instance.StartCoroutine(PlayFlint(flint, playerObject, path.Poison));
         }
 
         return true;
