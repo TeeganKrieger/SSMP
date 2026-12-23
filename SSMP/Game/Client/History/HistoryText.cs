@@ -27,8 +27,6 @@ internal static class HistoryText {
     /// <summary>Seconds in which two entries that read the same are one (a boss with two flags).</summary>
     private const long SameSeconds = 120;
 
-    private const string NoteColour = "<color=#9A9A9A>";
-
     /// <summary>The boss messages' own look-up of the game's journal, so that both say the same name.</summary>
     private static readonly MethodInfo? JournalName =
         typeof(BossNews).GetMethod("JournalName", BindingFlags.NonPublic | BindingFlags.Static);
@@ -60,7 +58,8 @@ internal static class HistoryText {
                     HistoryMark.BeforeYouJoined => " before you joined",
                     _ => ""
                 };
-                if (note.Length > 0) sentence += $" {NoteColour}{note.Trim()}</color>";
+                // Smaller, not coloured: a colour tag has its own alpha and would not fade with the page
+                if (note.Length > 0) sentence += $" <size=80%>({note.Trim()})</size>";
 
                 line = new Line {
                     Text = sentence, Time = when.ToString("HH:mm", CultureInfo.InvariantCulture),

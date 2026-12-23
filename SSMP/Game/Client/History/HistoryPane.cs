@@ -33,6 +33,11 @@ internal class HistoryPane : InventoryPane {
     }
 
     private readonly List<Row> _rows = [];
+
+    /// <summary>Every text of the page, with its renderer: their fade is done here, see <see cref="Fade"/>.</summary>
+    private readonly List<(TextMeshPro Text, MeshRenderer Renderer)> _texts = [];
+
+    private NestedFadeGroup _group = null!;
     private TextMeshPro _empty = null!;
     private SpriteRenderer _more = null!;
     private SpriteRenderer _less = null!;
@@ -64,9 +69,10 @@ internal class HistoryPane : InventoryPane {
             gameObject.SetActive(false);
             gameObject.layer = tasks.gameObject.layer;
             gameObject.transform.SetParent(list.transform, false);
-            gameObject.AddComponent<NestedFadeGroup>();
+            var group = gameObject.AddComponent<NestedFadeGroup>();
 
             var pane = gameObject.AddComponent<HistoryPane>();
+            pane._group = group;
             var input = gameObject.AddComponent<InventoryPaneInput>();
             // The inventory button closes, the other inventory buttons go to their pane
             input.paneControl = InventoryPaneList.PaneTypes.Inv;
@@ -120,9 +126,37 @@ internal class HistoryPane : InventoryPane {
         text.fontSizeMin = 3f;
         text.fontSizeMax = 4.6f;
         text.text = "";
-        var fade = copy.GetComponent<NestedFadeGroupBase>();
-        if (fade != null) fade.AlphaSelf = 1f;
+
+        // The copy starts with the colour of the hidden Tasks pane, fully clear, and its own fade bridge did not
+        // bring it back. The bridge goes, so that only Fade writes the alpha. The fitter would resize the box
+        var bridge = copy.GetComponent<NestedFadeGroupTextMeshPro>();
+        if (bridge != null) Object.DestroyImmediate(bridge);
+        var fitter = copy.GetComponent<TextMeshProContainerFitter>();
+        if (fitter != null) Object.DestroyImmediate(fitter);
+
+        _texts.Add((text, copy.GetComponent<MeshRenderer>()));
         return text;
+    }
+
+    /// <summary>
+    /// Give the texts the alpha of the pane, which the inventory fades when it opens, closes and switches panes.
+    /// </summary>
+    private void Fade() {
+        var alpha = _group.AlphaTotal;
+        foreach (var (text, renderer) in _texts) {
+            var colour = text.color;
+            if (!Mathf.Approximately(colour.a, alpha)) {
+                colour.a = alpha;
+                text.color = colour;
+            }
+
+            renderer.enabled = alpha > Mathf.Epsilon;
+        }
+    }
+
+    // After the fade coroutines of the frame, before it is drawn
+    private void LateUpdate() {
+        if (!Broken) Guard(Fade);
     }
 
     private static void Place(TextMeshPro text, float x, float y, float width) {
@@ -197,12 +231,13 @@ internal class HistoryPane : InventoryPane {
             }
         }
 
+        Fade();
         _empty.gameObject.SetActive(_lines.Count == 0);
         _less.gameObject.SetActive(_offset > 0);
         _more.gameObject.SetActive(_offset + Rows < _lines.Count);
     }
 
-    /// <summary>Colour without the alpha, which belongs to the fade of the pane.</summary>
+    /// <summary>Colour without the alpha, which <see cref="Fade"/> sets.</summary>
     private static void SetColour(TextMeshPro text, Color colour) {
         colour.a = text.color.a;
         text.color = colour;
