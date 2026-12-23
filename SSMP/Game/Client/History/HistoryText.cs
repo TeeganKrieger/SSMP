@@ -189,9 +189,9 @@ internal static class HistoryText {
                 HistoryKind.Upgrade => entry.Subject.Split(':')[0] switch {
                     "heart" => RewardIcons.For(SilkHearts.RewardId),
                     "masks" => InventoryPicture("Heart Pieces/Pieces 4"),
-                    "shard" => InventoryPicture("Heart Pieces/Pieces 1"),
+                    "shard" => InventoryPicture("Heart Pieces/Pieces 4"),
                     "spool" => InventoryPicture("Spool Pieces/Full"),
-                    "fragment" => InventoryPicture("Spool Pieces/Half"),
+                    "fragment" => InventoryPicture("Spool Pieces/Full"),
                     _ => null
                 },
                 HistoryKind.Wish => Wish(entry.Subject)?.QuestType?.Icon,
