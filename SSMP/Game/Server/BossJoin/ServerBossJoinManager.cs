@@ -77,6 +77,9 @@ internal class ServerBossJoinManager {
             case BossJoinKind.Request:
                 OnRequest(player);
                 break;
+            case BossJoinKind.Over:
+                if (player.IsSceneHost) _tracker.OnOver(data.Scene);
+                break;
         }
     }
 

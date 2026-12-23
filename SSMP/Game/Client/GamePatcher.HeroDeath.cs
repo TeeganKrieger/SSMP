@@ -26,7 +26,7 @@ internal partial class GamePatcher {
 
     /// <summary>Names of states and flags that mean "the player is dead", for example "Hornet Dead".</summary>
     internal static readonly Regex HeroDeadName = new(
-        @"(hornet|hero)\s*(is\s*)?(dead|death)", RegexOptions.IgnoreCase | RegexOptions.Compiled
+        @"(hornet|hero)\s*(is\s*)?(dead|death|defeated)", RegexOptions.IgnoreCase | RegexOptions.Compiled
     );
 
     private static readonly FieldInfo? RegisterTargetField =

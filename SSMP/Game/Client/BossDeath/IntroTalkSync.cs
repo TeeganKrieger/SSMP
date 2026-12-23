@@ -51,10 +51,23 @@ internal class IntroTalkSync {
     private const float ArriveSeconds = 3f;
     private const int ArriveTries = 5;
 
+    /// <summary>How long everybody has to have lost before a duel is ended.</summary>
+    private const float LostAllSeconds = 3f;
+
+    /// <summary>How often a player who has lost says so, and how long that counts.</summary>
+    private const float OutSeconds = 1f;
+    private const float OutValidSeconds = 3f;
+
     private readonly NetClient _netClient;
     private readonly EntityManager _entityManager;
     private readonly ArenaSync _arenaSync;
-    private readonly Func<bool> _othersInScene;
+    private readonly Func<int> _others;
+    private readonly Action _duelOver;
+
+    /// <summary>Tells this game apart from the others in what the players of a room count.</summary>
+    private readonly string _token = Guid.NewGuid().ToString("N");
+
+    private bool OthersInScene => _others() > 0;
 
     private sealed class State {
         /// <summary>The fight was handled for this player.</summary>
@@ -76,7 +89,14 @@ internal class IntroTalkSync {
         public float Arrived = -1f;
         public float NextArrive;
         public int Arrivals;
+        /// <summary>The other players who have lost this duel, with when they last said so.</summary>
+        public readonly Dictionary<string, float> Out = new();
+        public float LostAllSince = -1f;
     }
+
+    /// <summary>The duel this player has lost and not joined again. Kept over the room being loaded anew.</summary>
+    private string? _lost;
+    private float _nextOut;
 
     private readonly Dictionary<string, State> _states = new();
     private string _scene = "";
@@ -102,13 +122,17 @@ internal class IntroTalkSync {
     private PlayMakerNPC? _talker;
 
     public IntroTalkSync(
-        NetClient netClient, EntityManager entityManager, ArenaSync arenaSync, Func<bool> othersInScene
+        NetClient netClient, EntityManager entityManager, ArenaSync arenaSync, Func<int> others, Action duelOver
     ) {
         _netClient = netClient;
         _entityManager = entityManager;
         _arenaSync = arenaSync;
-        _othersInScene = othersInScene;
+        _others = others;
+        _duelOver = duelOver;
     }
+
+    /// <summary>This player was moved into the running fight: they fight again.</summary>
+    public void OnFightJoined() => _lost = null;
 
     public void RegisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
@@ -173,19 +197,22 @@ internal class IntroTalkSync {
         _stateHook = null;
         _talker = null;
         _held = null;
+        _lost = null;
         _states.Clear();
         _scene = "";
     }
 
     /// <summary>A player of the room finished a talk: the scene host's boss starts.</summary>
     public void OnPulse(string[] parts) {
-        if (parts.Length < 3 || !IsHost) return;
+        // Also kept by the others: any of them may be the scene host next
+        if (parts.Length < 3) return;
 
         var intro = BossStarterTable.TalkIntros.FirstOrDefault(i => i.Key == parts[2]);
         if (intro == null) return;
 
         if (parts[1] == "start") Get(intro).Requested = Time.unscaledTime + RequestSeconds;
         else if (parts[1] == "arrive") Get(intro).Arrived = Time.unscaledTime + RequestSeconds;
+        else if (parts[1] == "out" && parts.Length > 3) Get(intro).Out[parts[3]] = Time.unscaledTime;
     }
 
     private bool IsHost => _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
@@ -247,6 +274,12 @@ internal class IntroTalkSync {
         var ended = npc != null && (state.Ended == npc || npcState == intro.Started);
         state.Ended = null;
         if (!started && intro.Arrive != null && npc != null) Arrive(intro, boss, state, npc);
+        if (intro.Duel != null) Duel(intro, boss, state, started);
+        // A talk that ends while a fight counts as running: nothing will come of it, but it holds the player
+        if (!IsHost && started && ended && state.Done) {
+            Release();
+            TestEventLog.Log("intro_talk_late", ("scene", intro.Scene), ("npc", intro.Npc));
+        }
 
         if (IsHost) {
             if (!started && ended && state.Sent != npc) {
@@ -258,7 +291,7 @@ internal class IntroTalkSync {
             }
 
             if (state.Requested >= 0f) started |= StartForOther(intro, boss, state, started);
-        } else if (!started && ended && state.Asked < 0f && _othersInScene()) {
+        } else if (!started && ended && state.Asked < 0f && OthersInScene) {
             state.Asked = Time.unscaledTime;
             _netClient.UpdateManager.AddRoomData(
                 new RoomData { Kind = RoomDataKind.Pulse, Scene = _scene, Payload = "talk|start|" + intro.Key }
@@ -269,6 +302,7 @@ internal class IntroTalkSync {
         }
 
         if (!started) {
+            if (_lost == intro.Key && _arenaSync.IsFightOver(intro.Key)) _lost = null;
             if (!IsHost && npc != null) Unstick(intro, state, npc, npcState);
             if (npc != null) RestoreRange(intro, boss, state, npc, npcState);
 
@@ -279,6 +313,7 @@ internal class IntroTalkSync {
             if (state.Done) {
                 state.Done = false;
                 state.Asked = -1f;
+                state.Sent = null;
             } else if (state.Asked >= 0f && Time.unscaledTime - state.Asked > AnswerSeconds) {
                 state.Asked = -1f;
                 // Switched off by its own end: on again it starts over, so the talk can be had once more
@@ -320,6 +355,63 @@ internal class IntroTalkSync {
     }
 
     /// <summary>
+    /// A duel is over when its boss gives up, or when everybody in the room has lost it. The game would reload the room
+    /// for the player who lost; the others stay, so the scene host takes the boss back to talking and ends the record.
+    /// A player who has lost and not joined again says so: the boss may keep them in its sights all the same.
+    /// </summary>
+    private void Duel(BossStarterTable.TalkIntro intro, Entity.Entity boss, State state, bool started) {
+        var duel = intro.Duel!;
+        var hero = HeroController.instance;
+        if (started && hero != null && hero.cState.dead) _lost = intro.Key;
+
+        if (started && _lost == intro.Key && !IsHost && OthersInScene && Time.unscaledTime >= _nextOut) {
+            _nextOut = Time.unscaledTime + OutSeconds;
+            _netClient.UpdateManager.AddRoomData(
+                new RoomData {
+                    Kind = RoomDataKind.Pulse, Scene = _scene, Payload = "talk|out|" + intro.Key + "|" + _token
+                }
+            );
+        }
+
+        var host = boss.Object.Host;
+        if (!IsHost || host == null) return;
+
+        var fsm = host.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+        if (fsm == null || !fsm.isActiveAndEnabled) return;
+
+        var now = fsm.ActiveStateName;
+        var lost = now == duel.LostState;
+        var left = now == duel.LeftState;
+        var fresh = state.Out.Values.Count(said => Time.unscaledTime - said <= OutValidSeconds);
+        var allOut = started && _lost == intro.Key && fresh >= _others();
+        if (!lost && !left && !allOut) {
+            state.LostAllSince = -1f;
+            return;
+        }
+
+        // The defeat is shown for a moment, and a player who just lost needs one to be back in the room
+        if (!left) {
+            if (state.LostAllSince < 0f) state.LostAllSince = Time.unscaledTime;
+            if (Time.unscaledTime - state.LostAllSince < LostAllSeconds) return;
+
+            state.LostAllSince = -1f;
+            // Or the next fight would go straight back to the defeat
+            if (fsm.FsmVariables.FindFsmBool(duel.LostBool) is { } flag) flag.Value = false;
+            fsm.SetState(duel.LeftState);
+        }
+
+        if (!started) return;
+
+        _arenaSync.SendFightOver(intro.Key);
+        _duelOver();
+        state.Out.Clear();
+        _lost = null;
+        TestEventLog.Log(
+            "intro_talk_duel_over", ("scene", intro.Scene), ("why", left ? "left" : lost ? "lost" : "all_lost")
+        );
+    }
+
+    /// <summary>
     /// The player who walks up to a boss that has yet to come is not the scene host: the scene host's room is told,
     /// as its boss is the one that comes.
     /// </summary>
@@ -350,7 +442,7 @@ internal class IntroTalkSync {
         // The NPC comes on once the scene host's boss is there
         if (npc.gameObject.activeSelf || state.Asked >= 0f || state.Arrivals >= ArriveTries ||
             Time.unscaledTime < state.NextArrive || !arrive.Arrived.Contains(fsm.ActiveStateName) ||
-            !_othersInScene()) {
+            !OthersInScene) {
             return;
         }
 

@@ -162,6 +162,11 @@ internal partial class GamePatcher {
     /// <returns>True when the relevant tracked player is inside this alert range and visible; otherwise false.</returns>
     private static bool OnAlertRangeIsHeroInRange(Func<AlertRange, bool> orig, AlertRange self) {
         if (IsDuelExit(self)) return AreAllPlayersInside(self);
+        // Garmond gives up her spar when the player is gone: one who is far back must not end it for the fighters
+        if (IsSparRange(self)) {
+            return orig(self) || GetNearestPlayerInsideAlertRange(self) is { } inside &&
+                !PlayerTargetRegistry.IsPlayerDead(inside);
+        }
 
         var owner = GetEnemyTargetOwner(self.gameObject);
         if (owner == null) {
@@ -228,6 +233,10 @@ internal partial class GamePatcher {
     }
 
     private static readonly ConditionalWeakTable<AlertRange, BoxedBool> DuelExits = new();
+
+    private static bool IsSparRange(AlertRange range) =>
+        range.name == "Spar Unalert Range" &&
+        range.gameObject.scene.name.StartsWith("Library_09", StringComparison.Ordinal);
 
     private static bool AreAllPlayersInside(AlertRange range) {
         var any = false;

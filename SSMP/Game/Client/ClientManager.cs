@@ -338,7 +338,8 @@ internal class ClientManager : IClientManager {
         _roomSync.MayCloseBattleDoors = _arenaSync.MayCloseBattleDoors;
         _bossStarterGuard = new BossDeath.BossStarterGuard(netClient, _entityManager, _arenaSync);
         _introTalkSync = new BossDeath.IntroTalkSync(
-            netClient, _entityManager, _arenaSync, () => _playerData.Values.Any(p => p.IsInLocalScene)
+            netClient, _entityManager, _arenaSync, () => _playerData.Values.Count(p => p.IsInLocalScene),
+            () => _bossJoinManager?.ReportOver()
         );
         _roomSync.TalkPulse = parts => {
             _introTalkSync.OnPulse(parts);
@@ -352,6 +353,7 @@ internal class ClientManager : IClientManager {
             netClient, _serverSettings, modSettings, _entityManager, _arenaSync, _teleportManager, _bossDeathManager
         );
         _bossJoinManager.Joined += _sceneEffectSync.OnFightJoined;
+        _bossJoinManager.Joined += _introTalkSync.OnFightJoined;
         _endingSync = new Ending.EndingSync(netClient, _playerData, () => _username ?? "");
         _roomSync.EndingMessage = _endingSync.OnMessage;
         _bossDeathManager.KeepSpectating = _endingSync.KeepsSpectators;

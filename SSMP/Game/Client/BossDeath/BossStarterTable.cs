@@ -65,7 +65,8 @@ internal static class BossStarterTable {
         string[] On,
         string[] Off,
         string[] OffAfterRoar,
-        Arrival? Arrive = null
+        Arrival? Arrive = null,
+        Duel? Duel = null
     ) {
         /// <summary>The name of the fight's record on the server.</summary>
         public string Key => $"{Scene}/{Boss}/{Npc}";
@@ -80,6 +81,13 @@ internal static class BossStarterTable {
     /// <param name="Waiting">Its state while it waits for that.</param>
     /// <param name="Event">What the walk up sends it.</param>
     internal record Arrival(string Fsm, string[] Arrived, string Waiting, string Event);
+
+    /// <summary>A fight that can be lost or walked away from, after which the boss can be asked again.</summary>
+    /// <param name="LostState">The boss's state once it has beaten the player; the game leaves it there.</param>
+    /// <param name="LostBool">What sent it there.</param>
+    /// <param name="LeftState">The state in which it gives up and goes back to talking.</param>
+    /// <param name="Range">The range that the fighting players are in.</param>
+    internal record Duel(string LostState, string LostBool, string LeftState, string Range);
 
     public static readonly TalkIntro[] TalkIntros = [
         new(
@@ -100,7 +108,8 @@ internal static class BossStarterTable {
             ],
             [],
             "Battle Start", "BATTLE START", [], [], [],
-            new Arrival("Control", ["Start Garmond", "Seen"], "Idle", "ENTER")
+            new Arrival("Control", ["Start Garmond", "Seen"], "Idle", "ENTER"),
+            new Duel("Hornet Defeated", "Hornet Defeated", "Citadel Unalart Idle", "Spar Unalert Range")
         )
     ];
 

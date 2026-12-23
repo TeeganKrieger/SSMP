@@ -15,7 +15,9 @@ internal enum BossJoinKind : byte {
     /// <summary>The sender wants to join (client to server).</summary>
     Request = 3,
     /// <summary>Where to, or why not (server to client).</summary>
-    Answer = 4
+    Answer = 4,
+    /// <summary>The fight of the room ended without a winner (scene host to server).</summary>
+    Over = 5
 }
 
 /// <summary>
