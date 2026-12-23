@@ -2258,3 +2258,5 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   Field: `id`.
 - `connect_unanswered` (client): no answer to the connection attempt after 20 s; it fails as timed out.
 - `shared_room_held` has a field `wait`: seconds the room waits for the others' answer (longer on a slow connection).
+
+* `wish_credited` (any player): an accepted wish was ended because its boss is beaten and the game's own script only ran for another player: `quest`, `scene`.
