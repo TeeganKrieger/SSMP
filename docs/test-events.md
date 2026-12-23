@@ -1049,7 +1049,10 @@ client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
 * `boss_reward_granted` (every client that applies one): `flag`, `reward`, `player`, `reason` `live`|`catchup`
   (`table` as player for the table catch-up), `applied`, `alreadyOwned` when it was owned. `boss_reward_unsupported`: id
   that cannot be granted.
-* `hero_anim_unmapped` (client): `clip`, `reason` `not_mapped`|`wrap_mode`, `wrapMode`, `frames`, `count`, `relinquished`,
+* `hero_anim_named` (client): a clip without an `AnimationClip` value, sent by name. `side` `sent` (`wrapMode`) or
+  `played` (`library`). `hero_clips_by_name` (once per game): `library`, `count`, `clips` (joined by `|`) of the hero's
+  libraries that would go this way.
+* `hero_anim_unmapped` (client): `clip`, `reason` `name_too_long`|`wrap_mode`, `wrapMode`, `frames`, `count`, `relinquished`,
   `scene`. `hero_anim_clip_missing` / `hero_anim_clip_fallback`: remote player object lacks a clip / found in another library.
 * `boss_death_follow` (scene host): `object`, `mode` `none`|`object`|`corpse`, `corpse`, `corpseInteraction`.
   `boss_death_follow_applied` (client): `object`, `mode`, and for corpse `corpse`, `fsmsDisabled`, `fsmsRunning` (FSMs that only stage the death keep running on the client),

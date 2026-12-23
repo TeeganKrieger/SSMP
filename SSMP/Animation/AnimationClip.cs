@@ -849,5 +849,10 @@ internal enum AnimationClip {
     ToolPose,
 
     // A ride hid or showed the own hero
-    RideHidden
+    RideHidden,
+
+    /// <summary>
+    /// A clip of the hero without a value of its own, named in the effect info
+    /// </summary>
+    Named
 }
