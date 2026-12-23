@@ -102,7 +102,8 @@ internal class BossWinWatch {
     });
 
     private bool IsBeaten(Boss boss) {
-        if (!boss.Hurt) return false;
+        // Shakra may lose all of it in one hit and be full again before the next look; her end state says enough
+        if (!boss.Hurt && boss.Type != EntityType.MapperSparNPC) return false;
 
         if (EndStates.TryGetValue(boss.Type, out var end)) {
             if (boss.End == null && Time.unscaledTime >= boss.NextLookup) {
