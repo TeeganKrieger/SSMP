@@ -177,7 +177,8 @@ internal enum EntityComponentType : ushort {
     BlackThread,
     SetupFields,
     Hit,
-    Audio
+    Audio,
+    Interactable
 }
 
 /// <summary>What the data of a component means when it arrives again or out of order (see ReceiveOrder).</summary>
@@ -205,7 +206,8 @@ internal static class ComponentDataKinds {
                 EntityComponentType.HazardRespawn or EntityComponentType.Layer or EntityComponentType.SwitchState or
                 EntityComponentType.Body or EntityComponentType.SceneVariables or EntityComponentType.SilkBlades or
                 EntityComponentType.RootBody or EntityComponentType.BlackThread or
-                EntityComponentType.SetupFields or EntityComponentType.Audio => ComponentDataKind.State,
+                EntityComponentType.SetupFields or EntityComponentType.Audio or
+                EntityComponentType.Interactable => ComponentDataKind.State,
             EntityComponentType.Health => ComponentDataKind.Difference,
             // Climber sends nothing
             EntityComponentType.Fsm or EntityComponentType.Death or EntityComponentType.Climber or

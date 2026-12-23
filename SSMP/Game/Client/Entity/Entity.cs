@@ -852,6 +852,13 @@ internal class Entity {
             _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(_netClient, Id, Object, BossRegistry.IsBoss(Type));
         }
 
+        // Bosses and NPC-like enemies with a talk before their fight. Entities that run their own scripts need none
+        var promptFsms = _fsms.Host.Where(f => !KeepsOwnFsm(f)).ToList();
+        if (!_localFsm && promptFsms.Any(InteractableComponent.Switches)) {
+            _components[EntityComponentType.Interactable] =
+                new InteractableComponent(_netClient, Id, Object, promptFsms);
+        }
+
         // Where a stand-in already drives the sounds of the copy (walkers, crawlers), it stays the only one
         if (!_localFsm && BossRegistry.IsBoss(Type) && Object.Client.GetComponent<ClientEnemySounds>() == null &&
             Object.Host.GetComponentInChildren<AudioSource>(true) != null) {
