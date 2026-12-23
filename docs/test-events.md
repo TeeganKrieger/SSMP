@@ -2432,3 +2432,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
   button press (the Silk Snare counts first, then the press is the second report); nothing is sent again. Lightning Rod, Rosary Cannon (first shot), Delver's Drill, Silk Snare. The
   watcher logs one `remote_tool_fsm` per use; a further shot (Quickswing rod, more cannon shots) has one each.
 
+## Effects of a frozen corpse
+
+* `boss_corpse_effects` (scene client): `corpse`, `state`, `actions`. A corpse with a talk or a pickup keeps its FSMs
+  off; the blasts, smoke, sounds and shake of the states the host's corpse went through were run on it.
