@@ -448,8 +448,9 @@ internal class BossJoinManager {
     /// the report, so that the server knows who is inside.
     /// </summary>
     private void ReportWalls(string scene) {
+        // Blue Angel's cave counts from the moment her fight is on for somebody in it, before any hit
         if (Time.unscaledTime < _nextWalls || !_entityManager.IsSceneRoleDetermined || !_entityManager.IsSceneHost ||
-            _bossDead || !BodyWalls.Stand()) return;
+            _bossDead || !BodyWalls.Stand() && BlueAngelRoomSync.IsHeroInCave() == null) return;
 
         var state = State;
         if (state is { Open: false }) return;
