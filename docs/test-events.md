@@ -2176,3 +2176,6 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `boss_decision_delivered` (scene host): `ssmpId`, `object`, `target`, `fsm`, `from`, `state`, `event`. 2 s after
   "Death Checker" told the room's object and it was not listening, its FSM was put into the listening state ahead and
   told again.
+* `entity_random_applied` (scene client): `action`, `object`, `state`, `value`. A replayed random choice took the
+  scene host's result: a pick from an array or list (`ArrayGetRandom`, `ArrayListGetRandom`), a rotation or offset
+  (`SetRandomRotation`, `TranslateRandom`) or flung debris (`FlingObjects`, `FlingObjectsV2`).
