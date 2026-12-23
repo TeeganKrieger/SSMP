@@ -1009,7 +1009,7 @@ internal static partial class EntityFsmActions {
         }
 
         DarknessRegion.SetDarknessLevel(action.SetLevel.Value);
-        SceneEffectSync.RememberDarkness(action.SetLevel.Value);
+        SceneEffectSync.RememberDarkness(action.SetLevel.Value, true);
         EffectReplay.LogReplayed(action, "replayed");
     }
 

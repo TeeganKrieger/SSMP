@@ -101,6 +101,12 @@ internal class SceneEffectSync {
     /// </summary>
     private static int? _darkness;
 
+    /// <summary>
+    /// The latest level that the scene host gave this room, or null. A room may set its level while a player enters
+    /// (Lost Lace), which must not count as newer than what the scene host said.
+    /// </summary>
+    private static int? _hostDarkness;
+
     private Hook? _bossTitleHook;
     private Hook? _darknessHook;
     private bool _showingRemote;
@@ -171,6 +177,7 @@ internal class SceneEffectSync {
         _shownInScene.Clear();
         _fightTitle = null;
         _darkness = null;
+        _hostDarkness = null;
         _fightMusic.Clear();
         _audioAssets.Clear();
         _sceneCount++;
@@ -288,7 +295,10 @@ internal class SceneEffectSync {
     /// <summary>
     /// The room got this darkness level, by an own FSM or the one of the scene host.
     /// </summary>
-    public static void RememberDarkness(int level) => _darkness = level;
+    public static void RememberDarkness(int level, bool byHost = false) {
+        _darkness = level;
+        if (byHost) _hostDarkness = level;
+    }
 
     /// <summary>
     /// Whether the room has this level by itself. Only asked once the room is entered: before that the game still
@@ -319,15 +329,16 @@ internal class SceneEffectSync {
     /// </summary>
     private IEnumerator ApplyDarkness(int level, int scene) {
         DarknessRegion.SetDarknessLevel(level);
-        RememberDarkness(level);
+        RememberDarkness(level, true);
         yield return WaitForSceneEntry(scene);
-        // Nothing to do if the room got its own level back in the meantime
-        if (scene != _sceneCount || _darkness is not { } latest || IsOwnDarkness(latest)) {
+        // Nothing to do if the scene host gave the room its own level back in the meantime
+        if (scene != _sceneCount || _hostDarkness is not { } latest || IsOwnDarkness(latest)) {
             yield break;
         }
 
         level = latest;
         DarknessRegion.SetDarknessLevel(level);
+        RememberDarkness(level, true);
         TestEventLog.Log("room_darkness_followed", ("level", level));
     }
 
