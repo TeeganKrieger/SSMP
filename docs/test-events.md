@@ -2341,3 +2341,6 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * No new events. Everything a spawn or fling action of another player's tool takes from the pool is a copy named
   `REMOTE <original>`; `remote_own_screen_removed` lists what was taken off it. The cached tool prefabs have the
   recycler of their original again, so no `REMOTE ...(Clone)` stays active after its own time.
+- `shared_room_opened` / `shared_room_gate` / `shared_room_won` with `scene=Bay_Cave_10` (Blue Angel): another player
+  hooked her and this game turns the cave into the arena (`seconds` below 4: with the cliff break, else finished); the way
+  out closed behind a player who was outside; the corpse's signal was missing and the room ended the fight itself.
