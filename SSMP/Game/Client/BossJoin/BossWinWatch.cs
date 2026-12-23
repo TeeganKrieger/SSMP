@@ -18,7 +18,7 @@ internal class BossWinWatch {
     private static readonly HashSet<EntityType> Flagless = [
         EntityType.SummonedSaviour, EntityType.BellEater, EntityType.GarmondAndZaza, EntityType.PlasmifiedZango,
         EntityType.GargantGloom, EntityType.GrandMotherSilk, EntityType.LostLace, EntityType.LastClaw,
-        EntityType.SkarrsingerKarmelita, EntityType.Shakra
+        EntityType.SkarrsingerKarmelita, EntityType.Shakra, EntityType.MapperSparNPC
     ];
 
     /// <summary>
@@ -27,7 +27,9 @@ internal class BossWinWatch {
     private static readonly Dictionary<EntityType, (string Fsm, string State)> EndStates = new() {
         { EntityType.BellEater, ("Centipede Control", "Bell Best Appear") },
         { EntityType.GrandMotherSilk, ("Phase Control", "Disappear") },
-        { EntityType.GarmondAndZaza, ("Control", "Death NPC") }
+        { EntityType.GarmondAndZaza, ("Control", "Death NPC") },
+        // Shakra's duel fills her health again when she yields. Only running out of it leads here, not a lost duel
+        { EntityType.MapperSparNPC, ("Attack Enemies", "Defeat Shout 2") }
     };
 
     private class Boss {

@@ -72,6 +72,8 @@ internal class ShakraDuelSync {
     private bool _wasHost;
     private bool _restore;
     private PlayMakerFSM? _pole;
+    /// <summary>The talk prompt on this player's Shakra was switched off for the duel.</summary>
+    private bool _promptOff;
 
     public ShakraDuelSync(EntityManager entityManager, Func<bool> othersInScene, Action<string> send) {
         _entityManager = entityManager;
@@ -111,6 +113,7 @@ internal class ShakraDuelSync {
         _wasHost = false;
         _restore = false;
         _pole = null;
+        _promptOff = false;
     }
 
     private static bool HasQuest => QuestManager.GetQuest(Quest) is { IsCompleted: true };
@@ -165,6 +168,8 @@ internal class ShakraDuelSync {
 
             if (IsHost) Host(mine!, talk);
             else Other(talk);
+
+            KeepPromptOff(mine!, talk);
         } catch (Exception e) {
             Logger.Warn($"Could not handle Shakra's duel: {e.Message}");
         }
@@ -306,6 +311,27 @@ internal class ShakraDuelSync {
         } else if (_phase == Phase.Away && !NotThere.Contains(now)) {
             if (Talking.Contains(now)) EndTalk(talk);
             talk.SetState("Away");
+        }
+    }
+
+    /// <summary>
+    /// No talk prompt on her while the duel runs, for anybody: the talk switches it off as it ends in a yes, which a
+    /// Shakra that was put into the fight never ran.
+    /// </summary>
+    private void KeepPromptOff(GameObject shakra, PlayMakerFSM talk) {
+        var prompt = shakra.GetComponent<InteractableBase>();
+        if (!prompt) return;
+
+        if (_phase == Phase.Fight) {
+            if (prompt.IsDisabled) return;
+
+            prompt.Deactivate(false);
+            _promptOff = true;
+            TestEventLog.Log("shakra_prompt_off", ("state", talk.ActiveStateName));
+        } else if (_promptOff && talk.ActiveStateName == "Idle") {
+            // Idle switches it on as it is entered; this is for one that was in it all along
+            prompt.Activate();
+            _promptOff = false;
         }
     }
 

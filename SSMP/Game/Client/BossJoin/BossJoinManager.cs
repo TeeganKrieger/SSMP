@@ -389,6 +389,12 @@ internal class BossJoinManager {
         var near = false;
         var camera = GameCameras.SilentInstance != null ? GameCameras.SilentInstance.mainCamera : null;
         foreach (var entity in _entityManager.ActiveEntities) {
+            // Shakra's duel is no fight to join (each player is asked by their own copy of her), but its win is told
+            if (entity.Type == EntityType.MapperSparNPC && _entityManager.IsSceneHost &&
+                entity.Object.Host.GetComponent<HealthManager>() is { } duel) {
+                _wins.Watch(entity.Type, duel);
+            }
+
             var boss = BossObject(entity);
             if (boss == null) continue;
 

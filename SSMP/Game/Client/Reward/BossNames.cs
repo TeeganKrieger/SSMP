@@ -82,6 +82,8 @@ internal static class BossNames {
         ["boss:LostLace"] = new("Lost Lace"),
         ["boss:LastClaw"] = new("Last Claw"),
         ["boss:SkarrsingerKarmelita"] = new("Skarrsinger Karmelita"),
-        ["boss:Shakra"] = new("Shakra", won: true)
+        ["boss:Shakra"] = new("Shakra", won: true),
+        // Her duel is fought by the NPC's own object
+        ["boss:MapperSparNPC"] = new("Shakra", won: true)
     };
 }

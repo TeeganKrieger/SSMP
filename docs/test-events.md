@@ -2041,6 +2041,7 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
 * `ending_rise_ended` (follower): `leaderAtTop`, `y`. The rise was ended before the own hero was at the top.
 * `ending_state_added` (follower): `state`. A step of the Lost Lace ending that is over at once for the leader was run here too.
 * `shakra_leftover` (scene client): `phase`. Their copy of Shakra's talk was still in the duel that is over and was put on.
+* `shakra_prompt_off` (every player): `state` (of their copy's talk). The duel runs and the talk prompt on Shakra was still on; it was switched off.
 * `cogwork_gates_opened`: `gates`, `quest_completed`. After the Cogwork Dancers, for a player who has the quest of the lectern already: their gates open without it.
 * `pyre_pod_anchored` (scene client, Father of the Flame): `pod`. The joint a pod hangs on was taken out of the switched off boss, so the pod hangs as on the scene host.
 * `wisp_shot_replayed`: a fireball in the flame wave of Father of the Flame was launched on a client: start position (`x`, `y`), velocity (`vx`, `vy`) and bending force (`cx`, `cy`) of the scene host.
