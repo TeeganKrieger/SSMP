@@ -2425,3 +2425,8 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 * Blue Angel (#140, #146): on a scene client `boss_death_follow_applied` has `ownHolders` 1 and the bubble floats down to
   y 10.5 for both. With no hit dealt, `boss_fight_running` (`source` walls) is logged once her fight is on with somebody
   in the cave. `boss_defeat_announced` for `defeatedBlueAngel` has `record` `Blueblood Angel`.
+
+## Effects of a frozen corpse
+
+* `boss_corpse_effects` (scene client): `corpse`, `state`, `actions`. A corpse with a talk or a pickup keeps its FSMs
+  off; the blasts, smoke, sounds and shake of the states the host's corpse went through were run on it.

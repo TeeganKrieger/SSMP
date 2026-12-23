@@ -172,6 +172,9 @@ internal class HealthManagerComponent : EntityComponent {
     /// <summary>Whether the followed client corpse runs its own FSMs, see <see cref="CorpseFsmCheck"/>.</summary>
     private bool _followRunsItself;
 
+    /// <summary>The effects of a followed corpse that does not run its own FSMs.</summary>
+    private readonly CorpseEffectReplay _followEffects = new();
+
     /// <summary>Seconds the followed client corpse may stay in a state that the host's has left.</summary>
     private const float CorpseStuckSeconds = 3f;
 
@@ -1255,6 +1258,7 @@ internal class HealthManagerComponent : EntityComponent {
         _followRunsItself = fsmsRunning > 0 && fsms == 0;
         _hostCorpseStates.Clear();
         _clientCorpseState = "";
+        _followEffects.Clear();
         _followEndAt = 0f;
 
         // The corpse is driven by the host's position: its own physics (and the velocity it was thrown with) would only
@@ -1449,7 +1453,8 @@ internal class HealthManagerComponent : EntityComponent {
             return;
         }
 
-        if (hostState != "" && (_hostCorpseStates.Count == 0 || _hostCorpseStates[^1] != hostState)) {
+        var newState = hostState != "" && (_hostCorpseStates.Count == 0 || _hostCorpseStates[^1] != hostState);
+        if (newState) {
             _hostCorpseStates.Add(hostState);
         }
 
@@ -1471,6 +1476,13 @@ internal class HealthManagerComponent : EntityComponent {
         var wantNegative = facing;
         if ((scale.x < 0f) != wantNegative) {
             tr.localScale = new Vector3(-scale.x, scale.y, scale.z);
+        }
+
+        // A frozen corpse makes no blast or smoke of its own. Not once something else switched its FSM on again (the
+        // ending of a heart boss)
+        if (newState && corpse.GetComponent<PlayMakerFSM>() is { enabled: false } frozen &&
+            _followDisabled.Contains(frozen)) {
+            _followEffects.Advance(frozen, hostState);
         }
 
         // A corpse that runs its own death switches its children itself
