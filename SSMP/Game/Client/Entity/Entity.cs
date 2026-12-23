@@ -121,6 +121,9 @@ internal class Entity {
     /// </summary>
     private readonly HostClientPair<List<PlayMakerFSM>> _fsms;
 
+    /// <summary>The parts the original leaves behind in the room when it starts.</summary>
+    private readonly DetachedParts _detachedParts;
+
     /// <summary>
     /// Dictionary mapping data types to entity components.
     /// </summary>
@@ -342,6 +345,9 @@ internal class Entity {
         foreach (var fsm in _fsms.Host) {
             ProcessHostFsm(fsm);
         }
+
+        // While the original still stands where the room put it
+        _detachedParts = new DetachedParts(Id, Object.Host, _fsms.Host);
 
         // Remove all components that (re-)activate FSMs
         _localFsm = EntityRegistry.IsLocalFsm(type);
@@ -1895,6 +1901,7 @@ internal class Entity {
         }
 
         bodyState.Restore(Id);
+        _detachedParts.Restore();
 
         var isBoss = BossRegistry.IsBoss(Type);
         // For every enemy: one that rolls or walks turns at what these report, and would roll on over the edge

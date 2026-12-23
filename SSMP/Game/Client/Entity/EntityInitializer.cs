@@ -33,6 +33,9 @@ internal static class EntityInitializer {
         "opened" // For battle gates
     ];
 
+    /// <summary>Whether a state of this name is run by <see cref="InitializeFsm"/>.</summary>
+    public static bool IsInitState(string stateName) => Array.IndexOf(InitStateNames, stateName.ToLower()) != -1;
+
     /// <summary>
     /// Array of types that should be removed from client-side enemies so it doesn't interfere with remote behaviour.
     /// </summary>
