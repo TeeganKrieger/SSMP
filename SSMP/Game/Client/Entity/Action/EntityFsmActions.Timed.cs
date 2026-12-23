@@ -263,7 +263,9 @@ internal static partial class EntityFsmActions {
     /// <summary>
     /// Spawns the objects that the scene host spawned in one tick. Ignores packets without tick data.
     /// </summary>
-    private static void ApplyTimedSpawns(EntityNetworkData data, FsmGameObject? prefabVar, bool pooled) {
+    private static void ApplyTimedSpawns(
+        EntityNetworkData data, FsmStateAction action, FsmGameObject? prefabVar, bool pooled
+    ) {
         if (data == null || data.Packet.Remaining < 1) {
             return;
         }
@@ -287,6 +289,8 @@ internal static partial class EntityFsmActions {
 
             var spawned = pooled ? prefab.Spawn(position, rotation) : Object.Instantiate(prefab, position, rotation);
             spawned.transform.localScale = scale;
+            // The game does this for what it takes from the pool, and after the size is set
+            if (pooled) ThreadSpawn(action, spawned);
             SharedRolls.SeedSpawn(spawned, seed);
 
             if (hasVelocity) {
@@ -304,13 +308,13 @@ internal static partial class EntityFsmActions {
         WriteTimedSpawns(data, action, action.gameObject);
 
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolTime action) =>
-        ApplyTimedSpawns(data, action.gameObject, true);
+        ApplyTimedSpawns(data, action, action.gameObject, true);
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolVelTime action) =>
         WriteTimedSpawns(data, action, action.gameObject);
 
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolVelTime action) =>
-        ApplyTimedSpawns(data, action.gameObject, true);
+        ApplyTimedSpawns(data, action, action.gameObject, true);
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolTimeActive action) =>
         WriteTimedSpawns(data, action, action.gameObject);
@@ -318,31 +322,31 @@ internal static partial class EntityFsmActions {
     private static void ApplyNetworkDataFromAction(
         EntityNetworkData data,
         FlingObjectsFromGlobalPoolTimeActive action
-    ) => ApplyTimedSpawns(data, action.gameObject, true);
+    ) => ApplyTimedSpawns(data, action, action.gameObject, true);
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SpawnObjectFromGlobalPoolOverTime action) =>
         WriteTimedSpawns(data, action, action.gameObject);
 
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SpawnObjectFromGlobalPoolOverTime action) =>
-        ApplyTimedSpawns(data, action.gameObject, true);
+        ApplyTimedSpawns(data, action, action.gameObject, true);
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SpawnObjectFromGlobalPoolOverTimeV2 action) =>
         WriteTimedSpawns(data, action, action.gameObject);
 
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SpawnObjectFromGlobalPoolOverTimeV2 action) =>
-        ApplyTimedSpawns(data, action.gameObject, true);
+        ApplyTimedSpawns(data, action, action.gameObject, true);
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SpawnRandomObjectsOverTime action) =>
         WriteTimedSpawns(data, action, action.gameObject);
 
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SpawnRandomObjectsOverTime action) =>
-        ApplyTimedSpawns(data, action.gameObject, false);
+        ApplyTimedSpawns(data, action, action.gameObject, false);
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SpawnRandomObjectsOverTimeV2 action) =>
         WriteTimedSpawns(data, action, action.gameObject);
 
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SpawnRandomObjectsOverTimeV2 action) =>
-        ApplyTimedSpawns(data, action.gameObject, false);
+        ApplyTimedSpawns(data, action, action.gameObject, false);
 
     #endregion
 }

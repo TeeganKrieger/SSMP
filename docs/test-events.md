@@ -2300,3 +2300,10 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `silk_heart_shown`: `scene`, `object`, `active`. Another player: the own heart was switched on. `active` false: its
   parent is off.
 * `silk_heart_taken`: `scene`. This player touched the heart; it is not switched on for them again.
+
+## Black thread on what a copy spawns (branch fix/s38-effects)
+
+* `black_thread_spawn` (scene client, rate limited): a replayed spawn of a black threaded enemy got the black effect
+  and void damage, as on the scene host. Fields: `object`, `owner`.
+* `effect_replayed` also for `RandomlyFlipScale` (kind `effect`): the side the scene host rolled for a child of an
+  enemy, like the blades of the Clover Dancers' spin.

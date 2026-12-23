@@ -368,6 +368,7 @@ internal static partial class EntityFsmActions {
             var spawned = prefab.Spawn(position);
             spawned.transform.eulerAngles = euler;
             action.storeObject.Value = spawned;
+            ThreadSpawn(action, spawned);
             SharedRolls.SeedSpawn(spawned, seed);
 
             if (action.setParent != null && !action.setParent.IsNone) {
@@ -497,6 +498,7 @@ internal static partial class EntityFsmActions {
             spawned.transform.position = position;
             spawned.transform.eulerAngles = euler;
             action.storeObject.Value = spawned;
+            ThreadSpawn(action, spawned);
         }
     }
 
@@ -530,7 +532,7 @@ internal static partial class EntityFsmActions {
         var random = ReadRecordedRandoms(data);
 
         FlingFromPrefabArray(
-            random, GetPrefabs(action.GameObjects), position,
+            action, random, GetPrefabs(action.GameObjects), position,
             action.SpawnMin, action.SpawnMax, action.SpeedMin, action.SpeedMax, action.AngleMin, action.AngleMax,
             action.OriginVariationX, action.OriginVariationY
         );
@@ -540,6 +542,7 @@ internal static partial class EntityFsmActions {
     /// Replays the spawn loop of FlingObjectsFromGlobalPoolV2 and V3 (in the order in which the game rolls values).
     /// </summary>
     private static void FlingFromPrefabArray(
+        FsmStateAction action,
         ISpawnRandom random,
         List<GameObject> prefabs,
         Vector3 position,
@@ -558,7 +561,7 @@ internal static partial class EntityFsmActions {
 
         var count = random.Int(spawnMin.Value, spawnMax.Value + 1);
         FlingFromPrefabArrayLoop(
-            random, prefabs, position, count, speedMin, speedMax, angleMin, angleMax, originVariationX, originVariationY
+            action, random, prefabs, position, count, speedMin, speedMax, angleMin, angleMax, originVariationX, originVariationY
         );
     }
 
@@ -566,6 +569,7 @@ internal static partial class EntityFsmActions {
     /// Spawn loop shared by the V2 and V3 replays.
     /// </summary>
     private static void FlingFromPrefabArrayLoop(
+        FsmStateAction action,
         ISpawnRandom random,
         List<GameObject> prefabs,
         Vector3 position,
@@ -594,6 +598,7 @@ internal static partial class EntityFsmActions {
                 new Vector3(position.x + variationX, position.y + variationY, position.z),
                 Quaternion.Euler(Vector3.zero)
             );
+            ThreadSpawn(action, spawned);
 
             var speed = random.Float(speedMin.Value, speedMax.Value);
             var angle = random.Float(angleMin.Value, angleMax.Value);
@@ -639,7 +644,7 @@ internal static partial class EntityFsmActions {
         var random = exact ? ReadRecordedRandoms(data) : LocalSpawnRandom.Instance;
 
         FlingFromPrefabArray(
-            random, GetPrefabs(action.GameObjects), position,
+            action, random, GetPrefabs(action.GameObjects), position,
             action.SpawnMin, action.SpawnMax, action.SpeedMin, action.SpeedMax, action.AngleMin, action.AngleMax,
             action.OriginVariationX, action.OriginVariationY
         );
