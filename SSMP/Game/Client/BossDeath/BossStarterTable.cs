@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace SSMP.Game.Client.BossDeath;
 
 /// <summary>
@@ -90,9 +92,23 @@ internal static class BossStarterTable {
     /// <param name="GoneStates">The states of a boss that no running fight can be in.</param>
     /// <param name="Range">The range that the fighting players are in.</param>
     /// <param name="Name">What the players call it.</param>
+    /// <param name="Home">Where it stands to be talked to.</param>
     internal record Duel(
         string LostState, string LostBool, string LeftState, string FightState, string[] GoneStates, string Range,
-        string Name
+        string Name, Home Home
+    );
+
+    /// <summary>Where the boss of a duel belongs once the duel is over.</summary>
+    /// <param name="Spot">Where it stands to be talked to; <paramref name="MinX"/> and <paramref name="MaxX"/> are
+    /// the ends of the floor it walks on there.</param>
+    /// <param name="Cleanup">The first state of its way back, which ends everything of the fight.</param>
+    /// <param name="Appear">The state that shows it and goes on to <paramref name="Resting"/>.</param>
+    /// <param name="Resting">The state in which it can be talked to.</param>
+    /// <param name="Underway">States on the way to or from there, which get longer.</param>
+    /// <param name="Dead">How the names of the states of a beaten boss begin.</param>
+    internal record Home(
+        Vector2 Spot, float MinX, float MaxX, string Cleanup, string Appear, string Resting, string[] Underway,
+        string[] Dead
     );
 
     public static readonly TalkIntro[] TalkIntros = [
@@ -117,7 +133,15 @@ internal static class BossStarterTable {
             new Arrival("Control", ["Start Garmond", "Seen"], "Idle", "ENTER"),
             new Duel(
                 "Hornet Defeated", "Hornet Defeated", "Citadel Unalart Idle", "Idle", ["Init", "Dormant"],
-                "Spar Unalert Range", "Garmond"
+                "Spar Unalert Range", "Garmond",
+                new Home(
+                    new Vector2(75f, 16.74f), 54f, 94f, "Citadel Unalart Idle", "Citadel Remeet", "Cit NPC",
+                    [
+                        "Citadel Unalart Idle", "Citadel P", "Cit WalkTo", "Setup 1", "Setup 2", "Enemy Roar", "Music",
+                        "Roar End 2", "Player Regain Control"
+                    ],
+                    ["Death", "Keep Bouncing?", "Bounce", "Set PD"]
+                )
             )
         )
     ];

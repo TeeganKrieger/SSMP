@@ -2096,6 +2096,7 @@ internal class Entity {
 
         ResumeWalking();
         RestartWalkBack();
+        if (Type == EntityType.GarmondAndZaza) GamePatcher.HoldSparRange();
 
         _lastIsActive = _hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy;
 
