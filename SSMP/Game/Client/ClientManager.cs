@@ -170,6 +170,9 @@ internal class ClientManager : IClientManager {
     /// </summary>
     private readonly BossRewardManager _bossRewardManager;
 
+    /// <summary>The History page of the inventory.</summary>
+    private readonly History.HistoryManager _history;
+
     /// <summary>Guards the room objects that start a boss fight.</summary>
     private readonly BossDeath.BossStarterGuard _bossStarterGuard;
     private readonly BossDeath.IntroTalkSync _introTalkSync;
@@ -361,6 +364,7 @@ internal class ClientManager : IClientManager {
         Entity.Action.RoarStun.HasOthers =
             () => netClient.IsConnected && _playerData.Values.Any(p => p.IsInLocalScene);
         Entity.Action.RoarStun.IsAway = () => _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding;
+        _history = new History.HistoryManager(netClient);
         _bossRewardManager = new BossRewardManager(
             netClient, _entityManager, serverSettings, () => _username ?? "", _saveManager.WasOwnFlag
         ) {
@@ -464,6 +468,7 @@ internal class ClientManager : IClientManager {
             _entityManager.RegisterHooks();
             _saveManager.RegisterHooks();
             _bossRewardManager.RegisterHooks();
+            _history.Connect();
             _arenaSync.RegisterHooks();
             _roomSync.RegisterHooks();
             _endingSync.RegisterHooks();
@@ -508,6 +513,7 @@ internal class ClientManager : IClientManager {
             _entityManager.DeregisterHooks();
             _saveManager.DeregisterHooks();
             _bossRewardManager.DeregisterHooks();
+            _history.Disconnect();
             _arenaSync.DeregisterHooks();
             _roomSync.DeregisterHooks();
             _endingSync.DeregisterHooks();
@@ -639,6 +645,10 @@ internal class ClientManager : IClientManager {
                 ClientUpdatePacketId.BossReward,
                 _bossRewardManager.OnBossReward
             );
+            _packetManager.RegisterClientUpdatePacketHandler<HistoryData>(
+                ClientUpdatePacketId.History,
+                _history.OnHistory
+            );
             _arenaSync.RegisterPacketHandlers(_packetManager);
             _roomSync.RegisterPacketHandlers(_packetManager);
             _bossDeathManager.RegisterPacketHandlers(_packetManager);
@@ -673,6 +683,7 @@ internal class ClientManager : IClientManager {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SaveUpdate);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SemiReset);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.BossReward);
+            _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.History);
             _arenaSync.DeregisterPacketHandlers(_packetManager);
             _roomSync.DeregisterPacketHandlers(_packetManager);
             _bossDeathManager.DeregisterPacketHandlers(_packetManager);

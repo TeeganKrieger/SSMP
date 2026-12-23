@@ -240,7 +240,8 @@ internal class ModServerManager : ServerManager {
         var playTime = 0f;
         MonoBehaviourUtil.Instance.OnUpdateEvent += () => {
             var gameManager = global::GameManager.SilentInstance;
-            if (gameManager != null) playTime = gameManager.PlayTime;
+            var pd = PlayerData.instance;
+            if (gameManager != null && pd != null) playTime = Mathf.Max(pd.playTime, gameManager.PlayTime);
         };
         History.PlayTime = () => playTime;
         HistoryPaths.SlotCleared += History.Clear;

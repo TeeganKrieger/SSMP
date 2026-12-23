@@ -21,6 +21,9 @@ internal class ServerHistory {
     /// <summary>Joins and leaves are the least interesting: fewer of them are kept.</summary>
     private const int MaxComings = 60;
 
+    /// <summary>The newest entries a joining player gets: the list goes into reliable packets.</summary>
+    private const int MaxSent = 200;
+
     /// <summary>Seconds in which a player who comes back was never gone, and a boss is not defeated a second time.</summary>
     private const long RepeatSeconds = 600;
 
@@ -164,7 +167,8 @@ internal class ServerHistory {
 
             var key = KeyOf(player.AuthKey);
             var first = true;
-            foreach (var entry in _state.Entries.Where(e => e.Who != key)) {
+            var news = _state.Entries.Where(e => e.Who != key).ToList();
+            foreach (var entry in news.Skip(System.Math.Max(0, news.Count - MaxSent))) {
                 manager.AddHistory(new HistoryData { Entry = For(entry, key), First = first });
                 first = false;
             }
