@@ -2249,3 +2249,12 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 
 * `remote_attack_local_ref` (client): `removed`, once per name. Something a copied attack of another player would have
   done to the own hero (an FSM of the Seafarer hook, a hit event) and that was taken off it.
+
+## Join offer and connection (session 32)
+
+- `boss_join_offer` can now be shown near the boss: in a fight without doors to whoever has not hit it, started the
+  fight or joined, and after a respawn in the room also behind the doors. The server refuses only a player who lies dead.
+- `net_client_restarted` (server): a connected Steam client started its handshake again; the old connection is ended.
+  Field: `id`.
+- `connect_unanswered` (client): no answer to the connection attempt after 20 s; it fails as timed out.
+- `shared_room_held` has a field `wait`: seconds the room waits for the others' answer (longer on a slow connection).

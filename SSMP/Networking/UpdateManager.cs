@@ -102,6 +102,10 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     /// </summary>
     private ushort _remoteSequence;
 
+    /// <summary>The first packet sets the remote sequence: the other end may number on from an old
+    /// connection.</summary>
+    private bool _receivedAny;
+
     /// <summary>
     /// Whether this update manager is actually updating and sending packets.
     /// </summary>
@@ -252,6 +256,21 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     }
 
     /// <summary>
+    /// Whether a packet numbered like this is from a remote end that started to count anew: far behind what was
+    /// received, and near the start.
+    /// </summary>
+    public bool IsFromNewStart(ushort sequence) =>
+        sequence < 64 && (ushort) (_remoteSequence - sequence) is > 32 and < 65000;
+
+    /// <summary>Number the packets on from where the given manager stopped, so that the other end takes these as
+    /// newer than what that one sent.</summary>
+    public void ContinueNumbering(UpdateManager<TOutgoing, TPacketId> previous) {
+        lock (Lock) {
+            _localSequence = previous._localSequence;
+        }
+    }
+
+    /// <summary>
     /// Stop sending the periodic UDP update packets after sending the current one.
     /// </summary>
     public void StopUpdates() {
@@ -324,7 +343,8 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         // Add sequence to received set and manage window size
         AddReceivedSequence(sequence);
 
-        if (IsSequenceGreaterThan(sequence, _remoteSequence)) {
+        if (!_receivedAny || IsSequenceGreaterThan(sequence, _remoteSequence)) {
+            _receivedAny = true;
             _remoteSequence = sequence;
         }
     }
@@ -476,6 +496,7 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
             _receivedSequences?.Clear();
             _localSequence = 0;
             _remoteSequence = 0;
+            _receivedAny = false;
             _receiveOrder.Reset();
             ResendQueue.Clear();
             CurrentUpdatePacket = new TOutgoing();

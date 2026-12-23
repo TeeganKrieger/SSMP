@@ -20,10 +20,16 @@ internal abstract class SharedRoomOpening {
 
     /// <summary>How long the own opening waits for an answer, and for one that is under way for another player.</summary>
     private const float AnswerSeconds = 2f;
+
+    /// <summary>A slow connection gets longer: this many round trips on top, up to so many seconds.</summary>
+    private const float AnswerRoundTrips = 4f;
+
+    private const float MaxExtraSeconds = 6f;
     private const float UnderWaySeconds = 25f;
 
     private readonly Func<bool> _othersInScene;
     private readonly Action<string> _send;
+    private readonly Func<float> _roundTripSeconds;
 
     private bool _told;
     private bool _announced;
@@ -38,7 +44,11 @@ internal abstract class SharedRoomOpening {
     private float _nextTick;
     private float _nextSend;
 
-    protected SharedRoomOpening(Func<bool> othersInScene, Action<string> send) {
+    private float AnswerWait =>
+        AnswerSeconds + Mathf.Min(AnswerRoundTrips * _roundTripSeconds(), MaxExtraSeconds);
+
+    protected SharedRoomOpening(Func<bool> othersInScene, Action<string> send, Func<float> roundTripSeconds) {
+        _roundTripSeconds = roundTripSeconds;
         _othersInScene = othersInScene;
         _send = send;
     }
@@ -164,16 +174,16 @@ internal abstract class SharedRoomOpening {
             if (!_othersInScene()) {
                 // Who was here first has nobody to ask, also not once others come in
                 if (_aloneSince < 0f) _aloneSince = Time.unscaledTime;
-                if (Time.unscaledTime - _aloneSince > AnswerSeconds) _answered = true;
+                if (Time.unscaledTime - _aloneSince > AnswerWait) _answered = true;
                 return;
             }
 
             if (!EntryStates.Contains(Room!.ActiveStateName)) return;
 
             _held = true;
-            _heldUntil = Time.unscaledTime + AnswerSeconds;
+            _heldUntil = Time.unscaledTime + AnswerWait;
             Room.enabled = false;
-            TestEventLog.Log("shared_room_held", ("scene", Scene));
+            TestEventLog.Log("shared_room_held", ("scene", Scene), ("wait", System.Math.Round(AnswerWait, 1)));
         }
 
         if (Time.unscaledTime < _nextAsk) return;

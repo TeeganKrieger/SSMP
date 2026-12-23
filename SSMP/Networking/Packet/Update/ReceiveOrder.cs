@@ -79,6 +79,9 @@ internal class ReceiveOrder {
     private long _highest;
     private ushort _highestSequence;
 
+    /// <summary>A packet has arrived: the first one sets where the other end counts from.</summary>
+    private bool _started;
+
     public ReceiveOrder() => Reset();
 
     public void Reset() {
@@ -91,10 +94,16 @@ internal class ReceiveOrder {
         _hostTransfer = null;
         _highest = 1L << 32;
         _highestSequence = 0;
+        _started = false;
     }
 
     /// <summary>The sequence number of an arrived packet as a number that does not wrap around.</summary>
     public long Order(ushort sequence) {
+        if (!_started) {
+            _started = true;
+            _highestSequence = sequence;
+        }
+
         var order = _highest + (short) (sequence - _highestSequence);
         if (order > _highest) {
             _highest = order;

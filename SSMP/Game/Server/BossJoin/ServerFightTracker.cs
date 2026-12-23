@@ -192,21 +192,13 @@ internal class ServerFightTracker {
         }
     }
 
-    /// <summary>Whether the player is in the fight already (or dead): nothing to join.</summary>
-    public bool IsMember(string scene, ushort id) {
-        var membership = _arenas.GetMembership(scene);
+    /// <summary>
+    /// Whether the player lies dead in the scene: nothing to join. Who is near the fight or inside it may still ask,
+    /// their game offers it only while they have not joined.
+    /// </summary>
+    public bool IsFallen(string scene, ushort id) {
         lock (_lock) {
-            if (!_rooms.TryGetValue(scene, out var room)) {
-                return false;
-            }
-
-            if (IsDead(room, id)) {
-                return true;
-            }
-
-            return UsesNear(room, id)
-                ? IsNear(room, id)
-                : membership.Any(m => m.PlayerId == id && m.State != ArenaMemberState.Outside);
+            return _rooms.TryGetValue(scene, out var room) && IsDead(room, id);
         }
     }
 

@@ -33,7 +33,8 @@ internal class KitchenGongSync : SharedRoomOpening {
     /// <summary>The gate falls for this player once they are inside.</summary>
     private bool _doorWaits;
 
-    public KitchenGongSync(Func<bool> othersInScene, Action<string> send) : base(othersInScene, send) {
+    public KitchenGongSync(Func<bool> othersInScene, Action<string> send, Func<float> roundTripSeconds)
+        : base(othersInScene, send, roundTripSeconds) {
     }
 
     public DoorTest? MayClose;

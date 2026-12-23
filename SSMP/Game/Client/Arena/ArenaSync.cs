@@ -988,14 +988,21 @@ internal partial class ArenaSync {
     /// </summary>
     private Rect? GateArenaArea() {
         var footprints = new List<Rect>();
+        var fight = new List<Rect>();
         foreach (var gate in _gates.Values) {
-            var closed = _received.TryGetValue((ArenaDataKind.Gate, gate.Key), out var data)
-                ? data.State == (byte) ArenaGateState.Closed
-                : gate.Closed;
-            if (closed && gate.Footprint != null) footprints.Add(gate.Footprint.Value);
+            var reported = _received.TryGetValue((ArenaDataKind.Gate, gate.Key), out var data);
+            var closed = reported ? data!.State == (byte) ArenaGateState.Closed : gate.Closed;
+            if (!closed || gate.Footprint == null) continue;
+
+            footprints.Add(gate.Footprint.Value);
+            if (reported || gate.WasClosed) fight.Add(gate.Footprint.Value);
         }
 
-        if (footprints.Count < 2 || footprints.Max(r => r.center.x) - footprints.Min(r => r.center.x) <= 4f) {
+        // A door that is always shut (the far "Exit Gate" of Ant_19) must not move the arena: where the doors that
+        // the fight shut enclose an area on their own, only they count
+        if (Apart(fight)) footprints = fight;
+
+        if (!Apart(footprints)) {
             return footprints.Count > 0 ? BehindSingleGate(footprints[0]) : null;
         }
 
@@ -1005,6 +1012,9 @@ internal partial class ArenaSync {
         area.yMax += 20f;
         return area;
     }
+
+    private static bool Apart(List<Rect> footprints) =>
+        footprints.Count >= 2 && footprints.Max(r => r.center.x) - footprints.Min(r => r.center.x) > 4f;
 
     /// <summary>
     /// A point of the fight of a room that has one door only, so that the side of the door that is inside is known.

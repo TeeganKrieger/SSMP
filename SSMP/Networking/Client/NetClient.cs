@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net.Sockets;
 using System.Threading;
+using System.Threading.Tasks;
 using Org.BouncyCastle.Tls;
 using SSMP.Api.Client;
 using SSMP.Api.Client.Networking;
@@ -196,6 +197,7 @@ internal class NetClient : INetClient {
                         UpdateManager.TimeoutEvent += OnConnectTimedOut;
 
                         _connectionManager.StartConnection(username, authKey, addonData);
+                        GiveUpUnanswered();
                     }
                 } catch (TlsTimeoutException) {
                     Logger.Info("DTLS connection timed out");
@@ -457,6 +459,27 @@ internal class NetClient : INetClient {
 
         InternalDisconnect();
         ThreadUtil.RunActionOnMainThread(() => { ConnectFailedEvent?.Invoke(result); });
+    }
+
+    /// <summary>How long the server has to answer a connection attempt.</summary>
+    private const int AnswerTimeoutMillis = 20000;
+
+    private int _attempt;
+
+    /// <summary>
+    /// A server that sends but never answers the handshake keeps the connection from timing out: give up after a
+    /// while, so that nobody waits on the join screen for good.
+    /// </summary>
+    private void GiveUpUnanswered() {
+        var attempt = ++_attempt;
+        Task.Delay(AnswerTimeoutMillis).ContinueWith(_ => {
+            lock (_connectionLock) {
+                if (attempt != _attempt || ConnectionStatus != ClientConnectionStatus.Connecting) return;
+            }
+
+            TestEventLog.Log("connect_unanswered");
+            OnConnectTimedOut();
+        });
     }
 
     /// <summary>

@@ -121,6 +121,15 @@ internal class BossJoinManager {
 
     private float _protectedUntil;
 
+    /// <summary>This player hit the boss of the fight, started it or joined it.</summary>
+    private bool _tookPart;
+
+    /// <summary>This player died in the room of the running fight and has not taken part again.</summary>
+    private bool _respawned;
+
+    /// <summary>Whether this player is where the fight is, also while it is offered to them.</summary>
+    private bool _atBoss;
+
     private ComponentGroup? _textGroup;
     private ITextComponent? _text;
     private ComponentGroup? _smallGroup;
@@ -240,6 +249,8 @@ internal class BossJoinManager {
         _pending = Source.None;
         Protect();
         Joined?.Invoke();
+        _tookPart = true;
+        _respawned = false;
         UiManager.InternalChatBox.AddMessage($"Joined '{data.Text}' in the boss fight");
         TestEventLog.Log(
             "boss_joined", ("scene", data.Scene), ("target", data.Text),
@@ -330,6 +341,12 @@ internal class BossJoinManager {
     }
 
     private void ReportHit(string what) {
+        // Being hit is no decision to take part, unless that starts the fight
+        if (what == "hit_boss" || State == null) {
+            _tookPart = true;
+            _respawned = false;
+        }
+
         // An arena fight needs no hits, one without doors lives on them
         var state = State;
         if (state is { Open: false } || Time.unscaledTime < _nextHit) return;
@@ -423,6 +440,7 @@ internal class BossJoinManager {
         _reported = default;
         _sentPosition = null;
         _autoDone = false;
+        _tookPart = _respawned = _atBoss = false;
         _pending = Source.None;
         ResetOffer();
     }
@@ -476,6 +494,8 @@ internal class BossJoinManager {
         if (hero.cState.dead) {
             _nearAt = null;
             _nearUntil = 0f;
+            _tookPart = false;
+            _respawned = true;
         }
 
         if (hero.cState.dead || hero.cState.hazardDeath) return "dead";
@@ -483,7 +503,11 @@ internal class BossJoinManager {
         if (_bossDeathManager.IsLockedOut) return "locked_out";
         if (ClientTeleportManager.IsMemoryScene(state.Scene)) return "memory";
         // Both are asked each time: they remember when and where the boss was near
-        if (IsAtBoss(state) | StayedInFight(state, hero)) return "inside";
+        _atBoss = IsAtBoss(state) | StayedInFight(state, hero);
+        // Everybody in the room is asked who has not joined. Behind shut doors, being inside is joining, except after a
+        // respawn there; without doors only taking part is
+        var open = state.Open || _arenaSync.BoundsUnknown;
+        if (_atBoss && !_respawned && (!open || _tookPart)) return "inside";
 
         return null;
     }
@@ -535,6 +559,7 @@ internal class BossJoinManager {
             );
         }
 
+        var ended = state == null && _lastBlocked != "";
         _lastBlocked = state == null ? "" : blocked;
         if (blocked != null) {
             if (_offered) {
@@ -546,6 +571,9 @@ internal class BossJoinManager {
                 _autoDone = false;
                 _nearAt = null;
             }
+
+            // Not before there was a fight: the hit that starts one comes first
+            if (ended) _tookPart = _respawned = false;
 
             _pending = Source.None;
             ResetOffer();
@@ -601,7 +629,8 @@ internal class BossJoinManager {
         }
 
         // Never pulls back somebody who died in this fight
-        var auto = (BossJoinMode) _settings.BossJoinMode == BossJoinMode.Auto && State is { Died: false };
+        // Nor moves somebody who stands at the fight already
+        var auto = (BossJoinMode) _settings.BossJoinMode == BossJoinMode.Auto && State is { Died: false } && !_atBoss;
         if (auto && !_autoDone && now - _offerSince >= AutoSeconds) {
             _autoDone = true;
             Want(Source.Auto);
