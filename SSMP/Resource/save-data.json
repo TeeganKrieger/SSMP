@@ -6899,7 +6899,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "garmondBlackThreadDefeated": {
       "Sync": true,
@@ -7108,7 +7109,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "gatePilgrimNoNeedolinConvo": {
       "Sync": true,
