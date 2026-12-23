@@ -2179,3 +2179,5 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `entity_random_applied` (scene client): `action`, `object`, `state`, `value`. A replayed random choice took the
   scene host's result: a pick from an array or list (`ArrayGetRandom`, `ArrayListGetRandom`), a rotation or offset
   (`SetRandomRotation`, `TranslateRandom`) or flung debris (`FlingObjects`, `FlingObjectsV2`).
+* `entity_children_animated` (scene client): `object`, `clip`, `children`. A replayed `Tk2dPlayAnimationChildren`
+  played a clip on every child of an object (Voltvyrm's ceiling tendrils).

@@ -225,6 +225,39 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region Animations of children
+
+    // Not random, but of the same kind: what a boss does to objects of its room (the ceiling tendrils of Voltvyrm)
+
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, Tk2dPlayAnimationChildren action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        return target != null && !IsObjectInRegistry(target);
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, Tk2dPlayAnimationChildren action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (target == null) {
+            return;
+        }
+
+        var played = 0;
+        foreach (Transform child in target.transform) {
+            if (child.TryGetComponent<tk2dSpriteAnimator>(out var animator)) {
+                animator.Play(action.clipName.Value);
+                played++;
+            }
+        }
+
+        if (data != null) {
+            TestEventLog.Log(
+                "entity_children_animated", ("object", target.name), ("clip", action.clipName.Value),
+                ("children", played)
+            );
+        }
+    }
+
+    #endregion
+
     private static void LogRandomPlacement(FsmStateAction action, string value) => TestEventLog.Log(
         "entity_random_applied", ("action", action.GetType().Name),
         ("object", action.Fsm.GameObject.name), ("state", action.State?.Name), ("value", value)
