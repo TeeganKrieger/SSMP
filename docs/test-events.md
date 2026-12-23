@@ -2105,3 +2105,11 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   states with their transitions). A range check of a boss was started over at the takeover.
 * `entity_hp_raised` (scene host, max 2 per second): `object`, `ssmpId`, `from`, `to`, `states` (FSM:state). A boss's HP
   went up.
+* `black_thread_sent` (scene host) / `black_thread_received` (scene client): `ssmpId`, `object`, `what` (`threaded`,
+  `turned`, `wind_up`, `attack`, `attack_end`, `attack_cancelled`, `not_threaded`), `attack` (place in the enemy's attack
+  list, 255 none), `sequence` (one more per attack), `target` (`host` = the scene host, else a player id), `seed`. Only
+  for enemies that are black threaded (act 3); one event per change.
+* `black_thread_taken_over` (new scene host): `ssmpId`, `object`, `threaded`, `visible`, `attack`. The previous host's
+  black thread was put on the original; a running attack is cut.
+* `black_thread_skipped` (scene client): `ssmpId`, `reason` (`no_attack_object`: the copy has no such attack, e.g. this
+  game is not in act 3).

@@ -411,7 +411,10 @@ internal static class SharedRolls {
     /// <summary>
     /// Seed a room object that no entity sends to (the conductor of a fight does), the same on every machine.
     /// </summary>
-    public static void SeedRoom(GameObject target, int seed) => Begin(target, target, seed, null);
+    /// <param name="target">The object.</param>
+    /// <param name="seed">The seed.</param>
+    /// <param name="aimAt">The player whose hero the object aims at where it reads "the hero", if not this one.</param>
+    public static void SeedRoom(GameObject target, int seed, ushort? aimAt = null) => Begin(target, target, seed, aimAt);
 
     /// <summary>
     /// This player runs the scene now: the previous host's hero is no target any more.
