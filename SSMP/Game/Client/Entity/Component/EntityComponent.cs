@@ -172,5 +172,6 @@ internal enum EntityComponentType : ushort {
     Body,
     SceneVariables,
     SilkBlades,
-    RootBody
+    RootBody,
+    BlackThread
 }

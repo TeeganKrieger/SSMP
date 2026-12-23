@@ -837,6 +837,13 @@ internal class Entity {
             _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(_netClient, Id, Object, BossRegistry.IsBoss(Type));
         }
 
+        if (!_localFsm && Object.Host.TryGetComponent<BlackThreadState>(out var hostThread) &&
+            Object.Client.TryGetComponent<BlackThreadState>(out var clientThread)) {
+            _components[EntityComponentType.BlackThread] = new BlackThreadComponent(
+                _netClient, Id, Object, hostThread, clientThread
+            );
+        }
+
         if (!_localFsm && _variableActions.Count > 0) {
             _components[EntityComponentType.SceneVariables] = _variables = new SceneVariableComponent(_netClient, Id, Object);
         }
