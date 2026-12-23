@@ -223,7 +223,7 @@ internal class ClientTeleportManager {
             return;
         }
 
-        if (!CanTeleportNow(out var reason)) {
+        if (!CanTeleportNow(out var reason, SceneManager.GetActiveScene().name == data.SceneName)) {
             Refuse(data, reason, null);
             return;
         }
@@ -272,7 +272,7 @@ internal class ClientTeleportManager {
             return false;
         }
 
-        if (!CanTeleportNow(out reason)) {
+        if (!CanTeleportNow(out reason, true)) {
             return false;
         }
 
@@ -356,8 +356,12 @@ internal class ClientTeleportManager {
     /// Check whether the local player is in a state in which teleporting is safe.
     /// </summary>
     /// <param name="reason">The reason if teleporting is not possible.</param>
+    /// <param name="withinScene">
+    /// Whether the player stays in the scene. Only leaving a memory needs the game's own way out: Nyleth's room is one
+    /// too, and players fight there together.
+    /// </param>
     /// <returns>True if teleporting is possible, false otherwise.</returns>
-    internal static bool CanTeleportNow(out string reason) {
+    internal static bool CanTeleportNow(out string reason, bool withinScene = false) {
         var heroController = HeroController.SilentInstance;
         var gameManager = global::GameManager.SilentInstance;
 
@@ -383,8 +387,8 @@ internal class ClientTeleportManager {
             reason = "Cannot teleport right now (cutscene, dialogue or other interaction)";
         } else if (state.recoiling || state.recoilFrozen) {
             reason = "Cannot teleport while recoiling from a hit, try again";
-        } else if (gameManager.GetCurrentMapZoneEnum() == MapZone.MEMORY ||
-                   IsMemoryScene(SceneManager.GetActiveScene().name)) {
+        } else if (!withinScene && (gameManager.GetCurrentMapZoneEnum() == MapZone.MEMORY ||
+                                    IsMemoryScene(SceneManager.GetActiveScene().name))) {
             reason = "Cannot teleport out of a memory, leave it first";
         } else {
             reason = "";

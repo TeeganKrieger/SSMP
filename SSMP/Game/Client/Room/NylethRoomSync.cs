@@ -54,7 +54,7 @@ internal class NylethRoomSync : SharedRoomOpening {
 
     protected override void Tick() {
         if (!Opened || !IsUntouched || IsBossDead() || BossDeathManager.IsHolding ||
-            !ClientTeleportManager.CanTeleportNow(out _)) return;
+            !ClientTeleportManager.CanTeleportNow(out _, true)) return;
 
         var hero = HeroController.SilentInstance;
         var floor = Variable("Terrain Intro");

@@ -691,7 +691,7 @@ internal class BossJoinManager {
             return;
         }
 
-        var controllable = ClientTeleportManager.CanTeleportNow(out var why);
+        var controllable = ClientTeleportManager.CanTeleportNow(out var why, true);
         var hold = _modSettings.Keybinds.JoinBossFight.IsPressed || _modSettings.Keybinds.JoinBossFightButton.IsPressed;
         var needolin = InputHandler.Instance.inputActions.DreamNail;
 
