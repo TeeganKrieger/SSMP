@@ -481,7 +481,8 @@ internal class PromotedBossWatch {
     /// phase change) and states that only wait for something to happen are not.
     /// </summary>
     private static bool IsMidMove(FsmState state) {
-        if (IsNoResumeState(state.Name) || RestsOnPurposeName.IsMatch(state.Name) || RestingName.IsMatch(state.Name)) {
+        if (IsNoResumeState(state.Name) || RestsOnPurposeName.IsMatch(state.Name) || RestingName.IsMatch(state.Name) ||
+            WaitsForOrder(state)) {
             return false;
         }
 
@@ -517,11 +518,11 @@ internal class PromotedBossWatch {
 
     /// <summary>
     /// The transition by which the state normally ends: finished, else an "end" or "land" event, else the first one
-    /// that does not report a hit or a death. Never into a state that must not be entered this way.
+    /// that does not report a hit or a death and is no attack order. Never into a state that must not be entered this way.
     /// </summary>
     private static FsmTransition? FindExit(PlayMakerFSM fsm, FsmState state) =>
         state.Transitions
-            .Where(t => t.FsmEvent != null && !HitEventName.IsMatch(t.EventName))
+            .Where(t => t.FsmEvent != null && !HitEventName.IsMatch(t.EventName) && !IsAttackOrder(t.EventName))
             // Spawning is part of a normal move; deaths, rewards and saved data are not
             .Where(t => fsm.GetStateOrNull(t.ToState) is { } to && !IsNoResumeState(to.Name) && !IsPermanentState(to))
             .OrderBy(t => t.EventName == "FINISHED" ? 0 : EndEventName.IsMatch(t.EventName) ? 1 : 2)
@@ -778,8 +779,39 @@ internal class PromotedBossWatch {
 
     private bool IsAlive() {
         var health = _host.GetComponent<HealthManager>();
-        return health != null && !health.isDead && health.hp > 0;
+        if (health == null || health.isDead || health.hp <= 0) {
+            return false;
+        }
+
+        // A body that passes its damage on (the second Conchfly) keeps its own HP when the fight is over
+        var target = health.SendDamageTo;
+        if (ReferenceEquals(target, null) || target != null && !target.isDead && target.hp > 0) {
+            return true;
+        }
+
+        if (!_beatenLogged) {
+            _beatenLogged = true;
+            TestEventLog.Log(
+                "promoted_watch_beaten",
+                ("object", (object?)_host.name), ("ssmpId", _id), ("target", target != null ? target.name : null)
+            );
+        }
+
+        return false;
     }
+
+    private bool _beatenLogged;
+
+    /// <summary>
+    /// Whether the state waits for an attack order from the room or another body (the Conchflies' "Away"): it rests on
+    /// purpose, and may do so for good once the fight is over.
+    /// </summary>
+    private static bool WaitsForOrder(FsmState state) =>
+        GetAnimationCompleteEvent(state) == null &&
+        state.Transitions.All(t => t.EventName != "FINISHED") &&
+        state.Transitions.Any(t => IsAttackOrder(t.EventName));
+
+    private static bool IsAttackOrder(string eventName) => eventName.StartsWith("ATTACK", StringComparison.Ordinal);
 
     private static bool IsSafeToReenter(FsmState state) {
         var active = state.ActiveActions;

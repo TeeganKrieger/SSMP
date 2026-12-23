@@ -2140,6 +2140,8 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   `still`: a state in the middle of a move, without movement or running timer for 8 s (12 s with a landing or animation
   wait), was entered again (`secondsInState`). `hero_dead_flag_cleared`: a "Hornet Dead" flag taken over from the
   previous host was cleared while a player lives (`flag`).
+* `promoted_watch_beaten` (new scene host, once): `object`, `ssmpId`, `target`. A boss body that passes its damage on to
+  a beaten one is beaten: it is not restarted or pushed on any more.
 * `promoted_state_stuck_left` (new scene host): `object`, `ssmpId`, `fsm`, `state`, `reason`, `via`, `to`, `position`,
   `sincePromotion`. `reason` `still`: still no movement 6 s after the restart (at once if the state spawns things and is
   not restarted); `via` is `event <name>` (the state's own exit) or `resting_state` (then `promoted_fsm_resume` follows).
