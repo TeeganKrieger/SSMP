@@ -80,34 +80,38 @@ internal class FsmToolReplica : BaseAttackTool {
             state = NextState(state);
         }
 
-        var snare = SpawnSnare(state: FindStartState(fsm!, eventName)!, playerObject);
-        if (snare) spawned++;
-
         if (log != null) {
             Logger.Debug(log.Append($" => {spawned} spawn(s)").ToString());
         }
 
-        TestEventLog.Log(
-            "remote_tool_fsm", ("tool", tool.name), ("spawns", spawned), ("snare", snare));
+        TestEventLog.Log("remote_tool_fsm", ("tool", tool.name), ("spawns", spawned));
     }
 
     /// <summary>
-    /// The snare that the Silk Snare tool sets down. Its spawn is behind a branch of the tool FSM (the checks for the
-    /// ground), so all states that follow are searched for an object that is a snare.
+    /// Set down the copy of a snare where the other player's game has put the real one. The spawn is behind the
+    /// ground checks of the tool FSM, so the position is taken from that game instead of being worked out here.
     /// </summary>
-    private static bool SpawnSnare(FsmState state, GameObject playerObject) {
-        var prefabValue = FindSnare(state);
+    /// <param name="playerObject">The remote player object.</param>
+    /// <param name="name">Name of the snare prefab, there are variants.</param>
+    /// <param name="position">Where the snare is.</param>
+    /// <returns>True if a copy was set down.</returns>
+    public static bool PlaceSnare(GameObject playerObject, string name, Vector3 position) {
+        var hero = HeroController.instance;
+        var fsm = hero ? hero.toolsFSM : null;
+        var tool = ToolItemManager.GetToolByName("Silk Snare");
+        if (!fsm || tool == null) return false;
+
+        var state = FindStartState(fsm!, tool.Usage.FsmEventName);
+        if (state == null) return false;
+
+        var prefabValue = FindSnare(state, name);
         if (!prefabValue) return false;
 
         var prefab = GetPrefab(prefabValue!, playerObject);
         if (!prefab) return false;
 
-        var position = playerObject.transform.position;
-        // It lies on the ground below the player
-        var ground = Physics2D.Raycast(position, Vector2.down, 6f, 1 << (int) GlobalEnums.PhysLayers.TERRAIN);
-        if (ground.collider) position.y = ground.point.y;
-
-        var spawned = prefab!.Spawn(position);
+        position.z = prefab!.transform.position.z;
+        var spawned = prefab.Spawn(position);
         if (!spawned) return false;
 
         FixRemoteAttack(spawned);
@@ -124,12 +128,14 @@ internal class FsmToolReplica : BaseAttackTool {
     }
 
     /// <summary>
-    /// Search the given state and all that can follow it for a reference to a snare prefab.
+    /// Search the given state and all that can follow it for a reference to a snare prefab, preferably the one with
+    /// the given name.
     /// </summary>
-    private static GameObject? FindSnare(FsmState start) {
+    private static GameObject? FindSnare(FsmState start, string name) {
         var queue = new Queue<FsmState>();
         var visited = new HashSet<FsmState> { start };
         queue.Enqueue(start);
+        GameObject? first = null;
 
         while (queue.Count > 0) {
             var state = queue.Dequeue();
@@ -141,7 +147,9 @@ internal class FsmToolReplica : BaseAttackTool {
                         _ => null
                     };
 
-                    if (value && value!.GetComponent<SilkSnare>()) return value;
+                    if (!value || !value!.GetComponent<SilkSnare>()) continue;
+                    if (value.name == name) return value;
+                    if (!first) first = value;
                 }
             }
 
@@ -151,7 +159,7 @@ internal class FsmToolReplica : BaseAttackTool {
             }
         }
 
-        return null;
+        return first;
     }
 
     /// <summary>
@@ -194,6 +202,7 @@ internal class FsmToolReplica : BaseAttackTool {
 
         var copy = PreparePrefab(
             EffectUtils.SpawnGlobalPoolObject(original, playerObject.transform, 0),
+            original,
             "REMOTE " + original.name.ToUpperInvariant()
         );
         if (!copy) return null;

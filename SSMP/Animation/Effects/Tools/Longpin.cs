@@ -70,7 +70,9 @@ internal class Longpin : BaseAttackTool {
         var prefab = fsm.GetFirstAction<SpawnProjectileV2>("Fisherpin");
 
         // Create a new version to modify
-        _modifiedPrefab = PreparePrefab(EffectUtils.SpawnGlobalPoolObject(prefab.Prefab.Value, playerObject.transform, 0), "LONGPIN");
+        _modifiedPrefab = PreparePrefab(
+            EffectUtils.SpawnGlobalPoolObject(prefab.Prefab.Value, playerObject.transform, 0), prefab.Prefab.Value,
+            "LONGPIN");
         if (!_modifiedPrefab) return null;
 
         // Set up rebound effect

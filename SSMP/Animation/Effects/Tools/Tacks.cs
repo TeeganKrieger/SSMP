@@ -198,7 +198,8 @@ internal class Tacks : BaseAttackTool {
             var fsm = HeroController.instance.toolsFSM;
 
             var tacks = fsm.GetFirstAction<FlingObjectsFromGlobalPool>("Tacks L").gameObject.Value;
-            _modifiedPrefab = PreparePrefab(EffectUtils.SpawnGlobalPoolObject(tacks, playerObject.transform, 0), "TACK");
+            _modifiedPrefab = PreparePrefab(
+                EffectUtils.SpawnGlobalPoolObject(tacks, playerObject.transform, 0), tacks, "TACK");
 
             if (!_modifiedPrefab) return null;
 
