@@ -101,7 +101,7 @@ internal static class HistoryText {
             case HistoryKind.Boss: {
                 if (!BossNames.ByFlag.TryGetValue(entry.Subject, out var boss)) return null;
 
-                var name = JournalName?.Invoke(null, [entry.Record]) as string ?? boss.Name;
+                var name = JournalName?.Invoke(null, [entry.Record]) as string ?? boss.Shown();
                 return name.Length == 0 ? null : $"{players} {(boss.Won ? "won against" : "defeated")} {name}.";
             }
             case HistoryKind.World:

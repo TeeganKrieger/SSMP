@@ -32,6 +32,13 @@ internal class BossWinWatch {
         { EntityType.MapperSparNPC, ("Attack Enemies", "Defeat Shout 2") }
     };
 
+    /// <summary>
+    /// Bosses of which each body is a boss of its own: a room has several that have nothing to do with each other, so
+    /// one that sleeps or walks elsewhere holds up no win (two Gargant Glooms in Abyss_02b). The server has the same
+    /// list.
+    /// </summary>
+    private static readonly HashSet<EntityType> OwnBodies = [EntityType.GargantGloom];
+
     private class Boss {
         public EntityType Type;
         public HealthManager Health = null!;
@@ -45,6 +52,8 @@ internal class BossWinWatch {
         /// </summary>
         public bool Hurt;
         public bool Told;
+        /// <summary>Its win was passed on (<see cref="OwnBodies"/>, the others go by their type).</summary>
+        public bool Won;
     }
 
     private readonly ScriptedDeaths _scriptedDeaths;
@@ -67,6 +76,9 @@ internal class BossWinWatch {
     public void Watch(EntityType type, HealthManager health) {
         if (_bosses.Any(b => ReferenceEquals(b.Health, health))) return;
 
+        // The room was loaded anew under the same name: a new fight, with its own win
+        if (_bosses.All(b => b.Type != type || b.Health == null)) _beaten.Remove(type);
+
         _bosses.Add(new Boss {
             Type = type, Health = health, StartHp = health.hp, Record = RecordOf(health.gameObject)
         });
@@ -84,12 +96,16 @@ internal class BossWinWatch {
                 Send(boss, false);
             }
 
-            if (!Flagless.Contains(boss.Type) || _beaten.Contains(boss.Type) ||
+            if (!Flagless.Contains(boss.Type) || boss.Won || _beaten.Contains(boss.Type) ||
                 boss.Type == EntityType.SkarrsingerKarmelita && !scene.StartsWith("Memory_") || !IsBeaten(boss)) {
                 continue;
             }
 
-            _beaten.Add(boss.Type);
+            if (OwnBodies.Contains(boss.Type)) {
+                boss.Won = true;
+            } else {
+                _beaten.Add(boss.Type);
+            }
             Send(boss, true);
             TestEventLog.Log("boss_win_seen", ("scene", scene), ("boss", boss.Type.ToString()), ("record", boss.Record));
         }
@@ -123,9 +139,9 @@ internal class BossWinWatch {
                    _scriptedDeaths.IsOver(boss.Type, health);
 
         // Of several bodies the last one decides
-        return dead && !_bosses.Any(
+        return dead && (OwnBodies.Contains(boss.Type) || !_bosses.Any(
             other => other.Type == boss.Type && other.Health != null && !other.Health.isDead && other.Health.hp > 0
-        );
+        ));
     }
 
     /// <summary>

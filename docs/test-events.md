@@ -1041,9 +1041,10 @@ client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
 * `boss_defeat_announced` also has `record` (journal record of the boss, empty if unknown; the message then uses the
   table name). Its `flag` is `boss:<EntityType>` for a boss without a defeat flag. `boss_win_seen` (scene host):
   `scene`, `boss`, `record`, such a boss is beaten. `boss_won` (server): `scene`, `boss`, `by`, once until the room was
-  empty.
+  empty or the scene host started a new fight there; each Gargant Gloom has its own.
 * `boss_fight_ended` has the reason `boss_won` when a boss without a defeat flag ends the fight; nothing starts in that
-  room again until it was empty.
+  room again until it was empty, except what the scene host starts (its boss is back). A Gargant Gloom's win does not
+  hold up the next fight.
 * `boss_reward_granted` also has `present`: false means no screen, popup or hero reaction.
 * `boss_reward_granted` (every client that applies one): `flag`, `reward`, `player`, `reason` `live`|`catchup`
   (`table` as player for the table catch-up), `applied`, `alreadyOwned` when it was owned. `boss_reward_unsupported`: id
@@ -1777,6 +1778,11 @@ A boss fight that can be joined started or ended, in every death mode. `running`
 
 A special death boss with no HP that is never marked dead has finished dying. Fields: `object`, `by` (`journal`,
 `end_state`, `at_rest`). Once per boss.
+
+### `boss_dying` (client)
+
+A boss that is dead for everybody while its death plays (`boss`, `state` of its script; the Bell Eater). From then on
+it is no fight to join and hits or walls start none.
 
 ### `boss_hit_reported` (client, new)
 

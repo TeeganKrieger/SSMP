@@ -45,7 +45,7 @@ internal class BossNews {
 
         // The game's own name of the boss in the player's language, else the one of the table
         var listed = BossNames.ByFlag.TryGetValue(flag, out var boss);
-        var name = !listed ? "" : JournalName(record) ?? boss.Name;
+        var name = !listed ? "" : JournalName(record) ?? boss.Shown();
         if (name.Length == 0) {
             TestEventLog.Log("boss_message_unnamed", ("flag", flag), ("record", record));
             return;

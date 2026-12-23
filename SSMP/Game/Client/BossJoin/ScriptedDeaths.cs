@@ -29,6 +29,26 @@ internal class ScriptedDeaths {
         { EntityType.GarmondAndZaza, "Death NPC" }
     };
 
+    /// <summary>
+    /// Bosses that are dead for everybody long before their object says so: the states of the script from the last hit
+    /// to the end of the death. Such a boss is no fight to join and starts none. The Bell Eater's parts stay whole
+    /// through its death, which lasts half a minute.
+    /// </summary>
+    private static readonly Dictionary<EntityType, (string Object, string Fsm, string[] States)> DeathStates = new() {
+        {
+            EntityType.BellEater, ("Centipede Control", "Control", [
+                "Wait For Both Left", "Death Pause", "Death Head Antic", "Death Head Up", "Death Head Roar",
+                "Bellbeast Jumps In", "Bell Beast Connect", "Yank Wall L", "Shake Sequence", "Spit Head Out",
+                "Bell Best Appear"
+            ])
+        }
+    };
+
+    /// <summary>The scripts of <see cref="DeathStates"/> found in this scene, and when to look again.</summary>
+    private readonly Dictionary<EntityType, PlayMakerFSM> _deathScripts = new();
+    private readonly Dictionary<EntityType, float> _nextLookup = new();
+    private readonly HashSet<EntityType> _dying = [];
+
     /// <summary>The bosses whose FSM entered the kill into the journal.</summary>
     private readonly HashSet<HealthManager> _recorded = [];
 
@@ -60,6 +80,36 @@ internal class ScriptedDeaths {
     public void Clear() {
         _recorded.Clear();
         _over.Clear();
+        _deathScripts.Clear();
+        _nextLookup.Clear();
+        _dying.Clear();
+    }
+
+    /// <summary>Whether a boss of this type plays its death, see <see cref="DeathStates"/>.</summary>
+    public bool IsDying(EntityType type) {
+        if (!DeathStates.TryGetValue(type, out var death)) return false;
+
+        if (!_deathScripts.TryGetValue(type, out var script) || script == null) {
+            if (_nextLookup.TryGetValue(type, out var next) && Time.unscaledTime < next) return false;
+
+            _nextLookup[type] = Time.unscaledTime + 1f;
+            script = UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)
+                                .FirstOrDefault(f => f.name == death.Object && f.FsmName == death.Fsm);
+            if (script == null) return false;
+
+            _deathScripts[type] = script;
+        }
+
+        if (!death.States.Contains(script.ActiveStateName)) {
+            _dying.Remove(type);
+            return false;
+        }
+
+        if (_dying.Add(type)) {
+            TestEventLog.Log("boss_dying", ("boss", type.ToString()), ("state", script.ActiveStateName));
+        }
+
+        return true;
     }
 
     /// <summary>Whether a special death boss with no HP has finished dying.</summary>

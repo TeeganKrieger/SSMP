@@ -356,7 +356,7 @@ internal class BossJoinManager {
         foreach (var entity in _entityManager.ActiveEntities) {
             var boss = BossObject(entity);
             if (boss != null && transform.IsChildOf(boss.transform)) {
-                return IsAlive(entity, boss.GetComponent<HealthManager>());
+                return IsAlive(entity, boss.GetComponent<HealthManager>()) && !_scriptedDeaths.IsDying(entity.Type);
             }
         }
 
@@ -391,7 +391,10 @@ internal class BossJoinManager {
         var camera = GameCameras.SilentInstance != null ? GameCameras.SilentInstance.mainCamera : null;
         foreach (var entity in _entityManager.ActiveEntities) {
             // Shakra's duel is no fight to join (each player is asked by their own copy of her), but its win is told
-            if (entity.Type == EntityType.MapperSparNPC && _entityManager.IsSceneHost &&
+            // Only the scene host follows wins, and only once the role is known: before that the copies for a scene
+            // client are looked at, which never die and would hold up the win of the real boss for good
+            var follows = _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
+            if (entity.Type == EntityType.MapperSparNPC && follows &&
                 entity.Object.Host.GetComponent<HealthManager>() is { } duel) {
                 _wins.Watch(entity.Type, duel);
             }
@@ -402,7 +405,13 @@ internal class BossJoinManager {
             var health = boss.GetComponent<HealthManager>();
             if (!IsAlive(entity, health)) continue;
 
-            _wins.Watch(entity.Type, health);
+            if (follows) _wins.Watch(entity.Type, health);
+
+            // Dead for everybody already, while its death plays. Seen, also by who comes into that
+            if (_scriptedDeaths.IsDying(entity.Type)) {
+                _seenBoss = true;
+                continue;
+            }
 
             // A boss that waits or is away for a moment is alive too
             anyAlive = true;
