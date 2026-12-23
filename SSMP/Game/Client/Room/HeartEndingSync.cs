@@ -100,6 +100,9 @@ internal class HeartEndingSync {
     private bool _corpsePlayed;
     private float _corpseOffSince;
 
+    /// <summary>When another player was last seen here while this one waits for the ending of their own corpse.</summary>
+    private float _othersSeen;
+
     public HeartEndingSync(
         EntityManager entityManager, Func<bool> connected, Func<bool> othersInScene, Action<string> send
     ) {
@@ -137,6 +140,7 @@ internal class HeartEndingSync {
         _lateEntrant = false;
         _corpsePlayed = false;
         _corpseOffSince = 0f;
+        _othersSeen = 0f;
     }
 
     /// <summary>What a player who enters the room is told, null without an ending.</summary>
@@ -353,12 +357,16 @@ internal class HeartEndingSync {
             } else if (_onCorpse && _lateEntrant && Corpses(_ending!.Value.Path, _ending.Value.Fsm).Count == 0) {
                 after = ExitAsLateEntrant;
             } else if (_onCorpse || _ending == null && IsCorpseRoom()) {
+                // Not without a limit: two players without an ending would wait for each other for good
                 if (_othersInScene()) {
-                    _idleSince = 0f;
-                    return;
+                    _othersSeen = Time.unscaledTime;
+                    after = LongestEnding;
+                } else {
+                    after = Mathf.Min(
+                        LongestEnding,
+                        ExitAfterOthersLeft + (_idleSince > 0f ? Mathf.Max(0f, _othersSeen - _idleSince) : 0f)
+                    );
                 }
-
-                after = ExitAfterOthersLeft;
             }
         }
 
