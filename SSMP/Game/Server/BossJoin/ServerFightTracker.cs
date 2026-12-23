@@ -40,6 +40,9 @@ internal class ServerFightTracker {
     /// <summary>Seconds between two checks of those times.</summary>
     private const double CheckSeconds = 10;
 
+    /// <summary>Bosses that are one wave of a fight that goes on (Last Claw in Karmelita's memory).</summary>
+    private static readonly HashSet<string> WaveBosses = ["LastClaw"];
+
     private class Info {
         public bool Near;
         /// <summary>
@@ -65,6 +68,11 @@ internal class ServerFightTracker {
         public bool Arena;
         public ushort? Starter;
         public DateTime? NoBossSince;
+        /// <summary>
+        /// A boss without a defeat flag was beaten for good: nothing starts here again until the room was empty. Its
+        /// parts may look alive and its walls may stand for a while (the Bell Eater).
+        /// </summary>
+        public bool Finished;
         /// <summary>Who died in the fight that runs, also after leaving the scene.</summary>
         public readonly HashSet<ushort> Died = [];
         /// <summary>Members of a fight without doors that the arena which took over has not heard of yet.</summary>
@@ -272,7 +280,7 @@ internal class ServerFightTracker {
                 room.BossDiedAt = DateTime.UtcNow;
                 openEnded = room.Open;
                 End(scene, room, "boss_dead");
-            } else if (!data.BossDead && room.Won && !room.Open && _getPlayers().Any(
+            } else if (!data.BossDead && room.Won && !room.Finished && !room.Open && _getPlayers().Any(
                            p => p.Id == id && _inBossFight(p)
                        )) {
                 // The next boss of the same arena
@@ -283,21 +291,35 @@ internal class ServerFightTracker {
         Update(scene, openEnded || membershipChanged);
     }
 
-    /// <summary>What the scene host says about a boss of its scene.</summary>
+    /// <summary>What the scene host says about a boss of its scene. A beaten one ends the fight.</summary>
     public void OnBoss(ushort id, BossJoinData data) {
+        var scene = data.Scene;
         bool won;
+        var ended = false;
         lock (_lock) {
-            var room = GetRoom(data.Scene);
+            var room = GetRoom(scene);
             if (data.Record.Length > 0) {
                 room.Records.Add(data.Record);
             }
 
             won = data.Won && room.Beaten.Add(data.Boss);
+            if (won && !WaveBosses.Contains(data.Boss)) {
+                room.Finished = true;
+                ended = room.Open || room.Arena && !room.Won;
+                room.Won = true;
+                room.BossDiedAt = DateTime.UtcNow;
+                if (ended) {
+                    End(scene, room, "boss_won");
+                }
+            }
         }
 
-        if (won) {
-            TestEventLog.Log("boss_won", ("scene", data.Scene), ("boss", data.Boss), ("by", Name(id)));
-            BossWon?.Invoke(id, data.Boss, data.Record);
+        if (!won) return;
+
+        TestEventLog.Log("boss_won", ("scene", scene), ("boss", data.Boss), ("by", Name(id)));
+        BossWon?.Invoke(id, data.Boss, data.Record);
+        if (ended) {
+            Update(scene, true);
         }
     }
 
@@ -347,7 +369,7 @@ internal class ServerFightTracker {
                 if (!data.Walled || counts) {
                     room.LastHit = now;
                 }
-            } else if (!running && counts &&
+            } else if (!running && counts && !room.Finished &&
                        !((now - room.BossDiedAt)?.TotalSeconds < DeadSeconds) &&
                        !scene.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase)) {
                 room.Open = started = true;
@@ -449,7 +471,7 @@ internal class ServerFightTracker {
             } else {
                 var room = GetRoom(scene);
                 var boss = players.Any(_inBossFight);
-                if (!room.Arena && running && boss && membership.Any(m => m.State == ArenaMemberState.Inside)) {
+                if (!room.Arena && !room.Finished && running && boss && membership.Any(m => m.State == ArenaMemberState.Inside)) {
                     room.Arena = true;
                     room.Won = false;
                     if (room.Open) {

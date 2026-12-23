@@ -24,6 +24,12 @@ internal class CentipedeRoom {
     /// <summary>The states of the fight's conductor in which the room is not set up for it.</summary>
     private static readonly string[] NotFighting = ["", "Init", "Briefly Activate Bell Beast NPC", "Dormant"];
 
+    /// <summary>The states of its death: the way in is no longer shut for who comes now.</summary>
+    private static readonly string[] Beaten = [
+        "Death Head Antic", "Death Head Up", "Death Head Roar", "Bellbeast Jumps In", "Bell Beast Connect",
+        "Yank Wall L", "Shake Sequence", "Spit Head Out", "Bell Best Appear"
+    ];
+
     /// <summary>Segments that die are told by the fight itself.</summary>
     private static readonly string[] Dying = ["Init", "Death", "Final Explode Pause", "Explode"];
 
@@ -54,7 +60,7 @@ internal class CentipedeRoom {
 
         var blocker = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
                             .FirstOrDefault(t => IsBlocker(t.gameObject));
-        if (blocker != null) yield return $"{Type}|{RoomSync.PathOf(blocker!)}|{Blocker}";
+        if (blocker != null && !Beaten.Contains(conductor.ActiveStateName)) yield return $"{Type}|{RoomSync.PathOf(blocker!)}|{Blocker}";
     }
 
     /// <returns>What was done, empty if nothing.</returns>

@@ -1030,6 +1030,8 @@ client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
   table name). Its `flag` is `boss:<EntityType>` for a boss without a defeat flag. `boss_win_seen` (scene host):
   `scene`, `boss`, `record`, such a boss is beaten. `boss_won` (server): `scene`, `boss`, `by`, once until the room was
   empty.
+* `boss_fight_ended` has the reason `boss_won` when a boss without a defeat flag ends the fight; nothing starts in that
+  room again until it was empty.
 * `boss_reward_granted` also has `present`: false means no screen, popup or hero reaction.
 * `boss_reward_granted` (every client that applies one): `flag`, `reward`, `player`, `reason` `live`|`catchup`
   (`table` as player for the table catch-up), `applied`, `alreadyOwned` when it was owned. `boss_reward_unsupported`: id
