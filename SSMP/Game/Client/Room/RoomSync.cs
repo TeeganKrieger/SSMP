@@ -348,6 +348,7 @@ internal class RoomSync {
         _additive.Update();
         _conductor.Update();
         _wakes.Update();
+        BlueAngelGrab.Update(_entityManager);
         _shakra.Update();
         foreach (var opening in _openings) opening.Update();
         _follow.Update();
@@ -808,6 +809,8 @@ internal class RoomSync {
         if (_netClient.IsConnected && !_conductor.OnEvent(self, fsmEvent, sender)) return;
 
         if (!_wakes.Allow(self, fsmEvent)) return;
+
+        if (_netClient.IsConnected && !BlueAngelGrab.Allow(self, fsmEvent)) return;
 
         orig(self, fsmEvent, eventData);
     }
