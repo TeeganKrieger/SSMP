@@ -792,9 +792,8 @@ internal class ConnectInterface {
 
         // The username input shares its row with the difficulty button, laid out like CreateButtonPair
         var usernameWidth = ContentWidth - DifficultyButtonWidth - DifficultyButtonGap;
-        var ratioSquared = (float) System.Math.Pow(UiManager.ScreenHeightRatio, 2);
-        var usernameOffset = (DifficultyButtonWidth + DifficultyButtonGap) / 2f / ratioSquared;
-        var difficultyOffset = (usernameWidth + DifficultyButtonGap) / 2f / ratioSquared;
+        var usernameOffset = (DifficultyButtonWidth + DifficultyButtonGap) / 2f / UiManager.ScreenHeightRatio;
+        var difficultyOffset = (usernameWidth + DifficultyButtonGap) / 2f / UiManager.ScreenHeightRatio;
 
         CreateActionButton(
             _backgroundGroup,
@@ -946,8 +945,7 @@ internal class ConnectInterface {
     ) {
         var buttonGap = 10f;
         var buttonWidth = (ContentWidth - buttonGap) / 2f;
-        var buttonOffset = ((buttonWidth + buttonGap) / 2f) /
-                           (float) System.Math.Pow(UiManager.ScreenHeightRatio, 2);
+        var buttonOffset = (buttonWidth + buttonGap) / 2f / UiManager.ScreenHeightRatio;
         var size = new Vector2(buttonWidth, UniformHeight);
 
         return (
