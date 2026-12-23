@@ -15,10 +15,16 @@ internal class HuskWatch {
     /// <summary>The names of the husks in their folders.</summary>
     private static readonly string[] Names = ["Slasher 1", "Slasher 2", "Slammer 1", "Slammer 2"];
 
-    /// <summary>The states of the room scripts that wait for husks.</summary>
+    /// <summary>The states of the fight's script that wait for husks.</summary>
     private static readonly string[] CountingStates = [
-        "First Slasher", "P2", "Slammer Battle", "Enemy Phase", "Enemy Phase 2", "Battle"
+        "First Slasher", "P2", "Slammer Battle", "Enemy Phase", "Enemy Phase 2"
     ];
+
+    /// <summary>
+    /// The script of the fight. The husk gauntlet beside it counts husks as well, but sends new ones for as long as a
+    /// player is there: nothing waits for it.
+    /// </summary>
+    private const string FightScript = "Boss Scene";
 
     private const string FolderName = "Husks";
     private const string Fsm = "Control";
@@ -110,7 +116,12 @@ internal class HuskWatch {
             h => h != null && h.gameObject.activeInHierarchy && !h.isDead && h.hp > 0 &&
                  h.transform.parent != folder.Transform && h.transform.position.y < DormantHeight
         );
-        if (!sceneHost || fighting || !script.isActiveAndEnabled || !CountingStates.Contains(script.ActiveStateName)) {
+        // Nothing to bring back while all are home
+        var away = folder.Husks.Where(
+            h => h != null && (h.transform.parent != folder.Transform || !h.gameObject.activeSelf || h.isDead)
+        ).ToArray();
+        if (!sceneHost || fighting || away.Length == 0 || script.name != FightScript || !script.isActiveAndEnabled ||
+            !CountingStates.Contains(script.ActiveStateName)) {
             folder.Waited = 0f;
             return;
         }
@@ -121,17 +132,13 @@ internal class HuskWatch {
 
         folder.Waited = 0f;
         var state = script.ActiveStateName;
-        var away = folder.Husks.Where(
-            h => h != null && (h.transform.parent != folder.Transform || !h.gameObject.activeSelf || h.isDead)
-        ).ToArray();
         foreach (var husk in away) SendHome(folder, husk);
 
         TestEventLog.Log(
-            "husks_stuck", ("state", state), ("sentHome", away.Length), ("home", folder.Transform.childCount),
-            ("respawn", script.name != "Boss Scene")
+            "husks_stuck", ("state", state), ("sentHome", away.Length), ("home", folder.Transform.childCount)
         );
 
-        // The first husk is asked for on entry only, and none is out
+        // The first husk is asked for on entry only
         if (state == "First Slasher") script.SetState(state);
     }
 
