@@ -126,7 +126,7 @@ internal class RoomSync {
         _follow = new FollowSync(entityManager);
         _silkHair = new SilkHairSync(entityManager);
         _cameraZones = new CameraZones(othersInScene);
-        _needs = new RoomNeeds(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
+        _needs = new RoomNeeds(_looks, entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _pyre = new PyreSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _hearts = new HeartEndingSync(
             entityManager, () => _netClient.IsConnected, _othersInScene,
@@ -864,10 +864,10 @@ internal class RoomSync {
                 _answers.Enqueue(() => message);
             }
 
-            // Also what the boss talks to, however it was switched on; and kept by the entrant for a takeover
-            foreach (var path in _needs.Paths()) {
+            // Also what the fight needs, however it was switched; and kept by the entrant for a takeover
+            foreach (var (mark, path) in _needs.Entries()) {
                 count++;
-                _answers.Enqueue(() => $"{RoomLooks.Type}|{path}|a|1");
+                _answers.Enqueue(() => $"{RoomLooks.Type}|{path}|a|{(mark == '0' ? '0' : '1')}");
             }
 
             _needs.Repeat();

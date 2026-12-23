@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Client.Entity;
 using SSMP.Util;
 using UnityEngine;
@@ -11,11 +12,13 @@ using Logger = SSMP.Logging.Logger;
 namespace SSMP.Game.Client.Room;
 
 /// <summary>
-/// The objects of the room that a living boss talks to (targets of the events of its FSMs and its GameObject
-/// variables, with an FSM of their own, and their parents) as far as they are switched on for the scene host. A boss
-/// that sends an event to an object that is off waits for the answer forever (Tormented Trobbio and the trapdoors),
-/// so who becomes scene host switches them on first. The list of the previous host is gone when they leave, so the
-/// scene host says it ahead, whenever it changes.
+/// The part of the room that a living boss's fight needs, as it is for the scene host: the parents of the boss, what
+/// the room FSMs on those parents can switch (any branch: which one runs is chosen by each player's own save), and the
+/// objects that the boss talks to (targets of the events of its FSMs and its GameObject variables, with an FSM of
+/// their own, and their parents). A player whose own room chose a variant without the fight follows the scene host
+/// while the boss is alive, and so does who becomes scene host: a boss that sends an event to an object that is off
+/// waits for the answer forever (Tormented Trobbio and the trapdoors). Objects are only switched, no FSM of the room
+/// is set or sent anything, so nothing goes into this player's save.
 /// </summary>
 internal class RoomNeeds {
     /// <summary>The first part of the message about the list.</summary>
@@ -23,7 +26,18 @@ internal class RoomNeeds {
 
     private const float Interval = 1f;
 
-    private const int MaxObjects = 48;
+    private const int MaxObjects = 128;
+
+    /// <summary>How often one object is switched on: what keeps switching itself off is left alone.</summary>
+    private const int MaxSwitches = 3;
+
+    private readonly Dictionary<string, int> _switches = new();
+
+    /// <summary>Marks of an entry: a parent of the boss, any other object that is on, one that is off.</summary>
+    private const char Boss = 'b';
+
+    private const char On = '1';
+    private const char Off = '0';
 
     private static readonly Dictionary<Type, FieldInfo[]> TargetFields = new();
 
@@ -37,10 +51,18 @@ internal class RoomNeeds {
     /// <summary>Scene host: what was last said. Otherwise: what the scene host last said.</summary>
     private string _sent = "";
 
-    private string[] _received = [];
+    private (char Mark, string Path)[] _received = [];
+
+    /// <summary>The objects of the received paths that were found, and what was last logged about each.</summary>
+    private readonly Dictionary<string, Transform> _found = new();
+
+    private readonly Dictionary<string, string> _logged = new();
     private float _next;
 
-    public RoomNeeds(EntityManager entityManager, Func<bool> othersInScene, Action<string> send) {
+    private readonly RoomLooks _looks;
+
+    public RoomNeeds(RoomLooks looks, EntityManager entityManager, Func<bool> othersInScene, Action<string> send) {
+        _looks = looks;
         _entityManager = entityManager;
         _othersInScene = othersInScene;
         _send = send;
@@ -50,6 +72,9 @@ internal class RoomNeeds {
         _targets.Clear();
         _sent = "";
         _received = [];
+        _found.Clear();
+        _logged.Clear();
+        _switches.Clear();
     }
 
     /// <summary>Scene host: say the list again, somebody new is here.</summary>
@@ -62,83 +87,119 @@ internal class RoomNeeds {
         if (Time.unscaledTime < _next) return;
 
         _next = Time.unscaledTime + Interval;
-        if (!_entityManager.IsSceneRoleDetermined || !_entityManager.IsSceneHost || !_othersInScene()) {
-            // Whoever is here next, or after this player was host again, has to be told anew
-            _sent = "";
-            return;
-        }
+        if (!_entityManager.IsSceneRoleDetermined) return;
 
         try {
-            var paths = Paths();
-            // A boss that is hidden for a moment keeps the list, a dead one ends it
-            if (paths.Count == 0 && IsBossLeft()) return;
+            if (!_entityManager.IsSceneHost) {
+                // Whoever is here after this player was host has to be told anew
+                _sent = "";
+                Follow();
+                return;
+            }
 
-            var list = string.Join("|", paths);
+            if (!_othersInScene()) {
+                _sent = "";
+                return;
+            }
+
+            var entries = Entries();
+            // A boss that is hidden for a moment keeps the list, a dead one ends it
+            if (entries.Count == 0 && IsBossLeft()) return;
+
+            var list = string.Join("|", entries.Select(e => e.Mark + e.Path));
             if (list == _sent) return;
 
             _sent = list;
             _send(PulseType + "|" + list);
-            TestEventLog.Log("room_needed_sent", ("count", paths.Count), ("objects", paths));
+            TestEventLog.Log(
+                "room_needed_sent", ("count", entries.Count), ("objects", entries.Select(e => e.Mark + e.Path).ToList())
+            );
         } catch (Exception e) {
-            Logger.Debug($"Could not list what the boss talks to: {e.Message}");
+            Logger.Debug($"Could not keep up what the fight of the room needs: {e.Message}");
         }
     }
 
-    public void OnPulse(string[] parts) => _received = parts.Skip(1).Where(p => p.Length > 0).ToArray();
+    public void OnPulse(string[] parts) {
+        _received = parts.Skip(1).Where(p => p.Length > 1).Select(p => (p[0], p.Substring(1))).ToArray();
+        _next = 0f;
+    }
 
-    /// <summary>Scene host: the paths of the switched on objects that the living bosses talk to, parents first.
-    /// </summary>
-    public List<string> Paths() {
-        var paths = new List<string>();
+    /// <summary>Scene host: what the fights of the living bosses need, parents first.</summary>
+    public List<(char Mark, string Path)> Entries() {
+        var entries = new List<(char Mark, string Path)>();
         foreach (var entity in _entityManager.ActiveEntities.ToArray()) {
             if (!BossRegistry.IsLivingActiveBoss(entity, true)) continue;
 
             var boss = entity.Object.Host;
+            var parents = new Stack<Transform>();
+            for (var t = boss.transform.parent; t != null; t = t.parent) parents.Push(t);
+
+            foreach (var parent in parents) Put(entries, boss, parent.gameObject, Boss);
+            foreach (var parent in parents) AddSwitched(entries, boss, parent);
+
             foreach (var fsm in boss.GetComponentsInChildren<PlayMakerFSM>(true)) {
                 if (!_targets.TryGetValue(fsm, out var targets)) _targets[fsm] = targets = Targets(fsm);
 
                 foreach (var target in targets) {
                     if (target.gameObject != null) {
-                        Add(paths, boss, fsm.Fsm.GetOwnerDefaultTarget(target.gameObject));
+                        AddAddressed(entries, boss, fsm.Fsm.GetOwnerDefaultTarget(target.gameObject));
                     }
                 }
 
                 foreach (var variable in fsm.FsmVariables.GameObjectVariables) {
-                    Add(paths, boss, variable.Value);
+                    AddAddressed(entries, boss, variable.Value);
                 }
             }
         }
 
-        return paths;
+        return entries;
     }
 
     /// <summary>Who is about to become scene host: switch on what was on for the previous one.</summary>
     public void OnBecomingHost() {
-        foreach (var path in _received) {
+        Apply(false);
+        _received = [];
+    }
+
+    /// <summary>
+    /// Scene client: if the fight stands in a part of the room that is off here (this player's own save chose another
+    /// variant of the room), have the room as the scene host has it.
+    /// </summary>
+    private void Follow() {
+        if (_received.Any(e => e.Mark == Boss && Find(e.Path) is { } parent && !parent.gameObject.activeSelf)) {
+            Apply(true);
+        }
+    }
+
+    private void Apply(bool alsoOff) {
+        foreach (var (mark, path) in _received) {
+            if (mark == Off && !alsoOff) continue;
+
+            _switches.TryGetValue(path, out var switches);
+            if (switches >= MaxSwitches) continue;
+
             try {
-                var found = RoomSync.FindByPath<Transform>(path);
-                if (found != null && found!.gameObject.activeSelf) continue;
+                // The same rules as for a player who enters: no walls on top of this player, no pickups taken away
+                var how = Find(path) == null
+                    ? "missing"
+                    : _looks.Apply([RoomLooks.Type, path, "a", mark == Off ? "0" : "1"]);
+                if (how == "on") _switches[path] = switches + 1;
+                if (how.Length == 0 || _logged.TryGetValue(path, out var last) && last == how) continue;
 
-                var how = "missing";
-                if (found != null) {
-                    var target = found!.gameObject;
-                    if (!RoomLooks.MayFollow(target)) {
-                        how = "refused";
-                    } else if (RoomLooks.IsWallAtHero(target)) {
-                        how = "solid";
-                    } else {
-                        target.SetActive(true);
-                        how = "on";
-                    }
-                }
-
-                TestEventLog.Log("room_needed_activated", ("object", path), ("how", how));
+                _logged[path] = how;
+                TestEventLog.Log("room_needed_applied", ("object", path), ("how", how));
             } catch (Exception e) {
-                Logger.Warn($"Could not switch on '{path}' that the boss talks to:\n{e}");
+                Logger.Warn($"Could not switch '{path}' as the scene host has it:\n{e}");
             }
         }
+    }
 
-        _received = [];
+    private Transform? Find(string path) {
+        if (_found.TryGetValue(path, out var found) && found != null) return found;
+
+        found = RoomSync.FindByPath<Transform>(path);
+        if (found != null) _found[path] = found!;
+        return found;
     }
 
     private bool IsBossLeft() => _entityManager.ActiveEntities.Any(e =>
@@ -146,20 +207,60 @@ internal class RoomNeeds {
         e.Object.Host.TryGetComponent<HealthManager>(out var health) && health.hp > 0 && !health.isDead
     );
 
-    private static void Add(List<string> paths, GameObject boss, GameObject? target) {
-        // Only what can receive an event, is on, and is not a part of the boss
-        if (target == null || !target.activeInHierarchy || target.scene != boss.scene ||
-            target.transform.IsChildOf(boss.transform) || !target.GetComponent<PlayMakerFSM>() ||
-            target.transform.root.name.EndsWith("(Clone)", StringComparison.Ordinal) ||
-            !RoomLooks.MayFollow(target)) return;
+    /// <summary>What the FSMs of a parent of the boss can switch, each as it is now.</summary>
+    private static void AddSwitched(List<(char Mark, string Path)> entries, GameObject boss, Transform parent) {
+        foreach (var fsm in parent.GetComponents<PlayMakerFSM>()) {
+            EntityInitializer.CheckPreProcessFsm(fsm);
+
+            foreach (var action in fsm.FsmStates.SelectMany(s => s.Actions)) {
+                switch (action) {
+                    case ActivateGameObject a:
+                        Switched(fsm.Fsm.GetOwnerDefaultTarget(a.gameObject));
+                        break;
+                    case ActivateGameObjectDelay a:
+                        Switched(fsm.Fsm.GetOwnerDefaultTarget(a.gameObject));
+                        break;
+                    case HutongGames.PlayMaker.Actions.ActivateAllChildren a:
+                        Children(a.gameObject.Value);
+                        break;
+                    case ActivateAllChildrenV2 a:
+                        Children(a.gameObject.Value);
+                        break;
+                }
+            }
+        }
+
+        return;
+
+        void Switched(GameObject? target) {
+            if (target != null) Put(entries, boss, target, target.activeSelf ? On : Off);
+        }
+
+        void Children(GameObject? of) {
+            if (of == null) return;
+
+            foreach (Transform child in of.transform) Switched(child.gameObject);
+        }
+    }
+
+    private static void AddAddressed(List<(char Mark, string Path)> entries, GameObject boss, GameObject? target) {
+        // Only what can receive an event and is on
+        if (target == null || !target.activeInHierarchy || !target.GetComponent<PlayMakerFSM>()) return;
 
         var chain = new Stack<Transform>();
         for (var t = target.transform; t != null; t = t.parent) chain.Push(t);
 
-        foreach (var node in chain) {
-            var path = RoomSync.PathOf(node);
-            if (paths.Count < MaxObjects && !paths.Contains(path)) paths.Add(path);
-        }
+        foreach (var node in chain) Put(entries, boss, node.gameObject, On);
+    }
+
+    private static void Put(List<(char Mark, string Path)> entries, GameObject boss, GameObject target, char mark) {
+        // Not the boss and its parts, and not what was made while playing: the other player does not find it
+        if (target.scene != boss.scene || target.transform.IsChildOf(boss.transform) ||
+            target.transform.root.name.EndsWith("(Clone)", StringComparison.Ordinal) ||
+            !RoomLooks.MayFollow(target)) return;
+
+        var path = RoomSync.PathOf(target.transform);
+        if (entries.Count < MaxObjects && entries.All(e => e.Path != path)) entries.Add((mark, path));
     }
 
     private static List<FsmEventTarget> Targets(PlayMakerFSM fsm) {
