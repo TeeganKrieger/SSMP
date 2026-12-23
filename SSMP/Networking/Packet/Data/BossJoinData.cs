@@ -17,7 +17,12 @@ internal enum BossJoinKind : byte {
     /// <summary>Where to, or why not (server to client).</summary>
     Answer = 4,
     /// <summary>The fight of the room ended without a winner (scene host to server).</summary>
-    Over = 5
+    Over = 5,
+    /// <summary>
+    /// Which boss the scene host has, by the game's journal entry, and whether it was just beaten (only bosses without a
+    /// defeat flag report that).
+    /// </summary>
+    Boss = 6
 }
 
 /// <summary>
@@ -76,10 +81,22 @@ internal class BossJoinData : IPacketData {
 
     public uint Sequence { get; set; }
 
+    /// <summary>Boss: the entity type of the boss.</summary>
+    public string Boss { get; set; } = "";
+
+    /// <summary>Boss: the name of the game's journal record of it, empty where there is none.</summary>
+    public string Record { get; set; } = "";
+
+    /// <summary>Boss: it was just beaten.</summary>
+    public bool Won { get; set; }
+
     /// <inheritdoc />
     public void WriteData(IPacket packet) {
         packet.Write((byte) Kind);
         packet.Write(Scene);
+        packet.Write(Boss);
+        packet.Write(Record);
+        packet.Write(Won);
         packet.Write(Running);
         packet.Write(Open);
         packet.Write(Died);
@@ -103,6 +120,9 @@ internal class BossJoinData : IPacketData {
     public void ReadData(IPacket packet) {
         Kind = (BossJoinKind) packet.ReadByte();
         Scene = packet.ReadString();
+        Boss = packet.ReadString();
+        Record = packet.ReadString();
+        Won = packet.ReadBool();
         Running = packet.ReadBool();
         Open = packet.ReadBool();
         Died = packet.ReadBool();

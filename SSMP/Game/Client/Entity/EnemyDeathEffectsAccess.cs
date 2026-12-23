@@ -19,6 +19,8 @@ namespace SSMP.Game.Client.Entity;
 internal static class EnemyDeathEffectsAccess {
     private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
 
+    private static readonly FieldInfo? JournalRecord =
+        typeof(EnemyDeathEffects).GetField("journalRecord", Flags);
     private static readonly FieldInfo? DidFire = typeof(EnemyDeathEffects).GetField("didFire", Flags);
     private static readonly FieldInfo? PreInstantiated = typeof(EnemyDeathEffects).GetField("preInstantiated", Flags);
     private static readonly FieldInfo? ActiveSet = typeof(EnemyDeathEffects).GetField("activeCorpseSet", Flags);
@@ -28,6 +30,10 @@ internal static class EnemyDeathEffectsAccess {
 
     private static readonly FieldInfo? TakerOwner = typeof(TagDamageTaker).GetField("owner", Flags);
     private static readonly FieldInfo? HealthManagerTaker = typeof(HealthManager).GetField("tagDamageTaker", Flags);
+
+    /// <summary>The journal entry that a death of this enemy is entered under, null if it has none.</summary>
+    public static EnemyJournalRecord? JournalRecordOf(EnemyDeathEffects effects) =>
+        JournalRecord?.GetValue(effects) as EnemyJournalRecord;
 
     /// <summary>
     /// Whether <c>ReceiveDeathEvent</c> already ran on the death effects.

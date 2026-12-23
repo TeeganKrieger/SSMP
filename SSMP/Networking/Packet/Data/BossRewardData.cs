@@ -54,12 +54,18 @@ internal class BossRewardData : IPacketData {
     /// </summary>
     public bool Present { get; set; }
 
+    /// <summary>
+    /// Defeat notice: the name of the game's journal record of the boss, empty where the server does not know one.
+    /// </summary>
+    public string Record { get; set; } = "";
+
     /// <inheritdoc />
     public void WriteData(IPacket packet) {
         packet.Write(Flag);
         packet.Write(Reason);
         packet.Write(Player);
         packet.Write(Present);
+        packet.Write(Record);
         var count = System.Math.Min(Rewards.Count, byte.MaxValue);
         packet.Write((byte) count);
         for (var i = 0; i < count; i++) {
@@ -73,6 +79,7 @@ internal class BossRewardData : IPacketData {
         Reason = packet.ReadByte();
         Player = packet.ReadString();
         Present = packet.ReadBool();
+        Record = packet.ReadString();
         var count = packet.ReadByte();
         Rewards = new List<string>(count);
         for (var i = 0; i < count; i++) {

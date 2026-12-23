@@ -73,6 +73,10 @@ internal class ServerFightTracker {
         public DateTime LastHit;
         public DateTime? BossDiedAt;
         public bool CheckPending;
+        /// <summary>Journal records of the bosses seen since the room was last empty.</summary>
+        public readonly HashSet<string> Records = [];
+        /// <summary>Bosses without a defeat flag whose defeat was passed on, by entity type.</summary>
+        public readonly HashSet<string> Beaten = [];
         /// <summary>What was last announced.</summary>
         public (bool, bool) Announced;
     }
@@ -89,6 +93,12 @@ internal class ServerFightTracker {
 
     /// <summary>Raised when a fight starts or ends in a scene.</summary>
     public event Action<string>? FightChanged;
+
+    /// <summary>
+    /// Raised once when a boss without a defeat flag is beaten: the reporting player, its entity type and its journal
+    /// record. A fight that can be had again raises it again, once the room was empty.
+    /// </summary>
+    public event Action<ushort, string, string>? BossWon;
 
     public ServerFightTracker(
         ServerArenaManager arenas,
@@ -271,6 +281,33 @@ internal class ServerFightTracker {
         }
 
         Update(scene, openEnded || membershipChanged);
+    }
+
+    /// <summary>What the scene host says about a boss of its scene.</summary>
+    public void OnBoss(ushort id, BossJoinData data) {
+        bool won;
+        lock (_lock) {
+            var room = GetRoom(data.Scene);
+            if (data.Record.Length > 0) {
+                room.Records.Add(data.Record);
+            }
+
+            won = data.Won && room.Beaten.Add(data.Boss);
+        }
+
+        if (won) {
+            TestEventLog.Log("boss_won", ("scene", data.Scene), ("boss", data.Boss), ("by", Name(id)));
+            BossWon?.Invoke(id, data.Boss, data.Record);
+        }
+    }
+
+    /// <summary>
+    /// The journal record of the boss of the scene; empty when none was seen, or several, so none can be picked.
+    /// </summary>
+    public string RecordOf(string scene) {
+        lock (_lock) {
+            return _rooms.TryGetValue(scene, out var room) && room.Records.Count == 1 ? room.Records.First() : "";
+        }
     }
 
     /// <summary>A fight without doors that nobody won is over (a lost duel): there is nothing to join.</summary>

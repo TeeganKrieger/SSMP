@@ -188,7 +188,7 @@ internal class BossRewardManager {
 
         if (data.Reason == BossRewardData.ReasonDefeat) {
             _noticed.Add(data.Flag);
-            _news.OnDefeat(data.Flag, data.Player, data.Present);
+            _news.OnDefeat(data.Flag, data.Player, data.Present, data.Record);
             return;
         }
 
