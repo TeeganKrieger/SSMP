@@ -2180,6 +2180,13 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `boss_decision_delivered` (scene host): `ssmpId`, `object`, `target`, `fsm`, `from`, `state`, `event`. 2 s after
   "Death Checker" told the room's object and it was not listening, its FSM was put into the listening state ahead and
   told again.
+* `entity_random_applied` (scene client): `action`, `object`, `state`, `value`. A replayed random choice took the
+  scene host's result: a pick from an array or list (`ArrayGetRandom`, `ArrayListGetRandom`), a rotation or offset
+  (`SetRandomRotation`, `TranslateRandom`) or flung debris (`FlingObjects`, `FlingObjectsV2`).
+* `entity_children_animated` (scene client): `object`, `clip`, `children`. A replayed `Tk2dPlayAnimationChildren`
+  played a clip on every child of an object (Voltvyrm's ceiling tendrils).
+* `entity_copy_kept_at_root` (scene client): `object`, `parent`. A replayed `SetParent` would have put an enemy's copy
+  under a parent; it stays without one, so that the synced world positions place it.
 
 ## The other player's looks (branch fix/s31-looks)
 
