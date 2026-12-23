@@ -119,7 +119,7 @@ internal class RideHidden : AnimationEffect {
 
             var parent = transform.parent;
             var tag = parent ? parent.Find("Username") : null;
-            if (tag && tag!.TryGetComponent<MeshRenderer>(out var name)) name.enabled = visible;
+            if (tag && tag!.TryGetComponent<UprightNameTag>(out var name)) name.Hidden = !visible;
         }
 
         private void Update() {
