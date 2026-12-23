@@ -1490,7 +1490,7 @@ bool,Crawl_09,Health Cocoon,personal,silk
 bool,Crawl_09,pustule_set_large_single_black_thread (1),world,black_thread
 bool,Crawl_09,pustule_set_large_single_black_thread (2),world,black_thread
 bool,Crawl_09,pustule_set_small (1),world,black_thread
-bool,Crawl_10,Blue Assistant,personal,npc
+bool,Crawl_10,Blue Assistant,world,default
 bool,Crawl_10,thread_memory,personal,collectible
 bool,Dock_01,Geo Med Persistent,personal,currency
 bool,Dock_01,Geo Small Persistent,personal,currency
