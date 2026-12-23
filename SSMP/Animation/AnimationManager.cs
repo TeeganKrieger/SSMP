@@ -963,6 +963,7 @@ internal class AnimationManager {
     /// </summary>
     private void CreateHeroHooks(HeroController hero) {
         _heroAnimator = hero.GetComponent<tk2dSpriteAnimator>();
+        NamedClip.LogUnlisted(_heroAnimator, ClipEnumNames.ContainsFirst);
 
         // The warding bell FSM is filled in from its template on init, so make sure that has happened
         var bellFsm = hero.bellBindFSM;
@@ -1178,6 +1179,14 @@ internal class AnimationManager {
         var beastRage = (clipId & BeastRageClipFlag) != 0 && crestType == CrestType.Beast;
         var animationClip = (AnimationClip) (clipId & ~BeastRageClipFlag);
 
+        if (animationClip == AnimationClip.Named) {
+            if (NamedClip.TryDecode(effectInfo, out var name, out var library)) {
+                PlayClip(playerObject, animationClip, frame, crestType, beastRage, name, library);
+            }
+
+            return;
+        }
+
         PlayClip(playerObject, animationClip, frame, crestType, beastRage);
 
         if (FindEffect(animationClip) is not { } effect) {
@@ -1227,7 +1236,9 @@ internal class AnimationManager {
         AnimationClip animationClip,
         int frame,
         CrestType crestType,
-        bool beastRage = false
+        bool beastRage = false,
+        string? namedClip = null,
+        string namedLibrary = ""
     ) {
         LogTrace($"Received PlayerAnimationUpdate: {animationClip}");
 
@@ -1237,7 +1248,7 @@ internal class AnimationManager {
         }
 
         // Custom clips are expected here: they exist for their effect and the sprite animator can't play them
-        if (ClipEnumNames[animationClip] is not { } clipName) {
+        if ((namedClip ?? ClipEnumNames[animationClip]) is not { } clipName) {
             LogTrace($"No clip name for clip: {animationClip}");
             return;
         }
@@ -1251,9 +1262,12 @@ internal class AnimationManager {
 
         var spriteAnimator = playerObject.GetComponent<tk2dSpriteAnimator>();
 
-        // Precedence: override group's library, then config group's library, then the base library
-        tk2dSpriteAnimationClip? clip = null;
-        if (overrideGroup != null &&
+        // A named clip says which library it is from. Else, and for listed clips, the precedence is: override group's
+        // library, then config group's library, then the base library
+        var clip = NamedClip.Find(namedLibrary, clipName);
+        if (clip != null) {
+            TestEventLog.Log("hero_anim_named", ("clip", clipName), ("side", "played"), ("library", namedLibrary));
+        } else if (overrideGroup != null &&
             AnimationUtil.TryFindClipInOverrideGroup(overrideGroup, clipName, out var overrideClip)) {
             clip = overrideClip;
         } else if (configGroup != null &&
@@ -1410,8 +1424,7 @@ internal class AnimationManager {
         }
 
         if (!ClipEnumNames.ContainsFirst(clipName)) {
-            Logger.Warn($"Player sprite animator played unknown clip, name: {clipName}");
-            LogUnmappedClip(clipName, "not_mapped", clip.wrapMode.ToString(), clip.frames?.Length ?? 0);
+            SendNamedClip(clip);
             return;
         }
 
@@ -1426,6 +1439,22 @@ internal class AnimationManager {
 
         _lastAnimationClip = clipName;
     }
+
+    /// <summary>
+    /// Send a clip that has no <see cref="AnimationClip"/> value by its name.
+    /// </summary>
+    private void SendNamedClip(tk2dSpriteAnimationClip clip) {
+        if (NamedClip.Encode(clip) is not { } info) {
+            LogUnmappedClip(clip.name, "name_too_long", clip.wrapMode.ToString(), clip.frames?.Length ?? 0);
+            return;
+        }
+
+        _netClient.UpdateManager.UpdatePlayerAnimation(AnimationClip.Named, 0, info);
+        NamedSentLog.Log(("clip", clip.name), ("side", "sent"), ("wrapMode", clip.wrapMode.ToString()));
+        _lastAnimationClip = clip.name;
+    }
+
+    private static readonly RateLimitedEventLog NamedSentLog = new("hero_anim_named", 50);
 
     /// <summary>
     /// Send the poses that tools play on the children of the hero while the hero itself is hidden.
