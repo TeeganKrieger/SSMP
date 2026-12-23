@@ -102,7 +102,9 @@ internal class SwitchStateComponent : EntityComponent {
     public static bool IsSwitchAction(FsmStateAction action) =>
         action is ActivateGameObject or ActivateGameObjectDelay or HutongGames.PlayMaker.Actions.ActivateAllChildren
             or ActivateAllChildrenV2 or SetMeshRenderer or SetSpriteRenderer or SetMeshRendererChildren
-            or SetCollider or SetCircleCollider or SetPolygonCollider or AudioPlaySimple or AudioPlaySimpleV2;
+            or SetCollider or SetCircleCollider or SetPolygonCollider or SetColliderV2 or ActivateBoxCollider2D
+            or SetAllPolygonColliders or SetVisibility or SetMeshRendererEveryFrame
+            or AudioPlaySimple or AudioPlaySimpleV2;
 
     /// <summary>
     /// Scene host: record the targets of an action that was just entered.
@@ -149,6 +151,22 @@ internal class SwitchStateComponent : EntityComponent {
                 break;
             case SetPolygonCollider polygon:
                 Track(action.Fsm.GetOwnerDefaultTarget(polygon.gameObject), Kind.Collider);
+                break;
+            // These also write on every frame or when their state is left: the samples see that
+            case SetColliderV2 colliderV2:
+                Track(action.Fsm.GetOwnerDefaultTarget(colliderV2.Target), Kind.Collider);
+                break;
+            case ActivateBoxCollider2D box:
+                Track(action.Fsm.GetOwnerDefaultTarget(box.gameObject), Kind.Collider);
+                break;
+            case SetAllPolygonColliders polygons:
+                Track(action.Fsm.GetOwnerDefaultTarget(polygons.gameObject), Kind.Collider);
+                break;
+            case SetVisibility visibility:
+                Track(action.Fsm.GetOwnerDefaultTarget(visibility.gameObject), Kind.Renderer);
+                break;
+            case SetMeshRendererEveryFrame everyFrame:
+                Track(action.Fsm.GetOwnerDefaultTarget(everyFrame.gameObject), Kind.Renderer);
                 break;
             case AudioPlaySimple { oneShotClip: not { Value: not null } } play:
                 TrackLoop(action.Fsm.GetOwnerDefaultTarget(play.gameObject));

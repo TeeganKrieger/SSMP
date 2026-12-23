@@ -28,8 +28,19 @@ internal static partial class EntityFsmActions {
             return;
         }
 
+        var emission = action.emission.Value;
+        // Before the value is set: a tracked one of the same action is ended first
+        if (data != null && action.resetOnExit) {
+            TrackParticles(action, () => {
+                if (particleSystem != null) {
+                    var module = particleSystem.emission;
+                    module.enabled = !emission;
+                }
+            });
+        }
+
 #pragma warning disable CS0618
-        particleSystem.enableEmission = action.emission.Value;
+        particleSystem.enableEmission = emission;
 #pragma warning restore CS0618
         LogParticle(data, action, particleSystem.gameObject);
     }
@@ -193,6 +204,41 @@ internal static partial class EntityFsmActions {
         }
 
         LogParticle(data, action, particleSystem.gameObject);
+    }
+
+    #endregion
+
+    #region FlipScaleOnExit
+
+    /// <summary>Builds network data from the FSM action. Sent when the state is left.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, FlipScaleOnExit action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        // The scale of the enemy object itself is synced. An FSM that is stopped because its enemy is switched off
+        // leaves its state too: that is not for the others
+        if (target == null || target == action.Fsm.GameObject || !action.Fsm.GameObject.activeInHierarchy) {
+            return false;
+        }
+
+        // The result and not the flip, so that the copy cannot end up the other way round
+        var scale = target.transform.localScale;
+        data.Packet.Write(scale.x);
+        data.Packet.Write(scale.y);
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlipScaleOnExit action) {
+        if (data == null) {
+            return;
+        }
+
+        var x = data.Packet.ReadFloat();
+        var y = data.Packet.ReadFloat();
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (target != null) {
+            target.transform.localScale = new Vector3(x, y, target.transform.localScale.z);
+            EffectReplay.LogReplayed(action, "replayed", target.name);
+        }
     }
 
     #endregion
@@ -765,14 +811,17 @@ internal static partial class EntityFsmActions {
         }
 
         var original = renderer.color;
-        renderer.color = color;
         if (action.resetOnExit != null && action.resetOnExit.Value) {
             TrackEffect(action, true, EffectReplay.MaxShakeSeconds, _ => {
                 if (renderer != null) {
                     renderer.color = original;
                 }
             });
+            // Read again: ending the one before has put the colour back
+            original = renderer.color;
         }
+
+        renderer.color = color;
 
         EffectReplay.LogReplayed(action, "replayed");
     }

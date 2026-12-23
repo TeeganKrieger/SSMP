@@ -46,7 +46,8 @@ internal static partial class EntityFsmActions {
         // Acts when the state is left, not on enter
         typeof(SendEventToRegisterOnExit),
         typeof(SendEventByNameOnExit),
-        typeof(StopParticleEmitterOnExit)
+        typeof(StopParticleEmitterOnExit),
+        typeof(FlipScaleOnExit)
     ];
 
     /// <summary>
@@ -100,7 +101,7 @@ internal static partial class EntityFsmActions {
 
     private static void RegisterExitSend() {
         foreach (var type in new[] { typeof(SendEventToRegisterOnExit), typeof(SendEventByNameOnExit),
-                     typeof(StopParticleEmitterOnExit) }) {
+                     typeof(StopParticleEmitterOnExit), typeof(FlipScaleOnExit) }) {
             var method = type.GetMethod(
                 "OnExit", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly
             );

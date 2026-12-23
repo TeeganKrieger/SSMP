@@ -451,6 +451,89 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region LoopAudioClipInState
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, LoopAudioClipInState action) {
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, LoopAudioClipInState action) {
+        if (data == null || !EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var source = target == null ? null : target.GetComponent<AudioSource>();
+        var clip = action.audioClip.Value as AudioClip;
+        if (source == null || clip == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        TrackLoopedSound(action, source, clip);
+
+        if (source.clip != clip || !source.isPlaying) {
+            source.clip = clip;
+            source.time = 0f;
+            source.Play();
+        }
+
+        source.loop = true;
+        EffectReplay.LogReplayed(action, "replayed", clip.name);
+    }
+
+    #endregion
+
+    #region AudioPlayInStateConditional
+
+    /// <summary>Builds network data from the FSM action.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayInStateConditional action) {
+        // The condition is a variable of the scene host
+        return BoolValue(action.activeBool);
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlayInStateConditional action) {
+        if (data == null || !EffectReplay.ShouldReplay(data, action)) {
+            return;
+        }
+
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        var source = target == null ? null : target.GetComponent<AudioSource>();
+        if (source == null) {
+            EffectReplay.LogReplayed(action, "skipped_no_target");
+            return;
+        }
+
+        TrackLoopedSound(action, source, source.clip);
+
+        if (!source.isPlaying) {
+            source.Play();
+        }
+
+        if (!action.volume.IsNone) {
+            source.volume = action.volume.Value;
+        }
+
+        EffectReplay.LogReplayed(action, "replayed");
+    }
+
+    /// <summary>
+    /// Stop the sound of a source when the state is left, unless another sound was put on it since.
+    /// </summary>
+    private static void TrackLoopedSound(FsmStateAction action, AudioSource source, AudioClip clip) {
+        TrackEffect(action, true, 0f, reason => {
+            if (reason != "restarted" && source != null && source.clip == clip) {
+                source.Stop();
+                source.loop = false;
+            }
+        });
+    }
+
+    #endregion
+
     #region One-shot sounds
 
     // The client copies run no FSM, so every sound an enemy's FSM starts has to be played by the replay. Random
