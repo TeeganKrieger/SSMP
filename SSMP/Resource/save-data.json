@@ -67641,20 +67641,6 @@
         "Additive": false,
         "Class": "world"
       }
-    },
-    {
-      "Key": {
-        "id": "Bay Pirate Hookshot (1)",
-        "sceneName": "Bay_Ship_08"
-      },
-      "Value": {
-        "Sync": true,
-        "SyncType": "Server",
-        "IgnoreSceneHost": false,
-        "VarType": "System.Boolean",
-        "Additive": false,
-        "Class": "world"
-      }
     }
   ],
   "persistentIntItems": [
