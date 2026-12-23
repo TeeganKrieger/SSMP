@@ -2937,6 +2937,11 @@ internal class Entity {
             }
 
             var hostFsm = _fsms.Host[fsmIndex];
+            // Removed with its object, for example a part of a boss that is gone here already
+            if (hostFsm == null) {
+                continue;
+            }
+
             var snapshot = _fsmSnapshots[fsmIndex];
 
             if (data.Types.Contains(EntityHostFsmData.Type.State)) {
