@@ -714,6 +714,16 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     }
 
     /// <summary>
+    /// Add an entry of the shared history.
+    /// </summary>
+    /// <param name="data">The data; it is kept, so not to be changed afterwards.</param>
+    public void AddHistory(HistoryData data) {
+        lock (Lock) {
+            GetOrCreateCollection<HistoryData>(ClientUpdatePacketId.History).DataInstances.Add(data);
+        }
+    }
+
+    /// <summary>
     /// Set save update data.
     /// </summary>
     /// <param name="index">The index of the save data entry.</param>
