@@ -174,6 +174,8 @@ internal static class Conductors {
     /// the fight.
     /// </summary>
     private static void PrepareDancers(PlayMakerFSM conductor, string state) {
+        CountDeadDancer(conductor, state);
+
         var stunned = conductor.FsmVariables.FindFsmGameObject("Stunned Dancer");
         if (stunned == null || stunned.Value != null) return;
 
@@ -194,6 +196,24 @@ internal static class Conductors {
 
         stunned.Value = dancer.gameObject;
         TestEventLog.Log("conductor_stunned_dancer_filled", ("dancer", dancer.name), ("state", state));
+    }
+
+    /// <summary>
+    /// The Cogwork Dancers die one after the other, and "Check Killed" counts them. The first death was only counted on
+    /// the previous scene host: without it the second would pass for the first, and a last phase without dancers would
+    /// start behind closed gates.
+    /// </summary>
+    private static void CountDeadDancer(PlayMakerFSM conductor, string state) {
+        if (conductor.gameObject.scene.name.StartsWith("Clover", StringComparison.Ordinal) ||
+            conductor.FsmVariables.FindFsmInt("Dancers Killed") is not { } killed) return;
+
+        // The last phase begins after the first death; the two states before it still belong to the third
+        var last = conductor.FsmVariables.FindFsmInt("Phase") is { Value: >= 4 };
+        var count = last || state is "Death Pause" or "Set Final Phase" ? 1 : 0;
+        if (killed.Value == count) return;
+
+        TestEventLog.Log("conductor_dead_counted", ("from", killed.Value), ("to", count), ("state", state));
+        killed.Value = count;
     }
 
     private static bool InState(HealthManager dancer, params string[] states) =>
