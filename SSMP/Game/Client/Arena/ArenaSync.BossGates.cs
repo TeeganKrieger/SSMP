@@ -21,6 +21,15 @@ internal partial class ArenaSync {
 
     private static bool _bossDead;
 
+    /// <summary>
+    /// A boss that the game never marks dead finished dying. Only its gates are watched then: whoever asks for a boss
+    /// that died for real gets that from elsewhere.
+    /// </summary>
+    private static bool _scriptedDeath;
+
+    /// <summary>The gates that got their open event and stayed shut.</summary>
+    private readonly HashSet<string> _askedToOpen = [];
+
     private class BossGate {
         public GameObject Object = null!;
         public bool Reported;
@@ -39,6 +48,9 @@ internal partial class ArenaSync {
         BossDying?.Invoke(id);
     }
 
+    /// <summary>A boss that is never marked dead finished dying (on the scene host).</summary>
+    public static void NoteScriptedDeath() => _scriptedDeath = true;
+
     /// <summary>
     /// A boss dies, with its entity ID. Its object still exists, which the game may destroy at the end of the frame.
     /// </summary>
@@ -49,6 +61,8 @@ internal partial class ArenaSync {
 
     private void ClearBossGates() {
         _bossDead = false;
+        _scriptedDeath = false;
+        _askedToOpen.Clear();
         _bossGates = null;
         _shutSince.Clear();
         _foundGates.Clear();
@@ -72,7 +86,7 @@ internal partial class ArenaSync {
     }
 
     private void ReportBossGates() {
-        if (!_bossDead) return;
+        if (!_bossDead && !_scriptedDeath) return;
 
         // Right after the death: what is shut now is what the death should open
         if (_bossGates == null) {
@@ -124,6 +138,8 @@ internal partial class ArenaSync {
 
             _shutSince.Remove(key);
             var fsm = gate.GetComponents<PlayMakerFSM>().FirstOrDefault(f => IsGateFsm(f.Fsm));
+            // One that does not react to the event in the state it is in goes the second time
+            if (fsm != null && !_askedToOpen.Add(key)) fsm = null;
             if (fsm != null) {
                 fsm.SendEvent(GateOpen);
             } else {

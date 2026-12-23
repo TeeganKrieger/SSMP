@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Arena;
 using SSMP.Game.Client.Entity;
 using SSMP.Util;
 using UnityEngine;
@@ -78,6 +79,7 @@ internal class ScriptedDeaths {
         if (by == null) return false;
 
         _over.Add(health);
+        ArenaSync.NoteScriptedDeath();
         TestEventLog.Log("boss_scripted_death", ("object", health.gameObject.name), ("by", by));
         return true;
     }
