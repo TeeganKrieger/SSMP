@@ -34,6 +34,12 @@ internal class RoomSync {
     /// <summary>Answers that arrive later than this after entering would move things in front of the player.</summary>
     private const float EntryWindow = 8f;
 
+    /// <summary>
+    /// Until when after the entry the state of the room is asked for. Long, because a game that stalls while it loads (a
+    /// memory) would otherwise never ask.
+    /// </summary>
+    private const float AskWindow = 20f;
+
     /// <summary>Objects closer than this to the hero are not moved.</summary>
     private const float HeroDistance = 8f;
 
@@ -100,6 +106,8 @@ internal class RoomSync {
     private readonly CogworkGates _cogworkGates = new();
 
     private float _enteredAt;
+
+    private float _requestedAt;
     private bool _requested;
     private float _lastAnswer;
 
@@ -312,10 +320,11 @@ internal class RoomSync {
 
         // Once, shortly after entering a room that somebody else runs
         var since = Time.unscaledTime - _enteredAt;
-        if (since < 0.5f || since > EntryWindow / 2 || !_entityManager.IsSceneRoleDetermined ||
+        if (since < 0.5f || since > AskWindow || !_entityManager.IsSceneRoleDetermined ||
             _entityManager.IsSceneHost || !_othersInScene()) return;
 
         _requested = true;
+        _requestedAt = Time.unscaledTime;
         TestEventLog.Log("room_state_asked", ("scene", CurrentScene), ("after", since));
         Send(RoomDataKind.StateRequest, "");
     }
@@ -360,7 +369,7 @@ internal class RoomSync {
                     Answer();
                     break;
                 case RoomDataKind.State:
-                    if (_requested && Time.unscaledTime - _enteredAt < EntryWindow) {
+                    if (_requested && Time.unscaledTime - _requestedAt < EntryWindow) {
                         ApplyState(data.Payload.Split('|'));
                     }
 
