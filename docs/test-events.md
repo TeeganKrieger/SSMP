@@ -2327,3 +2327,6 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   that were empty).
 * `boss_script_resumed` (new scene host): the own room script was taken to where the previous scene host's was, or
   entered again to repeat its order. `scene`, `own`, `host` (null: never heard), `to`.
+* `boss_headpiece_hidden` (The Unravelled, branch fix/s41-unravelled-late): the own room script had not pulled the
+  headpiece away although the fight is past that, or won; it was switched off. `scene`, `own`, `host` (null on the
+  scene host or when never heard).

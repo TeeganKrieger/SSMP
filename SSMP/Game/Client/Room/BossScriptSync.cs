@@ -18,6 +18,13 @@ internal class BossScriptSync {
     private const string ObjectName = "Boss Scene";
     private const string Fsm = "Control";
 
+    private const string Headpiece = "Conductor Headpiece";
+    private const string WonBool = "wardBossDefeated";
+
+    /// <summary>The phases that move the headpiece away, and the first one in which it is gone.</summary>
+    private const int FirstHeadpieceMover = 1;
+    private const int HeadpieceGone = 3;
+
     /// <summary>The phases of the script in their order, with the states of each.</summary>
     private static readonly string[][] Phases = [
         ["First Slasher", "Arena Start", "Shuffle R", "Boss Title", "Encountered Pause", "Encountered Start"],
@@ -50,6 +57,7 @@ internal class BossScriptSync {
     private bool _wasOther;
     private float _nextCheck;
     private float _nextSend;
+    private float _nextSearch;
 
     public BossScriptSync(Func<bool?> isSceneHost, Action<string> send) {
         _isSceneHost = isSceneHost;
@@ -60,6 +68,7 @@ internal class BossScriptSync {
         _script = null;
         _hostState = null;
         _wasOther = false;
+        _nextSearch = 0f;
     }
 
     /// <summary>Where the script of the scene host is.</summary>
@@ -74,12 +83,17 @@ internal class BossScriptSync {
         if (SceneUtil.GetCurrentSceneName() != Scene || _isSceneHost() is not { } host) return;
 
         if (_script == null) {
+            // The boss scene may load later, or not at all
+            if (Time.unscaledTime < _nextSearch) return;
+
+            _nextSearch = Time.unscaledTime + 1f;
             _script = Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                             .FirstOrDefault(f => f.FsmName == Fsm && f.name == ObjectName && f.transform.parent == null);
             if (_script == null) return;
         }
 
         if (!host) {
+            HideHeadpiece(_script);
             _wasOther = true;
             return;
         }
@@ -91,10 +105,34 @@ internal class BossScriptSync {
             TakeOver(_script);
         }
 
+        HideHeadpiece(_script);
+
         if (Time.unscaledTime < _nextSend) return;
 
         _nextSend = Time.unscaledTime + 1f;
         if (PhaseOf(_script.ActiveStateName) >= 0) _send(PulseType + "|" + _script.ActiveStateName);
+    }
+
+    /// <summary>
+    /// The headpiece is pulled out of the room by two states of the script. A player whose script did not run them (late,
+    /// back in the room after the win, or taken forward) would see it float there. Only this object is switched off:
+    /// taking the script there would skip those states as well and give its orders again.
+    /// </summary>
+    private void HideHeadpiece(PlayMakerFSM script) {
+        var own = PhaseOf(script.ActiveStateName);
+        // The own script is about to pull it away itself
+        if (own >= FirstHeadpieceMover && own < HeadpieceGone) return;
+
+        var theirs = _hostState == null ? -1 : PhaseOf(_hostState);
+        if (own < HeadpieceGone && theirs < HeadpieceGone && !PlayerData.instance.GetBool(WonBool)) return;
+
+        var headpiece = script.transform.Find(Headpiece);
+        if (headpiece == null || !headpiece.gameObject.activeSelf) return;
+
+        headpiece.gameObject.SetActive(false);
+        TestEventLog.Log(
+            "boss_headpiece_hidden", ("scene", Scene), ("own", script.ActiveStateName), ("host", _hostState)
+        );
     }
 
     private void TakeOver(PlayMakerFSM script) {
