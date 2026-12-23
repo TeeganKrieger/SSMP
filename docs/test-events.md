@@ -1903,6 +1903,7 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
   `gone`: the duel still counted as running but the scene host's boss was off or back in `Dormant` for 3 s; every
   player in the room is told so in the chat).
 * `intro_talk_duel_resumed` (scene host): the boss had given up on one player while somebody else had not lost; it was
+* `entity_prompts_sent` (scene host, `InteractableComponent`): `ssmpId`, `object`, `off` (prompts below the enemy that its scripts have switched off, empty name: the enemy object itself; empty list: none). `entity_prompts_applied` (the others): the same with `changed`, the number of prompts switched off or back on here. So no 'Speak' stays over a boss whose script switched it off (Seth, Trobbio), also for a late entrant.
 * `intro_talk_boss_brought_home` (scene host, `IntroTalkSync`): `from` (state of the boss's `Control` FSM, empty: switched off), `x`, `y` (where it was). A duel was over and Garmond did not get back to where he is talked to by himself (fell below the walkway, `fsm_loop_limit` stopped his script, or he is 'Dormant' after a takeover): he is set on his spot and can be asked. After a fighter is gone, the duel does not end as `left` for 10 s while a living player is anywhere in the room.
   put back into the fight.
 * `intro_talk_late` (client): `npc`. A talk ended while a fight still counted as running; control given back.
