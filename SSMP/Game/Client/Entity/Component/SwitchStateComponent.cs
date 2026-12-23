@@ -25,7 +25,10 @@ internal class SwitchStateComponent : EntityComponent {
         Collider,
 
         /// <summary>A looping sound that plays. An intro starts the loops of a fight (the fire of Father of the Flame).</summary>
-        Loop
+        Loop,
+
+        /// <summary>Whether a sound source is on at all.</summary>
+        Sound
     }
 
     /// <summary>
@@ -124,7 +127,7 @@ internal class SwitchStateComponent : EntityComponent {
             or ActivateAllChildrenV2 or SetMeshRenderer or SetSpriteRenderer or SetMeshRendererChildren
             or SetCollider or SetCircleCollider or SetPolygonCollider or SetColliderV2 or ActivateBoxCollider2D
             or SetAllPolygonColliders or SetVisibility or SetMeshRendererEveryFrame
-            or AudioPlaySimple or AudioPlaySimpleV2;
+            or AudioPlaySimple or AudioPlaySimpleV2 or SetAudioSource;
 
     /// <summary>
     /// Scene host: record the targets of an action that was just entered.
@@ -194,6 +197,10 @@ internal class SwitchStateComponent : EntityComponent {
             case AudioPlaySimpleV2 { oneShotClip: not { Value: not null } } playV2:
                 TrackLoop(action.Fsm.GetOwnerDefaultTarget(playV2.gameObject));
                 break;
+            // A loop that plays as soon as its source is on (the wings of the Moss Mother)
+            case SetAudioSource audio:
+                Track(action.Fsm.GetOwnerDefaultTarget(audio.gameObject), Kind.Sound);
+                break;
         }
     }
 
@@ -220,6 +227,13 @@ internal class SwitchStateComponent : EntityComponent {
     /// <param name="withParent">Whether it was switched as one of all below another object.</param>
     private void Track(GameObject? target, Kind kind, bool withParent = false) {
         var host = GameObject.Host;
+        // Its own sound source is the one thing of the entity object that has no other sync: the empty path
+        if (target != null && target == host && kind == Kind.Sound) {
+            _nextSample = 0f;
+            _targets[new Key(false, "", kind)] = target;
+            return;
+        }
+
         // The entity object itself has its own sync (active state, mesh renderer, collider), so do other entities.
         // Never the hero, and nothing outside the scene of the entity (camera, managers)
         if (target == null || host == null || target == host || target.scene != host.scene ||
@@ -424,7 +438,7 @@ internal class SwitchStateComponent : EntityComponent {
 
             var target = Resolve(key, GameObject.Client);
             if (target == null) target = FindLoose(key);
-            if (target == null && value) target = MakeChild(key);
+            if (target == null && value && key.Path.Length > 0) target = MakeChild(key);
             if (target == null) {
                 missing.Add(key.Path.Replace('\n', '/'));
             } else if (Write(target, key.Kind, value)) {
@@ -520,6 +534,10 @@ internal class SwitchStateComponent : EntityComponent {
             return target.TryGetComponent<AudioSource>(out var source) && source.isPlaying;
         }
 
+        if (kind == Kind.Sound) {
+            return target.TryGetComponent<AudioSource>(out var sound) && sound.enabled;
+        }
+
         return target.TryGetComponent<Collider2D>(out var collider) && collider.enabled;
     }
 
@@ -547,6 +565,12 @@ internal class SwitchStateComponent : EntityComponent {
             } else {
                 source.Stop();
             }
+        } else if (kind == Kind.Sound) {
+            if (!target.TryGetComponent<AudioSource>(out var sound)) {
+                return false;
+            }
+
+            sound.enabled = value;
         } else {
             if (!target.TryGetComponent<Collider2D>(out var collider)) {
                 return false;
@@ -605,6 +629,10 @@ internal class SwitchStateComponent : EntityComponent {
     private GameObject? Resolve(Key key, GameObject? entityObject) {
         if (entityObject == null) {
             return null;
+        }
+
+        if (!key.Outside && key.Path.Length == 0) {
+            return entityObject;
         }
 
         var segments = key.Path.Split('\n');
