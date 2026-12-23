@@ -338,6 +338,7 @@ internal static class WorldMerge {
         return (own, live) switch {
             (bool a, bool b) => a || b,
             (int a, int b) => System.Math.Max(a, b),
+            (float a, float b) => System.Math.Max(a, b),
             _ => null
         };
     }

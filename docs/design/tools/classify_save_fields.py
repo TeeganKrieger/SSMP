@@ -141,6 +141,7 @@ ov('world', 'fast_travel', 'fast travel network (bellway / lift / bell shrine)',
 ov('world', 'act', 'story act / DLC story progress of the world', 'bayIntroSequenceCompleted BayTownAssaultIsActive armadaDepartedFort bayHugeGullAttackingTavern bayHugeGullChasedFromTavern hugeGullPlumeState bayPirateBossFinalEncountered shadow23_rosaryPilgrimAppeared')
 ov('world', 'boss', 'DLC final boss (Captain Blueblood) defeat marker: the x position of the kill, 0 until defeated; set once, host wins', 'bayPirateBossDefeated_posX')
 ov('world', 'gate', 'bay area gate/shortcut/platform state', 'Bay_Fort_06_shortcut_progress SubmersibleInstalledShells')
+ov('world', 'gate', 'the cell of the ferry beetle in Bay_Fort_11 is opened, it is free for the bay', 'BoatbugReturned')
 
 # unsure: need an owner decision
 ov('unsure', 'story', 'story cutscene / area-intro flag: world-like, but replaying it for the joiner may be wanted', 'encounteredSilk encounteredPharloomEdge encounteredPharloomEdgeAct3 encounteredSurfaceEdge muchTimePassed completedAbyssAscent CompletedRedMemory summonedLakeOrbs UnlockSilkFinalCutscene')
@@ -288,8 +289,7 @@ STORY_BUNDLE = '''blackThreadWorld act2Started act3_wokeUp act3_enclaveWakeScene
 # Transient state (timers, float counters, per-tick enemy counters, toggling flags): changes every few seconds in a
 # running world, so it is never synced (host-authoritative world = durable progress only). It stays in each player's own
 # save. Applied after the D9 decisions.
-TRANSIENT = S('CrawbellTimer', 'GrowstoneTimer', 'splinterQueenSproutTimer', 'CrawbellCrawsInside', 'enemyGroupAnt04',
-              'Bay_Fort_06_shortcut_progress')
+TRANSIENT = S('CrawbellTimer', 'GrowstoneTimer', 'splinterQueenSproutTimer', 'CrawbellCrawsInside', 'enemyGroupAnt04')
 
 # Float markers that are written once when a world event happens (0 = not yet): the DLC final boss defeat marker holds the
 # x position of the kill. Set once, host wins when both sides have a value (a position has no meaningful max).
@@ -301,7 +301,7 @@ def merge_rule(row):
     if row.get('storyBundle'): return 'bundle'   # decision D1: all-or-nothing with the other story bundle keys
     t = row['type']
     if t == 'bool': return 'session' if row['category'] in ('arena', 'world_event') else 'or'
-    if t == 'int': return 'max'
+    if t == 'int' or t == 'float' and row['name'] == 'Bay_Fort_06_shortcut_progress': return 'max'
     if t == 'float' and row['name'] in SET_ONCE: return 'setonce'
     if t == 'FastTravelLocationData': return 'union'
     if t in ('String[]', 'List`1', 'HashSet`1') or t.endswith('>'): return 'union'

@@ -710,6 +710,20 @@ internal class SaveManager {
                     return false;
                 }
             case float f:
+                // Progress that only grows (a shortcut that is let down bit by bit)
+                if (varProps.Merge == "max") {
+                    if (!_knownServerValues.TryGetValue(index, out var knownBytes)) {
+                        return f > 0f;
+                    }
+
+                    try {
+                        return EncodeUtil.DecodeSaveDataValue(name, knownBytes) is not float knownValue ||
+                               f > knownValue;
+                    } catch (Exception) {
+                        return false;
+                    }
+                }
+
                 // A set once marker (Captain Blueblood's defeat position): progress when it is set and the server has
                 // no value for it yet
                 if (varProps.Merge != "setonce" || f == 0f) {
@@ -1975,6 +1989,7 @@ internal class SaveManager {
         return (own, host) switch {
             (bool ownBool, bool hostBool) => ownBool && !hostBool,
             (int ownInt, int hostInt) => ownInt > hostInt,
+            (float ownSingle, float hostSingle) => ownSingle > hostSingle,
             _ => false
         };
     }

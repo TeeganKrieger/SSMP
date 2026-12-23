@@ -11420,12 +11420,13 @@
       "Class": "personal"
     },
     "Bay_Fort_06_shortcut_progress": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Single",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "max"
     },
     "visitedBayTown": {
       "Sync": false,
@@ -12232,12 +12233,13 @@
       "Class": "personal"
     },
     "BoatbugReturned": {
-      "Sync": false,
+      "Sync": true,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "BoatbugOfferedGame": {
       "Sync": false,

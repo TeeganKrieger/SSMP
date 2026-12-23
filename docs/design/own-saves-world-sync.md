@@ -128,7 +128,7 @@ World PlayerData merge rules in the JSON (`merge`): `or` 240 (bool), `session` 8
 floats, enums, strings: the value of the session wins), `max` 3, `bundle` (story bundle, D1).
 
 Transient state is personal (`TRANSIENT` in `classify_save_fields.py`, category `transient`): timers and float counters
-(`CrawbellTimer`, `GrowstoneTimer`, `splinterQueenSproutTimer`, `Bay_Fort_06_shortcut_progress`), the per-tick enemy counter
+(`CrawbellTimer`, `GrowstoneTimer`, `splinterQueenSproutTimer`), the per-tick enemy counter
 `enemyGroupAnt04` and the toggling `CrawbellCrawsInside`. Clients that are not the hosting player send world PlayerData
 only as monotonic progress (`SaveManager.IsMonotonicProgress`: bool true, `max` int that increased, `union` collections);
 floats/enums/strings of the world are sent by the host only.
