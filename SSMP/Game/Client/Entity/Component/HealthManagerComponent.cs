@@ -2017,6 +2017,8 @@ internal class HealthManagerComponent : EntityComponent {
         return other != null ? other : host.gameObject;
     }
 
+    private const string DeathDeciderName = "Death Checker";
+
     private bool? _hasDeathDecider;
 
     /// <summary>
@@ -2024,7 +2026,7 @@ internal class HealthManagerComponent : EntityComponent {
     /// Conchfly shares "Death Checker" with its raging form).
     /// </summary>
     private bool HasDeathDecider() => _hasDeathDecider ??= GameObject.Host != null &&
-        GameObject.Host.GetComponents<PlayMakerFSM>().Any(fsm => fsm.FsmName == "Death Checker");
+        GameObject.Host.GetComponents<PlayMakerFSM>().Any(fsm => fsm.FsmName == DeathDeciderName);
 
     /// <summary>The FSM that would take <c>ZERO HP</c> if it were sent now, or null.</summary>
     private static PlayMakerFSM? ZeroHpAcceptor(HealthManager host) =>
@@ -2103,6 +2105,14 @@ internal class HealthManagerComponent : EntityComponent {
             return;
         }
 
+        var handled = HandlesZeroHp(ZeroHpTarget(host));
+        // A death decider that has not decided yet: one of the two Conchflies can be below zero for a long time while
+        // their shared HP is not used up ("Death Checker" adds both and only then goes to "Ready To Die")
+        if (!handled && host.GetComponents<PlayMakerFSM>().Any(
+                fsm => fsm.FsmName == DeathDeciderName && fsm.ActiveStateName is "Init" or "Idle" or "Count HP")) {
+            return;
+        }
+
         _zeroSeconds += passed;
 
         if (_zeroHpTaker != null && _zeroHpTaker.ActiveStateName != _zeroHpTakenIn &&
@@ -2110,7 +2120,6 @@ internal class HealthManagerComponent : EntityComponent {
             return;
         }
 
-        var handled = HandlesZeroHp(ZeroHpTarget(host));
         if (handled && _zeroHpTaker == null && now >= _nextZeroHpOffer && ZeroHpAcceptor(host) != null) {
             _nextZeroHpOffer = now + 1f;
             TestEventLog.Log(
