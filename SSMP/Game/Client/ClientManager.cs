@@ -1301,7 +1301,7 @@ internal class ClientManager : IClientManager {
         }
 
         if (playerUpdate.UpdateTypes.Contains(PlayerUpdateType.MapPosition)) {
-            _mapManager.UpdatePlayerIcon(playerUpdate.Id, playerUpdate.MapPosition);
+            _mapManager.UpdatePlayerIcon(playerUpdate.Id, playerUpdate.MapPosition, playerUpdate.MapZone);
         }
 
         if (playerUpdate.UpdateTypes.Contains(PlayerUpdateType.Animation)) {

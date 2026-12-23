@@ -2307,3 +2307,7 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   and void damage, as on the scene host. Fields: `object`, `owner`.
 * `effect_replayed` also for `RandomlyFlipScale` (kind `effect`): the side the scene host rolled for a child of an
   enemy, like the blades of the Clover Dancers' spin.
+
+## Map icons on the overview of all areas
+
+* `map_overview_icons_shown` (client): `players`, icons of other players put on the overview.

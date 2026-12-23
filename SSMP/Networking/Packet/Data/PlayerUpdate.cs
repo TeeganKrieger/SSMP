@@ -34,6 +34,12 @@ internal class PlayerUpdate : GenericClientData {
     public Vector2 MapPosition { get; set; } = Vector2.Zero;
 
     /// <summary>
+    /// The map zone of the map position, needed to place the icon on the overview of all areas. Sent together with
+    /// the position.
+    /// </summary>
+    public byte MapZone { get; set; }
+
+    /// <summary>
     /// List of animation info instances.
     /// </summary>
     public List<AnimationInfo> AnimationInfos { get; }
@@ -83,6 +89,7 @@ internal class PlayerUpdate : GenericClientData {
 
         if (UpdateTypes.Contains(PlayerUpdateType.MapPosition)) {
             packet.Write(MapPosition);
+            packet.Write(MapZone);
         }
 
         if (UpdateTypes.Contains(PlayerUpdateType.Animation)) {
@@ -145,6 +152,7 @@ internal class PlayerUpdate : GenericClientData {
 
         if (UpdateTypes.Contains(PlayerUpdateType.MapPosition)) {
             MapPosition = packet.ReadVector2();
+            MapZone = packet.ReadByte();
         }
 
         if (UpdateTypes.Contains(PlayerUpdateType.Animation)) {
