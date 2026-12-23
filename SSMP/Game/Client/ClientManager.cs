@@ -246,6 +246,13 @@ internal class ClientManager : IClientManager {
     /// </summary>
     private bool _sceneHostDetermined;
 
+    /// <summary>
+    /// Reliable entity data that arrived before the scene host was determined: acknowledged already, so it is kept.
+    /// </summary>
+    private readonly Queue<ReliableEntityUpdate> _earlyEntityUpdates = new();
+
+    private const int MaxEarlyEntityUpdates = 4096;
+
     #endregion
 
     #region IClientManager properties
@@ -790,6 +797,7 @@ internal class ClientManager : IClientManager {
         // Clear the player data dictionary
         Logger.Info($"Clearing {_playerData.Count} player(s) from store");
         _playerData.Clear();
+        _earlyEntityUpdates.Clear();
 
         _uiManager.OnClientDisconnect();
 
@@ -1188,6 +1196,17 @@ internal class ClientManager : IClientManager {
             // Whether there were players in the scene or not, we have now determined whether
             // we are the scene host
             _sceneHostDetermined = true;
+
+            // Only what was sent after this snapshot: older data is in it, or belongs to the previous scene
+            while (_earlyEntityUpdates.Count > 0) {
+                var early = _earlyEntityUpdates.Dequeue();
+                if (early.ReceivedOrder < alreadyInScene.ReceivedOrder) {
+                    continue;
+                }
+
+                TestEventLog.Log("net_early_entity_applied", ("ssmpId", early.Id));
+                OnReliableEntityUpdate(early);
+            }
         }
     }
 
@@ -1347,6 +1366,11 @@ internal class ClientManager : IClientManager {
 
         // We only propagate entity updates to the entity manager if we have determined the scene host
         if (!_sceneHostDetermined) {
+            if (_earlyEntityUpdates.Count >= MaxEarlyEntityUpdates) {
+                _earlyEntityUpdates.Dequeue();
+            }
+
+            _earlyEntityUpdates.Enqueue(entityUpdate);
             return;
         }
 
@@ -1526,6 +1550,7 @@ internal class ClientManager : IClientManager {
 
         // Reset the status of whether we determined the scene host or not
         _sceneHostDetermined = false;
+        _earlyEntityUpdates.Clear();
 
         // If the old scene is a gameplay scene, we need to notify the server that we left
         if (!SceneUtil.IsNonGameplayScene(oldScene.name) && oldScene.name == _lastScene) {

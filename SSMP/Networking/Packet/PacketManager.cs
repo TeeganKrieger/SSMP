@@ -443,37 +443,27 @@ internal class PacketManager {
     /// </summary>
     /// <param name="data">The raw data buffer.</param>
     /// <param name="length">The valid length of the data.</param>
-    /// <param name="leftoverData">Reference to leftover data buffer.</param>
+    /// <param name="fragments">The fragment assembler of the connection the data came in on.</param>
     /// <returns>List of parsed packets.</returns>
-    public static List<Packet> HandleReceivedData(byte[] data, int length, ref byte[]? leftoverData) {
-        return ByteArrayToPackets(data, length, ref leftoverData);
+    public static List<Packet> HandleReceivedData(byte[] data, int length, FragmentAssembler fragments) {
+        if (!FragmentAssembler.IsFragment(data, length)) {
+            return ByteArrayToPackets(data, length);
+        }
+
+        var message = fragments.Add(data, length);
+        return message == null ? new List<Packet>() : ByteArrayToPackets(message, message.Length);
     }
 
     /// <summary>
-    /// Converts a byte array into a list of Packets, handling fragmentation/leftovers.
+    /// Converts a byte array into a list of Packets. A datagram or a reassembled message holds whole packets only.
     /// </summary>
-    private static List<Packet> ByteArrayToPackets(byte[] data, int length, ref byte[]? leftoverData) {
+    private static List<Packet> ByteArrayToPackets(byte[] data, int length) {
         var packets = new List<Packet>();
         var readPosition = 0;
-
-        // Prepend leftover data if any
-        if (leftoverData != null) {
-            // Create a new buffer combining leftover + new data
-            // This is unavoidable allocation for stream reassembly
-            var combined = new byte[leftoverData.Length + length];
-            Array.Copy(leftoverData, 0, combined, 0, leftoverData.Length);
-            Array.Copy(data, 0, combined, leftoverData.Length, length);
-
-            data = combined;
-            length = combined.Length;
-            leftoverData = null;
-        }
 
         while (readPosition < length) {
             // We need at least 2 bytes for the length
             if (length - readPosition < 2) {
-                leftoverData = new byte[length - readPosition];
-                Array.Copy(data, readPosition, leftoverData, 0, leftoverData.Length);
                 break;
             }
 
@@ -498,9 +488,7 @@ internal class PacketManager {
             }
 
             if (length - readPosition < 2 + packetLength) {
-                // Incomplete packet
-                leftoverData = new byte[length - readPosition];
-                Array.Copy(data, readPosition, leftoverData, 0, leftoverData.Length);
+                Logger.Warn("Incomplete packet in received data, discarding it");
                 break;
             }
 

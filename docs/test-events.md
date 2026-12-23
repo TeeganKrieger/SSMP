@@ -2063,3 +2063,13 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   at (`local` = this game's own hero). The same shot must name the same player in every game.
 * `entity_attack_object_replayed` with `action` = `AnimatorPlay`: a clip of an object's animator that the scene host's
   enemy started was started on this client (the water of Blueblood Whale's emerge).
+
+## Bad connections
+
+- `net_stale_dropped` (client and server): a value arrived after a newer one of the same kind was applied and was left
+  out. Fields: `field` (for example `PlayerPosition`, `Save`, `EntityActive`), `behind` (packets), `count` (dropped since
+  the last such event of this connection). At most one per connection every 5 s.
+- `net_early_applied` (client and server): a packet with reliable data that arrived before the connection was accepted
+  is handled now. Fields: `side`, `left`.
+- `net_early_entity_applied` (client): reliable entity data that arrived before the scene host was known is applied
+  after the scene snapshot. Field: `ssmpId`.

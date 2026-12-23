@@ -340,11 +340,11 @@ internal class NetServer : INetServer {
             client = CreateNewClient(transportClient);
         }
 
-        // Partial packet data is kept per client, so data of different clients is never joined
+        // Fragments are put together per client, so data of different clients is never joined
         var packets = PacketManager.HandleReceivedData(
             receivedData.Buffer,
             receivedData.NumReceived,
-            ref client.LeftoverData
+            client.Fragments
         );
 
         HandleClientPackets(client, packets);
@@ -395,6 +395,8 @@ internal class NetServer : INetServer {
         Logger.Info($"Client {id} timed out");
     }
 
+    private const int MaxEarlyPackets = 256;
+
     /// <summary>
     /// Handle a list of packets from a registered client.
     /// </summary>
@@ -423,8 +425,6 @@ internal class NetServer : INetServer {
                 continue;
             }
 
-            _processingActivity = $"client {id}: {string.Join(",", serverUpdatePacket.GetPacketData().Keys)}";
-
             client.UpdateManager.Stats.AddReceivedBytes(packet.Length);
             client.UpdateManager.Stats.AddReceivedPacket(
                 serverUpdatePacket.TryGetSendingPacketData(ServerUpdatePacketId.EntitySpawn, out _) ||
@@ -434,9 +434,15 @@ internal class NetServer : INetServer {
 
             // Route all transports through UpdateManager for sequence/ACK tracking
             // UpdateManager will skip UDP-specific logic for Steam transports
+            // A packet that could not be kept until the client is registered is not acknowledged either
+            if (!client.IsRegistered && client.Early.Count >= MaxEarlyPackets && serverUpdatePacket.HasReliableData()) {
+                continue;
+            }
+
             client.UpdateManager.OnReceivePacket<ServerUpdatePacket, ServerUpdatePacketId>(serverUpdatePacket);
 
             var packetData = serverUpdatePacket.GetPacketData();
+            _processingActivity = $"client {id}: {string.Join(",", packetData.Keys)}";
             if (packetData.Remove(ServerUpdatePacketId.Slice, out var sliceDataRaw)) {
                 client.ChunkReceiver.ProcessReceivedData((SliceData) sliceDataRaw);
             }
@@ -446,7 +452,14 @@ internal class NetServer : INetServer {
             }
 
             if (client.IsRegistered) {
+                while (client.Early.Count > 0) {
+                    TestEventLog.Log("net_early_applied", ("side", "server"), ("left", client.Early.Count));
+                    _packetManager.HandleServerUpdatePacket(id, client.Early.Dequeue());
+                }
+
                 _packetManager.HandleServerUpdatePacket(id, serverUpdatePacket);
+            } else if (serverUpdatePacket.HasReliableData()) {
+                client.Early.Enqueue(serverUpdatePacket);
             }
         }
     }

@@ -5,7 +5,7 @@ namespace SSMP.Networking.Packet.Data;
 /// <summary>
 /// Non-generic version of packet data collection.
 /// </summary>
-public class RawPacketDataCollection {
+public abstract class RawPacketDataCollection {
     /// <summary>
     /// Whether this collection should be treated as reliable.
     /// </summary>
@@ -44,6 +44,9 @@ public class RawPacketDataCollection {
     /// <summary>
     /// Construct the data collection.
     /// </summary>
+    /// <summary>An empty collection of the same type.</summary>
+    public abstract RawPacketDataCollection CreateEmpty();
+
     protected RawPacketDataCollection() {
         DataInstances = new List<IPacketData>();
     }

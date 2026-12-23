@@ -459,6 +459,9 @@ internal class ReliableEntityUpdate : BaseEntityUpdate, IPoolable {
     /// </summary>
     public bool IsActive { get; set; }
 
+    /// <summary>When this was sent, in the order of the connection it arrived on; not part of the packet.</summary>
+    public long ReceivedOrder { get; set; }
+
     /// <summary>
     /// List of generic entity network data for entity components and FSM updates.
     /// </summary>

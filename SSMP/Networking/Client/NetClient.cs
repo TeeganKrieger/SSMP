@@ -82,7 +82,15 @@ internal class NetClient : INetClient {
     /// <summary>
     /// Byte array containing received data that was not included in a packet object yet.
     /// </summary>
-    private byte[]? _leftoverData;
+    private readonly FragmentAssembler _fragments = new();
+
+    /// <summary>
+    /// Packets with reliable data that arrived before the connection was accepted. They are acknowledged already, so
+    /// they are handled once it is.
+    /// </summary>
+    private readonly Queue<ClientUpdatePacket> _early = new();
+
+    private const int MaxEarlyPackets = 256;
 
     /// <summary>
     /// Lock object for synchronizing connection state changes.
@@ -232,7 +240,8 @@ internal class NetClient : INetClient {
             ConnectionStatus = ClientConnectionStatus.NotConnected;
             transportToDisconnect = _transport;
             _transport = null;
-            _leftoverData = null;
+            _fragments.Reset();
+            _early.Clear();
         }
 
         try {
@@ -283,7 +292,7 @@ internal class NetClient : INetClient {
 
         UpdateManager.Stats.AddReceivedBytes(length);
 
-        var packets = PacketManager.HandleReceivedData(buffer, length, ref _leftoverData);
+        var packets = PacketManager.HandleReceivedData(buffer, length, _fragments);
 
         foreach (var packet in packets) {
             try {
@@ -301,6 +310,12 @@ internal class NetClient : INetClient {
 
                 // Route all transports through UpdateManager for sequence/ACK tracking
                 // UpdateManager will skip UDP-specific logic for Steam transports
+                // A packet that could not be kept until the connection is accepted is not acknowledged either
+                if (ConnectionStatus != ClientConnectionStatus.Connected && _early.Count >= MaxEarlyPackets &&
+                    clientUpdatePacket.HasReliableData()) {
+                    continue;
+                }
+
                 UpdateManager.OnReceivePacket<ClientUpdatePacket, ClientUpdatePacketId>(clientUpdatePacket);
 
                 // First check for slice or slice ack data and handle it separately by passing it onto either the chunk 
@@ -318,7 +333,14 @@ internal class NetClient : INetClient {
                 // Then, if we are already connected to a server,
                 // we let the packet manager handle the rest of the packet data
                 if (ConnectionStatus == ClientConnectionStatus.Connected) {
+                    while (_early.Count > 0) {
+                        TestEventLog.Log("net_early_applied", ("side", "client"), ("left", _early.Count));
+                        _packetManager.HandleClientUpdatePacket(_early.Dequeue());
+                    }
+
                     _packetManager.HandleClientUpdatePacket(clientUpdatePacket);
+                } else if (clientUpdatePacket.HasReliableData()) {
+                    _early.Enqueue(clientUpdatePacket);
                 }
             } catch (Exception e) {
                 Logger.Error($"Error processing incoming packet: {e}");
