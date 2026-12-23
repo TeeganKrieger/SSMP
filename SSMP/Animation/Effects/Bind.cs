@@ -114,6 +114,7 @@ internal class Bind : DamageAnimationEffect {
 
             bindBell = Object.Instantiate(localBell, bindEffects.transform);
             bindBell.name = BindBellObjectName;
+            OwnScreen.Strip(bindBell);
             
             var follower = bindBell.GetComponent<FollowTransform>();
             follower.target = bindEffects.transform;
@@ -188,6 +189,7 @@ internal class Bind : DamageAnimationEffect {
 
             failAntic = Object.Instantiate(localFailAntic, bindEffects.transform);
             failAntic.name = CursedBindFailObjectName;
+            OwnScreen.Strip(failAntic);
             failAntic.transform.SetLocalPositionZ(failAntic.transform.localPosition.z - 0.25f);
 
             animator = failAntic.GetComponent<tk2dSpriteAnimator>();

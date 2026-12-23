@@ -36,7 +36,7 @@ internal class MagnetiteDice : AnimationEffect {
             dice.transform.localPosition = new Vector3(0, 0, -0.02f);
             dice.transform.localScale = new Vector3(0.5f, 0.5f, 1);
 
-            dice.DestroyComponent<CameraControlAnimationEvents>();
+            OwnScreen.Strip(dice);
             dice.DestroyGameObjectInChildren("Vignette Cutout");
         }
 

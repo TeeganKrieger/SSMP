@@ -315,6 +315,7 @@ internal class Death : AnimationEffect {
             deathParticles.transform.SetParentReset(playerObject.transform);
             deathParticles.transform.SetLocalPositionZ(0.2f);
             deathParticles.name = DeathParticleObjectName;
+            OwnScreen.Strip(deathParticles);
             
             // Add timer to turn off
             var deactivator = deathParticles.AddComponent<DeactivateAfterDelay>();

@@ -55,11 +55,21 @@ internal static class EffectUtils {
 
         // Regardless of if the parent is kept, the object needs to be moved outside
         // of the HideAndDontSave flag, which can be done by moving to the other object's scene.
-        var newObj = Object.Instantiate(globalObj, spawnLocation);
+        // It is made under an inactive holder, so that nothing that shakes or vibrates on coming on runs before it is taken off
+        var holder = new GameObject("Remote Spawn");
+        holder.SetActive(false);
+        holder.transform.SetParent(spawnLocation, false);
+
+        var newObj = Object.Instantiate(globalObj, holder.transform);
         if (newObj == null) {
+            Object.Destroy(holder);
             Logger.Warn($"Unable to spawn global pool object {globalObj.name}");
             return null;
         }
+
+        OwnScreen.Strip(newObj);
+        newObj.transform.SetParent(spawnLocation, false);
+        Object.Destroy(holder);
 
         // Now it can be orphaned if needed.
         if (!keepParent) {
