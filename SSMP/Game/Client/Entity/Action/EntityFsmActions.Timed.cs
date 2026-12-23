@@ -45,7 +45,8 @@ internal static partial class EntityFsmActions {
         typeof(SpawnRandomObjectsOverTimeV2),
         // Acts when the state is left, not on enter
         typeof(SendEventToRegisterOnExit),
-        typeof(SendEventByNameOnExit)
+        typeof(SendEventByNameOnExit),
+        typeof(StopParticleEmitterOnExit)
     ];
 
     /// <summary>
@@ -98,7 +99,8 @@ internal static partial class EntityFsmActions {
     }
 
     private static void RegisterExitSend() {
-        foreach (var type in new[] { typeof(SendEventToRegisterOnExit), typeof(SendEventByNameOnExit) }) {
+        foreach (var type in new[] { typeof(SendEventToRegisterOnExit), typeof(SendEventByNameOnExit),
+                     typeof(StopParticleEmitterOnExit) }) {
             var method = type.GetMethod(
                 "OnExit", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly
             );

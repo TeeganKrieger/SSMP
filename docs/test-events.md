@@ -1727,6 +1727,7 @@ The rest of its FSM runs now.
 * `entity_switch_state_full` (scene host, once per enemy): `object`, `ssmpId`, `dropped`. More switched room objects than are recorded; the named one and later ones do not reach the others. Expected: none.
 * `entity_original_hp` (client, rate limited): `object`, `ssmpId`, `hp`. A local HP change of the copy was mirrored to the original, which scene scripts poll.
 * `entity_original_woken` (client): `object`, `ssmpId`, and `source` (the update of the scene host that did it) or `clip` (found switched on in the entity update, at most every 5 s). The switched off original was on and is off again; its FSMs started over. Expected: none.
+* `entity_fsm_rehooked` (scene host): `ssmpId`, `object`, `fsm`, `state`, `action`. The game loaded the actions of an enemy's FSM anew after they were hooked; they are hooked again.
 * `entity_original_kept_off` (client, once per enemy): `object`, `ssmpId`. A damager update of the scene host named the enemy object itself as active; the original stays off.
 * `boss_original_marked_dead` (client): `object`, `ssmpId`, `hp`. The synced boss died; the original is dead for `GetIsDead` and can not die again after a takeover.
 * `client_item_drop` (client): `id` (saved under the original's name), `collected` (true: this player has it already, no drop).

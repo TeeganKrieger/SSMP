@@ -19,7 +19,7 @@ namespace SSMP.Game.Client.Entity.Action;
 /// tracked by <see cref="EffectReplay"/> and ended when the host leaves the state, the object dies or is
 /// deactivated, on a scene change and when this client becomes the scene host. A client entity copy runs no FSM of
 /// its own, so these particles only exist on a client when they are replayed. StopParticleEmitterOnExit has no
-/// OnEnter and cannot be hooked, it stays unsynced.
+/// OnEnter, it is sent from its OnExit (see EntityFsmActions.Timed.cs).
 /// </summary>
 internal static partial class EntityFsmActions {
     /// <summary>

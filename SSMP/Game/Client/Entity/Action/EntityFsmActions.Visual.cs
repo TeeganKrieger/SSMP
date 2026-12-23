@@ -174,6 +174,29 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region StopParticleEmitterOnExit
+
+    /// <summary>Builds network data from the FSM action. Sent when the state is left.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, StopParticleEmitterOnExit action) {
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData data, StopParticleEmitterOnExit action) {
+        // Without data the copy is only being set up: the state is not left
+        if (data == null || !TryGetParticleSystem(data, action, action.gameObject, out var particleSystem)) {
+            return;
+        }
+
+        if (particleSystem.isPlaying) {
+            particleSystem.Stop();
+        }
+
+        LogParticle(data, action, particleSystem.gameObject);
+    }
+
+    #endregion
+
     #region SetMeshRenderer
 
     /// <summary>Builds network data from the FSM action.</summary>
