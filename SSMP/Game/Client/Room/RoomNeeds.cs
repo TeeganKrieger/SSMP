@@ -160,6 +160,43 @@ internal class RoomNeeds {
         return entries;
     }
 
+    /// <summary>
+    /// Scene host: the paths of the particle systems of the room that the living bosses' FSMs started and that go on
+    /// (the fog on the floor of Tormented Trobbio's stage).
+    /// </summary>
+    public List<string> Particles() {
+        var paths = new List<string>();
+        foreach (var entity in _entityManager.ActiveEntities.ToArray()) {
+            if (!BossRegistry.IsLivingActiveBoss(entity, true)) continue;
+
+            var boss = entity.Object.Host;
+            foreach (var fsm in boss.GetComponentsInChildren<PlayMakerFSM>(true)) {
+                EntityInitializer.CheckPreProcessFsm(fsm);
+
+                foreach (var action in fsm.FsmStates.SelectMany(s => s.Actions)) {
+                    var owner = action switch {
+                        PlayParticleEmitter a => a.gameObject,
+                        PlayParticleEmitterChildren a => a.gameObject,
+                        _ => null
+                    };
+                    var target = owner == null ? null : fsm.Fsm.GetOwnerDefaultTarget(owner);
+                    if (target == null || target.scene != boss.scene || target.transform.IsChildOf(boss.transform) ||
+                        !RoomLooks.MayFollow(target)) continue;
+
+                    foreach (var particles in target.GetComponentsInChildren<ParticleSystem>()) {
+                        // A burst is over before anybody enters
+                        if (!particles.isEmitting || !particles.main.loop) continue;
+
+                        var path = RoomSync.PathOf(particles.transform);
+                        if (paths.Count < MaxObjects && !paths.Contains(path)) paths.Add(path);
+                    }
+                }
+            }
+        }
+
+        return paths;
+    }
+
     /// <summary>Who is about to become scene host: switch on what was on for the previous one.</summary>
     public void OnBecomingHost() {
         Apply(false);

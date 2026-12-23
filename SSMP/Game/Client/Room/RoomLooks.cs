@@ -38,6 +38,7 @@ internal class RoomLooks {
     private const string Collider = "c";
     private const string Alpha = "f";
     private const string Sound = "s";
+    private const string Particles = "p";
 
     /// <summary>What was switched or faded, in the order in which it first was: a parent before its parts.</summary>
     private readonly List<(GameObject Target, string Kind)> _noted = [];
@@ -113,6 +114,7 @@ internal class RoomLooks {
     /// </summary>
     internal static bool MayFollow(GameObject target) =>
         target.scene.name != "DontDestroyOnLoad" && !IsOfEnemy(target.transform) &&
+        !CentipedeRoom.IsBlocker(target) &&
         target.GetComponentInParent<HeroController>(true) == null && !target.GetComponent<HealthManager>() &&
         !target.GetComponent<PersistentBoolItem>() && !target.GetComponent<CollectableItemPickup>();
 
@@ -204,6 +206,11 @@ internal class RoomLooks {
             case Alpha:
                 target.GetComponent<NestedFadeGroupBase>().AlphaSelf = value;
                 break;
+            case Particles:
+                if (!on || !target.activeInHierarchy) return "";
+
+                target.GetComponent<ParticleSystem>().Play(false);
+                break;
         }
 
         return on ? "on" : kind == Alpha ? "faded" : "off";
@@ -221,6 +228,8 @@ internal class RoomLooks {
                 return target.TryGetComponent<Collider2D>(out var collider) ? collider.enabled ? 1f : 0f : null;
             case Alpha:
                 return target.TryGetComponent<NestedFadeGroupBase>(out var group) ? group.AlphaSelf : null;
+            case Particles:
+                return target.TryGetComponent<ParticleSystem>(out var particles) ? particles.isEmitting ? 1f : 0f : null;
             default:
                 return null;
         }
