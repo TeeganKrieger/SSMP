@@ -343,6 +343,7 @@ internal class SwitchStateComponent : EntityComponent {
             _values[key] = value;
 
             var target = Resolve(key, GameObject.Client);
+            if (target == null) target = FindLoose(key);
             if (target == null && value) target = MakeChild(key);
             if (target == null) {
                 missing.Add(key.Path.Replace('\n', '/'));
@@ -561,6 +562,29 @@ internal class SwitchStateComponent : EntityComponent {
         }
 
         return current == null ? null : current.gameObject;
+    }
+
+    /// <summary>
+    /// A child that the copy's FSM has taken off the copy (Last Judge's chain and censer) and still holds: it is
+    /// switched where it stands.
+    /// </summary>
+    private GameObject? FindLoose(Key key) {
+        var copy = GameObject.Client;
+        if (copy == null || key.Outside || key.Path.Contains("\n")) {
+            return null;
+        }
+
+        var name = key.Path.Split('\t')[0];
+        foreach (var fsm in copy.GetComponents<PlayMakerFSM>()) {
+            foreach (var variable in fsm.FsmVariables.GameObjectVariables) {
+                var held = variable.Value;
+                if (held != null && held.transform.parent == null && held.scene.IsValid() && held.name == name) {
+                    return held;
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
