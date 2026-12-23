@@ -18,8 +18,13 @@ internal class CaptureRewind {
     private const string FirstState = "Catch Start";
     private const string LastState = "Start Caged Sequence";
 
-    /// <summary>A raise of HP this large only serves to make the captor unkillable.</summary>
+    /// <summary>
+    /// A raise of HP this large only serves to make the captor unkillable. No captor has this much HP of its own.
+    /// </summary>
     private const int UnkillableRaise = 1000;
+
+    /// <summary>The HP of a captor about which nothing is known: little enough to be killed.</summary>
+    private const int UnknownHp = 100;
 
     /// <summary>What the capture switches on, should it not be found through its actions.</summary>
     private static readonly string[] CaptureObjects = ["Capture Cage", "Cage Rune", "Capture Glow 2", "Black Wipe"];
@@ -29,8 +34,6 @@ internal class CaptureRewind {
     private readonly PlayMakerFSM _fsm;
 
     /// <summary>The body as the original had it, before the state of the previous host is put on it.</summary>
-    private readonly bool _invincible;
-    private readonly bool _collider;
     private readonly RigidbodyType2D _bodyType;
     private readonly float _gravity;
 
@@ -38,10 +41,6 @@ internal class CaptureRewind {
         _id = id;
         _host = host;
         _fsm = fsm;
-        var health = host.GetComponent<HealthManager>();
-        _invincible = health != null && health.IsInvincible;
-        var collider = host.GetComponent<Collider2D>();
-        _collider = collider == null || collider.enabled;
         var body = host.GetComponent<Rigidbody2D>();
         _bodyType = body != null ? body.bodyType : RigidbodyType2D.Dynamic;
         _gravity = body != null ? body.gravityScale : 1f;
@@ -64,10 +63,12 @@ internal class CaptureRewind {
             var target = StateBefore();
             SwitchOff(capture);
 
+            // Not as the original had them: the previous host's capture was already put on it by the sync
             var health = _host.GetComponent<HealthManager>();
-            if (health != null) health.IsInvincible = _invincible;
+            var wasInvincible = health != null && health.IsInvincible;
+            if (health != null) health.IsInvincible = false;
             var collider = _host.GetComponent<Collider2D>();
-            if (collider != null) collider.enabled = _collider;
+            if (collider != null) collider.enabled = true;
             var body = _host.GetComponent<Rigidbody2D>();
             if (body != null) {
                 body.bodyType = _bodyType;
@@ -86,7 +87,8 @@ internal class CaptureRewind {
                 "promoted_capture_rewound",
                 ("ssmpId", _id), ("object", _host.name), ("from", state), ("to", target),
                 ("now", _fsm.ActiveStateName), ("hpFrom", hp), ("hp", health != null ? health.hp : 0),
-                ("hpSource", source)
+                ("hpSource", source), ("hpSeen", hpBeforeRaise), ("initHp", health != null ? health.initHp : 0),
+                ("wasInvincible", wasInvincible)
             );
         } catch (Exception e) {
             Logger.Warn($"Could not end the capture of entity {_id}: {e}");
@@ -96,12 +98,12 @@ internal class CaptureRewind {
     /// <summary>
     /// The capture raises the captor's HP far out of reach and the game leaves it there, as its only victim is carried
     /// off with the room. For those who stay it goes back: by the amount of the FSM's own action, else to what was seen
-    /// before the raise, else to full.
+    /// before the raise. <c>initHp</c> is no measure: a host object that first wakes at the takeover takes the raised HP
+    /// as its full HP.
     /// </summary>
     /// <returns>Which of these it was, "none" if the HP was not raised.</returns>
     private string RestoreHp(HealthManager health, int? hpBeforeRaise) {
-        var full = health.initHp;
-        if (health.hp <= full + UnkillableRaise) return "none";
+        if (health.hp <= UnkillableRaise) return "none";
 
         var raise = _host.GetComponents<PlayMakerFSM>()
             .SelectMany(f => f.FsmStates)
@@ -115,20 +117,22 @@ internal class CaptureRewind {
 
         var hp = health.hp;
         // Caught more than once without a way back in between
-        while (raise > 0 && hp > full && hp > raise) hp -= raise;
+        while (raise > 0 && hp > UnkillableRaise && hp > raise) hp -= raise;
 
+        var full = health.initHp;
         string source;
-        if (raise > 0 && hp <= full) {
+        if (raise > 0 && hp <= UnkillableRaise) {
             source = "action";
-        } else if (hpBeforeRaise is { } seen && seen <= full) {
+        } else if (hpBeforeRaise is { } seen && seen <= UnkillableRaise) {
             hp = seen;
             source = "seen";
         } else {
-            hp = full;
+            hp = full > 0 && full <= UnkillableRaise ? full : UnknownHp;
             source = "full";
         }
 
         health.hp = hp;
+        if (full > UnkillableRaise) health.initHp = hp;
         return source;
     }
 
