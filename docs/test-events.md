@@ -2095,7 +2095,10 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   sequence before), `x`, `y` (where the leader took her).
 * `ending_follower_skipped`: `leader`, `reason` (`not_ready`: could not follow within 12 s or left the room).
 * `ending_follower_ended`: `leader`, `reason`: `leader_left`, `leader_gone`, `leader_silent` (8 s without a message),
-  `timeout` (300 s), `disconnect`, `error`, `left_scene` (with `scene`; also logged by a leader who leaves early).
+  `disconnect`, `error`, `left_scene` (with `scene`; also logged by a leader who leaves early), `leader_died` (logged by
+  a leader who dies while still holding her). There is no time limit while the leader is heard.
+* `ending_held`: `leader`. Another player has her and this one does not follow (came in since): no `Take` prompt here.
+* `ending_released`: `leader`, `reason` (`leader_left`, `leader_gone`, `leader_silent`): `Take` is free again.
 * `ending_joined`: `player`, `leader`. Another player takes part; the cutscenes wait for them.
 * `ending_committed`: `leader`, `spectator`. The needle is thrown: from here the own sequence runs by itself.
 * `ending_recorded`: `scene`. The own save got the ending (`Act3Ending`).

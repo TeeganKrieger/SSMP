@@ -57,10 +57,11 @@ internal partial class EndingSync {
     ];
 
     private const float Heartbeat = 1f;
-    private const float SilentLeader = 8f;
 
-    /// <summary>A leader who does not finish gives the followers their control back after this time.</summary>
-    private const float MaxFollow = 300f;
+    /// <summary>
+    /// A leader who is not heard for this long hangs. Otherwise there is no limit: they may take any time over her.
+    /// </summary>
+    private const float SilentLeader = 8f;
 
     /// <summary>The rise takes a few seconds. A spectator's dead hero may never get to its end by itself.</summary>
     private const float MaxRise = 20f;
@@ -92,7 +93,6 @@ internal partial class EndingSync {
     private string _leader = "";
     private bool _committed;
     private bool _watchesDead;
-    private float _since;
     private float _heard;
     private float _sent;
     private string _sentState = "";
@@ -113,6 +113,19 @@ internal partial class EndingSync {
     private System.Action? _restoreRoom;
     private readonly HashSet<Renderer> _hidden = [];
 
+    /// <summary>
+    /// Another player of the room who has her while the own player does not follow (came in late, or could not join):
+    /// Lace can not be taken until they are done or gone.
+    /// </summary>
+    private string? _holder;
+
+    private float _holderHeard;
+    private readonly Blocker _block;
+
+    private class Blocker(EndingSync sync) : IInteractableBlocker {
+        public bool IsBlocking => sync._holder != null;
+    }
+
     private static EndingSync? _current;
 
     /// <summary>Whether the own player leads or follows the ending sequence right now.</summary>
@@ -122,6 +135,7 @@ internal partial class EndingSync {
         _netClient = netClient;
         _players = players;
         _username = username;
+        _block = new Blocker(this);
         _current = this;
     }
 
@@ -184,6 +198,7 @@ internal partial class EndingSync {
         _disabled.Clear();
         _restoreRoom = null;
         _wayBackSpot = null;
+        _holder = null;
         ResetCinematics();
     }
 
@@ -195,7 +210,7 @@ internal partial class EndingSync {
     /// </summary>
     public bool KeepsSpectators(string scene, BossDeathData? fight) {
         if (scene != Scene || !_netClient.IsConnected) return false;
-        if (_role != Role.None || _pending != null) return true;
+        if (_role != Role.None || _pending != null || _holder != null) return true;
         if (!_sequence || !_players.Values.Any(p => p.IsInLocalScene && fight?.Spectators.Contains(p.Id) != true)) {
             return false;
         }
@@ -236,6 +251,8 @@ internal partial class EndingSync {
             case "state" when parts.Length >= 4:
                 if (_role == Role.Follower && sender == _leader) {
                     OnLeaderState((int) Parse(parts[2]), parts[3]);
+                } else if (_role == Role.None) {
+                    OnHolderState(sender, IndexOf(parts[3]));
                 }
 
                 break;
@@ -293,7 +310,35 @@ internal partial class EndingSync {
         TryJoin();
     }
 
+    /// <summary>A sign of life of a player who has her, the own player not being with them.</summary>
+    private void OnHolderState(string sender, int index) {
+        if (CurrentScene != Scene || index < 0 || index >= CommitIndex && sender != _holder) return;
+
+        if (_holder == null) TestEventLog.Log("ending_held", ("leader", sender));
+        _holder = sender;
+        _holderHeard = Time.unscaledTime;
+    }
+
+    /// <summary>Free again once the holder is gone or hangs. The prompt comes back by itself.</summary>
+    private void WatchHolder() {
+        if (_holder == null) return;
+
+        if (_role != Role.None) _holder = null;
+        else if (Player(_holder) is not { IsInLocalScene: true }) Release("leader_gone");
+        else if (Time.unscaledTime - _holderHeard > SilentLeader) Release("leader_silent");
+        else if (_sequence) {
+            var interactible = _sequence!.GetComponent<InteractableBase>();
+            if (interactible != null) interactible.AddBlocker(_block);
+        }
+    }
+
+    private void Release(string reason) {
+        TestEventLog.Log("ending_released", ("leader", _holder ?? ""), ("reason", reason));
+        _holder = null;
+    }
+
     private void OnLeft(string sender) {
+        if (sender == _holder) Release("leader_left");
         _participants.Remove(sender);
         if (sender != _leader) return;
 
@@ -338,7 +383,7 @@ internal partial class EndingSync {
         _wayBackSpot = pending.Entrance;
         _committed = false;
         _watchesDead = dead;
-        _since = _heard = Time.unscaledTime;
+        _heard = Time.unscaledTime;
         _heardNumber = 0;
         _originalState = index >= 0 ? "Interactible" : state;
         _participants.Clear();
@@ -604,6 +649,7 @@ internal partial class EndingSync {
             if (CurrentScene != Scene) return;
 
             FindSequence();
+            WatchHolder();
             TryJoin();
             if (!_sequence) return;
 
@@ -642,6 +688,8 @@ internal partial class EndingSync {
         _role = Role.Leader;
         _leader = _username();
         _committed = false;
+        _watchesDead = false;
+        _originalState = "Interactible";
         _participants.Clear();
         _participants.Add(_leader);
         _wayBackSpot = _entrance;
@@ -665,8 +713,19 @@ internal partial class EndingSync {
         if (index < 0) return;
 
         if (index >= CommitIndex) _committed = true;
-        // Alone nothing is sent, and a player who comes in now is left alone
-        if (!OthersTakePart || state == _sentState && Time.unscaledTime - _sent < Heartbeat) return;
+
+        // Died while still holding her (the sequence would go on by the input): free for the others
+        var hero = HeroController.SilentInstance;
+        if (!_committed && hero != null && hero.cState.dead) {
+            _watchesDead = true;
+            Revert("leader_died");
+            ResetCamera();
+            return;
+        }
+
+        // The sign of life: for the followers, and for who came in since, so that they can not take her
+        var heard = OthersTakePart || !_committed && OthersInScene;
+        if (!heard || state == _sentState && Time.unscaledTime - _sent < Heartbeat) return;
 
         _sentState = state;
         _sent = Time.unscaledTime;
@@ -701,7 +760,6 @@ internal partial class EndingSync {
 
         if (Player(_leader) is not { IsInLocalScene: true }) Revert("leader_gone");
         else if (Time.unscaledTime - _heard > SilentLeader) Revert("leader_silent");
-        else if (Time.unscaledTime - _since > MaxFollow) Revert("timeout");
     }
 
     /// <summary>
@@ -740,6 +798,7 @@ internal partial class EndingSync {
         _sequence = null;
         _nextFind = 0f;
         _pending = null;
+        _holder = null;
         ShowRemotePlayers();
         OnCinematicScene(to.name);
 

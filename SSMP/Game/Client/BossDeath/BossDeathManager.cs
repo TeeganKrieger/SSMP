@@ -35,8 +35,6 @@ namespace SSMP.Game.Client.BossDeath;
 /// </para>
 /// </summary>
 internal class BossDeathManager {
-    /// <summary>A held respawn is released after this time, whatever happens.</summary>
-    private const float HardTimeoutSeconds = 300f;
 
     /// <summary>Time the kill stays on screen before a spectator respawns.</summary>
     private const float WonDelaySeconds = 3f;
@@ -332,7 +330,7 @@ internal class BossDeathManager {
         var wonAt = 0f;
         var targetSeen = Time.unscaledTime;
         ushort? target = null;
-        var reason = CheckRelease(scene, start, ref wonAt);
+        var reason = CheckRelease(scene, ref wonAt);
         // The hero is not drawn any more, but its name would float at the place of the death
         var nameTag = HeroController.SilentInstance?.gameObject.FindGameObjectInChildren("Username");
         var hideName = reason == null && nameTag != null && nameTag.activeSelf;
@@ -351,7 +349,7 @@ internal class BossDeathManager {
             _heldFrame = Time.frameCount;
             try {
                 Watch(scene, gameManager, ref target, ref targetSeen);
-                reason = CheckRelease(scene, start, ref wonAt);
+                reason = CheckRelease(scene, ref wonAt);
                 if (reason == null && Time.unscaledTime - targetSeen > NoTargetSeconds) reason = "no_target";
             } catch (Exception e) {
                 Logger.Error($"Spectating failed:\n{e}");
@@ -411,13 +409,12 @@ internal class BossDeathManager {
         yield return respawn;
     }
 
-    private string? CheckRelease(string scene, float start, ref float wonAt) {
+    private string? CheckRelease(string scene, ref float wonAt) {
         if (_releaseRequest != null) return _releaseRequest;
         if (!_netClient.IsConnected) return "disconnect";
         if (EventHooks.IsReturningToMainMenu) return "menu";
         if (Mode != BossDeathMode.Spectate) return "mode_changed";
-        // Not while the player who is watched is in the middle of the ending
-        if (Time.unscaledTime - start > HardTimeoutSeconds && SpectateTarget?.Invoke() == null) return "timeout";
+        // No limit on how long: with nobody left to watch, "no_target" ends it
         if (SceneUtil.GetCurrentSceneName() != scene) return "scene_changed";
 
         _fights.TryGetValue(scene, out var fight);
