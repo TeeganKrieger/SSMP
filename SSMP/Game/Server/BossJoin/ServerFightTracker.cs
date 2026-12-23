@@ -14,7 +14,9 @@ namespace SSMP.Game.Server.BossJoin;
 /// Two sources: a running arena with a living boss, and, only where no arena with doors is known, a fight that starts
 /// with the first hit between a boss and a player and ends when the boss is dead or everyone died or left. In the
 /// second everyone in the scene is a member. It counts from the first hit, also where doors may still shut: it hands
-/// over to the arena should that run. Contains no Unity or game code.
+/// over to the arena should that run. Where walls that are not gates shut the arena (the Bell Eater's own body), such
+/// a fight also starts once they stand, and who is between them is inside, everyone else outside.
+/// Contains no Unity or game code.
 /// <para>
 /// Lock order: nothing is called in the arena manager and no event is raised while the own lock is held.
 /// </para>
@@ -46,6 +48,8 @@ internal class ServerFightTracker {
         /// </summary>
         public bool BoundsUnknown;
         public bool Dead;
+        /// <summary>Between the walls that are not gates.</summary>
+        public bool Inside;
         public Vector2? Grounded;
     }
 
@@ -53,6 +57,8 @@ internal class ServerFightTracker {
         public readonly Dictionary<ushort, Info> Players = new();
         /// <summary>A fight without doors runs.</summary>
         public bool Open;
+        /// <summary>Walls that are not gates shut the arena: membership goes by <see cref="Info.Inside"/>.</summary>
+        public bool Walled;
         /// <summary>The boss of the fight died.</summary>
         public bool Won;
         /// <summary>A running arena had a player inside and a living boss; kept until the arena stops running.</summary>
@@ -154,7 +160,9 @@ internal class ServerFightTracker {
             var players = _getPlayers().Where(p => p.CurrentScene == scene).Select(p => p.Id).ToList();
             if (room.Open) {
                 return players.Select(id => (
-                    id, OpenArenaKey, IsDead(room, id) ? ArenaMemberState.Dead : ArenaMemberState.Inside
+                    id, OpenArenaKey,
+                    IsDead(room, id) ? ArenaMemberState.Dead :
+                    !room.Walled || IsInside(room, id) ? ArenaMemberState.Inside : ArenaMemberState.Outside
                 )).ToList();
             }
 
@@ -170,7 +178,7 @@ internal class ServerFightTracker {
 
     /// <summary>
     /// The living members that can be joined, the starter first. In a fight without doors (or with unknown bounds)
-    /// those near the boss.
+    /// those near the boss. Between walls that are not gates, those inside.
     /// </summary>
     public List<ushort> JoinTargets(string scene, ushort requester) {
         var membership = _arenas.GetMembership(scene);
@@ -182,7 +190,7 @@ internal class ServerFightTracker {
             return _getPlayers()
                    .Where(p => p.CurrentScene == scene && p.Id != requester && !IsDead(room, p.Id))
                    .Select(p => p.Id)
-                   .Where(id => UsesNear(room, id)
+                   .Where(id => room.Open && room.Walled ? IsInside(room, id) : UsesNear(room, id)
                        ? IsNear(room, id)
                        : membership.Any(m => m.PlayerId == id && m.State == ArenaMemberState.Inside) &&
                          membership.All(m => m.PlayerId != id || m.State != ArenaMemberState.Dead))
@@ -214,6 +222,9 @@ internal class ServerFightTracker {
 
     private static bool IsNear(Room room, ushort id) => room.Players.TryGetValue(id, out var info) && info.Near;
 
+    private static bool IsInside(Room room, ushort id) =>
+        room.Players.TryGetValue(id, out var info) && info.Inside;
+
     public Vector2? GroundedPosition(string scene, ushort id) {
         lock (_lock) {
             return _rooms.TryGetValue(scene, out var room) && room.Players.TryGetValue(id, out var info)
@@ -225,6 +236,7 @@ internal class ServerFightTracker {
     public void OnReport(ushort id, BossJoinData data) {
         var scene = data.Scene;
         var openEnded = false;
+        var membershipChanged = false;
         lock (_lock) {
             var room = GetRoom(scene);
             var info = GetInfo(room, id);
@@ -234,6 +246,10 @@ internal class ServerFightTracker {
             }
 
             info.BoundsUnknown = data.BoundsUnknown;
+            // Known from the geometry of the scene, so any report tells it
+            membershipChanged = room.Open && data.Walled && (!room.Walled || info.Inside != data.Inside);
+            room.Walled |= data.Walled;
+            info.Inside = data.Inside;
             if (data.BossDead && !room.Won && (room.Open || room.Arena)) {
                 room.Won = true;
                 room.BossDiedAt = DateTime.UtcNow;
@@ -247,11 +263,12 @@ internal class ServerFightTracker {
             }
         }
 
-        Update(scene, openEnded);
+        Update(scene, openEnded || membershipChanged);
     }
 
     /// <summary>
-    /// A boss and a player hit each other: this starts a fight unless an arena runs, and keeps one alive.
+    /// A boss and a player hit each other, or walls that are not gates stand (<see cref="BossJoinData.Walled"/>): this
+    /// starts a fight unless an arena runs, and keeps one alive. Walls only do so while somebody alive is between them.
     /// </summary>
     public void OnHit(ushort id, BossJoinData data) {
         var scene = data.Scene;
@@ -260,17 +277,33 @@ internal class ServerFightTracker {
         lock (_lock) {
             var room = GetRoom(scene);
             var now = DateTime.UtcNow;
+            var starter = id;
+            var counts = !IsDead(room, id);
+            if (data.Walled) {
+                room.Walled = true;
+                var inside = room.Players.Where(p => p.Value.Inside && !p.Value.Dead).Select(p => p.Key).ToList();
+                counts = inside.Count > 0;
+                if (counts && !inside.Contains(id)) {
+                    starter = inside.Min();
+                }
+            }
+
             if (room.Open) {
-                room.LastHit = now;
-            } else if (!running && !IsDead(room, id) &&
+                if (!data.Walled || counts) {
+                    room.LastHit = now;
+                }
+            } else if (!running && counts &&
                        !((now - room.BossDiedAt)?.TotalSeconds < DeadSeconds) &&
                        !scene.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase)) {
                 room.Open = started = true;
                 room.Won = false;
                 room.NoBossSince = null;
                 room.LastHit = now;
-                room.Starter = id;
-                TestEventLog.Log("boss_fight_running", ("scene", scene), ("source", "hit"), ("starter", Name(id)));
+                room.Starter = starter;
+                TestEventLog.Log(
+                    "boss_fight_running", ("scene", scene), ("source", data.Walled ? "walls" : "hit"),
+                    ("starter", Name(starter))
+                );
             }
         }
 
