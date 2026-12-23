@@ -256,6 +256,10 @@ internal partial class EndingSync {
                 }
 
                 break;
+            case "lies":
+                RaiseLace(sender);
+
+                break;
             case "left":
                 OnLeft(sender);
                 break;
@@ -317,6 +321,28 @@ internal partial class EndingSync {
         if (_holder == null) TestEventLog.Log("ending_held", ("leader", sender));
         _holder = sender;
         _holderHeard = Time.unscaledTime;
+        if (index < CommitIndex) RaiseLace(sender);
+    }
+
+    /// <summary>
+    /// The sequence only starts in a game that saw her fall. Who came into the room afterwards is told by those who did
+    /// (she lies there, or one of them has her), and has her rise in their own room.
+    /// </summary>
+    private void RaiseLace(string sender) {
+        if (CurrentScene != Scene || _role != Role.None || _pending != null || _recorded || !SequenceReady ||
+            _sequence!.ActiveStateName != "Dormant") return;
+
+        TestEventLog.Log("ending_lace_raised", ("from", sender));
+        _sequence.SetState("Lace Rise Anim");
+    }
+
+    /// <summary>While she lies here, say so for who comes in.</summary>
+    private void TellThatSheLies() {
+        if (_role != Role.None || !OthersInScene || _sequence!.ActiveStateName != "Interactible" ||
+            Time.unscaledTime - _sent < Heartbeat) return;
+
+        _sent = Time.unscaledTime;
+        Send("lies");
     }
 
     /// <summary>Free again once the holder is gone or hangs. The prompt comes back by itself.</summary>
@@ -659,6 +685,7 @@ internal partial class EndingSync {
             }
 
             if (_role == Role.None) WatchForTake();
+            if (_role == Role.None) TellThatSheLies();
             if (_role == Role.Leader) Lead();
             if (_role == Role.Follower) Follow();
             if (_role != Role.None && OthersTakePart) HideRemotePlayers();
