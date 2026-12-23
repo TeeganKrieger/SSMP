@@ -59,6 +59,9 @@ internal class IntroTalkSync {
     /// <summary>How long a duel that counts as running may be without its boss before it is ended.</summary>
     private const float GoneSeconds = 3f;
 
+    /// <summary>How long a duel goes on with no living player in its range.</summary>
+    private const float NobodySeconds = 10f;
+
     /// <summary>
     /// How long the boss of a duel that is over may be away from where it is talked to before it is set back there:
     /// while nobody is near, while somebody could see it, and while it is on its way.
@@ -120,6 +123,10 @@ internal class IntroTalkSync {
         public int Returns;
         /// <summary>The other players in the room while the duel ran.</summary>
         public int Others;
+        /// <summary>The range of the duel in this room load.</summary>
+        public AlertRange? Range;
+        /// <summary>Scene host: since when no living player has been in that range, or -1.</summary>
+        public float NobodySince = -1f;
     }
 
     /// <summary>The duel this player has lost and not joined again. Kept over the room being loaded anew.</summary>
@@ -312,6 +319,8 @@ internal class IntroTalkSync {
             state.Asked = -1f;
             state.LocksOff = -1f;
             state.GoneSince = -1f;
+            state.Range = null;
+            state.NobodySince = -1f;
         }
 
         var npc = NpcFsm(intro, boss);
@@ -439,6 +448,7 @@ internal class IntroTalkSync {
         var host = boss.Object.Host;
         if (!IsHost || host == null) {
             state.GoneSince = -1f;
+            state.NobodySince = -1f;
             return;
         }
 
@@ -466,6 +476,18 @@ internal class IntroTalkSync {
         if (!running) return;
 
         var now = fsm.ActiveStateName;
+        // Whatever state its script is in: a scene host that took over mid-attack may never come to the state that
+        // looks for the player
+        if (started && NobodyNear(intro, state, host, fsm.ActiveStateName)) {
+            if (fsm.FsmVariables.FindFsmBool(duel.LostBool) is { } stood) stood.Value = false;
+            var body = host.GetComponent<Rigidbody2D>();
+            if (body != null) body.linearVelocity = Vector2.zero;
+            fsm.SetState(duel.LeftState);
+            state.LostAllSince = -1f;
+            End(intro, state, "nobody_near");
+            return;
+        }
+
         var lost = now == duel.LostState;
         var left = now == duel.LeftState;
         var fresh = state.Out.Values.Count(said => Time.unscaledTime - said <= OutValidSeconds);
@@ -497,6 +519,37 @@ internal class IntroTalkSync {
         }
 
         if (started) End(intro, state, left ? "left" : lost ? "lost" : "all_lost");
+    }
+
+    /// <summary>Scene host: whether no living player has been in the range of a running duel for a while.</summary>
+    private bool NobodyNear(BossStarterTable.TalkIntro intro, State state, GameObject boss, string now) {
+        var duel = intro.Duel!;
+        var health = boss.GetComponent<HealthManager>();
+        if (health != null && (health.isDead || health.hp <= 0) || duel.Home.Dead.Any(now.StartsWith)) {
+            state.NobodySince = -1f;
+            return false;
+        }
+
+        if (state.Range == null) {
+            state.Range = UnityEngine.Object
+                .FindObjectsByType<AlertRange>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .FirstOrDefault(r => r.name == duel.Range && r.gameObject.scene.name.StartsWith(intro.Scene));
+        }
+
+        // A range that is switched off holds nobody, which says nothing about the players
+        var collider = state.Range != null && state.Range.isActiveAndEnabled
+            ? state.Range.GetComponent<Collider2D>()
+            : null;
+        if (collider == null || !collider.enabled || GamePatcher.IsLivingPlayerInside(state.Range!)) {
+            state.NobodySince = -1f;
+            return false;
+        }
+
+        if (state.NobodySince < 0f) state.NobodySince = Time.unscaledTime;
+        if (Time.unscaledTime - state.NobodySince < NobodySeconds) return false;
+
+        state.NobodySince = -1f;
+        return true;
     }
 
     /// <summary>

@@ -255,7 +255,7 @@ internal partial class GamePatcher {
     /// Whether any player who lives is in the range. Not only the nearest: that may be the one who just lost, who
     /// lies where they fell, and the fighter behind them would not count.
     /// </summary>
-    private static bool IsLivingPlayerInside(AlertRange range) {
+    internal static bool IsLivingPlayerInside(AlertRange range) {
         foreach (var player in PlayerTargetRegistry.GetTrackedPlayers()) {
             if (player != null && IsPlayerInsideAlertRange(range, player) &&
                 !PlayerTargetRegistry.IsPlayerDead(player)) {
