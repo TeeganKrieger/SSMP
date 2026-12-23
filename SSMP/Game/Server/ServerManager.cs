@@ -2987,7 +2987,8 @@ internal abstract class ServerManager : IServerManager {
                     EncodeUtil.DecodeSaveDataValue(pdVarName, stored)) switch {
                 (false, true) => true,
                 (int value, int known) => varProps.Merge == "max" && value < known,
-                (float value, float known) => varProps.Merge == "setonce" && value == 0f && known != 0f,
+                (float value, float known) => varProps.Merge == "setonce" && value == 0f && known != 0f ||
+                                              varProps.Merge == "max" && value < known,
                 _ => false
             };
         } catch (Exception) {
