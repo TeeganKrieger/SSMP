@@ -2418,3 +2418,6 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 | `history_file_damaged` / `history_file_write_failed` | `path`, `error` | A history file could not be read (starts empty) or written. |
 | `history_file_retired` | `path` | The slot was cleared or got a new game; the file was renamed to `.old`. |
 
+* Blue Angel (#140, #146): on a scene client `boss_death_follow_applied` has `ownHolders` 1 and the bubble floats down to
+  y 10.5 for both. With no hit dealt, `boss_fight_running` (`source` walls) is logged once her fight is on with somebody
+  in the cave. `boss_defeat_announced` for `defeatedBlueAngel` has `record` `Blueblood Angel`.
