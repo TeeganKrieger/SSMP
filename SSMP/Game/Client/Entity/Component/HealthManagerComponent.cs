@@ -625,8 +625,9 @@ internal class HealthManagerComponent : EntityComponent {
         Logger.Debug("HealthManager Die was called on host entity");
 
         // ZERO HP is about to be sent: remember that an FSM was there to take it (see CheckUnhandledDeath)
-        if (self.hasSpecialDeath && !overrideSpecialDeath && AcceptsZeroHpNow(self)) {
-            _zeroHpTaken = true;
+        if (self.hasSpecialDeath && !overrideSpecialDeath && ZeroHpAcceptor(self) is { } taker) {
+            _zeroHpTaker = taker;
+            _zeroHpTakenIn = taker.ActiveStateName;
         }
 
         // A host object that took over mid-fight never ran the init state that pre-spawns its corpse. A regular host
@@ -783,7 +784,7 @@ internal class HealthManagerComponent : EntityComponent {
             RetryRemoteKill();
         }
 
-        if (!IsControlled && _isBoss) {
+        if (!IsControlled && (_isBoss || HasDeathDecider())) {
             CheckUnhandledDeath();
         }
 
@@ -1976,8 +1977,14 @@ internal class HealthManagerComponent : EntityComponent {
     /// <summary>Seconds a boss stays at zero HP before a special death that no FSM handles is replaced by a death.</summary>
     private const float UnhandledDeathSeconds = 5f;
 
-    /// <summary>The same, when an FSM handles <c>ZERO HP</c> but never was in a state to take it.</summary>
-    private const float MissedDeathSeconds = 30f;
+    /// <summary>
+    /// The upper limit, when something speaks for a death still to come: an FSM handles <c>ZERO HP</c>, or one is in a
+    /// state that sounds like dying. A helper FSM can wait in such a state for ever ("Death Checker: Ready To Die").
+    /// </summary>
+    private const float MissedDeathSeconds = 25f;
+
+    /// <summary>Returns to states seen before (at zero HP) from which an FSM counts as going round its attacks.</summary>
+    private const int CyclingReturns = 3;
 
     /// <summary>States that show that a death, or a change of phase, is under way.</summary>
     private static readonly Regex DyingStateName = new(
@@ -1988,13 +1995,21 @@ internal class HealthManagerComponent : EntityComponent {
     private static readonly FieldInfo? ZeroHpTargetField =
         typeof(HealthManager).GetField("zeroHPEventOverride", BindingFlags.Instance | BindingFlags.NonPublic);
 
-    /// <summary>Since when the boss could die at zero HP and nothing happens, negative if not.</summary>
-    private float _zeroSince = -1f;
+    /// <summary>Seconds at zero HP, counted only while the boss could be killed.</summary>
+    private float _zeroSeconds;
+
+    /// <summary>The last check at zero HP, negative before the first.</summary>
+    private float _zeroChecked = -1f;
 
     private float _nextZeroHpOffer;
 
-    /// <summary>Whether an FSM was in a state that reacts to <c>ZERO HP</c> when it was sent.</summary>
-    private bool _zeroHpTaken;
+    /// <summary>The FSM that was in a state that reacts to <c>ZERO HP</c> when it was sent, and that state.</summary>
+    private PlayMakerFSM? _zeroHpTaker;
+
+    private string _zeroHpTakenIn = "";
+
+    /// <summary>What each FSM did since the HP reached zero.</summary>
+    private readonly Dictionary<PlayMakerFSM, (string State, HashSet<string> Seen, int Returns)> _zeroStates = new();
 
     /// <summary>The object that gets <c>ZERO HP</c>: the boss itself unless it names another one.</summary>
     private static GameObject ZeroHpTarget(HealthManager host) {
@@ -2002,67 +2017,125 @@ internal class HealthManagerComponent : EntityComponent {
         return other != null ? other : host.gameObject;
     }
 
-    private static bool AcceptsZeroHpNow(HealthManager host) =>
-        ZeroHpTarget(host).GetComponents<PlayMakerFSM>().Any(fsm => fsm.enabled &&
+    private bool? _hasDeathDecider;
+
+    /// <summary>
+    /// Enemies outside the boss list that have their death decided by an FSM of its own need the safety net too (the
+    /// Conchfly shares "Death Checker" with its raging form).
+    /// </summary>
+    private bool HasDeathDecider() => _hasDeathDecider ??= GameObject.Host != null &&
+        GameObject.Host.GetComponents<PlayMakerFSM>().Any(fsm => fsm.FsmName == "Death Checker");
+
+    /// <summary>The FSM that would take <c>ZERO HP</c> if it were sent now, or null.</summary>
+    private static PlayMakerFSM? ZeroHpAcceptor(HealthManager host) =>
+        ZeroHpTarget(host).GetComponents<PlayMakerFSM>().FirstOrDefault(fsm => fsm.enabled &&
             (fsm.FsmGlobalTransitions.Any(t => t.EventName == "ZERO HP") ||
              (fsm.Fsm.ActiveState?.Transitions.Any(t => t.EventName == "ZERO HP") ?? false)));
 
+    private void ResetZeroHp() {
+        _zeroSeconds = 0f;
+        _zeroChecked = -1f;
+        _zeroHpTaker = null;
+        _zeroStates.Clear();
+    }
+
+    /// <summary>
+    /// Follows the states of the FSMs at zero HP. A state entered for the first time that sounds like dying is a step
+    /// towards the end; going back to states seen before is not, whatever they are called.
+    /// </summary>
+    private bool TrackZeroStates(HealthManager host) {
+        var step = false;
+        foreach (var fsm in host.GetComponents<PlayMakerFSM>()) {
+            if (!fsm.enabled || fsm.FsmName == "Stun Control") {
+                continue;
+            }
+
+            var state = fsm.ActiveStateName;
+            if (!_zeroStates.TryGetValue(fsm, out var track)) {
+                _zeroStates[fsm] = (state, [state], 0);
+                continue;
+            }
+
+            if (track.State == state) {
+                continue;
+            }
+
+            var isNew = track.Seen.Add(state);
+            _zeroStates[fsm] = (state, track.Seen, track.Returns + (isNew ? 0 : 1));
+            step |= isNew && DyingStateName.IsMatch(state);
+        }
+
+        return step;
+    }
+
+    private bool IsCycling(PlayMakerFSM fsm) =>
+        _zeroStates.TryGetValue(fsm, out var track) && track.Returns >= CyclingReturns;
+
     /// <summary>
     /// Safety net of the scene host: a boss that everybody saw reach zero HP and whose special death nobody runs would
-    /// keep fighting for ever. If no FSM reacts to <c>ZERO HP</c> in any state, it dies the normal way after
-    /// <see cref="UnhandledDeathSeconds"/>. If one does but was never in a state to take it, the event is offered again
-    /// whenever it is, and only after <see cref="MissedDeathSeconds"/> the boss dies. A boss that took the event (phase
-    /// change, scripted end) is left alone.
+    /// keep fighting for ever. The time counts from zero HP, while the boss could be killed. It dies after
+    /// <see cref="UnhandledDeathSeconds"/> if nothing speaks for a death to come, and after
+    /// <see cref="MissedDeathSeconds"/> if an FSM handles <c>ZERO HP</c> without having taken it, or waits in a state
+    /// that sounds like dying; each new step towards an end starts that over. A boss whose FSM took the event and moved
+    /// on (phase change, scripted end) is left alone, unless its main FSM goes on attacking.
     /// </summary>
     private void CheckUnhandledDeath() {
         var host = _healthManager.Host;
         if (host == null || host.isDead || host.hp > 0) {
-            _zeroSince = -1f;
-            _zeroHpTaken = false;
+            ResetZeroHp();
             return;
         }
 
         var now = Time.unscaledTime;
+        var passed = _zeroChecked < 0f ? 0f : Mathf.Min(now - _zeroChecked, 0.5f);
+        _zeroChecked = now;
+
+        var step = TrackZeroStates(host);
+        var main = host.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+        var cycling = main != null && IsCycling(main);
+        if (step && !cycling) {
+            _zeroSeconds = 0f;
+        }
+
+        // Invincible or out of reach (a long ending, between phases, burrowed): the time stands still
         if (!host.hasSpecialDeath || !host.gameObject.activeInHierarchy || host.IsInvincible ||
-            !host.GetComponents<Collider2D>().Any(collider => collider.enabled) ||
-            host.GetComponents<PlayMakerFSM>().Any(fsm => fsm.enabled && DyingStateName.IsMatch(fsm.ActiveStateName))) {
-            _zeroSince = -1f;
+            !host.GetComponents<Collider2D>().Any(collider => collider.enabled)) {
             return;
         }
 
-        if (_zeroSince < 0f) {
-            _zeroSince = now;
+        _zeroSeconds += passed;
+
+        if (_zeroHpTaker != null && _zeroHpTaker.ActiveStateName != _zeroHpTakenIn &&
+            !(cycling && main != _zeroHpTaker)) {
             return;
         }
 
         var handled = HandlesZeroHp(ZeroHpTarget(host));
-        if (handled) {
-            if (_zeroHpTaken) {
-                return;
-            }
-
-            if (now >= _nextZeroHpOffer && AcceptsZeroHpNow(host)) {
-                _nextZeroHpOffer = now + 1f;
-                TestEventLog.Log(
-                    "boss_zero_hp_offered", ("ssmpId", EntityId), ("object", host.gameObject.name), ("hp", host.hp)
-                );
-                host.Die(null, AttackTypes.Generic, true);
-                return;
-            }
-        }
-
-        if (now - _zeroSince < (handled ? MissedDeathSeconds : UnhandledDeathSeconds)) {
+        if (handled && _zeroHpTaker == null && now >= _nextZeroHpOffer && ZeroHpAcceptor(host) != null) {
+            _nextZeroHpOffer = now + 1f;
+            TestEventLog.Log(
+                "boss_zero_hp_offered", ("ssmpId", EntityId), ("object", host.gameObject.name), ("hp", host.hp)
+            );
+            host.Die(null, AttackTypes.Generic, true);
             return;
         }
 
-        _zeroSince = -1f;
-        _remoteKillPending = false;
+        var dying = !cycling && host.GetComponents<PlayMakerFSM>()
+            .Any(fsm => fsm.enabled && DyingStateName.IsMatch(fsm.ActiveStateName));
+        if (_zeroSeconds < (handled || dying ? MissedDeathSeconds : UnhandledDeathSeconds)) {
+            return;
+        }
+
         TestEventLog.Log(
             "boss_special_death_forced",
             ("ssmpId", EntityId), ("object", host.gameObject.name), ("hp", host.hp),
-            ("reason", handled ? "never_taken" : "no_handler"),
+            ("reason", _zeroHpTaker != null ? "taken_not_ending" : handled ? "never_taken" :
+                dying ? "waits_in_death_state" : "no_handler"),
+            ("seconds", System.Math.Round(_zeroSeconds, 1)), ("cycling", cycling),
             ("states", string.Join(",", host.GetComponents<PlayMakerFSM>().Select(f => $"{f.FsmName}:{f.ActiveStateName}")))
         );
+        ResetZeroHp();
+        _remoteKillPending = false;
         host.hasSpecialDeath = false;
         host.Die(null, AttackTypes.Generic, true);
     }
