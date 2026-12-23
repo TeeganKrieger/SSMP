@@ -208,6 +208,7 @@ internal partial class GamePatcher {
         AddHook(typeof(HeroController), nameof(HeroController.RecoilDown), HeroControllerOnRecoilDown);
         AddHook(typeof(BouncePod), nameof(BouncePod.Hit), IgnoreRemoteHit<BouncePod>);
         AddHook(typeof(BounceBalloon), nameof(BounceBalloon.Hit), IgnoreRemoteHit<BounceBalloon>);
+        AddHook(typeof(ReceivedDamageProxy), nameof(ReceivedDamageProxy.Hit), IgnoreRemotePyreHit);
         AddHook(
             typeof(NailSlashTerrainThunk),
             nameof(NailSlashTerrainThunk.OnCollisionEnter2D),
@@ -991,6 +992,24 @@ internal partial class GamePatcher {
         HitInstance damageInstance
     ) where T : IHitResponder {
         if (RemoteAttackComponent.IsRemoteAttack(damageInstance.Source)) {
+            return IHitResponder.Response.None;
+        }
+
+        return orig(self, damageInstance);
+    }
+
+    /// <summary>
+    /// The parts of Father of the Flame count the hits in FSMs of their own, and <see cref="Room.PyreSync"/> carries
+    /// every player's hits to the scene host. The replica of a remote player's attack would count the same hit a second
+    /// time, with the damage of the local needle.
+    /// </summary>
+    private IHitResponder.HitResponse IgnoreRemotePyreHit(
+        Func<ReceivedDamageProxy, HitInstance, IHitResponder.HitResponse> orig,
+        ReceivedDamageProxy self,
+        HitInstance damageInstance
+    ) {
+        if (RemoteAttackComponent.IsRemoteAttack(damageInstance.Source) && Room.PyreSync.IsPart(self.transform)) {
+            TestEventLog.Log("pyre_remote_hit_ignored", ("part", self.name));
             return IHitResponder.Response.None;
         }
 
