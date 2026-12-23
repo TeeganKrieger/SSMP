@@ -228,6 +228,7 @@ internal class HealthManagerComponent : EntityComponent {
     /// </summary>
     private static readonly RateLimitedEventLog OriginalHpLog = new("entity_original_hp", 2);
     private static readonly RateLimitedEventLog RaisedHpLog = new("entity_hp_raised", 2);
+    private static readonly RateLimitedEventLog RefusedKillLog = new("entity_kill_refused", 5);
 
     /// <summary>
     /// Rate limited test event for host Die calls that did not kill the entity (special death).
@@ -845,6 +846,19 @@ internal class HealthManagerComponent : EntityComponent {
             }
 
             _hasPendingControlledHealCorrection = false;
+
+            // The scene host is told of a death only if this player caused it: anything else that hurts the copy
+            // (a damager of an enemy, a script) hurts the original in the scene host's game, if it is real
+            if (IsControlled && newHp <= 0 && _lastHp > 0 && !observedHealthManager.isDead &&
+                !LocalHitForwarder.CausedByLocalHero(observedHealthManager, out var cause)) {
+                observedHealthManager.hp = _lastHp;
+                RefusedKillLog.Log(
+                    ("object", observedHealthManager.gameObject.name), ("ssmpId", EntityId), ("hp", newHp),
+                    ("restored", _lastHp), ("cause", cause)
+                );
+                return;
+            }
+
             var previousHp = _lastHp;
             _lastHp = newHp;
             NoteRaise(previousHp, newHp);

@@ -1761,6 +1761,13 @@ The rest of its FSM runs now.
 * `entity_original_follows_copy` (client, once per enemy): `object`, `ssmpId`. The switched off original was moved after its copy, more than a unit from where it stood; room objects that read it see the copy's place.
 * `entity_child_made` (client, or the new scene host): `object`, `ssmpId`, `child`. An object the enemy made at runtime was missing on this copy or original and was made or moved there.
 * `entity_switch_state_full` (scene host, once per enemy): `object`, `ssmpId`, `dropped`. More switched room objects than are recorded; the named one and later ones do not reach the others. Expected: none.
+* `entity_enemy_damage_ignored` (client, rate limited, branch fix/s60-garmond): `object`, `cause` (the damager,
+  attack type, damage; the damager as `root/../name`), `hp`.
+  A damager that belongs to an enemy (the copy's own, or another enemy's) hit a copy and was not this player's: it is
+  left out, as enemies hurt each other in the scene host's game.
+* `entity_kill_refused` (client, rate limited, branch fix/s60-garmond): `object`, `ssmpId`, `hp`, `restored`, `cause`
+  (what last damaged the copy, or `no damage call`). The copy's HP fell to 0 or below by something other than this
+  player's hit, tool or damage over time: the HP is put back and the scene host is not told.
 * `entity_original_hp` (client, rate limited): `object`, `ssmpId`, `hp`. A local HP change of the copy was mirrored to the original, which scene scripts poll.
 * `entity_original_woken` (client): `object`, `ssmpId`, and `source` (the update of the scene host that did it) or `clip` (found switched on in the entity update, at most every 5 s). The switched off original was on and is off again; its FSMs started over. Expected: none.
 * `entity_fsm_rehooked` (scene host): `ssmpId`, `object`, `fsm`, `state`, `action`. The game loaded the actions of an enemy's FSM anew after they were hooked; they are hooked again.
@@ -1901,7 +1908,8 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `intro_talk_duel_over` (scene host, branch fix/s44-garmond): the duel ended without a winner and can be asked for
   again. `why` (`left`: the boss gave up, `lost`: it beat the player, `all_lost`: everybody in the room had lost,
   `gone`: the duel still counted as running but the scene host's boss was off or back in `Dormant` for 3 s; every
-  player in the room is told so in the chat).
+  player in the room is told so in the chat; `nobody_near`, branch fix/s60-garmond: no living player had been in the
+  duel's range for 10 s, whatever the boss was doing; after a change of scene host the 10 s start anew).
 * `intro_talk_duel_resumed` (scene host): the boss had given up on one player while somebody else had not lost; it was
 * `entity_prompts_sent` (scene host, `InteractableComponent`): `ssmpId`, `object`, `off` (prompts below the enemy that its scripts have switched off, empty name: the enemy object itself; empty list: none). `entity_prompts_applied` (the others): the same with `changed`, the number of prompts switched off or back on here. So no 'Speak' stays over a boss whose script switched it off (Seth, Trobbio), also for a late entrant.
 * `intro_talk_boss_brought_home` (scene host, `IntroTalkSync`): `from` (state of the boss's `Control` FSM, empty: switched off), `x`, `y` (where it was). A duel was over and Garmond did not get back to where he is talked to by himself (fell below the walkway, `fsm_loop_limit` stopped his script, or he is 'Dormant' after a takeover): he is set on his spot and can be asked. After a fighter is gone, the duel does not end as `left` for 10 s while a living player is anywhere in the room.
