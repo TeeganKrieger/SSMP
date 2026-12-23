@@ -87,7 +87,14 @@ internal class IntroTalkSync {
     private Hook? _talkHook;
     private Hook? _stateHook;
 
-    /// <summary>Since when the talker is switched off, and who had the control of the hero then.</summary>
+    /// <summary>
+    /// The NPC of this player's last talk on an enemy whose script runs elsewhere, with its names for the log. Kept
+    /// apart from <see cref="_talker"/>: the safety net needs it after the NPC is destroyed or the enemy is gone.
+    /// </summary>
+    private PlayMakerNPC? _held;
+    private string _heldName = "";
+
+    /// <summary>Since when that NPC is off, and who had the control of the hero then.</summary>
     private float _lostSince = -1f;
     private int _lostVersion;
 
@@ -112,6 +119,12 @@ internal class IntroTalkSync {
                 ),
                 new Action<Action<PlayMakerNPC>, PlayMakerNPC>((orig, self) => {
                     _talker = self;
+                    _held = !IsHost && OnRemoteEnemy(self.transform) ? self : null;
+                    if (_held is not null) {
+                        var parent = self.transform.parent;
+                        _heldName = parent == null ? self.name : parent.name + "/" + self.name;
+                    }
+
                     orig(self);
                 })
             );
@@ -159,6 +172,7 @@ internal class IntroTalkSync {
         _stateHook?.Dispose();
         _stateHook = null;
         _talker = null;
+        _held = null;
         _states.Clear();
         _scene = "";
     }
@@ -375,15 +389,16 @@ internal class IntroTalkSync {
 
     /// <summary>
     /// The safety net of a player who does not run an enemy's script: a talk with an NPC on the enemy takes control, and
-    /// the NPC is switched off before the talk gave it back. Nothing that runs here will. Only while nobody else has
-    /// taken control since, no box is open and the game is in plain play, and only after a while.
+    /// the NPC is switched off or destroyed before the talk gave it back. Nothing that runs here will. Only while
+    /// nobody else has taken control since, no box is open and the game is in plain play, and only after a while.
     /// </summary>
     private void CloseSwitchedOffTalk() {
+        var held = _held;
         var hero = HeroController.instance;
-        var talker = _talker;
-        if (IsHost || talker == null || hero == null || !talker.IsRunningDialogue ||
-            talker.gameObject.activeInHierarchy || InteractManager.BlockingInteractable != talker ||
-            !hero.controlReqlinquished || !IsPlainPlay(hero) || BoxOpen() || !OnRemoteEnemy(talker.transform)) {
+        // By reference: a destroyed NPC still is what blocks the player, while control given back clears the field
+        if (held is null || hero == null || !ReferenceEquals(InteractManager.BlockingInteractable, held) ||
+            held != null && (!held.IsRunningDialogue || held.gameObject.activeInHierarchy) ||
+            !hero.controlReqlinquished || !IsPlainPlay(hero) || BoxOpen()) {
             _lostSince = -1f;
             return;
         }
@@ -397,15 +412,12 @@ internal class IntroTalkSync {
         if (Time.unscaledTime - _lostSince < LostSeconds) return;
 
         _lostSince = -1f;
+        _held = null;
         _talker = null;
-        var name = talker.name;
-        var parent = talker.transform.parent;
-        var fsm = talker.GetComponent<PlayMakerFSM>();
         TestEventLog.Log(
-            "intro_talk_stuck_released", ("scene", _scene), ("npc", name),
-            ("parent", parent == null ? "" : parent.name), ("fsm", fsm == null ? "" : fsm.FsmName)
+            "intro_talk_stuck_released", ("scene", _scene), ("npc", _heldName), ("destroyed", held == null)
         );
-        Close(talker.gameObject);
+        if (held != null) Close(held.gameObject);
         Release();
     }
 
