@@ -854,5 +854,8 @@ internal enum AnimationClip {
     /// <summary>
     /// A clip of the hero without a value of its own, named in the effect info
     /// </summary>
-    Named
+    Named,
+
+    // What the own Linecaster has out: lure, thread and reelbug
+    ToolLure
 }

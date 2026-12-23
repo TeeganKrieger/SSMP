@@ -744,6 +744,7 @@ internal class AnimationManager {
         { AnimationClip.ToolSnarePlaced, new SnarePlaced() },
         { AnimationClip.BellBeast, new BellBeastMirror() },
         { AnimationClip.ToolPose, new ToolPose() },
+        { AnimationClip.ToolLure, new LureMirror() },
         { AnimationClip.RideHidden, new RideHidden() },
 
         // Needle Art charge, raised by watching the hero's charge effects
@@ -1009,6 +1010,7 @@ internal class AnimationManager {
         _sentStatus = HeroStatus.Status.None;
         _sentSong = null;
         BellBeastMirror.Reset();
+        LureMirror.Reset();
         RideHidden.Reset();
     }
 
@@ -1113,6 +1115,7 @@ internal class AnimationManager {
             OnAnimationEvent(_heroAnimator.CurrentClip);
         }
         BellBeastMirror.Tick(info => SendIfConnected(AnimationClip.BellBeast, info));
+        LureMirror.Tick(hero, info => SendIfConnected(AnimationClip.ToolLure, info));
         RideHidden.Tick(hero, info => SendIfConnected(AnimationClip.RideHidden, info));
 
         var stage = NailCharge.GetLocalStage(hero);
