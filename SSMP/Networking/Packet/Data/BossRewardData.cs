@@ -18,6 +18,11 @@ internal class BossRewardData : IPacketData {
     /// </summary>
     public const byte ReasonCatchup = 1;
 
+    /// <summary>
+    /// Reason value for the notice that a boss is defeated (no rewards; to every player).
+    /// </summary>
+    public const byte ReasonDefeat = 2;
+
     /// <inheritdoc />
     public bool IsReliable => true;
 
@@ -44,11 +49,17 @@ internal class BossRewardData : IPacketData {
     /// </summary>
     public string Player { get; set; } = "";
 
+    /// <summary>
+    /// Whether the receiving player was in the room of the boss (set by the server for client-bound data).
+    /// </summary>
+    public bool Present { get; set; }
+
     /// <inheritdoc />
     public void WriteData(IPacket packet) {
         packet.Write(Flag);
         packet.Write(Reason);
         packet.Write(Player);
+        packet.Write(Present);
         var count = System.Math.Min(Rewards.Count, byte.MaxValue);
         packet.Write((byte) count);
         for (var i = 0; i < count; i++) {
@@ -61,6 +72,7 @@ internal class BossRewardData : IPacketData {
         Flag = packet.ReadString();
         Reason = packet.ReadByte();
         Player = packet.ReadString();
+        Present = packet.ReadBool();
         var count = packet.ReadByte();
         Rewards = new List<string>(count);
         for (var i = 0; i < count; i++) {

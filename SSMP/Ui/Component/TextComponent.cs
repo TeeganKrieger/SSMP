@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,6 +10,11 @@ internal class TextComponent : Component, ITextComponent {
     /// The Unity Text component.
     /// </summary>
     private readonly Text _textObject;
+
+    /// <summary>
+    /// Small pictures inside the line of text.
+    /// </summary>
+    private readonly List<Image> _icons = [];
 
     public TextComponent(
         ComponentGroup componentGroup,
@@ -46,6 +52,39 @@ internal class TextComponent : Component, ITextComponent {
     /// <inheritdoc />
     public void SetColor(Color color) {
         _textObject.color = color;
+        RefreshIcons();
+    }
+
+    /// <summary>
+    /// Put a picture into the line, centred at the given distance from the left edge. It moves, hides and fades with
+    /// the text.
+    /// </summary>
+    public void AddIcon(Sprite sprite, float x, float side) {
+        var child = CreateChildObject(new Vector2(side, side));
+        var image = child.AddComponent<Image>();
+        image.sprite = sprite;
+        image.preserveAspect = true;
+        image.raycastTarget = false;
+
+        var rect = image.rectTransform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
+        rect.anchoredPosition = new Vector2(x, 0f);
+
+        _icons.Add(image);
+        RefreshIcons();
+    }
+
+    /// <summary>
+    /// Give the pictures the alpha of the text, and hide one whose sprite the game has unloaded (an image without a
+    /// sprite draws a white box).
+    /// </summary>
+    public void RefreshIcons() {
+        foreach (var image in _icons) {
+            if (image == null) continue;
+
+            image.enabled = image.sprite != null;
+            image.color = new Color(1f, 1f, 1f, _textObject.color.a);
+        }
     }
 
     /// <summary>

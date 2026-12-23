@@ -2416,7 +2416,13 @@ internal abstract class ServerManager : IServerManager {
 
             // Boss defeat flags are world state now: everyone gets them (kept as the old test event)
             if (!wasDefeated && SaveDataMapping.IsSharedDefeatValue(pdVarName, packet.Value)) {
-                QueueBossDefeatShared(pdVarName!, id, playerData.CurrentScene, recipientIds);
+                // Who is in the room is taken now: they may leave, also the sender, before the message goes out
+                var room = _playerData.Values
+                                      .Where(p => p.Id == id || (!string.IsNullOrEmpty(playerData.CurrentScene) &&
+                                                                 p.CurrentScene == playerData.CurrentScene))
+                                      .Select(p => (p.Id, p.Username))
+                                      .ToList();
+                QueueBossDefeatShared(pdVarName!, id, playerData.CurrentScene, recipientIds, room);
             }
 
             LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "broadcast", recipients);
@@ -2481,21 +2487,24 @@ internal abstract class ServerManager : IServerManager {
     /// <summary>
     /// Pending <c>boss_defeat_shared</c> events per sending player.
     /// </summary>
-    private readonly Dictionary<ushort, List<(string Flag, string Scene, List<ushort> To)>> _pendingBossDefeats = new();
+    private readonly Dictionary<ushort, List<(string Flag, string Scene, List<ushort> To,
+        List<(ushort, string)> Room)>> _pendingBossDefeats = new();
 
     /// <summary>
     /// Queue the <c>boss_defeat_shared</c> test event for a defeat flag that went from not defeated to defeated. The
     /// event is held back briefly: when more than <see cref="BossDefeatBurstLimit"/> flags of one player arrive
     /// inside the window it was a bulk update (save restore/reset), and none of them is logged.
     /// </summary>
-    private void QueueBossDefeatShared(string flag, ushort from, string scene, List<ushort> to) {
+    private void QueueBossDefeatShared(
+        string flag, ushort from, string scene, List<ushort> to, List<(ushort, string)> room
+    ) {
         lock (_pendingBossDefeats) {
             if (!_pendingBossDefeats.TryGetValue(from, out var list)) {
                 list = [];
                 _pendingBossDefeats[from] = list;
 
                 System.Threading.Tasks.Task.Delay(BossDefeatBurstWindowMs).ContinueWith(_ => {
-                    List<(string Flag, string Scene, List<ushort> To)> batch;
+                    List<(string Flag, string Scene, List<ushort> To, List<(ushort, string)> Room)> batch;
                     lock (_pendingBossDefeats) {
                         batch = _pendingBossDefeats[from];
                         _pendingBossDefeats.Remove(from);
@@ -2506,7 +2515,8 @@ internal abstract class ServerManager : IServerManager {
                         return;
                     }
 
-                    foreach (var (batchFlag, batchScene, batchTo) in batch) {
+                    foreach (var (batchFlag, batchScene, batchTo, batchRoom) in batch) {
+                        _bossRewardManager.AnnounceDefeat(batchFlag, batchRoom);
                         TestEventLog.Log(
                             "boss_defeat_shared",
                             ("flag", batchFlag),
@@ -2519,7 +2529,7 @@ internal abstract class ServerManager : IServerManager {
                 });
             }
 
-            list.Add((flag, scene, to));
+            list.Add((flag, scene, to, room));
         }
     }
 

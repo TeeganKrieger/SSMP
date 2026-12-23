@@ -60,6 +60,15 @@ internal class ChatBox : IChatBox {
     /// The maximum number of passes to wrap a single text message.
     /// </summary>
     private const int MaxWrapPasses = 200;
+    /// <summary>
+    /// Stands in a message where a picture goes, see <see cref="AddMessage(string, IReadOnlyList{Sprite})"/>.
+    /// </summary>
+    public const char IconMarker = '\uE000';
+    /// <summary>
+    /// Invisible text that keeps the room of a picture, so that wrapping counts it. No space in it: it stays on the
+    /// line of the word after it.
+    /// </summary>
+    private const string IconSpacer = "<color=#00000000>Mi</color>";
 
     /// <summary>
     /// A vector for the size of new chat messages.
@@ -93,6 +102,10 @@ internal class ChatBox : IChatBox {
     /// The current scroll offset based on how much the user has scrolled the chat when opened.
     /// </summary>
     private int _scrollOffset;
+    /// <summary>
+    /// The pictures of the message being added that have no line yet.
+    /// </summary>
+    private readonly Queue<Sprite> _pendingIcons = new();
 
     /// <summary>
     /// Event that is called when the user submits a message in the chat input.
@@ -374,6 +387,39 @@ internal class ChatBox : IChatBox {
     }
 
     /// <summary>
+    /// Add a message with small pictures in it, one for each <see cref="IconMarker"/> in order.
+    /// </summary>
+    public void AddMessage(string messageText, IReadOnlyList<Sprite> icons) {
+        _pendingIcons.Clear();
+        foreach (var icon in icons) {
+            _pendingIcons.Enqueue(icon);
+        }
+
+        AddMessage(messageText.Replace(IconMarker.ToString(), IconSpacer));
+        _pendingIcons.Clear();
+    }
+
+    /// <summary>
+    /// Put the pictures of the pending message over the room that was kept for them in this line.
+    /// </summary>
+    private void PlaceIcons(ChatMessage message, string line) {
+        var from = 0;
+        while (_pendingIcons.Count > 0) {
+            var index = line.IndexOf(IconSpacer, from, StringComparison.Ordinal);
+            if (index < 0) return;
+
+            from = index + IconSpacer.Length;
+            var width = _textGenerator.GetPreferredWidth(StripRichTextTags(IconSpacer), _textGenSettings);
+            var end = _textGenerator.GetPreferredWidth(
+                StripRichTextTags(line.Substring(0, from)), _textGenSettings
+            );
+            message.AddIcon(
+                _pendingIcons.Dequeue(), end - width / 2f, Mathf.Min(width, UiManager.ChatFontSize * 1.3f)
+            );
+        }
+    }
+
+    /// <summary>
     /// Wrap the given text for adding to the chat. The non-wrapped part will be added to the chat and the result will
     /// be returned as a tuple.
     /// </summary>
@@ -494,7 +540,7 @@ internal class ChatBox : IChatBox {
 
         _messages[MaxMessages - 1]?.Destroy();
         Logger.Debug($"[ChatLine] {messageText}");
-        TestEventLog.Log("chat", ("text", messageText));
+        TestEventLog.Log("chat", ("text", messageText.Replace(IconSpacer, "")));
 
         ShiftMessagesUp();
 
@@ -504,6 +550,7 @@ internal class ChatBox : IChatBox {
                 InputMarginBottom + InputHeight + BoxInputMargin),
             messageText
         );
+        PlaceIcons(newMessage, messageText);
         newMessage.Display(IsOpen);
         _messages[0] = newMessage;
 
