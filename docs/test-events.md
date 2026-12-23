@@ -2127,3 +2127,16 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `heart_ending_on_corpse`: `object`, `late`. The heard ending is on a corpse. It runs by itself here, or after 3 s of
   being kept off it is played (`heart_ending_started` with `heard` true follows). `heart_ending_exit` for such a room
   comes 60 s after the others left (20 s for a late entrant without a corpse, 10 s after a corpse that did not start).
+
+## Boss that stops after a host change (branch fix/s31-bossfreeze)
+
+* `promoted_state_restarted` (new scene host): `object`, `ssmpId`, `fsm`, `state`, `reason`.
+  `still`: a state in the middle of a move, without movement or running timer for 8 s (12 s with a landing or animation
+  wait), was entered again (`secondsInState`). `hero_dead_flag_cleared`: a "Hornet Dead" flag taken over from the
+  previous host was cleared while a player lives (`flag`).
+* `promoted_state_stuck_left` (new scene host): `object`, `ssmpId`, `fsm`, `state`, `reason`, `via`, `to`, `position`,
+  `sincePromotion`. `reason` `still`: still no movement 6 s after the restart (at once if the state spawns things and is
+  not restarted); `via` is `event <name>` (the state's own exit) or `resting_state` (then `promoted_fsm_resume` follows).
+  `reason` `hero_dead_state`: a "player is dead" state was left while a player lives (`via` `set_state`).
+* `hero_death_ignored` has a new form with `flag`: the register event "HERO DEATH" did not set that flag on a boss FSM
+  because another player fights on. The old form also covers events the register itself sends now.
