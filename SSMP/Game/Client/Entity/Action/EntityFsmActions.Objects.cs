@@ -66,6 +66,7 @@ internal static partial class EntityFsmActions {
         data.Packet.Write(euler.y);
         data.Packet.Write(euler.z);
 
+        HomingShots.Write(data, action.storeObject.Value, action.Fsm.GameObject);
         return true;
     }
 
@@ -116,6 +117,9 @@ internal static partial class EntityFsmActions {
 
         var spawnedObject = Object.Instantiate(original, position, Quaternion.Euler(euler));
         action.storeObject.Value = spawnedObject;
+        if (data != null) {
+            HomingShots.Read(data, spawnedObject);
+        }
     }
 
     #endregion

@@ -853,6 +853,7 @@ internal static partial class EntityFsmActions {
             data.Packet.Write(velocity.y);
         }
 
+        HomingShots.Write(data, spawned, action.Fsm.GameObject);
         return true;
     }
 
@@ -886,6 +887,8 @@ internal static partial class EntityFsmActions {
                 spawned.GetComponent<IProjectile>()?.VelocityWasSet();
             }
         }
+
+        HomingShots.Read(data, spawned);
     }
 
     #endregion

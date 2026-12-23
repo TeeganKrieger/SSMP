@@ -135,7 +135,8 @@ internal partial class GamePatcher {
     /// <param name="requester">The enemy object or one of its child/component objects.</param>
     /// <returns>The approved tracked player target, or <see langword="null"/> when no valid target is approved.</returns>
     private static GameObject? GetApprovedEnemyTarget(GameObject? requester) {
-        if (requester == null) {
+        // A shot keeps the target it was given when it was spawned
+        if (requester == null || HomingShots.IsBound(requester)) {
             return null;
         }
 
@@ -145,6 +146,11 @@ internal partial class GamePatcher {
             ? target
             : null;
     }
+
+    /// <summary>
+    /// The player that the enemy of the given object is after, if it has settled on one.
+    /// </summary>
+    internal static GameObject? ApprovedTargetOf(GameObject enemy) => GetApprovedEnemyTarget(enemy);
 
     /// <summary>
     /// Stores the approved multiplayer target for an enemy.
