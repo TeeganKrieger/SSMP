@@ -74,6 +74,8 @@ internal class HistoryPane : InventoryPane {
             input.allowRepeat = true;
             input.allowRightStickSpeed = true;
 
+            // A name the game can resolve; the list shows Title instead
+            pane.displayName = list.GetPane(InventoryPaneList.PaneTypes.Quests).displayName;
             pane.listIcon = MakeListIcon(list.GetPane(InventoryPaneList.PaneTypes.Quests).ListIcon);
             pane.BuildContent(source.GetComponent<TextMeshPro>());
             pane.OnPaneStart += pane.Open;
