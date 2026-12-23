@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using GlobalEnums;
+using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Arena;
@@ -18,7 +20,8 @@ namespace SSMP.Game.Client.BossDeath;
 /// <summary>
 /// The talks of <see cref="BossStarterTable.TalkIntros"/>. A player who ends one has the scene host's boss start the
 /// fight; once it runs, the talk of everybody else ends and their room is opened as the starting player's is. A box
-/// of an NPC under a boss that is still open in a running fight is closed as well.
+/// of an NPC under a boss that is still open in a running fight is closed as well, and so is a talk whose NPC on an
+/// enemy was switched off and nothing gives the player back.
 /// </summary>
 internal class IntroTalkSync {
     private const float Interval = 0.1f;
@@ -41,6 +44,13 @@ internal class IntroTalkSync {
     /// <summary>The longest the turn of the boss at the end of a talk takes.</summary>
     private const float WaitSeconds = 6f;
 
+    /// <summary>A talk on a switched off NPC of a copy is given this long to be ended by the game.</summary>
+    private const float LostSeconds = 5f;
+
+    /// <summary>How often a walk up is told to the scene host, and how many times.</summary>
+    private const float ArriveSeconds = 3f;
+    private const int ArriveTries = 5;
+
     private readonly NetClient _netClient;
     private readonly EntityManager _entityManager;
     private readonly ArenaSync _arenaSync;
@@ -60,6 +70,12 @@ internal class IntroTalkSync {
         public PlayMakerFSM? Sent;
         public float WaitingSince = -1f;
         public float RangeOffSince = -1f;
+        /// <summary>The NPC FSM that entered its end state, which it may leave at once by switching itself off.</summary>
+        public PlayMakerFSM? Ended;
+        /// <summary>Scene host: until when a walk up of another player waits for the room, or -1.</summary>
+        public float Arrived = -1f;
+        public float NextArrive;
+        public int Arrivals;
     }
 
     private readonly Dictionary<string, State> _states = new();
@@ -69,6 +85,11 @@ internal class IntroTalkSync {
     private bool _checked;
     private int _health;
     private Hook? _talkHook;
+    private Hook? _stateHook;
+
+    /// <summary>Since when the talker is switched off, and who had the control of the hero then.</summary>
+    private float _lostSince = -1f;
+    private int _lostVersion;
 
     /// <summary>The NPC that last opened a dialogue box for this player.</summary>
     private PlayMakerNPC? _talker;
@@ -97,12 +118,46 @@ internal class IntroTalkSync {
         } catch (Exception e) {
             Logger.Warn($"Could not hook the start of a talk: {e.Message}");
         }
+
+        try {
+            _stateHook = new Hook(
+                typeof(HutongGames.PlayMaker.Fsm).GetMethod(
+                    nameof(HutongGames.PlayMaker.Fsm.EnterState), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+                ),
+                new Action<Action<HutongGames.PlayMaker.Fsm, FsmState>, HutongGames.PlayMaker.Fsm, FsmState>((orig, self, state) => {
+                    NoteEnd(self, state);
+                    orig(self, state);
+                })
+            );
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook the end of a talk: {e.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The end of a talk is seen as it happens: Garmond's NPC switches itself off in that very state, so no later look
+    /// finds it there.
+    /// </summary>
+    private void NoteEnd(HutongGames.PlayMaker.Fsm fsm, FsmState state) {
+        foreach (var intro in BossStarterTable.TalkIntros) {
+            if (state.Name != intro.Started || intro.Scene != _scene || fsm.Name != intro.Fsm) continue;
+
+            var npc = fsm.GameObject;
+            if (npc == null || npc.name != intro.Npc) continue;
+
+            var boss = npc.transform.parent;
+            if (boss == null || !boss.name.StartsWith(intro.Boss, StringComparison.Ordinal)) continue;
+
+            Get(intro).Ended = fsm.FsmComponent;
+        }
     }
 
     public void DeregisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         _talkHook?.Dispose();
         _talkHook = null;
+        _stateHook?.Dispose();
+        _stateHook = null;
         _talker = null;
         _states.Clear();
         _scene = "";
@@ -110,10 +165,13 @@ internal class IntroTalkSync {
 
     /// <summary>A player of the room finished a talk: the scene host's boss starts.</summary>
     public void OnPulse(string[] parts) {
-        if (parts.Length < 3 || parts[1] != "start" || !IsHost) return;
+        if (parts.Length < 3 || !IsHost) return;
 
         var intro = BossStarterTable.TalkIntros.FirstOrDefault(i => i.Key == parts[2]);
-        if (intro != null) Get(intro).Requested = Time.unscaledTime + RequestSeconds;
+        if (intro == null) return;
+
+        if (parts[1] == "start") Get(intro).Requested = Time.unscaledTime + RequestSeconds;
+        else if (parts[1] == "arrive") Get(intro).Arrived = Time.unscaledTime + RequestSeconds;
     }
 
     private bool IsHost => _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
@@ -139,6 +197,7 @@ internal class IntroTalkSync {
 
         try {
             CloseLostTalk();
+            CloseSwitchedOffTalk();
             foreach (var intro in BossStarterTable.TalkIntros) {
                 if (intro.Scene == scene) Tick(intro);
             }
@@ -171,9 +230,12 @@ internal class IntroTalkSync {
         var npc = NpcFsm(intro, boss);
         var npcState = npc != null && npc.isActiveAndEnabled ? npc.ActiveStateName : "";
         var started = _arenaSync.IsFightStarted(intro.Key);
+        var ended = npc != null && (state.Ended == npc || npcState == intro.Started);
+        state.Ended = null;
+        if (!started && intro.Arrive != null && npc != null) Arrive(intro, boss, state, npc);
 
         if (IsHost) {
-            if (!started && npcState == intro.Started && state.Sent != npc) {
+            if (!started && ended && state.Sent != npc) {
                 state.Sent = npc;
                 _arenaSync.SendFightStarted(intro.Key);
                 started = true;
@@ -182,7 +244,7 @@ internal class IntroTalkSync {
             }
 
             if (state.Requested >= 0f) started |= StartForOther(intro, boss, state, started);
-        } else if (!started && npcState == intro.Started && state.Asked < 0f && _othersInScene()) {
+        } else if (!started && ended && state.Asked < 0f && _othersInScene()) {
             state.Asked = Time.unscaledTime;
             _netClient.UpdateManager.AddRoomData(
                 new RoomData { Kind = RoomDataKind.Pulse, Scene = _scene, Payload = "talk|start|" + intro.Key }
@@ -205,7 +267,9 @@ internal class IntroTalkSync {
                 state.Asked = -1f;
             } else if (state.Asked >= 0f && Time.unscaledTime - state.Asked > AnswerSeconds) {
                 state.Asked = -1f;
-                if (npc != null && npc.ActiveStateName == intro.Started) npc.SetState("Idle");
+                // Switched off by its own end: on again it starts over, so the talk can be had once more
+                if (npc != null && !npc.gameObject.activeSelf) npc.gameObject.SetActive(true);
+                else if (npc != null && npc.ActiveStateName == intro.Started) npc.SetState("Idle");
                 TestEventLog.Log("intro_talk_unanswered", ("scene", intro.Scene), ("npc", intro.Npc));
             }
 
@@ -226,14 +290,151 @@ internal class IntroTalkSync {
         state.Done = true;
         var npcState = npc.isActiveAndEnabled ? npc.ActiveStateName : "";
         if (npcState != intro.Started) {
-            End(intro, npc, intro.Talking.Contains(npcState));
+            // The scene host's switch of the NPC may be here before the word of the fight, in the middle of a talk
+            var dialogue = npc.GetComponent<PlayMakerNPC>();
+            var held = dialogue != null && dialogue.IsRunningDialogue &&
+                       InteractManager.BlockingInteractable == dialogue;
+            End(intro, npc, held || intro.Talking.Contains(npcState));
             state.Off = npc;
         }
+
+        if (!IsHost) NonLethal(intro, boss);
 
         Switch(boss, intro.On, true);
         Switch(boss, intro.Off, false);
         state.LocksOff = Time.unscaledTime + RoarSeconds;
     }
+
+    /// <summary>
+    /// The player who walks up to a boss that has yet to come is not the scene host: the scene host's room is told,
+    /// as its boss is the one that comes.
+    /// </summary>
+    private void Arrive(
+        BossStarterTable.TalkIntro intro, Entity.Entity boss, State state, PlayMakerFSM npc
+    ) {
+        var arrive = intro.Arrive!;
+        var room = boss.Object.Host == null ? null : boss.Object.Host.transform.parent;
+        var fsm = room == null
+            ? null
+            : room.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == arrive.Fsm);
+        if (fsm == null || !fsm.isActiveAndEnabled) return;
+
+        if (IsHost) {
+            if (Time.unscaledTime > state.Arrived) return;
+
+            if (arrive.Arrived.Contains(fsm.ActiveStateName)) {
+                state.Arrived = -1f;
+            } else if (fsm.ActiveStateName == arrive.Waiting) {
+                state.Arrived = -1f;
+                fsm.SendEvent(arrive.Event);
+                TestEventLog.Log("intro_talk_arrived", ("scene", intro.Scene), ("by", "other_player"));
+            }
+
+            return;
+        }
+
+        // The NPC comes on once the scene host's boss is there
+        if (npc.gameObject.activeSelf || state.Asked >= 0f || state.Arrivals >= ArriveTries ||
+            Time.unscaledTime < state.NextArrive || !arrive.Arrived.Contains(fsm.ActiveStateName) ||
+            !_othersInScene()) {
+            return;
+        }
+
+        state.Arrivals++;
+        state.NextArrive = Time.unscaledTime + ArriveSeconds;
+        _netClient.UpdateManager.AddRoomData(
+            new RoomData { Kind = RoomDataKind.Pulse, Scene = _scene, Payload = "talk|arrive|" + intro.Key }
+        );
+        TestEventLog.Log("intro_talk_arrival_asked", ("scene", intro.Scene), ("npc", intro.Npc));
+    }
+
+    /// <summary>
+    /// Losing a duel does not kill: what the scene host's boss sets when its fight begins, for the other players in the
+    /// room. The game clears it on the next scene change.
+    /// </summary>
+    private void NonLethal(BossStarterTable.TalkIntro intro, Entity.Entity boss) {
+        var fsm = boss.Object.Client == null
+            ? null
+            : boss.Object.Client.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+        var gameManager = global::GameManager.instance;
+        if (fsm == null || !gameManager) return;
+
+        EntityInitializer.CheckPreProcessFsm(fsm);
+        var next = fsm.FsmStates.SelectMany(s => s.Transitions).Where(t => t.EventName == intro.Event)
+            .Select(t => t.ToState).ToArray();
+        foreach (var action in fsm.FsmStates.Where(s => next.Contains(s.Name)).SelectMany(s => s.Actions)
+                     .OfType<SetDeathRespawnNonLethal>()) {
+            gameManager.SetNonlethalDeathRespawn(
+                action.respawnMarkerName.Value, action.respawnType.Value, action.respawnFacingRight.Value
+            );
+            TestEventLog.Log(
+                "intro_talk_non_lethal", ("scene", intro.Scene), ("marker", action.respawnMarkerName.Value)
+            );
+        }
+    }
+
+    /// <summary>
+    /// The safety net of a player who does not run an enemy's script: a talk with an NPC on the enemy takes control, and
+    /// the NPC is switched off before the talk gave it back. Nothing that runs here will. Only while nobody else has
+    /// taken control since, no box is open and the game is in plain play, and only after a while.
+    /// </summary>
+    private void CloseSwitchedOffTalk() {
+        var hero = HeroController.instance;
+        var talker = _talker;
+        if (IsHost || talker == null || hero == null || !talker.IsRunningDialogue ||
+            talker.gameObject.activeInHierarchy || InteractManager.BlockingInteractable != talker ||
+            !hero.controlReqlinquished || !IsPlainPlay(hero) || BoxOpen() || !OnRemoteEnemy(talker.transform)) {
+            _lostSince = -1f;
+            return;
+        }
+
+        if (_lostSince < 0f || _lostVersion != HeroController.ControlVersion) {
+            _lostSince = Time.unscaledTime;
+            _lostVersion = HeroController.ControlVersion;
+            return;
+        }
+
+        if (Time.unscaledTime - _lostSince < LostSeconds) return;
+
+        _lostSince = -1f;
+        _talker = null;
+        var name = talker.name;
+        var parent = talker.transform.parent;
+        var fsm = talker.GetComponent<PlayMakerFSM>();
+        TestEventLog.Log(
+            "intro_talk_stuck_released", ("scene", _scene), ("npc", name),
+            ("parent", parent == null ? "" : parent.name), ("fsm", fsm == null ? "" : fsm.FsmName)
+        );
+        Close(talker.gameObject);
+        Release();
+    }
+
+    /// <summary>No scene change, death, bench or roar, all of which hold the player for reasons of their own.</summary>
+    private static bool IsPlainPlay(HeroController hero) {
+        var gameManager = global::GameManager.instance;
+        return gameManager && gameManager.GameState == GameState.PLAYING && !hero.cState.dead &&
+               !hero.cState.hazardDeath && !hero.cState.hazardRespawning && !hero.cState.transitioning &&
+               !PlayerData.instance.atBench && !RoarStun.IsHeld && !Teleport.TeleportRecovery.IsTransitionState();
+    }
+
+    /// <summary>Whether a dialogue box or a yes or no box is on the screen.</summary>
+    private static bool BoxOpen() {
+        const BindingFlags members = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic |
+                                     BindingFlags.Public;
+        var box = typeof(DialogueBox).GetField("_instance", members)?.GetValue(null) as DialogueBox;
+        if (box && typeof(DialogueBox).GetField("isDialogueRunning", members)?.GetValue(box) is true) return true;
+
+        var choice = typeof(DialogueYesNoBox).GetField("_instance", members)?.GetValue(null) as DialogueYesNoBox;
+        return choice && Room.RoomLiveState.Get(choice!, "pane") is InventoryPaneStandalone { IsPaneActive: true };
+    }
+
+    /// <summary>Whether an object is part of an enemy whose script runs on another player's game.</summary>
+    private bool OnRemoteEnemy(Transform transform) =>
+        _entityManager.ActiveEntities.Any(
+            e => !e.LeftToPlayer &&
+                 (e.Object.Client != null && transform.IsChildOf(e.Object.Client.transform) ||
+                  e.Object.Host != null && transform.IsChildOf(e.Object.Host.transform))
+        );
 
     /// <summary>
     /// A talk that only waits for the boss to move (on anybody but the scene host that copy may never report it) goes
@@ -319,7 +520,7 @@ internal class IntroTalkSync {
                           .Any(a => a.GetType().Name.StartsWith("DialogueYesNo", StringComparison.Ordinal)) == true;
         npc.enabled = false;
         if (talking) Close(npc.gameObject);
-        if (talking && choosing) DialogueYesNoBox.ForceClose();
+        if (talking && (choosing || !npc.gameObject.activeInHierarchy)) DialogueYesNoBox.ForceClose();
 
         if (end != null) {
             EntityInitializer.CheckPreProcessFsm(npc);

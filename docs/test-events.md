@@ -1850,6 +1850,10 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `intro_talk_box_closed`: `npc`, `why` (`hurt`, `time`). The safety net closed a box left open in a running fight.
 * `intro_talk_lost`: `npc`, `sceneHost`. The scene host changed during a talk with an NPC on an enemy, so its copy went away; the box was closed and control given back.
 * `intro_talk_range_restored`: `npc`, `range`. The range that starts the talk was still off after a lost talk and is on again.
+* `intro_talk_arrival_asked` (client): `npc`. This player walked up to a boss that has yet to come; the scene host was told.
+* `intro_talk_arrived` (scene host): `by` (`other_player`). Its room was sent the walk up, and the boss comes.
+* `intro_talk_non_lethal` (client): `marker`. The duel started; losing it does not kill this player either.
+* `intro_talk_stuck_released` (client): `npc`, `parent`, `fsm`. The safety net: a talk on an enemy whose script runs elsewhere was switched off and held the player for 5 s; it was ended and control given back. Always a fault to look into.
 * `defeated_boss_hidden`: `object`. Blueblood waits for his last talk at the scene host, but this player had it and their room went on: the copy is hidden.
 * `shared_room_opened` / `shared_room_gate` (`SharedRoomOpening`): `seconds` (how long ago it began for the other player; the animation starts from there). Another player started Grand Mother Silk (the cocoon bursts here too; the way out collapses once this player is past it) or Lost Lace (the darkness goes, the silk figure screams).
 * `shared_room_held` / `shared_room_released` (`SharedRoomOpening`): `scene`. Who entered while others were in the room waits with the own opening (Lost Lace) until they said whether it is open; released: it is not, the own one may start.

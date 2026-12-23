@@ -48,7 +48,8 @@ internal static class BossStarterTable {
     /// <param name="Npc">The child of the boss that talks, with its FSM.</param>
     /// <param name="Talking">The states in which the talk holds the player.</param>
     /// <param name="Waits">Talking states that only wait for an animation of the boss.</param>
-    /// <param name="Started">The state in which the NPC has sent <paramref name="Event"/> to its boss.</param>
+    /// <param name="Started">The state in which the NPC sends <paramref name="Event"/> to its boss. It may switch
+    /// itself off in that same state.</param>
     /// <param name="On">Objects next to the boss that are on once the fight runs.</param>
     /// <param name="Off">Objects next to the boss that block the way until the fight runs.</param>
     /// <param name="OffAfterRoar">Camera locks of the intro, which go once the boss has roared.</param>
@@ -63,11 +64,22 @@ internal static class BossStarterTable {
         string Event,
         string[] On,
         string[] Off,
-        string[] OffAfterRoar
+        string[] OffAfterRoar,
+        Arrival? Arrive = null
     ) {
         /// <summary>The name of the fight's record on the server.</summary>
         public string Key => $"{Scene}/{Boss}/{Npc}";
     }
+
+    /// <summary>
+    /// A boss that only comes to talk once a room FSM next to it (on its parent) has seen a player walk up. That FSM
+    /// runs for each player, but only the boss of the scene host can come.
+    /// </summary>
+    /// <param name="Fsm">The room FSM on the parent of the boss.</param>
+    /// <param name="Arrived">Its states once a player has walked up.</param>
+    /// <param name="Waiting">Its state while it waits for that.</param>
+    /// <param name="Event">What the walk up sends it.</param>
+    internal record Arrival(string Fsm, string[] Arrived, string Waiting, string Event);
 
     public static readonly TalkIntro[] TalkIntros = [
         new(
@@ -87,7 +99,8 @@ internal static class BossStarterTable {
                 "Respawned Convo", "Dialogue End"
             ],
             [],
-            "Battle Start", "BATTLE START", [], [], []
+            "Battle Start", "BATTLE START", [], [], [],
+            new Arrival("Control", ["Start Garmond", "Seen"], "Idle", "ENTER")
         )
     ];
 
