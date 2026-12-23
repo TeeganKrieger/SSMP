@@ -37,6 +37,9 @@ internal class HeartEndingSync {
     /// <summary>The same when only a boss is known to be dead.</summary>
     private const float ExitAfterDeath = 30f;
 
+    /// <summary>An ending that runs longer than this hangs, whatever it waits for.</summary>
+    private const float LongestEnding = 180f;
+
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     /// <summary>The flag that puts the heart into the room outside, set together with the defeat flag.</summary>
@@ -58,6 +61,7 @@ internal class HeartEndingSync {
     /// <summary>The ending that runs here.</summary>
     private RunFSM? _local;
 
+    private float _localSince;
     private float _startUntil;
     private float _idleSince;
     private float _nextCheck;
@@ -103,6 +107,7 @@ internal class HeartEndingSync {
             if (_connected() && IsHeartEnding(self) && self.Fsm?.GameObject != null && self.State != null) {
                 var template = self.fsmTemplateControl.fsmTemplate;
                 _local = self;
+                _localSince = Time.unscaledTime;
                 var heard = _ending != null;
                 _ending = (RoomSync.PathOf(self.Fsm.GameObject.transform), self.Fsm.Name, self.State.Name);
                 if (!heard) _send(Message()!);
@@ -216,8 +221,11 @@ internal class HeartEndingSync {
     /// </summary>
     private void WatchForStranded(global::GameManager gameManager, HeroController hero) {
         var running = _local != null && RunFsmField?.GetValue(_local) is HutongGames.PlayMaker.Fsm { Finished: false };
-        if (_exited || running || _startUntil > 0f || _ending == null && !ArenaSync.BossDied ||
-            !gameManager.IsMemoryScene() || !hero.acceptingInput || hero.controlReqlinquished) {
+        var hangs = running && Time.unscaledTime - _localSince > LongestEnding;
+        // A hanging ending keeps the control of the hero, so that is no sign of something going on then
+        if (_exited || !gameManager.IsMemoryScene() || _startUntil > 0f ||
+            !hangs && (running || !hero.acceptingInput || hero.controlReqlinquished ||
+                       _ending == null && (!ArenaSync.BossDied || IsBossAlive()))) {
             _idleSince = 0f;
             return;
         }
@@ -241,6 +249,17 @@ internal class HeartEndingSync {
             return;
         }
     }
+
+    /// <summary>Whether another boss of the room still fights, when only one of them is dead.</summary>
+    private bool IsBossAlive() => _entityManager.ActiveEntities.Any(entity => {
+        if (!BossRegistry.IsBoss(entity.Type)) return false;
+
+        var body = entity.Object.Host != null && entity.Object.Host.activeInHierarchy
+            ? entity.Object.Host
+            : entity.Object.Client;
+        return body != null && body.activeInHierarchy && body.TryGetComponent<HealthManager>(out var health) &&
+               !health.isDead && health.hp > 0;
+    });
 
     /// <summary>
     /// The room's way out after a fight: a state that loads a scene, reached by an "END ..." event or named for leaving
