@@ -25,7 +25,8 @@ internal class FinalParry {
 
     private PlayMakerFSM? _boss;
     private float _nextLookup;
-    private bool _sentOpen;
+    /// <summary>What the scene host last told the room, <c>null</c> before they said anything.</summary>
+    private bool? _sentOpen;
     private float _openUntil;
 
     /// <param name="isHost">Whether this player is the scene host.</param>
@@ -36,10 +37,11 @@ internal class FinalParry {
     }
 
     public void Clear() {
+        if (_openUntil > 0f) Hide("left");
+
         _boss = null;
         _nextLookup = 0f;
-        _sentOpen = false;
-        _openUntil = 0f;
+        _sentOpen = null;
     }
 
     /// <summary>Called every frame.</summary>
@@ -50,19 +52,24 @@ internal class FinalParry {
             var open = Boss()?.ActiveStateName == ReadyState;
             if (open == _sentOpen) return;
 
+            // Also said once on becoming the scene host: a prompt the previous one asked for must not stay
             _sentOpen = open;
             _send((byte) (open ? ArenaParryState.Asked : ArenaParryState.Over));
+            if (!open) Hide("over");
             return;
         }
 
+        _sentOpen = null;
         if (_openUntil <= 0f) return;
 
         if (Time.unscaledTime > _openUntil) {
-            _openUntil = 0f;
-        } else if (CanParry() && InputHandler.Instance.inputActions.QuickCast.WasPressed) {
-            _openUntil = 0f;
+            Hide("timeout");
+        } else if (!CanParry()) {
+            Hide("cannot_parry");
+        } else if (InputHandler.Instance.inputActions.QuickCast.WasPressed) {
             _send((byte) ArenaParryState.Parried);
             TestEventLog.Log("final_parry_pressed");
+            Hide("pressed");
         }
     }
 
@@ -77,7 +84,7 @@ internal class FinalParry {
         }
 
         if (state != ArenaParryState.Asked || !CanParry()) {
-            _openUntil = 0f;
+            Hide("over");
             return;
         }
 
@@ -86,6 +93,16 @@ internal class FinalParry {
         EventRegister.SendEvent("PARRY REMINDER");
         UiManager.InternalChatBox.AddMessage("Parry now with the Quick Cast button!");
         TestEventLog.Log("final_parry_prompt");
+    }
+
+    /// <summary>
+    /// Take the reminder away with the game's own event for it. It only hides this reminder, and nothing if it is not
+    /// shown.
+    /// </summary>
+    private void Hide(string reason) {
+        if (_openUntil > 0f) TestEventLog.Log("final_parry_prompt_hidden", ("reason", reason));
+        _openUntil = 0f;
+        EventRegister.SendEvent("DID PARRY");
     }
 
     private static bool CanParry() {
