@@ -2037,6 +2037,9 @@ internal class Entity {
         capture?.Apply(
             _components.TryGetValue(EntityComponentType.Health, out var health)
                 ? (health as HealthManagerComponent)?.HpBeforeRaise
+                : null,
+            _components.TryGetValue(EntityComponentType.SetupFields, out var setupFields)
+                ? setupFields as SetupFieldsComponent
                 : null
         );
 

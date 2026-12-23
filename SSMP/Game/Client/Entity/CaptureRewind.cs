@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
+using SSMP.Game.Client.Entity.Component;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -60,7 +61,8 @@ internal class CaptureRewind {
 
     /// <summary>After the takeover: end a capture that was under way.</summary>
     /// <param name="hpBeforeRaise">The HP seen before it jumped up, if this client saw that.</param>
-    public void Apply(int? hpBeforeRaise) {
+    /// <param name="setupFields">The component that carries the special death of the captor.</param>
+    public void Apply(int? hpBeforeRaise, SetupFieldsComponent? setupFields) {
         try {
             var state = _fsm.ActiveStateName;
             var capture = CaptureStates();
@@ -97,13 +99,18 @@ internal class CaptureRewind {
                 held = true;
             }
 
+            // The catch also gives it a special death, which only letting go of the victim would turn into a real one
+            var specialDeath = capture.SelectMany(s => s.Actions).OfType<SetSpecialDeath>()
+                                   .Any(a => a.hasSpecialDeath is { IsNone: false, Value: true }) &&
+                               setupFields != null && setupFields.EndSpecialDeath();
+
             _fsm.SetState(target);
             TestEventLog.Log(
                 "promoted_capture_rewound",
                 ("ssmpId", _id), ("object", _host.name), ("from", state), ("to", target),
                 ("now", _fsm.ActiveStateName), ("hpFrom", hp), ("hp", health != null ? health.hp : 0),
                 ("hpSource", source), ("hpSeen", hpBeforeRaise), ("initHp", health != null ? health.initHp : 0),
-                ("wasInvincible", wasInvincible), ("held", held)
+                ("wasInvincible", wasInvincible), ("held", held), ("specialDeath", specialDeath)
             );
         } catch (Exception e) {
             Logger.Warn($"Could not end the capture of entity {_id}: {e}");

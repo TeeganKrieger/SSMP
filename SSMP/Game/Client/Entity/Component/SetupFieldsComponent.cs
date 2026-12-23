@@ -81,6 +81,23 @@ internal class SetupFieldsComponent : EntityComponent {
         }
     }
 
+    /// <summary>
+    /// Switch off the special death that the previous scene host's state left on, also in the values that are put on
+    /// the original once more after the takeover.
+    /// </summary>
+    /// <returns>Whether it was on.</returns>
+    public bool EndSpecialDeath() {
+        if (_received is { } values) {
+            _received = values with { Bits = (ushort) (values.Bits & ~1) };
+        }
+
+        var health = GameObject.Host != null ? GameObject.Host.GetComponent<HealthManager>() : null;
+        if (health == null || !health.hasSpecialDeath) return false;
+
+        health.hasSpecialDeath = false;
+        return true;
+    }
+
     /// <inheritdoc />
     public override void OnUpdate() {
         if (IsControlled || GameObject.Host == null || !GameObject.Host.activeInHierarchy ||
