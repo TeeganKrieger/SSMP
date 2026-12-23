@@ -74,7 +74,7 @@ internal static partial class EntityFsmActions {
         data.Packet.Write(euler.y);
         data.Packet.Write(euler.z);
 
-        HomingShots.Write(data, action.storeObject.Value);
+        HomingShots.Write(data, action.storeObject.Value, action.Fsm.GameObject);
         SharedRolls.WriteSpawn(data, action.storeObject.Value);
 
         return true;

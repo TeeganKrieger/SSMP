@@ -255,6 +255,7 @@ internal static partial class EntityFsmActions {
             }
 
             SharedRolls.WriteSpawn(data, spawned);
+            HomingShots.Write(data, spawned, action.Fsm.GameObject);
         }
 
         return true;
@@ -284,6 +285,7 @@ internal static partial class EntityFsmActions {
             var seed = SharedRolls.ReadSpawn(data);
 
             if (prefab == null) {
+                HomingShots.Read(data, null);
                 continue;
             }
 
@@ -292,6 +294,7 @@ internal static partial class EntityFsmActions {
             // The game does this for what it takes from the pool, and after the size is set
             if (pooled) ThreadSpawn(action, spawned);
             SharedRolls.SeedSpawn(spawned, seed);
+            HomingShots.Read(data, spawned);
 
             if (hasVelocity) {
                 var rigidBody = spawned.GetComponent<Rigidbody2D>();
