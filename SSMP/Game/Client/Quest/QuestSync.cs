@@ -25,7 +25,7 @@ namespace SSMP.Game.Client.Quest;
 /// save: what the world knows is laid over it (only upwards), and what the own game gets ahead with is sent. There are
 /// no hooks in the dialogues; the quests are compared a few times a second and at every save.
 /// </summary>
-internal class QuestSync {
+internal partial class QuestSync {
     /// <summary>Seconds between two comparisons.</summary>
     private const float Interval = 0.25f;
 
@@ -113,6 +113,7 @@ internal class QuestSync {
     public void RegisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
         _saveManager.Saving += OnSaving;
+        RegisterBoardHooks();
 
         const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         try {
@@ -137,6 +138,7 @@ internal class QuestSync {
     public void DeregisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         _saveManager.Saving -= OnSaving;
+        DeregisterBoardHooks();
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
 
@@ -203,6 +205,8 @@ internal class QuestSync {
             if (_readyAt < 0f) _readyAt = Time.unscaledTime;
 
             if (InMemory()) return;
+
+            RefreshPoolLines();
 
             // A dialogue, a board and a cutscene take the control away; a bench does too, but nothing is open there
             var hero = HeroController.SilentInstance;
