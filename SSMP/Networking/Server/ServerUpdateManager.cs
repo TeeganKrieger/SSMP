@@ -343,6 +343,21 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     }
 
     /// <summary>
+    /// Tell a player who joins about the map icon of another player, with its position.
+    /// </summary>
+    public void SetPlayerMapState(ushort id, Vector2? mapPosition, byte mapZone) {
+        lock (Lock) {
+            var playerMapUpdate = FindOrCreatePacketData<PlayerMapUpdate>(id, ClientUpdatePacketId.PlayerMapUpdate);
+            playerMapUpdate.HasIcon = true;
+            playerMapUpdate.HasPosition = mapPosition != null;
+            if (mapPosition == null) return;
+
+            playerMapUpdate.Position = mapPosition;
+            playerMapUpdate.Zone = mapZone;
+        }
+    }
+
+    /// <summary>
     /// Update a player's animation in the current packet.
     /// </summary>
     /// <param name="id">The ID of the player.</param>

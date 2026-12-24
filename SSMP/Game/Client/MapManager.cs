@@ -244,7 +244,11 @@ internal class MapManager : IMapManager {
             _mapEntries[id] = mapEntry = new PlayerMapEntry();
         }
 
-        if (mapEntry.HasMapIcon) {
+        // Noted first: should making the icon fail, the next position makes it
+        var had = mapEntry.HasMapIcon;
+        mapEntry.HasMapIcon = hasMapIcon;
+
+        if (had) {
             if (!hasMapIcon) {
                 // If the player had an active map icon, but we receive that they do not anymore
                 // we destroy the map icon object if it exists
@@ -259,8 +263,6 @@ internal class MapManager : IMapManager {
                 CreatePlayerIcon(id, mapEntry.Position);
             }
         }
-
-        mapEntry.HasMapIcon = hasMapIcon;
     }
 
     /// <summary>

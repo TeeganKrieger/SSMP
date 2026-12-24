@@ -2218,7 +2218,7 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   out. Fields: `field` (for example `PlayerPosition`, `Save`, `EntityActive`), `behind` (packets), `count` (dropped since
   the last such event of this connection). At most one per connection every 5 s.
 - `net_early_applied` (client and server): a packet with reliable data that arrived before the connection was accepted
-  is handled now. Fields: `side`, `left`.
+  (client: before its packet handlers were registered) is handled now. Fields: `side`, `left`.
 - `net_early_entity_applied` (client): reliable entity data that arrived before the scene host was known is applied
   after the scene snapshot. Field: `ssmpId`.
 - `net_late_original` (client and server): a packet arrived after its own resend; its reliable data is left to the
@@ -2333,6 +2333,9 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 
 * `map_icons_shown` (client): `players`, the other players' icons switched on with the opened map (world or quick map).
   After a player joins, the others report their icon and position again.
+* `map_state_sent` (server): `player` joins and is told about the map icon of `of`.
+* `map_icon_state` (client): `player` (id), `hasIcon`, `hasPosition` (true in what a joining player is told). Another
+  player's map icon state arrived.
 * `name_tags` (client): `hidden`. The own screen began or ended a cutscene, the shared ending or a scene with hidden HUD
   and held hero; name tags are not drawn during it.
 * `remote_death_burst` (client): `player`, `parts` (child of the game's death prefab `@` delay in seconds, shown at the

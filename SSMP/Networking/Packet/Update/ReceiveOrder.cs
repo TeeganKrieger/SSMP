@@ -253,6 +253,11 @@ internal class ReceiveOrder {
             case PlayerConnect connect:
                 return Newest(Field.PlayerConnection, order, connect.Id);
             case PlayerMapUpdate map:
+                // A position that came meanwhile is newer than the one in here
+                if (map.HasPosition && !Newest(Field.PlayerMap, order, map.Id)) {
+                    map.HasPosition = false;
+                }
+
                 return Newest(Field.PlayerMapIcon, order, map.Id);
             case ClientPlayerAlreadyInScene already:
                 return FilterAlreadyInScene(already, order);

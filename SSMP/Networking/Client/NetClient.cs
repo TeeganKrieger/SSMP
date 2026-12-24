@@ -91,6 +91,13 @@ internal class NetClient : INetClient {
     /// </summary>
     private readonly Queue<ClientUpdatePacket> _early = new();
 
+    /// <summary>
+    /// Whether the connect event has run, which registers the packet handlers. It runs on the main thread, some time
+    /// after the connection is accepted on the receiving one, and data that finds no handler is gone for good, as it is
+    /// acknowledged already (the map icons of the others, for a player who joins). Until then it is held back.
+    /// </summary>
+    private bool _handlersRegistered;
+
     private const int MaxEarlyPackets = 256;
 
     /// <summary>Guards the fragments and the early packets: they are used by the receiving thread and cleared by
@@ -288,6 +295,7 @@ internal class NetClient : INetClient {
         lock (_receiveLock) {
             _fragments.Reset();
             _early.Clear();
+            _handlersRegistered = false;
         }
     }
 
@@ -331,7 +339,7 @@ internal class NetClient : INetClient {
                 // Route all transports through UpdateManager for sequence/ACK tracking
                 // UpdateManager will skip UDP-specific logic for Steam transports
                 // A packet that could not be kept until the connection is accepted is not acknowledged either
-                if (ConnectionStatus != ClientConnectionStatus.Connected && _early.Count >= MaxEarlyPackets &&
+                if (!IsReadyForData && _early.Count >= MaxEarlyPackets &&
                     clientUpdatePacket.HasReliableData()) {
                     continue;
                 }
@@ -350,9 +358,8 @@ internal class NetClient : INetClient {
                     _chunkSender.ProcessReceivedData((SliceAckData) sliceAckData);
                 }
 
-                // Then, if we are already connected to a server,
-                // we let the packet manager handle the rest of the packet data
-                if (ConnectionStatus == ClientConnectionStatus.Connected) {
+                // Then, if the handlers are there, we let the packet manager handle the rest of the packet data
+                if (IsReadyForData) {
                     while (_early.Count > 0) {
                         TestEventLog.Log("net_early_applied", ("side", "client"), ("left", _early.Count));
                         _packetManager.HandleClientUpdatePacket(_early.Dequeue());
@@ -367,6 +374,8 @@ internal class NetClient : INetClient {
             }
         }
     }
+
+    private bool IsReadyForData => ConnectionStatus == ClientConnectionStatus.Connected && _handlersRegistered;
 
     private void OnServerInfoReceived(ServerInfo serverInfo) {
         if (serverInfo.ConnectionResult == ServerConnectionResult.Accepted) {
@@ -387,6 +396,11 @@ internal class NetClient : INetClient {
                         ConnectEvent?.Invoke(serverInfo);
                     } catch (Exception e) {
                         Logger.Error($"Error in ConnectEvent: {e}");
+                    }
+
+                    // Also after a failure in it: what has no handler then is logged, nothing piles up for good
+                    lock (_receiveLock) {
+                        _handlersRegistered = true;
                     }
                 }
             );
