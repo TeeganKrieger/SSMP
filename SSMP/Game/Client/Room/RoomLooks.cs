@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using MonoMod.RuntimeDetour;
@@ -36,8 +35,11 @@ internal class RoomLooks {
     /// <summary>What is switched off again this soon after on is a one-time effect.</summary>
     private const float EffectSeconds = 2f;
 
-    /// <summary>Everything that was ever below a synced entity, which syncs its parts itself.</summary>
-    private static readonly ConditionalWeakTable<GameObject, object> EntityParts = new();
+    /// <summary>
+    /// Everything that was ever below a synced entity, which syncs its parts itself: by instance id, as Unity may
+    /// make a new managed object for the same game object.
+    /// </summary>
+    private static readonly HashSet<int> EntityParts = [];
 
     /// <summary>A thing that keeps changing goes by its own clock in every game and is not passed on further.</summary>
     private const int MaxRelays = 8;
@@ -82,7 +84,7 @@ internal class RoomLooks {
         if (entity == null) return;
 
         foreach (var part in entity.GetComponentsInChildren<Transform>(true)) {
-            EntityParts.GetValue(part.gameObject, _ => EntityParts);
+            EntityParts.Add(part.gameObject.GetInstanceID());
         }
     }
 
@@ -348,7 +350,7 @@ internal class RoomLooks {
 
     private static bool IsEntityPart(Transform transform) {
         for (var t = transform; t != null; t = t.parent) {
-            if (EntityParts.TryGetValue(t.gameObject, out _)) return true;
+            if (EntityParts.Contains(t.gameObject.GetInstanceID())) return true;
         }
 
         return IsOfEnemy(transform);
