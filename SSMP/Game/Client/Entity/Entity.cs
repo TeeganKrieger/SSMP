@@ -865,6 +865,10 @@ internal class Entity {
             _components[EntityComponentType.Audio] = _audio = new AudioComponent(_netClient, Id, Object);
         }
 
+        if (!_localFsm && DazeComponent.TryCreate(_netClient, Id, Object) is { } daze) {
+            _components[EntityComponentType.Daze] = daze;
+        }
+
         if (!_localFsm && Object.Host.TryGetComponent<BlackThreadState>(out var hostThread) &&
             Object.Client.TryGetComponent<BlackThreadState>(out var clientThread)) {
             _components[EntityComponentType.BlackThread] = new BlackThreadComponent(

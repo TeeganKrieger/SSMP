@@ -2401,6 +2401,8 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   does not have (an entity of its own); it comes from the copy itself.
 * `entity_audio_applied` (scene client): the same with `onEntry`. Only loops are started or stopped, never one-shots.
 * `entity_audio_taken_over` (new scene host): `changed`: what had to be set on the original.
+* `daze_shown` (scene client): `ssmpId`, `object`, `effect`. A player who came in while the boss is stunned gets the stars
+  and the ringing.
 
 ## The Bell Beast on the other screen
 
