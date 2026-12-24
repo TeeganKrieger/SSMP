@@ -48,6 +48,11 @@ internal class BossDeathManager {
     /// </summary>
     private const float ReleasedRespawnWait = 1.5f;
 
+    /// <summary>The longest wait for a memory's death effect; it is switched off then.</summary>
+    private const float DeathEffectSeconds = 8f;
+
+    private const float DeathCompleteSeconds = 0.7f;
+
     /// <summary>Seconds a locked out player may be inside before being sent back.</summary>
     private const float BlockedInsideSeconds = 1.5f;
 
@@ -345,7 +350,33 @@ internal class BossDeathManager {
             Logger.Warn($"Could not save at the start of spectating: {e.Message}");
         }
 
+        // Asked now: a release can find the hero in another scene
+        var memory = gameManager.IsMemoryScene();
+
         yield return new WaitForSeconds(waitTime);
+
+        // A memory's death effect darkens the screen and drops the music only at its own end, after the game's wait.
+        // Watching starts once it is over, so that there is nothing left to undo it again.
+        if (memory) {
+            var since = Time.unscaledTime;
+            while (DeathEffect() != null && Time.unscaledTime - since < DeathEffectSeconds) {
+                _heldFrame = Time.frameCount;
+                yield return null;
+            }
+
+            var left = DeathEffect();
+            if (left != null) left.SetActive(false);
+            TestEventLog.Log(
+                "watch_death_effect", ("scene", scene), ("seconds", Time.unscaledTime - since), ("ended", left == null)
+            );
+
+            // It tells the game that the death is complete half a second after its end
+            var settled = Time.unscaledTime + DeathCompleteSeconds;
+            while (Time.unscaledTime < settled) {
+                _heldFrame = Time.frameCount;
+                yield return null;
+            }
+        }
 
         var start = Time.unscaledTime;
         var wonAt = 0f;
@@ -358,7 +389,7 @@ internal class BossDeathManager {
         if (hideName) nameTag!.SetActive(false);
 
         if (reason == null) {
-            TestEventLog.Log("spectate_started", ("scene", scene), ("memory", gameManager.IsMemoryScene()));
+            TestEventLog.Log("spectate_started", ("scene", scene), ("memory", memory));
             SendSpectate(true);
             // The death sequence left the screen dark and the sound off
             FadeTo(new Color(0f, 0f, 0f, 0f));
@@ -436,6 +467,17 @@ internal class BossDeathManager {
         }
 
         yield return respawn;
+    }
+
+    /// <summary>The object that plays the hero's death, null when it is over.</summary>
+    private static GameObject? DeathEffect() {
+        foreach (var fsm in PlayMakerFSM.FsmList) {
+            if (fsm != null && fsm.FsmName == "Hero Death Anim" && fsm.gameObject.activeInHierarchy) {
+                return fsm.gameObject;
+            }
+        }
+
+        return null;
     }
 
     private string? CheckRelease(string scene, ref float wonAt) {
