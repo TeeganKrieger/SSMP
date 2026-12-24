@@ -136,6 +136,48 @@ internal static partial class EntityFsmActions {
         );
     }
 
+    #region Translate
+
+    /// <summary>The longest a sweeping emitter is moved: the state that moves it ends long before.</summary>
+    private const float MaxSweepSeconds = 10f;
+
+    /// <summary>
+    /// Only the sweep of a particle emitter beside the entity: Last Judge's stomp sends two of them out of the room,
+    /// where they go on for good. Left in place on a copy, they puffed at the boss for the rest of the fight. What has
+    /// a position of its own sync is not moved here.
+    /// </summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, Translate action) {
+        var target = action.everyFrame ? AttackObject(action, action.gameObject) : null;
+        return target != null && target.GetComponent<ParticleSystem>() != null;
+    }
+
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, Translate action) {
+        var target = action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        // No data while initialising a client copy: the state is not running
+        if (data == null || target == null) return;
+
+        var move = action.vector.IsNone
+            ? new Vector3(action.x.Value, action.y.Value, action.z.Value)
+            : action.vector.Value;
+        if (!action.x.IsNone) move.x = action.x.Value;
+        if (!action.y.IsNone) move.y = action.y.Value;
+        if (!action.z.IsNone) move.z = action.z.Value;
+
+        var ended = false;
+        TrackEffect(action, true, MaxSweepSeconds, _ => ended = true);
+        MonoBehaviourUtil.Instance.StartCoroutine(Run());
+        LogAttackObject(action, target);
+
+        IEnumerator Run() {
+            while (!ended && target != null) {
+                target.transform.Translate(action.perSecond ? move * Time.deltaTime : move, action.space);
+                yield return null;
+            }
+        }
+    }
+
+    #endregion
+
     #region SetPosition2D
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, SetPosition2D action) {
