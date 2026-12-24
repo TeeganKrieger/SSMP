@@ -92,6 +92,9 @@ internal class SceneEffectSync {
     private readonly Dictionary<AudioMixer, int> _silenced = new();
 
     private int _silenceCount;
+
+    /// <summary>A boss died in this room while this player lived.</summary>
+    private bool _bossFell;
     private int _sceneCount;
     private float _sceneChangedAt;
     private bool _reapplying;
@@ -122,6 +125,7 @@ internal class SceneEffectSync {
         SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
         CustomHooks.ApplyMusicCueFromFsmAction += OnApplyMusicCue;
         CustomHooks.TransitionToAudioSnapshotFromFsmAction += OnTransitionToSnapshot;
+        Arena.ArenaSync.BossDying += OnBossDying;
 
         try {
             _bossTitleHook = new Hook(
@@ -152,6 +156,7 @@ internal class SceneEffectSync {
         SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
         CustomHooks.ApplyMusicCueFromFsmAction -= OnApplyMusicCue;
         CustomHooks.TransitionToAudioSnapshotFromFsmAction -= OnTransitionToSnapshot;
+        Arena.ArenaSync.BossDying -= OnBossDying;
         _fightMusic.Clear();
         _audioAssets.Clear();
         RestoreSilenced("disconnect");
@@ -183,6 +188,14 @@ internal class SceneEffectSync {
         _sceneCount++;
         _sceneChangedAt = Time.unscaledTime;
         _reapplying = false;
+
+        // The silence after a won fight goes out of the room with the player, as when playing alone
+        if (_bossFell && _silenced.Count > 0) {
+            TestEventLog.Log("fight_music_kept", ("mixer", "all"), ("reason", "left_after_win"));
+            _silenced.Clear();
+        }
+
+        _bossFell = false;
 
         if (_silenced.Count > 0) {
             MonoBehaviourUtil.Instance.StartCoroutine(RestoreAfterLeaving(_sceneCount));
@@ -249,12 +262,17 @@ internal class SceneEffectSync {
         if (!_silenced.TryGetValue(mixer, out var current) || current != silence) yield break;
 
         // The silence after a boss's defeat stays at the scene host too, until the room is left
-        if (_entityManager.ActiveEntities.Any(IsFallenBoss)) {
+        if (_bossFell || _entityManager.ActiveEntities.Any(IsFallenBoss)) {
             TestEventLog.Log("fight_music_kept", ("mixer", mixer == null ? null : mixer.name), ("reason", "boss_dead"));
             yield break;
         }
 
         Restore(mixer, "timeout");
+    }
+
+    /// <summary>A dead player's silence is not the one of the defeat: they respawn elsewhere and must hear again.</summary>
+    private void OnBossDying(ushort id) {
+        if (HeroController.SilentInstance is { cState.dead: false }) _bossFell = true;
     }
 
     private static bool IsFallenBoss(Entity.Entity entity) {
