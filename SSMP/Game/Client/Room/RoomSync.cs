@@ -75,6 +75,7 @@ internal class RoomSync {
     private readonly KitchenGongSync _kitchenGong;
     private readonly RoomLooks _looks = new();
     private readonly RoomNeeds _needs;
+    private readonly RoomVolumes _volumes;
     private readonly CentipedeRoom _centipede = new();
     private readonly FallTraps _traps;
 
@@ -144,6 +145,10 @@ internal class RoomSync {
         _silkHair = new SilkHairSync(entityManager);
         _cameraZones = new CameraZones(othersInScene);
         _needs = new RoomNeeds(_looks, entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
+        _volumes = new RoomVolumes(
+            () => entityManager.IsSceneRoleDetermined ? entityManager.IsSceneHost : null, othersInScene,
+            message => Send(RoomDataKind.Pulse, message)
+        );
         _pyre = new PyreSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _coreSync = new CoreSync(othersInScene, message => Send(RoomDataKind.Pulse, message));
         _hearts = new HeartEndingSync(
@@ -344,6 +349,7 @@ internal class RoomSync {
         _cameraZones.Clear();
         _looks.Clear();
         _needs.Clear();
+        _volumes.Clear();
         _centipede.Clear();
         _traps.Clear();
         RoomBroken.Forget();
@@ -398,6 +404,7 @@ internal class RoomSync {
         _grade.Update();
         _saviourRoom.Update();
         _needs.Update();
+        _volumes.Update();
         _centipede.Update();
         ApplyLater();
 
@@ -458,6 +465,7 @@ internal class RoomSync {
                     ApplyPulse(data.Payload.Split('|'));
                     break;
                 case RoomDataKind.StateRequest:
+                    _volumes.Resend();
                     Answer();
                     break;
                 case RoomDataKind.State:
@@ -584,6 +592,11 @@ internal class RoomSync {
 
         if (_openings.FirstOrDefault(o => o.PulseType == parts[0]) is { } opened) {
             opened.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == RoomVolumes.PulseType) {
+            _volumes.OnPulse(parts);
             return;
         }
 
