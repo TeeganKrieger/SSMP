@@ -2166,6 +2166,7 @@ internal class Entity {
             }
         }
 
+        ResumeMovement();
         ResumeWalking();
         RestartWalkBack();
         if (Type == EntityType.GarmondAndZaza) GamePatcher.HoldSparRange();
@@ -2207,6 +2208,62 @@ internal class Entity {
             _promotedWatch.ResumeAtPromotion();
         }
     }
+
+    /// <summary>
+    /// A state can wait for its own move to arrive somewhere: it sets a speed once as it begins (Nyleth's 'Leap') and
+    /// then checks the position or a collision. The speed is no "every frame" action, so it was not resumed, and the
+    /// copy that the previous host moved has no speed to hand over: the boss stood where the host left it. It is set
+    /// again here, on the active original, as a body that is off keeps no speed.
+    /// </summary>
+    private void ResumeMovement() {
+        if (!Object.Host.activeInHierarchy) return;
+
+        for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
+            var fsm = _fsms.Host[fsmIndex];
+            var state = fsm.Fsm.ActiveState;
+            if (state == null || state.Name != _fsmSnapshots[fsmIndex].CurrentState) continue;
+            if (!state.Actions.Any(IsArrivalCheck)) continue;
+
+            var set = new List<string>();
+            foreach (var action in state.Actions) {
+                var name = action.GetType().Name;
+                if (!action.Enabled || !VelocitySetupActionTypes.Contains(name) ||
+                    ActionRegistry.IsActionContinuous(action) ||
+                    action.GetType().GetField("gameObject")?.GetValue(action) is not FsmOwnerDefault target ||
+                    fsm.Fsm.GetOwnerDefaultTarget(target) != Object.Host) {
+                    continue;
+                }
+
+                try {
+                    action.OnEnter();
+                    set.Add(name);
+                } catch (Exception e) {
+                    Logger.Warn($"Could not set the speed of '{state.Name}' of entity ({Id}, {Type}) again: {e.Message}");
+                }
+            }
+
+            if (set.Count > 0) {
+                TestEventLog.Log(
+                    "promoted_movement_resumed",
+                    ("ssmpId", Id), ("object", Object.Host.name), ("state", state.Name),
+                    ("actions", string.Join(",", set))
+                );
+            }
+        }
+    }
+
+    /// <summary>Whether the action waits for the body to get somewhere.</summary>
+    private static bool IsArrivalCheck(FsmStateAction action) {
+        var name = action.GetType().Name;
+        return action.Enabled && (name.StartsWith("CheckCollisionSide") ||
+                                  name is "CheckXPosition" or "CheckYPosition" &&
+                                  ActionRegistry.IsActionContinuous(action));
+    }
+
+    /// <summary>Actions that give a body its speed once.</summary>
+    private static readonly HashSet<string> VelocitySetupActionTypes = [
+        "SetVelocity2d", "SetVelocityByScale", "SetVelocityAsAngle"
+    ];
 
     /// <summary>
     /// Walkers walk and turn in a coroutine, which has no "every frame" and starts only on an active object, so it was

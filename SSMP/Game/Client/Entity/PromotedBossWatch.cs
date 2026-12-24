@@ -528,8 +528,11 @@ internal class PromotedBossWatch {
             .OrderBy(t => t.EventName == "FINISHED" ? 0 : EndEventName.IsMatch(t.EventName) ? 1 : 2)
             .FirstOrDefault();
 
-    private static bool IsPermanentState(FsmState state) =>
-        state.Actions.Any(a => PermanentActionParts.Any(p => a.GetType().Name.Contains(p)));
+    private static bool IsPermanentState(FsmState state) => HasActionNamed(state, PermanentActionParts);
+
+    private static bool HasActionNamed(FsmState state, string[] parts) =>
+        // "SetSpecialDeath" is no death: it only says how one would go, and Nyleth's every way out of her leap has it
+        state.Actions.Any(a => a.GetType().Name is var name && name != "SetSpecialDeath" && parts.Any(name.Contains));
 
     private void LogStillLeft(PlayMakerFSM fsm, string state, string reason, string via, string to) {
         TestEventLog.Log(
@@ -690,8 +693,7 @@ internal class PromotedBossWatch {
                state.Actions.Any(a => a.GetType().Name.StartsWith("SendRandomEvent"));
     }
 
-    private static bool IsUnsafeState(FsmState state) =>
-        state.Actions.Any(a => UnsafeActionParts.Any(p => a.GetType().Name.Contains(p)));
+    private static bool IsUnsafeState(FsmState state) => HasActionNamed(state, UnsafeActionParts);
 
     /// <summary>Whether the state waits for a collision check (landing) to send its event.</summary>
     private static bool IsPhysicsWait(FsmState state) =>
