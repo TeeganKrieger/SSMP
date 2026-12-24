@@ -401,10 +401,11 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     /// </summary>
     /// <param name="message">The string message.</param>
     public void SetChatMessage(string message) {
-        var chatMessage = new ChatMessage { Message = message };
-
         lock (Lock) {
-            CurrentUpdatePacket.SetSendingPacketData(ServerUpdatePacketId.ChatMessage, chatMessage);
+            // Several in one packet: commands of a script can come faster than packets are sent
+            GetOrCreateCollection<ChatMessage>(ServerUpdatePacketId.ChatMessage).DataInstances.Add(
+                new ChatMessage { Message = message }
+            );
         }
     }
 

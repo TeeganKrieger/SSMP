@@ -2815,12 +2815,18 @@ internal abstract class ServerManager : IServerManager {
         out SaveDataMapping.SyncType syncType,
         out string message
     ) {
+        // "Id|int" names the int of an object that has a bool with the same ID as well
+        const string intSuffix = "|int";
+        var onlyInt = id.EndsWith(intSuffix);
+        if (onlyInt) id = id.Substring(0, id.Length - intSuffix.Length);
+
         var mapping = SaveDataMapping.Instance;
         var key = new PersistentItemKey { Id = id, SceneName = scene };
         message = "";
         syncType = SaveDataMapping.SyncType.Server;
+        index = 0;
 
-        if (mapping.PersistentBoolIndices.TryGetValue(key, out index)) {
+        if (!onlyInt && mapping.PersistentBoolIndices.TryGetValue(key, out index)) {
             kind = "bool";
             if (mapping.PersistentBoolVarProperties.TryGetValue(key, out var props)) {
                 syncType = props.SyncType;
