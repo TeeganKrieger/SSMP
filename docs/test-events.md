@@ -2747,6 +2747,8 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 ## World and character menus
 
+`menu_text_entry` (client): a text field of the multiplayer menu was opened with keyboard or controller (`field`).
+
 `world_ui` (client): `screen` (`worlds`, `characters`, `export`) and `action`: `shown`/`updated` (with `count`),
 `picked` (`new` for a new character; `slot` and `used` for the export), `back`, `created`/`renamed`/`deleted` (worlds,
 with `ok`), `rename`/`delete` (characters, as sent to the server), `error`, `take_over_question`/`overwrite_question`

@@ -200,6 +200,9 @@ internal class UiManager : IUiManager {
     /// <summary>The menus around worlds and characters.</summary>
     private WorldUi _worldUi = null!;
 
+    /// <summary>Keyboard and controller in the multiplayer menu.</summary>
+    private MenuNavigator _navigator = null!;
+
     /// <summary>A world menu was left and the multiplayer menu is about to show.</summary>
     private bool _returningFromWorldUi;
 
@@ -625,6 +628,7 @@ internal class UiManager : IUiManager {
         _connectInterface = new ConnectInterface(_modSettings, _connectGroup);
         _worldUi = new WorldUi(() => _modSettings.Username, HideForWorldUi, ReturnFromWorldUi);
         WorldUiDebug.Ui = _worldUi;
+        _navigator = new MenuNavigator(HandlePauseKey);
     }
 
     /// <summary>
@@ -1689,13 +1693,11 @@ internal class UiManager : IUiManager {
             return;
         }
 
-        if (_connectGroup.IsActive() && InputHandler.Instance.inputActions.Pause.IsPressed) {
-            HandlePauseKey();
-        }
+        _navigator.Update(_connectGroup.IsActive() && !_worldUi.IsOpen);
     }
 
     /// <summary>
-    /// Handles pause key press to return to main menu.
+    /// Leave the multiplayer menu for the main menu: pause key or the back button.
     /// </summary>
     private void HandlePauseKey() {
         UM.StartCoroutine(UM.HideCurrentMenu());

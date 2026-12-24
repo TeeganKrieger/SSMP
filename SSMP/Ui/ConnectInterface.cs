@@ -12,6 +12,7 @@ using Steamworks;
 using SSMP.Networking.Transport.Common;
 using SSMP.Networking.Transport.HolePunch;
 using SSMP.Ui.Util;
+using SSMP.Ui.World;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -645,6 +646,7 @@ internal class ConnectInterface {
         CreateExportButton();
 
         _usernameInput = CreateUsernameSection(ref currentY);
+        MenuNavigator.Register(_usernameInput, UsernamePlaceholder);
         var tabElements = CreateTabButtons(ref currentY);
         _matchmakingTab = tabElements.matchmaking;
         _steamTab = tabElements.steam;
@@ -654,6 +656,7 @@ internal class ConnectInterface {
         var matchmakingComponents = CreateMatchmakingTab(currentY);
         _matchmakingGroup = matchmakingComponents.group;
         _lobbyIdInput = matchmakingComponents.lobbyIdInput;
+        MenuNavigator.Register(_lobbyIdInput, LobbyIdLabelText);
         _lobbyConnectButton = matchmakingComponents.connectButton;
 
         // Create lobby browser panel
@@ -744,6 +747,8 @@ internal class ConnectInterface {
         _portInput = directIpComponents.portInput;
         _directConnectButton = directIpComponents.connectButton;
         _serverButton = directIpComponents.hostButton;
+        MenuNavigator.Register(_addressInput, ServerAddressLabelText);
+        MenuNavigator.Register(_portInput, PortLabelText);
 
         currentY -= FeedbackTextOffset / UiManager.ScreenHeightRatio;
 
