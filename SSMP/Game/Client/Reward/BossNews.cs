@@ -156,6 +156,16 @@ internal class BossNews {
                             return "the key to the Bellhome";
                         case "hasNeedolin":
                             return "the Needolin";
+                        case "hasSuperJump":
+                            return "Silk Soar";
+                        case "hasNeedolinMemoryPowerup":
+                            return "the Elegy of the Deep";
+                        case "HasMelodyArchitect":
+                            return "the Architect's Melody";
+                        case "HasMelodyConductor":
+                            return "the Conductor's Melody";
+                        case "HasMelodyLibrarian":
+                            return "the Vaultkeeper's Melody";
                         // The skill tool of the same ability, so both count as one name
                         case "hasParry":
                             return ToolItemManager.GetToolByName("Parry").GetPopupName();

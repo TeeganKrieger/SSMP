@@ -174,7 +174,9 @@ internal static class WorldConvert {
         var result = new Dictionary<string, List<string>>();
         foreach (var boss in BossRewardTable.ByFlag.Values) {
             var rewards = boss.Rewards.Where(r => r.Enabled).Select(r => r.Id).ToList();
-            if (rewards.Count > 0 && IsTrue(world, boss.Flag)) result[boss.Flag] = rewards;
+            // A story item has no flag of the world: the host's having it is the proof
+            var proof = StoryItems.IsStory(boss.Flag) && rewards.Count > 0 ? rewards[0].Substring("pd:".Length) : boss.Flag;
+            if (rewards.Count > 0 && IsTrue(world, proof)) result[boss.Flag] = rewards;
         }
 
         return result;

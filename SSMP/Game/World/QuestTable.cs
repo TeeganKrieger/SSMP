@@ -19,6 +19,9 @@ internal static class QuestTable {
         [JsonProperty("enabled")] public bool Enabled { get; set; }
         [JsonProperty("confidence")] public string Confidence { get; set; } = "";
         [JsonProperty("note")] public string Note { get; set; } = "";
+
+        /// <summary>A room in which the game may still hand it out itself: the reward waits until it is left.</summary>
+        [JsonProperty("waitScene")] public string WaitScene { get; set; } = "";
     }
 
     internal class Pool {

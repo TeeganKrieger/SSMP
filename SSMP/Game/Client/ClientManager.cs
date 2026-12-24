@@ -378,7 +378,9 @@ internal class ClientManager : IClientManager {
         _bossRewardManager = new BossRewardManager(
             netClient, _entityManager, serverSettings, () => _username ?? ""
         ) {
-            InBossFight = () => _teleportManager.IsInBossFight
+            InBossFight = () => _teleportManager.IsInBossFight,
+            OwnCharacter = () => _saveManager.HasSessionCharacter,
+            IsDown = () => _bossDeathManager.IsDown
         };
         _bossRewardManager.DefeatedHere += _sceneEffectSync.OnBossFell;
         _saveManager.GrantMemoryRewards = _bossRewardManager.GrantMemoryRewards;

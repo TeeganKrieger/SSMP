@@ -28,7 +28,11 @@ internal class PersonalTracker {
         ["hasHarpoonDash"] = "Clawline",
         ["hasChargeSlash"] = "Needle Strike",
         ["hasSuperJump"] = "Silk Soar",
-        ["hasNeedolin"] = "the Needolin"
+        ["hasNeedolin"] = "the Needolin",
+        ["hasNeedolinMemoryPowerup"] = "the Elegy of the Deep",
+        ["HasMelodyArchitect"] = "the Architect's Melody",
+        ["HasMelodyConductor"] = "the Conductor's Melody",
+        ["HasMelodyLibrarian"] = "the Vaultkeeper's Melody"
     };
 
     private readonly HashSet<string> _seen = [];

@@ -106,6 +106,27 @@ rename and delete a character. The server still refuses a username that is alrea
   copy that never comes back.
 * Standalone server: the save is chosen in its text config (later in its UI); it can create a new world itself.
 
+## Story items of NPCs: the list
+
+Given to everybody by the way of the boss rewards (`boss-rewards.json`, flags `story:<field>`, or as a reward of a
+shared quest in `quests.json`). Sources: the field map of 588 scenes (which NPC script reads and writes which
+PlayerData field), the quest assets, the decompiled code and single FSM dumps. No script of the NPCs below except
+Garmond's was read, so "scene data" means: the field is what the game checks and the NPC named owns it.
+
+| Item | Giver | Proof | What the game checks | How sure | State |
+|---|---|---|---|---|---|
+| Conductor's / Architect's / Vaultkeeper's Melody | the three NPCs (Hang_12, Under_17, Library_08) | own `HasMelody*` of any player | NPC talk, lift puzzle, wish | scene data | shared |
+| Elegy of the Deep | Snail Shamans (Tut_04) | wish "Spell Seeker" | `hasNeedolinMemoryPowerup` | scene data | shared |
+| Silk Soar | shrine in Abyss_08 | wish "Return to Pharloom" | `hasSuperJump` | scene data, code | shared |
+| Hero's Memento | dying Garmond (Coral_33) | wish "Hero's Call" | item `Memento Garmond`, held or on the desk | FSM dump | shared |
+| Diving Bell key (?) | Ballow (Dock_12) | `BallowGivenKey` | only "did he give it" | item name unknown | open |
+| Mansion key, mansion memento | Bay Mansion attendant | `BayMansionAttendantGave*` | only "did he give it" | item names unknown | open |
+| Bay flag | greeter (Bay_01) | `bayTownGreeter_gaveFlag` | only his talk | what is handed over is unknown | open |
+
+Left to each player: shop goods, pickups (slab keys, ward keys, dock and fort keys), prizes of games and collections
+(flea games memento, Nuu's memento, Boatbug game), what is part of a personal wish (Drifter's Cloak, mandrake) and
+Needle Strike (the Pinstress stays where a player can learn it).
+
 ## 3. The five cases
 
 | Case | Result |
