@@ -2676,3 +2676,8 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 - `whale_cave_lit` (client): `scene`. A late player's room did not run the start of the Blueblood Whale's fight; the
   animation that lights the cave was played, with `shared_room_opened`.
+
+## Sounds of startles and turns (fix/s122-bosssounds)
+
+- `entity_sound_sent` (scene host): `ssmpId`, `object`, `kind` (`startle`, `turn`), `tables`. An enemy was startled by a noise, or a facing action turned it with a turn sound.
+- `entity_sound_played` (scene client): `ssmpId`, `object`, `kind`, `tables` (those played), `missing` (tables not loaded here).

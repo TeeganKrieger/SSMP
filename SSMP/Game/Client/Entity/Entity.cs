@@ -907,6 +907,10 @@ internal class Entity {
             }
         }
 
+        if (!_localFsm) {
+            _components[EntityComponentType.ReactionSound] = new ReactionSoundComponent(_netClient, Id, Object);
+        }
+
         if (!_localFsm && DazeComponent.TryCreate(_netClient, Id, Object) is { } daze) {
             _components[EntityComponentType.Daze] = daze;
         }

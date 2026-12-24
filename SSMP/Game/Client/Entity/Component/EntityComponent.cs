@@ -179,7 +179,8 @@ internal enum EntityComponentType : ushort {
     Hit,
     Audio,
     Interactable,
-    Daze
+    Daze,
+    ReactionSound
 }
 
 /// <summary>What the data of a component means when it arrives again or out of order (see ReceiveOrder).</summary>
@@ -213,7 +214,7 @@ internal static class ComponentDataKinds {
             // Climber sends nothing
             EntityComponentType.Fsm or EntityComponentType.Death or EntityComponentType.Climber or
                 EntityComponentType.EnemySpawner or EntityComponentType.ChallengePrompt or
-                EntityComponentType.Hit => ComponentDataKind.Event
+                EntityComponentType.Hit or EntityComponentType.ReactionSound => ComponentDataKind.Event
         };
 #pragma warning restore CS8524
 }
