@@ -2202,6 +2202,7 @@ internal class Entity {
         }
 
         SwitchOffFinishedTalker();
+        _endedTalk = null;
         if (BossRegistry.IsBoss(Type)) EndBrokenTalk();
         ApplyStateBody(BossRegistry.IsBoss(Type));
         if (BossRegistry.IsBoss(Type)) {
@@ -2229,6 +2230,7 @@ internal class Entity {
                 Id, Object.Host, _fsms.Host, _goodSpot ?? new BossGoodSpot(Object.Host),
                 !BossRegistry.FightsBeyondGates(Type)
             );
+            if (_endedTalk is { } talk) _promotedWatch.OnTalkEnded(talk.Fsm, talk.State);
             _promotedWatch.ResumeAtPromotion();
         }
     }
@@ -2248,6 +2250,9 @@ internal class Entity {
         );
     }
 
+    /// <summary>The talk that the takeover ended, for the watch of the promoted boss.</summary>
+    private (PlayMakerFSM Fsm, string State)? _endedTalk;
+
     /// <summary>The previous scene host left during a talk of the boss: go on as the game does after it.</summary>
     private void EndBrokenTalk() {
         if (!Object.Host.activeInHierarchy) return;
@@ -2258,6 +2263,7 @@ internal class Entity {
             if (fsm.ActiveStateName != from || BrokenTalk.StateAfter(fsm, from) is not { } to) continue;
 
             fsm.SetState(to);
+            _endedTalk = (fsm, to);
             TestEventLog.Log(
                 "promoted_talk_ended", ("ssmpId", Id), ("object", Object.Host.name), ("from", from), ("to", to)
             );
