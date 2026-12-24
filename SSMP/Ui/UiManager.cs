@@ -11,6 +11,8 @@ using SSMP.Hooks;
 using SSMP.Networking.Client;
 using SSMP.Networking.Transport.Common;
 using SSMP.Ui.Chat;
+using SSMP.Ui.World;
+using SSMP.Game.World;
 using SSMP.Util;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -168,6 +170,11 @@ internal class UiManager : IUiManager {
     /// <inheritdoc />
     public event Action? MultiplayerButtonPressed;
 
+    /// <summary>
+    /// The player pressed the export button. Whoever writes saves answers with <see cref="IWorldUi.PickExport"/>.
+    /// </summary>
+    public event Action? RequestExportEvent;
+
     #endregion
 
     #region Fields
@@ -189,6 +196,12 @@ internal class UiManager : IUiManager {
     /// Provides host/join controls and connection status display.
     /// </summary>
     private ConnectInterface _connectInterface = null!;
+
+    /// <summary>The menus around worlds and characters.</summary>
+    private WorldUi _worldUi = null!;
+
+    /// <summary>A world menu was left and the multiplayer menu is about to show.</summary>
+    private bool _returningFromWorldUi;
 
     /// <summary>
     /// Unity EventSystem for handling UI input and navigation.
@@ -257,6 +270,9 @@ internal class UiManager : IUiManager {
     #endregion
 
     #region Properties
+
+    /// <summary>The menus around worlds and characters.</summary>
+    public IWorldUi Worlds => _worldUi;
 
     /// <summary>
     /// Public accessor for the connect interface.
@@ -422,6 +438,7 @@ internal class UiManager : IUiManager {
         // The multiplayer menu only belongs in the main menu scene
         if (newScene.name != MenuTitleSceneName) {
             HideMultiplayerUi("left_main_menu");
+            _worldUi?.Dismiss();
         }
 
         if (_eventSystem != null) {
@@ -457,6 +474,8 @@ internal class UiManager : IUiManager {
     /// </summary>
     private bool IsInMultiplayerFlow() {
         return _connectGroup.IsActive() ||
+               _worldUi.IsOpen ||
+               _returningFromWorldUi ||
                _isGoingToMultiplayerMenu ||
                _isSlotSelectionActive ||
                // A multiplayer save is loading: the folder stays, also if the connection is gone meanwhile
@@ -604,6 +623,8 @@ internal class UiManager : IUiManager {
     private void CreateConnectionInterface(ComponentGroup parent) {
         _connectGroup = new ComponentGroup(false, parent);
         _connectInterface = new ConnectInterface(_modSettings, _connectGroup);
+        _worldUi = new WorldUi(() => _modSettings.Username, HideForWorldUi, ReturnFromWorldUi);
+        WorldUiDebug.Ui = _worldUi;
     }
 
     /// <summary>
@@ -626,6 +647,53 @@ internal class UiManager : IUiManager {
     private void RegisterInterfaceCallbacks() {
         _connectInterface.StartHostButtonPressed += OnStartHostRequested;
         _connectInterface.ConnectButtonPressed += OnConnectRequested;
+        _connectInterface.ExportButtonPressed += OnExportRequested;
+    }
+
+    /// <summary>
+    /// Handles the export button.
+    /// </summary>
+    private void OnExportRequested() {
+        TestEventLog.Log("world_ui", ("screen", "export"), ("action", "requested"),
+            ("handled", RequestExportEvent != null));
+        if (RequestExportEvent == null) {
+            Logger.Warn("Nothing handles the export");
+            return;
+        }
+
+        RequestExportEvent.Invoke();
+    }
+
+    /// <summary>
+    /// Hide the multiplayer menu for a world menu.
+    /// </summary>
+    private void HideForWorldUi() {
+        if (_connectGroup.IsActive()) HideMultiplayerMenu();
+    }
+
+    /// <summary>
+    /// Show the multiplayer menu again after a world menu was left with Back. The key that went back may also be the
+    /// game's pause key, which leaves the multiplayer menu while it is held: wait until it is up.
+    /// </summary>
+    private void ReturnFromWorldUi() {
+        if (_returningFromWorldUi) return;
+
+        _returningFromWorldUi = true;
+        MonoBehaviourUtil.Instance.StartCoroutine(Routine());
+        return;
+
+        IEnumerator Routine() {
+            yield return null;
+            while (InputHandler.Instance.inputActions.Pause.IsPressed) yield return null;
+
+            _returningFromWorldUi = false;
+            if (_worldUi.IsOpen || SceneUtil.GetCurrentSceneName() != MenuTitleSceneName) yield break;
+            // Opened from the game's own main menu (only the pictures of the harness do): that one is still there
+            var mainMenu = UM.mainMenuScreen;
+            if (mainMenu != null && mainMenu.gameObject.activeInHierarchy && mainMenu.alpha > 0.5f) yield break;
+
+            ShowMultiplayerMenu();
+        }
     }
 
     /// <summary>
@@ -1071,6 +1139,7 @@ internal class UiManager : IUiManager {
     /// </summary>
     public void OnClientDisconnect() {
         _connectInterface.OnClientDisconnect();
+        _worldUi.OnDisconnected();
         _pingInterface.SetEnabled(false);
 
         // Gone while the player still chooses a save: a slot picked now would be played offline
