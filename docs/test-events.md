@@ -2716,3 +2716,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 ## fix/s132-watchdetails
 
 - `watch_sound` with `action` `resumed`: `cue`, `position` (seconds into the first channel), `passed` (seconds added to the position at the death). The music of a spectator goes on where it would be.
+
+## fix/s134-losttalk
+
+- `promoted_talk_ended` (new scene host): `ssmpId`, `object`, `from`, `to`. The previous scene host left during a talk that is a state of the boss; the boss went to the state that follows the last line.
