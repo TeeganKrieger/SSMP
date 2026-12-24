@@ -285,6 +285,10 @@ internal class Entity {
             _hasParent = true;
         }
 
+        // While they are all below it: some leave it later (the finger blades of Grand Mother Silk)
+        Room.RoomLooks.NoteEntityParts(Object.Host);
+        Room.RoomLooks.NoteEntityParts(Object.Client);
+
         // The original keeps what the save knows about this entity; the copy would add entries of its own
         foreach (var item in Object.Client.GetComponentsInChildren<PersistentBoolItem>(true)) {
             BoolDontSaveField?.SetValue(item, true);

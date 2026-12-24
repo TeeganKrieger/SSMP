@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using MonoMod.RuntimeDetour;
@@ -28,6 +29,15 @@ internal class RoomLooks {
 
     /// <summary>A switch by the scene host's room while the others are already in it, laid out like an answer.</summary>
     public const string LiveType = "switch";
+
+    /// <summary>A switch goes out live once it has held this long; camera zones at once.</summary>
+    private const float HoldSeconds = 1f;
+
+    /// <summary>What is switched off again this soon after on is a one-time effect.</summary>
+    private const float EffectSeconds = 2f;
+
+    /// <summary>Everything that was ever below a synced entity, which syncs its parts itself.</summary>
+    private static readonly ConditionalWeakTable<GameObject, object> EntityParts = new();
 
     /// <summary>A thing that keeps changing goes by its own clock in every game and is not passed on further.</summary>
     private const int MaxRelays = 8;
@@ -62,6 +72,18 @@ internal class RoomLooks {
         public float Sent = float.NaN;
         public int Count;
         public float At;
+        public float ChangedAt;
+        public bool Effect;
+        public bool Camera;
+    }
+
+    /// <summary>Remember an entity and what is below it, before any of it moves out.</summary>
+    public static void NoteEntityParts(GameObject? entity) {
+        if (entity == null) return;
+
+        foreach (var part in entity.GetComponentsInChildren<Transform>(true)) {
+            EntityParts.GetValue(part.gameObject, _ => EntityParts);
+        }
     }
 
     public void RegisterHooks() {
@@ -100,8 +122,8 @@ internal class RoomLooks {
     public void ForgetWatched() => _watched.Clear();
 
     /// <summary>
-    /// Scene host: what the own room has switched and was not passed on yet. A value counts once it held for two
-    /// calls (a fade has ended). Only what is switched for a fight goes out: the rest of a room follows where the host
+    /// Scene host: what the own room has switched and was not passed on yet. A value counts once it has held (a fade
+    /// has ended, an effect has not switched itself off again), a camera zone at once. Only what is switched for a fight goes out: the rest of a room follows where the host
     /// walks, which is nothing to the others. After the fight what was passed on still follows (the camera and the
     /// walls are given back).
     /// </summary>
@@ -113,9 +135,20 @@ internal class RoomLooks {
             var watch = pair.Value;
             if (target == null || Read(target, kind) is not { } value) continue;
 
-            var holds = Mathf.Abs(value - watch.Seen) < 0.01f;
-            watch.Seen = value;
-            if (!holds || Mathf.Abs(value - watch.Sent) < 0.01f || watch.Count >= MaxRelays ||
+            var now = Time.unscaledTime;
+            // The first look: NaN equals nothing
+            if (!(Mathf.Abs(value - watch.Seen) < 0.01f)) {
+                if (value < 0.5f && watch.Seen >= 0.5f && now - watch.ChangedAt < EffectSeconds) watch.Effect = true;
+                watch.Seen = value;
+                watch.ChangedAt = now;
+                watch.Camera = target.GetComponentInChildren<CameraLockArea>(true);
+            }
+
+            // An effect is left alone, only an "on" that did go out is still taken back
+            if (!watch.Camera && (now - watch.ChangedAt < HoldSeconds ||
+                                  watch.Effect && (watch.Count == 0 || value >= 0.5f))) continue;
+
+            if (Mathf.Abs(value - watch.Sent) < 0.01f || watch.Count >= MaxRelays ||
                 watch.Count == 0 && (!fight || watch.At < since) || !MayRelay(target, kind)) continue;
 
             watch.Sent = value;
@@ -127,7 +160,7 @@ internal class RoomLooks {
     }
 
     /// <summary>
-    /// While playing, never the covers of hidden places (they open for who walks in) nor what has a region of its own
+    /// While playing, never the covers of hidden places (they open for who walks in), a part of a synced entity, nor what has a region of its own
     /// that reacts to the local hero. Camera zones go through: they lock only who is inside. Otherwise only what does
     /// nothing by itself once switched on: scripts and one-time sounds that start with it run for the others by their
     /// own game or are sent on their own.
@@ -135,6 +168,7 @@ internal class RoomLooks {
     private static bool MayRelay(GameObject target, string kind) {
         if (kind == Particles || IsCover(target)) return false;
         if (target.GetComponentInChildren<CameraLockArea>(true)) return true;
+        if (IsEntityPart(target.transform)) return false;
         if (target.GetComponentsInChildren<Collider2D>(true).Any(c => c.isTrigger) ||
             target.GetComponentInChildren<TrackTriggerObjects>(true)) return false;
         if (kind != Active) return true;
@@ -310,6 +344,14 @@ internal class RoomLooks {
             default:
                 return null;
         }
+    }
+
+    private static bool IsEntityPart(Transform transform) {
+        for (var t = transform; t != null; t = t.parent) {
+            if (EntityParts.TryGetValue(t.gameObject, out _)) return true;
+        }
+
+        return IsOfEnemy(transform);
     }
 
     private static bool IsCover(GameObject target) =>
