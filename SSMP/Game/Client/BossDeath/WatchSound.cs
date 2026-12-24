@@ -1,9 +1,11 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using MonoMod.RuntimeDetour;
 using SSMP.Util;
+using UnityEngine;
 using UnityEngine.Audio;
 using Logger = SSMP.Logging.Logger;
 
@@ -11,7 +13,7 @@ namespace SSMP.Game.Client.BossDeath;
 
 /// <summary>
 /// What a spectator hears. The game's death sequence turns the music and the actor sounds off and drops the music cue,
-/// and only the respawn brings them back. A spectator gets the room's sound back while watching, and the death's own
+/// and only the respawn brings them back. It also takes the hero out of the sound regions of the room. A spectator gets the room's sound back while watching, and the death's own
 /// sound again right before the respawn, so that the respawn finds what it expects.
 /// </summary>
 internal class WatchSound {
@@ -26,6 +28,12 @@ internal class WatchSound {
 
     private const float FadeSeconds = 1f;
 
+    /// <summary>The mixer of the room's echo, which follows the sound region that the hero is in.</summary>
+    private const string RegionMixer = "EnviroEffects";
+
+    /// <summary>How long after its start a cue's sources play: the game schedules them this far ahead.</summary>
+    private const float CueLead = 0.1f;
+
     /// <summary>The latest snapshot of the room per mixer, and what the death set over it.</summary>
     private readonly Dictionary<string, AudioMixerSnapshot> _room = new();
 
@@ -34,6 +42,12 @@ internal class WatchSound {
     private MusicCue? _roomCue;
     private MusicCue? _deathCue;
     private bool _watching;
+
+    /// <summary>The cue at the death, where its channels were and when.</summary>
+    private MusicCue? _playedCue;
+
+    private readonly List<(int Channel, AudioClip Clip, float Time)> _played = new();
+    private double _playedAt;
 
     private Hook? _snapshotHook;
     private Hook? _cueHook;
@@ -70,6 +84,15 @@ internal class WatchSound {
         _deathCue = null;
         var audio = global::GameManager.SilentInstance?.AudioManager;
         if (audio != null && audio.CurrentMusicCue != null) _roomCue = audio.CurrentMusicCue;
+
+        _played.Clear();
+        _playedCue = audio != null ? audio.CurrentMusicCue : null;
+        _playedAt = AudioSettings.dspTime;
+        var sources = audio != null ? audio.MusicSources : null;
+        for (var i = 0; sources != null && i < sources.Length; i++) {
+            var source = sources[i];
+            if (source != null && source.clip != null && source.isPlaying) _played.Add((i, source.clip, source.time));
+        }
     }
 
     /// <summary>
@@ -93,12 +116,47 @@ internal class WatchSound {
             var audio = global::GameManager.SilentInstance?.AudioManager;
             if (_deathCue != null && _roomCue != null && audio != null) {
                 audio.ApplyMusicCue(_roomCue, 0f, FadeSeconds, false);
+                // The cue starts from the beginning; the fighters have heard it on since the death
+                if (_roomCue == _playedCue && _played.Count > 0) {
+                    MonoBehaviourUtil.Instance.StartCoroutine(Resume(audio, _roomCue));
+                }
             }
 
             Log("started", _roomCue);
         } catch (Exception e) {
             Logger.Warn($"Could not bring the sound back for spectating: {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// Once the game has started the cue again, put its channels where they would be by now, all in one frame so that
+    /// they stay in step.
+    /// </summary>
+    private IEnumerator Resume(AudioManager audio, MusicCue cue) {
+        var sources = audio.MusicSources;
+        var played = _played.ToList();
+        var playedAt = _playedAt;
+        var until = Time.unscaledTime + 2f;
+        // Not in the first frame: the sources still have what played before, stopped
+        yield return null;
+
+        while (played.Any(p => sources[p.Channel].clip != p.Clip || !sources[p.Channel].isPlaying)) {
+            if (!_watching || _roomCue != cue || Time.unscaledTime > until) yield break;
+
+            yield return null;
+        }
+
+        if (!_watching || _roomCue != cue) yield break;
+
+        var passed = (float) (AudioSettings.dspTime - playedAt) + CueLead;
+        foreach (var (channel, clip, time) in played) {
+            sources[channel].time = Mathf.Repeat(time + passed, clip.length);
+        }
+
+        TestEventLog.Log(
+            "watch_sound", ("action", "resumed"), ("cue", cue.name),
+            ("position", sources[played[0].Channel].time), ("passed", passed)
+        );
     }
 
     /// <summary>Right before the spectator respawns: leave the sound as the death left it.</summary>
@@ -139,7 +197,8 @@ internal class WatchSound {
         orig(self, time);
         if (self == null || self.audioMixer == null) return;
 
-        if (IsDying && IsDeathValue(self)) {
+        // The death turns the hero's collider off, and with it the hero leaves the region: not a change of the room
+        if (IsDying && (IsDeathValue(self) || self.audioMixer.name == RegionMixer)) {
             _death[self.audioMixer.name] = self;
         } else {
             _room[self.audioMixer.name] = self;

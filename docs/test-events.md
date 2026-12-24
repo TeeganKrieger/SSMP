@@ -2712,3 +2712,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 ## fix/s130-npcstartle
 
 - `entity_sound_sent` / `entity_sound_played` with `kind` `startle` now also cover the startle of a talk character below an enemy (state `Startle` of its `Dialogue` FSM, e.g. Garmond before the fight). No new events.
+
+## fix/s132-watchdetails
+
+- `watch_sound` with `action` `resumed`: `cue`, `position` (seconds into the first channel), `passed` (seconds added to the position at the death). The music of a spectator goes on where it would be.
