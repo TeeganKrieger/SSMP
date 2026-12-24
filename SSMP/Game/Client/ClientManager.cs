@@ -355,6 +355,7 @@ internal class ClientManager : IClientManager {
         _bossJoinManager = new BossJoinManager(
             netClient, _serverSettings, modSettings, _entityManager, _arenaSync, _teleportManager, _bossDeathManager
         );
+        _sceneEffectSync.BossTitleShown += _bossJoinManager.OnBossTitle;
         _bossJoinManager.Joined += _sceneEffectSync.OnFightJoined;
         _roomSync.FightRunning = () => _bossJoinManager.IsFightRunning;
         _bossJoinManager.Joined += _introTalkSync.OnFightJoined;

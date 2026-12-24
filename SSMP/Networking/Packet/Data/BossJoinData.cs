@@ -22,7 +22,9 @@ internal enum BossJoinKind : byte {
     /// Which boss the scene host has, by the game's journal entry, and whether it was just beaten (only bosses without a
     /// defeat flag report that).
     /// </summary>
-    Boss = 6
+    Boss = 6,
+    /// <summary>The scene host's boss showed its title: it is awake and fighting before any hit.</summary>
+    Awake = 7
 }
 
 /// <summary>

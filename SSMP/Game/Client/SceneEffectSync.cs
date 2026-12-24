@@ -275,6 +275,9 @@ internal class SceneEffectSync {
     /// <summary>A dead player's silence is not the one of the defeat: they respawn elsewhere and must hear again.</summary>
     private void OnBossDying(ushort id) => OnBossFell();
 
+    /// <summary>The own game of the scene host showed a boss's title card.</summary>
+    public event System.Action<string>? BossTitleShown;
+
     /// <summary>A boss of this room is beaten.</summary>
     public void OnBossFell() {
         if (HeroController.SilentInstance is { cState.dead: false }) _bossFell = true;
@@ -629,6 +632,7 @@ internal class SceneEffectSync {
             return;
         }
 
+        BossTitleShown?.Invoke(key!);
         _sentCount++;
         _netClient.UpdateManager.AddSceneEffect(
             new SceneEffectData {

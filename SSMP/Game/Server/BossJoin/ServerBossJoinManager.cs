@@ -80,6 +80,9 @@ internal class ServerBossJoinManager {
             case BossJoinKind.Boss:
                 if (player.IsSceneHost) _tracker.OnBoss(id, data);
                 break;
+            case BossJoinKind.Awake:
+                if (player.IsSceneHost) _tracker.OnAwake(data.Scene);
+                break;
             case BossJoinKind.Over:
                 if (player.IsSceneHost) _tracker.OnOver(data.Scene);
                 break;
