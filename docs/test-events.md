@@ -2618,3 +2618,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
   `AudioPause`, `SetAudioLoop`, `RandomiseAudioPosition`, `FadeAudioV2`, `ActivateWorldRumble`, `ObjectJitterOnRender`
   and `Tk2dPlayAnimationDelay` (kind `animation`).
 * `boss_corpse_effects` now counts camera shakes, world rumble, vibration and sprite tints of a frozen corpse too.
+## Turns that go with effects
+
+* `entity_turn_sent_with_action` (scene host): `ssmpId`, `object`, `action`. An enemy flipped in the same frame as an
+  action that is replayed to the others (Nyleth's `Leap Land`); the flip was sent before it, not at the next update.
