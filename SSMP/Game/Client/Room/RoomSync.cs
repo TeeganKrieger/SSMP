@@ -163,6 +163,7 @@ internal class RoomSync {
                 entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip
             ),
             new BlueAngelRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip),
+            new WhaleEscapeSync(othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip),
             _kitchenGong = new KitchenGongSync(
                 othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip
             )
