@@ -370,7 +370,8 @@ internal class ClientManager : IClientManager {
         Entity.Action.RoarStun.IsAway = () => _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding;
         _history = new History.HistoryManager(netClient);
         _bossRewardManager = new BossRewardManager(
-            netClient, _entityManager, serverSettings, () => _username ?? "", _saveManager.WasOwnFlag
+            netClient, _entityManager, serverSettings, () => _username ?? "", _saveManager.WasOwnFlag,
+            _saveManager.CountsForOwn
         ) {
             InBossFight = () => _teleportManager.IsInBossFight
         };

@@ -9,7 +9,8 @@ namespace SSMP.Game.Client.Reward;
 
 /// <summary>
 /// The three Silk Hearts. Each comes from one boss, but a player only has their number. So nobody needs a list of who
-/// got which: a player has as many as heart bosses are beaten, in the world or in their own save. Fewer means that
+/// got which: a player has as many as heart bosses are beaten, in the world (if the fight goes into their own save) or
+/// in their own save. Fewer means that
 /// somebody else took the heart, more would mean that a boss gave it twice.
 /// </summary>
 internal sealed class SilkHearts {
@@ -26,11 +27,15 @@ internal sealed class SilkHearts {
     /// <summary>Whether the player's own save had a flag before the host's world was laid over it.</summary>
     private readonly Func<string, bool> _wasOwn;
 
+    /// <summary>Whether the fight of a flag goes into the own save.</summary>
+    private readonly Func<string, bool> _counts;
+
     private Hook? _hook;
     private bool _granting;
 
-    public SilkHearts(Func<string, bool> wasOwn) {
+    public SilkHearts(Func<string, bool> wasOwn, Func<string, bool> counts) {
         _wasOwn = wasOwn;
+        _counts = counts;
     }
 
     public void RegisterHooks() {
@@ -78,7 +83,7 @@ internal sealed class SilkHearts {
     }
 
     private int Count(PlayerData pd, string? also) =>
-        Bosses.Count(boss => boss.Flag == also || pd.GetBool(boss.Flag) || _wasOwn(boss.Flag));
+        Bosses.Count(boss => boss.Flag == also || pd.GetBool(boss.Flag) && _counts(boss.Flag) || _wasOwn(boss.Flag));
 
     private void OnAdd(Action<HeroController, int> orig, HeroController self, int amount) {
         var scene = SceneManager.GetActiveScene().name;

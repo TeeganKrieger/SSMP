@@ -71,6 +71,14 @@ internal static class WorldMerge {
         public int Errors;
         public readonly List<(ushort Index, string? Key, string Type, string Message)> ErrorDetails = [];
 
+        /// <summary>Fights of the host's world that stay unwon in the own save, see <see cref="BossGroups"/>.</summary>
+        public readonly SortedSet<string> HeldFights = [];
+
+        /// <summary>
+        /// The items of those fights that the merge puts back to the own value, with the defeat flags of the fight.
+        /// </summary>
+        public readonly List<(ItemChange Change, List<string> Flags)> HeldItems = [];
+
         public bool HasChanges => PlayerData.Count > 0 || Items.Count > 0;
     }
 
@@ -83,7 +91,8 @@ internal static class WorldMerge {
         IReadOnlyDictionary<ushort, byte[]?> ownBaseline,
         IReadOnlyDictionary<ushort, byte[]> known,
         bool adoptStory,
-        Act3OwnData? act3 = null
+        Act3OwnData? act3 = null,
+        IReadOnlyDictionary<ushort, byte[]>? joined = null
     ) {
         var mapping = SaveDataMapping.Instance;
         var result = new Result();
@@ -121,12 +130,117 @@ internal static class WorldMerge {
             }
         }
 
+        // A guest's own save gets only the fights won before or while connected
+        if (!adoptStory && joined != null) {
+            try {
+                HoldFights(result, pd, sd, ownBaseline, joined);
+            } catch (Exception e) {
+                result.Errors++;
+                result.ErrorDetails.Add((0, "boss fights", e.GetType().Name, e.Message));
+            }
+        }
+
         // What the start of Act 3 changed beyond the world, for a player whose own save stays in Act 2
         if (!adoptStory && !ownAct3) {
             act3?.Restore(pd, result);
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Replace the changes of the merge for everything of a fight that the guest has not won by the own values.
+    /// </summary>
+    private static void HoldFights(
+        Result result,
+        PlayerData pd,
+        SceneData sd,
+        IReadOnlyDictionary<ushort, byte[]?> ownBaseline,
+        IReadOnlyDictionary<ushort, byte[]> joined
+    ) {
+        var mapping = SaveDataMapping.Instance;
+
+        bool Live(ushort index) {
+            if (mapping.PlayerDataIndices.TryGetValue(index, out var name)) {
+                return name != null && PlayerDataFields.TryGetValue(name, out var field) &&
+                       BossGroups.IsSet(Encode(field.GetValue(pd), name));
+            }
+
+            return LiveItem(sd, index, out _, out _) is true or > 0;
+        }
+
+        var held = BossGroups.Held(
+            i => ownBaseline.TryGetValue(i, out var own) && BossGroups.IsSet(own),
+            i => joined.TryGetValue(i, out var value) && BossGroups.IsSet(value),
+            Live
+        );
+
+        foreach (var (index, fights) in held) {
+            if (!ownBaseline.TryGetValue(index, out var ownBytes)) continue;
+
+            var differs = false;
+            if (mapping.PlayerDataIndices.TryGetValue(index, out var name)) {
+                if (name == null || ownBytes == null || !PlayerDataFields.TryGetValue(name, out var field)) continue;
+
+                var own = Decode(name, ownBytes);
+                result.PlayerData.RemoveAll(c => c.Name == name);
+                if (!ownBytes.SequenceEqual(Encode(field.GetValue(pd), name))) {
+                    result.PlayerData.Add(new PlayerDataChange(name, own));
+                    differs = true;
+                }
+            } else {
+                var live = LiveItem(sd, index, out var key, out var isBool);
+                if (key == null) continue;
+
+                var own = OwnItem(ownBytes, isBool);
+                result.Items.RemoveAll(c => c.IsBool == isBool && c.Key.Equals(key));
+                if (!Equals(own, live)) {
+                    var change = new ItemChange(key, isBool, own, own == null);
+                    result.Items.Add(change);
+                    var flags = fights.SelectMany(f => f.Proofs)
+                                      .Select(p => mapping.PlayerDataIndices.TryGetValue(p, out var n) ? n : null)
+                                      .Where(n => n != null)
+                                      .Select(n => n!)
+                                      .ToList();
+                    result.HeldItems.Add((change, flags));
+                    differs = true;
+                }
+            }
+
+            if (differs) result.HeldFights.UnionWith(fights.Select(f => f.Name));
+        }
+    }
+
+    private static object? LiveItem(SceneData sd, ushort index, out PersistentItemKey? key, out bool isBool) {
+        isBool = SaveDataMapping.Instance.PersistentBoolIndices.TryGetValue(index, out key);
+        if (isBool) {
+            return sd.PersistentBools.TryGetValue(key!.SceneName, key.Id, out var b) && b != null ? b.Value : null;
+        }
+
+        if (!SaveDataMapping.Instance.PersistentIntIndices.TryGetValue(index, out key)) return null;
+
+        return sd.PersistentInts.TryGetValue(key.SceneName, key.Id, out var i) && i != null ? i.Value : null;
+    }
+
+    private static object? OwnItem(byte[]? bytes, bool isBool) =>
+        bytes is not { Length: > 0 } ? null :
+        isBool ? bytes[0] == 1 : bytes[0] == 255 ? -1 : (int) bytes[0];
+
+    /// <summary>
+    /// For a save after the end of the session: the loaded room has stored the host's state over items that were put
+    /// back. Put them back again, unless the player has won the fight since (its flag is set now).
+    /// </summary>
+    internal static void HoldAgain(
+        Result result,
+        PlayerData pd,
+        IEnumerable<(ItemChange Change, List<string> Flags)> held
+    ) {
+        foreach (var (change, flags) in held) {
+            if (flags.Any(flag => PlayerDataFields.TryGetValue(flag, out var f) && f.GetValue(pd) is true)) continue;
+
+            result.Items.RemoveAll(c => c.IsBool == change.IsBool && c.Key.Equals(change.Key));
+            result.Items.Add(change);
+        }
     }
 
     private static byte[] Encode(object? value, string name) {
