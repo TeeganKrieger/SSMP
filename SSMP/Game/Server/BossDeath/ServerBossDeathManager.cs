@@ -45,6 +45,8 @@ internal partial class ServerBossDeathManager {
         /// <summary>Members that still have to leave the wiped scene, null when no reset is due.</summary>
         public HashSet<ushort>? Leaving;
         public DateTime WipedAt;
+        /// <summary>Its arena completed while the boss still lived.</summary>
+        public bool BossAfterArena;
     }
 
     private readonly NetServer _netServer;
@@ -343,8 +345,16 @@ internal partial class ServerBossDeathManager {
                 }
             }
 
-            if (fight.Arenas.Any(a => _fightSource.IsCompleted(scene, a)) ||
-                !running && _fightSource.IsBossDefeated(scene)) {
+            // Waves can end with the doors still shut and the boss of the room to come (Karmelita): the same fight goes
+            // on. With the doors open the completed arena decides as it is
+            var completed = fight.Arenas.Any(a => _fightSource.IsCompleted(scene, a));
+            var bossToCome = completed && running && _fightSource.HasBoss(scene);
+            if (bossToCome && !fight.BossAfterArena) {
+                fight.BossAfterArena = true;
+                TestEventLog.Log("boss_fight_after_arena", ("scene", scene));
+            }
+
+            if (completed && !bossToCome || !running && _fightSource.IsBossDefeated(scene)) {
                 fight.Phase = BossFightPhase.Won;
             } else if (fight.Members.Values.All(m => !m.Alive)) {
                 fight.Phase = BossFightPhase.Wiped;
@@ -402,8 +412,8 @@ internal partial class ServerBossDeathManager {
             _fights.Remove(scene);
 
             // Somebody who was no member (any more) went on and won meanwhile: never take a victory back
-            if (_fightSource.IsBossDefeated(scene) && !_fightSource.HasBoss(scene) ||
-                fight.Arenas.Any(a => _fightSource.IsCompleted(scene, a))) {
+            if (!_fightSource.HasBoss(scene) && (_fightSource.IsBossDefeated(scene) ||
+                                                 fight.Arenas.Any(a => _fightSource.IsCompleted(scene, a)))) {
                 TestEventLog.Log("boss_reset", ("scene", scene), ("kind", "skipped_defeated"));
                 return;
             }
