@@ -706,11 +706,12 @@ internal class SaveManager {
         }
 
         // A guest's own roll is not the world's, see SaveDataMapping.SharedRolls
-        if (!IsHostingServer && SaveDataMapping.SharedRolls.Contains(name)) return;
+        var shared = SaveDataMapping.SharedRolls.Contains(name);
+        if (shared && !IsHostingServer && !_countsRolls) return;
 
         // Host-authoritative world: only the hosting player may change world values arbitrarily. Everybody else
         // sends monotonic progress only (a flag that became true, an int that increased, a set that grew)
-        if (varProps.Class == SaveDataMapping.SaveClass.World && !IsHostingServer &&
+        if (varProps.Class == SaveDataMapping.SaveClass.World && !IsHostingServer && !shared &&
             !IsMonotonicProgress(name, varProps, value, index)) {
             Logger.Debug($"Not the host and not monotonic progress, not sending save update ({name})");
             return;
@@ -1438,12 +1439,24 @@ internal class SaveManager {
             return;
         }
 
+        if (index == SaveUpdate.RollOwnerIndex) {
+            _countsRolls = true;
+            TestEventLog.Log("world_rolls_owner", ("via", "handover"));
+            return;
+        }
+
         if (saveUpdate.IsSemiPersistent) {
             NoteSemiPersistentIndex(index);
         }
 
         UpdateSaveWithData(index, value, true);
     }
+
+    /// <summary>
+    /// Whether this game's random rolls are the world's although it does not host: the server has no hosting player
+    /// and picked this one.
+    /// </summary>
+    private bool _countsRolls;
 
     /// <summary>
     /// Whether the joining client waits for its own save to be loaded and the host's world to be applied. While
@@ -1522,6 +1535,8 @@ internal class SaveManager {
         _sessionEnded = false;
         _overlayFirstScenePending = false;
         _loadedSlot = 0;
+        _countsRolls = snapshot.SaveData.ContainsKey(SaveUpdate.RollOwnerIndex);
+        if (_countsRolls) TestEventLog.Log("world_rolls_owner", ("via", "join"));
 
         if (snapshot.SaveData.TryGetValue(SaveUpdate.HostPresenceIndex, out var presence)) {
             BossPresence.Receive(presence);
@@ -2737,7 +2752,7 @@ internal class SaveManager {
     /// </summary>
     private void OnTimePasses(Action<global::GameManager> orig, global::GameManager self) {
         orig(self);
-        if (!_netClient.IsConnected || IsHostingServer || _joinPending || _sessionEnded) return;
+        if (!_netClient.IsConnected || IsHostingServer || _countsRolls || _joinPending || _sessionEnded) return;
 
         try {
             var taken = 0;

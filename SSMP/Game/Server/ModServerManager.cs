@@ -67,6 +67,9 @@ internal class ModServerManager : ServerManager {
     protected override bool IsHostPlayer(ServerPlayerData playerData) => playerData.AuthKey == _modSettings.AuthKey;
 
     /// <inheritdoc />
+    protected override bool HasHostPlayer => true;
+
+    /// <inheritdoc />
     public override void Initialize() {
         base.Initialize();
 

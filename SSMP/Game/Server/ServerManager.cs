@@ -721,6 +721,7 @@ internal abstract class ServerManager : IServerManager {
         Worlds.EndSession();
 
         _hostPresence = null;
+        _rollOwner.Clear();
         _netStatsReporter.Stop();
         History.Close();
 
@@ -1559,6 +1560,11 @@ internal abstract class ServerManager : IServerManager {
         if (disconnected) {
             // Now remove the client from the player data mapping
             _playerData.TryRemove(id, out _);
+
+            if (_rollOwner.Leave(id) is { } next) {
+                NetServer.GetUpdateManagerForClient(next)?.SetSaveUpdate(SaveUpdate.RollOwnerIndex, [1]);
+                TestEventLog.Log("world_rolls_handed_on", ("to", next));
+            }
         }
 
         return newHostId;
@@ -1801,6 +1807,7 @@ internal abstract class ServerManager : IServerManager {
     private void OnServerShutdown() {
         // Clear all existing player data
         _playerData.Clear();
+        _rollOwner.Clear();
 
         try {
             ServerShutdownEvent?.Invoke();
@@ -2026,6 +2033,10 @@ internal abstract class ServerManager : IServerManager {
             serverInfo.CurrentSave = ServerSaveData.GetCurrentSaveData(out var personalExcluded);
             if (_hostPresence != null) serverInfo.CurrentSave.SaveData[SaveUpdate.HostPresenceIndex] = _hostPresence;
             serverInfo.CurrentSave.SaveData[SaveUpdate.WorldIdIndex] = WorldId;
+            if (!HasHostPlayer && _rollOwner.Join(netServerClient.Id)) {
+                serverInfo.CurrentSave.SaveData[SaveUpdate.RollOwnerIndex] = [1];
+            }
+
             TestEventLog.Log(
                 "world_snapshot_sent",
                 ("player", clientInfo.Username),
@@ -2356,7 +2367,9 @@ internal abstract class ServerManager : IServerManager {
         }
 
         // Everybody's game rolls for itself, only the hosting player's roll counts
-        if (pdVarName != null && SaveDataMapping.SharedRolls.Contains(pdVarName) && !IsHostPlayer(playerData)) {
+        // Without a hosting player one of the others takes that part, see RollOwner
+        var sharedRoll = pdVarName != null && SaveDataMapping.SharedRolls.Contains(pdVarName);
+        if (sharedRoll && !IsHostPlayer(playerData) && (HasHostPlayer || !_rollOwner.Is(id))) {
             LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "rejected_roll", 0);
             return;
         }
@@ -2371,7 +2384,8 @@ internal abstract class ServerManager : IServerManager {
         packet.Value = normalizedValue;
 
         // Only the hosting player takes world progress back: from anyone else a lower value is one that came late
-        if (pdVarName != null && !IsHostPlayer(playerData) && IsLowerThanStored(packet, pdVarName, varProps)) {
+        if (pdVarName != null && !sharedRoll && !IsHostPlayer(playerData) &&
+            IsLowerThanStored(packet, pdVarName, varProps)) {
             Logger.Debug("  Value is lower than the stored progress, not storing or broadcasting");
             LogSaveUpdateRelayed(id, packet, pdVarName, persistentItemData, varProps, "rejected_lower", 0);
             return;
@@ -3055,7 +3069,9 @@ internal abstract class ServerManager : IServerManager {
         worlds.StopRequired += Stop;
         PlayerConnectEvent += player => {
             var data = (ServerPlayerData) player;
-            worlds.OnPlayerConnect(data.Id, data.Username, data.AuthKey, IsHostPlayer(data));
+            worlds.OnPlayerConnect(
+                data.Id, data.Username, data.AuthKey, IsHostPlayer(data), () => data.IsAuthorized
+            );
         };
         PlayerDisconnectEvent += player => worlds.OnPlayerLeave(player.Id);
         NetServer.ClientRegisteredEvent += worlds.OnPlayerReady;
@@ -3081,6 +3097,12 @@ internal abstract class ServerManager : IServerManager {
 
     /// <summary>Whether this player runs the server. A dedicated server has no such player.</summary>
     protected virtual bool IsHostPlayer(ServerPlayerData playerData) => false;
+
+    /// <summary>Whether the server is run by one of its players.</summary>
+    protected virtual bool HasHostPlayer => false;
+
+    /// <summary>Who rolls for everybody on a server without a hosting player.</summary>
+    private readonly RollOwner _rollOwner = new();
 
     /// <summary>
     /// Whether a world PlayerData value takes back stored progress: a bool that became false, a counter that only

@@ -49,7 +49,8 @@ internal class ConsoleServerManager : ServerManager {
         _logCommand = new LogCommand(consoleLogger);
         _worldCommands = [
             new WorldsCommand(() => _worlds, Worlds),
-            new SaveWorldCommand(Worlds)
+            new SaveWorldCommand(Worlds),
+            new CharactersCommand(new WorldAdmin(Worlds))
         ];
     }
 

@@ -32,6 +32,12 @@ internal class SaveUpdate : IPacketData {
     internal const ushort WorldIdIndex = 0x7FFE;
 
     /// <summary>
+    /// Not a save data entry: on a server without a hosting player, tells one player (in the snapshot of their join or
+    /// later) that their game's random rolls (see SaveDataMapping.SharedRolls) are the ones that count.
+    /// </summary>
+    internal const ushort RollOwnerIndex = 0x7FFD;
+
+    /// <summary>
     /// The index of the save data entry that got updated.
     /// </summary>
     public ushort SaveDataIndex { get; set; }

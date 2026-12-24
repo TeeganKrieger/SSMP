@@ -17,7 +17,7 @@ internal class WorldsCommand(Func<WorldStore?> store, ServerWorldManager worlds)
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "List the saved worlds.";
+    public string Description => "List, rename or delete the saved worlds.";
 
     /// <inheritdoc />
     public bool AuthorizedOnly => true;
@@ -26,6 +26,12 @@ internal class WorldsCommand(Func<WorldStore?> store, ServerWorldManager worlds)
     public void Execute(ICommandSender commandSender, string[] arguments) {
         if (store() is not { } worldStore) {
             commandSender.SendMessage("This server plays no world (see \"World\" in consolesettings.json)");
+            return;
+        }
+
+        var action = arguments.Length > 1 ? arguments[1].ToLowerInvariant() : "list";
+        if (action != "list") {
+            Edit(commandSender, action, arguments);
             return;
         }
 
@@ -44,5 +50,45 @@ internal class WorldsCommand(Func<WorldStore?> store, ServerWorldManager worlds)
         }
 
         if (worlds.DiskError is { } error) commandSender.SendMessage($"WARNING: the world is not being saved: {error}");
+    }
+
+    /// <summary>Only who sits at the server may change worlds.</summary>
+    private void Edit(ICommandSender commandSender, string action, string[] arguments) {
+        if (commandSender is IPlayerCommandSender) {
+            commandSender.SendMessage("Worlds can only be renamed or deleted on the server's console.");
+            return;
+        }
+
+        var admin = new WorldAdmin(worlds);
+        switch (action) {
+            case "rename" when arguments.Length == 4:
+                CharactersCommand.Answer(
+                    commandSender, admin.EditWorld(arguments[2], arguments[3], "console"), "Renamed."
+                );
+                break;
+            case "delete" when arguments.Length == 3:
+                commandSender.SendMessage(
+                    $"This removes the world. To confirm, give the name twice: " +
+                    $"worlds delete \"{arguments[2]}\" \"{arguments[2]}\""
+                );
+                break;
+            case "delete" when arguments.Length == 4:
+                if (arguments[2] != arguments[3]) {
+                    commandSender.SendMessage("The two names are not the same, nothing was deleted.");
+                    break;
+                }
+
+                CharactersCommand.Answer(
+                    commandSender, admin.EditWorld(arguments[2], null, "console"),
+                    "Deleted. It was moved to the folder of deleted worlds inside \"worlds\"."
+                );
+                break;
+            default:
+                commandSender.SendMessage(
+                    "Usage: worlds [list] | worlds rename <name> <new name> | worlds delete <name> <name>. " +
+                    "Names with spaces go in \"quotes\"."
+                );
+                break;
+        }
     }
 }
