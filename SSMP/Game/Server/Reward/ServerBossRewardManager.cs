@@ -73,7 +73,7 @@ internal class ServerBossRewardManager {
     }
 
     /// <summary>
-    /// A defeat was announced: flag, journal record, names of the players in the room and their IDs.
+    /// A defeat was announced: flag, journal record, the names of the fighters and their IDs.
     /// </summary>
     public event System.Action<string, string, string, ICollection<ushort>>? DefeatAnnounced;
 
@@ -83,12 +83,21 @@ internal class ServerBossRewardManager {
     /// </summary>
     /// <param name="flag">The defeat flag of the boss, or <c>boss:EntityType</c> for one without a flag.</param>
     /// <param name="room">The players that were in the room at the moment of the defeat.</param>
-    public void AnnounceDefeat(string flag, IReadOnlyList<(ushort Id, string Name)> room, string record = "") {
+    /// <param name="record">The journal record of the boss, or empty.</param>
+    /// <param name="fighters">
+    /// Who was at the win, wherever they are now. They are named along with the room; who gets the message and what the
+    /// room shows for a reward still go by the room.
+    /// </param>
+    public void AnnounceDefeat(
+        string flag, IReadOnlyList<(ushort Id, string Name)> room, string record = "",
+        IReadOnlyList<(ushort Id, string Name)>? fighters = null
+    ) {
         if (room.Count == 0) {
             return;
         }
 
-        var names = JoinNames(room.Select(p => p.Name).ToList());
+        var named = room.Concat((fighters ?? []).Where(f => room.All(p => p.Id != f.Id))).ToList();
+        var names = JoinNames(named.Select(p => p.Name).ToList());
         var present = room.Select(p => p.Id).ToHashSet();
         foreach (var player in _serverManager.Players) {
             _netServer.GetUpdateManagerForClient(player.Id)?.AddBossReward(
@@ -99,7 +108,7 @@ internal class ServerBossRewardManager {
             );
         }
 
-        DefeatAnnounced?.Invoke(flag, record, names, present);
+        DefeatAnnounced?.Invoke(flag, record, names, named.Select(p => p.Id).ToHashSet());
 
         TestEventLog.Log(
             "boss_defeat_announced",

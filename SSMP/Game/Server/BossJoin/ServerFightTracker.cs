@@ -21,7 +21,7 @@ namespace SSMP.Game.Server.BossJoin;
 /// Lock order: nothing is called in the arena manager and no event is raised while the own lock is held.
 /// </para>
 /// </summary>
-internal class ServerFightTracker {
+internal partial class ServerFightTracker {
     /// <summary>The arena key of a fight without doors.</summary>
     private const string OpenArenaKey = "open";
 
@@ -57,6 +57,8 @@ internal class ServerFightTracker {
         /// </summary>
         public bool BoundsUnknown;
         public bool Dead;
+        /// <summary>The player's last report: they saw the boss and none lives any more.</summary>
+        public bool SawDeath;
         /// <summary>Between the walls that are not gates.</summary>
         public bool Inside;
         public Vector2? Grounded;
@@ -139,6 +141,7 @@ internal class ServerFightTracker {
     public void Reset() {
         lock (_lock) {
             _rooms.Clear();
+            _wins.Clear();
         }
     }
 
@@ -288,6 +291,9 @@ internal class ServerFightTracker {
             membershipChanged = room.Open && data.Walled && (!room.Walled || info.Inside != data.Inside);
             room.Walled |= data.Walled;
             info.Inside = data.Inside;
+            // Only the change: a refresh after the winners have gone on must not add who came since
+            if (data.BossDead && !info.SawDeath) NoteWinners(scene);
+            info.SawDeath = data.BossDead;
             if (data.BossDead && !room.Won && (room.Open || room.Arena)) {
                 room.Won = true;
                 room.BossDiedAt = DateTime.UtcNow;
@@ -321,6 +327,7 @@ internal class ServerFightTracker {
                 ended = room.Open || room.Arena && !room.Won;
                 room.Won = true;
                 room.BossDiedAt = DateTime.UtcNow;
+                NoteWinners(scene);
                 if (ended) {
                     End(scene, room, "boss_won");
                 }
