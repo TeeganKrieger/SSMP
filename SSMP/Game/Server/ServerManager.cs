@@ -357,6 +357,8 @@ internal abstract class ServerManager : IServerManager {
             NetServer, InternalServerSettings, _fightTracker, () => _playerData.Values, ResetSceneEntities
         );
         _fightTracker.FirstBlowDeath += _bossDeathManager.OnFirstBlowDeath;
+        _bossDeathManager.WentDown += OnPlayerDown;
+        _bossDeathManager.GotUp += OnPlayerGotUp;
         _bossJoinManager = new ServerBossJoinManager(
             NetServer, InternalServerSettings, _fightTracker, () => _playerData.Values,
             _bossDeathManager.IsLockedOut, _bossDeathManager.IsOut
@@ -1633,31 +1635,48 @@ internal abstract class ServerManager : IServerManager {
         // After the death modes: the end of a fight without doors must find the death counted there
         _fightTracker.OnPlayerDeath(id, playerData.CurrentScene);
 
-        if (FullSynchronisation && playerData.IsSceneHost) {
-            var sceneName = playerData.CurrentScene;
-            var scenePlayers = GetOtherScenePlayers(id, sceneName);
-
-            if (scenePlayers.Count > 0) {
-                playerData.IsSceneHost = false;
-                playerData.LastHostedScene = sceneName;
-
-                var newHostId = TransferSceneHost(sceneName, scenePlayers, id, "death", out var epoch);
-
-                Logger.Info(
-                    $"Player {id} ({playerData.Username}) died. Host transferred to {newHostId} in scene {sceneName} (epoch {epoch})"
-                );
-
-                // The dead player is still in the scene until the game respawns them elsewhere, so it must stop
-                // simulating the scene's entities as well, otherwise two clients act as scene host
-                NetServer.GetUpdateManagerForClient(id)?.SetSceneHostTransfer(sceneName, epoch, demote: true);
-            }
-        }
+        HandOverHostOfFallen(id, playerData);
 
         SendDataInSameScene(
             id,
             playerData.CurrentScene,
             otherId => { NetServer.GetUpdateManagerForClient(otherId)?.AddPlayerDeathData(id); }
         );
+    }
+
+    /// <summary>A player who is down counts as dead for hosting and for the fight.</summary>
+    private void OnPlayerDown(ushort id) {
+        if (!TryGetPlayerData(id, "Downed", out var playerData)) return;
+
+        _fightTracker.OnPlayerDeath(id, playerData.CurrentScene);
+        HandOverHostOfFallen(id, playerData);
+    }
+
+    private void OnPlayerGotUp(ushort id) {
+        if (!TryGetPlayerData(id, "Got up", out var playerData)) return;
+
+        _fightTracker.OnPlayerRevived(id, playerData.CurrentScene);
+    }
+
+    private void HandOverHostOfFallen(ushort id, ServerPlayerData playerData) {
+        if (!FullSynchronisation || !playerData.IsSceneHost) return;
+
+        var sceneName = playerData.CurrentScene;
+        var scenePlayers = GetOtherScenePlayers(id, sceneName);
+        if (scenePlayers.Count == 0) return;
+
+        playerData.IsSceneHost = false;
+        playerData.LastHostedScene = sceneName;
+
+        var newHostId = TransferSceneHost(sceneName, scenePlayers, id, "death", out var epoch);
+
+        Logger.Info(
+            $"Player {id} ({playerData.Username}) died. Host transferred to {newHostId} in scene {sceneName} (epoch {epoch})"
+        );
+
+        // The dead player is still in the scene until the game respawns them elsewhere, so it must stop
+        // simulating the scene's entities as well, otherwise two clients act as scene host
+        NetServer.GetUpdateManagerForClient(id)?.SetSceneHostTransfer(sceneName, epoch, demote: true);
     }
 
     /// <summary>

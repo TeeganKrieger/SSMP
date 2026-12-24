@@ -1,0 +1,339 @@
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using GlobalEnums;
+using SSMP.Game.Settings;
+using SSMP.Hooks;
+using SSMP.Networking.Packet.Data;
+using SSMP.Ui;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.BossDeath;
+
+/// <summary>
+/// Downed instead of dead (docs/design/downed.md). The choice is made before <c>HeroController.Die</c> runs, so that
+/// nothing of the death happens. The player lies down and watches; the server says whether anybody of the fight is
+/// left. When it is lost the game's own death runs, when it is won they get up.
+/// </summary>
+internal partial class BossDeathManager {
+    /// <summary>No answer of the server for this long: die, rather than lie there for good.</summary>
+    private const float AnswerSeconds = 5f;
+
+    /// <summary>Seconds after the win before a downed player gets up.</summary>
+    private const float GetUpSeconds = 3f;
+
+    private const float ProtectedSeconds = 3f;
+
+    /// <summary>A safe place further away than this is in another part of the room.</summary>
+    private const float SafeSpotReach = 40f;
+
+    private const int HeroLayer = 9;
+
+    private static readonly MethodInfo? DieMethod = typeof(HeroController).GetMethod(
+        "Die", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
+    );
+
+    private static readonly MethodInfo? InvulnerableMethod = typeof(HeroController).GetMethod(
+        "StartInvulnerable", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
+    );
+
+    /// <summary>Puts the living values back into the player data; not null while down.</summary>
+    private Action? _undoDeath;
+
+    private bool _accepted;
+    private bool _refused;
+    private bool _dyingForReal;
+    private string _downScene = "";
+    private Vector3 _safeSpot;
+    private string _safeScene = "";
+
+    /// <summary>Whether the local player is down right now.</summary>
+    public bool IsDown => _undoDeath != null && IsHolding;
+
+    private IEnumerator? OnDeathBegins(HeroController hero, bool nonLethal, HeroController.DeathTypes deathType) {
+        if (_dyingForReal) return null;
+        // Down already: nothing may kill twice
+        if (IsDown) return Nothing();
+
+        if (!ShouldGoDown(nonLethal)) return null;
+
+        // Not as the hero's coroutine: it must outlive whatever a room or an ending does with those
+        MonoBehaviourUtil.Instance.StartCoroutine(GoDown(hero, nonLethal, deathType));
+        return Nothing();
+    }
+
+    private static IEnumerator Nothing() {
+        yield break;
+    }
+
+    private bool ShouldGoDown(bool nonLethal) {
+        try {
+            var gameManager = global::GameManager.instance;
+            if (!_netClient.IsConnected || Mode != BossDeathMode.Downed || gameManager == null) return false;
+
+            var playerData = PlayerData.instance;
+            var scene = SceneUtil.GetCurrentSceneName();
+            // Every death in a memory is non-lethal. Red's is one way and is left alone
+            var memory = gameManager.IsMemoryScene();
+            var fight = CurrentFight;
+            var others = _playerData.Values.Any(p => p.IsInLocalScene);
+            string? why = null;
+            if (memory ? scene == "Memory_Red" : nonLethal) why = "non_lethal";
+            else if (playerData == null || playerData.permadeathMode != PermadeathModes.Off) why = "steel_soul";
+            else if (!others) why = "alone";
+            else if (fight is { Phase: BossFightPhase.Running, Participant: true, Alive.Count: > 0 }) why = null;
+            // The blow that kills can be the first one of the fight: the server knows better in a moment
+            else if (memory || !_teleportManager.IsInBossFight) why = "no_boss_fight";
+
+            if (why != null) {
+                TestEventLog.Log("downed_skipped", ("scene", scene), ("reason", why));
+            }
+
+            return why == null;
+        } catch (Exception e) {
+            Logger.Error($"Could not decide about going down:\n{e}");
+            return false;
+        }
+    }
+
+    private IEnumerator GoDown(HeroController hero, bool nonLethal, HeroController.DeathTypes deathType) {
+        var gameManager = global::GameManager.instance;
+        var scene = SceneUtil.GetCurrentSceneName();
+        var memory = gameManager.IsMemoryScene();
+        _downScene = scene;
+        _releaseRequest = null;
+        _accepted = _refused = false;
+        _heldFrame = Time.frameCount;
+
+        try {
+            _watchSound.OnDie();
+            _watchSound.Enter();
+            Lie(hero);
+            _undoDeath = DeathState.Apply(hero, memory);
+            gameManager.SaveGame(_ => { });
+        } catch (Exception e) {
+            Logger.Error($"Could not put the player down:\n{e}");
+            _undoDeath ??= () => { };
+            _refused = true;
+        }
+
+        SendDown(true);
+        TestEventLog.Log(
+            "downed", ("scene", scene), ("x", hero.transform.position.x), ("y", hero.transform.position.y),
+            ("memory", memory)
+        );
+
+        var start = Time.unscaledTime;
+        var overAt = 0f;
+        var loneAt = 0f;
+        var targetSeen = Time.unscaledTime;
+        ushort? target = null;
+        string? die = null;
+        string? getUp = null;
+        while (die == null && getUp == null) {
+            _heldFrame = Time.frameCount;
+            yield return null;
+
+            // A quit keeps the death that is in the player data
+            if (EventHooks.IsReturningToMainMenu) continue;
+            if (SceneUtil.GetCurrentSceneName() == "Menu_Title") break;
+
+            try {
+                _fights.TryGetValue(scene, out var fight);
+                var here = SceneUtil.GetCurrentSceneName() == scene;
+                if (_releaseRequest != null) die = _releaseRequest;
+                else if (!_netClient.IsConnected) die = "disconnect";
+                else if (_refused) die = "refused";
+                else if (Mode != BossDeathMode.Downed) getUp = "mode_changed";
+                else if (!_accepted) {
+                    if (Time.unscaledTime - start > AnswerSeconds) die = "no_answer";
+                } else if (fight?.Phase == BossFightPhase.Wiped) die = "wipe";
+                // Taken elsewhere by an ending or the room's own way on: get up there
+                else if (!here) {
+                    if (!SceneUtil.IsNonGameplayScene(SceneUtil.GetCurrentSceneName())) getUp = "scene_changed";
+                }
+                else if (fight?.Phase == BossFightPhase.Running) {
+                    overAt = 0f;
+                    if (fight.Alive.Count > 0) loneAt = 0f;
+                    else if (loneAt <= 0f) loneAt = Time.unscaledTime;
+                    else if (Time.unscaledTime - loneAt > AnswerSeconds) die = "nobody_alive";
+                } else if (KeepSpectating?.Invoke(scene, fight) != true) {
+                    if (overAt <= 0f) overAt = Time.unscaledTime;
+                    else if (Time.unscaledTime - overAt >= GetUpSeconds && !gameManager.isPaused &&
+                             !gameManager.IsInSceneTransition) {
+                        getUp = fight?.Phase == BossFightPhase.Won ? "fight_won" : "fight_over";
+                    }
+                }
+
+                if (die == null && getUp == null && here) {
+                    Watch(scene, gameManager, ref target, ref targetSeen);
+                }
+            } catch (Exception e) {
+                Logger.Error($"Lying down failed:\n{e}");
+                die = "error";
+            }
+        }
+
+        SetText(null);
+        _watchView.Restore();
+        _watchSound.Drop();
+        _heldFrame = -10;
+        var undo = _undoDeath;
+        _undoDeath = null;
+        if (die == null && getUp == null) yield break;
+
+        // Not while another load runs or the game is paused
+        while (gameManager.IsInSceneTransition || die != null && gameManager.isPaused &&
+               die != "return_command" && die != "disconnect") {
+            _heldFrame = Time.frameCount;
+            yield return null;
+        }
+
+        _heldFrame = -10;
+        undo?.Invoke();
+        var body = HeroController.SilentInstance;
+        if (body == null) yield break;
+
+        if (die != null) {
+            Die(body, nonLethal, deathType, die);
+        } else {
+            yield return GetUp(body, getUp!);
+        }
+    }
+
+    /// <summary>The hero as the game leaves one that can do nothing, but seen and lying.</summary>
+    private void Lie(HeroController hero) {
+        hero.RelinquishControl();
+        hero.StopAnimationControl();
+        hero.CancelAttack();
+        EventRegister.SendEvent(EventRegisterEvents.FsmCancel);
+        hero.SetHeroParent(null);
+        hero.cState.dead = true;
+        hero.cState.recoiling = false;
+        hero.cState.falling = false;
+        hero.AffectedByGravity(false);
+        var body = hero.GetComponent<Rigidbody2D>();
+        body.linearVelocity = Vector2.zero;
+        body.isKinematic = true;
+        HeroBox.Inactive = true;
+        hero.gameObject.layer = 2;
+        PlayerData.instance.disablePause = false;
+        hero.transform.position = LyingSpot(hero);
+        hero.GetComponent<MeshRenderer>().enabled = true;
+        hero.GetComponent<HeroAnimationController>().PlayClipForced("Prostrate");
+    }
+
+    private static void Stand(HeroController hero) {
+        hero.cState.dead = false;
+        hero.gameObject.layer = HeroLayer;
+        HeroBox.Inactive = false;
+        hero.GetComponent<Rigidbody2D>().isKinematic = false;
+        hero.AffectedByGravity(true);
+    }
+
+    private IEnumerator GetUp(HeroController hero, string reason) {
+        var gameManager = global::GameManager.instance;
+        var camera = gameManager.cameraCtrl;
+        var moved = SceneUtil.GetCurrentSceneName() != _downScene;
+        if (!moved) {
+            hero.transform.position = StandingSpot(hero);
+        }
+
+        Stand(hero);
+        PlayerData.instance.health = 0;
+        hero.AddHealth(1);
+        InvulnerableMethod?.Invoke(hero, [ProtectedSeconds]);
+        camera.StopFreeze(true);
+        if (camera.CurrentLockArea != null) camera.SetMode(CameraController.CameraMode.LOCKED);
+        gameManager.SaveGame(_ => { });
+        SendDown(false);
+        TestEventLog.Log("got_up", ("scene", SceneUtil.GetCurrentSceneName()), ("reason", reason));
+
+        // A scene that was entered meanwhile has its own way in
+        if (!moved) {
+            var animation = hero.GetComponent<HeroAnimationController>();
+            animation.PlayClipForced("Prostrate Rise");
+            yield return new WaitForSeconds(animation.GetClipDuration("Prostrate Rise"));
+        }
+
+        hero.StartAnimationControl();
+        hero.RegainControl();
+        hero.AcceptInput();
+    }
+
+    /// <summary>The fight is lost: the game's own death, with everything it costs.</summary>
+    private void Die(HeroController hero, bool nonLethal, HeroController.DeathTypes deathType, string reason) {
+        TestEventLog.Log("downed_lost", ("scene", SceneUtil.GetCurrentSceneName()), ("reason", reason));
+        Stand(hero);
+        PlayerData.instance.health = 0;
+        _dyingForReal = true;
+        try {
+            hero.StartCoroutine((IEnumerator) DieMethod!.Invoke(hero, [nonLethal, deathType]));
+        } catch (Exception e) {
+            Logger.Error($"Could not run the death of a downed player:\n{e}");
+        } finally {
+            _dyingForReal = false;
+        }
+    }
+
+    /// <summary>Where to lie: here if this is ground, else where the hero last stood, else beside a living one.</summary>
+    private Vector3 LyingSpot(HeroController hero) {
+        var at = hero.transform.position;
+        if (hero.cState.onGround && !hero.cState.swimming) return at;
+
+        if (_safeScene == SceneUtil.GetCurrentSceneName() && Vector2.Distance(_safeSpot, at) < SafeSpotReach) {
+            return _safeSpot;
+        }
+
+        return BesideTheLiving() ?? hero.FindGroundPoint(at, true);
+    }
+
+    /// <summary>The place where the hero lies, unless the ground of it is gone meanwhile.</summary>
+    private Vector3 StandingSpot(HeroController hero) {
+        var at = hero.transform.position;
+        var ground = hero.FindGroundPoint(at, true);
+        // A fight that went on far from here (a climb): up where those who finished it are
+        if (BesideTheLiving() is { } there && Vector2.Distance(there, at) > SafeSpotReach) return there;
+        if (Mathf.Abs(ground.y - at.y) < 1.5f) return ground;
+
+        return BesideTheLiving() ?? (_safeScene == SceneUtil.GetCurrentSceneName() ? _safeSpot : ground);
+    }
+
+    private Vector3? BesideTheLiving() {
+        if (CurrentFight is not { } fight) return null;
+
+        foreach (var id in fight.Alive) {
+            var player = PlayerTargetRegistry.GetRemotePlayerObject(id);
+            var hero = HeroController.SilentInstance;
+            if (player is { activeInHierarchy: true } && hero != null) {
+                return hero.FindGroundPoint(player.transform.position, true);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Remember where the hero stood safely.</summary>
+    private void NoteSafeSpot() {
+        var hero = HeroController.SilentInstance;
+        if (hero == null || !hero.cState.onGround || hero.cState.dead || hero.cState.hazardDeath ||
+            hero.cState.hazardRespawning || hero.cState.recoiling || hero.cState.swimming ||
+            hero.cState.transitioning || hero.transform.parent != null) {
+            return;
+        }
+
+        _safeSpot = hero.transform.position;
+        _safeScene = SceneUtil.GetCurrentSceneName();
+    }
+
+    private void SendDown(bool down) {
+        if (!_netClient.IsConnected) return;
+
+        _netClient.UpdateManager.AddBossDeathData(
+            new BossDeathData { Kind = BossDeathKind.Down, Scene = SceneUtil.GetCurrentSceneName(), Spectating = down }
+        );
+    }
+}

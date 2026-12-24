@@ -179,7 +179,7 @@ public interface IServerSettings {
 
     /// <summary>
     /// What happens to a player who dies in a boss fight (see <c>SSMP.Game.Settings.BossDeathMode</c>): 0 = Normal
-    /// (default), 1 = Spectate, 2 = RespawnOutside.
+    /// 1 = Downed (default), 2 = RespawnOutside, 3 = Spectate.
     /// </summary>
     byte BossDeathMode { get; }
 

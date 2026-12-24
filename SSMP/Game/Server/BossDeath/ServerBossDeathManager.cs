@@ -53,6 +53,8 @@ internal partial class ServerBossDeathManager {
         public readonly Dictionary<ushort, Member> Members = new();
         public readonly Dictionary<ushort, string> Names = new();
         public readonly HashSet<ushort> Locked = [];
+        /// <summary>Members who lie down (docs/design/downed.md).</summary>
+        public readonly HashSet<ushort> Downed = [];
         public readonly HashSet<string> Arenas = [];
         /// <summary>Members that still have to leave the wiped scene, null when no reset is due.</summary>
         public HashSet<ushort>? Leaving;
@@ -208,6 +210,7 @@ internal partial class ServerBossDeathManager {
     public void OnPlayerLeaveScene(ushort id, string scene) {
         lock (_lock) {
             var spectated = _spectators.Remove(id);
+            if (_fights.TryGetValue(scene, out var left)) left.Downed.Remove(id);
             Evaluate(scene);
             if (_fights.TryGetValue(scene, out var fight)) {
                 if (fight.Members.TryGetValue(id, out var member)) {
@@ -248,6 +251,12 @@ internal partial class ServerBossDeathManager {
     }
 
     private void OnData(ushort id, BossDeathData data) {
+        if (data.Kind == BossDeathKind.Down) {
+            if (data.Spectating) GoDown(id, data.Scene, true);
+            else GetUp(id);
+            return;
+        }
+
         lock (_lock) {
             var player = _getPlayers().FirstOrDefault(p => p.Id == id);
             if (player == null || data.Kind != BossDeathKind.Spectate) {
@@ -552,6 +561,8 @@ internal partial class ServerBossDeathManager {
                 LockedOut = fight.Locked.Contains(player.Id),
                 Alive = fight.Members.Where(p => p.Value.Alive && p.Key != player.Id).Select(p => p.Key).ToList(),
                 Spectators = _spectators.Where(id => id != player.Id).ToList(),
+                Down = fight.Downed.Contains(player.Id),
+                Downed = fight.Downed.Where(id => id != player.Id).ToList(),
                 Sequence = ++_sequence
             }
         );

@@ -520,6 +520,22 @@ internal partial class ServerFightTracker {
         }
     }
 
+    /// <summary>A downed player got up: alive again without having left the scene.</summary>
+    public void OnPlayerRevived(ushort id, string scene) {
+        if (string.IsNullOrEmpty(scene)) return;
+
+        bool open;
+        lock (_lock) {
+            var room = GetRoom(scene);
+            GetInfo(room, id).Dead = false;
+            room.Died.Remove(id);
+            open = room.Open;
+        }
+
+        Update(scene, open);
+        FightChanged?.Invoke(scene);
+    }
+
     /// <summary>In a fight without doors a player who enters the scene is a member.</summary>
     public void OnPlayerEnterScene(ServerPlayerData player) {
         var scene = player.CurrentScene;
