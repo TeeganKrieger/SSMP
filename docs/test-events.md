@@ -543,13 +543,6 @@ Logged after copying single-player saves into the multiplayer folder.
 | `skipped` | string[] | Files not copied because the target already exists. |
 | `ok` | bool | False if any required copy failed or the platform is unsupported. |
 
-### `save_import_prompt` (client, new)
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `shown` | bool | Whether the dialog was shown (false: no single-player saves, flag set silently). |
-| `answer` | string or null | `null` when the dialog is shown (first line) or skipped; `"yes"`/`"no"` when answered (second line). |
-
 ### `save_swap_required` (client, new)
 
 Logged when a connect, host or save slot selection needed the multiplayer save folder (only while
@@ -1305,7 +1298,7 @@ ignored with a warning. Without the option the slot screen is shown (the host pa
 `slot` (the `GameManager.profileID`, 1-4), `newGame` (bool), `source` (`ui`, `argument` or `setting`, see `/joinslot`). Logged when the slot's game
 start was triggered (the save itself is loaded asynchronously). `ssmp_info` has the new field `profileID`.
 
-#### `/joinslot` and `/adoptstory` — client commands, work offline (main menu)
+#### `/joinslot` — client command, work offline (main menu)
 
 For when the game is started through a mod manager and no launch argument can be set.
 
@@ -1314,7 +1307,6 @@ For when the game is started through a mod manager and no launch argument can be
 | `/joinslot` | Show the join slot setting (also logs `join_slot_set`, `changed:false`). |
 | `/joinslot <1-4>` | Join with that save slot without the slot screen. Stored per instance in `modsettings*.json` (`JoinSlot`), survives restarts. Slot 0 and anything else is refused (usage message, no event). |
 | `/joinslot ask` | Clear the setting: the slot screen is shown after connecting. |
-| `/adoptstory [on\|off]` | Show or set `AdoptStoryProgress`; logs `adopt_story_set` with `source:"command"`. |
 
 The launch argument `--ssmp-join-slot` / `SSMP_JOIN_SLOT` still wins over the setting.
 
@@ -1323,22 +1315,15 @@ The launch argument `--ssmp-join-slot` / `SSMP_JOIN_SLOT` still wins over the se
 `slot` (effective slot 1-4, or null for ask), `source` (`argument` launch option, `setting`, or `ui` = ask), `setting` (the
 stored value, null for ask), `changed` (false when the command only showed the state).
 
-### World snapshot overlay (step 3)
+### World snapshot overlay
 
 World PlayerData (class `world`) is now `SyncType: Server` (stored in the server's global save data, synced to everybody;
 set in `SaveDataMapping.Initialize` from the class: `IgnoreSceneHost` unless the merge rule is `session`). The server's
 `CurrentSave` in `ServerInfo` is the **world snapshot**: global save data restricted to world keys. A joining client
 (`BeginJoin`) records the snapshot, holds back its own change sending and ignores live world updates (they are recorded)
-until its own save slot is loaded. Then it captures its own world values (`world_baseline_captured`), applies the
-host's world on top (`world_overlay_applied`, items the host has no value for are left alone: decision D4), resets its
-change baseline, and repeats the overlay at the first non-menu scene (a new game resets the values in between).
-Host-wins while connected. The save-time merge (own progress is not lost when the file is written) is step 6, see
-`save_world_merged` / `world_finalized` below.
-
-#### `world_baseline_captured` (client, new)
-
-`slot` (profileID), `newGame`, `playerData` (world PlayerData fields recorded), `items` (world items of the snapshot that
-the own save has a value for).
+until its character is loaded. Then it takes world values that the server does not have back to those of a new game
+(`world_value_reset`), applies the server's world (`world_overlay_applied`), resets its change baseline, and repeats the
+overlay at the first non-menu scene (a new game resets the values in between).
 
 #### `world_overlay_applied` (client, new)
 
@@ -1353,51 +1338,13 @@ difference (`differs` of `world_overlay_applied` = number of lines before rate l
 logged first so the rate limit only drops ordinary ones, and values are compared decoded (an int item with the same
 value but a different byte encoding is no difference any more, no `51->51` lines).
 
-#### `story_bundle_overlay` (client, new)
-
-Same moment as `world_overlay_applied`, only for the story bundle keys (decision D1): `phase`, `keys` (bundle keys the
-host has a value for), `differs`, `ownExtra`, `adoptStory` (the player's "adopt host's story progress" option). The
-bundle is world while connected (like other world state); what is merged into the save later is step 6.
-
-#### `save_world_merged` and `world_finalized` (client, new, design step 6)
-
-While connected as a joiner (own slot, not hosting) every save goes through the `SaveGameData(PlayerData,
-SceneData)` constructor hook, which writes merged clones: the live objects keep the host's world. `save_world_merged`
-is logged per save (autosave, manual save, restore point, return to menu). `world_finalized` is logged once when the
-session ends (`reason`: `disconnect`, `host_left` = server shutdown, `quit`) and writes the same merge into the live
-objects (the baseline is dropped afterwards, so later saves are plain).
-
-`heldFights` in both events: fights of the host's world that stay unwon in the guest's own save (and values the game set by itself because of them), because they were won before the join (`BossGroups`; empty with "adopt host's story progress").
-
-Fields (both events): `slot`, `reason` (`save` for `save_world_merged`; `save_after_finalize` for a save the game writes after the session ended, where only the persistent items are merged again), `keys` (world keys examined), `unchanged`
-(own = live), `fromHost` (written value is the live/session value although the own one differed), `keptOwn` (written
-value is the own value although the live one differed), `mixed` (neither, e.g. unions), `orKept`/`maxKept` (bool or /
-int max cases where the value differed), `unionAdded`, `sessionOnlyReverted` (non-monotonic `session` keys that the
-player did not change herself: own value written), `bundleKept` (story bundle keys whose own value was written instead
-of the host's), `bundleAdopted` (bundle keys written with the host's progress because `AdoptStoryProgress` is on, all
-together), `adoptStory`, `changedPlayerData`/`changedItems` (values that differ between the live objects and what was
-written), `errors`.
-
-`world_merge_error` (client, rate limited): one per key whose merge threw (`during` = the merge event it happened in, `index`, `key`, `type`, `message`); `errors` counts them. `DiscoveredLocations` (`FastTravelLocationData`, JSON bytes) is world, synced and `union`: non-hosts send only grown data (new locations or flags that became true), the server unions it with the stored value before relaying; it merges as `union` (HasAppeared/IsSeen or'd per location).
-
 `fast_travel_state` (host and client, one per stage): where fast travel (`DiscoveredLocations`) gets lost. `stage` = `host_seeded` (server world seeded from the host's save), `snapshot_received` (joiner got the world snapshot), `overlay_slot_loaded` / `overlay_first_scene` (host world applied to the joiner's save). Fields: `index`, `inValues` (the value is part of the values at that stage), `hostLocations` (number of locations in the host's value, -1 if absent), `ownLocations` (client: the live `PlayerData.DiscoveredLocations` count), `sync` (the mapping's Sync flag after the class policy), `jsonField` (registered as JSON field). `FastTravelLocationData` is always serialised with Newtonsoft (the serialiser the game's own saves use; its list is filled by an `OnSerializing` callback) in the same `{"value":{"savedData":[...]}}` layout, never with JsonUtility.
-
-`world_field_unencodable` (client, once at startup): `key`, `type` of a world PlayerData field whose type the merge cannot encode.
 
 `entity_client_die_suppressed` (client, rate limited): `object`, `scene`; the game called Die on a client entity (replaces the debug log flood).
 
 `death_respawn_scene_changed` (client): `from`, `to`, `seconds` while waiting for a respawn.
 
 `menu_return` (client): `stage` (`gm_return_hook` = start of every `GameManager.ReturnToMainMenu`, `ui_return_hook`, `start`, `skipped_already_returning`, `game_manager_returned`, `main_menu_reached`, `main_menu_timeout`, `preload_skipped` = the death sequence's respawn scene preload was not started because the game is returning to the menu (extra `scene`, `activeScene`), `leave_session` = the return was not started by the pause menu (ending, credits) and the player was still connected: the session is left now, `title_reached` = Menu_Title is active after a return started by the mod, `transition_held_back` / `transition_released` = a scene transition (respawn, exit) requested during the return was not started / was started after all because the return ended in the game (extra `scene`), `preload_ended` = a scene preload was still pending after the save and is ended with the game's own ForceEndPendingOperations, `stuck` = still not in Menu_Title 15 s after the return began (extra `seconds`, `activeScene`, `sceneCount`, `gameManager`, `heroExists`)) plus `gameState`, `uiState`, `isLoading`, `inSceneTransition`, `saveQueued`, `saveTaskRunning`, `saveTaskQueue`, `saveFolder`, `connection`, `timeScale`, `preloadPending` (a scene preload of the game is still pending). Only one return to the menu runs at a time. A hero death while returning to the menu used to leave a pending respawn preload that blocked the Menu_Title load (stuck in Quit_To_Menu).
-
-`world_finalize_skipped` (client): merge/finalize/save-merge not applied; `what` (`save`, `disconnect`, `host_left`, `quit`, `menu_return`), `reason` (`no_baseline`, `no_save_objects`, `profile_id_0`, `slot_mismatch` = live profileID is not the slot the baseline was captured for, `default_save_folder` = SSMP's save folder swap is not active), `slot`, `baselineSlot`. Finalize runs once per session (the baseline is dropped after it) and now also at the start of `GameManager.ReturnToMainMenu` (`what`/reason `menu_return`), before the game resets the profile ID.
-
-`world_seeded_from_host` (host): at the first non-menu scene of the host's save, the server's world store is overwritten with the host's live save; `count` values, `changed` = values that differed from the store (sent to remote players).
-
-Rules: bool `or`, int `max`, collections `union`; `session` keys: live only if changed by the player (differs from the
-last server value); story bundle keys (PlayerData and `black_thread` items): own value unless adopt is on. Scene items
-the own save did not have are written (host world) except bundle items when not adopting. Items not in the host's
-snapshot are not touched.
 
 #### `world_snapshot_sent` (server, new)
 
@@ -1422,8 +1369,7 @@ player (not only the scene), `world: true`.
   `outcome: "rejected_personal"`; nothing is stored or relayed. `ServerSaveData.PlayerSaveData` is no longer written
   (the `SyncType.Player` branch and `ShareDefeatFlag` are gone; `defeated*` are world flags, see `boss_defeat_shared`).
   `/copysave` finds no stored data any more and is obsolete. `/worlddata` refuses personal PlayerData variables.
-* The host does not read or write `<config>/user<slot>.modsav` any more (decision D6, no import). If the file exists
-  when hosting starts, it is left untouched and `legacy_modsav_ignored` is logged once.
+* The host does not read or write `<config>/user<slot>.modsav` any more (decision D6, no import).
 * Steel Soul (decision D5): `permadeathMode`, `bossRushMode` and the boss statue fields are personal. The server side
   wipe of per-player data on death (`ServerSaveData.IsSteelSoul`) can no longer trigger and has a TODO (step 8).
 
@@ -1431,32 +1377,9 @@ player (not only the scene), `world: true`.
 
 New `outcome` value `rejected_personal`.
 
-#### `legacy_modsav_ignored` (server side of the host, new)
-
-`slot` (save slot of the hosted save), `players` (number of players with data in the file, -1 if it could not be read),
-`path`.
-
 #### `remote_save_skipped` (retired)
 
 No longer logged: the host does not write `.modsav` files.
-
-### Story bundle and "Adopt host's story progress" (decision D1)
-
-The story bundle (act flags, act transition events, act-gate bosses, black thread items; list and reasons in
-`docs/design/own-saves-world-sync.md`, flag `StoryBundle` in `save-data.json`) is world state while connected like
-other world keys. The per-player setting `AdoptStoryProgress` (`modsettings*.json`, default false) decides whether the
-bundle is merged into the joiner's save at save time (step 6, **not implemented yet**): off keeps her own values for the
-whole bundle, on merges all of it together. Turn it on with the checkbox-style row "Adopt host's story" in the
-difficulty panel of the multiplayer menu, `--ssmp-adopt-story` (launch argument) or `SSMP_ADOPT_STORY=1`.
-
-#### `story_bundle_overlay` (client, new)
-
-See the overlay section above: logged with every `world_overlay_applied` (`phase`, `keys`, `differs`, `ownExtra`,
-`adoptStory`). `adoptStory` is the effective setting (file or launch option) at join.
-
-#### `adopt_story_set` (client, new)
-
-`player`, `adoptStory`, `source` (`ui`). Logged when the setting is changed in the difficulty panel.
 
 #### `connect_rejected` (server and client, new)
 
@@ -2051,7 +1974,6 @@ lock's name), `how` (`closed` an open prompt was closed as cancelled, `cancelled
 
 ### Act 3 wake-up and black screen (client)
 
-* `story_wake_join`: `pending` (the joined save still has to wake up in Act 3).
 * `safe_respawn` with `reason` `act3_intro_point`: the respawn point was moved out of the wake-up room.
 * `screen_restored`: `what` (`black`|`hud`), `scene`, `fixes`. The safety net faded in or brought the HUD back.
 
@@ -2204,16 +2126,8 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `room_darkness_sent` (scene host): `scene`, `level`. A player entered a room whose darkness an FSM had changed (a fight).
 * `room_darkness_followed` (entrant): `level`. Set again once the entry is over, since the own scene sets its level then.
 * `room_uncovered`: `scene`, `part`, `alpha`. A covering that the opened room no longer has was faded out for a player who entered later (Lost Lace: `intro_darkness`).
-* `act3_own_noted` (guest): `values`, `entries` (`Field:Name`), `respawn` (the own scene from before), `wall`. What
-  the start of Act 3 just changed in the guest's data. `act3_own_restored`: `values`, at each save and at the end of the
-  session of a guest who does not adopt the story: what went back into the own save. That also names wishes of Act 3
-  ("Black Thread ...") and flags that only Act 3 sets, which the own save did not have at the join; these go back
-  whether `StartAct3` ran or not.
-* `act3_elsewhere`: `scene`, `openingAtBench`. `blackThreadWorld` turned true live for a player outside the ending.
-  `act3_message`: `text`, the line in chat 3 s later (with `history_recorded` of kind `World`, once per slot).
-  `act3_opening_at_bench`: `scene`; only with `StoryWake.OpeningAtBench` on, once the player stood up from a bench.
-  `act3_opening_owed`: `owed`, `slot`; the promise written to or removed from `ssmp/owed-openings.json` (per world and
-  save slot). `act3_opening_resumed`: `scene`; the promised opening is still owed after a rejoin, a line in chat says so.
+* `act3_elsewhere`: `scene`. `blackThreadWorld` turned true live for a player outside the ending.
+  `act3_message`: `text`, the line in chat 3 s later (with `history_recorded` of kind `World`, once per character).
 * `ending_way_back_repeated`: `from`. The completion screen asked for the menu a second time while the way back already runs; nothing happens.
 * Grand Mother Silk (`Cradle_03`, `Boss Scene/Death Sequence`) is shared with the same events. Every game runs the
   sequence by itself; whoever presses bind or needolin first leads (cursed: the first name), the others follow.
@@ -2756,3 +2670,27 @@ Pictures with made-up entries: `reflect/call` of `WorldUiDebug.Show(screen, coun
 `characters`, `joiner`, `error`, `export`, and `Hide()`. Nothing is read or written; what is chosen there is logged as
 `world_ui_debug`. The harness refuses the call while the default save folder is active, so open the multiplayer menu
 first.
+
+## World-bound saves (client)
+
+Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), `--ssmp-character=NAME`
+(`SSMP_CHARACTER`), `--ssmp-export=world|character|slot` (`SSMP_EXPORT`, used when the export button is pressed); or
+`World` / `Character` in `modsettings*.json`. With any of them, or a join slot set, no world menu is shown (world
+`Test world`, character = user name if not named).
+
+* `world_auto_pick` (`world`, `folder`), `world_auto_character` (`name`, `new`, `notice`), `world_auto_refused`
+  (`error`), `world_auto_export` (`found`), `world_auto_export_result` (`error`).
+* `world_client_refused` (`message`), `world_client_timeout` (`state`), `world_client_error` (`message`).
+* `world_older_on_server` (`world`, `counter`): the notice about the older version was shown.
+* `world_cache_offered` (`character`, `basedOn`): a save that never arrived is offered before loading.
+* `world_character_loaded` (`character`, `new`), followed by `world_value_reset` (`name`, `scene`, `old`; one per
+  world value of the loaded save that the server's world does not have) and `world_overlay_applied`.
+* `world_gap_sent` (`name`, `scene`, `own`, `server`): a world value that live sync had not delivered to the server,
+  sent with a save. **A healthy session has none.** `world_gap_check` (`sent`, `refused`) follows every check;
+  `refused` = differs but may not be sent (lower than the server's, or not this player's room). Not compared: each
+  game's own rolls, `act3_wokeUp`, semi-persistent items, lists other than fast travel, values while in a memory.
+* `world_upload` (`number`, `length`, `sent`, `final`), `world_stored` (`number`, `counter`, `refused`),
+  `world_upload_refused_here` (`character`), `world_left` (`stored`, `number`): the last save on quitting.
+* `world_mirror_stored` (`folder`, `counter`).
+* `act3_personal_applied` (`scene`) / `act3_personal_failed` (`message`).
+* `world_export` (`slot`, `error`).
