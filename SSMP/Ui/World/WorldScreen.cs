@@ -490,7 +490,7 @@ internal class WorldScreen {
                 var atLine = line;
                 var atColumn = column;
                 _modalTargets.Add(new Target(box, () => {
-                    if (modal.Line == atLine && modal.Column == atColumn) return;
+                    if (!widget.Enabled || (modal.Line == atLine && modal.Column == atColumn)) return;
 
                     modal.Line = atLine;
                     modal.Column = atColumn;
@@ -597,15 +597,37 @@ internal class WorldScreen {
 
     private void Move(int x, int y) {
         if (_modal is { } modal) {
+            // Greyed keys are passed over, and lines that have no other
             if (y != 0) {
-                var line = (modal.Line + y + modal.Grid.Count) % modal.Grid.Count;
                 // The button that lies below or above
                 var fraction = (modal.Column + 0.5f) / modal.Grid[modal.Line].Count;
-                modal.Column = System.Math.Min(modal.Grid[line].Count - 1, (int) (fraction * modal.Grid[line].Count));
-                modal.Line = line;
+                for (var step = 1; step < modal.Grid.Count; step++) {
+                    var line = (modal.Line + y * step + modal.Grid.Count * step) % modal.Grid.Count;
+                    var widgets = modal.Grid[line];
+                    var wanted = fraction * widgets.Count - 0.5f;
+                    var column = -1;
+                    for (var i = 0; i < widgets.Count; i++) {
+                        if (widgets[i].Enabled &&
+                            (column < 0 || System.Math.Abs(i - wanted) < System.Math.Abs(column - wanted))) {
+                            column = i;
+                        }
+                    }
+
+                    if (column < 0) continue;
+
+                    modal.Line = line;
+                    modal.Column = column;
+                    break;
+                }
             } else {
-                var count = modal.Grid[modal.Line].Count;
-                modal.Column = (modal.Column + x + count) % count;
+                var widgets = modal.Grid[modal.Line];
+                for (var step = 1; step < widgets.Count; step++) {
+                    var column = (modal.Column + x * step + widgets.Count * step) % widgets.Count;
+                    if (!widgets[column].Enabled) continue;
+
+                    modal.Column = column;
+                    break;
+                }
             }
 
             PlaySelect();

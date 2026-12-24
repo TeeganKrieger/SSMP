@@ -28,8 +28,21 @@ internal partial class QuestSync {
         public SpriteRenderer? Icon;
         public string Quest = "";
 
-        /// <summary>Whether it also says what this player gives now.</summary>
-        public bool WithOwn;
+        /// <summary>
+        /// The word above the price in the details of a wish ("Donation"), which takes the pool's numbers. Null in the
+        /// confirm view, where the line under the price has them.
+        /// </summary>
+        public TMP_Text? Label;
+
+        /// <summary>The word as the game has it, and as it was written last.</summary>
+        public string Word = "";
+
+        public string Written = "";
+
+        /// <summary>"120 of 200 given".</summary>
+        public string Pool = "";
+
+        public bool Details;
     }
 
     /// <summary>The lines by the price text of the game that they belong to.</summary>
@@ -68,6 +81,7 @@ internal partial class QuestSync {
     private void DeregisterBoardHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= PlacePoolLines;
         foreach (var line in _poolLines.Values) {
+            RestoreLabel(line);
             if (line.Text != null) Object.Destroy(line.Text.gameObject);
         }
 
@@ -162,7 +176,10 @@ internal partial class QuestSync {
     ) {
         orig(self, quest);
         try {
-            ShowPool(self.donateCostText, self.donateCostIcon, quest as FullQuestBase, true);
+            ShowPool(
+                self.donateCostText, self.donateCostIcon, quest as FullQuestBase,
+                self.donateCostGroup != null ? self.donateCostGroup.transform : null
+            );
         } catch (Exception e) {
             Logger.Warn($"Could not show the pool: {e.Message}");
         }
@@ -175,18 +192,19 @@ internal partial class QuestSync {
     ) {
         orig(self, quest);
         try {
-            ShowPool(self.targetCountText, self.targetCounterIcon, quest, false);
+            ShowPool(self.targetCountText, self.targetCounterIcon, quest, null);
         } catch (Exception e) {
             Logger.Warn($"Could not show the pool: {e.Message}");
         }
     }
 
     /// <summary>Put the line under a price text of the game, or hide it for a wish without a pool.</summary>
-    private void ShowPool(TMP_Text? price, SpriteRenderer? icon, FullQuestBase? quest, bool withOwn) {
+    private void ShowPool(TMP_Text? price, SpriteRenderer? icon, FullQuestBase? quest, Transform? group) {
         if (price == null) return;
 
         _poolLines.TryGetValue(price, out var line);
         if (quest == null || !IsPooled(quest, out _) || quest.IsCompleted) {
+            if (line != null) RestoreLabel(line);
             if (line?.Text != null) line.Text.gameObject.SetActive(false);
             return;
         }
@@ -199,18 +217,22 @@ internal partial class QuestSync {
             copy.transform.localScale = Vector3.one;
             foreach (Transform child in copy.transform) child.gameObject.SetActive(false);
             var text = copy.GetComponent<TMP_Text>();
-            text.fontSize = price.fontSize * 0.8f;
+            // Small in the details: there the panel ends shortly below the price
+            text.fontSize = price.fontSize * (group != null ? 0.65f : 0.8f);
             text.enableWordWrapping = false;
             text.OverflowMode = TextOverflowModes.Overflow;
             text.alignment = TextAlignmentOptions.Top;
             text.rectTransform.pivot = new Vector2(0.5f, 1f);
             text.text = "";
-            _poolLines[price] = line = new PoolLine { Text = text };
+            _poolLines[price] = line = new PoolLine { Text = text, Details = group != null };
+            if (group != null) {
+                line.Label = group.GetComponentsInChildren<TMP_Text>(true)
+                    .FirstOrDefault(t => !t.transform.IsChildOf(price.transform));
+            }
         }
 
         line.Icon = icon;
         line.Quest = quest.name;
-        line.WithOwn = withOwn;
         line.Text.gameObject.SetActive(true);
         UpdatePrices();
         WritePool(price, line);
@@ -238,15 +260,42 @@ internal partial class QuestSync {
         var amount = target.Count.ToString();
         if (price.text != amount) price.text = amount;
 
-        var text = $"{given} of {full} given";
-        if (line.WithOwn) text += held > 0 ? $"\nYou give {amount} now" : "\nYou have nothing to give";
-        if (line.Text.text == text) return;
-
+        var pool = $"{given} of {full} given";
+        // Without the word of the game the line under the price can only say one of the two
+        var text = !line.Details || line.Label == null ? pool
+            : held > 0 ? $"You give {amount} now"
+            : "You have nothing to give";
+        var changed = line.Text.text != text || (line.Label != null && line.Pool != pool);
         line.Text.text = text;
+        line.Pool = pool;
+        WriteLabel(line);
+        if (!changed) return;
+
         TestEventLog.Log(
             "quest_board_pool", ("quest", line.Quest), ("given", given), ("price", full),
-            ("give", System.Math.Min(held, target.Count))
+            ("give", System.Math.Min(held, target.Count)), ("label", line.Label != null)
         );
+    }
+
+    /// <summary>"Donation: 120 of 200 given". Again every frame: the game's translation writes its word anew.</summary>
+    private static void WriteLabel(PoolLine line) {
+        if (line.Label == null || line.Pool.Length == 0) return;
+
+        if (line.Label.text != line.Written) line.Word = line.Label.text;
+        var written = $"{line.Word}: {line.Pool}";
+        if (line.Label.text == written) return;
+
+        line.Label.enableWordWrapping = false;
+        line.Label.OverflowMode = TextOverflowModes.Overflow;
+        line.Label.text = line.Written = written;
+    }
+
+    private static void RestoreLabel(PoolLine line) {
+        if (line.Label != null && line.Written.Length > 0 && line.Label.text == line.Written) {
+            line.Label.text = line.Word;
+        }
+
+        line.Written = line.Pool = "";
     }
 
     /// <summary>Hang each line under its price and the currency icon, wherever the game has put those.</summary>
@@ -257,10 +306,11 @@ internal partial class QuestSync {
                 continue;
             }
 
+            WriteLabel(line);
             var bounds = renderer.bounds;
             if (line.Icon != null) bounds.Encapsulate(line.Icon.bounds);
             var position = new Vector3(
-                bounds.center.x, bounds.min.y - bounds.size.y * 0.1f, price.transform.position.z
+                bounds.center.x, bounds.min.y - (line.Details ? 0f : bounds.size.y * 0.1f), price.transform.position.z
             );
             if (line.Text.transform.position != position) line.Text.transform.position = position;
         }
