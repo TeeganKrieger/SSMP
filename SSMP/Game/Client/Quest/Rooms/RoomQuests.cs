@@ -20,8 +20,10 @@ namespace SSMP.Game.Client.Quest.Rooms;
 /// </summary>
 /// <remarks>
 /// The gates are <see cref="TestGameObjectActivator"/>, <see cref="SceneAdditiveLoadConditional"/> and the quest state
-/// actions of room FSMs that neither talk nor start, count or end a quest. Activators are evaluated again when another
-/// player's quests arrive; a loader or FSM that has already decided does so again when the room is loaded anew.
+/// actions of room FSMs that neither talk nor start, count or end a quest. When another player's quests arrive, at the
+/// next quiet moment: activators are evaluated again, loaders that loaded nothing load their scene late (see
+/// <see cref="Room.AdditiveSceneSync.OnQuestsRaised"/>), and an FSM that ended for want of the quest starts over. The
+/// quests of a player who leaves stay counted until the room is left, so nothing that is there is taken away.
 /// </remarks>
 internal class RoomQuests {
     /// <summary>The first part of the message with a player's active quests.</summary>
@@ -36,11 +38,18 @@ internal class RoomQuests {
         "Dialogue", "BeginQuest", "EndQuest", "YesNo", "QuestBoard", "QuestReward", "ConsumeTarget", "QuestCounter"
     ];
 
+    /// <summary>Actions that keep an FSM from being started over.</summary>
+    private static readonly string[] UnsafeActionParts = [
+        "Spawn", "Create", "Instantiate", "Reward", "Collect", "Pickup", "SetPlayerData", "Save", "Currency", "GiveItem"
+    ];
+
     private delegate bool Fulfilled(ref QuestTest test);
 
     private delegate bool FulfilledDetour(Fulfilled orig, ref QuestTest test);
 
     private readonly Func<bool> _othersInScene;
+    private readonly Func<bool> _quiet;
+    private readonly Action _raised;
     private readonly Action<string> _send;
     private readonly List<Hook> _hooks = [];
 
@@ -48,6 +57,18 @@ internal class RoomQuests {
     private readonly HashSet<string> _others = [];
 
     private readonly HashSet<string> _logged = [];
+
+    /// <summary>Quests of others that the room has not been asked about yet.</summary>
+    private readonly List<string> _pending = [];
+
+    /// <summary>
+    /// Room FSMs that were told that the quest is not there, with the state that answer leads to, null if it only sets
+    /// variables.
+    /// </summary>
+    private readonly Dictionary<PlayMakerFSM, (string Quest, string? NoState)> _refused = new();
+
+    /// <summary>Set while a test is asked for the own player alone.</summary>
+    private static bool _ownOnly;
 
     /// <summary>How deep the calls are inside a room's gate.</summary>
     private int _gate;
@@ -57,9 +78,26 @@ internal class RoomQuests {
     private string? _sent;
     private float _next;
 
-    public RoomQuests(Func<bool> othersInScene, Action<string> send) {
+    /// <param name="othersInScene">Whether another player is in the room.</param>
+    /// <param name="quiet">Whether this is no fight, talk or change of rooms.</param>
+    /// <param name="raised">Called in a quiet moment after the quests of the room grew.</param>
+    /// <param name="send">Sends to the others of the room.</param>
+    public RoomQuests(Func<bool> othersInScene, Func<bool> quiet, Action raised, Action<string> send) {
         _othersInScene = othersInScene;
+        _quiet = quiet;
+        _raised = raised;
         _send = send;
+    }
+
+    /// <summary>What a test says about the own player, also while a gate of the room is being answered.</summary>
+    public static T OwnOnly<T>(Func<T> read) {
+        var before = _ownOnly;
+        _ownOnly = true;
+        try {
+            return read();
+        } finally {
+            _ownOnly = before;
+        }
     }
 
     public void RegisterHooks() {
@@ -84,12 +122,18 @@ internal class RoomQuests {
                 }
             }));
 
-        AddAction<CheckQuestState>((action, _) => action.Fsm.Event(action.TrackedEvent));
-        AddAction<CheckQuestStateV2>((action, _) => action.Fsm.Event(action.IncompleteEvent));
-        AddAction<GetQuestState>((action, _) => {
-            action.IsAccepted.Value = true;
-            action.IsCompleted.Value = false;
-        });
+        AddAction<CheckQuestState>(
+            (action, _) => action.Fsm.Event(action.TrackedEvent), action => action.NotTrackedEvent
+        );
+        AddAction<CheckQuestStateV2>(
+            (action, _) => action.Fsm.Event(action.IncompleteEvent), action => action.NotTrackedEvent
+        );
+        AddAction<GetQuestState>(
+            (action, _) => {
+                action.IsAccepted.Value = true;
+                action.IsCompleted.Value = false;
+            }, _ => null
+        );
     }
 
     public void DeregisterHooks() {
@@ -101,6 +145,8 @@ internal class RoomQuests {
     public void Clear() {
         _others.Clear();
         _logged.Clear();
+        _pending.Clear();
+        _refused.Clear();
         _sent = null;
         _next = Time.unscaledTime + Interval;
     }
@@ -109,6 +155,14 @@ internal class RoomQuests {
         if (Time.unscaledTime < _next) return;
 
         _next = Time.unscaledTime + Interval;
+        if (_pending.Count > 0 && _quiet()) {
+            var added = _pending.ToList();
+            _pending.Clear();
+            Reevaluate(added);
+            RestartRefused(added);
+            _raised();
+        }
+
         if (!_othersInScene()) {
             // Who comes next has not heard it
             _sent = null;
@@ -130,7 +184,7 @@ internal class RoomQuests {
             TestEventLog.Log(
                 "room_quests_received", ("scene", SceneUtil.GetCurrentSceneName()), ("added", string.Join(";", added))
             );
-            Reevaluate(added);
+            _pending.AddRange(added);
         }
 
         if (parts[1] == "1") Send(Own(), false);
@@ -175,9 +229,49 @@ internal class RoomQuests {
         }
     }
 
+    /// <summary>
+    /// Starts an FSM over that ended because the quest was not there, if that is where it still is: in a state with no
+    /// way on, so nothing has happened to it since. Never one whose states spawn, give or save something.
+    /// </summary>
+    private void RestartRefused(List<string> quests) {
+        foreach (var (fsm, (quest, noState)) in _refused.Where(p => quests.Contains(p.Value.Quest)).ToList()) {
+            _refused.Remove(fsm);
+            if (!fsm) continue;
+
+            var state = fsm.Fsm.ActiveState;
+            var why = !fsm.isActiveAndEnabled ? "switched_off" :
+                state == null || noState != null && state.Name != noState ? "moved_on" :
+                state.Transitions.Length > 0 ? "not_ended" :
+                fsm.FsmStates.Any(s => s.Actions.Any(a => ActionNamed(a, UnsafeActionParts))) ? "unsafe" : null;
+            TestEventLog.Log(
+                why == null ? "room_quest_fsm_restarted" : "room_quest_fsm_left",
+                ("scene", SceneUtil.GetCurrentSceneName()), ("quest", quest), ("object", fsm.gameObject.name),
+                ("fsm", fsm.FsmName), ("state", state?.Name), ("why", why)
+            );
+            if (why != null) continue;
+
+            try {
+                fsm.SetState(fsm.Fsm.StartState);
+            } catch (Exception e) {
+                Logger.Warn($"Could not start the quest gate '{fsm.name}' over:\n{e}");
+            }
+        }
+    }
+
+    /// <summary>Remembers an FSM that was told "no quest", to be started over if somebody brings it.</summary>
+    private void Refused(FsmStateAction action, string quest, FsmEvent? noEvent) {
+        if (!IsRoomGate(action.Fsm) || action.Fsm.FsmComponent is not { } component) return;
+
+        var noState = action.State.Transitions.FirstOrDefault(t => noEvent != null && t.FsmEvent == noEvent)?.ToState;
+        _refused[component] = (quest, noState);
+    }
+
+    private static bool ActionNamed(FsmStateAction action, string[] parts) =>
+        parts.Any(action.GetType().Name.Contains);
+
     private bool OnIsFulfilled(Fulfilled orig, ref QuestTest test) {
         var own = orig(ref test);
-        if (_gate == 0 || !test.Quest) return own;
+        if (_gate == 0 || _ownOnly || !test.Quest) return own;
 
         var name = test.Quest.name;
         // Every gate that the room asks, once: the list of what hangs on a quest
@@ -206,12 +300,15 @@ internal class RoomQuests {
         return room;
     }
 
-    private void AddAction<T>(Action<T, FullQuestBase> asActive) where T : QuestFsmAction =>
+    private void AddAction<T>(Action<T, FullQuestBase> asActive, Func<T, FsmEvent?> noEvent)
+        where T : QuestFsmAction =>
         Add(typeof(T).GetMethod("DoQuestAction", Members),
             (Action<Action<T, FullQuestBase>, T, FullQuestBase>) ((orig, self, quest) => {
                 var name = quest.name;
-                var others = _others.Contains(name) && (!quest.IsAccepted || quest.IsCompleted);
-                if (!others || !IsRoomGate(self.Fsm)) {
+                var without = !quest.IsAccepted || quest.IsCompleted;
+                if (!without || !_others.Contains(name) || !IsRoomGate(self.Fsm)) {
+                    // Before the answer moves the FSM on
+                    if (without) Refused(self, name, noEvent(self));
                     orig(self, quest);
                     return;
                 }

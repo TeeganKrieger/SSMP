@@ -177,7 +177,8 @@ internal class RoomSync {
         _silkHair = new SilkHairSync(entityManager);
         _cameraZones = new CameraZones(othersInScene);
         _quests = new RoomQuests(
-            () => _netClient.IsConnected && othersInScene(), message => Send(RoomDataKind.Pulse, message)
+            () => _netClient.IsConnected && othersInScene(), IsQuiet, () => _additive.OnQuestsRaised(),
+            message => Send(RoomDataKind.Pulse, message)
         );
         _needs = new RoomNeeds(_looks, entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _volumes = new RoomVolumes(
@@ -255,7 +256,9 @@ internal class RoomSync {
                 if (_netClient.IsConnected) Send(RoomDataKind.Loaded, loader + "|" + loaded);
             },
             () => _entityManager.IsSceneRoleDetermined ? _entityManager.IsSceneHost : null
-        );
+        ) {
+            Quiet = IsQuiet
+        };
         _conductor = new ConductorSync(
             entityManager, () => _netClient.IsConnected, othersInScene,
             message => Send(RoomDataKind.Pulse, message),
@@ -420,6 +423,15 @@ internal class RoomSync {
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
         _additive.OnRoomChanged(newScene.name);
         Clear();
+    }
+
+    /// <summary>No fight, talk, cutscene or change of rooms: something may appear in the room.</summary>
+    private bool IsQuiet() {
+        var gameManager = global::GameManager.instance;
+        var hero = HeroController.instance;
+        return gameManager && !gameManager.IsInSceneTransition &&
+               gameManager.GameState == GlobalEnums.GameState.PLAYING && hero && !hero.controlReqlinquished &&
+               FightRunning?.Invoke() != true && !Arena.ArenaSync.ShutSides(out _, out _);
     }
 
     private void OnUpdate() {

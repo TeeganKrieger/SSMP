@@ -2713,4 +2713,9 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
   quest a gate of the room asks for, once per room: the live list of what hangs on a quest.
 * `room_quest_for_others`: `scene`, `quest`, and `own`, `room` (activator or loader) or `object`, `fsm`, `state` (FSM).
   A gate was answered as for a player with the quest active because another player of the room has it.
+* `room_quest_fsm_restarted` / `room_quest_fsm_left` (scene of an FSM that was told "no quest" before another player
+  brought it): `scene`, `quest`, `object`, `fsm`, `state`, `why` (left alone: `switched_off`, `moved_on`, `not_ended`,
+  `unsafe`).
+* `additive_scene_followed` with `how` = `quest` (`AdditiveSceneSync`): a loader that had loaded nothing loads its
+  scene late because the quests of the room now pass its test.
 
