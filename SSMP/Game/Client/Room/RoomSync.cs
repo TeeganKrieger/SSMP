@@ -89,6 +89,7 @@ internal class RoomSync {
     private readonly HeartEndingSync _hearts;
     private readonly SilkHeartOfferSync _silkHearts;
     private readonly BossScriptSync _bossScript;
+    private readonly ScriptSounds _scriptSounds;
     private readonly CameraZones _cameraZones;
     private readonly SaviourRoomSync _saviourRoom;
     private readonly ShakraDuelSync _shakra;
@@ -180,6 +181,12 @@ internal class RoomSync {
             entityManager, () => _netClient.IsConnected, othersInScene,
             message => Send(RoomDataKind.Pulse, message)
         );
+        _scriptSounds = new ScriptSounds(
+            () => entityManager.IsSceneRoleDetermined ? entityManager.IsSceneHost : null,
+            message => {
+                if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, message);
+            }
+        );
         _bossScript = new BossScriptSync(
             () => entityManager.IsSceneRoleDetermined ? entityManager.IsSceneHost : null,
             message => {
@@ -258,6 +265,7 @@ internal class RoomSync {
         _hearts.RegisterHooks();
         _cameraZones.RegisterHooks();
         _looks.RegisterHooks();
+        _scriptSounds.RegisterHooks();
         Clear();
     }
 
@@ -283,6 +291,7 @@ internal class RoomSync {
         _silkHearts.Forget();
         _cameraZones.DeregisterHooks();
         _looks.DeregisterHooks();
+        _scriptSounds.DeregisterHooks();
         Clear();
     }
 
@@ -318,6 +327,7 @@ internal class RoomSync {
         _hearts.Clear();
         _silkHearts.Clear();
         _bossScript.Clear();
+        _scriptSounds.Clear();
         _cogworkGates.Clear();
         _cameraZones.Clear();
         _looks.Clear();
@@ -585,6 +595,11 @@ internal class RoomSync {
 
         if (parts[0] == HeartEndingSync.PulseType) {
             _hearts.OnMessage(parts);
+            return;
+        }
+
+        if (parts[0] == ScriptSounds.PulseType) {
+            _scriptSounds.OnMessage(parts);
             return;
         }
 

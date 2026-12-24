@@ -1408,6 +1408,7 @@ internal class HealthManagerComponent : EntityComponent {
         }
 
         UnstickFollowedCorpse(corpse);
+        _followEffects.Tick();
 
         // The corpse scripts of the game (ActiveCorpse, CorpseRegular, ...) make the body dynamic again, e.g. for a
         // bounce or after a stun

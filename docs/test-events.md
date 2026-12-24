@@ -2591,3 +2591,8 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
   applied, so it does not vanish.
 * `arena_gate_no_enemy` (any player): `scene`, `key`. A door of a boss room shut this player in for 30 s with no living
   enemy, and was opened.
+
+## Sounds of room scripts
+
+* `script_sound_played` (scene client): `object`, `fsm`, `state`, `clip`. The scene host's room script played a sound at
+  an enemy (the Conchflies' screams from `Boss AI`) and it is played here.

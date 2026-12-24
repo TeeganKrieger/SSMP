@@ -13,12 +13,14 @@ namespace SSMP.Game.Client.Entity;
 /// The blasts, smoke and sounds of a followed corpse whose FSM is off. A corpse with a talk or a pickup stays frozen
 /// (see <see cref="CorpseFsmCheck"/>), but the same FSM makes the death's effects (Lost Garmond). For every state the
 /// scene host's corpse has gone through, only the actions that are seen or heard are run here; nothing that talks, gives,
-/// saves, moves the hero or sends the FSM on.
+/// saves, moves the hero or sends the FSM on. The lookups of the corpse's own parts run as well: the sounds and blasts
+/// are placed at them.
 /// </summary>
 internal class CorpseEffectReplay {
     /// <summary>Starts of the action type names that are only seen or heard.</summary>
     private static readonly string[] EffectPrefixes = [
-        "PlayAudio", "PlayRandomAudio", "AudioPlay", "PlayParticle", "StopParticle"
+        "PlayAudio", "PlayRandomAudio", "AudioPlay", "LoopAudio", "AudioStop", "FadeAudio", "SetAudio",
+        "SetRandomAudioClip", "PlayParticle", "StopParticle"
     ];
 
     /// <summary>The last state that was replayed, or null before the first.</summary>
@@ -65,6 +67,18 @@ internal class CorpseEffectReplay {
         }
     }
 
+    /// <summary>
+    /// A sound with a delay and a fade run from the update of their action, which the frozen FSM does not call.
+    /// </summary>
+    public void Tick() {
+        foreach (var action in _ran) {
+            if (!action.Finished && (action is FadeAudio ||
+                                     action.GetType().GetField("delay")?.GetValue(action) is FsmFloat { Value: > 0f })) {
+                Run(action.OnUpdate, action);
+            }
+        }
+    }
+
     private int Enter(PlayMakerFSM fsm, string name) {
         foreach (var action in _ran) {
             Run(action.OnExit, action);
@@ -101,6 +115,8 @@ internal class CorpseEffectReplay {
 
     private static bool IsEffect(FsmStateAction action) {
         switch (action) {
+            case GetOwner or GetParent or FindChild or GetChild:
+                return true;
             case SpawnObjectFromGlobalPool spawn:
                 return IsEffect(spawn.gameObject?.Value);
             case CreateObject create:
