@@ -2655,3 +2655,10 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 - `register_delivered` with `event=START ESCAPE`, `object=Escape Scene` (client): the Blueblood Whale's escape (shaking,
   falling rocks) starts in this player's room, from the dying whale or, for a late player, with `shared_room_opened`.
   Before, it was `register_skipped` with `reason=action:ActivateGameObjectDelay`.
+
+## Enemies a game makes by itself
+
+* `client_spawn_suppressed` with `action` `CreateObject` (scene client): a room FSM made a living enemy (the wasps of a
+  broken hive); it is removed, the scene host's arrives through `EntitySpawn`. The scene host logs `entity_spawn_sent`.
+* `client_twin_removed` (scene client): `object`, `total`. An enemy that waited switched off (the gnat in a goomba's
+  corpse) was let out and is not a synced one; it is removed, the scene host decides which living enemies there are.
