@@ -12,6 +12,14 @@ internal partial class ArenaSync {
 
     public void NoteStartedHere() => StartedHere?.Invoke();
 
+    /// <summary>
+    /// Whether the local player is in a fight whose area is unknown: they took part or are at it.
+    /// </summary>
+    public System.Func<bool>? AtFight;
+
+    /// <summary>Look at the membership at once: a joiner counts before the next death is judged.</summary>
+    public void JudgeNow() => _nextTick = 0f;
+
     /// <summary>The local player has fought here: they started it, hit the boss, were hit or joined.</summary>
     private bool _fought;
 
@@ -28,7 +36,7 @@ internal partial class ArenaSync {
     /// <summary>When the scene host last woke a boss because another player walked in.</summary>
     internal static float RemoteWakeAt = float.NegativeInfinity;
 
-    /// <summary>A start that another player asked for runs.</summary>
+    /// <summary>A start that is not this player's runs: asked for by another, or taken over.</summary>
     private bool _startingForOther;
 
     /// <summary>Scene host: tell the server that the fight of the given starter is on.</summary>

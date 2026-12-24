@@ -378,6 +378,18 @@ internal partial class ArenaSync {
     }
 
     /// <summary>
+    /// Start a battle without counting this player as the one who started the fight.
+    /// </summary>
+    private void StartUnnoted(BattleScene scene) {
+        _startingForOther = true;
+        try {
+            scene.StartBattle();
+        } finally {
+            _startingForOther = false;
+        }
+    }
+
+    /// <summary>
     /// Every start of a battle (trigger or FSM call). Only the scene host runs battles.
     /// </summary>
     private void OnStartBattle(Action<BattleScene> orig, BattleScene self) {
@@ -438,7 +450,8 @@ internal partial class ArenaSync {
             if (!arena.Scene.isActiveAndEnabled) return;
 
             arena.WantsStartUntil = 0f;
-            arena.Scene.StartBattle();
+            // Who walked in is noted when the wish is made
+            StartUnnoted(arena.Scene);
         } else if (Time.unscaledTime >= arena.NextRequestTime) {
             arena.NextRequestTime = Time.unscaledTime + 2f;
             Send(ArenaDataKind.StartRequest, arena.Key, 0, 0);
@@ -817,7 +830,7 @@ internal partial class ArenaSync {
         arena.RecountAt = Time.unscaledTime + TakeoverCheckDelay;
         if (phase == ArenaPhase.Locked || wave == 0) {
             arena.StartCalled = false;
-            scene.StartBattle();
+            StartUnnoted(scene);
             return;
         }
 
@@ -863,7 +876,7 @@ internal partial class ArenaSync {
             if (arena.Phase == ArenaPhase.Locked) {
                 // Only the doors were locked here, run the start
                 arena.StartCalled = false;
-                if (arena.Scene.isActiveAndEnabled) arena.Scene.StartBattle();
+                if (arena.Scene.isActiveAndEnabled) StartUnnoted(arena.Scene);
             }
         }
 
@@ -1215,12 +1228,17 @@ internal partial class ArenaSync {
         if (_gateMember == ArenaMemberState.Dead) _fought = false;
     }
 
-    private static ArenaMemberState MemberState(Rect? inside, Rect? trigger) {
+    private ArenaMemberState MemberState(Rect? inside, Rect? trigger) {
         var hero = HeroController.SilentInstance;
         if (hero == null) return ArenaMemberState.Outside;
         if (hero.cState.dead) return ArenaMemberState.Dead;
 
-        return ArenaDoorPolicy.IsInside(inside, trigger, hero.transform.position)
+        // Without a known area the room tells nothing: the same judgement as for the join offer decides, so that who
+        // waits and is asked to join does not count as a living fighter
+        var here = inside == null && AtFight != null
+            ? trigger?.Contains((Vector2) hero.transform.position) == true || AtFight()
+            : ArenaDoorPolicy.IsInside(inside, trigger, hero.transform.position);
+        return here
             ? ArenaMemberState.Inside
             : ArenaMemberState.Outside;
     }
