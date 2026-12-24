@@ -193,6 +193,7 @@ internal partial class ArenaSync {
         _arenas.Clear();
         _byScene.Clear();
         _gates.Clear();
+        _emptySince = -1f;
         ClearHeldGates();
         _received.Clear();
         _shutBefore.Clear();
@@ -685,6 +686,7 @@ internal partial class ArenaSync {
         }
 
         if (!_muted) UpdateGateMember();
+        TickEmptyArena();
     }
 
     /// <summary>

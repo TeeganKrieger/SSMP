@@ -553,6 +553,39 @@ internal class Entity {
         "dontSave", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
     );
 
+    private static readonly FieldInfo? BoolLoadHandlersField = typeof(PersistentItem<bool>).GetField(
+        "OnSetSaveState", BindingFlags.Instance | BindingFlags.NonPublic
+    );
+
+    /// <summary>
+    /// The enemy lives in the shared world, but this player's own save may note it dead (watched die before, or not
+    /// rested since). The original loads that note when it is first switched on, which on a takeover is now: it would
+    /// vanish mid-fight, count as beaten and open the doors.
+    /// </summary>
+    private void ForgetOwnDeath() {
+        var host = Object.Host.GetComponent<HealthManager>();
+        var copy = Object.Client.GetComponent<HealthManager>();
+        if (host == null || copy == null || copy.isDead || copy.hp <= 0 && !copy.hasSpecialDeath) return;
+
+        var noted = host.isDead;
+        host.isDead = false;
+
+        var item = Object.Host.GetComponent<PersistentBoolItem>();
+        if (item != null && !item.HasLoadedValue &&
+            SceneData.instance.PersistentBools.TryGetValue(
+                item.ItemData.SceneName, item.ItemData.ID, out var saved
+            ) && saved.Value) {
+            // Subscribed first: the game's own subscription must not come after the handlers are taken away
+            host.OnAwake();
+            BoolLoadHandlersField?.SetValue(item, null);
+            noted = true;
+        }
+
+        if (noted) {
+            TestEventLog.Log("own_death_note_ignored", ("ssmpId", Id), ("object", Object.Host.name));
+        }
+    }
+
     private static readonly FieldInfo? IntDontSaveField = typeof(PersistentItem<int>).GetField(
         "dontSave", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
     );
@@ -2093,6 +2126,7 @@ internal class Entity {
         }
 
         var loaded = _fsms.Host.Select(fsm => (fsm.Fsm, FirstAction(fsm))).ToArray();
+        if (clientActive) ForgetOwnDeath();
         ActivateObject(Object.Host, clientActive);
         RestoreReloadedFsms(loaded, isBoss);
 

@@ -2472,7 +2472,8 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
   the folder, and was taken out of it if the enemy is out. `object`, `folder`, `state`, `home`, `filled` (variables
   that were empty).
 * `boss_script_resumed` (new scene host): the own room script was taken to where the previous scene host's was, or
-  entered again to repeat its order. `scene`, `own`, `host` (null: never heard), `to`.
+  entered again to repeat its order. `scene`, `own`, `host` (null: never heard), `to`. The Conchflies' `Boss Scene`
+  logs a second one for its `Boss AI`, which orders the attacks (`to` = `Wait For Ready`).
 * `husk_revived` (branch fix/s43-unravelled): a husk was noted as killed although it has health left (the note of an
   earlier death, read from a save); it is alive again. `object`, `hp`. Husk deaths are no longer synced or stored.
 * `husk_sent_home` (scene host): a husk that was neither out and hittable nor home was put back into its folder.
@@ -2583,3 +2584,10 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 * `remote_tool_throw` and `remote_tool_fsm` carry `poison`: the thrower's Poison Pouch, which the copy is drawn with.
 * `tool_pose` / `remote_tool_pose` also name the Silkshot and Delver's Drill bursts (`Screw ...`, `WebShot ... S`).
 * `own_fliers_left` (client): `count` of own Cogflies after one ended; the others then log `remote_flier` `removed` with reason `thrower_has_fewer`.
+
+## Room scripts and empty arenas
+
+* `own_death_note_ignored` (new scene host): `ssmpId`, `object`. The own save noted a living enemy dead; the note is not
+  applied, so it does not vanish.
+* `arena_gate_no_enemy` (any player): `scene`, `key`. A door of a boss room shut this player in for 30 s with no living
+  enemy, and was opened.
