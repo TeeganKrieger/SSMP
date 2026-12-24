@@ -361,6 +361,8 @@ internal class ClientManager : IClientManager {
         _roomSync.EndingMessage = _endingSync.OnMessage;
         _bossDeathManager.KeepSpectating = _endingSync.KeepsSpectators;
         _bossDeathManager.SpectateTarget = () => _endingSync.SpectateTarget;
+        _saveManager.ActThreeArrived = _endingSync.OnActThreeArrived;
+        _endingSync.ActThreeNews = _history.NoteActThree;
         Entity.Action.RoarStun.HasOthers =
             () => netClient.IsConnected && _playerData.Values.Any(p => p.IsInLocalScene);
         Entity.Action.RoarStun.IsAway = () => _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding;

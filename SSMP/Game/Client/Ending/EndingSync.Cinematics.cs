@@ -97,6 +97,8 @@ internal partial class EndingSync {
 
         _recorded = true;
         _endingType = type;
+        // For the message to who is elsewhere
+        if (type == SaveSlotCompletionIcons.CompletionState.Act2SoulSnare) Send("snared");
         TestEventLog.Log(
             "ending_recorded", ("scene", CurrentScene), ("type", type.ToString()),
             ("object", self.Fsm.GameObject != null ? self.Fsm.GameObject.name : ""), ("fsm", self.Fsm.Name),

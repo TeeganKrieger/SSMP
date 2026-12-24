@@ -2185,6 +2185,9 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `room_darkness_sent` (scene host): `scene`, `level`. A player entered a room whose darkness an FSM had changed (a fight).
 * `room_darkness_followed` (entrant): `level`. Set again once the entry is over, since the own scene sets its level then.
 * `room_uncovered`: `scene`, `part`, `alpha`. A covering that the opened room no longer has was faded out for a player who entered later (Lost Lace: `intro_darkness`).
+* `act3_elsewhere`: `scene`, `openingAtBench`. `blackThreadWorld` turned true live for a player outside the ending.
+  `act3_message`: `text`, the line in chat 3 s later (with `history_recorded` of kind `World`, once per slot).
+  `act3_opening_at_bench`: `scene`; only with `StoryWake.OpeningAtBench` on, once the player stood up from a bench.
 * `ending_way_back_repeated`: `from`. The completion screen asked for the menu a second time while the way back already runs; nothing happens.
 * Grand Mother Silk (`Cradle_03`, `Boss Scene/Death Sequence`) is shared with the same events. Every game runs the
   sequence by itself; whoever presses bind or needolin first leads (cursed: the first name), the others follow.

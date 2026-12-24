@@ -62,6 +62,9 @@ internal class SaveManager {
     /// </summary>
     private readonly RoomLiveState _room = new();
 
+    /// <summary>The world of the session went into Act 3 while this player was in it.</summary>
+    public System.Action? ActThreeArrived;
+
     /// <summary>
     /// List of data classes for each FSM that has a persistent int/bool or geo rock attached to it.
     /// </summary>
@@ -2187,6 +2190,9 @@ internal class SaveManager {
                 );
             }
 
+            // The opening is still to come for this player, host or not
+            if (name == StoryWake.WokeUp && StoryWake.KeepOwnWakeUp) return;
+
             // Waking up in Act 3 is the player's own (not for the host, whose save is the world)
             if (name == StoryWake.WokeUp && !IsHostingServer && _ownBaseline.Count > 0 &&
                 decodedObject is bool worldWoke) {
@@ -2214,6 +2220,8 @@ internal class SaveManager {
                     pd.SetBool(name, decodedBool);
                     if (decodedBool && !wasSet) {
                         _room.ApplyPlayerDataBool(name, _applyingOverlay);
+                        // Live only: who joins an Act 3 world knows it
+                        if (name == StoryWake.ActFlag && logEvent && !_applyingOverlay) ActThreeArrived?.Invoke();
                     }
 
                     break;

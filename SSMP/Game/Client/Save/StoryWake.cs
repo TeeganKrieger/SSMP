@@ -18,11 +18,21 @@ internal static class StoryWake {
     /// <summary>The respawn marker of that room that the wake-up sets when it is over.</summary>
     public const string AwakeMarker = "Death Respawn Marker";
 
+    /// <summary>
+    /// Whether a player whose session goes into Act 3 without them gets the opening after their next bench rest. Off:
+    /// they are only told, and are marked awake like a player who joins an Act 3 world.
+    /// </summary>
+    public static readonly bool OpeningAtBench = false;
+
+    /// <summary>The opening is still to come for this player: others' wake-ups are not theirs.</summary>
+    public static bool KeepOwnWakeUp { get; set; }
+
     /// <summary>Whether the joined save still has to wake up.</summary>
     public static bool Pending { get; private set; }
 
     /// <summary>A joining player's own save was loaded; call before the host's world is applied.</summary>
     public static void Begin(PlayerData? playerData, bool newGame) {
+        KeepOwnWakeUp = false;
         Pending = !newGame && playerData is { blackThreadWorld: true, act3_wokeUp: false };
         TestEventLog.Log("story_wake_join", ("pending", Pending));
     }

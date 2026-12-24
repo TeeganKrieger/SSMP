@@ -176,6 +176,7 @@ internal partial class EndingSync {
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
         DeregisterCinematicHooks();
+        ResetActThree();
         Reset();
     }
 
@@ -251,6 +252,9 @@ internal partial class EndingSync {
                 break;
             case "state" when arena == SilkScene && parts.Length >= 7:
                 OnSilkState(sender, parts);
+                break;
+            case "snared":
+                _snarers.Add(sender.Replace("<", "").Replace(">", ""));
                 break;
             case "lies" when arena == SilkScene:
                 RaiseSilk(sender);
@@ -715,6 +719,7 @@ internal partial class EndingSync {
         try {
             TrackEntrance();
             UpdateCinematics();
+            UpdateActThree();
             if (CurrentScene == SilkScene) {
                 UpdateSilk();
                 return;
