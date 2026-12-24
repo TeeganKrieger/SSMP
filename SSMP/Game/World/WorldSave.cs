@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using SSMP.Game.Server.Save;
+
+namespace SSMP.Game.World;
+
+/// <summary>
+/// One multiplayer world as it is stored in <c>save.json</c>: the shared world and every character of it. See
+/// docs/design/world-bound-saves.md. Used by the game and by the standalone server.
+/// </summary>
+internal class WorldSave {
+    public const int CurrentFormat = 1;
+
+    [JsonProperty("meta")]
+    public WorldMeta Meta { get; set; } = new();
+
+    /// <summary>The world values that differ from a new game.</summary>
+    [JsonProperty("world")]
+    public ModSaveFile.SaveData World { get; set; } = new();
+
+    /// <summary>The direct boss rewards granted in this world (defeat flag to reward IDs).</summary>
+    [JsonProperty("bossRewards")]
+    public Dictionary<string, List<string>> BossRewards { get; set; } = new();
+
+    /// <summary>The characters by their ID.</summary>
+    [JsonProperty("characters")]
+    public Dictionary<string, WorldCharacter> Characters { get; set; } = new();
+
+    public static WorldSave Create(string name) => new() {
+        Meta = new WorldMeta {
+            WorldId = Guid.NewGuid().ToString("N"),
+            Name = name,
+            Created = DateTime.UtcNow,
+            LastPlayed = DateTime.UtcNow
+        }
+    };
+}
+
+internal class WorldMeta {
+    /// <summary>The same for every copy of the world.</summary>
+    [JsonProperty("worldId")]
+    public string WorldId { get; set; } = "";
+
+    [JsonProperty("name")]
+    public string Name { get; set; } = "";
+
+    /// <summary>Goes up with every save. Never the clock.</summary>
+    [JsonProperty("saveCounter")]
+    public long SaveCounter { get; set; }
+
+    /// <summary>
+    /// For every computer that has hosted this world, the counter of its last save. Tells a copy that is merely older
+    /// from one that was played on elsewhere: the counter alone cannot, two people may each host their own copy.
+    /// </summary>
+    [JsonProperty("hosts")]
+    public Dictionary<string, long> Hosts { get; set; } = new();
+
+    /// <summary>Whether this copy has everything the other one has.</summary>
+    public bool Includes(WorldMeta other) =>
+        other.Hosts.All(h => Hosts.TryGetValue(h.Key, out var counter) && counter >= h.Value);
+
+    [JsonProperty("formatVersion")]
+    public int FormatVersion { get; set; } = WorldSave.CurrentFormat;
+
+    [JsonProperty("created")]
+    public DateTime Created { get; set; }
+
+    [JsonProperty("lastPlayed")]
+    public DateTime LastPlayed { get; set; }
+
+    [JsonProperty("act")]
+    public int Act { get; set; } = 1;
+}
+
+internal class WorldCharacter {
+    [JsonProperty("name")]
+    public string Name { get; set; } = "";
+
+    [JsonProperty("createdBy")]
+    public string CreatedBy { get; set; } = "";
+
+    [JsonProperty("lastPlayedBy")]
+    public string LastPlayedBy { get; set; } = "";
+
+    [JsonProperty("lastPlayed")]
+    public DateTime LastPlayed { get; set; }
+
+    [JsonProperty("summary")]
+    public CharacterSummary Summary { get; set; } = new();
+
+    /// <summary>
+    /// The complete save as the game serialises it (its SaveGameData). Null: created, but never saved, so it starts as
+    /// a new game.
+    /// </summary>
+    [JsonProperty("save", NullValueHandling = NullValueHandling.Ignore)]
+    public JRaw? Save { get; set; }
+}
+
+/// <summary>What the lists show of a character. Filled in by the game of its player with every save.</summary>
+internal class CharacterSummary {
+    [JsonProperty("health")]
+    public int Health { get; set; }
+
+    [JsonProperty("silk")]
+    public int Silk { get; set; }
+
+    [JsonProperty("playTime")]
+    public float PlayTime { get; set; }
+
+    [JsonProperty("completion")]
+    public float Completion { get; set; }
+
+    /// <summary>The map zone of the bench, as the game names it.</summary>
+    [JsonProperty("area")]
+    public string Area { get; set; } = "";
+}

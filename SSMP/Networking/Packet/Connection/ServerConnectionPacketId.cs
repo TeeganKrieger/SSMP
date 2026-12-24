@@ -23,4 +23,9 @@ internal enum ServerConnectionPacketId {
     /// addon data section in the packet, so appending to it can not be detected reliably.
     /// </summary>
     ClientVersion = 2,
+
+    /// <summary>
+    /// A <see cref="SSMP.Game.World.WorldMessage"/>: the picked character or its save.
+    /// </summary>
+    World = 3,
 }

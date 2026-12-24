@@ -1,5 +1,6 @@
 using System;
 using System.Timers;
+using SSMP.Game.World;
 using SSMP.Logging;
 using SSMP.Networking.Chunk;
 using SSMP.Networking.Packet;
@@ -45,6 +46,11 @@ internal class ServerConnectionManager : ConnectionManager {
     /// Event that is called when the connection times out.
     /// </summary>
     public event Action? ConnectionTimeoutEvent;
+
+    /// <summary>
+    /// Called for every message about worlds and characters from this client, on the thread that received it.
+    /// </summary>
+    public event Action<ushort, WorldMessage>? WorldMessageEvent;
 
     /// <summary>
     /// Whether post-registration chunked addon payloads are allowed to be dispatched.
@@ -136,6 +142,16 @@ internal class ServerConnectionManager : ConnectionManager {
         _chunkSender.EnqueuePacket(packet);
     }
 
+    /// <summary>Send a message about worlds and characters to the client.</summary>
+    public void SendWorldMessage(WorldMessage message) {
+        var connectionPacket = new ClientConnectionPacket();
+        connectionPacket.SetSendingPacketData(ClientConnectionPacketId.World, message);
+
+        var packet = new Packet.Packet();
+        connectionPacket.CreatePacket(packet);
+        _chunkSender.EnqueuePacket(packet);
+    }
+
     /// <summary>
     /// Callback method for when a connection-phase chunk is received.
     /// This covers both handshake packets and the deliberate reuse of connection packets for chunked addon payloads.
@@ -155,6 +171,16 @@ internal class ServerConnectionManager : ConnectionManager {
             }
 
             PacketManager.HandleServerConnectionPacket(_clientId, connectionPacket);
+            return;
+        }
+
+        if (packetData.TryGetValue(ServerConnectionPacketId.World, out var worldMessage)) {
+            if (!AllowAddonChunks) {
+                Logger.Warn($"Rejected world message before registration from client: {_clientId}");
+                return;
+            }
+
+            WorldMessageEvent?.Invoke(_clientId, (WorldMessage) worldMessage);
             return;
         }
 

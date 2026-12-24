@@ -11,6 +11,7 @@ internal class ClientConnectionPacket : BasePacket<ClientConnectionPacketId> {
         return packetId switch {
             ClientConnectionPacketId.ServerInfo => new ServerInfo(),
             ClientConnectionPacketId.ChunkAddonData => new ChunkAddonData(),
+            ClientConnectionPacketId.World => new SSMP.Game.World.WorldMessage(),
             _ => new EmptyData()
         };
     }

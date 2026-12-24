@@ -1,0 +1,282 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json;
+using SSMP.Logging;
+using SSMP.Util;
+
+namespace SSMP.Game.World;
+
+/// <summary>A world in the list of a <see cref="WorldStore"/>.</summary>
+internal record WorldEntry(
+    string Folder, WorldMeta Meta, IReadOnlyList<WorldCharacter> Characters, bool FromBackup
+);
+
+/// <summary>
+/// The multiplayer worlds on this computer, one folder each: <c>save.json</c>, the version before it
+/// (<c>save.json.prev</c>) and <c>backups</c>. A save is written to a temporary file that then takes the place of the old
+/// one, so a crash leaves a complete file at any moment. Knows nothing of the game: the standalone server uses it too.
+/// </summary>
+internal class WorldStore {
+    private const string FileName = "save.json";
+    private const string PreviousName = "save.json.prev";
+    private const string TempName = "save.json.tmp";
+    private const string BackupFolder = "backups";
+    private const string TrashFolder = "deleted";
+    private const int RecentBackups = 5;
+    private const int DailyBackups = 14;
+    private const string StampFormat = "yyyyMMdd-HHmmss-fff";
+
+    /// <summary>Time between two of the recent backups: a save every few seconds must not push out all older ones.</summary>
+    private static readonly TimeSpan RecentInterval = TimeSpan.FromMinutes(10);
+
+    private static readonly JsonSerializerSettings Json = new() {
+        Formatting = Formatting.None,
+        DateTimeZoneHandling = DateTimeZoneHandling.Utc,
+        // Text in a character's save that looks like a date must come back letter by letter
+        DateParseHandling = DateParseHandling.None,
+        Culture = CultureInfo.InvariantCulture
+    };
+
+    private readonly string _root;
+    private readonly string _computer;
+    private readonly object _lock = new();
+
+    /// <param name="root">The folder that holds the worlds.</param>
+    /// <param name="computer">An ID of this installation that says nothing about its owner (it is in every copy).</param>
+    public WorldStore(string root, string computer) {
+        _root = root;
+        _computer = computer;
+        Directory.CreateDirectory(root);
+    }
+
+    public static string Serialize(WorldSave save) => JsonConvert.SerializeObject(save, Json);
+
+    /// <summary>Null if it is no world or one of a newer version of the mod.</summary>
+    public static WorldSave? Deserialize(string json) {
+        var save = JsonConvert.DeserializeObject<WorldSave>(json, Json);
+        if (save == null || save.Meta.WorldId.Length == 0) return null;
+        if (save.Meta.FormatVersion <= WorldSave.CurrentFormat) return save;
+
+        Logger.Error($"World '{save.Meta.Name}' has format {save.Meta.FormatVersion}, this version knows {WorldSave.CurrentFormat}");
+        return null;
+    }
+
+    /// <summary>All worlds, the one played last first. Broken ones are left out and logged, never deleted.</summary>
+    public List<WorldEntry> List() {
+        lock (_lock) {
+            return Directory.GetDirectories(_root)
+                .Select(Path.GetFileName)
+                .Where(folder => folder != TrashFolder)
+                .Select(folder => (folder, save: Load(folder!, out var fromBackup), fromBackup))
+                .Where(e => e.save != null)
+                .Select(e => new WorldEntry(e.folder!, e.save!.Meta, e.save.Characters.Values.ToList(), e.fromBackup))
+                .OrderByDescending(e => e.Meta.LastPlayed)
+                .ToList();
+        }
+    }
+
+    /// <summary>Create a world and its folder.</summary>
+    public string Create(WorldSave save) {
+        lock (_lock) {
+            var folder = FreeFolder(save.Meta.Name);
+            Directory.CreateDirectory(Path.Combine(_root, folder));
+            Write(folder, save);
+            return folder;
+        }
+    }
+
+    /// <summary>
+    /// Load a world. If its file is broken or missing, the newest version that can be read takes its place in memory;
+    /// the broken file is kept beside it.
+    /// </summary>
+    public WorldSave? Load(string folder, out bool fromBackup) {
+        fromBackup = false;
+        lock (_lock) {
+            var path = PathOf(folder, FileName);
+            if (TryRead(path) is { } save) return save;
+
+            if (File.Exists(path)) {
+                var broken = PathOf(folder, $"save.broken-{DateTime.UtcNow.ToString(StampFormat)}.json");
+                File.Copy(path, broken, true);
+                TestEventLog.Log("world_file_broken", ("folder", folder), ("kept", Path.GetFileName(broken)));
+            }
+
+            foreach (var other in new[] { PathOf(folder, PreviousName) }.Concat(Backups(folder))) {
+                if (TryRead(other) is not { } older) continue;
+
+                fromBackup = true;
+                TestEventLog.Log(
+                    "world_loaded_from_backup",
+                    ("folder", folder), ("file", Path.GetFileName(other)), ("counter", older.Meta.SaveCounter)
+                );
+                return older;
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>Write a world. Raises its counter, unless it is a copy that must stay equal to the original.</summary>
+    public void Save(string folder, WorldSave save, bool raiseCounter = true) {
+        lock (_lock) {
+            if (raiseCounter) {
+                save.Meta.Hosts[_computer] = ++save.Meta.SaveCounter;
+                save.Meta.LastPlayed = DateTime.UtcNow;
+            }
+
+            Write(folder, save);
+        }
+    }
+
+    public bool Rename(string folder, string name) {
+        lock (_lock) {
+            if (Load(folder, out _) is not { } save) return false;
+
+            save.Meta.Name = name;
+            Write(folder, save);
+            return true;
+        }
+    }
+
+    /// <summary>Delete a world: it goes to the folder of deleted ones, from where it can be brought back by hand.</summary>
+    public bool Delete(string folder) {
+        lock (_lock) {
+            var path = PathOf(folder, "");
+            if (!Directory.Exists(path)) return false;
+
+            var trash = Path.Combine(_root, TrashFolder);
+            Directory.CreateDirectory(trash);
+            Directory.Move(path, Path.Combine(trash, $"{DateTime.UtcNow.ToString(StampFormat)}-{folder}"));
+            return true;
+        }
+    }
+
+    /// <summary>The newest copy of a world on this computer.</summary>
+    public WorldEntry? Find(string worldId) =>
+        List().Where(e => e.Meta.WorldId == worldId).OrderByDescending(e => e.Meta.SaveCounter).FirstOrDefault();
+
+    /// <summary>
+    /// Keep the copy of a world that a server sent. An own copy with anything the server's does not have stays (it is
+    /// newer, or was played on elsewhere): the server's gets a folder of its own, which its next copies go to.
+    /// </summary>
+    /// <param name="save">The world as the server has it.</param>
+    /// <param name="folder">The folder used so far in this session, or null for the first copy.</param>
+    /// <returns>The folder it was written to.</returns>
+    public string StoreMirror(WorldSave save, string? folder) {
+        lock (_lock) {
+            if (folder == null) {
+                var known = List().Where(e => e.Meta.WorldId == save.Meta.WorldId).ToList();
+                folder = known.Where(e => save.Meta.Includes(e.Meta))
+                    .OrderByDescending(e => e.Meta.SaveCounter).FirstOrDefault()?.Folder;
+                if (folder == null && known.Count > 0) {
+                    TestEventLog.Log(
+                        "world_newer_copy_kept",
+                        ("world", save.Meta.WorldId), ("own", known.Max(e => e.Meta.SaveCounter)),
+                        ("server", save.Meta.SaveCounter)
+                    );
+                }
+            }
+
+            if (folder == null) return Create(save);
+
+            Write(folder, save);
+            return folder;
+        }
+    }
+
+    /// <summary>Whether there is a copy on this computer that has something the server's copy does not have.</summary>
+    public bool HasNewerThan(WorldMeta server) =>
+        List().Any(e => e.Meta.WorldId == server.WorldId && !server.Includes(e.Meta));
+
+    private void Write(string folder, WorldSave save) {
+        var path = PathOf(folder, FileName);
+        var temp = PathOf(folder, TempName);
+        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+        using (var writer = new StreamWriter(stream)) {
+            writer.Write(Serialize(save));
+            writer.Flush();
+            // On the disk before it replaces the old one: a power cut must not leave an empty file
+            stream.Flush(true);
+        }
+
+        if (File.Exists(path)) {
+            BackUp(folder, path);
+            File.Replace(temp, path, PathOf(folder, PreviousName));
+        } else {
+            File.Move(temp, path);
+        }
+
+        TestEventLog.Log(
+            "world_saved",
+            ("folder", folder), ("world", save.Meta.WorldId), ("counter", save.Meta.SaveCounter),
+            ("characters", save.Characters.Count), ("bytes", new FileInfo(path).Length)
+        );
+    }
+
+    private void BackUp(string folder, string path) {
+        try {
+            var now = DateTime.UtcNow;
+            var backups = Backups(folder);
+            if (backups.Count > 0 && StampOf(backups[0]) is { } last && now - last < RecentInterval) return;
+
+            Directory.CreateDirectory(PathOf(folder, BackupFolder));
+            File.Copy(path, PathOf(folder, Path.Combine(BackupFolder, now.ToString(StampFormat) + ".json")), true);
+
+            backups = Backups(folder);
+            var keep = new HashSet<string>(backups.Take(RecentBackups));
+            // The last one of each day
+            foreach (var day in backups.GroupBy(b => StampOf(b)?.Date).Take(DailyBackups)) keep.Add(day.First());
+            foreach (var old in backups.Where(b => !keep.Contains(b))) File.Delete(old);
+        } catch (IOException e) {
+            Logger.Error($"Could not back up world '{folder}': {e.Message}");
+        }
+    }
+
+    /// <summary>The backups of a world, newest first.</summary>
+    private List<string> Backups(string folder) {
+        var path = PathOf(folder, BackupFolder);
+        return Directory.Exists(path)
+            ? Directory.GetFiles(path, "*.json").Where(f => StampOf(f) != null)
+                .OrderByDescending(f => f, StringComparer.Ordinal).ToList()
+            : [];
+    }
+
+    private static DateTime? StampOf(string backup) => DateTime.TryParseExact(
+        Path.GetFileNameWithoutExtension(backup), StampFormat, CultureInfo.InvariantCulture,
+        DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var stamp
+    ) ? stamp : null;
+
+    private static WorldSave? TryRead(string path) {
+        if (!File.Exists(path)) return null;
+
+        try {
+            return Deserialize(File.ReadAllText(path));
+        } catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) {
+            Logger.Error($"Could not read world file '{path}': {e.Message}");
+            return null;
+        }
+    }
+
+    private string FreeFolder(string name) {
+        var invalid = Path.GetInvalidFileNameChars();
+        var clean = new string(name.Select(c => invalid.Contains(c) || c == '.' || c > 127 ? '_' : c).ToArray()).Trim();
+        if (clean.Length > 40) clean = clean.Substring(0, 40).Trim();
+        if (clean.Length == 0 || clean == TrashFolder) clean = "world";
+
+        var folder = clean;
+        for (var i = 2; Directory.Exists(Path.Combine(_root, folder)); i++) folder = $"{clean} ({i})";
+        return folder;
+    }
+
+    private string PathOf(string folder, string file) {
+        // Names can come from a config file or a command
+        if (folder.Length == 0 || folder != Path.GetFileName(folder) || folder is "." or "..") {
+            throw new ArgumentException($"'{folder}' is no world folder", nameof(folder));
+        }
+
+        return Path.Combine(_root, folder, file);
+    }
+}

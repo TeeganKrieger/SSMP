@@ -12,6 +12,7 @@ internal class ServerConnectionPacket : BasePacket<ServerConnectionPacketId> {
             ServerConnectionPacketId.ClientInfo => new ClientInfo(),
             ServerConnectionPacketId.ChunkAddonData => new ChunkAddonData(),
             ServerConnectionPacketId.ClientVersion => new ClientVersionData(),
+            ServerConnectionPacketId.World => new SSMP.Game.World.WorldMessage(),
             _ => new EmptyData()
         };
     }

@@ -17,4 +17,9 @@ internal enum ClientConnectionPacketId {
     /// Chunk-only large addon payload sent over the connection chunk path.
     /// </summary>
     ChunkAddonData = 1,
+
+    /// <summary>
+    /// A <see cref="SSMP.Game.World.WorldMessage"/>: the character list, a character's save or a copy of the world.
+    /// </summary>
+    World = 2,
 }

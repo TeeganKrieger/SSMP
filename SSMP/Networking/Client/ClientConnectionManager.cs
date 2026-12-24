@@ -1,6 +1,7 @@
 using SSMP.Util;
 using System;
 using System.Collections.Generic;
+using SSMP.Game.World;
 using SSMP.Logging;
 using SSMP.Networking.Chunk;
 using SSMP.Networking.Packet;
@@ -31,6 +32,11 @@ internal class ClientConnectionManager : ConnectionManager {
     /// Event that is called when server info is received from the server we are trying to connect to.
     /// </summary>
     public event Action<ServerInfo>? ServerInfoReceivedEvent;
+
+    /// <summary>
+    /// Called on the main thread for every message about worlds and characters.
+    /// </summary>
+    public event Action<WorldMessage>? WorldMessageEvent;
 
     /// <summary>
     /// Whether post-setup chunked addon payloads are allowed to be dispatched yet.
@@ -94,6 +100,16 @@ internal class ClientConnectionManager : ConnectionManager {
         _chunkSender.EnqueuePacket(packet);
     }
 
+    /// <summary>Send a message about worlds and characters to the server.</summary>
+    public void SendWorldMessage(WorldMessage message) {
+        var connectionPacket = new ServerConnectionPacket();
+        connectionPacket.SetSendingPacketData(ServerConnectionPacketId.World, message);
+
+        var packet = new Packet.Packet();
+        connectionPacket.CreatePacket(packet);
+        _chunkSender.EnqueuePacket(packet);
+    }
+
     /// <summary>
     ///     Callback method for when server info is received from the server.
     /// </summary>
@@ -120,6 +136,11 @@ internal class ClientConnectionManager : ConnectionManager {
         var packetData = connectionPacket.GetPacketData();
         if (packetData.ContainsKey(ClientConnectionPacketId.ServerInfo)) {
             PacketManager.HandleClientConnectionPacket(connectionPacket);
+            return;
+        }
+
+        if (packetData.TryGetValue(ClientConnectionPacketId.World, out var worldMessage)) {
+            ThreadUtil.RunActionOnMainThread(() => WorldMessageEvent?.Invoke((WorldMessage) worldMessage));
             return;
         }
 
