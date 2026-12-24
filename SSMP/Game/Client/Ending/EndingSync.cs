@@ -107,6 +107,9 @@ internal partial class EndingSync {
     private (Vector2 Position, bool Right) _place;
     private readonly HashSet<string> _participants = [];
 
+    /// <summary>The scene of the fight whose sequence the own player leads or follows.</summary>
+    private string _arena = Scene;
+
     private (string Leader, Vector2 Position, bool Right, Spot? Entrance, float Deadline)? _pending;
 
     private readonly List<FsmStateAction> _disabled = [];
@@ -140,7 +143,8 @@ internal partial class EndingSync {
     }
 
     /// <summary>The sequence is only run by the players' own input and by this class, never set from outside.</summary>
-    public static bool IsSequence(PlayMakerFSM fsm) => fsm.FsmName == FsmName && fsm.gameObject.name == SequencePath;
+    public static bool IsSequence(PlayMakerFSM fsm) =>
+        fsm.FsmName == FsmName && fsm.gameObject.name == SequencePath || IsSilkSequence(fsm);
 
     private bool OthersInScene => _players.Values.Any(p => p.IsInLocalScene);
 
@@ -199,6 +203,7 @@ internal partial class EndingSync {
         _restoreRoom = null;
         _wayBackSpot = null;
         _holder = null;
+        ResetSilk();
         ResetCinematics();
     }
 
@@ -209,6 +214,7 @@ internal partial class EndingSync {
     /// room who is alive can still start.
     /// </summary>
     public bool KeepsSpectators(string scene, BossDeathData? fight) {
+        if (scene == SilkScene) return _netClient.IsConnected && SilkKeepsSpectators(fight);
         if (scene != Scene || !_netClient.IsConnected) return false;
         if (_role != Role.None || _pending != null || _holder != null) return true;
         if (!_sequence || !_players.Values.Any(p => p.IsInLocalScene && fight?.Spectators.Contains(p.Id) != true)) {
@@ -230,10 +236,24 @@ internal partial class EndingSync {
 
     /// <summary>Another player's message about the ending: the kind, the sender and the values.</summary>
     public void OnMessage(string[] parts) {
-        if (parts.Length < 2 || parts[1] == _username()) return;
+        if (parts.Length < 3 || parts[1] == _username()) return;
 
+        // The fight that the message is about. What starts or moves a sequence only counts in its room
         var sender = parts[1];
+        var arena = parts[2];
+        parts = [parts[0], sender, ..parts.Skip(3)];
+        if (parts[0] is "take" or "state" or "lies" && arena != CurrentScene) return;
+
         switch (parts[0]) {
+            case "take" when arena == SilkScene && parts.Length >= 3:
+                OnSilkTake(sender, parts[2]);
+                break;
+            case "state" when arena == SilkScene && parts.Length >= 7:
+                OnSilkState(sender, parts);
+                break;
+            case "lies" when arena == SilkScene:
+                RaiseSilk(sender);
+                break;
             case "take" when parts.Length >= 5:
                 // With the leader's entrance, so that everybody comes back to the same spot
                 var entrance = parts.Length >= 8
@@ -275,28 +295,31 @@ internal partial class EndingSync {
     private void Send(string kind, params string[] values) {
         if (!_netClient.IsConnected) return;
 
+        var arena = _role != Role.None ? _arena : CurrentScene;
         _netClient.UpdateManager.AddRoomData(
             new RoomData {
-                Kind = RoomDataKind.Ending, Scene = Scene,
-                Payload = string.Join("\n", new[] { kind, _username() }.Concat(values))
+                Kind = RoomDataKind.Ending, Scene = arena,
+                Payload = string.Join("\n", new[] { kind, _username(), arena }.Concat(values))
             }
         );
     }
 
     private void OnTake(string sender, Vector2 position, bool right, Spot? entrance) {
-        if (CurrentScene != Scene) return;
+        if (CurrentScene != Scene && CurrentScene != SilkScene) return;
 
         // Two players took her at once: the first name leads, everybody comes to the same answer
         if (_role == Role.Leader) {
             if (_committed || string.CompareOrdinal(sender, _username()) > 0) return;
 
             TestEventLog.Log("ending_leader_yielded", ("to", sender));
+            YieldSilk();
             _role = Role.None;
             _participants.Clear();
         } else if (_role == Role.Follower) {
             if (_committed || string.CompareOrdinal(sender, _leader) >= 0) return;
 
             _leader = sender;
+            _leaderState = "";
             _wayBackSpot = entrance;
             _heardNumber = 0;
             _heard = Time.unscaledTime;
@@ -384,6 +407,11 @@ internal partial class EndingSync {
     private void TryJoin() {
         if (_pending is not { } pending) return;
 
+        if (CurrentScene == SilkScene) {
+            TryJoinSilk(pending.Leader, pending.Deadline);
+            return;
+        }
+
         if (Time.unscaledTime > pending.Deadline || CurrentScene != Scene) {
             _pending = null;
             TestEventLog.Log("ending_follower_skipped", ("leader", pending.Leader), ("reason", "not_ready"));
@@ -405,6 +433,7 @@ internal partial class EndingSync {
         if (index >= CommitIndex) return;
 
         _role = Role.Follower;
+        _arena = Scene;
         _leader = pending.Leader;
         _wayBackSpot = pending.Entrance;
         _committed = false;
@@ -516,6 +545,11 @@ internal partial class EndingSync {
     /// The leader is gone before the cutscene: the room as it was, so that the player can take Lace themselves.
     /// </summary>
     private void Revert(string reason) {
+        if (_arena == SilkScene) {
+            ReleaseSilk(reason);
+            return;
+        }
+
         TestEventLog.Log("ending_follower_ended", ("leader", _leader), ("reason", reason));
         var sequence = _sequence;
         var restore = _restoreRoom;
@@ -657,13 +691,18 @@ internal partial class EndingSync {
         Action<PmFsm, FsmEvent, FsmEventData> orig, PmFsm self, FsmEvent fsmEvent, FsmEventData eventData
     ) {
         // Cheap checks first, every event of every FSM comes through here
+        if (_sequence && ReferenceEquals(self, _sequence!.Fsm) && IsSilkSequence(_sequence)) {
+            if (SilkAllows(fsmEvent?.Name)) orig(self, fsmEvent!, eventData);
+            return;
+        }
+
         if (_role != Role.None && _sequence && ReferenceEquals(self, _sequence!.Fsm)) {
             // A follower is moved by the leader's states only
             if (_role == Role.Follower && !_committed) return;
             if (self.ActiveStateName == "Crash" && fsmEvent?.Name == "FINISHED" && HoldsAtCrash()) return;
         }
 
-        orig(self, fsmEvent, eventData);
+        orig(self, fsmEvent!, eventData);
     }
 
     private void OnUpdate() {
@@ -672,6 +711,11 @@ internal partial class EndingSync {
         try {
             TrackEntrance();
             UpdateCinematics();
+            if (CurrentScene == SilkScene) {
+                UpdateSilk();
+                return;
+            }
+
             if (CurrentScene != Scene) return;
 
             FindSequence();
@@ -713,6 +757,7 @@ internal partial class EndingSync {
         if (hero == null) return;
 
         _role = Role.Leader;
+        _arena = Scene;
         _leader = _username();
         _committed = false;
         _watchesDead = false;
@@ -841,9 +886,13 @@ internal partial class EndingSync {
         // Left the sequence before its end (e.g. /return force, or the server moved the player)
         TestEventLog.Log("ending_follower_ended", ("leader", _leader), ("reason", "left_scene"), ("scene", to.name));
         var dead = _watchesDead;
+        var silk = _arena == SilkScene;
         Send("left");
         Reset();
-        if (!dead) GiveControlBack();
+        if (dead) return;
+
+        GiveControlBack();
+        if (silk) GiveBackFromSilk();
     }
 
     #endregion

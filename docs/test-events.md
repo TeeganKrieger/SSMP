@@ -2171,6 +2171,15 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `room_darkness_followed` (entrant): `level`. Set again once the entry is over, since the own scene sets its level then.
 * `room_uncovered`: `scene`, `part`, `alpha`. A covering that the opened room no longer has was faded out for a player who entered later (Lost Lace: `intro_darkness`).
 * `ending_way_back_repeated`: `from`. The completion screen asked for the menu a second time while the way back already runs; nothing happens.
+* Grand Mother Silk (`Cradle_03`, `Boss Scene/Death Sequence`) is shared with the same events. Every game runs the
+  sequence by itself; whoever presses bind or needolin first leads (cursed: the first name), the others follow.
+  * `ending_leader_chosen`, `ending_leader_yielded`, `ending_joined`, `ending_recorded`, `ending_together`, the skips
+    and the way back: as above.
+  * `ending_follower_started`: `leader`, `spectator`, `from`. `ending_follower_ended`: `leader`, `reason`
+    (`leader_left`, `leader_gone`, `leader_silent`, `leader_died`, `error`, `disconnect`, `left_scene`).
+  * `ending_leader_released`: `leader`, `reason`: `let_go` (needolin released before any bind), `leader_died` or
+    `error`. Without a leader everybody is back at the prompt with the binds that were done.
+  * `ending_sequence_raised`: `from`. This player came in after the boss died; the sequence was started here.
 * `room_state_received` of type `M`: an object that a seeded random flip mirrors (the vine parents of Blueblood Whale)
   was faced as the scene host has it, for a player who entered.
 * `room_entrant_let_go`: `scene`. A player who entered a running fight got control and HUD back; the way in had left that to the intro (Lost Lace).
