@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using SSMP.Game.Settings;
@@ -40,7 +41,23 @@ internal class ServerBossJoinManager {
         _isOut = isOut;
 
         _tracker.FightChanged += Broadcast;
+        _tracker.Heard += Refresh;
     }
+
+    /// <summary>What each player was last told: the scene, whether a fight runs and whether they are alone in it.</summary>
+    private readonly ConcurrentDictionary<ushort, (string Scene, bool Running, bool Alone)> _told = new();
+
+    /// <summary>Tell those for whom there is now somebody to join, or nobody any more.</summary>
+    private void Refresh(string scene) {
+        foreach (var player in _getPlayers()) {
+            if (player.CurrentScene != scene || !_told.TryGetValue(player.Id, out var told) || told.Scene != scene ||
+                !told.Running || !_tracker.IsFightRunning(scene)) continue;
+
+            if (told.Alone != IsAlone(scene, player.Id)) SendState(player, scene);
+        }
+    }
+
+    private bool IsAlone(string scene, ushort id) => !_tracker.HasOtherFighter(scene, id);
 
     public void RegisterPacketHandlers(PacketManager packetManager) {
         packetManager.RegisterServerUpdatePacketHandler<BossJoinData>(ServerUpdatePacketId.BossJoin, OnData);
@@ -125,7 +142,12 @@ internal class ServerBossJoinManager {
             return;
         }
 
-        Refuse(player, scene, "nobody can be joined right now");
+        Refuse(
+            player, scene,
+            IsAlone(scene, player.Id)
+                ? "nobody else is alive in the fight, you can walk in"
+                : "nobody is at the boss right now, try again"
+        );
     }
 
     private void Refuse(ServerPlayerData player, string scene, string reason) {
@@ -142,10 +164,13 @@ internal class ServerBossJoinManager {
     }
 
     private void SendState(ServerPlayerData player, string scene) {
+        var running = _tracker.IsFightRunning(scene);
+        var alone = running && IsAlone(scene, player.Id);
+        _told[player.Id] = (scene, running, alone);
         Send(player, new BossJoinData {
             Kind = BossJoinKind.State, Scene = scene,
-            Running = _tracker.IsFightRunning(scene), Open = _tracker.IsOpen(scene),
-            Died = _tracker.HasDied(scene, player.Id)
+            Running = running, Open = _tracker.IsOpen(scene),
+            Died = _tracker.HasDied(scene, player.Id), Alone = alone
         });
     }
 

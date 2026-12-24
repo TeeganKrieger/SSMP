@@ -110,6 +110,9 @@ internal partial class ServerFightTracker {
     /// <summary>Raised when the members of a fight may have changed (for the death modes).</summary>
     public event Action<string>? MembershipChanged;
 
+    /// <summary>Raised whenever something was heard of a scene: who can be joined there may have changed.</summary>
+    public event Action<string>? Heard;
+
     /// <summary>Raised when a fight starts or ends in a scene.</summary>
     public event Action<string>? FightChanged;
 
@@ -233,6 +236,24 @@ internal partial class ServerFightTracker {
                    .OrderByDescending(id => id == room.Starter)
                    .ThenBy(id => id)
                    .ToList();
+        }
+    }
+
+    /// <summary>
+    /// Whether somebody else is alive in the fight of the scene: in a fight without doors everybody in the room.
+    /// </summary>
+    public bool HasOtherFighter(string scene, ushort except) {
+        var membership = _arenas.GetMembership(scene);
+        lock (_lock) {
+            if (!_rooms.TryGetValue(scene, out var room)) return false;
+
+            return _getPlayers().Any(p => p.CurrentScene == scene && p.Id != except && !IsDead(room, p.Id) && (
+                room.Open
+                    ? !room.Walled || IsInside(room, p.Id)
+                    : membership.Any(m => m.PlayerId == p.Id && m.State == ArenaMemberState.Inside) &&
+                      membership.All(m => m.PlayerId != p.Id || m.State != ArenaMemberState.Dead) ||
+                      UsesNear(room, p.Id) && IsNear(room, p.Id)
+            ));
         }
     }
 
@@ -615,6 +636,8 @@ internal partial class ServerFightTracker {
         if (changed) {
             FightChanged?.Invoke(scene);
         }
+
+        Heard?.Invoke(scene);
     }
 
     private void End(string scene, Room room, string reason) {

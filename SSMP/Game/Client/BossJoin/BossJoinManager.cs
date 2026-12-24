@@ -109,12 +109,15 @@ internal class BossJoinManager {
     private float _nextWalls;
 
     /// <summary>
-    /// Title cards that mean a boss without doors is awake: each is shown by the boss's own script at its wake roar,
-    /// never while it sleeps or once it is beaten. Read in the scripts of the Fourth Chorus, the Last Judge, the Blue
-    /// Whale and the Second Sentinel.
+    /// Title cards that mean a boss without doors is awake: each is shown by the boss's own script at its wake, never
+    /// while it sleeps or once it is beaten. Fourth Chorus, Last Judge, Blue Whale, Second Sentinel, Sister Splinter,
+    /// Lace, Trobbio, Palestag, Plasmified Zango, Seth, Voltvyrm, The Unravelled and Lost Garmond. A room that does
+    /// shut its doors hands the fight over to its arena, as after a first hit.
     /// </summary>
-    private static readonly HashSet<string> WakeTitles =
-        ["SONG_GOLEM", "LAST_JUDGE", "BAY_BLUE_WHALE", "SONG_KNIGHT"];
+    private static readonly HashSet<string> WakeTitles = [
+        "SONG_GOLEM", "LAST_JUDGE", "BAY_BLUE_WHALE", "SONG_KNIGHT", "SPLINTER_QUEEN", "LACE", "TROBBIO",
+        "WHITE_CLOVERSTAG", "BLUE_ASSISTANT", "SETH", "ZAPNEST_BOSS", "WARD_BOSS", "GARMOND_BT"
+    ];
 
     /// <summary>How long after the title somebody may still come near the boss to make it a running fight.</summary>
     private const float AwakeSeconds = 60f;
@@ -689,6 +692,7 @@ internal class BossJoinManager {
     private string? Blocked(BossJoinData? state) {
         if (state == null) return "no_fight";
         if ((BossJoinMode) _settings.BossJoinMode == BossJoinMode.Off) return "off";
+        if (state.Alone) return "nobody_alive";
 
         var hero = HeroController.SilentInstance;
         if (hero == null) return "no_hero";
@@ -813,6 +817,11 @@ internal class BossJoinManager {
 
             // Not before there was a fight: the hit that starts one comes first
             if (ended) _tookPart = _respawned = false;
+
+            // Pressed just as the last other fighter fell: say what to do instead of dropping it silently
+            if (_pending != Source.None && blocked == "nobody_alive") {
+                UiManager.InternalChatBox.AddMessage("Nobody else is alive in the fight, you can walk in");
+            }
 
             _pending = Source.None;
             ResetOffer();
