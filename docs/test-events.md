@@ -2668,6 +2668,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
   broken hive); it is removed, the scene host's arrives through `EntitySpawn`. The scene host logs `entity_spawn_sent`.
 * `client_twin_removed` (scene client): `object`, `total`. An enemy that waited switched off (the gnat in a goomba's
   corpse) was let out and is not a synced one; it is removed, the scene host decides which living enemies there are.
+  The scene host announces one that its room scan did not find: `entity_spawn_sent` with `mechanism` `LetOut`.
 
 ## Light of a player set down near a grade marker (fix/s112-fightlight)
 

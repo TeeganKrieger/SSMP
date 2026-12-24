@@ -12,7 +12,8 @@ namespace SSMP.Game.Client.Entity;
 
 /// <summary>
 /// Living enemies that a game makes by itself, not through the object pool and not from an entity's FSM. A living
-/// enemy exists because the scene host has it: the host announces what its room made, a scene client removes its own.
+/// enemy exists because the scene host has it: the host announces what its room made or let out, a scene client removes
+/// its own.
 /// </summary>
 internal partial class EntityManager {
     private Hook? _createObjectHook;
@@ -24,9 +25,12 @@ internal partial class EntityManager {
     /// </summary>
     private readonly List<(CreateObject Action, GameObject Object, GameObject Prefab)> _undecidedSpawns = [];
 
+    /// <summary>Enemies that were let out, decided like <see cref="_undecidedSpawns"/>.</summary>
+    private readonly List<GameObject> _letOut = [];
+
     /// <summary>
-    /// On an enemy that waits switched off inside a corpse (the gnat of a Shellwood goomba). The copy of a registered
-    /// enemy dies here too and its corpse lets out a second one, which nothing syncs.
+    /// On an enemy that waits switched off for a corpse to let it out (the gnat of a Shellwood goomba). The room scan
+    /// finds only those that exist at that moment, and each game's corpse lets out its own.
     /// </summary>
     private class LocalTwin : MonoBehaviour {
         public EntityManager? Manager;
@@ -74,6 +78,7 @@ internal partial class EntityManager {
         _preInstantiateHook?.Dispose();
         _preInstantiateHook = null;
         _undecidedSpawns.Clear();
+        _letOut.Clear();
     }
 
     private static bool IsLivingEnemy(GameObject gameObject) =>
@@ -99,7 +104,19 @@ internal partial class EntityManager {
     }
 
     private void DecideRoomSpawns() {
-        if (_undecidedSpawns.Count == 0 || !_sceneRoleDetermined) return;
+        if (!_sceneRoleDetermined) return;
+
+        // Not at the moment of letting out: it cannot be switched off then, and the corpse has not yet placed and
+        // pushed it
+        if (_letOut.Count > 0) {
+            var letOut = _letOut.ToArray();
+            _letOut.Clear();
+            foreach (var made in letOut) {
+                if (made && made.activeSelf) DecideLetOut(made);
+            }
+        }
+
+        if (_undecidedSpawns.Count == 0) return;
 
         foreach (var (action, made, prefab) in _undecidedSpawns) {
             if (made) DecideRoomSpawn(action, made, prefab);
@@ -141,12 +158,56 @@ internal partial class EntityManager {
     }
 
     /// <summary>
-    /// A waiting enemy is let out. On a scene client one that is not synced goes again, whether or not the synced one
-    /// it doubles is known yet: the scene host decides which living enemies there are.
+    /// A waiting enemy is let out. On a scene client one that is not synced goes again at once, whether or not the
+    /// synced one it doubles is known yet: the scene host decides which living enemies there are.
     /// </summary>
     private void OnLocalTwin(GameObject made) {
-        if (!_netClient.IsConnected || !_sceneRoleDetermined || IsSceneHost || !SuppressClientSummons()) return;
-        if (_entities.Values.Any(e => e.Object.Host == made || e.Object.Client == made)) return;
+        if (!_netClient.IsConnected || IsRegistered(made)) return;
+
+        if (_sceneRoleDetermined && !IsSceneHost) {
+            RemoveLocalTwin(made);
+        } else {
+            _letOut.Add(made);
+        }
+    }
+
+    /// <summary>
+    /// The scene host announces one that the room scan did not find, so that the others have it too.
+    /// </summary>
+    private void DecideLetOut(GameObject made) {
+        if (IsRegistered(made)) return;
+
+        if (!IsSceneHost) {
+            RemoveLocalTwin(made);
+            return;
+        }
+
+        // Registering switches it off and on again: it keeps its state and the push of the corpse
+        var fsms = made.GetComponents<PlayMakerFSM>();
+        var restart = fsms.Select(fsm => fsm.Fsm.RestartOnEnable).ToArray();
+        foreach (var fsm in fsms) fsm.Fsm.RestartOnEnable = false;
+        var body = made.GetComponent<Rigidbody2D>();
+        var velocity = body ? body.linearVelocity : Vector2.zero;
+
+        try {
+            OnGameObjectSpawned(
+                new EntitySpawnDetails {
+                    Type = EntitySpawnType.LetOut,
+                    GameObject = made,
+                    Position = made.transform.position
+                }
+            );
+        } finally {
+            for (var i = 0; i < fsms.Length; i++) fsms[i].Fsm.RestartOnEnable = restart[i];
+            if (body) body.linearVelocity = velocity;
+        }
+    }
+
+    private bool IsRegistered(GameObject made) =>
+        _entities.Values.Any(e => e.Object.Host == made || e.Object.Client == made);
+
+    private void RemoveLocalTwin(GameObject made) {
+        if (!SuppressClientSummons()) return;
 
         _suppressedClientSpawns++;
         TestEventLog.Log("client_twin_removed", ("object", made.name), ("total", _suppressedClientSpawns));
