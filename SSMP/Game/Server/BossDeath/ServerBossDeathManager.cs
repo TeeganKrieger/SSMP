@@ -32,6 +32,12 @@ internal partial class ServerBossDeathManager {
     /// </summary>
     private const double AloneLimit = 20;
 
+    /// <summary>
+    /// Khann's memory is a climb through chambers with an arena each, and nothing runs in between. The fight is the
+    /// whole climb: won with the boss's death, lost with nobody alive left in the scene.
+    /// </summary>
+    private const string ClimbScene = "Memory_Coral_Tower";
+
     private class Member {
         /// <summary>In the fight. Not so for who died, but also for who walked out.</summary>
         public bool Alive;
@@ -88,6 +94,7 @@ internal partial class ServerBossDeathManager {
 
         _fightSource.MembershipChanged += Evaluate;
         _fightSource.Heard += CheckAlone;
+        _fightSource.Heard += CheckClimbWon;
     }
 
     private BossDeathMode Mode =>
@@ -179,6 +186,11 @@ internal partial class ServerBossDeathManager {
             // membership may still say Inside here
             Die(fight, id, member);
             member.DeathPending = true;
+        }
+
+        // Between two chambers no arena follows that would say so
+        if (scene == ClimbScene && !_fightSource.IsRunning(scene)) {
+            Evaluate(scene);
         }
     }
 
@@ -356,18 +368,19 @@ internal partial class ServerBossDeathManager {
 
             // Waves can end with the doors still shut and the boss of the room to come (Karmelita): the same fight goes
             // on. With the doors open the completed arena decides as it is
-            var completed = fight.Arenas.Any(a => _fightSource.IsCompleted(scene, a));
+            var climb = scene == ClimbScene;
+            var completed = !climb && fight.Arenas.Any(a => _fightSource.IsCompleted(scene, a));
             var bossToCome = completed && running && _fightSource.HasBoss(scene);
             if (bossToCome && !fight.BossAfterArena) {
                 fight.BossAfterArena = true;
                 TestEventLog.Log("boss_fight_after_arena", ("scene", scene));
             }
 
-            if (completed && !bossToCome || !running && _fightSource.IsBossDefeated(scene)) {
+            if (completed && !bossToCome || (climb || !running) && _fightSource.IsBossDefeated(scene)) {
                 fight.Phase = BossFightPhase.Won;
             } else if (fight.Members.Values.All(m => !m.Alive)) {
                 fight.Phase = BossFightPhase.Wiped;
-            } else if (!running) {
+            } else if (!running && !climb) {
                 fight.Phase = BossFightPhase.Ended;
             }
 
@@ -387,6 +400,13 @@ internal partial class ServerBossDeathManager {
             } else if (!running) {
                 _fights.Remove(scene);
             }
+        }
+    }
+
+    /// <summary>The boss of the climb can die with no arena to report it.</summary>
+    private void CheckClimbWon(string scene) {
+        if (scene == ClimbScene && _fightSource.IsBossDefeated(scene)) {
+            Evaluate(scene);
         }
     }
 

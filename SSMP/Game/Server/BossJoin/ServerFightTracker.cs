@@ -296,6 +296,12 @@ internal partial class ServerFightTracker {
         }
     }
 
+    /// <summary>Verdania (Clover) is a memory too.</summary>
+    private static bool IsMemoryRoom(string scene) =>
+        scene.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase) ||
+        scene.EndsWith("_Memory", StringComparison.OrdinalIgnoreCase) ||
+        scene.StartsWith("Clover_", StringComparison.OrdinalIgnoreCase);
+
     private static bool UsesNear(Room room, ushort id) =>
         room.Open || room.Players.TryGetValue(id, out var info) && info.BoundsUnknown;
 
@@ -605,7 +611,8 @@ internal partial class ServerFightTracker {
 
                 room.Carried.RemoveWhere(id => membership.Any(m => m.PlayerId == id));
 
-                var alone = room.Open && !room.Walled && room.Died.Count > 0 &&
+                // Not in a memory, where walking and climbing are part of the way to the boss
+                var alone = room.Open && !room.Walled && room.Died.Count > 0 && !IsMemoryRoom(scene) &&
                             !players.Any(p => !IsDead(room, p.Id) && IsNear(room, p.Id));
                 room.AloneSince = alone ? room.AloneSince ?? DateTime.UtcNow : null;
 
