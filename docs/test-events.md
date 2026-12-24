@@ -2666,3 +2666,6 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 ## Light of a player set down near a grade marker (fix/s112-fightlight)
 
 - `grade_factor_applied` (scene, from, to): the hero was moved past a grade marker's ring (teleport, joining a fight) and the light and colour mix for that place was written to the screen.
+
+- `whale_cave_lit` (client): `scene`. A late player's room did not run the start of the Blueblood Whale's fight; the
+  animation that lights the cave was played, with `shared_room_opened`.
