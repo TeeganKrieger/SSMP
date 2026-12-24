@@ -62,6 +62,10 @@ internal class WorldMeta {
     [JsonProperty("hosts")]
     public Dictionary<string, long> Hosts { get; set; } = new();
 
+    /// <summary>The player whose game served the world last, for the labels of copies. Empty for a standalone server.</summary>
+    [JsonProperty("hostName")]
+    public string HostName { get; set; } = "";
+
     /// <summary>Whether this copy has everything the other one has.</summary>
     public bool Includes(WorldMeta other) =>
         other.Hosts.All(h => Hosts.TryGetValue(h.Key, out var counter) && counter >= h.Value);

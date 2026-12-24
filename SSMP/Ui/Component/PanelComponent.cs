@@ -9,7 +9,7 @@ namespace SSMP.Ui.Component;
 /// </summary>
 internal abstract class PanelComponent : IComponent {
     /// <summary>The root GameObject for this panel.</summary>
-    protected GameObject GameObject { get; }
+    protected internal GameObject GameObject { get; }
 
     /// <summary>Tracks the panel's own active state.</summary>
     protected bool ActiveSelf;

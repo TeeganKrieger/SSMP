@@ -122,7 +122,12 @@ internal static class WorldUiDebug {
             _count = count;
             _worlds = Enumerable.Range(0, count).Select(i => new WorldEntry(
                 $"w{i}",
-                new WorldMeta { Name = Name(i), Act = 1 + i % 3, LastPlayed = DateTime.UtcNow.AddHours(-i * 17) },
+                // The first two are copies of one world: an own save and one from another player's server
+                new WorldMeta {
+                    WorldId = i < 2 ? "w" : $"w{i}", Name = Name(i < 2 ? 0 : i), Act = 1 + i % 3,
+                    LastPlayed = DateTime.UtcNow.AddHours(-i * 17), HostName = i == 1 ? "Jax" : "",
+                    SaveCounter = i == 1 ? 1 : 0
+                },
                 Enumerable.Range(0, i % 4).Select(j => new WorldCharacter {
                     Name = Name(j), LastPlayedBy = j % 2 == 0 ? "Jax" : "Sam"
                 }).ToList(),
@@ -131,6 +136,8 @@ internal static class WorldUiDebug {
         }
 
         public List<WorldEntry> List() => _worlds.ToList();
+
+        public bool HostedHere(WorldMeta meta) => meta.SaveCounter == 0;
 
         public IReadOnlyList<KeyValuePair<string, WorldCharacter>> Characters(string folder) =>
             Enumerable.Range(0, _count).Select(i => new KeyValuePair<string, WorldCharacter>($"c{i}",

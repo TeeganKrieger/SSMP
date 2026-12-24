@@ -56,7 +56,7 @@ internal class WorldUi : IWorldUi {
             Notice = worlds.Any(w => w.FromBackup) ? T.FromBackupNotice : "",
             Empty = T.WorldsEmpty,
             Error = error,
-            Rows = worlds.Select(WorldRow).ToList(),
+            Rows = worlds.Select(w => WorldRow(source, worlds, w)).ToList(),
             Select = select,
             Choose = row => Pick(row.Key),
             Back = () => Pick(null)
@@ -124,13 +124,24 @@ internal class WorldUi : IWorldUi {
         WorldEntry? Selected() => worlds.FirstOrDefault(w => w.Folder == _screen.Selected?.Key);
     }
 
-    private static PageRow WorldRow(WorldEntry world) => new() {
+    private static PageRow WorldRow(IWorldSource source, List<WorldEntry> worlds, WorldEntry world) => new() {
         Key = world.Folder,
         Title = world.Meta.Name,
         Right = T.Act(world.Meta.Act),
         Detail = T.WorldDetail(world.Characters, world.Meta.LastPlayed),
-        Tag = world.FromBackup ? T.FromBackup : ""
+        Tag = world.FromBackup ? T.FromBackup : Origin(source, worlds, world)
     };
+
+    /// <summary>Which copy of a world this is: whose server it came from, or which of two own saves.</summary>
+    private static string Origin(IWorldSource source, List<WorldEntry> worlds, WorldEntry world) {
+        if (!source.HostedHere(world.Meta)) return T.CopyFrom(world.Meta.HostName);
+
+        var others = worlds.Where(w => w.Folder != world.Folder && w.Meta.WorldId == world.Meta.WorldId).ToList();
+        if (others.Count == 0) return "";
+
+        var older = others.Any(o => o.Meta.Includes(world.Meta) && !world.Meta.Includes(o.Meta));
+        return older ? T.OwnOlder : T.OwnNewer;
+    }
 
     private string ProposeWorld(List<WorldEntry> worlds) {
         var name = _username().Length > 0 ? $"{_username()}'s world" : "New world";
@@ -362,7 +373,7 @@ internal class WorldUi : IWorldUi {
             Notice = T.ExportNotice,
             Error = error,
             Empty = T.ExportEmpty,
-            Rows = worlds.Select(WorldRow).ToList(),
+            Rows = worlds.Select(w => WorldRow(source, worlds, w)).ToList(),
             Select = select,
             Choose = row => Characters(row.Key),
             Back = back,

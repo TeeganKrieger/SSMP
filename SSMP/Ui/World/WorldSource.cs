@@ -7,6 +7,7 @@ namespace SSMP.Ui.World;
 /// <summary>Where the world menus get their worlds: the store, or made-up ones for pictures.</summary>
 internal interface IWorldSource {
     List<WorldEntry> List();
+    bool HostedHere(WorldMeta meta);
     IReadOnlyList<KeyValuePair<string, WorldCharacter>> Characters(string folder);
     string Create(string name);
     bool Rename(string folder, string name);
@@ -15,6 +16,8 @@ internal interface IWorldSource {
 
 internal class StoreWorldSource(WorldStore store) : IWorldSource {
     public List<WorldEntry> List() => store.List();
+
+    public bool HostedHere(WorldMeta meta) => store.HostedHere(meta);
 
     public IReadOnlyList<KeyValuePair<string, WorldCharacter>> Characters(string folder) =>
         store.Load(folder, out _) is { } save ? save.Characters.ToList() : [];

@@ -20,6 +20,7 @@ internal static class WorldUiTexts {
     public const string Erase = "Erase";
     public const string Shift = "Aa";
     public const string Wait = "Please wait...";
+    public const string Hidden = "Hidden";
 
     public const string WorldsTitle = "Choose a World";
     public const string WorldsEmpty = "You have no worlds yet.\nChoose \"New world\" to start one.";
@@ -31,6 +32,10 @@ internal static class WorldUiTexts {
     public const string FromBackupNotice =
         "A world marked \"Loaded from a backup\" could not be read and may be missing your latest progress.";
     public const string DeleteWorldTitle = "Delete world?";
+    // The words of the notice about an older server, so that the two are recognised
+    public const string OwnNewer = "Your newer save";
+    public const string OwnOlder = "Your older save";
+
     public const string StoreFailed = "That did not work. The game's log says why.";
 
     public const string CharactersTitle = "Choose a Character";
@@ -60,6 +65,9 @@ internal static class WorldUiTexts {
     public const string ExportFailed = "The export did not work. The game's log says why.";
     public const string Exporting = "Exporting...";
     public const string ExportFailedTitle = "Not exported";
+
+    public static string CopyFrom(string host) =>
+        host.Length > 0 ? $"From {host}'s server" : "From another server";
 
     public static string WorldDeleteQuestion(string name) =>
         $"\"{name}\" and all its characters will be removed from this computer.";
