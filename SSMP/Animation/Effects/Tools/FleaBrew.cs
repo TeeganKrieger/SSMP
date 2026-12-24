@@ -39,6 +39,8 @@ internal class FleaBrew : BaseAttackTool {
     public override void Play(GameObject playerObject, CrestType crestType, byte[]? effectInfo) {
         var hc = HeroController.instance;
         var isPoison = EffectIsPoisoned(effectInfo);
+        // The particles tint themselves by the Poison Pouch as they come on: the user's counts, not the own
+        using var thrower = ThrowerState.As(isPoison);
 
         // Play audio
         var fsm = hc.toolsFSM;
@@ -60,6 +62,7 @@ internal class FleaBrew : BaseAttackTool {
         if (particles == null) return;
 
         particles.name = ParticlesName;
+        ThrowerState.Mark(particles, isPoison);
 
         // Set up poison clouds
         if (isPoison && ShouldDoDamage && ServerSettings.IsPvpEnabled) {
