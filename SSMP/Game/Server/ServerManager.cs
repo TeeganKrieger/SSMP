@@ -1994,6 +1994,7 @@ internal abstract class ServerManager : IServerManager {
             // Obtain the save data for the connecting client and add it to the server info
             serverInfo.CurrentSave = ServerSaveData.GetCurrentSaveData(out var personalExcluded);
             if (_hostPresence != null) serverInfo.CurrentSave.SaveData[SaveUpdate.HostPresenceIndex] = _hostPresence;
+            serverInfo.CurrentSave.SaveData[SaveUpdate.WorldIdIndex] = WorldId;
             TestEventLog.Log(
                 "world_snapshot_sent",
                 ("player", clientInfo.Username),
@@ -2987,6 +2988,12 @@ internal abstract class ServerManager : IServerManager {
 
     /// <summary>The save host's personal values that decide whether a boss is there, see BossPresence.</summary>
     private byte[]? _hostPresence;
+
+    /// <summary>
+    /// See <see cref="SaveUpdate.WorldIdIndex"/>. A new one for every run unless the server knows its world: a
+    /// dedicated server keeps the world no longer than it runs.
+    /// </summary>
+    protected byte[] WorldId = Guid.NewGuid().ToByteArray();
 
     /// <summary>Keep the values of the save host and pass them on. Nothing of it is part of the world.</summary>
     private void OnHostPresence(ushort id, ServerPlayerData sender, byte[] value) {
