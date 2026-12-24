@@ -111,7 +111,7 @@ internal static class HistoryText {
                 var name = boss.Shown(JournalName?.Invoke(null, [entry.Record]) as string);
                 return name.Length == 0 ? null : $"{players} {(boss.Won ? "won against" : "defeated")} {name}.";
             }
-            case HistoryKind.World when entry.Subject == Save.StoryWake.ActFlag:
+            case HistoryKind.World when entry.Subject == World.Act3Personal.ActFlag:
                 return players.Length == 0 ? "Act 3 began." : $"{players} brought on Act 3.";
             case HistoryKind.World:
                 return WorldEvents.Opened.TryGetValue(entry.Subject, out var place)

@@ -42,11 +42,6 @@ internal sealed class SilkHearts {
         return null;
     }
 
-    /// <summary>Whether the player's own save had a flag before the host's world was laid over it.</summary>
-    private readonly Func<string, bool> _wasOwn;
-
-    /// <summary>Whether the fight of a flag goes into the own save.</summary>
-    private readonly Func<string, bool> _counts;
 
     /// <summary>Whether the heart of a flag is still to come from a memory of the own save.</summary>
     private readonly Func<string, bool> _waits;
@@ -54,10 +49,8 @@ internal sealed class SilkHearts {
     private Hook? _hook;
     private bool _granting;
 
-    public SilkHearts(Func<string, bool> wasOwn, Func<string, bool> counts, Func<string, bool> waits) {
+    public SilkHearts(Func<string, bool> waits) {
         _waits = waits;
-        _wasOwn = wasOwn;
-        _counts = counts;
     }
 
     public void RegisterHooks() {
@@ -106,7 +99,7 @@ internal sealed class SilkHearts {
 
     private int Count(PlayerData pd, string? also) =>
         Bosses.Count(boss => boss.Flag == also ||
-                             !_waits(boss.Flag) && (pd.GetBool(boss.Flag) && _counts(boss.Flag) || _wasOwn(boss.Flag)));
+                             !_waits(boss.Flag) && pd.GetBool(boss.Flag));
 
     private void OnAdd(Action<HeroController, int> orig, HeroController self, int amount) {
         var scene = SceneManager.GetActiveScene().name;

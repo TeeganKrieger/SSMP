@@ -7,23 +7,42 @@ namespace SSMP.Util;
 /// <summary>
 /// Launch arguments and environment variables that automated tests (and users) can use to steer the client without
 /// UI interaction: <c>--ssmp-join-slot=&lt;1-4&gt;</c> / <c>SSMP_JOIN_SLOT</c> chooses the save slot of a joining client
-/// and <c>--ssmp-adopt-story</c> / <c>SSMP_ADOPT_STORY=1</c> turns on "adopt host's story progress" (decision D1).
+/// and the world and character of a session.
 /// </summary>
 internal static class LaunchOptions {
     private const string JoinSlotArgument = "--ssmp-join-slot=";
     private const string JoinSlotEnvironment = "SSMP_JOIN_SLOT";
-    private const string AdoptStoryArgument = "--ssmp-adopt-story";
-    private const string AdoptStoryEnvironment = "SSMP_ADOPT_STORY";
+    private const string WorldArgument = "--ssmp-world=";
+    private const string CharacterArgument = "--ssmp-character=";
+    private const string ExportArgument = "--ssmp-export=";
+
+    /// <summary>The world a host picks without the menus (<c>SSMP_WORLD</c>), or null.</summary>
+    public static string? World { get; } = Read(WorldArgument, "SSMP_WORLD");
+
+    /// <summary>The character that is picked without the menus (<c>SSMP_CHARACTER</c>), or null.</summary>
+    public static string? Character { get; } = Read(CharacterArgument, "SSMP_CHARACTER");
+
+    /// <summary>An export without the menus: <c>world|character|slot</c> (<c>SSMP_EXPORT</c>), or null.</summary>
+    public static string? Export { get; } = Read(ExportArgument, "SSMP_EXPORT");
+
+    private static string? Read(string argument, string variable) {
+        string? value = null;
+        try {
+            foreach (var arg in Environment.GetCommandLineArgs()) {
+                if (arg.StartsWith(argument, StringComparison.OrdinalIgnoreCase)) value = arg.Substring(argument.Length);
+            }
+        } catch (Exception e) {
+            Logger.Debug($"Could not read command line arguments: {e.Message}");
+        }
+
+        value ??= Environment.GetEnvironmentVariable(variable);
+        return string.IsNullOrWhiteSpace(value) ? null : value!.Trim();
+    }
 
     /// <summary>
     /// The save slot (1-4) that a joining client should use without showing the slot selection, or null.
     /// </summary>
     public static int? JoinSlot { get; } = ReadJoinSlot();
-
-    /// <summary>
-    /// Whether adopting the host's story progress was requested on the command line or environment.
-    /// </summary>
-    public static bool AdoptStory { get; } = ReadAdoptStory();
 
     private static int? ReadJoinSlot() {
         string? value = null;
@@ -49,22 +68,5 @@ internal static class LaunchOptions {
 
         Logger.Warn($"Ignoring invalid join slot '{value}' (expected 1-4)");
         return null;
-    }
-
-    private static bool ReadAdoptStory() {
-        try {
-            foreach (var arg in Environment.GetCommandLineArgs()) {
-                if (arg.Equals(AdoptStoryArgument, StringComparison.OrdinalIgnoreCase) ||
-                    arg.Equals(AdoptStoryArgument + "=true", StringComparison.OrdinalIgnoreCase) ||
-                    arg.Equals(AdoptStoryArgument + "=1", StringComparison.OrdinalIgnoreCase)) {
-                    return true;
-                }
-            }
-        } catch (Exception e) {
-            Logger.Debug($"Could not read command line arguments: {e.Message}");
-        }
-
-        var env = Environment.GetEnvironmentVariable(AdoptStoryEnvironment);
-        return env is "1" || string.Equals(env, "true", StringComparison.OrdinalIgnoreCase);
     }
 }

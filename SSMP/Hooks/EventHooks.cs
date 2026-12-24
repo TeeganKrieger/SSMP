@@ -217,6 +217,12 @@ public static class EventHooks {
     public static event Action? GameManagerReturnToMainMenu;
 
     /// <summary>
+    /// Set by a session that has to save and hand the save over before the game leaves: given whether the game would
+    /// save, returns the routine that does it (the return then goes on without saving again), or null.
+    /// </summary>
+    internal static Func<bool, IEnumerator?>? SaveBeforeLeaving;
+
+    /// <summary>
     /// Event that is called when GameManager.SaveGame is called.
     /// </summary>
     public static event Action<int>? GameManagerSaveGame;
@@ -581,12 +587,6 @@ public static class EventHooks {
             Logger.Error($"Error in ReturnToMenuInstead handler:\n{e}");
         }
 
-        try {
-            GameManagerReturnToMainMenu?.Invoke();
-        } catch (Exception e) {
-            Logger.Error($"Error in GameManagerReturnToMainMenu handler:\n{e}");
-        }
-
         // A second GameManager.ReturnToMainMenu while one is running (e.g. the host left just as the player pressed quit)
         // loads Quit_To_Menu twice and leaves the game hung in that scene, so duplicates are dropped. The guard expires
         // so that an abandoned coroutine (stopped by StopAllCoroutines) cannot block the way back to the menu forever.
@@ -603,6 +603,13 @@ public static class EventHooks {
         _heldBackTransition = null;
         ProtectHero();
 
+        IEnumerator? before = null;
+        try {
+            before = SaveBeforeLeaving?.Invoke(willSave);
+        } catch (Exception e) {
+            Logger.Error($"Error in SaveBeforeLeaving handler:\n{e}");
+        }
+
         // The original calls the callback once the save has finished (or at once without a save)
         var saveFinished = false;
         void OnSaveFinished(bool didSave) {
@@ -611,9 +618,24 @@ public static class EventHooks {
         }
 
         return GuardReturnToMainMenu(
-            orig(self, willSave, OnSaveFinished, isEndGame, forceMainMenu),
-            () => saveFinished
+            before == null ? Leave(willSave, OnSaveFinished) : SaveThenLeave(), () => saveFinished
         );
+
+        IEnumerator Leave(bool save, Action<bool> finished) {
+            try {
+                GameManagerReturnToMainMenu?.Invoke();
+            } catch (Exception e) {
+                Logger.Error($"Error in GameManagerReturnToMainMenu handler:\n{e}");
+            }
+
+            yield return orig(self, save, finished, isEndGame, forceMainMenu);
+        }
+
+        IEnumerator SaveThenLeave() {
+            yield return before;
+            OnSaveFinished(true);
+            yield return Leave(false, _ => { });
+        }
     }
 
     /// <summary>

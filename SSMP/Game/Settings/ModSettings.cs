@@ -121,6 +121,12 @@ internal class ModSettings : IModSettings {
     /// </summary>
     public bool AdoptStoryProgress { get; set; }
 
+    /// <summary>The world a host picks without the menus (tests), or null to ask.</summary>
+    public string? World { get; set; }
+
+    /// <summary>The character that is picked without the menus (tests), or null to ask.</summary>
+    public string? Character { get; set; }
+
     /// <summary>
     /// Whether clients create entities that the scene host spawned (summons, projectiles that are entities) by
     /// resolving the prefab from the spawning entity's FSM actions. Default on. Off keeps only the Grass Ball case.
@@ -134,12 +140,6 @@ internal class ModSettings : IModSettings {
     /// client would run a second, unsynchronised copy. Default on. See docs/design/summon-sync.md.
     /// </summary>
     public bool SuppressClientSummons { get; set; } = true;
-
-    /// <summary>
-    /// Whether the player adopts the host's story progress: the setting or the launch option.
-    /// </summary>
-    [Newtonsoft.Json.JsonIgnore]
-    public bool EffectiveAdoptStory => AdoptStoryProgress || Util.LaunchOptions.AdoptStory;
 
     /// <summary>
     /// The save slot (1-4) a joining client uses without showing the slot screen, or null to ask (show the slot

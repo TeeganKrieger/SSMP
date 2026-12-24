@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GlobalEnums;
-using SSMP.Game.Client.Save;
 using SSMP.Ui;
 using SSMP.Util;
 using UnityEngine;
@@ -11,8 +10,7 @@ namespace SSMP.Game.Client.Ending;
 
 /// <summary>
 /// Act 3 begun by others: a player who was not in the Snare ending gets <c>blackThreadWorld</c> with the world and is
-/// told so. With <see cref="StoryWake.OpeningAtBench"/> they also get the game's opening of Act 3, once they stand up
-/// from their next bench rest.
+/// told so. The opening is not replayed for them; what it changes in their own data is applied by the world session.
 /// </summary>
 internal partial class EndingSync {
     /// <summary>Seconds that the message waits for who took part.</summary>
@@ -23,18 +21,6 @@ internal partial class EndingSync {
 
     private bool _actThreeTold;
     private float? _actThreeNewsAt;
-    private bool _openingStarted;
-    private bool _openingSat;
-    private bool _openingStood;
-    private bool _openingReminded;
-
-    /// <summary>
-    /// Note that the opening is still to come for this player, or that they have seen it (kept over sessions).
-    /// </summary>
-    public Action<bool>? NoteOwedOpening;
-
-    /// <summary>Whether a flag was set in this player's own save when they joined.</summary>
-    public Func<string, bool>? WasOwnFlag;
 
     /// <summary>Note for the History page that Act 3 began, with who brought it on (may be empty).</summary>
     public Action<string>? ActThreeNews;
@@ -46,21 +32,16 @@ internal partial class EndingSync {
 
         _actThreeTold = true;
         _actThreeNewsAt = Time.unscaledTime + ActNewsWait;
-        // Who has been through it in their own save does not get it a second time
-        var due = StoryWake.OpeningAtBench && PlayerData.instance is { act3_wokeUp: false } &&
-                  WasOwnFlag?.Invoke(StoryWake.WokeUp) != true;
-        // Another player's wake-up must not count as this player's
-        StoryWake.KeepOwnWakeUp = due;
-        _openingReminded = true;
-        if (due) NoteOwedOpening?.Invoke(true);
-        TestEventLog.Log("act3_elsewhere", ("scene", CurrentScene), ("openingAtBench", due));
+        TestEventLog.Log("act3_elsewhere", ("scene", CurrentScene));
     }
+
+    /// <summary>Whether this player sees the ending, and with it gets the start of Act 3 from the game.</summary>
+    public bool TakesPart => _role != Role.None || _recorded;
 
     private void ResetActThree() {
         _snarers.Clear();
-        _actThreeTold = _openingStarted = _openingSat = _openingStood = _openingReminded = false;
+        _actThreeTold = false;
         _actThreeNewsAt = null;
-        StoryWake.KeepOwnWakeUp = false;
     }
 
     private void UpdateActThree() {
@@ -79,50 +60,9 @@ internal partial class EndingSync {
             var line = players.Length == 0
                 ? "Mother Silk is snared. Act 3 has begun."
                 : $"{players} snared Mother Silk. Act 3 has begun.";
-            if (StoryWake.KeepOwnWakeUp) line += " It starts for you after your next rest at a bench.";
             UiManager.InternalChatBox.AddMessage(line);
             ActThreeNews?.Invoke(players);
             TestEventLog.Log("act3_message", ("text", line));
         }
-
-        // Set for a player who was promised the opening, in this session or an earlier one
-        if (!StoryWake.KeepOwnWakeUp || PlayerData.instance is not { } playerData) return;
-
-        // Their own wake-up: seen. Others' values are not applied while it is owed
-        if (playerData.act3_wokeUp) {
-            StoryWake.KeepOwnWakeUp = false;
-            NoteOwedOpening?.Invoke(false);
-            return;
-        }
-
-        // Loading in with the opening still to come starts it, as in the game itself: nothing to announce or wait for
-        if (_openingStarted || CurrentScene == StoryWake.IntroScene) return;
-
-        if (!_openingReminded) {
-            _openingReminded = true;
-            UiManager.InternalChatBox.AddMessage(
-                "The opening of Act 3 is still to come for you: it starts after your next rest at a bench."
-            );
-            TestEventLog.Log("act3_opening_resumed", ("scene", CurrentScene));
-        }
-
-        if (playerData.atBench) {
-            // Loading onto the bench is no rest
-            _openingSat = _openingStood;
-            return;
-        }
-
-        _openingStood = true;
-
-        // Once they stand again: a load from the bench itself would leave the bench half used
-        if (!_openingSat || !InvulnerabilityWatch.HasFullControl(hero)) return;
-
-        _openingSat = false;
-        if (!playerData.IsAct3IntroQueued) return;
-
-        _openingStarted = true;
-
-        TestEventLog.Log("act3_opening_at_bench", ("scene", CurrentScene));
-        StartActThree(gameManager, true);
     }
 }

@@ -86,7 +86,7 @@ internal class HistoryManager {
         if (gameManager == null) return;
 
         _book.Add(
-            HistoryKind.World, StoryWake.ActFlag, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), gameManager.PlayTime,
+            HistoryKind.World, World.Act3Personal.ActFlag, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), gameManager.PlayTime,
             players
         );
     }

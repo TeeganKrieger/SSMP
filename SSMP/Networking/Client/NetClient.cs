@@ -224,6 +224,15 @@ internal class NetClient : INetClient {
     }
 
 
+    /// <summary>Called on the main thread for every message about worlds and characters.</summary>
+    public event Action<SSMP.Game.World.WorldMessage>? WorldMessageEvent {
+        add => _connectionManager.WorldMessageEvent += value;
+        remove => _connectionManager.WorldMessageEvent -= value;
+    }
+
+    /// <summary>Send a message about worlds and characters to the server.</summary>
+    public void SendWorldMessage(SSMP.Game.World.WorldMessage message) => _connectionManager.SendWorldMessage(message);
+
     /// <summary>
     /// Disconnect from the current server.
     /// </summary>

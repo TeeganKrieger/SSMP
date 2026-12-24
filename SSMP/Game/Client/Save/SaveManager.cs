@@ -7,6 +7,7 @@ using MonoMod.RuntimeDetour;
 using SSMP.Collection;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Client.Room;
+using SSMP.Game.Client.World;
 using SSMP.Hooks;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
@@ -65,34 +66,17 @@ internal class SaveManager {
     /// <summary>The world of the session went into Act 3 while this player was in it.</summary>
     public System.Action? ActThreeArrived;
 
-    /// <summary>The ID of the joined world, see <see cref="SaveUpdate.WorldIdIndex"/>.</summary>
-    private string _worldId = "";
-
-    /// <summary>Whether the opening of Act 3 is still to be seen, see <see cref="OwedOpening"/>.</summary>
-    public void NoteOwedOpening(bool owed) {
-        if (IsHostingServer || PlayerData.instance is not { } playerData) return;
-
-        OwedOpening.Set(_worldId, GetSlot(playerData), owed);
-    }
-
     /// <summary>
-    /// A player who left a world before the promised opening: it stays theirs to see, so the world's wake-up is not
-    /// laid over their own again. Forgotten once they have seen it, or with a new game in the slot.
+    /// Whether the player is hosting the server, which means that player specific save data is not networked
+    /// to the server.
     /// </summary>
-    private void ResumeOwedOpening(bool newGame) {
-        var playerData = PlayerData.instance;
-        if (playerData == null || !OwedOpening.Has(_worldId, GetSlot(playerData))) return;
+    public bool IsHostingServer { get; set; }
 
-        if (newGame || playerData.act3_wokeUp) {
-            NoteOwedOpening(false);
-            return;
-        }
+    /// <summary>Whether the opening of Act 3 is this player's own to see, so that others' wake-ups are not.</summary>
+    public System.Func<bool>? OwnOpeningRuns;
 
-        // A save that waits for its wake-up gets it from the game itself
-        var worldInAct3 = SaveDataMapping.PlayerDataIndices.TryGetValue(StoryWake.ActFlag, out var index) &&
-                          _joinedWorld.TryGetValue(index, out var value) && BossGroups.IsSet(value);
-        StoryWake.KeepOwnWakeUp = worldInAct3 && !StoryWake.Pending && StoryWake.OpeningAtBench;
-    }
+    /// <summary>Whether this player is down: nothing is written into the player data then.</summary>
+    public System.Func<bool> IsDown = () => false;
 
     /// <summary>
     /// List of data classes for each FSM that has a persistent int/bool or geo rock attached to it.
@@ -189,19 +173,6 @@ internal class SaveManager {
         "scenesVisited"
     ];
 
-    /// <summary>
-    /// Whether the player is hosting the server, which means that player specific save data is not networked
-    /// to the server.
-    /// </summary>
-    public bool IsHostingServer { get; set; }
-
-    /// <summary>
-    /// Raised once per hosting session at the first non-menu scene of the host's loaded save, so that the server can
-    /// seed its world store from the host's live save (the host is the source of truth).
-    /// </summary>
-    public static event Action? HostWorldSeedNeeded;
-
-    private bool _hostSeeded;
 
     public SaveManager(NetClient netClient, EntityManager entityManager) {
         _netClient = netClient;
@@ -264,14 +235,10 @@ internal class SaveManager {
     /// Register the relevant hooks for save-related operations.
     /// </summary>
     public void RegisterHooks() {
-        WorldMerge.AuditEncodable();
         _knownServerValues.Clear();
-        // Left over from an earlier session as a guest. Joining resets them as well, but who hosts now never joins, and
-        // would share none of their progress
-        _worldFinalized = false;
-        _finalizedBaseline = null;
+        _sessionEnded = false;
         _sentPresence = -1;
-        RegisterSaveMergeHook();
+        RegisterSaveHooks();
         SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
         SSMP.Util.SceneEvents.SceneLoaded += OnSceneLoaded;
         RegisterSemiResetHooks();
@@ -285,16 +252,12 @@ internal class SaveManager {
     /// Deregister the relevant hooks for save-related operations.
     /// </summary>
     public void DeregisterHooks() {
-        // Write the session's world into the live save objects before the baseline goes away
-        FinalizeWorld("disconnect");
-        _hostSeeded = false;
-        // The save hook stays: when the host leaves, the hooks are deregistered before the game writes the save on the
-        // way to the menu, and that save still needs MergeSceneAfterFinalize. Without a baseline it does nothing, and
-        // RegisterSaveMergeHook replaces it on the next connect.
+        EndSession("disconnect");
+        // The save hook stays: the game may still write a save on the way to the menu. RegisterSaveHooks replaces it on
+        // the next connect.
 
         _joinPending = false;
         _overlayFirstScenePending = false;
-        _ownBaseline.Clear();
         BossPresence.Clear();
 
         SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
@@ -352,8 +315,8 @@ internal class SaveManager {
             return;
         }
 
-        if (!IsHostingServer && _ownBaseline.Count > 0 && PlayerData.instance is { } playerData &&
-            GetSlot(playerData) == _baselineSlot) {
+        if (_loadedSlot > 0 && !_sessionEnded && PlayerData.instance is { } playerData &&
+            GetSlot(playerData) == _loadedSlot) {
             _memoryLeave.Note(playerData);
             _memoryLeave.Watch(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
         }
@@ -482,18 +445,6 @@ internal class SaveManager {
     /// <param name="oldScene">The old scene.</param>
     /// <param name="newScene">The new scene.</param>
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
-        if (IsHostingServer && !_hostSeeded && !IsMenuScene(newScene.name) && PlayerData.instance?.profileID > 0) {
-            _hostSeeded = true;
-            try {
-                HostWorldSeedNeeded?.Invoke();
-            } catch (Exception e) {
-                Logger.Error($"Could not seed the server world from the host's save:\n{e}");
-            }
-        }
-
-        // Not for a guest: what the game shows them is the host's world
-        if (IsHostingServer) Act2OwnData.Repair(newScene.name);
-
         _persistentFsmData.Clear();
         _persistentLoadWindowEnd = -1f;
         _room.OnSceneChanged();
@@ -712,7 +663,7 @@ internal class SaveManager {
         Func<byte[]>? deltaEncodeFunc = null
     ) {
         // If we are not connected or the 'permadeathMode' is 2, meaning we have broken/lost Steel Soul
-        if (!_netClient.IsConnected || _worldFinalized || PlayerData.instance.GetInt("permadeathMode") == 2) {
+        if (!_netClient.IsConnected || _sessionEnded || PlayerData.instance.GetInt("permadeathMode") == 2) {
             return;
         }
 
@@ -766,6 +717,8 @@ internal class SaveManager {
             index,
             toUseEncodeFunc.Invoke()
         );
+        // What the server is known to have, see SendWorldGaps
+        if (varProps.Class == SaveDataMapping.SaveClass.World) _knownServerValues[index] = encodeFunc.Invoke();
 
         LogSaveUpdateSent(index, name, null, value, varProps.SyncType, additive);
     }
@@ -1158,7 +1111,7 @@ internal class SaveManager {
         bool isProgress,
         bool isLoading
     ) {
-        if (_worldFinalized) {
+        if (_sessionEnded) {
             return;
         }
 
@@ -1492,105 +1445,13 @@ internal class SaveManager {
     /// </summary>
     private readonly HashSet<string> _overlayAheadScenes = [];
 
-    /// <summary>
-    /// The joining player's own values (encoded, null if absent) of the world keys, captured before the host's world
-    /// was applied. Used to tell what the overlay hides, and for merging into the own save when it is written.
-    /// </summary>
-    private readonly Dictionary<ushort, byte[]?> _ownBaseline = new();
-
-    /// <summary>What the start of Act 3 changed in this guest's data, see <see cref="Act3OwnData"/>.</summary>
-    private Act3OwnData _act3OwnData = new();
-
-    /// <summary>The wishes of the start of Act 2 in the own save at the join.</summary>
-    private Act2OwnData _act2OwnData = new();
-
     private Hook? _startAct3Hook;
 
-    /// <summary>
-    /// Whether a bool of the world was set in the player's own save before the host's world was applied.
-    /// </summary>
-    public bool WasOwnFlag(string name) =>
-        SaveDataMapping.PlayerDataIndices.TryGetValue(name, out var index) &&
-        _ownBaseline.TryGetValue(index, out var own) && own is { Length: > 0 } && own[0] != 0;
+    /// <summary>The slot of the character that was loaded in this session, 0 before.</summary>
+    private int _loadedSlot;
 
-    /// <summary>
-    /// The save slot (profile ID) that the own baseline was captured for, 0 if none.
-    /// </summary>
-    private int _baselineSlot;
-
-    /// <summary>
-    /// What <see cref="FinalizeWorld"/> merged with, kept for the saves that the game still writes on the way to the
-    /// menu. Right before such a save, the game stores the state of every persistent object of the loaded scene
-    /// (<c>GameManager.SaveLevelState</c>). Those objects still show the host's world, so they overwrite the finalized
-    /// values of that scene (e.g. a lock that only this player had opened). Bound to the SceneData instance: a save
-    /// slot that is loaded later has another one.
-    /// </summary>
-    private FinalizedBaseline? _finalizedBaseline;
-
-    /// <summary>The host's world as it was sent at the join: what was won then, see <see cref="BossGroups"/>.</summary>
-    private Dictionary<ushort, byte[]> _joinedWorld = new();
-
-    /// <summary>
-    /// Whether the fight of this defeat flag goes into the own save: anything else than a guest who does not adopt the
-    /// story, or a fight won before or while connected (see <see cref="BossGroups"/>).
-    /// </summary>
-    public bool CountsForOwn(string flag) {
-        if (IsHostingServer || AdoptStoryProgress || _ownBaseline.Count == 0) return true;
-
-        return BossGroups.Counts(
-            flag,
-            i => _ownBaseline.TryGetValue(i, out var own) && BossGroups.IsSet(own),
-            i => _joinedWorld.TryGetValue(i, out var value) && BossGroups.IsSet(value),
-            i => SaveDataMapping.PlayerDataIndices.TryGetValue(i, out var name) && name != null &&
-                 PlayerDataFields.TryGetValue(name, out var field) &&
-                 BossGroups.IsSet(EncodeSaveDataValue(name, field.GetValue(PlayerData.instance)))
-        );
-    }
-
-    private sealed record FinalizedBaseline(
-        SceneData SceneData,
-        int Slot,
-        Dictionary<ushort, byte[]?> Own,
-        Dictionary<ushort, byte[]> Known,
-        bool AdoptStory,
-        Act3OwnData Act3,
-        List<(WorldMerge.ItemChange Change, List<string> Flags)> Held
-    );
-
-    /// <summary>
-    /// Whether the world was finalized for the end of the session: changes of world values are no longer sent.
-    /// </summary>
-    private bool _worldFinalized;
-
-    private static readonly RateLimitedEventLog MergeErrorLog = new("world_merge_error", 20);
-
-    /// <summary>
-    /// Whether world merging and writing may happen: not hosting, SSMP's save folder swap is active (if it is
-    /// required), the baseline exists and the live save is the slot that the baseline belongs to. Logs
-    /// <c>world_finalize_skipped</c> otherwise (for <paramref name="log"/>).
-    /// </summary>
-    private bool CanMerge(PlayerData? playerData, string what, bool log, out string reason) {
-        reason = "";
-        if (_ownBaseline.Count == 0) reason = "no_baseline";
-        else if (playerData == null || SceneData.instance == null) reason = "no_save_objects";
-        else if (GetSlot(playerData) == 0 || _baselineSlot == 0) reason = "profile_id_0";
-        else if (GetSlot(playerData) != _baselineSlot) reason = "slot_mismatch";
-        else if (MultiplayerSaveLocation.IsRequired && !MultiplayerSaveLocation.IsMultiplayerActive) {
-            reason = "default_save_folder";
-        }
-
-        if (reason != "" && log) {
-            TestEventLog.Log(
-                "world_finalize_skipped",
-                ("what", what),
-                ("reason", reason),
-                ("slot", playerData?.profileID ?? -1),
-                ("baselineSlot", _baselineSlot)
-            );
-        }
-
-        return reason == "";
-    }
+    /// <summary>Whether the session is over for this player: changes of world values are no longer sent.</summary>
+    private bool _sessionEnded;
 
     /// <summary>
     /// The save slot of the live PlayerData. PlayerData only gets its profile ID when the game writes it for the first
@@ -1611,37 +1472,21 @@ internal class SaveManager {
     }
 
     /// <summary>
-    /// Whether the player wants to adopt the host's story progress (the story bundle) into the own save (decision D1).
-    /// </summary>
-    public bool AdoptStoryProgress { get; set; }
-
-    /// <summary>
     /// Rate limited test event for world values where the own value differs from the host's.
     /// </summary>
     private static readonly RateLimitedEventLog OverlayDiffLog = new("world_overlay_diff", 30);
 
     /// <summary>
-    /// Called when a joining client (full synchronisation, not hosting) was accepted by the server, before it chooses a
-    /// save slot. Stores the world snapshot of the server and starts holding back live changes until the own save is
-    /// loaded and overlaid.
+    /// Called when a client (full synchronisation, the host too) was accepted by the server, before it picks its
+    /// character. Stores the world snapshot of the server and starts holding back live changes until the character is
+    /// loaded and the world is laid over it.
     /// </summary>
     /// <param name="snapshot">The world snapshot that the server sent.</param>
     public void BeginJoin(CurrentSave snapshot) {
-        if (IsHostingServer) {
-            return;
-        }
-
         _joinPending = true;
-        _worldFinalized = false;
+        _sessionEnded = false;
         _overlayFirstScenePending = false;
-        _ownBaseline.Clear();
-        _finalizedBaseline = null;
-        _act3OwnData = new Act3OwnData();
-        _act2OwnData = new Act2OwnData();
-        _joinedWorld = new Dictionary<ushort, byte[]>();
-        _worldId = snapshot.SaveData.TryGetValue(SaveUpdate.WorldIdIndex, out var id)
-            ? BitConverter.ToString(id).Replace("-", "")
-            : "";
+        _loadedSlot = 0;
 
         if (snapshot.SaveData.TryGetValue(SaveUpdate.HostPresenceIndex, out var presence)) {
             BossPresence.Receive(presence);
@@ -1651,7 +1496,6 @@ internal class SaveManager {
         foreach (var (index, value) in snapshot.SaveData) {
             if (SaveDataMapping.IsWorldIndex(index)) {
                 _knownServerValues[index] = value;
-                _joinedWorld[index] = value;
                 world++;
             }
         }
@@ -1665,27 +1509,28 @@ internal class SaveManager {
     }
 
     /// <summary>
-    /// Called when a joining client has loaded (or created) its own save slot: captures the own world values, applies
-    /// the host's world on top of them, and uses the loaded values as the baseline for change detection.
+    /// Called when the picked character has been loaded (or a new game started): takes every world value that the
+    /// server's world does not have back to that of a new game, and lays the server's world over the rest.
     /// </summary>
-    /// <param name="newGame">Whether the slot is a new game.</param>
+    /// <param name="newGame">Whether the character is a new game.</param>
     public void OnJoinSlotLoaded(bool newGame) {
-        if (IsHostingServer || !_joinPending) {
+        if (!_joinPending) {
             return;
         }
 
-        Logger.Info($"Joined with own save slot ({(newGame ? "new game" : "existing save")})");
+        Logger.Info($"Loaded the character ({(newGame ? "new game" : "existing save")})");
 
-        CaptureOwnWorld(newGame);
+        _loadedSlot = GetSlot(PlayerData.instance);
         _memoryLeave.Forget();
+        ResetUnknownWorldValues();
 
         // Semi-persistent items in the own save are from an earlier session and may be stale (the world store resets
         // them whenever a player rests). Only the shared world's semi items count: they come with the host world.
         // Uploading the stale ones as loaded values would bring back what a bench rest reset.
         ResetOwnSemiPersistent("join");
-        StoryWake.Begin(PlayerData.instance, newGame);
-        ResumeOwedOpening(newGame);
         ApplyHostWorld("slot_loaded");
+        // The opening of Act 3 is not replayed for a character that lives in this world, see Act3Personal
+        if (PlayerData.instance is { blackThreadWorld: true } playerData) playerData.act3_wokeUp = true;
         if (!newGame) {
             EnsureSafeRespawn();
         }
@@ -1732,11 +1577,9 @@ internal class SaveManager {
             var (scene, marker) = Teleport.RespawnHelper.GetCurrentRespawn(playerData);
             var baseScene = string.IsNullOrEmpty(scene) ? "" : global::GameManager.GetBaseSceneName(scene);
             string? reason = null;
-            if (StoryWake.IsDeadIntroRespawn(scene, marker, IsWorldFlagSet(StoryWake.ActFlag))) {
+            if (scene == Act3Personal.IntroScene && marker == Act3Personal.IntroMarker) {
                 reason = "act3_intro_point";
-                // The wake-up gives the bind and the HUD back; without it the player would stay without them. A save
-                // that still has to wake up gets the whole start of Act 3 again at its next load (the act flags of
-                // the own save are kept)
+                // The wake-up gives the bind and the HUD back; without it the player would stay without them
                 playerData.bindCutscenePlayed = true;
             } else if (!Teleport.RespawnHelper.IsValidRespawn(scene, marker)) {
                 reason = "invalid_respawn";
@@ -1755,15 +1598,15 @@ internal class SaveManager {
                 return;
             }
 
-            if (reason == "act3_intro_point" && IsWorldFlagSet(StoryWake.ActFlag)) {
+            if (reason == "act3_intro_point" && IsWorldFlagSet(Act3Personal.ActFlag)) {
                 // Where the wake-up itself leaves the player: the same room, with a normal respawn
                 playerData.ResetTempRespawn();
-                playerData.respawnMarkerName = StoryWake.AwakeMarker;
+                playerData.respawnMarkerName = Act3Personal.AwakeMarker;
                 playerData.respawnType = 0;
                 TestEventLog.Log(
                     "safe_respawn",
                     ("outcome", "moved"), ("reason", reason), ("scene", scene), ("marker", marker),
-                    ("candidates", 0), ("to", $"{scene}/{StoryWake.AwakeMarker}")
+                    ("candidates", 0), ("to", $"{scene}/{Act3Personal.AwakeMarker}")
                 );
                 return;
             }
@@ -1834,61 +1677,197 @@ internal class SaveManager {
     }
 
     /// <summary>
-    /// Record the own values of all world values (PlayerData and the items that the host has a value for) before the
-    /// host's world overwrites them. Logs <c>world_baseline_captured</c>.
+    /// A character lives in one world, so a world value that the server's world does not have is a leftover (an older
+    /// copy or backup of the world, a lost connection) and goes back to that of a new game. Values that are not
+    /// classified as world stay. Logs <c>world_value_reset</c>.
     /// </summary>
-    private void CaptureOwnWorld(bool newGame) {
-        _ownBaseline.Clear();
-        _baselineSlot = GetSlot(PlayerData.instance);
-        try {
-            _act3OwnData.NoteOwn(PlayerData.instance);
-            _act2OwnData.NoteOwn(PlayerData.instance);
-        } catch (Exception e) {
-            Logger.Warn($"Could not note the own wishes, a new one of Act 3 stays in the own save:\n{e}");
-        }
+    private void ResetUnknownWorldValues() {
+        ResetUnknownWorldValues(PlayerData.instance, SceneData.instance, _knownServerValues);
+    }
 
-        var playerData = 0;
-        var items = 0;
+    /// <summary>
+    /// Lay a world over a save that is not the loaded one (the export to single player): first the world values that the
+    /// world does not have go to those of a new game, then the world's are written.
+    /// </summary>
+    public static void LayWorldOver(PlayerData pd, SceneData sceneData, IReadOnlyDictionary<ushort, byte[]> world) {
+        ResetUnknownWorldValues(pd, sceneData, world);
+        foreach (var (index, encoded) in world) {
+            if (!IsSyncedWorld(index) || IsSemiPersistentIndex(index)) continue;
+
+            try {
+                if (SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var name)) {
+                    if (name != null && PlayerDataFields.TryGetValue(name, out var field) &&
+                        DecodeSaveDataValue(name, encoded) is var value &&
+                        (value != null || !field.FieldType.IsValueType)) {
+                        field.SetValue(pd, value);
+                    }
+                } else if (SaveDataMapping.PersistentBoolIndices.TryGetValue(index, out var boolKey)) {
+                    sceneData.persistentBools.SetValue(new PersistentItemData<bool> {
+                        ID = boolKey.Id, SceneName = boolKey.SceneName, Value = DecodeForLog(index, encoded) is true
+                    });
+                } else if (SaveDataMapping.PersistentIntIndices.TryGetValue(index, out var intKey) &&
+                           DecodeForLog(index, encoded) is int number) {
+                    sceneData.persistentInts.SetValue(new PersistentItemData<int> {
+                        ID = intKey.Id, SceneName = intKey.SceneName, Value = number
+                    });
+                }
+            } catch (Exception e) {
+                Logger.Warn($"Could not write the world value {index} into the save:\n{e}");
+            }
+        }
+    }
+
+    private static void ResetUnknownWorldValues(
+        PlayerData pd, SceneData? sceneData, IReadOnlyDictionary<ushort, byte[]> world
+    ) {
+        var newGame = new PlayerData();
 
         foreach (var (name, index) in SaveDataMapping.PlayerDataIndices) {
-            if (name == null || !SaveDataMapping.PlayerDataVarProperties.TryGetValue(name, out var props) ||
-                props.Class != SaveDataMapping.SaveClass.World || !props.Sync) {
+            if (name == null || world.ContainsKey(index) || !IsSyncedWorld(index) ||
+                !PlayerDataFields.TryGetValue(name, out var field)) {
                 continue;
             }
 
-            var own = GetOwnBytes(index);
-            if (own != null) {
-                _ownBaseline[index] = own;
-                playerData++;
+            try {
+                var was = field.GetValue(pd);
+                var value = field.GetValue(newGame);
+                if (EncodeSaveDataValue(name, was).SequenceEqual(EncodeSaveDataValue(name, value))) continue;
+
+                field.SetValue(pd, value);
+                LogWorldReset(name, null, was);
+            } catch (Exception e) {
+                Logger.Warn($"Could not reset the world value '{name}':\n{e}");
             }
         }
 
-        // Values that follow a fight: their own value goes back if the fight is not taken over
-        foreach (var index in BossGroups.FollowerIndices) {
-            var own = GetOwnBytes(index);
-            if (own != null) _ownBaseline[index] = own;
+        if (sceneData == null) return;
+
+        RemoveUnknownItems(sceneData.persistentBools.scenes, SaveDataMapping.PersistentBoolIndices, world);
+        RemoveUnknownItems(sceneData.persistentInts.scenes, SaveDataMapping.PersistentIntIndices, world);
+    }
+
+    private static void RemoveUnknownItems<T>(
+        Dictionary<string, Dictionary<string, PersistentItemData<T>>> scenes,
+        BiLookup<PersistentItemKey, ushort> indices,
+        IReadOnlyDictionary<ushort, byte[]> world
+    ) where T : struct {
+        foreach (var scene in scenes) {
+            foreach (var item in scene.Value.Values.ToList()) {
+                var key = new PersistentItemKey { Id = item.ID, SceneName = item.SceneName };
+                if (!indices.TryGetValue(key, out var index) || world.ContainsKey(index) ||
+                    !IsSyncedWorld(index)) {
+                    continue;
+                }
+
+                scene.Value.Remove(item.ID);
+                LogWorldReset(item.ID, item.SceneName, item.Value);
+            }
+        }
+    }
+
+    private static void LogWorldReset(string name, string? scene, object? old) => TestEventLog.Log(
+        "world_value_reset", ("name", name), ("scene", scene), ("old", SaveUpdateEventLog.FormatValue(old))
+    );
+
+    private static bool IsSyncedWorld(ushort index) {
+        var mapping = SaveDataMapping.Instance;
+        if (!mapping.IsWorldIndex(index)) return false;
+
+        if (mapping.PlayerDataIndices.TryGetValue(index, out var name)) {
+            return name != null && mapping.PlayerDataVarProperties.TryGetValue(name, out var pd) && pd.Sync;
         }
 
-        // Items of fights too where the host has no value yet: a fight that is not taken over goes back to them
-        foreach (var index in _knownServerValues.Keys.Concat(BossGroups.ItemIndices).Distinct().ToList()) {
-            if (!SaveDataMapping.IsWorldIndex(index) || SaveDataMapping.PlayerDataIndices.ContainsSecond(index)) {
-                continue;
-            }
+        if (mapping.PersistentBoolIndices.TryGetValue(index, out var boolKey)) {
+            return mapping.PersistentBoolVarProperties.TryGetValue(boolKey, out var b) && b.Sync;
+        }
 
-            var own = GetOwnBytes(index);
-            _ownBaseline[index] = own;
-            if (own != null) {
-                items++;
+        return mapping.PersistentIntIndices.TryGetValue(index, out var intKey) &&
+               mapping.PersistentIntVarProperties.TryGetValue(intKey, out var i) && i.Sync;
+    }
+
+    /// <summary>
+    /// The server's world depends on the live sync alone, so with every save all world values of the game are compared
+    /// with what the server is known to have, and what is missing or different is sent the normal way (with its rules).
+    /// Every value sent here is a gap of the live sync: <c>world_gap_sent</c>.
+    /// </summary>
+    private void SendWorldGaps() {
+        var pd = PlayerData.instance;
+        var sceneData = SceneData.instance;
+        if (!_netClient.IsConnected || _sessionEnded || _joinPending || _applyingOverlay || _loadedSlot == 0 ||
+            pd == null || sceneData == null || GetSlot(pd) != _loadedSlot ||
+            global::GameManager.IsMemoryScene(pd.mapZone)) {
+            return;
+        }
+
+        var newGame = new PlayerData();
+        var sent = 0;
+        var refused = 0;
+        foreach (var index in SaveDataMapping.PlayerDataIndices.Select(p => p.Value)
+                     .Concat(SaveDataMapping.PersistentBoolIndices.Select(p => p.Value))
+                     .Concat(SaveDataMapping.PersistentIntIndices.Select(p => p.Value)).ToList()) {
+            try {
+                if (!IsSyncedWorld(index) || IsSemiPersistentIndex(index)) continue;
+
+                string? name = null;
+                string? scene = null;
+                if (SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var variable)) {
+                    name = variable;
+                    // Each game's own roll, and each player's own wake-up
+                    if (name == null || SaveDataMapping.SharedRolls.Contains(name) || name == Act3Personal.WokeUp) {
+                        continue;
+                    }
+                }
+
+                var own = GetOwnBytes(index);
+                if (own == null) continue;
+
+                if (_knownServerValues.TryGetValue(index, out var server)) {
+                    if (OverlayValuesEqual(index, own, server)) continue;
+                } else if (name != null) {
+                    if (own.SequenceEqual(EncodeSaveDataValue(name, PlayerDataFields[name].GetValue(newGame)))) continue;
+                } else if (DecodeForLog(index, own) is false or 0) {
+                    continue;
+                }
+
+                var value = DecodeForLog(index, own);
+                if (name != null) {
+                    var before = _knownServerValues.TryGetValue(index, out var was) ? was : null;
+                    var field = PlayerDataFields[name];
+                    var current = field.GetValue(pd);
+                    CheckSendSaveUpdate(name, current, () => EncodeSaveDataValue(name, current));
+                    if (!_knownServerValues.TryGetValue(index, out var now) || ReferenceEquals(now, before)) {
+                        refused++;
+                        continue;
+                    }
+                } else {
+                    TryGetItemKey(index, out var key);
+                    name = key.Id;
+                    scene = key.SceneName;
+                    var higher = server == null || IsAhead(value, DecodeForLog(index, server));
+                    var ignoreSceneHost =
+                        SaveDataMapping.PersistentBoolVarProperties.TryGetValue(key, out var props) && props.IgnoreSceneHost ||
+                        SaveDataMapping.PersistentIntVarProperties.TryGetValue(key, out props) && props.IgnoreSceneHost;
+                    // Never lower; anything else only where this player may change it outside the room
+                    if (!higher || !IsHostingServer && !ignoreSceneHost && value is not (true or int)) {
+                        refused++;
+                        continue;
+                    }
+
+                    _netClient.UpdateManager.SetSaveUpdate(index, own, false);
+                    _knownServerValues[index] = own;
+                }
+
+                sent++;
+                TestEventLog.Log(
+                    "world_gap_sent", ("name", name), ("scene", scene), ("own", SaveUpdateEventLog.FormatValue(value)),
+                    ("server", server == null ? null : SaveUpdateEventLog.FormatValue(DecodeForLog(index, server)))
+                );
+            } catch (Exception e) {
+                Logger.Debug($"Could not check the world value {index}: {e.Message}");
             }
         }
 
-        TestEventLog.Log(
-            "world_baseline_captured",
-            ("slot", global::GameManager.instance ? global::GameManager.instance.profileID : -1),
-            ("newGame", newGame),
-            ("playerData", playerData),
-            ("items", items)
-        );
+        TestEventLog.Log("world_gap_check", ("sent", sent), ("refused", refused));
     }
 
     /// <summary>
@@ -1979,8 +1958,7 @@ internal class SaveManager {
             ("phase", phase),
             ("keys", bundleKeys),
             ("differs", bundleDiffers),
-            ("ownExtra", bundleOwnExtra),
-            ("adoptStory", AdoptStoryProgress)
+            ("ownExtra", bundleOwnExtra)
         );
     }
 
@@ -2039,10 +2017,13 @@ internal class SaveManager {
     /// </summary>
     private Hook? _saveGameDataHook;
 
+    /// <summary>Raised on the main thread for every save of the game while the character of a session is loaded.</summary>
+    public event System.Action<PlayerData>? Saving;
+
     /// <summary>
-    /// Register the hook that merges the host's world with the own save when a save is written.
+    /// Register the hooks on saving and on the start of Act 3.
     /// </summary>
-    private void RegisterSaveMergeHook() {
+    private void RegisterSaveHooks() {
         _saveGameDataHook?.Dispose();
         _saveGameDataHook = null;
         _startAct3Hook?.Dispose();
@@ -2054,13 +2035,13 @@ internal class SaveManager {
                 (Action<Action<global::GameManager>, global::GameManager>) OnStartAct3
             );
         } catch (Exception e) {
-            Logger.Error($"Could not hook the start of Act 3, a guest's own save keeps its changes:\n{e}");
+            Logger.Error($"Could not hook the start of Act 3:\n{e}");
         }
 
         try {
             var constructor = typeof(SaveGameData).GetConstructor([typeof(PlayerData), typeof(SceneData)]);
             if (constructor == null) {
-                Logger.Warn("Could not find the SaveGameData(PlayerData, SceneData) constructor, saves are not merged");
+                Logger.Warn("Could not find the SaveGameData(PlayerData, SceneData) constructor");
                 return;
             }
 
@@ -2070,191 +2051,50 @@ internal class SaveManager {
                 OnSaveGameDataConstructed
             );
         } catch (Exception e) {
-            Logger.Error($"Could not hook the SaveGameData constructor, saves are not merged:\n{e}");
+            Logger.Error($"Could not hook the SaveGameData constructor:\n{e}");
         }
     }
 
-    /// <summary>Note what the start of Act 3 changes in the data of a guest, see <see cref="Act3OwnData"/>.</summary>
+    /// <summary>Who plays the start of Act 3 gets its changes from the game.</summary>
     private void OnStartAct3(Action<global::GameManager> orig, global::GameManager self) {
-        // Only a guest has an own save beside the session's world
-        if (IsHostingServer || _ownBaseline.Count == 0) {
-            orig(self);
-            return;
-        }
-
-        var run = false;
-        try {
-            _act3OwnData.Record(() => {
-                run = true;
-                orig(self);
-            });
-        } catch (Exception e) {
-            Logger.Error($"Could not note what Act 3 changes:\n{e}");
-            if (!run) orig(self);
-        }
+        orig(self);
+        if (_loadedSlot > 0 && MultiplayerSaveLocation.IsWorldCacheActive) Act3Personal.Mark(PlayerData.instance);
     }
 
-    /// <summary>
-    /// Detour for the <c>SaveGameData(PlayerData, SceneData)</c> constructor: while connected as a joiner, the save
-    /// gets merged clones (own world progress kept, see <see cref="WorldMerge"/>) and the live objects keep showing the
-    /// host's world. Logs <c>save_world_merged</c>.
-    /// </summary>
     private void OnSaveGameDataConstructed(
         Action<SaveGameData, PlayerData, SceneData> orig,
         SaveGameData self,
         PlayerData playerData,
         SceneData sceneData
     ) {
-        if (!IsHostingServer && _ownBaseline.Count == 0 && _finalizedBaseline != null) {
-            orig(self, playerData, MergeSceneAfterFinalize(playerData, sceneData));
-            return;
-        }
-
-        if (IsHostingServer || _ownBaseline.Count == 0 || playerData == null || sceneData == null ||
-            !CanMerge(playerData, "save", true, out _)) {
-            orig(self, playerData, sceneData);
-            return;
-        }
-
-        if (!ReferenceEquals(playerData, PlayerData.instance)) {
-            Logger.Warn("SaveGameData was built from a PlayerData that is not the live instance, not merging");
-            orig(self, playerData, sceneData);
-            return;
-        }
-
-        try {
-            var result = WorldMerge.Compute(
-                playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress, _act3OwnData, _joinedWorld
-            );
-            _act2OwnData.Restore(playerData, result);
-            var (mergedPlayerData, mergedSceneData) = WorldMerge.CreateMergedCopies(playerData, sceneData, result);
-            LogWorldMerge("save_world_merged", playerData.profileID, "save", result);
-            orig(self, _memoryLeave.AsSaved(mergedPlayerData, playerData), mergedSceneData);
-        } catch (Exception e) {
-            Logger.Error($"World merge failed, saving the unmerged world:\n{e}");
-            orig(self, playerData, sceneData);
-        }
-    }
-
-    /// <summary>
-    /// A save that the game writes after the world was finalized: merge the persistent items once more, because the
-    /// objects of the loaded scene have just stored the host's state over the finalized values (see
-    /// <see cref="_finalizedBaseline"/>). PlayerData is not written by scene objects and stays as finalized. Logs
-    /// <c>save_world_merged</c> with reason <c>save_after_finalize</c>.
-    /// </summary>
-    private SceneData MergeSceneAfterFinalize(PlayerData? playerData, SceneData? sceneData) {
-        var baseline = _finalizedBaseline;
-        if (baseline == null || playerData == null || !ReferenceEquals(sceneData, baseline.SceneData) ||
-            GetSlot(playerData) != baseline.Slot ||
-            (MultiplayerSaveLocation.IsRequired && !MultiplayerSaveLocation.IsMultiplayerActive)) {
-            return sceneData!;
-        }
-
-        try {
-            var result = WorldMerge.Compute(
-                playerData, baseline.SceneData, baseline.Own, baseline.Known, baseline.AdoptStory, baseline.Act3
-            );
-            result.PlayerData.Clear();
-            WorldMerge.HoldAgain(result, playerData, baseline.Held);
-            var (_, merged) = WorldMerge.CreateMergedCopies(playerData, baseline.SceneData, result);
-            LogWorldMerge("save_world_merged", playerData.profileID, "save_after_finalize", result);
-            return merged;
-        } catch (Exception e) {
-            Logger.Error($"World merge after the end of the session failed, saving the world as it is:\n{e}");
-            return sceneData!;
-        }
-    }
-
-    /// <summary>
-    /// End of the session (disconnect, host left, quit): writes the merge of the own world and the session's world
-    /// into the live PlayerData and SceneData, so that the player keeps the session's world progress, her own extras
-    /// are back (bundle keys unless adopted), and every later save is correct. Clears the own baseline. Logs
-    /// <c>world_finalized</c>.
-    /// </summary>
-    /// <param name="reason"><c>disconnect</c>, <c>host_left</c> or <c>quit</c>.</param>
-    public void FinalizeWorld(string reason) {
-        if (IsHostingServer || _ownBaseline.Count == 0) {
-            return;
-        }
-
-        // A wake-up that was not noticed yet
-        if (StoryWake.KeepOwnWakeUp && PlayerData.instance is { act3_wokeUp: true }) NoteOwedOpening(false);
-
-        try {
-            var playerData = PlayerData.instance;
-            var sceneData = SceneData.instance;
-            if (playerData != null && GetSlot(playerData) == _baselineSlot) {
-                _memoryLeave.Restore(playerData);
+        if (_loadedSlot > 0 && MultiplayerSaveLocation.IsWorldCacheActive && playerData != null && ReferenceEquals(playerData, PlayerData.instance) &&
+            GetSlot(playerData) == _loadedSlot) {
+            try {
+                SendWorldGaps();
+                Saving?.Invoke(playerData);
+                if (!_sessionEnded) playerData = _memoryLeave.AsSaved(playerData, playerData);
+            } catch (Exception e) {
+                Logger.Error($"Error at the save of the character:\n{e}");
             }
-
-            if (!CanMerge(playerData, reason, true, out _)) {
-                return;
-            }
-
-            var result = WorldMerge.Compute(
-                playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress, _act3OwnData, _joinedWorld
-            );
-            // The merge writes the player's own extras (e.g. flags that are False in the session) back into the live
-            // objects. That is not gameplay: it must not be sent as progress to the server (the game keeps running
-            // until the menu is reached), or the session world would take the own extras and show them to late joiners
-            _worldFinalized = true;
-            _act2OwnData.Restore(playerData, result);
-            WorldMerge.Apply(playerData, sceneData, result);
-            _finalizedBaseline = new FinalizedBaseline(
-                sceneData,
-                GetSlot(playerData),
-                new Dictionary<ushort, byte[]?>(_ownBaseline),
-                new Dictionary<ushort, byte[]>(_knownServerValues),
-                AdoptStoryProgress,
-                _act3OwnData,
-                result.HeldItems.ToList()
-            );
-            // Put back into the live objects just now
-            _act3OwnData = new Act3OwnData();
-            ResetLastPlayerData();
-            _jsonValues.Clear();
-            LogWorldMerge("world_finalized", playerData.profileID, reason, result);
-            LeaveMemory(playerData, reason);
-        } catch (Exception e) {
-            Logger.Error($"Could not finalize the world:\n{e}");
-        } finally {
-            // Once per session: the baseline is gone after the first finalize
-            _ownBaseline.Clear();
-            _baselineSlot = 0;
         }
+
+        orig(self, playerData!, sceneData);
     }
 
     /// <summary>
-    /// Log <c>save_world_merged</c> or <c>world_finalized</c>.
+    /// The session ends for this player (quit, kicked, connection gone): no more world changes are sent, a borrowed
+    /// respawn point comes back, and a memory that may be left for good is left. The next save keeps that.
     /// </summary>
-    private void LogWorldMerge(string eventName, int slot, string reason, WorldMerge.Result result) {
-        foreach (var (index, key, type, message) in result.ErrorDetails) {
-            MergeErrorLog.Log(
-                ("during", eventName), ("index", index), ("key", key), ("type", type), ("message", message)
-            );
-        }
+    /// <param name="reason">Why, for the log.</param>
+    public void EndSession(string reason) {
+        if (_sessionEnded || _loadedSlot == 0) return;
 
-        TestEventLog.Log(
-            eventName,
-            ("slot", slot),
-            ("reason", reason),
-            ("keys", result.Keys),
-            ("unchanged", result.Unchanged),
-            ("fromHost", result.FromHost),
-            ("keptOwn", result.KeptOwn),
-            ("mixed", result.Mixed),
-            ("orKept", result.OrKept),
-            ("maxKept", result.MaxKept),
-            ("unionAdded", result.UnionAdded),
-            ("sessionOnlyReverted", result.SessionOnlyReverted),
-            ("bundleKept", result.BundleKept),
-            ("bundleAdopted", result.BundleAdopted),
-            ("adoptStory", AdoptStoryProgress),
-            ("changedPlayerData", result.PlayerData.Count),
-            ("heldFights", string.Join(",", result.HeldFights)),
-            ("changedItems", result.Items.Count),
-            ("errors", result.Errors)
-        );
+        _sessionEnded = true;
+        var playerData = PlayerData.instance;
+        if (playerData == null || GetSlot(playerData) != _loadedSlot) return;
+
+        _memoryLeave.Restore(playerData);
+        LeaveMemory(playerData, reason);
     }
 
     /// <summary>
@@ -2403,17 +2243,8 @@ internal class SaveManager {
                 );
             }
 
-            // The opening is still to come for this player, host or not
-            if (name == StoryWake.WokeUp && StoryWake.KeepOwnWakeUp) return;
-
-            // Waking up in Act 3 is the player's own (not for the host, whose save is the world)
-            if (name == StoryWake.WokeUp && !IsHostingServer && _ownBaseline.Count > 0 &&
-                decodedObject is bool worldWoke) {
-                var woke = StoryWake.Filter(worldWoke, IsWorldFlagSet(StoryWake.ActFlag));
-                if (woke == null) return;
-
-                decodedObject = woke.Value;
-            }
+            // Waking up in Act 3: nobody is put back to sleep, and who has the opening to see keeps it
+            if (name == Act3Personal.WokeUp && (decodedObject is false || OwnOpeningRuns?.Invoke() == true)) return;
 
             if (JsonFields.TryGetValue(name, out var jsonField)) {
                 // An empty value would wipe the field, so it is ignored
@@ -2434,7 +2265,7 @@ internal class SaveManager {
                     if (decodedBool && !wasSet) {
                         _room.ApplyPlayerDataBool(name, _applyingOverlay);
                         // Live only: who joins an Act 3 world knows it
-                        if (name == StoryWake.ActFlag && logEvent && !_applyingOverlay) ActThreeArrived?.Invoke();
+                        if (name == Act3Personal.ActFlag && logEvent && !_applyingOverlay) ActThreeArrived?.Invoke();
                     }
 
                     break;
@@ -2745,7 +2576,7 @@ internal class SaveManager {
     /// </summary>
     private void OnTimePasses(Action<global::GameManager> orig, global::GameManager self) {
         orig(self);
-        if (!_netClient.IsConnected || IsHostingServer || _joinPending || _worldFinalized) return;
+        if (!_netClient.IsConnected || IsHostingServer || _joinPending || _sessionEnded) return;
 
         try {
             var taken = 0;
@@ -2868,7 +2699,7 @@ internal class SaveManager {
             FinishSemiReset(self);
         }
 
-        if (_applyingRemoteSemiReset || !_netClient.IsConnected || _joinPending || _worldFinalized) {
+        if (_applyingRemoteSemiReset || !_netClient.IsConnected || _joinPending || _sessionEnded) {
             return;
         }
 
