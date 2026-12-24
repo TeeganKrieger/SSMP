@@ -212,6 +212,7 @@ internal partial class WorldSession {
         _final = false;
         _characterId = "";
         HistoryPaths.Character = null;
+        MultiplayerSaveLocation.RequestWorldCache(false);
 
         // It may have arrived before the connect event
         if (_list != null) ShowCharacters();
@@ -553,6 +554,9 @@ internal partial class WorldSession {
 
         // As the game does before the save on the way to the menu
         gameManager.TimePasses();
+        // In this order: what the server misses, then what ends with the session, then the save
+        _saveManager.SendWorldGaps();
+        _saveManager.EndSession("menu_return");
         var written = false;
         gameManager.SaveGame(_ => written = true);
 

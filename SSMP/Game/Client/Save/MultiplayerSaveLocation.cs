@@ -367,6 +367,8 @@ internal static class MultiplayerSaveLocation {
     /// Set the requested location and try to apply it immediately.
     /// </summary>
     private static void Request(bool multiplayer, string reason) {
+        if (multiplayer && HoldDefault) return;
+
         if (_wantMultiplayer != multiplayer) {
             Logger.Info($"Requested {(multiplayer ? "multiplayer" : "default")} save folder ({reason})");
         }

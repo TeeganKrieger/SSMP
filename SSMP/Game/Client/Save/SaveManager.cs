@@ -1790,7 +1790,7 @@ internal class SaveManager {
     /// with what the server is known to have, and what is missing or different is sent the normal way (with its rules).
     /// Every value sent here is a gap of the live sync: <c>world_gap_sent</c>.
     /// </summary>
-    private void SendWorldGaps() {
+    public void SendWorldGaps() {
         var pd = PlayerData.instance;
         var sceneData = SceneData.instance;
         if (!_netClient.IsConnected || _sessionEnded || _joinPending || _applyingOverlay || _loadedSlot == 0 ||
@@ -1821,7 +1821,8 @@ internal class SaveManager {
                 var own = GetOwnBytes(index);
                 if (own == null) continue;
 
-                if (_knownServerValues.TryGetValue(index, out var server)) {
+                _knownServerValues.TryGetValue(index, out var server);
+                if (server != null) {
                     if (OverlayValuesEqual(index, own, server)) continue;
                 } else if (name != null) {
                     if (own.SequenceEqual(EncodeSaveDataValue(name, PlayerDataFields[name].GetValue(newGame)))) continue;
@@ -1830,6 +1831,17 @@ internal class SaveManager {
                 }
 
                 var value = DecodeForLog(index, own);
+                // Lists are sent as what was added, which is not known here. Fast travel is a union on the server
+                if (name != null && value is not (bool or int or float or string or Enum or FastTravelLocationData)) {
+                    continue;
+                }
+
+                // Never lower, whoever it is: the own game may just not have caught up
+                if (server != null && value is not FastTravelLocationData && IsAhead(DecodeForLog(index, server), value)) {
+                    refused++;
+                    continue;
+                }
+
                 if (name != null) {
                     var before = _knownServerValues.TryGetValue(index, out var was) ? was : null;
                     var field = PlayerDataFields[name];
