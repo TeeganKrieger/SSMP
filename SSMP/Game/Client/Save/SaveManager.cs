@@ -65,6 +65,35 @@ internal class SaveManager {
     /// <summary>The world of the session went into Act 3 while this player was in it.</summary>
     public System.Action? ActThreeArrived;
 
+    /// <summary>The ID of the joined world, see <see cref="SaveUpdate.WorldIdIndex"/>.</summary>
+    private string _worldId = "";
+
+    /// <summary>Whether the opening of Act 3 is still to be seen, see <see cref="OwedOpening"/>.</summary>
+    public void NoteOwedOpening(bool owed) {
+        if (IsHostingServer || PlayerData.instance is not { } playerData) return;
+
+        OwedOpening.Set(_worldId, GetSlot(playerData), owed);
+    }
+
+    /// <summary>
+    /// A player who left a world before the promised opening: it stays theirs to see, so the world's wake-up is not
+    /// laid over their own again. Forgotten once they have seen it, or with a new game in the slot.
+    /// </summary>
+    private void ResumeOwedOpening(bool newGame) {
+        var playerData = PlayerData.instance;
+        if (playerData == null || !OwedOpening.Has(_worldId, GetSlot(playerData))) return;
+
+        if (newGame || playerData.act3_wokeUp) {
+            NoteOwedOpening(false);
+            return;
+        }
+
+        // A save that waits for its wake-up gets it from the game itself
+        var worldInAct3 = SaveDataMapping.PlayerDataIndices.TryGetValue(StoryWake.ActFlag, out var index) &&
+                          _joinedWorld.TryGetValue(index, out var value) && BossGroups.IsSet(value);
+        StoryWake.KeepOwnWakeUp = worldInAct3 && !StoryWake.Pending && StoryWake.OpeningAtBench;
+    }
+
     /// <summary>
     /// List of data classes for each FSM that has a persistent int/bool or geo rock attached to it.
     /// </summary>
@@ -1564,6 +1593,9 @@ internal class SaveManager {
         _finalizedBaseline = null;
         _act3OwnData = new Act3OwnData();
         _joinedWorld = new Dictionary<ushort, byte[]>();
+        _worldId = snapshot.SaveData.TryGetValue(SaveUpdate.WorldIdIndex, out var id)
+            ? BitConverter.ToString(id).Replace("-", "")
+            : "";
 
         if (snapshot.SaveData.TryGetValue(SaveUpdate.HostPresenceIndex, out var presence)) {
             BossPresence.Receive(presence);
@@ -1605,6 +1637,7 @@ internal class SaveManager {
         // Uploading the stale ones as loaded values would bring back what a bench rest reset.
         ResetOwnSemiPersistent("join");
         StoryWake.Begin(PlayerData.instance, newGame);
+        ResumeOwedOpening(newGame);
         ApplyHostWorld("slot_loaded");
         if (!newGame) {
             EnsureSafeRespawn();
@@ -2085,6 +2118,9 @@ internal class SaveManager {
         if (IsHostingServer || _ownBaseline.Count == 0) {
             return;
         }
+
+        // A wake-up that was not noticed yet
+        if (StoryWake.KeepOwnWakeUp && PlayerData.instance is { act3_wokeUp: true }) NoteOwedOpening(false);
 
         try {
             var playerData = PlayerData.instance;

@@ -26,6 +26,12 @@ internal class SaveUpdate : IPacketData {
     internal const ushort HostPresenceIndex = 0x7FFF;
 
     /// <summary>
+    /// Not a save data entry: an ID of the world in the snapshot of a joining player, the same for the same world. An
+    /// owed opening of Act 3 is remembered with it.
+    /// </summary>
+    internal const ushort WorldIdIndex = 0x7FFE;
+
+    /// <summary>
     /// The index of the save data entry that got updated.
     /// </summary>
     public ushort SaveDataIndex { get; set; }

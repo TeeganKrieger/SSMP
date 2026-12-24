@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SSMP.Game.Command.Server;
@@ -144,6 +146,7 @@ internal class ModServerManager : ServerManager {
             return;
         }
 
+        NoteHostWorld();
         var current = SaveManager.GetCurrentSaveData(true, out var semiIndices);
         var changedIndices = new List<ushort>();
         foreach (var (index, value) in current) {
@@ -191,6 +194,19 @@ internal class ModServerManager : ServerManager {
     }
 
     /// <summary>
+    /// The world of a hosting player is their save: the same ID whenever they host that slot again.
+    /// </summary>
+    private void NoteHostWorld() {
+        var gameManager = global::GameManager.instance;
+        if (gameManager == null) return;
+
+        using var hash = SHA256.Create();
+        WorldId = hash.ComputeHash(Encoding.UTF8.GetBytes($"{_modSettings.AuthKey}/{gameManager.profileID}"))
+                      .Take(16)
+                      .ToArray();
+    }
+
+    /// <summary>
     /// Callback method for when the UI requests the server to be started as a host.
     /// </summary>
     /// <param name="port">The port to start the server on.</param>
@@ -200,6 +216,7 @@ internal class ModServerManager : ServerManager {
         if (fullSynchronisation) {
             // Get the global save data from the save manager, which obtains the global save data from the loaded
             // save file that the user selected
+            NoteHostWorld();
             ServerSaveData.GlobalSaveData = SaveManager.GetCurrentSaveData(true, out var semiIndices);
             ServerSaveData.SemiPersistentIndices = semiIndices;
 

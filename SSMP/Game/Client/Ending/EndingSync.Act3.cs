@@ -23,8 +23,15 @@ internal partial class EndingSync {
 
     private bool _actThreeTold;
     private float? _actThreeNewsAt;
-    private bool _openingDue;
+    private bool _openingStarted;
     private bool _openingSat;
+    private bool _openingStood;
+    private bool _openingReminded;
+
+    /// <summary>
+    /// Note that the opening is still to come for this player, or that they have seen it (kept over sessions).
+    /// </summary>
+    public Action<bool>? NoteOwedOpening;
 
     /// <summary>Whether a flag was set in this player's own save when they joined.</summary>
     public Func<string, bool>? WasOwnFlag;
@@ -40,16 +47,18 @@ internal partial class EndingSync {
         _actThreeTold = true;
         _actThreeNewsAt = Time.unscaledTime + ActNewsWait;
         // Who has been through it in their own save does not get it a second time
-        _openingDue = StoryWake.OpeningAtBench && PlayerData.instance is { act3_wokeUp: false } &&
-                      WasOwnFlag?.Invoke(StoryWake.WokeUp) != true;
+        var due = StoryWake.OpeningAtBench && PlayerData.instance is { act3_wokeUp: false } &&
+                  WasOwnFlag?.Invoke(StoryWake.WokeUp) != true;
         // Another player's wake-up must not count as this player's
-        StoryWake.KeepOwnWakeUp = _openingDue;
-        TestEventLog.Log("act3_elsewhere", ("scene", CurrentScene), ("openingAtBench", _openingDue));
+        StoryWake.KeepOwnWakeUp = due;
+        _openingReminded = true;
+        if (due) NoteOwedOpening?.Invoke(true);
+        TestEventLog.Log("act3_elsewhere", ("scene", CurrentScene), ("openingAtBench", due));
     }
 
     private void ResetActThree() {
         _snarers.Clear();
-        _actThreeTold = _openingDue = _openingSat = false;
+        _actThreeTold = _openingStarted = _openingSat = _openingStood = _openingReminded = false;
         _actThreeNewsAt = null;
         StoryWake.KeepOwnWakeUp = false;
     }
@@ -70,24 +79,47 @@ internal partial class EndingSync {
             var line = players.Length == 0
                 ? "Mother Silk is snared. Act 3 has begun."
                 : $"{players} snared Mother Silk. Act 3 has begun.";
-            if (_openingDue) line += " It starts for you after your next rest at a bench.";
+            if (StoryWake.KeepOwnWakeUp) line += " It starts for you after your next rest at a bench.";
             UiManager.InternalChatBox.AddMessage(line);
             ActThreeNews?.Invoke(players);
             TestEventLog.Log("act3_message", ("text", line));
         }
 
-        if (!_openingDue || PlayerData.instance is not { } playerData) return;
+        // Set for a player who was promised the opening, in this session or an earlier one
+        if (!StoryWake.KeepOwnWakeUp || PlayerData.instance is not { } playerData) return;
 
-        if (playerData.atBench) {
-            _openingSat = true;
+        // Their own wake-up: seen. Others' values are not applied while it is owed
+        if (playerData.act3_wokeUp) {
+            StoryWake.KeepOwnWakeUp = false;
+            NoteOwedOpening?.Invoke(false);
             return;
         }
+
+        if (_openingStarted) return;
+
+        if (!_openingReminded) {
+            _openingReminded = true;
+            UiManager.InternalChatBox.AddMessage(
+                "The opening of Act 3 is still to come for you: it starts after your next rest at a bench."
+            );
+            TestEventLog.Log("act3_opening_resumed", ("scene", CurrentScene));
+        }
+
+        if (playerData.atBench) {
+            // Loading onto the bench is no rest
+            _openingSat = _openingStood;
+            return;
+        }
+
+        _openingStood = true;
 
         // Once they stand again: a load from the bench itself would leave the bench half used
         if (!_openingSat || !InvulnerabilityWatch.HasFullControl(hero)) return;
 
-        _openingDue = _openingSat = false;
+        _openingSat = false;
         if (!playerData.IsAct3IntroQueued) return;
+
+        _openingStarted = true;
 
         TestEventLog.Log("act3_opening_at_bench", ("scene", CurrentScene));
         StartActThree(gameManager, true);

@@ -2200,6 +2200,8 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `act3_elsewhere`: `scene`, `openingAtBench`. `blackThreadWorld` turned true live for a player outside the ending.
   `act3_message`: `text`, the line in chat 3 s later (with `history_recorded` of kind `World`, once per slot).
   `act3_opening_at_bench`: `scene`; only with `StoryWake.OpeningAtBench` on, once the player stood up from a bench.
+  `act3_opening_owed`: `owed`, `slot`; the promise written to or removed from `ssmp/owed-openings.json` (per world and
+  save slot). `act3_opening_resumed`: `scene`; the promised opening is still owed after a rejoin, a line in chat says so.
 * `ending_way_back_repeated`: `from`. The completion screen asked for the menu a second time while the way back already runs; nothing happens.
 * Grand Mother Silk (`Cradle_03`, `Boss Scene/Death Sequence`) is shared with the same events. Every game runs the
   sequence by itself; whoever presses bind or needolin first leads (cursed: the first name), the others follow.
