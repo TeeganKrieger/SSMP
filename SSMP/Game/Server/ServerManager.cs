@@ -356,6 +356,7 @@ internal abstract class ServerManager : IServerManager {
         _bossDeathManager = new ServerBossDeathManager(
             NetServer, InternalServerSettings, _fightTracker, () => _playerData.Values, ResetSceneEntities
         );
+        _fightTracker.FirstBlowDeath += _bossDeathManager.OnFirstBlowDeath;
         _bossJoinManager = new ServerBossJoinManager(
             NetServer, InternalServerSettings, _fightTracker, () => _playerData.Values,
             _bossDeathManager.IsLockedOut, _bossDeathManager.IsOut

@@ -1813,7 +1813,13 @@ it is no fight to join and hits or walls start none.
 ### `boss_hit_reported` (client, new)
 
 A boss and the player hit each other while no arena fight was known (in a running fight from hits: at most every 5 s).
-Fields: `scene`, `what` (`hit_boss`, `hit_by_boss`), `doors` (doors of the room may still shut: the offer waits).
+Fields: `scene`, `what` (`hit_boss`, `hit_by_boss`), `doors` (doors of the room may still shut: the offer waits),
+`fatal` (the blow killed the player: it starts the fight although the server hears of the death first).
+
+### `boss_damage_unmatched` (client)
+
+The player was hurt while a boss was on the screen and no fight was known, by something that is no part of a living boss.
+Fields: `scene`, `source` (object name), `hazard`, `fatal`.
 
 ### `boss_walls_reported` (client, scene host, new)
 

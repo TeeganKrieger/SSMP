@@ -115,6 +115,12 @@ internal class ServerFightTracker {
     /// </summary>
     public event Action<ushort, string, string>? BossWon;
 
+    /// <summary>
+    /// Raised when the killing blow of a boss started a fight without doors: the player and the scene. Their death was
+    /// heard before the fight existed.
+    /// </summary>
+    public event Action<ushort, string>? FirstBlowDeath;
+
     public ServerFightTracker(
         ServerArenaManager arenas,
         Func<IEnumerable<ServerPlayerData>> getPlayers,
@@ -359,11 +365,16 @@ internal class ServerFightTracker {
         var running = _arenas.IsRunning(scene);
         var started = false;
         var byHost = _getPlayers().Any(p => p.Id == id && p.IsSceneHost);
+        var firstBlow = false;
         lock (_lock) {
             var room = GetRoom(scene);
             var now = DateTime.UtcNow;
             var starter = id;
             var counts = !IsDead(room, id);
+            // The boss killed them before anybody hit it: its fight has begun all the same, if somebody is left for it
+            var killed = data.Fatal && !counts &&
+                         _getPlayers().Any(p => p.Id != id && p.CurrentScene == scene && !IsDead(room, p.Id));
+            counts |= killed;
             if (data.Walled) {
                 room.Walled = true;
                 var inside = room.Players.Where(p => p.Value.Inside && !p.Value.Dead).Select(p => p.Key).ToList();
@@ -395,10 +406,15 @@ internal class ServerFightTracker {
                     "boss_fight_running", ("scene", scene), ("source", data.Walled ? "walls" : "hit"),
                     ("starter", Name(starter))
                 );
+                if (killed) {
+                    firstBlow = true;
+                    room.Died.Add(id);
+                }
             }
         }
 
         Update(scene, started);
+        if (firstBlow) FirstBlowDeath?.Invoke(id, scene);
     }
 
     public void OnBossStatus(string scene) => Update(scene, false);
