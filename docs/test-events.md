@@ -2750,7 +2750,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 `world_ui` (client): `screen` (`worlds`, `characters`, `export`) and `action`: `shown`/`updated` (with `count`),
 `picked` (`new` for a new character; `slot` and `used` for the export), `back`, `created`/`renamed`/`deleted` (worlds,
 with `ok`), `rename`/`delete` (characters, as sent to the server), `error`, `take_over_question`/`overwrite_question`
-(with `answer`), `requested` (the export button, with `handled`), `closed`, `disconnected`.
+(with `answer`), `result` (the export, with `ok`), `requested` (the export button, with `handled`), `closed`, `disconnected`.
 
 Pictures with made-up entries: `reflect/call` of `WorldUiDebug.Show(screen, count)` with `screen` one of `worlds`,
 `characters`, `joiner`, `error`, `export`, and `Hide()`. Nothing is read or written; what is chosen there is logged as

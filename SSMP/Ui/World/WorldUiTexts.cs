@@ -57,6 +57,8 @@ internal static class WorldUiTexts {
     public const string SlotEmpty = "Empty";
     public const string OverwriteTitle = "Are you sure?";
     public const string ExportFailed = "The export did not work. The game's log says why.";
+    public const string Exporting = "Exporting...";
+    public const string ExportFailedTitle = "Not exported";
 
     public static string WorldDeleteQuestion(string name) =>
         $"\"{name}\" and all its characters will be removed from this computer.";

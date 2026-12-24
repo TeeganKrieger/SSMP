@@ -1,9 +1,12 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using SSMP.Game.World;
 using SSMP.Util;
+using UnityEngine;
+using CharacterInfo = SSMP.Game.World.CharacterInfo;
 
 namespace SSMP.Ui.World;
 
@@ -57,7 +60,14 @@ internal static class WorldUiDebug {
                         new ExportSlot(3, true, "12%   3h 05m   Moss Grotto"),
                         new ExportSlot(4, false, "")
                     ],
-                    choice => Log("export", choice == null ? "back" : $"{choice.CharacterId} slot {choice.Slot}")
+                    choice => {
+                        Log("export", choice == null ? "back" : $"{choice.CharacterId} slot {choice.Slot}");
+                        // Slot 3 fails, so that both ends can be looked at
+                        if (choice != null) {
+                            MonoBehaviourUtil.Instance.StartCoroutine(ExportAnswer(
+                                choice.Slot == 3 ? "The disk is full, nothing was written." : null));
+                        }
+                    }
                 );
                 break;
             default:
@@ -65,6 +75,11 @@ internal static class WorldUiDebug {
         }
 
         return "shown";
+    }
+
+    private static IEnumerator ExportAnswer(string? error) {
+        yield return new WaitForSecondsRealtime(3f);
+        Ui?.ShowExportResult(error);
     }
 
     public static string Hide() {
