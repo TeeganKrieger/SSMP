@@ -2221,6 +2221,8 @@ internal class Entity {
     private void ApplyStateBody(bool isBoss) {
         if (!Object.Host.activeInHierarchy) return;
 
+        var body = Object.Host.GetComponent<Rigidbody2D>();
+        var handedOver = body != null ? body.linearVelocity : Vector2.zero;
         var speedSet = false;
         var mayMove = false;
         var endsByItself = false;
@@ -2256,7 +2258,15 @@ internal class Entity {
             }
 
             if (set.Count > 0) {
-                var body = Object.Host.GetComponent<Rigidbody2D>();
+                // Under gravity the handed-over speed is where the jump has got to: with the first speed again it would
+                // jump a second time in the air. Only a stop is taken from the state then, for each direction
+                if (body != null && body.gravityScale != 0f) {
+                    var speed = body.linearVelocity;
+                    if (speed.x != 0f && handedOver.x != 0f) speed.x = handedOver.x;
+                    if (speed.y != 0f && handedOver.y != 0f) speed.y = handedOver.y;
+                    body.linearVelocity = speed;
+                }
+
                 TestEventLog.Log(
                     "promoted_movement_resumed",
                     ("ssmpId", Id), ("object", Object.Host.name), ("state", state.Name),
@@ -2269,16 +2279,16 @@ internal class Entity {
         // A state that sets no speed, has nothing that moves or measures and ends on a timer or an animation cannot
         // be waiting for the speed it was handed. A boss without gravity would fly on with it for as long
         if (!isBoss || speedSet || mayMove || !endsByItself ||
-            !Object.Host.TryGetComponent<Rigidbody2D>(out var rigidBody) || rigidBody.gravityScale != 0f ||
-            rigidBody.bodyType == RigidbodyType2D.Static || rigidBody.linearVelocity == Vector2.zero) {
+            body == null || body.gravityScale != 0f ||
+            body.bodyType == RigidbodyType2D.Static || body.linearVelocity == Vector2.zero) {
             return;
         }
 
         TestEventLog.Log(
             "promoted_speed_stopped",
-            ("ssmpId", Id), ("object", Object.Host.name), ("speed", rigidBody.linearVelocity.ToString())
+            ("ssmpId", Id), ("object", Object.Host.name), ("speed", body.linearVelocity.ToString())
         );
-        rigidBody.linearVelocity = Vector2.zero;
+        body.linearVelocity = Vector2.zero;
     }
 
     /// <summary>Actions that give a body its speed once.</summary>
