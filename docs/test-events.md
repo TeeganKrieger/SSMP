@@ -2422,8 +2422,10 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 
 ## Rooms with one door
 
-- `arena_gate_side` (client): `scene`, `boss`, `x`, `y`. The doors of the fight stand at one spot; the side of the
-  door on which this boss is counts as inside.
+- `arena_gate_side` (client): `scene`, `boss`, `x`, `y`, `door` (its corners). The doors of the fight stand at one
+  spot; the side of the door on which this boss is counts as inside. Behind a door in a side wall a player is a
+  member only up to 60 units from it and not more than 5 below its lower edge, unless they have fought (started it, hit
+  the boss, were hit or joined).
 
 ## Join offer and connection (session 32)
 

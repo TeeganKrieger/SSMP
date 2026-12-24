@@ -12,6 +12,16 @@ internal partial class ArenaSync {
 
     public void NoteStartedHere() => StartedHere?.Invoke();
 
+    /// <summary>The local player has fought here: they started it, hit the boss, were hit or joined.</summary>
+    private bool _fought;
+
+    public void NoteFought() {
+        if (_fought) return;
+
+        _fought = true;
+        _nextTick = 0f;
+    }
+
     /// <summary>Seconds after a boss was woken for another player in which a battle counts as theirs.</summary>
     private const float RemoteWakeSeconds = 15f;
 

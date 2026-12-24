@@ -209,6 +209,7 @@ internal partial class ArenaSync {
         _resetSequence = 0;
         _gateMember = ArenaMemberState.None;
         _fightSide = null;
+        _fought = false;
     }
 
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
@@ -1108,6 +1109,29 @@ internal partial class ArenaSync {
         return area;
     }
 
+    /// <summary>The one door in a side wall that the area was last told by, else null.</summary>
+    private Rect? _onlyDoor;
+
+    /// <summary>Units below the bottom of a door in a side wall at which the floor of its fight is left.</summary>
+    private const float BelowDoor = 5f;
+
+    /// <summary>
+    /// The area that makes a player a fighter. The side of one door reaches to the far end of the room, past floors and
+    /// passages that do not lead to the fight (under the Clover Dancers), so it ends below the door and at
+    /// <see cref="FightReach"/> from it. Not for who has fought: they stay in wherever the fight took them. The other
+    /// uses of the area stay wide, as bosses leave the stage for a moment.
+    /// </summary>
+    private Rect? MemberArea() {
+        _onlyDoor = null;
+        var area = GateArenaArea();
+        if (area is not { } side || _onlyDoor is not { } door || _fought) return area;
+
+        return Rect.MinMaxRect(
+            System.Math.Max(side.xMin, door.xMin - FightReach), System.Math.Max(side.yMin, door.yMin - BelowDoor),
+            System.Math.Min(side.xMax, door.xMax + FightReach), side.yMax
+        );
+    }
+
     private static bool Apart(List<Rect> footprints) =>
         footprints.Count >= 2 && footprints.Max(r => r.center.x) - footprints.Min(r => r.center.x) > 4f;
 
@@ -1137,7 +1161,7 @@ internal partial class ArenaSync {
             _fightSide = position;
             TestEventLog.Log(
                 "arena_gate_side", ("scene", CurrentScene), ("boss", entity.Type.ToString()),
-                ("x", System.Math.Round(position.x, 1)), ("y", System.Math.Round(position.y, 1))
+                ("x", System.Math.Round(position.x, 1)), ("y", System.Math.Round(position.y, 1)), ("door", Corners(gate))
             );
             break;
         }
@@ -1155,6 +1179,7 @@ internal partial class ArenaSync {
 
         // A wall is passed sideways, a floor or ceiling up or down
         if (gate.height >= gate.width) {
+            _onlyDoor = gate;
             return side.x >= gate.center.x
                 ? Rect.MinMaxRect(gate.xMax, gate.yMin - 10f, gate.xMax + 200f, gate.yMax + 20f)
                 : Rect.MinMaxRect(gate.xMin - 200f, gate.yMin - 10f, gate.xMin, gate.yMax + 20f);
@@ -1179,7 +1204,10 @@ internal partial class ArenaSync {
                           : _received.TryGetValue((ArenaDataKind.Gate, g.Key), out var data) &&
                             data.State == (byte) ArenaGateState.Closed);
         if (!running) _fightSide = null;
-        ReportMember(GateArenaKey, ref _gateMember, running ? MemberState(GateArenaArea(), null) : default);
+        // Over, not yet to come: who started it is noted before the doors shut
+        if (!running && _gateMember != ArenaMemberState.None) _fought = false;
+        ReportMember(GateArenaKey, ref _gateMember, running ? MemberState(MemberArea(), null) : default);
+        if (_gateMember == ArenaMemberState.Dead) _fought = false;
     }
 
     private static ArenaMemberState MemberState(Rect? inside, Rect? trigger) {
