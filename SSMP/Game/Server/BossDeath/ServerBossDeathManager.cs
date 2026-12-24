@@ -26,8 +26,11 @@ internal partial class ServerBossDeathManager {
     /// <summary>A wiped scene is reset even if a member has not left it by then.</summary>
     private const double ResetWaitSeconds = 30;
 
-    /// <summary>A fight without doors is lost when its dead are left alone this long.</summary>
-    private const double AloneLimit = 10;
+    /// <summary>
+    /// A fight without doors is lost when its dead are left alone this long. Not shorter: a boss that dives or flies off
+    /// for a while must not end a fight.
+    /// </summary>
+    private const double AloneLimit = 20;
 
     private class Member {
         /// <summary>In the fight. Not so for who died, but also for who walked out.</summary>
