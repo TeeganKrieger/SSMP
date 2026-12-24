@@ -2166,7 +2166,6 @@ internal class Entity {
             }
         }
 
-        ResumeMovement();
         ResumeWalking();
         RestartWalkBack();
         if (Type == EntityType.GarmondAndZaza) GamePatcher.HoldSparRange();
@@ -2193,6 +2192,8 @@ internal class Entity {
             }
         }
 
+        ApplyStateBody(BossRegistry.IsBoss(Type));
+
         capture?.Apply(
             _components.TryGetValue(EntityComponentType.Health, out var health)
                 ? (health as HealthManagerComponent)?.HpBeforeRaise
@@ -2210,24 +2211,37 @@ internal class Entity {
     }
 
     /// <summary>
-    /// A state can wait for its own move to arrive somewhere: it sets a speed once as it begins (Nyleth's 'Leap') and
-    /// then checks the position or a collision. The speed is no "every frame" action, so it was not resumed, and the
-    /// copy that the previous host moved has no speed to hand over: the boss stood where the host left it. It is set
-    /// again here, on the active original, as a body that is off keeps no speed.
+    /// The body as the resumed states have it. A state sets speed, gravity or kinematic once as it begins, which a
+    /// resumed state does not do again, and the body state handed over by the previous scene host can be older than its
+    /// FSM state: it stops sending as it leaves. So the one-time actions of the resumed states are run again, whether
+    /// they move the body (Nyleth's 'Leap', which would wait for ever to arrive) or stop it (her 'Land', in which she
+    /// flew out of the room with the speed of the leap). Called after the components have put the body state on the
+    /// original, which would overwrite this.
     /// </summary>
-    private void ResumeMovement() {
+    private void ApplyStateBody(bool isBoss) {
         if (!Object.Host.activeInHierarchy) return;
 
+        var body = Object.Host.GetComponent<Rigidbody2D>();
+        var handedOver = body != null ? body.linearVelocity : Vector2.zero;
+        var speedSet = false;
+        var mayMove = false;
+        var endsByItself = false;
         for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
             var fsm = _fsms.Host[fsmIndex];
             var state = fsm.Fsm.ActiveState;
             if (state == null || state.Name != _fsmSnapshots[fsmIndex].CurrentState) continue;
-            if (!state.Actions.Any(IsArrivalCheck)) continue;
 
             var set = new List<string>();
             foreach (var action in state.Actions) {
+                if (!action.Enabled) continue;
+
                 var name = action.GetType().Name;
-                if (!action.Enabled || !VelocitySetupActionTypes.Contains(name) ||
+                mayMove |= MovementActionParts.Any(name.Contains);
+                endsByItself |= name.StartsWith("Wait") || name.Contains("AnimationEvents") ||
+                                name.EndsWith("WithEvents");
+
+                var velocity = VelocitySetupActionTypes.Contains(name);
+                if (!velocity && !PhysicsSetupActionTypes.Contains(name) ||
                     ActionRegistry.IsActionContinuous(action) ||
                     action.GetType().GetField("gameObject")?.GetValue(action) is not FsmOwnerDefault target ||
                     fsm.Fsm.GetOwnerDefaultTarget(target) != Object.Host) {
@@ -2237,32 +2251,56 @@ internal class Entity {
                 try {
                     action.OnEnter();
                     set.Add(name);
+                    speedSet |= velocity;
                 } catch (Exception e) {
-                    Logger.Warn($"Could not set the speed of '{state.Name}' of entity ({Id}, {Type}) again: {e.Message}");
+                    Logger.Warn($"Could not set up the body of '{state.Name}' of ({Id}, {Type}) again: {e.Message}");
                 }
             }
 
             if (set.Count > 0) {
+                // Under gravity the handed-over speed is where the jump has got to: with the first speed again it would
+                // jump a second time in the air. Only a stop is taken from the state then, for each direction
+                if (body != null && body.gravityScale != 0f) {
+                    var speed = body.linearVelocity;
+                    if (speed.x != 0f && handedOver.x != 0f) speed.x = handedOver.x;
+                    if (speed.y != 0f && handedOver.y != 0f) speed.y = handedOver.y;
+                    body.linearVelocity = speed;
+                }
+
                 TestEventLog.Log(
                     "promoted_movement_resumed",
                     ("ssmpId", Id), ("object", Object.Host.name), ("state", state.Name),
-                    ("actions", string.Join(",", set))
+                    ("actions", string.Join(",", set)),
+                    ("speed", body != null ? body.linearVelocity.ToString() : null)
                 );
             }
         }
-    }
 
-    /// <summary>Whether the action waits for the body to get somewhere.</summary>
-    private static bool IsArrivalCheck(FsmStateAction action) {
-        var name = action.GetType().Name;
-        return action.Enabled && (name.StartsWith("CheckCollisionSide") ||
-                                  name is "CheckXPosition" or "CheckYPosition" &&
-                                  ActionRegistry.IsActionContinuous(action));
+        // A state that sets no speed, has nothing that moves or measures and ends on a timer or an animation cannot
+        // be waiting for the speed it was handed. A boss without gravity would fly on with it for as long
+        if (!isBoss || speedSet || mayMove || !endsByItself ||
+            body == null || body.gravityScale != 0f ||
+            body.bodyType == RigidbodyType2D.Static || body.linearVelocity == Vector2.zero) {
+            return;
+        }
+
+        TestEventLog.Log(
+            "promoted_speed_stopped",
+            ("ssmpId", Id), ("object", Object.Host.name), ("speed", body.linearVelocity.ToString())
+        );
+        body.linearVelocity = Vector2.zero;
     }
 
     /// <summary>Actions that give a body its speed once.</summary>
     private static readonly HashSet<string> VelocitySetupActionTypes = [
         "SetVelocity2d", "SetVelocityByScale", "SetVelocityAsAngle"
+    ];
+
+    /// <summary>Action types (by name part) of a state that moves the body or waits for it to get somewhere.</summary>
+    private static readonly string[] MovementActionParts = [
+        "Velocity", "Accelerate", "Decelerate", "Chase", "Check", "Compare", "Test", "Distance", "Tween", "Translate",
+        "MoveTowards", "MoveBy", "AnimatePosition", "AnimateX", "AnimateY", "AnimateRigidBody", "FlyTo", "RayCast",
+        "Jitter", "Idle", "Buzz", "Walk"
     ];
 
     /// <summary>
