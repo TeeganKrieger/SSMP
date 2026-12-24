@@ -362,6 +362,7 @@ internal class ClientManager : IClientManager {
         _bossDeathManager.KeepSpectating = _endingSync.KeepsSpectators;
         _bossDeathManager.SpectateTarget = () => _endingSync.SpectateTarget;
         _saveManager.ActThreeArrived = _endingSync.OnActThreeArrived;
+        _endingSync.WasOwnFlag = name => _saveManager.WasOwnFlag(name);
         // The history is made further down: only looked up when the news come
         _endingSync.ActThreeNews = players => _history.NoteActThree(players);
         Entity.Action.RoarStun.HasOthers =

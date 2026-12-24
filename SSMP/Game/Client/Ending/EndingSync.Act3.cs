@@ -26,6 +26,9 @@ internal partial class EndingSync {
     private bool _openingDue;
     private bool _openingSat;
 
+    /// <summary>Whether a flag was set in this player's own save when they joined.</summary>
+    public Func<string, bool>? WasOwnFlag;
+
     /// <summary>Note for the History page that Act 3 began, with who brought it on (may be empty).</summary>
     public Action<string>? ActThreeNews;
 
@@ -36,7 +39,9 @@ internal partial class EndingSync {
 
         _actThreeTold = true;
         _actThreeNewsAt = Time.unscaledTime + ActNewsWait;
-        _openingDue = StoryWake.OpeningAtBench && PlayerData.instance is { act3_wokeUp: false };
+        // Who has been through it in their own save does not get it a second time
+        _openingDue = StoryWake.OpeningAtBench && PlayerData.instance is { act3_wokeUp: false } &&
+                      WasOwnFlag?.Invoke(StoryWake.WokeUp) != true;
         // Another player's wake-up must not count as this player's
         StoryWake.KeepOwnWakeUp = _openingDue;
         TestEventLog.Log("act3_elsewhere", ("scene", CurrentScene), ("openingAtBench", _openingDue));

@@ -19,10 +19,11 @@ internal static class StoryWake {
     public const string AwakeMarker = "Death Respawn Marker";
 
     /// <summary>
-    /// Whether a player whose session goes into Act 3 without them gets the opening after their next bench rest. Off:
-    /// they are only told, and are marked awake like a player who joins an Act 3 world.
+    /// Whether a player whose session goes into Act 3 without them gets the opening after their next bench rest
+    /// (decided by the owner of the mod on 2026-12-23). Off: they are only told, and are marked awake like a player who
+    /// joins an Act 3 world.
     /// </summary>
-    public static readonly bool OpeningAtBench = false;
+    public static readonly bool OpeningAtBench = true;
 
     /// <summary>The opening is still to come for this player: others' wake-ups are not theirs.</summary>
     public static bool KeepOwnWakeUp { get; set; }
