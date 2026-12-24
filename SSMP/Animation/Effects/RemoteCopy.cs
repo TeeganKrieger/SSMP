@@ -1,3 +1,4 @@
+using GlobalEnums;
 using SSMP.Util;
 using UnityEngine;
 
@@ -38,6 +39,10 @@ internal static class RemoteCopy {
             damager.enabled = false;
         }
 
+        foreach (var landing in copy.GetComponentsInChildren<HardLandEffect>(true)) {
+            ShowHardLanding(landing);
+        }
+
         // Before activation: effects play their sound while being enabled
         foreach (var audio in copy.GetComponentsInChildren<AudioSource>(true)) {
             audio.volume *= volume;
@@ -48,5 +53,38 @@ internal static class RemoteCopy {
         Object.Destroy(holder);
 
         return copy;
+    }
+
+    /// <summary>
+    /// Prepare what a hard landing shows on this ground. The component itself would also shake the local camera.
+    /// </summary>
+    private static void ShowHardLanding(HardLandEffect landing) {
+        landing.enabled = false;
+
+        var shown = PlayerData.instance.environmentType switch {
+            EnvironmentTypes.Dust or EnvironmentTypes.Wood => landing.dustObj,
+            EnvironmentTypes.Grass => landing.grassObj,
+            EnvironmentTypes.Bone => landing.boneObj,
+            EnvironmentTypes.PeakPuff => landing.peakPuffObj,
+            EnvironmentTypes.ShallowWater => landing.spaObj,
+            EnvironmentTypes.Metal or EnvironmentTypes.ThinMetal => landing.metalObj,
+            EnvironmentTypes.Moss or EnvironmentTypes.WetMetal or EnvironmentTypes.WetWood
+                or EnvironmentTypes.RunningWater => landing.wetObj,
+            _ => null
+        };
+        GameObject[] grounds = [
+            landing.dustObj, landing.grassObj, landing.boneObj, landing.spaObj, landing.metalObj, landing.wetObj,
+            landing.peakPuffObj
+        ];
+        foreach (var ground in grounds) {
+            if (ground) {
+                ground.SetActiveChildren(true);
+                ground.SetActive(ground == shown);
+            }
+        }
+
+        if (landing.impactEffect) {
+            landing.impactEffect.SetActive(true);
+        }
     }
 }
