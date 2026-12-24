@@ -2651,3 +2651,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 ## Takeover during a move (fix/s107-takeoverleap)
 
 - `promoted_movement_resumed` (ssmpId, object, state, actions): the new scene host's enemy was in a state that waits to arrive somewhere, and the speed that state gives once was set again.
+
+- `register_delivered` with `event=START ESCAPE`, `object=Escape Scene` (client): the Blueblood Whale's escape (shaking,
+  falling rocks) starts in this player's room, from the dying whale or, for a late player, with `shared_room_opened`.
+  Before, it was `register_skipped` with `reason=action:ActivateGameObjectDelay`.

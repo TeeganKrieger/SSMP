@@ -25,8 +25,10 @@ internal class WhaleEscapeSync : SharedRoomOpening {
     protected override bool IsUntouched => BeforeOpen.Contains(Room!.ActiveStateName);
 
     protected override void Open(float seconds) {
-        // Sends the start of the escape, the gates and the camera lock
+        // The gates and the camera lock. Its start of the escape is switched off in the game: the dying boss sends that
         Room!.SetState("End");
+        // Shaking and falling rocks. Nothing happens in a room where the escape already runs
+        RegisterRelay.Deliver("START ESCAPE");
         StopMusic();
     }
 
