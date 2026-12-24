@@ -122,10 +122,18 @@ internal class ModSettings : IModSettings {
     public bool AdoptStoryProgress { get; set; }
 
     /// <summary>The world a host picks without the menus (tests), or null to ask.</summary>
+    [Newtonsoft.Json.JsonIgnore]
     public string? World { get; set; }
 
     /// <summary>The character that is picked without the menus (tests), or null to ask.</summary>
+    [Newtonsoft.Json.JsonIgnore]
     public string? Character { get; set; }
+
+    /// <summary>
+    /// An own folder for the worlds of this game (tests with several games on one computer), null for the normal one.
+    /// </summary>
+    [Newtonsoft.Json.JsonIgnore]
+    public string? DevWorldsFolder { get; set; }
 
     /// <summary>
     /// Whether clients create entities that the scene host spawned (summons, projectiles that are entities) by

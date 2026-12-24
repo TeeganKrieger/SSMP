@@ -68,6 +68,10 @@ internal class ServerWorldManager : IDisposable {
     private readonly List<PendingAnswer> _pending = [];
 
     private WorldStore? _store;
+
+    /// <summary>Keeps other games and servers on this computer out of the open world.</summary>
+    private IDisposable? _hold;
+
     private WorldSave? _save;
     private string _folder = "";
     private long _savedVersion;
@@ -163,8 +167,18 @@ internal class ServerWorldManager : IDisposable {
         Close();
 
         lock (_gate) {
-            var save = store.Load(folder, out var fromBackup) ??
+            var hold = store.Hold(folder);
+            WorldSave save;
+            bool fromBackup;
+            try {
+                save = store.Load(folder, out fromBackup) ??
                        throw new InvalidDataException($"The world '{folder}' cannot be read");
+            } catch {
+                hold.Dispose();
+                throw;
+            }
+
+            _hold = hold;
 
             var values = EncodeUtil.ConvertToServerSaveData(save.World, out var semi);
             lock (_saveData.Lock) {
@@ -241,6 +255,8 @@ internal class ServerWorldManager : IDisposable {
             TestEventLog.Log("world_closed", ("folder", _folder), ("saved", saved));
             _save = null;
             _store = null;
+            _hold?.Dispose();
+            _hold = null;
             _folder = "";
             _mirror = null;
 

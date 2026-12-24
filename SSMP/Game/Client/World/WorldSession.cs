@@ -104,7 +104,9 @@ internal partial class WorldSession {
 
     /// <summary>The folder of the worlds (and of the copies) inside the game's save folder.</summary>
     public static string StoreRoot(string saveFolder) =>
-        Path.Combine(saveFolder, MultiplayerSaveLocation.FolderName, "worlds");
+        Path.Combine(
+            MultiplayerSaveLocation.SessionFolder(Path.Combine(saveFolder, MultiplayerSaveLocation.FolderName)), "worlds"
+        );
 
     /// <summary>The menus, or the launch options that stand in for them in tests.</summary>
     private IWorldUi Ui => OptionsWorldUi.Applies(_modSettings)
@@ -335,7 +337,13 @@ internal partial class WorldSession {
         _picked = result;
         _characterId = result.Id;
         _savedAt = result.SaveCounter;
-        Cache()?.SetLastUsed(_worldId, _characterId);
+        try {
+            Cache()?.SetLastUsed(_worldId, _characterId);
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+            // Only what is selected in the list next time
+            Logger.Warn($"Could not remember the character: {e.Message}");
+        }
+
 
         // A save that never reached the server is offered before anything is loaded
         if (Cache()?.Read(_worldId, _characterId) is { } pending) {
@@ -590,6 +598,11 @@ internal partial class WorldSession {
             var save = message.Read<WorldSave>();
             // The same folder for the copies of one session
             var folder = store.StoreMirror(save, _mirrorSession == session ? _mirrorFolder : null);
+            if (folder == null) {
+                TestEventLog.Log("world_mirror_skipped", ("reason", "original_here"));
+                return;
+            }
+
             _mirrorFolder = folder;
             _mirrorSession = session;
             TestEventLog.Log("world_mirror_stored", ("folder", folder), ("counter", save.Meta.SaveCounter));

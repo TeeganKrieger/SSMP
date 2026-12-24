@@ -24,6 +24,7 @@ internal class WorldStore {
     private const string ComputerFile = "computer.id";
     private const string PreviousName = "save.json.prev";
     private const string TempName = "save.json.tmp";
+    private const string LockName = "in-use.lock";
     private const string BackupFolder = "backups";
     private const string TrashFolder = "deleted";
     private const int RecentBackups = 5;
@@ -162,8 +163,39 @@ internal class WorldStore {
         }
     }
 
+    /// <summary>
+    /// Take a world for a server until the result is disposed. The lock is a file held open, so it also counts for other
+    /// games and servers on this computer and is gone when the process is.
+    /// </summary>
+    /// <exception cref="IOException">Another game or server has it.</exception>
+    public IDisposable Hold(string folder) {
+        try {
+            return OpenLock(folder);
+        } catch (IOException e) {
+            throw new IOException("This world is already open in another game or server on this computer", e);
+        }
+    }
+
+    /// <summary>Whether a server on this computer has the world open.</summary>
+    public bool IsHeld(string folder) {
+        if (!File.Exists(PathOf(folder, LockName))) return false;
+
+        try {
+            OpenLock(folder).Dispose();
+            return false;
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+            return true;
+        }
+    }
+
+    private FileStream OpenLock(string folder) => new(
+        PathOf(folder, LockName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1,
+        FileOptions.DeleteOnClose
+    );
+
     public bool Rename(string folder, string name) {
         lock (_lock) {
+            if (IsHeld(folder)) return false;
             if (Load(folder, out _) is not { } save) return false;
 
             save.Meta.Name = name;
@@ -176,7 +208,7 @@ internal class WorldStore {
     public bool Delete(string folder) {
         lock (_lock) {
             var path = PathOf(folder, "");
-            if (!Directory.Exists(path)) return false;
+            if (!Directory.Exists(path) || IsHeld(folder)) return false;
 
             var trash = Path.Combine(_root, TrashFolder);
             Directory.CreateDirectory(trash);
@@ -195,11 +227,18 @@ internal class WorldStore {
     /// </summary>
     /// <param name="save">The world as the server has it.</param>
     /// <param name="folder">The folder used so far in this session, or null for the first copy.</param>
-    /// <returns>The folder it was written to.</returns>
-    public string StoreMirror(WorldSave save, string? folder) {
+    /// <returns>
+    /// The folder it was written to. Null if the server runs on this computer with this very folder: the original is here
+    /// already, and a copy that comes late must not go over it.
+    /// </returns>
+    public string? StoreMirror(WorldSave save, string? folder) {
         lock (_lock) {
+            if (folder != null && IsHeld(folder)) return null;
+
             if (folder == null) {
                 var known = List().Where(e => e.Meta.WorldId == save.Meta.WorldId).ToList();
+                if (known.Any(e => IsHeld(e.Folder))) return null;
+
                 folder = known.Where(e => save.Meta.Includes(e.Meta))
                     .OrderByDescending(e => e.Meta.SaveCounter).FirstOrDefault()?.Folder;
                 if (folder == null && known.Count > 0) {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using GlobalEnums;
 using SSMP.Game.Settings;
 using SSMP.Util;
@@ -55,7 +56,16 @@ internal static class MultiplayerSaveLocation {
 
     /// <summary>The folder of world sessions, or null if the platform is not supported.</summary>
     public static string? WorldCacheDirPath =>
-        MultiplayerSaveDirPath is { } dir ? Path.Combine(dir, WorldCacheFolderName) : null;
+        MultiplayerSaveDirPath is { } dir ? Path.Combine(SessionFolder(dir), WorldCacheFolderName) : null;
+
+    /// <summary>
+    /// The folder of worlds and their cache inside the multiplayer folder. Tests with several games on one computer give
+    /// each one its own (<see cref="ModSettings.DevWorldsFolder"/>).
+    /// </summary>
+    public static string SessionFolder(string multiplayerDir) {
+        var name = new string((_modSettings?.DevWorldsFolder ?? "").Where(c => char.IsLetterOrDigit(c) || c == '-').ToArray());
+        return name.Length == 0 ? multiplayerDir : Path.Combine(multiplayerDir, "instances", name);
+    }
 
     /// <summary>The single-player save folder, or null if the platform is not supported.</summary>
     public static string? DefaultSaveDirPath =>
@@ -462,7 +472,7 @@ internal static class MultiplayerSaveLocation {
         _defaultSharedData = platform.roamingSharedData;
 
         var multiplayerDir = Path.Combine(_defaultSaveDirPath, FolderName);
-        if (_wantWorldCache) multiplayerDir = Path.Combine(multiplayerDir, WorldCacheFolderName);
+        if (_wantWorldCache) multiplayerDir = Path.Combine(SessionFolder(multiplayerDir), WorldCacheFolderName);
         Directory.CreateDirectory(multiplayerDir);
 
         var multiplayerHandler =
