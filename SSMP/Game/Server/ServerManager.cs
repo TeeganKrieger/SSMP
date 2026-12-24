@@ -31,6 +31,7 @@ using SSMP.Networking.Transport.Common;
 using SSMP.Game.History;
 using SSMP.Game.Server.History;
 using SSMP.Game.Server.Save;
+using SSMP.Game.Server.World;
 using SSMP.Game.Client.Save;
 using SSMP.Util;
 
@@ -130,6 +131,11 @@ internal abstract class ServerManager : IServerManager {
     /// objects. Therefore, it should not change instances.
     /// </summary>
     protected readonly ServerSaveData ServerSaveData;
+
+    /// <summary>
+    /// The world this server plays and its characters; does nothing until a world is opened.
+    /// </summary>
+    public ServerWorldManager Worlds { get; }
 
     #endregion
 
@@ -313,6 +319,7 @@ internal abstract class ServerManager : IServerManager {
         AddonManager = new ServerAddonManager(serverApi);
 
         ServerSaveData = new ServerSaveData();
+        Worlds = CreateWorldManager();
 
         // Load the lists
         _whiteList = WhiteList.LoadFromFile();
@@ -711,6 +718,9 @@ internal abstract class ServerManager : IServerManager {
     private void StopInternal() {
         if (!NetServer.IsStarted) return;
 
+        // While the players are still there: save and send them the last copy of the world
+        Worlds.EndSession();
+
         _hostPresence = null;
         _netStatsReporter.Stop();
         History.Close();
@@ -723,6 +733,8 @@ internal abstract class ServerManager : IServerManager {
 
         DeregisterCommands();
         DeregisterPacketHandlers();
+
+        Worlds.Close();
 
         _playerData.Clear();
         _entityData.Clear();
@@ -2438,7 +2450,10 @@ internal abstract class ServerManager : IServerManager {
                           EncodeUtil.DecodeSaveDataValue(pdVarName, shut) is true) &&
                         EncodeUtil.DecodeSaveDataValue(pdVarName, packet.Value) is true;
 
-            ServerSaveData.GlobalSaveData[packet.SaveDataIndex] = packet.Value;
+            lock (ServerSaveData.Lock) {
+                ServerSaveData.GlobalSaveData[packet.SaveDataIndex] = packet.Value;
+                ServerSaveData.Touch();
+            }
 
             if (opens) {
                 History.OnWorldOpened(pdVarName!, id);
@@ -2447,7 +2462,10 @@ internal abstract class ServerManager : IServerManager {
             // A semi-persistent scene item stays in the shared world until a player rests at a bench
             var isSemi = packet.IsSemiPersistent && pdVarName == null && persistentItemData != null;
             if (isSemi) {
-                ServerSaveData.SemiPersistentIndices.Add(packet.SaveDataIndex);
+                lock (ServerSaveData.Lock) {
+                    ServerSaveData.SemiPersistentIndices.Add(packet.SaveDataIndex);
+                    ServerSaveData.Touch();
+                }
             } else if (pdVarName == null && ServerSaveData.SemiPersistentIndices.Contains(packet.SaveDataIndex)) {
                 isSemi = true;
             }
@@ -2694,7 +2712,11 @@ internal abstract class ServerManager : IServerManager {
                 previous = DecodePersistent(kind, stored);
             }
 
-            ServerSaveData.GlobalSaveData[index] = value;
+            lock (ServerSaveData.Lock) {
+                ServerSaveData.GlobalSaveData[index] = value;
+                ServerSaveData.Touch();
+            }
+
             foreach (var playerId in _playerData.Keys) {
                 NetServer.GetUpdateManagerForClient(playerId)?.SetSaveUpdate(index, value);
             }
@@ -2790,7 +2812,11 @@ internal abstract class ServerManager : IServerManager {
         var encoded = EncodeUtil.EncodeSaveDataValue(value, name);
 
         if (varProps.SyncType == SaveDataMapping.SyncType.Server) {
-            ServerSaveData.GlobalSaveData[index] = encoded;
+            lock (ServerSaveData.Lock) {
+                ServerSaveData.GlobalSaveData[index] = encoded;
+                ServerSaveData.Touch();
+            }
+
             foreach (var playerId in _playerData.Keys) {
                 NetServer.GetUpdateManagerForClient(playerId)?.SetSaveUpdate(index, encoded);
             }
@@ -3003,6 +3029,21 @@ internal abstract class ServerManager : IServerManager {
     /// dedicated server keeps the world no longer than it runs.
     /// </summary>
     protected byte[] WorldId = Guid.NewGuid().ToByteArray();
+
+    /// <summary>Connect the world manager to the players and the network.</summary>
+    private ServerWorldManager CreateWorldManager() {
+        var worlds = new ServerWorldManager(ServerSaveData, NetServer.SendWorldMessage, SendMessage);
+        worlds.Opened += id => WorldId = id;
+        worlds.StopRequired += Stop;
+        PlayerConnectEvent += player => {
+            var data = (ServerPlayerData) player;
+            worlds.OnPlayerConnect(data.Id, data.Username, data.AuthKey, IsHostPlayer(data));
+        };
+        PlayerDisconnectEvent += player => worlds.OnPlayerLeave(player.Id);
+        NetServer.ClientRegisteredEvent += worlds.OnPlayerReady;
+        NetServer.WorldMessageEvent += worlds.OnMessage;
+        return worlds;
+    }
 
     /// <summary>Keep the values of the save host and pass them on. Nothing of it is part of the world.</summary>
     private void OnHostPresence(ushort id, ServerPlayerData sender, byte[] value) {

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Threading;
 using SSMP.Util;
+using SSMP.Game.World;
 using SSMP.Api.Server;
 using SSMP.Api.Server.Networking;
 using SSMP.Logging;
@@ -97,6 +98,12 @@ internal class NetServer : INetServer {
     /// Event that is called when a client times out.
     /// </summary>
     public event Action<ushort>? ClientTimeoutEvent;
+
+    /// <summary>A client has everything of its login and may send and get world messages. On a sender thread.</summary>
+    public event Action<ushort>? ClientRegisteredEvent;
+
+    /// <summary>A message about worlds and characters, on the thread that received it.</summary>
+    public event Action<ushort, WorldMessage>? WorldMessageEvent;
 
     /// <summary>
     /// Event that is called when the server shuts down.
@@ -362,6 +369,7 @@ internal class NetServer : INetServer {
         netServerClient.ChunkSender.Start();
 
         netServerClient.ConnectionManager.ConnectionRequestEvent += OnConnectionRequest;
+        netServerClient.ConnectionManager.WorldMessageEvent += (id, message) => WorldMessageEvent?.Invoke(id, message);
         netServerClient.ConnectionManager.ConnectionTimeoutEvent += () => HandleClientTimeout(netServerClient);
         netServerClient.ConnectionManager.StartAcceptingConnection();
 
@@ -526,6 +534,7 @@ internal class NetServer : INetServer {
                     client.ChunkReceiver.MaxAllowedChunkSize = ConnectionManager.MaxChunkSize;
                     client.ConnectionManager.AllowAddonChunks = true;
                     client.ConnectionManager.StopAcceptingConnection();
+                    ClientRegisteredEvent?.Invoke(clientId);
                 }
             );
         } else {
@@ -664,6 +673,21 @@ internal class NetServer : INetServer {
         }
 
         return netServerClient.UpdateManager;
+    }
+
+    /// <summary>
+    /// Send a world message to a client, if it is still there.
+    /// </summary>
+    /// <param name="sent">Called once everything waiting for this client has arrived.</param>
+    public void SendWorldMessage(ushort id, WorldMessage message, Action? sent = null) {
+        if (!_clientsById.TryGetValue(id, out var client)) return;
+
+        try {
+            client.ConnectionManager.SendWorldMessage(message);
+            if (sent != null) client.ConnectionManager.FinishConnection(sent);
+        } catch (ObjectDisposedException) {
+            // It left in this moment
+        }
     }
 
     /// <summary>

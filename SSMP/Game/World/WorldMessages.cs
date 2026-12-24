@@ -56,6 +56,10 @@ internal class CharacterPickResult {
     public string Name { get; set; } = "";
     /// <summary>The game's own save JSON, null for a character that starts a new game.</summary>
     public string? Save { get; set; }
+    // A null Save is also the hook for a new character: its client grants it what a newcomer to the world gets (the
+    // NPC story items). The boss rewards of the world arrive by themselves with the first room.
+    /// <summary>The version of the character, to be kept beside the cached save (see CharacterUpload.BasedOn).</summary>
+    public long SaveCounter { get; set; }
 }
 
 internal class CharacterUpload {
@@ -64,11 +68,23 @@ internal class CharacterUpload {
     public int Number { get; set; }
     public string Save { get; set; } = "";
     public CharacterSummary Summary { get; set; } = new();
+
+    /// <summary>
+    /// Set only for a cached save that never arrived (offered right after the pick): the version it was made from, the
+    /// last SaveCounter of <see cref="CharacterPickResult"/> or <see cref="CharacterStored"/> before it.
+    /// </summary>
+    public long? BasedOn { get; set; }
+
+    /// <summary>The last upload before the player leaves: a copy of the world is sent before the answer.</summary>
+    public bool Final { get; set; }
 }
 
 internal class CharacterStored {
     public int Number { get; set; }
     public long SaveCounter { get; set; }
+
+    /// <summary>The upload was not taken (somebody saved the character since, or it is not this player's).</summary>
+    public bool Refused { get; set; }
 }
 
 internal class CharacterEdit {

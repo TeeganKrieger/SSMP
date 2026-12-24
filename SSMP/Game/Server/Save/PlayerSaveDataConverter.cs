@@ -27,7 +27,7 @@ public class PlayerSaveDataConverter : JsonConverter {
             // The use of the 'serializer' in the FromObject is important to ensure we allow earlier defined converters
             // from acting on nested objects in the value of the entry (such as Unity's Vector3 being handled by
             // the modding API's Vector3 converter)
-            jObject.Add(entry.Name!, JToken.FromObject(entry.Value!, serializer));
+            jObject.Add(entry.Name!, entry.Value == null ? JValue.CreateNull() : JToken.FromObject(entry.Value, serializer));
         }
 
         // Finally, write the JSON object to the writer

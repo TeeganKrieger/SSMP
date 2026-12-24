@@ -21,6 +21,7 @@ internal record WorldEntry(
 /// </summary>
 internal class WorldStore {
     private const string FileName = "save.json";
+    private const string ComputerFile = "computer.id";
     private const string PreviousName = "save.json.prev";
     private const string TempName = "save.json.tmp";
     private const string BackupFolder = "backups";
@@ -52,6 +53,19 @@ internal class WorldStore {
         Directory.CreateDirectory(root);
     }
 
+    /// <summary>
+    /// The ID of this installation for a <see cref="WorldStore"/>: random, kept in a file in the folder of the worlds.
+    /// </summary>
+    public static string ComputerId(string root) {
+        Directory.CreateDirectory(root);
+        var path = Path.Combine(root, ComputerFile);
+        if (File.Exists(path) && File.ReadAllText(path).Trim() is { Length: > 0 } known) return known;
+
+        var id = Guid.NewGuid().ToString("N");
+        File.WriteAllText(path, id);
+        return id;
+    }
+
     public static string Serialize(WorldSave save) => JsonConvert.SerializeObject(save, Json);
 
     /// <summary>Null if it is no world or one of a newer version of the mod.</summary>
@@ -74,6 +88,17 @@ internal class WorldStore {
                 .Where(e => e.save != null)
                 .Select(e => new WorldEntry(e.folder!, e.save!.Meta, e.save.Characters.Values.ToList(), e.fromBackup))
                 .OrderByDescending(e => e.Meta.LastPlayed)
+                .ToList();
+        }
+    }
+
+    /// <summary>Folders that hold a world none of whose files can be read by this version.</summary>
+    public List<string> Unreadable() {
+        lock (_lock) {
+            return Directory.GetDirectories(_root)
+                .Select(Path.GetFileName)
+                .Where(folder => folder != TrashFolder && Load(folder!, out _) == null)
+                .Select(folder => folder!)
                 .ToList();
         }
     }

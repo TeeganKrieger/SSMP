@@ -97,6 +97,21 @@ internal class WorldCharacter {
     /// </summary>
     [JsonProperty("save", NullValueHandling = NullValueHandling.Ignore)]
     public JRaw? Save { get; set; }
+
+    /// <summary>
+    /// The <see cref="WorldMeta.SaveCounter"/> of the world write that took the current <see cref="Save"/>: which version
+    /// of the character this is.
+    /// </summary>
+    [JsonProperty("savedAt")]
+    public long SavedAt { get; set; }
+
+    /// <summary>A hash that tells whether the next upload is from the same computer. Not the key itself.</summary>
+    [JsonProperty("savedBy")]
+    public string SavedBy { get; set; } = "";
+
+    /// <summary>Every version after this one was saved by <see cref="SavedBy"/>.</summary>
+    [JsonProperty("ownSince")]
+    public long OwnSince { get; set; }
 }
 
 /// <summary>What the lists show of a character. Filled in by the game of its player with every save.</summary>

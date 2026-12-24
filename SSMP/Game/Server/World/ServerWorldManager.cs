@@ -1,0 +1,682 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using SSMP.Game.Client.Save;
+using SSMP.Game.Server.Save;
+using SSMP.Game.World;
+using SSMP.Logging;
+using SSMP.Util;
+
+namespace SSMP.Game.Server.World;
+
+/// <summary>
+/// The world a server plays (see docs/design/world-bound-saves.md): keeps <see cref="ServerSaveData"/> and the
+/// characters on disk, hands out the characters and sends every player a copy. Without an opened world it does nothing.
+/// Everything that comes from the network is handled on an own thread, one thing after the other, so that neither the
+/// disk nor a large save holds up the network. Knows nothing of the game, the console or a settings file.
+/// </summary>
+internal class ServerWorldManager : IDisposable {
+    /// <summary>The length limit of a character name.</summary>
+    public const int MaxNameLength = 32;
+
+    /// <summary>The largest save of a character that is taken, in characters of JSON.</summary>
+    public const int MaxSaveLength = 8 * 1024 * 1024;
+
+    /// <summary>A save is nested three levels deep in the world file, which is read to a depth of 64.</summary>
+    private const int MaxSaveDepth = 60;
+
+    /// <summary>
+    /// How long a change of the world waits for more before it is written. Short: players load their world values from
+    /// here, what a crash takes with it is gone for everybody.
+    /// </summary>
+    internal TimeSpan SaveDelay = TimeSpan.FromSeconds(1);
+
+    /// <summary>How long after a failed write the next try is made.</summary>
+    internal TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
+
+    /// <summary>The least time between two copies of the world to the same player.</summary>
+    internal TimeSpan MirrorInterval = TimeSpan.FromSeconds(60);
+
+    /// <summary>How long the end of a session waits for the last copies to arrive.</summary>
+    internal TimeSpan EndTimeout = TimeSpan.FromSeconds(3);
+
+    private readonly ServerSaveData _saveData;
+    private readonly Action<ushort, WorldMessage, Action?> _send;
+    private readonly Action<ushort, string> _notify;
+
+    private readonly BlockingCollection<Action> _jobs = new();
+    private readonly Thread _worker;
+    private readonly object _gate = new();
+    private readonly Dictionary<ushort, Peer> _peers = new();
+    private readonly List<PendingAnswer> _pending = [];
+
+    private WorldStore? _store;
+    private WorldSave? _save;
+    private string _folder = "";
+    private long _savedVersion;
+    private DateTime? _changedSince;
+    private DateTime _retryAt;
+    private string? _diskError;
+    private bool _fromBackup;
+    private (long Counter, WorldMessage Message, int Size)? _mirror;
+
+    /// <summary>A world was opened: the 16 bytes that identify it.</summary>
+    public event Action<byte[]>? Opened;
+
+    /// <summary>A world is to be opened while the server may still run: it has to stop first.</summary>
+    public event Action? StopRequired;
+
+    private class Peer {
+        public ushort Id;
+        public string Name = "";
+        public string Key = "";
+        public bool IsHost;
+        public bool Ready;
+        /// <summary>The ID of the character this player holds.</summary>
+        public string? Character;
+        /// <summary>The highest number of an upload of this player that was taken.</summary>
+        public int UploadNumber = int.MinValue;
+        public DateTime MirrorAt = DateTime.MinValue;
+        public long MirrorCounter = -1;
+    }
+
+    private record PendingAnswer(ushort Id, int Number, long SavedAt, bool Final);
+
+    /// <param name="saveData">The world of the running server.</param>
+    /// <param name="send">Send a message to a player; the callback is called once it has arrived.</param>
+    /// <param name="notify">Show a line of text to a player.</param>
+    public ServerWorldManager(
+        ServerSaveData saveData,
+        Action<ushort, WorldMessage, Action?> send,
+        Action<ushort, string> notify
+    ) {
+        _saveData = saveData;
+        _send = send;
+        _notify = notify;
+        _worker = new Thread(Run) { IsBackground = true, Name = "SSMP World Thread" };
+        _worker.Start();
+    }
+
+    public bool IsOpen {
+        get {
+            lock (_gate) return _save != null;
+        }
+    }
+
+    /// <summary>The folder of the open world in its store, empty without one.</summary>
+    public string Folder {
+        get {
+            lock (_gate) return _folder;
+        }
+    }
+
+    /// <summary>Why the world could not be written the last time, null if all is well.</summary>
+    public string? DiskError {
+        get {
+            lock (_gate) return _diskError;
+        }
+    }
+
+    /// <summary>
+    /// The folder of the world with this folder or world name, which is created if there is none.
+    /// </summary>
+    public static string OpenOrCreate(WorldStore store, string name) {
+        name = name.Trim();
+        var worlds = store.List();
+        var found = worlds.FirstOrDefault(w => w.Folder.Equals(name, StringComparison.OrdinalIgnoreCase)) ??
+                    worlds.FirstOrDefault(w => w.Meta.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (found != null) return found.Folder;
+
+        // A new world in place of one that is only broken would look like lost progress
+        if (store.Unreadable().Any(f => f.Equals(name, StringComparison.OrdinalIgnoreCase))) {
+            throw new InvalidDataException($"The world '{name}' exists, but none of its files can be read");
+        }
+
+        var folder = store.Create(WorldSave.Create(name));
+        TestEventLog.Log("world_created", ("folder", folder), ("name", name));
+        return folder;
+    }
+
+    /// <summary>
+    /// Load a world into the server. Call before the server starts.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The world cannot be read.</exception>
+    public void Open(WorldStore store, string folder) {
+        StopRequired?.Invoke();
+        Close();
+
+        lock (_gate) {
+            var save = store.Load(folder, out var fromBackup) ??
+                       throw new InvalidDataException($"The world '{folder}' cannot be read");
+
+            var values = EncodeUtil.ConvertToServerSaveData(save.World, out var semi);
+            lock (_saveData.Lock) {
+                _saveData.GlobalSaveData = values;
+                _saveData.SemiPersistentIndices = semi;
+            }
+
+            lock (_saveData.BossRewards) {
+                _saveData.BossRewards.Clear();
+                foreach (var reward in save.BossRewards) _saveData.BossRewards[reward.Key] = [..reward.Value];
+            }
+
+            _store = store;
+            _save = save;
+            _folder = folder;
+            _fromBackup = fromBackup;
+            _savedVersion = _saveData.Version;
+            _changedSince = null;
+            _retryAt = DateTime.MinValue;
+            _diskError = null;
+            _mirror = null;
+
+            TestEventLog.Log(
+                "world_opened",
+                ("folder", folder), ("world", save.Meta.WorldId), ("name", save.Meta.Name),
+                ("counter", save.Meta.SaveCounter), ("values", values.Count),
+                ("characters", save.Characters.Count), ("bossRewards", save.BossRewards.Count),
+                ("fromBackup", fromBackup)
+            );
+        }
+
+        Opened?.Invoke(Guid.TryParse(_save!.Meta.WorldId, out var id) ? id.ToByteArray() : Guid.NewGuid().ToByteArray());
+    }
+
+    /// <summary>
+    /// The session is about to end, with the players still connected: save, and give them the last copy.
+    /// </summary>
+    public void EndSession() {
+        if (!IsOpen) return;
+
+        Flush();
+        var arrived = new CountdownEvent(1);
+        var sent = 0;
+        lock (_gate) {
+            if (_save == null) return;
+
+            if (IsDirty) Save();
+            foreach (var peer in _peers.Values.Where(NeedsMirror).ToList()) {
+                arrived.AddCount();
+                sent++;
+                SendMirror(peer, () => {
+                    // May come after the wait gave up
+                    if (!arrived.IsSet) arrived.Signal();
+                });
+            }
+        }
+
+        arrived.Signal();
+        var all = arrived.Wait(EndTimeout);
+        TestEventLog.Log("world_session_end", ("copies", sent), ("allArrived", all));
+    }
+
+    /// <summary>Save what is not on disk yet and let go of the world.</summary>
+    public void Close() {
+        Flush();
+        lock (_gate) {
+            _peers.Clear();
+            _pending.Clear();
+            if (_save == null) return;
+
+            var saved = !IsDirty || Save();
+            if (!saved) Logger.Error($"World '{_save.Meta.Name}' was closed with changes that are NOT on disk");
+
+            TestEventLog.Log("world_closed", ("folder", _folder), ("saved", saved));
+            _save = null;
+            _store = null;
+            _folder = "";
+            _mirror = null;
+
+            lock (_saveData.Lock) {
+                _saveData.GlobalSaveData = new Dictionary<ushort, byte[]>();
+                _saveData.SemiPersistentIndices = [];
+            }
+        }
+    }
+
+    /// <summary>Write the world now.</summary>
+    /// <returns>False if there is no world or it could not be written.</returns>
+    public bool SaveNow() {
+        Flush();
+        lock (_gate) return _save != null && Save();
+    }
+
+    public void OnPlayerConnect(ushort id, string name, string authKey, bool isHost) => Post(() => {
+        _peers[id] = new Peer { Id = id, Name = name, Key = authKey, IsHost = isHost };
+    });
+
+    /// <summary>The player has everything of the login: the choice of a character starts.</summary>
+    public void OnPlayerReady(ushort id) => Post(() => {
+        if (_save == null || !_peers.TryGetValue(id, out var peer)) return;
+
+        peer.Ready = true;
+        SendList(peer);
+        if (!peer.IsHost) return;
+
+        if (_fromBackup) {
+            _notify(id, "The world file was damaged, an older version was loaded. The damaged file was kept.");
+        }
+
+        if (_diskError != null) NotifyDiskError(peer);
+    });
+
+    public void OnPlayerLeave(ushort id) => Post(() => {
+        if (!_peers.TryGetValue(id, out var peer)) return;
+
+        _peers.Remove(id);
+        _pending.RemoveAll(p => p.Id == id);
+        if (peer.Character == null) return;
+
+        TestEventLog.Log("world_character_released", ("player", peer.Name), ("character", peer.Character));
+        SendListToPickers();
+    });
+
+    public void OnMessage(ushort id, WorldMessage message) => Post(() => {
+        if (!_peers.TryGetValue(id, out var peer)) return;
+
+        switch (message.Kind) {
+            case WorldMessageKind.CharacterPick:
+                OnPick(peer, message.Read<CharacterPick>());
+                break;
+            case WorldMessageKind.CharacterUpload:
+                OnUpload(peer, message.Read<CharacterUpload>());
+                break;
+            case WorldMessageKind.CharacterEdit:
+                OnEdit(peer, message.Read<CharacterEdit>());
+                break;
+            default:
+                Logger.Warn($"Unexpected world message {message.Kind} from {peer.Name}");
+                break;
+        }
+    });
+
+    /// <summary>Wait until everything that has come in is handled.</summary>
+    internal void Flush() {
+        if (Thread.CurrentThread == _worker || _jobs.IsAddingCompleted) return;
+
+        using var done = new ManualResetEventSlim();
+        // ReSharper disable once AccessToDisposedClosure
+        Post(() => done.Set());
+        if (!done.Wait(TimeSpan.FromSeconds(30))) Logger.Error("The world thread does not answer");
+    }
+
+    public void Dispose() {
+        _jobs.CompleteAdding();
+        _worker.Join(5000);
+    }
+
+    private void Post(Action job) {
+        if (!_jobs.IsAddingCompleted) _jobs.Add(job);
+    }
+
+    private void Run() {
+        while (!_jobs.IsCompleted) {
+            try {
+                if (_jobs.TryTake(out var job, 200)) {
+                    lock (_gate) job();
+                }
+
+                lock (_gate) Tick();
+            } catch (Exception e) {
+                Logger.Error($"Error while handling the world:\n{e}");
+            }
+        }
+    }
+
+    private bool IsDirty => _changedSince != null || _saveData.Version != _savedVersion;
+
+    private void Tick() {
+        if (_save == null) return;
+
+        var now = DateTime.UtcNow;
+        if (IsDirty) {
+            _changedSince ??= now;
+            if (now - _changedSince >= SaveDelay && now >= _retryAt) Save();
+        }
+
+        if (_diskError != null) return;
+
+        var due = _peers.Values.Where(p => NeedsMirror(p) && now - p.MirrorAt >= MirrorInterval).ToList();
+        // A copy is never older than what its player was already told
+        if (due.Count == 0 || IsDirty && !Save()) return;
+
+        foreach (var peer in due.Where(NeedsMirror)) SendMirror(peer, null);
+    }
+
+    /// <summary>The host needs no copy: the world is on its computer.</summary>
+    private bool NeedsMirror(Peer peer) =>
+        peer is { IsHost: false, Character: not null } && peer.MirrorCounter < _save!.Meta.SaveCounter;
+
+    private void SendMirror(Peer peer, Action? arrived) {
+        var watch = Stopwatch.StartNew();
+        var counter = _save!.Meta.SaveCounter;
+        if (_mirror?.Counter != counter) {
+            var message = WorldMessage.Of(WorldMessageKind.Mirror, _save);
+            var packet = new Networking.Packet.Packet();
+            message.WriteData(packet);
+            _mirror = (counter, message, packet.Length);
+        }
+
+        peer.MirrorAt = DateTime.UtcNow;
+        peer.MirrorCounter = counter;
+        _send(peer.Id, _mirror.Value.Message, arrived);
+        TestEventLog.Log(
+            "world_mirror_sent",
+            ("player", peer.Name), ("counter", counter), ("bytes", _mirror.Value.Size),
+            ("ms", watch.ElapsedMilliseconds)
+        );
+    }
+
+    /// <summary>Write the world and answer the uploads that are on disk with that.</summary>
+    private bool Save() {
+        var version = _saveData.Version;
+        try {
+            var watch = Stopwatch.StartNew();
+            CopyWorld();
+            _store!.Save(_folder, _save!);
+            TestEventLog.Log("world_written", ("counter", _save!.Meta.SaveCounter), ("ms", watch.ElapsedMilliseconds));
+        } catch (Exception e) {
+            _changedSince ??= DateTime.UtcNow;
+            _retryAt = DateTime.UtcNow + RetryDelay;
+            var first = _diskError == null;
+            _diskError = e.Message;
+            Logger.Error($"The world '{_save!.Meta.Name}' could NOT be saved: {e.Message}");
+            TestEventLog.Log("world_save_failed", ("folder", _folder), ("error", e.Message));
+            if (first) {
+                foreach (var peer in _peers.Values.Where(p => p.IsHost && p.Ready)) NotifyDiskError(peer);
+            }
+
+            return false;
+        }
+
+        _savedVersion = version;
+        _changedSince = null;
+        if (_diskError != null) {
+            _diskError = null;
+            Logger.Info("The world is saved again");
+            TestEventLog.Log("world_save_recovered", ("folder", _folder));
+            foreach (var peer in _peers.Values.Where(p => p.IsHost && p.Ready)) {
+                _notify(peer.Id, "The world is saved again.");
+            }
+        }
+
+        foreach (var answer in _pending) {
+            if (!_peers.TryGetValue(answer.Id, out var peer)) continue;
+
+            // The last copy goes first, so that the player has it when the answer lets them leave
+            if (answer.Final && NeedsMirror(peer)) SendMirror(peer, null);
+
+            Send(peer, WorldMessageKind.CharacterStored, new CharacterStored {
+                Number = answer.Number, SaveCounter = answer.SavedAt
+            });
+        }
+
+        _pending.Clear();
+        return true;
+    }
+
+    private void NotifyDiskError(Peer peer) =>
+        _notify(peer.Id, $"WARNING: the world is not being saved! {_diskError}");
+
+    /// <summary>Take the world of the running server into the file.</summary>
+    private void CopyWorld() {
+        var mapping = SaveDataMapping.Instance;
+        Dictionary<ushort, byte[]> values;
+        HashSet<ushort> semi;
+        lock (_saveData.Lock) {
+            values = _saveData.GlobalSaveData
+                              .Where(v => mapping.IsWorldIndex(v.Key))
+                              .ToDictionary(v => v.Key, v => v.Value);
+            semi = [.._saveData.SemiPersistentIndices];
+        }
+
+        _save!.World = EncodeUtil.ConvertFromServerSaveData(values, semi);
+        lock (_saveData.BossRewards) {
+            _save.BossRewards = _saveData.BossRewards.ToDictionary(r => r.Key, r => r.Value.ToList());
+        }
+
+        _save.Meta.Act = IsSet("blackThreadWorld") ? 3 : IsSet("act2Started") ? 2 : 1;
+
+        bool IsSet(string name) => mapping.PlayerDataIndices.TryGetValue(name, out var index) &&
+                                   values.TryGetValue(index, out var value) && value is [1];
+    }
+
+    private void Send(Peer peer, WorldMessageKind kind, object content) =>
+        _send(peer.Id, WorldMessage.Of(kind, content), null);
+
+    private void SendList(Peer peer) {
+        var list = new CharacterList {
+            World = _save!.Meta,
+            Characters = _save.Characters.Select(c => new CharacterInfo {
+                Id = c.Key,
+                Name = c.Value.Name,
+                LastPlayedBy = c.Value.LastPlayedBy,
+                LastPlayed = c.Value.LastPlayed,
+                InUse = HolderOf(c.Key) != null,
+                Summary = c.Value.Summary
+            }).OrderByDescending(c => c.LastPlayed).ToList()
+        };
+        Send(peer, WorldMessageKind.CharacterList, list);
+        TestEventLog.Log(
+            "world_list_sent",
+            ("player", peer.Name), ("characters", list.Characters.Count),
+            ("inUse", list.Characters.Count(c => c.InUse))
+        );
+    }
+
+    private void SendListToPickers() {
+        if (_save == null) return;
+
+        foreach (var peer in _peers.Values.Where(p => p is { Ready: true, Character: null })) SendList(peer);
+    }
+
+    private Peer? HolderOf(string character) => _peers.Values.FirstOrDefault(p => p.Character == character);
+
+    private static string? CleanName(string? name) {
+        name = name?.Trim();
+        return name is { Length: > 0 and <= MaxNameLength } && !name.Any(char.IsControl) ? name : null;
+    }
+
+    private void Refuse(Peer peer, CharacterPickError error) {
+        TestEventLog.Log("world_character_refused", ("player", peer.Name), ("error", error.ToString()));
+        Send(peer, WorldMessageKind.CharacterPickResult, new CharacterPickResult { Error = error });
+        if (_save != null) SendList(peer);
+    }
+
+    private void OnPick(Peer peer, CharacterPick pick) {
+        if (_save == null) {
+            Refuse(peer, CharacterPickError.NoWorld);
+            return;
+        }
+
+        // Somebody who picks again gives the first one back
+        peer.Character = null;
+
+        string id;
+        WorldCharacter? character;
+        if (pick.Id != null) {
+            id = pick.Id;
+            if (!_save.Characters.TryGetValue(id, out character)) {
+                Refuse(peer, CharacterPickError.Unknown);
+                return;
+            }
+
+            if (HolderOf(id) != null) {
+                Refuse(peer, CharacterPickError.InUse);
+                return;
+            }
+        } else {
+            if (CleanName(pick.NewName) is not { } name) {
+                Refuse(peer, CharacterPickError.BadName);
+                return;
+            }
+
+            id = Guid.NewGuid().ToString("N");
+            character = new WorldCharacter { Name = name, CreatedBy = peer.Name };
+            _save.Characters[id] = character;
+            TestEventLog.Log("world_new_character", ("player", peer.Name), ("character", id), ("name", name));
+        }
+
+        peer.Character = id;
+        peer.UploadNumber = int.MinValue;
+        character.LastPlayedBy = peer.Name;
+        character.LastPlayed = DateTime.UtcNow;
+        Save();
+
+        Send(peer, WorldMessageKind.CharacterPickResult, new CharacterPickResult {
+            Id = id, Name = character.Name, Save = character.Save?.ToString(), SaveCounter = character.SavedAt
+        });
+        TestEventLog.Log(
+            "world_character_picked",
+            ("player", peer.Name), ("character", id), ("name", character.Name), ("new", character.Save == null),
+            ("savedAt", character.SavedAt)
+        );
+        SendListToPickers();
+        if (NeedsMirror(peer)) SendMirror(peer, null);
+    }
+
+    private void OnUpload(Peer peer, CharacterUpload upload) {
+        WorldCharacter? character = null;
+        string? refusal = null;
+        if (_save == null || peer.Character != upload.Id ||
+            !_save.Characters.TryGetValue(upload.Id, out character)) {
+            refusal = "not_held";
+        } else if (upload.Save.Length > MaxSaveLength) {
+            refusal = "too_large";
+        } else if (!IsSave(upload.Save)) {
+            refusal = "invalid";
+        } else if (upload.BasedOn is { } based && based != character.SavedAt &&
+                   !(character.SavedBy == KeyOf(peer) && based >= character.OwnSince && based < character.SavedAt)) {
+            refusal = "outdated";
+        }
+
+        if (refusal != null) {
+            Logger.Warn($"Did not take the save of {peer.Name}: {refusal}");
+            TestEventLog.Log(
+                "world_upload_refused",
+                ("player", peer.Name), ("character", upload.Id), ("reason", refusal), ("length", upload.Save.Length),
+                ("basedOn", upload.BasedOn), ("savedAt", character?.SavedAt)
+            );
+            Send(peer, WorldMessageKind.CharacterStored, new CharacterStored {
+                Number = upload.Number, SaveCounter = character?.SavedAt ?? 0, Refused = true
+            });
+            return;
+        }
+
+        // An older save never replaces a newer one: what the newer one holds covers it, so it counts as stored with it
+        if (upload.Number <= peer.UploadNumber) {
+            TestEventLog.Log(
+                "world_upload_superseded",
+                ("player", peer.Name), ("number", upload.Number), ("newest", peer.UploadNumber)
+            );
+            _pending.Add(new PendingAnswer(peer.Id, upload.Number, character!.SavedAt, upload.Final));
+            _changedSince ??= DateTime.UtcNow;
+            Save();
+            return;
+        }
+
+        peer.UploadNumber = upload.Number;
+        var key = KeyOf(peer);
+        if (character!.SavedBy != key) {
+            character.SavedBy = key;
+            character.OwnSince = character.SavedAt;
+        }
+
+        // The number the write below gives the world
+        character.SavedAt = _save!.Meta.SaveCounter + 1;
+        character.Save = new JRaw(upload.Save);
+        character.Summary = upload.Summary;
+        character.LastPlayed = DateTime.UtcNow;
+        character.LastPlayedBy = peer.Name;
+        TestEventLog.Log(
+            "world_upload_stored",
+            ("player", peer.Name), ("character", upload.Id), ("number", upload.Number),
+            ("length", upload.Save.Length), ("offline", upload.BasedOn != null), ("final", upload.Final)
+        );
+
+        _pending.Add(new PendingAnswer(peer.Id, upload.Number, character.SavedAt, upload.Final));
+        _changedSince ??= DateTime.UtcNow;
+        Save();
+    }
+
+    /// <summary>Which computer a save came from. The file is copied to every player, so not the key itself.</summary>
+    private string KeyOf(Peer peer) {
+        using var hash = SHA256.Create();
+        var bytes = hash.ComputeHash(Encoding.UTF8.GetBytes($"{_save!.Meta.WorldId}/{peer.Key}"));
+        return Convert.ToBase64String(bytes, 0, 12);
+    }
+
+    /// <summary>
+    /// Whether the text is one complete JSON object that can be read back as part of the world file. Anything else would
+    /// make the whole file unreadable.
+    /// </summary>
+    private static bool IsSave(string json) {
+        try {
+            using var reader = new JsonTextReader(new StringReader(json)) {
+                DateParseHandling = DateParseHandling.None, MaxDepth = MaxSaveDepth
+            };
+            if (!reader.Read() || reader.TokenType != JsonToken.StartObject) return false;
+
+            var depth = 1;
+            while (depth > 0) {
+                if (!reader.Read()) return false;
+
+                if (reader.TokenType is JsonToken.StartObject or JsonToken.StartArray) {
+                    depth++;
+                } else if (reader.TokenType is JsonToken.EndObject or JsonToken.EndArray) {
+                    depth--;
+                } else if (reader.TokenType is JsonToken.Comment or JsonToken.StartConstructor) {
+                    return false;
+                }
+            }
+
+            return !reader.Read();
+        } catch (JsonException) {
+            return false;
+        }
+    }
+
+    private void OnEdit(Peer peer, CharacterEdit edit) {
+        if (_save == null) return;
+
+        string? refusal = null;
+        var name = CleanName(edit.NewName);
+        if (!peer.IsHost) {
+            refusal = "not_host";
+        } else if (!_save.Characters.ContainsKey(edit.Id)) {
+            refusal = "unknown";
+        } else if (HolderOf(edit.Id) != null) {
+            refusal = "in_use";
+        } else if (edit.NewName != null && name == null) {
+            refusal = "bad_name";
+        }
+
+        TestEventLog.Log(
+            "world_character_edited",
+            ("player", peer.Name), ("character", edit.Id), ("delete", edit.NewName == null), ("refused", refusal)
+        );
+        if (refusal != null) {
+            SendList(peer);
+            return;
+        }
+
+        if (name == null) {
+            // The backups of the world still have it
+            _save.Characters.Remove(edit.Id);
+        } else {
+            _save.Characters[edit.Id].Name = name;
+        }
+
+        _changedSince ??= DateTime.UtcNow;
+        Save();
+        SendListToPickers();
+    }
+}
