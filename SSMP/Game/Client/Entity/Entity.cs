@@ -1358,6 +1358,7 @@ internal class Entity {
 
             _positionWatch.Tick();
             _audio?.ClientTick();
+            if (BossRegistry.IsBoss(Type)) (_goodSpot ??= new BossGoodSpot(Object.Host)).Observe(Object.Client);
 
             if (_isSceneHostDetermined) MirrorCopyOnOriginal();
 
@@ -2196,7 +2197,17 @@ internal class Entity {
             }
         }
 
+        SwitchOffFinishedTalker();
         ApplyStateBody(BossRegistry.IsBoss(Type));
+        if (BossRegistry.IsBoss(Type)) {
+            var derived = StateBodySetup.Apply(Object.Host, _fsms.Host);
+            if (derived.Count > 0) {
+                TestEventLog.Log(
+                    "promoted_body_derived",
+                    ("ssmpId", Id), ("object", Object.Host.name), ("changed", string.Join(",", derived))
+                );
+            }
+        }
 
         capture?.Apply(
             _components.TryGetValue(EntityComponentType.Health, out var health)
@@ -2209,9 +2220,24 @@ internal class Entity {
 
         if (BossRegistry.IsBoss(Type)) {
             LogPromotedBossState(clientActive, restoredActive);
-            _promotedWatch = new PromotedBossWatch(Id, Object.Host, _fsms.Host);
+            _promotedWatch = new PromotedBossWatch(Id, Object.Host, _fsms.Host, _goodSpot ?? new BossGoodSpot(Object.Host));
             _promotedWatch.ResumeAtPromotion();
         }
+    }
+
+    /// <summary>
+    /// The NPC of the talk before a fight is switched on with the rest of what the previous scene host had on, and as the
+    /// original never had that talk it would start over in the middle of the fight: it makes the boss roar over its
+    /// attack (Captain Blueblood's slash then waited for good for the end of a looping roar).
+    /// </summary>
+    private void SwitchOffFinishedTalker() {
+        var npc = BossDeath.IntroTalkSync.FinishedTalker?.Invoke(Object.Host);
+        if (npc == null || !npc.activeSelf) return;
+
+        npc.SetActive(false);
+        TestEventLog.Log(
+            "promoted_talker_off", ("ssmpId", Id), ("object", Object.Host.name), ("npc", npc.name)
+        );
     }
 
     /// <summary>
@@ -2458,6 +2484,9 @@ internal class Entity {
     /// Watches (and carefully recovers) the FSMs of a boss that took over as scene host, or null when it did not.
     /// </summary>
     private PromotedBossWatch? _promotedWatch;
+
+    /// <summary>Gathered while another player simulates this boss.</summary>
+    private BossGoodSpot? _goodSpot;
 
     /// <summary>
     /// Keeps a boss or arena enemy that took over as scene host from dying by a fall out of the room, or null.

@@ -54,12 +54,19 @@ internal class BodyComponent : EntityComponent {
     /// <inheritdoc />
     public override void OnUpdate() {
         // Bodies that are torn down or held while the scene changes are no state to report
-        if (IsControlled || _body == null || SSMP.Game.Client.Teleport.TeleportRecovery.IsTransitionState()) {
+        if (IsControlled || _body == null) {
             return;
         }
 
         var state = Read();
         var setupChanged = _state is not { } last || state with { Velocity = last.Velocity } != last;
+        // While this player leaves, the boss still changes its states, and the next scene host needs the body of them.
+        // Only an object that is torn down with the scene is not reported
+        if (SSMP.Game.Client.Teleport.TeleportRecovery.IsTransitionState() &&
+            (!setupChanged || !_body.gameObject.activeInHierarchy)) {
+            return;
+        }
+
         if (!setupChanged) {
             var previous = _state!.Value.Velocity;
             // A stop is sent at once: a host that leaves just after it must not have handed over the speed from before

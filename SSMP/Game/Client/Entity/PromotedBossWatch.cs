@@ -40,6 +40,9 @@ internal class PromotedBossWatch {
     /// <summary>Seconds in a state that waits for an animation to complete, with the clip stopped, before the completion is sent.</summary>
     private const float AnimationRecoverySeconds = 0.75f;
 
+    /// <summary>Seconds in a state that waits for the end of a clip while a looping one plays.</summary>
+    private const float LoopingClipSeconds = 3f;
+
     /// <summary>Seconds in a state that waits for a landing or an animation before the FSM resumes in a resting state.</summary>
     private const float ResumeSeconds = 8f;
 
@@ -108,7 +111,8 @@ internal class PromotedBossWatch {
     private readonly float[] _restartedAt;
     private readonly bool[] _left;
 
-    public PromotedBossWatch(ushort id, GameObject host, List<PlayMakerFSM> fsms) {
+    public PromotedBossWatch(ushort id, GameObject host, List<PlayMakerFSM> fsms, BossGoodSpot spot) {
+        _spot = spot;
         _id = id;
         _host = host;
         _fsms = fsms;
@@ -227,6 +231,8 @@ internal class PromotedBossWatch {
         } else {
             _restSince = -1f;
         }
+
+        if (TryRescue(now)) return;
 
         for (var i = 0; i < _fsms.Count; i++) {
             var fsm = _fsms[i];
@@ -449,6 +455,7 @@ internal class PromotedBossWatch {
         if (_restartedAt[index] <= 0f && !IsUnsafeState(state)) {
             _restartedAt[index] = now;
             _stillRecoveries++;
+            _restartsOf[state.Name] = _restartsOf.TryGetValue(state.Name, out var count) ? count + 1 : 1;
             TestEventLog.Log(
                 "promoted_state_restarted",
                 ("object", (object?)_host.name), ("ssmpId", _id), ("fsm", fsm.FsmName), ("state", state.Name),
@@ -562,6 +569,17 @@ internal class PromotedBossWatch {
             _animationRecoveries++;
             LogRecovery(fsm, "send_animation_complete", completeEvent.Name, inState, 0f, IsGrounded());
             fsm.Fsm.Event(completeEvent);
+            return true;
+        }
+
+        // Something else has put a looping clip over the one the state waits for: that one never completes
+        var loopEvent = GetAnimationEvent(state, "Complete");
+        if (loopEvent != null && !_completeSent[index] && _animationRecoveries < MaxAnimationRecoveries &&
+            inState >= LoopingClipSeconds && IsLoopingWithoutMarker(animator) && !IsTimerRunning(fsm, state, inState)) {
+            _completeSent[index] = true;
+            _animationRecoveries++;
+            LogRecovery(fsm, "complete_looping_clip", animator!.CurrentClip.name, inState, 0f, IsGrounded());
+            fsm.Fsm.Event(loopEvent);
             return true;
         }
 
@@ -682,7 +700,9 @@ internal class PromotedBossWatch {
         RegexOptions.IgnoreCase | RegexOptions.Compiled
     );
 
-    private static bool IsNoResumeState(string name) => NoResumeNamePattern.IsMatch(name);
+    // "Idle Start" is where Captain Blueblood's attacks end, not an intro
+    private static bool IsNoResumeState(string name) =>
+        NoResumeNamePattern.IsMatch(name.StartsWith("Idle Start", StringComparison.Ordinal) ? "Idle" : name);
 
     private static bool IsRestingState(FsmState state) {
         if (IsPhysicsWait(state)) {
@@ -718,6 +738,11 @@ internal class PromotedBossWatch {
                clip.frames.Take(clip.loopStart).Any(f => f.triggerEvent) &&
                !clip.frames.Skip(clip.loopStart).Any(f => f.triggerEvent);
     }
+
+    private static bool IsLoopingWithoutMarker(tk2dSpriteAnimator? animator) =>
+        animator != null && animator.Playing && animator.CurrentClip is {
+            wrapMode: tk2dSpriteAnimationClip.WrapMode.Loop or tk2dSpriteAnimationClip.WrapMode.LoopSection
+        } clip && !clip.frames.Any(f => f.triggerEvent);
 
     /// <summary>The first event of an animation action, by part of its field name, that has a transition.</summary>
     private static FsmEvent? GetAnimationEvent(FsmState state, params string[] parts) {
@@ -803,6 +828,92 @@ internal class PromotedBossWatch {
     }
 
     private bool _beatenLogged;
+
+    /// <summary>Seconds outside of the arena, in one state, before the boss is put back.</summary>
+    private const float OutsideRescueSeconds = 8f;
+
+    /// <summary>Seconds without any movement, after the other recoveries, before the boss is put back.</summary>
+    private const float StillRescueSeconds = 15f;
+
+    private const int MaxRescues = 3;
+
+    /// <summary>States to start over from, in order of preference.</summary>
+    private static readonly string[] RescueStates = ["Idle", "Idle Start", "Choice"];
+
+    private readonly BossGoodSpot _spot;
+    private readonly Dictionary<string, int> _restartsOf = new();
+    private float _outsideSince = -1f;
+    private float _rescuedAt;
+    private int _rescues;
+
+    /// <summary>
+    /// The last safety net, so that the fight can always be finished: a boss that has left the arena, or that still
+    /// stands after its state was entered again twice or after another recovery, is put where it last stood and into
+    /// the state it chooses its next move from.
+    /// </summary>
+    private bool TryRescue(float now) {
+        var outside = _spot.IsOutside(_host.transform.position);
+        if (!outside) _outsideSince = -1f;
+        else if (_outsideSince < 0f) _outsideSince = now;
+
+        if (_rescues >= MaxRescues || now - _rescuedAt < StillRescueSeconds || Time.timeScale <= 0f || !IsAlive() ||
+            !AnyPlayerAlive()) {
+            return false;
+        }
+
+        var index = _fsms.FindIndex(f => f != null && f.FsmName == "Control");
+        if (index < 0 || !_fsms[index].enabled || _fsms[index].Fsm.ActiveState is not { } state) return false;
+
+        var inState = now - _stateSince[index];
+        // Stunned, dead, talking or changing phase: it stays where it is on purpose
+        if (IsNoResumeState(state.Name) || IsTimerRunning(_fsms[index], state, inState)) return false;
+
+        string reason;
+        if (outside && now - _outsideSince >= OutsideRescueSeconds && inState >= OutsideRescueSeconds) {
+            reason = "outside";
+        } else if (_restartsOf.TryGetValue(state.Name, out var restarts) && restarts >= 2 &&
+                   now - _lastMoved >= StillRestartSeconds) {
+            reason = "restarts";
+        } else if (_stillRecoveries + _recoveries + _animationRecoveries > 0 &&
+                   now - _lastMoved >= StillRescueSeconds && inState >= StillRescueSeconds) {
+            reason = "still";
+        } else {
+            return false;
+        }
+
+        var target = RescueStates.Select(n => _fsms[index].GetStateOrNull(n))
+            .FirstOrDefault(s => s != null && !IsUnsafeState(s));
+        if (target == null) return false;
+
+        _rescues++;
+        _rescuedAt = now;
+        _lastMoved = now;
+        _outsideSince = -1f;
+        var from = state.Name;
+        var at = _host.transform.position;
+
+        _host.transform.position = _spot.Spot;
+        if (_host.TryGetComponent<Rigidbody2D>(out var body)) {
+            body.bodyType = RigidbodyType2D.Dynamic;
+            body.gravityScale = _spot.Gravity;
+            body.linearVelocity = Vector2.zero;
+        }
+
+        foreach (var collider in _host.GetComponents<Collider2D>()) collider.enabled = true;
+        if (_host.TryGetComponent<MeshRenderer>(out var renderer)) renderer.enabled = true;
+        _fsms[index].SetState(target.Name);
+        // Where the states before this one need another body than the usual
+        StateBodySetup.Apply(_host, _fsms);
+        StartTrace("rescue");
+
+        TestEventLog.Log(
+            "promoted_boss_rescued",
+            ("object", (object?)_host.name), ("ssmpId", _id), ("reason", reason), ("from", from), ("to", target.Name),
+            ("fromPosition", at.ToString()), ("toPosition", _spot.Spot.ToString()),
+            ("sincePromotion", System.Math.Round(now - _promotedAt, 1))
+        );
+        return true;
+    }
 
     /// <summary>
     /// Whether the state waits for an attack order from the room or another body (the Conchflies' "Away"): it rests on
