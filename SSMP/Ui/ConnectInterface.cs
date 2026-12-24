@@ -12,6 +12,7 @@ using Steamworks;
 using SSMP.Networking.Transport.Common;
 using SSMP.Networking.Transport.HolePunch;
 using SSMP.Ui.Util;
+using SSMP.Ui.World;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -300,6 +301,16 @@ internal class ConnectInterface {
     /// Text for the Connect button in Direct IP tab. Public for access by helpers if needed.
     /// </summary>
     public const string DirectConnectButtonText = "CONNECT";
+
+    /// <summary>
+    /// Text of the button that opens the export to single player.
+    /// </summary>
+    private const string ExportButtonText = "EXPORT TO SINGLE PLAYER";
+
+    /// <summary>
+    /// Distance of the export button's middle from the bottom of the panel.
+    /// </summary>
+    private const float ExportButtonSpacing = 38f;
 
     /// <summary>
     /// Text for the Host button in Direct IP tab.
@@ -591,6 +602,11 @@ internal class ConnectInterface {
     /// </summary>
     public event Action<string, int, string, TransportType, string?>? StartHostButtonPressed;
 
+    /// <summary>
+    /// Fired when the export button is pressed.
+    /// </summary>
+    public event Action? ExportButtonPressed;
+
     #endregion
 
     #region Tab Enum
@@ -629,6 +645,7 @@ internal class ConnectInterface {
         _backgroundPanel = CreateBackgroundPanel(ref currentY);
 
         _usernameInput = CreateUsernameSection(ref currentY);
+        MenuNavigator.Register(_usernameInput, UsernamePlaceholder);
         var tabElements = CreateTabButtons(ref currentY);
         _matchmakingTab = tabElements.matchmaking;
         _steamTab = tabElements.steam;
@@ -638,6 +655,7 @@ internal class ConnectInterface {
         var matchmakingComponents = CreateMatchmakingTab(currentY);
         _matchmakingGroup = matchmakingComponents.group;
         _lobbyIdInput = matchmakingComponents.lobbyIdInput;
+        MenuNavigator.Register(_lobbyIdInput, LobbyIdLabelText);
         _lobbyConnectButton = matchmakingComponents.connectButton;
 
         // Create lobby browser panel
@@ -728,12 +746,18 @@ internal class ConnectInterface {
         _portInput = directIpComponents.portInput;
         _directConnectButton = directIpComponents.connectButton;
         _serverButton = directIpComponents.hostButton;
+        MenuNavigator.Register(_addressInput, ServerAddressLabelText);
+        MenuNavigator.Register(_portInput, PortLabelText);
 
         currentY -= FeedbackTextOffset / UiManager.ScreenHeightRatio;
 
         _feedbackText = CreateFeedbackText(currentY);
 
+        var exportButton = CreateExportButton();
+
         FinalizeLayout();
+        PlacePanels();
+        PlaceExportButton(exportButton);
 
         BeginMatchmakingVersionCheck();
         SwitchTab(Tab.Matchmaking);
@@ -771,6 +795,43 @@ internal class ConnectInterface {
             InitialX,
             currentY - NotchToPanelSpacing / UiManager.ScreenHeightRatio
         );
+    }
+
+    /// <summary>
+    /// Creates the export button below the panel, so that it is there with every tab.
+    /// </summary>
+    private ButtonComponent CreateExportButton() => CreateActionButton(
+        _backgroundGroup,
+        new Vector2(InitialX, InitialY),
+        new Vector2(ContentWidth, UniformHeight),
+        ExportButtonText,
+        () => {
+            if (!IsAnyDialogOpen) ExportButtonPressed?.Invoke();
+        }
+    );
+
+    /// <summary>
+    /// Put the export button below the panel. After <see cref="FinalizeLayout"/>, and measured from the panel itself:
+    /// inside the panel the positions that the elements were made with do not hold at every resolution.
+    /// </summary>
+    private void PlaceExportButton(ButtonComponent button) {
+        var rect = button.GameObject.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+        rect.anchoredPosition = new Vector2(0f, -ExportButtonSpacing);
+    }
+
+    /// <summary>
+    /// Put the overlay panels in the place of the tab content, which is below the tabs wherever they ended up. Placed
+    /// by their own screen position they lay too low on small screens, down to outside the panel.
+    /// </summary>
+    private void PlacePanels() {
+        var top = _matchmakingTab.GameObject.transform.localPosition.y - TabSpacing;
+        foreach (var panel in new PanelComponent?[] {
+                     _lobbyBrowserPanel, _steamLobbyBrowserPanel, _lobbyConfigPanel, _steamLobbyConfigPanel,
+                     _difficultyPanel, _confirmDialogPanel
+                 }) {
+            panel?.PlaceIn(_backgroundPanel.transform, top);
+        }
     }
 
     /// <summary>
