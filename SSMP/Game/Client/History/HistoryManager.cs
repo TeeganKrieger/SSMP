@@ -91,6 +91,14 @@ internal class HistoryManager {
         );
     }
 
+    /// <summary>A wish of the world was completed by somebody else.</summary>
+    public void NoteSharedWish(string quest, string by) {
+        var gameManager = global::GameManager.SilentInstance;
+        if (gameManager == null) return;
+
+        _book.Add(HistoryKind.Wish, quest, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), gameManager.PlayTime, by);
+    }
+
     public void OnHistory(HistoryData data) {
         _book.OnShared(data);
     }

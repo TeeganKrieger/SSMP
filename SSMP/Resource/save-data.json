@@ -302,7 +302,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "BelltownFurnishingFairyLights": {
       "Sync": true,
@@ -310,7 +311,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "BelltownFurnishingGramaphone": {
       "Sync": true,
@@ -318,7 +320,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "BelltownFurnishingSpa": {
       "Sync": true,
@@ -326,7 +329,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "BelltownFurnishingSpaAvailable": {
       "Sync": true,
@@ -334,7 +338,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "BelltownGreetCursedConvo": {
       "Sync": true,
@@ -438,7 +443,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "free"
     },
     "BelltownHousePaintComplete": {
       "Sync": true,
@@ -446,7 +452,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "BelltownHousePlayingInfo": {
       "Sync": true,
@@ -462,7 +469,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "max"
     },
     "BelltownHouseUnlocked": {
       "Sync": true,
@@ -470,7 +478,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "BelltownRelicDealerCylinderConvo": {
       "Sync": true,
@@ -1703,7 +1712,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "HasAbyssMap": {
       "Sync": true,
@@ -4829,7 +4839,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "boneBottomFuneral": {
       "Sync": true,
@@ -6214,7 +6225,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "enclaveAddition_PinRack": {
       "Sync": true,
@@ -6222,7 +6234,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "enclaveDonation2_Available": {
       "Sync": true,
@@ -6230,7 +6243,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "enclaveLevel": {
       "Sync": true,
@@ -6239,7 +6253,8 @@
       "VarType": "System.Int32",
       "Additive": false,
       "InitialValue": 0,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "max"
     },
     "enclaveMerchantSaved": {
       "Sync": true,
@@ -9787,7 +9802,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "shermaInBellhart": {
       "Sync": true,
@@ -11279,7 +11295,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "DeskPlacedReelbugList": {
       "Sync": false,

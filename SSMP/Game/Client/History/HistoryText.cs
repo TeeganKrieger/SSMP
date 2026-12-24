@@ -157,7 +157,8 @@ internal static class HistoryText {
                 if (wish == null) return null;
 
                 string name = wish.DisplayName;
-                return name.Length == 0 ? null : $"You completed the wish \"{name}\".";
+                return name.Length == 0 ? null
+                    : $"{(players.Length == 0 ? "You" : players)} completed the wish \"{name}\".";
             }
             default:
                 return null;

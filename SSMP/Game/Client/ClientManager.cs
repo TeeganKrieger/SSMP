@@ -174,6 +174,9 @@ internal class ClientManager : IClientManager {
     /// <summary>The History page of the inventory.</summary>
     private readonly History.HistoryManager _history;
 
+    /// <summary>The quests that belong to the world.</summary>
+    private readonly Quest.QuestSync _questSync;
+
     /// <summary>Guards the room objects that start a boss fight.</summary>
     private readonly BossDeath.BossStarterGuard _bossStarterGuard;
     private readonly BossDeath.IntroTalkSync _introTalkSync;
@@ -392,6 +395,9 @@ internal class ClientManager : IClientManager {
         );
 
         _saveManager.IsDown = () => _bossDeathManager.IsDown;
+        _questSync = new Quest.QuestSync(
+            netClient, serverSettings, _saveManager, _history, () => _bossDeathManager.IsDown
+        );
         _saveManager.OwnOpeningRuns = () => _endingSync.TakesPart && PlayerData.instance is { act3_wokeUp: false };
         _worldSession = new WorldSession(
             netClient, _saveManager, uiManager, modSettings, Disconnect, () => _endingSync.TakesPart,
@@ -489,6 +495,7 @@ internal class ClientManager : IClientManager {
             _saveManager.RegisterHooks();
             _bossRewardManager.RegisterHooks();
             _history.Connect();
+            _questSync.RegisterHooks();
             _arenaSync.RegisterHooks();
             _roomSync.RegisterHooks();
             _endingSync.RegisterHooks();
@@ -534,6 +541,7 @@ internal class ClientManager : IClientManager {
             _saveManager.DeregisterHooks();
             _bossRewardManager.DeregisterHooks();
             _history.Disconnect();
+            _questSync.DeregisterHooks();
             _arenaSync.DeregisterHooks();
             _roomSync.DeregisterHooks();
             _endingSync.DeregisterHooks();
@@ -671,6 +679,7 @@ internal class ClientManager : IClientManager {
                 ClientUpdatePacketId.History,
                 _history.OnHistory
             );
+            _questSync.RegisterPacketHandlers(_packetManager);
             _arenaSync.RegisterPacketHandlers(_packetManager);
             _roomSync.RegisterPacketHandlers(_packetManager);
             _bossDeathManager.RegisterPacketHandlers(_packetManager);
@@ -706,6 +715,7 @@ internal class ClientManager : IClientManager {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SemiReset);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.BossReward);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.History);
+            _questSync.DeregisterPacketHandlers(_packetManager);
             _arenaSync.DeregisterPacketHandlers(_packetManager);
             _roomSync.DeregisterPacketHandlers(_packetManager);
             _bossDeathManager.DeregisterPacketHandlers(_packetManager);

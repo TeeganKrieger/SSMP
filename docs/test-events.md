@@ -2702,3 +2702,14 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
   none); returns the folder or `error: ...`. Events `world_converted` (`folder`, `name`, `act`, `values`, `semi`,
   `bossRewards`, `characters`, `replaced`, `hostVersion`, `guestVersion`), `world_convert_reward` (`character`, `flag`,
   `reward`: a boss reward this character does not have and will be given on joining), `world_convert_failed`.
+
+### Shared quests (client)
+
+| Event | Fields | When |
+|---|---|---|
+| `quest_sent` | `quest`, `flags`, `added` | The own game was ahead of the world (flags: 1 seen, 2 accepted, 4 completed, 8 ever completed; `added`: counter). |
+| `quest_applied` | `quest`, `flags`, `count`, `by` | The world was laid over an own quest and changed it. |
+| `quest_donated` | `quest`, `amount` | Currency taken for a donation quest. |
+| `quest_completion_held` | `quest`, `missing` | The game wanted to end a donation quest whose pool is not full. |
+| `quest_refund_applied` | `quest`, `amount` | A part of a donation came back. |
+| `quest_huntress_kept` | `by` | Somebody else fed the Huntress, so she lives here too. |

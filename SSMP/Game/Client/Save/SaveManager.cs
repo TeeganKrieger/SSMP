@@ -750,6 +750,12 @@ internal class SaveManager {
     /// the server (a bool that became true, an int that increased, a collection that may only grow).
     /// </summary>
     private bool IsMonotonicProgress(string name, SaveDataMapping.VarProperties varProps, object? value, ushort index) {
+        // Something of the shared world that anybody may change as they like (the colour of the house)
+        if (varProps.Merge == "free") return true;
+
+        // A state that only goes on (the town, the house)
+        if (value is Enum state && varProps.Merge == "max") value = Convert.ToInt32(state);
+
         switch (value) {
             case bool b:
                 return b;
@@ -1719,13 +1725,26 @@ internal class SaveManager {
         }
     }
 
+    /// <summary>
+    /// Values that became part of the world with the shared quests: a world from before does not have them, so a missing
+    /// one means unknown, and taking it (or a higher own value) away from a character would lose what the player built or
+    /// bought. The saves raise the world's.
+    /// </summary>
+    private static readonly HashSet<string> SharedSinceQuests = [
+        "enclaveLevel", "BelltownHouseState", "enclaveDonation2_Available", "enclaveAddition_CloakLine",
+        "enclaveAddition_PinRack", "boneBottomAddition_RagLine", "HalfwayScarecrawAppeared", "shermaHealerActive",
+        "BelltownHouseUnlocked", "BelltownHousePaintComplete", "BelltownFurnishingDesk",
+        "BelltownFurnishingFairyLights", "BelltownFurnishingGramaphone", "BelltownFurnishingSpa",
+        "BelltownFurnishingSpaAvailable", "BelltownHouseFlagInstalled", "BelltownHouseColour"
+    ];
+
     private static void ResetUnknownWorldValues(
         PlayerData pd, SceneData? sceneData, IReadOnlyDictionary<ushort, byte[]> world
     ) {
         var newGame = new PlayerData();
 
         foreach (var (name, index) in SaveDataMapping.PlayerDataIndices) {
-            if (name == null || world.ContainsKey(index) || !IsSyncedWorld(index) ||
+            if (name == null || world.ContainsKey(index) || SharedSinceQuests.Contains(name) || !IsSyncedWorld(index) ||
                 !PlayerDataFields.TryGetValue(name, out var field)) {
                 continue;
             }
@@ -1891,7 +1910,10 @@ internal class SaveManager {
             if (SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var variable)) {
                 name = variable;
                 // Each game's own roll, and each player's own wake-up
-                if (name == null || SaveDataMapping.SharedRolls.Contains(name) || name == Act3Personal.WokeUp) {
+                if (name == null || SaveDataMapping.SharedRolls.Contains(name) || name == Act3Personal.WokeUp ||
+                    // Changed as anybody likes: a value of the own game that was missed must not come back
+                    SaveDataMapping.Instance.PlayerDataVarProperties.TryGetValue(name, out var free) &&
+                    free.Merge == "free") {
                     return;
                 }
             }
@@ -2015,6 +2037,15 @@ internal class SaveManager {
                     }
                 }
 
+                // A town or house that is further along than the world's is never taken back: the gap check raises the
+                // world's
+                if (ahead && SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var shared) && shared != null &&
+                    SharedSinceQuests.Contains(shared) &&
+                    SaveDataMapping.Instance.PlayerDataVarProperties.TryGetValue(shared, out var sharedProps) &&
+                    sharedProps.Merge != "free") {
+                    continue;
+                }
+
                 // A single invalid value should not stop the player from entering the game
                 try {
                     UpdateSaveWithData(index, hostValue, false);
@@ -2103,6 +2134,10 @@ internal class SaveManager {
     /// manual saves, restore points, return to menu), or null if not registered.
     /// </summary>
     private Hook? _saveGameDataHook;
+
+    /// <summary>Whether the data of the game is that of the character of a session.</summary>
+    public bool HasSessionCharacter => _loadedSlot > 0 && MultiplayerSaveLocation.IsWorldCacheActive &&
+                                       PlayerData.instance != null && GetSlot(PlayerData.instance) == _loadedSlot;
 
     /// <summary>Raised on the main thread for every save of the game while the character of a session is loaded.</summary>
     public event System.Action<PlayerData>? Saving;
@@ -2215,6 +2250,7 @@ internal class SaveManager {
             (bool ownBool, bool hostBool) => ownBool && !hostBool,
             (int ownInt, int hostInt) => ownInt > hostInt,
             (float ownSingle, float hostSingle) => ownSingle > hostSingle,
+            (Enum ownState, Enum hostState) => Convert.ToInt32(ownState) > Convert.ToInt32(hostState),
             _ => false
         };
     }
