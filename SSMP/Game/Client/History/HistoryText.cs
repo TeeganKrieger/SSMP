@@ -206,13 +206,62 @@ internal static class HistoryText {
         }
     }
 
+    /// <summary>The picture of <see cref="HornetPicture"/>, made once.</summary>
+    private static Sprite? _hornet;
+
     /// <summary>Hornet's face, as the map shows where she is.</summary>
     private static Sprite? HornetPicture() {
+        if (_hornet != null) return _hornet;
+
         var map = global::GameManager.instance.gameMap;
         var icon = map == null ? null : map.compassIcon;
-        return icon == null
-            ? null
-            : icon.GetComponentsInChildren<SpriteRenderer>(true).Select(r => r.sprite).FirstOrDefault(s => s != null);
+        if (icon == null) return null;
+
+        var definition = icon.GetComponentsInChildren<tk2dBaseSprite>(true)
+            .Select(s => s.GetCurrentSpriteDef()).FirstOrDefault(d => d?.positions?.Length > 0);
+        return _hornet = definition == null ? null : Draw(definition);
+    }
+
+    /// <summary>
+    /// A sprite from one of the game's own sprite format. It can lie turned in its atlas, so it is drawn, not cut out.
+    /// </summary>
+    private static Sprite? Draw(tk2dSpriteDefinition definition) {
+        const int size = 128;
+        var material = definition.materialInst != null ? definition.materialInst : definition.material;
+        if (material == null) return null;
+
+        var bounds = new Bounds(definition.positions[0], Vector3.zero);
+        foreach (var position in definition.positions) bounds.Encapsulate(position);
+        var side = Mathf.Max(bounds.size.x, bounds.size.y);
+        if (side <= 0f) return null;
+
+        var target = RenderTexture.GetTemporary(size, size, 0, RenderTextureFormat.ARGB32);
+        var before = RenderTexture.active;
+        try {
+            RenderTexture.active = target;
+            GL.Clear(true, true, Color.clear);
+            GL.PushMatrix();
+            GL.LoadOrtho();
+            material.SetPass(0);
+            GL.Begin(GL.TRIANGLES);
+            GL.Color(Color.white);
+            foreach (var index in definition.indices) {
+                var at = (definition.positions[index] - bounds.center) / side;
+                GL.TexCoord(definition.uvs[index]);
+                GL.Vertex3(at.x + 0.5f, at.y + 0.5f, 0f);
+            }
+
+            GL.End();
+            GL.PopMatrix();
+
+            var texture = new Texture2D(size, size, TextureFormat.ARGB32, false) { name = "SSMP Hornet" };
+            texture.ReadPixels(new Rect(0f, 0f, size, size), 0, 0);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
+        } finally {
+            RenderTexture.active = before;
+            RenderTexture.ReleaseTemporary(target);
+        }
     }
 
     /// <summary>A picture the inventory pane holds, also while it shows none of it. Only read.</summary>
