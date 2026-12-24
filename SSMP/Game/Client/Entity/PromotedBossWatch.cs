@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -110,6 +111,13 @@ internal class PromotedBossWatch {
     private int _stillRecoveries;
     private readonly float[] _restartedAt;
     private readonly bool[] _left;
+    private readonly float[] _waitLostAt;
+    private int _waitsFinished;
+
+    /// <summary>The FSM whose talk the takeover ended and the state it was put into, until it was pushed on.</summary>
+    private (PlayMakerFSM Fsm, string State)? _endedTalk;
+
+    public void OnTalkEnded(PlayMakerFSM fsm, string state) => _endedTalk = (fsm, state);
 
     public PromotedBossWatch(
         ushort id, GameObject host, List<PlayMakerFSM> fsms, BossGoodSpot spot, bool keptByGates
@@ -129,6 +137,7 @@ internal class PromotedBossWatch {
         _resumed = new bool[fsms.Count];
         _restartedAt = new float[fsms.Count];
         _left = new bool[fsms.Count];
+        _waitLostAt = new float[fsms.Count];
         _lastPosition = host.transform.position;
         _lastMoved = Time.unscaledTime;
     }
@@ -312,6 +321,7 @@ internal class PromotedBossWatch {
                 _resumed[i] = false;
                 _restartedAt[i] = 0f;
                 _left[i] = false;
+                _waitLostAt[i] = 0f;
                 continue;
             }
 
@@ -320,7 +330,15 @@ internal class PromotedBossWatch {
                 continue;
             }
 
+            if (TryFinishAnimationWait(i, fsm, state, now)) {
+                continue;
+            }
+
             var inState = now - _stateSince[i];
+            if (inState >= StuckLogSeconds && TryPushIntro(fsm, state, inState)) {
+                continue;
+            }
+
             var waiting = IsPhysicsWait(state) || GetAnimationCompleteEvent(state) != null;
             var logAfter = waiting ? WaitingStuckLogSeconds : StuckLogSeconds;
             if (inState >= logAfter && !_logged[i] && _stuckEvents < MaxStuckEvents) {
@@ -341,6 +359,87 @@ internal class PromotedBossWatch {
                 TryRecover(i, fsm, state, body, inState, now);
             }
         }
+    }
+
+    /// <summary>Most animation waits that are ended per boss and promotion.</summary>
+    private const int MaxFinishedWaits = 30;
+
+    /// <summary>
+    /// A wait for the end of a clip that this takeover keeps from ever ending: the wanted clip is not the one playing,
+    /// or it repeats. Lace's talk ends with a wait for a clip of the hero, whose own animation control takes it over
+    /// unless the talk had stopped it, which only happened on the previous scene host. Ended once that has been so for
+    /// as long as the wanted clip lasts.
+    /// </summary>
+    private bool TryFinishAnimationWait(int index, PlayMakerFSM fsm, FsmState state, float now) {
+        var wait = state.ActiveActions?.OfType<Tk2dPlayAnimationWait>().FirstOrDefault(a => !a.Finished);
+        var target = wait == null ? null : fsm.Fsm.GetOwnerDefaultTarget(wait.Target);
+        var animator = target == null ? null : target.GetComponent<tk2dSpriteAnimator>();
+        var wanted = wait?.ClipName?.Value;
+        var current = animator == null ? null : animator.CurrentClip;
+        if (wait == null || animator == null || string.IsNullOrEmpty(wanted) || !IsAlive() || IsPhysicsWait(state) ||
+            animator.Playing && current?.name == wanted &&
+            current.wrapMode == tk2dSpriteAnimationClip.WrapMode.Once) {
+            _waitLostAt[index] = 0f;
+            return false;
+        }
+
+        if (_waitLostAt[index] <= 0f) {
+            _waitLostAt[index] = now;
+            return false;
+        }
+
+        var hero = target!.GetComponent<IHeroAnimationController>();
+        var clip = hero != null ? hero.GetClip(wanted) : animator.GetClipByName(wanted);
+        var length = clip is { fps: > 0f } ? clip.frames.Length / clip.fps : 1f;
+        if (now - _waitLostAt[index] < length + 0.5f || _waitsFinished >= MaxFinishedWaits) {
+            return false;
+        }
+
+        _waitLostAt[index] = 0f;
+        _waitsFinished++;
+        TestEventLog.Log(
+            "promoted_animation_wait_finished",
+            ("object", (object?)_host.name), ("ssmpId", _id), ("fsm", fsm.FsmName), ("state", state.Name),
+            ("clip", wanted), ("target", target.name), ("playing", current?.name),
+            ("sincePromotion", System.Math.Round(now - _promotedAt, 1))
+        );
+
+        // As the action does when its clip ends
+        if (wait.AnimationCompleteEvent != null) {
+            fsm.Fsm.Event(wait.AnimationCompleteEvent);
+        }
+
+        wait.Finish();
+        return true;
+    }
+
+    private static readonly Regex WaitingForHeroName = new(
+        @"idle|sleep|dormant|wait|ready|\brest\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled
+    );
+
+    /// <summary>
+    /// The safety net of a boss behind shut gates: the talk was ended by the takeover and the state that ends it has
+    /// not led on to the fight. Its FINISHED is let through, once. Never a state that waits for the hero.
+    /// </summary>
+    private bool TryPushIntro(PlayMakerFSM fsm, FsmState state, float inState) {
+        if (_endedTalk is not { } talk || talk.Fsm != fsm || !IsAlive() || !AnyPlayerAlive() ||
+            WaitingForHeroName.IsMatch(state.Name) ||
+            state.Name != talk.State && !state.Actions.Any(a => a.GetType().Name == "EndDialogue") ||
+            state.Actions.Any(a => a.Enabled && (a.GetType().Name.StartsWith("RunDialogue") ||
+                                                 a.GetType().Name.StartsWith("DialogueYesNo"))) ||
+            state.Transitions.All(t => t.EventName != "FINISHED")) {
+            return false;
+        }
+
+        _endedTalk = null;
+        TestEventLog.Log(
+            "promoted_intro_pushed",
+            ("object", (object?)_host.name), ("ssmpId", _id), ("fsm", fsm.FsmName), ("state", state.Name),
+            ("seconds", System.Math.Round(inState, 1)), ("actions", DescribeActions(state))
+        );
+        fsm.Fsm.Event(FsmEvent.Finished);
+        return true;
     }
 
     /// <summary>

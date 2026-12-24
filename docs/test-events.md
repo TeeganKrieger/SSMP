@@ -2720,6 +2720,11 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 ## fix/s134-losttalk
 
 - `promoted_talk_ended` (new scene host): `ssmpId`, `object`, `from`, `to`. The previous scene host left during a talk that is a state of the boss; the boss went to the state that follows the last line.
+* `promoted_animation_wait_finished` (`PromotedBossWatch`): `object`, `ssmpId`, `fsm`, `state`, `clip` (waited for),
+  `target` (whose animator), `playing`, `sincePromotion`. A wait for the end of a clip on a promoted boss could not end
+  (another clip or a looping one for as long as the wanted one lasts) and was ended.
+* `promoted_intro_pushed` (`PromotedBossWatch`): `object`, `ssmpId`, `fsm`, `state`, `seconds`, `actions`. After a talk
+  ended by the takeover, the state after it stood for 20 s; its `FINISHED` was let through, once.
 
 ## fix/s137-endingmusic
 
