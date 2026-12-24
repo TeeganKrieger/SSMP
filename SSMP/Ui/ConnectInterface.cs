@@ -302,6 +302,16 @@ internal class ConnectInterface {
     public const string DirectConnectButtonText = "CONNECT";
 
     /// <summary>
+    /// Text of the button that opens the export to single player.
+    /// </summary>
+    private const string ExportButtonText = "EXPORT TO SINGLE PLAYER";
+
+    /// <summary>
+    /// Distance of the export button's middle from the bottom of the panel.
+    /// </summary>
+    private const float ExportButtonSpacing = 32f;
+
+    /// <summary>
     /// Text for the Host button in Direct IP tab.
     /// </summary>
     private const string HostButtonText = "HOST";
@@ -591,6 +601,11 @@ internal class ConnectInterface {
     /// </summary>
     public event Action<string, int, string, TransportType, string?>? StartHostButtonPressed;
 
+    /// <summary>
+    /// Fired when the export button is pressed.
+    /// </summary>
+    public event Action? ExportButtonPressed;
+
     #endregion
 
     #region Tab Enum
@@ -627,6 +642,7 @@ internal class ConnectInterface {
         CreateHeader(connectGroup, ref currentY);
         _glowingNotch = ConnectInterfaceHelpers.CreateGlowingNotch(InitialX, currentY);
         _backgroundPanel = CreateBackgroundPanel(ref currentY);
+        CreateExportButton();
 
         _usernameInput = CreateUsernameSection(ref currentY);
         var tabElements = CreateTabButtons(ref currentY);
@@ -770,6 +786,22 @@ internal class ConnectInterface {
         return ConnectInterfaceHelpers.CreateBackgroundPanel(
             InitialX,
             currentY - NotchToPanelSpacing / UiManager.ScreenHeightRatio
+        );
+    }
+
+    /// <summary>
+    /// Creates the export button below the panel, so that it is there with every tab.
+    /// </summary>
+    private void CreateExportButton() {
+        var panelTop = _backgroundPanel.GetComponent<RectTransform>().anchorMin.y * 1080f;
+        CreateActionButton(
+            _backgroundGroup,
+            new Vector2(InitialX, panelTop - ConnectInterfaceHelpers.PanelHeight - ExportButtonSpacing),
+            new Vector2(ContentWidth, UniformHeight),
+            ExportButtonText,
+            () => {
+                if (!IsAnyDialogOpen) ExportButtonPressed?.Invoke();
+            }
         );
     }
 
