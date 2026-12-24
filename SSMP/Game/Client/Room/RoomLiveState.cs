@@ -29,6 +29,8 @@ internal class RoomLiveState {
 
     private float _sceneLoadedAt;
 
+    private readonly LockTalk _lockTalk = new();
+
     /// <summary>A world object was opened by another player, see <see cref="PayGuard"/>.</summary>
     public static Action<string>? Opened;
 
@@ -51,6 +53,7 @@ internal class RoomLiveState {
         _waitingFlags.Clear();
         _sceneLoadedAt = Time.unscaledTime;
         _devices = null;
+        _lockTalk.Clear();
     }
 
     private bool IsQuiet(bool overlay) => overlay || Time.unscaledTime - _sceneLoadedAt < QuietSeconds;
@@ -58,6 +61,11 @@ internal class RoomLiveState {
     /// <summary>Show what had to wait.</summary>
     public void Update() {
         if (_waitingPlatforms.Count > 0) MoveWaitingPlatforms();
+
+        // A box or question of a lock that somebody else opened meanwhile
+        foreach (var (item, _) in _waiting) {
+            if (item) _lockTalk.Close(item);
+        }
 
         if (_waiting.Count == 0 && _waitingFlags.Count == 0 || IsHeroBusy()) return;
 
@@ -97,7 +105,8 @@ internal class RoomLiveState {
 
         // A lock or toll must not change under a player who is just paying: she would pay without seeing an effect
         if (IsHeroBusy() && (item.GetComponent<ItemReceptacle>() ||
-                             FSMUtility.FindFSMWithPersistentBool(item.GetComponents<PlayMakerFSM>()))) {
+                             FSMUtility.FindFSMWithPersistentBool(item.GetComponents<PlayMakerFSM>())) ||
+            _lockTalk.Close(item)) {
             _waiting.Add((item, overlay));
             Log("item", item.name, "waiting");
             return;
