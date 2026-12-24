@@ -121,7 +121,7 @@ internal class ServerConnectionManager : ConnectionManager {
         } catch (Exception e) {
             Logger.Error($"Exception occurred while executing the connection request event:\n{e}");
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-            serverInfo.ConnectionRejectedMessage = "Internal server error";
+            serverInfo.ConnectionRejectedMessage = "The server ran into a problem. Try again.";
         }
 
         SendServerInfo(serverInfo);

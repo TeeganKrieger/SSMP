@@ -29,6 +29,9 @@ internal partial class WorldSession {
     /// <summary>The slot of the folder of world sessions that every character is played from.</summary>
     private const int Slot = 1;
 
+    private const string FolderFailed = "Your worlds cannot be opened. The game's log says why.";
+    private const string Unsupported = "Multiplayer worlds do not work on this system.";
+
     private const float ListTimeout = 15f;
     private const float AnswerTimeout = 15f;
     private const float SwapTimeout = 10f;
@@ -163,13 +166,14 @@ internal partial class WorldSession {
         try {
             store = Store();
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
-            Fail($"The folder of the worlds cannot be used: {e.Message}");
+            Logger.Error($"Could not use the folder of the worlds:\n{e}");
+            Fail(FolderFailed);
             done(false);
             return;
         }
 
         if (store == null) {
-            Fail("Multiplayer worlds are not supported on this platform.");
+            Fail(Unsupported);
             done(false);
             return;
         }
@@ -185,7 +189,7 @@ internal partial class WorldSession {
             } catch (Exception e) {
                 Logger.Error($"Could not open the world '{folder}':\n{e}");
                 TestEventLog.Log("host_failed", ("stage", "world"), ("port", 0), ("message", e.Message));
-                Fail($"The world cannot be opened: {e.Message}");
+                Fail("This world cannot be opened. The game's log says why.");
                 done(false);
                 return;
             }
@@ -218,7 +222,7 @@ internal partial class WorldSession {
 
         // It may have arrived before the connect event
         if (_list != null) ShowCharacters();
-        else Wait(ListTimeout, State.WaitingForList, "The server did not send its characters.");
+        else Wait(ListTimeout, State.WaitingForList, "The server did not send the characters. Try again.");
     }
 
     /// <summary>The connection is gone. What is loaded stays cached on every save.</summary>
@@ -283,7 +287,7 @@ internal partial class WorldSession {
 
     private void ShowCharacters() {
         if (_list == null || Cache() is not { } cache) {
-            GiveUp("Multiplayer worlds are not supported on this platform.");
+            GiveUp(Unsupported);
             return;
         }
 
@@ -315,7 +319,7 @@ internal partial class WorldSession {
 
                 _state = State.WaitingForPick;
                 _netClient.SendWorldMessage(WorldMessage.Of(WorldMessageKind.CharacterPick, pick));
-                Wait(AnswerTimeout, State.WaitingForPick, "The server did not answer.");
+                Wait(AnswerTimeout, State.WaitingForPick, "The server did not answer. Try again.");
             },
             edit => {
                 if (session == _session) {
@@ -358,7 +362,7 @@ internal partial class WorldSession {
             // Without an answer the server could not write it: loading would end up replacing the cached save
             Wait(
                 AnswerTimeout, State.OfferingCache,
-                "The server could not store your last save. It is kept on this computer, try again later."
+                "The server could not save your last progress. It is kept on this computer. Try again later."
             );
             return;
         }
@@ -383,7 +387,7 @@ internal partial class WorldSession {
             if (stored.Refused) {
                 cache.SetAside(worldId, characterId);
                 UiManager.InternalChatBox.AddMessage(
-                    "Your last save on this computer is older than the server's. The server's is loaded."
+                    "The server has newer progress for this character than this computer. The server's is loaded."
                 );
                 Load(_picked!.Save);
             } else {
@@ -398,7 +402,7 @@ internal partial class WorldSession {
         _storedNumber = System.Math.Max(_storedNumber, stored.Number);
         if (stored.Refused) {
             TestEventLog.Log("world_upload_refused_here", ("character", characterId));
-            UiManager.InternalChatBox.AddMessage("The server did not take your save. It is kept on this computer.");
+            UiManager.InternalChatBox.AddMessage("The server did not accept your progress. It is kept on this computer.");
             return;
         }
 
@@ -432,7 +436,7 @@ internal partial class WorldSession {
 
             // Never load without the own folder: the game's saves would go elsewhere
             if (!MultiplayerSaveLocation.IsWorldCacheActive || !MultiplayerSaveLocation.ClearWorldCacheSlot(Slot)) {
-                GiveUp("The folder for multiplayer characters is not ready.");
+                GiveUp("Your character could not be loaded. Try again.");
                 yield break;
             }
 
@@ -445,7 +449,7 @@ internal partial class WorldSession {
                 }
 
                 if (data?.playerData == null || data.sceneData == null) {
-                    GiveUp("The character cannot be read.");
+                    GiveUp("This character cannot be read.");
                     yield break;
                 }
             }

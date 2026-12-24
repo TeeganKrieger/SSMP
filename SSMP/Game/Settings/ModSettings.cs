@@ -113,14 +113,6 @@ internal class ModSettings : IModSettings {
     /// </summary>
     public bool SeparateMultiplayerSaves { get; set; } = true;
 
-    /// <summary>
-    /// Whether the player adopts the host's story progress (act flags, act-gate bosses, black thread state, the "story
-    /// bundle") into their own save when the world is merged at save time. Default off: the own save keeps its own
-    /// story state for the whole bundle (all-or-nothing). The launch argument <c>--ssmp-adopt-story</c> (or
-    /// <c>SSMP_ADOPT_STORY=1</c>) turns it on for one process. Decision D1; the merge itself is step 6.
-    /// </summary>
-    public bool AdoptStoryProgress { get; set; }
-
     /// <summary>The world a host picks without the menus (tests), or null to ask.</summary>
     [Newtonsoft.Json.JsonIgnore]
     public string? World { get; set; }

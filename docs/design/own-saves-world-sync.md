@@ -324,7 +324,7 @@ reflects them and has no `unsure` rows any more.
 
 | # | Question | Decision |
 | --- | --- | --- |
-| D1 | Host in Act 3, joiner in Act 1 | **Story bundle** (below): world while connected (overlay), but at save time the bundle is **not** merged into the joiner's save unless she turns on "Adopt host's story progress", and then the whole bundle is merged together (all-or-nothing). Save-time behaviour is step 6; the class table flag, the setting, the UI toggle and the overlay event are implemented. |
+| D1 | Host in Act 3, joiner in Act 1 (superseded by world-bound saves: the setting and its UI toggle are removed) | **Story bundle** (below): world while connected (overlay), but at save time the bundle is **not** merged into the joiner's save unless she turns on "Adopt host's story progress", and then the whole bundle is merged together (all-or-nothing). Save-time behaviour is step 6; the class table flag, the setting, the UI toggle and the overlay event are implemented. |
 | D2 | Boss `encountered*` flags | **World** (shared). The joiner skips the first-encounter intro. (The area intro flags `encounteredPharloomEdge`, `encounteredSurfaceEdge` are personal, D9; `encounteredSilk` and `encounteredPharloomEdgeAct3` are in the story bundle.) |
 | D3 | Loot breakables, enemy kill flags, geo rocks | Loot breakables (`break_spool_*`, sacks, junk piles, 214 items), summons pins and cutscene triggers **personal**; persistent enemy kill flags **world**; geo/rosary rocks **personal** (all 33 geo rocks). The runtime probe (2.3, step 7) decides new items by their drop fields. |
 | D4 | Host lacks an entry for an item | **Lenient**: the joiner keeps her own value (the overlay only writes keys the host has a value for). |
