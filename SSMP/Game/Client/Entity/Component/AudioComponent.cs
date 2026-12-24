@@ -46,6 +46,24 @@ internal class AudioComponent : EntityComponent {
     /// <summary>A volume or pitch that moves more than this between two samples is still fading.</summary>
     private const float Settled = 0.001f;
 
+    /// <summary>
+    /// A loop counts as stopped after so many samples with a silent source. A bark stops the loop on its own source and
+    /// the boss starts it again moments later (Moorwing), so one sample says nothing.
+    /// </summary>
+    private const int SilentSamples = 2;
+
+    /// <summary>
+    /// The same while the source still plays something (one-shots on a stopped loop): longer than a voice line and the
+    /// wait for the next start.
+    /// </summary>
+    private const int StalledSamples = 12;
+
+    /// <summary>
+    /// Scene client: how long the copy of a running loop may be silent before it is started again. Longer than the
+    /// scene host needs to report a stop.
+    /// </summary>
+    private const float ResumeAfter = 0.75f;
+
     private readonly Dictionary<string, AudioSource> _hostSources;
     private readonly Dictionary<string, AudioSource> _clientSources;
 
@@ -59,6 +77,12 @@ internal class AudioComponent : EntityComponent {
 
     /// <summary>Scene host: where each loop was at the previous sample, see <see cref="Read"/>.</summary>
     private readonly Dictionary<string, int> _positions = new();
+    /// <summary>Scene host: the loops that count as running, with the samples since they were last seen to.</summary>
+    private readonly Dictionary<string, (int Stalled, int Silent)> _running = new();
+
+    /// <summary>Scene client: since when the copy of a running loop is silent.</summary>
+    private readonly Dictionary<string, float> _silentSince = new();
+
     private readonly List<string> _done = [];
     private float _nextSample;
     private float _nextSend;
@@ -122,6 +146,7 @@ internal class AudioComponent : EntityComponent {
             var position = source.loop ? source.timeSamples : 0;
             var now = Read(source, position, _positions.TryGetValue(path, out var before) ? before : null);
             _positions[path] = position;
+            now.Playing = StillPlaying(path, source, now.Playing);
             var value = now;
             var known = _record.TryGetValue(path, out var last);
             // A fade is sent when it has arrived, so the others are told its end only
@@ -132,7 +157,9 @@ internal class AudioComponent : EntityComponent {
 
             _sampled[path] = now;
             // What is left out here is looked at again with the next sample, so the last change always gets through
-            if (Time.unscaledTime < _nextSend || known && !Differs(value, last)) continue;
+            // A stop does not wait: the others would start the loop again meanwhile
+            var stopped = known && last.Playing && !value.Playing;
+            if (Time.unscaledTime < _nextSend && !stopped || known && !Differs(value, last)) continue;
 
             _record[path] = value;
             changed.Add(Describe(path, value));
@@ -199,6 +226,7 @@ internal class AudioComponent : EntityComponent {
     /// Scene client: write what is still pending. A source only takes it once its object is on.
     /// </summary>
     public void ClientTick() {
+        Resume();
         if (_pending.Count == 0) return;
 
         var time = Time.unscaledTime;
@@ -226,11 +254,68 @@ internal class AudioComponent : EntityComponent {
     }
 
     /// <summary>
+    /// The replayed voice actions stop the loop on the copy as they do at the scene host, but what starts it again there
+    /// does not always reach the copy, and the record stays "playing". So a silent copy of a running loop is started.
+    /// </summary>
+    private void Resume() {
+        if (!IsControlled || AudioListener.pause || Time.timeScale <= 0f) return;
+
+        var copy = GameObject.Client;
+        foreach (var (path, sound) in _record) {
+            if (!sound.Loop || !sound.Playing || _pending.ContainsKey(path) ||
+                !_clientSources.TryGetValue(path, out var source) || source == null ||
+                source.isPlaying || !source.isActiveAndEnabled || source.clip == null) {
+                _silentSince.Remove(path);
+                continue;
+            }
+
+            if (!_silentSince.TryGetValue(path, out var since)) {
+                _silentSince[path] = Time.unscaledTime;
+                continue;
+            }
+
+            if (Time.unscaledTime - since < ResumeAfter || IsDead(copy)) continue;
+
+            _silentSince.Remove(path);
+            source.volume = sound.Volume;
+            source.pitch = sound.Pitch;
+            source.Play();
+            TestEventLog.Log(
+                "entity_audio_resumed",
+                ("ssmpId", EntityId), ("object", copy.name), ("source", Describe(path, sound))
+            );
+        }
+    }
+
+    private bool StillPlaying(string path, AudioSource source, bool moved) {
+        if (moved) {
+            _running[path] = (0, 0);
+            return true;
+        }
+
+        if (!source.loop || !_running.TryGetValue(path, out var count)) return false;
+
+        count = (count.Stalled + 1, source.isPlaying ? 0 : count.Silent + 1);
+        if (count.Silent >= SilentSamples || count.Stalled >= StalledSamples) {
+            _running.Remove(path);
+            return false;
+        }
+
+        _running[path] = count;
+        return true;
+    }
+
+    private static bool IsDead(GameObject? owner) =>
+        owner != null && owner.TryGetComponent<HealthManager>(out var health) && health.isDead;
+
+    /// <summary>
     /// This player was the scene host and is a client now: the client copy gets what changed meanwhile.
     /// </summary>
     public void ApplyToClientCopy() {
         _sampled.Clear();
         _positions.Clear();
+        _running.Clear();
+        _silentSince.Clear();
         foreach (var path in _record.Keys) {
             _pending[path] = new Pending { Expires = Time.unscaledTime + WaitForSource };
         }
@@ -243,6 +328,8 @@ internal class AudioComponent : EntityComponent {
         _pending.Clear();
         _sampled.Clear();
         _positions.Clear();
+        _running.Clear();
+        _silentSince.Clear();
         _nextSample = Time.unscaledTime + SampleInterval;
         if (_record.Count == 0) return;
 
@@ -326,8 +413,7 @@ internal class AudioComponent : EntityComponent {
 
         // Nothing of a dead boss is started again
         // Started once per state: the position of a loop that was just started still reads as not running
-        if (started || running || !source.isActiveAndEnabled || source.clip == null || owner != null &&
-            owner.TryGetComponent<HealthManager>(out var health) && health.isDead) {
+        if (started || running || !source.isActiveAndEnabled || source.clip == null || IsDead(owner)) {
             return changed;
         }
 
