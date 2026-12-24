@@ -24,16 +24,29 @@ internal sealed class SilkHearts {
         ("wardBossDefeated", "Ward_02", "Memory_Silk_Heart_WardBoss")
     ];
 
+    /// <summary>The room of the boss and the defeat flag for a heart memory, null for any other scene.</summary>
+    public static (string Scene, string Flag)? OfMemory(string memory) {
+        foreach (var boss in Bosses) {
+            if (boss.Memory == memory) return (boss.Scene, boss.Flag);
+        }
+
+        return null;
+    }
+
     /// <summary>Whether the player's own save had a flag before the host's world was laid over it.</summary>
     private readonly Func<string, bool> _wasOwn;
 
     /// <summary>Whether the fight of a flag goes into the own save.</summary>
     private readonly Func<string, bool> _counts;
 
+    /// <summary>Whether the heart of a flag is still to come from a memory of the own save.</summary>
+    private readonly Func<string, bool> _waits;
+
     private Hook? _hook;
     private bool _granting;
 
-    public SilkHearts(Func<string, bool> wasOwn, Func<string, bool> counts) {
+    public SilkHearts(Func<string, bool> wasOwn, Func<string, bool> counts, Func<string, bool> waits) {
+        _waits = waits;
         _wasOwn = wasOwn;
         _counts = counts;
     }
@@ -83,7 +96,8 @@ internal sealed class SilkHearts {
     }
 
     private int Count(PlayerData pd, string? also) =>
-        Bosses.Count(boss => boss.Flag == also || pd.GetBool(boss.Flag) && _counts(boss.Flag) || _wasOwn(boss.Flag));
+        Bosses.Count(boss => boss.Flag == also ||
+                             !_waits(boss.Flag) && (pd.GetBool(boss.Flag) && _counts(boss.Flag) || _wasOwn(boss.Flag)));
 
     private void OnAdd(Action<HeroController, int> orig, HeroController self, int amount) {
         var scene = SceneManager.GetActiveScene().name;

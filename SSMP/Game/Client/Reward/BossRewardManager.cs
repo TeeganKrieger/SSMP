@@ -138,7 +138,7 @@ internal class BossRewardManager {
         Func<string, bool> countsForOwn
     ) {
         _countsForOwn = countsForOwn;
-        _hearts = new SilkHearts(wasOwnFlag, countsForOwn);
+        _hearts = new SilkHearts(wasOwnFlag, countsForOwn, flag => RewardWaitsAtHome(flag));
         _wishes = new WishCredit(countsForOwn);
         _netClient = netClient;
         _entityManager = entityManager;
@@ -155,6 +155,11 @@ internal class BossRewardManager {
     public Func<bool> InBossFight {
         set => _screen.InBossFight = value;
     }
+
+    /// <summary>
+    /// Whether the reward of a defeat flag is still to come from a memory that the own save plays again.
+    /// </summary>
+    public Func<string, bool> RewardWaitsAtHome { get; set; } = _ => false;
 
     /// <summary>
     /// Start watching and applying.
@@ -476,7 +481,7 @@ internal class BossRewardManager {
             }
 
             foreach (var reward in boss.Rewards.Where(r => r.Enabled)) {
-                if (reward.Id == SilkHearts.RewardId && SilkHearts.MayStillTake()) {
+                if (reward.Id == SilkHearts.RewardId && (SilkHearts.MayStillTake() || RewardWaitsAtHome(flag))) {
                     continue;
                 }
 
@@ -603,6 +608,33 @@ internal class BossRewardManager {
             supported = false;
             return false;
         }
+    }
+
+    /// <summary>
+    /// The player is moved out of a memory that gives the reward of a boss: give what is missing into her own data.
+    /// Called when the own world is already written back, so the defeat flag is that of her own save. Returns the
+    /// granted reward ids, null if not all rewards are there afterwards.
+    /// </summary>
+    public List<string>? GrantMemoryRewards(string memory) {
+        var pd = PlayerData.instance;
+        var flag = SilkHearts.OfMemory(memory)?.Flag ?? memory switch {
+            "Memory_Needolin" => "spinnerDefeated",
+            "Memory_First_Sinner" => "defeatedFirstWeaver",
+            _ => null
+        };
+        if (pd == null || flag == null || !pd.GetBool(flag) || !BossRewardTable.ByFlag.TryGetValue(flag, out var boss)) {
+            return null;
+        }
+
+        var granted = new List<string>();
+        foreach (var reward in boss.Rewards.Where(r => r.Enabled)) {
+            if (OwnsReward(pd, flag, reward.Id, out var supported) || !supported) continue;
+            if (!Grant(pd, reward.Id, false)) return null;
+
+            granted.Add(reward.Id);
+        }
+
+        return granted;
     }
 
     /// <summary>
