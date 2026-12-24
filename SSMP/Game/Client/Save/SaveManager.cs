@@ -1785,6 +1785,9 @@ internal class SaveManager {
     ) where T : struct {
         foreach (var scene in scenes) {
             foreach (var item in scene.Value.Values.ToList()) {
+                // Untouched, as in a new game: nothing to take back
+                if (EqualityComparer<T>.Default.Equals(item.Value, default)) continue;
+
                 var key = new PersistentItemKey { Id = item.ID, SceneName = item.SceneName };
                 if (!indices.TryGetValue(key, out var index) || world.ContainsKey(index) ||
                     !IsSyncedWorld(index)) {
