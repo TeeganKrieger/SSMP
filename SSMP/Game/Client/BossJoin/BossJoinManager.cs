@@ -404,6 +404,7 @@ internal class BossJoinManager {
 
         // An arena fight needs no hits, one without doors lives on them
         var state = State;
+        if (fatal && state == null) _bossDeathManager.FirstBlowAt = Time.unscaledTime;
         // The killing blow always goes out: the server takes the death first and has to hear that the boss dealt it
         if (state is { Open: false } || !fatal && Time.unscaledTime < _nextHit) return;
 

@@ -110,6 +110,14 @@ internal class BossDeathManager {
     public Func<bool>? InOpenFightRoom;
 
     /// <summary>
+    /// When a boss killed the local player before its fight was known. The game decides a frame after the blow, the
+    /// server's answer takes longer: hold, and let go after the death sequence if no fight came of it.
+    /// </summary>
+    public float FirstBlowAt = float.NegativeInfinity;
+
+    private const float FirstBlowSeconds = 1f;
+
+    /// <summary>
     /// Whether spectators of the won fight stay in this room, to watch what still happens in it (the ending).
     /// </summary>
     public Func<string, BossDeathData?, bool>? KeepSpectating;
@@ -297,6 +305,7 @@ internal class BossDeathManager {
             string? why = null;
             if (_nonLethal || gameManager.IsMemoryScene()) why = "non_lethal";
             else if (playerData == null || playerData.permadeathMode != PermadeathModes.Off) why = "steel_soul";
+            else if (Time.unscaledTime - FirstBlowAt < FirstBlowSeconds) why = null;
             else if (fight is not { Phase: BossFightPhase.Running }) why = "no_boss_fight";
             else if (!fight.Participant) why = "not_member";
             else if (fight.Alive.Count == 0) why = "nobody_alive";
