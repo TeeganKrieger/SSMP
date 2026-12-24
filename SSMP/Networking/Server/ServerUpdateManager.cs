@@ -714,6 +714,26 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     }
 
     /// <summary>
+    /// Send the state of a shared quest to the player.
+    /// </summary>
+    /// <param name="data">The data; it is kept, so not to be changed afterwards.</param>
+    public void AddQuestState(QuestStateData data) {
+        lock (Lock) {
+            GetOrCreateCollection<QuestStateData>(ClientUpdatePacketId.QuestState).DataInstances.Add(data);
+        }
+    }
+
+    /// <summary>
+    /// Give a part of a donation back to the player.
+    /// </summary>
+    /// <param name="data">The data; it is kept, so not to be changed afterwards.</param>
+    public void AddQuestRefund(QuestRefundData data) {
+        lock (Lock) {
+            GetOrCreateCollection<QuestRefundData>(ClientUpdatePacketId.QuestRefund).DataInstances.Add(data);
+        }
+    }
+
+    /// <summary>
     /// Send a boss reward to the player.
     /// </summary>
     /// <param name="data">The reward data (copied).</param>

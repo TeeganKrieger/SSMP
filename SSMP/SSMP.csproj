@@ -71,6 +71,7 @@
         <EmbeddedResource Include="Resource\string-data.json"/>
         <EmbeddedResource Include="Resource\music-data.json"/>
         <EmbeddedResource Include="Resource\boss-rewards.json"/>
+        <EmbeddedResource Include="Resource\quests.json"/>
     </ItemGroup>
 
     <ItemGroup>

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using SSMP.Game.Client.Save;
+using SSMP.Game.World;
 using SSMP.Logging;
 using SSMP.Networking.Packet.Data;
 
@@ -50,6 +51,9 @@ internal class ServerSaveData {
     /// Held for every change of <see cref="GlobalSaveData"/> and <see cref="SemiPersistentIndices"/> and while they are
     /// copied: the world is written to disk on another thread than the one that changes it.
     /// </summary>
+    /// <summary>The shared and mixed quests of the world. Lock on the dictionary itself.</summary>
+    public Dictionary<string, WorldQuest> Quests { get; } = new();
+
     public readonly object Lock = new();
 
     private long _version;
