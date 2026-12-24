@@ -2202,6 +2202,7 @@ internal class Entity {
         }
 
         SwitchOffFinishedTalker();
+        if (BossRegistry.IsBoss(Type)) EndBrokenTalk();
         ApplyStateBody(BossRegistry.IsBoss(Type));
         if (BossRegistry.IsBoss(Type)) {
             var derived = StateBodySetup.Apply(Object.Host, _fsms.Host);
@@ -2245,6 +2246,22 @@ internal class Entity {
         TestEventLog.Log(
             "promoted_talker_off", ("ssmpId", Id), ("object", Object.Host.name), ("npc", npc.name)
         );
+    }
+
+    /// <summary>The previous scene host left during a talk of the boss: go on as the game does after it.</summary>
+    private void EndBrokenTalk() {
+        if (!Object.Host.activeInHierarchy) return;
+
+        for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count; fsmIndex++) {
+            var fsm = _fsms.Host[fsmIndex];
+            var from = _fsmSnapshots[fsmIndex].CurrentState;
+            if (fsm.ActiveStateName != from || BrokenTalk.StateAfter(fsm, from) is not { } to) continue;
+
+            fsm.SetState(to);
+            TestEventLog.Log(
+                "promoted_talk_ended", ("ssmpId", Id), ("object", Object.Host.name), ("from", from), ("to", to)
+            );
+        }
     }
 
     /// <summary>
