@@ -69,6 +69,9 @@ internal class RoomLooks {
     /// <summary>What this game's own room FSMs switched, watched so that changes can be passed on.</summary>
     private readonly Dictionary<(GameObject Target, string Kind), Watch> _watched = new();
 
+    /// <summary>What the host's word has switched on here (or raised), with what it was before.</summary>
+    private readonly Dictionary<(GameObject Target, string Kind), (float Before, float At)> _borrowed = new();
+
     private class Watch {
         public float Seen = float.NaN;
         public float Sent = float.NaN;
@@ -115,6 +118,67 @@ internal class RoomLooks {
         _noted.Clear();
         _sounds.Clear();
         _watched.Clear();
+        _borrowed.Clear();
+    }
+
+    /// <summary>
+    /// A fight is over: what was switched on for it on the host's word goes back, as far as the own room has not
+    /// taken it over. The host's script gives it back where it still runs, but after a takeover nobody does.
+    /// </summary>
+    /// <param name="all">
+    /// This player is the scene host now: walls and looks too. Else only camera zones: the host's room still says
+    /// whether a wall or a floor is there.
+    /// </param>
+    /// <param name="since">The earliest switch that belongs to the fight; older ones are how the room is.</param>
+    /// <param name="until">Switches after this belong to the ending (a platform to leave by) and stay.</param>
+    public void GiveBack(bool all, float since, float until) {
+        foreach (var pair in _borrowed.ToArray()) {
+            var (target, kind) = pair.Key;
+            var (before, at) = pair.Value;
+            if (target == null || at < since || at > until || target.GetComponentInChildren<CollectableItemPickup>(true)) continue;
+
+            var solid = target.GetComponentsInChildren<Collider2D>(true).Any(IsSolid);
+            // Never a wall made invisible that stays
+            if (solid && kind is Renderer or Alpha) continue;
+
+            var camera = kind is Active or Collider && target.GetComponentInChildren<CameraLockArea>(true);
+            if (solid && !all) continue;
+
+            var holds = camera || (kind == Collider
+                ? IsSolid(target.GetComponent<Collider2D>())
+                : kind == Active && solid);
+            // Looks: never with the boss or a script of the room in it
+            if (!holds && (!all || IsEntityPart(target.transform) ||
+                           target.GetComponentInChildren<HealthManager>(true) ||
+                           target.GetComponentInChildren<PlayMakerFSM>(true))) continue;
+
+            _borrowed.Remove(pair.Key);
+            if (Read(target, kind) is not { } now || now <= before) continue;
+
+            Set(target, kind, before);
+            TestEventLog.Log(
+                "room_switch_given_back", ("object", RoomSync.PathOf(target.transform)), ("kind", kind),
+                ("sceneHost", all)
+            );
+        }
+    }
+
+    private static void Set(GameObject target, string kind, float value) {
+        var on = value > 0.5f;
+        switch (kind) {
+            case Active:
+                target.SetActive(on);
+                break;
+            case Renderer:
+                target.GetComponent<Renderer>().enabled = on;
+                break;
+            case Collider:
+                target.GetComponent<Collider2D>().enabled = on;
+                break;
+            case Alpha:
+                target.GetComponent<NestedFadeGroupBase>().AlphaSelf = value;
+                break;
+        }
     }
 
     /// <summary>Whether there is anything whose changes could be passed on.</summary>
@@ -241,6 +305,8 @@ internal class RoomLooks {
     private void WatchNoted(GameObject? target, string kind) {
         if (target == null || !_noted.Contains((target, kind))) return;
 
+        // The own room has switched it: it is its business from now on
+        _borrowed.Remove((target, kind));
         if (!_watched.TryGetValue((target, kind), out var watch)) _watched[(target, kind)] = watch = new Watch();
         watch.At = Time.unscaledTime;
     }
@@ -297,6 +363,7 @@ internal class RoomLooks {
         if (Read(target, kind) is not { } own || Mathf.Abs(own - value) < 0.01f) return "";
 
         var on = value > 0.5f;
+        var before = own;
         switch (kind) {
             case Active:
                 // Never a pickup of this player's taken out of reach
@@ -324,6 +391,12 @@ internal class RoomLooks {
 
                 target.GetComponent<ParticleSystem>().Play(false);
                 break;
+        }
+
+        if (kind != Particles) {
+            var key = (target, kind);
+            if (value > before) _borrowed.TryAdd(key, (before, Time.unscaledTime));
+            else if (_borrowed.TryGetValue(key, out var first) && value <= first.Before) _borrowed.Remove(key);
         }
 
         return on ? "on" : kind == Alpha ? "faded" : "off";
