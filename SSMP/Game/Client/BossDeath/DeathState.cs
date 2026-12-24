@@ -77,10 +77,12 @@ internal static class DeathState {
             if (purse && pd.HeroCorpseMoneyPool >= 10) pd.HeroCorpseType |= GlobalEnums.HeroDeathCocoonTypes.Rosaries;
         }
 
+        var left = pd.geo;
         return () => {
             pd.silk = silk;
             pd.silkParts = silkParts;
-            pd.geo = geo;
+            // Not the old number: rosaries that came while down (a reward for the win) stay
+            pd.geo += geo - left;
             pd.HeroCorpseScene = scene;
             pd.HeroCorpseMarkerGuid = guid;
             pd.HeroDeathScenePos = position;
