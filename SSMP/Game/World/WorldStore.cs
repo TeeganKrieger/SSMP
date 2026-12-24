@@ -45,6 +45,9 @@ internal class WorldStore {
     private readonly string _computer;
     private readonly object _lock = new();
 
+    /// <summary>Worlds whose current file cannot be read: it must not take the place of a good one.</summary>
+    private readonly HashSet<string> _broken = [];
+
     /// <param name="root">The folder that holds the worlds.</param>
     /// <param name="computer">An ID of this installation that says nothing about its owner (it is in every copy).</param>
     public WorldStore(string root, string computer) {
@@ -121,9 +124,12 @@ internal class WorldStore {
         fromBackup = false;
         lock (_lock) {
             var path = PathOf(folder, FileName);
-            if (TryRead(path) is { } save) return save;
+            if (TryRead(path) is { } save) {
+                _broken.Remove(folder);
+                return save;
+            }
 
-            if (File.Exists(path)) {
+            if (File.Exists(path) && _broken.Add(folder)) {
                 var broken = PathOf(folder, $"save.broken-{DateTime.UtcNow.ToString(StampFormat)}.json");
                 File.Copy(path, broken, true);
                 TestEventLog.Log("world_file_broken", ("folder", folder), ("kept", Path.GetFileName(broken)));
@@ -227,12 +233,17 @@ internal class WorldStore {
             stream.Flush(true);
         }
 
-        if (File.Exists(path)) {
+        if (!File.Exists(path)) {
+            File.Move(temp, path);
+        } else if (_broken.Contains(folder)) {
+            // Kept beside it already. The version before and the backups stay as they are
+            File.Replace(temp, path, null);
+        } else {
             BackUp(folder, path);
             File.Replace(temp, path, PathOf(folder, PreviousName));
-        } else {
-            File.Move(temp, path);
         }
+
+        _broken.Remove(folder);
 
         TestEventLog.Log(
             "world_saved",

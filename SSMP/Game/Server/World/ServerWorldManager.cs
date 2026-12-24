@@ -34,6 +34,12 @@ internal class ServerWorldManager : IDisposable {
     private const int MaxSaveDepth = 60;
 
     /// <summary>
+    /// The largest copy (compressed) that is sent ahead of the answer to a final upload. A larger one would hold the
+    /// answer back for longer than the leaving client waits for it (5 s), so it follows the answer.
+    /// </summary>
+    private const int MirrorAheadLimit = 1024 * 1024;
+
+    /// <summary>
     /// How long a change of the world waits for more before it is written. Short: players load their world values from
     /// here, what a crash takes with it is gone for everybody.
     /// </summary>
@@ -42,11 +48,14 @@ internal class ServerWorldManager : IDisposable {
     /// <summary>How long after a failed write the next try is made.</summary>
     internal TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
 
-    /// <summary>The least time between two copies of the world to the same player.</summary>
+    /// <summary>
+    /// The least time between two copies of the world to the same player, for one of up to
+    /// <see cref="MirrorAheadLimit"/>: larger ones wait longer, in proportion.
+    /// </summary>
     internal TimeSpan MirrorInterval = TimeSpan.FromSeconds(60);
 
     /// <summary>How long the end of a session waits for the last copies to arrive.</summary>
-    internal TimeSpan EndTimeout = TimeSpan.FromSeconds(3);
+    internal TimeSpan EndTimeout = TimeSpan.FromSeconds(6);
 
     private readonly ServerSaveData _saveData;
     private readonly Action<ushort, WorldMessage, Action?> _send;
@@ -344,7 +353,8 @@ internal class ServerWorldManager : IDisposable {
 
         if (_diskError != null) return;
 
-        var due = _peers.Values.Where(p => NeedsMirror(p) && now - p.MirrorAt >= MirrorInterval).ToList();
+        var interval = MirrorInterval * System.Math.Max(1.0, (_mirror?.Size ?? 0) / (double) MirrorAheadLimit);
+        var due = _peers.Values.Where(p => NeedsMirror(p) && now - p.MirrorAt >= interval).ToList();
         // A copy is never older than what its player was already told
         if (due.Count == 0 || IsDirty && !Save()) return;
 
@@ -355,22 +365,27 @@ internal class ServerWorldManager : IDisposable {
     private bool NeedsMirror(Peer peer) =>
         peer is { IsHost: false, Character: not null } && peer.MirrorCounter < _save!.Meta.SaveCounter;
 
-    private void SendMirror(Peer peer, Action? arrived) {
-        var watch = Stopwatch.StartNew();
+    private (long Counter, WorldMessage Message, int Size) CurrentMirror() {
         var counter = _save!.Meta.SaveCounter;
-        if (_mirror?.Counter != counter) {
+        if (_mirror is not { } mirror || mirror.Counter != counter) {
             var message = WorldMessage.Of(WorldMessageKind.Mirror, _save);
             var packet = new Networking.Packet.Packet();
             message.WriteData(packet);
-            _mirror = (counter, message, packet.Length);
+            _mirror = mirror = (counter, message, packet.Length);
         }
 
+        return mirror;
+    }
+
+    private void SendMirror(Peer peer, Action? arrived) {
+        var watch = Stopwatch.StartNew();
+        var (counter, content, size) = CurrentMirror();
         peer.MirrorAt = DateTime.UtcNow;
         peer.MirrorCounter = counter;
-        _send(peer.Id, _mirror.Value.Message, arrived);
+        _send(peer.Id, content, arrived);
         TestEventLog.Log(
             "world_mirror_sent",
-            ("player", peer.Name), ("counter", counter), ("bytes", _mirror.Value.Size),
+            ("player", peer.Name), ("counter", counter), ("bytes", size),
             ("ms", watch.ElapsedMilliseconds)
         );
     }
@@ -412,11 +427,14 @@ internal class ServerWorldManager : IDisposable {
             if (!_peers.TryGetValue(answer.Id, out var peer)) continue;
 
             // The last copy goes first, so that the player has it when the answer lets them leave
-            if (answer.Final && NeedsMirror(peer)) SendMirror(peer, null);
+            var copy = answer.Final && NeedsMirror(peer);
+            var ahead = copy && CurrentMirror().Size <= MirrorAheadLimit;
+            if (ahead) SendMirror(peer, null);
 
             Send(peer, WorldMessageKind.CharacterStored, new CharacterStored {
                 Number = answer.Number, SaveCounter = answer.SavedAt
             });
+            if (copy && !ahead) SendMirror(peer, null);
         }
 
         _pending.Clear();
