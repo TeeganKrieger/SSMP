@@ -2708,3 +2708,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 |---|---|---|
 | `promoted_body_derived` | `changed` may now hold `speed_x=0`, `speed_y=0` | The states before the current one had stopped the body, the handed-over speed was older. |
 | `promoted_boss_kept_inside` | `object`, `ssmpId`, `from`, `to`, `state`, `sincePromotion` | A boss that took over was behind a shut gate with its collider on and was set back just inside (x only, state kept). At most 20 per boss and takeover. |
+
+## fix/s130-npcstartle
+
+- `entity_sound_sent` / `entity_sound_played` with `kind` `startle` now also cover the startle of a talk character below an enemy (state `Startle` of its `Dialogue` FSM, e.g. Garmond before the fight). No new events.
