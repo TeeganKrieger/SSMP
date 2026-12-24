@@ -13,8 +13,9 @@ internal static class RemoteCopy {
     /// </summary>
     /// <param name="source">The object to copy.</param>
     /// <param name="parent">The parent of the copy.</param>
+    /// <param name="volume">Factor on the volume of the copy's audio sources.</param>
     /// <returns>The copy.</returns>
-    public static GameObject Create(GameObject source, Transform parent) {
+    public static GameObject Create(GameObject source, Transform parent, float volume = 1f) {
         // Components are removed under an inactive holder, so that none of them runs first
         var holder = new GameObject("Remote Copy");
         holder.SetActive(false);
@@ -35,6 +36,11 @@ internal static class RemoteCopy {
 
         foreach (var damager in copy.GetComponentsInChildren<DamageEnemies>(true)) {
             damager.enabled = false;
+        }
+
+        // Before activation: effects play their sound while being enabled
+        foreach (var audio in copy.GetComponentsInChildren<AudioSource>(true)) {
+            audio.volume *= volume;
         }
 
         copy.transform.SetParent(parent, false);

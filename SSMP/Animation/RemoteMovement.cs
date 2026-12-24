@@ -377,14 +377,10 @@ internal class RemoteMovement : MonoBehaviour {
             return;
         }
 
-        var dust = RemoteCopy.Create(prefab, transform);
+        // The landing effects bring their own sound
+        var dust = RemoteCopy.Create(prefab, transform, QuietVolume * RemoteSound.Falloff(transform.position));
         dust.transform.SetParent(null, true);
         dust.transform.position = transform.position;
-        // The landing effects bring their own sound
-        foreach (var source in dust.GetComponentsInChildren<AudioSource>(true)) {
-            source.volume *= QuietVolume * RemoteSound.Falloff(transform.position);
-        }
-
         dust.DestroyAfterTime(2f);
     }
 
