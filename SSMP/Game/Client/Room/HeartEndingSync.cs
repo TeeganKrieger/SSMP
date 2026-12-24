@@ -448,9 +448,7 @@ internal class HeartEndingSync {
     /// intro), so nobody is thrown out of that.
     /// </summary>
     private bool IsRoomBeaten() {
-        foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(
-                     FindObjectsInactive.Include, FindObjectsSortMode.None
-                 )) {
+        foreach (var fsm in ReadableFsms()) {
             var beaten = fsm.FsmStates.Any(state =>
                 state.Actions.Any(IsHeartEnding) &&
                 state.Actions.OfType<HutongGames.PlayMaker.Actions.SetPlayerDataBool>()
@@ -471,8 +469,7 @@ internal class HeartEndingSync {
         body != null && body.TryGetComponent<HealthManager>(out var health) && (health.isDead || health.hp <= 0);
 
     /// <summary>Whether the ending of this room is not on the boss itself but on what is left of it.</summary>
-    private bool IsCorpseRoom() => Object
-        .FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+    private bool IsCorpseRoom() => ReadableFsms()
         .Any(fsm => fsm.FsmStates.Any(s => s.Actions.Any(IsHeartEnding)) && IsOnNoEnemy(fsm));
 
     /// <summary>Whether another boss of the room still fights, when only one of them is dead.</summary>
@@ -508,8 +505,7 @@ internal class HeartEndingSync {
     /// not wait outside.
     /// </summary>
     private static void ApplyFlags() {
-        var fsms = Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        foreach (var state in fsms.SelectMany(f => f.FsmStates)) {
+        foreach (var state in ReadableFsms().SelectMany(f => f.FsmStates)) {
             if (!state.Actions.Any(IsHeartEnding)) continue;
 
             foreach (var set in state.Actions.OfType<HutongGames.PlayMaker.Actions.SetPlayerDataBool>()) {
@@ -526,6 +522,16 @@ internal class HeartEndingSync {
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// All FSMs but the switched off ones outside the room (parts of the HUD that were never used): the game logs an
+    /// error for each of their states that is read, which was hundreds a second in a memory.
+    /// </summary>
+    private static IEnumerable<PlayMakerFSM> ReadableFsms() {
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        return Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            .Where(fsm => fsm.Fsm is { } own && (own.Initialized || fsm.gameObject.scene == scene));
     }
 
     private static bool IsHeartEnding(FsmStateAction action) =>
