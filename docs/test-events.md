@@ -2727,6 +2727,9 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
   A gate was answered as for a player with the quest active because another player of the room has it.
 * `room_quest_gate_reopened`: `scene`, `object`. An object that its own quest gate had switched off is asked again,
   because another player brought the quest (the Flintbeetle for a scene host without it).
+* `unstarted_item_kept`: `scene`, `id`, `object`. The room was saved and the switched off original of a synced enemy,
+  which never read its saved state, had written "alive" over a noted death; the death was put back. Expected on a
+  scene client who leaves a room with a dead enemy that stays dead.
 * `entity_copy_gate_removed`: `ssmpId`, `object`. The copy of an enemy lost the gate with which the enemy switches
   itself off, so only the scene host says whether it is there. Expected on every registration of such an enemy.
 * `room_quest_fsm_restarted` / `room_quest_fsm_left` (scene of an FSM that was told "no quest" before another player

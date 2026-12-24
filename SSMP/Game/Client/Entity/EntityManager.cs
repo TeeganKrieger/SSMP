@@ -166,6 +166,10 @@ internal partial class EntityManager {
         EntityFsmActions.EntitySpawnEvent += OnGameObjectSpawned;
         SSMP.Util.SceneEvents.SceneLoaded += OnSceneLoaded;
         SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
+        _saveRoomHook = new Hook(
+            typeof(global::GameManager).GetMethod(nameof(global::GameManager.SaveLevelState))!,
+            OnSaveLevelState
+        );
         if (MonoBehaviourUtil.Instance != null) MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdateLateRescan;
 
         _findGameObjectHook = new Hook(
@@ -206,6 +210,8 @@ internal partial class EntityManager {
         EntityFsmActions.EntitySpawnEvent -= OnGameObjectSpawned;
         SSMP.Util.SceneEvents.SceneLoaded -= OnSceneLoaded;
         SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
+        _saveRoomHook?.Dispose();
+        _saveRoomHook = null;
         if (MonoBehaviourUtil.Instance != null) MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdateLateRescan;
 
         _findGameObjectHook?.Dispose();
@@ -217,6 +223,12 @@ internal partial class EntityManager {
         DeregisterLocalSpawnHooks();
         ClearEntities();
     }
+
+    /// <summary>The hook on the game's save of the room.</summary>
+    private Hook? _saveRoomHook;
+
+    private void OnSaveLevelState(Action<global::GameManager> orig, global::GameManager self) =>
+        UnstartedItems.KeepOver(_entities.Values.Select(e => e.Object.Host), () => orig(self));
 
     /// <summary>
     /// Initializes the entity manager if we are the scene host.
