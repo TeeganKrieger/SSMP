@@ -1773,6 +1773,12 @@ internal class SaveManager {
             }
         }
 
+        // Values that follow a fight: their own value goes back if the fight is not taken over
+        foreach (var index in BossGroups.FollowerIndices) {
+            var own = GetOwnBytes(index);
+            if (own != null) _ownBaseline[index] = own;
+        }
+
         // Items of fights too where the host has no value yet: a fight that is not taken over goes back to them
         foreach (var index in _knownServerValues.Keys.Concat(BossGroups.ItemIndices).Distinct().ToList()) {
             if (!SaveDataMapping.IsWorldIndex(index) || SaveDataMapping.PlayerDataIndices.ContainsSecond(index)) {

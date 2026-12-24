@@ -42,7 +42,14 @@ internal class Act3OwnData {
     /// Flags that the game only sets while the world is in Act 3 (<c>GameManager.TimePasses</c>), in any visit.
     /// </summary>
     private static readonly string[] Act3Flags =
-        ["enclaveNPC_songKnightFan", "pinstressQuestReady", "HuntressRuntAppeared", "CrowCourtInSession"];
+        [
+            "enclaveNPC_songKnightFan", "pinstressQuestReady", "HuntressRuntAppeared", "CrowCourtInSession",
+            "FleaGamesCanStart", "songChevalierActiveInSong_02", "songChevalierActiveInSong_24",
+            "songChevalierActiveInSong_07", "songChevalierActiveInHang_02",
+            // Written by rooms of the Act 3 world: what a visitor sees there (the destroyed Bonetown hides map pins)
+            "seenBonetownDestroyed", "SeenMortLeft", "sawPlinneyLeft", "MetEnclaveScaredPilgrim",
+            "mapperConvo_WhiteFlower", "shermaCaretakerConvo1", "shermaCaretakerConvoFinal"
+        ];
 
     private const string WallScene = "Song_Enclave_Tube";
     private const string WallId = "One Way Wall";
@@ -69,8 +76,19 @@ internal class Act3OwnData {
         var wishes = new HashSet<string>(
             pd.QuestCompletionData.GetValidNames().Where(n => n.StartsWith(Act3Wishes, StringComparison.Ordinal))
         );
-        var unset = Act3Flags.Where(name => !pd.GetBool(name)).ToList();
+        // With them every flag that is about Act 3 by its name (first meetings and talks there)
+        var named = typeof(PlayerData).GetFields()
+                                      .Where(f => f.FieldType == typeof(bool) && f.Name.Contains("Act3") &&
+                                                  IsPersonal(f.Name))
+                                      .Select(f => f.Name);
+        var unset = Act3Flags.Concat(named).Where(name => !pd.GetBool(name)).ToList();
         _joined = (wishes, unset);
+    }
+
+    private static bool IsPersonal(string name) {
+        var mapping = SaveDataMapping.Instance;
+        return mapping.PlayerDataVarProperties.TryGetValue(name, out var props) &&
+               props.Class == SaveDataMapping.SaveClass.Personal;
     }
 
     /// <summary>Run the start of Act 3 and note what it changes.</summary>

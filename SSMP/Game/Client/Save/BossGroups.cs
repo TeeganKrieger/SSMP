@@ -116,6 +116,62 @@ internal static class BossGroups {
         [("Under_18", "Battle Scene")] = ["Pilgrim 03 Understore", "Pilgrim Staff Understore", "Understore Automaton EX", "Understore Automaton EX (1)", "Understore Heavy", "Understore Poker", "Understore Thrower"]
     };
 
+    /// <summary>
+    /// Values that the game sets by itself when it sees a won fight (<c>GameManager.TimePasses</c>, the invasion of the
+    /// Skull Tyrant), with the defeat flags it looks at. In a guest's session it sees the host's, so these keep the own
+    /// value unless one of those fights counts. The game sets them again once the own fight is won.
+    /// </summary>
+    private static readonly (string Value, string[] Flags)[] Followers = [
+        ("skullKingWillInvade", ["skullKingDefeated"]),
+        ("nuuVisiting_skullKing", ["skullKingDefeated"]),
+        ("skullKingInvaded", ["skullKingKilled"]),
+        ("skullKingAwake", ["skullKingKilled"]),
+        ("skullKingBenchMended", ["skullKingKilled"]),
+        ("skullKingPlatMended", ["skullKingKilled"]),
+        ("boneBottomFuneral", ["skullKingKilled"]),
+        ("shermaAtSteps", ["spinnerDefeated"]),
+        ("MapperAppearInBellhart", ["spinnerDefeated"]),
+        ("IsPinGallerySetup", ["spinnerDefeated"]),
+        ("SpinnerDefeatedTimePassed", ["spinnerDefeated"]),
+        ("belltownCrowdsReady", ["spinnerDefeated"]),
+        ("coralDrillerSoloReady", ["defeatedCoralDrillers"]),
+        ("nuuVisiting_coralDrillers", ["defeatedCoralDrillers"]),
+        ("coralDrillerSoloEnemiesReturned", ["defeatedCoralDrillerSolo"]),
+        ("nuuVisiting_splinterQueen", ["defeatedSplinterQueen"]),
+        ("nuuVisiting_zapNest", ["defeatedZapCoreEnemy"]),
+        ("bonegravePilgrimCrowdsCanReturn", ["bonegraveRosaryPilgrimDefeated"]),
+        ("boneEastJailerClearedOut", ["boneEastJailerKilled"]),
+        ("cloverDancerRegrowth", ["defeatedCloverDancers"]),
+        ("wisp02_enemiesReturned", ["defeatedWispPyreEffigy"]),
+        ("littleCrabsAppeared", ["roofCrabDefeated"]),
+        ("wardWoken", ["wardBossDefeated"]),
+        ("roachkeeperChefCorpsePrepared", ["defeatedRoachkeeperChef"]),
+        ("swampMuckmanTallInvades", ["DefeatedSwampShaman"]),
+        ("ShakraFinalQuestAppear", ["DefeatedSwampShaman"]),
+        ("trobbioCleanedUp", ["defeatedTrobbio"]),
+        ("dicePilgrimState", ["dicePilgrimDefeated", "defeatedCogworkDancers"]),
+        ("citadelHalfwayComplete", ["defeatedCogworkDancers"]),
+        ("garmondInSong01", ["defeatedCogworkDancers"]),
+        ("garmondInSong02", ["defeatedCogworkDancers"]),
+        ("garmondInSong13", ["defeatedCogworkDancers"]),
+        ("garmondInSong17", ["defeatedCogworkDancers"])
+    ];
+
+    /// <summary>The own values of these are needed, they are no world values.</summary>
+    public static IEnumerable<ushort> FollowerIndices =>
+        Followers.Select(f => SaveDataMapping.Instance.PlayerDataIndices.TryGetValue(f.Value, out var i)
+                     ? i
+                     : (ushort?) null)
+                 .Where(i => i != null)
+                 .Select(i => i!.Value);
+
+    /// <summary>The <see cref="Followers"/> that keep their own value.</summary>
+    public static IEnumerable<(string Value, string[] Flags)> HeldFollowers(
+        Func<ushort, bool> own,
+        Func<ushort, bool> joined,
+        Func<ushort, bool> live
+    ) => Followers.Where(f => !f.Flags.Any(flag => Counts(flag, own, joined, live)));
+
     /// <summary>A fight with its values resolved to sync indices.</summary>
     internal record Fight(string Name, List<ushort> Proofs, List<ushort> Members);
 

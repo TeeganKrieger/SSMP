@@ -169,11 +169,10 @@ internal static class WorldMerge {
             return LiveItem(sd, index, out _, out _) is true or > 0;
         }
 
-        var held = BossGroups.Held(
-            i => ownBaseline.TryGetValue(i, out var own) && BossGroups.IsSet(own),
-            i => joined.TryGetValue(i, out var value) && BossGroups.IsSet(value),
-            Live
-        );
+        bool Own(ushort index) => ownBaseline.TryGetValue(index, out var own) && BossGroups.IsSet(own);
+        bool Joined(ushort index) => joined.TryGetValue(index, out var value) && BossGroups.IsSet(value);
+
+        var held = BossGroups.Held(Own, Joined, Live);
 
         foreach (var (index, fights) in held) {
             if (!ownBaseline.TryGetValue(index, out var ownBytes)) continue;
@@ -208,6 +207,21 @@ internal static class WorldMerge {
             }
 
             if (differs) result.HeldFights.UnionWith(fights.Select(f => f.Name));
+        }
+
+        // What the game set by itself because of the host's fights
+        foreach (var (value, _) in BossGroups.HeldFollowers(Own, Joined, Live)) {
+            if (!mapping.PlayerDataIndices.TryGetValue(value, out var index) ||
+                !ownBaseline.TryGetValue(index, out var ownBytes) || ownBytes == null ||
+                !PlayerDataFields.TryGetValue(value, out var field)) {
+                continue;
+            }
+
+            result.PlayerData.RemoveAll(c => c.Name == value);
+            if (ownBytes.SequenceEqual(Encode(field.GetValue(pd), value))) continue;
+
+            result.PlayerData.Add(new PlayerDataChange(value, Decode(value, ownBytes)));
+            result.HeldFights.Add(value);
         }
     }
 
