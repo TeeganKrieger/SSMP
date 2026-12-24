@@ -184,6 +184,7 @@ internal class BossJoinManager {
 
     public void RegisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+        _arenaSync.StartedHere += TakePart;
         _scriptedDeaths.RegisterHooks();
 
         try {
@@ -211,6 +212,7 @@ internal class BossJoinManager {
 
     public void DeregisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+        _arenaSync.StartedHere -= TakePart;
         _scriptedDeaths.DeregisterHooks();
         _enemyDamageHook?.Dispose();
         _enemyDamageHook = null;
@@ -301,7 +303,9 @@ internal class BossJoinManager {
         HealthManager? target = null;
         var before = 0;
         try {
-            if (GamePatcher.IsLocalHitSource(hit) && IsLivingBossObject(self.transform)) {
+            var own = GamePatcher.IsLocalHitSource(hit);
+            if (own && IsArenaEnemy(self.transform)) TakePart();
+            if (own && IsLivingBossObject(self.transform)) {
                 target = self.SendDamageTo != null ? self.SendDamageTo : self;
                 before = target.hp;
             }
@@ -329,9 +333,9 @@ internal class BossJoinManager {
         orig(self, go, damageSide, damageAmount, hazardType, damagePropertyFlags, playWoundAudio);
 
         try {
-            if (playerData != null && playerData.health + playerData.healthBlue < before && go != null &&
-                IsLivingBossObject(go.transform)) {
-                ReportHit("hit_by_boss");
+            if (playerData != null && playerData.health + playerData.healthBlue < before && go != null) {
+                if (IsArenaEnemy(go.transform)) TakePart();
+                if (IsLivingBossObject(go.transform)) ReportHit("hit_by_boss");
             }
         } catch (Exception e) {
             Logger.Warn($"Could not check a hit for joining boss fights: {e.Message}");
@@ -367,12 +371,28 @@ internal class BossJoinManager {
         return false;
     }
 
-    private void ReportHit(string what) {
-        // Being hit is no decision to take part, unless that starts the fight
-        if (what == "hit_boss" || State == null) {
-            _tookPart = true;
-            _respawned = false;
+    /// <summary>Who started the fight, hit in it or was hit is in it: no offer until they die or leave.</summary>
+    private void TakePart() {
+        _tookPart = true;
+        _respawned = false;
+    }
+
+    /// <summary>
+    /// An enemy of a running fight whose arena is not known, the waves before the boss included.
+    /// </summary>
+    private bool IsArenaEnemy(Transform transform) {
+        if (!_netClient.IsConnected || State == null || !_arenaSync.BoundsUnknown) return false;
+
+        foreach (var entity in _entityManager.ActiveEntities) {
+            var enemy = _entityManager.IsSceneHost ? entity.Object.Host : entity.Object.Client;
+            if (enemy != null && transform.IsChildOf(enemy.transform)) return true;
         }
+
+        return false;
+    }
+
+    private void ReportHit(string what) {
+        TakePart();
 
         // An arena fight needs no hits, one without doors lives on them
         var state = State;
@@ -404,7 +424,11 @@ internal class BossJoinManager {
             }
 
             var boss = BossObject(entity);
-            if (boss == null) continue;
+            if (boss == null) {
+                // Without a known arena the fight is where its enemies are, also before the boss shows
+                near |= _arenaSync.BoundsUnknown && camera != null && IsEnemyInSight(entity, camera);
+                continue;
+            }
 
             var health = boss.GetComponent<HealthManager>();
             if (!IsAlive(entity, health)) continue;
@@ -425,8 +449,7 @@ internal class BossJoinManager {
             _bossName = health != null ? NameOf(entity.Type, health) : BossNames.Of(entity.Type, null);
             if (camera == null) continue;
 
-            var view = camera.WorldToViewportPoint(boss.transform.position);
-            near |= view.x is > -0.1f and < 1.1f && view.y is > -0.1f and < 1.1f;
+            near |= IsInSight(boss, camera);
         }
 
         _near = near;
@@ -494,6 +517,17 @@ internal class BossJoinManager {
 
         var position = (Vector2) hero.transform.position;
         return _sentPosition != null && Vector2.Distance(position, _sentPosition.Value) < 1f ? null : position;
+    }
+
+    private static bool IsInSight(GameObject target, Camera camera) {
+        var view = camera.WorldToViewportPoint(target.transform.position);
+        return view.x is > -0.1f and < 1.1f && view.y is > -0.1f and < 1.1f;
+    }
+
+    private bool IsEnemyInSight(Entity.Entity entity, Camera camera) {
+        var enemy = _entityManager.IsSceneHost ? entity.Object.Host : entity.Object.Client;
+        return enemy != null && enemy.activeInHierarchy && enemy.GetComponent<HealthManager>() is { isDead: false } &&
+               IsInSight(enemy, camera);
     }
 
     /// <summary>
@@ -591,17 +625,17 @@ internal class BossJoinManager {
         if (ClientTeleportManager.IsMemoryScene(state.Scene) &&
             state.Scene != UnityEngine.SceneManagement.SceneManager.GetActiveScene().name) return "memory";
         // Both are asked each time: they remember when and where the boss was near
-        _atBoss = IsAtBoss(state) | StayedInFight(state, hero, _tookPart ? LeaveDistance : CloseDistance);
-        // Everybody in the room is asked who has not joined. Behind shut doors, being inside is joining, except after a
-        // respawn there; without doors only taking part is
-        var open = state.Open || _arenaSync.BoundsUnknown;
-        if (_atBoss && !_respawned && (!open || _tookPart)) return "inside";
+        _atBoss = IsAtBoss(state) | StayedInFight(state, hero);
+        // Everybody in the room is asked who has not joined. In a known arena, being inside is joining, except after a
+        // respawn there; without doors or known bounds only taking part is
+        var unbounded = state.Open || _arenaSync.BoundsUnknown;
+        if (!_respawned && (unbounded ? _tookPart : _atBoss)) return "inside";
         // Walls that start a fight before any hit have nobody who took part yet: who is between them is in it
         var between = IsBetweenWalls();
         if (between == true && !_respawned) return "inside";
-        // Without doors the offer is for who is away: somebody who stands at the fight just walks in. Walls decide for
-        // themselves, a boss in sight from outside them cannot be walked up to
-        if (state.Open && !_arenaSync.BoundsUnknown && between == null && _atBoss) return "close";
+        // Without doors or known bounds the offer is for who is away: somebody who stands at the fight just walks in.
+        // Walls decide for themselves, a boss in sight from outside them cannot be walked up to
+        if (unbounded && between == null && _atBoss) return "close";
 
         return null;
     }
@@ -618,21 +652,20 @@ internal class BossJoinManager {
     }
 
     /// <summary>
-    /// A boss without doors can be out of sight for long (the Blueblood Whale dives): who was at it is still in the
-    /// fight until they walk away or die.
+    /// A boss without doors can be out of sight for long (the Blueblood Whale dives): who stands where they saw it is
+    /// still at the fight.
     /// </summary>
-    private bool StayedInFight(BossJoinData state, HeroController hero, float distance) {
+    private bool StayedInFight(BossJoinData state, HeroController hero) {
         if (!state.Open && !_arenaSync.BoundsUnknown) return false;
 
         var position = (Vector2) hero.transform.position;
         if (_near) _nearAt = position;
-        return _nearAt is { } at && Vector2.Distance(at, position) < distance;
+        return _nearAt is { } at && Vector2.Distance(at, position) < CloseDistance;
     }
 
-    /// <summary>Units from where the hero was last near the boss at which they have left the fight.</summary>
-    private const float LeaveDistance = 45f;
-
-    /// <summary>The same for who has not taken part, about a screen: beyond it they are offered the way back.</summary>
+    /// <summary>
+    /// Units from where the hero was last near the boss, about a screen: beyond it they are offered the way back.
+    /// </summary>
     private const float CloseDistance = 30f;
 
     /// <summary>Where the hero was when the boss of the running fight was last in sight.</summary>

@@ -311,6 +311,7 @@ internal partial class BossWakeSync {
             if (StateThatTakesHero(fsm, next) != null) return "takes_hero";
 
             _applied[(pending.Id, pending.Event)] = Time.unscaledTime;
+            ArenaSync.RemoteWakeAt = Time.unscaledTime;
             fsm.SendEvent(pending.Event);
             return "sent";
         }

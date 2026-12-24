@@ -7,6 +7,20 @@ namespace SSMP.Game.Client.Arena;
 /// the scene is occupied, so late entrants and a new scene host know it.
 /// </summary>
 internal partial class ArenaSync {
+    /// <summary>The local player started a fight: their own game began a battle, or they challenged.</summary>
+    public event System.Action? StartedHere;
+
+    public void NoteStartedHere() => StartedHere?.Invoke();
+
+    /// <summary>Seconds after a boss was woken for another player in which a battle counts as theirs.</summary>
+    private const float RemoteWakeSeconds = 15f;
+
+    /// <summary>When the scene host last woke a boss because another player walked in.</summary>
+    internal static float RemoteWakeAt = float.NegativeInfinity;
+
+    /// <summary>A start that another player asked for runs.</summary>
+    private bool _startingForOther;
+
     /// <summary>Scene host: tell the server that the fight of the given starter is on.</summary>
     public void SendFightStarted(string key) {
         if (!_netClient.IsConnected) return;

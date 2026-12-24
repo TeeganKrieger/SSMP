@@ -273,6 +273,7 @@ internal class BossStarterGuard {
             var idle = region.Fsm.ActiveStateName is "" or "Init" or "Idle" or "In Region" or "Exit";
             var started = _arenaSync.IsFightStarted(region.Key);
             if (!idle) {
+                _arenaSync.NoteStartedHere();
                 if (isHost && !started) _arenaSync.SendFightStarted(region.Key);
                 continue;
             }
