@@ -377,6 +377,7 @@ internal class ClientManager : IClientManager {
         ) {
             InBossFight = () => _teleportManager.IsInBossFight
         };
+        _bossRewardManager.DefeatedHere += _sceneEffectSync.OnBossFell;
         Reward.BindSequence.IsConnected = id => _playerData.ContainsKey(id);
         PlayerEnterSceneEvent += player => Reward.BindSequence.OnPlayerEnterScene(player.Id);
         PlayerLeaveSceneEvent += player => Reward.BindSequence.OnPlayerLeaveScene(player.Id);

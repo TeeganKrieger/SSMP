@@ -142,6 +142,17 @@ internal class RoomSync {
 
     private float? _fightSince;
 
+    /// <summary>
+    /// How long after a fight the room scripts have (the host's or the own) to give back what they switched on, before
+    /// it is done for them.
+    /// </summary>
+    private const float GiveBackSeconds = 12f;
+
+    private float? _giveBackAt;
+
+    /// <summary>The earliest switch that belongs to the fight that ended.</summary>
+    private float _endedSince;
+
     /// <summary>Whether a boss fight runs in this room: not while a boss only sleeps in it.</summary>
     public Func<bool>? FightRunning;
 
@@ -384,6 +395,7 @@ internal class RoomSync {
         _answers.Clear();
         _switches.Clear();
         _fightSince = null;
+        _giveBackAt = null;
         _toAlign.Clear();
         _movers.Release();
         _enteredAt = Time.unscaledTime;
@@ -1304,8 +1316,19 @@ internal class RoomSync {
 
         _nextSwitches = Time.unscaledTime + 0.25f;
         var fight = FightRunning?.Invoke() == true;
-        if (!fight) _fightSince = null;
-        else _fightSince ??= Time.unscaledTime;
+        if (fight) {
+            _fightSince ??= Time.unscaledTime;
+            _giveBackAt = null;
+        } else if (_fightSince is { } started) {
+            _endedSince = started - SwitchBeforeFight;
+            _fightSince = null;
+            _giveBackAt = Time.unscaledTime + GiveBackSeconds;
+        }
+
+        if (_giveBackAt is { } due && Time.unscaledTime >= due) {
+            _giveBackAt = null;
+            _looks.GiveBack(_entityManager.IsSceneHost, _endedSince);
+        }
 
         if (!_entityManager.IsSceneHost) {
             _looks.ForgetWatched();

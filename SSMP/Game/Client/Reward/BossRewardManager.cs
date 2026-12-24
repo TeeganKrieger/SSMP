@@ -80,6 +80,9 @@ internal class BossRewardManager {
 
     private readonly BossNews _news = new();
 
+    /// <summary>The server's word that a boss fell in the room of this player, also one without a defeat flag.</summary>
+    public event Action? DefeatedHere;
+
     /// <summary>Defeat flags of bosses whose room this player was in when they fell.</summary>
     private readonly HashSet<string> _witnessed = [];
 
@@ -193,6 +196,8 @@ internal class BossRewardManager {
         }
 
         if (data.Reason == BossRewardData.ReasonDefeat) {
+            if (data.Present) DefeatedHere?.Invoke();
+
             _noticed.Add(data.Flag);
             _news.OnDefeat(data.Flag, data.Player, data.Present, data.Record);
             return;

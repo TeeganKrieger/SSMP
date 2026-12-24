@@ -264,6 +264,8 @@ internal class SceneEffectSync {
         // The silence after a boss's defeat stays at the scene host too, until the room is left
         if (_bossFell || _entityManager.ActiveEntities.Any(IsFallenBoss)) {
             TestEventLog.Log("fight_music_kept", ("mixer", mixer == null ? null : mixer.name), ("reason", "boss_dead"));
+            // Also not restored on leaving. Not for a dead player, who respawns elsewhere
+            if (HeroController.SilentInstance is { cState.dead: false }) _silenced.Remove(mixer!);
             yield break;
         }
 
@@ -271,7 +273,10 @@ internal class SceneEffectSync {
     }
 
     /// <summary>A dead player's silence is not the one of the defeat: they respawn elsewhere and must hear again.</summary>
-    private void OnBossDying(ushort id) {
+    private void OnBossDying(ushort id) => OnBossFell();
+
+    /// <summary>A boss of this room is beaten.</summary>
+    public void OnBossFell() {
         if (HeroController.SilentInstance is { cState.dead: false }) _bossFell = true;
     }
 
