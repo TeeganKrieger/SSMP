@@ -207,7 +207,8 @@ internal class Act3OwnData {
 
     /// <summary>What an Act 2 save can not have got by itself: taken out of it again.</summary>
     private void RestoreAct3Only(PlayerData pd, WorldMerge.Result result, List<string> restored) {
-        if (_joined is not var (ownWishes, unset)) return;
+        // In a world of Act 2 the same flags (the knight that was woken) are the player's own doing
+        if (!pd.blackThreadWorld || _joined is not var (ownWishes, unset)) return;
 
         foreach (var name in unset.Where(pd.GetBool)) Add(result, name, false, restored);
 
