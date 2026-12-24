@@ -69436,6 +69436,62 @@
         "Additive": false,
         "Class": "world"
       }
+    },
+    {
+      "Key": {
+        "id": "Battle Scene",
+        "sceneName": "Bonegrave"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Lech",
+        "sceneName": "GLOBAL_SHARED"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troupe Hunter",
+        "sceneName": "GLOBAL_SHARED"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Hornet_pressure_plate",
+        "sceneName": "Shellwood_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
     }
   ],
   "persistentIntItems": [
@@ -77585,6 +77641,48 @@
         "VarType": "System.Int32",
         "Additive": false,
         "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Room_Forge"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Under_18"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box (1)",
+        "sceneName": "Bone_East_14b"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
       }
     }
   ],
