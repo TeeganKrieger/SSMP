@@ -273,6 +273,9 @@ internal class RoomLiveState {
 
         if (item.TryGetComponent<Gate>(out var gate)) {
             gate.Open();
+            // Without an animation (a gate that only ever opens from another room, as below the church) that moves
+            // nothing: it is gone at once, as when the room loads
+            if (Get(gate, "deactivateIfOpened") is true && !(Get(gate, "animator") as Animator)) gate.Opened();
             return true;
         }
 

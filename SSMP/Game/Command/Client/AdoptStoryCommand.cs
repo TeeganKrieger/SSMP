@@ -29,7 +29,8 @@ internal class AdoptStoryCommand : IClientCommand, ICommandWithDescription {
 
     /// <inheritdoc />
     public void Execute(string[] arguments) {
-        if (arguments.Length >= 2) {
+        var changed = arguments.Length >= 2;
+        if (changed) {
             switch (arguments[1].Trim().ToLowerInvariant()) {
                 case "on" or "true" or "1":
                     _modSettings.AdoptStoryProgress = true;
@@ -52,6 +53,7 @@ internal class AdoptStoryCommand : IClientCommand, ICommandWithDescription {
         }
 
         UiManager.InternalChatBox.AddMessage(
-            $"Adopt host's story progress: {(_modSettings.EffectiveAdoptStory ? "on" : "off")}");
+            $"Adopt host's story progress: {(_modSettings.EffectiveAdoptStory ? "on" : "off")}" +
+            (changed ? " (counts from the next time you join)" : ""));
     }
 }
