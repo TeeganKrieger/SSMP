@@ -359,7 +359,12 @@ internal partial class ArenaSync {
         } else if (!arena.Scene.isActiveAndEnabled) {
             result = "inactive_here";
         } else {
-            arena.Scene.StartBattle();
+            _startingForOther = true;
+            try {
+                arena.Scene.StartBattle();
+            } finally {
+                _startingForOther = false;
+            }
         }
 
         TestEventLog.Log(
@@ -385,6 +390,7 @@ internal partial class ArenaSync {
             arena.StartCalled = true;
             arena.StartGuardUntil = Time.time + self.battleStartPause + 1f;
             TestEventLog.Log("arena_started", ("scene", CurrentScene), ("key", arena.Key));
+            if (!_startingForOther && Time.unscaledTime - RemoteWakeAt > RemoteWakeSeconds) NoteStartedHere();
             orig(self);
             _nextTick = 0f;
             return;
@@ -401,6 +407,9 @@ internal partial class ArenaSync {
                 ("scene", CurrentScene), ("key", arena.Key),
                 ("role", _entityManager.IsSceneRoleDetermined ? "client" : "unknown")
             );
+            // A boss FSM's call may be a replayed one: only a player in the trigger walked in
+            var hero = HeroController.SilentInstance;
+            if (hero != null && arena.Trigger?.Contains((Vector2) hero.transform.position) == true) NoteStartedHere();
         }
 
         if (_entityManager.IsSceneRoleDetermined) UpdateStartWish(arena, false);

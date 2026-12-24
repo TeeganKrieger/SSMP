@@ -1827,8 +1827,9 @@ Fields: `scene`, `running`, `open` (fight without doors).
 ### `boss_join_offer` (client, new)
 
 The offer appeared (`shown` true, `boss`, `mode`) or went (`shown` false, `reason`: `no_fight`, `off`, `dead`,
-`spectating`, `locked_out`, `memory`, `inside`, `close` (no doors: the boss is on the screen, or was within 30 units of
-here), `no_hero`). Fields: `scene`.
+`spectating`, `locked_out`, `memory`, `inside`, `close` (no doors or no known arena: the boss, or an enemy of such an
+arena, is on the screen or was within 30 units of here), `no_hero`). Fields: `scene`. `inside` also: started the fight,
+hit or was hit in it, where there are no doors or no known arena.
 
 ### `join_prompt_source`, `join_prompt`, `join_prompt_missing` (client, new)
 
@@ -2420,8 +2421,8 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 
 ## Join offer and connection (session 32)
 
-- `boss_join_offer` can be shown near the boss after a respawn in the room behind the doors. A fight without doors
-  offers only to who is away from it (`close` otherwise). The server refuses only a player who lies dead.
+- `boss_join_offer` can be shown near the boss after a respawn in the room behind the doors of a known arena. A fight
+  without doors or known bounds offers only to who is away from it (`close` otherwise). The server refuses only a player who lies dead.
 - `net_client_restarted` (server): a connected Steam client started its handshake again; the old connection is ended.
   Field: `id`.
 - `connect_unanswered` (client): no answer to the connection attempt after 20 s; it fails as timed out.
