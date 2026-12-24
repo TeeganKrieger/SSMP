@@ -2,6 +2,20 @@
   "_comment": "Direct boss rewards (granted by the defeat/bind sequence itself, not dropped as a pickup). Keyed by the world defeat flag (PlayerData field). Only entries with enabled=true are shared; the rest are only logged as boss_reward_candidate when detected. A file named boss-rewards.json in the SSMP config folder replaces this table (no rebuild needed to confirm/enable an entry). Reward ids: pd:<bool PlayerData field>, tool:<ToolItem name>, crest:<ToolCrest name>, item:<CollectableItem name>. Detection-only ids (unsupported to grant): pdint:<int field>.",
   "bosses": [
     {
+      "flag": "story:BallowGivenKey",
+      "boss": "Ballow",
+      "scene": "Dock_12",
+      "rewards": [
+        {
+          "id": "item:Dock Key",
+          "enabled": true,
+          "confidence": "script dump",
+          "note": "Ballow's Dialogue, state Give Key: sets BallowGivenKey and gives the item. The flag stays when the key is used, and keeps Ballow from giving it again.",
+          "ownedFlag": "BallowGivenKey"
+        }
+      ]
+    },
+    {
       "flag": "story:hasChargeSlash",
       "boss": "Pinstress",
       "scene": "Room_Pinstress",
@@ -9,8 +23,8 @@
         {
           "id": "pd:hasChargeSlash",
           "enabled": true,
-          "confidence": "scene data",
-          "note": "Needle Strike (owner, 24 Dec 2026: learned by everyone). The attack goes by this bool (HeroController); her talk's state Save sets it with InvNailHasNew and InvPaneHasNew, and no wish."
+          "confidence": "script dump",
+          "note": "Needle Strike (owner, 24 Dec 2026: learned by everyone). Her lesson (state Save) sets this bool and the two inventory markers, no price, no item, no wish."
         }
       ]
     },
@@ -22,8 +36,8 @@
         {
           "id": "pd:HasMelodyConductor",
           "enabled": true,
-          "confidence": "scene data",
-          "note": "Melody of the Threefold Song, learned from the NPC. The bool is what the NPC, the lift puzzle and the wish check (scene data, quest targets)."
+          "confidence": "script dump",
+          "note": "Melody of the Threefold Song: her Dialogue gives the sub quest, whose linked bool this is (SubQuest.Get)."
         }
       ]
     },
@@ -36,7 +50,7 @@
           "id": "pd:HasMelodyArchitect",
           "enabled": true,
           "confidence": "scene data",
-          "note": "As above; the NPC is the Architect."
+          "note": "The bool of the sub quest, which the lift puzzle and his Will Leave check read. The script that gives it was not found."
         }
       ]
     },
@@ -48,8 +62,8 @@
         {
           "id": "pd:HasMelodyLibrarian",
           "enabled": true,
-          "confidence": "scene data",
-          "note": "As above; the NPC is the Vaultkeeper (Library). SeenMelodyLibrarianReturn is not given."
+          "confidence": "script dump",
+          "note": "As the Conductor's: the Vaultkeeper's Dialogue gives the sub quest after the relic is deposited."
         }
       ]
     },

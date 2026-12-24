@@ -524,7 +524,8 @@ internal class BossRewardManager {
             if (!StoryItems.IsStory(flag) || _storyKnown.Contains(flag)) continue;
 
             var ids = story.Rewards.Where(r => r.Enabled).Select(r => r.Id).ToList();
-            if (ids.Count == 0 || !ids.All(id => HasReward(pd, id, out _))) continue;
+            // Also one that was used up since: the flag of its NPC tells
+            if (ids.Count == 0 || !ids.All(id => OwnsReward(pd, flag, id, out _))) continue;
 
             _storyKnown.Add(flag);
             foreach (var id in ids) {
@@ -552,9 +553,12 @@ internal class BossRewardManager {
             return true;
         }
 
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        // A piece picked up in this room is not in the scene data yet, so the count would be one short
+        if (id == SpoolPiece.RewardId && SpoolPiece.Scenes.Contains(scene)) return false;
+
         var reward = quest.Rewards.FirstOrDefault(r => r.Id == id);
-        return reward == null || reward.WaitScene.Length == 0 ||
-               reward.WaitScene != UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        return reward == null || reward.WaitScene != scene;
     }
 
     private void ApplyPending(PlayerData pd) {
@@ -581,10 +585,10 @@ internal class BossRewardManager {
                 var ok = Grant(pd, id, present);
                 if (ok) {
                     _applied.Add(id);
-                    if (BossRewardTable.TryGet(flag, id, out _, out var entry) &&
-                        BoolFields.ContainsKey(entry.OwnedFlag)) {
-                        pd.SetBool(entry.OwnedFlag, true);
-                        _boolBaseline[entry.OwnedFlag] = true;
+                    var ownedFlag = OwnedFlagOf(flag, id);
+                    if (BoolFields.ContainsKey(ownedFlag)) {
+                        pd.SetBool(ownedFlag, true);
+                        _boolBaseline[ownedFlag] = true;
                     }
 
                     if (_boolBaseline.ContainsKey(id.Substring(3))) {
@@ -623,8 +627,18 @@ internal class BossRewardManager {
             return true;
         }
 
-        return BossRewardTable.TryGet(flag, id, out _, out var reward) &&
-               BoolFields.TryGetValue(reward.OwnedFlag, out var ownedField) && (bool) ownedField.GetValue(pd);
+        return BoolFields.TryGetValue(OwnedFlagOf(flag, id), out var ownedField) && (bool) ownedField.GetValue(pd);
+    }
+
+    /// <summary>The flag that stays once the player received the reward, empty if there is none.</summary>
+    private static string OwnedFlagOf(string flag, string id) {
+        if (flag.StartsWith(QuestTable.RewardFlagPrefix, StringComparison.Ordinal)) {
+            return QuestTable.ByName.TryGetValue(flag.Substring(QuestTable.RewardFlagPrefix.Length), out var quest)
+                ? quest.Rewards.FirstOrDefault(r => r.Id == id)?.OwnedFlag ?? ""
+                : "";
+        }
+
+        return BossRewardTable.TryGet(flag, id, out _, out var reward) ? reward.OwnedFlag : "";
     }
 
     /// <summary>
@@ -661,6 +675,8 @@ internal class BossRewardManager {
                                             pd.MementosDeposited.GetData(name).IsDeposited);
                 case "pdint" when id == SilkHearts.RewardId:
                     return _hearts.HasAll(pd);
+                case "spool" when id == SpoolPiece.RewardId:
+                    return SpoolPiece.Has(pd);
                 default:
                     supported = false;
                     return false;
@@ -728,6 +744,9 @@ internal class BossRewardManager {
                     return true;
                 case "pdint" when id == SilkHearts.RewardId:
                     return _hearts.Grant();
+                case "spool" when id == SpoolPiece.RewardId:
+                    SpoolPiece.Give(pd);
+                    return true;
             }
         } catch (Exception e) {
             Logger.Warn($"Could not grant boss reward {id}: {e.Message}");

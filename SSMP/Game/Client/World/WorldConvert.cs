@@ -175,7 +175,12 @@ internal static class WorldConvert {
         foreach (var boss in BossRewardTable.ByFlag.Values) {
             var rewards = boss.Rewards.Where(r => r.Enabled).Select(r => r.Id).ToList();
             // A story item has no flag of the world: the host's having it is the proof
-            var proof = StoryItems.IsStory(boss.Flag) && rewards.Count > 0 ? rewards[0].Substring("pd:".Length) : boss.Flag;
+            var proof = boss.Flag;
+            if (StoryItems.IsStory(boss.Flag) && rewards.Count > 0) {
+                var owned = boss.Rewards.First(r => r.Enabled).OwnedFlag;
+                proof = owned.Length > 0 ? owned : rewards[0].Substring("pd:".Length);
+            }
+
             if (rewards.Count > 0 && IsTrue(world, proof)) result[boss.Flag] = rewards;
         }
 

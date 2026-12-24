@@ -150,6 +150,8 @@ internal class BossNews {
                     return CollectableItemManager.GetItemByName(name).GetPopupName();
                 case "pdint" when id == SilkHearts.RewardId:
                     return "a Silk Heart";
+                case "spool":
+                    return "a Spool Fragment";
                 case "pd":
                     switch (name) {
                         case "BelltownHouseUnlocked":

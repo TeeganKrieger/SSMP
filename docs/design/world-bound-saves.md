@@ -109,23 +109,41 @@ rename and delete a character. The server still refuses a username that is alrea
 ## Story items of NPCs: the list
 
 Given to everybody by the way of the boss rewards (`boss-rewards.json`, flags `story:<field>`, or as a reward of a
-shared quest in `quests.json`). Sources: the field map of 588 scenes (which NPC script reads and writes which
-PlayerData field), the quest assets, the decompiled code and single FSM dumps. No script of the NPCs below except
-Garmond's was read, so "scene data" means: the field is what the game checks and the NPC named owns it.
+shared quest in `quests.json`). Sources: the field map of 588 scenes, the quest assets, the decompiled code and script
+dumps of the NPCs (24 Dec 2026).
 
-| Item | Giver | Proof | What the game checks | How sure | State |
-|---|---|---|---|---|---|
-| Needle Strike | Pinstress (Room_Pinstress) | own `hasChargeSlash` of any player | the attack (`HeroController`), her talk and room, the Seamstress's line, the day-to-day changes (`TimePasses`), completion percent | scene data, code | shared |
-| Conductor's / Architect's / Vaultkeeper's Melody | the three NPCs (Hang_12, Under_17, Library_08) | own `HasMelody*` of any player | NPC talk, lift puzzle, wish | scene data | shared |
-| Elegy of the Deep | Snail Shamans (Tut_04) | wish "Spell Seeker" | `hasNeedolinMemoryPowerup` | scene data | shared |
-| Silk Soar | shrine in Abyss_08 | wish "Return to Pharloom" | `hasSuperJump` | scene data, code | shared |
-| Hero's Memento | dying Garmond (Coral_33) | wish "Hero's Call" | item `Memento Garmond`, held or on the desk | FSM dump | shared |
-| Diving Bell key (?) | Ballow (Dock_12) | `BallowGivenKey` | only "did he give it" | item name unknown | open |
-| Mansion key, mansion memento | Bay Mansion attendant | `BayMansionAttendantGave*` | only "did he give it" | item names unknown | open |
-| Bay flag | greeter (Bay_01) | `bayTownGreeter_gaveFlag` | only his talk | what is handed over is unknown | open |
+| Item | Giver | Proof that it was had | How sure | State |
+|---|---|---|---|---|
+| Needle Strike | Pinstress (Room_Pinstress) | own `hasChargeSlash` | script dump | shared |
+| Conductor's / Vaultkeeper's Melody | Hang_12, Library_08 | own `HasMelody*` (set by the sub quest their talk gives) | script dump | shared |
+| Architect's Melody | Under_17 | own `HasMelodyArchitect` | scene data; his giving script was not found | shared |
+| Elegy of the Deep | Snail Shamans (Tut_04) | wish "Spell Seeker" (`hasNeedolinMemoryPowerup`) | script dump | shared |
+| Silk Soar | shrine in Abyss_08 | wish "Return to Pharloom" (`hasSuperJump`) | scene data, code | shared |
+| Hero's Memento | dying Garmond (Coral_33) | item `Memento Garmond`, held or on the desk | script dump | shared |
+| Dock Key (Diving Bell) | Ballow (Dock_12) | `BallowGivenKey`, which stays when the key is used | script dump | shared |
+| Hornet Statuette | Flick, after the wish "An Icon of Hope" (Bonetown) | `fixerStatueConvo`, which stays when it is broken | script dump, code | shared |
+| Spool Fragment | Sherma, at the end of "Balm for the Wounded" (Ward_09) | the number of pieces (`SpoolPiece`) | script dump, code | shared |
+| Bedroom Key, Reelbug Memento, Lava Lure | Bay Mansion attendant | `BayMansionAttendantGave*`, `hasLavaLure` | script dump | personal: they hang on the player's own number of reelbugs |
+| Bay flag | Bay greeter (Bay_01, "Hermit Man") | `bayTownGreeter_gaveFlag` | what is handed over is not known | open, off |
+| Pale Oil (wish "Flea Games") | not reached | | | open, off |
+| Everbloom (wish of the fifth act 3 heart) | in no script dumped, the memory rooms were not loaded | | | open, off |
+| Seafarer Crest and its evolution | shrine | | the grant alone would leave the shrine's state unset | open, off |
 
-Left to each player: shop goods, pickups (slab keys, ward keys, dock and fort keys), prizes of games and collections
-(flea games memento, Nuu's memento, Boatbug game) and what is part of a personal wish (Drifter's Cloak, mandrake).
+The spool fragment needs no record of its own: every piece a character can have leaves a mark (thirteen lie in the
+world, four are bought, one is this wish's; `PlayerDataFixer.FixSilkSpools` counts them), so a character with the wish
+completed and no more pieces than its other marks has not had it. The reward waits in Ward_09, where Sherma may still
+hand it over, and in the rooms with a piece in them, whose mark is written on leaving. The statuette waits in Bonetown,
+where Flick's script has already read the flag.
+
+Left to each player: shop goods, pickups (slab keys, ward keys, fort keys), prizes of games and collections (flea games
+memento, Nuu's memento, Boatbug game, the Mansion's rewards) and what is part of a personal wish (Drifter's Cloak,
+mandrake).
+
+**The Architect** leaves with his shop only for a player who has himself bought from it: his script asks for the three
+tools (Cogwork Saw, Brolly Spike, Scuttlebrace), the tool kit, the Toolmaster crest and his melody, all from the own
+save, and only then sets the own `ArchitectWillLeave`; `ArchitectLeft` follows from that on the next transition outside
+Under_17. Neither is shared between players. So a melody that was given to a player changes nothing for his shop, and no
+rule is needed.
 
 Decisions of the owner, 24 Dec 2026:
 
@@ -133,7 +151,7 @@ Decisions of the owner, 24 Dec 2026:
 * **Prizes of minigames and collections stay personal.**
 
 Needle Strike in the game: her lesson sets `hasChargeSlash`, `InvNailHasNew` and `InvPaneHasNew`, no wish and no
-other progress (field map; the script's actions were not read, so a price or an item would not show). For a player
+other progress (script dump: no price and no item). For a player
 who was given it, her room goes by the same field as after a lesson, and the game derives the rest from it on the next
 transitions (`pinstressStoppedResting`, `pinstressInsideSitting`, in Act 3 `pinstressQuestReady`, which leads to her
 wish "Fatal Resolve"). Not tested live.
