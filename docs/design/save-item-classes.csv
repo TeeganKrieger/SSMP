@@ -4470,3 +4470,153 @@ bool,Bay_Ship_01,Remasker New Sharp Ultra,personal,visual
 bool,Bay_Ship_08,Remasker New Sharp Ultra (1),personal,visual
 bool,Bay_Treasure_Island,Bay Pirate Cannon A,world,default
 bool,Bay_Treasure_Island,Bay Pirate Cannon B,world,default
+bool,Abyss_02b,Abyss_Collapse_Wall_bot,world,gate
+int,Abyss_03,Lava Box,world,default
+int,Abyss_09,Lava Box,world,default
+bool,Abyss_12,weaver_lift_power_chamber,world,gate
+bool,Abyss_13,weaver_lift_power_chamber,world,gate
+bool,Aqueduct_02,Breakable Wall_Silhouette,world,gate
+bool,Aqueduct_05,Caravan Lech,personal,npc
+int,Aqueduct_05,Caravan Troup Member Short Fleatopia,personal,npc
+bool,Aqueduct_05,Caravan Troup Member Short Pot,personal,npc
+int,Aqueduct_05,Caravan Troup Member Tall - Act 2,personal,npc
+int,Aqueduct_05,Caravan Troup Member Tall - Act 3,personal,npc
+bool,Aqueduct_05,Caravan Troupe Hunter,personal,npc
+bool,Aqueduct_05,Caravan Troupe Leader Festival Intro,personal,npc
+bool,Aqueduct_05,Caravan Troupe Leader Fleatopia NPC,personal,npc
+bool,Aqueduct_05,Collectable Item Pickup Reward 1,personal,pickup
+bool,Aqueduct_05,Collectable Item Pickup Reward 2,personal,pickup
+bool,Aqueduct_05,Collectable Item Pickup Reward 3,personal,pickup
+bool,Aqueduct_05,Hornet Hint Dlg,personal,visual
+int,Aqueduct_05,Seth Sit NPC Fleatopia,personal,npc
+bool,Arborium_11,Breakable Wall Aqueduct Start,world,gate
+bool,Aspid_01,Breakable Wall,world,gate
+bool,Bay_01,breakable boat 5,world,gate
+bool,Bay_01,breakable boat 6,world,gate
+bool,Bay_02,nest_rosary_pile (3),personal,currency
+bool,Bay_02,nest_rosary_pile (4),personal,currency
+bool,Bay_02,nest_rosary_pile (5),personal,currency
+bool,Bay_02,nest_rosary_pile_small (3),personal,currency
+bool,Bay_02,nest_rosary_pile_small (5),personal,currency
+bool,Bay_02,nest_rosary_pile_small (6),personal,currency
+bool,Bay_03,Breakable Wall_Silhouette,world,gate
+bool,Bay_Cave_06,BayCave05BreakWall,world,gate
+bool,Bay_Cave_06,BayCaveSubOneWayWall,world,gate
+bool,Bay_Cave_07,Collectable Item Pickup Snag,personal,pickup
+bool,Bay_Cave_11,Battle Scene,world,arena
+bool,Bay_Cave_11,Pickup,personal,pickup
+bool,Bay_Cave_Sub,Bay Cave Tracking Inspect Override,personal,visual
+bool,Bay_Fort_02,FortEntranceBreakWall,world,gate
+bool,Bay_Fort_03,FortStoreroomBreakWall,world,gate
+bool,Bay_Fort_04,Battle Scene,world,arena
+bool,Bay_Fort_07,BayFortMemoryLocket,personal,pickup
+bool,Bay_Fort_07,Breakable Wall,world,gate
+bool,Bay_Fort_08,Battle Scene,world,arena
+bool,Bay_Fort_10,FortRoofBreakWall,world,gate
+bool,Bay_Island,bay_island_lock_machine (1),world,gate
+bool,Bay_Island_Basement,Breakable Wall,world,gate
+bool,Bay_Island_Basement,Collapser Init,world,gate
+bool,Bay_Island_Basement,Collapser Small,world,gate
+bool,Bay_Island_Basement,Collapser Small (1),world,gate
+bool,Bay_Island_Basement,Inspect Region,personal,visual
+bool,Bay_Island_Basement_03,Health Cocoon (3),personal,silk
+bool,Bay_Island_Basement_03,Remasker New,personal,visual
+bool,Bay_Island_Pillars,nest_rosary_pile (2),personal,currency
+bool,Bay_Island_Pillars,nest_rosary_pile_small (10),personal,currency
+int,Bay_Island_Tavern_Interior,Tavern Bartender NPC Scared,personal,npc
+bool,Bay_Island_Test,Battle Scene,world,arena
+bool,Bay_Island_Test,Collectable Item Pickup,personal,pickup
+bool,Bay_Island_Test,Collectable Item Pickup Brig Key,personal,pickup
+bool,Bay_Mansion,Hornet_pressure_plate_small_persistent Left Gate,world,gate
+bool,Bay_Mansion,ReelbugRoomOneWay,world,default
+bool,Bay_Mansion_Interior_top,Hornet_pressure_plate_small_persistent Top Door,world,gate
+bool,Bay_Ship_02,Bay Chest Variant,personal,pickup
+bool,Bay_Ship_02,Glow Doors CamLocks,world,gate
+bool,Bay_Ship_02,One Way Wall (1),world,gate
+int,Bay_Ship_02,barnacle_barrel_break Silk Variant,personal,loot_breakable
+bool,Bay_Ship_02,bay_ship_glow_door Plate,world,gate
+bool,Bay_Ship_04,Remasker New Sharp,personal,visual
+int,Bay_Ship_04,barnacle_shell_net_break Small Rosary Variant,personal,loot_breakable
+bool,Bay_Ship_04,bay_ship_glow_door Plate,world,gate
+bool,Bay_Ship_05,Remasker New Sharp (2),personal,visual
+bool,Bay_Ship_06,bay_ship_glow_door Plate,world,gate
+bool,Bay_Ship_08,Battle Scene,world,arena
+int,Bay_Ship_08,Bay Shard Barrel Variant,personal,loot_breakable
+int,Bone_02,Lava Box,world,default
+int,Bone_09,Lava Box,world,default
+bool,Bone_11,Trapdoor Lever,world,gate
+int,Bone_16,Lava Box,world,default
+int,Bone_East_01,Lava Box,world,default
+int,Bone_East_02,Lava Box,world,default
+int,Bone_East_02b,Lava Box,world,default
+bool,Bone_East_04,DockDashExplodeRock,world,gate
+int,Bone_East_07,Lava Box,world,default
+bool,Bone_East_08,Collectable Item Pickup,personal,pickup
+int,Bone_East_08,Lava Box,world,default
+int,Bone_East_09,Lava Box,world,default
+bool,Bone_East_10,Bone_East_10_Church,world,gate
+bool,Bone_East_10,Toll Door,world,gate
+bool,Bone_East_10_Church,Bone_East_10_Church,world,gate
+bool,Bone_East_10_Room,Toll Door Breakable Cog,world,gate
+int,Bone_East_12,Lava Box,world,default
+int,Bone_East_14,Lava Box,world,default
+int,Bone_East_14b,Lava Box,world,default
+int,Bone_East_LavaChallenge,Lava Box,world,default
+bool,Bone_East_Weavehome,weaver_lift_power_chamber,world,gate
+bool,Coral_35,Stalactite Group Bottom,world,default
+bool,Coral_39,Collectable Item Pickup,personal,pickup
+bool,Crawl_04,Collectable Item Pickup Instant,personal,pickup
+bool,Dock_01,Song_lever_side,world,gate
+int,Dock_02,Lava Box,world,default
+int,Dock_02b,Lava Box,world,default
+int,Dock_03c,Lava Box,world,default
+int,Dock_03d,Lava Box,world,default
+int,Dock_04,Lava Box,world,default
+bool,Dock_04,dock_pressure_plate_lock,world,gate
+int,Dock_05,Lava Box,world,default
+int,Dock_08,Lava Box,world,default
+int,Dock_09,Lava Box,world,default
+int,Dock_11,Lava Box,world,default
+int,Dock_12,Lava Box,world,default
+int,Dock_13,Lava Box,world,default
+int,Dock_15,Lava Box,world,default
+int,Dock_16,Lava Box,world,default
+bool,Dust_04,Dust_02Gate,world,gate
+bool,Dust_09,Breakable Wall,world,gate
+bool,Dust_Chef,Pickup,personal,pickup
+bool,Greymoor_03,Hornet_pressure_plate_small_persistent,world,gate
+bool,Greymoor_05,Collectable Item Pickup Instant,personal,pickup
+bool,Greymoor_08,Caravan Lech,personal,npc
+bool,Greymoor_08,Caravan Troup Member Short Greymoor,personal,npc
+bool,Greymoor_08,Caravan Troupe Hunter,personal,npc
+bool,Greymoor_08,Collectable Item Pickup Instant,personal,pickup
+bool,Hang_07,Bot Blocker,world,gate
+bool,Hang_07,Collectable Item Pickup Song Knight,personal,pickup
+bool,Hang_17b,Collectable Item Pickup Song Knight,personal,pickup
+bool,Room_CrowCourt_02,Pickup,personal,pickup
+bool,Shadow_23,BayReturnOnewayWall,world,gate
+bool,Shadow_27,BreakableWallSwampBenchShortcut,world,gate
+bool,Shellgrave,grave_marker_break_grey (2),world,gate
+bool,Shellwood_01,Hornet_pressure_plate,world,gate
+bool,Shellwood_03,Shellwood Twig Wall,world,gate
+bool,Song_01c,Breakable Floor_basic Song_01,world,gate
+bool,Song_01c,Breakable Wall Entrance Secret,world,gate
+bool,Song_03,Bot Blocker,world,gate
+bool,Song_19_entrance,Coral10rightsidegate,world,gate
+int,Song_Enclave,Bellshrine Sequence,world,gate
+bool,Song_Enclave,Top Shortcut,world,gate
+bool,Tut_02,Collectable Item Pickup Instant,personal,pickup
+bool,Under_07,breakable blocker struts,world,gate
+bool,Under_07b,Bot Blocker,world,gate
+int,Under_13,Lava Box,world,default
+bool,Ward_02,Remasker New,personal,visual
+bool,Weave_02,weaver_lift_power_chamber,world,gate
+bool,Weave_03,Collectable Item Pickup Instant,personal,pickup
+bool,Weave_04,weaver_lift_power_chamber,world,gate
+int,Weave_05b,Lava Box,world,default
+bool,Weave_05b,weaver_lift_power_chamber,world,gate
+bool,Weave_07,weaver_lift_power_chamber,world,gate
+int,Weave_08,Lava Box,world,default
+bool,Weave_08,weaver_lift_power_chamber,world,gate
+bool,Weave_11,weaver_lift_power_chamber,world,gate
+bool,Weave_14,weaver_lift_power_chamber,world,gate

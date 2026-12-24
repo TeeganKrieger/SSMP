@@ -67644,6 +67644,1546 @@
         "Additive": false,
         "Class": "world"
       }
+    },
+    {
+      "Key": {
+        "id": "Abyss_Collapse_Wall_bot",
+        "sceneName": "Abyss_02b"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "weaver_lift_power_chamber",
+        "sceneName": "Abyss_12"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "weaver_lift_power_chamber",
+        "sceneName": "Abyss_13"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Breakable Wall_Silhouette",
+        "sceneName": "Aqueduct_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Lech",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troup Member Short Pot",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troupe Hunter",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troupe Leader Festival Intro",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troupe Leader Fleatopia NPC",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Reward 1",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Reward 2",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Reward 3",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Hornet Hint Dlg",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Breakable Wall Aqueduct Start",
+        "sceneName": "Arborium_11"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Breakable Wall",
+        "sceneName": "Aspid_01"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "breakable boat 5",
+        "sceneName": "Bay_01"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "breakable boat 6",
+        "sceneName": "Bay_01"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile (3)",
+        "sceneName": "Bay_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile (4)",
+        "sceneName": "Bay_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile (5)",
+        "sceneName": "Bay_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile_small (3)",
+        "sceneName": "Bay_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile_small (5)",
+        "sceneName": "Bay_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile_small (6)",
+        "sceneName": "Bay_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Breakable Wall_Silhouette",
+        "sceneName": "Bay_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "BayCave05BreakWall",
+        "sceneName": "Bay_Cave_06"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "BayCaveSubOneWayWall",
+        "sceneName": "Bay_Cave_06"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Snag",
+        "sceneName": "Bay_Cave_07"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Battle Scene",
+        "sceneName": "Bay_Cave_11"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Pickup",
+        "sceneName": "Bay_Cave_11"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Cave Tracking Inspect Override",
+        "sceneName": "Bay_Cave_Sub"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "FortEntranceBreakWall",
+        "sceneName": "Bay_Fort_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "FortStoreroomBreakWall",
+        "sceneName": "Bay_Fort_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Battle Scene",
+        "sceneName": "Bay_Fort_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "BayFortMemoryLocket",
+        "sceneName": "Bay_Fort_07"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Breakable Wall",
+        "sceneName": "Bay_Fort_07"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Battle Scene",
+        "sceneName": "Bay_Fort_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "FortRoofBreakWall",
+        "sceneName": "Bay_Fort_10"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "bay_island_lock_machine (1)",
+        "sceneName": "Bay_Island"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Breakable Wall",
+        "sceneName": "Bay_Island_Basement"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collapser Init",
+        "sceneName": "Bay_Island_Basement"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collapser Small",
+        "sceneName": "Bay_Island_Basement"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collapser Small (1)",
+        "sceneName": "Bay_Island_Basement"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Inspect Region",
+        "sceneName": "Bay_Island_Basement"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Health Cocoon (3)",
+        "sceneName": "Bay_Island_Basement_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New",
+        "sceneName": "Bay_Island_Basement_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile (2)",
+        "sceneName": "Bay_Island_Pillars"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "nest_rosary_pile_small (10)",
+        "sceneName": "Bay_Island_Pillars"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Battle Scene",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Brig Key",
+        "sceneName": "Bay_Island_Test"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Hornet_pressure_plate_small_persistent Left Gate",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "ReelbugRoomOneWay",
+        "sceneName": "Bay_Mansion"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Hornet_pressure_plate_small_persistent Top Door",
+        "sceneName": "Bay_Mansion_Interior_top"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Chest Variant",
+        "sceneName": "Bay_Ship_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Glow Doors CamLocks",
+        "sceneName": "Bay_Ship_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "One Way Wall (1)",
+        "sceneName": "Bay_Ship_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "bay_ship_glow_door Plate",
+        "sceneName": "Bay_Ship_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New Sharp",
+        "sceneName": "Bay_Ship_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "bay_ship_glow_door Plate",
+        "sceneName": "Bay_Ship_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New Sharp (2)",
+        "sceneName": "Bay_Ship_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "bay_ship_glow_door Plate",
+        "sceneName": "Bay_Ship_06"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Battle Scene",
+        "sceneName": "Bay_Ship_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Trapdoor Lever",
+        "sceneName": "Bone_11"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "DockDashExplodeRock",
+        "sceneName": "Bone_East_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup",
+        "sceneName": "Bone_East_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bone_East_10_Church",
+        "sceneName": "Bone_East_10"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Toll Door",
+        "sceneName": "Bone_East_10"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bone_East_10_Church",
+        "sceneName": "Bone_East_10_Church"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Toll Door Breakable Cog",
+        "sceneName": "Bone_East_10_Room"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "weaver_lift_power_chamber",
+        "sceneName": "Bone_East_Weavehome"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Stalactite Group Bottom",
+        "sceneName": "Coral_35"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup",
+        "sceneName": "Coral_39"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Instant",
+        "sceneName": "Crawl_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Song_lever_side",
+        "sceneName": "Dock_01"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "dock_pressure_plate_lock",
+        "sceneName": "Dock_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Dust_02Gate",
+        "sceneName": "Dust_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Breakable Wall",
+        "sceneName": "Dust_09"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Pickup",
+        "sceneName": "Dust_Chef"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Hornet_pressure_plate_small_persistent",
+        "sceneName": "Greymoor_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Instant",
+        "sceneName": "Greymoor_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Lech",
+        "sceneName": "Greymoor_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troup Member Short Greymoor",
+        "sceneName": "Greymoor_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troupe Hunter",
+        "sceneName": "Greymoor_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Instant",
+        "sceneName": "Greymoor_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bot Blocker",
+        "sceneName": "Hang_07"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Song Knight",
+        "sceneName": "Hang_07"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Song Knight",
+        "sceneName": "Hang_17b"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Pickup",
+        "sceneName": "Room_CrowCourt_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "BayReturnOnewayWall",
+        "sceneName": "Shadow_23"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "BreakableWallSwampBenchShortcut",
+        "sceneName": "Shadow_27"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "grave_marker_break_grey (2)",
+        "sceneName": "Shellgrave"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Hornet_pressure_plate",
+        "sceneName": "Shellwood_01"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Shellwood Twig Wall",
+        "sceneName": "Shellwood_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Breakable Floor_basic Song_01",
+        "sceneName": "Song_01c"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Breakable Wall Entrance Secret",
+        "sceneName": "Song_01c"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bot Blocker",
+        "sceneName": "Song_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Coral10rightsidegate",
+        "sceneName": "Song_19_entrance"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Top Shortcut",
+        "sceneName": "Song_Enclave"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Instant",
+        "sceneName": "Tut_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "breakable blocker struts",
+        "sceneName": "Under_07"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bot Blocker",
+        "sceneName": "Under_07b"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Remasker New",
+        "sceneName": "Ward_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "weaver_lift_power_chamber",
+        "sceneName": "Weave_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Collectable Item Pickup Instant",
+        "sceneName": "Weave_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "weaver_lift_power_chamber",
+        "sceneName": "Weave_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "weaver_lift_power_chamber",
+        "sceneName": "Weave_05b"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "weaver_lift_power_chamber",
+        "sceneName": "Weave_07"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "weaver_lift_power_chamber",
+        "sceneName": "Weave_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "weaver_lift_power_chamber",
+        "sceneName": "Weave_11"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "weaver_lift_power_chamber",
+        "sceneName": "Weave_14"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Boolean",
+        "Additive": false,
+        "Class": "world"
+      }
     }
   ],
   "persistentIntItems": [
@@ -75093,6 +76633,566 @@
         "VarType": "System.Int32",
         "Additive": false,
         "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Abyss_03"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Abyss_09"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troup Member Short Fleatopia",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troup Member Tall - Act 2",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Caravan Troup Member Tall - Act 3",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Seth Sit NPC Fleatopia",
+        "sceneName": "Aqueduct_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Tavern Bartender NPC Scared",
+        "sceneName": "Bay_Island_Tavern_Interior"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "barnacle_barrel_break Silk Variant",
+        "sceneName": "Bay_Ship_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "barnacle_shell_net_break Small Rosary Variant",
+        "sceneName": "Bay_Ship_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bay Shard Barrel Variant",
+        "sceneName": "Bay_Ship_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "personal"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_09"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_16"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_East_01"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_East_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_East_02b"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_East_07"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_East_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_East_09"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_East_12"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_East_14"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_East_14b"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Bone_East_LavaChallenge"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_02"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_02b"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_03c"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_03d"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_04"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_05"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_09"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_11"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_12"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_13"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_15"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Dock_16"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Bellshrine Sequence",
+        "sceneName": "Song_Enclave"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Under_13"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Weave_05b"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
+      }
+    },
+    {
+      "Key": {
+        "id": "Lava Box",
+        "sceneName": "Weave_08"
+      },
+      "Value": {
+        "Sync": true,
+        "SyncType": "Server",
+        "IgnoreSceneHost": false,
+        "VarType": "System.Int32",
+        "Additive": false,
+        "Class": "world"
       }
     }
   ],
