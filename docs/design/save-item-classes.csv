@@ -4648,3 +4648,10 @@ bool,Song_lever_side,Bone_East_10_Church,world,gate
 bool,Pilgrims Rest,Toll Door,world,gate
 bool,Dock_03c,Black_Thread_Core,world,default
 bool,Library_09,Song Reed (1),world,default
+bool,Bonegrave,Battle Scene,world,default
+bool,GLOBAL_SHARED,Caravan Lech,personal,default
+bool,GLOBAL_SHARED,Caravan Troupe Hunter,personal,default
+bool,Shellwood_03,Hornet_pressure_plate,world,default
+int,Room_Forge,Lava Box,world,default
+int,Under_18,Lava Box,world,default
+int,Bone_East_14b,Lava Box (1),world,default
