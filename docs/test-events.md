@@ -2531,3 +2531,9 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 * `tool_lure` (thrower): what is out changed. `pieces` is a bit set: 1 lure, 2 reelbug, 4 taut thread, 8 silk at the
   hand, 16 loose thread; 0 all taken away.
 * `remote_tool_lure` (watcher): a picture of another player's Linecaster appeared or was removed. `shown`.
+
+## Lookups filled at a takeover
+
+* `entity_variable_filled` (new scene host): an empty object variable of an entity's FSM was given its value, either
+  from the copy or by doing the lookup of the FSM's first states again (parent, grandparent, child). `ssmpId`, `object`,
+  `fsm`, `variable`, `value`. For the Fourth Chorus: `SG_head`, `Phase Control`, `Waist` and `Golem`.
