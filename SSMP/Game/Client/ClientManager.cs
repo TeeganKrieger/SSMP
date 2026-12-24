@@ -15,6 +15,7 @@ using SSMP.Fsm;
 using SSMP.Game.Client.Difficulty;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Client.Save;
+using SSMP.Game.Client.World;
 using SSMP.Game.Client.Reward;
 using SSMP.Game.Client.Teleport;
 using SSMP.Game.Command.Client;
@@ -365,8 +366,6 @@ internal class ClientManager : IClientManager {
         _bossDeathManager.SpectateTarget = () => _endingSync.SpectateTarget;
         _bossDeathManager.HidesSpectateText = () => _endingSync.OnScreen;
         _saveManager.ActThreeArrived = _endingSync.OnActThreeArrived;
-        _endingSync.WasOwnFlag = name => _saveManager.WasOwnFlag(name);
-        _endingSync.NoteOwedOpening = _saveManager.NoteOwedOpening;
         // The history is made further down: only looked up when the news come
         _endingSync.ActThreeNews = players => _history.NoteActThree(players);
         Entity.Action.RoarStun.HasOthers =
@@ -374,8 +373,7 @@ internal class ClientManager : IClientManager {
         Entity.Action.RoarStun.IsAway = () => _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding;
         _history = new History.HistoryManager(netClient);
         _bossRewardManager = new BossRewardManager(
-            netClient, _entityManager, serverSettings, () => _username ?? "", _saveManager.WasOwnFlag,
-            _saveManager.CountsForOwn
+            netClient, _entityManager, serverSettings, () => _username ?? ""
         ) {
             InBossFight = () => _teleportManager.IsInBossFight
         };
@@ -391,6 +389,15 @@ internal class ClientManager : IClientManager {
             _entityManager,
             _playerData,
             () => _saveManager.IsHostingServer
+        );
+
+        _saveManager.IsDown = () => _bossDeathManager.IsDown;
+        _saveManager.OwnOpeningRuns = () => _endingSync.TakesPart && PlayerData.instance is { act3_wokeUp: false };
+        _worldSession = new WorldSession(
+            netClient, _saveManager, uiManager, modSettings, Disconnect, () => _endingSync.TakesPart,
+            () => _netClient.UpdateManager.AddPlayerSettingUpdate(
+                crestType: CrestTypeExt.TryFromInternal(PlayerData.instance.CurrentCrestID)
+            )
         );
 
         _commandManager = new ClientCommandManager();
@@ -415,6 +422,7 @@ internal class ClientManager : IClientManager {
 
         _entityManager.Initialize();
         _saveManager.Initialize();
+        _worldSession.Initialize(serverManager);
 
         RegisterCommands();
 
@@ -442,7 +450,7 @@ internal class ClientManager : IClientManager {
         // world must be finalized at its start
         EventHooks.GameManagerReturnToMainMenu += () => {
             if (_fullSynchronisation) {
-                _saveManager.FinalizeWorld("menu_return");
+                _saveManager.EndSession("menu_return");
             }
         };
 
@@ -551,6 +559,9 @@ internal class ClientManager : IClientManager {
         // ModHooks.ApplicationQuitHook -= OnApplicationQuit;
     }
 
+    /// <summary>Worlds and characters: picking, loading, uploading, the export.</summary>
+    private readonly WorldSession _worldSession;
+
     /// <summary>
     /// Register the default client commands.
     /// </summary>
@@ -563,7 +574,6 @@ internal class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new MultiplayerSavesCommand(_modSettings));
         _commandManager.RegisterCommand(new SsmpInfoCommand(_modSettings));
         _commandManager.RegisterCommand(new JoinSlotCommand(_modSettings));
-        _commandManager.RegisterCommand(new AdoptStoryCommand(_modSettings));
         _commandManager.RegisterCommand(new UnstickCommand());
         _returnManager = new ClientReturnManager(
             _serverSettings, () => _saveManager.IsHostingServer, () => _teleportManager.IsInBossFight
@@ -788,7 +798,7 @@ internal class ClientManager : IClientManager {
 
             Logger.Info("Application quitting, disconnecting from server");
             if (_fullSynchronisation) {
-                _saveManager.FinalizeWorld("quit");
+                _saveManager.EndSession("quit");
             }
 
             _netClient.UpdateManager.SetPlayerDisconnect();
@@ -807,6 +817,7 @@ internal class ClientManager : IClientManager {
         _autoConnect = false;
 
         _netClient.Disconnect();
+        _worldSession.OnDisconnected();
 
         // Leave Steam Lobby in case we are connected
         if (SteamManager.IsInLobby) {
@@ -981,44 +992,26 @@ internal class ClientManager : IClientManager {
         // Relay the addon order from the server info to the addon manager
         _addonManager.UpdateNetworkedAddonOrder(serverInfo.AddonOrder);
 
-        if (!_autoConnect) {
-            if (_fullSynchronisation) {
-                // This was not an auto-connect and full synchronisation is enabled: the player chooses their own save
-                // slot (or the launch option does) and plays with their own save. The world state of the server is
-                // applied on top of it once the slot is loaded.
-                _saveManager.AdoptStoryProgress = _modSettings.EffectiveAdoptStory;
-                _saveManager.BeginJoin(serverInfo.CurrentSave);
-                _uiManager.OpenJoinSaveSlot((selected, _, newGame, _) => {
-                        if (!selected) {
-                            // Back was pressed: we are not entering the world
-                            Disconnect();
-                            return;
-                        }
-
-                        _saveManager.OnJoinSlotLoaded(newGame);
+        if (_fullSynchronisation) {
+            // The host too: the player picks a character of the server's world, which is then laid over it
+            _saveManager.BeginJoin(serverInfo.CurrentSave);
+            _worldSession.Begin(_autoConnect, _username ?? "");
+        } else if (!_autoConnect) {
+            // Full synchronisation is disabled: the player chooses a local save file to use
+            _uiManager.OpenSaveSlotSelection(saveSelected => {
+                    // If this callback executes, but we have not selected a save (by pressing the back button on
+                    // the save selection screen, we need to disconnect from the server again, because we are not
+                    // entering the world
+                    if (saveSelected) {
                         _netClient.UpdateManager.AddPlayerSettingUpdate(
                             crestType: CrestTypeExt.TryFromInternal(PlayerData.instance.CurrentCrestID)
                         );
+                        return;
                     }
-                );
-            } else {
-                // This was not an auto-connect and full synchronisation is disabled, so we need to prompt the user
-                // with a local save file that they want to use
-                _uiManager.OpenSaveSlotSelection(saveSelected => {
-                        // If this callback executes, but we have not selected a save (by pressing the back button on
-                        // the save selection screen, we need to disconnect from the server again, because we are not
-                        // entering the world
-                        if (saveSelected) {
-                            _netClient.UpdateManager.AddPlayerSettingUpdate(
-                                crestType: CrestTypeExt.TryFromInternal(PlayerData.instance.CurrentCrestID)
-                            );
-                            return;
-                        }
 
-                        Disconnect();
-                    }
-                );
-            }
+                    Disconnect();
+                }
+            );
         } else {
             _netClient.UpdateManager.AddPlayerSettingUpdate(
                 crestType: CrestTypeExt.TryFromInternal(PlayerData.instance.CurrentCrestID)
@@ -1097,7 +1090,7 @@ internal class ClientManager : IClientManager {
         }
 
         if (_fullSynchronisation) {
-            _saveManager.FinalizeWorld(disconnect.Reason == DisconnectReason.Shutdown ? "host_left" : "disconnect");
+            _saveManager.EndSession(disconnect.Reason == DisconnectReason.Shutdown ? "host_left" : "disconnect");
         }
 
         _uiManager.ReturnToMainMenuFromGame();
@@ -1775,7 +1768,7 @@ internal class ClientManager : IClientManager {
         Logger.Info("Connection to server timed out, moving to main menu");
 
         if (_fullSynchronisation) {
-            _saveManager.FinalizeWorld("timeout");
+            _saveManager.EndSession("timeout");
         }
 
         _uiManager.ReturnToMainMenuFromGame(true, "You are disconnected from the server (server timed out)");

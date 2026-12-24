@@ -13,13 +13,28 @@ internal static class HistoryPaths {
     /// <summary>A save slot was cleared or gets a new game: its history belongs to nobody any more.</summary>
     public static event Action? SlotCleared;
 
-    /// <summary>The player's own entries for a slot.</summary>
-    public static string Personal(int slot) => Get("", slot);
+    /// <summary>
+    /// The world and character of the session, or null: in a world every character has its own history, whatever slot
+    /// the game plays it from.
+    /// </summary>
+    public static string? Character { get; set; }
+
+    /// <summary>The player's own entries for a slot, in a world session for its character.</summary>
+    public static string Personal(int slot) =>
+        Character != null && MultiplayerSaveLocation.IsWorldCacheActive
+            ? Path.Combine(FileUtil.GetConfigPath(), "history", $"character-{Character}.json")
+            : Get("", slot);
+
+    /// <summary>The shared history kept in the folder of a world.</summary>
+    public static string WorldFolder(string folder) => Path.Combine(folder, "history.json");
 
     /// <summary>The shared history of the world hosted from a slot.</summary>
     public static string World(int slot) => Get("world-", slot);
 
     public static void Clear(int slot) {
+        // The slot of world sessions is refilled with every character
+        if (MultiplayerSaveLocation.IsWorldCacheActive) return;
+
         HistoryFile.Retire(Personal(slot));
         HistoryFile.Retire(World(slot));
         SlotCleared?.Invoke();

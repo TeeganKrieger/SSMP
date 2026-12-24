@@ -531,6 +531,9 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void OnReturnToMainMenu() {
         LogMenuReturn("ui_return_hook");
+        // The connection is needed for the last save; the game manager's return leaves after it
+        if (SessionSavesBeforeLeaving?.Invoke() == true) return;
+
         RequestClientDisconnectEvent?.Invoke();
         RequestServerStopHostEvent?.Invoke();
     }
@@ -701,7 +704,51 @@ internal class UiManager : IUiManager {
     }
 
     /// <summary>
-    /// Handles host button press by opening save selection.
+    /// Lets the host choose the world and opens it on the server; calls back with false for Back or a failure.
+    /// </summary>
+    public Action<Action<bool>>? PickHostWorld;
+
+    /// <summary>Whether the session takes care of leaving on the way to the menu, after its last save.</summary>
+    public Func<bool>? SessionSavesBeforeLeaving;
+
+    /// <summary>
+    /// Go from the multiplayer menu into the game by loading a character that the server handed out, the same way as
+    /// through the slot screen.
+    /// </summary>
+    /// <param name="load">Loads the save or starts a new game.</param>
+    /// <param name="callback">Whether the game was entered; false if the session ended first.</param>
+    public void LoadWorldCharacter(Action load, Action<bool> callback) {
+        if (_isSlotSelectionActive) {
+            Logger.Info("Already entering the game, ignoring request");
+            callback(false);
+            return;
+        }
+
+        _isSlotSelectionActive = true;
+        _saveSlotSelectedAction = CreateSaveSlotCallback(callback);
+        UnregisterSaveSlotHooks();
+        RegisterSaveSlotHooks();
+        UM.StartCoroutine(Routine());
+        return;
+
+        IEnumerator Routine() {
+            IH.StopUIInput();
+            HideMultiplayerMenu();
+            yield return UM.HideCurrentMenu();
+            PlayMenuTransitionAudio();
+
+            // The session ended while the menu faded
+            if (!_isSlotSelectionActive) {
+                UM.StartCoroutine(GoToMultiplayerMenu());
+                yield break;
+            }
+
+            load();
+        }
+    }
+
+    /// <summary>
+    /// Handles host button press by opening world or save selection.
     /// </summary>
     private void OnStartHostRequested(
         string address,
@@ -720,7 +767,11 @@ internal class UiManager : IUiManager {
                 return;
             }
 
-            OpenSaveSlotSelection(saveSelected => {
+            // With full synchronisation the host opens a world; the character is chosen after connecting, like a guest
+            var choose = _modSettings.FullSynchronisation && PickHostWorld != null
+                ? PickHostWorld
+                : OpenSaveSlotSelection;
+            choose(saveSelected => {
                 if (!saveSelected) {
                     AbortHosting(transportType);
                     return;
@@ -799,6 +850,12 @@ internal class UiManager : IUiManager {
     /// Show a message wherever the player is.
     /// </summary>
     public void ShowSessionMessage(string message) => InternalChatBox?.AddMessage(message.Replace('\n', ' '));
+
+    /// <summary>A failure that the player should see in the multiplayer menu.</summary>
+    public void ShowMenuError(string message) {
+        ShowSessionMessage(message);
+        _connectInterface.OnConnectRefused(message);
+    }
 
     /// <summary>
     /// Whether the multiplayer menu is visible, which has its own place for messages.
@@ -1523,41 +1580,6 @@ internal class UiManager : IUiManager {
 
         _connectGroup.SetActive(true);
         _connectInterface.SetMenuActive(true);
-
-        TryShowSaveImportPrompt();
-    }
-
-    /// <summary>
-    /// The first time the multiplayer menu is opened, offer to copy the single-player saves into the multiplayer
-    /// save folder (only if separate multiplayer saves are enabled and single-player saves exist).
-    /// </summary>
-    private void TryShowSaveImportPrompt() {
-        if (_modSettings.MultiplayerSaveImportPrompted || !_modSettings.SeparateMultiplayerSaves) {
-            return;
-        }
-
-        if (!MultiplayerSaveLocation.HasDefaultSaves()) {
-            _modSettings.MultiplayerSaveImportPrompted = true;
-            Logger.Info("No single-player saves found, skipping multiplayer save import prompt");
-            TestEventLog.Log("save_import_prompt", ("shown", false), ("answer", null));
-            _modSettings.Save();
-            return;
-        }
-
-        TestEventLog.Log("save_import_prompt", ("shown", true), ("answer", null));
-        _connectInterface.ShowConfirmDialog(
-            "MULTIPLAYER SAVES",
-            "Copy your existing save files for use in multiplayer?\nYour single-player saves will not be changed.",
-            answer => {
-                TestEventLog.Log("save_import_prompt", ("shown", true), ("answer", answer ? "yes" : "no"));
-                _modSettings.MultiplayerSaveImportPrompted = true;
-                if (answer) {
-                    MultiplayerSaveLocation.ImportDefaultSaves("prompt", out _, out _);
-                }
-
-                _modSettings.Save();
-            }
-        );
     }
 
     /// <summary>

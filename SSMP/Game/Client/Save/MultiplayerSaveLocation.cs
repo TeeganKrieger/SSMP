@@ -34,7 +34,84 @@ internal static class MultiplayerSaveLocation {
     /// The name of the multiplayer save folder inside the game's save directory. This is also SSMP's config folder
     /// (see <see cref="FileUtil.GetConfigPath"/>); the game's slot files do not collide with SSMP's files.
     /// </summary>
-    private const string FolderName = "ssmp";
+    public const string FolderName = "ssmp";
+
+    /// <summary>
+    /// The folder inside the multiplayer folder that holds the save slot of a world session and what belongs to it:
+    /// only a cache of what the server has.
+    /// </summary>
+    public const string WorldCacheFolderName = "worlds-cache";
+
+    /// <summary>Whether a world session asks for its own folder, and whether that one is active.</summary>
+    private static bool _wantWorldCache;
+
+    private static bool _activeWorldCache;
+
+    /// <summary>While set, the default folder stays: an export is being written to it.</summary>
+    public static bool HoldDefault { get; set; }
+
+    /// <summary>Whether the folder of world sessions is the active save folder.</summary>
+    public static bool IsWorldCacheActive => IsMultiplayerActive && _activeWorldCache;
+
+    /// <summary>The folder of world sessions, or null if the platform is not supported.</summary>
+    public static string? WorldCacheDirPath =>
+        MultiplayerSaveDirPath is { } dir ? Path.Combine(dir, WorldCacheFolderName) : null;
+
+    /// <summary>The single-player save folder, or null if the platform is not supported.</summary>
+    public static string? DefaultSaveDirPath =>
+        Platform.Current is DesktopPlatform platform ? GetUnswappedSaveDirPath(platform) : null;
+
+    /// <summary>
+    /// Ask for the folder of world sessions (when a session is about to load a character) or give it up. Applied like
+    /// the other swaps, see <see cref="IsWorldCacheActive"/>.
+    /// </summary>
+    public static void RequestWorldCache(bool wanted) {
+        _wantWorldCache = wanted;
+        if (wanted) Request(true, "world_session");
+        else TryApply();
+    }
+
+    /// <summary>The file of a single-player slot, whichever folder is active, or null if not supported.</summary>
+    public static string? DefaultSlotPath(int slot) =>
+        Platform.Current is DesktopPlatform platform
+            ? GetSlotPath(platform, GetUnswappedSaveDirPath(platform), slot, Platform.SaveSlotFileNameUsage.Primary)
+            : null;
+
+    /// <summary>
+    /// Remove what the character of an earlier session left in the slot of world sessions. Does nothing but with that
+    /// folder active.
+    /// </summary>
+    /// <returns>False if the folder is not active or a file could not be removed.</returns>
+    public static bool ClearWorldCacheSlot(int slot) {
+        if (!IsWorldCacheActive || Platform.Current is not DesktopPlatform platform ||
+            WorldCacheDirPath is not { } cache ||
+            !string.Equals(platform.saveDirPath, cache, StringComparison.Ordinal)) {
+            return false;
+        }
+
+        try {
+            foreach (var (other, usage, _) in GetSlotFiles(platform)) {
+                if (other != slot) continue;
+
+                var path = GetSlotPath(platform, cache, slot, usage);
+                if (File.Exists(path)) File.Delete(path);
+            }
+
+            if (platform.desktopSaveRestoreHandler is { } handler) {
+                var restore = handler.GetDirectoryPath(slot);
+                // Only what lies inside the cache folder
+                if (restore.StartsWith(cache + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
+                    Directory.Exists(restore)) {
+                    Directory.Delete(restore, true);
+                }
+            }
+
+            return true;
+        } catch (Exception e) {
+            Logger.Warn($"Could not clear the slot of world sessions: {e.Message}");
+            return false;
+        }
+    }
 
     /// <summary>
     /// The file name of the game's roaming shared data (see <see cref="DesktopPlatform"/>).
@@ -119,7 +196,8 @@ internal static class MultiplayerSaveLocation {
     /// multiplayer flow never needs to wait for a swap.
     /// </summary>
     public static bool IsRequired =>
-        _modSettings is not { SeparateMultiplayerSaves: false } && Platform.Current is DesktopPlatform;
+        (_wantWorldCache || _modSettings is not { SeparateMultiplayerSaves: false }) &&
+        Platform.Current is DesktopPlatform;
 
     /// <summary>
     /// Whether the game is at the main menu (or no game manager exists yet), which is the only state in which the
@@ -173,7 +251,7 @@ internal static class MultiplayerSaveLocation {
     /// </summary>
     /// <param name="reason">The reason, for logging.</param>
     public static void RequestMultiplayer(string reason) {
-        if (_modSettings is { SeparateMultiplayerSaves: false }) {
+        if (!_wantWorldCache && _modSettings is { SeparateMultiplayerSaves: false }) {
             RequestDefault(reason + " (separate multiplayer saves disabled)");
             return;
         }
@@ -248,7 +326,7 @@ internal static class MultiplayerSaveLocation {
 
             // Restore points and version backups (optional, failures are logged but do not fail the import)
             var defaultHandler = IsMultiplayerActive ? _defaultRestoreHandler : platform.desktopSaveRestoreHandler;
-            var multiplayerHandler = GetMultiplayerRestoreHandler(defaultDir, defaultHandler);
+            var multiplayerHandler = GetMultiplayerRestoreHandler(defaultDir, defaultHandler, multiplayerDir);
             if (defaultHandler != null && multiplayerHandler != null) {
                 foreach (var slot in GetSlotIndices()) {
                     try {
@@ -289,6 +367,8 @@ internal static class MultiplayerSaveLocation {
     /// Set the requested location and try to apply it immediately.
     /// </summary>
     private static void Request(bool multiplayer, string reason) {
+        if (multiplayer && HoldDefault) return;
+
         if (_wantMultiplayer != multiplayer) {
             Logger.Info($"Requested {(multiplayer ? "multiplayer" : "default")} save folder ({reason})");
         }
@@ -312,22 +392,26 @@ internal static class MultiplayerSaveLocation {
                 inFlow = _wantMultiplayer;
             }
 
-            var want = inFlow && IsRequired;
+            if (!inFlow) _wantWorldCache = false;
+            var want = inFlow && IsRequired && !HoldDefault;
             if (want != _wantMultiplayer) {
                 Request(want, want ? "multiplayer_flow" : "multiplayer_flow_ended");
             }
         }
 
-        if (_wantMultiplayer != IsMultiplayerActive) {
+        if (NeedsSwap) {
             TryApply();
         }
     }
+
+    private static bool NeedsSwap =>
+        _wantMultiplayer != IsMultiplayerActive || IsMultiplayerActive && _wantWorldCache != _activeWorldCache;
 
     /// <summary>
     /// Apply the requested location if it differs from the active one and it is safe to swap.
     /// </summary>
     private static void TryApply() {
-        if (_wantMultiplayer == IsMultiplayerActive) {
+        if (!NeedsSwap) {
             return;
         }
 
@@ -355,6 +439,8 @@ internal static class MultiplayerSaveLocation {
 
         try {
             if (_wantMultiplayer) {
+                // Between the two multiplayer folders: by way of the default one
+                if (IsMultiplayerActive) SwapToDefault(platform);
                 SwapToMultiplayer(platform);
             } else {
                 SwapToDefault(platform);
@@ -376,9 +462,11 @@ internal static class MultiplayerSaveLocation {
         _defaultSharedData = platform.roamingSharedData;
 
         var multiplayerDir = Path.Combine(_defaultSaveDirPath, FolderName);
+        if (_wantWorldCache) multiplayerDir = Path.Combine(multiplayerDir, WorldCacheFolderName);
         Directory.CreateDirectory(multiplayerDir);
 
-        var multiplayerHandler = GetMultiplayerRestoreHandler(_defaultSaveDirPath, _defaultRestoreHandler);
+        var multiplayerHandler =
+            GetMultiplayerRestoreHandler(_defaultSaveDirPath, _defaultRestoreHandler, multiplayerDir);
 
         platform.saveDirPath = multiplayerDir;
         if (multiplayerHandler != null) {
@@ -391,6 +479,7 @@ internal static class MultiplayerSaveLocation {
         }
 
         IsMultiplayerActive = true;
+        _activeWorldCache = _wantWorldCache;
         InvalidateSlotCaches();
 
         Logger.Info(
@@ -418,6 +507,7 @@ internal static class MultiplayerSaveLocation {
         }
 
         IsMultiplayerActive = false;
+        _activeWorldCache = false;
         InvalidateSlotCaches();
 
         Logger.Info($"Save folder swapped back to default: '{platform.saveDirPath}' (reason: {_requestReason})");
@@ -432,17 +522,17 @@ internal static class MultiplayerSaveLocation {
     /// </summary>
     private static DesktopSaveRestoreHandler? GetMultiplayerRestoreHandler(
         string defaultSaveDir,
-        DesktopSaveRestoreHandler? defaultHandler
+        DesktopSaveRestoreHandler? defaultHandler,
+        string multiplayerDir
     ) {
         if (defaultHandler == null) {
             return null;
         }
 
-        if (_multiplayerRestoreHandler != null && _multiplayerRestoreHandlerFor == defaultSaveDir) {
+        if (_multiplayerRestoreHandler != null && _multiplayerRestoreHandlerFor == multiplayerDir) {
             return _multiplayerRestoreHandler;
         }
 
-        var multiplayerDir = Path.Combine(defaultSaveDir, FolderName);
         var defaultDataPath = defaultHandler.DATA_PATH ?? defaultSaveDir;
 
         string dataPath;
@@ -460,7 +550,7 @@ internal static class MultiplayerSaveLocation {
 
         Logger.Info($"Creating multiplayer restore handler for '{dataPath}' (default: '{defaultDataPath}')");
         _multiplayerRestoreHandler = new DesktopSaveRestoreHandler(dataPath);
-        _multiplayerRestoreHandlerFor = defaultSaveDir;
+        _multiplayerRestoreHandlerFor = multiplayerDir;
         return _multiplayerRestoreHandler;
     }
 
@@ -475,7 +565,7 @@ internal static class MultiplayerSaveLocation {
 
         try {
             var target = Path.Combine(multiplayerDir, SharedDataFileName);
-            var source = Path.Combine(Path.GetDirectoryName(multiplayerDir) ?? multiplayerDir, SharedDataFileName);
+            var source = Path.Combine(_defaultSaveDirPath ?? multiplayerDir, SharedDataFileName);
             if (!File.Exists(target) && File.Exists(source)) {
                 File.Copy(source, target, false);
             }
@@ -538,7 +628,7 @@ internal static class MultiplayerSaveLocation {
     /// <summary>
     /// Clear the main menu's cached save slot previews so that they are reloaded from the active folder.
     /// </summary>
-    private static void InvalidateSlotCaches() {
+    public static void InvalidateSlotCaches() {
         var uiManager = UIManager.instance;
         if (uiManager == null) {
             return;

@@ -71,12 +71,6 @@ internal class WishCredit {
 
     private float _next;
 
-    /// <summary>Whether the fight of a defeat flag goes into the own save: a wish only counts those.</summary>
-    private readonly Func<string, bool> _counts;
-
-    public WishCredit(Func<string, bool> counts) {
-        _counts = counts;
-    }
 
     /// <summary>Called a few times a second while the game is played in a session.</summary>
     public void Update(PlayerData pd) {
@@ -90,7 +84,7 @@ internal class WishCredit {
         var scene = SceneManager.GetActiveScene().name;
         foreach (var wish in Wishes) {
             var owed = wish.Bosses.Count(boss =>
-                boss.Flag != "" && pd.GetBool(boss.Flag) && _counts(boss.Flag) && !Array.Exists(boss.Rooms, room => scene.StartsWith(room))
+                boss.Flag != "" && pd.GetBool(boss.Flag) && !Array.Exists(boss.Rooms, room => scene.StartsWith(room))
             );
             if (owed == 0) continue;
 

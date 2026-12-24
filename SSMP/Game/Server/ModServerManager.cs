@@ -3,8 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SSMP.Game.Command.Server;
@@ -80,7 +78,6 @@ internal class ModServerManager : ServerManager {
         _uiManager.RequestServerStartHostEvent += (_, port, _, transportType, _) =>
             OnRequestServerStartHost(port, _modSettings.FullSynchronisation, transportType);
         _uiManager.RequestServerStopHostEvent += Stop;
-        SaveManager.HostWorldSeedNeeded += SeedWorldFromHost;
         WatchSaveForHistory();
         PlayerConnectEvent += _ => UpdateMatchmakingRemotePlayerCount();
         PlayerDisconnectEvent += _ => UpdateMatchmakingRemotePlayerCount();
@@ -137,95 +134,12 @@ internal class ModServerManager : ServerManager {
     }
 
     /// <summary>
-    /// Overwrite the server's world store with the values of the host's live save (the host is the source of truth,
-    /// stale values from before the save was loaded or from tests are replaced) and send changed values to the
-    /// remote players. Logs <c>world_seeded_from_host</c>.
-    /// </summary>
-    private void SeedWorldFromHost() {
-        if (!NetServer.IsStarted || !_modSettings.FullSynchronisation) {
-            return;
-        }
-
-        NoteHostWorld();
-        var current = SaveManager.GetCurrentSaveData(true, out var semiIndices);
-        var changedIndices = new List<ushort>();
-        foreach (var (index, value) in current) {
-            if (!ServerSaveData.GlobalSaveData.TryGetValue(index, out var old) || !old.SequenceEqual(value)) {
-                changedIndices.Add(index);
-            }
-
-            ServerSaveData.GlobalSaveData[index] = value;
-        }
-
-        // The host's live save decides which of the values it has are semi-persistent
-        foreach (var index in current.Keys) {
-            if (semiIndices.Contains(index)) {
-                ServerSaveData.SemiPersistentIndices.Add(index);
-            } else {
-                ServerSaveData.SemiPersistentIndices.Remove(index);
-            }
-        }
-
-        foreach (var player in Players) {
-            if (player.AuthKey == _modSettings.AuthKey) {
-                continue;
-            }
-
-            var updateManager = NetServer.GetUpdateManagerForClient(player.Id);
-            foreach (var index in changedIndices) {
-                updateManager?.SetSaveUpdate(index, current[index], semiIndices.Contains(index));
-            }
-        }
-
-        var fastTravelIndex = SaveDataMapping.Instance.PlayerDataIndices.TryGetValue("DiscoveredLocations", out var ftIndex)
-            ? (int) ftIndex
-            : -1;
-        TestEventLog.Log(
-            "fast_travel_state",
-            ("stage", "host_seeded"),
-            ("index", fastTravelIndex),
-            ("inValues", fastTravelIndex >= 0 && current.ContainsKey((ushort) fastTravelIndex)),
-            ("hostLocations",
-                fastTravelIndex >= 0 && current.TryGetValue((ushort) fastTravelIndex, out var ftValue)
-                    ? SSMP.Util.FastTravelJson.Count(ftValue)
-                    : -1)
-        );
-        TestEventLog.Log("world_seeded_from_host", ("count", current.Count), ("changed", changedIndices.Count));
-    }
-
-    /// <summary>
-    /// The world of a hosting player is their save: the same ID whenever they host that slot again.
-    /// </summary>
-    private void NoteHostWorld() {
-        var gameManager = global::GameManager.instance;
-        if (gameManager == null) return;
-
-        using var hash = SHA256.Create();
-        WorldId = hash.ComputeHash(Encoding.UTF8.GetBytes($"{_modSettings.AuthKey}/{gameManager.profileID}"))
-                      .Take(16)
-                      .ToArray();
-    }
-
-    /// <summary>
     /// Callback method for when the UI requests the server to be started as a host.
     /// </summary>
     /// <param name="port">The port to start the server on.</param>
     /// <param name="fullSynchronisation">Whether full synchronisation is enabled.</param>
     /// <param name="transportType">The type of transport to use.</param>
     private void OnRequestServerStartHost(int port, bool fullSynchronisation, TransportType transportType) {
-        if (fullSynchronisation) {
-            // Get the global save data from the save manager, which obtains the global save data from the loaded
-            // save file that the user selected
-            NoteHostWorld();
-            ServerSaveData.GlobalSaveData = SaveManager.GetCurrentSaveData(true, out var semiIndices);
-            ServerSaveData.SemiPersistentIndices = semiIndices;
-
-            // Personal data is never stored by the server any more (every player has their own save), so the
-            // per-player data of the old <config>/user<slot>.modsav is ignored (decision D6), and not rewritten
-            ServerSaveData.PlayerSaveData = new Dictionary<string, Dictionary<ushort, byte[]>>();
-            LogLegacyModSaveIgnored(global::GameManager.instance.profileID);
-        }
-
         IEncryptedTransportServer transportServer = transportType switch {
             TransportType.Udp => new UdpEncryptedTransportServer(),
             TransportType.Steam => new SteamEncryptedTransportServer(),
@@ -246,6 +160,10 @@ internal class ModServerManager : ServerManager {
 
     /// <inheritdoc />
     protected override string? GetHistoryPath() {
+        if (Worlds.IsOpen && MultiplayerSaveLocation.DefaultSaveDirPath is { } saves) {
+            return HistoryPaths.WorldFolder(Path.Combine(Client.World.WorldSession.StoreRoot(saves), Worlds.Folder));
+        }
+
         var gameManager = global::GameManager.instance;
         return gameManager == null || gameManager.profileID <= 0 ? null : HistoryPaths.World(gameManager.profileID);
     }
@@ -294,37 +212,5 @@ internal class ModServerManager : ServerManager {
             ? 0
             : Players.Count(player => player.AuthKey != hostAuthKey);
         _uiManager.ConnectInterface.MmsClient.SetConnectedPlayers(remotePlayerCount);
-    }
-
-    /// <summary>
-    /// Get the path of the file that stores the remote players' save data for the given save slot.
-    /// </summary>
-    /// <param name="saveSlot">The save slot index.</param>
-    /// <returns>The path of the file.</returns>
-    private static string GetModSavePath(int saveSlot) {
-        return Path.Combine(FileUtil.GetConfigPath(), $"user{saveSlot}.modsav");
-    }
-
-    /// <summary>
-    /// Log the test event <c>legacy_modsav_ignored</c> once per server start if an old <c>user&lt;slot&gt;.modsav</c>
-    /// with per-player data exists. The file is neither read into the server nor changed or deleted.
-    /// </summary>
-    /// <param name="saveSlot">The save slot of the hosted save.</param>
-    private static void LogLegacyModSaveIgnored(int saveSlot) {
-        var path = GetModSavePath(saveSlot);
-        if (!File.Exists(path)) {
-            return;
-        }
-
-        var players = -1;
-        try {
-            var parsed = JObject.Parse(File.ReadAllText(path));
-            players = (parsed["playerSaveData"] as JObject)?.Count ?? 0;
-        } catch (Exception e) {
-            Logger.Debug($"Could not count the players of the legacy mod save: {e.Message}");
-        }
-
-        Logger.Info($"Ignoring legacy remote player save data in {path}");
-        TestEventLog.Log("legacy_modsav_ignored", ("slot", saveSlot), ("players", players), ("path", path));
     }
 }
