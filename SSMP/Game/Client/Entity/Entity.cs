@@ -369,6 +369,7 @@ internal class Entity {
             BossDeathTracker.AddExempt(Object.Client.transform);
         }
         if (!_localFsm) {
+            RemoveCopyGates();
             foreach (var fsmActivator in Object.Client.GetComponents<FSMActivator>()) {
                 fsmActivator.StopAllCoroutines();
                 UnityEngine.Object.Destroy(fsmActivator);
@@ -414,6 +415,35 @@ internal class Entity {
         //     }
         // }
     }
+
+    /// <summary>
+    /// Removes the gates with which the enemy switches itself off from the copy (the Flintbeetle of Bone_07 only with
+    /// its quest). Whether the copy is there is the scene host's to say; asked again by the copy, the answer of this
+    /// player's own save hid it. A gate that also switches objects outside of the enemy stays.
+    /// </summary>
+    private void RemoveCopyGates() {
+        foreach (var gate in Object.Client.GetComponents<TestGameObjectActivator>()) {
+            var activates = ActivatorTargetField?.GetValue(gate) as GameObject;
+            var deactivates = ActivatorOffTargetField?.GetValue(gate) as GameObject;
+            var self = Object.Client.transform;
+            if (activates != self.gameObject && deactivates != self.gameObject) continue;
+            if (activates != null && !activates.transform.IsChildOf(self)) continue;
+            if (deactivates != null && !deactivates.transform.IsChildOf(self)) continue;
+
+            // Destroying waits for the end of the frame, and until then it must not start
+            gate.enabled = false;
+            UnityEngine.Object.Destroy(gate);
+            TestEventLog.Log("entity_copy_gate_removed", ("ssmpId", Id), ("object", Object.Host.name));
+        }
+    }
+
+    private static readonly FieldInfo? ActivatorTargetField = typeof(TestGameObjectActivator).GetField(
+        "activateGameObject", BindingFlags.Instance | BindingFlags.NonPublic
+    );
+
+    private static readonly FieldInfo? ActivatorOffTargetField = typeof(TestGameObjectActivator).GetField(
+        "deactivateGameObject", BindingFlags.Instance | BindingFlags.NonPublic
+    );
 
     /// <summary>
     /// Destroy the children of the given game object that are registered entities in the system themselves.

@@ -7,6 +7,7 @@ using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Client.Entity.Action;
 using SSMP.Game.Client.Entity.Component;
+using SSMP.Game.Client.Quest.Rooms;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using MonoMod.RuntimeDetour;
@@ -138,6 +139,8 @@ internal partial class EntityManager {
             _entities.Values.Any(e => e.Object.Host == gameObject || e.Object.Client == gameObject);
         SharedRolls.IsHostEntity = gameObject =>
             IsSceneHost && _entities.Values.Any(e => e.Object.Host == gameObject);
+        RoomQuests.IsHeldOff = gameObject =>
+            !IsSceneHost && _entities.Values.Any(e => e.Object.Host == gameObject);
     }
 
     /// <summary>

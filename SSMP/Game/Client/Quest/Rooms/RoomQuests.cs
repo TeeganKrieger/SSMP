@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
 using MonoMod.RuntimeDetour;
 using QuestPlaymakerActions;
 using SSMP.Util;
@@ -21,11 +22,14 @@ namespace SSMP.Game.Client.Quest.Rooms;
 /// <remarks>
 /// The gates are <see cref="TestGameObjectActivator"/>, <see cref="SceneAdditiveLoadConditional"/> and the quest state
 /// actions of room FSMs that neither talk nor start, count or end a quest. When another player's quests arrive, at the
-/// next quiet moment: activators are evaluated again, loaders that loaded nothing load their scene late (see
+/// next quiet moment: activators are evaluated again (also those that switched their own object off), loaders that loaded nothing load their scene late (see
 /// <see cref="Room.AdditiveSceneSync.OnQuestsRaised"/>), and an FSM that ended for want of the quest starts over. The
 /// quests of a player who leaves stay counted until the room is left, so nothing that is there is taken away.
 /// </remarks>
 internal class RoomQuests {
+    /// <summary>Whether the object is the original of a synced enemy whose scene host is somebody else.</summary>
+    public static Func<GameObject, bool>? IsHeldOff;
+
     /// <summary>The first part of the message with a player's active quests.</summary>
     public const string PulseType = "quests";
 
@@ -216,10 +220,20 @@ internal class RoomQuests {
 
     /// <summary>The activators of the room that ask for one of the quests.</summary>
     private void Reevaluate(List<string> quests) {
-        foreach (var activator in Object.FindObjectsByType<TestGameObjectActivator>(FindObjectsSortMode.None)) {
-            if (typeof(TestGameObjectActivator).GetField("questTests", Members)?.GetValue(activator)
-                    is not QuestTest[] tests ||
+        foreach (var activator in Object.FindObjectsByType<TestGameObjectActivator>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None
+                 )) {
+            if (Field(activator, "questTests") is not QuestTest[] tests ||
                 !tests.Any(t => t.Quest && quests.Contains(t.Quest.name))) continue;
+
+            var owner = activator.gameObject;
+            if (!owner.activeInHierarchy) {
+                if (!SwitchedItselfOff(activator)) continue;
+
+                TestEventLog.Log(
+                    "room_quest_gate_reopened", ("scene", SceneUtil.GetCurrentSceneName()), ("object", owner.name)
+                );
+            }
 
             try {
                 activator.DoEvaluate();
@@ -229,9 +243,37 @@ internal class RoomQuests {
         }
     }
 
+    private static object? Field(TestGameObjectActivator activator, string name) =>
+        typeof(TestGameObjectActivator).GetField(name, Members)?.GetValue(activator);
+
+    /// <summary>
+    /// Whether the object is off because its own gate switched it off (a quest's enemy), and nothing else holds it
+    /// off: not its parent, not a death, not the scene host of a synced enemy.
+    /// </summary>
+    private static bool SwitchedItselfOff(TestGameObjectActivator activator) {
+        var owner = activator.gameObject;
+        return SwitchedOffAlone(owner) && Field(activator, "activateGameObject") as GameObject == owner &&
+               !(Field(activator, "checkActive") as GameObject);
+    }
+
+    private static bool SwitchedOffAlone(GameObject owner) {
+        var parent = owner.transform.parent;
+        return !owner.activeSelf && owner.scene.name != "DontDestroyOnLoad" &&
+               (parent == null || parent.gameObject.activeInHierarchy) && IsHeldOff?.Invoke(owner) != true &&
+               !(owner.GetComponent<HealthManager>() is { isDead: true });
+    }
+
+    /// <summary>Whether the state switches the FSM's own object off.</summary>
+    private static bool SwitchesOwnerOff(PlayMakerFSM fsm, string? stateName) =>
+        fsm.FsmStates.FirstOrDefault(s => s.Name == stateName)?.Actions.Any(
+            a => a is ActivateGameObject { gameObject.OwnerOption: OwnerDefaultOption.UseOwner } activate &&
+                 !activate.activate.Value
+        ) == true;
+
     /// <summary>
     /// Starts an FSM over that ended because the quest was not there, if that is where it still is: in a state with no
-    /// way on, so nothing has happened to it since. Never one whose states spawn, give or save something.
+    /// way on, so nothing has happened to it since, or that switched its own object off (the dung of a hunt), which is
+    /// then switched on again. Never one whose states spawn, give or save something.
     /// </summary>
     private void RestartRefused(List<string> quests) {
         foreach (var (fsm, (quest, noState)) in _refused.Where(p => quests.Contains(p.Value.Quest)).ToList()) {
@@ -239,9 +281,10 @@ internal class RoomQuests {
             if (!fsm) continue;
 
             var state = fsm.Fsm.ActiveState;
-            var why = !fsm.isActiveAndEnabled ? "switched_off" :
-                state == null || noState != null && state.Name != noState ? "moved_on" :
-                state.Transitions.Length > 0 ? "not_ended" :
+            var selfOff = SwitchedOffAlone(fsm.gameObject) && SwitchesOwnerOff(fsm, noState);
+            var why = !selfOff && !fsm.isActiveAndEnabled ? "switched_off" :
+                !selfOff && (state == null || noState != null && state.Name != noState) ? "moved_on" :
+                !selfOff && state!.Transitions.Length > 0 ? "not_ended" :
                 fsm.FsmStates.Any(s => s.Actions.Any(a => ActionNamed(a, UnsafeActionParts))) ? "unsafe" : null;
             TestEventLog.Log(
                 why == null ? "room_quest_fsm_restarted" : "room_quest_fsm_left",
@@ -251,6 +294,7 @@ internal class RoomQuests {
             if (why != null) continue;
 
             try {
+                if (selfOff) fsm.gameObject.SetActive(true);
                 fsm.SetState(fsm.Fsm.StartState);
             } catch (Exception e) {
                 Logger.Warn($"Could not start the quest gate '{fsm.name}' over:\n{e}");
