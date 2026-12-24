@@ -1453,13 +1453,34 @@ internal class SaveManager {
     /// </summary>
     private FinalizedBaseline? _finalizedBaseline;
 
+    /// <summary>The host's world as it was sent at the join: what was won then, see <see cref="BossGroups"/>.</summary>
+    private Dictionary<ushort, byte[]> _joinedWorld = new();
+
+    /// <summary>
+    /// Whether the fight of this defeat flag goes into the own save: anything else than a guest who does not adopt the
+    /// story, or a fight won before or while connected (see <see cref="BossGroups"/>).
+    /// </summary>
+    public bool CountsForOwn(string flag) {
+        if (IsHostingServer || AdoptStoryProgress || _ownBaseline.Count == 0) return true;
+
+        return BossGroups.Counts(
+            flag,
+            i => _ownBaseline.TryGetValue(i, out var own) && BossGroups.IsSet(own),
+            i => _joinedWorld.TryGetValue(i, out var value) && BossGroups.IsSet(value),
+            i => SaveDataMapping.PlayerDataIndices.TryGetValue(i, out var name) && name != null &&
+                 PlayerDataFields.TryGetValue(name, out var field) &&
+                 BossGroups.IsSet(EncodeSaveDataValue(name, field.GetValue(PlayerData.instance)))
+        );
+    }
+
     private sealed record FinalizedBaseline(
         SceneData SceneData,
         int Slot,
         Dictionary<ushort, byte[]?> Own,
         Dictionary<ushort, byte[]> Known,
         bool AdoptStory,
-        Act3OwnData Act3
+        Act3OwnData Act3,
+        List<(WorldMerge.ItemChange Change, List<string> Flags)> Held
     );
 
     /// <summary>
@@ -1542,6 +1563,7 @@ internal class SaveManager {
         _ownBaseline.Clear();
         _finalizedBaseline = null;
         _act3OwnData = new Act3OwnData();
+        _joinedWorld = new Dictionary<ushort, byte[]>();
 
         if (snapshot.SaveData.TryGetValue(SaveUpdate.HostPresenceIndex, out var presence)) {
             BossPresence.Receive(presence);
@@ -1551,6 +1573,7 @@ internal class SaveManager {
         foreach (var (index, value) in snapshot.SaveData) {
             if (SaveDataMapping.IsWorldIndex(index)) {
                 _knownServerValues[index] = value;
+                _joinedWorld[index] = value;
                 world++;
             }
         }
@@ -1750,7 +1773,14 @@ internal class SaveManager {
             }
         }
 
-        foreach (var index in _knownServerValues.Keys) {
+        // Values that follow a fight: their own value goes back if the fight is not taken over
+        foreach (var index in BossGroups.FollowerIndices) {
+            var own = GetOwnBytes(index);
+            if (own != null) _ownBaseline[index] = own;
+        }
+
+        // Items of fights too where the host has no value yet: a fight that is not taken over goes back to them
+        foreach (var index in _knownServerValues.Keys.Concat(BossGroups.ItemIndices).Distinct().ToList()) {
             if (!SaveDataMapping.IsWorldIndex(index) || SaveDataMapping.PlayerDataIndices.ContainsSecond(index)) {
                 continue;
             }
@@ -2004,7 +2034,7 @@ internal class SaveManager {
 
         try {
             var result = WorldMerge.Compute(
-                playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress, _act3OwnData
+                playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress, _act3OwnData, _joinedWorld
             );
             var (mergedPlayerData, mergedSceneData) = WorldMerge.CreateMergedCopies(playerData, sceneData, result);
             LogWorldMerge("save_world_merged", playerData.profileID, "save", result);
@@ -2034,6 +2064,7 @@ internal class SaveManager {
                 playerData, baseline.SceneData, baseline.Own, baseline.Known, baseline.AdoptStory, baseline.Act3
             );
             result.PlayerData.Clear();
+            WorldMerge.HoldAgain(result, playerData, baseline.Held);
             var (_, merged) = WorldMerge.CreateMergedCopies(playerData, baseline.SceneData, result);
             LogWorldMerge("save_world_merged", playerData.profileID, "save_after_finalize", result);
             return merged;
@@ -2063,7 +2094,7 @@ internal class SaveManager {
             }
 
             var result = WorldMerge.Compute(
-                playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress, _act3OwnData
+                playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress, _act3OwnData, _joinedWorld
             );
             // The merge writes the player's own extras (e.g. flags that are False in the session) back into the live
             // objects. That is not gameplay: it must not be sent as progress to the server (the game keeps running
@@ -2076,7 +2107,8 @@ internal class SaveManager {
                 new Dictionary<ushort, byte[]?>(_ownBaseline),
                 new Dictionary<ushort, byte[]>(_knownServerValues),
                 AdoptStoryProgress,
-                _act3OwnData
+                _act3OwnData,
+                result.HeldItems.ToList()
             );
             // Put back into the live objects just now
             _act3OwnData = new Act3OwnData();
@@ -2119,6 +2151,7 @@ internal class SaveManager {
             ("bundleAdopted", result.BundleAdopted),
             ("adoptStory", AdoptStoryProgress),
             ("changedPlayerData", result.PlayerData.Count),
+            ("heldFights", string.Join(",", result.HeldFights)),
             ("changedItems", result.Items.Count),
             ("errors", result.Errors)
         );

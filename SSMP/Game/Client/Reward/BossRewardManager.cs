@@ -73,7 +73,10 @@ internal class BossRewardManager {
 
     private readonly AbilityScreen _screen = new();
     private readonly PinstressDuel _pinstress = new();
-    private readonly WishCredit _wishes = new();
+    private readonly WishCredit _wishes;
+
+    /// <summary>Whether the fight of a defeat flag goes into the own save.</summary>
+    private readonly Func<string, bool> _countsForOwn;
 
     private readonly BossNews _news = new();
 
@@ -128,9 +131,12 @@ internal class BossRewardManager {
         EntityManager entityManager,
         ServerSettings serverSettings,
         Func<string> username,
-        Func<string, bool> wasOwnFlag
+        Func<string, bool> wasOwnFlag,
+        Func<string, bool> countsForOwn
     ) {
-        _hearts = new SilkHearts(wasOwnFlag);
+        _countsForOwn = countsForOwn;
+        _hearts = new SilkHearts(wasOwnFlag, countsForOwn);
+        _wishes = new WishCredit(countsForOwn);
         _netClient = netClient;
         _entityManager = entityManager;
         _serverSettings = serverSettings;
@@ -489,6 +495,12 @@ internal class BossRewardManager {
             var present = _witnessed.Contains(flag);
             if (!present && !_noticed.Contains(flag) && Time.unscaledTime - since < NoticeWaitSeconds) {
                 _pending.Enqueue(entry0);
+                continue;
+            }
+
+            // The room of the First Sinner has no boss for who has the skill: with a fight that stays unwon in the own
+            // save it could never be won
+            if (reason == "catchup" && flag == nameof(PlayerData.defeatedFirstWeaver) && !_countsForOwn(flag)) {
                 continue;
             }
 

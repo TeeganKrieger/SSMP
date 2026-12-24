@@ -20,7 +20,8 @@ internal class WishCredit {
     /// A boss of a wish.
     /// </summary>
     private class Boss {
-        public Func<PlayerData, bool> Down = _ => false;
+        /// <summary>The defeat flag of the boss.</summary>
+        public string Flag = "";
 
         /// <summary>
         /// Start of scene names in which this player may still get it from the game itself: the script that ends the
@@ -40,28 +41,28 @@ internal class WishCredit {
 
     private static readonly Wish[] Wishes = [
         // Ended in the state of the corpse script that sets the flag
-        new() { Quest = "Tormented Trobbio", Bosses = [new() { Down = pd => pd.defeatedTormentedTrobbio }] },
+        new() { Quest = "Tormented Trobbio", Bosses = [new() { Flag = nameof(PlayerData.defeatedTormentedTrobbio) }] },
         // Ended at the end of the bind, in the memory and the shrine
         new() {
             Quest = "The Threadspun Town",
-            Bosses = [new() { Down = pd => pd.spinnerDefeated, Rooms = ["Belltown_Shrine", "Memory_"] }]
+            Bosses = [new() { Flag = nameof(PlayerData.spinnerDefeated), Rooms = ["Belltown_Shrine", "Memory_"] }]
         },
         // Ended by the talk with the dying knight; the flag may be set at his death
         new() {
             Quest = "Song Knight",
-            Bosses = [new() { Down = pd => pd.defeatedSongChevalierBoss, Rooms = ["Hang_07", "Hang_17b"] }]
+            Bosses = [new() { Flag = nameof(PlayerData.defeatedSongChevalierBoss), Rooms = ["Hang_07", "Hang_17b"] }]
         },
         new() {
             Quest = "Rock Rollers", Items = true,
             Bosses = [
-                new() { Down = pd => pd.rockRollerDefeated_bone01, Rooms = ["Bone_01"] },
-                new() { Down = pd => pd.rockRollerDefeated_bone06, Rooms = ["Bone_04", "Bone_06"] },
-                new() { Down = pd => pd.rockRollerDefeated_bone07, Rooms = ["Bone_07"] }
+                new() { Flag = nameof(PlayerData.rockRollerDefeated_bone01), Rooms = ["Bone_01"] },
+                new() { Flag = nameof(PlayerData.rockRollerDefeated_bone06), Rooms = ["Bone_04", "Bone_06"] },
+                new() { Flag = nameof(PlayerData.rockRollerDefeated_bone07), Rooms = ["Bone_07"] }
             ]
         },
         new() {
             Quest = "Ant Trapper", Items = true,
-            Bosses = [new() { Down = pd => pd.defeatedAntTrapper, Rooms = ["Bone_East_18b"] }]
+            Bosses = [new() { Flag = nameof(PlayerData.defeatedAntTrapper), Rooms = ["Bone_East_18b"] }]
         }
     ];
 
@@ -69,6 +70,13 @@ internal class WishCredit {
     private const float Interval = 2f;
 
     private float _next;
+
+    /// <summary>Whether the fight of a defeat flag goes into the own save: a wish only counts those.</summary>
+    private readonly Func<string, bool> _counts;
+
+    public WishCredit(Func<string, bool> counts) {
+        _counts = counts;
+    }
 
     /// <summary>Called a few times a second while the game is played in a session.</summary>
     public void Update(PlayerData pd) {
@@ -82,7 +90,7 @@ internal class WishCredit {
         var scene = SceneManager.GetActiveScene().name;
         foreach (var wish in Wishes) {
             var owed = wish.Bosses.Count(boss =>
-                boss.Down(pd) && !Array.Exists(boss.Rooms, room => scene.StartsWith(room))
+                boss.Flag != "" && pd.GetBool(boss.Flag) && _counts(boss.Flag) && !Array.Exists(boss.Rooms, room => scene.StartsWith(room))
             );
             if (owed == 0) continue;
 
