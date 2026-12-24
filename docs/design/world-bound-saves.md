@@ -115,6 +115,7 @@ Garmond's was read, so "scene data" means: the field is what the game checks and
 
 | Item | Giver | Proof | What the game checks | How sure | State |
 |---|---|---|---|---|---|
+| Needle Strike | Pinstress (Room_Pinstress) | own `hasChargeSlash` of any player | the attack (`HeroController`), her talk and room, the Seamstress's line, the day-to-day changes (`TimePasses`), completion percent | scene data, code | shared |
 | Conductor's / Architect's / Vaultkeeper's Melody | the three NPCs (Hang_12, Under_17, Library_08) | own `HasMelody*` of any player | NPC talk, lift puzzle, wish | scene data | shared |
 | Elegy of the Deep | Snail Shamans (Tut_04) | wish "Spell Seeker" | `hasNeedolinMemoryPowerup` | scene data | shared |
 | Silk Soar | shrine in Abyss_08 | wish "Return to Pharloom" | `hasSuperJump` | scene data, code | shared |
@@ -124,8 +125,18 @@ Garmond's was read, so "scene data" means: the field is what the game checks and
 | Bay flag | greeter (Bay_01) | `bayTownGreeter_gaveFlag` | only his talk | what is handed over is unknown | open |
 
 Left to each player: shop goods, pickups (slab keys, ward keys, dock and fort keys), prizes of games and collections
-(flea games memento, Nuu's memento, Boatbug game), what is part of a personal wish (Drifter's Cloak, mandrake) and
-Needle Strike (the Pinstress stays where a player can learn it).
+(flea games memento, Nuu's memento, Boatbug game) and what is part of a personal wish (Drifter's Cloak, mandrake).
+
+Decisions of the owner, 24 Dec 2026:
+
+* **Needle Strike is learned by everyone together.**
+* **Prizes of minigames and collections stay personal.**
+
+Needle Strike in the game: her lesson sets `hasChargeSlash`, `InvNailHasNew` and `InvPaneHasNew`, no wish and no
+other progress (field map; the script's actions were not read, so a price or an item would not show). For a player
+who was given it, her room goes by the same field as after a lesson, and the game derives the rest from it on the next
+transitions (`pinstressStoppedResting`, `pinstressInsideSitting`, in Act 3 `pinstressQuestReady`, which leads to her
+wish "Fatal Resolve"). Not tested live.
 
 ## 3. The five cases
 

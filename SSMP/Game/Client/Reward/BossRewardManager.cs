@@ -711,6 +711,8 @@ internal class BossRewardManager {
                 case "pd":
                     pd.SetBool(name, true);
                     pd.InvPaneHasNew = true;
+                    // As her lesson does: the needle's page shows that something is new
+                    if (name == nameof(PlayerData.hasChargeSlash)) pd.InvNailHasNew = true;
                     return true;
                 case "tool":
                     var tool = ToolItemManager.GetToolByName(name);
