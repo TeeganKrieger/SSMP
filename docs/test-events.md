@@ -2185,6 +2185,9 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `room_darkness_sent` (scene host): `scene`, `level`. A player entered a room whose darkness an FSM had changed (a fight).
 * `room_darkness_followed` (entrant): `level`. Set again once the entry is over, since the own scene sets its level then.
 * `room_uncovered`: `scene`, `part`, `alpha`. A covering that the opened room no longer has was faded out for a player who entered later (Lost Lace: `intro_darkness`).
+* `act3_own_noted` (guest): `values`, `entries` (`Field:Name`), `respawn` (the own scene from before), `wall`. What
+  the start of Act 3 just changed in the guest's data. `act3_own_restored`: `values`, at each save and at the end of the
+  session of a guest who does not adopt the story: what went back into the own save.
 * `act3_elsewhere`: `scene`, `openingAtBench`. `blackThreadWorld` turned true live for a player outside the ending.
   `act3_message`: `text`, the line in chat 3 s later (with `history_recorded` of kind `World`, once per slot).
   `act3_opening_at_bench`: `scene`; only with `StoryWake.OpeningAtBench` on, once the player stood up from a bench.

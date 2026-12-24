@@ -82,7 +82,8 @@ internal static class WorldMerge {
         SceneData sd,
         IReadOnlyDictionary<ushort, byte[]?> ownBaseline,
         IReadOnlyDictionary<ushort, byte[]> known,
-        bool adoptStory
+        bool adoptStory,
+        Act3OwnData? act3 = null
     ) {
         var mapping = SaveDataMapping.Instance;
         var result = new Result();
@@ -118,6 +119,11 @@ internal static class WorldMerge {
                     mapping.PersistentIntIndices.TryGetValue(index, out var ik) ? $"{ik.SceneName}/{ik.Id}" : null;
                 result.ErrorDetails.Add((index, key, e.GetType().Name, e.Message));
             }
+        }
+
+        // What the start of Act 3 changed beyond the world, for a player whose own save stays in Act 2
+        if (!adoptStory && !ownAct3) {
+            act3?.Restore(pd, result);
         }
 
         return result;
