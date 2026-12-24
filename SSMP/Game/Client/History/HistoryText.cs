@@ -197,12 +197,22 @@ internal static class HistoryText {
                     _ => null
                 },
                 HistoryKind.Wish => Wish(entry.Subject)?.QuestType?.Icon,
+                HistoryKind.Joined or HistoryKind.Left => HornetPicture(),
                 _ => null
             };
         } catch (Exception e) {
             Logger.Debug($"No history icon for {entry.Kind} {entry.Subject}: {e.Message}");
             return null;
         }
+    }
+
+    /// <summary>Hornet's face, as the map shows where she is.</summary>
+    private static Sprite? HornetPicture() {
+        var map = global::GameManager.instance.gameMap;
+        var icon = map == null ? null : map.compassIcon;
+        return icon == null
+            ? null
+            : icon.GetComponentsInChildren<SpriteRenderer>(true).Select(r => r.sprite).FirstOrDefault(s => s != null);
     }
 
     /// <summary>A picture the inventory pane holds, also while it shows none of it. Only read.</summary>

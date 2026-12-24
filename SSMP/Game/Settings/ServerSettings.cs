@@ -423,7 +423,7 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
 
     /// <inheritdoc />
     [SettingAlias("bossdeath", "deathmode")]
-    [ModMenuSetting("Boss Death Mode", "After dying in a boss fight (experiment): 0 = Normal, 1 = Spectate, 2 = Respawn outside")]
+    [ModMenuSetting("Boss Death Mode", "After dying in a boss fight: 0 = Normal (bench), 1 = Spectate until it is over, 2 = Respawn outside")]
     public byte BossDeathMode {
         get;
         set {
@@ -431,7 +431,7 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
             field = value;
             ChangeEvent?.Invoke(nameof(BossDeathMode));
         }
-    }
+    } = (byte) Settings.BossDeathMode.Spectate;
 
     /// <inheritdoc />
     [SettingAlias("bossjoin", "joinboss")]
