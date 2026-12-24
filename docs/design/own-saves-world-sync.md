@@ -1,5 +1,8 @@
 # Own saves and host-authoritative world sync (design, phase 1)
 
+> **Superseded for saves (2026-12-24):** the own-save + merge-back part is replaced by `world-bound-saves.md`. The
+> world/personal classification and the live world sync below still apply.
+
 Status: steps 1-4 and 6 implemented (class table, own slot at join, world overlay, personal data no longer synced); steps 5-10
 not yet. Decided by the project owner: every player keeps and loads their own save slot;
 the world state is synced and the host's world is the source of truth while connected; personal progress is never

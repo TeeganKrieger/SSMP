@@ -1,0 +1,139 @@
+# World-bound saves (design recommendation)
+
+Status: **decided by the project owner on 2026-12-24, not built yet.** Replaces the save part of
+`own-saves-world-sync.md` (own save per player plus merge-back). Still valid from that document: the world/personal
+classification (`save-field-classes.json`, `save-item-classes.csv`), the host-authoritative live sync, bench resets of
+semi-persistent items, and `boss-rewards.md`. Quest handling: see `quest-audit.md`.
+
+## 1. The design in plain words
+
+A multiplayer world is **one file, `save.json`**, holding the shared world and the character of every player who has
+joined it. The server (an in-game host or the standalone server) is the authority. Every player who joins gets a full
+copy (the **mirror**), so anyone can host that world later. A character belongs to exactly one world. Nothing from a
+world is ever merged into a player's single-player save; multiplayer and single-player saves are fully separate. A
+copy can leave a world only through an explicit **Export to single player**.
+
+This matches how the game itself saves (one world + one character per file) and removes the merge of two worlds,
+which caused the save problems that rules could not fix (a guest past an act boss that is alive at home, one save
+visited by two hosts, a guest's story drifting from the host's).
+
+### Why the other options lost
+
+| Option | Why not |
+|---|---|
+| A. Own saves merged with the host's world (today) | The guest save mixes two worlds; the act-boss and two-host cases have no consistent answer, every new flag needs a merge rule. |
+| B. Server holds everything, no copies | One disk holds everyone's progress; players own nothing. |
+| C. World on server, portable character on each PC | Silksong items and abilities only make sense with the story that produced them; one character in two worlds mismatches, and allows collecting in one world for another. |
+| D. B plus export/import | Import of an advanced character brings the C mismatch back; still a single copy. |
+| E. Today with a save per server on each PC | Still merges; only the two-host case is fixed. |
+
+## 2. Rules
+
+### Data
+
+```
+save.json
+  meta:       worldId (stable for every copy), name ("Playthrough with Jax"), saveCounter, formatVersion,
+              created, lastPlayed, act, players [{username, lastSeen, act/progress summary}]
+  world:      world values only (classification "world"), stored as changes from a new game
+  characters: { <username>: the character's complete game save (as the game serialises it) }
+```
+
+* **World** is stored as *changes since a new game*, so a standalone server can create a brand-new world (an empty
+  `world`) without game files; each player's game fills in the defaults.
+* **Characters** are stored as the game's own complete save, not field by field. When it is loaded, the world is laid
+  over it exactly as today (`ApplyHostWorld`). This avoids encoding every personal type and covers the 194 PlayerData
+  fields that are not in `save-data.json`.
+
+| Data | Lives in | Written by | Saved when | Conflict |
+|---|---|---|---|---|
+| World | `save.json` on the server; mirror on every player | Server only, from the live sync (room authority player reports) | On change (debounced) and at every bench save of any player | Server wins |
+| Character | `save.json` on the server; mirror + local cache slot on the player | That player's game; the server only adds granted rewards | Every time that player's game saves (upload of the whole save) | Server copy wins; a reconnect upload is accepted if it builds on the server's saveCounter |
+| Boss-direct rewards, NPC story items | The character | Granted on next join (or live if online) | With the character | n/a |
+| Ground pickups | The character | Picked up manually by each player | With the character | n/a |
+| Backups | Server: temp file + rename, last 5 + one per day; every mirror | Server | Every world save | n/a |
+
+### Identity
+
+A player is recognised by the **username** they choose. The server refuses a username that is already online.
+Returning with the same name = getting that character back (taking someone else's character by name is accepted
+for a friends mod). A typo makes a new character, so the host needs rename/delete of characters.
+
+### Mirrors and the newer copy
+
+* The worldId is the same for every copy of a world; "newer" means a higher `saveCounter`, never a clock time.
+* The player who hosts decides: the save they select is used, whatever its counter. Picking the furthest progress is
+  the players' job.
+* A joiner whose own copy of that world is newer than the server's sees: *"The server you are connecting to has an
+  older version of a save file you have. Your newer save will be preserved."* Their newer copy is kept, and the
+  server's older copy is stored as a second, separately labelled entry of the same world. A mirror that is further
+  along is never overwritten.
+* Multiplayer saves are a list on the PC, not fixed slots.
+
+### Story and cutscenes
+
+* Story (acts, act-gate bosses) is world. A fresh character joining an Act 3 world simply is in Act 3.
+* Missed cutscenes are **not replayed** for anyone (joiners and players online elsewhere); a message is enough.
+  Side effects of a story cutscene on personal data (items given/taken) must still be applied silently (to audit).
+* Replaced/removed: `WorldMerge`, `FinalizeWorld`, boss groups "counts for own", `Act2OwnData`/`Act3OwnData`,
+  `OwedOpening`/`StoryWake`, "only bosses beaten during the visit".
+
+### Characters
+
+* Fresh characters only, for hosts and guests. No import of existing characters.
+* A new character gets all boss-direct rewards and NPC story items of the world on join; anything that can be
+  picked up must be picked up.
+* Steel Soul is not supported in multiplayer at first.
+
+### UI
+
+* Single-player slot selection is unchanged.
+* Multiplayer: **host first, then select or create a save** from a list showing name, players who joined, act, last
+  played. Rename and delete (delete removes only the local copy).
+* Joiners never pick a save; the server provides it.
+* **Export to single player** sits next to Host/Join, lists the mirrored saves, lets you pick any character in that
+  mirror and a single-player slot; an "Are you sure?" prompt appears before overwriting a used slot. The export is a
+  copy that never comes back.
+* Standalone server: the save is chosen in its text config (later in its UI); it can create a new world itself.
+
+## 3. The five cases
+
+| Case | Result |
+|---|---|
+| Two friends start fresh and only play together | One world, two characters, no merging. |
+| The host plays alone in between | The shared world moves on; the guest joins the newer world and gets the missed boss rewards and story items. |
+| A guest joins two different hosts | Two worlds, two separate characters. |
+| A newcomer visits an Act 3 world | Fresh character in Act 3, rewards granted, no cutscene replay; must pick up what can be picked up. |
+| The host quits for good after 40 hours | Anyone hosts from their mirror; nothing is lost. |
+
+## 4. Existing saves and going back
+
+* Our current multiplayer test saves are converted once: the host's multiplayer slot becomes `world` + the host's
+  character; each guest's multiplayer slot becomes their character in that world. (Only the dev team has the mod.)
+* Single-player saves are never touched. The new design uses a new folder; the old multiplayer folder is left as it
+  is, so an older mod build can still use it. Any character can also be exported to single player.
+
+## 5. Plan
+
+Build order (play test only after everything is built):
+
+1. `save.json` format, storage, temp-file write and backups (shared by game and standalone).
+2. Guests: upload own save on every game save; on join build a cache slot from the server's copy (or a new game),
+   load it, lay the world over it; remove merge-back. Username rule. No more cutscene replay. NPC story items on join.
+3. Host as a character: the world comes from `save.json`, not from the host's slot.
+4. Mirrors (send on join and at save points, newer-copy rule), the multiplayer save list UI, export to single player.
+5. Standalone server: new world, config, saving to disk.
+6. Convert our test saves, adapt the test harness (slot selection, boss-test worlds via a dev-only tool), retest.
+
+Rough estimate from reading the code: about 8-11 working days including testing. Already there: `ServerSaveData` /
+`ModSaveFile` hold world + per-player data, the world ID (`SaveUpdate.WorldIdIndex`), chunked transfer for large
+payloads (`ChunkAddonPacketBuilder`), the world overlay on join, the standalone save code (commented out in
+`ConsoleServerManager`).
+
+## 6. Open questions and the biggest risk
+
+* **Biggest risk:** quests and personal items that become impossible once the shared world has moved on (NPC gone,
+  quest vanished after an act change), and quests whose completion changes the shared world. See `quest-audit.md`.
+* Whether some or all quest progress should be shared (owner's idea; may need rebalancing and new mechanics).
+* Which story cutscenes change personal data (they must still apply when the scene is skipped).
+* Size of a character save and of the full mirror (send on join and at save points only).
