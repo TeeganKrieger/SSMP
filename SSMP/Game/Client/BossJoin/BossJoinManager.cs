@@ -111,14 +111,34 @@ internal class BossJoinManager {
     /// <summary>
     /// Title cards that mean a boss without doors is awake: each is shown by the boss's own script at its wake, never
     /// while it sleeps or once it is beaten. Fourth Chorus, Last Judge, Blue Whale, Second Sentinel, Sister Splinter,
-    /// Lace, Trobbio, Palestag, Plasmified Zango, Seth, Voltvyrm, The Unravelled, Lost Garmond, Skull Tyrant and Summoned Saviour. A room that does
-    /// shut its doors hands the fight over to its arena, as after a first hit.
+    /// Lace, Trobbio, Palestag, Plasmified Zango, Seth, Voltvyrm, The Unravelled, Lost Garmond, Skull Tyrant, Summoned
+    /// Saviour, Watcher, First Sinner, Pinstress, Bay Gull, Bell Beast, the Pirate Captain and Savage Beastfly. A room
+    /// that does shut its doors hands the fight over to its arena, as after a first hit.
     /// </summary>
     private static readonly HashSet<string> WakeTitles = [
         "SONG_GOLEM", "LAST_JUDGE", "BAY_BLUE_WHALE", "SONG_KNIGHT", "SPLINTER_QUEEN", "LACE", "TROBBIO",
         "WHITE_CLOVERSTAG", "BLUE_ASSISTANT", "SETH", "ZAPNEST_BOSS", "WARD_BOSS", "GARMOND_BT", "SKULL_KING",
-        "ABYSS_MASS"
+        "ABYSS_MASS", "GREY_CORAL_WARRIOR", "FIRST_WEAVER", "PINSTRESS", "BAY_GULL_BOSS", "BELLBEAST",
+        "BAY_PIRATE_BOSS", "GIANT_BONE_FLYER"
     ];
+
+    /// <summary>
+    /// Bosses without a title card: the states of their "Control" in which they are not fighting yet (or not any more).
+    /// Going from one of these to any other state means awake. The Gargant Gloom only patrols after it woke.
+    /// </summary>
+    private static readonly Dictionary<EntityType, HashSet<string>> CalmStates = new() {
+        {
+            EntityType.GargantGloom, [
+                "Init", "Spawn Gloomflies", "Check Start Pos", "Start L", "Start R", "Dormant", "Idle", "Patrol Run",
+                "Stop Run", "Turn To Patrol", "Turn 1", "Turn 2", "Turn 3", "Turn 4", "Turn End", "Death"
+            ]
+        },
+        { EntityType.GrandMotherSilk, ["Init", "Dormant", "Ready"] },
+        { EntityType.LostLace, ["Init", "Dormant"] }
+    };
+
+    /// <summary>The bosses of <see cref="CalmStates"/> that were last seen calm.</summary>
+    private readonly HashSet<ushort> _calm = [];
 
     /// <summary>How long after the title somebody may still come near the boss to make it a running fight.</summary>
     private const float AwakeSeconds = 60f;
@@ -554,6 +574,31 @@ internal class BossJoinManager {
     }
 
     /// <summary>
+    /// Scene host: a boss without a title card left its calm states. Only the change counts, so that a game which takes
+    /// the scene over in the middle of something starts no fight by it.
+    /// </summary>
+    private void WatchCalmBosses(string scene) {
+        if (!_entityManager.IsSceneRoleDetermined || !_entityManager.IsSceneHost) return;
+
+        foreach (var entity in _entityManager.ActiveEntities) {
+            if (!CalmStates.TryGetValue(entity.Type, out var calm)) continue;
+
+            var body = entity.Object.Host;
+            if (body == null || !body.activeInHierarchy) continue;
+
+            var state = entity.HostFsms.FirstOrDefault(f => f != null && f.FsmName == "Control")?.ActiveStateName;
+            if (string.IsNullOrEmpty(state)) continue;
+
+            if (calm.Contains(state!)) {
+                _calm.Add(entity.Id);
+            } else if (_calm.Remove(entity.Id)) {
+                _awakeUntil = Time.unscaledTime + AwakeSeconds;
+                TestEventLog.Log("boss_awake_state", ("scene", scene), ("boss", entity.Type.ToString()), ("state", state));
+            }
+        }
+    }
+
+    /// <summary>
     /// Scene host: say that the boss is awake until the server has the fight. Once per title: a fight that ends again
     /// is not restarted by it.
     /// </summary>
@@ -640,6 +685,7 @@ internal class BossJoinManager {
         _sentPosition = null;
         _nextWalls = 0f;
         _awakeUntil = 0f;
+        _calm.Clear();
         // Gone at once with the room, as the game's own prompts
         if (_prompt != null) _prompt.Hide(true);
         _autoDone = false;
@@ -677,6 +723,7 @@ internal class BossJoinManager {
                 _nextScan = Time.unscaledTime + ScanInterval;
                 Scan(scene);
                 ReportWalls(scene);
+                WatchCalmBosses(scene);
                 ReportAwake(scene);
             }
 
