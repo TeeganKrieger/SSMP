@@ -374,6 +374,57 @@ internal class EntityUpdate : BaseEntityUpdate, IPoolable {
             // {zFlipped}, xPos: {xPos}, yPos: {yPos}, zPos: {zPos}");
         }
 
+        private bool xPositive => origin ? xScale > 0 : xPos;
+        private bool yPositive => origin ? yScale > 0 : yPos;
+        private bool zPositive => origin ? zScale > 0 : zPos;
+
+        /// <summary>
+        /// Two changes that leave in the same packet, as one: an axis that only the earlier one has still counts. Gives
+        /// a new instance, since the same data goes to several players.
+        /// </summary>
+        public static ScaleData Combine(ScaleData earlier, ScaleData later) {
+            var both = new ScaleData { origin = later.origin };
+
+            Combine(
+                (earlier.x, earlier.xFlipped, earlier.xPositive, earlier.xScale),
+                (later.x, later.xFlipped, later.xPositive, later.xScale),
+                out var xAxis
+            );
+            (both.x, both.xFlipped, both.xPos, both.xScale) = xAxis;
+
+            Combine(
+                (earlier.y, earlier.yFlipped, earlier.yPositive, earlier.yScale),
+                (later.y, later.yFlipped, later.yPositive, later.yScale),
+                out var yAxis
+            );
+            (both.y, both.yFlipped, both.yPos, both.yScale) = yAxis;
+
+            Combine(
+                (earlier.z, earlier.zFlipped, earlier.zPositive, earlier.zScale),
+                (later.z, later.zFlipped, later.zPositive, later.zScale),
+                out var zAxis
+            );
+            (both.z, both.zFlipped, both.zPos, both.zScale) = zAxis;
+
+            return both;
+        }
+
+        private static void Combine(
+            (bool Has, bool Flipped, bool Positive, float Scale) earlier,
+            (bool Has, bool Flipped, bool Positive, float Scale) later,
+            out (bool, bool, bool, float) axis
+        ) {
+            if (!later.Has) {
+                axis = earlier;
+            } else if (earlier.Has && !earlier.Flipped && later.Flipped) {
+                // Only the sign would be sent, but the receiver has not had the new size yet
+                var size = System.Math.Abs(earlier.Scale);
+                axis = (true, false, later.Positive, later.Positive ? size : -size);
+            } else {
+                axis = later;
+            }
+        }
+
         /// <summary>
         /// Merge the given data into this instance.
         /// </summary>

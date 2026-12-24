@@ -442,8 +442,9 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     public void UpdateEntityScale(ushort entityId, EntityUpdate.ScaleData scale) {
         lock (Lock) {
             var entityUpdate = FindOrCreateEntityUpdate<EntityUpdate>(entityId, ClientUpdatePacketId.EntityUpdate);
-            entityUpdate!.UpdateTypes.Add(EntityUpdateType.Scale);
-            entityUpdate.Scale = scale;
+            entityUpdate!.Scale = entityUpdate.UpdateTypes.Add(EntityUpdateType.Scale)
+                ? scale
+                : EntityUpdate.ScaleData.Combine(entityUpdate.Scale, scale);
         }
     }
 
