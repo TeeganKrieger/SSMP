@@ -4620,3 +4620,31 @@ int,Weave_08,Lava Box,world,default
 bool,Weave_08,weaver_lift_power_chamber,world,gate
 bool,Weave_11,weaver_lift_power_chamber,world,gate
 bool,Weave_14,weaver_lift_power_chamber,world,gate
+bool,Bay_Fort_06,Bay Pirate Lever,world,gate
+int,Bay_Fort_06,Bay Pirate Lever,world,gate
+bool,Bay_Fort_06,Breakable Wall,world,gate
+bool,Bay_Fort_06,Remasker New Sharp,personal,visual
+int,Bay_Fort_06,Shell Shard Fossil Barnacle Variant,personal,loot_breakable
+int,Bay_Fort_06,Shell Shard Fossil Mid Variant,personal,loot_breakable
+int,Bay_Fort_06,Shell Shard Fossil Tiny Egg,personal,loot_breakable
+int,Bay_Cave_Sub,Bay Pirate Lever,world,gate
+int,Bay_Cave_Sub,Bay Pirate Lever (1),world,gate
+int,Bay_Fort_10,Bay Pirate Lever,world,gate
+bool,Bay_Island,door_machine_1,world,gate
+bool,Bay_Island,door_machine_2,world,gate
+bool,Bay_Island,door_machine_3,world,gate
+bool,Bay_Ship_01,bay_ship_glow_door Plate,world,gate
+bool,Bone_East_10,Pilgrim 02,world,default
+int,Bellway_Peak,rosary_string_small,personal,currency
+int,Bellway_Peak,rosary_string_small (1),personal,currency
+int,Bellway_Peak,rosary_string_small_half,personal,currency
+bool,Bone_01,Rock Roller_item_Rock Rollers,world,default
+bool,Bone_06,Rock Roller_item_Rock Rollers,world,default
+bool,Bone_07,Rock Roller_item_Rock Rollers,world,default
+bool,Aueduct_04,Collectable Item Pickup Slab Key,personal,pickup
+bool,Hang_07,Song Reed Grand Cobweb,world,gate
+bool,Hang_07,Song Reed Grand Cobweb (1),world,gate
+bool,Song_lever_side,Bone_East_10_Church,world,gate
+bool,Pilgrims Rest,Toll Door,world,gate
+bool,Dock_03c,Black_Thread_Core,world,default
+bool,Library_09,Song Reed (1),world,default
