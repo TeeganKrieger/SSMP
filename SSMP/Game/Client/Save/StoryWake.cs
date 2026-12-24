@@ -12,7 +12,7 @@ internal static class StoryWake {
     public const string WokeUp = "act3_wokeUp";
     public const string ActFlag = "blackThreadWorld";
 
-    private const string IntroScene = "Song_Tower_Destroyed";
+    internal const string IntroScene = "Song_Tower_Destroyed";
     private const string IntroMarker = "Death Respawn Marker Init";
 
     /// <summary>The respawn marker of that room that the wake-up sets when it is over.</summary>

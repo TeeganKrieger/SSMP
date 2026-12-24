@@ -95,7 +95,8 @@ internal partial class EndingSync {
             return;
         }
 
-        if (_openingStarted) return;
+        // Loading in with the opening still to come starts it, as in the game itself: nothing to announce or wait for
+        if (_openingStarted || CurrentScene == StoryWake.IntroScene) return;
 
         if (!_openingReminded) {
             _openingReminded = true;
