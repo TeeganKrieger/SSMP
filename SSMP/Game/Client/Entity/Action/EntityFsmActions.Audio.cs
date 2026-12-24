@@ -98,11 +98,27 @@ internal static partial class EntityFsmActions {
 
     #region Spawn points
 
+    /// <summary>Scene host: send where the sound is played. False without a place, as the game plays nothing then.</summary>
+    private static bool WriteSpawnPosition(EntityNetworkData data, GameObject? point) {
+        if (point == null) return false;
+
+        var position = point.transform.position;
+        data.Packet.Write(position.x);
+        data.Packet.Write(position.y);
+        data.Packet.Write(position.z);
+        return true;
+    }
+
     /// <summary>
-    /// Where a spawned sound belongs. The object it is played at can be an entity of its own (the head of Fourth
-    /// Chorus), which is taken out of the client copy: the sound then comes from the object that plays it.
+    /// Where a spawned sound belongs: where the scene host played it. The copy's object can still be on its way there
+    /// (a Conchfly screams as it comes out of the wall), or not be there at all (an entity of its own, such as the head
+    /// of Fourth Chorus): without the scene host's place, the sound then comes from the object that plays it.
     /// </summary>
-    private static Vector3 SpawnPosition(FsmStateAction action, GameObject? point) {
+    private static Vector3 SpawnPosition(EntityNetworkData? data, FsmStateAction action, GameObject? point) {
+        if (data != null) {
+            return new Vector3(data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat());
+        }
+
         if (point != null) return point.transform.position;
 
         var owner = action.Fsm.GameObject;
@@ -127,7 +143,7 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayerOneShot action) {
-        return action.spawnPoint.Value != null;
+        return WriteSpawnPosition(data, action.spawnPoint.Value);
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
@@ -140,7 +156,7 @@ internal static partial class EntityFsmActions {
 
         var audioPlayerPrefab = action.audioPlayer.Value;
         var audioPlayer = audioPlayerPrefab.Spawn(
-            SpawnPosition(action, action.spawnPoint.Value), Quaternion.Euler(Vector3.up)
+            SpawnPosition(data, action, action.spawnPoint.Value), Quaternion.Euler(Vector3.up)
         );
 
         var audioSource = audioPlayer.GetComponent<AudioSource>();
@@ -165,7 +181,8 @@ internal static partial class EntityFsmActions {
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayerOneShotSingle action) {
-        return !action.audioPlayer.IsNone && !action.spawnPoint.IsNone && action.spawnPoint.Value != null;
+        return !action.audioPlayer.IsNone && !action.spawnPoint.IsNone &&
+               WriteSpawnPosition(data, action.spawnPoint.Value);
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
@@ -177,7 +194,7 @@ internal static partial class EntityFsmActions {
         }
 
         var audioPlayer = action.audioPlayer.Value;
-        var position = SpawnPosition(action, action.spawnPoint.Value);
+        var position = SpawnPosition(data, action, action.spawnPoint.Value);
         var up = Vector3.up;
 
         if (audioPlayer == null) {
@@ -594,7 +611,7 @@ internal static partial class EntityFsmActions {
         if (spawnPoint != null) {
             position += spawnPoint.transform.position;
         } else if (IsGone(action.spawnPoint)) {
-            position += SpawnPosition(action, null);
+            position += SpawnPosition(null, action, null);
         }
 
         var source = SpawnAudioEventMethod.Invoke(action, [position, null]) as AudioSource;
@@ -732,7 +749,7 @@ internal static partial class EntityFsmActions {
         if (point != null) {
             position += point.transform.position;
         } else if (IsGone(spawnPoint)) {
-            position += SpawnPosition(action, null);
+            position += SpawnPosition(null, action, null);
         }
 
         if (prefabReference.Value as AudioSource is { } prefab && prefab != null) {
@@ -850,7 +867,7 @@ internal static partial class EntityFsmActions {
     }
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayerOneShotSingleV2 action) {
-        return action.spawnPoint.Value != null;
+        return WriteSpawnPosition(data, action.spawnPoint.Value);
     }
 
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlayerOneShotSingleV2 action) {
@@ -860,7 +877,7 @@ internal static partial class EntityFsmActions {
         }
 
         var player = action.audioPlayer.Value.Spawn(
-            SpawnPosition(action, action.spawnPoint.Value), Quaternion.Euler(Vector3.up)
+            SpawnPosition(data, action, action.spawnPoint.Value), Quaternion.Euler(Vector3.up)
         );
         var source = player.GetComponent<AudioSource>();
         action.storePlayer.Value = player;

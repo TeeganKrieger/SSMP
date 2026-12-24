@@ -279,6 +279,10 @@ internal static class RegisterRelay {
                 behaviour.Value: nameof(HeroController), methodName.Value: "EnterUpdraft" or "ExitUpdraft"
             }:
                 return null;
+            // What the listener made itself, e.g. the lift of an updraft, which goes when the updraft ends
+            case DestroyObject destroy:
+                var gone = destroy.gameObject?.Value;
+                return gone == null || IsOwnObject(fsm, gone) ? null : "action:DestroyObject";
             case SetFsmBool setBool:
                 if (setBool.fsmName?.Value != "CameraShake" &&
                     !IsOwnObject(fsm, fsm.Fsm.GetOwnerDefaultTarget(setBool.gameObject))) {

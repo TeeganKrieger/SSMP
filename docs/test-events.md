@@ -1855,6 +1855,7 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 
 * `fight_music_sent` (scene host): `scene`, `key`, `reason` (`fsm`|`player_entered`).
 * `fight_music_applied` (client): `scene`, `key`, `applied`.
+* `fight_music_kept` (client): `mixer`, `reason` (`boss_dead`). The silence is not ended by time after a boss's defeat.
 * `fight_music_restored` (client): `mixer`, `reason` (`timeout`|`left_scene`|`disconnect`), `found`.
 * `roar_stun_started` (client): `burst`. `roar_stun_ended`: `reason`. `roar_stun_skipped`: `reason`, `own` (the scene host's own boss, in range rules for the host).
 
@@ -2404,10 +2405,12 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `entity_audio_sent` (scene host): `ssmpId`, `object`, `changed` (`path:[off] [playing] [loop] v= p=` per source; the
   path is empty for the boss object itself). Sent when a source changed, at most once in
   1.5 s per boss (a loop that stopped is told at once; a short gap in a loop is no stop); a fading volume or pitch once it has arrived, and only if it moved by 0.1 or to or from silence.
-* `sound_spawn_point_gone` (scene client): `object`, `fsm`, `state`. A replayed sound is played at an object that the copy
+* `sound_spawn_point_gone` (scene client): `object`, `fsm`, `state`. A sound without a place from the scene host is played at an object that the copy
   does not have (an entity of its own); it comes from the copy itself.
 * `entity_audio_applied` (scene client): the same with `onEntry`. Only loops are started or stopped, never one-shots.
 * `entity_audio_taken_over` (new scene host): `changed`: what had to be set on the original.
+* `daze_shown` (scene client): `ssmpId`, `object`, `effect`. A player who came in while the boss is stunned gets the stars
+  and the ringing.
 
 ## The Bell Beast on the other screen
 
