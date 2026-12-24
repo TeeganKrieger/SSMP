@@ -1,6 +1,8 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using SSMP.Networking.Packet.Data;
+using SSMP.Util;
 using UnityEngine;
 
 namespace SSMP.Game.Client.Arena;
@@ -56,6 +58,11 @@ internal class BattleArena {
 
     /// <summary>When to take dead originals out of the waves after a takeover (0: not pending).</summary>
     public float RecountAt;
+
+    /// <summary>A running battle found this soon after entering the room started before this player came.</summary>
+    private const float ArrivalSeconds = 3f;
+
+    private readonly float _seenSince = Time.unscaledTime;
 
     public BattleArena(BattleScene scene, string key) {
         Scene = scene;
@@ -208,6 +215,8 @@ internal class BattleArena {
     /// <param name="isEntity">Whether an object is a synchronised entity.</param>
     public void Replicate(int wave, Func<GameObject, bool> isEntity) {
         if (ReplicaWave < 0 && !Scene.started) {
+            // The start is seen as it happens: the doors locked first, or this player has been here for a while
+            var live = wave == 0 && (StartCalled || Time.unscaledTime - _seenSince > ArrivalSeconds);
             if (!StartCalled) Lock();
 
             TrackingTrail.FadeDownAll();
@@ -215,10 +224,16 @@ internal class BattleArena {
             EventRegister.SendEvent(Scene.battleStartEventRegister);
             Scene.started = true;
 
-            var audio = global::GameManager.instance.AudioManager;
-            if (Scene.musicCueNone != null) audio.ApplyMusicCue(Scene.musicCueNone, 0f, 0f, false);
-            if (Scene.musicCueStart != null) audio.ApplyMusicCue(Scene.musicCueStart, 0f, 0f, false);
-            if (Scene.snapshotStart != null) Scene.snapshotStart.TransitionTo(Scene.snapshotStartTime);
+            // Only the game's own start plays the sting, and the music follows it after its pause
+            if (live && Scene.audioSource != null && Scene.battleStartClip != null) {
+                Scene.audioSource.PlayOneShot(Scene.battleStartClip);
+                TestEventLog.Log(
+                    "arena_start_sting", ("key", Key), ("clip", Scene.battleStartClip.name)
+                );
+                Scene.StartCoroutine(StartMusicAfter(Scene.battleStartClipPause));
+            } else {
+                StartMusic();
+            }
         }
 
         wave = Mathf.Min(wave, Scene.waves.Count - 1);
@@ -254,5 +269,18 @@ internal class BattleArena {
         }
 
         ReplicaWave = Mathf.Max(ReplicaWave, wave);
+    }
+
+    private IEnumerator StartMusicAfter(float pause) {
+        yield return new WaitForSeconds(pause);
+        // Not over the end of a fight that was shorter than the pause
+        if (!Scene.completed) StartMusic();
+    }
+
+    private void StartMusic() {
+        var audio = global::GameManager.instance.AudioManager;
+        if (Scene.musicCueNone != null) audio.ApplyMusicCue(Scene.musicCueNone, 0f, 0f, false);
+        if (Scene.musicCueStart != null) audio.ApplyMusicCue(Scene.musicCueStart, 0f, 0f, false);
+        if (Scene.snapshotStart != null) Scene.snapshotStart.TransitionTo(Scene.snapshotStartTime);
     }
 }
