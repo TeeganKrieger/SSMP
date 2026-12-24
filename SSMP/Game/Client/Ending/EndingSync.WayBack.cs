@@ -11,8 +11,10 @@ using Object = UnityEngine.Object;
 namespace SSMP.Game.Client.Ending;
 
 /// <summary>
-/// The way back after the ending: instead of the main menu, everybody who took part comes back in front of the entrance
-/// to the boss room, with the state of a loaded save. The respawn point of the save is not changed.
+/// The way back after an ending: instead of the main menu, a player of a session comes back into the game, in front of
+/// the entrance to the boss room, with the state of a loaded save. The respawn point of the save is not changed. That
+/// holds for every ending, also those that are not shared (Grand Mother Silk): the host's return to the menu would end
+/// the session for everybody.
 ///
 /// The load is the game's own respawn (it revives a dead spectator and leaves nothing over), with two answers replaced
 /// for this one load: which scene to respawn in, and where in it.
@@ -30,6 +32,12 @@ internal partial class EndingSync {
 
     private const string SpotMarker = "ssmp_ending_spot";
 
+    /// <summary>The room of Grand Mother Silk.</summary>
+    private const string SilkScene = "Cradle_03";
+
+    /// <summary>The cutscene with which a save that enters Act 3 is continued.</summary>
+    private const string Act3Opening = "Opening_Sequence_Act3";
+
     private delegate void RespawnInfoOrig(global::GameManager self, out string scene, out string marker);
 
     private delegate void RespawnInfoDetour(
@@ -43,6 +51,12 @@ internal partial class EndingSync {
     private Spot? _entrance;
 
     private string _trackedScene = "";
+
+    /// <summary>From where the player went into the room of Grand Mother Silk.</summary>
+    private Spot? _silkEntrance;
+
+    /// <summary>The last room that was no cutscene: where an ending was begun.</summary>
+    private string _lastRoom = "";
 
     /// <summary>The leader's entrance: where this run of the sequence brings everybody back.</summary>
     private Spot? _wayBackSpot;
@@ -58,7 +72,12 @@ internal partial class EndingSync {
 
         if (scene != _trackedScene) {
             _trackedScene = scene;
-            if (scene == "Menu_Title") _footing = _entrance = null;
+            if (scene == "Menu_Title") _footing = _entrance = _silkEntrance = null;
+            if (RankOf(scene) == 0) _lastRoom = scene;
+            if (scene == SilkScene) {
+                _silkEntrance = _footing is { } below && below.Scene.StartsWith("Cradle_") ? below : null;
+            }
+
             if (scene == Scene) {
                 // Teleports (e.g. /tp) come in by another gate
                 _entrance = gameManager.GetEntryGateName() == DiveGate && _footing is { } from &&
@@ -73,7 +92,7 @@ internal partial class EndingSync {
             }
         }
 
-        if (scene == Scene || gameManager.GameState != GameState.PLAYING || gameManager.IsInSceneTransition) return;
+        if (scene == Scene || scene == SilkScene || gameManager.GameState != GameState.PLAYING || gameManager.IsInSceneTransition) return;
 
         var hero = HeroController.SilentInstance;
         if (hero == null || !hero.acceptingInput || !hero.cState.onGround || hero.cState.transitioning) return;
@@ -110,8 +129,9 @@ internal partial class EndingSync {
     /// </summary>
     private IEnumerator WayBack(Action<bool>? callback) {
         var gameManager = global::GameManager.instance;
-        // Reset() forgets the spot, e.g. on a disconnect while saving
-        var spot = _wayBackSpot;
+        // Reset() forgets the spot and the ending, e.g. on a disconnect while saving
+        var spot = _lastRoom == SilkScene ? _silkEntrance : _wayBackSpot;
+        var lostLace = _endingType == SaveSlotCompletionIcons.CompletionState.Act3Ending;
         TestEventLog.Log("ending_way_back_started", ("from", CurrentScene));
 
         bool? saved = null;
@@ -136,19 +156,29 @@ internal partial class EndingSync {
 
         // What the next save says about where to respawn stays as it is now
         var playerData = PlayerData.instance;
+
+        // This ending begins Act 3: go on as loading the save would, not back to where the player came from
+        if (playerData.IsAct3IntroQueued) {
+            StartActThree(gameManager, saved == true);
+            yield break;
+        }
         var respawn = (
             playerData.respawnScene, playerData.respawnMarkerName, playerData.respawnType, playerData.mapZone,
             playerData.extraRestZone
         );
 
-        var wantedScene = spot?.Scene ?? FallbackScene;
-        var wantedGate = spot == null ? FallbackGate : "none";
+        // Without a recorded entrance: Lost Lace by the gate towards her room, else the own respawn point as after a load
+        var byGate = spot == null && lostLace;
+        var wantedScene = spot?.Scene ?? (byGate ? FallbackScene : respawn.respawnScene);
+        var wantedGate = byGate ? FallbackGate : "none";
         _destination = spot is { } recorded
             ? (recorded.Scene, SpotMarker, recorded.Position)
-            : (FallbackScene, FallbackGate, null);
+            : byGate
+                ? (FallbackScene, FallbackGate, null)
+                : null;
 
         // Only for this one load
-        var hooks = HookDestination();
+        Hook[] hooks = _destination == null ? [] : HookDestination();
         var outside = hooks.Length > 0;
         if (!outside) _destination = null;
 
@@ -206,8 +236,44 @@ internal partial class EndingSync {
     private static bool IsPlaying(global::GameManager gameManager) =>
         gameManager.GameState is GameState.PLAYING or GameState.PAUSED;
 
+    /// <summary>
+    /// The same steps as <c>GameManager.LoadGameplay</c> of a save that has the Act 3 intro queued. It is not waited for:
+    /// the opening is a long cutscene that leads into the game by itself.
+    /// </summary>
+    private void StartActThree(global::GameManager gameManager, bool saved) {
+        TestEventLog.Log("ending_way_back_act3", ("from", CurrentScene), ("saved", saved));
+        try {
+            ClearEnding(gameManager);
+            typeof(global::GameManager).GetMethod("StartAct3", Members)!.Invoke(gameManager, null);
+            var hero = HeroController.instance;
+            hero.IgnoreInput();
+            gameManager.BeginSceneTransition(
+                new global::GameManager.SceneLoadInfo {
+                    AlwaysUnloadUnusedAssets = true,
+                    IsFirstLevelForPlayer = true,
+                    PreventCameraFadeOut = true,
+                    WaitForSceneTransitionCameraFade = false,
+                    SceneName = Act3Opening,
+                    Visualization = global::GameManager.SceneLoadVisualizations.Custom
+                }
+            );
+            Reset();
+        } catch (Exception e) {
+            // The safe way out: the menu, the save is written
+            Logger.Error($"Could not go on into Act 3 after the ending:\n{e}");
+            Reset();
+            gameManager.StartCoroutine(gameManager.ReturnToMainMenu(false));
+        }
+    }
+
     /// <summary>Clear what the sequence and the cutscenes left behind, and load as after loading the save.</summary>
     private static void StartRespawn(global::GameManager gameManager) {
+        ClearEnding(gameManager);
+        PlayerData.instance.ResetTempRespawn();
+        gameManager.ReadyForRespawn(false);
+    }
+
+    private static void ClearEnding(global::GameManager gameManager) {
         var hero = HeroController.instance;
 
         DestroyDummy(hero);
@@ -228,8 +294,6 @@ internal partial class EndingSync {
 
         gameManager.ResetSemiPersistentItems();
         StaticVariableList.Clear();
-        PlayerData.instance.ResetTempRespawn();
-        gameManager.ReadyForRespawn(false);
     }
 
     /// <returns>Both hooks, or none: then the load goes to the own respawn point.</returns>
