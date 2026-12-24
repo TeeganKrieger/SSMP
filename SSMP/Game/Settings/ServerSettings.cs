@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using System;
 using SSMP.Api.Server;
 using SSMP.Ui.Menu;
@@ -422,6 +423,10 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
     } = (byte) AggroMode.Hybrid;
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Saved under its own name: files from before watching became the default hold the old default, which nobody chose.
+    /// </remarks>
+    [JsonProperty("BossDeath")]
     [SettingAlias("bossdeath", "deathmode")]
     [ModMenuSetting("Boss Death Mode", "After dying in a boss fight: 0 = Normal (bench), 1 = Spectate until it is over, 2 = Respawn outside")]
     public byte BossDeathMode {
