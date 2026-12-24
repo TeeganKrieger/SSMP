@@ -750,6 +750,12 @@ internal class SaveManager {
     /// the server (a bool that became true, an int that increased, a collection that may only grow).
     /// </summary>
     private bool IsMonotonicProgress(string name, SaveDataMapping.VarProperties varProps, object? value, ushort index) {
+        // Something of the shared world that anybody may change as they like (the colour of the house)
+        if (varProps.Merge == "free") return true;
+
+        // A state that only goes on (the town, the house)
+        if (value is Enum state && varProps.Merge == "max") value = Convert.ToInt32(state);
+
         switch (value) {
             case bool b:
                 return b;
@@ -1719,13 +1725,25 @@ internal class SaveManager {
         }
     }
 
+    /// <summary>
+    /// Values that became part of the world with the shared quests: a world from before does not have them, and taking
+    /// them away from a character would lose what the player built or bought. The first save gives them to the world.
+    /// </summary>
+    private static readonly HashSet<string> SharedSinceQuests = [
+        "enclaveLevel", "BelltownHouseState", "enclaveDonation2_Available", "enclaveAddition_CloakLine",
+        "enclaveAddition_PinRack", "boneBottomAddition_RagLine", "HalfwayScarecrawAppeared", "shermaHealerActive",
+        "BelltownHouseUnlocked", "BelltownHousePaintComplete", "BelltownFurnishingDesk",
+        "BelltownFurnishingFairyLights", "BelltownFurnishingGramaphone", "BelltownFurnishingSpa",
+        "BelltownFurnishingSpaAvailable", "BelltownHouseFlagInstalled", "BelltownHouseColour"
+    ];
+
     private static void ResetUnknownWorldValues(
         PlayerData pd, SceneData? sceneData, IReadOnlyDictionary<ushort, byte[]> world
     ) {
         var newGame = new PlayerData();
 
         foreach (var (name, index) in SaveDataMapping.PlayerDataIndices) {
-            if (name == null || world.ContainsKey(index) || !IsSyncedWorld(index) ||
+            if (name == null || world.ContainsKey(index) || SharedSinceQuests.Contains(name) || !IsSyncedWorld(index) ||
                 !PlayerDataFields.TryGetValue(name, out var field)) {
                 continue;
             }
@@ -1891,7 +1909,10 @@ internal class SaveManager {
             if (SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var variable)) {
                 name = variable;
                 // Each game's own roll, and each player's own wake-up
-                if (name == null || SaveDataMapping.SharedRolls.Contains(name) || name == Act3Personal.WokeUp) {
+                if (name == null || SaveDataMapping.SharedRolls.Contains(name) || name == Act3Personal.WokeUp ||
+                    // Changed as anybody likes: a value of the own game that was missed must not come back
+                    SaveDataMapping.Instance.PlayerDataVarProperties.TryGetValue(name, out var free) &&
+                    free.Merge == "free") {
                     return;
                 }
             }
@@ -2215,6 +2236,7 @@ internal class SaveManager {
             (bool ownBool, bool hostBool) => ownBool && !hostBool,
             (int ownInt, int hostInt) => ownInt > hostInt,
             (float ownSingle, float hostSingle) => ownSingle > hostSingle,
+            (Enum ownState, Enum hostState) => Convert.ToInt32(ownState) > Convert.ToInt32(hostState),
             _ => false
         };
     }
