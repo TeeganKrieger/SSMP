@@ -14,4 +14,10 @@ internal class ConsoleSettings {
     /// Whether full synchronisation of bosses, enemies, worlds, and saves is enabled.
     /// </summary>
     public bool FullSynchronisation { get; set; }
+
+    /// <summary>
+    /// The name of the world to play, in the folder "worlds" beside the program; created if there is none. A world means
+    /// full synchronisation. Empty: no world, nothing is saved.
+    /// </summary>
+    public string World { get; set; } = "world";
 }

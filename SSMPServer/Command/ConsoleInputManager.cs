@@ -66,6 +66,17 @@ internal class ConsoleInputManager {
     /// </summary>
     /// <param name="token">The cancellation token for checking whether this task is requested to cancel.</param>
     private void StartReading(CancellationToken token) {
+        // Without a terminal (a service, a script) there are no keys to read, only lines
+        if (Console.IsInputRedirected) {
+            while (!token.IsCancellationRequested && Console.ReadLine() is { } line) {
+                ConsoleInputEvent?.Invoke(line);
+            }
+
+            // The end of the input does not end the server
+            token.WaitHandle.WaitOne();
+            return;
+        }
+
         while (!token.IsCancellationRequested) {
             // This call will block until the user provides a key input
             var consoleKeyInfo = Console.ReadKey();
