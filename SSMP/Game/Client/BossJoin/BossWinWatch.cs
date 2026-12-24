@@ -91,7 +91,8 @@ internal class BossWinWatch {
             // The field is still there after the object is gone
             boss.Hurt |= boss.Health.hp < boss.StartHp;
 
-            if (!boss.Told && boss.Record.Length > 0) {
+            // Also without a record: the server learns which boss the room has
+            if (!boss.Told) {
                 boss.Told = true;
                 Send(boss, false);
             }

@@ -122,6 +122,19 @@ internal static class BossNames {
     };
 
     /// <summary>
+    /// Whether a boss of one of these entity types can be the one of this defeat flag; null where that cannot be told.
+    /// Uses no game code, the server asks. Flags of one boss share its name.
+    /// </summary>
+    public static bool? CanBe(IReadOnlyCollection<string> types, string flag) {
+        if (types.Count == 0 || !ByFlag.TryGetValue(flag, out var boss) || boss.Name.Length == 0) return null;
+
+        return types.Any(
+            t => Enum.TryParse(t, out EntityType type) && FlagByType.TryGetValue(type, out var own) &&
+                 ByFlag[own].Name == boss.Name
+        );
+    }
+
+    /// <summary>
     /// The name of a boss by its type, the same as in the messages; null where none is certain.
     /// </summary>
     /// <param name="type">The boss.</param>

@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SSMP.Game.Client.Reward;
 using SSMP.Util;
 
 namespace SSMP.Game.Server.BossJoin;
 
 /// <summary>
-/// Who was there when a boss was beaten. A defeat flag can be saved long after that (the Unravelled's after its Silk
-/// Heart memory), when some of the fighters are not in the room of who saves it.
+/// Who was there when a boss was beaten. A defeat flag can be saved long after that and from another scene (the
+/// Unravelled's from inside its Silk Heart memory, Karmelita's outside hers), when some of the fighters are not in the
+/// room of who saves it.
 /// </summary>
 internal partial class ServerFightTracker {
     /// <summary>How long after a win its defeat flag may follow.</summary>
@@ -18,8 +20,10 @@ internal partial class ServerFightTracker {
 
     private class Win {
         public DateTime At;
-        public DateTime? UsedElsewhere;
+        /// <summary>When a defeat flag first took its names.</summary>
+        public DateTime? Used;
         public readonly Dictionary<ushort, string> Players = new();
+        public readonly HashSet<string> Bosses = [];
     }
 
     private readonly Dictionary<string, Win> _wins = new();
@@ -33,6 +37,7 @@ internal partial class ServerFightTracker {
         }
 
         win.At = now;
+        if (_rooms.TryGetValue(scene, out var room)) win.Bosses.UnionWith(room.Bosses);
         foreach (var player in _getPlayers().Where(p => p.CurrentScene == scene)) {
             if (!win.Players.ContainsKey(player.Id)) {
                 win.Players[player.Id] = player.Username;
@@ -42,25 +47,25 @@ internal partial class ServerFightTracker {
     }
 
     /// <summary>
-    /// The players who were at the win that a defeat flag belongs to, empty if none is known. That is the win of the
-    /// scene the flag is saved in, or else one in a memory, from which the flag can be saved anywhere.
+    /// The players who were at the win that a defeat flag belongs to, empty if none is known. That is the last win of
+    /// the flag's boss that the sender was at and that no flag has taken yet, in their scene if there is one. Flags are
+    /// also set for other reasons (catch-up, merges), so one whose boss cannot be told only fits a win in its own scene.
     /// </summary>
     /// <param name="scene">The scene of the player who saved the flag.</param>
     /// <param name="sender">That player, who has to be one of them.</param>
-    public List<(ushort Id, string Name)> Winners(string scene, ushort sender) {
+    /// <param name="flag">The defeat flag.</param>
+    public List<(ushort Id, string Name)> Winners(string scene, ushort sender, string flag) {
         lock (_lock) {
             var now = DateTime.UtcNow;
-            bool Fits(Win w) => (now - w.At).TotalMinutes < FlagMinutes && w.Players.ContainsKey(sender);
-
-            if (!(_wins.TryGetValue(scene, out var win) && Fits(win))) {
-                win = _wins.Where(w => w.Key.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase))
-                           .Select(w => w.Value)
-                           .Where(w => Fits(w) &&
-                                       !((now - w.UsedElsewhere)?.TotalSeconds >= SameWinSeconds))
-                           .OrderByDescending(w => w.At)
-                           .FirstOrDefault();
-                if (win != null) win.UsedElsewhere ??= now;
-            }
+            var win = _wins
+                      .Where(w => (now - w.Value.At).TotalMinutes < FlagMinutes && w.Value.Players.ContainsKey(sender) &&
+                                  !((now - w.Value.Used)?.TotalSeconds >= SameWinSeconds) &&
+                                  (BossNames.CanBe(w.Value.Bosses, flag) ?? w.Key == scene))
+                      .OrderByDescending(w => w.Key == scene)
+                      .ThenByDescending(w => w.Value.At)
+                      .Select(w => w.Value)
+                      .FirstOrDefault();
+            if (win != null) win.Used ??= now;
 
             return win?.Players.Select(p => (p.Key, p.Value)).ToList() ?? [];
         }

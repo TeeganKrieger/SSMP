@@ -92,6 +92,8 @@ internal partial class ServerFightTracker {
         public bool CheckPending;
         /// <summary>Journal records of the bosses seen since the room was last empty.</summary>
         public readonly HashSet<string> Records = [];
+        /// <summary>Entity types of the bosses seen since then, for the flag that a win may belong to.</summary>
+        public readonly HashSet<string> Bosses = [];
         /// <summary>Bosses without a defeat flag whose defeat was passed on, by entity type.</summary>
         public readonly HashSet<string> Beaten = [];
         /// <summary>What was last announced.</summary>
@@ -320,6 +322,8 @@ internal partial class ServerFightTracker {
             if (data.Record.Length > 0) {
                 room.Records.Add(data.Record);
             }
+
+            room.Bosses.Add(data.Boss);
 
             won = data.Won && (OwnBodies.Contains(data.Boss) || room.Beaten.Add(data.Boss));
             if (won && !WaveBosses.Contains(data.Boss)) {
