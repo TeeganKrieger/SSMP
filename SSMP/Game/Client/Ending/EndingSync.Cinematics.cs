@@ -36,6 +36,9 @@ internal partial class EndingSync {
     /// <summary>The own save has the ending recorded, the main menu is still to come.</summary>
     private bool _recorded;
 
+    /// <summary>Which ending that was.</summary>
+    private SaveSlotCompletionIcons.CompletionState _endingType;
+
     /// <summary>On the way back into the game.</summary>
     private bool _returning;
 
@@ -54,7 +57,8 @@ internal partial class EndingSync {
 
     /// <summary>The place of the scenes of the ending in their order, 0 for every other scene.</summary>
     private static int RankOf(string scene) => scene switch {
-        "Cinematic_Ending_E" => CutsceneRank,
+        "Cinematic_Ending_A" or "Cinematic_Ending_B" or "Cinematic_Ending_C" or "Cinematic_Ending_D" or
+            "Cinematic_Ending_E" => CutsceneRank,
         "Cinematic_MrMushroom" => ExtraRank,
         "End_Credits_Scroll" or "End_Credits" => 3,
         "End_Game_Completion" or "PermaDeath_Unlock" => CompletionRank,
@@ -88,10 +92,16 @@ internal partial class EndingSync {
     private void OnEndingCompleted(Action<SetEndingCompleted> orig, SetEndingCompleted self) {
         orig(self);
         if (!_netClient.IsConnected ||
-            !Equals(self.EndingType.Value, SaveSlotCompletionIcons.CompletionState.Act3Ending)) return;
+            self.EndingType.Value is not SaveSlotCompletionIcons.CompletionState type ||
+            type == SaveSlotCompletionIcons.CompletionState.None) return;
 
         _recorded = true;
-        TestEventLog.Log("ending_recorded", ("scene", CurrentScene));
+        _endingType = type;
+        TestEventLog.Log(
+            "ending_recorded", ("scene", CurrentScene), ("type", type.ToString()),
+            ("object", self.Fsm.GameObject != null ? self.Fsm.GameObject.name : ""), ("fsm", self.Fsm.Name),
+            ("state", self.State?.Name ?? "")
+        );
     }
 
     private void OnCinematicScene(string scene) {

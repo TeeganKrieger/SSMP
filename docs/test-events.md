@@ -2120,7 +2120,10 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `ending_released`: `leader`, `reason` (`leader_left`, `leader_gone`, `leader_silent`): `Take` is free again.
 * `ending_joined`: `player`, `leader`. Another player takes part; the cutscenes wait for them.
 * `ending_committed`: `leader`, `spectator`. The needle is thrown: from here the own sequence runs by itself.
-* `ending_recorded`: `scene`. The own save got the ending (`Act3Ending`).
+* `ending_recorded`: `scene`, `type` (`Act2Regular`, `Act2Cursed`, `Act2SoulSnare`, `Act3Ending`, ...), `object`,
+  `fsm`, `state` (where the game recorded it). The own save got an ending; the way back replaces the main menu then.
+* `ending_way_back_act3`: `from`, `saved`. The ending begins Act 3: the game goes on with its opening cutscene, as
+  loading the save would, instead of going back to the entrance.
 * `ending_together`: `rank`, `waited` (seconds), `timeout`. The wait for the others before the scene of this rank is
   over (20 s at most, 240 s while one of them is in the Mr Mushroom cutscene).
 * `ending_cutscene_started`: `scene`, `players` (how many take part).
