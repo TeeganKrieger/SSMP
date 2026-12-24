@@ -50,6 +50,10 @@ internal partial class ArenaSync {
         public string Key = "";
         public bool Closed;
         public bool WasClosed;
+        /// <summary>Scene host: it stood shut here since it was reported closed.</summary>
+        public bool SeenShut;
+        /// <summary>Since when a gate that was shut stands open, 0 while it does not.</summary>
+        public float OpenSince;
         public bool Pending;
         /// <summary>When to look whether a gate that was told to close is shut, 0 for not.</summary>
         public float VerifyAt;
@@ -532,7 +536,7 @@ internal partial class ArenaSync {
             var state = close ? ArenaGateState.Closed : ArenaGateState.Open;
             Send(ArenaDataKind.Gate, gate.Key, (byte) state, 0);
             TestEventLog.Log(
-                "arena_gate_sent", ("scene", CurrentScene), ("key", gate.Key), ("state", state.ToString()), ("event", name)
+                "arena_gate_sent", ("scene", CurrentScene), ("key", gate.Key), ("state", state.ToString()), ("by", name)
             );
         } catch (Exception e) {
             Logger.Warn($"Could not handle gate event '{name}': {e.Message}");
@@ -716,6 +720,7 @@ internal partial class ArenaSync {
 
         ApplyBroken();
         TickGateWatches();
+        if (host) ReportOpenedGates();
         TickBossGates(host);
 
         foreach (var arena in _arenas.Values) {

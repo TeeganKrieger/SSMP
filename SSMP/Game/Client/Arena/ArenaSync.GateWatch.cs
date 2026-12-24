@@ -48,6 +48,45 @@ internal partial class ArenaSync {
     private static bool ShutSinceLoad(GateWatch watch) =>
         watch.Fsm != null && !watch.SeenOpen && IsInClosedState(watch.Fsm);
 
+    /// <summary>Seconds a gate that was shut must stand open before that is reported without an event.</summary>
+    private const float OpenedSteadySeconds = 2f;
+
+    /// <summary>
+    /// Scene host: a room may open its gates without a gate event (Crawfather's does after the win). The reported state
+    /// then stays closed, and whoever enters later is told to shut the doors. So report what stands open.
+    /// </summary>
+    private void ReportOpenedGates() {
+        if (_muted) return;
+
+        foreach (var gate in _gates.Values) {
+            // Only one that can be looked at: a room part that is switched off says nothing
+            if (!gate.WasClosed || gate.Fsm == null || !gate.Fsm.isActiveAndEnabled) {
+                gate.SeenShut &= gate.WasClosed;
+                gate.OpenSince = 0f;
+                continue;
+            }
+
+            var shut = IsShut(gate.Fsm.gameObject);
+            gate.SeenShut |= shut;
+            if (shut || !gate.SeenShut || IsInClosedState(gate.Fsm)) {
+                gate.OpenSince = 0f;
+                continue;
+            }
+
+            if (gate.OpenSince <= 0f) gate.OpenSince = Time.unscaledTime;
+            if (Time.unscaledTime - gate.OpenSince < OpenedSteadySeconds) continue;
+
+            gate.Closed = gate.LocalClose = gate.WasClosed = gate.SeenShut = false;
+            gate.OpenSince = 0f;
+            Send(ArenaDataKind.Gate, gate.Key, (byte) ArenaGateState.Open, 0);
+            TestEventLog.Log(
+                "arena_gate_sent",
+                ("scene", CurrentScene), ("key", gate.Key), ("state", nameof(ArenaGateState.Open)),
+                ("by", "stands_open"), ("fsmState", gate.Fsm.ActiveStateName)
+            );
+        }
+    }
+
     private void TickGateWatches() {
         foreach (var watch in _gateWatches) {
             var closed = watch.Fsm != null && IsInClosedState(watch.Fsm);
@@ -85,7 +124,7 @@ internal partial class ArenaSync {
             Send(ArenaDataKind.Gate, gate.Key, (byte) state, 0);
             TestEventLog.Log(
                 "arena_gate_sent",
-                ("scene", CurrentScene), ("key", gate.Key), ("state", state.ToString()), ("event", "state")
+                ("scene", CurrentScene), ("key", gate.Key), ("state", state.ToString()), ("by", "state")
             );
         }
     }
