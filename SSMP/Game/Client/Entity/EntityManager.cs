@@ -155,6 +155,7 @@ internal partial class EntityManager {
         MusicComponent.RegisterHooks();
         BlackThreadHpGuard.RegisterHooks();
         Component.BlackThreadComponent.RegisterHooks();
+        Component.ReactionSoundComponent.RegisterHooks();
         EnemyDeathEffectsGuard.RegisterHooks();
         EffectReplay.Register();
         ClientGrab.Register(() => _sceneRoleDetermined && !IsSceneHost);
@@ -194,6 +195,7 @@ internal partial class EntityManager {
         MusicComponent.DeregisterHooks();
         BlackThreadHpGuard.DeregisterHooks();
         Component.BlackThreadComponent.DeregisterHooks();
+        Component.ReactionSoundComponent.DeregisterHooks();
         EnemyDeathEffectsGuard.DeregisterHooks();
         EffectReplay.Deregister();
         ClientGrab.Deregister();
