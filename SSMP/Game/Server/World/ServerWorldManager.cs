@@ -33,6 +33,9 @@ internal class ServerWorldManager : IDisposable {
     /// <summary>A save is nested three levels deep in the world file, which is read to a depth of 64.</summary>
     private const int MaxSaveDepth = 60;
 
+    /// <summary>A character with less play time than this has nothing to lose by an empty save.</summary>
+    private const float EmptySaveSeconds = 120f;
+
     /// <summary>
     /// The largest copy (compressed) that is sent ahead of the answer to a final upload. A larger one would hold the
     /// answer back for longer than the leaving client waits for it (5 s), so it follows the answer.
@@ -591,6 +594,10 @@ internal class ServerWorldManager : IDisposable {
         } else if (upload.BasedOn is { } based && based != character.SavedAt &&
                    !(character.SavedBy == KeyOf(peer) && based >= character.OwnSince && based < character.SavedAt)) {
             refusal = "outdated";
+        } else if (character.Save != null && character.Summary.PlayTime > EmptySaveSeconds &&
+                   upload.Summary.PlayTime < character.Summary.PlayTime / 2) {
+            // Play time only ever rises: this is no save of this character, but an empty or a foreign one
+            refusal = "play_time_lost";
         }
 
         if (refusal != null) {

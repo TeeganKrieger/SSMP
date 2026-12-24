@@ -317,8 +317,7 @@ internal class SaveManager {
             return;
         }
 
-        if (_loadedSlot > 0 && !_sessionEnded && PlayerData.instance is { } playerData &&
-            GetSlot(playerData) == _loadedSlot) {
+        if (!_sessionEnded && HoldsLoadedCharacter && PlayerData.instance is { } playerData) {
             _memoryLeave.Note(playerData);
             _memoryLeave.Watch(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
         }
@@ -1452,6 +1451,17 @@ internal class SaveManager {
     /// <summary>The slot of the character that was loaded in this session, 0 before.</summary>
     private int _loadedSlot;
 
+    /// <summary>The data of the character that was loaded in this session.</summary>
+    private PlayerData? _loadedData;
+
+    /// <summary>
+    /// Whether the game still holds the loaded character. On the way to the menu it puts empty data in its place, under
+    /// the same slot number: a save of that must never count as one of the character.
+    /// </summary>
+    public bool HoldsLoadedCharacter =>
+        _loadedSlot > 0 && _loadedData != null && ReferenceEquals(PlayerData.instance, _loadedData) &&
+        ReferenceEquals(global::GameManager.SilentInstance?.playerData, _loadedData);
+
     /// <summary>Whether the session is over for this player: changes of world values are no longer sent.</summary>
     private bool _sessionEnded;
 
@@ -1523,6 +1533,7 @@ internal class SaveManager {
         Logger.Info($"Loaded the character ({(newGame ? "new game" : "existing save")})");
 
         _loadedSlot = GetSlot(PlayerData.instance);
+        _loadedData = PlayerData.instance;
         _memoryLeave.Forget();
         ResetUnknownWorldValues();
 
@@ -1841,8 +1852,8 @@ internal class SaveManager {
     }
 
     private bool CanCheckWorldGaps() =>
-        _netClient.IsConnected && !_sessionEnded && !_joinPending && !_applyingOverlay && _loadedSlot != 0 &&
-        PlayerData.instance is { } pd && SceneData.instance != null && GetSlot(pd) == _loadedSlot &&
+        _netClient.IsConnected && !_sessionEnded && !_joinPending && !_applyingOverlay && HoldsLoadedCharacter &&
+        PlayerData.instance is { } pd && SceneData.instance != null &&
         !global::GameManager.IsMemoryScene(pd.mapZone);
 
     private IEnumerator CheckWorldGaps(double sliceMs) {
@@ -2155,7 +2166,7 @@ internal class SaveManager {
         SceneData sceneData
     ) {
         if (_loadedSlot > 0 && MultiplayerSaveLocation.IsWorldCacheActive && playerData != null && ReferenceEquals(playerData, PlayerData.instance) &&
-            GetSlot(playerData) == _loadedSlot) {
+            HoldsLoadedCharacter) {
             try {
                 StartWorldGapCheck();
                 Saving?.Invoke(playerData);
@@ -2178,7 +2189,7 @@ internal class SaveManager {
 
         _sessionEnded = true;
         var playerData = PlayerData.instance;
-        if (playerData == null || GetSlot(playerData) != _loadedSlot) return;
+        if (playerData == null || !HoldsLoadedCharacter) return;
 
         _memoryLeave.Restore(playerData);
         LeaveMemory(playerData, reason);

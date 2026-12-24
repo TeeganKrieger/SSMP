@@ -518,7 +518,14 @@ internal partial class WorldSession {
         Action<byte[]> callback
     ) {
         try {
-            if (IsCharacterActive && Cache() is { } cache) Keep(cache, json);
+            if (IsCharacterActive && Cache() is { } cache) {
+                if (_saveManager.HoldsLoadedCharacter) {
+                    Keep(cache, json);
+                } else {
+                    Logger.Error("The game saved data that is not the loaded character: neither kept nor sent");
+                    TestEventLog.Log("world_foreign_save", ("character", _characterId), ("length", json.Length));
+                }
+            }
         } catch (Exception e) {
             Logger.Error($"Could not keep the save of the character:\n{e}");
             TestEventLog.Log("world_client_error", ("message", e.Message));
