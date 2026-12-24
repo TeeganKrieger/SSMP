@@ -3,6 +3,7 @@ using SSMP.Logging;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Server;
 using SSMP.Networking.Transport.UDP;
+using SSMP.Util;
 using SSMPServer.Command;
 using SSMPServer.Logging;
 
@@ -89,11 +90,21 @@ public class Launcher {
 
         var serverManager = new ConsoleServerManager(netServer, packetManager, serverSettings, consoleLogger);
         serverManager.Initialize();
-        serverManager.Start(
-            consoleSettings.Port, 
-            consoleSettings.FullSynchronisation, 
-            new UdpEncryptedTransportServer()
-        );
+
+        var fullSynchronisation = consoleSettings.FullSynchronisation;
+        if (!string.IsNullOrWhiteSpace(consoleSettings.World)) {
+            try {
+                serverManager.OpenWorld(Path.Combine(FileUtil.GetCurrentPath(), "worlds"), consoleSettings.World);
+            } catch (Exception e) {
+                // Better no server than one that plays without saving
+                Logger.Error($"Could not open the world '{consoleSettings.World}', not starting: {e.Message}");
+                Environment.Exit(1);
+            }
+
+            fullSynchronisation = true;
+        }
+
+        serverManager.Start(consoleSettings.Port, fullSynchronisation, new UdpEncryptedTransportServer());
 
         // Stop reading console input when the server shuts down
         serverManager.ServerShutdownEvent += () => {

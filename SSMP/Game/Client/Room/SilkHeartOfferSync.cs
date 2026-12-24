@@ -110,6 +110,14 @@ internal class SilkHeartOfferSync {
         );
     }
 
+    /// <summary>Whether a heart lies in this room that this player's game shows and they have not taken.</summary>
+    public static bool Waits() {
+        if (!Rooms.Contains(SceneUtil.GetCurrentSceneName())) return false;
+
+        var heart = FindHeart();
+        return heart != null && heart.gameObject.activeInHierarchy && !TakenStates.Contains(heart.ActiveStateName);
+    }
+
     private static PlayMakerFSM? FindHeart() {
         var scene = SceneManager.GetActiveScene();
         return Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)

@@ -158,6 +158,7 @@ internal class ServerBossRewardManager {
 
             added = data.Rewards.Where(r => !stored.Contains(r)).ToList();
             stored.AddRange(added);
+            if (added.Count > 0) _saveData.Touch();
         }
 
         // A reward that is already stored was relayed before (e.g. a second report after a host transfer)

@@ -1,10 +1,11 @@
 using SSMP.Api.Command.Server;
 using SSMP.Game.Server;
+using SSMP.Game.Server.World;
 using SSMP.Game.Settings;
+using SSMP.Game.World;
+using SSMP.Logging;
 using SSMP.Networking.Packet;
-using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Server;
-using SSMP.Networking.Transport.Common;
 using SSMPServer.Command;
 using SSMPServer.Logging;
 
@@ -14,11 +15,6 @@ namespace SSMPServer;
 /// Specialization of the server manager for the console program.
 /// </summary>
 internal class ConsoleServerManager : ServerManager {
-    // /// <summary>
-    // /// Name of the file used to store save data.
-    // /// </summary>
-    // private const string SaveFileName = "save.json";
-
     /// <summary>
     /// The exit command for exiting the server.
     /// </summary>
@@ -32,15 +28,15 @@ internal class ConsoleServerManager : ServerManager {
     /// </summary>
     private readonly IServerCommand _logCommand;
 
-    // /// <summary>
-    // /// Lock object for asynchronous access to the save file.
-    // /// </summary>
-    // private readonly object _saveFileLock = new();
+    /// <summary>
+    /// The commands around worlds.
+    /// </summary>
+    private readonly IServerCommand[] _worldCommands;
 
-    // /// <summary>
-    // /// The absolute file path of the save file.
-    // /// </summary>
-    // private string? _saveFilePath;
+    /// <summary>
+    /// The worlds beside the program, null if the server plays none.
+    /// </summary>
+    private WorldStore? _worlds;
 
     public ConsoleServerManager(
         NetServer netServer,
@@ -51,6 +47,22 @@ internal class ConsoleServerManager : ServerManager {
         _exitCommand = new ExitCommand(this);
         _consoleSettingsCommand = new ConsoleSettingsCommand(this, InternalServerSettings);
         _logCommand = new LogCommand(consoleLogger);
+        _worldCommands = [
+            new WorldsCommand(() => _worlds, Worlds),
+            new SaveWorldCommand(Worlds)
+        ];
+    }
+
+    /// <summary>
+    /// Load the world with this name (created if there is none) before the server starts.
+    /// </summary>
+    /// <param name="root">The folder that holds the worlds.</param>
+    /// <param name="name">The name or folder of the world.</param>
+    public void OpenWorld(string root, string name) {
+        _worlds = new WorldStore(root, WorldStore.ComputerId(root));
+        var folder = ServerWorldManager.OpenOrCreate(_worlds, name);
+        Worlds.Open(_worlds, folder);
+        Logger.Info($"World '{name}' opened from {Path.Combine(root, folder)}");
     }
 
     /// <inheritdoc />
@@ -68,18 +80,13 @@ internal class ConsoleServerManager : ServerManager {
 
             Stop();
         };
-    }
 
-    /// <summary>
-    /// Starts a server with the given port.
-    /// </summary>
-    /// <param name="port">The port the server should run on.</param>
-    /// <param name="fullSynchronisation">Whether full synchronisation should be enabled.</param>
-    /// <param name="transportServer">The transport server to use.</param>
-    public override void Start(int port, bool fullSynchronisation, IEncryptedTransportServer transportServer) {
-        base.Start(port, fullSynchronisation, transportServer);
-        
-        InitializeSaveFile();
+        // Ctrl+C: stop, so that the world is saved
+        Console.CancelKeyPress += (_, args) => {
+            args.Cancel = true;
+            Stop();
+            Environment.Exit(5);
+        };
     }
 
     /// <inheritdoc />
@@ -89,6 +96,7 @@ internal class ConsoleServerManager : ServerManager {
         CommandManager.RegisterCommand(_exitCommand);
         CommandManager.RegisterCommand(_consoleSettingsCommand);
         CommandManager.RegisterCommand(_logCommand);
+        foreach (var command in _worldCommands) CommandManager.RegisterCommand(command);
     }
 
     /// <inheritdoc />
@@ -98,99 +106,6 @@ internal class ConsoleServerManager : ServerManager {
         CommandManager.DeregisterCommand(_exitCommand);
         CommandManager.DeregisterCommand(_consoleSettingsCommand);
         CommandManager.DeregisterCommand(_logCommand);
+        foreach (var command in _worldCommands) CommandManager.DeregisterCommand(command);
     }
-
-    /// <inheritdoc />
-    protected override void OnSaveUpdate(ushort id, SaveUpdate packet) {
-        // base.OnSaveUpdate(id, packet);
-        //
-        // // After the server manager has processed the save update, we write the current save data to file
-        // WriteToSaveFile(ServerSaveData);
-    }
-
-    /// <summary>
-    /// Initialize the save file by either reading it from disk or creating a new one and writing it to disk.
-    /// </summary>
-    /// <exception cref="Exception">Thrown when the directory of the assembly could not be found.</exception>
-    private void InitializeSaveFile() {
-        // // We first try to get the entry assembly in case the executing assembly was
-        // // embedded in the standalone server
-        // var assembly = Assembly.GetEntryAssembly();
-        // if (assembly == null) {
-        //     // If the entry assembly doesn't exist, we fall back on the executing assembly
-        //     assembly = Assembly.GetExecutingAssembly();
-        // }
-        //
-        // var currentPath = Path.GetDirectoryName(assembly.Location);
-        // if (currentPath == null) {
-        //     throw new Exception("Could not get directory of assembly for save file");
-        // }
-        //
-        // lock (_saveFileLock) {
-        //     _saveFilePath = Path.Combine(currentPath, SaveFileName);
-        //
-        //     // If the file exists, simply read it into the current save data for the server
-        //     // Otherwise, create an empty dictionary for save data and save it to file
-        //     if (File.Exists(_saveFilePath) && TryReadSaveFile(out var saveData)) {
-        //         saveData ??= new ServerSaveData();
-        //
-        //         ServerSaveData = saveData;
-        //     } else {
-        //         ServerSaveData = new ServerSaveData();
-        //
-        //         WriteToSaveFile(ServerSaveData);
-        //     }
-        // }
-    }
-
-    // /// <summary>
-    // /// Try to read the save data in the save file into a server save data instance.
-    // /// </summary>
-    // /// <param name="serverSaveData">The server save data instance if it was read, otherwise null.</param>
-    // /// <returns>true if the save file could be read, false otherwise.</returns>
-    // private bool TryReadSaveFile(out ServerSaveData? serverSaveData) {
-    //     serverSaveData = null;
-    //     if (_saveFilePath == null) {
-    //         return false;
-    //     }
-    //     
-    //     lock (_saveFileLock) {
-    //         // Read the JSON text from the file
-    //         var saveFileText = File.ReadAllText(_saveFilePath);
-    //
-    //         try {
-    //             var consoleSaveFile = JsonConvert.DeserializeObject<ConsoleSaveFile>(saveFileText);
-    //             if (consoleSaveFile == null) {
-    //                 return false;
-    //             }
-    //
-    //             serverSaveData = consoleSaveFile.ToServerSaveData();
-    //             return true;
-    //         } catch (Exception e) {
-    //             Logger.Error($"Could not read the JSON from save file:\n{e}");
-    //         }
-    //         return false;
-    //     }
-    // }
-
-    // /// <summary>
-    // /// Write the save data from the server to the save file.
-    // /// </summary>
-    // /// <param name="serverSaveData">The save data from the server to write to file.</param>
-    // private void WriteToSaveFile(ServerSaveData serverSaveData) {
-    //     if (_saveFilePath == null) {
-    //         return;
-    //     }
-    //     
-    //     lock (_saveFileLock) {
-    //         try {
-    //             var consoleSaveFile = ConsoleSaveFile.FromServerSaveData(serverSaveData);
-    //             var saveFileText = JsonConvert.SerializeObject(consoleSaveFile, Formatting.Indented);
-    //
-    //             File.WriteAllText(_saveFilePath, saveFileText);
-    //         } catch (Exception e) {
-    //             Logger.Error($"Exception occurred while serializing/writing to save file:\n{e}");
-    //         }
-    //     }
-    // }
 }

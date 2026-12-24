@@ -34,7 +34,7 @@ namespace SSMP.Game.Client.BossDeath;
 /// gets in anyway is sent back to the bench.
 /// </para>
 /// </summary>
-internal class BossDeathManager {
+internal partial class BossDeathManager {
 
     /// <summary>Time the kill stays on screen before a spectator respawns.</summary>
     private const float WonDelaySeconds = 3f;
@@ -151,6 +151,7 @@ internal class BossDeathManager {
 
     public void RegisterHooks() {
         EventHooks.HeroControllerDie += OnDie;
+        EventHooks.InterceptsDeath = OnDeathBegins;
         _watchSound.RegisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
@@ -169,6 +170,7 @@ internal class BossDeathManager {
     /// </summary>
     public void DeregisterHooks() {
         EventHooks.HeroControllerDie -= OnDie;
+        EventHooks.InterceptsDeath = null;
         _watchSound.DeregisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
 
@@ -199,6 +201,11 @@ internal class BossDeathManager {
     }
 
     private void OnData(BossDeathData data) {
+        if (data.Kind == BossDeathKind.Refused) {
+            if (data.Scene == _downScene) _refused = true;
+            return;
+        }
+
         if (data.Kind == BossDeathKind.Reload) {
             if (data.Scene == SceneUtil.GetCurrentSceneName()) {
                 _reloadUntil = Time.unscaledTime + 30f;
@@ -208,6 +215,11 @@ internal class BossDeathManager {
         }
 
         if (_fights.TryGetValue(data.Scene, out var known) && known.Sequence > data.Sequence) return;
+
+        if (data.Down && data.Scene == _downScene) _accepted = true;
+        foreach (var id in known?.Downed ?? []) {
+            if (!data.Downed.Contains(id)) PlayerTargetRegistry.ClearRemotePlayerDead(id);
+        }
 
         _fights[data.Scene] = data;
     }
@@ -222,12 +234,25 @@ internal class BossDeathManager {
 
         _nextTick = Time.unscaledTime + 0.2f;
         try {
+            UpdateDowned();
             UpdateHidden();
             UpdateReload();
             UpdateBlocked();
         } catch (Exception e) {
             _nextTick = Time.unscaledTime + 5f;
             Logger.Error($"Boss death update failed:\n{e}");
+        }
+    }
+
+    /// <summary>Downed players are seen but are no target.</summary>
+    private void UpdateDowned() {
+        if (!_netClient.IsConnected) return;
+
+        NoteSafeSpot();
+        if (CurrentFight is not { Phase: BossFightPhase.Running } fight) return;
+
+        foreach (var id in fight.Downed) {
+            PlayerTargetRegistry.MarkRemotePlayerDead(id);
         }
     }
 

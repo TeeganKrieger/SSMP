@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using SSMP.Collection;
 using SSMP.Game.Client.Save;
@@ -247,6 +248,14 @@ public static class EncodeUtil {
             if (persistentIntData.IsSemiPersistent &&
                 SaveDataMapping.Instance.PersistentIntIndices.TryGetValue(persistentIntData.GetKey(), out var intIndex)) {
                 semiIndices.Add(intIndex);
+            }
+        }
+
+        // Items with a number are one byte everywhere else (-1 as 255), an int would encode as four
+        foreach (var index in encodedSaveData.Keys.ToList()) {
+            if (SaveDataMapping.Instance.PersistentIntIndices.ContainsSecond(index) ||
+                SaveDataMapping.Instance.GeoRockIndices.ContainsSecond(index)) {
+                encodedSaveData[index] = [encodedSaveData[index][0]];
             }
         }
 

@@ -11,7 +11,11 @@ internal enum BossDeathKind : byte {
     /// <summary>The sender started or stopped spectating (client to server).</summary>
     Spectate = 1,
     /// <summary>The fight was reset: load the scene again (server to client).</summary>
-    Reload = 2
+    Reload = 2,
+    /// <summary>The sender went down, or got up (client to server).</summary>
+    Down = 3,
+    /// <summary>Nobody is left in the fight: the receiver dies (server to client).</summary>
+    Refused = 4
 }
 
 /// <summary>
@@ -40,7 +44,7 @@ internal class BossDeathData : IPacketData {
     public string Scene { get; set; } = "";
     public BossFightPhase Phase { get; set; }
 
-    /// <summary>Kind Spectate: whether the sender spectates now.</summary>
+    /// <summary>Kind Spectate and Down: whether the sender spectates or lies down now.</summary>
     public bool Spectating { get; set; }
 
     /// <summary>Whether the receiver has been inside this fight.</summary>
@@ -55,6 +59,12 @@ internal class BossDeathData : IPacketData {
     /// <summary>The players who are spectating.</summary>
     public List<ushort> Spectators { get; set; } = [];
 
+    /// <summary>Kind Fight: whether the receiver is counted as downed.</summary>
+    public bool Down { get; set; }
+
+    /// <summary>The other players who are down.</summary>
+    public List<ushort> Downed { get; set; } = [];
+
     public uint Sequence { get; set; }
 
     /// <inheritdoc />
@@ -67,6 +77,8 @@ internal class BossDeathData : IPacketData {
         packet.Write(LockedOut);
         WriteIds(packet, Alive);
         WriteIds(packet, Spectators);
+        packet.Write(Down);
+        WriteIds(packet, Downed);
         packet.Write(Sequence);
     }
 
@@ -80,6 +92,8 @@ internal class BossDeathData : IPacketData {
         LockedOut = packet.ReadBool();
         Alive = ReadIds(packet);
         Spectators = ReadIds(packet);
+        Down = packet.ReadBool();
+        Downed = ReadIds(packet);
         Sequence = packet.ReadUInt();
     }
 

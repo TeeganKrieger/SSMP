@@ -21,6 +21,7 @@ internal record WorldEntry(
 /// </summary>
 internal class WorldStore {
     private const string FileName = "save.json";
+    private const string ComputerFile = "computer.id";
     private const string PreviousName = "save.json.prev";
     private const string TempName = "save.json.tmp";
     private const string BackupFolder = "backups";
@@ -44,12 +45,28 @@ internal class WorldStore {
     private readonly string _computer;
     private readonly object _lock = new();
 
+    /// <summary>Worlds whose current file cannot be read: it must not take the place of a good one.</summary>
+    private readonly HashSet<string> _broken = [];
+
     /// <param name="root">The folder that holds the worlds.</param>
     /// <param name="computer">An ID of this installation that says nothing about its owner (it is in every copy).</param>
     public WorldStore(string root, string computer) {
         _root = root;
         _computer = computer;
         Directory.CreateDirectory(root);
+    }
+
+    /// <summary>
+    /// The ID of this installation for a <see cref="WorldStore"/>: random, kept in a file in the folder of the worlds.
+    /// </summary>
+    public static string ComputerId(string root) {
+        Directory.CreateDirectory(root);
+        var path = Path.Combine(root, ComputerFile);
+        if (File.Exists(path) && File.ReadAllText(path).Trim() is { Length: > 0 } known) return known;
+
+        var id = Guid.NewGuid().ToString("N");
+        File.WriteAllText(path, id);
+        return id;
     }
 
     public static string Serialize(WorldSave save) => JsonConvert.SerializeObject(save, Json);
@@ -78,6 +95,17 @@ internal class WorldStore {
         }
     }
 
+    /// <summary>Folders that hold a world none of whose files can be read by this version.</summary>
+    public List<string> Unreadable() {
+        lock (_lock) {
+            return Directory.GetDirectories(_root)
+                .Select(Path.GetFileName)
+                .Where(folder => folder != TrashFolder && Load(folder!, out _) == null)
+                .Select(folder => folder!)
+                .ToList();
+        }
+    }
+
     /// <summary>Create a world and its folder.</summary>
     public string Create(WorldSave save) {
         lock (_lock) {
@@ -96,9 +124,12 @@ internal class WorldStore {
         fromBackup = false;
         lock (_lock) {
             var path = PathOf(folder, FileName);
-            if (TryRead(path) is { } save) return save;
+            if (TryRead(path) is { } save) {
+                _broken.Remove(folder);
+                return save;
+            }
 
-            if (File.Exists(path)) {
+            if (File.Exists(path) && _broken.Add(folder)) {
                 var broken = PathOf(folder, $"save.broken-{DateTime.UtcNow.ToString(StampFormat)}.json");
                 File.Copy(path, broken, true);
                 TestEventLog.Log("world_file_broken", ("folder", folder), ("kept", Path.GetFileName(broken)));
@@ -202,12 +233,17 @@ internal class WorldStore {
             stream.Flush(true);
         }
 
-        if (File.Exists(path)) {
+        if (!File.Exists(path)) {
+            File.Move(temp, path);
+        } else if (_broken.Contains(folder)) {
+            // Kept beside it already. The version before and the backups stay as they are
+            File.Replace(temp, path, null);
+        } else {
             BackUp(folder, path);
             File.Replace(temp, path, PathOf(folder, PreviousName));
-        } else {
-            File.Move(temp, path);
         }
+
+        _broken.Remove(folder);
 
         TestEventLog.Log(
             "world_saved",

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using SSMP.Game.Client.Save;
 using SSMP.Logging;
 using SSMP.Networking.Packet.Data;
@@ -40,11 +41,24 @@ internal class ServerSaveData {
     public HashSet<ushort> SemiPersistentIndices { get; set; } = [];
 
     /// <summary>
-    /// The direct boss rewards granted in this world (defeat flag -> reward IDs), sent to players that join later. Kept
-    /// for the lifetime of the server like the rest of the world store; a restarted server relies on the client side
-    /// catch-up from the reward table (see docs/design/boss-rewards.md).
+    /// The direct boss rewards granted in this world (defeat flag -> reward IDs), sent to players that join later. Saved
+    /// with the world (see docs/design/boss-rewards.md). Locked on itself.
     /// </summary>
     public Dictionary<string, List<string>> BossRewards { get; } = new();
+
+    /// <summary>
+    /// Held for every change of <see cref="GlobalSaveData"/> and <see cref="SemiPersistentIndices"/> and while they are
+    /// copied: the world is written to disk on another thread than the one that changes it.
+    /// </summary>
+    public readonly object Lock = new();
+
+    private long _version;
+
+    /// <summary>Goes up with every change of the world.</summary>
+    public long Version => Interlocked.Read(ref _version);
+
+    /// <summary>The world changed and has to be saved.</summary>
+    public void Touch() => Interlocked.Increment(ref _version);
 
     /// <summary>
     /// Static constructor for initializing the indices for the Steel Soul variable.
@@ -67,15 +81,19 @@ internal class ServerSaveData {
         var mapping = SaveDataMapping.Instance;
         var saveData = new Dictionary<ushort, byte[]>();
         personalExcluded = 0;
-        foreach (var data in GlobalSaveData) {
-            if (mapping.IsWorldIndex(data.Key)) {
-                saveData[data.Key] = data.Value;
-            } else {
-                personalExcluded++;
+        HashSet<ushort> semi;
+        lock (Lock) {
+            foreach (var data in GlobalSaveData) {
+                if (mapping.IsWorldIndex(data.Key)) {
+                    saveData[data.Key] = data.Value;
+                } else {
+                    personalExcluded++;
+                }
             }
+
+            semi = new HashSet<ushort>(SemiPersistentIndices.Where(saveData.ContainsKey));
         }
 
-        var semi = new HashSet<ushort>(SemiPersistentIndices.Where(saveData.ContainsKey));
         return new CurrentSave { SaveData = saveData, SemiPersistentIndices = semi };
     }
 
@@ -84,15 +102,18 @@ internal class ServerSaveData {
     /// </summary>
     /// <returns>The number of values that were removed.</returns>
     public int RemoveSemiPersistent() {
-        var removed = 0;
-        foreach (var index in SemiPersistentIndices) {
-            if (GlobalSaveData.Remove(index)) {
-                removed++;
+        lock (Lock) {
+            var removed = 0;
+            foreach (var index in SemiPersistentIndices) {
+                if (GlobalSaveData.Remove(index)) {
+                    removed++;
+                }
             }
-        }
 
-        SemiPersistentIndices.Clear();
-        return removed;
+            SemiPersistentIndices.Clear();
+            if (removed > 0) Touch();
+            return removed;
+        }
     }
 
     /// <summary>
