@@ -356,6 +356,7 @@ internal class ClientManager : IClientManager {
             netClient, _serverSettings, modSettings, _entityManager, _arenaSync, _teleportManager, _bossDeathManager
         );
         _bossJoinManager.Joined += _sceneEffectSync.OnFightJoined;
+        _roomSync.FightRunning = () => _bossJoinManager.IsFightRunning;
         _bossJoinManager.Joined += _introTalkSync.OnFightJoined;
         _endingSync = new Ending.EndingSync(netClient, _playerData, () => _username ?? "");
         _roomSync.EndingMessage = _endingSync.OnMessage;

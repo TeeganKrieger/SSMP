@@ -136,6 +136,14 @@ internal class RoomSync {
     private readonly Dictionary<string, (float Due, string[] Parts)> _switches = new();
     private float _nextSwitches;
 
+    /// <summary>A room script may set up the camera this many seconds before the fight counts as started.</summary>
+    private const float SwitchBeforeFight = 5f;
+
+    private float? _fightSince;
+
+    /// <summary>Whether a boss fight runs in this room: not while a boss only sleeps in it.</summary>
+    public Func<bool>? FightRunning;
+
     /// <summary>A received pulse is being played: the device must not report it again.</summary>
     private bool _applying;
 
@@ -372,6 +380,7 @@ internal class RoomSync {
         _lastPulse.Clear();
         _answers.Clear();
         _switches.Clear();
+        _fightSince = null;
         _toAlign.Clear();
         _movers.Release();
         _enteredAt = Time.unscaledTime;
@@ -1290,6 +1299,10 @@ internal class RoomSync {
         if (Time.unscaledTime < _nextSwitches) return;
 
         _nextSwitches = Time.unscaledTime + 0.25f;
+        var fight = FightRunning?.Invoke() == true;
+        if (!fight) _fightSince = null;
+        else _fightSince ??= Time.unscaledTime;
+
         if (!_entityManager.IsSceneHost) {
             _looks.ForgetWatched();
             return;
@@ -1298,7 +1311,8 @@ internal class RoomSync {
         // Nobody to tell: whoever comes later asks for how it is then
         if (!_looks.HasWatched || !_othersInScene()) return;
 
-        foreach (var message in _looks.Changes(IsBossAlive()).ToArray()) {
+        var since = (_fightSince ?? 0f) - SwitchBeforeFight;
+        foreach (var message in _looks.Changes(fight, since).ToArray()) {
             Send(RoomDataKind.Pulse, message);
         }
     }

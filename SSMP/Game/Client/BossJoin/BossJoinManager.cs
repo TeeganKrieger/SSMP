@@ -179,6 +179,9 @@ internal class BossJoinManager {
         return x >= left && x <= right;
     }
 
+    /// <summary>Whether the server says that a boss fight runs in this room.</summary>
+    public bool IsFightRunning => State != null;
+
     private BossJoinData? State =>
         _states.TryGetValue(SceneUtil.GetCurrentSceneName(), out var state) && state.Running ? state : null;
 

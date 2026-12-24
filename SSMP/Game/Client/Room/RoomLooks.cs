@@ -61,6 +61,7 @@ internal class RoomLooks {
         public float Seen = float.NaN;
         public float Sent = float.NaN;
         public int Count;
+        public float At;
     }
 
     public void RegisterHooks() {
@@ -100,10 +101,13 @@ internal class RoomLooks {
 
     /// <summary>
     /// Scene host: what the own room has switched and was not passed on yet. A value counts once it held for two
-    /// calls (a fade has ended). Before the fight nothing goes out; at its start all of it does, and after it what was
-    /// passed on still follows (the camera and the walls are given back).
+    /// calls (a fade has ended). Only what is switched for a fight goes out: the rest of a room follows where the host
+    /// walks, which is nothing to the others. After the fight what was passed on still follows (the camera and the
+    /// walls are given back).
     /// </summary>
-    public IEnumerable<string> Changes(bool fight) {
+    /// <param name="fight">Whether a fight runs.</param>
+    /// <param name="since">The earliest switch that belongs to the running fight.</param>
+    public IEnumerable<string> Changes(bool fight, float since) {
         foreach (var pair in _watched.ToArray()) {
             var (target, kind) = pair.Key;
             var watch = pair.Value;
@@ -112,7 +116,7 @@ internal class RoomLooks {
             var holds = Mathf.Abs(value - watch.Seen) < 0.01f;
             watch.Seen = value;
             if (!holds || Mathf.Abs(value - watch.Sent) < 0.01f || watch.Count >= MaxRelays ||
-                !fight && watch.Count == 0 || !MayRelay(target, kind)) continue;
+                watch.Count == 0 && (!fight || watch.At < since) || !MayRelay(target, kind)) continue;
 
             watch.Sent = value;
             watch.Count++;
@@ -123,12 +127,17 @@ internal class RoomLooks {
     }
 
     /// <summary>
-    /// While playing, only what does nothing by itself once switched on: scripts and one-time sounds that start with
-    /// it run for the others by their own game or are sent on their own. Camera zones always.
+    /// While playing, never the covers of hidden places (they open for who walks in) nor what has a region of its own
+    /// that reacts to the local hero. Camera zones go through: they lock only who is inside. Otherwise only what does
+    /// nothing by itself once switched on: scripts and one-time sounds that start with it run for the others by their
+    /// own game or are sent on their own.
     /// </summary>
     private static bool MayRelay(GameObject target, string kind) {
-        if (kind == Particles) return false;
-        if (kind != Active || target.GetComponentInChildren<CameraLockArea>(true)) return true;
+        if (kind == Particles || IsCover(target)) return false;
+        if (target.GetComponentInChildren<CameraLockArea>(true)) return true;
+        if (target.GetComponentsInChildren<Collider2D>(true).Any(c => c.isTrigger) ||
+            target.GetComponentInChildren<TrackTriggerObjects>(true)) return false;
+        if (kind != Active) return true;
 
         return !target.GetComponentInChildren<PlayMakerFSM>(true) &&
                !target.GetComponentsInChildren<AudioSource>(true).Any(a => a.playOnAwake && !a.loop);
@@ -194,7 +203,10 @@ internal class RoomLooks {
 
     /// <summary>Only from the hooks: what was applied from the host is noted too, but not watched.</summary>
     private void WatchNoted(GameObject? target, string kind) {
-        if (target != null && _noted.Contains((target, kind))) _watched.TryAdd((target, kind), new Watch());
+        if (target == null || !_noted.Contains((target, kind))) return;
+
+        if (!_watched.TryGetValue((target, kind), out var watch)) _watched[(target, kind)] = watch = new Watch();
+        watch.At = Time.unscaledTime;
     }
 
     private void Note(GameObject? target, string kind) {
@@ -299,6 +311,11 @@ internal class RoomLooks {
                 return null;
         }
     }
+
+    private static bool IsCover(GameObject target) =>
+        target.GetComponentInParent<MaskerBase>(true) || target.GetComponentInChildren<MaskerBase>(true) ||
+        target.GetComponentInParent<MaskerBlackout>(true) || target.GetComponentInChildren<MaskerBlackout>(true) ||
+        target.name.IndexOf("Mask", StringComparison.OrdinalIgnoreCase) >= 0;
 
     private static bool IsSolid(Collider2D? collider) =>
         collider != null && !collider.isTrigger && collider.gameObject.layer == (int) GlobalEnums.PhysLayers.TERRAIN;
