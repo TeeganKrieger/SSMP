@@ -17,13 +17,17 @@ namespace SSMP.Game.Client.Entity.Component;
 /// Sounds of an enemy that no replayed action stands for: the startle of an object that reacts to noises and songs (a
 /// noise at the scene host's place never reaches the copy of another player), and the sound of turning around that the
 /// facing actions play (they do not run on a copy, which gets its facing as a scale). The scene host says which random
-/// clip tables it played, the others play them at their copy.
+/// clip tables it played, the others play them at their copy. The same goes for the startle of a character who is
+/// talked to before the fight (Garmond): only its sounds are sent, the talk itself stays each player's own.
 internal class ReactionSoundComponent : EntityComponent {
     /// <summary>Least time between two sends of the same sound: a facing action may flip in frame after frame.</summary>
     private const float RepeatTime = 0.1f;
 
     /// <summary>The reaction index that stands for a turn.</summary>
     private const byte NoReaction = byte.MaxValue;
+
+    /// <summary>The state of a talk FSM that a noise puts its character in.</summary>
+    private const string StartleState = "Startle";
 
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
@@ -38,6 +42,7 @@ internal class ReactionSoundComponent : EntityComponent {
     private readonly HeroPerformanceSingReaction[] _clientReactions;
     private readonly List<(HeroPerformanceSingReaction, UnityEngine.Events.UnityAction)> _listeners = [];
     private readonly Dictionary<string, float> _lastSent = new();
+    private readonly PlayMakerFSM[] _clientTalks;
 
     /// <summary>The object, which the dictionary keeps also after Unity has destroyed it.</summary>
     private readonly GameObject _hostKey;
@@ -62,7 +67,36 @@ internal class ReactionSoundComponent : EntityComponent {
             reaction.OnStartleStarted.AddListener(listener);
             _listeners.Add((reaction, listener));
         }
+
+        var talks = TalksOf(gameObject.Host);
+        _clientTalks = TalksOf(gameObject.Client);
+        for (var i = 0; i < talks.Length && _hostReactions.Length + i < NoReaction; i++) {
+            var talk = talks[i];
+            if (IsOfOtherEntity(talk.transform, gameObject.Host.transform)) continue;
+
+            EntityInitializer.CheckPreProcessFsm(talk);
+            var state = talk.FsmStates.FirstOrDefault(s => s.Name == StartleState);
+            if (state == null) continue;
+
+            var names = state.Actions.Select(a => a switch {
+                PlayRandomAudioClipTable play => play.Table.Value as RandomAudioClipTable,
+                AudioPlayRandomVoiceFromTable voice => voice.audioClipTable,
+                _ => null
+            }).Where(t => t != null).Select(t => t!.name).ToArray();
+            if (names.Length == 0) continue;
+
+            var index = (byte) (_hostReactions.Length + i);
+            // The state outlives this component, so the method must not act once that is replaced
+            talk.InsertMethod(StartleState, 0, () => {
+                if (ByHost.TryGetValue(_hostKey, out var current) && current == this) Send("startle", index, names);
+            });
+        }
     }
+
+    /// <summary>The talk FSMs of characters below the object.</summary>
+    private static PlayMakerFSM[] TalksOf(GameObject root) => root.GetComponentsInChildren<PlayMakerFSM>(true)
+        .Where(f => f.FsmName == "Dialogue" && f.gameObject != root)
+        .ToArray();
 
     public static void RegisterHooks() {
         HookTurn<FaceObjectV4>(a => a.ObjectA, a => [a.turnAudioClipTable]);
@@ -159,6 +193,13 @@ internal class ReactionSoundComponent : EntityComponent {
             if (reaction.IsStartled) return;
 
             position = reaction.transform.position;
+        } else if (index != NoReaction && index - _clientReactions.Length is var talkIndex &&
+                   talkIndex >= 0 && talkIndex < _clientTalks.Length && _clientTalks[talkIndex] is var talk &&
+                   talk != null) {
+            // This player's own noise has startled the copy, which has played it
+            if (talk.gameObject.activeInHierarchy && talk.ActiveStateName == StartleState) return;
+
+            position = talk.transform.position;
         }
 
         var played = new List<string>();
