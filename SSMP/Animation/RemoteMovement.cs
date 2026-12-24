@@ -73,9 +73,11 @@ internal class RemoteMovement : MonoBehaviour {
     /// <summary>Tell the others when an FSM of the own hero plays one of <see cref="FsmSoundStates"/>.</summary>
     /// <param name="send">Sends the name of the state.</param>
     public static void Register(Action<string> send) {
-        var method = typeof(PlayAudioEvent).GetMethod(nameof(PlayAudioEvent.OnEnter));
-        _fsmSoundHook = new Hook(method!, (Action<Action<PlayAudioEvent>, PlayAudioEvent>) ((orig, self) => {
+        // The method belongs to the base of all these actions, so others come by here as well
+        var method = typeof(PlayAudioEventBase).GetMethod(nameof(PlayAudioEventBase.OnEnter));
+        _fsmSoundHook = new Hook(method!, (Action<Action<PlayAudioEventBase>, PlayAudioEventBase>) ((orig, self) => {
             orig(self);
+            if (self is not PlayAudioEvent) return;
 
             var hero = HeroController.SilentInstance;
             var state = self.State?.Name;
