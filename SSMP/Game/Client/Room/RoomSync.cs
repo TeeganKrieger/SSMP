@@ -72,6 +72,7 @@ internal class RoomSync {
     private readonly StartSignalSync _starts;
     private readonly BossWakeSync _wakes;
     private readonly SharedRoomOpening[] _openings;
+    private readonly GateBlockers _gateBlockers = new();
     private readonly KitchenGongSync _kitchenGong;
     private readonly RoomLooks _looks = new();
     private readonly RoomNeeds _needs;
@@ -369,6 +370,7 @@ internal class RoomSync {
         RoomBroken.Forget();
         _later.Clear();
         foreach (var opening in _openings) opening.Clear();
+        _gateBlockers.Clear();
         _saviourRoom.Clear();
         _watched.Clear();
         _rejected.Clear();
@@ -406,6 +408,7 @@ internal class RoomSync {
         BlueAngelGrab.Update(_entityManager);
         _shakra.Update();
         foreach (var opening in _openings) opening.Update();
+        _gateBlockers.Update();
         _follow.Update();
         _silkHair.Update();
         _pyre.Update();
