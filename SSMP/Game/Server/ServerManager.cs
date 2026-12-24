@@ -188,11 +188,6 @@ internal abstract class ServerManager : IServerManager {
     private readonly IServerCommand _skinCommand;
 
     /// <summary>
-    /// The copy save command.
-    /// </summary>
-    private readonly IServerCommand _copySaveCommand;
-
-    /// <summary>
     /// The difficulty (assist) profile command.
     /// </summary>
     private readonly IServerCommand _difficultyCommand;
@@ -341,7 +336,6 @@ internal abstract class ServerManager : IServerManager {
         _teamCommand = new TeamCommand(this);
         _skinCommand = new SkinCommand(this);
         _helpCommand = new HelpCommand(this);
-        _copySaveCommand = new CopySaveCommand(this, ServerSaveData);
 
         _difficultyManager = new ServerDifficultyManager(this);
         _difficultyCommand = new DifficultyCommand(this, _difficultyManager);
@@ -527,10 +521,6 @@ internal abstract class ServerManager : IServerManager {
         CommandManager.RegisterCommand(_teleportCommand);
         CommandManager.RegisterCommand(_worldDataCommand);
         CommandManager.RegisterCommand(_netSimCommand);
-
-        if (FullSynchronisation) {
-            CommandManager.RegisterCommand(_copySaveCommand);
-        }
     }
 
     /// <summary>
@@ -550,10 +540,6 @@ internal abstract class ServerManager : IServerManager {
         CommandManager.DeregisterCommand(_teleportCommand);
         CommandManager.DeregisterCommand(_worldDataCommand);
         CommandManager.DeregisterCommand(_netSimCommand);
-
-        if (FullSynchronisation) {
-            CommandManager.DeregisterCommand(_copySaveCommand);
-        }
     }
 
     /// <summary>
