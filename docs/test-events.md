@@ -2712,7 +2712,7 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 | `quest_donated` | `quest`, `amount` | Currency taken for a donation quest. |
 | `quest_completion_held` | `quest`, `missing` | The game wanted to end a donation quest whose pool is not full. |
 | `quest_board_kept` | `quest`, `board` | A wish with a partly filled pool was put back into the list the board remembers. `board` is its scene. |
-| `quest_board_pool` | `quest`, `given`, `price`, `give` | The board wrote or changed the line about a pool; `give` is what this player would give now. |
+| `quest_board_pool` | `quest`, `given`, `price`, `give`, `label` | The board wrote or changed what it says about a pool; `give` is what this player would give now, `label` whether the word "Donation" was found to take the pool's numbers. |
 | `quest_refund_applied` | `quest`, `amount` | A part of a donation came back. |
 | `quest_huntress_kept` | `by` | Somebody else fed the Huntress, so she lives here too. |
 ## Quest rooms (`RoomQuests`)
