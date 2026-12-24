@@ -69,7 +69,12 @@ internal class Tacks : BaseAttackTool {
         var prefab = GetTackPrefab(playerObject);
 
         for (var i = 0; i < 4; i++) {
-            var tack = prefab.Spawn(group.transform);
+            GameObject tack;
+            using (ThrowerState.As(poisoned)) {
+                tack = prefab.Spawn(group.transform);
+            }
+
+            ThrowerState.Mark(tack, poisoned);
 
             // Set damage settings
             FixRemoteAttack(tack);

@@ -916,6 +916,7 @@ internal class AnimationManager {
         RemoteHitGuard.Register();
         OwnScreen.Register();
         RemoteFlier.Register();
+        ThrowerState.Register();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         HeroController.OnHeroInstanceSet += CreateHeroHooks;
@@ -936,6 +937,7 @@ internal class AnimationManager {
         RemoteHitGuard.Deregister();
         OwnScreen.Deregister();
         RemoteFlier.Deregister();
+        ThrowerState.Deregister();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         if (_damageHero) {
             _damageHero!.OnTakenDamageExtra -= OnHeroDamaged;
