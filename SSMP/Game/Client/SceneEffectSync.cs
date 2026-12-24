@@ -246,9 +246,24 @@ internal class SceneEffectSync {
 
     private IEnumerator RestoreAfterTimeout(AudioMixer mixer, int silence) {
         yield return new WaitForSecondsRealtime(MaxSilentSeconds);
-        if (_silenced.TryGetValue(mixer, out var current) && current == silence) {
-            Restore(mixer, "timeout");
+        if (!_silenced.TryGetValue(mixer, out var current) || current != silence) yield break;
+
+        // The silence after a boss's defeat stays at the scene host too, until the room is left
+        if (_entityManager.ActiveEntities.Any(IsFallenBoss)) {
+            TestEventLog.Log("fight_music_kept", ("mixer", mixer == null ? null : mixer.name), ("reason", "boss_dead"));
+            yield break;
         }
+
+        Restore(mixer, "timeout");
+    }
+
+    private static bool IsFallenBoss(Entity.Entity entity) {
+        if (!BossRegistry.IsBoss(entity.Type)) return false;
+
+        // The original stays when the death has taken the copy away, and is marked dead with it
+        var original = entity.Object.Host;
+        return original != null && original.TryGetComponent<HealthManager>(out var health) &&
+               (health.isDead || health.hp <= 0);
     }
 
     /// <summary>
