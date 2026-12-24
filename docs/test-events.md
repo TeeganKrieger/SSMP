@@ -2720,3 +2720,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 ## fix/s134-losttalk
 
 - `promoted_talk_ended` (new scene host): `ssmpId`, `object`, `from`, `to`. The previous scene host left during a talk that is a state of the boss; the boss went to the state that follows the last line.
+
+## fix/s137-endingmusic
+
+- `ending_sound_checked` (every player, 4 s after `ending_way_back_finished`): `scene`, `room` (the cue of the room itself, `none` if it has none), `played` (the cue found), `inRegion` (the hero stands in a part with its own music, then nothing is changed), `changed`. A cue is only stopped in a room without one if it was heard in the boss room.

@@ -165,6 +165,11 @@ internal partial class EndingSync {
             (Action<Action<PmFsm, FsmEvent, FsmEventData>, PmFsm, FsmEvent, FsmEventData>) OnProcessEvent
         );
         RegisterCinematicHooks();
+        Add(
+            typeof(AudioManager).GetMethod(nameof(AudioManager.ApplyMusicCue), BindingFlags.Instance | BindingFlags.Public),
+            (Action<Action<AudioManager, MusicCue, float, float, bool>, AudioManager, MusicCue, float, float, bool>)
+            OnMusicCue
+        );
         Reset();
     }
 
