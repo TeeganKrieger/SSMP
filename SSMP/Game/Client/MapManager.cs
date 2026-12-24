@@ -330,6 +330,7 @@ internal class MapManager : IMapManager {
     private void OnPositionCompass(GameMap gameMap) {
         // Otherwise, we have opened the map
         _displayingIcons = true;
+        MakeMissingIcons();
         UpdateMapIconsActive();
 
         TestEventLog.Log(
@@ -339,11 +340,24 @@ internal class MapManager : IMapManager {
     }
 
     /// <summary>
+    /// The icon of a player who stands still is told once, at the join: before this player's map exists. It is made up
+    /// for when the map is looked at.
+    /// </summary>
+    private void MakeMissingIcons() {
+        foreach (var (id, entry) in _mapEntries.ToList()) {
+            if (entry.HasMapIcon && entry.GameObject == null && (entry.Position.X != 0f || entry.Position.Y != 0f)) {
+                CreatePlayerIcon(id, entry.Position);
+            }
+        }
+    }
+
+    /// <summary>
     /// Put an icon for each other player on the overview of all areas, the way the game places its own there: in the
     /// area of the player's zone. Like the own one it is placed when the overview is shown.
     /// </summary>
     private void OnOverviewPositions(InventoryWideMap wideMap) {
         RemoveOverviewIcons();
+        MakeMissingIcons();
 
         var gameMap = GetGameMap();
         var ownIcon = wideMap.compassIcon;
