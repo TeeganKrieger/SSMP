@@ -49,7 +49,13 @@ internal partial class ArenaSync {
     }
 
     /// <summary>A boss that is never marked dead finished dying (on the scene host).</summary>
-    public static void NoteScriptedDeath() => _scriptedDeath = true;
+    public static void NoteScriptedDeath(HealthManager boss) {
+        _scriptedDeath = true;
+        ScriptedDead.Add(boss);
+    }
+
+    /// <summary>Bosses that finished dying without being marked dead (Phantom's body stays where it fell).</summary>
+    private static readonly HashSet<HealthManager> ScriptedDead = [];
 
     /// <summary>
     /// A boss dies, with its entity ID. Its object still exists, which the game may destroy at the end of the frame.
@@ -62,11 +68,13 @@ internal partial class ArenaSync {
     private void ClearBossGates() {
         _bossDead = false;
         _scriptedDeath = false;
+        ScriptedDead.Clear();
         _askedToOpen.Clear();
         _bossGates = null;
         _shutSince.Clear();
         _foundGates.Clear();
         _gateLookups.Clear();
+        _roomEndTried = false;
     }
 
     private static bool IsShut(GameObject gate) =>

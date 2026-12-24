@@ -97,7 +97,22 @@ internal class BossScriptSync {
         "CamLocks"
     );
 
-    private static readonly Script[] Scripts = [Unravelled, Conchflies];
+    /// <summary>The intro of Phantom's room, which only 'Start Battle' leaves towards the end of the fight.</summary>
+    private static readonly string[] PhantomIntro =
+        ["Enter", "Organ Hit", "Organ Note", "BG Fog", "FG Antic", "FG Column"];
+
+    /// <summary>
+    /// Phantom: only 'Start Battle' takes BATTLE END and opens the gates. The own script of another player lags, or
+    /// stands in 'Organ Hit' for good when the scene host's switching off of the organ player reached it first.
+    /// </summary>
+    private static readonly Script Phantom = new(
+        "Organ_01", "Organ Note",
+        [PhantomIntro, ["Start Battle"], ["End", "Defeated"]],
+        PhantomIntro.ToDictionary(state => state, _ => "Start Battle"),
+        PhantomIntro, null, null
+    );
+
+    private static readonly Script[] Scripts = [Unravelled, Conchflies, Phantom];
 
     private readonly Func<bool?> _isSceneHost;
     private readonly Action<string> _send;
@@ -213,8 +228,8 @@ internal class BossScriptSync {
         var target = own;
         if (theirs != null && PhaseOf(script, theirs) > PhaseOf(script, own)) {
             target = script.Targets.GetValueOrDefault(theirs, theirs);
-        } else if (!script.Waiting.Contains(own)) {
-            target = null;
+        } else {
+            target = script.Waiting.Contains(own) ? script.Targets.GetValueOrDefault(own, own) : null;
         }
 
         if (target != null) {
@@ -227,7 +242,7 @@ internal class BossScriptSync {
                 if (locks != null) locks.gameObject.SetActive(true);
             }
 
-            fsm.SetState(target);
+            SetStateWithoutTitle(fsm, target);
         }
 
         // Its start was an order to the other player's copy of it: without it nothing tells the enemy to attack
@@ -240,6 +255,19 @@ internal class BossScriptSync {
             ("scene", script.Scene), ("own", orders.ActiveStateName), ("host", theirOrders), ("to", spec.Resume)
         );
         orders.SetState(spec.Resume);
+    }
+
+    /// <summary>The players have had the title of the fight: it must not come up again in the middle of it.</summary>
+    private static void SetStateWithoutTitle(PlayMakerFSM fsm, string state) {
+        var titles = fsm.GetStateOrNull(state)?.Actions
+            .Where(a => a.Enabled && a.GetType().Name == "DisplayBossTitle").ToArray() ?? [];
+        foreach (var title in titles) title.Enabled = false;
+
+        try {
+            fsm.SetState(state);
+        } finally {
+            foreach (var title in titles) title.Enabled = true;
+        }
     }
 
     private static PlayMakerFSM? FindOrders(Script script, PlayMakerFSM fsm) => script.Orders is not { } orders

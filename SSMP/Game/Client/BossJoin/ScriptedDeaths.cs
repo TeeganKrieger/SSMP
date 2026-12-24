@@ -129,7 +129,7 @@ internal class ScriptedDeaths {
         if (by == null) return false;
 
         _over.Add(health);
-        ArenaSync.NoteScriptedDeath();
+        ArenaSync.NoteScriptedDeath(health);
         TestEventLog.Log("boss_scripted_death", ("object", health.gameObject.name), ("by", by));
         return true;
     }
