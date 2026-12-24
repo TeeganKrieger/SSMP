@@ -606,6 +606,32 @@ internal class BossRewardManager {
     }
 
     /// <summary>
+    /// The player is thrown out of a memory that gives the reward of a boss, and the memory cannot be entered again
+    /// once the respawn is moved out of it: give what is missing into her own data. Called when the own world is
+    /// already written back, so the defeat flag is that of her own save. Returns the granted reward ids.
+    /// </summary>
+    public List<string> GrantMemoryRewards(string memory) {
+        var granted = new List<string>();
+        var pd = PlayerData.instance;
+        var flag = SilkHearts.OfMemory(memory)?.Flag ?? memory switch {
+            "Memory_Needolin" => "spinnerDefeated",
+            "Memory_First_Sinner" => "defeatedFirstWeaver",
+            _ => null
+        };
+        if (pd == null || flag == null || !pd.GetBool(flag) || !BossRewardTable.ByFlag.TryGetValue(flag, out var boss)) {
+            return granted;
+        }
+
+        foreach (var reward in boss.Rewards.Where(r => r.Enabled)) {
+            if (!OwnsReward(pd, flag, reward.Id, out var supported) && supported && Grant(pd, reward.Id, false)) {
+                granted.Add(reward.Id);
+            }
+        }
+
+        return granted;
+    }
+
+    /// <summary>
     /// Give the reward through the game's own API. A player who was in the room sees what the game shows for it;
     /// anybody else gets it silently (no popup, tool tutorial or hero reaction), the chat message says it.
     /// </summary>

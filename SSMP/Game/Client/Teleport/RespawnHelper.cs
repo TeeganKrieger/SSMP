@@ -30,8 +30,7 @@ internal static class RespawnHelper {
     /// start of the game) and that is not a memory.
     /// </summary>
     public static bool IsValidRespawn(string? scene, string? marker) {
-        if (string.IsNullOrEmpty(scene) || string.IsNullOrEmpty(marker) ||
-            ClientTeleportManager.IsMemoryScene(scene)) {
+        if (string.IsNullOrEmpty(scene) || string.IsNullOrEmpty(marker) || IsMemoryPlace(scene)) {
             return false;
         }
 
@@ -40,6 +39,15 @@ internal static class RespawnHelper {
                map.Any(kvp => kvp.Key.StartsWith(scene, StringComparison.Ordinal) &&
                               kvp.Value.RespawnPoints.Contains(marker));
     }
+
+    /// <summary>
+    /// Whether a scene is part of a memory: by its name, or by its map zone (the game counts Clover as one).
+    /// </summary>
+    public static bool IsMemoryPlace(string? scene) =>
+        !string.IsNullOrEmpty(scene) &&
+        (ClientTeleportManager.IsMemoryScene(scene) ||
+         SceneTeleportMap.GetTeleportMap().TryGetValue(scene!, out var info) &&
+         global::GameManager.IsMemoryScene(info.MapZone));
 
     /// <summary>
     /// Find a bench in a scene the player has visited, other than the excluded scenes. The game has a list of benches
@@ -70,7 +78,7 @@ internal static class RespawnHelper {
 
         // First a bench that is free and open in every state of the world, then in the order of the first visits
         foreach (var benchScene in SafeBenches.Where(visited.Contains).Concat(visited).Distinct()) {
-            if (excludedScenes.Contains(benchScene) || ClientTeleportManager.IsMemoryScene(benchScene) ||
+            if (excludedScenes.Contains(benchScene) || IsMemoryPlace(benchScene) ||
                 !map.TryGetValue(benchScene, out var info) || info.RespawnPoints.Find(IsBench) is not { } bench) {
                 continue;
             }

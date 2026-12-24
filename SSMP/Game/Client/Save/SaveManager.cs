@@ -352,9 +352,39 @@ internal class SaveManager {
             return;
         }
 
+        if (!IsHostingServer && _ownBaseline.Count > 0 && PlayerData.instance is { } playerData &&
+            GetSlot(playerData) == _baselineSlot) {
+            _memoryLeave.Note(playerData);
+        }
+
         OnUpdatePlayerData();
         OnUpdateCompounds();
         SendHostPresence();
+    }
+
+    private readonly MemoryLeave _memoryLeave = new();
+
+    /// <summary>Gives the boss rewards of a memory that the player is thrown out of, returns their ids.</summary>
+    public Func<string, List<string>>? GrantMemoryRewards { get; set; }
+
+    /// <summary>
+    /// The session ends and the player goes to the menu: if she is in a memory, her save must not wake her there.
+    /// Logs <c>memory_left</c>.
+    /// </summary>
+    private void LeaveMemory(PlayerData playerData, string reason) {
+        try {
+            var memory = _memoryLeave.Repair(playerData, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+            if (memory == null) return;
+
+            var granted = GrantMemoryRewards?.Invoke(memory);
+            TestEventLog.Log(
+                "memory_left", ("reason", reason), ("memory", memory), ("scene", playerData.respawnScene),
+                ("marker", playerData.respawnMarkerName), ("mapZone", playerData.mapZone.ToString()),
+                ("granted", string.Join(",", granted ?? []))
+            );
+        } catch (Exception e) {
+            Logger.Error($"Could not move the respawn point out of the memory:\n{e}");
+        }
     }
 
     /// <summary>The values of <see cref="BossPresence.Fields"/> that were sent last, -1 for none.</summary>
@@ -1631,6 +1661,7 @@ internal class SaveManager {
         Logger.Info($"Joined with own save slot ({(newGame ? "new game" : "existing save")})");
 
         CaptureOwnWorld(newGame);
+        _memoryLeave.Forget();
 
         // Semi-persistent items in the own save are from an earlier session and may be stale (the world store resets
         // them whenever a player rests). Only the shared world's semi items count: they come with the host world.
@@ -1698,6 +1729,8 @@ internal class SaveManager {
             }
 
             if (reason == null) {
+                // An earlier session may have left the zone of a memory behind
+                Save.MemoryLeave.FixZone(playerData);
                 TestEventLog.Log(
                     "safe_respawn",
                     ("outcome", "ok"), ("reason", ""), ("scene", scene), ("marker", marker),
@@ -1715,6 +1748,17 @@ internal class SaveManager {
                     "safe_respawn",
                     ("outcome", "moved"), ("reason", reason), ("scene", scene), ("marker", marker),
                     ("candidates", 0), ("to", $"{scene}/{StoryWake.AwakeMarker}")
+                );
+                return;
+            }
+
+            // A save that was left inside a memory without the end of the session being seen (the game was closed)
+            if (reason == "invalid_respawn" && _memoryLeave.Repair(playerData, null) != null &&
+                Teleport.RespawnHelper.IsValidRespawn(playerData.respawnScene, playerData.respawnMarkerName)) {
+                TestEventLog.Log(
+                    "safe_respawn",
+                    ("outcome", "moved"), ("reason", "memory_point"), ("scene", scene), ("marker", marker),
+                    ("candidates", 0), ("to", new { scene = playerData.respawnScene, marker = playerData.respawnMarkerName })
                 );
                 return;
             }
@@ -1759,6 +1803,7 @@ internal class SaveManager {
             playerData.respawnScene = benchScene;
             playerData.respawnMarkerName = benchMarker;
             playerData.respawnType = Teleport.RespawnHelper.RespawnTypeFor(benchMarker);
+            Save.MemoryLeave.SetZoneOfRespawn(playerData);
             TestEventLog.Log(
                 "safe_respawn",
                 ("outcome", "moved"), ("reason", reason), ("scene", scene), ("marker", marker),
@@ -2151,6 +2196,7 @@ internal class SaveManager {
             ResetLastPlayerData();
             _jsonValues.Clear();
             LogWorldMerge("world_finalized", playerData.profileID, reason, result);
+            LeaveMemory(playerData, reason);
         } catch (Exception e) {
             Logger.Error($"Could not finalize the world:\n{e}");
         } finally {

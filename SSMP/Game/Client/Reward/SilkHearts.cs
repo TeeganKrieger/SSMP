@@ -24,6 +24,15 @@ internal sealed class SilkHearts {
         ("wardBossDefeated", "Ward_02", "Memory_Silk_Heart_WardBoss")
     ];
 
+    /// <summary>The room of the boss and the defeat flag for a heart memory, null for any other scene.</summary>
+    public static (string Scene, string Flag)? OfMemory(string memory) {
+        foreach (var boss in Bosses) {
+            if (boss.Memory == memory) return (boss.Scene, boss.Flag);
+        }
+
+        return null;
+    }
+
     /// <summary>Whether the player's own save had a flag before the host's world was laid over it.</summary>
     private readonly Func<string, bool> _wasOwn;
 
