@@ -41,6 +41,8 @@ internal class ServerUpdatePacket : UpdatePacket<ServerUpdatePacketId> {
                 return new DifficultyProfileUpdate();
             case ServerUpdatePacketId.QuestChange:
                 return new PacketDataCollection<QuestChangeData>();
+            case ServerUpdatePacketId.QuestRefundAck:
+                return new PacketDataCollection<QuestRefundAckData>();
             case ServerUpdatePacketId.BossReward:
                 return new PacketDataCollection<BossRewardData>();
             case ServerUpdatePacketId.SemiReset:

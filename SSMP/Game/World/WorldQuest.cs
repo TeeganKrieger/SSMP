@@ -36,9 +36,20 @@ internal class WorldQuest {
     [JsonProperty("gifts")]
     public List<Gift> Gifts { get; set; } = [];
 
-    /// <summary>Donations that go back to players who have not been here since.</summary>
-    [JsonProperty("owed")]
-    public Dictionary<string, int> Owed { get; set; } = new();
+    /// <summary>Donations that go back, kept until the game of their character has confirmed them.</summary>
+    [JsonProperty("refunds")]
+    public List<Refund> Refunds { get; set; } = [];
+
+    public class Refund {
+        [JsonProperty("id")]
+        public string Id { get; set; } = "";
+
+        [JsonProperty("player")]
+        public string Player { get; set; } = "";
+
+        [JsonProperty("amount")]
+        public int Amount { get; set; }
+    }
 
     public class Gift {
         [JsonProperty("player")]
@@ -52,6 +63,6 @@ internal class WorldQuest {
         Seen = Seen, Accepted = Accepted, Completed = Completed, EverCompleted = EverCompleted, Count = Count,
         WorldDone = WorldDone, By = By,
         Gifts = Gifts.Select(g => new Gift { Player = g.Player, Amount = g.Amount }).ToList(),
-        Owed = new Dictionary<string, int>(Owed)
+        Refunds = Refunds.Select(r => new Refund { Id = r.Id, Player = r.Player, Amount = r.Amount }).ToList()
     };
 }

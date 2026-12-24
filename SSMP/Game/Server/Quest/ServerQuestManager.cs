@@ -54,10 +54,14 @@ internal class ServerQuestManager {
 
     public void RegisterPacketHandlers(PacketManager packetManager) {
         packetManager.RegisterServerUpdatePacketHandler<QuestChangeData>(ServerUpdatePacketId.QuestChange, OnChange);
+        packetManager.RegisterServerUpdatePacketHandler<QuestRefundAckData>(
+            ServerUpdatePacketId.QuestRefundAck, OnRefundAck
+        );
     }
 
     public void DeregisterPacketHandlers(PacketManager packetManager) {
         packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.QuestChange);
+        packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.QuestRefundAck);
     }
 
     public void Reset() {
@@ -88,6 +92,7 @@ internal class ServerQuestManager {
         bool changed;
         bool completedNow;
         QuestStateData state;
+        QuestRefundData? back = null;
 
         lock (_saveData.Quests) {
             if (!_saveData.Quests.TryGetValue(change.Name, out var stored)) {
@@ -128,7 +133,11 @@ internal class ServerQuestManager {
             if (completedNow && stored.By == "") stored.By = sender.Username;
             changed = before != (stored.Seen, stored.Accepted, stored.Completed, stored.EverCompleted, stored.Count,
                 stored.WorldDone);
-            if (changed) {
+            if (refund > 0) {
+                back = AddRefund(stored, quest, key, refund);
+            }
+
+            if (changed || back != null) {
                 _saveData.Quests[change.Name] = stored;
                 _saveData.Touch();
             }
@@ -156,11 +165,44 @@ internal class ServerQuestManager {
             _netServer.GetUpdateManagerForClient(id)?.AddQuestState(state);
         }
 
-        if (refund > 0) {
-            _netServer.GetUpdateManagerForClient(id)?.AddQuestRefund(
-                new QuestRefundData { Name = change.Name, Currency = quest.Pooled!.Currency, Amount = refund }
-            );
-            TestEventLog.Log("quest_refund", ("quest", change.Name), ("player", sender.Username), ("amount", refund));
+        if (back != null) {
+            SendRefund(sender, back);
+        }
+    }
+
+    /// <summary>
+    /// Note a refund in the world; it stays until it is confirmed. Call with the lock on the quests held.
+    /// </summary>
+    private static QuestRefundData AddRefund(WorldQuest stored, QuestTable.Quest quest, string key, int amount) {
+        var refund = new WorldQuest.Refund { Id = Guid.NewGuid().ToString("N"), Player = key, Amount = amount };
+        stored.Refunds.Add(refund);
+        return RefundOf(quest, refund);
+    }
+
+    private static QuestRefundData RefundOf(QuestTable.Quest quest, WorldQuest.Refund refund) => new() {
+        Id = refund.Id, Name = quest.Name, Currency = quest.Pooled!.Currency, Amount = refund.Amount
+    };
+
+    private void SendRefund(IServerPlayer player, QuestRefundData refund) {
+        _netServer.GetUpdateManagerForClient(player.Id)?.AddQuestRefund(refund);
+        TestEventLog.Log(
+            "quest_refund", ("quest", refund.Name), ("player", player.Username), ("amount", refund.Amount),
+            ("refund", refund.Id)
+        );
+    }
+
+    private void OnRefundAck(ushort id, QuestRefundAckData data) {
+        var player = _serverManager.Players.FirstOrDefault(p => p.Id == id);
+        if (player == null) return;
+
+        var key = _characterOf(id) ?? player.Username;
+        lock (_saveData.Quests) {
+            foreach (var stored in _saveData.Quests.Values) {
+                if (stored.Refunds.RemoveAll(r => r.Id == data.Id && r.Player == key) == 0) continue;
+
+                _saveData.Touch();
+                TestEventLog.Log("quest_refund_confirmed", ("player", player.Username), ("refund", data.Id));
+            }
         }
     }
 
@@ -182,7 +224,7 @@ internal class ServerQuestManager {
                 for (var i = stored.Gifts.Count - 1; i >= 0 && over > 0; i--) {
                     var gift = stored.Gifts[i];
                     var back = System.Math.Min(over, gift.Amount);
-                    stored.Owed[gift.Player] = stored.Owed.GetValueOrDefault(gift.Player) + back;
+                    if (back > 0) AddRefund(stored, quest, gift.Player, back);
                     stored.Count -= back;
                     over -= back;
                 }
@@ -288,31 +330,19 @@ internal class ServerQuestManager {
     }
 
     /// <summary>
-    /// Give back what is owed to the character this player holds.
+    /// Send the character this player holds every refund that is not confirmed.
     /// </summary>
     private void SendOwed(IServerPlayer player) {
         var key = _characterOf(player.Id) ?? player.Username;
-        var refunds = new List<QuestRefundData>();
+        List<QuestRefundData> refunds;
         lock (_saveData.Quests) {
-            foreach (var (name, stored) in _saveData.Quests.Select(q => (q.Key, q.Value))) {
-                if (!stored.Owed.TryGetValue(key, out var amount) ||
-                    !QuestTable.ByName.TryGetValue(name, out var quest) || quest.Pooled == null) {
-                    continue;
-                }
-
-                stored.Owed.Remove(key);
-                refunds.Add(new QuestRefundData { Name = name, Currency = quest.Pooled.Currency, Amount = amount });
-            }
-
-            if (refunds.Count > 0) _saveData.Touch();
+            refunds = _saveData.Quests.SelectMany(
+                q => QuestTable.ByName.TryGetValue(q.Key, out var quest) && quest.Pooled != null
+                    ? q.Value.Refunds.Where(r => r.Player == key).Select(r => RefundOf(quest, r))
+                    : []
+            ).ToList();
         }
 
-        var manager = _netServer.GetUpdateManagerForClient(player.Id);
-        foreach (var refund in refunds) {
-            manager?.AddQuestRefund(refund);
-            TestEventLog.Log(
-                "quest_refund", ("quest", refund.Name), ("player", player.Username), ("amount", refund.Amount)
-            );
-        }
+        foreach (var refund in refunds) SendRefund(player, refund);
     }
 }

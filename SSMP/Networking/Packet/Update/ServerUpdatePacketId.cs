@@ -127,5 +127,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// Progress of a shared quest in the own game.
     /// </summary>
-    QuestChange = 24
+    QuestChange = 24,
+
+    /// <summary>
+    /// A refund of a donation is in the save.
+    /// </summary>
+    QuestRefundAck = 25
 }

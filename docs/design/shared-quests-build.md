@@ -53,7 +53,8 @@ What the client has to do (server: the pool, `ServerQuestManager`):
 * When the currency is taken: send `QuestChange {name, flags = Seen, countAdded = amount taken}`.
 * The own game must not complete a pooled quest by itself (block `TryEndQuest` for it, or take the flags back):
   only `QuestState` with `Completed` does that. Client "completed" flags are ignored by the server.
-* `QuestRefund`: add the amount with `CurrencyManager.AddCurrency`. Shards have an upper limit; check that nothing is
+* `QuestRefund {id, ...}` is sent again at every joining until `QuestRefundAck {id}`: credit an id once (marker in the
+  save), confirm after the save that holds it. Add the amount with `CurrencyManager.AddCurrency`. Shards have an upper limit; check that nothing is
   cut off.
 * Show the pool on the board (given / price).
 * What the NPC hands over by hand afterwards (statuette, key) stays with the game; see the rewards in `quests.json`.

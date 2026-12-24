@@ -195,13 +195,15 @@ internal static class WorldConvert {
 
             if (!quest.IsShared || !(has.HasBeenSeen || has.IsAccepted || done || has.CompletedCount > 0)) continue;
 
+            // A donation quest that is paid: a full pool, completed. The game takes the whole price at once, so there is
+            // no half paid one, and an unpaid pool is empty
+            var paid = quest.Pooled != null && done;
             result[quest.Name] = new WorldQuest {
-                Seen = has.HasBeenSeen,
-                Accepted = has.IsAccepted,
-                Completed = has.IsCompleted,
-                EverCompleted = has.WasEverCompleted,
-                // The pool of a donation quest that is paid holds its price; one that is not holds nothing yet
-                Count = quest.Pooled == null ? has.CompletedCount : has.IsCompleted ? quest.Pooled.Price : 0
+                Seen = has.HasBeenSeen || paid,
+                Accepted = has.IsAccepted || paid,
+                Completed = has.IsCompleted || paid,
+                EverCompleted = has.WasEverCompleted || paid,
+                Count = quest.Pooled == null ? has.CompletedCount : paid ? quest.Pooled.Price : 0
             };
         }
 

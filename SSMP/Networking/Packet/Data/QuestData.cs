@@ -91,6 +91,7 @@ internal class QuestStateData : IPacketData {
 
 /// <summary>
 /// From the server: a donation (or part of it) that the pool did not take, to be added to the player's currency.
+/// Sent again at every joining until <see cref="QuestRefundAckData"/> answers it, so one id is credited only once.
 /// </summary>
 internal class QuestRefundData : IPacketData {
     /// <inheritdoc />
@@ -98,6 +99,9 @@ internal class QuestRefundData : IPacketData {
 
     /// <inheritdoc />
     public bool DropReliableDataIfNewerExists => false;
+
+    /// <summary>Identifies this refund.</summary>
+    public string Id { get; set; } = "";
 
     /// <summary>The name of the quest asset.</summary>
     public string Name { get; set; } = "";
@@ -109,6 +113,7 @@ internal class QuestRefundData : IPacketData {
 
     /// <inheritdoc />
     public void WriteData(IPacket packet) {
+        packet.Write(Id);
         packet.Write(Name);
         packet.Write(Currency);
         packet.Write(Amount);
@@ -116,8 +121,29 @@ internal class QuestRefundData : IPacketData {
 
     /// <inheritdoc />
     public void ReadData(IPacket packet) {
+        Id = packet.ReadString();
         Name = packet.ReadString();
         Currency = packet.ReadString();
         Amount = packet.ReadInt();
     }
+}
+
+/// <summary>
+/// To the server: the refund is in a save of the character.
+/// </summary>
+internal class QuestRefundAckData : IPacketData {
+    /// <inheritdoc />
+    public bool IsReliable => true;
+
+    /// <inheritdoc />
+    public bool DropReliableDataIfNewerExists => false;
+
+    /// <inheritdoc cref="QuestRefundData.Id" />
+    public string Id { get; set; } = "";
+
+    /// <inheritdoc />
+    public void WriteData(IPacket packet) => packet.Write(Id);
+
+    /// <inheritdoc />
+    public void ReadData(IPacket packet) => Id = packet.ReadString();
 }
