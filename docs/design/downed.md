@@ -1,0 +1,34 @@
+# Downed instead of dead in boss fights
+
+Status: **decided by the project owner on 2026-12-24, being built.** Replaces `Spectate` of `boss-death.md` as the
+default death mode. `Normal` and `RespawnOutside` stay as they are.
+
+## Rules
+
+* A player whose health runs out in a running boss fight with another living member goes **down** instead of dying. The
+  game's own death (`HeroController.Die`: cocoon, rosaries, silk spool, broken deliveries, bench) does not run.
+* A downed player lies on the ground (clip `Prostrate`), visible to everyone, cannot be hit or targeted, cannot act,
+  is never picked as scene host while a living player is there, and watches the others as spectators do today.
+* **Fight won:** every downed player gets up (`Prostrate Rise`) in the arena with 1 health, keeps everything (rosaries,
+  silk, cocoon from before, deliveries) and is invulnerable for a moment. If the boss's death plays a sequence or
+  cutscene, they get up when it is over. They count as present for the win, its rewards and what the boss leaves.
+* **Fight lost** (nobody alive in it any more, by the rules of `boss-death.md`, also left alone for 20 s): now the
+  game's own death runs for every downed player, with everything it costs, then the wipe as today.
+* **Leaving while down is a death:** quitting to the menu, closing the game, a lost connection, `/return`: the save
+  has the cocoon and the bench respawn. The character's save must therefore already be the dead one while the player is
+  down, and is only written alive again when they get up.
+* Down over a pit, spikes, lava, water or in the air: down at the nearest safe ground inside the arena (last safe
+  ground of the hero, else next to a living member).
+* A fight that goes on in another room or on another floor: downed players come along and get up where the fight ends.
+* Alone in the fight, outside boss fights, Steel Soul: the game's own death.
+* Memories: the same rules; a lost fight ends as the game ends a death in a memory (no cocoon).
+
+## Doors
+
+Everyone is inside when the boss is dead, so the safety net for shut doors must leave them shut while the room still
+has a reward to take that the game keeps them shut for (Bell Beast's Silk Heart). It must not hold up the getting up:
+that follows the boss's death, not the doors.
+
+## Later
+
+A way to revive a downed player during the fight (Steel Soul idea of the owner) is not part of this.

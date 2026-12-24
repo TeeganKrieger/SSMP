@@ -1,6 +1,6 @@
 # World-bound saves (design recommendation)
 
-Status: **decided by the project owner on 2026-12-24, not built yet.** Replaces the save part of
+Status: **decided by the project owner on 2026-12-24, being built.** Replaces the save part of
 `own-saves-world-sync.md` (own save per player plus merge-back). Still valid from that document: the world/personal
 classification (`save-field-classes.json`, `save-item-classes.csv`), the host-authoritative live sync, bench resets of
 semi-persistent items, and `boss-rewards.md`. Quest handling: see `quest-audit.md`.
@@ -36,7 +36,8 @@ save.json
   meta:       worldId (stable for every copy), name ("Playthrough with Jax"), saveCounter, formatVersion,
               created, lastPlayed, act, players [{username, lastSeen, act/progress summary}]
   world:      world values only (classification "world"), stored as changes from a new game
-  characters: { <username>: the character's complete game save (as the game serialises it) }
+  characters: { <characterId>: { name, createdBy, lastPlayedBy, lastPlayed, summary,
+                                 save: the character's complete game save (as the game serialises it) } }
 ```
 
 * **World** is stored as *changes since a new game*, so a standalone server can create a brand-new world (an empty
@@ -53,11 +54,20 @@ save.json
 | Ground pickups | The character | Picked up manually by each player | With the character | n/a |
 | Backups | Server: temp file + rename, last 5 + one per day; every mirror | Server | Every world save | n/a |
 
-### Identity
+### Identity: the player picks a character (owner, 2026-12-24, replaces "username = character")
 
-A player is recognised by the **username** they choose. The server refuses a username that is already online.
-Returning with the same name = getting that character back (taking someone else's character by name is accepted
-for a friends mod). A typo makes a new character, so the host needs rename/delete of characters.
+A character has its own ID and a name; the username is only what others see online.
+
+1. The joiner connects. The server sends the list of the world's characters (no limit): name, last played by, last
+   played, progress (health, play time, area), in use or not.
+2. The joiner picks one or creates a new one (name field, filled in with the username). The character this player used
+   last in this world is selected already (remembered on the PC per world ID).
+3. A character that is in use cannot be picked; the server decides, also when two players pick at the same moment.
+   Picking a character that somebody else played last asks first: "Last played by Jax. Continue?"
+4. Only then the server sends the character's save and the player's game loads.
+
+The host picks from the same list after choosing the world, and the export to single player uses it too. Host only:
+rename and delete a character. The server still refuses a username that is already online.
 
 ### Mirrors and the newer copy
 
@@ -119,7 +129,8 @@ Build order (play test only after everything is built):
 
 1. `save.json` format, storage, temp-file write and backups (shared by game and standalone).
 2. Guests: upload own save on every game save; on join build a cache slot from the server's copy (or a new game),
-   load it, lay the world over it; remove merge-back. Username rule. No more cutscene replay. NPC story items on join.
+   load it, lay the world over it; remove merge-back. Character list on join, with its UI. No more cutscene replay. NPC
+   story items on join.
 3. Host as a character: the world comes from `save.json`, not from the host's slot.
 4. Mirrors (send on join and at save points, newer-copy rule), the multiplayer save list UI, export to single player.
 5. Standalone server: new world, config, saving to disk.
