@@ -1054,7 +1054,8 @@ client): `object`, `ssmpId`, `hp`, `active` (client copy active after applying).
   libraries that would go this way.
 * `hero_anim_unmapped` (client): `clip`, `reason` `name_too_long`|`wrap_mode`, `wrapMode`, `frames`, `count`, `relinquished`,
   `scene`. `hero_anim_clip_missing` / `hero_anim_clip_fallback`: remote player object lacks a clip / found in another library.
-* `remote_move_sound` (watcher): `sound` `run_start`|`grunt`|`attack_voice`|`slide`, `clip`, `player`. Sounds of another
+* `remote_move_sound` (watcher): `sound` `run_start`|`grunt`|`attack_voice`|`bonk_voice`|`fsm` (slide, wall bonk), `clip`, `player`; the mover logs
+  `sound` `sent` with the FSM `state`. Sounds of another
   player's movement taken from its clip; grunts and attack voice only by the game's own chance. Footsteps are one-shots
   on the object `SSMP Steps` and have no event.
 * `boss_death_follow` (scene host): `object`, `mode` `none`|`object`|`corpse`, `corpse`, `corpseInteraction`.

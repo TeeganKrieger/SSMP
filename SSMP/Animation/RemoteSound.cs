@@ -44,13 +44,15 @@ internal class RemoteSound : MonoBehaviour {
     /// <param name="volume">The volume at close range.</param>
     /// <param name="loop">Whether the clip loops.</param>
     /// <param name="maxSeconds">The longest time it exists. Zero for the length of the clip.</param>
+    /// <param name="pitch">The pitch it plays at.</param>
     public static GameObject? Play(
         GameObject parent,
         AudioClip? clip,
         string name = "SSMP Sound",
         float volume = 1f,
         bool loop = false,
-        float maxSeconds = 0f
+        float maxSeconds = 0f,
+        float pitch = 1f
     ) {
         // A hidden (spectating) player is not heard
         if (!clip || !parent.activeInHierarchy || (!loop && Falloff(parent.transform.position) <= 0f)) {
@@ -64,9 +66,10 @@ internal class RemoteSound : MonoBehaviour {
         sound._source = AddSource(obj);
 
         sound._volume = volume;
-        sound._endTime = Time.time + (maxSeconds > 0f ? maxSeconds : clip!.length + 0.1f);
+        sound._endTime = Time.time + (maxSeconds > 0f ? maxSeconds : clip!.length / Mathf.Max(0.1f, pitch) + 0.1f);
         sound._source.clip = clip;
         sound._source.loop = loop;
+        sound._source.pitch = pitch;
         sound._source.volume = volume * Falloff(obj.transform.position);
         sound._source.Play();
 
