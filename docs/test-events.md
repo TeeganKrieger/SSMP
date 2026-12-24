@@ -1185,6 +1185,14 @@ that load late, e.g. arenas). If the server has another value (e.g. reset with `
 applied to the item and the scene data again (`save_stale_local_value`). `/worlddata set` already sends the new value
 to every connected player; players that join later get it with the full save.
 
+### `item_key_differs` (client, `SceneItemKeys`)
+
+A scene object is saved by the game under other names than its own name and room (e.g. both sides of a wall, one item).
+`object`, `room`, `saved` (`scene|id` the game uses), `used` (`scene|id` the mod syncs under: the saved one, or the
+object name and room where only that one is in the save mapping). Once per object and run. Two objects of one item in a
+room show each other's changes; while they load, a `save_update_skipped` with reason "loading, another object of the
+item is further" keeps one from taking the other back.
+
 ### `save_stale_local_value` (client, new)
 
 `key`, `scene`, `local` (the stale local value that was replaced by the server value).

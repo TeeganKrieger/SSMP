@@ -429,10 +429,7 @@ internal class SaveManager {
                 continue;
             }
 
-            var persistentItemData = new PersistentItemKey {
-                Id = geoRockObject.name,
-                SceneName = global::GameManager.GetBaseSceneName(geoRockObject.scene.name)
-            };
+            var persistentItemData = SceneItemKeys.Of(geoRock);
 
             Logger.Debug($"Found Geo Rock in scene: {persistentItemData}");
 
@@ -462,10 +459,7 @@ internal class SaveManager {
                 continue;
             }
 
-            var persistentItemData = new PersistentItemKey {
-                Id = itemObject.name,
-                SceneName = global::GameManager.GetBaseSceneName(itemObject.scene.name)
-            };
+            var persistentItemData = SceneItemKeys.Of(persistentBoolItem);
 
             Logger.Debug($"Found persistent bool in scene: {persistentItemData}");
             NoteSemiPersistent(persistentItemData, persistentBoolItem.GetIsSemiPersistent(), true);
@@ -530,10 +524,7 @@ internal class SaveManager {
                 continue;
             }
 
-            var persistentItemData = new PersistentItemKey {
-                Id = itemObject.name,
-                SceneName = global::GameManager.GetBaseSceneName(itemObject.scene.name)
-            };
+            var persistentItemData = SceneItemKeys.Of(persistentIntItem);
 
             Logger.Debug($"Found persistent int in scene: {persistentItemData}");
             NoteSemiPersistent(persistentItemData, persistentIntItem.GetIsSemiPersistent(), false);
@@ -1109,6 +1100,12 @@ internal class SaveManager {
             skipReason = "not scene host and not progress";
         }
 
+        // Two objects of one item can disagree while they load: what one lacks must not take back the other's
+        if (skipReason == null && isLoading && !isProgress && Twins(item).Any(twin =>
+                item.IsInt ? twin.LastIntValue > (int) value : twin.LastBoolValue)) {
+            skipReason = "loading, another object of the item is further";
+        }
+
         if (skipReason != null) {
             Logger.Debug($"Not sending persistent save update {itemData} = {value}: {skipReason}");
             if (!isLoading) {
@@ -1125,6 +1122,61 @@ internal class SaveManager {
         _knownServerValues[index] = encoded;
 
         LogSaveUpdateSent(index, itemData.Id, itemData.SceneName, value, syncType, false);
+        ShowOnTwins(item, value);
+    }
+
+    /// <summary>The other watched objects of this room that are the same item, see <see cref="SceneItemKeys"/>.</summary>
+    private IEnumerable<PersistentFsmData> Twins(PersistentFsmData item) => _persistentFsmData.Where(other =>
+        other != item && other.Owner != null && other.IsInt == item.IsInt &&
+        other.PersistentItemKey.Equals(item.PersistentItemKey));
+
+    /// <summary>
+    /// A change of one object of an item is shown on the others of the room, as a received value would be. What they
+    /// show afterwards is their last value, so that nothing of it is sent back.
+    /// </summary>
+    private void ShowOnTwins(PersistentFsmData item, object value) {
+        foreach (var twin in Twins(item).ToList()) {
+            try {
+                if (value is int number) {
+                    ShowInt(twin, number);
+                    twin.LastIntValue = twin.GetCurrentInt.Invoke();
+                } else {
+                    ShowBool(twin, (bool) value);
+                    twin.LastBoolValue = twin.GetCurrentBool.Invoke();
+                }
+            } catch (Exception e) {
+                Logger.Debug($"Could not show {item.PersistentItemKey} on its other object: {e.Message}");
+            }
+        }
+    }
+
+    /// <summary>Show a value on a watched bool item.</summary>
+    private void ShowBool(PersistentFsmData data, bool value) {
+        if (value && !data.GetCurrentBool.Invoke()) {
+            _room.ApplyBool(data.Owner, _applyingOverlay);
+        }
+
+        data.SetCurrentBool.Invoke(value);
+        data.LastBoolValue = value;
+        // The new value replaces the one of the entry: going back to that one later is gameplay
+        data.EntryValue = null;
+    }
+
+    /// <summary>Show a value on a watched int item.</summary>
+    private void ShowInt(PersistentFsmData data, int value) {
+        if (data.IsScriptInt) {
+            if (data.GetCurrentInt.Invoke() != value) {
+                _room.ApplyInt((PersistentIntItem) data.Owner, value, _applyingOverlay);
+            }
+
+            // What the script shows now, so that a value it did not take is not sent back
+            data.LastIntValue = data.GetCurrentInt.Invoke();
+        } else {
+            data.SetCurrentInt.Invoke(value);
+            data.LastIntValue = value;
+        }
+
+        data.EntryValue = null;
     }
 
     /// <summary>
@@ -2329,14 +2381,7 @@ internal class SaveManager {
 
                 if (existingItemData.Id == itemData.Id && existingItemData.SceneName == itemData.SceneName) {
                     Logger.Debug($"Setting last bool value for {existingItemData} to {value}");
-                    if (value && !persistentFsmData.GetCurrentBool.Invoke()) {
-                        _room.ApplyBool(persistentFsmData.Owner, _applyingOverlay);
-                    }
-
-                    persistentFsmData.SetCurrentBool.Invoke(value);
-                    persistentFsmData.LastBoolValue = value;
-                    // The server's value replaces the one of the entry: going back to that one later is gameplay
-                    persistentFsmData.EntryValue = null;
+                    ShowBool(persistentFsmData, value);
                 }
             }
 
@@ -2376,20 +2421,7 @@ internal class SaveManager {
                 var existingItemData = persistentFsmData.PersistentItemKey;
 
                 if (existingItemData.Id == itemData.Id && existingItemData.SceneName == itemData.SceneName) {
-                    if (persistentFsmData.IsScriptInt) {
-                        if (persistentFsmData.GetCurrentInt.Invoke() != value) {
-                            _room.ApplyInt((PersistentIntItem) persistentFsmData.Owner, value, _applyingOverlay);
-                        }
-
-                        // What the script shows now, so that a value it did not take is not sent back
-                        persistentFsmData.LastIntValue = persistentFsmData.GetCurrentInt.Invoke();
-                        persistentFsmData.EntryValue = null;
-                        continue;
-                    }
-
-                    persistentFsmData.SetCurrentInt.Invoke(value);
-                    persistentFsmData.LastIntValue = value;
-                    persistentFsmData.EntryValue = null;
+                    ShowInt(persistentFsmData, value);
                 }
             }
 

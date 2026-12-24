@@ -258,10 +258,7 @@ internal class PayGuard {
 
     private static bool IsWorldItem(PersistentBoolItem item) =>
         SaveDataMapping.Instance.PersistentBoolVarProperties.TryGetValue(
-            new PersistentItemKey {
-                Id = item.name,
-                SceneName = global::GameManager.GetBaseSceneName(item.gameObject.scene.name)
-            }, out var props
+            SceneItemKeys.Of(item), out var props
         ) && props.Class == SaveDataMapping.SaveClass.World;
 
     private static bool IsWorldFlag(string? name) =>
