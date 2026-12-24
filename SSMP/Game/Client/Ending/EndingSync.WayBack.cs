@@ -319,6 +319,7 @@ internal partial class EndingSync {
         var hero = HeroController.instance;
 
         DestroyDummy(hero);
+        LetHeroBeHurt(hero);
         hero.AffectedByGravity(true);
         hero.SetSilkRegenBlocked(false);
         InteractManager.BlockingInteractable = null;
@@ -336,6 +337,24 @@ internal partial class EndingSync {
 
         gameManager.ResetSemiPersistentItems();
         StaticVariableList.Clear();
+    }
+
+    /// <summary>
+    /// The game makes a new hero after an ending, this way back keeps the one of the sequence: with what keeps her from
+    /// losing health still on, hits would go on without any effect until the player went to the menu.
+    /// </summary>
+    private static void LetHeroBeHurt(HeroController hero) {
+        var blocked = typeof(HeroController).GetField("blockDamage", Members)?.GetValue(hero) is true;
+        var none = typeof(HeroController).GetField("takeNoDamage", Members)?.GetValue(hero) is true;
+        TestEventLog.Log(
+            "ending_hero_reset",
+            ("blockDamage", blocked), ("takeNoDamage", none), ("tools", ToolItemManager.ActiveState.ToString()),
+            ("invincible", PlayerData.instance.isInvincible)
+        );
+        hero.SetBlockDamage(false);
+        hero.EndTakeNoDamage();
+        if (ToolItemManager.IsInCutscene) ToolItemManager.SetIsInCutscene(false);
+        PlayerData.instance.isInvincible = false;
     }
 
     /// <returns>Both hooks, or none: then the load goes to the own respawn point.</returns>
