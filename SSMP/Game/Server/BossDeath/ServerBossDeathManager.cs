@@ -38,6 +38,12 @@ internal partial class ServerBossDeathManager {
     /// </summary>
     private const string ClimbScene = "Memory_Coral_Tower";
 
+    /// <summary>
+    /// The rooms of the Silk Heart bosses keep their doors shut until the heart is taken: the fight is won with the
+    /// boss's death all the same, so that watching and lying down end there.
+    /// </summary>
+    private static readonly HashSet<string> HeartRooms = ["Bone_05", "Song_Tower_01", "Ward_02"];
+
     private class Member {
         /// <summary>In the fight. Not so for who died, but also for who walked out.</summary>
         public bool Alive;
@@ -386,7 +392,8 @@ internal partial class ServerBossDeathManager {
                 TestEventLog.Log("boss_fight_after_arena", ("scene", scene));
             }
 
-            if (completed && !bossToCome || (climb || !running) && _fightSource.IsBossDefeated(scene)) {
+            var bossEnds = climb || !running || HeartRooms.Contains(scene) && !_fightSource.HasBoss(scene);
+            if (completed && !bossToCome || bossEnds && _fightSource.IsBossDefeated(scene)) {
                 fight.Phase = BossFightPhase.Won;
             } else if (fight.Members.Values.All(m => !m.Alive)) {
                 fight.Phase = BossFightPhase.Wiped;
@@ -413,9 +420,9 @@ internal partial class ServerBossDeathManager {
         }
     }
 
-    /// <summary>The boss of the climb can die with no arena to report it.</summary>
+    /// <summary>The boss of the climb or of a heart room can die with no arena to report it.</summary>
     private void CheckClimbWon(string scene) {
-        if (scene == ClimbScene && _fightSource.IsBossDefeated(scene)) {
+        if ((scene == ClimbScene || HeartRooms.Contains(scene)) && _fightSource.IsBossDefeated(scene)) {
             Evaluate(scene);
         }
     }

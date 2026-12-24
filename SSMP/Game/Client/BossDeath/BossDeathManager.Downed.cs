@@ -85,6 +85,7 @@ internal partial class BossDeathManager {
             else if (playerData == null || playerData.permadeathMode != PermadeathModes.Off) why = "steel_soul";
             else if (!others) why = "alone";
             else if (fight is { Phase: BossFightPhase.Running, Participant: true, Alive.Count: > 0 }) why = null;
+            else if (!memory && Time.unscaledTime - FirstBlowAt < FirstBlowSeconds) why = null;
             // The blow that kills can be the first one of the fight: the server knows better in a moment
             else if (memory || !_teleportManager.IsInBossFight) why = "no_boss_fight";
 
