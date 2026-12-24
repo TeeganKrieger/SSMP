@@ -11,12 +11,12 @@ using Logger = SSMP.Logging.Logger;
 namespace SSMP.Game.Client;
 
 /// <summary>
-/// Sequences switch the tools to "Cutscene" (no health loss, binding or tools) or "Disabled" (no tools) and count on
-/// the game going on to a new scene or hero. In a session they can be left mid-way, so a player who has had full
-/// control for <see cref="StuckSeconds"/> gets the tools back.
+/// Sequences switch the tools to "Cutscene" (no health loss, binding or tools) and count on the game going on to a new
+/// scene or hero. In a session they can be left mid-way, so a player who has had full control for
+/// <see cref="StuckSeconds"/> gets the tools back.
 ///
-/// Left alone: memories and in-game cutscene rooms, and "Disabled" that was set in the scene the player is still in
-/// (a room that wants no tools).
+/// Left alone: memories and in-game cutscene rooms, and "Disabled" (no tools, but health is lost as usual), which the
+/// game may want for a whole area. That one is only logged.
 /// </summary>
 internal static class ToolsStateGuard {
     private const float StuckSeconds = 5f;
@@ -84,7 +84,7 @@ internal static class ToolsStateGuard {
         }
 
         var scene = SceneUtil.GetCurrentSceneName();
-        if (state == ToolsActiveStates.Disabled && (_setScene == "" || _setScene == scene)) {
+        if (state == ToolsActiveStates.Disabled) {
             if (!_leftLogged) {
                 _leftLogged = true;
                 Log("tools_state_left", scene, state);

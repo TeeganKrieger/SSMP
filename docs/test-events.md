@@ -2337,10 +2337,10 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   10 s beyond the fight's doors (or behind terrain), far from every player, and was put back.
 * `promoted_capture_rewound` (new scene host): `ssmpId`, `object`, `from`, `to`, `now`. A capture that was under way
   for the leaving host (Slab jailers) was ended and the jailer put back into the fight.
-* `tools_state_restored`: `scene`, `state` (`Cutscene`, `Disabled`), `setBy` (object/FSM:state or `code`),
-  `setScene`. A player had full control for 5 s with the tools still off (with `Cutscene` hits also took no health);
-  they are active again. It points at a sequence that was left mid-way.
-* `tools_state_left`: same data. `Disabled` set in the current scene: left alone, the room may want it.
+* `tools_state_restored`: `scene`, `state` (always `Cutscene`), `setBy` (object/FSM:state or `code`), `setScene`.
+  A player had full control for 5 s while hits took no health and tools were off; they are active again. It points at
+  a sequence that was left mid-way.
+* `tools_state_left`: same data, `state` `Disabled` (no tools, health is lost as usual): only logged, never changed.
 * `hero_invulnerability_removed` (any client): `scene`, `playerDataFlag`, `damageMode`, `flag`, `sources`,
   `invincibilitySources`. The player had control but could not be hurt for 20 s.
 * `hero_invulnerability_source_gone` (any client): `scene`. An invulnerability source was destroyed without being
