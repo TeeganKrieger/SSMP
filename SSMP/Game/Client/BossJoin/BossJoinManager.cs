@@ -185,6 +185,7 @@ internal class BossJoinManager {
     public void RegisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
         _arenaSync.StartedHere += TakePart;
+        _arenaSync.AtFight = IsAtFight;
         _scriptedDeaths.RegisterHooks();
 
         try {
@@ -213,6 +214,7 @@ internal class BossJoinManager {
     public void DeregisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         _arenaSync.StartedHere -= TakePart;
+        _arenaSync.AtFight = null;
         _scriptedDeaths.DeregisterHooks();
         _enemyDamageHook?.Dispose();
         _enemyDamageHook = null;
@@ -273,6 +275,7 @@ internal class BossJoinManager {
         Protect();
         Joined?.Invoke();
         TakePart();
+        _arenaSync.JudgeNow();
         UiManager.InternalChatBox.AddMessage($"Joined '{data.Text}' in the boss fight");
         TestEventLog.Log(
             "boss_joined", ("scene", data.Scene), ("target", data.Text),
@@ -389,7 +392,8 @@ internal class BossJoinManager {
     /// An enemy of a running fight whose arena is not known, the waves before the boss included.
     /// </summary>
     private bool IsArenaEnemy(Transform transform) {
-        if (!_netClient.IsConnected || State == null || !_arenaSync.BoundsUnknown) return false;
+        // Also before the server knows of the fight: it learns of one from who is in it
+        if (!_netClient.IsConnected || !_arenaSync.BoundsUnknown) return false;
 
         foreach (var entity in _entityManager.ActiveEntities) {
             var enemy = _entityManager.IsSceneHost ? entity.Object.Host : entity.Object.Client;
@@ -426,6 +430,7 @@ internal class BossJoinManager {
     private void Scan(string scene) {
         var anyAlive = false;
         var near = false;
+        var bossInSight = false;
         var camera = GameCameras.SilentInstance != null ? GameCameras.SilentInstance.mainCamera : null;
         foreach (var entity in _entityManager.ActiveEntities) {
             // Shakra's duel is no fight to join (each player is asked by their own copy of her), but its win is told
@@ -463,10 +468,13 @@ internal class BossJoinManager {
             _bossName = health != null ? NameOf(entity.Type, health) : BossNames.Of(entity.Type, null);
             if (camera == null) continue;
 
-            near |= IsInSight(boss, camera);
+            var inSight = IsInSight(boss, camera);
+            near |= inSight;
+            bossInSight |= inSight;
         }
 
         _near = near;
+        if (near) NoteNear(bossInSight);
         _bossDead = _seenBoss && !anyAlive;
 
         _wins.Check(scene, _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost);
@@ -660,10 +668,37 @@ internal class BossJoinManager {
     private bool IsAtBoss(BossJoinData state) {
         if (!state.Open && !_arenaSync.BoundsUnknown) return _arenaSync.IsHeroInRunningArena;
 
-        // A boss that moves back and forth at the edge must not make the offer flicker
-        if (_near) _nearUntil = Time.unscaledTime + NearHoldSeconds;
         return Time.unscaledTime < _nearUntil;
     }
+
+    /// <summary>
+    /// Whether the local player is in a fight of an arena whose area is unknown: they took part, or they are at it. Who
+    /// is asked to join is neither.
+    /// </summary>
+    private bool IsAtFight() {
+        var hero = HeroController.SilentInstance;
+        return _tookPart || Time.unscaledTime < _nearUntil || hero != null && IsWhereItWasSeen(hero);
+    }
+
+    /// <summary>A boss or an enemy of the fight is in sight.</summary>
+    private void NoteNear(bool boss) {
+        var hero = HeroController.SilentInstance;
+        if (hero == null || hero.cState.dead) return;
+
+        // A boss that moves back and forth at the edge must not make the offer flicker
+        var now = Time.unscaledTime;
+        _nearUntil = now + NearHoldSeconds;
+        // Where the boss was seen counts for as long as the hero stays there. An enemy of a wave that passed by does
+        // not: who waits would be a fighter for ever
+        if (!boss && _nearAt != null && float.IsPositiveInfinity(_nearAtUntil)) return;
+
+        _nearAt = hero.transform.position;
+        _nearAtUntil = boss ? float.PositiveInfinity : now + EnemySeenSeconds;
+    }
+
+    private bool IsWhereItWasSeen(HeroController hero) =>
+        _nearAt is { } at && Time.unscaledTime < _nearAtUntil &&
+        Vector2.Distance(at, (Vector2) hero.transform.position) < CloseDistance;
 
     /// <summary>
     /// A boss without doors can be out of sight for long (the Blueblood Whale dives): who stands where they saw it is
@@ -672,9 +707,7 @@ internal class BossJoinManager {
     private bool StayedInFight(BossJoinData state, HeroController hero) {
         if (!state.Open && !_arenaSync.BoundsUnknown) return false;
 
-        var position = (Vector2) hero.transform.position;
-        if (_near) _nearAt = position;
-        return _nearAt is { } at && Vector2.Distance(at, position) < CloseDistance;
+        return IsWhereItWasSeen(hero);
     }
 
     /// <summary>
@@ -684,6 +717,9 @@ internal class BossJoinManager {
 
     /// <summary>Where the hero was when the boss of the running fight was last in sight.</summary>
     private Vector2? _nearAt;
+    private float _nearAtUntil;
+
+    private const float EnemySeenSeconds = 10f;
 
     private const float NearHoldSeconds = 5f;
     private float _nearUntil;
