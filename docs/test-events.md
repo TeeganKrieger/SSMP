@@ -2702,3 +2702,15 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
   none); returns the folder or `error: ...`. Events `world_converted` (`folder`, `name`, `act`, `values`, `semi`,
   `bossRewards`, `characters`, `replaced`, `hostVersion`, `guestVersion`), `world_convert_reward` (`character`, `flag`,
   `reward`: a boss reward this character does not have and will be given on joining), `world_convert_failed`.
+
+## Quest rooms (`RoomQuests`)
+
+* `room_quests_sent`: `scene`, `quests` (own accepted and unfinished, `;` separated), `ask`. Told to the others of the
+  room on meeting them (`ask`, they answer with theirs) and when the own list changes.
+* `room_quests_received`: `scene`, `added`. Active quests of others that were not known in this room yet; activators
+  that ask for one of them are evaluated again.
+* `room_quest_gate`: `scene`, `quest`, `own` (the game's own answer), `others` (somebody else has it active). Every
+  quest a gate of the room asks for, once per room: the live list of what hangs on a quest.
+* `room_quest_for_others`: `scene`, `quest`, and `own`, `room` (activator or loader) or `object`, `fsm`, `state` (FSM).
+  A gate was answered as for a player with the quest active because another player of the room has it.
+
