@@ -1398,6 +1398,11 @@ internal class SaveManager {
     /// </summary>
     private readonly Dictionary<ushort, byte[]?> _ownBaseline = new();
 
+    /// <summary>What the start of Act 3 changed in this guest's data, see <see cref="Act3OwnData"/>.</summary>
+    private Act3OwnData _act3OwnData = new();
+
+    private Hook? _startAct3Hook;
+
     /// <summary>
     /// Whether a bool of the world was set in the player's own save before the host's world was applied.
     /// </summary>
@@ -1424,7 +1429,8 @@ internal class SaveManager {
         int Slot,
         Dictionary<ushort, byte[]?> Own,
         Dictionary<ushort, byte[]> Known,
-        bool AdoptStory
+        bool AdoptStory,
+        Act3OwnData Act3
     );
 
     /// <summary>
@@ -1506,6 +1512,7 @@ internal class SaveManager {
         _overlayFirstScenePending = false;
         _ownBaseline.Clear();
         _finalizedBaseline = null;
+        _act3OwnData = new Act3OwnData();
 
         if (snapshot.SaveData.TryGetValue(SaveUpdate.HostPresenceIndex, out var presence)) {
             BossPresence.Receive(presence);
@@ -1883,6 +1890,17 @@ internal class SaveManager {
     private void RegisterSaveMergeHook() {
         _saveGameDataHook?.Dispose();
         _saveGameDataHook = null;
+        _startAct3Hook?.Dispose();
+        _startAct3Hook = null;
+
+        try {
+            _startAct3Hook = new Hook(
+                typeof(global::GameManager).GetMethod("StartAct3", BindingFlags.Instance | BindingFlags.NonPublic),
+                (Action<Action<global::GameManager>, global::GameManager>) OnStartAct3
+            );
+        } catch (Exception e) {
+            Logger.Error($"Could not hook the start of Act 3, a guest's own save keeps its changes:\n{e}");
+        }
 
         try {
             var constructor = typeof(SaveGameData).GetConstructor([typeof(PlayerData), typeof(SceneData)]);
@@ -1906,6 +1924,25 @@ internal class SaveManager {
     /// gets merged clones (own world progress kept, see <see cref="WorldMerge"/>) and the live objects keep showing the
     /// host's world. Logs <c>save_world_merged</c>.
     /// </summary>
+    private void OnStartAct3(Action<global::GameManager> orig, global::GameManager self) {
+        // Only a guest has an own save beside the session's world
+        if (IsHostingServer || _ownBaseline.Count == 0) {
+            orig(self);
+            return;
+        }
+
+        var run = false;
+        try {
+            _act3OwnData.Record(() => {
+                run = true;
+                orig(self);
+            });
+        } catch (Exception e) {
+            Logger.Error($"Could not note what Act 3 changes:\n{e}");
+            if (!run) orig(self);
+        }
+    }
+
     private void OnSaveGameDataConstructed(
         Action<SaveGameData, PlayerData, SceneData> orig,
         SaveGameData self,
@@ -1930,7 +1967,9 @@ internal class SaveManager {
         }
 
         try {
-            var result = WorldMerge.Compute(playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress);
+            var result = WorldMerge.Compute(
+                playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress, _act3OwnData
+            );
             var (mergedPlayerData, mergedSceneData) = WorldMerge.CreateMergedCopies(playerData, sceneData, result);
             LogWorldMerge("save_world_merged", playerData.profileID, "save", result);
             orig(self, mergedPlayerData, mergedSceneData);
@@ -1956,7 +1995,7 @@ internal class SaveManager {
 
         try {
             var result = WorldMerge.Compute(
-                playerData, baseline.SceneData, baseline.Own, baseline.Known, baseline.AdoptStory
+                playerData, baseline.SceneData, baseline.Own, baseline.Known, baseline.AdoptStory, baseline.Act3
             );
             result.PlayerData.Clear();
             var (_, merged) = WorldMerge.CreateMergedCopies(playerData, baseline.SceneData, result);
@@ -1987,7 +2026,9 @@ internal class SaveManager {
                 return;
             }
 
-            var result = WorldMerge.Compute(playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress);
+            var result = WorldMerge.Compute(
+                playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress, _act3OwnData
+            );
             // The merge writes the player's own extras (e.g. flags that are False in the session) back into the live
             // objects. That is not gameplay: it must not be sent as progress to the server (the game keeps running
             // until the menu is reached), or the session world would take the own extras and show them to late joiners
@@ -1998,8 +2039,11 @@ internal class SaveManager {
                 GetSlot(playerData),
                 new Dictionary<ushort, byte[]?>(_ownBaseline),
                 new Dictionary<ushort, byte[]>(_knownServerValues),
-                AdoptStoryProgress
+                AdoptStoryProgress,
+                _act3OwnData
             );
+            // Put back into the live objects just now
+            _act3OwnData = new Act3OwnData();
             ResetLastPlayerData();
             _jsonValues.Clear();
             LogWorldMerge("world_finalized", playerData.profileID, reason, result);
