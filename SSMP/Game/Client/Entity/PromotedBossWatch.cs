@@ -892,8 +892,14 @@ internal class PromotedBossWatch {
         var from = state.Name;
         var at = _host.transform.position;
 
+        // As they were when it was found: whether the gates were solid and the body one that they can stop
+        var gates = Arena.ArenaSync.DescribeGates();
+        var bodyWas = _host.TryGetComponent<Rigidbody2D>(out var body)
+            ? $"{body.bodyType},collider={_host.GetComponent<Collider2D>() is { enabled: true }}"
+            : "";
+
         _host.transform.position = _spot.Spot;
-        if (_host.TryGetComponent<Rigidbody2D>(out var body)) {
+        if (body != null) {
             body.bodyType = RigidbodyType2D.Dynamic;
             body.gravityScale = _spot.Gravity;
             body.linearVelocity = Vector2.zero;
@@ -909,7 +915,8 @@ internal class PromotedBossWatch {
         TestEventLog.Log(
             "promoted_boss_rescued",
             ("object", (object?)_host.name), ("ssmpId", _id), ("reason", reason), ("from", from), ("to", target.Name),
-            ("fromPosition", at.ToString()), ("toPosition", _spot.Spot.ToString()),
+            ("fromPosition", at.ToString()), ("toPosition", _spot.Spot.ToString()), ("gates", gates),
+            ("bodyWas", bodyWas),
             ("sincePromotion", System.Math.Round(now - _promotedAt, 1))
         );
         return true;

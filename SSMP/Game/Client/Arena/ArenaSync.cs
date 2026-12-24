@@ -852,6 +852,11 @@ internal partial class ArenaSync {
     /// This client became scene host while staying in the scene.
     /// </summary>
     private void TakeOver() {
+        var gates = DescribeGates();
+        if (gates.Length > 0) {
+            TestEventLog.Log("arena_gates_at_takeover", ("scene", CurrentScene), ("gates", gates));
+        }
+
         foreach (var arena in _arenas.Values) {
             arena.Sent = default;
             if (arena.Scene == null || arena.Phase == ArenaPhase.Completed) continue;
