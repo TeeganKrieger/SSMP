@@ -83,6 +83,9 @@ internal class BossDeathManager {
     private float _nextTick;
     private float _insideSince;
 
+    /// <summary>What a spectator hears.</summary>
+    private readonly WatchSound _watchSound = new();
+
     private ComponentGroup? _textGroup;
     private ITextComponent? _text;
 
@@ -137,6 +140,7 @@ internal class BossDeathManager {
 
     public void RegisterHooks() {
         EventHooks.HeroControllerDie += OnDie;
+        _watchSound.RegisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         try {
@@ -154,6 +158,7 @@ internal class BossDeathManager {
     /// </summary>
     public void DeregisterHooks() {
         EventHooks.HeroControllerDie -= OnDie;
+        _watchSound.DeregisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
 
         _playerDeadHook?.Dispose();
@@ -198,6 +203,7 @@ internal class BossDeathManager {
 
     private void OnDie(bool nonLethal, HeroController.DeathTypes deathType) {
         _nonLethal = nonLethal;
+        _watchSound.OnDie();
     }
 
     private void OnUpdate() {
@@ -348,12 +354,14 @@ internal class BossDeathManager {
         if (reason == null) {
             TestEventLog.Log("spectate_started", ("scene", scene));
             SendSpectate(true);
-            // The death sequence left the screen dark
+            // The death sequence left the screen dark and the sound off
             FadeTo(new Color(0f, 0f, 0f, 0f));
+            _watchSound.Enter();
             // Without the pause menu a spectator could not quit
             PlayerData.instance.disablePause = false;
         }
 
+        var watched = reason == null;
         while (reason == null) {
             _heldFrame = Time.frameCount;
             try {
@@ -399,6 +407,7 @@ internal class BossDeathManager {
         }
 
         _heldFrame = -10;
+        _watchSound.Drop();
         if (SceneUtil.IsNonGameplayScene(SceneUtil.GetCurrentSceneName())) yield break;
 
         // Something else brought the hero back meanwhile (/return force): a respawn now would only load again
@@ -406,6 +415,11 @@ internal class BossDeathManager {
         if (hero == null || !hero.cState.dead) yield break;
 
         PlayerData.instance.disablePause = true;
+        // Not over the sound of another scene that the spectator was taken into
+        if (watched && SceneUtil.GetCurrentSceneName() == scene) {
+            _watchSound.Leave();
+        }
+
         // Not through the hook's original: a disconnect removes the hook while the respawn is held
         IEnumerator respawn;
         _releasing = true;

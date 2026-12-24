@@ -2688,3 +2688,9 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 - `promoted_body_derived` (ssmpId, object, changed): kinematic, gravity or collider were set as the states before the current one set them.
 - `promoted_fsm_recovery` with `action=complete_looping_clip` (detail: the clip): a looping clip played over the one the state waits for.
 - `promoted_boss_rescued` (ssmpId, object, reason `outside`, `restarts` or `still`, from, to, fromPosition, toPosition, sincePromotion): the boss was put back where it last stood and into a resting state.
+
+## Spectator sound (fix/s124)
+
+| Event | Fields | Meaning |
+|---|---|---|
+| `watch_sound` | `action` (`started`/`ended`), `cue`, `mixers` | `started` with `spectate_started`: the mixers the death sequence had set (`Actors,Atmos,Music`) are back on the room's sound, `cue` is the room's music. `ended` right before the respawn: the death's own sound is set again, `cue` is `None`. Not sent when the spectator was taken to another scene. |
