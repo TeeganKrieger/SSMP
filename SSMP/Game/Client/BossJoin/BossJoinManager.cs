@@ -272,8 +272,7 @@ internal class BossJoinManager {
         _pending = Source.None;
         Protect();
         Joined?.Invoke();
-        _tookPart = true;
-        _respawned = false;
+        TakePart();
         UiManager.InternalChatBox.AddMessage($"Joined '{data.Text}' in the boss fight");
         TestEventLog.Log(
             "boss_joined", ("scene", data.Scene), ("target", data.Text),
@@ -383,6 +382,7 @@ internal class BossJoinManager {
     private void TakePart() {
         _tookPart = true;
         _respawned = false;
+        _arenaSync.NoteFought();
     }
 
     /// <summary>

@@ -209,6 +209,7 @@ internal partial class ArenaSync {
         _resetSequence = 0;
         _gateMember = ArenaMemberState.None;
         _fightSide = null;
+        _fought = false;
     }
 
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
@@ -1111,18 +1112,22 @@ internal partial class ArenaSync {
     /// <summary>The one door in a side wall that the area was last told by, else null.</summary>
     private Rect? _onlyDoor;
 
+    /// <summary>Units below the bottom of a door in a side wall at which the floor of its fight is left.</summary>
+    private const float BelowDoor = 5f;
+
     /// <summary>
-    /// The area that makes a player a fighter. Behind one door it ends at <see cref="FightReach"/> from it: the side
-    /// of a door reaches to the far end of the room, past passages that do not lead to the fight (the entrance of the
-    /// Clover Dancers' room). The other uses of the area stay wide, as bosses leave the stage for a moment.
+    /// The area that makes a player a fighter. The side of one door reaches to the far end of the room, past floors and
+    /// passages that do not lead to the fight (under the Clover Dancers), so it ends below the door and at
+    /// <see cref="FightReach"/> from it. Not for who has fought: they stay in wherever the fight took them. The other
+    /// uses of the area stay wide, as bosses leave the stage for a moment.
     /// </summary>
     private Rect? MemberArea() {
         _onlyDoor = null;
         var area = GateArenaArea();
-        if (area is not { } side || _onlyDoor is not { } door) return area;
+        if (area is not { } side || _onlyDoor is not { } door || _fought) return area;
 
         return Rect.MinMaxRect(
-            System.Math.Max(side.xMin, door.xMin - FightReach), side.yMin,
+            System.Math.Max(side.xMin, door.xMin - FightReach), System.Math.Max(side.yMin, door.yMin - BelowDoor),
             System.Math.Min(side.xMax, door.xMax + FightReach), side.yMax
         );
     }
@@ -1199,7 +1204,10 @@ internal partial class ArenaSync {
                           : _received.TryGetValue((ArenaDataKind.Gate, g.Key), out var data) &&
                             data.State == (byte) ArenaGateState.Closed);
         if (!running) _fightSide = null;
+        // Over, not yet to come: who started it is noted before the doors shut
+        if (!running && _gateMember != ArenaMemberState.None) _fought = false;
         ReportMember(GateArenaKey, ref _gateMember, running ? MemberState(MemberArea(), null) : default);
+        if (_gateMember == ArenaMemberState.Dead) _fought = false;
     }
 
     private static ArenaMemberState MemberState(Rect? inside, Rect? trigger) {
