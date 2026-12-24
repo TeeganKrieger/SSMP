@@ -2498,8 +2498,10 @@ internal class SaveManager {
                 }
                 default: {
                     if (decodedObject.GetType().IsEnum) {
-                        _lastPlayerData?.SetVariable(name, decodedObject);
-                        pd.SetVariable(name, decodedObject);
+                        // Not SetVariable: with a boxed value its type is object, which the game drops without a word
+                        var enumField = PlayerDataFields[name];
+                        if (_lastPlayerData != null) enumField.SetValue(_lastPlayerData, decodedObject);
+                        enumField.SetValue(pd, decodedObject);
                     } else {
                         throw new ArgumentException($"Could not decode type: {decodedObject.GetType()}");
                     }
