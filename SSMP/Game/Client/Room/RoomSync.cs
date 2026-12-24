@@ -130,6 +130,12 @@ internal class RoomSync {
     private bool _requested;
     private float _lastAnswer;
 
+    /// <summary>Seconds before a live switch of the scene host is applied here.</summary>
+    private const float SwitchDelay = 0.5f;
+
+    private readonly Dictionary<string, (float Due, string[] Parts)> _switches = new();
+    private float _nextSwitches;
+
     /// <summary>A received pulse is being played: the device must not report it again.</summary>
     private bool _applying;
 
@@ -365,6 +371,7 @@ internal class RoomSync {
         _trackOffsets.Clear();
         _lastPulse.Clear();
         _answers.Clear();
+        _switches.Clear();
         _toAlign.Clear();
         _movers.Release();
         _enteredAt = Time.unscaledTime;
@@ -407,6 +414,8 @@ internal class RoomSync {
         _volumes.Update();
         _centipede.Update();
         ApplyLater();
+        SendSwitches();
+        ApplySwitches();
 
         // A few per frame, so that a room with much in it does not make one huge packet
         for (var i = 0; i < AnswersPerUpdate && _answers.Count > 0; i++) {
@@ -597,6 +606,15 @@ internal class RoomSync {
 
         if (parts[0] == RoomVolumes.PulseType) {
             _volumes.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == RoomLooks.LiveType) {
+            // A little later: the own room script may do the same by itself. The latest value of a thing counts
+            if (parts.Length >= 4 && !_entityManager.IsSceneHost) {
+                _switches[parts[1] + "|" + parts[2]] = (Time.unscaledTime + SwitchDelay, parts);
+            }
+
             return;
         }
 
@@ -1266,6 +1284,36 @@ internal class RoomSync {
         TestEventLog.Log(
             "room_state_received", ("scene", CurrentScene), ("type", parts[0]), ("object", parts[1]), ("how", how)
         );
+    }
+
+    private void SendSwitches() {
+        if (Time.unscaledTime < _nextSwitches) return;
+
+        _nextSwitches = Time.unscaledTime + 0.25f;
+        if (!_entityManager.IsSceneHost) {
+            _looks.ForgetWatched();
+            return;
+        }
+
+        // Nobody to tell: whoever comes later asks for how it is then
+        if (!_looks.HasWatched || !_othersInScene()) return;
+
+        foreach (var message in _looks.Changes(IsBossAlive()).ToArray()) {
+            Send(RoomDataKind.Pulse, message);
+        }
+    }
+
+    private void ApplySwitches() {
+        if (_switches.Count == 0) return;
+
+        foreach (var pair in _switches.Where(p => Time.unscaledTime >= p.Value.Due).ToArray()) {
+            _switches.Remove(pair.Key);
+            var parts = pair.Value.Parts;
+            var how = _looks.Apply(parts);
+            if (how != "") {
+                TestEventLog.Log("room_switch_applied", ("object", parts[1]), ("kind", parts[2]), ("how", how));
+            }
+        }
     }
 
     private void ApplyLater() {

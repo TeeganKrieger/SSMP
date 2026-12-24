@@ -26,6 +26,12 @@ internal class RoomLooks {
     /// <summary>The first part of an answer about one thing.</summary>
     public const string Type = "O";
 
+    /// <summary>A switch by the scene host's room while the others are already in it, laid out like an answer.</summary>
+    public const string LiveType = "switch";
+
+    /// <summary>A thing that keeps changing goes by its own clock in every game and is not passed on further.</summary>
+    private const int MaxRelays = 8;
+
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     private const int MaxNoted = 256;
@@ -47,6 +53,15 @@ internal class RoomLooks {
     private readonly Dictionary<Type, (FsmStateAction Action, int Index)> _sounds = new();
 
     private readonly List<Hook> _hooks = [];
+
+    /// <summary>What this game's own room FSMs switched, watched so that changes can be passed on.</summary>
+    private readonly Dictionary<(GameObject Target, string Kind), Watch> _watched = new();
+
+    private class Watch {
+        public float Seen = float.NaN;
+        public float Sent = float.NaN;
+        public int Count;
+    }
 
     public void RegisterHooks() {
         Add<ActivateGameObject>(a => {
@@ -74,6 +89,49 @@ internal class RoomLooks {
     public void Clear() {
         _noted.Clear();
         _sounds.Clear();
+        _watched.Clear();
+    }
+
+    /// <summary>Whether there is anything whose changes could be passed on.</summary>
+    public bool HasWatched => _watched.Count > 0;
+
+    /// <summary>Not the scene host: what the own room switched is not for the others.</summary>
+    public void ForgetWatched() => _watched.Clear();
+
+    /// <summary>
+    /// Scene host: what the own room has switched and was not passed on yet. A value counts once it held for two
+    /// calls (a fade has ended). Before the fight nothing goes out; at its start all of it does, and after it what was
+    /// passed on still follows (the camera and the walls are given back).
+    /// </summary>
+    public IEnumerable<string> Changes(bool fight) {
+        foreach (var pair in _watched.ToArray()) {
+            var (target, kind) = pair.Key;
+            var watch = pair.Value;
+            if (target == null || Read(target, kind) is not { } value) continue;
+
+            var holds = Mathf.Abs(value - watch.Seen) < 0.01f;
+            watch.Seen = value;
+            if (!holds || Mathf.Abs(value - watch.Sent) < 0.01f || watch.Count >= MaxRelays ||
+                !fight && watch.Count == 0 || !MayRelay(target, kind)) continue;
+
+            watch.Sent = value;
+            watch.Count++;
+            var path = RoomSync.PathOf(target.transform);
+            TestEventLog.Log("room_switch_sent", ("object", path), ("kind", kind), ("value", value));
+            yield return $"{LiveType}|{path}|{kind}|{value.ToString("0.###", CultureInfo.InvariantCulture)}";
+        }
+    }
+
+    /// <summary>
+    /// While playing, only what does nothing by itself once switched on: scripts and one-time sounds that start with
+    /// it run for the others by their own game or are sent on their own. Camera zones always.
+    /// </summary>
+    private static bool MayRelay(GameObject target, string kind) {
+        if (kind == Particles) return false;
+        if (kind != Active || target.GetComponentInChildren<CameraLockArea>(true)) return true;
+
+        return !target.GetComponentInChildren<PlayMakerFSM>(true) &&
+               !target.GetComponentsInChildren<AudioSource>(true).Any(a => a.playOnAwake && !a.loop);
     }
 
     private void Add<T>(System.Action<T> note) where T : FsmStateAction {
@@ -121,6 +179,7 @@ internal class RoomLooks {
     private GameObject? Note(FsmStateAction action, FsmOwnerDefault owner, string kind) {
         var target = action.Fsm.GetOwnerDefaultTarget(owner);
         Note(target, kind);
+        WatchNoted(target, kind);
         return target;
     }
 
@@ -129,7 +188,13 @@ internal class RoomLooks {
 
         foreach (Transform child in parent.transform) {
             Note(child.gameObject, Active);
+            WatchNoted(child.gameObject, Active);
         }
+    }
+
+    /// <summary>Only from the hooks: what was applied from the host is noted too, but not watched.</summary>
+    private void WatchNoted(GameObject? target, string kind) {
+        if (target != null && _noted.Contains((target, kind))) _watched.TryAdd((target, kind), new Watch());
     }
 
     private void Note(GameObject? target, string kind) {
