@@ -17,6 +17,12 @@ internal class RemoteFlier : MonoBehaviour {
 
     private static readonly List<Hook> Hooks = [];
 
+    /// <summary>How often the own fliers are counted.</summary>
+    private const float CountSeconds = 0.5f;
+
+    private static float _nextCount;
+    private static int _ownCount;
+
     /// <summary>
     /// The figure of the player who threw this flier.
     /// </summary>
@@ -34,6 +40,39 @@ internal class RemoteFlier : MonoBehaviour {
         if (!Fliers.Contains(component)) Fliers.Add(component);
 
         TestEventLog.Log("remote_flier", ("action", "attached"));
+    }
+
+    /// <summary>
+    /// Report when the own hero has fewer fliers than before. A flier ends for reasons that a copy does not know of,
+    /// such as another tool being equipped or the hits it took.
+    /// </summary>
+    /// <param name="send">Sends the number that is left.</param>
+    public static void Tick(Action<byte> send) {
+        if (Time.unscaledTime < _nextCount) return;
+        _nextCount = Time.unscaledTime + CountSeconds;
+
+        var count = 0;
+        foreach (var flier in FindObjectsByType<ClockworkHatchling>(FindObjectsSortMode.None)) {
+            if (flier.isActiveAndEnabled && !IsRemote(flier) && flier.hpCurrent > 0 && !flier.willBreak &&
+                !flier.isClearingEffects) {
+                count++;
+            }
+        }
+
+        if (count < _ownCount) {
+            TestEventLog.Log("own_fliers_left", ("count", count));
+            send((byte) count);
+        }
+
+        _ownCount = count;
+    }
+
+    /// <summary>Take away the copies of a player beyond the number that player still has, the oldest first.</summary>
+    public static void Keep(GameObject owner, int count) {
+        var copies = Fliers.FindAll(flier => flier && flier._owner == owner);
+        for (var i = 0; i < copies.Count - count; i++) {
+            copies[i].Away("thrower_has_fewer");
+        }
     }
 
     /// <summary>

@@ -35,6 +35,7 @@ internal class ToolPose : AnimationEffect {
     private const byte BodyKind = 0;
     private const byte GunKind = 1;
     private const byte BurstKind = 2;
+    private const byte FlierKind = 3;
 
     /// <summary>
     /// The bursts and flashes of Silkshot and Delver's Drill: children of the hero that the tool FSM switches on, by the
@@ -50,6 +51,9 @@ internal class ToolPose : AnimationEffect {
     };
 
     private static Hook? _burstHook;
+
+    /// <summary>The effect info that says how many fliers the own hero has left.</summary>
+    public static byte[] FliersLeft(byte count) => [FlierKind, count];
 
     /// <summary>Tell the others when the tool FSM of the own hero switches one of the bursts on.</summary>
     public static void Register(Action<byte[]> send) {
@@ -150,6 +154,10 @@ internal class ToolPose : AnimationEffect {
         if (effectInfo is not { Length: > 1 }) return;
 
         var kind = effectInfo[0];
+        if (kind == FlierKind) {
+            RemoteFlier.Keep(playerObject, effectInfo[1]);
+            return;
+        }
         var name = Encoding.UTF8.GetString(effectInfo, 1, effectInfo.Length - 1);
 
         if (kind == BurstKind) {

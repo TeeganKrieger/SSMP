@@ -1121,6 +1121,7 @@ internal class AnimationManager {
         BellBeastMirror.Tick(info => SendIfConnected(AnimationClip.BellBeast, info));
         LureMirror.Tick(hero, info => SendIfConnected(AnimationClip.ToolLure, info));
         RideHidden.Tick(hero, info => SendIfConnected(AnimationClip.RideHidden, info));
+        RemoteFlier.Tick(count => SendIfConnected(AnimationClip.ToolPose, ToolPose.FliersLeft(count)));
 
         var stage = NailCharge.GetLocalStage(hero);
         if (stage == _sentChargeStage) {
