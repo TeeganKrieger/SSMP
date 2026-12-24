@@ -276,8 +276,15 @@ internal class RoomLooks {
     private static bool IsRoomFsm(FsmStateAction action) {
         var owner = action.Fsm?.GameObject;
         return owner != null && owner.scene.name != "DontDestroyOnLoad" && !IsOfEnemy(owner.transform) &&
-               !ClientHeroGuard.IsLocalHero(owner);
+               !ClientHeroGuard.IsLocalHero(owner) && !IsOfDoor(owner.transform);
     }
+
+    /// <summary>
+    /// A door of the room, or a part of one. What a door switches is the arrival or departure of the player who goes
+    /// through it (the lift, its camera zone, the stand-in for the hidden hero): switched off for one who is on the way
+    /// in, the sequence never ends and their hero stays hidden.
+    /// </summary>
+    private static bool IsOfDoor(Transform transform) => transform.GetComponentInParent<TransitionPoint>(true) != null;
 
     private static bool IsOfEnemy(Transform transform) {
         for (var t = transform; t != null; t = t.parent) {
@@ -293,7 +300,7 @@ internal class RoomLooks {
     /// itself.
     /// </summary>
     internal static bool MayFollow(GameObject target) =>
-        target.scene.name != "DontDestroyOnLoad" && !IsOfEnemy(target.transform) &&
+        target.scene.name != "DontDestroyOnLoad" && !IsOfEnemy(target.transform) && !IsOfDoor(target.transform) &&
         !CentipedeRoom.IsBlocker(target) &&
         target.GetComponentInParent<HeroController>(true) == null && !target.GetComponent<HealthManager>() &&
         !target.GetComponent<PersistentBoolItem>() && !target.GetComponent<CollectableItemPickup>();
