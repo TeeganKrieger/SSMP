@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Quest.Rooms;
 using SSMP.Game.Client.Save;
 using SSMP.Util;
 using UnityEngine;
@@ -57,6 +58,10 @@ internal class AdditiveSceneSync {
     private bool _reportedAsHost;
     private bool _check;
     private float _nextCheck;
+    private bool _questCheck;
+
+    /// <summary>Whether this is no fight, talk or change of rooms, for the loads that a quest asks for.</summary>
+    public Func<bool> Quiet = () => true;
 
     /// <param name="send">Sends the loader path and loaded scene of the current room.</param>
     /// <param name="isSceneHost">Whether this player is the scene host, null while not known.</param>
@@ -141,6 +146,7 @@ internal class AdditiveSceneSync {
         _report = _loaded.Count > 0;
         _reportedAsHost = false;
         _check = true;
+        _questCheck = false;
     }
 
     private static bool IsIn(SceneAdditiveLoadConditional loader, string room) =>
@@ -171,7 +177,7 @@ internal class AdditiveSceneSync {
             }
         }
 
-        if (!_check || Time.unscaledTime < _nextCheck) return;
+        if (!_check && !_questCheck || Time.unscaledTime < _nextCheck) return;
 
         _nextCheck = Time.unscaledTime + CheckInterval;
         LoadClaimed();
@@ -185,6 +191,11 @@ internal class AdditiveSceneSync {
 
         _check = false;
         var scene = SceneUtil.GetCurrentSceneName();
+        if (_questCheck && Quiet()) {
+            _questCheck = false;
+            LoadForQuests(scene);
+        }
+
         if (!_claims.TryGetValue(scene, out var claims)) return;
 
         foreach (var loader in Object.FindObjectsByType<SceneAdditiveLoadConditional>(FindObjectsSortMode.None)) {
@@ -197,18 +208,48 @@ internal class AdditiveSceneSync {
                 continue;
             }
 
+            // What a quest asks for waits for a quiet moment
+            if (HasQuestTests(loader) && !Quiet()) {
+                _check = true;
+                continue;
+            }
+
             // Tested now, with the values of now
             if (SceneManager.GetSceneByName(claimed).isLoaded || !Test(loader) || NameOf(loader) != claimed) continue;
 
-            _late[loader] = (claimed, scene);
-            Log(loader, claimed, "late");
-            // The game sets this for every room change, but only clears it if the room had an extra scene to load. The
-            // room is entered by now, so it is left over, and the loader would do nothing
-            SceneAdditiveLoadConditional.LoadInSequence = false;
-            // Tests (with the claim), registers and loads as when the room is entered
-            typeof(SceneAdditiveLoadConditional).GetMethod("Start", Members)?.Invoke(loader, null);
+            LoadLate(loader, claimed, scene, "late");
         }
     }
+
+    /// <summary>
+    /// The quests of the players in the room grew: a loader that asks for one and has loaded nothing may now say yes.
+    /// </summary>
+    public void OnQuestsRaised() => _questCheck = true;
+
+    private void LoadForQuests(string scene) {
+        foreach (var loader in Object.FindObjectsByType<SceneAdditiveLoadConditional>(FindObjectsSortMode.None)) {
+            if (!loader.isActiveAndEnabled || loader.gameObject.scene.name != scene || !HasQuestTests(loader) ||
+                _late.ContainsKey(loader) || IsRegistered(loader) || !Test(loader)) continue;
+
+            var name = NameOf(loader);
+            if (name.Length == 0 || SceneManager.GetSceneByName(name).isLoaded) continue;
+
+            LoadLate(loader, name, scene, "quest");
+        }
+    }
+
+    private void LoadLate(SceneAdditiveLoadConditional loader, string loaded, string room, string how) {
+        _late[loader] = (loaded, room);
+        Log(loader, loaded, how);
+        // The game sets this for every room change, but only clears it if the room had an extra scene to load. The
+        // room is entered by now, so it is left over, and the loader would do nothing
+        SceneAdditiveLoadConditional.LoadInSequence = false;
+        // Tests (with the claim), registers and loads as when the room is entered
+        typeof(SceneAdditiveLoadConditional).GetMethod("Start", Members)?.Invoke(loader, null);
+    }
+
+    private static bool HasQuestTests(SceneAdditiveLoadConditional loader) =>
+        Field(loader, "questTests") is QuestTest[] { Length: > 0 };
 
     private bool OnTryTestLoad(Func<SceneAdditiveLoadConditional, bool> orig, SceneAdditiveLoadConditional self) {
         var main = Field(self, "sceneNameToLoad") as string;
@@ -259,7 +300,9 @@ internal class AdditiveSceneSync {
 
     /// <summary>The quest tests of the loader that the own player fails.</summary>
     private static List<QuestTest> FailedQuests(SceneAdditiveLoadConditional loader) =>
-        (Field(loader, "questTests") as QuestTest[] ?? []).Where(t => t.Quest && !t.IsFulfilled).ToList();
+        RoomQuests.OwnOnly(
+            () => (Field(loader, "questTests") as QuestTest[] ?? []).Where(t => t.Quest && !t.IsFulfilled).ToList()
+        );
 
     /// <summary>
     /// The own values the loader's test failed on, with what it wanted. From the first group that no world value fails.
@@ -361,7 +404,8 @@ internal class AdditiveSceneSync {
         var loaded = NameOf(self);
 
         // The flag it sets is the player's own: not for a scene they only have because of another player
-        if (!_own.TryGetValue(self, out var own) || own == loaded) orig(self);
+        // Nor for one that only another player's quest asked for
+        if ((!_own.TryGetValue(self, out var own) || own == loaded) && FailedQuests(self).Count == 0) orig(self);
 
         var late = _late.Remove(self);
         if (Field(self, "sceneLoaded") is not true) return;

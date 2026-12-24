@@ -9,6 +9,7 @@ using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Ending;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Client.Entity.Action;
+using SSMP.Game.Client.Quest.Rooms;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
@@ -76,6 +77,7 @@ internal class RoomSync {
     private readonly KitchenGongSync _kitchenGong;
     private readonly RoomLooks _looks = new();
     private readonly RoomNeeds _needs;
+    private readonly RoomQuests _quests;
     private readonly RoomVolumes _volumes;
     private readonly CentipedeRoom _centipede = new();
     private readonly FallTraps _traps;
@@ -174,6 +176,10 @@ internal class RoomSync {
         _follow = new FollowSync(entityManager);
         _silkHair = new SilkHairSync(entityManager);
         _cameraZones = new CameraZones(othersInScene);
+        _quests = new RoomQuests(
+            () => _netClient.IsConnected && othersInScene(), IsQuiet, () => _additive.OnQuestsRaised(),
+            message => Send(RoomDataKind.Pulse, message)
+        );
         _needs = new RoomNeeds(_looks, entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _volumes = new RoomVolumes(
             () => entityManager.IsSceneRoleDetermined ? entityManager.IsSceneHost : null, othersInScene,
@@ -250,7 +256,9 @@ internal class RoomSync {
                 if (_netClient.IsConnected) Send(RoomDataKind.Loaded, loader + "|" + loaded);
             },
             () => _entityManager.IsSceneRoleDetermined ? _entityManager.IsSceneHost : null
-        );
+        ) {
+            Quiet = IsQuiet
+        };
         _conductor = new ConductorSync(
             entityManager, () => _netClient.IsConnected, othersInScene,
             message => Send(RoomDataKind.Pulse, message),
@@ -310,6 +318,7 @@ internal class RoomSync {
         _hearts.RegisterHooks();
         _cameraZones.RegisterHooks();
         _looks.RegisterHooks();
+        _quests.RegisterHooks();
         _scriptSounds.RegisterHooks();
         _shots.RegisterHooks();
         Clear();
@@ -338,6 +347,7 @@ internal class RoomSync {
         _silkHearts.Forget();
         _cameraZones.DeregisterHooks();
         _looks.DeregisterHooks();
+        _quests.DeregisterHooks();
         _scriptSounds.DeregisterHooks();
         _shots.DeregisterHooks();
         Clear();
@@ -380,6 +390,7 @@ internal class RoomSync {
         _cameraZones.Clear();
         _looks.Clear();
         _needs.Clear();
+        _quests.Clear();
         _volumes.Clear();
         _centipede.Clear();
         _traps.Clear();
@@ -414,6 +425,15 @@ internal class RoomSync {
         Clear();
     }
 
+    /// <summary>No fight, talk, cutscene or change of rooms: something may appear in the room.</summary>
+    private bool IsQuiet() {
+        var gameManager = global::GameManager.instance;
+        var hero = HeroController.instance;
+        return gameManager && !gameManager.IsInSceneTransition &&
+               gameManager.GameState == GlobalEnums.GameState.PLAYING && hero && !hero.controlReqlinquished &&
+               FightRunning?.Invoke() != true && !Arena.ArenaSync.ShutSides(out _, out _);
+    }
+
     private void OnUpdate() {
         _payGuard.Update();
         _movers.Update(_netClient.IsConnected && _othersInScene());
@@ -440,6 +460,7 @@ internal class RoomSync {
         _grade.Update();
         _saviourRoom.Update();
         _needs.Update();
+        _quests.Update();
         _volumes.Update();
         _centipede.Update();
         ApplyLater();
@@ -644,6 +665,11 @@ internal class RoomSync {
                 _switches[parts[1] + "|" + parts[2]] = (Time.unscaledTime + SwitchDelay, parts);
             }
 
+            return;
+        }
+
+        if (parts[0] == RoomQuests.PulseType) {
+            _quests.OnPulse(parts);
             return;
         }
 

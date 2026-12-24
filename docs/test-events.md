@@ -2713,3 +2713,19 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 | `quest_completion_held` | `quest`, `missing` | The game wanted to end a donation quest whose pool is not full. |
 | `quest_refund_applied` | `quest`, `amount` | A part of a donation came back. |
 | `quest_huntress_kept` | `by` | Somebody else fed the Huntress, so she lives here too. |
+## Quest rooms (`RoomQuests`)
+
+* `room_quests_sent`: `scene`, `quests` (own accepted and unfinished, `;` separated), `ask`. Told to the others of the
+  room on meeting them (`ask`, they answer with theirs) and when the own list changes.
+* `room_quests_received`: `scene`, `added`. Active quests of others that were not known in this room yet; activators
+  that ask for one of them are evaluated again.
+* `room_quest_gate`: `scene`, `quest`, `own` (the game's own answer), `others` (somebody else has it active). Every
+  quest a gate of the room asks for, once per room: the live list of what hangs on a quest.
+* `room_quest_for_others`: `scene`, `quest`, and `own`, `room` (activator or loader) or `object`, `fsm`, `state` (FSM).
+  A gate was answered as for a player with the quest active because another player of the room has it.
+* `room_quest_fsm_restarted` / `room_quest_fsm_left` (scene of an FSM that was told "no quest" before another player
+  brought it): `scene`, `quest`, `object`, `fsm`, `state`, `why` (left alone: `switched_off`, `moved_on`, `not_ended`,
+  `unsafe`).
+* `additive_scene_followed` with `how` = `quest` (`AdditiveSceneSync`): a loader that had loaded nothing loads its
+  scene late because the quests of the room now pass its test.
+
