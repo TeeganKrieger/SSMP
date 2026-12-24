@@ -300,6 +300,7 @@ def merge_rule(row):
     if row['class'] != 'world': return None
     if row.get('storyBundle'): return 'bundle'   # decision D1: all-or-nothing with the other story bundle keys
     t = row['type']
+    if row['name'] == 'FastTravelNPCLocation': return 'free'  # one Bell Beast: whoever calls or rides moves her
     if t == 'bool': return 'session' if row['category'] in ('arena', 'world_event') else 'or'
     if t == 'int' or t == 'float' and row['name'] == 'Bay_Fort_06_shortcut_progress': return 'max'
     if t == 'float' and row['name'] in SET_ONCE: return 'setonce'
