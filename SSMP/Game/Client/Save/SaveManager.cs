@@ -1919,11 +1919,7 @@ internal class SaveManager {
         }
     }
 
-    /// <summary>
-    /// Detour for the <c>SaveGameData(PlayerData, SceneData)</c> constructor: while connected as a joiner, the save
-    /// gets merged clones (own world progress kept, see <see cref="WorldMerge"/>) and the live objects keep showing the
-    /// host's world. Logs <c>save_world_merged</c>.
-    /// </summary>
+    /// <summary>Note what the start of Act 3 changes in the data of a guest, see <see cref="Act3OwnData"/>.</summary>
     private void OnStartAct3(Action<global::GameManager> orig, global::GameManager self) {
         // Only a guest has an own save beside the session's world
         if (IsHostingServer || _ownBaseline.Count == 0) {
@@ -1943,6 +1939,11 @@ internal class SaveManager {
         }
     }
 
+    /// <summary>
+    /// Detour for the <c>SaveGameData(PlayerData, SceneData)</c> constructor: while connected as a joiner, the save
+    /// gets merged clones (own world progress kept, see <see cref="WorldMerge"/>) and the live objects keep showing the
+    /// host's world. Logs <c>save_world_merged</c>.
+    /// </summary>
     private void OnSaveGameDataConstructed(
         Action<SaveGameData, PlayerData, SceneData> orig,
         SaveGameData self,

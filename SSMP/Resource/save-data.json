@@ -5185,7 +5185,8 @@
       "VarType": "System.Boolean",
       "Additive": false,
       "Class": "world",
-      "Merge": "or"
+      "Merge": "bundle",
+      "StoryBundle": true
     },
     "churchRhinoKilled": {
       "Sync": true,
@@ -6784,7 +6785,8 @@
       "VarType": "System.Boolean",
       "Additive": false,
       "Class": "world",
-      "Merge": "or"
+      "Merge": "bundle",
+      "StoryBundle": true
     },
     "fixerBridgeConstructed": {
       "Sync": true,
