@@ -1481,7 +1481,8 @@ V3) and code. Extra fields: `spawnerId` (entity ID of the spawner, or `none` whe
 spawned it; then `spawner` is `none:<fsm object name>`), `childIds` (IDs of child entities, sent in the packet), `pool`
 (true when detected at the pool choke point), `prefab`. `mechanism` is the spawning action type (e.g.
 `SpawnRandomObjectsRadialV2`), the action found through `FsmExecutionStack.ExecutingAction`. `entity_spawn_applied` has
-`spawnerId` and `childIds` as well. New `entity_spawn_failed` reasons: `no_spawner_template_and_no_prefab_name`,
+`spawnerId` and `childIds` as well, and `scene`: the scene the copy's original is in, always the room (never
+`DontDestroyOnLoad`, where the pool keeps its objects). New `entity_spawn_failed` reasons: `no_spawner_template_and_no_prefab_name`,
 `prefab_not_found_by_name`.
 
 #### `fsm_loop_limit` (new)

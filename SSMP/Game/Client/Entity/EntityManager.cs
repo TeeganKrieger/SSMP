@@ -358,6 +358,8 @@ internal partial class EntityManager {
             return;
         }
 
+        KeepInRoom(spawnedObject);
+
         var processor = new EntityProcessor {
             GameObject = spawnedObject,
             IsSceneHost = IsSceneHost,
@@ -388,8 +390,21 @@ internal partial class EntityManager {
             ("spawnerId", spawn.SpawnerId == EntitySpawn.NoSpawner ? (object) "none" : spawn.SpawnerId),
             ("childIds", spawn.ChildIds),
             ("mechanism", mechanism),
-            ("object", spawnedObject.name)
+            ("object", spawnedObject.name),
+            ("scene", spawnedObject.scene.name)
         );
+    }
+
+    /// <summary>
+    /// The pool hands out objects that outlive the room (the first of a prefab it did not have yet, and its stock).
+    /// The game recycles its own; nothing does that for ours, and after a takeover one walked on through every room,
+    /// unsynced. In the room it goes with the room, and recycling still returns it to the pool.
+    /// </summary>
+    private static void KeepInRoom(GameObject spawned) {
+        var room = SceneManager.GetActiveScene();
+        if (spawned.scene == room || spawned.transform.parent != null) return;
+
+        SceneManager.MoveGameObjectToScene(spawned, room);
     }
 
     /// <summary>
