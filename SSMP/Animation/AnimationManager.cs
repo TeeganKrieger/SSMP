@@ -918,6 +918,7 @@ internal class AnimationManager {
         RemoteFlier.Register();
         ThrowerState.Register();
         ToolPose.Register(info => SendIfConnected(AnimationClip.ToolPose, info));
+        RemoteMovement.Register(state => SendIfConnected(AnimationClip.ToolPose, ToolPose.FsmSound(state)));
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         HeroController.OnHeroInstanceSet += CreateHeroHooks;
@@ -940,6 +941,7 @@ internal class AnimationManager {
         RemoteFlier.Deregister();
         ThrowerState.Deregister();
         ToolPose.Deregister();
+        RemoteMovement.Deregister();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         if (_damageHero) {
             _damageHero!.OnTakenDamageExtra -= OnHeroDamaged;

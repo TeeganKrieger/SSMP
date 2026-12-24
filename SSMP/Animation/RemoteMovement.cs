@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using HutongGames.PlayMaker.Actions;
+using MonoMod.RuntimeDetour;
 using SSMP.Animation.Effects;
 using SSMP.Internals;
 using SSMP.Util;
@@ -48,8 +49,49 @@ internal class RemoteMovement : MonoBehaviour {
     private float _platformY;
     private float _platformUntil;
 
-    /// <summary>Other players' footsteps, rustle and voice are quieter than one's own.</summary>
+    /// <summary>
+    /// The one rule for the movement sounds of others: the volume the game plays the sound at for the own hero, times
+    /// this, times the distance.
+    /// </summary>
     private const float QuietVolume = 0.6f;
+
+    /// <summary>The range in which the game varies the pitch of jumps and wall jumps.</summary>
+    private const float JumpPitchMin = 0.9f;
+
+    private const float JumpPitchMax = 1.1f;
+
+    /// <summary>
+    /// Sounds that the own game plays in an FSM of the hero without a clip that would tell of them: the state they are
+    /// in. Sent from there, see <see cref="Register"/>.
+    /// </summary>
+    private static readonly string[] FsmSoundStates = ["Skid SFX?", "Turn Anim", "Run To WallBonk", "Bonk Sfx"];
+
+    private const string WoundFsmName = "Roar and Wound States";
+
+    private static Hook? _fsmSoundHook;
+
+    /// <summary>Tell the others when an FSM of the own hero plays one of <see cref="FsmSoundStates"/>.</summary>
+    /// <param name="send">Sends the name of the state.</param>
+    public static void Register(Action<string> send) {
+        var method = typeof(PlayAudioEvent).GetMethod(nameof(PlayAudioEvent.OnEnter));
+        _fsmSoundHook = new Hook(method!, (Action<Action<PlayAudioEvent>, PlayAudioEvent>) ((orig, self) => {
+            orig(self);
+
+            var hero = HeroController.SilentInstance;
+            var state = self.State?.Name;
+            if (!hero || state == null || !FsmSoundStates.Contains(state) || self.Fsm.GameObject != hero!.gameObject) {
+                return;
+            }
+
+            send(state);
+            SoundLog.Log(("sound", "sent"), ("state", state));
+        }));
+    }
+
+    public static void Deregister() {
+        _fsmSoundHook?.Dispose();
+        _fsmSoundHook = null;
+    }
 
     private static readonly RateLimitedEventLog SoundLog = new("remote_move_sound", 50);
 
@@ -86,7 +128,7 @@ internal class RemoteMovement : MonoBehaviour {
         if (_stepInterval > 0f && Time.time >= _nextStep) {
             _nextStep = Time.time + _stepInterval;
             var table = hero.audioCtrl.footstepsTable;
-            var volume = RemoteSound.Falloff(transform.position) * QuietVolume;
+            var volume = RemoteSound.Falloff(transform.position) * QuietVolume * Volume(hero.audioCtrl.footSteps);
             if (table && volume > 0f) {
                 if (!_steps) {
                     var obj = new GameObject("SSMP Steps");
@@ -94,7 +136,9 @@ internal class RemoteMovement : MonoBehaviour {
                     _steps = RemoteSound.AddSource(obj);
                 }
 
-                _steps!.PlayOneShot(table.SelectClip(true), volume);
+                _steps!.pitch = UnityEngine.Random.Range(table.pitchMin, table.pitchMax);
+                _steps.PlayOneShot(
+                    table.SelectClip(true), volume * UnityEngine.Random.Range(table.volumeMin, table.volumeMax));
             }
         }
 
@@ -102,8 +146,7 @@ internal class RemoteMovement : MonoBehaviour {
         if (_jumpCheckTime > 0f && Time.time >= _jumpCheckTime) {
             _jumpCheckTime = 0f;
             if (transform.parent.position.y > _jumpCheckHeight + 0.3f) {
-                var jump = hero.audioCtrl.jump;
-                RemoteSound.Play(gameObject, jump ? jump.clip : null);
+                Source(hero.audioCtrl.jump, JumpPitchMin, JumpPitchMax);
                 Voice(hero.gruntAudioTable, "grunt");
             }
         }
@@ -150,10 +193,7 @@ internal class RemoteMovement : MonoBehaviour {
         var audio = hero.audioCtrl;
         // As in the own game: a rustle when setting off, not between the clips of one run
         if (oldInterval <= 0f && _stepInterval > 0f && !name.StartsWith("Sprint", StringComparison.Ordinal)) {
-            var rustle = audio.runStartClips;
-            if (rustle) {
-                Quiet(rustle.SelectClip(true), "run_start");
-            }
+            Table(audio.runStartClips, "run_start");
         }
 
         switch (name) {
@@ -162,34 +202,32 @@ internal class RemoteMovement : MonoBehaviour {
                 _jumpCheckHeight = transform.parent.position.y;
                 break;
             case "Land":
-                RemoteSound.Play(gameObject, audio.softLanding.clip);
+                Source(audio.softLanding);
                 Dust(hero.softLandingEffectPrefab);
                 break;
             case "HardLand" or "HardLand Greymoor" or "Super Hard Land":
-                RemoteSound.Play(gameObject, audio.hardLanding.clip);
+                Source(audio.hardLanding);
                 Dust(hero.hardLandingEffectPrefab);
                 break;
             case "Dash" or "Air Dash" or "Dash Down":
-                RemoteSound.Play(gameObject, audio.dash.clip);
+                Source(audio.dash);
                 Voice(hero.gruntAudioTable, "grunt");
                 break;
             case "Slash" or "SlashAlt" or "UpSlash":
                 Voice(hero.attackAudioTable, "attack_voice");
                 break;
-            case "Skid End 1":
-                Slide(hero, "Skid SFX?", 1f);
-                break;
-            case "Sprint Turn":
-                Slide(hero, "Turn Anim", UnityEngine.Random.Range(1.25f, 1.4f));
-                break;
             case "Double Jump":
-                RemoteSound.Play(gameObject, hero.doubleJumpClip);
+                // The game plays it once on the hero's own source
+                RemoteSound.Play(
+                    gameObject, hero.doubleJumpClip, volume: Volume(hero.audioSource) * QuietVolume);
                 break;
             case "Walljump":
-                RemoteSound.Play(gameObject, audio.walljump.clip);
+                Source(audio.walljump, JumpPitchMin, JumpPitchMax);
                 break;
             case "Wall Slide" when !wallSlide:
-                RemoteSound.Play(gameObject, audio.wallslide.clip, WallSlideName, loop: true, maxSeconds: 30f);
+                RemoteSound.Play(
+                    gameObject, audio.wallslide.clip, WallSlideName, Volume(audio.wallslide) * QuietVolume,
+                    loop: true, maxSeconds: 30f);
                 break;
         }
     }
@@ -200,29 +238,63 @@ internal class RemoteMovement : MonoBehaviour {
     /// </summary>
     private void Voice(RandomAudioClipTable table, string kind) {
         if (table && UnityEngine.Random.value <= table.totalProbability) {
-            Quiet(table.SelectClip(true), kind);
+            Table(table, kind);
         }
     }
 
-    private void Quiet(AudioClip? clip, string kind) {
-        if (RemoteSound.Play(gameObject, clip, volume: QuietVolume)) {
+    /// <summary>A clip of a table, at the volume and pitch of that table.</summary>
+    private void Table(RandomAudioClipTable table, string kind) {
+        if (!table) return;
+
+        var clip = table.SelectClip(true);
+        var volume = UnityEngine.Random.Range(table.volumeMin, table.volumeMax) * QuietVolume;
+        var pitch = UnityEngine.Random.Range(table.pitchMin, table.pitchMax);
+        if (RemoteSound.Play(gameObject, clip, volume: volume, pitch: pitch)) {
             SoundLog.Log(("sound", kind), ("clip", clip!.name), ("player", transform.parent.name));
         }
     }
 
     /// <summary>
-    /// The slide after a sprint. Its clip only exists in the sprint FSM of the hero.
+    /// The volume a source of the hero is set to. The game does not change it for these while playing.
     /// </summary>
-    private void Slide(HeroController hero, string state, float pitch) {
-        var action = hero.sprintFSM.GetStateOrNull(state)?.Actions.OfType<PlayAudioEvent>().FirstOrDefault();
-        if (action?.audioClip.Value is not AudioClip clip) {
-            return;
-        }
+    private static float Volume(AudioSource? source) => source ? source!.volume : 1f;
 
-        var sound = RemoteSound.Play(gameObject, clip);
-        if (sound) {
-            sound!.GetComponent<AudioSource>().pitch = pitch;
-            SoundLog.Log(("sound", "slide"), ("clip", clip.name), ("player", transform.parent.name));
+    /// <summary>The clip of a source of the hero, at that source's volume and pitch.</summary>
+    private void Source(AudioSource? source) {
+        if (source) Source(source, source!.pitch, source.pitch);
+    }
+
+    private void Source(AudioSource? source, float pitchMin, float pitchMax) {
+        if (!source) return;
+
+        RemoteSound.Play(
+            gameObject, source!.clip, volume: source.volume * QuietVolume,
+            pitch: UnityEngine.Random.Range(pitchMin, pitchMax));
+    }
+
+    /// <summary>
+    /// A sound that the other player's game played in an FSM of the hero: the same actions of the own FSM say which.
+    /// </summary>
+    public void PlayFsmSound(string stateName) {
+        var hero = HeroController.SilentInstance;
+        if (hero == null || !FsmSoundStates.Contains(stateName)) return;
+
+        var state = hero.sprintFSM.GetStateOrNull(stateName) ??
+                    hero.GetComponents<PlayMakerFSM>().FirstOrDefault(fsm => fsm.FsmName == WoundFsmName)
+                        ?.GetStateOrNull(stateName);
+        if (state == null) return;
+
+        foreach (var action in state.Actions) {
+            if (action is PlayRandomAudioClipTable { Table.Value: RandomAudioClipTable table }) {
+                Table(table, "bonk_voice");
+            }
+
+            if (action is not PlayAudioEvent audio || audio.audioClip.Value is not AudioClip clip) continue;
+
+            var pitch = UnityEngine.Random.Range(audio.pitchMin.Value, audio.pitchMax.Value);
+            if (RemoteSound.Play(gameObject, clip, volume: audio.volume.Value * QuietVolume, pitch: pitch)) {
+                SoundLog.Log(("sound", "fsm"), ("clip", clip.name), ("player", transform.parent.name));
+            }
         }
     }
 
@@ -261,11 +333,12 @@ internal class RemoteMovement : MonoBehaviour {
         if (swimming && water) {
             var source = fast ? water.fastSwimAudio : water.normalSwimAudio;
             if (source) {
-                RemoteSound.Play(gameObject, source.clip, SwimName, loop: true, maxSeconds: 60f);
+                // The water control fades these two in and out by their volume, which starts at 1
+                RemoteSound.Play(gameObject, source.clip, SwimName, QuietVolume, loop: true, maxSeconds: 60f);
             }
 
             if (fast && previous != "Swim Dash Turn") {
-                RemoteSound.Play(gameObject, water.fastSwimStart);
+                RemoteSound.Play(gameObject, water.fastSwimStart, volume: QuietVolume);
             }
         }
 
@@ -292,7 +365,8 @@ internal class RemoteMovement : MonoBehaviour {
             return;
         }
 
-        RemoteSound.Play(gameObject, nearest!.splashSound.Clip);
+        RemoteSound.Play(
+            gameObject, nearest!.splashSound.Clip, volume: nearest.splashSound.Volume * QuietVolume);
         Dust(nearest.splashInPrefab);
     }
 
@@ -304,6 +378,11 @@ internal class RemoteMovement : MonoBehaviour {
         var dust = RemoteCopy.Create(prefab, transform);
         dust.transform.SetParent(null, true);
         dust.transform.position = transform.position;
+        // The landing effects bring their own sound
+        foreach (var source in dust.GetComponentsInChildren<AudioSource>(true)) {
+            source.volume *= QuietVolume * RemoteSound.Falloff(transform.position);
+        }
+
         dust.DestroyAfterTime(2f);
     }
 
