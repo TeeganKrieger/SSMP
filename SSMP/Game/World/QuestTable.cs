@@ -9,6 +9,9 @@ namespace SSMP.Game.World;
 /// What the mod knows about each quest (Resource/quests.json), by the name of the quest asset.
 /// </summary>
 internal static class QuestTable {
+    /// <summary>A reward of a quest comes as a boss reward with this before the quest name as its flag.</summary>
+    public const string RewardFlagPrefix = "quest:";
+
     private const string ResourcePath = "SSMP.Resource.quests.json";
 
     internal class Reward {

@@ -141,6 +141,11 @@ internal class ServerQuestManager {
                 _netServer.GetUpdateManagerForClient(player.Id)?.AddQuestState(state);
             }
 
+            if (completedNow) {
+                // Who turned it in gets it by hand from the giver; what is missing then comes at the next joining
+                SendRewards(quest, sender.Username, id);
+            }
+
             TestEventLog.Log(
                 "quest_merged",
                 ("quest", change.Name), ("from", sender.Username), ("flags", (int) state.Flags),
@@ -197,6 +202,39 @@ internal class ServerQuestManager {
             foreach (var state in filled) manager?.AddQuestState(state);
             SendOwed(player);
         }
+
+        foreach (var state in filled) SendRewards(QuestTable.ByName[state.Name], "", null);
+    }
+
+    /// <summary>
+    /// What everybody gets for a completed shared quest goes the way of the boss rewards: the game adds only what
+    /// the character does not have.
+    /// </summary>
+    /// <param name="quest">The completed quest.</param>
+    /// <param name="by">The name of who completed it.</param>
+    /// <param name="except">A player that is left out, or null.</param>
+    private void SendRewards(QuestTable.Quest quest, string by, ushort? except) {
+        var rewards = RewardsOf(quest);
+        if (rewards.Count == 0) return;
+
+        var recipients = _serverManager.Players.Where(p => p.Id != except).ToList();
+        foreach (var player in recipients) {
+            SendReward(player.Id, quest.Name, rewards, by, BossRewardData.ReasonLive);
+        }
+
+        TestEventLog.Log(
+            "quest_reward_sent",
+            ("quest", quest.Name), ("rewards", rewards), ("to", recipients.Select(p => p.Id).ToList())
+        );
+    }
+
+    private static List<string> RewardsOf(QuestTable.Quest quest) =>
+        quest.Rewards.Where(r => r.Enabled).Select(r => r.Id).ToList();
+
+    private void SendReward(ushort id, string quest, List<string> rewards, string by, byte reason) {
+        _netServer.GetUpdateManagerForClient(id)?.AddBossReward(
+            new BossRewardData { Flag = QuestTable.RewardFlagPrefix + quest, Rewards = rewards, Reason = reason, Player = by }
+        );
     }
 
     private static void Fill(WorldQuest stored, string by) {
@@ -230,6 +268,19 @@ internal class ServerQuestManager {
         var manager = _netServer.GetUpdateManagerForClient(player.Id);
         foreach (var state in states) manager?.AddQuestState(state);
         SendOwed(player);
+
+        // From the state and the table as they are now, so a reward enabled later is made up for
+        foreach (var state in states) {
+            if ((state.Flags & (QuestFlags.Completed | QuestFlags.EverCompleted)) == 0 ||
+                !QuestTable.ByName.TryGetValue(state.Name, out var quest) || !quest.IsShared) {
+                continue;
+            }
+
+            var rewards = RewardsOf(quest);
+            if (rewards.Count > 0) {
+                SendReward(player.Id, quest.Name, rewards, state.By, BossRewardData.ReasonCatchup);
+            }
+        }
 
         if (states.Count > 0) {
             TestEventLog.Log("quest_catchup_sent", ("player", player.Username), ("quests", states.Count));
