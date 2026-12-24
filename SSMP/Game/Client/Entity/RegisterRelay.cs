@@ -42,7 +42,7 @@ internal static class RegisterRelay {
 
     /// <summary>Further staging actions, by their whole name.</summary>
     private static readonly HashSet<string> StagingTypes = [
-        "ActivateGameObject", "ActivateAllChildren", "SetPosition", "SetPositionToObject2D", "SetRotation",
+        "ActivateGameObject", "ActivateGameObjectDelay", "ActivateAllChildren", "SetPosition", "SetPositionToObject2D", "SetRotation",
         "SetRandomRotation", "SetScale", "SetVelocity2d", "SetAngularVelocity2d", "SetVelocityByScale", "SetCollider",
         "SetCircleCollider", "SetPolygonCollider", "SetBoxCollider2D", "SetBoxCollider2DSizeVector", "SetMeshRenderer", "SetSpriteRenderer",
         "SetGravity2dScale", "SetIsKinematic2d", "SetRigidbody2DConstraints", "SetParent", "SetTag", "SetFloatValue",
@@ -316,9 +316,11 @@ internal static class RegisterRelay {
             // Prefabs are in no scene; only the objects that are switched on can carry something to pick up
             if (target.scene.IsValid() && !IsRoomObject(target)) return "target_outside_room:" + type;
             // Switching off hands out nothing, e.g. a pilgrim one can talk to that makes way for its corpse
-            if (action is ActivateGameObject { activate.Value: false }) continue;
+            if (action is ActivateGameObject { activate.Value: false }
+                or HutongGames.PlayMaker.Actions.ActivateGameObjectDelay { activate.Value: false }) continue;
 
-            if (action is ActivateGameObject or HutongGames.PlayMaker.Actions.ActivateAllChildren or CreateObject
+            if (action is ActivateGameObject or HutongGames.PlayMaker.Actions.ActivateGameObjectDelay
+                    or HutongGames.PlayMaker.Actions.ActivateAllChildren or CreateObject
                     or SpawnObjectFromGlobalPool && CorpseFsmCheck.HasPickup(target)) {
                 return "pickup:" + type;
             }
