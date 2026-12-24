@@ -40,6 +40,8 @@ internal class Page {
     public Action Back = () => { };
     /// <summary>Waiting for the server: nothing can be chosen, going back only after a while.</summary>
     public bool Busy;
+    /// <summary>Not empty: work is going on, shown as this text. No input at all, going back neither.</summary>
+    public string Locked = "";
 }
 
 /// <summary>
@@ -58,6 +60,8 @@ internal class WorldScreen {
     /// <summary>Input is ignored this long after something opened, so that one press does not answer it too.</summary>
     private const float InputDelay = 0.2f;
     private const float BusyBackDelay = 10f;
+    /// <summary>A locked page whose work never reports back can be left after this, as nothing else would help.</summary>
+    private const float LockedBackDelay = 120f;
 
     private static readonly string[] Keys = ["ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789'-._"];
 
@@ -109,6 +113,7 @@ internal class WorldScreen {
         var isNew = !IsOpen || _page.Id != page.Id;
         var selected = !isNew && _row < _page.Rows.Count ? _page.Rows[_row].Key : page.Select;
         if (page.Busy && !(_page.Busy && !isNew)) _busySince = Time.unscaledTime;
+        if (page.Locked.Length > 0) _busySince = Time.unscaledTime;
 
         Open();
         _page = page;
@@ -297,9 +302,9 @@ internal class WorldScreen {
         DrawRows();
         DrawButtons();
 
-        var status = _page.Busy ? WorldUiTexts.Wait : _page.Error;
+        var status = _page.Locked.Length > 0 ? _page.Locked : _page.Busy ? WorldUiTexts.Wait : _page.Error;
         if (status.Length > 0) {
-            W.Line(_pageRoot, status, 0f, -352f, RowWidth, 40f, 30, _page.Busy ? W.Gold : W.Error);
+            W.Line(_pageRoot, status, 0f, -352f, RowWidth, 40f, 30, _page.Busy || _page.Locked.Length > 0 ? W.Gold : W.Error);
         }
     }
 
@@ -387,7 +392,7 @@ internal class WorldScreen {
             var button = _page.Buttons[i];
             var focused = _onButtons && i == _button && _modal == null;
             var box = DrawWidget(_pageRoot!, button.Label, x, -425f, width, 72f, focused,
-                button.Enabled && (!_page.Busy || i == 0));
+                button.Enabled && _page.Locked.Length == 0 && (!_page.Busy || i == 0));
             _targets.Add(new Target(box, () => {
                 if (_onButtons && _button == index) return;
 
@@ -489,6 +494,8 @@ internal class WorldScreen {
         var mouseMoved = (Input.mousePosition - _mouse).sqrMagnitude > 1f;
         _mouse = Input.mousePosition;
         if (Time.unscaledTime < _ignoreUntil) return;
+
+        if (_page.Locked.Length > 0 && Time.unscaledTime - _busySince < LockedBackDelay) return;
 
         if (UpdateMouse(mouseMoved)) return;
 

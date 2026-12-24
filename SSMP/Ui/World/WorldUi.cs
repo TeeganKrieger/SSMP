@@ -26,6 +26,8 @@ internal class WorldUi : IWorldUi {
     private bool _waiting;
     private Action<CharacterPick?>? _onPicked;
     private Action<CharacterEdit>? _onEdit;
+    /// <summary>Set while an export is being written.</summary>
+    private Action<string?>? _exportResult;
 
     private const string WorldsPage = "worlds";
     private const string CharactersPage = "characters";
@@ -425,24 +427,30 @@ internal class WorldUi : IWorldUi {
         IWorldSource source, IReadOnlyList<ExportSlot> slots, Action<ExportChoice?> onPicked, string folder,
         string id, string name
     ) {
-        _screen.Show(new Page {
+        Show("");
+        return;
+
+        void Show(string locked) => _screen.Show(new Page {
             Id = "export-slots",
             Title = T.ExportSlotTitle,
+            Locked = locked,
             Rows = slots.Select(s => new PageRow {
                 Key = s.Slot.ToString(),
                 Title = T.Slot(s.Slot),
                 Detail = s.IsUsed ? s.Description : T.SlotEmpty
             }).ToList(),
-            // An empty slot first: nothing is replaced without going there on purpose
+            // Only counts when the page is first shown: an empty slot, so nothing is replaced without going there
             Select = slots.FirstOrDefault(s => !s.IsUsed)?.Slot.ToString(),
             Choose = row => Choose(row.Key),
-            Back = () => ExportCharacters(source, slots, onPicked, folder, id),
+            Back = () => {
+                _exportResult = null;
+                ExportCharacters(source, slots, onPicked, folder, id);
+            },
             Buttons = [
                 new PageButton { Label = T.Back },
                 new PageButton { Label = T.Choose, Press = () => Choose(_screen.Selected?.Key) }
             ]
         });
-        return;
 
         void Choose(string? key) {
             var slot = slots.FirstOrDefault(s => s.Slot.ToString() == key);
@@ -461,16 +469,31 @@ internal class WorldUi : IWorldUi {
 
         void Export(ExportSlot slot) {
             Log("export", "picked", ("slot", slot.Slot), ("used", slot.IsUsed));
-            var done = true;
+            // Before the call: the answer may come from within it
+            _exportResult = error => {
+                Log("export", "result", ("ok", error == null));
+                Show("");
+                if (error == null) {
+                    _screen.Tell(T.ExportSlotTitle, T.ExportDone(name, slot.Slot), () => Leave(true));
+                } else {
+                    _screen.Tell(T.ExportFailedTitle, error, () => { });
+                }
+            };
+            Show(T.Exporting);
             try {
                 onPicked(new ExportChoice(folder, id, slot.Slot));
             } catch (Exception e) {
                 Logger.Error($"Export failed:\n{e}");
-                done = false;
+                ShowExportResult(T.ExportFailed);
             }
-
-            _screen.Tell(T.ExportSlotTitle, done ? T.ExportDone(name, slot.Slot) : T.ExportFailed, () => Leave(true));
         }
+    }
+
+    /// <inheritdoc />
+    public void ShowExportResult(string? error) {
+        var result = _exportResult;
+        _exportResult = null;
+        if (_screen.PageId == "export-slots") result?.Invoke(error);
     }
 
     private void Open(string page) {
