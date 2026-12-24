@@ -137,6 +137,9 @@ internal class IntroTalkSync {
         public float NobodySince = -1f;
         /// <summary>Scene host: since when a boss met before has not heard of it, or -1.</summary>
         public float UnmetSince = -1f;
+
+        /// <summary>Control was given back for a talk that ended in a running fight: once, not for as long as it stays ended.</summary>
+        public bool LateReleased;
     }
 
     /// <summary>The duel this player has lost and not joined again. Kept over the room being loaded anew.</summary>
@@ -339,12 +342,15 @@ internal class IntroTalkSync {
         var npc = NpcFsm(intro, boss);
         var npcState = npc != null && npc.isActiveAndEnabled ? npc.ActiveStateName : "";
         var started = _arenaSync.IsFightStarted(intro.Key);
-        var ended = npc != null && (state.Ended == npc || npcState == intro.Started);
+        var endedNow = npc != null && state.Ended == npc;
+        var ended = endedNow || npc != null && npcState == intro.Started;
+        if (!ended) state.LateReleased = false;
         state.Ended = null;
         if (!started && intro.Arrive != null && npc != null) Arrive(intro, boss, state, npc);
         if (intro.Duel != null) Duel(intro, boss, state, started);
         // A talk that ends while a fight counts as running: nothing will come of it, but it holds the player
-        if (!IsHost && started && ended && state.Done) {
+        if (!IsHost && started && state.Done && (endedNow || ended && !state.LateReleased)) {
+            state.LateReleased = true;
             Release();
             TestEventLog.Log("intro_talk_late", ("scene", intro.Scene), ("npc", intro.Npc));
         }
