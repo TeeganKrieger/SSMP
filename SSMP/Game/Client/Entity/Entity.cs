@@ -2220,7 +2220,10 @@ internal class Entity {
 
         if (BossRegistry.IsBoss(Type)) {
             LogPromotedBossState(clientActive, restoredActive);
-            _promotedWatch = new PromotedBossWatch(Id, Object.Host, _fsms.Host, _goodSpot ?? new BossGoodSpot(Object.Host));
+            _promotedWatch = new PromotedBossWatch(
+                Id, Object.Host, _fsms.Host, _goodSpot ?? new BossGoodSpot(Object.Host),
+                !BossRegistry.FightsBeyondGates(Type)
+            );
             _promotedWatch.ResumeAtPromotion();
         }
     }

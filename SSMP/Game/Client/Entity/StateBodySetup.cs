@@ -43,7 +43,84 @@ internal static class StateBodySetup {
             }
         }
 
+        if (body.bodyType != RigidbodyType2D.Static) Stop(fsm, current, host, body, changed);
+
         return changed;
+    }
+
+    /// <summary>Action types (by name part) that may give a body a speed.</summary>
+    private static readonly string[] SpeedActionParts = [
+        "Velocity", "Accelerate", "Decelerate", "Chase", "AddForce", "Jump", "Fling", "Tween", "Translate",
+        "FlyTo", "MoveTowards", "MoveBy", "Buzz", "Walk"
+    ];
+
+    /// <summary>
+    /// A speed that the states before have stopped: the handed-over one can be older than the FSM state, and a state
+    /// that only waits does not stop it again. Trobbio, taken over as he was about to come up from under the stage, slid
+    /// on at the speed of the move before and came up behind a gate.
+    /// </summary>
+    private static void Stop(
+        PlayMakerFSM fsm, FsmState current, GameObject host, Rigidbody2D body, List<string> changed
+    ) {
+        var speed = body.linearVelocity;
+        if (speed.x != 0f && IsStopped(fsm, current, host, false)) {
+            speed.x = 0f;
+            changed.Add("speed_x=0");
+        }
+
+        // A body under gravity has gathered a falling speed of its own since
+        var falls = body.bodyType == RigidbodyType2D.Dynamic && body.gravityScale != 0f;
+        if (speed.y != 0f && !falls && IsStopped(fsm, current, host, true)) {
+            speed.y = 0f;
+            changed.Add("speed_y=0");
+        }
+
+        body.linearVelocity = speed;
+    }
+
+    /// <summary>
+    /// Whether every way that leads to the state has stopped the body along this axis, with nothing after the stop that
+    /// could have moved it again.
+    /// </summary>
+    private static bool IsStopped(PlayMakerFSM fsm, FsmState current, GameObject host, bool vertical) {
+        var seen = new HashSet<string> { current.Name };
+        var queue = new Queue<FsmState>();
+        queue.Enqueue(current);
+        while (queue.Count > 0) {
+            var state = queue.Dequeue();
+            var stops = false;
+            foreach (var action in state.Actions) {
+                if (!action.Enabled) continue;
+
+                if (action is SetVelocity2d set && IsOn(fsm, set.gameObject, host)) {
+                    var axis = vertical ? set.y : set.x;
+                    if (!axis.IsNone) {
+                        if (axis.UsesVariable || axis.Value != 0f || set.everyFrame) return false;
+                        stops = true;
+                    } else if (!set.vector.IsNone) {
+                        if (set.vector.UsesVariable || set.vector.Value != Vector2.zero || set.everyFrame) return false;
+                        stops = true;
+                    }
+                } else if (SpeedActionParts.Any(action.GetType().Name.Contains)) {
+                    return false;
+                }
+            }
+
+            if (stops) continue;
+
+            // Entered from anywhere, or a way that begins here: nothing is known
+            if (state.Name == fsm.Fsm.StartState ||
+                fsm.Fsm.GlobalTransitions.Any(t => t.ToState == state.Name)) return false;
+
+            var before = fsm.Fsm.States.Where(s => s.Transitions.Any(t => t.ToState == state.Name)).ToList();
+            if (before.Count == 0) return false;
+
+            foreach (var previous in before) {
+                if (seen.Add(previous.Name)) queue.Enqueue(previous);
+            }
+        }
+
+        return true;
     }
 
     /// <summary>The value an action gives the property, if it is one that sets it on this object.</summary>
