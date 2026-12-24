@@ -217,6 +217,12 @@ internal class WorldStore {
         }
     }
 
+    /// <summary>
+    /// Whether this copy was last saved by a server on this computer (or never by any), not received from another one.
+    /// </summary>
+    public bool HostedHere(WorldMeta meta) =>
+        meta.Hosts.Count == 0 || (meta.Hosts.TryGetValue(_computer, out var counter) && counter >= meta.SaveCounter);
+
     /// <summary>The newest copy of a world on this computer.</summary>
     public WorldEntry? Find(string worldId) =>
         List().Where(e => e.Meta.WorldId == worldId).OrderByDescending(e => e.Meta.SaveCounter).FirstOrDefault();

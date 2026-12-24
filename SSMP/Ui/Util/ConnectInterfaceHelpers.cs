@@ -1,3 +1,4 @@
+using SSMP.Ui.World;
 using System;
 using System.Collections;
 using SSMP.Game.Server;
@@ -254,7 +255,7 @@ internal static class ConnectInterfaceHelpers {
             return true;
         }
 
-        newCoroutine = SetFeedbackText(feedbackText, Color.red, $"Failed to connect:\n{error}", currentCoroutine);
+        newCoroutine = SetFeedbackText(feedbackText, WorldWidgets.Error, $"Failed to connect:\n{error}", currentCoroutine);
         return false;
     }
 

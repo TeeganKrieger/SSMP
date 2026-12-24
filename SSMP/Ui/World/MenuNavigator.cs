@@ -26,6 +26,13 @@ internal class MenuNavigator {
         if (input is Component.Component component) Fields[component.GameObject] = (input, title);
     }
 
+    /// <summary>The panels that take the selection when they open, with the button that gives it back.</summary>
+    private static readonly List<(GameObject Panel, GameObject Opener)> Panels = [];
+
+    public static void RegisterPanel(GameObject panel, GameObject opener) => Panels.Add((panel, opener));
+
+    private GameObject? _openPanel;
+
     private readonly Action _leaveMenu;
     private readonly WorldScreen _dialog = new();
     private readonly List<RectTransform> _items = [];
@@ -89,6 +96,7 @@ internal class MenuNavigator {
         }
 
         Collect();
+        FollowPanels();
         KeepFocus();
 
         var mouseMoved = (Input.mousePosition - _mouse).sqrMagnitude > 4f;
@@ -163,6 +171,33 @@ internal class MenuNavigator {
 
         void Add(Transform item) {
             if (item is RectTransform rect) _items.Add(rect);
+        }
+    }
+
+    /// <summary>Into a panel as it opens, and back to its button as it closes.</summary>
+    private void FollowPanels() {
+        var open = Panels.Find(p => p.Panel != null && p.Panel.activeInHierarchy);
+        if (open.Panel == _openPanel) return;
+
+        var closed = _openPanel;
+        _openPanel = open.Panel;
+        if (open.Panel != null) {
+            // Its first item from the top left
+            var best = float.MaxValue;
+            foreach (var item in _items) {
+                if (!item.IsChildOf(open.Panel.transform)) continue;
+
+                var place = Centre(item);
+                var score = -place.y * 10000f + place.x;
+                if (score >= best) continue;
+
+                best = score;
+                _focus = item;
+            }
+        } else if (Panels.Find(p => p.Panel == closed).Opener is { } opener) {
+            foreach (var item in _items) {
+                if (item.gameObject == opener) _focus = item;
+            }
         }
     }
 
@@ -270,7 +305,7 @@ internal class MenuNavigator {
             // The rules of the field itself
             (text, letter) => field.onValidateInput == null ||
                               field.onValidateInput(text, text.Length, letter) != '\0',
-            limit, true
+            limit, true, input is HiddenInputComponent
         );
     }
 
@@ -344,6 +379,7 @@ internal class MenuNavigator {
         if (!_active) return;
 
         _active = false;
+        _openPanel = null;
         _dialog.Close();
         Mark(false);
         if (_frame != null) Object.Destroy(_frame.gameObject);

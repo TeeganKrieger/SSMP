@@ -424,6 +424,9 @@ internal class ConnectInterface {
     /// </summary>
     private readonly DifficultyPanel _difficultyPanel;
 
+    /// <summary>Opens the difficulty panel. Set with the username section.</summary>
+    private ButtonComponent _difficultyButton = null!;
+
     /// <summary>
     /// Modal Yes/No dialog panel, shown in place of the tab content.
     /// </summary>
@@ -689,7 +692,7 @@ internal class ConnectInterface {
                     if (lobby.LobbyType == PublicLobbyType.Steam) {
                         JoinSteamLobbyFromBrowser(lobby.ConnectionData);
                     } else {
-                        ShowFeedback(Color.red, "Invalid Steam lobby");
+                        ShowFeedback(WorldWidgets.Error, "Invalid Steam lobby");
                     }
                 }
             );
@@ -732,6 +735,7 @@ internal class ConnectInterface {
         );
         _difficultyPanel.SetOnSave(OnDifficultySaved);
         _difficultyPanel.SetOnCancel(() => SwitchTab(_activeTab));
+        MenuNavigator.RegisterPanel(_difficultyPanel.GameObject, _difficultyButton.GameObject);
 
         // Create the modal confirmation dialog, shown in place of the tab content
         _confirmDialogPanel = new ConfirmDialogPanel(
@@ -856,7 +860,7 @@ internal class ConnectInterface {
         var usernameOffset = (DifficultyButtonWidth + DifficultyButtonGap) / 2f / UiManager.ScreenHeightRatio;
         var difficultyOffset = (usernameWidth + DifficultyButtonGap) / 2f / UiManager.ScreenHeightRatio;
 
-        CreateActionButton(
+        _difficultyButton = CreateActionButton(
             _backgroundGroup,
             new Vector2(InitialX + difficultyOffset, currentY),
             new Vector2(DifficultyButtonWidth, UniformHeight),
@@ -1427,7 +1431,7 @@ internal class ConnectInterface {
 
         var lobbyId = _lobbyIdInput.GetInput();
         if (string.IsNullOrWhiteSpace(lobbyId)) {
-            ShowFeedback(Color.red, "Enter a lobby ID");
+            ShowFeedback(WorldWidgets.Error, "Enter a lobby ID");
             return;
         }
 
@@ -1459,7 +1463,7 @@ internal class ConnectInterface {
             Logger.Error(
                 $"ConnectInterface: JoinLobbyAsync failed: {task.Exception?.GetBaseException().Message ?? "cancelled"}"
             );
-            ShowFeedback(Color.red, ErrorLobbyJoinFailed);
+            ShowFeedback(WorldWidgets.Error, ErrorLobbyJoinFailed);
             yield break;
         }
 
@@ -1473,7 +1477,7 @@ internal class ConnectInterface {
                 yield break;
             }
 
-            ShowFeedback(Color.red, ErrorLobbyJoinFailed);
+            ShowFeedback(WorldWidgets.Error, ErrorLobbyJoinFailed);
             yield break;
         }
 
@@ -1490,7 +1494,7 @@ internal class ConnectInterface {
             if (string.IsNullOrEmpty(joinId)) {
                 CleanupHolePunchSocket(holePunchSocket);
                 ResetConnectionButtons();
-                ShowFeedback(Color.red, ErrorLobbyJoinFailed);
+                ShowFeedback(WorldWidgets.Error, ErrorLobbyJoinFailed);
                 yield break;
             }
 
@@ -1507,7 +1511,7 @@ internal class ConnectInterface {
                 Logger.Error(
                     $"ConnectInterface: CoordinateMatchmakingJoinAsync failed: {joinTask.Exception?.GetBaseException().Message ?? "cancelled"}"
                 );
-                ShowFeedback(Color.red, ErrorLobbyJoinFailed);
+                ShowFeedback(WorldWidgets.Error, ErrorLobbyJoinFailed);
                 yield break;
             }
 
@@ -1522,11 +1526,11 @@ internal class ConnectInterface {
                 }
 
                 if (MmsClient.LastJoinFailureReason == "client_path_mismatch") {
-                    ShowFeedback(Color.red, ErrorSplitTunnelDetected);
+                    ShowFeedback(WorldWidgets.Error, ErrorSplitTunnelDetected);
                     yield break;
                 }
 
-                ShowFeedback(Color.red, ErrorLobbyJoinFailed);
+                ShowFeedback(WorldWidgets.Error, ErrorLobbyJoinFailed);
                 yield break;
             }
 
@@ -1621,7 +1625,7 @@ internal class ConnectInterface {
         void OnLobbyFailedCallback() {
             SteamManager.LobbyCreatedEvent -= OnLobbyCreatedCallback;
             SteamManager.LobbyCreateFailedEvent -= OnLobbyFailedCallback;
-            ShowFeedback(Color.red, "Failed to create the Steam lobby");
+            ShowFeedback(WorldWidgets.Error, "Failed to create the Steam lobby");
         }
     }
 
@@ -1682,7 +1686,7 @@ internal class ConnectInterface {
             Logger.Error(
                 $"ConnectInterface: CreateLobbyAsync failed: {task.Exception?.GetBaseException().Message ?? "cancelled"}"
             );
-            ShowFeedback(Color.red, "Failed to create lobby. Is MMS running?");
+            ShowFeedback(WorldWidgets.Error, "Failed to create lobby. Is MMS running?");
             yield break;
         }
 
@@ -1694,7 +1698,7 @@ internal class ConnectInterface {
                 yield break;
             }
 
-            ShowFeedback(Color.red, "Failed to create lobby. Is MMS running?");
+            ShowFeedback(WorldWidgets.Error, "Failed to create lobby. Is MMS running?");
             CleanupHolePunchSocket(holePunchSocket);
             yield break;
         }
@@ -1751,7 +1755,7 @@ internal class ConnectInterface {
                 yield break;
             }
 
-            ShowFeedback(Color.red, "Failed to fetch lobbies. Is MMS running?");
+            ShowFeedback(WorldWidgets.Error, "Failed to fetch lobbies. Is MMS running?");
             yield break;
         }
 
@@ -1778,7 +1782,7 @@ internal class ConnectInterface {
     /// </summary>
     private void OnCreateLobbyButtonPressed() {
         if (!SteamManager.IsInitialized) {
-            ShowFeedback(Color.red, "Steam is not available. Please ensure Steam is running.");
+            ShowFeedback(WorldWidgets.Error, "Steam is not available. Please ensure Steam is running.");
             Logger.Warn("Cannot create Steam lobby: Steam is not initialized");
             return;
         }
@@ -1799,7 +1803,7 @@ internal class ConnectInterface {
     /// </summary>
     private void OnBrowseLobbyButtonPressed() {
         if (!SteamManager.IsInitialized) {
-            ShowFeedback(Color.red, ErrorSteamUnavailable);
+            ShowFeedback(WorldWidgets.Error, ErrorSteamUnavailable);
             return;
         }
 
@@ -1822,7 +1826,7 @@ internal class ConnectInterface {
 
         var lobbies = task.Result;
         if (lobbies == null) {
-            ShowFeedback(Color.red, "Failed to fetch lobbies. Is MMS running?");
+            ShowFeedback(WorldWidgets.Error, "Failed to fetch lobbies. Is MMS running?");
             yield break;
         }
 
@@ -1840,12 +1844,12 @@ internal class ConnectInterface {
     /// <param name="steamLobbyIdString">The Steam lobby ID as a string.</param>
     private void JoinSteamLobbyFromBrowser(string steamLobbyIdString) {
         if (!SteamManager.IsInitialized) {
-            ShowFeedback(Color.red, ErrorSteamUnavailable);
+            ShowFeedback(WorldWidgets.Error, ErrorSteamUnavailable);
             return;
         }
 
         if (!ulong.TryParse(steamLobbyIdString, out var steamLobbyId)) {
-            ShowFeedback(Color.red, "Invalid Steam lobby ID.");
+            ShowFeedback(WorldWidgets.Error, "Invalid Steam lobby ID.");
             return;
         }
 
@@ -1859,7 +1863,7 @@ internal class ConnectInterface {
     /// </summary>
     private void OnJoinFriendButtonPressed() {
         if (!SteamManager.IsInitialized) {
-            ShowFeedback(Color.red, ErrorSteamUnavailable);
+            ShowFeedback(WorldWidgets.Error, ErrorSteamUnavailable);
             return;
         }
 
@@ -1878,12 +1882,12 @@ internal class ConnectInterface {
     private void OnDirectConnectButtonPressed() {
         var address = _addressInput.GetInput();
         if (string.IsNullOrEmpty(address)) {
-            ShowFeedback(Color.red, ErrorEnterAddress);
+            ShowFeedback(WorldWidgets.Error, ErrorEnterAddress);
             return;
         }
 
         if (!TryParsePort(_portInput.GetInput(), out var port)) {
-            ShowFeedback(Color.red, ErrorEnterValidPort);
+            ShowFeedback(WorldWidgets.Error, ErrorEnterValidPort);
             return;
         }
 
@@ -1906,7 +1910,7 @@ internal class ConnectInterface {
     /// </summary>
     private void OnStartButtonPressed() {
         if (!TryParsePort(_portInput.GetInput(), out var port)) {
-            ShowFeedback(Color.red, ErrorEnterValidPortHost);
+            ShowFeedback(WorldWidgets.Error, ErrorEnterValidPortHost);
             return;
         }
 
@@ -1964,12 +1968,12 @@ internal class ConnectInterface {
     /// </summary>
     private void ConnectToSteamLobby(string connectionData) {
         if (!SteamManager.IsInitialized) {
-            ShowFeedback(Color.red, "Steam is not initialized");
+            ShowFeedback(WorldWidgets.Error, "Steam is not initialized");
             return;
         }
 
         if (!ulong.TryParse(connectionData, out var steamLobbyId)) {
-            ShowFeedback(Color.red, "Invalid Steam lobby ID.");
+            ShowFeedback(WorldWidgets.Error, "Invalid Steam lobby ID.");
             Logger.Warn($"ConnectInterface: MMS returned invalid Steam lobby ID '{connectionData}'");
             return;
         }
@@ -2017,7 +2021,7 @@ internal class ConnectInterface {
     public void OnConnectRefused(string message) {
         ResetConnectionButtons();
         _pendingHolePunchRetryLobbyId = null;
-        ShowFeedback(Color.red, message);
+        ShowFeedback(WorldWidgets.Error, message);
     }
 
     /// <summary>
@@ -2071,7 +2075,7 @@ internal class ConnectInterface {
         _pendingHolePunchRetryLobbyId = null;
 
         var message = GetFailureMessage(result);
-        ShowFeedback(Color.red, message);
+        ShowFeedback(WorldWidgets.Error, message);
     }
 
     #endregion
@@ -2199,12 +2203,12 @@ internal class ConnectInterface {
         }
 
         if (_isMatchmakingVersionBlocked) {
-            SetMatchmakingStatusFeedback(MatchmakingUpdateRequiredText, Color.red);
+            SetMatchmakingStatusFeedback(MatchmakingUpdateRequiredText, WorldWidgets.Error);
             return;
         }
 
         if (!_isMatchmakingReady) {
-            SetMatchmakingStatusFeedback(MatchmakingUnavailableText, Color.red);
+            SetMatchmakingStatusFeedback(MatchmakingUnavailableText, WorldWidgets.Error);
             return;
         }
 
@@ -2307,7 +2311,7 @@ internal class ConnectInterface {
         var connectionInfo = DetermineConnectionInfo(connectionData, lanConnectionData, preferLanFastPath);
 
         if (connectionInfo == null) {
-            ShowFeedback(Color.red, "Invalid connection data");
+            ShowFeedback(WorldWidgets.Error, "Invalid connection data");
             CleanupHolePunchSocket(holePunchSocket);
             return;
         }

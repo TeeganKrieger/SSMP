@@ -98,6 +98,8 @@ internal class WorldScreen {
         public string? Name;
         /// <summary>The proposed name is replaced by the first letter that is typed.</summary>
         public bool Fresh;
+        /// <summary>The proposal is not shown: an address that the field hides.</summary>
+        public bool Hidden;
         public bool Upper = true;
         public int Limit = NameLimit;
         public Func<string, char, bool> Allowed = (_, _) => true;
@@ -189,12 +191,13 @@ internal class WorldScreen {
     /// </summary>
     public void AskName(
         string title, string proposal, Action<string> done, Action? cancelled = null,
-        Func<string, char, bool>? allowed = null, int limit = NameLimit, bool allowEmpty = false
+        Func<string, char, bool>? allowed = null, int limit = NameLimit, bool allowEmpty = false, bool hidden = false
     ) {
         var modal = new Modal {
             Title = title,
             Name = proposal.Length > limit ? proposal.Substring(0, limit) : proposal,
             Fresh = true,
+            Hidden = hidden,
             Limit = limit,
             Cancel = () => {
                 CloseModal();
@@ -238,7 +241,7 @@ internal class WorldScreen {
                 BuildKeys(modal, accept);
                 DrawModal();
             }),
-            new Widget(WorldUiTexts.Space, 320f, () => Type(modal, ' ')),
+            new Widget(WorldUiTexts.Space, 320f, () => Type(modal, ' '), modal.Allowed("", ' ')),
             new Widget(WorldUiTexts.Erase, 200f, () => Erase(modal))
         ]);
         modal.Grid.Add([
@@ -261,6 +264,8 @@ internal class WorldScreen {
     }
 
     private void Erase(Modal modal) {
+        // Erasing one letter of what is hidden would show the rest
+        if (modal.Hidden && modal.Fresh) modal.Name = "";
         modal.Fresh = false;
         if (modal.Name!.Length > 0) modal.Name = modal.Name.Substring(0, modal.Name.Length - 1);
         DrawModal();
@@ -455,7 +460,8 @@ internal class WorldScreen {
         if (named) {
             var field = W.Box(panel, "Field", 0f, height / 2f - 150f, 760f, 70f, W.Item);
             W.Frame(field, W.Gold);
-            var text = W.Line(field, modal.Name + (modal.Fresh ? "" : "_"), 0f, 0f, 720f, 60f, 36, W.Plain);
+            var shown = modal.Hidden && modal.Fresh && modal.Name!.Length > 0 ? WorldUiTexts.Hidden : modal.Name;
+            var text = W.Line(field, shown + (modal.Fresh ? "" : "_"), 0f, 0f, 720f, 60f, 36, W.Plain);
             if (modal.Fresh && modal.Name!.Length > 0) {
                 var mark = W.Box(field, "Selected", 0f, 0f, System.Math.Min(720f, text.preferredWidth + 8f), 46f,
                     new Color(1f, 0.85f, 0.6f, 0.25f));

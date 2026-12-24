@@ -187,6 +187,8 @@ internal class ServerWorldManager : IDisposable {
             }
 
             _hold = hold;
+            // Set again when a hosting player joins; a standalone server has none
+            save.Meta.HostName = "";
 
             var values = EncodeUtil.ConvertToServerSaveData(save.World, out var semi);
             lock (_saveData.Lock) {
@@ -299,6 +301,7 @@ internal class ServerWorldManager : IDisposable {
         SendList(peer);
         if (!peer.IsHost) return;
 
+        _save.Meta.HostName = peer.Name;
         if (_fromBackup) {
             _notify(id, "The world file was damaged, so an older version was loaded. The damaged file is kept.");
         }
