@@ -170,6 +170,29 @@ still do, both games are in their room and their progress always passes.
 | the twelve shared rolls (`skullKingWillInvade`, crowds, ...) | every game rolls for itself | the hosting player, as before |
 | the other 75: battles done, enemies returned, ambushes, woken bosses (bools) | room scripts and `TimePasses` of each game | the hosting player in both directions; everybody else only sets them (as before) |
 
+The 75: `ant04_battleCompleted`, `ant04_enemiesReturn`, `ant21_ExtraBattleAdded`, `ant21_InitBattleCompleted`,
+`aspid06_battleComplete`, `aspid06_cloverStagsReturned`, `aspid07_cloverStagsReturned`, `aspid_04b_battleCompleted`,
+`aspid_04b_wildlifeReturned`, `bellCentipedeAppeared`, `boneEastJailerClearedOut`, `citadelWoken`,
+`citadel_encounteredFencers`, `cloverDancerRegrowth`, `cog7_automatonRepairing`, `cog7_automatonRepairingComplete`,
+`cog7_automaton_defeated`, `collectorEggsHatched`, `completedGrandStageBattle`, `completedGreymoor17Battle`,
+`completedLibraryAcolyteBattle`, `completedLibraryEntryBattle`, `coral19_clearedOut`,
+`coralDrillerSoloEnemiesReturned`, `coralDrillerSoloReady`, `coralKingHeartAppeared`, `crashedIntoGreymoor`,
+`crashingIntoGreymoor`, `creaturesReturnedToBone10`, `docksBomberAmbush`, `dust01_battleCompleted`,
+`dust01_returnReady`, `dust03_battleCompleted`, `dust03_returnReady`, `dust05EnemyClearedOut`,
+`encounteredLibraryEntryBattle`, `flowerQueenHeartAppeared`, `greymoor05_clearedOut`, `greymoor_04_battleCompleted`,
+`greymoor_05_centipedeArrives`, `hang04Battle`, `hunterInfestationBoneForest`, `laceCorpseAddedEffects`,
+`lavaSpittersEmerge`, `libraryStatueWoken`, `library_14_ambush`, `roachkeeperChefCorpsePrepared`,
+`scholarAmbushReady`, `shakraAidForumBattle`, `shellwood14_ambushed`, `shellwoodSlabflyDefeated`,
+`silkFarmAbyssCoresCleared`, `silkFarmBattle1_complete`, `skullKingAwake`, `skullKingInvaded`,
+`slab_cloak_battle_completed`, `slab_cloak_battle_encountered`, `song05MarchGroupReady`, `song_04_battleCompleted`,
+`song_17_clearedOut`, `splinterQueenSproutGrewLarge`, `swampMuckmanTallInvades`, `thievesReturnedToShadow28`,
+`tinyBroodMotherAppeared`, `under07_battleCompleted`, `under07_heavyWorkerReturned`, `wardWoken`,
+`wisp02_enemiesReturned`, `wokeMossEvolver`, `wokeSongChevalier`, `enemiesReturnedToBay_Cave_08`,
+`bayFort08_battleCompleted`, `Bay_Fort_04_completedBattle`, `Bay_Fort_04_enemiesReturned`,
+`bayCrashedAirshipBattleCompleted`.
+
+The twelve rolls are `SaveDataMapping.SharedRolls`.
+
 A guest's own transition can still set one of these (an "enemies returned" from the guest's own conditions): that is
 progress and passes, as before. Only the hosting player can take one back (the resets of `greymoor05_clearedOut`,
 `coral19_clearedOut`, `song_17_clearedOut`, the Cogwork repair cycle). Nothing received is sent back, so there is no
