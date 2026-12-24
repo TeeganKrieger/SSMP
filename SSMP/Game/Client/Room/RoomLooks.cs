@@ -126,23 +126,27 @@ internal class RoomLooks {
     /// taken it over. The host's script gives it back where it still runs, but after a takeover nobody does.
     /// </summary>
     /// <param name="all">
-    /// This player is the scene host now: looks too. Else only what can hold a player, the rest stays as the host
-    /// has it.
+    /// This player is the scene host now: walls and looks too. Else only camera zones: the host's room still says
+    /// whether a wall or a floor is there.
     /// </param>
     /// <param name="since">The earliest switch that belongs to the fight; older ones are how the room is.</param>
-    public void GiveBack(bool all, float since) {
+    /// <param name="until">Switches after this belong to the ending (a platform to leave by) and stay.</param>
+    public void GiveBack(bool all, float since, float until) {
         foreach (var pair in _borrowed.ToArray()) {
             var (target, kind) = pair.Key;
             var (before, at) = pair.Value;
-            if (target == null || at < since || target.GetComponentInChildren<CollectableItemPickup>(true)) continue;
+            if (target == null || at < since || at > until || target.GetComponentInChildren<CollectableItemPickup>(true)) continue;
 
             var solid = target.GetComponentsInChildren<Collider2D>(true).Any(IsSolid);
             // Never a wall made invisible that stays
             if (solid && kind is Renderer or Alpha) continue;
 
-            var holds = kind == Collider
+            var camera = kind is Active or Collider && target.GetComponentInChildren<CameraLockArea>(true);
+            if (solid && !all) continue;
+
+            var holds = camera || (kind == Collider
                 ? IsSolid(target.GetComponent<Collider2D>())
-                : kind == Active && (solid || target.GetComponentInChildren<CameraLockArea>(true));
+                : kind == Active && solid);
             // Looks: never with the boss or a script of the room in it
             if (!holds && (!all || IsEntityPart(target.transform) ||
                            target.GetComponentInChildren<HealthManager>(true) ||

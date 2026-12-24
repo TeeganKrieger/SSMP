@@ -150,8 +150,12 @@ internal class RoomSync {
 
     private float? _giveBackAt;
 
-    /// <summary>The earliest switch that belongs to the fight that ended.</summary>
+    /// <summary>The earliest switch that belongs to the fight that ended, and the latest that is not of its ending.</summary>
     private float _endedSince;
+
+    private float _endedUntil;
+
+    private const float EndingSeconds = 5f;
 
     /// <summary>Whether a boss fight runs in this room: not while a boss only sleeps in it.</summary>
     public Func<bool>? FightRunning;
@@ -1321,13 +1325,14 @@ internal class RoomSync {
             _giveBackAt = null;
         } else if (_fightSince is { } started) {
             _endedSince = started - SwitchBeforeFight;
+            _endedUntil = Time.unscaledTime - EndingSeconds;
             _fightSince = null;
             _giveBackAt = Time.unscaledTime + GiveBackSeconds;
         }
 
         if (_giveBackAt is { } due && Time.unscaledTime >= due) {
             _giveBackAt = null;
-            _looks.GiveBack(_entityManager.IsSceneHost, _endedSince);
+            _looks.GiveBack(_entityManager.IsSceneHost, _endedSince, _endedUntil);
         }
 
         if (!_entityManager.IsSceneHost) {
