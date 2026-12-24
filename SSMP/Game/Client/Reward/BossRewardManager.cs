@@ -75,6 +75,7 @@ internal class BossRewardManager {
     private readonly AbilityScreen _screen = new();
     private readonly PinstressDuel _pinstress = new();
     private readonly WishCredit _wishes;
+    private readonly CoreCredit _cores = new();
 
     private readonly BossNews _news = new();
 
@@ -254,6 +255,7 @@ internal class BossRewardManager {
 
             _pinstress.Update(pd);
             _wishes.Update(pd);
+            _cores.Update();
             ReportStory(pd);
             ApplyPending(pd);
             _roomItems.Poll(pd, IsSceneHost);

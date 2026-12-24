@@ -19,8 +19,8 @@ internal class WishCredit {
     /// <summary>
     /// A boss of a wish.
     /// </summary>
-    private class Boss {
-        /// <summary>The defeat flag of the boss.</summary>
+    internal class Boss {
+        /// <summary>The flag that says it is owed: the defeat of the boss, or what takes its drop away.</summary>
         public string Flag = "";
 
         /// <summary>
@@ -30,7 +30,7 @@ internal class WishCredit {
         public string[] Rooms = [];
     }
 
-    private class Wish {
+    internal class Wish {
         public string Quest = "";
 
         /// <summary>Whether each boss owes one item of the wish; otherwise the boss's death ends the wish.</summary>
@@ -39,7 +39,7 @@ internal class WishCredit {
         public Boss[] Bosses = [];
     }
 
-    private static readonly Wish[] Wishes = [
+    internal static readonly Wish[] Wishes = [
         // Ended in the state of the corpse script that sets the flag
         new() { Quest = "Tormented Trobbio", Bosses = [new() { Flag = nameof(PlayerData.defeatedTormentedTrobbio) }] },
         // Ended at the end of the bind, in the memory and the shrine
@@ -59,6 +59,12 @@ internal class WishCredit {
                 new() { Flag = nameof(PlayerData.rockRollerDefeated_bone06), Rooms = ["Bone_04", "Bone_06"] },
                 new() { Flag = nameof(PlayerData.rockRollerDefeated_bone07), Rooms = ["Bone_07"] }
             ]
+        },
+        // Her eye lies with her body for whoever has not taken it, until the small mother appears. That follows the
+        // hand-in of any one player, and takes the body away for everyone
+        new() {
+            Quest = "Broodmother Hunt", Items = true,
+            Bosses = [new() { Flag = nameof(PlayerData.tinyBroodMotherAppeared), Rooms = ["Slab_16b"] }]
         },
         new() {
             Quest = "Ant Trapper", Items = true,
