@@ -141,19 +141,12 @@ internal partial class EntityManager {
     }
 
     /// <summary>
-    /// A waiting enemy is let out. On a scene client it goes again if the room has a synced one of the same name,
-    /// which is then the one the scene host lets out. Anything else is left alone.
+    /// A waiting enemy is let out. On a scene client one that is not synced goes again, whether or not the synced one
+    /// it doubles is known yet: the scene host decides which living enemies there are.
     /// </summary>
     private void OnLocalTwin(GameObject made) {
         if (!_netClient.IsConnected || !_sceneRoleDetermined || IsSceneHost || !SuppressClientSummons()) return;
-
-        var synced = false;
-        foreach (var entity in _entities.Values) {
-            if (entity.Object.Host == made || entity.Object.Client == made) return;
-            synced |= entity.Object.Host != null && entity.Object.Host.name == made.name;
-        }
-
-        if (!synced) return;
+        if (_entities.Values.Any(e => e.Object.Host == made || e.Object.Client == made)) return;
 
         _suppressedClientSpawns++;
         TestEventLog.Log("client_twin_removed", ("object", made.name), ("total", _suppressedClientSpawns));

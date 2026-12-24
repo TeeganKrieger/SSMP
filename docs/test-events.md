@@ -2660,5 +2660,5 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 * `client_spawn_suppressed` with `action` `CreateObject` (scene client): a room FSM made a living enemy (the wasps of a
   broken hive); it is removed, the scene host's arrives through `EntitySpawn`. The scene host logs `entity_spawn_sent`.
-* `client_twin_removed` (scene client): `object`, `total`. The corpse of an enemy's copy let out an enemy of its own
-  (a goomba's gnat) next to the synced one of the same name; it is removed.
+* `client_twin_removed` (scene client): `object`, `total`. An enemy that waited switched off (the gnat in a goomba's
+  corpse) was let out and is not a synced one; it is removed, the scene host decides which living enemies there are.
