@@ -68,6 +68,15 @@ internal class QuestSync {
 
     private readonly List<QuestRefundData> _refunds = [];
 
+    /// <summary>Refunds that are in the data of the game, to be confirmed once a save holds them.</summary>
+    private readonly HashSet<string> _toConfirm = [];
+
+    /// <summary>A refund is marked in the save as a quest entry of its own, so that it is given once.</summary>
+    private const string RefundMark = "ssmp refund ";
+
+    /// <summary>When the own game last took the currency of each donation quest.</summary>
+    private readonly Dictionary<string, float> _paidAt = new();
+
     /// <summary>The prices of the game, to put back when the session ends.</summary>
     private readonly Dictionary<FullQuestBase, int[]> _gamePrices = new();
 
@@ -131,11 +140,11 @@ internal class QuestSync {
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
 
+        // Not confirmed, so the server sends them again at the next joining
         var pd = PlayerData.instance;
         if (pd != null) FlushRefunds(pd);
-        if (_refunds.Count > 0) {
-            Logger.Warn($"{_refunds.Count} refunds of donations could not be given back");
-        }
+        _toConfirm.Clear();
+        _paidAt.Clear();
 
         foreach (var (quest, prices) in _gamePrices) SetCounts(quest, prices);
         _gamePrices.Clear();
@@ -166,7 +175,9 @@ internal class QuestSync {
         }
     }
 
-    private void OnRefund(QuestRefundData data) => _refunds.Add(data);
+    private void OnRefund(QuestRefundData data) {
+        if (_refunds.All(r => r.Id != data.Id)) _refunds.Add(data);
+    }
 
     private int PriceOf(QuestTable.Quest quest) =>
         QuestTable.Price(quest, _serverSettings.DonationPriceMultiplier);
@@ -198,7 +209,7 @@ internal class QuestSync {
             if (!_isDown() && !hero.cState.dead && (!hero.controlReqlinquished || pd.atBench)) {
                 Apply(pd);
                 KeepHuntress(pd);
-                GiveRefunds();
+                GiveRefunds(pd);
                 UpdatePrices();
             }
 
@@ -212,6 +223,9 @@ internal class QuestSync {
         if (InMemory()) return;
 
         FlushRefunds(pd);
+        // This save holds them
+        foreach (var id in _toConfirm) _netClient.UpdateManager.AddQuestRefundAck(id);
+        _toConfirm.Clear();
         if (_readyAt >= 0f && (_world.Count > 0 || Time.unscaledTime - _readyAt > MaxWait)) Send(pd);
     }
 
@@ -356,8 +370,10 @@ internal class QuestSync {
         }
     }
 
-    private void GiveRefunds() {
+    private void GiveRefunds(PlayerData pd) {
         foreach (var refund in _refunds) {
+            if (!Mark(pd, refund)) continue;
+
             var type = refund.Currency == "Shard" ? CurrencyType.Shard : CurrencyType.Money;
             CurrencyManager.AddCurrency(refund.Amount, type);
             LogRefund(refund);
@@ -371,12 +387,25 @@ internal class QuestSync {
         if (_isDown() || !_saveManager.HasSessionCharacter) return;
 
         foreach (var refund in _refunds) {
+            if (!Mark(pd, refund)) continue;
+
             if (refund.Currency == "Shard") pd.AddShards(refund.Amount);
             else pd.AddGeo(refund.Amount);
             LogRefund(refund);
         }
 
         _refunds.Clear();
+    }
+
+    /// <summary>Note the refund in the data. False if the save has it already.</summary>
+    private bool Mark(PlayerData pd, QuestRefundData refund) {
+        _toConfirm.Add(refund.Id);
+        if (pd.QuestCompletionData.GetData(RefundMark + refund.Id).HasBeenSeen) return false;
+
+        pd.QuestCompletionData.SetData(
+            RefundMark + refund.Id, new QuestCompletionData.Completion { HasBeenSeen = true }
+        );
+        return true;
     }
 
     private static void LogRefund(QuestRefundData refund) {
@@ -440,6 +469,7 @@ internal class QuestSync {
 
         _donated.TryGetValue(self.name, out var before);
         _donated[self.name] = (before.Amount + amount, Time.unscaledTime);
+        _paidAt[self.name] = Time.unscaledTime;
         _netClient.UpdateManager.AddQuestChange(
             new QuestChangeData { Name = self.name, Flags = QuestFlags.Seen, CountAdded = amount }
         );
@@ -460,7 +490,9 @@ internal class QuestSync {
             return orig(self, afterPrompt, consumeCurrency, forceEnd, showPrompt);
         }
 
-        var paid = _donated.TryGetValue(self.name, out var own) && Time.unscaledTime - own.At < PaidSeconds;
+        // Kept apart from the unanswered amounts: the server's answer is often there before the game's script ends the
+        // quest, and the own donation must not be counted twice
+        var paid = _paidAt.TryGetValue(self.name, out var at) && Time.unscaledTime - at < PaidSeconds;
         var missing = Missing(self.name, quest);
         if (!paid) missing -= self.Targets.Where(t => t.Counter is QuestTargetCurrency).Sum(t => t.Count);
         if (missing <= 0) return orig(self, afterPrompt, consumeCurrency, forceEnd, showPrompt);
