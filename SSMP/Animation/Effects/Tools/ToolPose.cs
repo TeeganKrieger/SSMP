@@ -1,4 +1,8 @@
+using System;
+using System.Collections.Generic;
 using System.Text;
+using HutongGames.PlayMaker.Actions;
+using MonoMod.RuntimeDetour;
 using SSMP.Internals;
 using SSMP.Util;
 using UnityEngine;
@@ -30,6 +34,49 @@ internal class ToolPose : AnimationEffect {
 
     private const byte BodyKind = 0;
     private const byte GunKind = 1;
+    private const byte BurstKind = 2;
+
+    /// <summary>
+    /// The bursts and flashes of Silkshot and Delver's Drill: children of the hero that the tool FSM switches on, by the
+    /// variable it keeps them in, and how long a copy is shown.
+    /// </summary>
+    private static readonly Dictionary<string, float> Bursts = new() {
+        { "Screw Activation Flash", 1f },
+        { "Screw Start Burst", 1f },
+        { "Screw Burst", 1f },
+        { "Screw Impact", 0.6f },
+        { "WebShot Spit Effect S", 1f },
+        { "WebShot Flash S", 1f }
+    };
+
+    private static Hook? _burstHook;
+
+    /// <summary>Tell the others when the tool FSM of the own hero switches one of the bursts on.</summary>
+    public static void Register(Action<byte[]> send) {
+        var method = typeof(ActivateGameObject).GetMethod(nameof(ActivateGameObject.OnEnter));
+        _burstHook = new Hook(method!, (Action<Action<ActivateGameObject>, ActivateGameObject>) ((orig, self) => {
+            orig(self);
+
+            var hero = HeroController.SilentInstance;
+            var variable = self.gameObject?.GameObject?.Name;
+            if (!hero || variable == null || !Bursts.ContainsKey(variable) || !self.activate.Value ||
+                self.Fsm != hero!.toolsFSM.Fsm) {
+                return;
+            }
+
+            var name = Encoding.UTF8.GetBytes(variable);
+            var info = new byte[name.Length + 1];
+            info[0] = BurstKind;
+            name.CopyTo(info, 1);
+            send(info);
+            SentLog.Log(("clip", variable), ("side", "sent"));
+        }));
+    }
+
+    public static void Deregister() {
+        _burstHook?.Dispose();
+        _burstHook = null;
+    }
 
     /// <summary>
     /// Whether a pose of the own hero was sent and the hero has not been seen again since.
@@ -104,6 +151,16 @@ internal class ToolPose : AnimationEffect {
 
         var kind = effectInfo[0];
         var name = Encoding.UTF8.GetString(effectInfo, 1, effectInfo.Length - 1);
+
+        if (kind == BurstKind) {
+            var hero = HeroController.instance;
+            if (Bursts.TryGetValue(name, out var lifetime) &&
+                HeroObjects.Show(playerObject, hero.toolsFSM.FsmName, name, lifetime)) {
+                TestEventLog.Log("remote_tool_pose", ("clip", name));
+            }
+
+            return;
+        }
 
         // The clips are those of the watcher's own hero child, which has the same libraries
         var source = FindChild(kind == GunKind ? GunPath : BodyPath);
