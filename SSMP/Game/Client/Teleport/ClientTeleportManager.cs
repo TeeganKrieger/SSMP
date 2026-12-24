@@ -283,11 +283,19 @@ internal class ClientTeleportManager {
     }
 
     /// <summary>
-    /// Load the current scene again with the hero where it stands (a lost boss fight is reset). False if the player
-    /// cannot be moved right now.
+    /// Load the current scene again with the hero where it stands (a lost boss fight is reset); a memory starts at its
+    /// way in. False if the player cannot be moved right now.
     /// </summary>
     public bool TryReloadScene() {
-        if (_pending != null || !CanTeleportNow(out _)) {
+        if (_pending != null) {
+            return false;
+        }
+
+        if (FindMemoryEntry() is { } entry) {
+            return TryReloadMemory(entry);
+        }
+
+        if (!CanTeleportNow(out _)) {
             return false;
         }
 
@@ -300,6 +308,43 @@ internal class ClientTeleportManager {
                 Position = new SSMP.Math.Vector2(position.x, position.y)
             },
             TestEventLog.Position(scene, position.x, position.y)
+        );
+        return true;
+    }
+
+    /// <summary>The gate by which a memory is entered.</summary>
+    private const string MemoryEntryName = "door_wakeInMemory";
+
+    private static string? FindMemoryEntry() =>
+        IsMemoryScene(SceneManager.GetActiveScene().name) &&
+        UnityEngine.Object.FindObjectsByType<TransitionPoint>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                   .Any(gate => gate.name == MemoryEntryName)
+            ? MemoryEntryName
+            : null;
+
+    /// <summary>
+    /// A memory may only be left the game's own way, but it can be loaded again from within: its map zone stays, so the
+    /// game neither records nor gives back the items, and the point to return to stays. It is entered as on the way in.
+    /// </summary>
+    private bool TryReloadMemory(string entry) {
+        if (!CanTeleportNow(out _, true)) {
+            return false;
+        }
+
+        var scene = SceneManager.GetActiveScene().name;
+        TestEventLog.Log("memory_reload", ("scene", scene), ("gate", entry));
+        global::GameManager.instance.BeginSceneTransition(
+            new global::GameManager.SceneLoadInfo {
+                SceneName = scene,
+                EntryGateName = entry,
+                HeroLeaveDirection = GatePosition.unknown,
+                EntryDelay = 0f,
+                PreventCameraFadeOut = false,
+                WaitForSceneTransitionCameraFade = true,
+                Visualization = global::GameManager.SceneLoadVisualizations.Default,
+                AlwaysUnloadUnusedAssets = false,
+                IsFirstLevelForPlayer = false
+            }
         );
         return true;
     }
