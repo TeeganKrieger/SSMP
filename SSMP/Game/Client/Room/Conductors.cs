@@ -93,7 +93,7 @@ internal static class Conductors {
             ["TENSION END", "ARENA START", "SEGMENTS THRASH"],
             [
                 "Body R Up", "Intro Cam", "Body L Down", "Roar Head Up", "Intro Roar", "Intro Roar End",
-                "Start Pause", "To P2 Pause", "To P2", "Death Head Antic", "Death Head Up", "Death Head Roar",
+                "Start Pause", "To P2 Pause", "To P2", "Set Wide", "Death Head Antic", "Death Head Up", "Death Head Roar",
                 "Bellbeast Jumps In", "Bell Beast Connect", "Yank Wall L", "Shake Sequence", "Spit Head Out",
                 "Bell Best Appear"
             ],
