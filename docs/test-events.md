@@ -2629,3 +2629,9 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 * `entity_turn_sent_with_action` (scene host): `ssmpId`, `object`, `action`. An enemy flipped in the same frame as an
   action that is replayed to the others (Nyleth's `Leap Land`); the flip was sent before it, not at the next update.
+
+## Shots that end by touching a hero (fix/s100-blobs)
+
+- `shot_hit_hero` (object, x, y): a shot this screen flies itself (goo blob, enemy bullet) touched the local hero, and the others were told.
+- `shot_ended` (object, x, y, off): the same shot was ended here with its splat; `off` is how far from that place it had flown.
+- `shot_end_missed` (object, x, y): no shot here had flown through that place (already over here, or not the same way).
