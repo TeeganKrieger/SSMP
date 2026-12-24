@@ -212,7 +212,7 @@ internal class RoomSync {
     /// <summary>A pulse of the talks that start a fight.</summary>
     public Action<string[]>? TalkPulse;
 
-    /// <summary>A message about the end of the Lost Lace fight, from any scene.</summary>
+    /// <summary>A message about the shared end of a fight (Lost Lace, Grand Mother Silk), from any scene.</summary>
     public Action<string[]>? EndingMessage;
 
     /// <summary>Whether these gates may close now for the local player.</summary>
