@@ -50,3 +50,15 @@ void Close();                                  // on Stop: last save
 
 `IWorldUi` (`SSMP/Game/World/IWorldUi.cs`) is what the client part calls and the menus implement; both sides can build
 against it from the start (client: a test double that picks by launch option, which the harness needs anyway).
+
+## What the server does with the messages
+
+* A save is written on its own thread: one second after a change of the world, at once at every upload and pick.
+* `CharacterUpload.Number` rises within one pick; a lower or equal one is answered but not stored.
+* `CharacterUpload.BasedOn` is set only for the offline upload: taken if it is the version the server has, or if every
+  version since was saved by the same computer. `CharacterStored.Refused` says it was not taken.
+* No `CharacterStored` at all: the file could not be written; the client keeps its cache.
+* `CharacterUpload.Final`: the copy of the world is sent before the answer if it is at most 1 MB compressed, else after
+  it (a leaving client waits 5 s). Larger copies are also sent less often than once a minute.
+* The host gets no copy: the world is on its computer.
+* Without an opened world the server sends no `CharacterList`.
