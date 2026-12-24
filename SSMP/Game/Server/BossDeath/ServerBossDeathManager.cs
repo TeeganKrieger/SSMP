@@ -349,13 +349,14 @@ internal partial class ServerBossDeathManager {
             var now = DateTime.UtcNow;
             foreach (var pair in fight.Members.Where(p => p.Value.Alive).ToList()) {
                 var member = pair.Value;
-                if (players.All(p => p.Id != pair.Key) || !states.TryGetValue(pair.Key, out var state)) {
-                    // Left the scene, or the arena does not run for this player any more
-                    if (running || players.All(p => p.Id != pair.Key)) {
-                        member.Alive = false;
-                        changed = true;
-                    }
-                } else if (state == ArenaMemberState.Outside) {
+                var reported = states.TryGetValue(pair.Key, out var state);
+                if (players.All(p => p.Id != pair.Key)) {
+                    // Left the scene
+                    member.Alive = false;
+                    changed = true;
+                } else if (!reported && running || reported && state == ArenaMemberState.Outside) {
+                    // Without a report they are in between two: a player leaves one arena of the room and is inside the
+                    // next one (the waves end, the doors stay shut) with two reports, one after the other
                     if (member.OutsideSince == null) {
                         member.OutsideSince = now;
                         Task.Delay(TimeSpan.FromSeconds(OutsideSeconds + 0.5)).ContinueWith(_ => Evaluate(scene));
