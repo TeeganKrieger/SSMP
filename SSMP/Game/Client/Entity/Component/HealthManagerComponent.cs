@@ -758,6 +758,7 @@ internal class HealthManagerComponent : EntityComponent {
             // A special death that is real without the engine's death (the husks of The Unravelled, whose FSM keeps
             // them for later): no corpse here, so none on the copy either, whose Die is always the whole death
             data.Packet.Write(!_isBoss && self.hasSpecialDeath && !overrideSpecialDeath && corpse == null);
+            data.Packet.Write(FlockVariant.Of(_healthManager.Host, _hostDeathEffects));
             if (follow == FollowCorpse) {
                 _followHostCorpse = corpse;
                 _followStart = Time.unscaledTime;
@@ -1678,6 +1679,7 @@ internal class HealthManagerComponent : EntityComponent {
                 }
 
                 var noCorpse = data.Packet.ReadBool();
+                var variant = data.Packet.ReadByte();
 
                 if (follow == FollowObject) {
                     // The host object stays active (bind sequence): keep the client copy alive and visible, the entity
@@ -1714,6 +1716,7 @@ internal class HealthManagerComponent : EntityComponent {
                 // A boss whose host emitted a corpse (or a corpse that stays) must leave one on this client too
                 var expectCorpse = _isBoss && _clientDeathEffects != null && (follow == FollowCorpse || hasCorpseSnapshot);
                 EnsureCorpsePreInstantiated(_clientDeathEffects);
+                FlockVariant.Take(client, _clientDeathEffects, variant, EntityId);
                 ClientItemDrops.Prepare(client, _healthManager.Host);
                 // The corpse object of the copy's set can be gone although the set exists (the entity registry matches
                 // by name part, so Entity's DestroyManagedChildren destroyed a corpse child such as "Corpse Tar Slug
