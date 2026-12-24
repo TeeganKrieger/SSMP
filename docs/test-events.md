@@ -2739,3 +2739,8 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 ## fix/s140-judgeembers
 
 - `entity_active_sent_first` (scene host): `ssmpId`, `object`, `state`, `action`. A synced object started an effect while it was being switched on (an object from the pool); the switch is sent before the effect.
+
+## fix/s151-phantomgates
+
+- `boss_script_resumed` also for Phantom (`Organ_01`): a new scene host takes its room script to `Start Battle`.
+- `arena_gates_forced` (a player inside, 10 s after a boss died with nothing alive and no wave fight open): `scene`, `by` (`room_event`: BATTLE END sent to the room script; `room_state`: the script put into the state after BATTLE END, with `own` and `to`; `gate_event`: `key` got its open event).
