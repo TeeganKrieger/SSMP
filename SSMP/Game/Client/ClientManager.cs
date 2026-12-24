@@ -362,6 +362,7 @@ internal class ClientManager : IClientManager {
         _roomSync.EndingMessage = _endingSync.OnMessage;
         _bossDeathManager.KeepSpectating = _endingSync.KeepsSpectators;
         _bossDeathManager.SpectateTarget = () => _endingSync.SpectateTarget;
+        _bossDeathManager.HidesSpectateText = () => _endingSync.OnScreen;
         _saveManager.ActThreeArrived = _endingSync.OnActThreeArrived;
         _endingSync.WasOwnFlag = name => _saveManager.WasOwnFlag(name);
         _endingSync.NoteOwedOpening = _saveManager.NoteOwedOpening;

@@ -349,6 +349,7 @@ internal partial class EndingSync {
         var binds = _sequence.FsmVariables.FindFsmInt("Binds Performed");
         if (binds != null && SilkPrompts.Contains(wanted.State)) binds.Value = wanted.Binds;
         if (own == wanted.State) return;
+        if (EnterSkippedBind(wanted.State, wanted.Binds, binds)) return;
 
         // A bind counts itself when it starts
         if (binds != null && SilkInputStates.Contains(wanted.State) && !wanted.State.StartsWith("Needolin")) {
@@ -356,6 +357,40 @@ internal partial class EndingSync {
         }
 
         _sequence.SetState(wanted.State);
+    }
+
+    /// <summary>
+    /// From the second stage on the leader's game came through "To Bind N", which changes the scene: at the second it
+    /// puts the figure of Hornet away, as the boss is drawn with her from there on. A jump to the leader's state would
+    /// leave that out and show two. So the stage is entered by that state, and missed earlier ones are made up.
+    /// </summary>
+    private bool EnterSkippedBind(string wanted, int binds, FsmInt? counter) {
+        var parts = wanted.Split(' ');
+        if (parts.Length != 2 || parts[0] is not ("Bind" or "Ready") || !int.TryParse(parts[1], out var stage)) {
+            return false;
+        }
+
+        for (var level = 2; level <= stage; level++) {
+            var name = "To Bind " + level;
+            var switches = _sequence!.FsmStates.FirstOrDefault(s => s.Name == name)?.Actions
+                .OfType<ActivateGameObject>()
+                .Select(a => (Target: _sequence.Fsm.GetOwnerDefaultTarget(a.gameObject), On: a.activate.Value))
+                .Where(a => a.Target != null)
+                .ToArray();
+            if (switches == null || switches.All(a => a.Target.activeSelf == a.On)) continue;
+
+            TestEventLog.Log("ending_bind_caught_up", ("state", name), ("wanted", wanted), ("own", _sequence.ActiveStateName));
+            if (level == stage) {
+                // The state takes one off and the bind adds it again
+                if (counter != null) counter.Value = binds;
+                _sequence.SetState(name);
+                return true;
+            }
+
+            foreach (var (target, on) in switches) target.SetActive(on);
+        }
+
+        return false;
     }
 
     /// <summary>

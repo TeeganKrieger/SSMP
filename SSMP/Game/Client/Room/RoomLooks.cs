@@ -41,6 +41,9 @@ internal class RoomLooks {
     /// </summary>
     private static readonly HashSet<int> EntityParts = [];
 
+    /// <summary>Which entity each of those parts was below.</summary>
+    private static readonly HashSet<(int Part, int Entity)> PartsOfEntity = [];
+
     /// <summary>A thing that keeps changing goes by its own clock in every game and is not passed on further.</summary>
     private const int MaxRelays = 8;
 
@@ -88,7 +91,17 @@ internal class RoomLooks {
 
         foreach (var part in entity.GetComponentsInChildren<Transform>(true)) {
             EntityParts.Add(part.gameObject.GetInstanceID());
+            PartsOfEntity.Add((part.gameObject.GetInstanceID(), entity.GetInstanceID()));
         }
+    }
+
+    /// <summary>Whether the object, or one above it, was below that entity, though it may have left it since.</summary>
+    public static bool WasBelow(Transform transform, GameObject entity) {
+        for (var t = transform; t != null; t = t.parent) {
+            if (PartsOfEntity.Contains((t.gameObject.GetInstanceID(), entity.GetInstanceID()))) return true;
+        }
+
+        return false;
     }
 
     public void RegisterHooks() {

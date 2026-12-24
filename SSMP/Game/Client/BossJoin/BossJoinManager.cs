@@ -376,8 +376,28 @@ internal class BossJoinManager {
 
         foreach (var entity in _entityManager.ActiveEntities) {
             var boss = BossObject(entity);
-            if (boss != null && transform.IsChildOf(boss.transform)) {
+            if (boss != null && IsPartOfBoss(transform, entity, boss)) {
                 return IsAlive(entity, boss.GetComponent<HealthManager>()) && !_scriptedDeaths.IsDying(entity.Type);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Below the boss, or once was: the finger blades of Grand Mother Silk leave her. One that is an entity of its own
+    /// has a copy at the root, so the original that stands for it is asked about too.
+    /// </summary>
+    private bool IsPartOfBoss(Transform transform, Entity.Entity entity, GameObject boss) {
+        if (transform.IsChildOf(boss.transform) || Room.RoomLooks.WasBelow(transform, boss)) return true;
+
+        var original = entity.Object.Host;
+        if (original == null) return false;
+
+        foreach (var other in _entityManager.ActiveEntities) {
+            var own = _entityManager.IsSceneHost ? other.Object.Host : other.Object.Client;
+            if (other != entity && own != null && other.Object.Host != null && transform.IsChildOf(own.transform)) {
+                return Room.RoomLooks.WasBelow(other.Object.Host.transform, original);
             }
         }
 
