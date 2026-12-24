@@ -355,6 +355,7 @@ internal class SaveManager {
         if (!IsHostingServer && _ownBaseline.Count > 0 && PlayerData.instance is { } playerData &&
             GetSlot(playerData) == _baselineSlot) {
             _memoryLeave.Note(playerData);
+            _memoryLeave.Watch(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
         }
 
         OnUpdatePlayerData();
@@ -364,23 +365,31 @@ internal class SaveManager {
 
     private readonly MemoryLeave _memoryLeave = new();
 
-    /// <summary>Gives the boss rewards of a memory that the player is thrown out of, returns their ids.</summary>
-    public Func<string, List<string>>? GrantMemoryRewards { get; set; }
+    /// <summary>
+    /// Gives what is missing of the boss rewards of a memory and returns their ids, null if not all are there.
+    /// </summary>
+    public Func<string, List<string>?>? GrantMemoryRewards { get; set; }
+
+    /// <summary>Whether the reward of this defeat flag is still to come from a memory of the own save.</summary>
+    public bool RewardWaitsAtHome(string flag) =>
+        PlayerData.instance is { } playerData && _memoryLeave.RewardWaitsAtHome(playerData, flag);
 
     /// <summary>
-    /// The session ends and the player goes to the menu: if she is in a memory, her save must not wake her there.
-    /// Logs <c>memory_left</c>.
+    /// The session ends and the player goes to the menu: if she is in a memory that may be left for good, her save must
+    /// not wake her there. Logs <c>memory_left</c>, or <c>memory_kept</c> for a memory that loading plays again.
     /// </summary>
     private void LeaveMemory(PlayerData playerData, string reason) {
         try {
-            var memory = _memoryLeave.Repair(playerData, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+            var (memory, moved) = _memoryLeave.Leave(
+                playerData, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, GrantMemoryRewards,
+                out var granted
+            );
             if (memory == null) return;
 
-            var granted = GrantMemoryRewards?.Invoke(memory);
             TestEventLog.Log(
-                "memory_left", ("reason", reason), ("memory", memory), ("scene", playerData.respawnScene),
-                ("marker", playerData.respawnMarkerName), ("mapZone", playerData.mapZone.ToString()),
-                ("granted", string.Join(",", granted ?? []))
+                moved ? "memory_left" : "memory_kept", ("reason", reason), ("memory", memory),
+                ("scene", playerData.respawnScene), ("marker", playerData.respawnMarkerName),
+                ("mapZone", playerData.mapZone.ToString()), ("granted", string.Join(",", granted))
             );
         } catch (Exception e) {
             Logger.Error($"Could not move the respawn point out of the memory:\n{e}");
@@ -1752,15 +1761,10 @@ internal class SaveManager {
                 return;
             }
 
-            // A save that was left inside a memory without the end of the session being seen (the game was closed)
-            if (reason == "invalid_respawn" && _memoryLeave.Repair(playerData, null) != null &&
-                Teleport.RespawnHelper.IsValidRespawn(playerData.respawnScene, playerData.respawnMarkerName)) {
-                TestEventLog.Log(
-                    "safe_respawn",
-                    ("outcome", "moved"), ("reason", "memory_point"), ("scene", scene), ("marker", marker),
-                    ("candidates", 0), ("to", new { scene = playerData.respawnScene, marker = playerData.respawnMarkerName })
-                );
-                return;
+            // A save inside a memory (played again when loaded) is only lent another respawn point for the visit
+            if (reason == "invalid_respawn" && Teleport.RespawnHelper.IsMemoryPlace(scene)) {
+                _memoryLeave.Borrow(playerData);
+                TestEventLog.Log("memory_borrowed", ("memory", scene), ("marker", marker));
             }
 
             if (reason == "host_state_differs") {
@@ -2116,7 +2120,7 @@ internal class SaveManager {
             );
             var (mergedPlayerData, mergedSceneData) = WorldMerge.CreateMergedCopies(playerData, sceneData, result);
             LogWorldMerge("save_world_merged", playerData.profileID, "save", result);
-            orig(self, mergedPlayerData, mergedSceneData);
+            orig(self, _memoryLeave.AsSaved(mergedPlayerData, playerData), mergedSceneData);
         } catch (Exception e) {
             Logger.Error($"World merge failed, saving the unmerged world:\n{e}");
             orig(self, playerData, sceneData);
@@ -2170,6 +2174,10 @@ internal class SaveManager {
         try {
             var playerData = PlayerData.instance;
             var sceneData = SceneData.instance;
+            if (playerData != null && GetSlot(playerData) == _baselineSlot) {
+                _memoryLeave.Restore(playerData);
+            }
+
             if (!CanMerge(playerData, reason, true, out _)) {
                 return;
             }
