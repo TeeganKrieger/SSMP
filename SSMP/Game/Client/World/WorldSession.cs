@@ -189,7 +189,9 @@ internal partial class WorldSession {
             } catch (Exception e) {
                 Logger.Error($"Could not open the world '{folder}':\n{e}");
                 TestEventLog.Log("host_failed", ("stage", "world"), ("port", 0), ("message", e.Message));
-                Fail("This world cannot be opened. The game's log says why.");
+                Fail(store.IsHeld(folder)
+                    ? "This world is already open in another game or server on this computer."
+                    : "This world cannot be opened. The game's log says why.");
                 done(false);
                 return;
             }
