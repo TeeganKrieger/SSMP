@@ -91,6 +91,7 @@ internal class RoomSync {
     private readonly BossScriptSync _bossScript;
     private readonly ScriptSounds _scriptSounds;
     private readonly ProjectileEnds _shots;
+    private readonly GradeCatchUp _grade = new();
     private readonly CameraZones _cameraZones;
     private readonly SaviourRoomSync _saviourRoom;
     private readonly ShakraDuelSync _shakra;
@@ -389,6 +390,7 @@ internal class RoomSync {
         _bossScript.Update();
         _cogworkGates.Update();
         _cameraZones.Update();
+        _grade.Update();
         _saviourRoom.Update();
         _needs.Update();
         _centipede.Update();

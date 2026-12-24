@@ -2662,3 +2662,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
   broken hive); it is removed, the scene host's arrives through `EntitySpawn`. The scene host logs `entity_spawn_sent`.
 * `client_twin_removed` (scene client): `object`, `total`. An enemy that waited switched off (the gnat in a goomba's
   corpse) was let out and is not a synced one; it is removed, the scene host decides which living enemies there are.
+
+## Light of a player set down near a grade marker (fix/s112-fightlight)
+
+- `grade_factor_applied` (scene, from, to): the hero was moved past a grade marker's ring (teleport, joining a fight) and the light and colour mix for that place was written to the screen.
