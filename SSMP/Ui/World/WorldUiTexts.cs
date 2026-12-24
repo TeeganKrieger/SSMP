@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using SSMP.Game.World;
+using TeamCherry.Localization;
 
 namespace SSMP.Ui.World;
 
@@ -82,6 +83,8 @@ internal static class WorldUiTexts {
     public static string WorldDetail(IReadOnlyList<WorldCharacter> characters, DateTime lastPlayed) {
         var players = characters.Select(c => c.LastPlayedBy).Where(n => n.Length > 0).Distinct().ToList();
         var count = characters.Count == 1 ? "1 character" : $"{characters.Count} characters";
+        if (characters.Count == 0) return $"Last played {When(lastPlayed)}   No characters yet";
+
         var names = players.Count > 0 ? $"Players: {string.Join(", ", players)}" : "Nobody has played yet";
         return $"Last played {When(lastPlayed)}   {count}   {names}";
     }
@@ -102,9 +105,13 @@ internal static class WorldUiTexts {
     public static string CharacterWhen(DateTime lastPlayed) =>
         lastPlayed == default ? "" : When(lastPlayed);
 
-    /// <summary>The game names its map zones like <c>MOSS_CAVE</c>.</summary>
-    private static string Area(string zone) =>
-        CultureInfo.InvariantCulture.TextInfo.ToTitleCase(zone.Replace('_', ' ').ToLowerInvariant());
+    /// <summary>
+    /// The game's own name of a map zone such as <c>MOSS_CAVE</c>, in the game's language; its ID made readable where
+    /// the game has none.
+    /// </summary>
+    private static string Area(string zone) => Language.Has(zone, "Map Zones")
+        ? Language.Get(zone, "Map Zones").Replace("<br>", " ").Trim()
+        : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(zone.Replace('_', ' ').ToLowerInvariant());
 
     private static string When(DateTime utc) {
         var local = utc.Kind == DateTimeKind.Local ? utc : DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();

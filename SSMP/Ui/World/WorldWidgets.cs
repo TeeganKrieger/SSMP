@@ -10,8 +10,8 @@ namespace SSMP.Ui.World;
 internal static class WorldWidgets {
     public static readonly Color Gold = new(1f, 0.85f, 0.6f, 1f);
     public static readonly Color Plain = Color.white;
-    public static readonly Color Faint = new(1f, 1f, 1f, 0.6f);
-    public static readonly Color Disabled = new(1f, 1f, 1f, 0.3f);
+    public static readonly Color Faint = new(1f, 1f, 1f, 0.78f);
+    public static readonly Color Disabled = new(1f, 1f, 1f, 0.4f);
     public static readonly Color Warning = new(1f, 0.65f, 0.25f, 1f);
     public static readonly Color Error = new(1f, 0.45f, 0.4f, 1f);
 

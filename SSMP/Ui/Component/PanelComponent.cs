@@ -54,6 +54,18 @@ internal abstract class PanelComponent : IComponent {
     /// </summary>
     public abstract void Hide();
 
+    /// <summary>
+    /// Put the panel inside another one.
+    /// </summary>
+    /// <param name="parent">The panel to put it in.</param>
+    /// <param name="top">The height of this panel's top, from the top of the other one (negative: below).</param>
+    public void PlaceIn(Transform parent, float top) {
+        var rect = GameObject.GetComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = new Vector2(0f, top);
+    }
+
     /// <inheritdoc />
     public void SetGroupActive(bool groupActive) {
         if (GameObject == null) return;

@@ -52,12 +52,12 @@ internal class Page {
 /// </summary>
 internal class WorldScreen {
     private const float PanelWidth = 1240f;
-    private const float PanelHeight = 1020f;
+    private const float PanelHeight = 1060f;
     private const float RowWidth = 1140f;
-    private const float RowHeight = 90f;
-    private const float RowStep = 98f;
+    private const float RowHeight = 100f;
+    private const float RowStep = 105f;
     private const int VisibleRows = 6;
-    private const float ListTop = 310f;
+    private const float ListTop = 360f;
     private const int NameLimit = 32;
     /// <summary>Input is ignored this long after something opened, so that one press does not answer it too.</summary>
     private const float InputDelay = 0.2f;
@@ -311,10 +311,10 @@ internal class WorldScreen {
         // Questions stay on top of a page that is redrawn under them
         _pageRoot.SetAsFirstSibling();
 
-        W.Line(_pageRoot, _page.Title, 0f, 455f, RowWidth, 64f, 52, W.Gold);
-        W.Box(_pageRoot, "Rule", 0f, 415f, 500f, 2f, W.Edge);
+        W.Line(_pageRoot, _page.Title, 0f, 480f, RowWidth, 64f, 54, W.Gold);
+        W.Box(_pageRoot, "Rule", 0f, 440f, 500f, 2f, W.Edge);
         if (_page.Notice.Length > 0) {
-            W.Paragraph(_pageRoot, _page.Notice, 0f, 375f, RowWidth, 66f, 26, W.Faint);
+            W.Paragraph(_pageRoot, _page.Notice, 0f, 401f, RowWidth, 72f, 30, W.Faint);
         }
 
         DrawRows();
@@ -322,7 +322,7 @@ internal class WorldScreen {
 
         var status = _page.Locked.Length > 0 ? _page.Locked : _page.Busy ? WorldUiTexts.Wait : _page.Error;
         if (status.Length > 0) {
-            W.Line(_pageRoot, status, 0f, -352f, RowWidth, 40f, 30, _page.Busy || _page.Locked.Length > 0 ? W.Gold : W.Error);
+            W.Line(_pageRoot, status, 0f, -355f, RowWidth, 44f, 34, _page.Busy || _page.Locked.Length > 0 ? W.Gold : W.Error);
         }
     }
 
@@ -349,8 +349,8 @@ internal class WorldScreen {
         var thumb = System.Math.Max(30f, height * VisibleRows / rows.Count);
         var offset = (height - thumb) * _scroll / (rows.Count - VisibleRows);
         W.Box(_pageRoot!, "Thumb", x, ListTop - offset - thumb / 2f, 8f, thumb, W.Gold);
-        W.Line(_pageRoot!, WorldUiTexts.Position(_row + 1, rows.Count), RowWidth / 2f - 100f, ListTop - height - 20f,
-            200f, 30f, 24, W.Faint, TextAnchor.MiddleRight);
+        W.Line(_pageRoot!, WorldUiTexts.Position(_row + 1, rows.Count), RowWidth / 2f - 100f, ListTop - height - 24f,
+            200f, 36f, 30, W.Faint, TextAnchor.MiddleRight);
     }
 
     private void DrawRow(int index, float y) {
@@ -370,14 +370,17 @@ internal class WorldScreen {
         var detail = row.Enabled ? W.Faint : W.Disabled;
         const float left = -RowWidth / 2f + 34f;
         const float right = RowWidth / 2f - 34f;
-        W.Line(box, row.Title, left + 350f, 20f, 700f, 42f, 36, title, TextAnchor.MiddleLeft);
-        W.Line(box, row.Right, right - 170f, 20f, 340f, 36f, 28, detail, TextAnchor.MiddleRight);
-        var tagWidth = row.Tag.Length > 0 ? 300f : 0f;
-        var detailWidth = RowWidth - 68f - tagWidth;
-        W.Line(box, row.Detail, left + detailWidth / 2f, -22f, detailWidth, 34f, 26, detail, TextAnchor.MiddleLeft);
-        if (tagWidth > 0f) {
-            W.Line(box, row.Tag, right - 140f, -22f, 280f, 34f, 26, W.Warning, TextAnchor.MiddleRight);
+        W.Line(box, row.Title, left + 350f, 22f, 700f, 46f, 40, title, TextAnchor.MiddleLeft);
+        W.Line(box, row.Right, right - 170f, 22f, 340f, 40f, 32, detail, TextAnchor.MiddleRight);
+        // The second line gets all the room that the tag leaves
+        var tagWidth = 0f;
+        if (row.Tag.Length > 0) {
+            var tag = W.Line(box, row.Tag, right - 180f, -24f, 360f, 42f, 32, W.Warning, TextAnchor.MiddleRight);
+            tagWidth = tag.preferredWidth + 24f;
         }
+
+        var detailWidth = RowWidth - 68f - tagWidth;
+        W.Line(box, row.Detail, left + detailWidth / 2f, -24f, detailWidth, 42f, 32, detail, TextAnchor.MiddleLeft);
 
         _targets.Add(new Target(box, () => {
             if (_hover == index) return;
@@ -409,7 +412,7 @@ internal class WorldScreen {
             var index = i;
             var button = _page.Buttons[i];
             var focused = _onButtons && i == _button && _modal == null;
-            var box = DrawWidget(_pageRoot!, button.Label, x, -425f, width, 72f, focused,
+            var box = DrawWidget(_pageRoot!, button.Label, x, -440f, width, 74f, focused,
                 button.Enabled && _page.Locked.Length == 0 && (!_page.Busy || i == 0));
             _targets.Add(new Target(box, () => {
                 if (_onButtons && _button == index) return;
@@ -430,7 +433,7 @@ internal class WorldScreen {
         float height, bool focused, bool enabled) {
         var box = W.Box(parent, "Button", x, y, width, height, focused ? W.ItemFocused : W.Item);
         W.Frame(box, focused ? W.Gold : W.Edge);
-        W.Line(box, label, 0f, 0f, width - 16f, height, 30, !enabled ? W.Disabled : focused ? W.Gold : W.Plain);
+        W.Line(box, label, 0f, 0f, width - 16f, height, 32, !enabled ? W.Disabled : focused ? W.Gold : W.Plain);
         return box;
     }
 

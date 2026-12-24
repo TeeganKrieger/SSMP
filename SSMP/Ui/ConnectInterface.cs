@@ -310,7 +310,7 @@ internal class ConnectInterface {
     /// <summary>
     /// Distance of the export button's middle from the bottom of the panel.
     /// </summary>
-    private const float ExportButtonSpacing = 32f;
+    private const float ExportButtonSpacing = 38f;
 
     /// <summary>
     /// Text for the Host button in Direct IP tab.
@@ -643,7 +643,6 @@ internal class ConnectInterface {
         CreateHeader(connectGroup, ref currentY);
         _glowingNotch = ConnectInterfaceHelpers.CreateGlowingNotch(InitialX, currentY);
         _backgroundPanel = CreateBackgroundPanel(ref currentY);
-        CreateExportButton();
 
         _usernameInput = CreateUsernameSection(ref currentY);
         MenuNavigator.Register(_usernameInput, UsernamePlaceholder);
@@ -754,7 +753,11 @@ internal class ConnectInterface {
 
         _feedbackText = CreateFeedbackText(currentY);
 
+        var exportButton = CreateExportButton();
+
         FinalizeLayout();
+        PlacePanels();
+        PlaceExportButton(exportButton);
 
         BeginMatchmakingVersionCheck();
         SwitchTab(Tab.Matchmaking);
@@ -797,17 +800,38 @@ internal class ConnectInterface {
     /// <summary>
     /// Creates the export button below the panel, so that it is there with every tab.
     /// </summary>
-    private void CreateExportButton() {
-        var panelTop = _backgroundPanel.GetComponent<RectTransform>().anchorMin.y * 1080f;
-        CreateActionButton(
-            _backgroundGroup,
-            new Vector2(InitialX, panelTop - ConnectInterfaceHelpers.PanelHeight - ExportButtonSpacing),
-            new Vector2(ContentWidth, UniformHeight),
-            ExportButtonText,
-            () => {
-                if (!IsAnyDialogOpen) ExportButtonPressed?.Invoke();
-            }
-        );
+    private ButtonComponent CreateExportButton() => CreateActionButton(
+        _backgroundGroup,
+        new Vector2(InitialX, InitialY),
+        new Vector2(ContentWidth, UniformHeight),
+        ExportButtonText,
+        () => {
+            if (!IsAnyDialogOpen) ExportButtonPressed?.Invoke();
+        }
+    );
+
+    /// <summary>
+    /// Put the export button below the panel. After <see cref="FinalizeLayout"/>, and measured from the panel itself:
+    /// inside the panel the positions that the elements were made with do not hold at every resolution.
+    /// </summary>
+    private void PlaceExportButton(ButtonComponent button) {
+        var rect = button.GameObject.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+        rect.anchoredPosition = new Vector2(0f, -ExportButtonSpacing);
+    }
+
+    /// <summary>
+    /// Put the overlay panels in the place of the tab content, which is below the tabs wherever they ended up. Placed
+    /// by their own screen position they lay too low on small screens, down to outside the panel.
+    /// </summary>
+    private void PlacePanels() {
+        var top = _matchmakingTab.GameObject.transform.localPosition.y - TabSpacing;
+        foreach (var panel in new PanelComponent?[] {
+                     _lobbyBrowserPanel, _steamLobbyBrowserPanel, _lobbyConfigPanel, _steamLobbyConfigPanel,
+                     _difficultyPanel, _confirmDialogPanel
+                 }) {
+            panel?.PlaceIn(_backgroundPanel.transform, top);
+        }
     }
 
     /// <summary>

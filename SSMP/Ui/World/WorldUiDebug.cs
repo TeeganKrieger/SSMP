@@ -100,7 +100,7 @@ internal static class WorldUiDebug {
 
     private static CharacterSummary Summary(int i) => new() {
         Health = 5 + i % 6, PlayTime = i % 7 == 6 ? 0f : 3600f * i + 754f,
-        Area = i % 2 == 0 ? "MOSS_CAVE" : "CITADEL_OF_SONG"
+        Area = i % 2 == 0 ? "MOSS_CAVE" : "CITY_OF_SONG"
     };
 
     private static CharacterList Characters(int count) => new() {
