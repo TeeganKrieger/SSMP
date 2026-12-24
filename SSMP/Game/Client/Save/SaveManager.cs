@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -1785,101 +1787,174 @@ internal class SaveManager {
                mapping.PersistentIntVarProperties.TryGetValue(intKey, out var i) && i.Sync;
     }
 
+    /// <summary>Milliseconds per frame that the check of the world values may take while the game goes on.</summary>
+    private const double GapSliceMs = 2;
+
+    private static List<ushort>? _worldIndices;
+
+    /// <summary>The encoded values of a new game, filled as they are asked for.</summary>
+    private static readonly Dictionary<ushort, byte[]> NewGameValues = new();
+
+    private static PlayerData? _newGame;
+
+    private bool _gapCheckRuns;
+    private int _gapsSent;
+    private int _gapsRefused;
+
+    private static byte[] NewGameValue(ushort index, string name) {
+        if (!NewGameValues.TryGetValue(index, out var value)) {
+            _newGame ??= new PlayerData();
+            value = EncodeSaveDataValue(name, PlayerDataFields[name].GetValue(_newGame));
+            NewGameValues[index] = value;
+        }
+
+        return value;
+    }
+
     /// <summary>
     /// The server's world depends on the live sync alone, so with every save all world values of the game are compared
     /// with what the server is known to have, and what is missing or different is sent the normal way (with its rules).
-    /// Every value sent here is a gap of the live sync: <c>world_gap_sent</c>.
+    /// Every value sent here is a gap of the live sync: <c>world_gap_sent</c>. All at once, for the save on the way out;
+    /// the other saves use <see cref="StartWorldGapCheck"/>.
     /// </summary>
     public void SendWorldGaps() {
-        var pd = PlayerData.instance;
-        var sceneData = SceneData.instance;
-        if (!_netClient.IsConnected || _sessionEnded || _joinPending || _applyingOverlay || _loadedSlot == 0 ||
-            pd == null || sceneData == null || GetSlot(pd) != _loadedSlot ||
-            global::GameManager.IsMemoryScene(pd.mapZone)) {
-            return;
-        }
+        var check = CheckWorldGaps(double.MaxValue);
+        while (check.MoveNext()) { }
+    }
 
-        var newGame = new PlayerData();
-        var sent = 0;
-        var refused = 0;
-        foreach (var index in SaveDataMapping.PlayerDataIndices.Select(p => p.Value)
-                     .Concat(SaveDataMapping.PersistentBoolIndices.Select(p => p.Value))
-                     .Concat(SaveDataMapping.PersistentIntIndices.Select(p => p.Value)).ToList()) {
+    /// <summary>The same spread over frames. Does nothing while one runs.</summary>
+    private void StartWorldGapCheck() {
+        if (_gapCheckRuns) return;
+
+        _gapCheckRuns = true;
+        MonoBehaviourUtil.Instance.StartCoroutine(Sliced());
+        return;
+
+        IEnumerator Sliced() {
             try {
-                if (!IsSyncedWorld(index) || IsSemiPersistentIndex(index)) continue;
-
-                string? name = null;
-                string? scene = null;
-                if (SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var variable)) {
-                    name = variable;
-                    // Each game's own roll, and each player's own wake-up
-                    if (name == null || SaveDataMapping.SharedRolls.Contains(name) || name == Act3Personal.WokeUp) {
-                        continue;
-                    }
-                }
-
-                var own = GetOwnBytes(index);
-                if (own == null) continue;
-
-                _knownServerValues.TryGetValue(index, out var server);
-                if (server != null) {
-                    if (OverlayValuesEqual(index, own, server)) continue;
-                } else if (name != null) {
-                    if (own.SequenceEqual(EncodeSaveDataValue(name, PlayerDataFields[name].GetValue(newGame)))) continue;
-                } else if (DecodeForLog(index, own) is false or 0) {
-                    continue;
-                }
-
-                var value = DecodeForLog(index, own);
-                // Lists are sent as what was added, which is not known here. Fast travel is a union on the server
-                if (name != null && value is not (bool or int or float or string or Enum or FastTravelLocationData)) {
-                    continue;
-                }
-
-                // Never lower, whoever it is: the own game may just not have caught up
-                if (server != null && value is not FastTravelLocationData && IsAhead(DecodeForLog(index, server), value)) {
-                    refused++;
-                    continue;
-                }
-
-                if (name != null) {
-                    var before = _knownServerValues.TryGetValue(index, out var was) ? was : null;
-                    var field = PlayerDataFields[name];
-                    var current = field.GetValue(pd);
-                    CheckSendSaveUpdate(name, current, () => EncodeSaveDataValue(name, current));
-                    if (!_knownServerValues.TryGetValue(index, out var now) || ReferenceEquals(now, before)) {
-                        refused++;
-                        continue;
-                    }
-                } else {
-                    TryGetItemKey(index, out var key);
-                    name = key.Id;
-                    scene = key.SceneName;
-                    var higher = server == null || IsAhead(value, DecodeForLog(index, server));
-                    var ignoreSceneHost =
-                        SaveDataMapping.PersistentBoolVarProperties.TryGetValue(key, out var props) && props.IgnoreSceneHost ||
-                        SaveDataMapping.PersistentIntVarProperties.TryGetValue(key, out props) && props.IgnoreSceneHost;
-                    // Never lower; anything else only where this player may change it outside the room
-                    if (!higher || !IsHostingServer && !ignoreSceneHost && value is not (true or int)) {
-                        refused++;
-                        continue;
-                    }
-
-                    _netClient.UpdateManager.SetSaveUpdate(index, own, false);
-                    _knownServerValues[index] = own;
-                }
-
-                sent++;
-                TestEventLog.Log(
-                    "world_gap_sent", ("name", name), ("scene", scene), ("own", SaveUpdateEventLog.FormatValue(value)),
-                    ("server", server == null ? null : SaveUpdateEventLog.FormatValue(DecodeForLog(index, server)))
-                );
-            } catch (Exception e) {
-                Logger.Debug($"Could not check the world value {index}: {e.Message}");
+                var check = CheckWorldGaps(GapSliceMs);
+                while (check.MoveNext()) yield return null;
+            } finally {
+                _gapCheckRuns = false;
             }
         }
+    }
 
-        TestEventLog.Log("world_gap_check", ("sent", sent), ("refused", refused));
+    private bool CanCheckWorldGaps() =>
+        _netClient.IsConnected && !_sessionEnded && !_joinPending && !_applyingOverlay && _loadedSlot != 0 &&
+        PlayerData.instance is { } pd && SceneData.instance != null && GetSlot(pd) == _loadedSlot &&
+        !global::GameManager.IsMemoryScene(pd.mapZone);
+
+    private IEnumerator CheckWorldGaps(double sliceMs) {
+        if (!CanCheckWorldGaps()) yield break;
+
+        var watch = Stopwatch.StartNew();
+        _worldIndices ??= SaveDataMapping.PlayerDataIndices.Select(p => p.Value)
+            .Concat(SaveDataMapping.PersistentBoolIndices.Select(p => p.Value))
+            .Concat(SaveDataMapping.PersistentIntIndices.Select(p => p.Value))
+            .Where(IsSyncedWorld)
+            .ToList();
+        _gapsSent = _gapsRefused = 0;
+        var frames = 1;
+        var total = 0.0;
+        var slowest = 0.0;
+        var next = 0;
+        while (next < _worldIndices.Count) {
+            CheckWorldValue(_worldIndices[next++]);
+            if (next >= _worldIndices.Count || watch.Elapsed.TotalMilliseconds < sliceMs) continue;
+
+            var slice = watch.Elapsed.TotalMilliseconds;
+            total += slice;
+            slowest = System.Math.Max(slowest, slice);
+            frames++;
+            yield return null;
+
+            if (!CanCheckWorldGaps()) yield break;
+            watch.Restart();
+        }
+
+        var last = watch.Elapsed.TotalMilliseconds;
+        TestEventLog.Log(
+            "world_gap_check", ("sent", _gapsSent), ("refused", _gapsRefused),
+            ("ms", System.Math.Round(total + last, 2)), ("slowestMs", System.Math.Round(System.Math.Max(slowest, last), 2)),
+            ("frames", frames)
+        );
+    }
+
+    private void CheckWorldValue(ushort index) {
+        var pd = PlayerData.instance;
+        try {
+            if (!IsSyncedWorld(index) || IsSemiPersistentIndex(index)) return;
+
+            string? name = null;
+            string? scene = null;
+            if (SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var variable)) {
+                name = variable;
+                // Each game's own roll, and each player's own wake-up
+                if (name == null || SaveDataMapping.SharedRolls.Contains(name) || name == Act3Personal.WokeUp) {
+                    return;
+                }
+            }
+
+            var own = GetOwnBytes(index);
+            if (own == null) return;
+
+            _knownServerValues.TryGetValue(index, out var server);
+            if (server != null) {
+                if (OverlayValuesEqual(index, own, server)) return;
+            } else if (name != null) {
+                if (own.SequenceEqual(NewGameValue(index, name))) return;
+            } else if (DecodeForLog(index, own) is false or 0) {
+                return;
+            }
+
+            var value = DecodeForLog(index, own);
+            // Lists are sent as what was added, which is not known here. Fast travel is a union on the server
+            if (name != null && value is not (bool or int or float or string or Enum or FastTravelLocationData)) {
+                return;
+            }
+
+            // Never lower, whoever it is: the own game may just not have caught up
+            if (server != null && value is not FastTravelLocationData && IsAhead(DecodeForLog(index, server), value)) {
+                _gapsRefused++;
+                return;
+            }
+
+            if (name != null) {
+                var before = _knownServerValues.TryGetValue(index, out var was) ? was : null;
+                var field = PlayerDataFields[name];
+                var current = field.GetValue(pd);
+                CheckSendSaveUpdate(name, current, () => EncodeSaveDataValue(name, current));
+                if (!_knownServerValues.TryGetValue(index, out var now) || ReferenceEquals(now, before)) {
+                    _gapsRefused++;
+                    return;
+                }
+            } else {
+                TryGetItemKey(index, out var key);
+                name = key.Id;
+                scene = key.SceneName;
+                var higher = server == null || IsAhead(value, DecodeForLog(index, server));
+                var ignoreSceneHost =
+                    SaveDataMapping.PersistentBoolVarProperties.TryGetValue(key, out var props) && props.IgnoreSceneHost ||
+                    SaveDataMapping.PersistentIntVarProperties.TryGetValue(key, out props) && props.IgnoreSceneHost;
+                // Never lower; anything else only where this player may change it outside the room
+                if (!higher || !IsHostingServer && !ignoreSceneHost && value is not (true or int)) {
+                    _gapsRefused++;
+                    return;
+                }
+
+                _netClient.UpdateManager.SetSaveUpdate(index, own, false);
+                _knownServerValues[index] = own;
+            }
+
+            _gapsSent++;
+            TestEventLog.Log(
+                "world_gap_sent", ("name", name), ("scene", scene), ("own", SaveUpdateEventLog.FormatValue(value)),
+                ("server", server == null ? null : SaveUpdateEventLog.FormatValue(DecodeForLog(index, server)))
+            );
+        } catch (Exception e) {
+            Logger.Debug($"Could not check the world value {index}: {e.Message}");
+        }
     }
 
     /// <summary>
@@ -2082,7 +2157,7 @@ internal class SaveManager {
         if (_loadedSlot > 0 && MultiplayerSaveLocation.IsWorldCacheActive && playerData != null && ReferenceEquals(playerData, PlayerData.instance) &&
             GetSlot(playerData) == _loadedSlot) {
             try {
-                SendWorldGaps();
+                StartWorldGapCheck();
                 Saving?.Invoke(playerData);
                 if (!_sessionEnded) playerData = _memoryLeave.AsSaved(playerData, playerData);
             } catch (Exception e) {
@@ -3046,10 +3121,26 @@ internal class SaveManager {
     /// <param name="semiIndices">The indices of the returned scene items that are semi-persistent. Semi-persistent
     /// items are part of the shared world, so they are included for the global save data only; the own world
     /// (player save data) never includes them.</param>
-    public static Dictionary<ushort, byte[]> GetCurrentSaveData(bool server, out HashSet<ushort> semiIndices) {
+    public static Dictionary<ushort, byte[]> GetCurrentSaveData(bool server, out HashSet<ushort> semiIndices) =>
+        GetSaveData(server, PlayerData.instance, SceneData.instance, out semiIndices);
+
+    /// <summary>
+    /// The world values of a save that are not those of a new game: the world of a converted save.
+    /// </summary>
+    public static Dictionary<ushort, byte[]> GetWorldOf(PlayerData pd, SceneData sd, out HashSet<ushort> semiIndices) {
+        var all = GetSaveData(true, pd, sd, out semiIndices);
+        var world = all.Where(v => SaveDataMapping.Instance.IsWorldIndex(v.Key) &&
+                                   !(SaveDataMapping.Instance.PlayerDataIndices.TryGetValue(v.Key, out var name) &&
+                                     name != null && v.Value.SequenceEqual(NewGameValue(v.Key, name))))
+                       .ToDictionary(v => v.Key, v => v.Value);
+        semiIndices.RemoveWhere(index => !world.ContainsKey(index));
+        return world;
+    }
+
+    private static Dictionary<ushort, byte[]> GetSaveData(
+        bool server, PlayerData pd, SceneData sd, out HashSet<ushort> semiIndices
+    ) {
         semiIndices = [];
-        var pd = PlayerData.instance;
-        var sd = SceneData.instance;
 
         var saveData = new Dictionary<ushort, byte[]>();
 

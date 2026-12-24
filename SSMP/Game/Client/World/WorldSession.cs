@@ -112,6 +112,7 @@ internal partial class WorldSession {
         : _uiManager.Worlds;
 
     public void Initialize(ServerManager serverManager) {
+        WorldConvert.IsSessionRunning = () => _netClient.IsConnected;
         _uiManager.PickHostWorld = done => PickHostWorld(serverManager, done);
         _uiManager.SessionSavesBeforeLeaving = () => NeedsSaveToLeave;
         _uiManager.RequestExportEvent += OnExportRequested;
