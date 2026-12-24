@@ -2711,6 +2711,7 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 | `quest_applied` | `quest`, `flags`, `count`, `by` | The world was laid over an own quest and changed it. |
 | `quest_donated` | `quest`, `amount` | Currency taken for a donation quest. |
 | `quest_completion_held` | `quest`, `missing` | The game wanted to end a donation quest whose pool is not full. |
+| `quest_board_done` | `quest`, `action` | Another player completed a wish of the open board. `removed`: it left the list; `closed`: the frame was on it, so the board closed; `closed_confirm`: its confirm view was open, nothing was taken. |
 | `quest_board_kept` | `quest`, `board` | A wish with a partly filled pool was put back into the list the board remembers. `board` is its scene. |
 | `quest_board_pool` | `quest`, `given`, `price`, `give`, `label` | The board wrote or changed what it says about a pool; `give` is what this player would give now, `label` whether the word "Donation" was found to take the pool's numbers. |
 | `quest_refund_applied` | `quest`, `amount` | A part of a donation came back. |

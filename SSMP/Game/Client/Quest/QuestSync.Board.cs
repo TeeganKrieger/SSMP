@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MonoMod.RuntimeDetour;
+using SSMP.Game.World;
+using SSMP.Ui;
 using SSMP.Util;
 using TMProOld;
 using UnityEngine;
@@ -48,8 +50,12 @@ internal partial class QuestSync {
     /// <summary>The lines by the price text of the game that they belong to.</summary>
     private readonly Dictionary<TMP_Text, PoolLine> _poolLines = new();
 
+    /// <summary>The board of the room, as it last asked for its wishes.</summary>
+    private QuestBoardInteractable? _boardNpc;
+
     private void RegisterBoardHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent += PlacePoolLines;
+        MonoBehaviourUtil.Instance.OnUpdateEvent += DropCompleted;
         try {
             _hooks.Add(new Hook(
                 typeof(QuestBoardInteractable).GetMethod(
@@ -73,6 +79,10 @@ internal partial class QuestSync {
                 typeof(QuestIconDisplay).GetMethod(nameof(QuestIconDisplay.SetQuest), BoardFlags)!,
                 (Action<Action<QuestIconDisplay, FullQuestBase>, QuestIconDisplay, FullQuestBase>) OnShowDonation
             ));
+            _hooks.Add(new Hook(
+                typeof(QuestItemBoard).GetMethod(nameof(QuestItemBoard.AcceptDonation), BoardFlags)!,
+                (Action<Action<QuestItemBoard>, QuestItemBoard>) OnAcceptDonation
+            ));
         } catch (Exception e) {
             Logger.Error($"Could not hook the quest board:\n{e}");
         }
@@ -80,6 +90,8 @@ internal partial class QuestSync {
 
     private void DeregisterBoardHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= PlacePoolLines;
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= DropCompleted;
+        _boardNpc = null;
         foreach (var line in _poolLines.Values) {
             RestoreLabel(line);
             if (line.Text != null) Object.Destroy(line.Text.gameObject);
@@ -107,6 +119,7 @@ internal partial class QuestSync {
         Func<QuestBoardInteractable, IReadOnlyCollection<QuestGroupBase>> orig,
         QuestBoardInteractable self
     ) {
+        _boardNpc = self;
         try {
             KeepOnBoard(self);
         } catch (Exception e) {
@@ -167,6 +180,89 @@ internal partial class QuestSync {
         } catch (Exception e) {
             Logger.Warn($"Could not show the donation's note again: {e.Message}");
         }
+    }
+
+    /// <summary>Whether the pool of this wish was filled: the own quest may not have been told yet.</summary>
+    private bool IsDoneInWorld(BasicQuestBase? quest) =>
+        quest is FullQuestBase full && _world.TryGetValue(full.name, out var state) &&
+        (state.Flags & CompletedBits) != 0 && IsPooled(full, out _);
+
+    /// <summary>
+    /// Another player completes a wish while the board is open: it leaves the board. The game updates neither the list
+    /// nor the confirm view by itself, and the own quest is only told after the board is closed.
+    /// </summary>
+    private void DropCompleted() {
+        if (_world.Count == 0 || _boardNpc == null) return;
+
+        try {
+            var board = _boardNpc.questBoard;
+            // Not on show, or in the middle of opening, changing or closing: nothing can be pressed then
+            if (board == null || !board.gameObject.activeInHierarchy || board.IsActionsBlocked ||
+                board.availableQuests == null) {
+                return;
+            }
+
+            if (board.currentState == QuestItemBoard.States.YesNo) {
+                if (IsDoneInWorld(board.yesNoQuest)) CloseForCompleted(board, board.yesNoQuest);
+                return;
+            }
+
+            if (board.currentState != QuestItemBoard.States.DisplayQuests ||
+                board.availableQuests.FirstOrDefault(IsDoneInWorld) is not { } done) {
+                return;
+            }
+
+            var selected = board.CurrentSelected is InventoryItemQuest item ? item.Quest : null;
+            // Moving the frame to another wish under the player's finger would let the next press take that one
+            if (selected == null || selected == done) {
+                CloseForCompleted(board, done);
+                return;
+            }
+
+            board.availableQuests.Remove(done);
+            board.UpdateList();
+            // The list fills its places anew: the frame goes where the same wish is now
+            var same = board.GetComponentsInChildren<InventoryItemQuest>().FirstOrDefault(i => i.Quest == selected);
+            if (same != null) board.SetSelected(same, null);
+            TestEventLog.Log("quest_board_done", ("quest", done.name), ("action", "removed"));
+        } catch (Exception e) {
+            Logger.Warn($"Could not take a completed wish off the board: {e.Message}");
+            _boardNpc = null;
+        }
+    }
+
+    /// <summary>Close the board, and the confirm view with it, without anything taken or accepted.</summary>
+    private void CloseForCompleted(QuestItemBoard board, BasicQuestBase quest) {
+        var confirming = board.currentState == QuestItemBoard.States.YesNo;
+        if (confirming) {
+            board.yesNoList.SetActive(false);
+            board.HideCurrencyCounters(board.yesNoQuest);
+        }
+
+        // So that its note on the board in the room fades too
+        board.availableQuests?.Remove(quest);
+        board.CloseBoard();
+
+        if (_world.TryGetValue(quest.name, out var state) && QuestTable.ByName.TryGetValue(quest.name, out var data)) {
+            var by = state.By.Length == 0 ? "" : $" by {state.By}";
+            UiManager.InternalChatBox.AddMessage(
+                $"{data.Title} was completed{by}." + (confirming ? " Nothing was taken from you." : "")
+            );
+        }
+
+        TestEventLog.Log(
+            "quest_board_done", ("quest", quest.name), ("action", confirming ? "closed_confirm" : "closed")
+        );
+    }
+
+    /// <summary>The last guard: the other's donation arrived between two frames of the confirm view.</summary>
+    private void OnAcceptDonation(Action<QuestItemBoard> orig, QuestItemBoard self) {
+        if (IsDoneInWorld(self.yesNoQuest)) {
+            CloseForCompleted(self, self.yesNoQuest);
+            return;
+        }
+
+        orig(self);
     }
 
     private void OnDescribeQuest(
