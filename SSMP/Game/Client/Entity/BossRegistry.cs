@@ -75,6 +75,11 @@ internal static class BossRegistry {
         return BossTypes.Contains(type);
     }
 
+    /// <summary>Whether a boss leaves the space between its arena's doors as part of its fight.</summary>
+    public static bool FightsBeyondGates(EntityType type) =>
+        type is EntityType.BellEater or EntityType.FourthChorus or EntityType.GreatConchflies
+            or EntityType.RagingConchfly;
+
     /// <summary>Whether a boss that has no <see cref="HealthManager"/> of its own still lives.</summary>
     public static bool LivesWithoutHealth(EntityType type) =>
         // Father of the Flame: his arms count their hits in FSMs. He lives until his flag is set

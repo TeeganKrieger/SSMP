@@ -111,8 +111,11 @@ internal class PromotedBossWatch {
     private readonly float[] _restartedAt;
     private readonly bool[] _left;
 
-    public PromotedBossWatch(ushort id, GameObject host, List<PlayMakerFSM> fsms, BossGoodSpot spot) {
+    public PromotedBossWatch(
+        ushort id, GameObject host, List<PlayMakerFSM> fsms, BossGoodSpot spot, bool keptByGates
+    ) {
         _spot = spot;
+        _keptByGates = keptByGates;
         _id = id;
         _host = host;
         _fsms = fsms;
@@ -191,6 +194,55 @@ internal class PromotedBossWatch {
         );
     }
 
+    private readonly bool _keptByGates;
+    private float _nextGateCheck;
+    private bool _seenInside;
+    private int _keptLogs;
+
+    /// <summary>
+    /// A boss that fights between two shut gates and shows up behind one of them, with its collider on, is put back
+    /// just inside at once: the gates that should hold it would now keep it out (Trobbio rolled away down the room).
+    /// Sideways only, and its state is left as it is.
+    /// </summary>
+    private void KeepInside() {
+        if (!_host.TryGetComponent<Collider2D>(out var collider) || !collider.enabled || collider.isTrigger) return;
+        // A kinematic body goes where its script puts it, walls or not
+        if (!_host.TryGetComponent<Rigidbody2D>(out var body) || body.bodyType != RigidbodyType2D.Dynamic) return;
+        if (!Arena.ArenaSync.ShutSides(out var left, out var right)) return;
+
+        var bounds = collider.bounds;
+        var x = bounds.center.x;
+        if (x >= left && x <= right) {
+            _seenInside = true;
+            return;
+        }
+
+        var half = bounds.extents.x;
+        if (right - left < 2f * half || !(_seenInside || _spot.SeenBetween(left, right)) || !IsAlive() ||
+            !AnyPlayerAlive() || _fsms.Any(f => f != null && f.FsmName == "Control" &&
+                                               f.Fsm.ActiveState is { } state && WaitsForOrder(state))) {
+            return;
+        }
+
+        var pastLeft = x < left;
+        var from = _host.transform.position;
+        _host.transform.position = from + new Vector3((pastLeft ? left + half : right - half) - x, 0f, 0f);
+        var speed = body.linearVelocity;
+        if (pastLeft ? speed.x < 0f : speed.x > 0f) {
+            speed.x = 0f;
+            body.linearVelocity = speed;
+        }
+
+        if (_keptLogs++ < 20) {
+            TestEventLog.Log(
+                "promoted_boss_kept_inside",
+                ("object", (object?)_host.name), ("ssmpId", _id), ("from", from.ToString()),
+                ("to", _host.transform.position.ToString()), ("state", _fsms.FirstOrDefault()?.ActiveStateName),
+                ("sincePromotion", System.Math.Round(Time.unscaledTime - _promotedAt, 1))
+            );
+        }
+    }
+
     private Vector3 _lastPosition;
     private float _lastMoved;
     private int _lastFixedCycle = -1;
@@ -205,6 +257,11 @@ internal class PromotedBossWatch {
         TickTrace();
 
         var now = Time.unscaledTime;
+        if (_keptByGates && now >= _nextGateCheck) {
+            _nextGateCheck = now + 0.1f;
+            KeepInside();
+        }
+
         if (now < _nextCheck) {
             return;
         }

@@ -62,6 +62,9 @@ internal class BossGoodSpot {
         }
     }
 
+    /// <summary>Whether it was seen, with its collider on, anywhere between these two x.</summary>
+    public bool SeenBetween(float left, float right) => _samples > 0 && _maxX >= left && _minX <= right;
+
     public bool IsOutside(Vector3 position) =>
         _samples >= Enough &&
         (position.x < _minX - SideMargin || position.x > _maxX + SideMargin || position.y < _minY - BelowMargin);

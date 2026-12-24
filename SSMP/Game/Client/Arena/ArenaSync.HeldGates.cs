@@ -58,6 +58,27 @@ internal partial class ArenaSync {
         );
     }
 
+    /// <summary>
+    /// The inner sides of the two solid gates that shut the current fight in to the left and right. False unless both
+    /// are known and solid.
+    /// </summary>
+    public static bool ShutSides(out float left, out float right) {
+        left = right = 0f;
+        if (_current is not { } sync || sync.GateArenaArea() is not { } area) return false;
+
+        Rect? SideAt(float x) => sync._gates.Values
+            .Where(g => g.Fsm != null && g.Footprint is { } f && Mathf.Abs(f.center.x - x) < 0.5f &&
+                        f.height >= f.width && IsShut(g.Fsm.gameObject))
+            .Select(g => g.Footprint)
+            .FirstOrDefault();
+
+        if (SideAt(area.xMin) is not { } west || SideAt(area.xMax) is not { } east) return false;
+
+        left = west.xMax;
+        right = east.xMin;
+        return left < right;
+    }
+
     private void ClearHeldGates() {
         _heldGates.Clear();
         _endSeen = 0f;

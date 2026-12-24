@@ -2701,3 +2701,10 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 |---|---|---|
 | `arena_gates_at_takeover` | `scene`, `gates` | A player became scene host in a room with battle gates. `gates`: per gate `name:fsmState:shut\|open:x=..:closed=..,local=..,was=..`, joined by `;`. `shut` means an enabled solid collider. |
 | `promoted_boss_rescued` | new `gates`, `bodyWas` | The same gate list, and the boss's body type and collider, as they were before the rescue moved it. |
+
+## A promoted boss stays between shut gates (fix/s128)
+
+| Event | Fields | Meaning |
+|---|---|---|
+| `promoted_body_derived` | `changed` may now hold `speed_x=0`, `speed_y=0` | The states before the current one had stopped the body, the handed-over speed was older. |
+| `promoted_boss_kept_inside` | `object`, `ssmpId`, `from`, `to`, `state`, `sincePromotion` | A boss that took over was behind a shut gate with its collider on and was set back just inside (x only, state kept). At most 20 per boss and takeover. |
