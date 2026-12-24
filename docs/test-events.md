@@ -2681,3 +2681,10 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 - `entity_sound_sent` (scene host): `ssmpId`, `object`, `kind` (`startle`, `turn`), `tables`. An enemy was startled by a noise, or a facing action turned it with a turn sound.
 - `entity_sound_played` (scene client): `ssmpId`, `object`, `kind`, `tables` (those played), `missing` (tables not loaded here).
+
+## Boss stuck after a takeover (fix/s123-bluebloodfreeze)
+
+- `promoted_talker_off` (ssmpId, object, npc): the talk NPC of a fight that had started was on the new scene host's original; it was switched off before it could talk again.
+- `promoted_body_derived` (ssmpId, object, changed): kinematic, gravity or collider were set as the states before the current one set them.
+- `promoted_fsm_recovery` with `action=complete_looping_clip` (detail: the clip): a looping clip played over the one the state waits for.
+- `promoted_boss_rescued` (ssmpId, object, reason `outside`, `restarts` or `still`, from, to, fromPosition, toPosition, sincePromotion): the boss was put back where it last stood and into a resting state.

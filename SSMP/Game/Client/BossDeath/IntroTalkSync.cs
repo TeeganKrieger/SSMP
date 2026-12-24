@@ -183,6 +183,7 @@ internal class IntroTalkSync {
     public void OnFightJoined() => _lost = null;
 
     public void RegisterHooks() {
+        FinishedTalker = FindFinishedTalker;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
         EventHooks.SparesDeath = SparesDeath;
         try {
@@ -238,7 +239,29 @@ internal class IntroTalkSync {
         }
     }
 
+    /// <summary>
+    /// The talk NPC of a boss whose fight it has started, or null: for a new scene host, whose original never talked.
+    /// </summary>
+    public static Func<GameObject, GameObject?>? FinishedTalker { get; private set; }
+
+    private GameObject? FindFinishedTalker(GameObject host) {
+        var scene = SceneUtil.GetCurrentSceneName();
+        var fsm = host.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+        foreach (var intro in BossStarterTable.TalkIntros) {
+            if (intro.Scene != scene || intro.Boss != host.name || !_arenaSync.IsFightStarted(intro.Key)) continue;
+
+            // Still in the state that waits for the talk: somebody has to send the start
+            if (fsm != null && fsm.Fsm.ActiveState?.Transitions.Any(t => t.EventName == intro.Event) == true) continue;
+
+            var npc = host.transform.Find(intro.Npc);
+            if (npc != null) return npc.gameObject;
+        }
+
+        return null;
+    }
+
     public void DeregisterHooks() {
+        FinishedTalker = null;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         EventHooks.SparesDeath = null;
         _talkHook?.Dispose();
