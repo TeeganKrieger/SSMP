@@ -896,9 +896,15 @@ internal class Entity {
         }
 
         // Where a stand-in already drives the sounds of the copy (walkers, crawlers), it stays the only one
-        if (!_localFsm && BossRegistry.IsBoss(Type) && Object.Client.GetComponent<ClientEnemySounds>() == null &&
-            Object.Host.GetComponentInChildren<AudioSource>(true) != null) {
-            _components[EntityComponentType.Audio] = _audio = new AudioComponent(_netClient, Id, Object);
+        if (!_localFsm && Object.Client.GetComponent<ClientEnemySounds>() == null) {
+            // Of an ordinary enemy only its loops: they start by themselves or before the others came, so no replayed
+            // action gives them to the copy
+            var isBoss = BossRegistry.IsBoss(Type);
+            if (isBoss
+                    ? Object.Host.GetComponentInChildren<AudioSource>(true) != null
+                    : AudioComponent.HasLoop(Object.Host)) {
+                _components[EntityComponentType.Audio] = _audio = new AudioComponent(_netClient, Id, Object, !isBoss);
+            }
         }
 
         if (!_localFsm && DazeComponent.TryCreate(_netClient, Id, Object) is { } daze) {
