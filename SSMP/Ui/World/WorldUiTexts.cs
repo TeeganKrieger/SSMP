@@ -33,8 +33,8 @@ internal static class WorldUiTexts {
         "A world marked \"Loaded from a backup\" could not be read and may be missing your latest progress.";
     public const string DeleteWorldTitle = "Delete world?";
     // The words of the notice about an older server, so that the two are recognised
-    public const string OwnNewer = "Your newer save";
-    public const string OwnOlder = "Your older save";
+    public const string OwnNewer = "Your own copy";
+    public const string OwnOlder = "Your own copy";
 
     public const string StoreFailed = "That did not work. The game's log says why.";
 
