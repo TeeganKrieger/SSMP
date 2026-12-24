@@ -2688,7 +2688,8 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 * `world_character_loaded` (`character`, `new`), followed by `world_value_reset` (`name`, `scene`, `old`; one per
   world value of the loaded save that the server's world does not have) and `world_overlay_applied`.
 * `world_gap_sent` (`name`, `scene`, `own`, `server`): a world value that live sync had not delivered to the server,
-  sent with a save. **A healthy session has none.** `world_gap_check` (`sent`, `refused`) follows every check;
+  sent with a save. **A healthy session has none.** `world_gap_check` (`sent`, `refused`, `ms` = main thread time, `slowestMs`, `frames`; spread over frames at about
+  2 ms each, except on quitting) follows every check;
   `refused` = differs but may not be sent (lower than the server's, or not this player's room). Not compared: each
   game's own rolls, `act3_wokeUp`, semi-persistent items, lists other than fast travel, values while in a memory.
 * `world_upload` (`number`, `length`, `sent`, `final`), `world_stored` (`number`, `counter`, `refused`),
@@ -2696,3 +2697,8 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 * `world_mirror_stored` (`folder`, `counter`).
 * `act3_personal_applied` (`scene`) / `act3_personal_failed` (`message`).
 * `world_export` (`slot`, `error`).
+* Developer conversion of the old multiplayer slots: `reflect` `SSMP.Game.Client.World.WorldConvert.Run(worldName,
+  hostSlot, hostCharacter, guestSlot, guestCharacter, replace)` at the main menu without a session (`guestSlot` 0 =
+  none); returns the folder or `error: ...`. Events `world_converted` (`folder`, `name`, `act`, `values`, `semi`,
+  `bossRewards`, `characters`, `replaced`, `hostVersion`, `guestVersion`), `world_convert_reward` (`character`, `flag`,
+  `reward`: a boss reward this character does not have and will be given on joining), `world_convert_failed`.
