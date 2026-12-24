@@ -24,7 +24,7 @@ namespace SSMP.Game.Client.Entity;
 /// <summary>
 /// Manager class that handles entity creation, updating, networking and destruction.
 /// </summary>
-internal class EntityManager {
+internal partial class EntityManager {
     /// <summary>
     /// The net client for networking.
     /// </summary>
@@ -182,6 +182,8 @@ internal class EntityManager {
             ),
             OnPoolSpawn
         );
+
+        RegisterLocalSpawnHooks();
     }
 
     /// <summary>
@@ -207,6 +209,7 @@ internal class EntityManager {
         _poolSpawnHook?.Dispose();
         _poolSpawnHook = null;
 
+        DeregisterLocalSpawnHooks();
         ClearEntities();
     }
 
