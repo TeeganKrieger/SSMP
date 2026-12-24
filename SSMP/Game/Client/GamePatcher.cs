@@ -122,6 +122,7 @@ internal partial class GamePatcher {
     /// </summary>
     public void RegisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent += InvulnerabilityWatch.Tick;
+        ToolsStateGuard.RegisterHooks();
         _tinkEffectTryDoTinkReactionNoDamagerHook = TryCreateILHook(
             typeof(TinkEffect),
             "TryDoTinkReactionNoDamager",
@@ -292,6 +293,7 @@ internal partial class GamePatcher {
     /// </summary>
     public void DeregisterHooks() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= InvulnerabilityWatch.Tick;
+        ToolsStateGuard.DeregisterHooks();
         BossDeathTracker.Reset();
         _tinkEffectTryDoTinkReactionNoDamagerHook?.Dispose();
         _tinkEffectTryDoTinkReactionNoDamagerHook = null;
