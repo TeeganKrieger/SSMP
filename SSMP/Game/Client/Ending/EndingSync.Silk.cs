@@ -401,6 +401,8 @@ internal partial class EndingSync {
         var hero = HeroController.SilentInstance;
         var body = hero != null ? hero.GetComponent<Rigidbody2D>() : null;
         if (body != null) body.bodyType = RigidbodyType2D.Dynamic;
+        // The binds switch the tools to "Cutscene", which also keeps the hero from losing health
+        if (ToolItemManager.IsInCutscene) ToolItemManager.SetIsInCutscene(false);
         if (PlayerData.instance == null) return;
 
         PlayerData.instance.disablePause = false;
