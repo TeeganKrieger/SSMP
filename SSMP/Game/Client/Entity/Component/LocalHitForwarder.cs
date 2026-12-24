@@ -122,6 +122,12 @@ internal static class LocalHitForwarder {
 
         var own = IsLocalHeroHit(hit);
         var source = hit.Source;
+        // A falling trap falls on the scene host's screen too, where it hurts the original: once is enough
+        if (!own && Room.FallTraps.IsTrapDamager(source)) {
+            EnemyDamageLog.Log(("object", self.gameObject.name), ("cause", "falling trap"), ("hp", self.hp));
+            return;
+        }
+
         var cause = $"{(source != null ? $"{source.transform.root.name}/../{source.name}" : "no source")} {hit.AttackType} {hit.DamageDealt}";
         if (!own && source != null && source.GetComponentInParent<HealthManager>(true) != null) {
             EnemyDamageLog.Log(("object", self.gameObject.name), ("cause", cause), ("hp", self.hp));

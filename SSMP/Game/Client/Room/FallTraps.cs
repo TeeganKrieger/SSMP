@@ -55,16 +55,68 @@ internal class FallTraps {
         Clear();
     }
 
-    public void Clear() => _fallen.Clear();
+    public void Clear() {
+        _fallen.Clear();
+        RangeFallen.Clear();
+    }
+
+    /// <summary>The stalactites that fell by their range, not by a nail.</summary>
+    private static readonly HashSet<StalactiteControl> RangeFallen = [];
+
+    /// <summary>
+    /// Whether a damager is part of a falling trap. The scene host's game has the same trap falling, so on the others
+    /// it must not take HP from a copy of an enemy: the loss would reach the host a second time.
+    /// </summary>
+    public static bool IsTrapDamager(GameObject? source) {
+        if (source == null) return false;
+
+        for (var t = source.transform; t != null; t = t.parent) {
+            if (t.TryGetComponent<StalactiteControl>(out var stalactite)) {
+                // A nail that knocks it away takes the damage from the hero and makes it that player's hit
+                return RangeFallen.Contains(stalactite) &&
+                       RoomLiveState.Get(stalactite, "heroDamage") is DamageHero damage && damage;
+            }
+
+            foreach (var fsm in t.GetComponents<PlayMakerFSM>()) {
+                if (fsm.FsmStates.Any(s => s.Actions.Any(a => a is Trigger2dEvent range && IsOwnRange(range, fsm)))) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// A trap that waits for its range is let fall by something else (another boulder, a plate): each game does that by
+    /// itself, so it is not reported, but a player who enters later must not find it either.
+    /// </summary>
+    public void OnEvent(HutongGames.PlayMaker.Fsm fsm, FsmEvent fsmEvent) {
+        var state = fsm.ActiveState;
+        if (state == null || fsmEvent == null) return;
+
+        foreach (var action in state.Actions) {
+            if (action is not Trigger2dEvent range || range.sendEvent == null || range.sendEvent.Name == fsmEvent.Name ||
+                fsm.FsmComponent is not { } component || !component || !IsOwnRange(range, component)) continue;
+
+            var target = state.Transitions.FirstOrDefault(t => t.EventName == fsmEvent.Name)?.ToState;
+            if (target != null &&
+                state.Transitions.Any(t => t.EventName == range.sendEvent.Name && t.ToState == target) &&
+                IsOnce(component, range.sendEvent.Name, target)) {
+                _fallen.Add((component.transform, component.FsmName));
+            }
+
+            return;
+        }
+    }
 
     private void OnRange(Action<Trigger2dEvent, Collider2D> orig, Trigger2dEvent self, Collider2D other) {
         PlayMakerFSM? trap = null;
         var from = "";
         try {
             from = self.Fsm.ActiveStateName;
-            if (other && ClientHeroGuard.IsLocalHero(other.gameObject) && IsOwnRange(self)) {
-                trap = self.Fsm.FsmComponent;
-            }
+            var fsm = self.Fsm.FsmComponent;
+            if (other && ClientHeroGuard.IsLocalHero(other.gameObject) && fsm && IsOwnRange(self, fsm)) trap = fsm;
         } catch (Exception e) {
             Logger.Warn($"Could not look at a range:\n{e}");
         }
@@ -76,19 +128,19 @@ internal class FallTraps {
 
         try {
             var signal = self.sendEvent.Name;
-            if (IsOnce(trap, signal)) _fallen.Add((trap.transform, trap.FsmName));
+            if (IsOnce(trap, signal, trap.ActiveStateName)) _fallen.Add((trap.transform, trap.FsmName));
             _report(trap, trap.FsmName + "|" + signal);
         } catch (Exception e) {
             Logger.Warn($"Could not share the fall of '{trap.name}':\n{e}");
         }
     }
 
-    private static bool IsOwnRange(Trigger2dEvent action) {
+    private static bool IsOwnRange(Trigger2dEvent action, PlayMakerFSM fsm) {
         if (action.trigger != Trigger2DType.OnTriggerEnter2D || action.sendEvent == null ||
             action.gameObject.OwnerOption == OwnerDefaultOption.UseOwner) return false;
 
-        var owner = action.Owner;
-        var range = action.gameObject.GameObject.Value;
+        var owner = fsm.gameObject;
+        var range = action.gameObject.GameObject?.Value;
         return owner && range && range != owner && range.transform.IsChildOf(owner.transform) && IsTrap(owner);
     }
 
@@ -102,11 +154,11 @@ internal class FallTraps {
         RegisterRelay.IsSyncedEntity?.Invoke(owner) != true;
 
     /// <summary>Whether no state that waits for the signal can be reached again after it.</summary>
-    private static bool IsOnce(PlayMakerFSM fsm, string signal) {
+    private static bool IsOnce(PlayMakerFSM fsm, string signal, string from) {
         var states = fsm.FsmStates.ToDictionary(s => s.Name);
         var seen = new HashSet<string>();
         var open = new Stack<string>();
-        open.Push(fsm.ActiveStateName);
+        open.Push(from);
         while (open.Count > 0) {
             var name = open.Pop();
             if (!seen.Add(name) || !states.TryGetValue(name, out var state)) continue;
@@ -128,6 +180,7 @@ internal class FallTraps {
         if (!sender || sender.activeSelf || !collider || !ClientHeroGuard.IsLocalHero(collider.gameObject) ||
             RegisterRelay.IsSyncedEntity?.Invoke(self.gameObject) == true) return;
 
+        RangeFallen.Add(self);
         _fallen.Add((self.transform, ""));
         _report(self, "|");
     }
@@ -143,7 +196,7 @@ internal class FallTraps {
                .Any(t => t.EventName == signal) != true) return "not_needed";
 
         fsm.SendEvent(signal);
-        if (IsOnce(fsm, signal)) _fallen.Add((fsm.transform, fsmName));
+        if (IsOnce(fsm, signal, fsm.ActiveStateName)) _fallen.Add((fsm.transform, fsmName));
         return "played";
     }
 
@@ -156,6 +209,7 @@ internal class FallTraps {
                 System.Collections.IEnumerator fall) return "not_needed";
 
         range.gameObject.SetActive(false);
+        RangeFallen.Add(stalactite);
         stalactite.StartCoroutine(fall);
         _fallen.Add((stalactite.transform, ""));
         return "played";

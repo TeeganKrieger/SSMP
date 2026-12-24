@@ -848,6 +848,14 @@ internal class RoomSync {
 
         if (_netClient.IsConnected && !_conductor.OnEvent(self, fsmEvent, sender)) return;
 
+        if (_netClient.IsConnected) {
+            try {
+                _traps.OnEvent(self, fsmEvent!);
+            } catch (Exception e) {
+                Logger.Debug($"Could not check the trap of '{fsmEvent?.Name}': {e.Message}");
+            }
+        }
+
         if (!_wakes.Allow(self, fsmEvent)) return;
 
         if (_netClient.IsConnected && !BlueAngelGrab.Allow(self, fsmEvent)) return;
