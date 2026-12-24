@@ -22,6 +22,9 @@ internal static class QuestTable {
 
         /// <summary>A room in which the game may still hand it out itself: the reward waits until it is left.</summary>
         [JsonProperty("waitScene")] public string WaitScene { get; set; } = "";
+
+        /// <summary>PlayerData bool that stays once the player received it, also after it was used up.</summary>
+        [JsonProperty("ownedFlag")] public string OwnedFlag { get; set; } = "";
     }
 
     internal class Pool {
