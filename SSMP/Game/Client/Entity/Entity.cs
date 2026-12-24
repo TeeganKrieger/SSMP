@@ -2816,6 +2816,8 @@ internal class Entity {
             AdoptMadeChildren(_fsms.Client[fsmIndex], fsm);
         }
 
+        FillStartLookups(fsm);
+
         var hero = HeroController.instance;
         if (hero == null) {
             return;
@@ -2833,6 +2835,66 @@ internal class Entity {
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Find again what the first states of an FSM look up around its own object. Neither the original nor the copy ran
+    /// them here, and no snapshot carries object references: the head of the Fourth Chorus had no "Golem" to tell that
+    /// it was dead, so the golem fought on without it.
+    /// </summary>
+    private void FillStartLookups(PlayMakerFSM fsm) {
+        var visited = new HashSet<FsmState>();
+        var state = fsm.GetStateOrNull(fsm.Fsm.StartState);
+        while (state != null && visited.Add(state)) {
+            // In the order of the game: one lookup may start from the result of the one before (parent of the waist)
+            foreach (var action in state.Actions) {
+                if (action.Enabled) FillLookup(fsm, action);
+            }
+
+            state = state.Transitions.FirstOrDefault(t => t.EventName == "FINISHED")?.ToFsmState;
+        }
+    }
+
+    /// <summary>
+    /// Do the lookup of one action if it is one, and its result variable is empty.
+    /// </summary>
+    private void FillLookup(PlayMakerFSM fsm, FsmStateAction action) {
+        var type = action.GetType();
+        var resultField = type.Name switch {
+            "GetOwner" => "storeGameObject",
+            "GetParent" or "GetGrandParent" or "FindChild" or "GetChild" => "storeResult",
+            _ => null
+        };
+        if (resultField == null ||
+            type.GetField(resultField)?.GetValue(action) is not FsmGameObject { IsNone: false } result ||
+            result.Value != null) {
+            return;
+        }
+
+        var source = type.GetField("gameObject")?.GetValue(action) is FsmOwnerDefault owner
+            ? fsm.Fsm.GetOwnerDefaultTarget(owner)
+            : fsm.gameObject;
+        if (source == null) return;
+
+        var childName = (type.GetField("childName")?.GetValue(action) as FsmString)?.Value;
+        var parent = source.transform.parent;
+        Transform? found = type.Name switch {
+            "GetOwner" => fsm.transform,
+            "GetParent" => parent,
+            "GetGrandParent" => parent != null ? parent.parent : null,
+            "FindChild" when !string.IsNullOrEmpty(childName) => source.transform.Find(childName),
+            "GetChild" when !string.IsNullOrEmpty(childName) => source.GetComponentsInChildren<Transform>(true)
+                .FirstOrDefault(child => child != source.transform && child.name == childName),
+            _ => null
+        };
+        if (found == null) return;
+
+        result.Value = found.gameObject;
+        TestEventLog.Log(
+            "entity_variable_filled",
+            ("ssmpId", Id), ("object", fsm.gameObject.name), ("fsm", fsm.FsmName),
+            ("variable", result.Name), ("value", found.name)
+        );
     }
 
     /// <summary>
