@@ -312,9 +312,12 @@ internal class BossDeathManager {
             var playerData = PlayerData.instance;
             var fight = CurrentFight;
             string? why = null;
-            if (_nonLethal || gameManager.IsMemoryScene()) why = "non_lethal";
+            // Every death in a memory is non-lethal. Red's is one way and is left alone
+            var memory = gameManager.IsMemoryScene();
+            if (memory ? SceneUtil.GetCurrentSceneName() == "Memory_Red" : _nonLethal) why = "non_lethal";
             else if (playerData == null || playerData.permadeathMode != PermadeathModes.Off) why = "steel_soul";
-            else if (Time.unscaledTime - FirstBlowAt < FirstBlowSeconds) why = null;
+            // Not in a memory: with no fight known there the death stays the game's own
+            else if (!memory && Time.unscaledTime - FirstBlowAt < FirstBlowSeconds) why = null;
             else if (fight is not { Phase: BossFightPhase.Running }) why = "no_boss_fight";
             else if (!fight.Participant) why = "not_member";
             else if (fight.Alive.Count == 0) why = "nobody_alive";
@@ -355,7 +358,7 @@ internal class BossDeathManager {
         if (hideName) nameTag!.SetActive(false);
 
         if (reason == null) {
-            TestEventLog.Log("spectate_started", ("scene", scene));
+            TestEventLog.Log("spectate_started", ("scene", scene), ("memory", gameManager.IsMemoryScene()));
             SendSpectate(true);
             // The death sequence left the screen dark and the sound off
             FadeTo(new Color(0f, 0f, 0f, 0f));
