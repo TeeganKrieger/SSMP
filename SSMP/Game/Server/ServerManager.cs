@@ -2476,7 +2476,7 @@ internal abstract class ServerManager : IServerManager {
                                       .Select(p => (p.Id, p.Username))
                                       .ToList();
                 var record = _fightTracker.RecordOf(playerData.CurrentScene ?? "");
-                var fighters = _fightTracker.Winners(playerData.CurrentScene ?? "", id);
+                var fighters = _fightTracker.Winners(playerData.CurrentScene ?? "", id, pdVarName!);
                 QueueBossDefeatShared(pdVarName!, id, playerData.CurrentScene, recipientIds, room, record, fighters);
             }
 
