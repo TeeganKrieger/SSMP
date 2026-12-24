@@ -119,10 +119,11 @@ internal class SilkHeartOfferSync {
     }
 
     private static PlayMakerFSM? FindHeart() {
-        var scene = SceneManager.GetActiveScene();
+        // It lies in the room's additive boss scene ("Bone_05_boss"), not in the room itself
+        var scene = SceneManager.GetActiveScene().name;
         return Object.FindObjectsByType<PlayMakerFSM>(FindObjectsInactive.Include, FindObjectsSortMode.None)
             .FirstOrDefault(
-                fsm => fsm.gameObject.scene == scene &&
+                fsm => fsm.gameObject.scene.name?.StartsWith(scene, StringComparison.Ordinal) == true &&
                        fsm.FsmVariables.StringVariables.Any(
                            v => v.Name == MemoryVariable &&
                                 v.Value?.StartsWith(MemoryPrefix, StringComparison.Ordinal) == true
