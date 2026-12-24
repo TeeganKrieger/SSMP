@@ -88,6 +88,8 @@ internal partial class ServerFightTracker {
         public readonly HashSet<ushort> Carried = [];
         /// <summary>The last hit between a boss and a player in a fight without doors.</summary>
         public DateTime LastHit;
+        /// <summary>Somebody died, and since then no living player is near the boss. Without walls only.</summary>
+        public DateTime? AloneSince;
         public DateTime? BossDiedAt;
         public bool CheckPending;
         /// <summary>Journal records of the bosses seen since the room was last empty.</summary>
@@ -249,11 +251,24 @@ internal partial class ServerFightTracker {
 
             return _getPlayers().Any(p => p.CurrentScene == scene && p.Id != except && !IsDead(room, p.Id) && (
                 room.Open
-                    ? !room.Walled || IsInside(room, p.Id)
+                    // Once the dead are left alone, who stands elsewhere in the room is nobody to join
+                    ? room.Walled ? IsInside(room, p.Id) : room.AloneSince == null
                     : membership.Any(m => m.PlayerId == p.Id && m.State == ArenaMemberState.Inside) &&
                       membership.All(m => m.PlayerId != p.Id || m.State != ArenaMemberState.Dead) ||
                       UsesNear(room, p.Id) && IsNear(room, p.Id)
             ));
+        }
+    }
+
+    /// <summary>
+    /// Seconds for which the dead of a fight without doors have been left alone: no living player near the boss and no
+    /// hit. Null while somebody fights.
+    /// </summary>
+    public double? AloneSeconds(string scene) {
+        lock (_lock) {
+            if (!_rooms.TryGetValue(scene, out var room) || !room.Open || room.AloneSince is not { } since) return null;
+
+            return (DateTime.UtcNow - (room.LastHit > since ? room.LastHit : since)).TotalSeconds;
         }
     }
 
@@ -589,6 +604,10 @@ internal partial class ServerFightTracker {
                 }
 
                 room.Carried.RemoveWhere(id => membership.Any(m => m.PlayerId == id));
+
+                var alone = room.Open && !room.Walled && room.Died.Count > 0 &&
+                            !players.Any(p => !IsDead(room, p.Id) && IsNear(room, p.Id));
+                room.AloneSince = alone ? room.AloneSince ?? DateTime.UtcNow : null;
 
                 if (room.Open) {
                     var time = DateTime.UtcNow;

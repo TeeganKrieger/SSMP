@@ -26,6 +26,9 @@ internal partial class ServerBossDeathManager {
     /// <summary>A wiped scene is reset even if a member has not left it by then.</summary>
     private const double ResetWaitSeconds = 30;
 
+    /// <summary>A fight without doors is lost when its dead are left alone this long.</summary>
+    private const double AloneLimit = 10;
+
     private class Member {
         /// <summary>In the fight. Not so for who died, but also for who walked out.</summary>
         public bool Alive;
@@ -47,6 +50,8 @@ internal partial class ServerBossDeathManager {
         public DateTime WipedAt;
         /// <summary>Its arena completed while the boss still lived.</summary>
         public bool BossAfterArena;
+        /// <summary>A check of the fight being left alone is due.</summary>
+        public bool AloneCheck;
     }
 
     private readonly NetServer _netServer;
@@ -79,6 +84,7 @@ internal partial class ServerBossDeathManager {
         _lastMode = Mode;
 
         _fightSource.MembershipChanged += Evaluate;
+        _fightSource.Heard += CheckAlone;
     }
 
     private BossDeathMode Mode =>
@@ -374,24 +380,68 @@ internal partial class ServerBossDeathManager {
             Broadcast(scene, fight);
 
             if (fight.Phase == BossFightPhase.Wiped) {
-                TestEventLog.Log(
-                    "boss_wipe",
-                    ("scene", scene), ("mode", Mode.ToString()), ("members", fight.Names.Values.ToList())
-                );
-                fight.WipedAt = now;
-                // Only the dead leave by themselves; who walked out and stands outside would keep the room waiting
-                fight.Leaving = [
-                    ..fight.Members.Where(p => p.Value.Died && players.Any(o => o.Id == p.Key)).Select(p => p.Key)
-                ];
-                Task.Delay(TimeSpan.FromSeconds(ResetWaitSeconds + 0.5)).ContinueWith(_ => {
-                    CheckReset(scene);
-                    FlushResets();
-                });
-                CheckReset(scene);
+                Wipe(scene, fight, players, now);
             } else if (!running) {
                 _fights.Remove(scene);
             }
         }
+    }
+
+    /// <summary>
+    /// Somebody who is far from the boss and does not fight keeps nobody watching: the fight is lost as after a wipe.
+    /// </summary>
+    private void CheckAlone(string scene) {
+        lock (_lock) {
+            if (Mode == BossDeathMode.Normal || !_fights.TryGetValue(scene, out var fight) ||
+                fight.Phase != BossFightPhase.Running || fight.Members.Values.All(m => !m.Died) ||
+                _fightSource.AloneSeconds(scene) is not { } alone) {
+                return;
+            }
+
+            if (alone < AloneLimit) {
+                if (fight.AloneCheck) return;
+
+                fight.AloneCheck = true;
+                Task.Delay(TimeSpan.FromSeconds(AloneLimit - alone + 0.2)).ContinueWith(_ => {
+                    lock (_lock) {
+                        fight.AloneCheck = false;
+                    }
+
+                    CheckAlone(scene);
+                });
+                return;
+            }
+
+            foreach (var member in fight.Members.Values) {
+                member.Alive = false;
+            }
+
+            fight.Phase = BossFightPhase.Wiped;
+            TestEventLog.Log("boss_fight_left_alone", ("scene", scene), ("seconds", alone));
+            TestEventLog.Log("boss_fight_over", ("scene", scene), ("result", fight.Phase.ToString()));
+            Broadcast(scene, fight);
+            Wipe(scene, fight, _getPlayers().Where(p => p.CurrentScene == scene).ToList(), DateTime.UtcNow);
+        }
+
+        FlushResets();
+    }
+
+    /// <summary>Called inside the lock.</summary>
+    private void Wipe(string scene, Fight fight, List<ServerPlayerData> players, DateTime now) {
+        TestEventLog.Log(
+            "boss_wipe",
+            ("scene", scene), ("mode", Mode.ToString()), ("members", fight.Names.Values.ToList())
+        );
+        fight.WipedAt = now;
+        // Only the dead leave by themselves; who walked out and stands outside would keep the room waiting
+        fight.Leaving = [
+            ..fight.Members.Where(p => p.Value.Died && players.Any(o => o.Id == p.Key)).Select(p => p.Key)
+        ];
+        Task.Delay(TimeSpan.FromSeconds(ResetWaitSeconds + 0.5)).ContinueWith(_ => {
+            CheckReset(scene);
+            FlushResets();
+        });
+        CheckReset(scene);
     }
 
     /// <summary>
