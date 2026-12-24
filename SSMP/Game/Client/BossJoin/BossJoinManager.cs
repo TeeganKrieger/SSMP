@@ -107,6 +107,19 @@ internal class BossJoinManager {
     private float _nextScan;
     private float _nextHit;
     private float _nextWalls;
+
+    /// <summary>
+    /// Title cards that mean a boss without doors is awake: each is shown by the boss's own script at its wake roar,
+    /// never while it sleeps or once it is beaten. Read in the scripts of the Fourth Chorus, the Last Judge, the Blue
+    /// Whale and the Second Sentinel.
+    /// </summary>
+    private static readonly HashSet<string> WakeTitles =
+        ["SONG_GOLEM", "LAST_JUDGE", "BAY_BLUE_WHALE", "SONG_KNIGHT"];
+
+    /// <summary>How long after the title somebody may still come near the boss to make it a running fight.</summary>
+    private const float AwakeSeconds = 60f;
+
+    private float _awakeUntil;
     private float _nextPosition;
     private float _nextRefresh;
 
@@ -531,6 +544,27 @@ internal class BossJoinManager {
         });
     }
 
+    /// <summary>The scene host's own boss showed its title card.</summary>
+    public void OnBossTitle(string key) {
+        if (WakeTitles.Contains(key)) _awakeUntil = Time.unscaledTime + AwakeSeconds;
+    }
+
+    /// <summary>
+    /// Scene host: say that the boss is awake until the server has the fight. Once per title: a fight that ends again
+    /// is not restarted by it.
+    /// </summary>
+    private void ReportAwake(string scene) {
+        if (Time.unscaledTime >= _awakeUntil || !_entityManager.IsSceneHost) return;
+
+        if (State != null || _bossDead) {
+            _awakeUntil = 0f;
+            return;
+        }
+
+        Send(BossJoinKind.Awake);
+        TestEventLog.Log("boss_awake_reported", ("scene", scene));
+    }
+
     /// <summary>
     /// Scene host: walls that are not gates start a fight without doors like a hit does, and keep it alive. Sent after
     /// the report, so that the server knows who is inside.
@@ -601,6 +635,7 @@ internal class BossJoinManager {
         _reported = default;
         _sentPosition = null;
         _nextWalls = 0f;
+        _awakeUntil = 0f;
         // Gone at once with the room, as the game's own prompts
         if (_prompt != null) _prompt.Hide(true);
         _autoDone = false;
@@ -638,6 +673,7 @@ internal class BossJoinManager {
                 _nextScan = Time.unscaledTime + ScanInterval;
                 Scan(scene);
                 ReportWalls(scene);
+                ReportAwake(scene);
             }
 
             UpdateOffer();

@@ -428,6 +428,33 @@ internal partial class ServerFightTracker {
         if (firstBlow) FirstBlowDeath?.Invoke(id, scene);
     }
 
+    /// <summary>
+    /// A boss without doors woke and fights: the fight counts before the first hit, so that who dies to the room first
+    /// watches, and who comes in can join. Only with somebody alive near it, never a boss that is beaten.
+    /// </summary>
+    public void OnAwake(string scene) {
+        var running = _arenas.IsRunning(scene);
+        lock (_lock) {
+            var room = GetRoom(scene);
+            var now = DateTime.UtcNow;
+            var near = room.Players.Where(p => p.Value.Near && !IsDead(room, p.Key)).Select(p => p.Key).ToList();
+            if (running || room.Open || room.Finished || near.Count == 0 ||
+                (now - room.BossDiedAt)?.TotalSeconds < DeadSeconds ||
+                scene.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase)) return;
+
+            room.Open = true;
+            room.Won = false;
+            room.NoBossSince = null;
+            room.LastHit = now;
+            room.Starter = near.Min();
+            TestEventLog.Log(
+                "boss_fight_running", ("scene", scene), ("source", "awake"), ("starter", Name(room.Starter.Value))
+            );
+        }
+
+        Update(scene, true);
+    }
+
     public void OnBossStatus(string scene) => Update(scene, false);
 
     public void OnPlayerDeath(ushort id, string scene) {
