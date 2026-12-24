@@ -27,6 +27,9 @@ internal partial class BossDeathManager {
 
     private const float ProtectedSeconds = 3f;
 
+    /// <summary>A lost connection is a death only when the player is still there after this long.</summary>
+    private const float OfflineSeconds = 2f;
+
     /// <summary>A safe place further away than this is in another part of the room.</summary>
     private const float SafeSpotReach = 40f;
 
@@ -130,6 +133,7 @@ internal partial class BossDeathManager {
         var start = Time.unscaledTime;
         var overAt = 0f;
         var loneAt = 0f;
+        var offlineAt = 0f;
         var targetSeen = Time.unscaledTime;
         ushort? target = null;
         string? die = null;
@@ -139,14 +143,18 @@ internal partial class BossDeathManager {
             yield return null;
 
             // A quit keeps the death that is in the player data
+            if (IsAtMenu()) break;
             if (EventHooks.IsReturningToMainMenu) continue;
-            if (SceneUtil.GetCurrentSceneName() == "Menu_Title") break;
 
             try {
                 _fights.TryGetValue(scene, out var fight);
                 var here = SceneUtil.GetCurrentSceneName() == scene;
                 if (_releaseRequest != null) die = _releaseRequest;
-                else if (!_netClient.IsConnected) die = "disconnect";
+                else if (!_netClient.IsConnected) {
+                    // Quitting disconnects first and leaves the scene a moment later: that is no death to play
+                    if (offlineAt <= 0f) offlineAt = Time.unscaledTime;
+                    else if (Time.unscaledTime - offlineAt > OfflineSeconds) die = "disconnect";
+                }
                 else if (_refused) die = "refused";
                 else if (Mode != BossDeathMode.Downed) getUp = "mode_changed";
                 else if (!_accepted) {
@@ -194,6 +202,13 @@ internal partial class BossDeathManager {
         }
 
         _heldFrame = -10;
+        // The player quit meanwhile: the death stays in the data, and no death may run on the way to the menu
+        while (EventHooks.IsReturningToMainMenu && !IsAtMenu()) yield return null;
+        if (IsAtMenu()) {
+            TestEventLog.Log("downed_left", ("reason", die ?? getUp));
+            yield break;
+        }
+
         undo?.Invoke();
         var body = HeroController.SilentInstance;
         if (body == null) yield break;
@@ -204,6 +219,9 @@ internal partial class BossDeathManager {
             yield return GetUp(body, getUp!);
         }
     }
+
+    /// <summary>Whether the game is in the menu or on its way through the scene between.</summary>
+    private static bool IsAtMenu() => SceneUtil.GetCurrentSceneName() is "Menu_Title" or "Quit_To_Menu";
 
     /// <summary>The hero as the game leaves one that can do nothing, but seen and lying.</summary>
     private void Lie(HeroController hero) {
