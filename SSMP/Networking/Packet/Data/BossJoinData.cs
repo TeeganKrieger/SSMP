@@ -59,6 +59,9 @@ internal class BossJoinData : IPacketData {
     /// <summary>Hit: the scene has an arena with doors that may still close.</summary>
     public bool HasDoors { get; set; }
 
+    /// <summary>Hit: the boss's blow that killed the sender.</summary>
+    public bool Fatal { get; set; }
+
     /// <summary>
     /// Report: the arena of the scene is shut by walls that are not gates, so membership goes by
     /// <see cref="Inside"/>. Hit: no hit, the scene host saw those walls stand.
@@ -104,6 +107,7 @@ internal class BossJoinData : IPacketData {
         packet.Write(Near);
         packet.Write(BossDead);
         packet.Write(HasDoors);
+        packet.Write(Fatal);
         packet.Write(Walled);
         packet.Write(Inside);
         packet.Write(Granted);
@@ -130,6 +134,7 @@ internal class BossJoinData : IPacketData {
         Near = packet.ReadBool();
         BossDead = packet.ReadBool();
         HasDoors = packet.ReadBool();
+        Fatal = packet.ReadBool();
         Walled = packet.ReadBool();
         Inside = packet.ReadBool();
         Granted = packet.ReadBool();

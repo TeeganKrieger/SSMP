@@ -335,7 +335,15 @@ internal class BossJoinManager {
         try {
             if (playerData != null && playerData.health + playerData.healthBlue < before && go != null) {
                 if (IsArenaEnemy(go.transform)) TakePart();
-                if (IsLivingBossObject(go.transform)) ReportHit("hit_by_boss");
+                if (IsLivingBossObject(go.transform)) {
+                    ReportHit("hit_by_boss", playerData.health <= 0);
+                } else if (State == null && _near) {
+                    // Names what a boss hurts with that is no part of it, should a fight ever not begin with that
+                    TestEventLog.Log(
+                        "boss_damage_unmatched", ("scene", SceneUtil.GetCurrentSceneName()), ("source", go.name),
+                        ("hazard", hazardType.ToString()), ("fatal", playerData.health <= 0)
+                    );
+                }
             }
         } catch (Exception e) {
             Logger.Warn($"Could not check a hit for joining boss fights: {e.Message}");
@@ -391,18 +399,23 @@ internal class BossJoinManager {
         return false;
     }
 
-    private void ReportHit(string what) {
+    private void ReportHit(string what, bool fatal = false) {
         TakePart();
 
         // An arena fight needs no hits, one without doors lives on them
         var state = State;
-        if (state is { Open: false } || Time.unscaledTime < _nextHit) return;
+        // The killing blow always goes out: the server takes the death first and has to hear that the boss dealt it
+        if (state is { Open: false } || !fatal && Time.unscaledTime < _nextHit) return;
 
         _nextHit = Time.unscaledTime + (state == null ? 1f : HitRefreshSeconds);
         var hasDoors = _arenaSync.HasDoors;
-        Send(BossJoinKind.Hit, data => data.HasDoors = hasDoors);
+        Send(BossJoinKind.Hit, data => {
+            data.HasDoors = hasDoors;
+            data.Fatal = fatal;
+        });
         TestEventLog.Log(
-            "boss_hit_reported", ("scene", SceneUtil.GetCurrentSceneName()), ("what", what), ("doors", hasDoors)
+            "boss_hit_reported", ("scene", SceneUtil.GetCurrentSceneName()), ("what", what), ("doors", hasDoors),
+            ("fatal", fatal)
         );
     }
 

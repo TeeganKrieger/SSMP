@@ -204,6 +204,26 @@ internal partial class ServerBossDeathManager {
         FlushResets();
     }
 
+    /// <summary>
+    /// The player died by the blow that started the fight: they are a member who fell in it.
+    /// </summary>
+    public void OnFirstBlowDeath(ushort id, string scene) {
+        lock (_lock) {
+            if (!_fights.TryGetValue(scene, out var fight) || fight.Phase != BossFightPhase.Running) return;
+
+            if (!fight.Members.TryGetValue(id, out var member)) {
+                fight.Members[id] = member = new Member();
+                fight.Names[id] = _getPlayers().FirstOrDefault(p => p.Id == id)?.Username ?? "";
+            } else if (member.Died) {
+                return;
+            }
+
+            Die(fight, id, member);
+            member.DeathPending = true;
+            Broadcast(scene, fight);
+        }
+    }
+
     private void OnData(ushort id, BossDeathData data) {
         lock (_lock) {
             var player = _getPlayers().FirstOrDefault(p => p.Id == id);
