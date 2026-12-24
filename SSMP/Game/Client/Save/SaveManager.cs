@@ -237,6 +237,10 @@ internal class SaveManager {
     public void RegisterHooks() {
         WorldMerge.AuditEncodable();
         _knownServerValues.Clear();
+        // Left over from an earlier session as a guest. Joining resets them as well, but who hosts now never joins, and
+        // would share none of their progress
+        _worldFinalized = false;
+        _finalizedBaseline = null;
         _sentPresence = -1;
         RegisterSaveMergeHook();
         SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
