@@ -2607,3 +2607,8 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 * `script_sound_played` (scene client): `object`, `fsm`, `state`, `clip`. The scene host's room script played a sound at
   an enemy (the Conchflies' screams from `Boss AI`) and it is played here.
+
+- `intro_talk_started` with `by=boss` (scene host): the boss left the state in which it waits for the talk and no talk
+  had ended for 4 seconds (for example `BATTLE START` sent by hand). Everybody's talk ends as for the other values.
+- `shared_room_opened` with `scene=Bay_Island_Basement` (client): the Blueblood Whale was already dead; this player's
+  room goes into its escape and the boss music stops.
