@@ -20,6 +20,10 @@ internal static class ThrowerState {
     /// <summary>Kept on a copy, for what it asks after it was spawned.</summary>
     private class Marker : MonoBehaviour {
         public bool Poison;
+        public bool Counts;
+
+        // Back in the pool: the next one to throw it may be the own hero
+        private void OnDisable() => Counts = false;
     }
 
     /// <summary>Answer with the thrower's state until disposed. Put around the spawning of a copy.</summary>
@@ -41,6 +45,7 @@ internal static class ThrowerState {
         var marker = copy.GetComponent<Marker>();
         if (!marker) marker = copy.AddComponent<Marker>();
         marker.Poison = poison;
+        marker.Counts = true;
     }
 
     public static void Register() {
@@ -86,7 +91,7 @@ internal static class ThrowerState {
         Hooks.Add(new Hook(method, (Action<Action<T>, T>) ((orig, self) => {
             var copy = owner != null ? owner(self) : (self as Component)?.gameObject;
             var marker = copy ? copy!.GetComponentInParent<Marker>(true) : null;
-            using (new Scope(marker ? marker!.Poison : _poison)) {
+            using (new Scope(marker && marker!.Counts ? marker.Poison : _poison)) {
                 orig(self);
             }
         })));
