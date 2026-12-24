@@ -2724,3 +2724,8 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 ## fix/s137-endingmusic
 
 - `ending_sound_checked` (every player, 4 s after `ending_way_back_finished`): `scene`, `room` (the cue of the room itself, `none` if it has none), `played` (the cue found), `inRegion` (the hero stands in a part with its own music, then nothing is changed), `changed`. A cue is only stopped in a room without one if it was heard in the boss room.
+
+## fix/s138-silkfollow
+
+- `ending_bind_caught_up` (follower of Silk's ending): `state` (the "To Bind" state entered or made up), `wanted`, `own`.
+- `boss_hit_reported` now also counts what has left a boss (finger blades); no `boss_damage_unmatched` for those.

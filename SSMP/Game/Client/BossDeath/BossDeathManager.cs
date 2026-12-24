@@ -130,6 +130,9 @@ internal class BossDeathManager {
     /// </summary>
     public Func<ushort?>? SpectateTarget;
 
+    /// <summary>Whether the name of the watched player has to make room on screen.</summary>
+    public Func<bool>? HidesSpectateText;
+
     private BossDeathMode Mode => (BossDeathMode) _settings.BossDeathMode;
 
     private BossDeathData? CurrentFight =>
@@ -492,7 +495,11 @@ internal class BossDeathManager {
             TestEventLog.Log("spectate_target", ("scene", scene), ("target", name), ("choices", candidates.Count));
         }
 
-        SetText(candidates.Count > 1 ? $"Watching {name}  (left / right to switch)" : $"Watching {name}");
+        SetText(
+            HidesSpectateText?.Invoke() == true ? null
+            : candidates.Count > 1 ? $"Watching {name}  (left / right to switch)"
+            : $"Watching {name}"
+        );
 
         var camera = gameManager.cameraCtrl;
         if (camera.mode != CameraController.CameraMode.FROZEN) camera.FreezeInPlace(true);

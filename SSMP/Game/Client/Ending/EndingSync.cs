@@ -233,6 +233,11 @@ internal partial class EndingSync {
         return BeforeTake.Contains(state) || state == "Dormant" && fight?.Phase == BossFightPhase.Won;
     }
 
+    /// <summary>An ending's prompt or the ending itself is on screen, where no text of the mod may lie.</summary>
+    public bool OnScreen =>
+        _role != Role.None || (CurrentScene == SilkScene && SilkShowsOwnHornet) ||
+        (CurrentScene == Scene && _sequence && _sequence!.ActiveStateName == "Interactible");
+
     /// <summary>The player a spectator watches, if the sequence decides that.</summary>
     public ushort? SpectateTarget =>
         _role == Role.Follower && Player(_leader) is { IsInLocalScene: true } leader ? leader.Id : null;
