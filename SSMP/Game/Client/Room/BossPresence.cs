@@ -16,7 +16,7 @@ internal static class BossPresence {
     /// <summary>The fields whose values the host sends, one bit each. Only ever add at the end.</summary>
     public static readonly string[] Fields = [
         "laceLeftDocks", "visitedCitadel", "hasSilkBomb", "hasBrolly", "hasWalljump", "blueWhale_encountered",
-        "upgradedSeafarerCrest", "completedMemory_seafarer", "visitedBellhart"
+        "upgradedSeafarerCrest", "completedMemory_seafarer", "visitedBellhart", "soulSnareReady"
     ];
 
     /// <summary>Per scene and object path: the fields that decide whether a boss is there.</summary>
@@ -47,6 +47,12 @@ internal static class BossPresence {
             ["Boss Scene Control"] = ["upgradedSeafarerCrest"],
             ["Scene States"] = ["upgradedSeafarerCrest"],
             ["Music Region"] = ["upgradedSeafarerCrest"]
+        },
+        // Grand Mother Silk: the snare on the floor, and the needolin that the ending listens for only with it. Both
+        // endings of a shared fight come from one room
+        ["Cradle_03"] = new() {
+            ["Boss Scene/Soul_Snare"] = ["soulSnareReady"],
+            ["Boss Scene/Death Sequence"] = ["soulSnareReady"]
         },
         // The arena at the end of a pilgrim's quest
         ["Bone_18"] = new() { ["Quest Scene/Final Encounter/Battle Scene"] = ["hasWalljump"] }
