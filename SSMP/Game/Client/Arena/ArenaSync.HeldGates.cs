@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using SSMP.Game.Client.Entity;
@@ -38,6 +39,24 @@ internal partial class ArenaSync {
 
     /// <summary>The area between the shut doors of the current fight, null when it cannot be told.</summary>
     public static Rect? FightArea() => _current?.GateArenaArea();
+
+    /// <summary>
+    /// The gates this room knows, as they stand right now: name, FSM state, whether solid, place and what this mod
+    /// takes them for. For test events that must show whether a boss had walls.
+    /// </summary>
+    public static string DescribeGates() {
+        if (_current is not { } sync) return "";
+
+        foreach (var key in sync._received.Keys.Where(k => k.Item1 == ArenaDataKind.Gate).ToList()) {
+            sync.FindGate(key.Item2);
+        }
+
+        return string.Join(
+            ";", sync._gates.Values.Where(g => g.Fsm != null).Select(g => FormattableString.Invariant(
+                $"{g.Fsm.name}:{g.Fsm.ActiveStateName}:{(IsShut(g.Fsm.gameObject) ? "shut" : "open")}:x={g.Fsm.transform.position.x:0.#}:closed={g.Closed},local={g.LocalClose},was={g.WasClosed}"
+            ))
+        );
+    }
 
     private void ClearHeldGates() {
         _heldGates.Clear();

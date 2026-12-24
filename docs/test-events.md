@@ -2694,3 +2694,10 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 | Event | Fields | Meaning |
 |---|---|---|
 | `watch_sound` | `action` (`started`/`ended`), `cue`, `mixers` | `started` with `spectate_started`: the mixers the death sequence had set (`Actors,Atmos,Music`) are back on the room's sound, `cue` is the room's music. `ended` right before the respawn: the death's own sound is set again, `cue` is `None`. Not sent when the spectator was taken to another scene. |
+
+## Gates around a takeover (fix/s126, diagnosis only)
+
+| Event | Fields | Meaning |
+|---|---|---|
+| `arena_gates_at_takeover` | `scene`, `gates` | A player became scene host in a room with battle gates. `gates`: per gate `name:fsmState:shut\|open:x=..:closed=..,local=..,was=..`, joined by `;`. `shut` means an enabled solid collider. |
+| `promoted_boss_rescued` | new `gates`, `bodyWas` | The same gate list, and the boss's body type and collider, as they were before the rescue moved it. |
