@@ -49,6 +49,9 @@ internal enum EntitySpawnType {
     /// <summary>
     /// Detected at the <c>ObjectPool.Spawn</c> choke point; the spawner (if any) is the executing FSM action.
     /// </summary>
-    ObjectPool
+    ObjectPool,
+
+    /// <summary>An enemy that waited switched off and was let out by a corpse.</summary>
+    LetOut
 
 }
