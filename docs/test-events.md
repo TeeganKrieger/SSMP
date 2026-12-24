@@ -2725,6 +2725,10 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
   quest a gate of the room asks for, once per room: the live list of what hangs on a quest.
 * `room_quest_for_others`: `scene`, `quest`, and `own`, `room` (activator or loader) or `object`, `fsm`, `state` (FSM).
   A gate was answered as for a player with the quest active because another player of the room has it.
+* `room_quest_gate_reopened`: `scene`, `object`. An object that its own quest gate had switched off is asked again,
+  because another player brought the quest (the Flintbeetle for a scene host without it).
+* `entity_copy_gate_removed`: `ssmpId`, `object`. The copy of an enemy lost the gate with which the enemy switches
+  itself off, so only the scene host says whether it is there. Expected on every registration of such an enemy.
 * `room_quest_fsm_restarted` / `room_quest_fsm_left` (scene of an FSM that was told "no quest" before another player
   brought it): `scene`, `quest`, `object`, `fsm`, `state`, `why` (left alone: `switched_off`, `moved_on`, `not_ended`,
   `unsafe`).

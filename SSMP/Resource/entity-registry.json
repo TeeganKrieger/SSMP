@@ -2629,6 +2629,7 @@
       "Rotation"
     ],
     "internal_name": "Rock Roller",
+    "exact_name": true,
     "fsm_names": [
       "Control",
       "Change Range if plat down"
