@@ -1,3 +1,5 @@
+using SSMP.Math;
+
 namespace SSMP.Networking.Packet.Data;
 
 /// <summary>
@@ -10,6 +12,16 @@ internal class PlayerMapUpdate : GenericClientData {
     /// </summary>
     public bool HasIcon { get; set; }
 
+    /// <summary>
+    /// Whether the position and zone come with it: from the server to a player who joins, who has no position of the
+    /// others yet. It comes here because this data is sent again when lost, unlike a position update.
+    /// </summary>
+    public bool HasPosition { get; set; }
+
+    public Vector2 Position { get; set; } = Vector2.Zero;
+
+    public byte Zone { get; set; }
+
     public PlayerMapUpdate() {
         IsReliable = true;
         DropReliableDataIfNewerExists = true;
@@ -20,6 +32,11 @@ internal class PlayerMapUpdate : GenericClientData {
         packet.Write(Id);
 
         packet.Write(HasIcon);
+        packet.Write(HasPosition);
+        if (HasPosition) {
+            packet.Write(Position);
+            packet.Write(Zone);
+        }
     }
 
     /// <inheritdoc />
@@ -27,5 +44,10 @@ internal class PlayerMapUpdate : GenericClientData {
         Id = packet.ReadUShort();
 
         HasIcon = packet.ReadBool();
+        HasPosition = packet.ReadBool();
+        if (HasPosition) {
+            Position = packet.ReadVector2();
+            Zone = packet.ReadByte();
+        }
     }
 }

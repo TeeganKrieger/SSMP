@@ -1336,7 +1336,15 @@ internal class ClientManager : IClientManager {
     /// </summary>
     /// <param name="playerMapUpdate">The PlayerMapUpdate packet data.</param>
     private void OnPlayerMapUpdate(PlayerMapUpdate playerMapUpdate) {
+        if (playerMapUpdate.HasPosition) {
+            _mapManager.UpdatePlayerIcon(playerMapUpdate.Id, playerMapUpdate.Position, playerMapUpdate.Zone);
+        }
+
         _mapManager.UpdatePlayerHasIcon(playerMapUpdate.Id, playerMapUpdate.HasIcon);
+        TestEventLog.Log(
+            "map_icon_state", ("player", playerMapUpdate.Id), ("hasIcon", playerMapUpdate.HasIcon),
+            ("hasPosition", playerMapUpdate.HasPosition)
+        );
     }
 
     /// <summary>

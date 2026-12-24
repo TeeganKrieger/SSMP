@@ -2013,6 +2013,15 @@ internal abstract class ServerManager : IServerManager {
         _playerData[netServerClient.Id] = playerData;
         _roomRelay.OnPlayerConnect(netServerClient.UpdateManager);
 
+        // Only changes of the map icons are passed on, so the new player is told what there is. Their own client
+        // holds it until its handlers are registered
+        foreach (var (otherId, otherPd) in _playerData) {
+            if (otherId == netServerClient.Id || !otherPd.HasMapIcon) continue;
+
+            netServerClient.UpdateManager.SetPlayerMapState(otherId, otherPd.MapPosition, otherPd.MapZone);
+            TestEventLog.Log("map_state_sent", ("player", clientInfo.Username), ("of", otherPd.Username));
+        }
+
         try {
             PlayerConnectEvent?.Invoke(playerData);
         } catch (Exception e) {
