@@ -1726,8 +1726,9 @@ internal class SaveManager {
     }
 
     /// <summary>
-    /// Values that became part of the world with the shared quests: a world from before does not have them, and taking
-    /// them away from a character would lose what the player built or bought. The first save gives them to the world.
+    /// Values that became part of the world with the shared quests: a world from before does not have them, so a missing
+    /// one means unknown, and taking it (or a higher own value) away from a character would lose what the player built or
+    /// bought. The saves raise the world's.
     /// </summary>
     private static readonly HashSet<string> SharedSinceQuests = [
         "enclaveLevel", "BelltownHouseState", "enclaveDonation2_Available", "enclaveAddition_CloakLine",
@@ -2034,6 +2035,15 @@ internal class SaveManager {
                             bundleOwnExtra++;
                         }
                     }
+                }
+
+                // A town or house that is further along than the world's is never taken back: the gap check raises the
+                // world's
+                if (ahead && SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var shared) && shared != null &&
+                    SharedSinceQuests.Contains(shared) &&
+                    SaveDataMapping.Instance.PlayerDataVarProperties.TryGetValue(shared, out var sharedProps) &&
+                    sharedProps.Merge != "free") {
+                    continue;
                 }
 
                 // A single invalid value should not stop the player from entering the game
