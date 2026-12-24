@@ -865,8 +865,8 @@ internal class PromotedBossWatch {
         if (index < 0 || !_fsms[index].enabled || _fsms[index].Fsm.ActiveState is not { } state) return false;
 
         var inState = now - _stateSince[index];
-        // Stunned, dead, talking or changing phase: it stays where it is on purpose
-        if (IsNoResumeState(state.Name) || IsTimerRunning(_fsms[index], state, inState)) return false;
+        // Stunned, dead, talking, changing phase or waiting off the stage for its turn: it stays there on purpose
+        if (IsNoResumeState(state.Name) || WaitsForOrder(state) || IsTimerRunning(_fsms[index], state, inState)) return false;
 
         string reason;
         if (outside && now - _outsideSince >= OutsideRescueSeconds && inState >= OutsideRescueSeconds) {

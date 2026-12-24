@@ -19,12 +19,16 @@ internal class BossGoodSpot {
     private const int TerrainMask = 33554688;
 
     private float _next;
+    private bool _stood;
     private int _samples;
     private float _minX;
     private float _maxX;
     private float _minY;
 
-    /// <summary>The place to put it: its start spot until it has been seen standing.</summary>
+    /// <summary>
+    /// The place to put it: where it last stood, for one that never stands (it flies) where it was last seen, and its
+    /// start spot, which may be off the stage, only until then.
+    /// </summary>
     public Vector3 Spot { get; private set; }
 
     public float Gravity { get; private set; }
@@ -51,6 +55,9 @@ internal class BossGoodSpot {
         var bounds = collider.bounds;
         if (Physics2D.Raycast(new Vector2(bounds.center.x, bounds.min.y + 0.05f), Vector2.down, 0.3f, TerrainMask)
                 .collider != null) {
+            _stood = true;
+            Spot = position;
+        } else if (!_stood) {
             Spot = position;
         }
     }
