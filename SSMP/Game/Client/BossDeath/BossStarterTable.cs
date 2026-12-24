@@ -82,7 +82,16 @@ internal static class BossStarterTable {
     /// <param name="Arrived">Its states once a player has walked up.</param>
     /// <param name="Waiting">Its state while it waits for that.</param>
     /// <param name="Event">What the walk up sends it.</param>
-    internal record Arrival(string Fsm, string[] Arrived, string Waiting, string Event);
+    /// <param name="Met">Its state once it knows that the player has met the boss before.</param>
+    internal record Arrival(string Fsm, string[] Arrived, string Waiting, string Event, Again? Met = null);
+
+    /// <summary>
+    /// The room FSM of a boss met before puts it where it is talked to as the room loads, once: it sets a bool of the
+    /// boss's FSM and sends it an event.
+    /// </summary>
+    /// <param name="Unmet">The state of the boss that has heard neither.</param>
+    /// <param name="Gone">The player data flag after which the boss stays away.</param>
+    internal record Again(string State, string Bool, string Event, string Unmet, string Gone, float X);
 
     /// <summary>A fight that can be lost or walked away from, after which the boss can be asked again.</summary>
     /// <param name="LostState">The boss's state once it has beaten the player; the game leaves it there.</param>
@@ -130,7 +139,12 @@ internal static class BossStarterTable {
             ],
             [],
             "Battle Start", "BATTLE START", [], [], [],
-            new Arrival("Control", ["Start Garmond", "Seen"], "Idle", "ENTER"),
+            new Arrival(
+                "Control", ["Start Garmond", "Seen"], "Idle", "ENTER",
+                new Again(
+                    "Seen", "Citadel Remeet", "CITADEL REMEET", "Dormant", "garmondLibraryDefeatedHornet", 75f
+                )
+            ),
             new Duel(
                 "Hornet Defeated", "Hornet Defeated", "Citadel Unalart Idle", "Idle", ["Init", "Dormant"],
                 "Spar Unalert Range", "Garmond",

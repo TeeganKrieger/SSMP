@@ -244,6 +244,7 @@ internal class SaveManager {
         _sentPresence = -1;
         RegisterSaveMergeHook();
         SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
+        SSMP.Util.SceneEvents.SceneLoaded += OnSceneLoaded;
         RegisterSemiResetHooks();
 
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdatePlayerDataChecks;
@@ -268,6 +269,7 @@ internal class SaveManager {
         BossPresence.Clear();
 
         SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
+        SSMP.Util.SceneEvents.SceneLoaded -= OnSceneLoaded;
         DeregisterSemiResetHooks();
 
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdatePlayerDataChecks;
@@ -425,6 +427,45 @@ internal class SaveManager {
         _persistentLoadWindowEnd = -1f;
         _room.OnSceneChanged();
 
+        // A room part that is loaded beside the room may be there already
+        WatchItems(scene => scene == newScene || IsRoomPart(scene, newScene));
+
+        if (_overlayFirstScenePending && !IsMenuScene(newScene.name)) {
+            // Starting a new game resets the PlayerData and SceneData that were overlaid when the slot was loaded, and
+            // scene items read their saved state around now, so the host's world is applied again
+            _overlayFirstScenePending = false;
+            ApplyHostWorld("first_scene");
+            ResetLastPlayerData();
+            _jsonValues.Clear();
+            _joinPending = false;
+
+            // Loading a save puts the hero on its respawn bench, whose FSM resets the semi-persistent items just like a
+            // rest does. Joining is not a rest, so that reset must not be shared with everyone
+            _respawnResetArmedAt = Time.unscaledTime;
+            _respawnHeroFreeSince = -1f;
+            _respawnResetReason = "join";
+        }
+    }
+
+    /// <summary>A room part that comes later (a boss scene) has items of the room too.</summary>
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode) {
+        var room = SceneManager.GetActiveScene();
+        if (mode != LoadSceneMode.Additive || !IsRoomPart(scene, room)) return;
+
+        var before = _persistentFsmData.Count;
+        WatchItems(loaded => loaded == scene);
+        if (_persistentFsmData.Count > before) {
+            TestEventLog.Log(
+                "save_room_part_watched", ("scene", scene.name), ("items", _persistentFsmData.Count - before)
+            );
+        }
+    }
+
+    private static bool IsRoomPart(Scene scene, Scene room) => scene != room && scene.name != room.name &&
+        global::GameManager.GetBaseSceneName(scene.name) == room.name;
+
+    /// <summary>Watch the persistent items of the scenes that are asked for.</summary>
+    private void WatchItems(Func<Scene, bool> watched) {
         // Also the inactive objects: some only become active in their first frames (e.g. everything under the
         // 'Black Thread States' of a scene), and would never be watched
         foreach (var geoRock in Object.FindObjectsByType<GeoRock>(
@@ -432,7 +473,7 @@ internal class SaveManager {
                  )) {
             var geoRockObject = geoRock.gameObject;
 
-            if (geoRockObject.scene != newScene) {
+            if (!watched(geoRockObject.scene)) {
                 continue;
             }
 
@@ -462,7 +503,7 @@ internal class SaveManager {
                  )) {
             var itemObject = persistentBoolItem.gameObject;
 
-            if (itemObject.scene != newScene) {
+            if (!watched(itemObject.scene)) {
                 continue;
             }
 
@@ -527,7 +568,7 @@ internal class SaveManager {
                  )) {
             var itemObject = persistentIntItem.gameObject;
 
-            if (itemObject.scene != newScene) {
+            if (!watched(itemObject.scene)) {
                 continue;
             }
 
@@ -558,22 +599,6 @@ internal class SaveManager {
             };
 
             _persistentFsmData.Add(persistentFsmData);
-        }
-
-        if (_overlayFirstScenePending && !IsMenuScene(newScene.name)) {
-            // Starting a new game resets the PlayerData and SceneData that were overlaid when the slot was loaded, and
-            // scene items read their saved state around now, so the host's world is applied again
-            _overlayFirstScenePending = false;
-            ApplyHostWorld("first_scene");
-            ResetLastPlayerData();
-            _jsonValues.Clear();
-            _joinPending = false;
-
-            // Loading a save puts the hero on its respawn bench, whose FSM resets the semi-persistent items just like a
-            // rest does. Joining is not a rest, so that reset must not be shared with everyone
-            _respawnResetArmedAt = Time.unscaledTime;
-            _respawnHeroFreeSince = -1f;
-            _respawnResetReason = "join";
         }
     }
 

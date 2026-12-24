@@ -59,6 +59,8 @@ internal class IntroTalkSync {
     /// <summary>How long a duel that counts as running may be without its boss before it is ended.</summary>
     private const float GoneSeconds = 3f;
 
+    private const float UnmetSeconds = 1f;
+
     /// <summary>How long a duel goes on with no living player in its range.</summary>
     private const float NobodySeconds = 10f;
 
@@ -127,6 +129,8 @@ internal class IntroTalkSync {
         public AlertRange? Range;
         /// <summary>Scene host: since when no living player has been in that range, or -1.</summary>
         public float NobodySince = -1f;
+        /// <summary>Scene host: since when a boss met before has not heard of it, or -1.</summary>
+        public float UnmetSince = -1f;
     }
 
     /// <summary>The duel this player has lost and not joined again. Kept over the room being loaded anew.</summary>
@@ -321,6 +325,7 @@ internal class IntroTalkSync {
             state.GoneSince = -1f;
             state.Range = null;
             state.NobodySince = -1f;
+            state.UnmetSince = -1f;
         }
 
         var npc = NpcFsm(intro, boss);
@@ -623,6 +628,34 @@ internal class IntroTalkSync {
     );
 
     /// <summary>
+    /// The room tells a boss that was met before once, as it loads. The original of the scene host is switched off then
+    /// (until the host is known), and its FSM is made anew as it is switched on: it would sit out in its first state.
+    /// </summary>
+    private static void MeetAgain(
+        BossStarterTable.TalkIntro intro, BossStarterTable.Again met, GameObject boss, PlayMakerFSM room, State state
+    ) {
+        var fsm = boss.activeInHierarchy
+            ? boss.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control")
+            : null;
+        if (room.ActiveStateName != met.State || fsm == null || fsm.ActiveStateName != met.Unmet ||
+            PlayerData.instance.GetBool(met.Gone)) {
+            state.UnmetSince = -1f;
+            return;
+        }
+
+        // One that has the news leaves the state at once
+        if (state.UnmetSince < 0f) state.UnmetSince = Time.unscaledTime;
+        if (Time.unscaledTime - state.UnmetSince < UnmetSeconds) return;
+
+        state.UnmetSince = -1f;
+        var position = boss.transform.position;
+        boss.transform.position = new Vector3(met.X, position.y, position.z);
+        if (fsm.FsmVariables.FindFsmBool(met.Bool) is { } known) known.Value = true;
+        fsm.SendEvent(met.Event);
+        TestEventLog.Log("intro_talk_boss_met_again", ("scene", intro.Scene), ("boss", boss.name));
+    }
+
+    /// <summary>
     /// The player who walks up to a boss that has yet to come is not the scene host: the scene host's room is told,
     /// as its boss is the one that comes.
     /// </summary>
@@ -637,6 +670,7 @@ internal class IntroTalkSync {
         if (fsm == null || !fsm.isActiveAndEnabled) return;
 
         if (IsHost) {
+            if (arrive.Met is { } met) MeetAgain(intro, met, boss.Object.Host!, fsm, state);
             if (Time.unscaledTime > state.Arrived) return;
 
             if (arrive.Arrived.Contains(fsm.ActiveStateName)) {
