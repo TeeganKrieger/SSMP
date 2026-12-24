@@ -123,8 +123,15 @@ internal partial class EndingSync {
         if (_role == Role.None) TellThatSilkWaits();
         if (_role == Role.Leader) LeadSilk();
         if (_role == Role.Follower) FollowSilk();
-        if (_role != Role.None && OthersTakePart) HideRemotePlayers();
+        // Once the sequence has put its own figure of Hornet there, every game hides its hero, and the others' must go
+        // too: also before anybody leads, and for who watches
+        if (SilkShowsOwnHornet || _role != Role.None && OthersTakePart) HideRemotePlayers();
+        else if (_role == Role.None) ShowRemotePlayers();
     }
+
+    private bool SilkShowsOwnHornet =>
+        SilkRunning && _sequence!.isActiveAndEnabled && _sequence.gameObject.name == SilkObject &&
+        _sequence.ActiveStateName is not ("Path Check" or "Death Slashes Up");
 
     private bool SilkAllows(string? eventName) {
         if (eventName is not ("BIND" or "NEEDOLIN" or "CANCEL")) return true;
