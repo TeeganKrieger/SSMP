@@ -2647,3 +2647,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 ## Start sting of an arena (fix/s104-sting)
 
 - `arena_start_sting` (key, clip): this client, which follows the scene host's battle, played the battle's start sting.
+
+## Takeover during a move (fix/s107-takeoverleap)
+
+- `promoted_movement_resumed` (ssmpId, object, state, actions): the new scene host's enemy was in a state that waits to arrive somewhere, and the speed that state gives once was set again.
