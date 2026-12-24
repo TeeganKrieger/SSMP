@@ -2135,6 +2135,10 @@ internal class SaveManager {
     /// </summary>
     private Hook? _saveGameDataHook;
 
+    /// <summary>Whether the data of the game is that of the character of a session.</summary>
+    public bool HasSessionCharacter => _loadedSlot > 0 && MultiplayerSaveLocation.IsWorldCacheActive &&
+                                       PlayerData.instance != null && GetSlot(PlayerData.instance) == _loadedSlot;
+
     /// <summary>Raised on the main thread for every save of the game while the character of a session is loaded.</summary>
     public event System.Action<PlayerData>? Saving;
 
