@@ -118,6 +118,17 @@ internal class BossRewardManager {
     /// <summary>Rewards that arrived (or were found by the catch-up) and wait for the game to be ready.</summary>
     private readonly Queue<(string Flag, string Id, string Reason, string Player, float Since)> _pending = new();
 
+    /// <summary>Story flags that the world has, from the server or from this client's own report.</summary>
+    private readonly HashSet<string> _storyKnown = [];
+
+    private float _nextStory;
+
+    /// <summary>Whether the data of the game is that of the character of a session.</summary>
+    public Func<bool> OwnCharacter { get; set; } = () => false;
+
+    /// <summary>Whether the player is down in a boss fight.</summary>
+    public Func<bool> IsDown { get; set; } = () => false;
+
     /// <summary>Reward ids that this manager applied itself, so the detection does not report them again.</summary>
     private readonly HashSet<string> _applied = [];
 
@@ -167,6 +178,7 @@ internal class BossRewardManager {
         _applied.Clear();
         _witnessed.Clear();
         _noticed.Clear();
+        _storyKnown.Clear();
         _news.Reset();
         _hearts.RegisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
@@ -203,9 +215,10 @@ internal class BossRewardManager {
             return;
         }
 
-        // Rewards of shared quests are given whatever the setting for boss rewards says
-        if (!_serverSettings.ShareBossRewards &&
-            !data.Flag.StartsWith(QuestTable.RewardFlagPrefix, StringComparison.Ordinal)) {
+        // The world has it, so it is not reported from here
+        if (StoryItems.IsStory(data.Flag)) _storyKnown.Add(data.Flag);
+
+        if (!_serverSettings.ShareBossRewards && !StoryItems.AlwaysShared(data.Flag)) {
             return;
         }
 
@@ -241,6 +254,7 @@ internal class BossRewardManager {
 
             _pinstress.Update(pd);
             _wishes.Update(pd);
+            ReportStory(pd);
             ApplyPending(pd);
             _roomItems.Poll(pd, IsSceneHost);
 
@@ -495,12 +509,65 @@ internal class BossRewardManager {
         }
     }
 
+    /// <summary>
+    /// Tell the server which story items this character has that the world does not know of yet: from a talk just now,
+    /// or from before the world kept them.
+    /// </summary>
+    private void ReportStory(PlayerData pd) {
+        if (Time.unscaledTime < _nextStory) return;
+        _nextStory = Time.unscaledTime + CatchupInterval;
+
+        // A memory lends things that are taken back, and another save than the character's says nothing about the world
+        if (!OwnCharacter() || global::GameManager.instance.IsMemoryScene()) return;
+
+        foreach (var (flag, story) in BossRewardTable.ByFlag) {
+            if (!StoryItems.IsStory(flag) || _storyKnown.Contains(flag)) continue;
+
+            var ids = story.Rewards.Where(r => r.Enabled).Select(r => r.Id).ToList();
+            if (ids.Count == 0 || !ids.All(id => HasReward(pd, id, out _))) continue;
+
+            _storyKnown.Add(flag);
+            foreach (var id in ids) {
+                _netClient.UpdateManager.AddBossReward(flag, [id]);
+                TestEventLog.Log("story_item_reported", ("flag", flag), ("reward", id));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether a story item or a quest reward may be written into the character now: not while down, not in a memory,
+    /// not while a talk, a board or a cutscene has the control, and not in the room where the game still hands it out.
+    /// </summary>
+    private bool MayTake(PlayerData pd, string flag, string id) {
+        if (!StoryItems.AlwaysShared(flag)) return true;
+
+        var hero = HeroController.SilentInstance;
+        if (!OwnCharacter() || IsDown() || global::GameManager.instance.IsMemoryScene() || hero == null ||
+            hero.controlReqlinquished && !pd.atBench) {
+            return false;
+        }
+
+        if (!flag.StartsWith(QuestTable.RewardFlagPrefix, StringComparison.Ordinal) ||
+            !QuestTable.ByName.TryGetValue(flag.Substring(QuestTable.RewardFlagPrefix.Length), out var quest)) {
+            return true;
+        }
+
+        var reward = quest.Rewards.FirstOrDefault(r => r.Id == id);
+        return reward == null || reward.WaitScene.Length == 0 ||
+               reward.WaitScene != UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+    }
+
     private void ApplyPending(PlayerData pd) {
         for (var left = _pending.Count; left > 0; left--) {
             var entry0 = _pending.Dequeue();
             var (flag, id, reason, player, since) = entry0;
             var present = _witnessed.Contains(flag);
             if (!present && !_noticed.Contains(flag) && Time.unscaledTime - since < NoticeWaitSeconds) {
+                _pending.Enqueue(entry0);
+                continue;
+            }
+
+            if (!MayTake(pd, flag, id)) {
                 _pending.Enqueue(entry0);
                 continue;
             }
@@ -588,7 +655,10 @@ internal class BossRewardManager {
                 case "item":
                     var item = CollectableItemManager.GetItemByName(name);
                     supported = item != null;
-                    return item != null && item.CollectedAmount > 0;
+                    // A memento that lies on the desk was received too
+                    return item != null && (item.CollectedAmount > 0 ||
+                                            item is CollectableItemMemento &&
+                                            pd.MementosDeposited.GetData(name).IsDeposited);
                 case "pdint" when id == SilkHearts.RewardId:
                     return _hearts.HasAll(pd);
                 default:

@@ -2,6 +2,45 @@
   "_comment": "Direct boss rewards (granted by the defeat/bind sequence itself, not dropped as a pickup). Keyed by the world defeat flag (PlayerData field). Only entries with enabled=true are shared; the rest are only logged as boss_reward_candidate when detected. A file named boss-rewards.json in the SSMP config folder replaces this table (no rebuild needed to confirm/enable an entry). Reward ids: pd:<bool PlayerData field>, tool:<ToolItem name>, crest:<ToolCrest name>, item:<CollectableItem name>. Detection-only ids (unsupported to grant): pdint:<int field>.",
   "bosses": [
     {
+      "flag": "story:HasMelodyConductor",
+      "boss": "Last Conductor",
+      "scene": "Hang_12",
+      "rewards": [
+        {
+          "id": "pd:HasMelodyConductor",
+          "enabled": true,
+          "confidence": "scene data",
+          "note": "Melody of the Threefold Song, learned from the NPC. The bool is what the NPC, the lift puzzle and the wish check (scene data, quest targets)."
+        }
+      ]
+    },
+    {
+      "flag": "story:HasMelodyArchitect",
+      "boss": "Architect",
+      "scene": "Under_17",
+      "rewards": [
+        {
+          "id": "pd:HasMelodyArchitect",
+          "enabled": true,
+          "confidence": "scene data",
+          "note": "As above; the NPC is the Architect."
+        }
+      ]
+    },
+    {
+      "flag": "story:HasMelodyLibrarian",
+      "boss": "Vaultkeeper",
+      "scene": "Library_08",
+      "rewards": [
+        {
+          "id": "pd:HasMelodyLibrarian",
+          "enabled": true,
+          "confidence": "scene data",
+          "note": "As above; the NPC is the Vaultkeeper (Library). SeenMelodyLibrarianReturn is not given."
+        }
+      ]
+    },
+    {
       "flag": "spinnerDefeated",
       "boss": "Widow",
       "scene": "Belltown_Shrine",

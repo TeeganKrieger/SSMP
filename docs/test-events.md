@@ -2729,3 +2729,9 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 * `additive_scene_followed` with `how` = `quest` (`AdditiveSceneSync`): a loader that had loaded nothing loads its
   scene late because the quests of the room now pass its test.
 
+
+### Story items (client)
+
+| Event | Fields | When |
+|---|---|---|
+| `story_item_reported` | `flag` (`story:<field>`), `reward` | This character has a story item the world did not know of; the server stores and relays it like a boss reward (`boss_reward_relayed`, `boss_reward_catchup_sent`, `boss_reward_granted`). |

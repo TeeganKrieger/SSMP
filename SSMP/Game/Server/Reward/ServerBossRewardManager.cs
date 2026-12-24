@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using SSMP.Game.Server.Save;
+using SSMP.Game.World;
 using SSMP.Game.Settings;
 using SSMP.Logging;
 using SSMP.Networking.Packet;
@@ -142,7 +143,8 @@ internal class ServerBossRewardManager {
             return;
         }
 
-        if (!_serverSettings.ShareBossRewards || string.IsNullOrEmpty(data.Flag) || data.Rewards.Count == 0) {
+        if (string.IsNullOrEmpty(data.Flag) || data.Rewards.Count == 0 ||
+            !_serverSettings.ShareBossRewards && !StoryItems.IsStory(data.Flag)) {
             return;
         }
 
@@ -198,13 +200,15 @@ internal class ServerBossRewardManager {
     }
 
     private void OnPlayerEnterScene(Api.Server.IServerPlayer player) {
-        if (!_serverSettings.ShareBossRewards || !_catchupSent.TryAdd(player.Id, true)) {
+        if (!_catchupSent.TryAdd(player.Id, true)) {
             return;
         }
 
         List<KeyValuePair<string, List<string>>> snapshot;
         lock (_saveData.BossRewards) {
-            snapshot = _saveData.BossRewards.Select(kv => new KeyValuePair<string, List<string>>(kv.Key, [..kv.Value]))
+            snapshot = _saveData.BossRewards
+                                .Where(kv => _serverSettings.ShareBossRewards || StoryItems.IsStory(kv.Key))
+                                .Select(kv => new KeyValuePair<string, List<string>>(kv.Key, [..kv.Value]))
                                 .ToList();
         }
 
