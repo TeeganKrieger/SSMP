@@ -491,6 +491,9 @@ internal class SaveManager {
             }
         }
 
+        // Not for a guest: what the game shows them is the host's world
+        if (IsHostingServer) Act2OwnData.Repair(newScene.name);
+
         _persistentFsmData.Clear();
         _persistentLoadWindowEnd = -1f;
         _room.OnSceneChanged();
@@ -1498,6 +1501,9 @@ internal class SaveManager {
     /// <summary>What the start of Act 3 changed in this guest's data, see <see cref="Act3OwnData"/>.</summary>
     private Act3OwnData _act3OwnData = new();
 
+    /// <summary>The wishes of the start of Act 2 in the own save at the join.</summary>
+    private Act2OwnData _act2OwnData = new();
+
     private Hook? _startAct3Hook;
 
     /// <summary>
@@ -1631,6 +1637,7 @@ internal class SaveManager {
         _ownBaseline.Clear();
         _finalizedBaseline = null;
         _act3OwnData = new Act3OwnData();
+        _act2OwnData = new Act2OwnData();
         _joinedWorld = new Dictionary<ushort, byte[]>();
         _worldId = snapshot.SaveData.TryGetValue(SaveUpdate.WorldIdIndex, out var id)
             ? BitConverter.ToString(id).Replace("-", "")
@@ -1835,6 +1842,7 @@ internal class SaveManager {
         _baselineSlot = GetSlot(PlayerData.instance);
         try {
             _act3OwnData.NoteOwn(PlayerData.instance);
+            _act2OwnData.NoteOwn(PlayerData.instance);
         } catch (Exception e) {
             Logger.Warn($"Could not note the own wishes, a new one of Act 3 stays in the own save:\n{e}");
         }
@@ -2118,6 +2126,7 @@ internal class SaveManager {
             var result = WorldMerge.Compute(
                 playerData, sceneData, _ownBaseline, _knownServerValues, AdoptStoryProgress, _act3OwnData, _joinedWorld
             );
+            _act2OwnData.Restore(playerData, result);
             var (mergedPlayerData, mergedSceneData) = WorldMerge.CreateMergedCopies(playerData, sceneData, result);
             LogWorldMerge("save_world_merged", playerData.profileID, "save", result);
             orig(self, _memoryLeave.AsSaved(mergedPlayerData, playerData), mergedSceneData);
@@ -2189,6 +2198,7 @@ internal class SaveManager {
             // objects. That is not gameplay: it must not be sent as progress to the server (the game keeps running
             // until the menu is reached), or the session world would take the own extras and show them to late joiners
             _worldFinalized = true;
+            _act2OwnData.Restore(playerData, result);
             WorldMerge.Apply(playerData, sceneData, result);
             _finalizedBaseline = new FinalizedBaseline(
                 sceneData,

@@ -234,7 +234,7 @@ internal class Act3OwnData {
         restored.AddRange(added);
     }
 
-    private static object Copy(object value) =>
+    internal static object Copy(object value) =>
         typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic)!
                       .Invoke(value, null);
 
@@ -258,7 +258,7 @@ internal class Act3OwnData {
             : null;
 
     /// <summary>The dictionary of a named list of the game and the type of its entries, null for other types.</summary>
-    private static (FieldInfo Runtime, Type Entry)? Entries(object value) {
+    internal static (FieldInfo Runtime, Type Entry)? Entries(object value) {
         for (var type = value.GetType(); type != null; type = type.BaseType) {
             if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(SerializableNamedList<,>)) continue;
 
