@@ -202,6 +202,7 @@ internal partial class EndingSync {
         _disabled.Clear();
         _restoreRoom = null;
         _wayBackSpot = null;
+        _sharedSpot = null;
         _holder = null;
         ResetSilk();
         ResetCinematics();
@@ -246,7 +247,7 @@ internal partial class EndingSync {
 
         switch (parts[0]) {
             case "take" when arena == SilkScene && parts.Length >= 3:
-                OnSilkTake(sender, parts[2]);
+                OnSilkTake(sender, parts[2], ParseSpot(parts, 3));
                 break;
             case "state" when arena == SilkScene && parts.Length >= 7:
                 OnSilkState(sender, parts);
@@ -256,15 +257,16 @@ internal partial class EndingSync {
                 break;
             case "take" when parts.Length >= 5:
                 // With the leader's entrance, so that everybody comes back to the same spot
-                var entrance = parts.Length >= 8
-                    ? new Spot(parts[5], new Vector2(Parse(parts[6]), Parse(parts[7])))
-                    : (Spot?) null;
+                var entrance = ParseSpot(parts, 5);
                 OnTake(sender, new Vector2(Parse(parts[2]), Parse(parts[3])), parts[4] == "1", entrance);
                 break;
             case "joined" when parts.Length >= 3:
                 // Kept by everybody of the same leader, the cutscenes wait for all of them
-                if (_role != Role.None && parts[2] == _leader && _participants.Add(sender)) {
-                    TestEventLog.Log("ending_joined", ("player", sender), ("leader", _leader));
+                if (_role != Role.None && parts[2] == _leader) {
+                    _sharedSpot ??= ParseSpot(parts, 3);
+                    if (_participants.Add(sender)) {
+                        TestEventLog.Log("ending_joined", ("player", sender), ("leader", _leader));
+                    }
                 }
 
                 break;
@@ -325,7 +327,8 @@ internal partial class EndingSync {
             _heard = Time.unscaledTime;
             _participants.Add(sender);
             _participants.Add(_username());
-            Send("joined", sender);
+            _sharedSpot ??= entrance;
+            Send("joined", [sender, ..SpotValues(_arena)]);
             TestEventLog.Log("ending_leader_chosen", ("leader", sender), ("own", false));
             return;
         }
@@ -408,7 +411,7 @@ internal partial class EndingSync {
         if (_pending is not { } pending) return;
 
         if (CurrentScene == SilkScene) {
-            TryJoinSilk(pending.Leader, pending.Deadline);
+            TryJoinSilk(pending.Leader, pending.Entrance, pending.Deadline);
             return;
         }
 
@@ -436,6 +439,7 @@ internal partial class EndingSync {
         _arena = Scene;
         _leader = pending.Leader;
         _wayBackSpot = pending.Entrance;
+        _sharedSpot = pending.Entrance;
         _committed = false;
         _watchesDead = dead;
         _heard = Time.unscaledTime;
@@ -463,7 +467,7 @@ internal partial class EndingSync {
         if (index < 0 && state != "Interactible") _sequence.SetState("Lace Rise Anim");
         if (index < 0) _sequence.SetState("Lift 1");
 
-        Send("joined", _leader);
+        Send("joined", [_leader, ..SpotValues(_arena)]);
         TestEventLog.Log(
             "ending_follower_started", ("leader", _leader), ("spectator", dead), ("from", state),
             ("x", pending.Position.x), ("y", pending.Position.y)
@@ -769,11 +773,7 @@ internal partial class EndingSync {
         if (!alone) {
             var position = hero.transform.position;
             string[] values = [Number(position.x), Number(position.y), hero.cState.facingRight ? "1" : "0"];
-            if (_entrance is { } own) {
-                values = [..values, own.Scene, Number(own.Position.x), Number(own.Position.y)];
-            }
-
-            Send("take", values);
+            Send("take", [..values, ..SpotValues(Scene)]);
         }
 
         TestEventLog.Log("ending_leader_chosen", ("leader", _leader), ("own", true), ("alone", alone));

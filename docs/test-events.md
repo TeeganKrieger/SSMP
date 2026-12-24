@@ -2182,6 +2182,8 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
     (`leader_left`, `leader_gone`, `leader_silent`, `leader_died`, `error`, `disconnect`, `left_scene`).
   * `ending_leader_released`: `leader`, `reason`: `let_go` (needolin released before any bind), `leader_died` or
     `error`. Without a leader everybody is back at the prompt with the binds that were done.
+  * `ending_room_exit`: `gate`, `scene`, `entry`. The gate of the room by which a player comes back out if no
+    participant walked in; `ending_way_back_finished` then has `wantedScene`/`wantedGate` of it.
   * `ending_sequence_raised`: `from`. This player came in after the boss died; the sequence was started here.
 * `room_state_received` of type `M`: an object that a seeded random flip mirrors (the vine parents of Blueblood Whale)
   was faced as the scene host has it, for a player who entered.

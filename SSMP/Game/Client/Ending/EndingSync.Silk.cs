@@ -114,6 +114,7 @@ internal partial class EndingSync {
     }
 
     private void UpdateSilk() {
+        TrackSilkExit();
         FindSilkSequence();
         TryJoin();
         if (!_sequence) return;
@@ -156,7 +157,7 @@ internal partial class EndingSync {
         _participants.Clear();
         _participants.Add(_leader);
         var alone = !OthersInScene;
-        if (!alone) Send("take", _silkName);
+        if (!alone) Send("take", [_silkName, ..SpotValues(SilkScene)]);
         TestEventLog.Log("ending_leader_chosen", ("leader", _leader), ("own", true), ("alone", alone));
     }
 
@@ -187,14 +188,14 @@ internal partial class EndingSync {
         return true;
     }
 
-    private void OnSilkTake(string sender, string name) {
+    private void OnSilkTake(string sender, string name, Spot? entrance) {
         if (name is not (SilkObject or CursedObject)) return;
 
         if (_role == Role.None || string.CompareOrdinal(sender, _leader) < 0) _silkName = name;
-        OnTake(sender, Vector2.zero, false, null);
+        OnTake(sender, Vector2.zero, false, entrance);
     }
 
-    private void TryJoinSilk(string leader, float deadline) {
+    private void TryJoinSilk(string leader, Spot? entrance, float deadline) {
         if (Time.unscaledTime > deadline) {
             _pending = null;
             TestEventLog.Log("ending_follower_skipped", ("leader", leader), ("reason", "not_ready"));
@@ -223,10 +224,11 @@ internal partial class EndingSync {
         _participants.Clear();
         _participants.Add(leader);
         _participants.Add(_username());
+        _sharedSpot = entrance;
         DisableSilkPrompts(sequence);
         StartSilk();
 
-        Send("joined", leader);
+        Send("joined", [leader, ..SpotValues(SilkScene)]);
         TestEventLog.Log("ending_follower_started", ("leader", leader), ("spectator", dead), ("from", state));
     }
 
@@ -267,12 +269,14 @@ internal partial class EndingSync {
         _sentState = state;
         _sent = Time.unscaledTime;
         Send(
-            "state", Number(++_sequenceNumber), state, Number(Binds), SnareReady?.Value == true ? "1" : "0",
-            _sequence.gameObject.name
+            "state", [
+                Number(++_sequenceNumber), state, Number(Binds), SnareReady?.Value == true ? "1" : "0",
+                _sequence.gameObject.name, ..SpotValues(SilkScene)
+            ]
         );
     }
 
-    /// <summary>Parts: kind, sender, number, state, binds, snare ready, sequence.</summary>
+    /// <summary>Parts: kind, sender, number, state, binds, snare ready, sequence and the entrance, if any.</summary>
     private void OnSilkState(string sender, string[] parts) {
         var name = parts[6];
         if (name is not (SilkObject or CursedObject)) return;
@@ -280,13 +284,16 @@ internal partial class EndingSync {
         var state = parts[3];
         if (_role == Role.None) {
             // Came in while somebody is at it, or missed the "take"
-            if (_pending == null && !_recorded && !SilkCommitted.Contains(state)) OnSilkTake(sender, name);
+            if (_pending == null && !_recorded && !SilkCommitted.Contains(state)) {
+                OnSilkTake(sender, name, ParseSpot(parts, 7));
+            }
             return;
         }
 
         if (_role != Role.Follower || sender != _leader) return;
 
         _heard = Time.unscaledTime;
+        _sharedSpot ??= ParseSpot(parts, 7);
         var number = (int) Parse(parts[2]);
         if (number <= _heardNumber) return;
 

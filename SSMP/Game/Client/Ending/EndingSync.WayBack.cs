@@ -61,6 +61,15 @@ internal partial class EndingSync {
     /// <summary>The leader's entrance: where this run of the sequence brings everybody back.</summary>
     private Spot? _wayBackSpot;
 
+    /// <summary>The first entrance that another participant told, for who has none (teleported or joined in).</summary>
+    private Spot? _sharedSpot;
+
+    /// <summary>
+    /// The room behind a gate of the Grand Mother Silk room and the gate there: where to come back to if no
+    /// participant walked in.
+    /// </summary>
+    private (string Scene, string Gate)? _silkExit;
+
     /// <summary>While the way back loads: the scene, the respawn marker name and the position, if it is known.</summary>
     private (string Scene, string Marker, Vector2? Position)? _destination;
 
@@ -101,6 +110,35 @@ internal partial class EndingSync {
     }
 
     /// <summary>
+    /// The gates of the room say which rooms are outside it. Read while it is loaded: it is gone after the cutscenes.
+    /// </summary>
+    private void TrackSilkExit() {
+        if (_silkExit != null) return;
+
+        var gate = TransitionPoint.TransitionPoints
+                                  .Where(g => g && g.gameObject.scene.name == SilkScene && !g.isADoor &&
+                                              !string.IsNullOrEmpty(g.entryPoint) &&
+                                              g.targetScene?.StartsWith("Cradle_") == true &&
+                                              !g.targetScene.Contains("Destroyed"))
+                                  .OrderBy(g => g.name, StringComparer.Ordinal)
+                                  .FirstOrDefault();
+        if (gate == null) return;
+
+        _silkExit = (gate.targetScene, gate.entryPoint);
+        TestEventLog.Log("ending_room_exit", ("gate", gate.name), ("scene", gate.targetScene), ("entry", gate.entryPoint));
+    }
+
+    /// <summary>The own entrance of this fight, as the values of a message; none if the player did not walk in.</summary>
+    private string[] SpotValues(string arena) =>
+        (arena == SilkScene ? _silkEntrance : _entrance) is { } own
+            ? [own.Scene, Number(own.Position.x), Number(own.Position.y)]
+            : [];
+
+    private static Spot? ParseSpot(string[] parts, int from) => parts.Length >= from + 3
+        ? new Spot(parts[from], new Vector2(Parse(parts[from + 1]), Parse(parts[from + 2])))
+        : null;
+
+    /// <summary>
     /// The end of the ending goes to the main menu (by way of the save). With a session that is still up, go back into
     /// the game instead.
     /// </summary>
@@ -130,8 +168,12 @@ internal partial class EndingSync {
     private IEnumerator WayBack(Action<bool>? callback) {
         var gameManager = global::GameManager.instance;
         // Reset() forgets the spot and the ending, e.g. on a disconnect while saving
-        var spot = _lastRoom == SilkScene ? _silkEntrance : _wayBackSpot;
-        var lostLace = _endingType == SaveSlotCompletionIcons.CompletionState.Act3Ending;
+        var silk = _lastRoom == SilkScene;
+        var spot = (silk ? _silkEntrance : _wayBackSpot ?? _entrance) ?? _sharedSpot;
+        // The gate towards the boss room, if nobody has an entrance
+        (string Scene, string Gate)? outsideGate =
+            silk ? _silkExit :
+            _endingType == SaveSlotCompletionIcons.CompletionState.Act3Ending ? (FallbackScene, FallbackGate) : null;
         TestEventLog.Log("ending_way_back_started", ("from", CurrentScene));
 
         bool? saved = null;
@@ -167,14 +209,14 @@ internal partial class EndingSync {
             playerData.extraRestZone
         );
 
-        // Without a recorded entrance: Lost Lace by the gate towards her room, else the own respawn point as after a load
-        var byGate = spot == null && lostLace;
-        var wantedScene = spot?.Scene ?? (byGate ? FallbackScene : respawn.respawnScene);
-        var wantedGate = byGate ? FallbackGate : "none";
+        // Without any entrance: by the gate, and only without that the own respawn point as after a load
+        var byGate = spot == null ? outsideGate : null;
+        var wantedScene = spot?.Scene ?? byGate?.Scene ?? respawn.respawnScene;
+        var wantedGate = byGate?.Gate ?? "none";
         _destination = spot is { } recorded
             ? (recorded.Scene, SpotMarker, recorded.Position)
-            : byGate
-                ? (FallbackScene, FallbackGate, null)
+            : byGate is { } gate
+                ? (gate.Scene, gate.Gate, null)
                 : null;
 
         // Only for this one load
@@ -345,7 +387,7 @@ internal partial class EndingSync {
         var gates = TransitionPoint.TransitionPoints
             .Where(g => g && g.gameObject.scene.name == scene && (g.respawnMarker || g.isADoor))
             .ToArray();
-        var gate = gates.FirstOrDefault(g => g.name == gateName) ?? gates.FirstOrDefault(g => g.targetScene != Scene);
+        var gate = gates.FirstOrDefault(g => g.name == gateName) ?? gates.FirstOrDefault(g => g.targetScene != Scene && g.targetScene != SilkScene);
         if (gate != null) {
             return gate.respawnMarker ? gate.respawnMarker.transform.position : gate.transform.position;
         }
