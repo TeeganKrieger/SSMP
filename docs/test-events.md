@@ -2596,3 +2596,8 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 * `script_sound_played` (scene client): `object`, `fsm`, `state`, `clip`. The scene host's room script played a sound at
   an enemy (the Conchflies' screams from `Boss AI`) and it is played here.
+
+## Turns that go with effects
+
+* `entity_turn_sent_with_action` (scene host): `ssmpId`, `object`, `action`. An enemy flipped in the same frame as an
+  action that is replayed to the others (Nyleth's `Leap Land`); the flip was sent before it, not at the next update.

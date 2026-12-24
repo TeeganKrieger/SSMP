@@ -204,6 +204,9 @@ internal class Entity {
     /// </summary>
     private bool _stopPositionSent = true;
 
+    /// <summary>Test events for turns that went out together with an action.</summary>
+    private static readonly RateLimitedEventLog TurnSentLog = new("entity_turn_sent_with_action", 2);
+
     /// <summary>
     /// The last scale of the entity.
     /// </summary>
@@ -1100,6 +1103,16 @@ internal class Entity {
             return;
         }
 
+        // An enemy that turns or jumps in the same state as it starts its effects (FlipScale, then Activate) must
+        // have done so on the other screen first, or the effects show on its wrong side. The scale of this frame is
+        // otherwise only seen at the next update, often a packet later
+        if (Object.Host != null && !_playsLocally) {
+            var turned = (_hasParent ? Object.Host.transform.localScale : Object.Host.transform.lossyScale).x *
+                _lastScale.x < 0f;
+            SendTransformChanges();
+            if (turned) TurnSentLog.Log(("ssmpId", Id), ("object", Object.Host.name), ("action", self.GetType().Name));
+        }
+
         _netClient.UpdateManager.AddEntityData(Id, networkData);
         EffectReplay.LogSent(self, Id);
     }
@@ -1196,6 +1209,74 @@ internal class Entity {
     private bool _originalFollowLogged;
 
     /// <summary>
+    /// Sends the position and scale of the host object if they changed since the last time.
+    /// </summary>
+    [SuppressMessage("ReSharper", "CompareOfFloatsByEqualityOperator")]
+    private void SendTransformChanges() {
+        var transform = Object.Host.transform;
+
+        // Unity already tracks transform mutations; avoid re-reading and comparing position/scale on quiet frames.
+        if (transform.hasChanged) {
+            var newPosition = _hasParent ? transform.localPosition : transform.position;
+            if (newPosition != _lastPosition) {
+                _lastPosition = newPosition;
+                _lastPositionChangeTime = Time.unscaledTime;
+                _stopPositionSent = false;
+
+                _netClient.UpdateManager.UpdateEntityPosition(
+                    Id,
+                    new Math_Vector2(newPosition.x, newPosition.y)
+                );
+            }
+
+            const float epsilon = 0.0001f;
+
+            var newScale = _hasParent ? transform.localScale : transform.lossyScale;
+            if (newScale != _lastScale) {
+                var scaleData = new EntityUpdate.ScaleData {
+                    origin = true
+                };
+
+                // The scale flag format cannot express z without x and y, so send all axes whenever z changed
+                var zChanged = newScale.z != _lastScale.z;
+
+                if (zChanged || newScale.x != _lastScale.x) {
+                    scaleData.x = true;
+                    scaleData.xScale = newScale.x;
+
+                    if (System.Math.Abs(newScale.x - _lastScale.x * -1) < epsilon) {
+                        scaleData.xFlipped = true;
+                    }
+                }
+
+                if (zChanged || newScale.y != _lastScale.y) {
+                    scaleData.y = true;
+                    scaleData.yScale = newScale.y;
+
+                    if (System.Math.Abs(newScale.y - _lastScale.y * -1) < epsilon) {
+                        scaleData.yFlipped = true;
+                    }
+                }
+
+                if (zChanged) {
+                    scaleData.z = true;
+                    scaleData.zScale = newScale.z;
+
+                    if (System.Math.Abs(newScale.z - _lastScale.z * -1) < epsilon) {
+                        scaleData.zFlipped = true;
+                    }
+                }
+
+                _netClient.UpdateManager.UpdateEntityScale(Id, scaleData);
+
+                _lastScale = newScale;
+            }
+
+            transform.hasChanged = false;
+        }
+    }
+
+    /// <summary>
     /// Callback method for handling updates.
     /// </summary>
     [SuppressMessage("ReSharper", "CompareOfFloatsByEqualityOperator")]
@@ -1282,67 +1363,7 @@ internal class Entity {
 
         SyncAnimatorClip();
 
-        var transform = Object.Host.transform;
-
-        // Unity already tracks transform mutations; avoid re-reading and comparing position/scale on quiet frames.
-        if (transform.hasChanged) {
-            var newPosition = _hasParent ? transform.localPosition : transform.position;
-            if (newPosition != _lastPosition) {
-                _lastPosition = newPosition;
-                _lastPositionChangeTime = Time.unscaledTime;
-                _stopPositionSent = false;
-
-                _netClient.UpdateManager.UpdateEntityPosition(
-                    Id,
-                    new Math_Vector2(newPosition.x, newPosition.y)
-                );
-            }
-
-            const float epsilon = 0.0001f;
-
-            var newScale = _hasParent ? transform.localScale : transform.lossyScale;
-            if (newScale != _lastScale) {
-                var scaleData = new EntityUpdate.ScaleData {
-                    origin = true
-                };
-
-                // The scale flag format cannot express z without x and y, so send all axes whenever z changed
-                var zChanged = newScale.z != _lastScale.z;
-
-                if (zChanged || newScale.x != _lastScale.x) {
-                    scaleData.x = true;
-                    scaleData.xScale = newScale.x;
-
-                    if (System.Math.Abs(newScale.x - _lastScale.x * -1) < epsilon) {
-                        scaleData.xFlipped = true;
-                    }
-                }
-
-                if (zChanged || newScale.y != _lastScale.y) {
-                    scaleData.y = true;
-                    scaleData.yScale = newScale.y;
-
-                    if (System.Math.Abs(newScale.y - _lastScale.y * -1) < epsilon) {
-                        scaleData.yFlipped = true;
-                    }
-                }
-
-                if (zChanged) {
-                    scaleData.z = true;
-                    scaleData.zScale = newScale.z;
-
-                    if (System.Math.Abs(newScale.z - _lastScale.z * -1) < epsilon) {
-                        scaleData.zFlipped = true;
-                    }
-                }
-
-                _netClient.UpdateManager.UpdateEntityScale(Id, scaleData);
-
-                _lastScale = newScale;
-            }
-
-            transform.hasChanged = false;
-        }
+        SendTransformChanges();
 
         // Send the unchanged position once more after the entity stopped moving, so other clients see it stopped and
         // stop predicting its movement right away
