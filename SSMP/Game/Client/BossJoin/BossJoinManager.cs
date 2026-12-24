@@ -111,12 +111,13 @@ internal class BossJoinManager {
     /// <summary>
     /// Title cards that mean a boss without doors is awake: each is shown by the boss's own script at its wake, never
     /// while it sleeps or once it is beaten. Fourth Chorus, Last Judge, Blue Whale, Second Sentinel, Sister Splinter,
-    /// Lace, Trobbio, Palestag, Plasmified Zango, Seth, Voltvyrm, The Unravelled and Lost Garmond. A room that does
+    /// Lace, Trobbio, Palestag, Plasmified Zango, Seth, Voltvyrm, The Unravelled, Lost Garmond, Skull Tyrant and Summoned Saviour. A room that does
     /// shut its doors hands the fight over to its arena, as after a first hit.
     /// </summary>
     private static readonly HashSet<string> WakeTitles = [
         "SONG_GOLEM", "LAST_JUDGE", "BAY_BLUE_WHALE", "SONG_KNIGHT", "SPLINTER_QUEEN", "LACE", "TROBBIO",
-        "WHITE_CLOVERSTAG", "BLUE_ASSISTANT", "SETH", "ZAPNEST_BOSS", "WARD_BOSS", "GARMOND_BT"
+        "WHITE_CLOVERSTAG", "BLUE_ASSISTANT", "SETH", "ZAPNEST_BOSS", "WARD_BOSS", "GARMOND_BT", "SKULL_KING",
+        "ABYSS_MASS"
     ];
 
     /// <summary>How long after the title somebody may still come near the boss to make it a running fight.</summary>
