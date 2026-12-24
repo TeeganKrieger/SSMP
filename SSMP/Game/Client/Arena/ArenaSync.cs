@@ -208,6 +208,7 @@ internal partial class ArenaSync {
         _muted = false;
         _resetSequence = 0;
         _gateMember = ArenaMemberState.None;
+        _fightSide = null;
     }
 
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
@@ -1059,13 +1060,47 @@ internal partial class ArenaSync {
     private static bool Apart(List<Rect> footprints) =>
         footprints.Count >= 2 && footprints.Max(r => r.center.x) - footprints.Min(r => r.center.x) > 4f;
 
+    /// <summary>Units from the only door within which a boss tells where its fight is.</summary>
+    private const float FightReach = 60f;
+
+    /// <summary>Where the boss was seen from the only door, kept for as long as the doors are shut.</summary>
+    private Vector2? _fightSide;
+
+    /// <summary>
+    /// The side of the only door that a living boss is on: the fight is there. Null while there is none to go by.
+    /// </summary>
+    private Vector2? FightSide(Rect gate) {
+        if (_fightSide != null) return _fightSide;
+
+        var host = _entityManager.IsSceneHost;
+        foreach (var entity in _entityManager.ActiveEntities) {
+            if (!BossRegistry.IsLivingActiveBoss(entity, host)) continue;
+
+            var position = (Vector2) (host ? entity.Object.Host : entity.Object.Client).transform.position;
+            // Not one that waits off stage, far from the room, or that hangs in the door and tells no side
+            var offset = position - gate.center;
+            if (offset.magnitude > FightReach || (gate.height >= gate.width
+                    ? System.Math.Abs(offset.x) <= gate.width / 2f + 1f
+                    : System.Math.Abs(offset.y) <= gate.height / 2f + 1f)) continue;
+
+            _fightSide = position;
+            TestEventLog.Log(
+                "arena_gate_side", ("scene", CurrentScene), ("boss", entity.Type.ToString()),
+                ("x", System.Math.Round(position.x, 1)), ("y", System.Math.Round(position.y, 1))
+            );
+            break;
+        }
+
+        return _fightSide;
+    }
+
     /// <summary>
     /// A point of the fight of a room that has one door only, so that the side of the door that is inside is known.
     /// </summary>
     internal static Vector2? SingleGateSide;
 
-    private static Rect? BehindSingleGate(Rect gate) {
-        if (SingleGateSide is not { } side) return null;
+    private Rect? BehindSingleGate(Rect gate) {
+        if ((SingleGateSide ?? FightSide(gate)) is not { } side) return null;
 
         // A wall is passed sideways, a floor or ceiling up or down
         if (gate.height >= gate.width) {
@@ -1091,6 +1126,7 @@ internal partial class ArenaSync {
                           ? g.WasClosed
                           : _received.TryGetValue((ArenaDataKind.Gate, g.Key), out var data) &&
                             data.State == (byte) ArenaGateState.Closed);
+        if (!running) _fightSide = null;
         ReportMember(GateArenaKey, ref _gateMember, running ? MemberState(GateArenaArea(), null) : default);
     }
 

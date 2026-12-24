@@ -70,6 +70,9 @@ internal partial class ArenaSync {
             if (shown == null || !shown.activeInHierarchy ||
                 !boss && area?.Contains((Vector2) shown.transform.position) != true) continue;
 
+            // His fight goes on although there is no health to see
+            if (BossRegistry.LivesWithoutHealth(entity.Type)) return false;
+
             if (!shown.TryGetComponent<HealthManager>(out var health) || health.isDead ||
                 health.hp <= 0 && !health.hasSpecialDeath) continue;
 

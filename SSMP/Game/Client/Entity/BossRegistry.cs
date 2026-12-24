@@ -75,6 +75,12 @@ internal static class BossRegistry {
         return BossTypes.Contains(type);
     }
 
+    /// <summary>Whether a boss that has no <see cref="HealthManager"/> of its own still lives.</summary>
+    public static bool LivesWithoutHealth(EntityType type) =>
+        // Father of the Flame: his arms count their hits in FSMs. He lives until his flag is set
+        type == EntityType.FatherOfTheFlame && PlayerData.instance != null &&
+        !PlayerData.instance.GetBool("defeatedWispPyreEffigy");
+
     /// <summary>
     /// Whether the given entity is a boss that is currently alive and active in the scene, from the perspective of
     /// the local client (host object when scene host, client copy otherwise).
@@ -93,6 +99,8 @@ internal static class BossRegistry {
         }
 
         var healthManager = gameObject.GetComponent<HealthManager>();
-        return healthManager != null && healthManager.hp > 0 && !healthManager.isDead;
+        return healthManager != null
+            ? healthManager.hp > 0 && !healthManager.isDead
+            : LivesWithoutHealth(entity.Type);
     }
 }

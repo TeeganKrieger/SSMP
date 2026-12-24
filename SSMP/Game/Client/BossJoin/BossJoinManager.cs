@@ -348,9 +348,10 @@ internal class BossJoinManager {
     /// see <see cref="ScriptedDeaths"/>.
     /// </summary>
     private bool IsAlive(Entity.Entity entity, HealthManager? health) =>
-        health != null && !health.isDead &&
-        (health.hp > 0 || health.hasSpecialDeath && !ArenaSync.BossDied) &&
-        !(health.hasSpecialDeath && _scriptedDeaths.IsOver(entity.Type, health));
+        health == null
+            ? BossRegistry.LivesWithoutHealth(entity.Type)
+            : !health.isDead && (health.hp > 0 || health.hasSpecialDeath && !ArenaSync.BossDied) &&
+              !(health.hasSpecialDeath && _scriptedDeaths.IsOver(entity.Type, health));
 
     /// <summary>A part of a boss that still lives: what hits a dead one (Widow's bind) is no fight.</summary>
     private bool IsLivingBossObject(Transform transform) {
@@ -408,7 +409,7 @@ internal class BossJoinManager {
             var health = boss.GetComponent<HealthManager>();
             if (!IsAlive(entity, health)) continue;
 
-            if (follows) _wins.Watch(entity.Type, health);
+            if (follows && health != null) _wins.Watch(entity.Type, health);
 
             // Dead for everybody already, while its death plays. Seen, also by who comes into that
             if (_scriptedDeaths.IsDying(entity.Type)) {
@@ -421,7 +422,7 @@ internal class BossJoinManager {
             if (!boss.activeInHierarchy) continue;
 
             _seenBoss = true;
-            _bossName = NameOf(entity.Type, health!);
+            _bossName = health != null ? NameOf(entity.Type, health) : BossNames.Of(entity.Type, null);
             if (camera == null) continue;
 
             var view = camera.WorldToViewportPoint(boss.transform.position);
