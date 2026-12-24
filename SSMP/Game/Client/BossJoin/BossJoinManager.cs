@@ -590,13 +590,17 @@ internal class BossJoinManager {
         if (ClientTeleportManager.IsMemoryScene(state.Scene) &&
             state.Scene != UnityEngine.SceneManagement.SceneManager.GetActiveScene().name) return "memory";
         // Both are asked each time: they remember when and where the boss was near
-        _atBoss = IsAtBoss(state) | StayedInFight(state, hero);
+        _atBoss = IsAtBoss(state) | StayedInFight(state, hero, _tookPart ? LeaveDistance : CloseDistance);
         // Everybody in the room is asked who has not joined. Behind shut doors, being inside is joining, except after a
         // respawn there; without doors only taking part is
         var open = state.Open || _arenaSync.BoundsUnknown;
         if (_atBoss && !_respawned && (!open || _tookPart)) return "inside";
         // Walls that start a fight before any hit have nobody who took part yet: who is between them is in it
-        if (IsBetweenWalls() == true && !_respawned) return "inside";
+        var between = IsBetweenWalls();
+        if (between == true && !_respawned) return "inside";
+        // Without doors the offer is for who is away: somebody who stands at the fight just walks in. Walls decide for
+        // themselves, a boss in sight from outside them cannot be walked up to
+        if (state.Open && !_arenaSync.BoundsUnknown && between == null && _atBoss) return "close";
 
         return null;
     }
@@ -616,16 +620,19 @@ internal class BossJoinManager {
     /// A boss without doors can be out of sight for long (the Blueblood Whale dives): who was at it is still in the
     /// fight until they walk away or die.
     /// </summary>
-    private bool StayedInFight(BossJoinData state, HeroController hero) {
+    private bool StayedInFight(BossJoinData state, HeroController hero, float distance) {
         if (!state.Open && !_arenaSync.BoundsUnknown) return false;
 
         var position = (Vector2) hero.transform.position;
         if (_near) _nearAt = position;
-        return _nearAt is { } at && Vector2.Distance(at, position) < LeaveDistance;
+        return _nearAt is { } at && Vector2.Distance(at, position) < distance;
     }
 
     /// <summary>Units from where the hero was last near the boss at which they have left the fight.</summary>
     private const float LeaveDistance = 45f;
+
+    /// <summary>The same for who has not taken part, about a screen: beyond it they are offered the way back.</summary>
+    private const float CloseDistance = 30f;
 
     /// <summary>Where the hero was when the boss of the running fight was last in sight.</summary>
     private Vector2? _nearAt;
