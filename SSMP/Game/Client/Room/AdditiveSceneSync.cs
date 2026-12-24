@@ -224,7 +224,9 @@ internal class AdditiveSceneSync {
 
         // Only ever set by the test, so it must be cleared after a claim has set it
         Set(self, "loadAlt", false);
-        var result = orig(self);
+        // A boss that is loaded this way is there as in the save host's world, see BossPresence
+        var result = false;
+        _tests.WithHostValues(self.gameObject, () => result = orig(self));
         var own = result ? (Field(self, "loadAlt") is true ? alt : main) ?? "" : "";
         _own[self] = own;
 

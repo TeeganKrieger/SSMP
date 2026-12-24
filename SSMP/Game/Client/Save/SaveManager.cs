@@ -234,6 +234,7 @@ internal class SaveManager {
     public void RegisterHooks() {
         WorldMerge.AuditEncodable();
         _knownServerValues.Clear();
+        _sentPresence = -1;
         RegisterSaveMergeHook();
         SSMP.Util.SceneEvents.ActiveSceneChanged += OnSceneChanged;
         RegisterSemiResetHooks();
@@ -257,6 +258,7 @@ internal class SaveManager {
         _joinPending = false;
         _overlayFirstScenePending = false;
         _ownBaseline.Clear();
+        BossPresence.Clear();
 
         SSMP.Util.SceneEvents.ActiveSceneChanged -= OnSceneChanged;
         DeregisterSemiResetHooks();
@@ -314,6 +316,25 @@ internal class SaveManager {
 
         OnUpdatePlayerData();
         OnUpdateCompounds();
+        SendHostPresence();
+    }
+
+    /// <summary>The values of <see cref="BossPresence.Fields"/> that were sent last, -1 for none.</summary>
+    private int _sentPresence = -1;
+
+    /// <summary>Who hosts tells the others what of the own save decides whether a boss is there.</summary>
+    private void SendHostPresence() {
+        var pd = PlayerData.instance;
+        var gm = global::GameManager.instance;
+        if (!IsHostingServer || !_netClient.IsConnected || !gm || gm.GameState == GameState.MAIN_MENU ||
+            pd is not { profileID: > 0 }) return;
+
+        var mask = BossPresence.MaskOf(pd);
+        if (mask == _sentPresence) return;
+
+        _sentPresence = mask;
+        _netClient.UpdateManager.SetSaveUpdate(SaveUpdate.HostPresenceIndex, BossPresence.Encode(mask));
+        TestEventLog.Log("boss_presence_sent", ("mask", mask));
     }
 
     /// <summary>
@@ -1281,6 +1302,11 @@ internal class SaveManager {
         var index = saveUpdate.SaveDataIndex;
         var value = saveUpdate.Value;
 
+        if (index == SaveUpdate.HostPresenceIndex) {
+            if (!IsHostingServer) BossPresence.Receive(value);
+            return;
+        }
+
         if (saveUpdate.IsSemiPersistent) {
             NoteSemiPersistentIndex(index);
         }
@@ -1425,6 +1451,10 @@ internal class SaveManager {
         _overlayFirstScenePending = false;
         _ownBaseline.Clear();
         _finalizedBaseline = null;
+
+        if (snapshot.SaveData.TryGetValue(SaveUpdate.HostPresenceIndex, out var presence)) {
+            BossPresence.Receive(presence);
+        }
 
         var world = 0;
         foreach (var (index, value) in snapshot.SaveData) {

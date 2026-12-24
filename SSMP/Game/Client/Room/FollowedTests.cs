@@ -20,6 +20,7 @@ namespace SSMP.Game.Client.Room;
 /// activators of that room and of the followed scene only. Nothing is written to the player data.
 /// The same goes for a quest that the loader asked for, where the room rearranges itself for it: the room of the Savage
 /// Beastfly takes its own lava floors away for who has the hunt, and the followed arena brings its own.
+/// Besides these, the objects of a boss listed in <see cref="BossPresence"/> answer with the save host's values.
 /// </summary>
 internal class FollowedTests {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -55,6 +56,13 @@ internal class FollowedTests {
             new Action<Action<TestGameObjectActivator>, TestGameObjectActivator>(OnActivator));
         AddHook(typeof(PlayerDataTest).GetProperty("IsFulfilled", Members)?.GetGetMethod(),
             new Func<Func<PlayerDataTest, bool>, PlayerDataTest, bool>(OnPlayerDataTest));
+
+        AddHook(typeof(DeactivateIfPlayerdataTrue).GetMethod("ForceEvaluate", Members),
+            new Action<Action<DeactivateIfPlayerdataTrue>, DeactivateIfPlayerdataTrue>(OnDeactivateIfTrue));
+        AddHook(typeof(DeactivateIfPlayerdataFalse).GetMethod("ForceEvaluate", Members),
+            new Action<Action<DeactivateIfPlayerdataFalse>, DeactivateIfPlayerdataFalse>(OnDeactivateIfFalse));
+        AddHook(typeof(DeactivatePlayerDataTest).GetMethod("OnEnable", Members),
+            new Action<Action<DeactivatePlayerDataTest>, DeactivatePlayerDataTest>(OnDeactivateTest));
     }
 
     private void Add<T>() where T : FsmStateAction =>
@@ -76,6 +84,48 @@ internal class FollowedTests {
         _followed.Clear();
         _againAt = -1f;
     }
+
+    private void OnDeactivateIfTrue(Action<DeactivateIfPlayerdataTrue> orig, DeactivateIfPlayerdataTrue self) =>
+        SwitchOff(orig, self, self.boolName, self.objectToDeactivate, true);
+
+    private void OnDeactivateIfFalse(Action<DeactivateIfPlayerdataFalse> orig, DeactivateIfPlayerdataFalse self) =>
+        SwitchOff(orig, self, self.boolName, self.objectToDeactivate, false);
+
+    /// <summary>The component switches its object off on the given value: the save host's, where it counts.</summary>
+    private static void SwitchOff<T>(Action<T> orig, T self, string field, GameObject? target, bool offOn)
+        where T : Component {
+        if (BossPresence.ValuesFor(self.gameObject) is not { } host || !host.TryGetValue(field, out var value)) {
+            orig(self);
+            return;
+        }
+
+        BossPresence.Report(self.gameObject, field, value);
+        if (value == offOn) (target ? target! : self.gameObject).SetActive(false);
+    }
+
+    private void OnDeactivateTest(Action<DeactivatePlayerDataTest> orig, DeactivatePlayerDataTest self) =>
+        WithHostValues(self.gameObject, () => orig(self));
+
+    /// <summary>
+    /// Run a test of the game with the save host's values for the given object, if it belongs to a boss.
+    /// </summary>
+    public void WithHostValues(GameObject owner, Action test) {
+        var before = _activator;
+        if (BossPresence.ValuesFor(owner) is { } host) {
+            _activator = host;
+            _presenceOwner = owner;
+        }
+
+        try {
+            test();
+        } finally {
+            _activator = before;
+            _presenceOwner = null;
+        }
+    }
+
+    /// <summary>The object that <see cref="WithHostValues"/> currently answers for.</summary>
+    private GameObject? _presenceOwner;
 
     public void Follow(
         string room, string loader, string scene, Dictionary<string, bool> values, List<QuestTest> quests
@@ -122,10 +172,12 @@ internal class FollowedTests {
 
     /// <summary>The values that count for the given object, or null.</summary>
     private Dictionary<string, bool>? ValuesFor(GameObject? owner) {
-        if (_followed.Count == 0 || !owner) return null;
+        if (!owner) return null;
+
+        var values = BossPresence.ValuesFor(owner!);
+        if (_followed.Count == 0) return values;
 
         var scene = owner!.scene.name;
-        Dictionary<string, bool>? values = null;
         foreach (var pair in _followed) {
             if (pair.Key.Room != scene && pair.Value.Scene != scene) continue;
 
@@ -215,10 +267,12 @@ internal class FollowedTests {
 
     /// <summary>Do what the action does, with the values that count. False if none of them is asked.</summary>
     private bool Answer(FsmStateAction action) {
-        if (_followed.Count == 0) return false;
-
         var values = ValuesFor(action.Owner);
         if (values == null || !Evaluate(action, values, true, out var sent)) return false;
+
+        if (BossPresence.ValuesFor(action.Owner) is { } host) {
+            foreach (var pair in host) BossPresence.Report(action.Owner, pair.Key, pair.Value);
+        }
 
         TestEventLog.Log(
             "followed_test", ("object", action.Owner.name), ("state", action.State?.Name ?? ""),
@@ -294,18 +348,29 @@ internal class FollowedTests {
         test?.TestGroups?.Any(g => g.Tests.Any(t => values.ContainsKey(t.FieldName))) == true;
 
     private void OnActivator(Action<TestGameObjectActivator> orig, TestGameObjectActivator self) {
+        var before = _activator;
         _activator = ValuesFor(self.gameObject);
+        _presenceOwner = BossPresence.ValuesFor(self.gameObject) == null ? null : self.gameObject;
         try {
             orig(self);
             if (AsksFollowedQuest(self)) EvaluateFollowed(self);
         } finally {
-            _activator = null;
+            _activator = before;
+            _presenceOwner = null;
         }
     }
 
     private bool OnPlayerDataTest(Func<PlayerDataTest, bool> orig, PlayerDataTest self) {
         var values = _activator;
         if (values == null || !Mentions(self, values)) return orig(self);
+
+        if (_presenceOwner) {
+            foreach (var test in self.TestGroups.SelectMany(g => g.Tests)) {
+                if (values.TryGetValue(test.FieldName, out var host)) {
+                    BossPresence.Report(_presenceOwner!, test.FieldName, host);
+                }
+            }
+        }
 
         return self.TestGroups.Any(group => group.Tests.All(test =>
             test.Type == PlayerDataTest.TestType.Bool && values.TryGetValue(test.FieldName, out var value)

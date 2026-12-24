@@ -1991,6 +1991,14 @@ A player who has an extra scene only because of another player passes the same t
 `object`, `state`, `test` (action type), `event` (sent). `followed_test_again`: `object`, `state` (entered again after
 the scene was loaded late).
 
+### `boss_presence_sent` / `boss_presence_relayed` / `boss_presence_received` / `boss_presence_test` (`BossPresence`)
+
+Whether a boss is there follows the save host's world. `sent` (client that hosts): `mask` (one bit per field of
+`BossPresence.Fields`), on connect and on change. `relayed` (server): `recipients`. `received` (guest): `mask`, on join
+and on change. `boss_presence_test` (guest): a test of a boss object was answered with the host's value where the own one
+differs: `room`, `object`, `field`, `own`, `used`. Once per object and field until the host's values change. No event
+means the own values gave the same. These objects also log `followed_test` where an FSM asked.
+
 ### `start_signal_local` / `start_signal_applied` (`StartSignalSync`)
 
 A boss set off by a player who is not the scene host. `local`: `scene`, `signal`. `applied` (scene host): `scene`,

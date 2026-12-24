@@ -710,6 +710,7 @@ internal abstract class ServerManager : IServerManager {
     private void StopInternal() {
         if (!NetServer.IsStarted) return;
 
+        _hostPresence = null;
         _netStatsReporter.Stop();
         History.Close();
 
@@ -1992,6 +1993,7 @@ internal abstract class ServerManager : IServerManager {
         if (FullSynchronisation) {
             // Obtain the save data for the connecting client and add it to the server info
             serverInfo.CurrentSave = ServerSaveData.GetCurrentSaveData(out var personalExcluded);
+            if (_hostPresence != null) serverInfo.CurrentSave.SaveData[SaveUpdate.HostPresenceIndex] = _hostPresence;
             TestEventLog.Log(
                 "world_snapshot_sent",
                 ("player", clientInfo.Username),
@@ -2247,6 +2249,11 @@ internal abstract class ServerManager : IServerManager {
 
         if (!_playerData.TryGetValue(id, out var playerData)) {
             Logger.Debug($"Could not process save update from unknown player ID: {id}");
+            return;
+        }
+
+        if (packet.SaveDataIndex == SaveUpdate.HostPresenceIndex) {
+            OnHostPresence(id, playerData, packet.Value);
             return;
         }
 
@@ -2968,6 +2975,25 @@ internal abstract class ServerManager : IServerManager {
     }
 
     #endregion
+
+    /// <summary>The save host's personal values that decide whether a boss is there, see BossPresence.</summary>
+    private byte[]? _hostPresence;
+
+    /// <summary>Keep the values of the save host and pass them on. Nothing of it is part of the world.</summary>
+    private void OnHostPresence(ushort id, ServerPlayerData sender, byte[] value) {
+        if (!IsHostPlayer(sender)) return;
+
+        _hostPresence = value;
+        var recipients = 0;
+        foreach (var otherId in _playerData.Keys) {
+            if (otherId == id) continue;
+
+            NetServer.GetUpdateManagerForClient(otherId)?.SetSaveUpdate(SaveUpdate.HostPresenceIndex, value);
+            recipients++;
+        }
+
+        TestEventLog.Log("boss_presence_relayed", ("recipients", recipients));
+    }
 
     /// <summary>Whether this player runs the server. A dedicated server has no such player.</summary>
     protected virtual bool IsHostPlayer(ServerPlayerData playerData) => false;

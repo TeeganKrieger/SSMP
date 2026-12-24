@@ -461,6 +461,16 @@ Shared rolls (#160): twelve values that `GameManager.TimePasses` rolls and that 
 class table. Only the hosting player sends them; a guest's own roll is replaced by the host's. On a dedicated server
 nobody hosts, so every player keeps their own roll.
 
+### Boss presence follows the host (`BossPresence`)
+
+Some boss objects ask a personal value (Lace 1 is switched off by `laceLeftDocks` / `visitedCitadel`, the First Sinner by
+`hasSilkBomb`), so a guest further along than the host saw no gates and no boss, and as scene host nobody got a fight.
+The fields stay personal. The hosting player sends the values of a fixed list of them apart from the world (save update
+index `0x7FFF`; the server keeps them in memory and adds them to the join data), and for a fixed table of boss objects
+the tests of the game answer with those values. Nothing is written to any PlayerData. NPCs, quests, map and shops keep
+asking the own values. A dedicated server has no hosting player, so everybody keeps the own values there. A room that was
+already loaded when the values arrived is not evaluated again.
+
 ## 6. Implementation plan
 
 Each step is independently testable and keeps the Release build at 0 errors. New events are documented in

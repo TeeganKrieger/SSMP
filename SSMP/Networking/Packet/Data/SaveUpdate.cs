@@ -20,6 +20,12 @@ internal class SaveUpdate : IPacketData {
     internal const ushort SemiPersistentFlag = 0x8000;
 
     /// <summary>
+    /// Not a save data entry: the save host's values of the personal fields that decide whether a boss is there (see
+    /// BossPresence). Sent by who hosts, kept by the server apart from the world and passed to the other players.
+    /// </summary>
+    internal const ushort HostPresenceIndex = 0x7FFF;
+
+    /// <summary>
     /// The index of the save data entry that got updated.
     /// </summary>
     public ushort SaveDataIndex { get; set; }
