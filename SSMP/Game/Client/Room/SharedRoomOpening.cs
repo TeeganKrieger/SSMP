@@ -76,6 +76,9 @@ internal abstract class SharedRoomOpening {
     /// <summary>The room FSM, once found.</summary>
     protected PlayMakerFSM? Room { get; private set; }
 
+    /// <summary>Whether somebody else is in the room.</summary>
+    protected bool OthersInScene => _othersInScene();
+
     /// <summary>Another player opened the room.</summary>
     protected bool Opened { get; private set; }
 

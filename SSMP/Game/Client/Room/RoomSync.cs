@@ -190,7 +190,8 @@ internal class RoomSync {
             new WhaleEscapeSync(othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip),
             _kitchenGong = new KitchenGongSync(
                 othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip
-            )
+            ),
+            new ShrineTrapSync(othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip)
         ];
         _shakra = new ShakraDuelSync(
             entityManager, othersInScene,
