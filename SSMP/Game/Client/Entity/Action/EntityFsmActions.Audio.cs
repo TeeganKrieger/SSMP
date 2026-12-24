@@ -96,11 +96,38 @@ internal static partial class EntityFsmActions {
 
     #endregion
 
+    #region Spawn points
+
+    /// <summary>
+    /// Where a spawned sound belongs. The object it is played at can be an entity of its own (the head of Fourth
+    /// Chorus), which is taken out of the client copy: the sound then comes from the object that plays it.
+    /// </summary>
+    private static Vector3 SpawnPosition(FsmStateAction action, GameObject? point) {
+        if (point != null) return point.transform.position;
+
+        var owner = action.Fsm.GameObject;
+        TestEventLog.Log(
+            "sound_spawn_point_gone",
+            ("object", owner.name), ("fsm", action.Fsm.Name), ("state", action.State.Name)
+        );
+        return owner.transform.position;
+    }
+
+    /// <summary>Whether a spawn point that was set has been destroyed, rather than never having been there.</summary>
+    private static bool IsGone(FsmOwnerDefault spawnPoint) {
+        if (spawnPoint.OwnerOption != OwnerDefaultOption.SpecifyGameObject) return false;
+
+        var point = spawnPoint.GameObject?.Value;
+        return !ReferenceEquals(point, null) && point == null;
+    }
+
+    #endregion
+
     #region AudioPlayerOneShot
 
     /// <summary>Builds network data from the FSM action.</summary>
     private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayerOneShot action) {
-        return true;
+        return action.spawnPoint.Value != null;
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
@@ -113,7 +140,7 @@ internal static partial class EntityFsmActions {
 
         var audioPlayerPrefab = action.audioPlayer.Value;
         var audioPlayer = audioPlayerPrefab.Spawn(
-            action.spawnPoint.Value.transform.position, Quaternion.Euler(Vector3.up)
+            SpawnPosition(action, action.spawnPoint.Value), Quaternion.Euler(Vector3.up)
         );
 
         var audioSource = audioPlayer.GetComponent<AudioSource>();
@@ -145,12 +172,12 @@ internal static partial class EntityFsmActions {
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlayerOneShotSingle action) {
         // TODO: delay?
 
-        if (action.audioPlayer.IsNone || action.spawnPoint.IsNone || action.spawnPoint.Value == null) {
+        if (action.audioPlayer.IsNone || action.spawnPoint.IsNone) {
             return;
         }
 
         var audioPlayer = action.audioPlayer.Value;
-        var position = action.spawnPoint.Value.transform.position;
+        var position = SpawnPosition(action, action.spawnPoint.Value);
         var up = Vector3.up;
 
         if (audioPlayer == null) {
@@ -566,6 +593,8 @@ internal static partial class EntityFsmActions {
         var spawnPoint = action.spawnPoint.GetSafe(action);
         if (spawnPoint != null) {
             position += spawnPoint.transform.position;
+        } else if (IsGone(action.spawnPoint)) {
+            position += SpawnPosition(action, null);
         }
 
         var source = SpawnAudioEventMethod.Invoke(action, [position, null]) as AudioSource;
@@ -702,6 +731,8 @@ internal static partial class EntityFsmActions {
         var point = spawnPoint.GetSafe(action);
         if (point != null) {
             position += point.transform.position;
+        } else if (IsGone(spawnPoint)) {
+            position += SpawnPosition(action, null);
         }
 
         if (prefabReference.Value as AudioSource is { } prefab && prefab != null) {
@@ -819,17 +850,17 @@ internal static partial class EntityFsmActions {
     }
 
     private static bool GetNetworkDataFromAction(EntityNetworkData data, AudioPlayerOneShotSingleV2 action) {
-        return true;
+        return action.spawnPoint.Value != null;
     }
 
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, AudioPlayerOneShotSingleV2 action) {
         if (!EffectReplay.ShouldReplay(data, action) || action.audioPlayer.Value == null ||
-            action.spawnPoint.Value == null || action.audioClip.Value is not AudioClip clip) {
+            action.audioClip.Value is not AudioClip clip) {
             return;
         }
 
         var player = action.audioPlayer.Value.Spawn(
-            action.spawnPoint.Value.transform.position, Quaternion.Euler(Vector3.up)
+            SpawnPosition(action, action.spawnPoint.Value), Quaternion.Euler(Vector3.up)
         );
         var source = player.GetComponent<AudioSource>();
         action.storePlayer.Value = player;
