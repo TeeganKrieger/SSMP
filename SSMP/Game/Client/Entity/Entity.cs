@@ -1125,10 +1125,29 @@ internal class Entity {
                 _lastScale.x < 0f;
             SendTransformChanges();
             if (turned) TurnSentLog.Log(("ssmpId", Id), ("object", Object.Host.name), ("action", self.GetType().Name));
+            SendSwitchedOnFirst(self);
         }
 
         _netClient.UpdateManager.AddEntityData(Id, networkData);
         EffectReplay.LogSent(self, Id);
+    }
+
+    /// <summary>
+    /// An object from the pool starts the effects of its first state while it is being switched on (Last Judge's charge
+    /// bombs and stomp waves). The switch is otherwise only sent at the next update, often a packet later, and the other
+    /// players' copy is then still off when the effect arrives, which starts nothing.
+    /// </summary>
+    private void SendSwitchedOnFirst(FsmStateAction self) {
+        if (_lastIsActive || !(_hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy)) {
+            return;
+        }
+
+        _lastIsActive = true;
+        _netClient.UpdateManager.UpdateEntityIsActive(Id, true);
+        TestEventLog.Log(
+            "entity_active_sent_first", ("ssmpId", Id), ("object", Object.Host.name),
+            ("state", self.State?.Name), ("action", self.GetType().Name)
+        );
     }
 
     /// <summary>
