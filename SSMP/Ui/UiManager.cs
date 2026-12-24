@@ -858,6 +858,16 @@ internal class UiManager : IUiManager {
     }
 
     /// <summary>
+    /// Bring up the multiplayer menu from the title screen, where its line of feedback can be read.
+    /// </summary>
+    public void OpenMultiplayerMenuForMessage() {
+        if (IsMultiplayerMenuOpen || _isGoingToMultiplayerMenu) return;
+        if (global::GameManager.SilentInstance is not { GameState: GameState.MAIN_MENU } || _isEnteringGame) return;
+
+        UM.StartCoroutine(GoToMultiplayerMenu());
+    }
+
+    /// <summary>
     /// Whether the multiplayer menu is visible, which has its own place for messages.
     /// </summary>
     public bool IsMultiplayerMenuOpen => _connectGroup.IsActive();

@@ -40,6 +40,8 @@ internal class CharacterInfo {
 internal class CharacterList {
     public WorldMeta World { get; set; } = new();
     public List<CharacterInfo> Characters { get; set; } = [];
+    /// <summary>Whether the receiver may rename and delete characters.</summary>
+    public bool CanEdit { get; set; }
 }
 
 /// <summary>Either an existing character or the name of a new one.</summary>

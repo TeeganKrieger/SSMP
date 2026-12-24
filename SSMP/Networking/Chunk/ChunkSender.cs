@@ -383,6 +383,12 @@ internal sealed class ChunkSender : IDisposable {
             while (!cancellationToken.IsCancellationRequested) {
                 InvokeFinishCallbackIfIdle();
 
+                // The callback may have stopped or disposed this sender (a refused login drops the client once the
+                // refusal is sent): then the queue must not be touched again
+                if (cancellationToken.IsCancellationRequested) {
+                    break;
+                }
+
                 if (!TryTakeNextPacket(cancellationToken, out var packet)) {
                     continue;
                 }

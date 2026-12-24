@@ -82,6 +82,15 @@ internal class ServerWorldManager : IDisposable {
     private DateTime _retryAt;
     private string? _diskError;
     private bool _fromBackup;
+    /// <summary>When the players were last told that the world is not being saved.</summary>
+    private DateTime _diskWarnedAt;
+    /// <summary>Whether that warning still stands: the players are then told when saving works again.</summary>
+    private bool _diskWarned;
+    /// <summary>The players that know already that the world came from a backup.</summary>
+    private readonly HashSet<string> _toldBackup = [];
+
+    /// <summary>The least time between two warnings of a disk that fails again and again.</summary>
+    internal TimeSpan WarningInterval = TimeSpan.FromMinutes(5);
     private (long Counter, WorldMessage Message, int Size)? _mirror;
 
     /// <summary>A world was opened: the 16 bytes that identify it.</summary>
@@ -95,6 +104,8 @@ internal class ServerWorldManager : IDisposable {
         public string Name = "";
         public string Key = "";
         public bool IsHost;
+        /// <summary>Whether this player is authorized on the server right now, null for never.</summary>
+        public Func<bool>? IsAdmin;
         public bool Ready;
         /// <summary>The ID of the character this player holds.</summary>
         public string? Character;
@@ -214,6 +225,9 @@ internal class ServerWorldManager : IDisposable {
             _changedSince = null;
             _retryAt = DateTime.MinValue;
             _diskError = null;
+            _diskWarned = false;
+            _diskWarnedAt = DateTime.MinValue;
+            _toldBackup.Clear();
             _mirror = null;
 
             TestEventLog.Log(
@@ -289,9 +303,10 @@ internal class ServerWorldManager : IDisposable {
         lock (_gate) return _save != null && Save();
     }
 
-    public void OnPlayerConnect(ushort id, string name, string authKey, bool isHost) => Post(() => {
-        _peers[id] = new Peer { Id = id, Name = name, Key = authKey, IsHost = isHost };
-    });
+    public void OnPlayerConnect(ushort id, string name, string authKey, bool isHost, Func<bool>? isAdmin = null) =>
+        Post(() => {
+            _peers[id] = new Peer { Id = id, Name = name, Key = authKey, IsHost = isHost, IsAdmin = isAdmin };
+        });
 
     /// <summary>The player has everything of the login: the choice of a character starts.</summary>
     public void OnPlayerReady(ushort id) => Post(() => {
@@ -299,11 +314,11 @@ internal class ServerWorldManager : IDisposable {
 
         peer.Ready = true;
         SendList(peer);
-        if (!peer.IsHost) return;
+        if (peer.IsHost) _save.Meta.HostName = peer.Name;
 
-        _save.Meta.HostName = peer.Name;
-        if (_fromBackup) {
-            _notify(id, "The world file was damaged, so an older version was loaded. The damaged file is kept.");
+        // Everybody is told: on a dedicated server there is no host who could pass it on
+        if (_fromBackup && _toldBackup.Add(peer.Key)) {
+            _notify(id, "The world file was damaged, so an older version was loaded. Recent progress may be missing.");
         }
 
         if (_diskError != null) NotifyDiskError(peer);
@@ -437,8 +452,10 @@ internal class ServerWorldManager : IDisposable {
             _diskError = e.Message;
             Logger.Error($"The world '{_save!.Meta.Name}' could NOT be saved: {e.Message}");
             TestEventLog.Log("world_save_failed", ("folder", _folder), ("error", e.Message));
-            if (first) {
-                foreach (var peer in _peers.Values.Where(p => p.IsHost && p.Ready)) NotifyDiskError(peer);
+            if (first && DateTime.UtcNow - _diskWarnedAt >= WarningInterval) {
+                _diskWarnedAt = DateTime.UtcNow;
+                _diskWarned = true;
+                foreach (var peer in _peers.Values.Where(p => p.Ready)) NotifyDiskError(peer);
             }
 
             return false;
@@ -450,8 +467,9 @@ internal class ServerWorldManager : IDisposable {
             _diskError = null;
             Logger.Info("The world is saved again");
             TestEventLog.Log("world_save_recovered", ("folder", _folder));
-            foreach (var peer in _peers.Values.Where(p => p.IsHost && p.Ready)) {
-                _notify(peer.Id, "The world is saved again.");
+            if (_diskWarned) {
+                _diskWarned = false;
+                foreach (var peer in _peers.Values.Where(p => p.Ready)) _notify(peer.Id, "The world is saved again.");
             }
         }
 
@@ -474,8 +492,9 @@ internal class ServerWorldManager : IDisposable {
     }
 
     private void NotifyDiskError(Peer peer) =>
-        _notify(peer.Id, "Warning: the world is not being saved! Check the free space on the server's disk. " +
-            "The server's log says why.");
+        _notify(peer.Id, peer.IsHost || peer.IsAdmin?.Invoke() == true
+            ? "Warning: the world is not being saved! Check the server's disk space; its log says why."
+            : "Warning: the world is not being saved! Tell whoever runs the server.");
 
     /// <summary>Take the world of the running server into the file.</summary>
     private void CopyWorld() {
@@ -507,17 +526,68 @@ internal class ServerWorldManager : IDisposable {
     private void Send(Peer peer, WorldMessageKind kind, object content) =>
         _send(peer.Id, WorldMessage.Of(kind, content), null);
 
+    /// <summary>The characters of the open world, the last played first. Null without a world.</summary>
+    public List<CharacterInfo>? Characters() {
+        lock (_gate) return _save == null ? null : CharacterInfos();
+    }
+
+    /// <summary>The store of the open world, null without one.</summary>
+    public WorldStore? Store {
+        get {
+            lock (_gate) return _store;
+        }
+    }
+
+    /// <summary>
+    /// Rename (or with a null name delete) a character nobody plays.
+    /// </summary>
+    /// <param name="id">The ID of the character.</param>
+    /// <param name="newName">The new name, or null to delete.</param>
+    /// <param name="by">Who asked for it, for the log.</param>
+    public AdminResult EditCharacter(string id, string? newName, string by) {
+        lock (_gate) {
+            if (_save == null) return AdminResult.NoWorld;
+
+            var name = CleanName(newName);
+            var result = !_save.Characters.ContainsKey(id) ? AdminResult.NotFound
+                : HolderOf(id) != null ? AdminResult.InUse
+                : newName != null && name == null ? AdminResult.BadName
+                : AdminResult.Ok;
+            TestEventLog.Log(
+                "world_character_edited",
+                ("player", by), ("character", id), ("delete", newName == null),
+                ("refused", result == AdminResult.Ok ? null : result.ToString())
+            );
+            if (result != AdminResult.Ok) return result;
+
+            if (name == null) {
+                // The backups of the world still have it
+                _save.Characters.Remove(id);
+            } else {
+                _save.Characters[id].Name = name;
+            }
+
+            _changedSince ??= DateTime.UtcNow;
+            var saved = Save();
+            SendListToPickers();
+            return saved ? AdminResult.Ok : AdminResult.NotSaved;
+        }
+    }
+
+    private List<CharacterInfo> CharacterInfos() => _save!.Characters.Select(c => new CharacterInfo {
+        Id = c.Key,
+        Name = c.Value.Name,
+        LastPlayedBy = c.Value.LastPlayedBy,
+        LastPlayed = c.Value.LastPlayed,
+        InUse = HolderOf(c.Key) != null,
+        Summary = c.Value.Summary
+    }).OrderByDescending(c => c.LastPlayed).ToList();
+
     private void SendList(Peer peer) {
         var list = new CharacterList {
             World = _save!.Meta,
-            Characters = _save.Characters.Select(c => new CharacterInfo {
-                Id = c.Key,
-                Name = c.Value.Name,
-                LastPlayedBy = c.Value.LastPlayedBy,
-                LastPlayed = c.Value.LastPlayed,
-                InUse = HolderOf(c.Key) != null,
-                Summary = c.Value.Summary
-            }).OrderByDescending(c => c.LastPlayed).ToList()
+            Characters = CharacterInfos(),
+            CanEdit = MayEdit(peer)
         };
         Send(peer, WorldMessageKind.CharacterList, list);
         TestEventLog.Log(
@@ -703,39 +773,22 @@ internal class ServerWorldManager : IDisposable {
         }
     }
 
+    private static bool MayEdit(Peer peer) => peer.IsHost || peer.IsAdmin?.Invoke() == true;
+
     private void OnEdit(Peer peer, CharacterEdit edit) {
         if (_save == null) return;
 
-        string? refusal = null;
-        var name = CleanName(edit.NewName);
-        if (!peer.IsHost) {
-            refusal = "not_host";
-        } else if (!_save.Characters.ContainsKey(edit.Id)) {
-            refusal = "unknown";
-        } else if (HolderOf(edit.Id) != null) {
-            refusal = "in_use";
-        } else if (edit.NewName != null && name == null) {
-            refusal = "bad_name";
-        }
-
-        TestEventLog.Log(
-            "world_character_edited",
-            ("player", peer.Name), ("character", edit.Id), ("delete", edit.NewName == null), ("refused", refusal)
-        );
-        if (refusal != null) {
+        if (!MayEdit(peer)) {
+            TestEventLog.Log(
+                "world_character_edited",
+                ("player", peer.Name), ("character", edit.Id), ("delete", edit.NewName == null),
+                ("refused", "not_allowed")
+            );
             SendList(peer);
             return;
         }
 
-        if (name == null) {
-            // The backups of the world still have it
-            _save.Characters.Remove(edit.Id);
-        } else {
-            _save.Characters[edit.Id].Name = name;
-        }
-
-        _changedSince ??= DateTime.UtcNow;
-        Save();
-        SendListToPickers();
+        // A change that went through has sent the list already
+        if (EditCharacter(edit.Id, edit.NewName, peer.Name) != AdminResult.Ok) SendList(peer);
     }
 }

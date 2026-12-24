@@ -275,7 +275,8 @@ internal class WorldUi : IWorldUi {
             new PageButton { Label = T.NewCharacter, Press = NewCharacter },
             new PageButton { Label = T.Play, Enabled = any, Press = () => Choose(_screen.Selected?.Key) }
         ];
-        if (_canEdit) {
+        // The host of this computer's server, or authorized on a dedicated one
+        if (_canEdit || _list.CanEdit) {
             page.Buttons.Add(new PageButton { Label = T.Rename, Enabled = any, Press = () => Edit(false) });
             page.Buttons.Add(new PageButton { Label = T.Delete, Enabled = any, Press = () => Edit(true) });
         }

@@ -904,6 +904,8 @@ internal class ClientManager : IClientManager {
         }
 
         if (result.Reason == ConnectionFailedReason.InvalidVersion) {
+            // Where the refusal can be read, also when the join was started without the menu (e.g. a Steam invite)
+            _uiManager.OpenMultiplayerMenuForMessage();
             UiManager.InternalChatBox.AddMessage(
                 $"Could not connect: version mismatch. Server runs SSMP {((ConnectionVersionMismatchResult) result).ServerVersion}, you run SSMP {VersionInfo.Current}"
             );
@@ -1080,32 +1082,21 @@ internal class ClientManager : IClientManager {
     private void OnDisconnect(ServerClientDisconnect disconnect) {
         Logger.Info($"Received ServerClientDisconnect, reason: {disconnect.Reason}");
 
-        switch (disconnect.Reason) {
-            case DisconnectReason.Banned:
-                UiManager.InternalChatBox.AddMessage("You are banned from this server.");
-                break;
-            case DisconnectReason.Kicked:
-                UiManager.InternalChatBox.AddMessage("You were kicked from the server.");
-                break;
-            case DisconnectReason.Shutdown:
-                UiManager.InternalChatBox.AddMessage("The server was closed. You are disconnected.");
-                break;
-            case DisconnectReason.SaveCopy:
-                UiManager.InternalChatBox.AddMessage(
-                    "Disconnected from the server (save data copied, please reconnect)"
-                );
-                break;
-            default:
-                // Still leave: a reason added by a newer server must not keep the player in a dead session
-                UiManager.InternalChatBox.AddMessage("You are disconnected from the server");
-                break;
-        }
+        var message = disconnect.Reason switch {
+            DisconnectReason.Banned => "You are banned from this server.",
+            DisconnectReason.Kicked => "You were kicked from the server.",
+            DisconnectReason.Shutdown => "The server was closed. You are disconnected.",
+            DisconnectReason.SaveCopy => "Disconnected from the server (save data copied, please reconnect)",
+            // Still leave: a reason added by a newer server must not keep the player in a dead session
+            _ => "You are disconnected from the server"
+        };
 
         if (_fullSynchronisation) {
             _saveManager.EndSession(disconnect.Reason == DisconnectReason.Shutdown ? "host_left" : "disconnect");
         }
 
-        _uiManager.ReturnToMainMenuFromGame();
+        // Shown now and again on the title screen, so that the player knows why they are there
+        _uiManager.ReturnToMainMenuFromGame(true, message);
 
         // Disconnect without sending the server that we disconnect, because the server knows that already
         InternalDisconnect();

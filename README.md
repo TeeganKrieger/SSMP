@@ -84,15 +84,44 @@ If you are only concerned with running it, then download the latest [.NET 9.0 ru
 After installing the .NET runtime, the executable can be run from a terminal using `./SSMPServer [port]`.
 The port argument is optional and defaults to `26960` if omitted.
 
-The server will read/create a console settings file called `consolesettings.json`, which can be changed to alter the default startup settings of the server.
-This includes which port to default to if omitted on the command line.
-The other setting in this file (`fullSynchronisation`) is currently unused.
+#### Starting and choosing a world
+The server saves the game of everybody who plays on it, in a folder called `worlds` beside the program.
+A "world" is one playthrough: what has happened in the game (levers, walls, bosses, shared quests) and the characters of the people who play it.
+
+1. Start the server once. It creates `consolesettings.json` (and `serversettings.json`) and a new world called `world`.
+2. To play another world, stop the server (`exit`), open `consolesettings.json`, change `"World"` to the name you want and start it again.
+   A name that does not exist yet creates a new world. An empty name (`""`) means nothing is saved at all.
+3. `"Port"` in the same file is the port that is used if you give none on the command line.
+
+Players join with the same version of the mod as the server. Anybody else is refused and told both versions.
+
+Stop the server with `exit` (or Ctrl+C), so that everything is written.
+If a world file is damaged, the server loads an older copy, keeps the damaged file and tells the players.
+If it cannot write the world (for example because the disk is full), it tells the players too.
 
 The server will also read/create a server settings file called `serversettings.json`, which can be changed to control the server settings as listed in the following section.
 Alternatively, settings can be changed by running the settings command on the command line.
-In addition to the commands described above, the standalone server also has the following commands:
-- `exit`: Will gracefully exit the server and disconnect its users.
-- `log [log level(s)]`: Adjusts which log messages are output to the console.
+
+#### Commands of the server
+Type these in the server's window, without a `/`. Names with spaces go in "quotes".
+In addition to the commands described above there are:
+- `exit`: Stop the server and disconnect its players.
+- `log [log level(s)]`: Choose which log messages are shown.
+- `saveworld`: Write the world to disk now (it also happens by itself).
+- `characters`: List the characters of the world and who played them last.
+- `characters rename <name> <new name>`: Rename a character.
+- `characters delete <name> <name>`: Delete a character. You give the name twice to confirm.
+- `worlds`: List the saved worlds; `*` marks the one being played.
+- `worlds rename <name> <new name>`: Rename a world.
+- `worlds delete <name> <name>`: Delete a world. It is only moved to the folder `worlds/deleted`, from where you can move it back by hand.
+
+A character somebody is playing and the world the server has open cannot be renamed or deleted.
+To rename or delete the open world, first change `"World"` to another one and restart.
+
+#### Admins
+`auth <player name>` makes a connected player an admin (`deauth` takes it back).
+Admins see "Rename" and "Delete" in the list of characters (join again after being made an admin),
+and can use `/characters` in the game's chat. Worlds can only be renamed or deleted in the server's window.
 
 ### Settings
 There are a lot of configurable settings that can change how the mod functions.
