@@ -34,6 +34,9 @@ internal class IntroTalkSync {
     /// <summary>After this long without a fight the talk of the starting player can be set off again.</summary>
     private const float AnswerSeconds = 12f;
 
+    /// <summary>How long a boss fights without the end of a talk before the fight counts as started.</summary>
+    private const float UnaskedSeconds = 4f;
+
     /// <summary>The roar at the start of a fight, after which the host's camera locks of the intro go.</summary>
     private const float RoarSeconds = 4f;
 
@@ -92,6 +95,9 @@ internal class IntroTalkSync {
     private sealed class State {
         /// <summary>The fight was handled for this player.</summary>
         public bool Done;
+        /// <summary>Scene host: the boss was seen waiting for the talk, and since when it no longer does.</summary>
+        public bool BossWaited;
+        public float BossLeftAt = -1f;
         /// <summary>The NPC FSM that was switched off.</summary>
         public PlayMakerFSM? Off;
         /// <summary>When this player asked the scene host to start, or -1.</summary>
@@ -314,6 +320,8 @@ internal class IntroTalkSync {
             // A new room for this player: they are let into a running fight as anyone who comes late
             state.Boss = boss.Object.Host;
             state.Done = false;
+            state.BossWaited = false;
+            state.BossLeftAt = -1f;
             state.Off = null;
             state.Sent = null;
             state.Asked = -1f;
@@ -346,6 +354,13 @@ internal class IntroTalkSync {
             }
 
             if (state.Requested >= 0f) started |= StartForOther(intro, boss, state, started);
+
+            // A fight that no talk started ends everybody's talk as well
+            if (!started && intro.Arrive == null && intro.Duel == null && FightsUnasked(intro, boss, state)) {
+                _arenaSync.SendFightStarted(intro.Key);
+                started = true;
+                TestEventLog.Log("intro_talk_started", ("scene", intro.Scene), ("by", "boss"));
+            }
         } else if (!started && ended && state.Asked < 0f && OthersInScene) {
             state.Asked = Time.unscaledTime;
             _netClient.UpdateManager.AddRoomData(
@@ -387,6 +402,31 @@ internal class IntroTalkSync {
 
         // Once, when the copy of this player is there
         if (!state.Done && npc != null) Open(intro, boss, state, npc);
+    }
+
+    /// <summary>
+    /// Scene host: the boss has left the state in which it waits for the talk, and the end of no talk was seen. Given
+    /// some seconds, so that a talk that just ends is counted as such.
+    /// </summary>
+    private static bool FightsUnasked(BossStarterTable.TalkIntro intro, Entity.Entity boss, State state) {
+        var host = boss.Object.Host;
+        if (host == null || !host.activeInHierarchy) return false;
+
+        var fsm = host.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+        var life = host.GetComponent<HealthManager>();
+        if (fsm == null || !fsm.isActiveAndEnabled || life == null || life.isDead) return false;
+
+        if (fsm.FsmStates.FirstOrDefault(s => s.Name == fsm.ActiveStateName)?.Transitions
+               .Any(t => t.EventName == intro.Event) == true) {
+            state.BossWaited = true;
+            state.BossLeftAt = -1f;
+            return false;
+        }
+
+        if (!state.BossWaited) return false;
+
+        if (state.BossLeftAt < 0f) state.BossLeftAt = Time.unscaledTime;
+        return Time.unscaledTime - state.BossLeftAt >= UnaskedSeconds;
     }
 
     /// <summary>The fight runs: end this player's talk and open the room as the starting player's is.</summary>
