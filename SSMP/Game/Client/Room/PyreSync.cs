@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using SSMP.Game.Client.Arena;
 using SSMP.Game.Client.Entity;
 using SSMP.Util;
 using UnityEngine;
@@ -89,6 +90,7 @@ internal class PyreSync {
         _hits.Clear();
         _boss = null;
         _sent = "";
+        ArenaSync.SingleGateSide = null;
     }
 
     /// <summary>"pyre|arms|hp|hp|hp|hp|exposed|pods" of the scene host or "pyre|hit|arm|damage" of another player.</summary>
@@ -145,11 +147,27 @@ internal class PyreSync {
             arms[i] = arm == null ? null : Fsm(arm.gameObject, ArmFsm);
         }
 
+        TellGateSide(arms);
+
         if (host) {
             UpdateHost(own, arms);
         } else {
             UpdateFollower(own, arms);
         }
+    }
+
+    /// <summary>The room has one door: the fight is where the arms are.</summary>
+    private static void TellGateSide(PlayMakerFSM?[] arms) {
+        var sum = Vector2.zero;
+        var count = 0;
+        foreach (var arm in arms) {
+            if (arm == null) continue;
+
+            sum += (Vector2) arm.transform.position;
+            count++;
+        }
+
+        if (count > 0) ArenaSync.SingleGateSide = sum / count;
     }
 
     private void UpdateFollower(GameObject own, PlayMakerFSM?[] arms) {

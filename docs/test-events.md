@@ -2396,6 +2396,11 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `remote_attack_local_ref` (client): `removed`, once per name. Something a copied attack of another player would have
   done to the own hero (an FSM of the Seafarer hook, a hit event) and that was taken off it.
 
+## Rooms with one door
+
+- `arena_gate_side` (client): `scene`, `boss`, `x`, `y`. The doors of the fight stand at one spot; the side of the
+  door on which this boss is counts as inside.
+
 ## Join offer and connection (session 32)
 
 - `boss_join_offer` can be shown near the boss after a respawn in the room behind the doors. A fight without doors

@@ -11,12 +11,12 @@ namespace SSMP.Game.Server.BossDeath;
 
 /// <summary>
 /// The normal death mode keeps no record of a fight: a room resets when it empties. Where players can stand outside
-/// the arena of a running fight (Blue Angel's cave), everybody in it can die while the room stays occupied. Then the
+/// the arena of a running fight (Blue Angel's cave, behind the door of Father of the Flame), everybody in it can die while the room stays occupied. Then the
 /// room is reset like after a wipe in the other modes.
 /// </summary>
 internal partial class ServerBossDeathManager {
-    /// <summary>Scenes whose arena is told by the players' positions, without a door for who stayed out.</summary>
-    private static readonly string[] LeftRoomScenes = ["Bay_Cave_10"];
+    /// <summary>Scenes whose arena is told by the players' positions, without an end of its own when all inside die.</summary>
+    private static readonly string[] LeftRoomScenes = ["Bay_Cave_10", "Belltown_08"];
 
     /// <summary>Time for a player who is on the way in to report it.</summary>
     private const double LeftRoomSeconds = 5;
