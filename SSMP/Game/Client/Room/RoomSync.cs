@@ -76,6 +76,7 @@ internal class RoomSync {
     private readonly RoomLooks _looks = new();
     private readonly RoomNeeds _needs;
     private readonly CentipedeRoom _centipede = new();
+    private readonly FallTraps _traps;
 
     /// <summary>States of room FSMs that are switched off yet, and until when they are waited for.</summary>
     private readonly List<(string[] Parts, float Until)> _later = [];
@@ -137,6 +138,7 @@ internal class RoomSync {
         _payGuard = new PayGuard(payment => {
             if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, "paid|" + payment);
         });
+        _traps = new FallTraps((trap, argument) => Pulse(FallTraps.PulseType, trap, argument));
         _follow = new FollowSync(entityManager);
         _silkHair = new SilkHairSync(entityManager);
         _cameraZones = new CameraZones(othersInScene);
@@ -262,6 +264,7 @@ internal class RoomSync {
         Add(typeof(PmFsm), "ProcessEvent", OnProcessEvent);
 
         _payGuard.RegisterHooks();
+        _traps.RegisterHooks();
         _additive.RegisterHooks();
         _starts.RegisterHooks();
         _conductor.RegisterHooks();
@@ -288,6 +291,7 @@ internal class RoomSync {
         _hooks.Clear();
         _movers.Release();
         _payGuard.DeregisterHooks();
+        _traps.DeregisterHooks();
         _additive.DeregisterHooks();
         _starts.DeregisterHooks();
         _conductor.DeregisterHooks();
@@ -340,6 +344,7 @@ internal class RoomSync {
         _looks.Clear();
         _needs.Clear();
         _centipede.Clear();
+        _traps.Clear();
         RoomBroken.Forget();
         _later.Clear();
         foreach (var opening in _openings) opening.Clear();
@@ -702,6 +707,9 @@ internal class RoomSync {
                 } else how = "not_needed";
 
                 break;
+            case FallTraps.PulseType when parts.Length >= 4:
+                how = _traps.Fall(parts[1], parts[2], parts[3]);
+                break;
             case "drop":
                 var drop = FindByPath<DropPlatform>(parts[1]);
                 if (drop && drop!.isActiveAndEnabled && Get(drop, "flipRoutine") == null &&
@@ -979,6 +987,12 @@ internal class RoomSync {
             _needs.Repeat();
         }
 
+        // What fell is gone for the entrant too
+        foreach (var message in _traps.Answers().ToArray()) {
+            count++;
+            _answers.Enqueue(() => message);
+        }
+
         // Broken stays broken while anybody is in the room, fight or not
         foreach (var message in RoomBroken.Answers().ToArray()) {
             count++;
@@ -1198,6 +1212,9 @@ internal class RoomSync {
                 how = _looks.Apply(parts);
                 if (how == "") return;
 
+                break;
+            case FallTraps.StateType:
+                how = _traps.Remove(parts[1], parts[2]);
                 break;
             case RoomBroken.Type:
                 how = RoomBroken.Apply(parts);
