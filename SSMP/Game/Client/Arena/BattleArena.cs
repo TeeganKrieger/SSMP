@@ -16,10 +16,18 @@ internal class BattleArena {
     public readonly List<Rect> Gates = [];
 
     /// <summary>The inside area, or null when it cannot be told.</summary>
-    public readonly Rect? Inside;
+    public Rect? Inside { get; private set; }
 
-    /// <summary>The battle trigger, or null.</summary>
-    public readonly Rect? Trigger;
+    /// <summary>The battle trigger, or null (also one that tells nothing about where the fight is).</summary>
+    public Rect? Trigger { get; private set; }
+
+    /// <summary>The trigger is no part of the arena: it is switched off and lies away from the doors.</summary>
+    public readonly bool TriggerDropped;
+
+    /// <summary>The trigger's footprint and the number of camera areas, for the log.</summary>
+    public readonly Rect? FoundTrigger;
+    public readonly int Cameras;
+    public bool TriggerWasEnabled => _triggerWasEnabled;
 
     /// <summary>The trigger was on when this arena was first seen here.</summary>
     private readonly bool _triggerWasEnabled;
@@ -76,32 +84,72 @@ internal class BattleArena {
 
         if (Gates.Count == 0) Gates.AddRange(fallback);
 
-        var outer = new List<Rect>();
-        Trigger = ArenaBounds.Footprint(scene.GetComponent<BoxCollider2D>()) ??
-                  ArenaBounds.Footprint(scene.GetComponent<PolygonCollider2D>());
-        if (Trigger != null) outer.Add(Trigger.Value);
-
+        var cameras = new List<Rect>();
         if (scene.camLocks != null) {
             foreach (var area in scene.camLocks.GetComponentsInChildren<CameraLockArea>(true)) {
                 var footprint = ArenaBounds.Footprint(area.GetComponent<Collider2D>());
-                if (footprint != null) outer.Add(footprint.Value);
+                if (footprint != null) cameras.Add(footprint.Value);
             }
         }
 
-        var sum = Vector2.zero;
-        var count = 0;
+        var enemies = new List<Vector2>();
         if (scene.waves != null) {
             foreach (var wave in scene.waves) {
                 if (wave == null) continue;
 
                 foreach (var health in wave.GetComponentsInChildren<HealthManager>(true)) {
-                    sum += (Vector2) health.transform.position;
-                    count++;
+                    enemies.Add(health.transform.position);
                 }
             }
         }
 
-        Inside = ArenaBounds.Compute(outer, Gates, count > 0 ? sum / count : Trigger?.center);
+        Trigger = ArenaBounds.Footprint(scene.GetComponent<BoxCollider2D>()) ??
+                  ArenaBounds.Footprint(scene.GetComponent<PolygonCollider2D>());
+        FoundTrigger = Trigger;
+        Cameras = cameras.Count;
+
+        // A trigger that was never on can be a left-over anywhere in the room. It counts only where something else of
+        // the fight is: its doors, the cameras or its enemies
+        if (Trigger is { } trigger && !_triggerWasEnabled && !enemies.Exists(trigger.Contains)) {
+            var fight = ArenaBounds.Compute(cameras, Gates, null);
+            if (fight == null || !fight.Value.Overlaps(trigger)) {
+                TriggerDropped = true;
+                Trigger = null;
+            }
+        }
+
+        var outer = new List<Rect>(cameras);
+        if (Trigger != null) outer.Add(Trigger.Value);
+
+        var sum = Vector2.zero;
+        foreach (var enemy in enemies) sum += enemy;
+
+        Inside = ArenaBounds.Compute(outer, Gates, enemies.Count > 0 ? sum / enemies.Count : Trigger?.center);
+
+        if (!TriggerDropped || cameras.Count > 0 || Inside is not { } doors) return;
+
+        // Only the doors are left. Apart, the arena is between them (they limit the sides only); else unknown here
+        if (Gates.Count > 1 && doors.width > 4f) {
+            doors.yMin -= 10f;
+            doors.yMax += 20f;
+            Inside = doors;
+        } else {
+            Inside = null;
+        }
+    }
+
+    /// <summary>Whether there is an area but no door and no camera that bounds it: it may be anywhere.</summary>
+    public bool UnboundedByRoom => Inside != null && Gates.Count == 0;
+
+    /// <summary>The fight turned out to be elsewhere: the area and the trigger tell nothing.</summary>
+    public void DropArea() {
+        Inside = null;
+        Trigger = null;
+    }
+
+    /// <summary>For a dropped trigger and one door: the side of it that the fight is on.</summary>
+    public void SetArea(Rect? area) {
+        Inside = area;
     }
 
     private static bool IsGate(Transform transform) =>

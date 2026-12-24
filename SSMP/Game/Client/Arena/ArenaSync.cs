@@ -624,9 +624,51 @@ internal partial class ArenaSync {
             "arena_found",
             ("scene", CurrentScene), ("key", arena.Key),
             ("gatesObject", scene.gates != null ? scene.gates.name : null), ("gates", arena.Gates.Count),
-            ("inside", arena.Inside is { } area ? new[] { area.xMin, area.yMin, area.xMax, area.yMax } : null)
+            ("inside", Corners(arena.Inside)), ("trigger", Corners(arena.FoundTrigger)),
+            ("triggerOn", arena.TriggerWasEnabled), ("cameras", arena.Cameras)
         );
+        if (arena.TriggerDropped) LogTriggerIgnored(arena, "off");
         return arena;
+    }
+
+    private static float[]? Corners(Rect? rect) =>
+        rect is { } area ? [area.xMin, area.yMin, area.xMax, area.yMax] : null;
+
+    private static void LogTriggerIgnored(BattleArena arena, string why) =>
+        TestEventLog.Log("arena_area_ignored", ("scene", CurrentScene), ("key", arena.Key), ("reason", why));
+
+    /// <summary>Units around an area without doors within which a boss still belongs to it.</summary>
+    private const float BossAreaMargin = 5f;
+
+    /// <summary>
+    /// A running fight whose area no door bounds and no living boss is near: the fighters are elsewhere too, so nobody
+    /// may be judged by it. With a dropped trigger and one door, the boss tells the side.
+    /// </summary>
+    private void CheckArea(BattleArena arena) {
+        if (arena.TriggerDropped && arena.Inside == null && arena.Gates.Count > 0) {
+            arena.SetArea(BehindSingleGate(arena.Gates[0]));
+            return;
+        }
+
+        if (!arena.UnboundedByRoom || arena.Inside is not { } area) return;
+
+        area.xMin -= BossAreaMargin;
+        area.yMin -= BossAreaMargin;
+        area.xMax += BossAreaMargin;
+        area.yMax += BossAreaMargin;
+        var host = _entityManager.IsSceneHost;
+        var bosses = 0;
+        foreach (var entity in _entityManager.ActiveEntities) {
+            if (!BossRegistry.IsLivingActiveBoss(entity, host)) continue;
+            if (area.Contains((Vector2) (host ? entity.Object.Host : entity.Object.Client).transform.position)) return;
+
+            bosses++;
+        }
+
+        if (bosses == 0) return;
+
+        arena.DropArea();
+        LogTriggerIgnored(arena, "boss_elsewhere");
     }
 
     private void OnUpdate() {
@@ -1116,6 +1158,7 @@ internal partial class ArenaSync {
 
     private void UpdateMember(BattleArena arena) {
         var running = arena.Phase is ArenaPhase.Locked or ArenaPhase.Started;
+        if (running) CheckArea(arena);
         ReportMember(arena.Key, ref arena.Member, running ? MemberState(arena.Inside, arena.Trigger) : default);
     }
 
