@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using GlobalEnums;
 using MonoMod.RuntimeDetour;
@@ -73,6 +74,19 @@ internal partial class EndingSync {
     /// <summary>While the way back loads: the scene, the respawn marker name and the position, if it is known.</summary>
     private (string Scene, string Marker, Vector2? Position)? _destination;
 
+    /// <summary>The music that was started in the boss room of the latest visit.</summary>
+    private readonly HashSet<MusicCue> _bossRoomCues = [];
+
+    private void OnMusicCue(
+        Action<AudioManager, MusicCue, float, float, bool> orig, AudioManager self, MusicCue cue, float delayTime,
+        float transitionTime, bool applySnapshot
+    ) {
+        orig(self, cue, delayTime, transitionTime, applySnapshot);
+        if (cue != null && CurrentScene is var scene && (scene == Scene || scene == SilkScene)) {
+            _bossRoomCues.Add(cue.ResolveAlternatives());
+        }
+    }
+
     /// <summary>Remember from where the player went into the boss room.</summary>
     private void TrackEntrance() {
         var scene = CurrentScene;
@@ -81,6 +95,7 @@ internal partial class EndingSync {
 
         if (scene != _trackedScene) {
             _trackedScene = scene;
+            if (scene == Scene || scene == SilkScene) _bossRoomCues.Clear();
             if (scene == "Menu_Title") _footing = _entrance = _silkEntrance = null;
             if (RankOf(scene) == 0) _lastRoom = scene;
             if (scene == SilkScene) {
@@ -271,6 +286,7 @@ internal partial class EndingSync {
             ("wantedScene", wantedScene),
             ("wantedGate", wantedGate), ("saved", saved == true)
         );
+        gameManager.StartCoroutine(RoomSound.Check([.._bossRoomCues]));
         Reset();
     }
 
