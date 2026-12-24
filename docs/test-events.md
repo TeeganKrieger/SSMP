@@ -2407,11 +2407,12 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 
 ## Sound sources of a boss
 
-* `entity_audio_resumed` (scene client): `ssmpId`, `object`, `source`. A loop that the scene host has running was silent on the
-  copy (stopped by a replayed voice line) and was started again.
+* `entity_audio_resumed` (scene client): `ssmpId`, `object`, `source`, `oneShot`. A loop that the scene host has running did
+  not run on the copy (stopped by a replayed voice line) and was started again; `oneShot` = the source still played a
+  one-shot.
 * `entity_audio_sent` (scene host): `ssmpId`, `object`, `changed` (`path:[off] [playing] [loop] v= p=` per source; the
   path is empty for the boss object itself). Sent when a source changed, at most once in
-  1.5 s per boss (a loop that stopped is told at once; a short gap in a loop is no stop); a fading volume or pitch once it has arrived, and only if it moved by 0.1 or to or from silence.
+  1.5 s per boss (a loop that stopped or started is told at once; a short gap in a loop is no stop); a fading volume or pitch once it has arrived, and only if it moved by 0.1 or to or from silence.
 * `sound_spawn_point_gone` (scene client): `object`, `fsm`, `state`. A sound without a place from the scene host is played at an object that the copy
   does not have (an entity of its own); it comes from the copy itself.
 * `entity_audio_applied` (scene client): the same with `onEntry`. Only loops are started or stopped, never one-shots.

@@ -157,9 +157,10 @@ internal class AudioComponent : EntityComponent {
 
             _sampled[path] = now;
             // What is left out here is looked at again with the next sample, so the last change always gets through
-            // A stop does not wait: the others would start the loop again meanwhile
-            var stopped = known && last.Playing && !value.Playing;
-            if (Time.unscaledTime < _nextSend && !stopped || known && !Differs(value, last)) continue;
+            // A stop does not wait: the others would start the loop again meanwhile. Nor does a start: a bark has
+            // stopped the loop for them too
+            var flipped = known && last.Playing != value.Playing;
+            if (Time.unscaledTime < _nextSend && !flipped || known && !Differs(value, last)) continue;
 
             _record[path] = value;
             changed.Add(Describe(path, value));
@@ -255,7 +256,8 @@ internal class AudioComponent : EntityComponent {
 
     /// <summary>
     /// The replayed voice actions stop the loop on the copy as they do at the scene host, but what starts it again there
-    /// does not always reach the copy, and the record stays "playing". So a silent copy of a running loop is started.
+    /// does not always reach the copy, and the record stays "playing". So a copy that does not run its loop is started,
+    /// also while it still plays one-shots: barks that follow each other would otherwise keep the loop off.
     /// </summary>
     private void Resume() {
         if (!IsControlled || AudioListener.pause || Time.timeScale <= 0f) return;
@@ -264,7 +266,7 @@ internal class AudioComponent : EntityComponent {
         foreach (var (path, sound) in _record) {
             if (!sound.Loop || !sound.Playing || _pending.ContainsKey(path) ||
                 !_clientSources.TryGetValue(path, out var source) || source == null ||
-                source.isPlaying || !source.isActiveAndEnabled || source.clip == null) {
+                !source.isActiveAndEnabled || source.clip == null || RunsClip(source)) {
                 _silentSince.Remove(path);
                 continue;
             }
@@ -279,10 +281,11 @@ internal class AudioComponent : EntityComponent {
             _silentSince.Remove(path);
             source.volume = sound.Volume;
             source.pitch = sound.Pitch;
+            var oneShot = source.isPlaying;
             source.Play();
             TestEventLog.Log(
                 "entity_audio_resumed",
-                ("ssmpId", EntityId), ("object", copy.name), ("source", Describe(path, sound))
+                ("ssmpId", EntityId), ("object", copy.name), ("source", Describe(path, sound)), ("oneShot", oneShot)
             );
         }
     }
@@ -304,6 +307,9 @@ internal class AudioComponent : EntityComponent {
         _running[path] = count;
         return true;
     }
+
+    /// <summary>Whether the source runs its own clip. One-shots make isPlaying true, but do not move the position.</summary>
+    private static bool RunsClip(AudioSource source) => source.isPlaying && source.timeSamples > 0;
 
     private static bool IsDead(GameObject? owner) =>
         owner != null && owner.TryGetComponent<HealthManager>(out var health) && health.isDead;
@@ -403,7 +409,7 @@ internal class AudioComponent : EntityComponent {
         }
 
         // Its own clip, not a one-shot: Stop would cut a voice line off, and a voice line is no reason not to start
-        var running = source.isPlaying && source.timeSamples > 0;
+        var running = RunsClip(source);
         if (!sound.Playing) {
             if (!running) return changed;
 
