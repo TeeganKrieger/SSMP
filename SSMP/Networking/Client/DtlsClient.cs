@@ -82,11 +82,13 @@ internal class DtlsClient {
         _socket = boundSocket ?? new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
 
         // Prevent UDP WSAECONNRESET (10054) from surfacing as exceptions on Windows when the remote endpoint closes
-        try {
-            _socket.IOControl((IOControlCode) SioUDPConnReset, [0, 0, 0, 0], null);
-        } catch (SocketException e) {
-            // IOControl may not be supported on all platforms, log but continue
-            Logger.Debug($"IOControl SioUDPConnReset not supported: {e.Message}");
+        // The control code exists on Windows only; elsewhere the call throws
+        if (Environment.OSVersion.Platform == PlatformID.Win32NT) {
+            try {
+                _socket.IOControl((IOControlCode) SioUDPConnReset, [0, 0, 0, 0], null);
+            } catch (SocketException e) {
+                Logger.Debug($"IOControl SioUDPConnReset not supported: {e.Message}");
+            }
         }
 
         // Only connect if we created the socket (hole punch sockets are already "connected")

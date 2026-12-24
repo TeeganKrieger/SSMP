@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using SSMP.Api.Command.Server;
@@ -129,6 +130,16 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
             }
 
             newValueObject = newValueUShort;
+        } else if (settingProperty.PropertyType == typeof(float)) {
+            if (!float.TryParse(
+                    newValueString.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture,
+                    out var newValueFloat
+                )) {
+                commandSender.SendMessage("Please provide a number (e.g. 1.5) for this setting");
+                return;
+            }
+
+            newValueObject = newValueFloat;
         } else {
             commandSender.SendMessage(
                 $"Could not change value of setting with name: {propName} (unhandled type)");

@@ -16,6 +16,7 @@ using SSMP.Eventing.ServerEvents;
 using SSMP.Game.Client.Entity.Component;
 using SSMP.Game.Command.Server;
 using SSMP.Game.Server.Difficulty;
+using SSMP.Game.Server.Quest;
 using SSMP.Game.Server.Reward;
 using SSMP.Game.Server.Teleport;
 using SSMP.Game.Server.Auth;
@@ -187,11 +188,6 @@ internal abstract class ServerManager : IServerManager {
     private readonly IServerCommand _skinCommand;
 
     /// <summary>
-    /// The copy save command.
-    /// </summary>
-    private readonly IServerCommand _copySaveCommand;
-
-    /// <summary>
     /// The difficulty (assist) profile command.
     /// </summary>
     private readonly IServerCommand _difficultyCommand;
@@ -225,6 +221,11 @@ internal abstract class ServerManager : IServerManager {
     /// Stores and relays shared boss rewards.
     /// </summary>
     private readonly ServerBossRewardManager _bossRewardManager;
+
+    /// <summary>
+    /// The shared quests of the world.
+    /// </summary>
+    private readonly ServerQuestManager _questManager;
 
     /// <summary>
     /// The shared part of the History page.
@@ -335,12 +336,14 @@ internal abstract class ServerManager : IServerManager {
         _teamCommand = new TeamCommand(this);
         _skinCommand = new SkinCommand(this);
         _helpCommand = new HelpCommand(this);
-        _copySaveCommand = new CopySaveCommand(this, ServerSaveData);
 
         _difficultyManager = new ServerDifficultyManager(this);
         _difficultyCommand = new DifficultyCommand(this, _difficultyManager);
 
         _teleportManager = new ServerTeleportManager(this, NetServer, InternalServerSettings);
+        _questManager = new ServerQuestManager(
+            this, NetServer, InternalServerSettings, ServerSaveData, id => Worlds?.CharacterOf(id)
+        );
         _bossRewardManager = new ServerBossRewardManager(this, NetServer, InternalServerSettings, ServerSaveData);
         History = new ServerHistory(NetServer, () => _playerData.Values);
         _bossRewardManager.DefeatAnnounced += History.OnBossDefeated;
@@ -518,10 +521,6 @@ internal abstract class ServerManager : IServerManager {
         CommandManager.RegisterCommand(_teleportCommand);
         CommandManager.RegisterCommand(_worldDataCommand);
         CommandManager.RegisterCommand(_netSimCommand);
-
-        if (FullSynchronisation) {
-            CommandManager.RegisterCommand(_copySaveCommand);
-        }
     }
 
     /// <summary>
@@ -541,10 +540,6 @@ internal abstract class ServerManager : IServerManager {
         CommandManager.DeregisterCommand(_teleportCommand);
         CommandManager.DeregisterCommand(_worldDataCommand);
         CommandManager.DeregisterCommand(_netSimCommand);
-
-        if (FullSynchronisation) {
-            CommandManager.DeregisterCommand(_copySaveCommand);
-        }
     }
 
     /// <summary>
@@ -591,6 +586,7 @@ internal abstract class ServerManager : IServerManager {
         );
         _teleportManager.RegisterPacketHandlers(_packetManager);
         _bossRewardManager.RegisterPacketHandlers(_packetManager);
+        _questManager.RegisterPacketHandlers(_packetManager);
         ArenaManager.RegisterPacketHandlers(_packetManager);
         _roomRelay.RegisterPacketHandlers(_packetManager);
         _bossDeathManager.RegisterPacketHandlers(_packetManager);
@@ -642,6 +638,7 @@ internal abstract class ServerManager : IServerManager {
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerSetting);
         _teleportManager.DeregisterPacketHandlers(_packetManager);
         _bossRewardManager.DeregisterPacketHandlers(_packetManager);
+        _questManager.DeregisterPacketHandlers(_packetManager);
         ArenaManager.DeregisterPacketHandlers(_packetManager);
         _roomRelay.DeregisterPacketHandlers(_packetManager);
         _bossDeathManager.DeregisterPacketHandlers(_packetManager);
@@ -741,6 +738,7 @@ internal abstract class ServerManager : IServerManager {
         _playerData.Clear();
         _entityData.Clear();
         _bossRewardManager.Reset();
+        _questManager.Reset();
     }
 
     /// <summary>
@@ -756,6 +754,7 @@ internal abstract class ServerManager : IServerManager {
     /// </summary>
     public void OnUpdateServerSettings() {
         _bossDeathManager.OnSettingsChanged();
+        _questManager.OnSettingsChanged();
 
         if (!NetServer.IsStarted) {
             return;

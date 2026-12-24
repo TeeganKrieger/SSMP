@@ -457,6 +457,28 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     }
 
     /// <summary>
+    /// Send progress of a shared quest to the server.
+    /// </summary>
+    /// <param name="data">The data; it is kept, so not to be changed afterwards.</param>
+    public void AddQuestChange(QuestChangeData data) {
+        lock (Lock) {
+            GetOrCreateCollection<QuestChangeData>(ServerUpdatePacketId.QuestChange).DataInstances.Add(data);
+        }
+    }
+
+    /// <summary>
+    /// Tell the server that a refund is in the save.
+    /// </summary>
+    /// <param name="id">The ID of the refund.</param>
+    public void AddQuestRefundAck(string id) {
+        lock (Lock) {
+            GetOrCreateCollection<QuestRefundAckData>(ServerUpdatePacketId.QuestRefundAck).DataInstances.Add(
+                new QuestRefundAckData { Id = id }
+            );
+        }
+    }
+
+    /// <summary>
     /// Send a direct boss reward of the scene host to the server.
     /// </summary>
     /// <param name="flag">The defeat flag of the boss.</param>

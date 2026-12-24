@@ -152,6 +152,8 @@ internal class BossNews {
                     return "a Silk Heart";
                 case "pd":
                     switch (name) {
+                        case "BelltownHouseUnlocked":
+                            return "the key to the Bellhome";
                         case "hasNeedolin":
                             return "the Needolin";
                         // The skill tool of the same ability, so both count as one name

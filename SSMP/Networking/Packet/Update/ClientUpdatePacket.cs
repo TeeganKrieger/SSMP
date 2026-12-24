@@ -49,6 +49,10 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
                 return new PacketDataCollection<SaveUpdate>();
             case ClientUpdatePacketId.Teleport:
                 return new TeleportData();
+            case ClientUpdatePacketId.QuestState:
+                return new PacketDataCollection<QuestStateData>();
+            case ClientUpdatePacketId.QuestRefund:
+                return new PacketDataCollection<QuestRefundData>();
             case ClientUpdatePacketId.BossReward:
                 return new PacketDataCollection<BossRewardData>();
             case ClientUpdatePacketId.SemiReset:

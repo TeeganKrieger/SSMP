@@ -122,5 +122,15 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// Devices and moving objects of the room.
     /// </summary>
-    Room = 23
+    Room = 23,
+
+    /// <summary>
+    /// Progress of a shared quest in the own game.
+    /// </summary>
+    QuestChange = 24,
+
+    /// <summary>
+    /// A refund of a donation is in the save.
+    /// </summary>
+    QuestRefundAck = 25
 }

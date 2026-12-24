@@ -5,6 +5,7 @@ using System.Reflection;
 using GlobalEnums;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Settings;
+using SSMP.Game.World;
 using SSMP.Logging;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
@@ -202,7 +203,9 @@ internal class BossRewardManager {
             return;
         }
 
-        if (!_serverSettings.ShareBossRewards) {
+        // Rewards of shared quests are given whatever the setting for boss rewards says
+        if (!_serverSettings.ShareBossRewards &&
+            !data.Flag.StartsWith(QuestTable.RewardFlagPrefix, StringComparison.Ordinal)) {
             return;
         }
 

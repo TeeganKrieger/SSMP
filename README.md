@@ -59,7 +59,6 @@ The chat input can be opened with a key-bind (`Y` by default), which features th
 - `/unban <auth key>`: Unban a player (Admin only).
 - `/banip <auth key|username|ip address>`: Ban an IP address (Admin only).
 - `/unbanip <ip address>`: Unban an IP address (Admin only).
-- `/copysave <from> <to>`: Copy save data from one player to another (Currently disabled).
 - `/debug`: Output various debug information to the log.
 
 ### Authentication/authorization

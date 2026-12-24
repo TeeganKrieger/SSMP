@@ -26,6 +26,10 @@ internal class WorldSave {
     public Dictionary<string, List<string>> BossRewards { get; set; } = new();
 
     /// <summary>The characters by their ID.</summary>
+    /// <summary>The state of the shared and mixed quests, by the name of the quest asset.</summary>
+    [JsonProperty("quests")]
+    public Dictionary<string, WorldQuest> Quests { get; set; } = new();
+
     [JsonProperty("characters")]
     public Dictionary<string, WorldCharacter> Characters { get; set; } = new();
 

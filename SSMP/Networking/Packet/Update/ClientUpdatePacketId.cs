@@ -143,4 +143,14 @@ internal enum ClientUpdatePacketId {
     /// Entries of the shared history (the History page of the inventory).
     /// </summary>
     History = 27,
+
+    /// <summary>
+    /// The state of a shared quest in the world.
+    /// </summary>
+    QuestState = 28,
+
+    /// <summary>
+    /// A donation that the pool did not take.
+    /// </summary>
+    QuestRefund = 29,
 }
