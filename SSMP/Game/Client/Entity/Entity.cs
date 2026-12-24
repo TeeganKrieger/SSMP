@@ -2862,7 +2862,7 @@ internal class Entity {
         var type = action.GetType();
         var resultField = type.Name switch {
             "GetOwner" => "storeGameObject",
-            "GetParent" or "GetGrandParent" or "FindChild" or "GetChild" => "storeResult",
+            "GetParent" or "GetGrandParent" or "GetGrandparent" or "FindChild" or "GetChild" => "storeResult",
             _ => null
         };
         if (resultField == null ||
@@ -2881,7 +2881,7 @@ internal class Entity {
         Transform? found = type.Name switch {
             "GetOwner" => fsm.transform,
             "GetParent" => parent,
-            "GetGrandParent" => parent != null ? parent.parent : null,
+            "GetGrandParent" or "GetGrandparent" => parent != null ? parent.parent : null,
             "FindChild" when !string.IsNullOrEmpty(childName) => source.transform.Find(childName),
             "GetChild" when !string.IsNullOrEmpty(childName) => source.GetComponentsInChildren<Transform>(true)
                 .FirstOrDefault(child => child != source.transform && child.name == childName),
