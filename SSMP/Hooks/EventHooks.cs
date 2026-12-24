@@ -252,6 +252,9 @@ public static class EventHooks {
     /// </summary>
     public static event Action<bool, HeroController.DeathTypes>? HeroControllerDie;
 
+    /// <summary>What runs in place of a death of the hero (downed in a boss fight), null for the death itself.</summary>
+    public static Func<HeroController, bool, HeroController.DeathTypes, IEnumerator?>? InterceptsDeath;
+
     /// <summary>
     /// Event that is called when HeroController.UseLavaBell is called.
     /// </summary>
@@ -898,6 +901,9 @@ public static class EventHooks {
         HeroController.DeathTypes deathTypes
     ) {
         nonLethal |= SparesDeath?.Invoke() == true;
+        // Before anybody hears of a death: this one may not happen
+        if (InterceptsDeath?.Invoke(self, nonLethal, deathTypes) is { } instead) return instead;
+
         HeroControllerDie?.Invoke(nonLethal, deathTypes);
 
         return orig(self, nonLethal, deathTypes);

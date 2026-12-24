@@ -27,6 +27,12 @@ internal partial class ArenaSync {
     /// <summary>Without a known arena, only a player this close to a shut door is shut in by it.</summary>
     private const float NearDoorDistance = 30f;
 
+    /// <summary>From the boss's death the heart of a room has this long to appear.</summary>
+    private const float HeartComesSeconds = 60f;
+
+    private float _beatenSince = -1f;
+    private bool _heldForReward;
+    private float _rewardCheck;
     private float _emptySince = -1f;
     private bool _roomEndTried;
     private float _nextEmptyCheck;
@@ -46,7 +52,8 @@ internal partial class ArenaSync {
             g => g.Fsm != null && g.Closed && (g.LocalClose || g.WasClosed) && g.Fsm.isActiveAndEnabled &&
                  IsShut(g.Fsm.gameObject)
         ).ToList();
-        if (shut.Count == 0 || ArenaRuns() || !IsShutIn(hero.transform.position, shut) || !IsBossRoomEmpty()) {
+        if (shut.Count == 0 || ArenaRuns() || !IsShutIn(hero.transform.position, shut) || !IsBossRoomEmpty() ||
+            RewardKeepsDoors()) {
             _emptySince = -1f;
             return;
         }
@@ -73,6 +80,26 @@ internal partial class ArenaSync {
                 TestEventLog.Log("arena_gate_no_enemy", ("scene", CurrentScene), ("key", gate.Key));
             }
         }
+    }
+
+    /// <summary>
+    /// The game keeps the doors of a heart room shut until the heart is taken: no safety net may open them before.
+    /// </summary>
+    private bool RewardKeepsDoors() {
+        if (Time.unscaledTime < _rewardCheck) return _heldForReward;
+
+        _rewardCheck = Time.unscaledTime + 1f;
+        var held = false;
+        if (Reward.SilkHearts.FlagOfRoom(SceneUtil.GetCurrentSceneName()) is { } flag && PlayerData.instance != null) {
+            if (!_bossDead && !_scriptedDeath) _beatenSince = -1f;
+            else if (_beatenSince < 0f) _beatenSince = Time.unscaledTime;
+
+            held = Room.SilkHeartOfferSync.Waits() || _beatenSince >= 0f && !PlayerData.instance.GetBool(flag) &&
+                Time.unscaledTime - _beatenSince < HeartComesSeconds;
+        }
+
+        if (held && !_heldForReward) TestEventLog.Log("arena_gates_held_reward", ("scene", CurrentScene));
+        return _heldForReward = held;
     }
 
     /// <summary>

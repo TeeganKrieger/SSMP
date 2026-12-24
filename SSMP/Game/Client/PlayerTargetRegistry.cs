@@ -115,6 +115,11 @@ internal static class PlayerTargetRegistry {
         RemotePlayerDeathTimes[playerId] = Time.unscaledTime;
     }
 
+    /// <summary>A downed player got up.</summary>
+    public static void ClearRemotePlayerDead(ushort playerId) {
+        RemotePlayerDeathTimes.Remove(playerId);
+    }
+
     /// <summary>
     /// Whether the given tracked player root is known to be dead (local hero state or a recent remote death report).
     /// </summary>

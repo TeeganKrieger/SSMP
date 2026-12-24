@@ -75,6 +75,9 @@ internal partial class ArenaSync {
         _foundGates.Clear();
         _gateLookups.Clear();
         _roomEndTried = false;
+        _beatenSince = -1f;
+        _heldForReward = false;
+        _rewardCheck = 0f;
     }
 
     private static bool IsShut(GameObject gate) =>
@@ -127,6 +130,12 @@ internal partial class ArenaSync {
     }
 
     private void OpenLeftBehindGates() {
+        // The scene host took its heart first: ours is still to take
+        if (RewardKeepsDoors()) {
+            _shutSince.Clear();
+            return;
+        }
+
         foreach (var pair in _received) {
             if (pair.Key.Item1 != ArenaDataKind.DeadBossGate) continue;
 

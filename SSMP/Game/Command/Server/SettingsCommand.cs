@@ -102,7 +102,7 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
         } else if (propName == nameof(ServerSettings.BossDeathMode) &&
                    Enum.TryParse<BossDeathMode>(newValueString, true, out var deathMode)) {
             if (!Enum.IsDefined(typeof(BossDeathMode), deathMode)) {
-                commandSender.SendMessage("Please provide Normal, Spectate or RespawnOutside");
+                commandSender.SendMessage("Please provide Normal, Downed, RespawnOutside or Spectate");
                 return;
             }
 

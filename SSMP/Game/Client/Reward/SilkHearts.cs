@@ -24,6 +24,15 @@ internal sealed class SilkHearts {
         ("wardBossDefeated", "Ward_02", "Memory_Silk_Heart_WardBoss")
     ];
 
+    /// <summary>The defeat flag of the heart boss of a room, null for any other scene.</summary>
+    public static string? FlagOfRoom(string scene) {
+        foreach (var boss in Bosses) {
+            if (boss.Scene == scene) return boss.Flag;
+        }
+
+        return null;
+    }
+
     /// <summary>The room of the boss and the defeat flag for a heart memory, null for any other scene.</summary>
     public static (string Scene, string Flag)? OfMemory(string memory) {
         foreach (var boss in Bosses) {
