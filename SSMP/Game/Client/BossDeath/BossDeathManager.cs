@@ -88,6 +88,9 @@ internal class BossDeathManager {
     private float _nextTick;
     private float _insideSince;
 
+    /// <summary>What a spectator sees.</summary>
+    private readonly WatchView _watchView = new();
+
     /// <summary>What a spectator hears.</summary>
     private readonly WatchSound _watchSound = new();
 
@@ -424,6 +427,8 @@ internal class BossDeathManager {
             yield return new WaitForSecondsRealtime(0.6f);
         }
 
+        // Under the black screen
+        _watchView.Restore();
         if (hideName && nameTag != null) nameTag.SetActive(true);
         SendSpectate(false);
 
@@ -551,11 +556,10 @@ internal class BossDeathManager {
 
         var goal = PlayerTargetRegistry.GetRemotePlayerObject(id)!.transform.position;
         var position = camera.transform.position;
-        var x = Mathf.Clamp(goal.x, camera.xLimit.Start, camera.xLimit.End);
-        var y = Mathf.Clamp(goal.y, camera.yLimit.Start, camera.yLimit.End);
+        var aim = _watchView.Follow(camera, goal);
         var blend = 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime);
         camera.transform.position = new Vector3(
-            Mathf.Lerp(position.x, x, blend), Mathf.Lerp(position.y, y, blend), position.z
+            Mathf.Lerp(position.x, aim.x, blend), Mathf.Lerp(position.y, aim.y, blend), position.z
         );
     }
 

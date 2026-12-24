@@ -144,6 +144,10 @@ internal class BossJoinManager {
     private const float AwakeSeconds = 60f;
 
     private float _awakeUntil;
+    private float _nextAwake;
+    private bool _awakeLogged;
+
+    private const float AwakeRepeatSeconds = 1f;
     private float _nextPosition;
     private float _nextRefresh;
 
@@ -570,7 +574,7 @@ internal class BossJoinManager {
 
     /// <summary>The scene host's own boss showed its title card.</summary>
     public void OnBossTitle(string key) {
-        if (WakeTitles.Contains(key)) _awakeUntil = Time.unscaledTime + AwakeSeconds;
+        if (WakeTitles.Contains(key)) Awake();
     }
 
     /// <summary>
@@ -592,7 +596,7 @@ internal class BossJoinManager {
             if (calm.Contains(state!)) {
                 _calm.Add(entity.Id);
             } else if (_calm.Remove(entity.Id)) {
-                _awakeUntil = Time.unscaledTime + AwakeSeconds;
+                Awake();
                 TestEventLog.Log("boss_awake_state", ("scene", scene), ("boss", entity.Type.ToString()), ("state", state));
             }
         }
@@ -610,8 +614,21 @@ internal class BossJoinManager {
             return;
         }
 
+        // Repeated until somebody is near enough for the server to count it
+        if (Time.unscaledTime < _nextAwake) return;
+
+        _nextAwake = Time.unscaledTime + AwakeRepeatSeconds;
         Send(BossJoinKind.Awake);
+        if (_awakeLogged) return;
+
+        _awakeLogged = true;
         TestEventLog.Log("boss_awake_reported", ("scene", scene));
+    }
+
+    private void Awake() {
+        _awakeUntil = Time.unscaledTime + AwakeSeconds;
+        _nextAwake = 0f;
+        _awakeLogged = false;
     }
 
     /// <summary>
