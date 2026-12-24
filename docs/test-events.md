@@ -2596,3 +2596,10 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 * `script_sound_played` (scene client): `object`, `fsm`, `state`, `clip`. The scene host's room script played a sound at
   an enemy (the Conchflies' screams from `Boss AI`) and it is played here.
+
+## Rare sounds, fades and rumbles of enemies (branch fix/s91-effects)
+
+* `effect_replayed` also for `AudioPlayRandomVoiceFromTableBool`, `PlayAudioEventRandomBool`, `PlayEnemySingAudio`,
+  `AudioPause`, `SetAudioLoop`, `RandomiseAudioPosition`, `FadeAudioV2`, `ActivateWorldRumble`, `ObjectJitterOnRender`
+  and `Tk2dPlayAnimationDelay` (kind `animation`).
+* `boss_corpse_effects` now counts camera shakes, world rumble, vibration and sprite tints of a frozen corpse too.

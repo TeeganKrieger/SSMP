@@ -1401,6 +1401,7 @@ internal class HealthManagerComponent : EntityComponent {
         }
 
         if (_followEndAt > 0f && Time.unscaledTime >= _followEndAt) {
+            _followEffects.Clear();
             corpse.SetActive(false);
             _followClientCorpse = null;
             _followTarget = null;
