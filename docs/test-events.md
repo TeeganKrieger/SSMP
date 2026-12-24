@@ -2730,3 +2730,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 - `ending_bind_caught_up` (follower of Silk's ending): `state` (the "To Bind" state entered or made up), `wanted`, `own`.
 - `boss_hit_reported` now also counts what has left a boss (finger blades); no `boss_damage_unmatched` for those.
 - `entity_attack_object_replayed` also with `action` `Translate` (a particle emitter that sweeps out, Last Judge's stomp).
+
+## fix/s140-judgeembers
+
+- `entity_active_sent_first` (scene host): `ssmpId`, `object`, `state`, `action`. A synced object started an effect while it was being switched on (an object from the pool); the switch is sent before the effect.
