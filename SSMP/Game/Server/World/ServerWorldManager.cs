@@ -118,6 +118,11 @@ internal class ServerWorldManager : IDisposable {
         _worker.Start();
     }
 
+    /// <summary>The ID of the character this player holds, null without one.</summary>
+    public string? CharacterOf(ushort id) {
+        lock (_gate) return _peers.TryGetValue(id, out var peer) ? peer.Character : null;
+    }
+
     public bool IsOpen {
         get {
             lock (_gate) return _save != null;
@@ -189,6 +194,11 @@ internal class ServerWorldManager : IDisposable {
             lock (_saveData.BossRewards) {
                 _saveData.BossRewards.Clear();
                 foreach (var reward in save.BossRewards) _saveData.BossRewards[reward.Key] = [..reward.Value];
+            }
+
+            lock (_saveData.Quests) {
+                _saveData.Quests.Clear();
+                foreach (var quest in save.Quests) _saveData.Quests[quest.Key] = quest.Value.Clone();
             }
 
             _store = store;
@@ -476,6 +486,10 @@ internal class ServerWorldManager : IDisposable {
         _save!.World = EncodeUtil.ConvertFromServerSaveData(values, semi);
         lock (_saveData.BossRewards) {
             _save.BossRewards = _saveData.BossRewards.ToDictionary(r => r.Key, r => r.Value.ToList());
+        }
+
+        lock (_saveData.Quests) {
+            _save.Quests = _saveData.Quests.ToDictionary(q => q.Key, q => q.Value.Clone());
         }
 
         _save.Meta.Act = IsSet("blackThreadWorld") ? 3 : IsSet("act2Started") ? 2 : 1;

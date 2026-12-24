@@ -487,6 +487,20 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
     } = true;
 
     /// <summary>
+    /// What the donation quests cost the world, as a multiple of the game's price.
+    /// </summary>
+    [SettingAlias("donationprice", "donations")]
+    public float DonationPriceMultiplier {
+        get;
+        set {
+            value = float.IsNaN(value) ? 1f : System.Math.Max(0.1f, System.Math.Min(value, 10f));
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(DonationPriceMultiplier));
+        }
+    } = 1f;
+
+    /// <summary>
     /// Set all properties in this <see cref="ServerSettings"/> instance to the values from the given
     /// <see cref="ServerSettings"/> instance.
     /// </summary>
