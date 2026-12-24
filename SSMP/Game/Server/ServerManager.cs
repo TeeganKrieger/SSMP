@@ -1709,14 +1709,14 @@ internal abstract class ServerManager : IServerManager {
         if (!ServerSettings.TeamsEnabled) {
             Logger.Info("  Teams are not enabled, won't update team");
 
-            reason = "Unable to change team";
+            reason = "Teams are turned off on this server.";
             return false;
         }
 
         if (playerData.Team == team) {
             Logger.Info("  Team is the same as current, won't update team");
 
-            reason = "Already in team";
+            reason = "You are already in that team.";
             return false;
         }
 
@@ -1760,14 +1760,14 @@ internal abstract class ServerManager : IServerManager {
         if (!ServerSettings.AllowSkins) {
             Logger.Info("  Skins are not allowed, won't update skin");
 
-            reason = "Unable to change skin";
+            reason = "Skins are turned off on this server.";
             return false;
         }
 
         if (playerData.SkinId == skinId) {
             Logger.Info("  Skins is the same as current, won't update skin");
 
-            reason = "Skin is already in use";
+            reason = "You are already using that skin.";
             return false;
         }
 
@@ -1840,7 +1840,7 @@ internal abstract class ServerManager : IServerManager {
             Logger.Debug($"  Client is banned from the server ({displayType}), rejected connection");
 
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-            serverInfo.ConnectionRejectedMessage = "Banned from the server";
+            serverInfo.ConnectionRejectedMessage = "You are banned from this server.";
             return;
         }
 
@@ -1848,7 +1848,7 @@ internal abstract class ServerManager : IServerManager {
             Logger.Debug("  Client is banned from the server (AuthKey), rejected connection");
 
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-            serverInfo.ConnectionRejectedMessage = "Banned from the server";
+            serverInfo.ConnectionRejectedMessage = "You are banned from this server.";
             return;
         }
 
@@ -1858,7 +1858,7 @@ internal abstract class ServerManager : IServerManager {
                     Logger.Debug("  Client is not whitelisted on the server, rejected connection");
 
                     serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-                    serverInfo.ConnectionRejectedMessage = "Not whitelisted on the server";
+                    serverInfo.ConnectionRejectedMessage = "You are not on this server's list of allowed players.";
                     return;
                 }
 
@@ -1898,7 +1898,7 @@ internal abstract class ServerManager : IServerManager {
             Logger.Debug("  Client has username that is too long, rejected connection");
 
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-            serverInfo.ConnectionRejectedMessage = "Invalid username";
+            serverInfo.ConnectionRejectedMessage = "This username cannot be used. Use up to 20 letters and digits.";
             return;
         }
 
@@ -1907,7 +1907,7 @@ internal abstract class ServerManager : IServerManager {
                 Logger.Debug("  Client has invalid characters in username, rejected connection");
 
                 serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-                serverInfo.ConnectionRejectedMessage = "Invalid username";
+                serverInfo.ConnectionRejectedMessage = "This username cannot be used. Use up to 20 letters and digits.";
                 return;
             }
         }
@@ -1937,7 +1937,7 @@ internal abstract class ServerManager : IServerManager {
             Logger.Warn("  Addon data was null for client");
 
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-            serverInfo.ConnectionRejectedMessage = "Internal error";
+            serverInfo.ConnectionRejectedMessage = "The server ran into a problem. Try again.";
             return;
         }
 
@@ -2222,7 +2222,7 @@ internal abstract class ServerManager : IServerManager {
         if (!playerData.IsAuthorized) {
             Logger.Info("  Player is not authorized");
 
-            SendMessage(id, "You are not authorized to change server settings");
+            SendMessage(id, "You are not allowed to change the server settings.");
             NetServer.GetUpdateManagerForClient(id)?.UpdateServerSettings(InternalServerSettings);
 
             return;

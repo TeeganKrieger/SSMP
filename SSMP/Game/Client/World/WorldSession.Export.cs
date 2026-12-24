@@ -5,6 +5,7 @@ using System.IO;
 using GlobalEnums;
 using SSMP.Game.Client.Save;
 using SSMP.Game.World;
+using SSMP.Ui.World;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -17,6 +18,9 @@ namespace SSMP.Game.Client.World;
 /// the slot that was there.
 /// </summary>
 internal partial class WorldSession {
+    private const string ExportOnlyFromMenu =
+        "You can only export from the main menu, while not connected to a server.";
+
     private bool _exporting;
 
     private void OnExportRequested() {
@@ -24,12 +28,13 @@ internal partial class WorldSession {
         try {
             store = Store();
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
-            Fail($"The folder of the worlds cannot be used: {e.Message}");
+            Logger.Error($"Could not use the folder of the worlds:\n{e}");
+            Fail(FolderFailed);
             return;
         }
 
         if (store == null || _netClient.IsConnected) {
-            Fail("Exporting is only possible from the menu, without a session.");
+            Fail(ExportOnlyFromMenu);
             return;
         }
 
@@ -61,7 +66,7 @@ internal partial class WorldSession {
             error = WriteExport(store, choice);
         } catch (Exception e) {
             Logger.Error($"The export failed:\n{e}");
-            error = e.Message;
+            error = WorldUiTexts.ExportFailed;
         } finally {
             MultiplayerSaveLocation.HoldDefault = false;
             _exporting = false;
@@ -74,20 +79,20 @@ internal partial class WorldSession {
     private string? WriteExport(WorldStore store, ExportChoice choice) {
         var gameManager = global::GameManager.SilentInstance;
         if (_netClient.IsConnected || gameManager == null || gameManager.GameState != GameState.MAIN_MENU) {
-            return "Exporting is only possible from the menu, without a session.";
+            return ExportOnlyFromMenu;
         }
 
-        if (MultiplayerSaveLocation.IsMultiplayerActive) return "The single-player saves are not ready.";
+        if (MultiplayerSaveLocation.IsMultiplayerActive) return "Your single player saves are not ready. Try again.";
         if (choice.Slot is < 1 or > 4) return "That is not a save slot.";
 
         var save = store.Load(choice.WorldFolder, out _);
-        if (save == null) return "The world cannot be read.";
+        if (save == null) return "This world cannot be read.";
         if (!save.Characters.TryGetValue(choice.CharacterId, out var character) || character.Save == null) {
             return "This character has not been saved yet.";
         }
 
         var data = SaveDataUtility.DeserializeSaveData<SaveGameData>(character.Save.ToString());
-        if (data?.playerData == null || data.sceneData == null) return "The character cannot be read.";
+        if (data?.playerData == null || data.sceneData == null) return "This character cannot be read.";
 
         var world = EncodeUtil.ConvertToServerSaveData(save.World, out _);
         SaveManager.LayWorldOver(data.playerData, data.sceneData, world);
@@ -98,7 +103,7 @@ internal partial class WorldSession {
         var bytes = gameManager.GetBytesForSaveJson(SaveDataUtility.SerializeSaveData(data));
         var folder = MultiplayerSaveLocation.DefaultSaveDirPath;
         var path = MultiplayerSaveLocation.DefaultSlotPath(choice.Slot);
-        if (folder == null || path == null) return "Saves are not supported on this platform.";
+        if (folder == null || path == null) return "Exporting does not work on this system.";
 
         var backup = ExportWriter.Write(folder, path, bytes);
         Logger.Info($"Exported to slot {choice.Slot}" + (backup == null ? "" : $", the old save is kept at '{backup}'"));

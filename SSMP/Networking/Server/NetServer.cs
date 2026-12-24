@@ -514,7 +514,7 @@ internal class NetServer : INetServer {
         if (!_clientsById.TryGetValue(clientId, out var client)) {
             Logger.Error($"Connection request for client without known ID: {clientId}");
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-            serverInfo.ConnectionRejectedMessage = "Unknown client";
+            serverInfo.ConnectionRejectedMessage = "The server ran into a problem. Try again.";
 
             return;
         }

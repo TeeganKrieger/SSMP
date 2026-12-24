@@ -271,7 +271,7 @@ internal class ServerWorldManager : IDisposable {
         if (!peer.IsHost) return;
 
         if (_fromBackup) {
-            _notify(id, "The world file was damaged, an older version was loaded. The damaged file was kept.");
+            _notify(id, "The world file was damaged, so an older version was loaded. The damaged file is kept.");
         }
 
         if (_diskError != null) NotifyDiskError(peer);
@@ -442,7 +442,8 @@ internal class ServerWorldManager : IDisposable {
     }
 
     private void NotifyDiskError(Peer peer) =>
-        _notify(peer.Id, $"WARNING: the world is not being saved! {_diskError}");
+        _notify(peer.Id, "Warning: the world is not being saved! Check the free space on the server's disk. " +
+            "The server's log says why.");
 
     /// <summary>Take the world of the running server into the file.</summary>
     private void CopyWorld() {

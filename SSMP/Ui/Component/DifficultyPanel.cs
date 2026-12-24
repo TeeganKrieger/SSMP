@@ -54,12 +54,6 @@ internal class DifficultyPanel : PanelComponent {
     private Action? _onCancel;
 
     /// <summary>
-    /// Whether the player adopts the host's story progress into their own save (decision D1). Only stored when Save
-    /// is pressed.
-    /// </summary>
-    public bool AdoptStory { get; private set; }
-
-    /// <summary>
     /// Creates a new difficulty panel.
     /// </summary>
     /// <param name="parent">Parent component group.</param>
@@ -140,13 +134,6 @@ internal class DifficultyPanel : PanelComponent {
             ),
             () => (FormatPercent(_profile.InvulnerabilityMultiplier), !IsOne(_profile.InvulnerabilityMultiplier))
         );
-        AddStepRow(
-            "Adopt host's story",
-            size.x,
-            ref currentY,
-            _ => AdoptStory = !AdoptStory,
-            () => (AdoptStory ? "On" : "Off", AdoptStory)
-        );
         currentY -= RowSpacing;
 
         // Buttons row: reset, cancel, save
@@ -160,7 +147,6 @@ internal class DifficultyPanel : PanelComponent {
             new Vector2(buttonWidth, ButtonHeight),
             () => {
                 _profile = new DifficultyProfile();
-                AdoptStory = false;
                 Refresh();
             },
             new Color(0.4f, 0.4f, 0.4f, 1f)
@@ -188,7 +174,7 @@ internal class DifficultyPanel : PanelComponent {
     /// The total height that the panel needs for its content.
     /// </summary>
     public static float RequiredHeight =>
-        HeaderHeight + RowSpacing + 7 * (RowHeight + RowSpacing) + 2 * RowSpacing + ButtonHeight;
+        HeaderHeight + RowSpacing + 6 * (RowHeight + RowSpacing) + 2 * RowSpacing + ButtonHeight;
 
     #region Public API
 
@@ -208,8 +194,7 @@ internal class DifficultyPanel : PanelComponent {
     /// Set the profile to edit. A copy is edited, so the given profile is never modified.
     /// </summary>
     /// <param name="profile">The profile.</param>
-    public void SetProfile(DifficultyProfile profile, bool adoptStory = false) {
-        AdoptStory = adoptStory;
+    public void SetProfile(DifficultyProfile profile) {
         _profile = profile.Clone();
         _profile.Sanitize();
         Refresh();

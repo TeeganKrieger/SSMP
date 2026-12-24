@@ -1070,13 +1070,13 @@ internal class ClientManager : IClientManager {
 
         switch (disconnect.Reason) {
             case DisconnectReason.Banned:
-                UiManager.InternalChatBox.AddMessage("You are banned from the server");
+                UiManager.InternalChatBox.AddMessage("You are banned from this server.");
                 break;
             case DisconnectReason.Kicked:
-                UiManager.InternalChatBox.AddMessage("You are kicked from the server");
+                UiManager.InternalChatBox.AddMessage("You were kicked from the server.");
                 break;
             case DisconnectReason.Shutdown:
-                UiManager.InternalChatBox.AddMessage("You are disconnected from the server (server is shutting down)");
+                UiManager.InternalChatBox.AddMessage("The server was closed. You are disconnected.");
                 break;
             case DisconnectReason.SaveCopy:
                 UiManager.InternalChatBox.AddMessage(
