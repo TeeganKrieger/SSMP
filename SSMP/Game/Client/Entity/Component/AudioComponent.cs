@@ -11,7 +11,8 @@ namespace SSMP.Game.Client.Entity.Component;
 /// replayed FSM actions only reach the players that are in the scene at that moment, so a player who enters a running
 /// fight had the copy as the room made it (Karmelita's dance and blade loops play, the wings of the Moss Mother are
 /// faded out). The scene host records the sources and sends the whole record when a value has changed; the server keeps
-/// the last one for later entrants. Only loops are started or stopped, so no one-shot sound is played late.
+/// the last one for later entrants. Only loops are started or stopped, so no one-shot sound is played late. Of other
+/// enemies only the looping sources are kept (the wings of a Bone Flyer were heard by the scene host only).
 internal class AudioComponent : EntityComponent {
     /// <summary>The state of one source.</summary>
     private record struct Sound(bool Enabled, bool Playing, bool Loop, float Volume, float Pitch, string Clip);
@@ -90,16 +91,22 @@ internal class AudioComponent : EntityComponent {
     public AudioComponent(
         NetClient netClient,
         ushort entityId,
-        HostClientPair<GameObject> gameObject
+        HostClientPair<GameObject> gameObject,
+        bool loopsOnly
     ) : base(netClient, entityId, gameObject) {
-        _hostSources = Find(gameObject.Host);
-        _clientSources = Find(gameObject.Client);
+        _hostSources = Find(gameObject.Host, loopsOnly);
+        _clientSources = Find(gameObject.Client, loopsOnly);
     }
 
+    /// <summary>Whether the object or a child has a source that is made to run a clip in a loop.</summary>
+    public static bool HasLoop(GameObject root) => Find(root, true).Count > 0;
+
     /// <summary>The sources of the object and its children as they are at the start, by their path.</summary>
-    private static Dictionary<string, AudioSource> Find(GameObject root) {
+    private static Dictionary<string, AudioSource> Find(GameObject root, bool loopsOnly) {
         var sources = new Dictionary<string, AudioSource>();
         foreach (var source in root.GetComponentsInChildren<AudioSource>(true)) {
+            if (loopsOnly && (!source.loop || source.clip == null)) continue;
+
             var path = "";
             var current = source.transform;
             // Other entities below this one have their own sync
