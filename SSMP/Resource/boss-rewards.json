@@ -2,6 +2,19 @@
   "_comment": "Direct boss rewards (granted by the defeat/bind sequence itself, not dropped as a pickup). Keyed by the world defeat flag (PlayerData field). Only entries with enabled=true are shared; the rest are only logged as boss_reward_candidate when detected. A file named boss-rewards.json in the SSMP config folder replaces this table (no rebuild needed to confirm/enable an entry). Reward ids: pd:<bool PlayerData field>, tool:<ToolItem name>, crest:<ToolCrest name>, item:<CollectableItem name>. Detection-only ids (unsupported to grant): pdint:<int field>.",
   "bosses": [
     {
+      "flag": "story:hasChargeSlash",
+      "boss": "Pinstress",
+      "scene": "Room_Pinstress",
+      "rewards": [
+        {
+          "id": "pd:hasChargeSlash",
+          "enabled": true,
+          "confidence": "scene data",
+          "note": "Needle Strike (owner, 24 Dec 2026: learned by everyone). The attack goes by this bool (HeroController); her talk's state Save sets it with InvNailHasNew and InvPaneHasNew, and no wish."
+        }
+      ]
+    },
+    {
       "flag": "story:HasMelodyConductor",
       "boss": "Last Conductor",
       "scene": "Hang_12",

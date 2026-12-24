@@ -156,6 +156,8 @@ internal class BossNews {
                             return "the key to the Bellhome";
                         case "hasNeedolin":
                             return "the Needolin";
+                        case "hasChargeSlash":
+                            return "Needle Strike";
                         case "hasSuperJump":
                             return "Silk Soar";
                         case "hasNeedolinMemoryPowerup":
