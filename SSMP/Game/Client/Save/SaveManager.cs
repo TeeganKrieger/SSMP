@@ -1728,6 +1728,12 @@ internal class SaveManager {
     private void CaptureOwnWorld(bool newGame) {
         _ownBaseline.Clear();
         _baselineSlot = GetSlot(PlayerData.instance);
+        try {
+            _act3OwnData.NoteOwn(PlayerData.instance);
+        } catch (Exception e) {
+            Logger.Warn($"Could not note the own wishes, a new one of Act 3 stays in the own save:\n{e}");
+        }
+
         var playerData = 0;
         var items = 0;
 

@@ -32,6 +32,18 @@ internal class Act3OwnData {
     private static readonly string[] Respawn =
         ["respawnScene", "respawnMarkerName", "respawnType", "mapZone", "extraRestZone"];
 
+    /// <summary>
+    /// The wishes of Act 3's own line. They are accepted on the way into Act 3 (not by <c>StartAct3</c> itself) and by
+    /// playing there, so they are told by name.
+    /// </summary>
+    private const string Act3Wishes = "Black Thread";
+
+    /// <summary>
+    /// Flags that the game only sets while the world is in Act 3 (<c>GameManager.TimePasses</c>), in any visit.
+    /// </summary>
+    private static readonly string[] Act3Flags =
+        ["enclaveNPC_songKnightFan", "pinstressQuestReady", "HuntressRuntAppeared", "CrowCourtInSession"];
+
     private const string WallScene = "Song_Enclave_Tube";
     private const string WallId = "One Way Wall";
 
@@ -49,7 +61,17 @@ internal class Act3OwnData {
     /// <summary>Whether the wall was closed before Act 3 opened it.</summary>
     private (bool Noted, bool? Own) _wall;
 
-    public bool IsEmpty => _values.Count == 0 && _entries.Count == 0 && _respawn.Count == 0 && !_wall.Noted;
+    /// <summary>The wishes of Act 3 and the unset flags of <see cref="Act3Flags"/> of the own save at the join.</summary>
+    private (HashSet<string> Wishes, List<string> Unset)? _joined;
+
+    /// <summary>The own save as it was loaded, before anything of the session is on it.</summary>
+    public void NoteOwn(PlayerData pd) {
+        var wishes = new HashSet<string>(
+            pd.QuestCompletionData.GetValidNames().Where(n => n.StartsWith(Act3Wishes, StringComparison.Ordinal))
+        );
+        var unset = Act3Flags.Where(name => !pd.GetBool(name)).ToList();
+        _joined = (wishes, unset);
+    }
 
     /// <summary>Run the start of Act 3 and note what it changes.</summary>
     public void Record(Action startAct3) {
@@ -122,8 +144,7 @@ internal class Act3OwnData {
                 if (live == null || Entries(live) is not { } entries) return;
 
                 // A copy: the game goes on with its own list
-                var copy = typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic)!
-                                         .Invoke(live, null);
+                var copy = Copy(live);
                 var (runtime, type) = entries;
                 var values = (IDictionary) Activator.CreateInstance(runtime.GetValue(live).GetType());
                 foreach (DictionaryEntry entry in (IDictionary) runtime.GetValue(live)) values[entry.Key] = entry.Value;
@@ -161,8 +182,42 @@ internal class Act3OwnData {
             restored.Add(WallId);
         }
 
+        Guard("Act 3 wishes and flags", () => RestoreAct3Only(pd, result, restored));
+
         if (restored.Count > 0) TestEventLog.Log("act3_own_restored", ("values", string.Join(",", restored)));
     }
+
+    /// <summary>What an Act 2 save can not have got by itself: taken out of it again.</summary>
+    private void RestoreAct3Only(PlayerData pd, WorldMerge.Result result, List<string> restored) {
+        if (_joined is not var (ownWishes, unset)) return;
+
+        foreach (var name in unset.Where(pd.GetBool)) Add(result, name, false, restored);
+
+        // On top of what was put back above
+        const string field = nameof(PlayerData.QuestCompletionData);
+        var wishes = result.PlayerData.LastOrDefault(c => c.Name == field)?.Value ?? pd.QuestCompletionData;
+        if (Entries(wishes) is not var (runtime, _)) return;
+
+        var values = (IDictionary) runtime.GetValue(wishes);
+        var added = values.Keys.Cast<string>()
+                          .Where(n => n.StartsWith(Act3Wishes, StringComparison.Ordinal) && !ownWishes.Contains(n))
+                          .ToList();
+        if (added.Count == 0) return;
+
+        var kept = (IDictionary) Activator.CreateInstance(values.GetType());
+        foreach (DictionaryEntry entry in values) {
+            if (!added.Contains((string) entry.Key)) kept[entry.Key] = entry.Value;
+        }
+
+        var copy = Copy(wishes);
+        runtime.SetValue(copy, kept);
+        Add(result, field, copy, restored);
+        restored.AddRange(added);
+    }
+
+    private static object Copy(object value) =>
+        typeof(object).GetMethod("MemberwiseClone", BindingFlags.Instance | BindingFlags.NonPublic)!
+                      .Invoke(value, null);
 
     /// <summary>After the merge's own changes, so that this one counts.</summary>
     private static void Add(WorldMerge.Result result, string name, object? value, List<string> restored) {
