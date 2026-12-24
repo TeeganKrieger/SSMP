@@ -139,6 +139,8 @@ internal abstract class BaseAttackTool : DamageAnimationEffect {
     protected ToolPin? ApplyPinState(GameObject pin, bool poisoned) {
         if (!pin.TryGetComponent<ToolPin>(out var controller)) return null;
 
+        ThrowerState.Mark(pin, poisoned);
+
         StraightPin.SetPinPoison(controller, poisoned);
 
         // Allows deflecting pins, but causes some side effects that make it look a bit worse (disappears

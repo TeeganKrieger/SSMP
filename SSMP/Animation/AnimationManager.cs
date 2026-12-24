@@ -916,6 +916,8 @@ internal class AnimationManager {
         RemoteHitGuard.Register();
         OwnScreen.Register();
         RemoteFlier.Register();
+        ThrowerState.Register();
+        ToolPose.Register(info => SendIfConnected(AnimationClip.ToolPose, info));
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         HeroController.OnHeroInstanceSet += CreateHeroHooks;
@@ -936,6 +938,8 @@ internal class AnimationManager {
         RemoteHitGuard.Deregister();
         OwnScreen.Deregister();
         RemoteFlier.Deregister();
+        ThrowerState.Deregister();
+        ToolPose.Deregister();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         if (_damageHero) {
             _damageHero!.OnTakenDamageExtra -= OnHeroDamaged;
@@ -1117,6 +1121,7 @@ internal class AnimationManager {
         BellBeastMirror.Tick(info => SendIfConnected(AnimationClip.BellBeast, info));
         LureMirror.Tick(hero, info => SendIfConnected(AnimationClip.ToolLure, info));
         RideHidden.Tick(hero, info => SendIfConnected(AnimationClip.RideHidden, info));
+        RemoteFlier.Tick(count => SendIfConnected(AnimationClip.ToolPose, ToolPose.FliersLeft(count)));
 
         var stage = NailCharge.GetLocalStage(hero);
         if (stage == _sentChargeStage) {

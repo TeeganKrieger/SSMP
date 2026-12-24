@@ -185,7 +185,7 @@ internal class FsmToolReplica : BaseAttackTool {
             Logger.Debug(log.Append($" => {spawned} spawn(s)").ToString());
         }
 
-        TestEventLog.Log("remote_tool_fsm", ("tool", path.Tool), ("spawns", spawned), ("moved", moved));
+        TestEventLog.Log("remote_tool_fsm", ("tool", path.Tool), ("poison", path.Poison), ("spawns", spawned), ("moved", moved));
     }
 
     /// <summary>
@@ -448,6 +448,7 @@ internal class FsmToolReplica : BaseAttackTool {
         var prefabValue = action.Prefab.Value;
         if (!prefabValue) return false;
 
+        using var thrower = ThrowerState.As(path.Poison);
         var prefab = GetPrefab(prefabValue, playerObject);
         if (!prefab) return false;
 
@@ -467,6 +468,7 @@ internal class FsmToolReplica : BaseAttackTool {
         var projectile = prefab!.Spawn(worldPosition, rotation);
         if (!projectile) return false;
 
+        ThrowerState.Mark(projectile, path.Poison);
         if (action.StoreSpawned is { UseVariable: true } store) path.Spawned[store.Name] = projectile;
 
         projectile.transform.localScale = prefabValue.transform.localScale;
@@ -514,6 +516,7 @@ internal class FsmToolReplica : BaseAttackTool {
 
         if (!prefabValue) return false;
 
+        using var thrower = ThrowerState.As(path.Poison);
         var prefab = GetPrefab(prefabValue, playerObject);
         if (!prefab) return false;
 
@@ -537,6 +540,7 @@ internal class FsmToolReplica : BaseAttackTool {
         var spawned = prefab!.Spawn(position);
         if (!spawned) return false;
 
+        ThrowerState.Mark(spawned, path.Poison);
         if (action.storeObject is { UseVariable: true } store) path.Spawned[store.Name] = spawned;
 
         spawned.transform.eulerAngles = rotation;

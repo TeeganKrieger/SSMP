@@ -52,6 +52,10 @@ internal class ThrownTool : BaseAttackTool {
 
     /// <inheritdoc/>
     public override void Play(GameObject playerObject, CrestType crestType, byte[]? effectInfo) {
+        var poisoned = EffectIsPoisoned(effectInfo);
+        // The copy's parts ask for the Poison Pouch as they come on: the thrower's counts, not the own
+        using var thrower = ThrowerState.As(poisoned);
+
         var tool = FindTool(_toolName);
         if (tool == null) {
             if (Prefabs.TryAdd(_toolName, null)) {
@@ -64,7 +68,7 @@ internal class ThrownTool : BaseAttackTool {
         var usage = tool.Usage;
         if (!usage.ThrowPrefab) {
             // Tools without a throw prefab are driven by the hero's tool FSM
-            FsmToolReplica.Play(tool, playerObject, EffectIsOnWall(effectInfo), EffectIsPoisoned(effectInfo));
+            FsmToolReplica.Play(tool, playerObject, EffectIsOnWall(effectInfo), poisoned);
             return;
         }
 
@@ -96,6 +100,8 @@ internal class ThrownTool : BaseAttackTool {
         var position = SpawnPosition(playerObject, usage.ThrowOffset, onWall);
         var projectile = prefab!.Spawn(position);
         if (!projectile) return;
+
+        ThrowerState.Mark(projectile, poisoned);
 
         if (usage.ScaleToHero) {
             var scale = projectile.transform.localScale;
@@ -130,7 +136,7 @@ internal class ThrownTool : BaseAttackTool {
         }
 
         TestEventLog.Log(
-            "remote_tool_throw", ("tool", _toolName), ("right", throwRight), ("wall", onWall),
+            "remote_tool_throw", ("tool", _toolName), ("right", throwRight), ("wall", onWall), ("poison", poisoned),
             ("x", position.x), ("y", position.y));
     }
 

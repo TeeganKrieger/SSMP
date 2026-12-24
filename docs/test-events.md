@@ -2559,3 +2559,6 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 * `entity_variable_filled` (new scene host): an empty object variable of an entity's FSM was given its value, either
   from the copy or by doing the lookup of the FSM's first states again (parent, grandparent, child). `ssmpId`, `object`,
   `fsm`, `variable`, `value`. For the Fourth Chorus: `SG_head`, `Phase Control`, `Waist` and `Golem`.
+* `remote_tool_throw` and `remote_tool_fsm` carry `poison`: the thrower's Poison Pouch, which the copy is drawn with.
+* `tool_pose` / `remote_tool_pose` also name the Silkshot and Delver's Drill bursts (`Screw ...`, `WebShot ... S`).
+* `own_fliers_left` (client): `count` of own Cogflies after one ended; the others then log `remote_flier` `removed` with reason `thrower_has_fewer`.
