@@ -2651,7 +2651,8 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 ## Takeover during a move (fix/s107-takeoverleap)
 
-- `promoted_movement_resumed` (ssmpId, object, state, actions): the new scene host's enemy was in a state that waits to arrive somewhere, and the speed that state gives once was set again.
+- `promoted_movement_resumed` (ssmpId, object, state, actions, speed): the one-time body actions (speed, gravity, kinematic) of the state the new scene host resumed were run again, after the previous host's body state was put on the original.
+- `promoted_speed_stopped` (ssmpId, object, speed): a boss without gravity was handed a speed in a state that only waits on a timer or an animation and sets none; it was stopped.
 
 - `register_delivered` with `event=START ESCAPE`, `object=Escape Scene` (client): the Blueblood Whale's escape (shaking,
   falling rocks) starts in this player's room, from the dying whale or, for a late player, with `shared_room_opened`.

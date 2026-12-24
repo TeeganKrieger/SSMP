@@ -62,9 +62,10 @@ internal class BodyComponent : EntityComponent {
         var setupChanged = _state is not { } last || state with { Velocity = last.Velocity } != last;
         if (!setupChanged) {
             var previous = _state!.Value.Velocity;
-            if (Time.unscaledTime - _sentAt < VelocityInterval ||
-                (state.Velocity - previous).sqrMagnitude < VelocityChange &&
-                (state.Velocity != Vector2.zero || previous == Vector2.zero)) {
+            // A stop is sent at once: a host that leaves just after it must not have handed over the speed from before
+            var stopped = state.Velocity == Vector2.zero && previous != Vector2.zero;
+            if (!stopped && (Time.unscaledTime - _sentAt < VelocityInterval ||
+                             (state.Velocity - previous).sqrMagnitude < VelocityChange)) {
                 return;
             }
         }
