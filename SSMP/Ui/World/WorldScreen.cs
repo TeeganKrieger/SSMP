@@ -42,6 +42,8 @@ internal class Page {
     public bool Busy;
     /// <summary>Not empty: work is going on, shown as this text. No input at all, going back neither.</summary>
     public string Locked = "";
+    /// <summary>No page is drawn: only a dialog over what is there.</summary>
+    public bool Bare;
 }
 
 /// <summary>
@@ -63,7 +65,7 @@ internal class WorldScreen {
     /// <summary>A locked page whose work never reports back can be left after this, as nothing else would help.</summary>
     private const float LockedBackDelay = 120f;
 
-    private static readonly string[] Keys = ["ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789'-._"];
+    private static readonly string[] Keys = ["ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789'-._:"];
 
     private GameObject? _root;
     private RectTransform? _pageRoot;
@@ -79,7 +81,6 @@ internal class WorldScreen {
     private float _ignoreUntil;
     private float _busySince;
     private Vector3 _mouse;
-    private bool _navigationEvents;
 
     /// <summary>What the mouse can point at, filled while drawing.</summary>
     private readonly List<Target> _targets = [];
@@ -98,6 +99,8 @@ internal class WorldScreen {
         /// <summary>The proposed name is replaced by the first letter that is typed.</summary>
         public bool Fresh;
         public bool Upper = true;
+        public int Limit = NameLimit;
+        public Func<string, char, bool> Allowed = (_, _) => true;
         public List<List<Widget>> Grid = [];
         public int Line;
         public int Column;
@@ -147,7 +150,7 @@ internal class WorldScreen {
         _pageRoot = null;
         _targets.Clear();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= Update;
-        if (EventSystem.current != null) EventSystem.current.sendNavigationEvents = _navigationEvents;
+        if (EventSystem.current != null) EventSystem.current.sendNavigationEvents = MenuInput.GameTakesInput;
     }
 
     public void Ask(string title, string message, Action<bool> answer, bool yesSelected = false) {
@@ -180,16 +183,26 @@ internal class WorldScreen {
         }
     }
 
-    public void AskName(string title, string proposal, Action<string> done) {
+    /// <summary>
+    /// Ask for a text. <c>cancelled</c> follows leaving without one, <c>allowed</c> says whether a letter may be added
+    /// to the text so far.
+    /// </summary>
+    public void AskName(
+        string title, string proposal, Action<string> done, Action? cancelled = null,
+        Func<string, char, bool>? allowed = null, int limit = NameLimit, bool allowEmpty = false
+    ) {
         var modal = new Modal {
             Title = title,
-            Name = proposal.Length > NameLimit ? proposal.Substring(0, NameLimit) : proposal,
+            Name = proposal.Length > limit ? proposal.Substring(0, limit) : proposal,
             Fresh = true,
+            Limit = limit,
             Cancel = () => {
                 CloseModal();
                 Draw();
+                cancelled?.Invoke();
             }
         };
+        if (allowed != null) modal.Allowed = allowed;
         BuildKeys(modal, Accept);
         // A controller player takes the proposal with one press
         modal.Line = modal.Grid.Count - 1;
@@ -199,7 +212,7 @@ internal class WorldScreen {
 
         void Accept() {
             var name = modal.Name!.Trim();
-            if (name.Length == 0) return;
+            if (name.Length == 0 && !allowEmpty) return;
 
             CloseModal();
             Draw();
@@ -213,7 +226,7 @@ internal class WorldScreen {
             var widgets = new List<Widget>();
             foreach (var letter in line) {
                 var shown = modal.Upper ? letter : char.ToLowerInvariant(letter);
-                widgets.Add(new Widget(shown.ToString(), 72f, () => Type(modal, shown)));
+                widgets.Add(new Widget(shown.ToString(), 72f, () => Type(modal, shown), modal.Allowed("", shown)));
             }
 
             modal.Grid.Add(widgets);
@@ -235,12 +248,15 @@ internal class WorldScreen {
     }
 
     private void Type(Modal modal, char letter) {
+        var text = modal.Fresh ? "" : modal.Name!;
+        if (!modal.Allowed(text, letter)) return;
+
         if (modal.Fresh) {
             modal.Name = "";
             modal.Fresh = false;
         }
 
-        if (modal.Name!.Length < NameLimit) modal.Name += letter;
+        if (modal.Name!.Length < modal.Limit) modal.Name += letter;
         DrawModal();
     }
 
@@ -264,7 +280,6 @@ internal class WorldScreen {
 
         _ignoreUntil = Time.unscaledTime + InputDelay;
         _mouse = Input.mousePosition;
-        _navigationEvents = EventSystem.current == null || EventSystem.current.sendNavigationEvents;
         MonoBehaviourUtil.Instance.OnUpdateEvent += Update;
     }
 
@@ -288,6 +303,9 @@ internal class WorldScreen {
 
         _targets.Clear();
         if (_pageRoot != null) Object.Destroy(_pageRoot.gameObject);
+        _pageRoot = null;
+        if (_page.Bare) return;
+
         _pageRoot = W.Box(_root.transform, "Panel", 0f, 0f, PanelWidth, PanelHeight, W.PanelColor);
         W.Frame(_pageRoot, W.Edge);
         // Questions stay on top of a page that is redrawn under them
@@ -499,26 +517,15 @@ internal class WorldScreen {
 
         if (UpdateMouse(mouseMoved)) return;
 
-        var handler = global::InputHandler.Instance;
-        if (handler == null) return;
+        if (global::InputHandler.Instance == null) return;
 
         if (_modal?.Name != null && UpdateTyping()) return;
 
-        var actions = handler.inputActions;
-        var up = actions.Up.WasPressed || actions.Up.WasRepeated || Input.GetKeyDown(KeyCode.UpArrow);
-        var down = actions.Down.WasPressed || actions.Down.WasRepeated || Input.GetKeyDown(KeyCode.DownArrow);
-        var left = actions.Left.WasPressed || actions.Left.WasRepeated || Input.GetKeyDown(KeyCode.LeftArrow);
-        var right = actions.Right.WasPressed || actions.Right.WasRepeated || Input.GetKeyDown(KeyCode.RightArrow);
-        // The game's own reading of its menu buttons, which depends on the kind of controller
-        var menu = Platform.Current.GetMenuAction(actions);
-        var submit = menu == Platform.MenuActions.Submit || Input.GetKeyDown(KeyCode.Return) ||
-                     Input.GetKeyDown(KeyCode.KeypadEnter);
-        var cancel = menu == Platform.MenuActions.Cancel || Input.GetKeyDown(KeyCode.Escape);
-
-        if (cancel) GoBack();
-        else if (submit) Activate();
-        else if (up || down) Move(0, up ? -1 : 1);
-        else if (left || right) Move(left ? -1 : 1, 0);
+        var input = MenuInput.Read();
+        if (input.Cancel) GoBack();
+        else if (input.Submit) Activate();
+        else if (input.Y != 0) Move(0, input.Y);
+        else if (input.X != 0) Move(input.X, 0);
     }
 
     /// <summary>A keyboard in the name dialog: letters are text there and not the game's buttons.</summary>
