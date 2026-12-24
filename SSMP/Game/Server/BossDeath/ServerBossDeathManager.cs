@@ -38,6 +38,12 @@ internal partial class ServerBossDeathManager {
     /// </summary>
     private const string ClimbScene = "Memory_Coral_Tower";
 
+    /// <summary>
+    /// The rooms of the Silk Heart bosses keep their doors shut until the heart is taken: the fight is won with the
+    /// boss's death all the same, so that watching and lying down end there.
+    /// </summary>
+    private static readonly HashSet<string> HeartRooms = ["Bone_05", "Song_Tower_01", "Ward_02"];
+
     private class Member {
         /// <summary>In the fight. Not so for who died, but also for who walked out.</summary>
         public bool Alive;
@@ -53,6 +59,8 @@ internal partial class ServerBossDeathManager {
         public readonly Dictionary<ushort, Member> Members = new();
         public readonly Dictionary<ushort, string> Names = new();
         public readonly HashSet<ushort> Locked = [];
+        /// <summary>Members who lie down (docs/design/downed.md).</summary>
+        public readonly HashSet<ushort> Downed = [];
         public readonly HashSet<string> Arenas = [];
         /// <summary>Members that still have to leave the wiped scene, null when no reset is due.</summary>
         public HashSet<ushort>? Leaving;
@@ -208,6 +216,7 @@ internal partial class ServerBossDeathManager {
     public void OnPlayerLeaveScene(ushort id, string scene) {
         lock (_lock) {
             var spectated = _spectators.Remove(id);
+            if (_fights.TryGetValue(scene, out var left)) left.Downed.Remove(id);
             Evaluate(scene);
             if (_fights.TryGetValue(scene, out var fight)) {
                 if (fight.Members.TryGetValue(id, out var member)) {
@@ -248,6 +257,12 @@ internal partial class ServerBossDeathManager {
     }
 
     private void OnData(ushort id, BossDeathData data) {
+        if (data.Kind == BossDeathKind.Down) {
+            if (data.Spectating) GoDown(id, data.Scene, true);
+            else GetUp(id);
+            return;
+        }
+
         lock (_lock) {
             var player = _getPlayers().FirstOrDefault(p => p.Id == id);
             if (player == null || data.Kind != BossDeathKind.Spectate) {
@@ -377,7 +392,8 @@ internal partial class ServerBossDeathManager {
                 TestEventLog.Log("boss_fight_after_arena", ("scene", scene));
             }
 
-            if (completed && !bossToCome || (climb || !running) && _fightSource.IsBossDefeated(scene)) {
+            var bossEnds = climb || !running || HeartRooms.Contains(scene) && !_fightSource.HasBoss(scene);
+            if (completed && !bossToCome || bossEnds && _fightSource.IsBossDefeated(scene)) {
                 fight.Phase = BossFightPhase.Won;
             } else if (fight.Members.Values.All(m => !m.Alive)) {
                 fight.Phase = BossFightPhase.Wiped;
@@ -404,9 +420,9 @@ internal partial class ServerBossDeathManager {
         }
     }
 
-    /// <summary>The boss of the climb can die with no arena to report it.</summary>
+    /// <summary>The boss of the climb or of a heart room can die with no arena to report it.</summary>
     private void CheckClimbWon(string scene) {
-        if (scene == ClimbScene && _fightSource.IsBossDefeated(scene)) {
+        if ((scene == ClimbScene || HeartRooms.Contains(scene)) && _fightSource.IsBossDefeated(scene)) {
             Evaluate(scene);
         }
     }
@@ -552,6 +568,8 @@ internal partial class ServerBossDeathManager {
                 LockedOut = fight.Locked.Contains(player.Id),
                 Alive = fight.Members.Where(p => p.Value.Alive && p.Key != player.Id).Select(p => p.Key).ToList(),
                 Spectators = _spectators.Where(id => id != player.Id).ToList(),
+                Down = fight.Downed.Contains(player.Id),
+                Downed = fight.Downed.Where(id => id != player.Id).ToList(),
                 Sequence = ++_sequence
             }
         );
