@@ -2380,6 +2380,11 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `daze_shown` (scene client): `ssmpId`, `object`, `effect`. A player who came in while the boss is stunned gets the stars
   and the ringing.
 
+## The place of the Bell Beast (#310)
+
+* `beast_place_waits`: another player moved the beast while the own player rides or teleports; fields `travelling`,
+  `teleporting`. Applied when the ride is over (`save_update_received` of `FastTravelNPCLocation`).
+
 ## The Bell Beast on the other screen
 
 * `beast_shown` (owner): `clip`, empty when the own beast is hidden. Sent to the others.

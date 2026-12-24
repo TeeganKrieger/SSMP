@@ -1350,7 +1350,7 @@
       "VarType": "System.Int32",
       "Additive": false,
       "Class": "world",
-      "Merge": "session"
+      "Merge": "free"
     },
     "FisherWalkerDirection": {
       "Sync": true,

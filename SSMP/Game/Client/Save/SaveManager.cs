@@ -323,11 +323,25 @@ internal class SaveManager {
         }
 
         OnUpdatePlayerData();
+        ApplyWaitingBeast();
         OnUpdateCompounds();
         SendHostPresence();
     }
 
     private readonly MemoryLeave _memoryLeave = new();
+
+    private readonly BeastPlace _beastPlace = new();
+
+    private static bool IsRiding(PlayerData pd) => pd.travelling || pd.IsTeleporting;
+
+    /// <summary>Apply the place of the Bell Beast that another player set during the own ride.</summary>
+    private void ApplyWaitingBeast() {
+        var pd = PlayerData.instance;
+        if (pd == null || _joinPending || _beastPlace.Take(IsRiding(pd)) is not { } value ||
+            !SaveDataMapping.PlayerDataIndices.TryGetValue(BeastPlace.Field, out var index)) return;
+
+        UpdateSaveWithData(index, value, true);
+    }
 
     /// <summary>
     /// Gives what is missing of the boss rewards of a memory and returns their ids, null if not all are there.
@@ -713,6 +727,8 @@ internal class SaveManager {
 
             Logger.Debug($"Sending \"{name}\" as save update");
         }
+
+        if (name == BeastPlace.Field) _beastPlace.OwnSent();
 
         _netClient.UpdateManager.SetSaveUpdate(
             index,
@@ -1502,6 +1518,7 @@ internal class SaveManager {
     /// <param name="snapshot">The world snapshot that the server sent.</param>
     public void BeginJoin(CurrentSave snapshot) {
         _joinPending = true;
+        _beastPlace.OwnSent();
         _sessionEnded = false;
         _overlayFirstScenePending = false;
         _loadedSlot = 0;
@@ -2365,6 +2382,11 @@ internal class SaveManager {
             }
 
             Logger.Debug($"Received save update ({index}, {name})");
+
+            if (name == BeastPlace.Field && !_applyingOverlay && _beastPlace.Park(IsRiding(pd), encodedValue)) {
+                TestEventLog.Log("beast_place_waits", ("travelling", pd.travelling), ("teleporting", pd.IsTeleporting));
+                return;
+            }
 
             var decodedObject = DecodeSaveDataValue(name, encodedValue);
 

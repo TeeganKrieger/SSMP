@@ -341,9 +341,10 @@ internal class SaveDataMapping {
     /// <summary>
     /// Derive how values are synced from their class (own saves design): world PlayerData is shared state, so it is
     /// stored globally on the server (<see cref="SyncType.Server"/>) and synced; personal values (and all geo rocks,
-    /// decision D3) are not synced. Merge rules that can only go one way
-    /// (<c>or</c>, <c>max</c>, <c>bundle</c>) may be set by any player, the others (<c>session</c>, arena or respawn
-    /// state) only by the scene host (players that are not scene host can only send progress).
+    /// decision D3) are not synced. Who may change a world value is decided by the class and merge rule alone, never
+    /// by who is scene host: only the hosting player may take something back, everybody else sends progress
+    /// (<c>free</c>: anything). A PlayerData change is seen once, so one that was held back for the scene role would
+    /// be lost (#310).
     /// </summary>
     private void ApplyClassPolicy() {
         // Rolled by every game for itself, but they decide who is in a room: the hosting player's roll counts
@@ -374,12 +375,7 @@ internal class SaveDataMapping {
             varProps.Sync = true;
             varProps.SyncType = SyncType.Server;
             varProps.Additive = false;
-            varProps.IgnoreSceneHost = varProps.Merge != "session";
-        }
-
-        // Whether the hosting player is host of a scene has nothing to do with a roll; who may send it is checked
-        foreach (var name in SharedRolls) {
-            if (PlayerDataVarProperties.TryGetValue(name, out var roll)) roll.IgnoreSceneHost = true;
+            varProps.IgnoreSceneHost = true;
         }
     }
 

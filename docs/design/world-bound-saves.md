@@ -156,6 +156,54 @@ who was given it, her room goes by the same field as after a lesson, and the gam
 transitions (`pinstressStoppedResting`, `pinstressInsideSitting`, in Act 3 `pinstressQuestReady`, which leads to her
 wish "Fatal Resolve"). Not tested live.
 
+## World values and the scene host (#310)
+
+The 88 PlayerData values with merge `session` (76 of the class table and, set in code, eleven more shared rolls, plus
+the Bell Beast's place) were only sent by a player who is scene host at that moment. A change is
+noticed once, so one that was held back (often because the role is not determined yet while a room loads, which is when
+`GameManager.TimePasses` writes) was lost. No PlayerData value asks for the scene role any more; persistent room items
+still do, both games are in their room and their progress always passes.
+
+| Values | Who writes them | Who may change the world's |
+|---|---|---|
+| `FastTravelNPCLocation` | one player's act: calling or riding the Bell Beast, teleporting | anybody (`free`) |
+| the twelve shared rolls (`skullKingWillInvade`, crowds, ...) | every game rolls for itself | the hosting player, as before |
+| the other 75: battles done, enemies returned, ambushes, woken bosses (bools) | room scripts and `TimePasses` of each game | the hosting player in both directions; everybody else only sets them (as before) |
+
+The 75: `ant04_battleCompleted`, `ant04_enemiesReturn`, `ant21_ExtraBattleAdded`, `ant21_InitBattleCompleted`,
+`aspid06_battleComplete`, `aspid06_cloverStagsReturned`, `aspid07_cloverStagsReturned`, `aspid_04b_battleCompleted`,
+`aspid_04b_wildlifeReturned`, `bellCentipedeAppeared`, `boneEastJailerClearedOut`, `citadelWoken`,
+`citadel_encounteredFencers`, `cloverDancerRegrowth`, `cog7_automatonRepairing`, `cog7_automatonRepairingComplete`,
+`cog7_automaton_defeated`, `collectorEggsHatched`, `completedGrandStageBattle`, `completedGreymoor17Battle`,
+`completedLibraryAcolyteBattle`, `completedLibraryEntryBattle`, `coral19_clearedOut`,
+`coralDrillerSoloEnemiesReturned`, `coralDrillerSoloReady`, `coralKingHeartAppeared`, `crashedIntoGreymoor`,
+`crashingIntoGreymoor`, `creaturesReturnedToBone10`, `docksBomberAmbush`, `dust01_battleCompleted`,
+`dust01_returnReady`, `dust03_battleCompleted`, `dust03_returnReady`, `dust05EnemyClearedOut`,
+`encounteredLibraryEntryBattle`, `flowerQueenHeartAppeared`, `greymoor05_clearedOut`, `greymoor_04_battleCompleted`,
+`greymoor_05_centipedeArrives`, `hang04Battle`, `hunterInfestationBoneForest`, `laceCorpseAddedEffects`,
+`lavaSpittersEmerge`, `libraryStatueWoken`, `library_14_ambush`, `roachkeeperChefCorpsePrepared`,
+`scholarAmbushReady`, `shakraAidForumBattle`, `shellwood14_ambushed`, `shellwoodSlabflyDefeated`,
+`silkFarmAbyssCoresCleared`, `silkFarmBattle1_complete`, `skullKingAwake`, `skullKingInvaded`,
+`slab_cloak_battle_completed`, `slab_cloak_battle_encountered`, `song05MarchGroupReady`, `song_04_battleCompleted`,
+`song_17_clearedOut`, `splinterQueenSproutGrewLarge`, `swampMuckmanTallInvades`, `thievesReturnedToShadow28`,
+`tinyBroodMotherAppeared`, `under07_battleCompleted`, `under07_heavyWorkerReturned`, `wardWoken`,
+`wisp02_enemiesReturned`, `wokeMossEvolver`, `wokeSongChevalier`, `enemiesReturnedToBay_Cave_08`,
+`bayFort08_battleCompleted`, `Bay_Fort_04_completedBattle`, `Bay_Fort_04_enemiesReturned`,
+`bayCrashedAirshipBattleCompleted`.
+
+The twelve rolls are `SaveDataMapping.SharedRolls`.
+
+A guest's own transition can still set one of these (an "enemies returned" from the guest's own conditions): that is
+progress and passes, as before. Only the hosting player can take one back (the resets of `greymoor05_clearedOut`,
+`coral19_clearedOut`, `song_17_clearedOut`, the Cogwork repair cycle). Nothing received is sent back, so there is no
+echo. A dedicated server has no hosting player, so there nobody takes one back.
+
+**The Bell Beast** has one place. A station reads it once, as its room loads: whoever stands in a room keeps what that
+room shows (a beast that was called away stays ridable until the room is loaded again), and a call works everywhere. The
+station a player rides to plays her arrival only if the place is still that one, so a place from another player waits
+until the own ride is over (`BeastPlace`). Two calls at the very same moment can leave two games with each other's place
+until the next call or ride.
+
 ## 3. The five cases
 
 | Case | Result |
