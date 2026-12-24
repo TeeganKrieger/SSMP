@@ -116,7 +116,17 @@ internal static class EffectReplay {
         { "DoSpriteFlash", "sprite_flash" },
         { "SetDarknessLevel", "darkness" },
         { "SetAudioSource", "sound_setting" },
-        { "ScreenFader", "screen_fade" }
+        { "ScreenFader", "screen_fade" },
+        { "AudioPlayRandomVoiceFromTableBool", "sound" },
+        { "PlayAudioEventRandomBool", "sound" },
+        { "PlayEnemySingAudio", "sound" },
+        { "AudioPause", "sound_stop" },
+        { "SetAudioLoop", "sound_setting" },
+        { "RandomiseAudioPosition", "sound_setting" },
+        { "FadeAudioV2", "sound_fade" },
+        { "ActivateWorldRumble", "world_rumble" },
+        { "ObjectJitterOnRender", "jitter" },
+        { "Tk2dPlayAnimationDelay", "animation" }
     };
 
     /// <summary>

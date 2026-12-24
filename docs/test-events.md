@@ -2612,3 +2612,9 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
   had ended for 4 seconds (for example `BATTLE START` sent by hand). Everybody's talk ends as for the other values.
 - `shared_room_opened` with `scene=Bay_Island_Basement` (client): the Blueblood Whale was already dead; this player's
   room goes into its escape and the boss music stops.
+## Rare sounds, fades and rumbles of enemies (branch fix/s91-effects)
+
+* `effect_replayed` also for `AudioPlayRandomVoiceFromTableBool`, `PlayAudioEventRandomBool`, `PlayEnemySingAudio`,
+  `AudioPause`, `SetAudioLoop`, `RandomiseAudioPosition`, `FadeAudioV2`, `ActivateWorldRumble`, `ObjectJitterOnRender`
+  and `Tk2dPlayAnimationDelay` (kind `animation`).
+* `boss_corpse_effects` now counts camera shakes, world rumble, vibration and sprite tints of a frozen corpse too.
