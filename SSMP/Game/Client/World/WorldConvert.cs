@@ -95,6 +95,7 @@ internal static class WorldConvert {
         world.World = EncodeUtil.ConvertFromServerSaveData(values, semi);
         world.Meta.Act = hostData.playerData.blackThreadWorld ? 3 : hostData.playerData.act2Started ? 2 : 1;
         world.BossRewards = RewardsOf(hostData.playerData);
+        world.Quests = QuestsOf(hostData.playerData);
 
         Add(world, hostCharacter, host);
         if (guest != null) Add(world, guestCharacter, guest);
@@ -113,7 +114,7 @@ internal static class WorldConvert {
             "world_converted",
             ("folder", created), ("name", worldName), ("act", world.Meta.Act), ("values", values.Count),
             ("semi", semi.Count), ("bossRewards", world.BossRewards.Sum(r => r.Value.Count)),
-            ("characters", world.Characters.Count), ("replaced", existing.Count),
+            ("characters", world.Characters.Count), ("replaced", existing.Count), ("quests", world.Quests.Count),
             ("hostVersion", hostData.playerData.version), ("guestVersion", guest?.Upgraded.playerData.version)
         );
         return created;
@@ -174,6 +175,34 @@ internal static class WorldConvert {
         foreach (var boss in BossRewardTable.ByFlag.Values) {
             var rewards = boss.Rewards.Where(r => r.Enabled).Select(r => r.Id).ToList();
             if (rewards.Count > 0 && IsTrue(world, boss.Flag)) result[boss.Flag] = rewards;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The state of the shared quests as the host's save has it, and which mixed quests the host turned in.
+    /// </summary>
+    private static Dictionary<string, WorldQuest> QuestsOf(PlayerData host) {
+        var result = new Dictionary<string, WorldQuest>();
+        foreach (var quest in QuestTable.ByName.Values) {
+            var has = host.QuestCompletionData.GetData(quest.Name);
+            var done = has.IsCompleted || has.WasEverCompleted;
+            if (quest.IsMixed) {
+                if (done) result[quest.Name] = new WorldQuest { WorldDone = true };
+                continue;
+            }
+
+            if (!quest.IsShared || !(has.HasBeenSeen || has.IsAccepted || done || has.CompletedCount > 0)) continue;
+
+            result[quest.Name] = new WorldQuest {
+                Seen = has.HasBeenSeen,
+                Accepted = has.IsAccepted,
+                Completed = has.IsCompleted,
+                EverCompleted = has.WasEverCompleted,
+                // The pool of a donation quest that is paid holds its price; one that is not holds nothing yet
+                Count = quest.Pooled == null ? has.CompletedCount : has.IsCompleted ? quest.Pooled.Price : 0
+            };
         }
 
         return result;
