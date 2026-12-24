@@ -4,6 +4,7 @@ using System.Reflection;
 using GlobalEnums;
 using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Save;
+using SSMP.Game.History;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
@@ -77,6 +78,17 @@ internal class HistoryManager {
     public void Disconnect() {
         _tracker.Reset();
         _book.ClearShared();
+    }
+
+    /// <summary>Act 3 began while the player was elsewhere. Noted once per save slot.</summary>
+    public void NoteActThree(string players) {
+        var gameManager = global::GameManager.SilentInstance;
+        if (gameManager == null) return;
+
+        _book.Add(
+            HistoryKind.World, StoryWake.ActFlag, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), gameManager.PlayTime,
+            players
+        );
     }
 
     public void OnHistory(HistoryData data) {

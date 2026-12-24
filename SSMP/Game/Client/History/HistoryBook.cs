@@ -66,10 +66,12 @@ internal class HistoryBook {
     }
 
     /// <summary>Note something the player got. Each thing is noted once.</summary>
-    public void Add(HistoryKind kind, string subject, long time, float playTime) {
+    public void Add(HistoryKind kind, string subject, long time, float playTime, string players = "") {
         if (_path == null || _personal.Entries.Any(e => e.Kind == kind && e.Subject == subject)) return;
 
-        _personal.Entries.Add(new HistoryEntry { Kind = kind, Subject = subject, Time = time, Play = playTime });
+        _personal.Entries.Add(
+            new HistoryEntry { Kind = kind, Subject = subject, Time = time, Play = playTime, Players = players }
+        );
         _personal.Entries.RemoveRange(0, System.Math.Max(0, _personal.Entries.Count - MaxEntries));
         HistoryFile.Write(_path, _personal);
         Version++;
