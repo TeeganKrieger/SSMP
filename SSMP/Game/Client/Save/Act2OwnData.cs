@@ -94,6 +94,8 @@ internal class Act2OwnData {
 
             if (!wish.IsCompleted) {
                 values.Remove(Wish);
+                // The game keeps a list of the accepted wishes until it is told of a change
+                QuestManager.IncrementVersion();
             } else if (scene == StarterRoom) {
                 pd.act2Started = true;
                 pd.visitedCitadel = true;
