@@ -158,6 +158,21 @@ All names for the settings are case-insensitive, but are written in case for cla
 - `EnforceVersion`: Whether players that run a different SSMP version (version number plus git commit) than the server
   are refused when joining. Default on.
     - Aliases: `enforceversion`, `versioncheck`
+- `EnemyHealthScaling`: Whether enemies and bosses have more health when more players are in the same room.
+    - Aliases: `enemyhpscaling`, `hpscaling`
+    - Default: true
+- `BossHealthScalingPercent`: The extra health, in percent, that bosses have for each additional player in the room.
+    - Aliases: `bosshppercent`, `bosshpscale`
+    - Default: 75
+- `EnemyHealthScalingPercent`: The same for normal enemies.
+    - Aliases: `enemyhppercent`, `enemyhpscale`
+    - Default: 50
+- `EnemyHealthScalingMaxPlayers`: The most players that count for the extra health (0 = no limit).
+    - Aliases: `hpscalingmaxplayers`, `hpscalingcap`
+    - Default: 4
+- `EnemyHealthScaleDown`: Whether the extra health goes down again when a player leaves the room.
+    - Alias: `hpscaledown`
+    - Default: true
 - `NeedleDamage`: The number of masks of damage that a player's needle swing deals.
     - Aliases: `needledmg`
     - Default: 1

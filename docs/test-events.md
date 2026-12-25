@@ -276,7 +276,7 @@ the standalone server writes them to `serversettings.json` after every `/set`; a
 | --- | --- | --- | --- |
 | `AllowTeleport` (`teleport`, `tp`) | bool | `false` | All players may use `/tp`. Off by default (false-safe); authorized players can always teleport. |
 | `AllowReturn` (`return`, `allowreturn`) | bool | `true` | All players may use `/return`. The host can always use it. See `/return` below. |
-| `EnemyHealthScaling` (`enemyhpscaling`, `hpscaling`) | bool | `false` | Scale enemy HP by the number of players in the scene. |
+| `EnemyHealthScaling` (`enemyhpscaling`, `hpscaling`) | bool | `true` | Scale enemy HP by the number of players in the scene. |
 | `EnemyHealthScalingPercent` (`enemyhppercent`, `enemyhpscale`) | ushort 0–1000 (changed, was byte) | `50` | Extra HP % per additional player for normal enemies. Larger values are clamped to 1000. |
 | `BossHealthScalingPercent` (`bosshppercent`, `bosshpscale`) | ushort 0–1000 (changed, was byte) | `75` | Extra HP % per additional player for bosses. Larger values are clamped to 1000. |
 | `EnemyHealthScalingMaxPlayers` (`hpscalingmaxplayers`, `hpscalingcap`) | byte | `4` | Max players counted (0 = no cap). With defaults the max factor is 2.5 (enemies) / 3.25 (bosses). |

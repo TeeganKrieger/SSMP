@@ -353,7 +353,7 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
             field = value;
             ChangeEvent?.Invoke(nameof(EnemyHealthScaling));
         }
-    }
+    } = true;
 
     /// <summary>
     /// The maximum value for <see cref="EnemyHealthScalingPercent"/> and <see cref="BossHealthScalingPercent"/>.
