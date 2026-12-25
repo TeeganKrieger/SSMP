@@ -93,6 +93,29 @@ internal class ServerRoomRelay {
         }
     }
 
+    /// <summary>
+    /// The doors of the first one in a room of the Mist count while anybody is in it, but doors without a right one
+    /// (a player without the needolin) give way to doors with one.
+    /// </summary>
+    private void OnMaze(ServerPlayerData player, RoomData data) {
+        var offer = MazeRoom.Parse(data.Payload);
+        if (offer == null) return;
+
+        var key = (data.Scene, "maze");
+        if (_loaded.TryGetValue(key, out var first) &&
+            (!offer.HasCorrect || MazeRoom.Parse(first.Payload)?.HasCorrect == true)) {
+            if (first.Payload != data.Payload) {
+                _netServer.GetUpdateManagerForClient(player.Id)?.AddRoomData(first);
+            }
+
+            return;
+        }
+
+        // Also back to who said it: it follows its own doors when it comes back while others are still there
+        _loaded[key] = data;
+        foreach (var other in _getPlayers()) _netServer.GetUpdateManagerForClient(other.Id)?.AddRoomData(data);
+    }
+
     private void OnRoomData(ushort id, RoomData data) {
         var player = _getPlayer(id);
         if (player == null || string.IsNullOrEmpty(data.Scene)) return;
@@ -109,6 +132,11 @@ internal class ServerRoomRelay {
         if (player.CurrentScene != data.Scene) return;
         if (data.Kind == RoomDataKind.Loaded) {
             OnLoaded(player, data);
+            return;
+        }
+
+        if (data.Kind == RoomDataKind.Maze) {
+            OnMaze(player, data);
             return;
         }
 
