@@ -83,6 +83,7 @@ internal partial class BossDeathManager {
 
     private Hook? _playerDeadHook;
     private Hook? _sparedHook;
+    private Hook? _specialHook;
     private string _sparedScene = "";
     private float _sparedUntil;
     private float _sparedSaid;
@@ -177,6 +178,10 @@ internal partial class BossDeathManager {
                 ),
                 OnTakeDamage
             );
+            _specialHook = new Hook(
+                typeof(HeroController).GetMethod("DoSpecialDamage", BindingFlags.Instance | BindingFlags.NonPublic),
+                OnSpecialDamage
+            );
         } catch (Exception e) {
             Logger.Error($"Could not hook GameManager.PlayerDead for the boss death modes:\n{e}");
         }
@@ -197,6 +202,8 @@ internal partial class BossDeathManager {
         _playerDeadHook = null;
         _sparedHook?.Dispose();
         _sparedHook = null;
+        _specialHook?.Dispose();
+        _specialHook = null;
         _sparedUntil = 0f;
         _risenUntil = 0f;
         _show++;
