@@ -72,7 +72,7 @@ internal static class BossRegistry {
     /// </summary>
     private static readonly Dictionary<EntityType, string[]> Thrown = new() {
         { EntityType.Moorwing, ["Vampire Gnat Sickle"] },
-        { EntityType.Widow, ["Spinner_vertical_slash"] },
+        { EntityType.Widow, ["Spinner_vertical_slash", "Spinner AtkBell", "Spinner BellShot"] },
         { EntityType.DisgracedChefLugoli, ["Chef Maggot Blob"] },
         { EntityType.RagingConchfly, ["Conch Projectile"] },
         { EntityType.GreatConchflies, ["Conch Projectile"] },
