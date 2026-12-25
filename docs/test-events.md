@@ -2317,6 +2317,10 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `promoted_boss_floor_rescued` also: a solid body that took over with its middle inside the floor was stood on top.
 * `shared_roll_spawn` (both sides, at most 2 per second): `object`, `seed`. A spawned projectile whose FSM rolls on
   its way (Nyleth's pollen shots) got the same seed in every game; its rolls then log `shared_roll`.
+* `shared_roll_started`/`shared_roll_received` with `event: activate`: the boss switched on an object that rolls on its
+  own instead of sending it an event (the heavy vomit of the Summoned Saviour); both sides must show the same `seed`.
+* `delayed_message_replayed`: `object`, `function`. A client got a message that the scene host's boss sends after a
+  delay (the fade out of Lost Lace's whip light), at the time the host sent it.
 
 ## A capture's raised HP
 

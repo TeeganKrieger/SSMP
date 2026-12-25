@@ -47,7 +47,9 @@ internal static partial class EntityFsmActions {
         typeof(SendEventToRegisterOnExit),
         typeof(SendEventByNameOnExit),
         typeof(StopParticleEmitterOnExit),
-        typeof(FlipScaleOnExit)
+        typeof(FlipScaleOnExit),
+        // Sends after its delay, and not at all if the state is left before that
+        typeof(SendMessageDelay)
     ];
 
     /// <summary>
@@ -108,6 +110,13 @@ internal static partial class EntityFsmActions {
             if (method != null) {
                 TimedSpawnHooks.Add(new Hook(method, OnExitSend));
             }
+        }
+
+        var send = typeof(SendMessageDelay).GetMethod("DoSendMessage", BindingFlags.NonPublic | BindingFlags.Instance);
+        if (send != null) {
+            TimedSpawnHooks.Add(new Hook(send, OnExitSend));
+        } else {
+            Logger.Warn("Could not find DoSendMessage of SendMessageDelay to sync its delayed messages");
         }
     }
 

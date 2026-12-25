@@ -310,7 +310,12 @@ internal static partial class EntityFsmActions {
             return false;
         }
 
-        return !IsObjectInRegistry(gameObject);
+        if (IsObjectInRegistry(gameObject)) {
+            return false;
+        }
+
+        SharedRolls.Write(data, action);
+        return true;
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
@@ -327,6 +332,8 @@ internal static partial class EntityFsmActions {
                 SetActiveRecursively(component.gameObject, state);
             }
         }
+
+        SharedRolls.ReadActivation(data, action, gameObject);
 
         if (action.recursive.Value) {
             SetActiveRecursively(gameObject, action.activate.Value);

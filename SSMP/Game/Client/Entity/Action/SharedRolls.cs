@@ -21,7 +21,8 @@ namespace SSMP.Game.Client.Entity.Action;
 /// host's boss sends an event to such an object, it picks a seed, and the seed travels with the replayed event. From
 /// then on every random action of that object takes its value from the seed, the action and the number of times the
 /// action ran since, so all machines roll the same without any further traffic. Where the object aims at "the hero",
-/// clients aim at the scene host's hero, like the host does.
+/// clients aim at the scene host's hero, like the host does. An object that the boss switches on instead of sending
+/// it an event (the heavy vomit of the Summoned Saviour) is seeded the same way, if it rolls at all.
 /// </summary>
 internal static class SharedRolls {
     /// <summary>
@@ -99,6 +100,7 @@ internal static class SharedRolls {
 
         HookOnEnter(typeof(SendEventByName), OnSend, hooked);
         HookOnEnter(typeof(SendEventByNameV2), OnSend, hooked);
+        HookOnEnter(typeof(ActivateGameObject), OnSend, hooked);
         HookOnEnter(typeof(GetPosition), OnHeroRead, hooked);
         HookOnEnter(typeof(GetPosition2D), OnHeroRead, hooked);
         HookOnEnter(typeof(GetPosition2d), OnHeroRead, hooked);
@@ -289,6 +291,11 @@ internal static class SharedRolls {
     private static void Prepare(FsmStateAction self) {
         if (IsHostEntity == null) return;
 
+        if (self is ActivateGameObject activate) {
+            PrepareActivation(activate);
+            return;
+        }
+
         var (eventTarget, sendEvent) = self switch {
             SendEventByName send => (send.eventTarget, send.sendEvent),
             SendEventByNameV2 send => (send.eventTarget, send.sendEvent),
@@ -316,6 +323,45 @@ internal static class SharedRolls {
         Begin(sender, target, trigger.Seed, null);
         TestEventLog.Log("shared_roll_started", ("target", target.name), ("event", trigger.Event), ("seed", trigger.Seed));
     }
+
+    /// <summary>
+    /// Before the scene host's boss switches on an object that rolls on its own: seed it, its FSMs start in the switch.
+    /// </summary>
+    private static void PrepareActivation(ActivateGameObject self) {
+        var sender = self.Fsm?.GameObject;
+        if (sender == null || !self.activate.Value || !IsHostEntity!(sender)) return;
+
+        var target = self.Fsm!.GetOwnerDefaultTarget(self.gameObject);
+        if (target == null || target == sender || target.activeSelf || target.scene != sender.scene ||
+            sender.transform.IsChildOf(target.transform) || IsHostEntity(target) || !Rolls(target)) {
+            return;
+        }
+
+        var trigger = new Trigger { Seed = SeedSource.Next() };
+        Triggers.Remove(self);
+        Triggers.Add(self, trigger);
+        Begin(target, target, trigger.Seed, null);
+        TestEventLog.Log("shared_roll_started", ("target", target.name), ("event", "activate"), ("seed", trigger.Seed));
+    }
+
+    /// <summary>
+    /// Whether an FSM of the object or its children chooses something at random. Read from the saved action names:
+    /// the actions of an object that was never on are not loaded.
+    /// </summary>
+    private static bool Rolls(GameObject target) =>
+        target.GetComponentsInChildren<PlayMakerFSM>(true).Any(fsm =>
+            (fsm.FsmTemplate != null ? fsm.FsmTemplate.fsm : fsm.Fsm).States.Any(state =>
+                ActionNames?.GetValue(state.ActionData) is List<string> names && names.Any(action => {
+                        var name = action.Substring(action.LastIndexOf('.') + 1);
+                        // What only spawns is in the list for what it spawns, which is not seeded from here
+                        return RollActions.Contains(name) && !name.StartsWith("Spawn", StringComparison.Ordinal) &&
+                               name != "CreateObject";
+                    }
+                )
+            )
+        );
+
+    private static readonly FieldInfo? ActionNames = typeof(ActionData).GetField("actionNames", ListMembers);
 
     private static GameObject? Receiver(HutongGames.PlayMaker.Fsm? fsm, FsmEventTarget? eventTarget) {
         if (fsm == null || eventTarget == null || eventTarget.target is not (
@@ -377,6 +423,20 @@ internal static class SharedRolls {
 
         Begin(action.Fsm.GameObject, target, seed, data.SenderId);
         TestEventLog.Log("shared_roll_received", ("target", target.name), ("event", eventName), ("seed", seed));
+    }
+
+    /// <summary>
+    /// On a client, before the copy switches the object on: take over the seed, if the scene host sent one.
+    /// </summary>
+    public static void ReadActivation(EntityNetworkData? data, FsmStateAction action, GameObject target) {
+        if (data == null || data.Packet.Remaining < 1 || !data.Packet.ReadBool()) return;
+
+        var seed = data.Packet.ReadInt();
+        data.Packet.ReadString();
+        data.Packet.ReadString();
+
+        Begin(target, target, seed, data.SenderId);
+        TestEventLog.Log("shared_roll_received", ("target", target.name), ("event", "activate"), ("seed", seed));
     }
 
     /// <summary>
