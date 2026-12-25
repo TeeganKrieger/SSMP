@@ -58,6 +58,9 @@ internal static class BodyWalls {
         Find() && IsSolid(_left!) && IsSolid(_right!) && _conductor != null &&
         !_entry!.Idle.Contains(_conductor!.ActiveStateName);
 
+    /// <summary>Whether both walls are there to walk into, whatever the fight's conductor says in this game.</summary>
+    public static bool Solid() => Find() && IsSolid(_left!) && IsSolid(_right!);
+
     private static bool IsSolid(Collider2D collider) => collider.enabled && collider.gameObject.activeInHierarchy;
 
     private static bool Find() {

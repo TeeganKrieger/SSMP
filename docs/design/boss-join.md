@@ -24,7 +24,8 @@ A player in the scene of a running boss fight who is not in it is offered to joi
   second source starts as from a hit (`source` `walls`), while somebody alive is between them. In such a room only who
   is between the walls is inside, for the members and the join target; everyone else is outside. A player between them
   gets no offer, outside them the offer is that of any fight without doors. The collapse
-  behind the arena falls for an entrant only between the walls.
+  behind the arena falls for an entrant only between the walls. So it does for who was in the room when the fight
+  began: outside the walls their fallen collapse is taken back (`room_collapse_held`) until they are inside.
 
 In `bossdeathmode` spectate and respawnoutside the second source works like a fight with doors, except that a locked
 out player is sent back to the bench on entering the room (no doors to close).
