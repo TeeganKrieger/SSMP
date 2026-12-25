@@ -1062,7 +1062,7 @@ internal class RoomSync {
         }
 
         // What the room's FSMs set up for a fight, last: it may switch off what is said above
-        if (IsBossAlive()) {
+        if (IsBossAlive() && !Arena.ArenaSync.IsBeatenRoom()) {
             foreach (var message in _looks.Answers().ToArray()) {
                 count++;
                 _answers.Enqueue(() => message);
