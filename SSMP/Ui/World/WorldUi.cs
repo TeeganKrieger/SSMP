@@ -65,14 +65,14 @@ internal class WorldUi : IWorldUi {
             Id = WorldsPage,
             Title = T.WorldsTitle,
             Kind = PageKind.Slots,
-            Notice = worlds.Any(w => w.FromBackup) ? T.FromBackupNotice : "",
+            Warning = row => BackupWarning(worlds, row),
             Error = error,
             Rows = [NewRow(T.NewWorld), .. worlds.Select(w => WorldRow(source, worlds, w))],
             // The last played one, not the empty slot above it
             Select = select ?? worlds.FirstOrDefault()?.Folder,
             Help = row => row.Key == NewKey
                 ? T.NewWorldHelp
-                : worlds.FirstOrDefault(w => w.Folder == row.Key) is { } world ? T.WorldHelp(world.Characters) : "",
+                : WorldHelp(source, worlds, row),
             Choose = row => {
                 if (row.Key == NewKey) New();
                 else Pick(row.Key);
@@ -150,14 +150,21 @@ internal class WorldUi : IWorldUi {
         Title = world.Meta.Name,
         Slot = new SlotInfo {
             Name = world.Meta.Name,
-            Line = T.WorldLine(world.Meta.Act, world.Meta.LastPlayed),
-            People = T.CharacterNames(world.Characters),
-            Tag = world.FromBackup ? T.FromBackup : Origin(source, worlds, world),
+            World = new WorldMarks(world.Meta.Act, !source.HostedHere(world.Meta), world.FromBackup),
             // Where the one who played last rests
             Picture = world.Characters.Where(c => c.Summary.PlayTime > 0f).OrderByDescending(c => c.LastPlayed)
                 .FirstOrDefault()?.Summary
         }
     };
+
+    /// <summary>What the icons of the selected world stand for, and the rest that is not on its card.</summary>
+    private static string WorldHelp(IWorldSource source, List<WorldEntry> worlds, PageRow row) =>
+        worlds.FirstOrDefault(w => w.Folder == row.Key) is { } world
+            ? T.WorldHelp(world.Meta.Act, Origin(source, worlds, world), world.Meta.LastPlayed, world.Characters.Count)
+            : "";
+
+    private static string BackupWarning(List<WorldEntry> worlds, PageRow row) =>
+        worlds.Any(w => w.Folder == row.Key && w.FromBackup) ? T.FromBackupNotice : "";
 
     private static PageRow CharacterRow(
         string id, string name, CharacterSummary summary, bool played, bool inUse, bool enabled
@@ -179,7 +186,7 @@ internal class WorldUi : IWorldUi {
         if (!source.HostedHere(world.Meta)) return T.CopyFrom(world.Meta.HostName);
 
         var others = worlds.Where(w => w.Folder != world.Folder && w.Meta.WorldId == world.Meta.WorldId).ToList();
-        if (others.Count == 0) return "";
+        if (others.Count == 0) return T.OwnWorld;
 
         var older = others.Any(o => o.Meta.Includes(world.Meta) && !world.Meta.Includes(o.Meta));
         return older ? T.OwnOlder : T.OwnNewer;
@@ -458,9 +465,8 @@ internal class WorldUi : IWorldUi {
             Rows = worlds.Select(w => WorldRow(source!, worlds, w)).ToList(),
             Select = select,
             Choose = row => ImportCharacters(source!, slot, import, imported, row.Key),
-            Help = row => worlds.FirstOrDefault(w => w.Folder == row.Key) is { } world
-                ? T.WorldHelp(world.Characters)
-                : "",
+            Help = row => WorldHelp(source!, worlds, row),
+            Warning = row => BackupWarning(worlds, row),
             Back = () => {
                 Log("import", "back");
                 Leave(true);

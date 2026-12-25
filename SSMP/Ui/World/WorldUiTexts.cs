@@ -27,10 +27,10 @@ internal static class WorldUiTexts {
     public const string NewWorldHelp = "Starts a new game. Everyone who joins plays in this world.";
     public const string NewWorldTitle = "Name of the new world";
     public const string RenameWorldTitle = "New name of the world";
-    public const string FromBackup = "Loaded from a backup";
     public const string FromBackupNotice =
-        "A world marked \"Loaded from a backup\" could not be read and may be missing your latest progress.";
+        "Loaded from a backup: this world could not be read and may be missing your latest progress.";
     public const string DeleteWorldTitle = "Delete world?";
+    public const string OwnWorld = "Your own world";
     // The words of the notice about an older server, so that the two are recognised
     public const string OwnNewer = "Your own copy";
     public const string OwnOlder = "Your own copy";
@@ -63,7 +63,7 @@ internal static class WorldUiTexts {
     public const string ImportFailedTitle = "Not imported";
 
     public static string CopyFrom(string host) =>
-        host.Length > 0 ? $"From {host}'s server" : "From another server";
+        host.Length > 0 ? $"Copy from {host}'s server" : "Copy from another server";
 
     public static string WorldDeleteQuestion(string name) =>
         $"\"{name}\" and all its characters will be removed from this computer.";
@@ -78,26 +78,12 @@ internal static class WorldUiTexts {
 
     public static string ImportQuestion(string name, int slot) => $"Copy \"{name}\" into the empty slot {slot}?";
 
-    public static string WorldLine(int act, DateTime lastPlayed) => $"Act {act}\nLast played {When(lastPlayed)}";
-
-    /// <summary>The names of a world's characters, one per line, as many as fit in a slot.</summary>
-    public static string CharacterNames(IReadOnlyList<WorldCharacter> characters) {
-        const int shown = 3;
-        if (characters.Count == 0) return "No characters yet";
-
-        var names = string.Join("\n", characters.OrderByDescending(c => c.LastPlayed).Take(shown).Select(c => c.Name));
-        return characters.Count > shown ? $"{names}\nand {characters.Count - shown} more" : names;
-    }
-
-    public static string WorldHelp(IReadOnlyList<WorldCharacter> characters) {
-        if (characters.Count == 0) return "No characters yet";
-
-        var count = characters.Count == 1 ? "1 character" : $"{characters.Count} characters";
-        var players = characters.Select(c => c.LastPlayedBy).Where(n => n.Length > 0).Distinct().ToList();
-        return players.Count > 0
-            ? $"{count}   Players: {string.Join(", ", players)}"
-            : $"{count}   Nobody has played yet";
-    }
+    public static string WorldHelp(int act, string origin, DateTime lastPlayed, int characters) =>
+        $"Act {act}. {origin}. Last played {When(lastPlayed)}. " + characters switch {
+            0 => "No characters yet.",
+            1 => "1 character.",
+            _ => $"{characters} characters."
+        };
 
     public static string CharacterLine(CharacterSummary summary) {
         var minutes = (int) (summary.PlayTime / 60f);

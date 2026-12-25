@@ -74,6 +74,12 @@ internal static class WorldUiDebug {
     /// pictures and texts as drawn, and which texts leave their slot.</summary>
     public static string MeasureSlots() => Ui?.MeasureSlots() ?? "no ui";
 
+    /// <summary>The names and sizes of the game's pictures that are loaded right now and have this in their name.</summary>
+    public static string LoadedSprites(string part) => string.Join("\n",
+        UnityEngine.Resources.FindObjectsOfTypeAll<UnityEngine.Sprite>()
+            .Where(s => s.name.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0)
+            .Select(s => $"{s.name} {s.rect.width:0}x{s.rect.height:0}").Distinct().OrderBy(s => s));
+
     public static string Hide() {
         Ui?.Cancel();
         return "hidden";
@@ -122,7 +128,7 @@ internal static class WorldUiDebug {
                 new WorldMeta {
                     WorldId = i < 2 ? "w" : $"w{i}", Name = Name(i < 2 ? 0 : i), Act = 1 + i % 3,
                     LastPlayed = DateTime.UtcNow.AddHours(-i * 17), HostName = i == 1 ? "Jax" : "",
-                    SaveCounter = i == 1 ? 1 : 0
+                    SaveCounter = i is 1 or 4 ? 1 : 0
                 },
                 Enumerable.Range(0, i % 4).Select(j => new WorldCharacter {
                     Name = Name(j), LastPlayedBy = j % 2 == 0 ? "Jax" : "Sam",

@@ -76,6 +76,8 @@ internal class Page {
     public bool OneClick;
     /// <summary>What the selected row says under the list.</summary>
     public Func<PageRow, string>? Help;
+    /// <summary>Not empty: a warning about the selected row, in place of the notice.</summary>
+    public Func<PageRow, string>? Warning;
     /// <summary>A list whose help texts are long: they take up to two lines of one size.</summary>
     public bool TwoLineHelp;
     /// <summary>Not null: left and right change the selected row instead of leading to the buttons.</summary>
@@ -594,9 +596,11 @@ internal class WorldScreen {
 
         if (_page.Kind == PageKind.Slots) {
             Text(help, SlotHelpY, 40f, 30, W.Plain);
-            var both = status.Length > 0 && _page.Notice.Length > 0;
+            var notice = _page.Warning != null && Selected is { } row ? _page.Warning(row) : "";
+            if (notice.Length == 0) notice = _page.Notice;
+            var both = status.Length > 0 && notice.Length > 0;
             Text(status, both ? -322f : -341f, both ? 32f : 66f, 32, color);
-            Text(_page.Notice, both ? -356f : -341f, both ? 36f : 66f, 30, W.Warning);
+            Text(notice, both ? -356f : -341f, both ? 36f : 66f, 30, W.Warning);
             return;
         }
 

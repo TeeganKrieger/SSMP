@@ -18,10 +18,8 @@ internal record SlotInfo {
     public string Name { get; init; } = "";
     /// <summary>The smaller line under the name.</summary>
     public string Line { get; init; } = "";
-    /// <summary>Above, where the game has the health, if <see cref="Stats"/> is null.</summary>
-    public string People { get; init; } = "";
-    /// <summary>Below it, standing out.</summary>
-    public string Tag { get; init; } = "";
+    /// <summary>A world: icons in place of the health of a character, and a larger name without a line.</summary>
+    public WorldMarks? World { get; init; }
     /// <summary>The health, silk and money of a character.</summary>
     public CharacterSummary? Stats { get; init; }
     /// <summary>Whose resting place is the picture behind the texts.</summary>
@@ -49,6 +47,10 @@ internal class SlotLook {
 
     /// <summary>The slot of the game is an upright card of 475x840; this is its width as a part of its height.</summary>
     public const float Proportion = 475f / 840f;
+
+    private const int TitleSize = 40;
+    private const float IconSize = 56f;
+    private const float IconStep = 68f;
 
     /// <summary>From one slot of the game to the next, in widths of a slot; 0 if that is not known.</summary>
     public float Spacing { get; }
@@ -195,7 +197,7 @@ internal class SlotLook {
 
     /// <summary>
     /// The texts of a slot, in the game's places: its line at the bottom right and the name above it, as the game has
-    /// the time and the place. The names of a world's characters are where a character has its health and money.
+    /// the time and the place. A world has only its name there, and its icons where a character has its health.
     /// </summary>
     private void Texts(RectTransform root, SlotInfo info, float width, float height, bool plain) {
         // The game keeps its texts this far from the edge
@@ -205,15 +207,21 @@ internal class SlotLook {
             return;
         }
 
+        if (info.World is { } world) {
+            Title(root, info.Name, height * -0.28f, room, height * 0.29f);
+            WorldIcons.Draw(root, world, room / -2f + 8f, height * 0.36f, IconSize, IconStep, _font);
+            return;
+        }
+
         Own(root, info.Line, height * -0.348f, room, height * 0.154f, 25, info.Taken ? W.Warning : W.Plain,
             TextAnchor.LowerRight);
         Own(root, info.Name, height * -0.165f, room, height * 0.198f, 34, info.Taken ? W.Faint : W.Plain,
             TextAnchor.LowerRight);
-        var people = plain && info.Stats is { } stats
-            ? $"Health {stats.Health}\nSilk {stats.Silk}" + (stats.Rosaries is { } money ? $"\nRosaries {money}" : "")
-            : info.People;
-        Own(root, people, height * 0.225f, room, height * 0.34f, 30, W.Plain, TextAnchor.UpperLeft);
-        Own(root, info.Tag, height * -0.005f, room, height * 0.106f, 26, W.Warning, TextAnchor.MiddleLeft);
+        if (!plain || info.Stats is not { } stats) return;
+
+        var values = $"Health {stats.Health}\nSilk {stats.Silk}" +
+                     (stats.Rosaries is { } money ? $"\nRosaries {money}" : "");
+        Own(root, values, height * 0.225f, room, height * 0.34f, 30, W.Plain, TextAnchor.UpperLeft);
     }
 
     private static void Health(SaveProfileHealthBar source, CharacterSummary stats, Dictionary<Transform, Transform> copies) {
@@ -498,6 +506,24 @@ internal class SlotLook {
         while (text.fontSize > 10 && text.preferredHeight > height) text.fontSize--;
     }
 
+    /// <summary>
+    /// The name of a world at the bottom right, on up to three lines. What is longer ends in dots instead of
+    /// getting small: it is the only text of the card. Only a long word makes the letters a little smaller.
+    /// </summary>
+    private void Title(RectTransform parent, string name, float y, float width, float height) {
+        Own(parent, name, y, width, 10000f, TitleSize, W.Plain, TextAnchor.LowerRight);
+        if (name.Length == 0) return;
+
+        var text = parent.GetChild(parent.childCount - 1).GetComponent<Text>();
+        text.rectTransform.sizeDelta = new Vector2(width, height);
+        text.text = "A\nA\nA";
+        var room = Mathf.Min(text.preferredHeight, height) + 1f;
+        text.text = name;
+        for (var length = name.Length - 1; length > 0 && text.preferredHeight > room; length--) {
+            if (!char.IsHighSurrogate(name[length - 1])) text.text = name.Substring(0, length).TrimEnd() + "...";
+        }
+    }
+
     private static void Still(UnityEngine.Component root) {
         foreach (var graphic in root.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
     }
@@ -613,7 +639,7 @@ internal class SlotView(RectTransform root, SlotInfo info, bool gameLook) {
             }
 
             if (!inside) outside++;
-            text.Append($"  text \"{label.text.Replace("\n", " / ")}\" font={label.fontSize} {where}{(inside ? "" : " OUTSIDE")}\n");
+            text.Append($"  text \"{label.text.Replace("\n", " / ")}\" font={label.fontSize} {where}{(inside ? "" : " OUTSIDE")}{(label.text.EndsWith("...") ? " SHORTENED" : "")}\n");
         }
 
         return outside;

@@ -2754,7 +2754,9 @@ drawn after. `MeasureSlots()`, with a list open and one frame after it was drawn
 built: `canvas=.. screen=.. slots=.. visible=.. first=.. card=WxH step=.. source=WxH spacing=..` (the last two measured
 on the game's slot; `spacing` is the distance of two slots in widths), then per slot its look (`game`/`plain`), place and
 size, and place and size of each picture and text as drawn, from the middle of the slot, in units of the canvas (1080
-high). A text that leaves its slot is marked `OUTSIDE`; `textsOutside=` counts them. The harness refuses the call while the default save folder is active, so open the multiplayer menu
+high). A text that leaves its slot is marked `OUTSIDE`; `textsOutside=` counts them. The name of a world that is too
+long for three lines is marked `SHORTENED`. The icons of a world are the images `Icon act`, `Icon own` or `Icon copy`,
+and `Icon warning`. `LoadedSprites(part)` lists the pictures of the game that are loaded and have `part` in their name. The harness refuses the call while the default save folder is active, so open the multiplayer menu
 first.
 
 ## World-bound saves (client)
