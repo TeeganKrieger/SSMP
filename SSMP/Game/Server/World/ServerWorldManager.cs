@@ -57,6 +57,16 @@ internal class ServerWorldManager : IDisposable {
     /// </summary>
     internal TimeSpan MirrorInterval = TimeSpan.FromSeconds(60);
 
+    /// <summary>
+    /// Whether the world part and the characters of others are taken too if only a joining player's copy went on with them
+    /// (see <see cref="WorldMerge"/>). OFF: the decided rule is that the save the host selects is used, whatever its
+    /// counter. Whether the owner wants it is an open question, see docs/design/world-bound-saves.md.
+    /// </summary>
+    internal bool TakesWorldOfJoiners = false;
+
+    /// <summary>The host chose a copy although there is a newer one on this computer. Then nobody else's world counts.</summary>
+    private bool _olderChosen;
+
     /// <summary>How long the end of a session waits for the last copies to arrive.</summary>
     internal TimeSpan EndTimeout = TimeSpan.FromSeconds(6);
 
@@ -78,8 +88,10 @@ internal class ServerWorldManager : IDisposable {
     private WorldSave? _save;
     private string _folder = "";
     private long _savedVersion;
-    /// <summary>The progress in the file, null if the next write counts as progress in any case.</summary>
-    private JToken? _savedProgress;
+    /// <summary>The progress in the file.</summary>
+    private SaveProgress.Parts? _savedProgress;
+    /// <summary>The next write counts as progress in any case.</summary>
+    private bool _forceProgress;
     private DateTime? _changedSince;
     private DateTime _retryAt;
     private string? _diskError;
@@ -97,6 +109,11 @@ internal class ServerWorldManager : IDisposable {
 
     /// <summary>A world was opened: the 16 bytes that identify it.</summary>
     public event Action<byte[]>? Opened;
+
+    /// <summary>
+    /// The world of a joining player's copy was taken over (only with <see cref="TakesWorldOfJoiners"/>): these values changed, and maybe quests and boss rewards.
+    /// </summary>
+    public event Action<IReadOnlyCollection<KeyValuePair<ushort, byte[]>>>? WorldTaken;
 
     /// <summary>A world is to be opened while the server may still run: it has to stop first.</summary>
     public event Action? StopRequired;
@@ -200,7 +217,10 @@ internal class ServerWorldManager : IDisposable {
             }
 
             _hold = hold;
-            _savedProgress = fromBackup ? null : SaveProgress.Of(save);
+            _olderChosen = TakesWorldOfJoiners && store.List().Any(w => w.Folder == folder && w.Age == CopyAge.Older);
+            WorldMerge.Complete(save);
+            _savedProgress = SaveProgress.Of(save);
+            _forceProgress = fromBackup;
             // Set again when a hosting player joins; a standalone server has none
             save.Meta.HostName = "";
 
@@ -351,6 +371,9 @@ internal class ServerWorldManager : IDisposable {
             case WorldMessageKind.CharacterEdit:
                 OnEdit(peer, message.Read<CharacterEdit>());
                 break;
+            case WorldMessageKind.CopyOffer:
+                OnCopyOffer(peer, message.ReadJson());
+                break;
             default:
                 Logger.Warn($"Unexpected world message {message.Kind} from {peer.Name}");
                 break;
@@ -447,9 +470,15 @@ internal class ServerWorldManager : IDisposable {
             var watch = Stopwatch.StartNew();
             CopyWorld();
             var content = SaveProgress.Of(_save!);
-            var progress = !JToken.DeepEquals(content, _savedProgress);
-            _store!.Save(_folder, _save!, progress);
+            var progress = _forceProgress || !content.Same(_savedProgress!);
+            _store!.Save(_folder, _save!, progress, saved => {
+                if (!content.SameWorld(_savedProgress!)) _save!.Meta.WorldVersion = saved;
+                foreach (var (id, character) in _save!.Characters.Select(c => (c.Key, c.Value))) {
+                    if (!content.SameCharacter(_savedProgress!, id)) character.Version = saved;
+                }
+            });
             _savedProgress = content;
+            _forceProgress = false;
             // Written without a new counter, the copy made for that counter is no longer the same
             if (!progress && _mirror is { } mirror) _mirror = mirror with { Counter = -1 };
             TestEventLog.Log(
@@ -677,6 +706,121 @@ internal class ServerWorldManager : IDisposable {
         );
         SendListToPickers();
         if (NeedsMirror(peer)) SendMirror(peer, null);
+    }
+
+    /// <summary>
+    /// A joining player has a copy that knows more than this one, usually because they left after the last player who
+    /// hosts now. Their own character goes on from there if nothing else is newer in it; see <see cref="WorldMerge"/>.
+    /// </summary>
+    private void OnCopyOffer(Peer peer, string json) {
+        var refusal = TakeCopy(peer, json, out var plan);
+        TestEventLog.Log(
+            "world_copy_offered",
+            ("player", peer.Name), ("taken", refusal == null), ("refused", refusal), ("world", plan?.World),
+            ("characters", plan?.Characters), ("counter", _save?.Meta.SaveCounter)
+        );
+        if (refusal == null) {
+            SendList(peer);
+            SendListToPickers();
+        }
+
+        Send(peer, WorldMessageKind.CopyAnswer, new CopyAnswer { Taken = refusal == null });
+    }
+
+    /// <summary>Null if everything of the copy is in the world of the server now, or why nothing was taken.</summary>
+    private string? TakeCopy(Peer peer, string json, out MergePlan? plan) {
+        plan = null;
+        if (_save == null || !peer.Ready || peer.Character != null) return "not_now";
+        WorldSave? offer;
+        try {
+            offer = WorldStore.Deserialize(json);
+        } catch (JsonException e) {
+            Logger.Warn($"The copy of {peer.Name} cannot be read: {e.Message}");
+            return "invalid";
+        }
+
+        if (offer == null || offer.Meta.WorldId != _save.Meta.WorldId) return "invalid";
+
+        // What the players did meanwhile counts too
+        if (IsDirty && !Save()) return "not_saved";
+
+        WorldMerge.Complete(offer);
+        var key = KeyOf(peer);
+        // On a dedicated server nobody invited the others, so there only those who run it may bring a world
+        var everything = TakesWorldOfJoiners && !_olderChosen && (_peers.Values.Any(p => p.IsHost) || MayEdit(peer));
+        plan = WorldMerge.Plan(
+            _save, offer, _peers.Values.Where(p => p.Character != null).Select(p => p.Character!).ToList(),
+            character => character.SavedBy == key, everything
+        );
+        if (plan.Conflict != null) return "fork:" + plan.Conflict;
+
+        foreach (var id in plan.Characters) {
+            var character = offer.Characters[id];
+            var save = character.Save?.ToString();
+            if (CleanName(character.Name) == null || save != null && (save.Length > MaxSaveLength || !IsSave(save))) {
+                return "invalid";
+            }
+        }
+
+        if (plan.World || plan.Characters.Count > 0) _store!.BackUp(_folder);
+        if (plan.World && !TakeWorld(offer)) return "changed_meanwhile";
+
+        foreach (var id in plan.Characters) _save.Characters[id] = offer.Characters[id];
+        foreach (var host in offer.Meta.Hosts) {
+            if (!_save.Meta.Hosts.TryGetValue(host.Key, out var known) || known < host.Value) {
+                _save.Meta.Hosts[host.Key] = host.Value;
+            }
+        }
+
+        _save.Meta.SaveCounter = System.Math.Max(_save.Meta.SaveCounter, offer.Meta.SaveCounter);
+        // What was taken keeps the versions it has
+        CopyWorld();
+        _savedProgress = SaveProgress.Of(_save);
+        _forceProgress = true;
+        _changedSince ??= DateTime.UtcNow;
+        Save();
+        return null;
+    }
+
+    /// <summary>
+    /// Go on with the world part of a copy (only with <see cref="TakesWorldOfJoiners"/>). Players who are in the world already get it like a change that another player
+    /// made. Values the copy lacks are only what a rest has brought back since, so they stay until the next one.
+    /// </summary>
+    private bool TakeWorld(WorldSave offer) {
+        var mapping = SaveDataMapping.Instance;
+        var values = EncodeUtil.ConvertToServerSaveData(offer.World, out var semi);
+        var changed = new List<KeyValuePair<ushort, byte[]>>();
+        lock (_saveData.Lock) {
+            if (_saveData.Version != _savedVersion) return false;
+
+            foreach (var value in values) {
+                // Who stands around stays as those in the world see it
+                if (!mapping.IsWorldIndex(value.Key) || semi.Contains(value.Key) ||
+                    mapping.PlayerDataIndices.TryGetValue(value.Key, out var name) && SaveProgress.IsPassing(name) ||
+                    _saveData.GlobalSaveData.TryGetValue(value.Key, out var own) && own.SequenceEqual(value.Value)) {
+                    continue;
+                }
+
+                _saveData.GlobalSaveData[value.Key] = value.Value;
+                changed.Add(value);
+            }
+
+            lock (_saveData.BossRewards) {
+                _saveData.BossRewards.Clear();
+                foreach (var reward in offer.BossRewards) _saveData.BossRewards[reward.Key] = [..reward.Value];
+            }
+
+            lock (_saveData.Quests) {
+                _saveData.Quests.Clear();
+                foreach (var quest in offer.Quests) _saveData.Quests[quest.Key] = quest.Value.Clone();
+            }
+
+            _saveData.Touch();
+        }
+
+        _save!.Meta.WorldVersion = offer.Meta.WorldVersion;
+        WorldTaken?.Invoke(changed);
+        return true;
     }
 
     private void OnUpload(Peer peer, CharacterUpload upload) {

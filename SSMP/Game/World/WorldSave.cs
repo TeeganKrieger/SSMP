@@ -43,6 +43,15 @@ internal class WorldSave {
     };
 }
 
+/// <summary>The save that last changed a part of a world: which line of copies made it, and its counter there.</summary>
+internal class SaveVersion {
+    [JsonProperty("host")]
+    public string Host { get; set; } = "";
+
+    [JsonProperty("counter")]
+    public long Counter { get; set; }
+}
+
 internal class WorldMeta {
     /// <summary>The same for every copy of the world.</summary>
     [JsonProperty("worldId")]
@@ -56,8 +65,9 @@ internal class WorldMeta {
     public long SaveCounter { get; set; }
 
     /// <summary>
-    /// For every computer that has hosted this world, the counter of its last save. Tells a copy that is merely older
-    /// from one that was played on elsewhere: the counter alone cannot, two people may each host their own copy.
+    /// For every line of copies that was hosted, the counter of its last save. A line is one folder on one computer (see
+    /// WorldStore.LineOf); in older versions it was the computer. Tells a copy that is merely older from one that was
+    /// played on elsewhere: the counter alone cannot, two people may each host their own copy.
     /// </summary>
     [JsonProperty("hosts")]
     public Dictionary<string, long> Hosts { get; set; } = new();
@@ -69,6 +79,20 @@ internal class WorldMeta {
     /// <summary>Whether this copy has everything the other one has.</summary>
     public bool Includes(WorldMeta other) =>
         other.Hosts.All(h => Hosts.TryGetValue(h.Key, out var counter) && counter >= h.Value);
+
+    /// <summary>The save that last changed the world part: values, boss rewards or quests.</summary>
+    [JsonProperty("worldVersion", NullValueHandling = NullValueHandling.Ignore)]
+    public SaveVersion? WorldVersion { get; set; }
+
+    /// <summary>
+    /// Whether this copy has gone through that save, so what was changed there is in it or was changed again. The older
+    /// lines are of a whole computer, which may have hosted two copies: there only the very same save is certain.
+    /// </summary>
+    public bool Knows(SaveVersion? version) =>
+        version == null || Hosts.TryGetValue(version.Host, out var counter) &&
+        (IsLine(version.Host) ? counter >= version.Counter : counter == version.Counter);
+
+    private static bool IsLine(string host) => host.Contains(".");
 
     [JsonProperty("formatVersion")]
     public int FormatVersion { get; set; } = WorldSave.CurrentFormat;
@@ -105,6 +129,10 @@ internal class WorldCharacter {
     /// </summary>
     [JsonProperty("save", NullValueHandling = NullValueHandling.Ignore)]
     public JRaw? Save { get; set; }
+
+    /// <summary>The save that last changed this character, to put copies of the world together.</summary>
+    [JsonProperty("version", NullValueHandling = NullValueHandling.Ignore)]
+    public SaveVersion? Version { get; set; }
 
     /// <summary>
     /// The <see cref="WorldMeta.SaveCounter"/> of the world write that took the current <see cref="Save"/>: which version

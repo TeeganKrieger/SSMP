@@ -78,6 +78,26 @@ rename and delete a character. The server still refuses a username that is alrea
   older version of a save file you have. Your newer save will be preserved."* Their newer copy is kept, and the
   server's older copy is stored as a second, separately labelled entry of the same world. A mirror that is further
   along is never overwritten. Only the newest copy on the joiner's PC counts for this notice.
+* **The own character of a joiner goes on.** Often the only thing newer in a joiner's copy is their own character: they
+  hosted and went on alone for a minute after the others had left. A joiner whose newest copy has something the server's
+  lacks offers it before picking a character (`CopyOffer`), and `WorldMerge` decides:
+  * A copy has parts: the world part (values, boss rewards, quests) and each character. Each part carries the save that
+    last changed it (`version` = line of copies + counter), each copy the last save it knows of every line (`hosts`). If
+    the other copy knows a part's last change, the part has not changed since the two went apart. `savedAt`, `savedBy` and
+    `ownSince` alone cannot tell: two copies reach the same number with different contents.
+  * Taken is only the character last played by the joining player (`savedBy`), if the server's version is the one it was
+    made from and nobody is playing it. Before, the server's file goes to its backups.
+  * The world part is never taken: the save the host selects is used. If the world part or anybody else's character is
+    newer in the joiner's copy, or the own character was changed on both sides, nothing at all is taken and the two are a
+    fork as above. All or nothing, so that what a player has and what is gone from the world always fit together.
+  * The name of the server's copy counts. A character deleted on the server stays deleted.
+  * A line of copies is one folder on one computer (`line.txt` in it, not sent). A folder that was copied, or in which an
+    older state was put back, starts a new line, so no number ever stands for two different saves. In saves from before,
+    `hosts` has computers and the parts have no version; there only the very same save or content counts as known.
+  * **Open question for the owner:** should the world part (and the characters of others) be taken too if only the joiner's
+    copy went on with it? It would leave a fork only where both sides changed the same part, but friends who go back to an
+    older copy on purpose could be pushed forward by the first joiner with the newer one. Built and tested, but off
+    (`ServerWorldManager.TakesWorldOfJoiners`); on, it still does nothing if the host has a newer copy and chose the older.
 * Several copies of a world in the list: the one played last **on this PC** is on top and marked "Newest", the others
   "Older copy" (a world with one copy has no mark). A copy of which another has everything and more is never the newest.
   Hosting an older one asks once, with No selected. The time is written on this PC (`played-here.txt` in the folder of
@@ -85,7 +105,7 @@ rename and delete a character. The server still refuses a username that is alrea
 * `saveCounter` only goes up for a save with progress (`SaveProgress`). The game also saves on quitting; if only play
   time and the random bystanders of a rest changed, the file is written but the copy stays equal to those of the players
   who left before. Everything that is not on the list of such fields counts as progress: rosaries, tools, bench, health,
-  silk, opened objects, quests, and rolls that start something.
+  silk, opened objects, quests, and what a rest starts once.
 * Multiplayer saves are a list on the PC, not fixed slots.
 
 ### Story and cutscenes
