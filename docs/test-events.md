@@ -2153,7 +2153,7 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   60 s, `dead`, `scene_change`, `destroyed`, `reset`). The Needolin screen of a player who got it as a shared reward.
 * `random_part_sent` (scene host) / `random_part_shown` (scene client): `part`, `index`. A timer of the room switched one
   of its parts on by chance (`cannonballs` in Bay_01): the same part comes on for everybody.
-* `room_roll`: `key` (scene, path, chooser, state), `options`, `mask` (which are on), `shared`, `first` (name of the first option).
+* `room_roll`: `key` (scene, path, chooser, state), `options`, `mask` (which are on; 0/1 for a yes or no), `shared`, `first` (name of the first option, not for a yes or no).
   A room chose a layout by chance. `shared` false: only decoration, every game keeps its own.
 * `room_roll_sent` (scene host) / `room_roll_applied` (scene client): `key`, `mask`.
 * `room_roll_unshared`: `scene`, `path`, `fsm`, `actions`. An FSM of the room rolls something else by chance at its start,
