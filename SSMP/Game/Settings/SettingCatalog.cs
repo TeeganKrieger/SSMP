@@ -16,9 +16,10 @@ namespace SSMP.Game.Settings;
 /// <param name="Step">What one press changes a number by.</param>
 /// <param name="Choices">The names of the values 0, 1, 2.. if it is a choice, otherwise null.</param>
 /// <param name="Parent">The switch that must be on for this setting to have an effect, null if there is none.</param>
+/// <param name="Section">The heading above this and the following settings within the group, null if there is none.</param>
 internal sealed record SettingInfo(
     string Id, string Group, string Name, string Help, double Min, double Max, double Step,
-    IReadOnlyList<string>? Choices, string? Parent
+    IReadOnlyList<string>? Choices, string? Parent, SettingSection? Section = null
 ) {
     private static readonly ServerSettings Defaults = new();
 
@@ -58,6 +59,11 @@ internal sealed record SettingInfo(
     }
 }
 
+/// <summary>A heading within a long group. All settings below it carry the same one.</summary>
+/// <param name="Name">The heading.</param>
+/// <param name="Help">A short line on what the settings below it have in common.</param>
+internal sealed record SettingSection(string Name, string Help);
+
 /// <summary>All server settings in the order they are shown.</summary>
 internal static class SettingCatalog {
     private const string Bosses = "Bosses";
@@ -66,57 +72,65 @@ internal static class SettingCatalog {
     private const string World = "World and server";
     private const string Pvp = "Player versus player";
 
+    // Before All: static fields are filled in the order they stand in
+    private static readonly SettingSection DamageModifiers = new(
+        "Damage Modifiers", "How many masks a player loses when another player hits them."
+    );
+
     public static readonly IReadOnlyList<SettingInfo> All = [
-        Choice(nameof(ServerSettings.BossDeathMode), Bosses, "Dying in a boss fight",
-            "What happens to a player who dies while others are still fighting.",
-            "Back to the bench", "Downed until it is over", "Back outside the arena", "Watch the others"),
-        Choice(nameof(ServerSettings.BossJoinMode), Bosses, "Joining a running fight",
-            "Whether players nearby are brought into a boss fight that has already started.",
-            "Off", "Ask", "Automatic"),
-        Switch(nameof(ServerSettings.ShareBossRewards), Bosses, "Share boss rewards",
-            "Abilities and items given for beating a boss go to all players."),
+        Choice(nameof(ServerSettings.BossDeathMode), Bosses, "If you die in a boss fight",
+            "What happens when you die while others are still fighting. If you stay down, you get back up once they win.",
+            "Go back to your bench", "Stay down until it's over", "Respawn and sit it out", "Watch the others fight"),
+        Choice(nameof(ServerSettings.BossJoinMode), Bosses, "Join a fight in progress",
+            "Players in the room can jump into a boss fight that started without them.",
+            "Off", "Ask them first", "Bring everyone in"),
+        Switch(nameof(ServerSettings.ShareBossRewards), Bosses, "Everyone gets boss rewards",
+            "When a boss gives an ability or an item, every player gets it, even those who weren't there."),
 
-        Switch(nameof(ServerSettings.EnemyHealthScaling), Enemies, "More health with more players",
-            "Enemies and bosses get extra health for each additional player in the room."),
-        Number(nameof(ServerSettings.BossHealthScalingPercent), Enemies, "Boss health per player (%)",
-            "Extra health of bosses for each additional player.", 0, ServerSettings.MaxHealthScalingPercent, 5,
+        Switch(nameof(ServerSettings.EnemyHealthScaling), Enemies, "Tougher with more players",
+            "Enemies and bosses get extra health for every extra player in the room."),
+        Number(nameof(ServerSettings.BossHealthScalingPercent), Enemies, "Extra boss health (%)",
+            "Health a boss gains for every extra player. At 100, it has twice the health against two players.",
+            0, ServerSettings.MaxHealthScalingPercent, 5, nameof(ServerSettings.EnemyHealthScaling)),
+        Number(nameof(ServerSettings.EnemyHealthScalingPercent), Enemies, "Extra enemy health (%)",
+            "Health a regular enemy gains for every extra player. At 100, it has twice the health against two players.",
+            0, ServerSettings.MaxHealthScalingPercent, 5, nameof(ServerSettings.EnemyHealthScaling)),
+        Number(nameof(ServerSettings.EnemyHealthScalingMaxPlayers), Enemies, "Stop at this many players",
+            "Enemies and bosses don't get any tougher beyond this many players. 0 means there is no limit.", 0, 255, 1,
             nameof(ServerSettings.EnemyHealthScaling)),
-        Number(nameof(ServerSettings.EnemyHealthScalingPercent), Enemies, "Enemy health per player (%)",
-            "Extra health of normal enemies for each additional player.", 0, ServerSettings.MaxHealthScalingPercent, 5,
+        Switch(nameof(ServerSettings.EnemyHealthScaleDown), Enemies, "Easier when someone leaves",
+            "Enemies and bosses lose the extra health again when a player leaves the room.",
             nameof(ServerSettings.EnemyHealthScaling)),
-        Number(nameof(ServerSettings.EnemyHealthScalingMaxPlayers), Enemies, "Most players counted",
-            "More players than this add no further health. 0 means no limit.", 0, 255, 1,
-            nameof(ServerSettings.EnemyHealthScaling)),
-        Switch(nameof(ServerSettings.EnemyHealthScaleDown), Enemies, "Less health when players leave",
-            "The extra health goes down again when a player leaves the room.",
-            nameof(ServerSettings.EnemyHealthScaling)),
-        Choice(nameof(ServerSettings.EnemyAggroMode), Enemies, "Who enemies attack",
-            "How enemies choose between several players.",
-            "Last attacker, then closest", "Closest player", "Last attacker", "As in the original game"),
-        Number(nameof(ServerSettings.AggroLastHitSeconds), Enemies, "Seconds on the last attacker",
-            "How long an enemy stays on whoever hit it, if it goes for the last attacker first.", 0, 255, 1),
+        Choice(nameof(ServerSettings.EnemyAggroMode), Enemies, "Who enemies go after",
+            "How enemies and bosses pick a target when there are several players.",
+            "Last attacker, then closest", "Closest player", "Last attacker", "Same as the original game"),
+        Number(nameof(ServerSettings.AggroLastHitSeconds), Enemies, "Seconds they chase an attacker",
+            "How long they go after whoever hit them. Only matters for \"Last attacker, then closest\".", 0, 255, 1),
 
-        Switch(nameof(ServerSettings.DisplayNames), Players, "Show names", "Show the players' names above them."),
-        Switch(nameof(ServerSettings.AllowSkins), Players, "Skins", "Players can use skins."),
-        Switch(nameof(ServerSettings.AlwaysShowMapIcons), Players, "Always show players on the map",
-            "Every player is always shown on the map."),
-        Switch(nameof(ServerSettings.OnlyBroadcastMapIconWithCompass), Players, "Map only with the Compass",
-            "Players are shown on the map only while they have the Compass equipped."),
-        Switch(nameof(ServerSettings.AllowTeleport), Players, "Teleport",
-            "Everyone may use /tp to go to another player. Admins always can."),
-        Switch(nameof(ServerSettings.AllowReturn), Players, "Return",
-            "Everyone may use /return to go back to their last bench."),
+        Switch(nameof(ServerSettings.DisplayNames), Players, "Show player names",
+            "Every player's name floats above their head."),
+        Switch(nameof(ServerSettings.AllowSkins), Players, "Allow skins",
+            "Players can change how they look. Skins aren't finished yet, so they may not work properly."),
+        Switch(nameof(ServerSettings.AlwaysShowMapIcons), Players, "Show everyone on the map",
+            "You can always see on your map where the other players are."),
+        Switch(nameof(ServerSettings.OnlyBroadcastMapIconWithCompass), Players, "Compass shows you to others",
+            "Others see you on their map while you wear the Compass. " +
+            "If \"Show everyone on the map\" is off too, nobody is shown."),
+        Switch(nameof(ServerSettings.AllowTeleport), Players, "Teleport to other players",
+            "Everyone can use /tp in the chat to jump to another player. Admins always can."),
+        Switch(nameof(ServerSettings.AllowReturn), Players, "Return to the bench",
+            "Everyone can use /return in the chat to get back to their last bench. The host always can."),
 
-        Number(nameof(ServerSettings.DonationPriceMultiplier), World, "Price of donations",
-            "What donation wishes cost, as a multiple of the original price.", 0.1, 10, 0.1),
-        Switch(nameof(ServerSettings.EnforceVersion), World, "Same version only",
-            "Players with a different version of the mod cannot join."),
+        Number(nameof(ServerSettings.DonationPriceMultiplier), World, "Cost of donations",
+            "How much wishes that ask for a donation cost. 2 is twice the normal price, 0.5 is half.", 0.1, 10, 0.1),
+        Switch(nameof(ServerSettings.EnforceVersion), World, "Same mod version required",
+            "Players can only join with exactly the same version of the mod as the server."),
 
         Switch(nameof(ServerSettings.IsPvpEnabled), Pvp, "Players can hurt each other",
-            "Attacks also damage other players."),
-        Switch(nameof(ServerSettings.TeamsEnabled), Pvp, "Teams",
-            "Players can join teams. Players of the same team cannot hurt each other."),
-        Damage(nameof(ServerSettings.NeedleDamage), "Needle"),
+            "Your attacks hurt other players, and theirs hurt you."),
+        Switch(nameof(ServerSettings.TeamsEnabled), Pvp, "Allow teams",
+            "Players can pick a team with /team in the chat. Teammates can't hurt each other."),
+        Damage(nameof(ServerSettings.NeedleDamage), "Needle", "a normal needle attack"),
         Damage(nameof(ServerSettings.NeedleStrikeDamage), "Needle Strike"),
         Damage(nameof(ServerSettings.SilkSpearDamage), "Silkspear"),
         Damage(nameof(ServerSettings.ThreadStormDamage), "Thread Storm"),
@@ -126,15 +140,16 @@ internal static class SettingCatalog {
         Damage(nameof(ServerSettings.PaleNailsDamage), "Pale Nails"),
         Extra(nameof(ServerSettings.VoltFilamentDamage), "Volt Filament"),
         Extra(nameof(ServerSettings.ShamanDamage), "Shaman Crest"),
-        Damage(nameof(ServerSettings.StraightPinDamage), "Straight Pin"),
-        Damage(nameof(ServerSettings.ThreefoldPinDamage), "Threefold Pin"),
-        Damage(nameof(ServerSettings.LongpinDamage), "Longpin"),
+        Damage(nameof(ServerSettings.StraightPinDamage), "Straight Pin", "a Straight Pin"),
+        Damage(nameof(ServerSettings.ThreefoldPinDamage), "Threefold Pin", "a Threefold Pin"),
+        Damage(nameof(ServerSettings.LongpinDamage), "Longpin", "a Longpin"),
         Damage(nameof(ServerSettings.TacksDamage), "Tacks"),
-        Damage(nameof(ServerSettings.WardingBellDamage), "Warding Bell"),
-        Damage(nameof(ServerSettings.ClawMirrorDamage), "Claw Mirror"),
-        Damage(nameof(ServerSettings.ClawMirrorUpgradedDamage), "Claw Mirror, upgraded"),
-        Damage(nameof(ServerSettings.SawtoothCircletDamage), "Sawtooth Circlet"),
-        Damage(nameof(ServerSettings.PoisonBrewDamage), "Poisoned Flea Brew")
+        Damage(nameof(ServerSettings.WardingBellDamage), "Warding Bell", "the burst of a Warding Bell"),
+        Damage(nameof(ServerSettings.ClawMirrorDamage), "Claw Mirror", "the flash of a Claw Mirror"),
+        Damage(nameof(ServerSettings.ClawMirrorUpgradedDamage), "Claw Mirrors (upgraded)",
+            "the flash of the upgraded Claw Mirrors"),
+        Damage(nameof(ServerSettings.SawtoothCircletDamage), "Sawtooth Circlet", "a Sawtooth Circlet"),
+        Damage(nameof(ServerSettings.PoisonBrewDamage), "Poisoned Flea Brew", "a cloud of poisoned Flea Brew")
     ];
 
     public static SettingInfo? Find(string id) =>
@@ -161,11 +176,12 @@ internal static class SettingCatalog {
         string id, string group, string name, string help, double min, double max, double step, string? parent = null
     ) => new(id, group, name, help, min, max, step, null, parent);
 
-    private static SettingInfo Damage(string id, string name) =>
-        Number(id, Pvp, name, $"Masks of damage {name} deals to another player.", 0, 255, 1,
-            nameof(ServerSettings.IsPvpEnabled));
+    private static SettingInfo Damage(string id, string name, string? what = null) =>
+        Number(id, Pvp, name, $"Masks a player loses when hit by {what ?? name}.", 0, 255, 1,
+            nameof(ServerSettings.IsPvpEnabled)) with { Section = DamageModifiers };
 
     private static SettingInfo Extra(string id, string name) =>
-        Number(id, Pvp, name + " bonus", $"Extra half masks that silk skills deal with {name}.", 0, 255, 1,
-            nameof(ServerSettings.IsPvpEnabled));
+        Number(id, Pvp, name + " bonus",
+            $"Half masks added to silk skills with the {name} equipped. Only full masks count in the end.", 0, 255, 1,
+            nameof(ServerSettings.IsPvpEnabled)) with { Section = DamageModifiers };
 }

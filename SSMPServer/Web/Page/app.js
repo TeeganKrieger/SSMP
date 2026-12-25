@@ -13,6 +13,10 @@ let queue = Promise.resolve();
 let shownPlayers = '';
 let shownWorlds = '';
 let polls = 0;
+let lastChange = null;    // the last one in the queue, if it is a value that has not been sent yet
+
+// A section can handle a controller itself: controllers.map = { hints, press, frame }, see pad.js
+const controllers = {};
 
 function make(tag, className, text) {
     const element = document.createElement(tag);
@@ -77,7 +81,7 @@ async function request(path, body) {
     try {
         response = await fetch(path, options);
     } catch {
-        return { status: 0, data: { message: 'The server does not answer.' } };
+        return { status: 0, data: { message: 'The server isn\'t answering.' } };
     }
     let data = {};
     try { data = await response.json(); } catch { /* not ours */ }
@@ -88,7 +92,9 @@ async function request(path, body) {
 function change(path, body, quiet) {
     pending++;
     changes++;
+    lastChange = path === '/api/setting' ? body : null;
     queue = queue.then(async () => {
+        if (lastChange === body) lastChange = null;
         const { status, data } = await request(path, body);
         pending--;
         if (status === 401 && path !== '/api/login') showLogin('Please log in again.');
@@ -98,6 +104,14 @@ function change(path, body, quiet) {
         await refresh();
     });
     return queue;
+}
+
+// A value that changes again before it was sent is sent once
+function changeSetting(id, value) {
+    if (lastChange?.id === id) {
+        lastChange.value = value;
+        changes++;
+    } else change('/api/setting', { id, value }, true);
 }
 
 function showLogin(message) {
@@ -126,7 +140,7 @@ async function refresh() {
         if (before === changes && pending === 0) show(data);
         if (tab === 'world' && (shownWorlds === '' || ++polls % 5 === 0)) await loadWorlds();
     } else {
-        $('status').textContent = data.message || 'The server does not answer.';
+        $('status').textContent = data.message || 'The server isn\'t answering.';
     }
     clearTimeout(timer);
     timer = setTimeout(refresh, 2000);
@@ -137,7 +151,7 @@ function show(state) {
     $('status').textContent = $('status').title = `${count} ${count === 1 ? 'player' : 'players'} online`
         + ` · ${state.world === null ? 'no world' : 'world ' + state.world} · SSMP Server ${state.version}`;
     $('warning').hidden = !state.diskError;
-    $('warning').textContent = state.diskError ? `The world is NOT being saved: ${state.diskError}` : '';
+    $('warning').textContent = state.diskError ? `The world is NOT being saved right now: ${state.diskError}` : '';
     if (rows.size === 0) buildSettings(state.settings);
     for (const setting of state.settings) updateRow(setting);
     showPlayers(state.players);
@@ -163,6 +177,10 @@ function buildSettings(settings) {
             $('group-menu').append(choose);
             $('groups').append(panel);
         }
+        if (setting.section && setting.section !== group.section) {
+            group.panel.append(buildSection(setting));
+            group.section = setting.section;
+        }
         const entry = buildRow(setting);
         group.last ??= entry;
         group.panel.append(entry.row);
@@ -171,6 +189,13 @@ function buildSettings(settings) {
     for (const { panel } of groups.values()) panel.classList.toggle('many', panel.children.length > 12);
     for (const setting of settings) updateRow(setting);
     showGroup(settings[0].group);
+}
+
+function buildSection(setting) {
+    const section = make('div', 'section');
+    section.append(make('h2', '', setting.section), divider());
+    if (setting.sectionHelp) section.append(make('p', 'note', setting.sectionHelp));
+    return section;
 }
 
 function showGroup(name) {
@@ -230,7 +255,7 @@ function buildRow(setting) {
         entry.dirty = false;
         entry.setting.value = String(value);
         showRow(entry);
-        change('/api/setting', { id: setting.id, value: String(value) }, true);
+        changeSetting(setting.id, String(value));
     };
 
     let input;
@@ -243,6 +268,9 @@ function buildRow(setting) {
         entry.word.setAttribute('aria-hidden', 'true');
         control.append(input, entry.word);
         input.addEventListener('change', () => send(input.checked));
+        entry.step = direction => {
+            if (!input.disabled && input.checked !== direction > 0) input.click();
+        };
     } else {
         let min = setting.min, max = setting.max, step = setting.step;
         if (setting.choices) {
@@ -280,6 +308,7 @@ function buildRow(setting) {
             input.value = rounded;
             send(rounded);
         };
+        entry.step = press;
         // For the mouse and the finger; the keyboard has the arrow keys of the field itself
         const arrow = (direction, label) => {
             const element = button('', () => press(direction), 'arrow', `${label}: ${setting.name}`);
@@ -338,7 +367,7 @@ function showRow(entry) {
     const off = isOff(setting);
     entry.shown = true;
     entry.row.classList.toggle('off', off);
-    entry.needs.textContent = off ? `Has an effect only with "${rows.get(setting.parent).setting.name}" on.` : '';
+    entry.needs.textContent = off ? `Turn on "${rows.get(setting.parent).setting.name}" to use this.` : '';
     entry.input.disabled = off;
     entry.reset.disabled = off || setting.value === setting.def;
     if (entry.word) entry.word.textContent = shown(setting, setting.value);
@@ -354,6 +383,8 @@ function showRow(entry) {
 }
 
 /* Questions */
+
+const usesPad = () => document.documentElement.classList.contains('pad');
 
 function ask({ title, text, label, value, match, ok, danger }) {
     const dialog = $('ask');
@@ -373,7 +404,9 @@ function ask({ title, text, label, value, match, ok, danger }) {
     check();
     dialog.returnValue = 'cancel';
     dialog.showModal();
-    if (label !== undefined) input.focus();
+    // A controller starts on the harmless answer
+    if (usesPad()) dialog.querySelector('[value="cancel"]').focus();
+    else if (label !== undefined) input.focus();
     return new Promise(resolve => dialog.addEventListener(
         'close', () => resolve(dialog.returnValue === 'ok' ? input.value : null), { once: true }
     ));
@@ -481,19 +514,19 @@ function showPlayers(players) {
             key: String(player.id), name: player.name, emblem: 'e-one',
             kind: player.admin ? 'Admin' : 'Player', colour: player.admin ? 'ochre' : '',
             line: [room, team].filter(Boolean).join(' · '),
-            lines: [room, team, player.admin ? 'An admin of this server.' : ''].filter(Boolean),
+            lines: [room, team, player.admin ? 'Is an admin on this server.' : ''].filter(Boolean),
             actions: [
                 action(player.admin ? 'Remove admin' : 'Make admin', player.name, 'admin' + player.id,
                     () => act(player.admin ? 'unadmin' : 'admin')),
                 action('Kick', player.name, 'kick' + player.id,
-                    () => confirmed('kick', 'Kick', `Disconnect ${player.name}? They can join again.`)),
+                    () => confirmed('kick', 'Kick', `Kick ${player.name} from the server? They can join again right away.`)),
                 action('Ban', player.name, 'ban' + player.id,
                     () => confirmed('ban', 'Ban',
-                        `Ban ${player.name}? They cannot join again until you type "unban" on the server's console.`),
+                        `Ban ${player.name}? They can't come back until you type "unban" in the server's window.`),
                     'danger')
             ]
         };
-    }), 'Nobody is online.']);
+    }), 'Nobody is online right now.']);
 }
 
 async function loadWorlds() {
@@ -509,12 +542,12 @@ async function loadWorlds() {
 
     const day = text => new Date(text).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
     const rename = async (path, ids, name, what) => {
-        const next = await ask({ title: 'Rename ' + what, text: `New name for ${name}.`, label: 'Name', value: name, ok: 'Rename' });
+        const next = await ask({ title: 'Rename ' + what, text: `What should ${name} be called?`, label: 'New name', value: name, ok: 'Rename' });
         if (next !== null) change(path, { ...ids, action: 'rename', name: next });
     };
     const remove = async (path, ids, name, what, text) => {
         const typed = await ask({
-            title: 'Delete ' + what, text, label: `Type the name to confirm: ${name}`, match: name, ok: 'Delete', danger: true
+            title: 'Delete ' + what, text, label: `To make sure, type the name: ${name}`, match: name, ok: 'Delete', danger: true
         });
         if (typed !== null) change(path, { ...ids, action: 'delete', confirm: typed });
     };
@@ -531,7 +564,7 @@ async function loadWorlds() {
             actions: [
                 action('Rename', c.name, 'cr' + c.id, () => rename('/api/character', ids, c.name, 'character'), '', c.inUse),
                 action('Delete', c.name, 'cd' + c.id, () => remove('/api/character', ids, c.name, 'character',
-                    'This deletes the character for good.'), 'danger', c.inUse)
+                    'The character is gone for good. There is no way to get it back.'), 'danger', c.inUse)
             ]
         };
     });
@@ -543,7 +576,7 @@ async function loadWorlds() {
             w.characters.length ? 'Characters: ' + w.characters.join(', ') : 'No characters',
             'Folder: ' + w.folder
         ];
-        if (w.damaged) lines.push('Damaged: from a backup.');
+        if (w.damaged) lines.push('The save was damaged, so this is from a backup.');
         return {
             key: 'w' + w.folder, name: w.name, emblem: 'e-world',
             kind: w.damaged ? 'Damaged: from a backup' : w.open ? 'Being played' : w.inUse ? 'In use' : 'World',
@@ -553,17 +586,17 @@ async function loadWorlds() {
             actions: [
                 action('Rename', w.name, 'wr' + w.folder, () => rename('/api/world', ids, w.name, 'world'), '', w.inUse),
                 action('Delete', w.name, 'wd' + w.folder, () => remove('/api/world', ids, w.name, 'world',
-                    'The world is moved to the folder of deleted worlds. It can be moved back by hand.'), 'danger', w.inUse)
+                    'The world goes to the folder of deleted worlds. You can move it back by hand.'), 'danger', w.inUse)
             ]
         };
     });
     for (const folder of data.unreadable) {
         worlds.push({
-            key: 'u' + folder, name: folder, emblem: 'e-world', kind: 'Cannot be read', colour: 'red',
-            lines: ['This world cannot be read.'], actions: []
+            key: 'u' + folder, name: folder, emblem: 'e-world', kind: 'Can\'t be read', colour: 'red',
+            lines: ['The save of this world can\'t be read.'], actions: []
         });
     }
-    worldLists.fill([$('characters'), characters, 'The world has no characters yet.'], [$('worlds'), worlds, 'No worlds.']);
+    worldLists.fill([$('characters'), characters, 'Nobody has made a character in this world yet.'], [$('worlds'), worlds, 'There are no worlds yet.']);
 }
 
 /* Sections, login */
@@ -615,7 +648,7 @@ $('login-form').addEventListener('submit', async event => {
     $('password').value = '';
     shownPlayers = shownWorlds = '';
     await refresh();
-    $('tab-' + tab).focus();
+    if (!usesPad()) $('tab-' + tab).focus();
 });
 
 // Enter in the field means the action, not the first button
@@ -632,7 +665,7 @@ $('logout').addEventListener('click', async () => {
 
 $('reset-all').addEventListener('click', async () => {
     const yes = await ask({
-        title: 'Reset all', text: 'Set every setting back to its default? This applies at once, for everyone playing.',
+        title: 'Reset all', text: 'Set everything back to normal? This changes right away for everyone playing.',
         ok: 'Reset all', danger: true
     });
     if (yes !== null) change('/api/settings/reset', {});

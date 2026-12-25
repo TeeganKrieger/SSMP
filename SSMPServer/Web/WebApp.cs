@@ -35,6 +35,7 @@ internal sealed class WebApp : IDisposable {
         ["/"] = ("text/html; charset=utf-8", Resource("index.html")),
         ["/app.css"] = ("text/css; charset=utf-8", Resource("app.css")),
         ["/app.js"] = ("text/javascript; charset=utf-8", Resource("app.js")),
+        ["/pad.js"] = ("text/javascript; charset=utf-8", Resource("pad.js")),
         ["/icon.svg"] = ("image/svg+xml", Resource("icon.svg")),
         ["/ink.svg"] = ("image/svg+xml", Resource("ink.svg")),
         ["/garamond.woff2"] = ("font/woff2", Resource("garamond.woff2")),
@@ -225,7 +226,7 @@ internal sealed class WebApp : IDisposable {
         var token = Token(request);
         if (Auth.Find(token) is not { } session) return Answer(401, "Please log in.");
         if (!WebAuth.Same(request.Header("X-CSRF-Token"), session.Csrf)) {
-            return Answer(403, "Refused: reload the page and try again.");
+            return Answer(403, "Please reload the page and try again.");
         }
 
         if (request.Path == "/api/logout") {
@@ -312,7 +313,7 @@ internal sealed class WebApp : IDisposable {
                 Logger.Warn($"Web page: wrong password from {request.Remote}");
                 return Answer(401, "Wrong password.");
             case LoginResult.TooMany:
-                return Answer(429, "Too many attempts. Wait a few minutes.");
+                return Answer(429, "Too many attempts. Please wait a few minutes.");
             default:
                 return Answer(503, "The server is busy, try again.");
         }
@@ -335,6 +336,7 @@ internal sealed class WebApp : IDisposable {
             diskError = _server.Worlds.DiskError,
             settings = SettingCatalog.All.Select(s => new {
                 id = s.Id, group = s.Group, name = s.Name, help = s.Help, min = s.Min, max = s.Max, step = s.Step,
+                section = s.Section?.Name, sectionHelp = s.Section?.Help,
                 isSwitch = s.IsSwitch, choices = s.Choices, parent = s.Parent, def = s.Default,
                 value = s.Read(settings)
             }),
@@ -373,7 +375,7 @@ internal sealed class WebApp : IDisposable {
             _server.OnUpdateServerSettings();
         }
 
-        return Answer(200, "All settings are back to their defaults.");
+        return Answer(200, "All settings are back to normal.");
     }
 
     #endregion
@@ -401,7 +403,7 @@ internal sealed class WebApp : IDisposable {
         Logger.Info($"Web page: {command[1..]} of player {player.Id} ({name})");
         return _server.TryProcessCommand(new Sender(), $"{command} {player.AuthKey}")
             ? Answer(200, done)
-            : Answer(503, "The server is not running.");
+            : Answer(503, "The game server isn't running.");
     }
 
     /// <summary>Runs commands like the console and keeps what they say.</summary>
@@ -475,7 +477,7 @@ internal sealed class WebApp : IDisposable {
                 break;
             case "delete":
                 if (Text(body, "confirm") != name) {
-                    return Answer(400, "The name typed is not the same, nothing was deleted.");
+                    return Answer(400, "That's not the same name, so nothing was deleted.");
                 }
 
                 newName = null;

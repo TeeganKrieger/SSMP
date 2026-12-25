@@ -9,6 +9,7 @@
 <link rel="preload" href="/garamond.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
 <script src="/app.js" defer></script>
+<script src="/pad.js" defer></script>
 </head>
 <body>
 <noscript><p class="no-script">This page needs JavaScript.</p></noscript>
@@ -26,7 +27,7 @@
 <p id="login-error" class="error" role="alert"></p>
 <button type="submit" class="word">Enter</button>
 </form>
-<p class="note">The password was shown in the server's window at the first start. <code>webpassword</code> there makes a new one.</p>
+<p class="note">The server showed the password in its window when it first started. Lost it? Type <code>webpassword</code> there to get a new one.</p>
 </div>
 </main>
 
@@ -58,7 +59,7 @@
 <svg class="head" viewBox="0 0 230 54" aria-hidden="true"><use href="/ink.svg#head"/></svg>
 <div id="group-menu" role="group" aria-label="Groups of settings"></div>
 <svg class="foot" viewBox="0 0 200 40" aria-hidden="true"><use href="/ink.svg#foot"/></svg>
-<p class="note">Changes apply at once and are saved.</p>
+<p class="note">Changes work right away and are saved.</p>
 <button type="button" id="reset-all" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/ink.svg#e-reset"/></svg>Reset all</button>
 </div>
 <div class="scroll"><div id="groups"></div></div>
@@ -78,15 +79,15 @@
 
 <section id="panel-world" class="panel lists" role="tabpanel" aria-labelledby="tab-world" hidden>
 <div class="scroll">
-<p id="no-world" hidden>This server plays no world (see "World" in consolesettings.json).</p>
+<p id="no-world" hidden>This server isn't running a world. You can set one with "World" in consolesettings.json.</p>
 <div id="world-content">
 <h2 id="characters-title">Characters</h2>
 <svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
-<p class="note">The characters of the world being played.</p>
+<p class="note">Everyone's characters in the world you're playing.</p>
 <div id="characters" class="entries" aria-labelledby="characters-title"></div>
 <h2 id="worlds-title">Worlds</h2>
 <svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
-<p class="note">The world being played cannot be renamed or deleted. A deleted world is moved to <code>worlds/deleted</code>.</p>
+<p class="note">You can't rename or delete the world you're playing. Deleted worlds go to the folder <code>worlds/deleted</code>.</p>
 <div id="worlds" class="entries" aria-labelledby="worlds-title"></div>
 </div>
 </div>
