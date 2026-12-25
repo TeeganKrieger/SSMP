@@ -112,7 +112,8 @@ rename and delete a character. The server still refuses a username that is alrea
     save is written to a temporary file first; its move to `userN.dat` fails if there is a file. `EmptySlot` is the only
     code that writes there.
   * The game's own "Clear Save" leaves the backups `userN.dat.bak*` behind, so a cleared slot gets no choice until the
-    player moves those files elsewhere.
+    player moves those files elsewhere. A line in the place of the choice says so; it is only a text and cannot be
+    selected. It is not shown if the folder cannot be read.
   * The game's slots are only read. After an import the game reads that slot again (`SaveSlotButton.ResetButton`). The
     save folder is not switched.
 * Standalone server: the save is chosen in its text config (later in its UI); it can create a new world itself.

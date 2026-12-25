@@ -29,19 +29,19 @@ internal partial class WorldSession : ISlotImport {
     }
 
     /// <inheritdoc />
-    public bool IsFree(int slot) {
-        if (!CanImport || Places(slot) is not { } places) return false;
+    public SlotContent Look(int slot) {
+        if (!CanImport || Places(slot) is not { } places) return SlotContent.Unknown;
 
         try {
-            if (EmptySlot.FindFile(places) is not { } found) return true;
+            if (EmptySlot.FindFile(places) is not { } found) return SlotContent.Nothing;
 
             Logger.Info($"No import offered for slot {slot}, which has '{Path.GetFileName(found)}'");
             TestEventLog.Log("slot_import_refused", ("slot", slot), ("file", Path.GetFileName(found)));
+            return SlotContent.Files;
         } catch (Exception e) {
             Logger.Warn($"No import offered for slot {slot}, its folder cannot be read: {e.Message}");
+            return SlotContent.Unknown;
         }
-
-        return false;
     }
 
     /// <summary>At the title, without a session, and with the single-player folder in use.</summary>

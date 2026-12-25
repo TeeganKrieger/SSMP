@@ -13,8 +13,8 @@ namespace SSMP.Ui;
 /// <summary>
 /// "Import from Multiplayer" on the game's own save selection, below the selected slot if that one is empty, where a
 /// used slot has its "Clear Save". An object of its own: the game's slots and their navigation are only read. While it
-/// has the focus it is what the game's event system has selected, also as long as the lists are open, so that no press
-/// can reach the slot, which would start a new game.
+/// has the focus it is what the game's event system has selected, and again as soon as the lists are closed, so that no
+/// press can reach the slot, which would start a new game.
 /// </summary>
 internal class SaveScreenImport {
     /// <summary>Presses and clicks are kept from the slots this long after the lists, against double ones.</summary>
@@ -25,6 +25,8 @@ internal class SaveScreenImport {
 
     private RectTransform? _root;
     private SaveScreenChoice? _choice;
+    /// <summary>Stands in the same place if files keep the slot from being offered. Only a text.</summary>
+    private Text? _hint;
     private GameObject? _shield;
     private float _shieldUntil;
 
@@ -65,10 +67,20 @@ internal class SaveScreenImport {
         if (slot == _slot) return;
 
         _slot = slot;
-        // Our own look at the disk, whatever the game shows
-        _offered = slot != null && Importer?.IsFree(slot.SaveSlotIndex) == true;
-        if (_offered) Show();
+        Look();
+    }
+
+    /// <summary>Our own look at the disk, whatever the game shows: offer the import, say why not, or neither.</summary>
+    private void Look() {
+        var content = _slot != null && Importer != null ? Importer.Look(_slot.SaveSlotIndex) : SlotContent.Unknown;
+        // Of a shape that is not known: better nothing than something in the wrong place
+        var place = content != SlotContent.Unknown ? Place() : null;
+        _offered = content == SlotContent.Nothing && place != null;
+        if (_offered) Show(place!.Value);
         else Hide();
+
+        if (content == SlotContent.Files && place != null) ShowHint(place.Value);
+        else if (_hint != null) _hint.gameObject.SetActive(false);
     }
 
     private bool ChoiceSelected => _choice != null && EventSystem.current != null &&
@@ -103,14 +115,19 @@ internal class SaveScreenImport {
         slot != null && slot.isActiveAndEnabled && slot.interactable && slot.backButton != null &&
         slot.saveFileState == SaveSlotButton.SaveFileStates.Empty && slot.State == SaveSlotButton.SlotState.EmptySlot;
 
-    private void Show() {
-        // Of a shape that is not known: better no choice than one in the wrong place
-        if (Place() is not { } place) {
-            _offered = false;
-            Hide();
-            return;
+    private void ShowHint(Vector2 place) {
+        if (_hint == null) {
+            // Takes no input: no part of it can be pointed at or selected
+            _hint = W.Paragraph(UiManager.UiGameObject!.transform, WorldUiTexts.ImportFilesLeft, 0f, 0f, 330f, 96f, 26,
+                W.Faint);
+            if (GameMenuLook.Load()?.EntryFont is { } font) _hint.font = font;
         }
 
+        _hint.rectTransform.anchoredPosition = place;
+        _hint.gameObject.SetActive(true);
+    }
+
+    private void Show(Vector2 place) {
         if (_root == null) Build();
         _root!.anchoredPosition = place;
         _root.gameObject.SetActive(true);
@@ -209,20 +226,17 @@ internal class SaveScreenImport {
 
         var number = _slot.SaveSlotIndex;
         // The disk may have changed since the choice was shown
-        if (!Importer!.IsFree(number)) {
-            _offered = false;
-            Hide();
-            return;
-        }
+        Look();
+        if (!_offered) return;
 
         _open = true;
-        // Stays selected under the lists, see above; also after a click
+        // Also after a click: the slot must not be what the lists take the selection from, it would take it back
         Select(_choice);
         _shield!.SetActive(true);
         _shield.transform.SetAsLastSibling();
 
         TestEventLog.Log("world_ui", ("screen", "import"), ("action", "opened"), ("slot", number));
-        var importer = Importer;
+        var importer = Importer!;
         var store = importer.OpenStore();
         _worldUi.PickImport(store != null ? new StoreWorldSource(store) : null, number,
             choice => importer.Import(choice, number), Imported);
@@ -231,8 +245,8 @@ internal class SaveScreenImport {
     private void Close() {
         _open = false;
         _shieldUntil = Time.unscaledTime + ShieldTime;
-        // The mouse over the lists leaves nothing selected
-        if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null) Select(_choice);
+        // The lists leave nothing selected
+        if (OnSaveScreen && !_inMultiplayerFlow()) Select(_choice);
     }
 
     private void Imported() {
