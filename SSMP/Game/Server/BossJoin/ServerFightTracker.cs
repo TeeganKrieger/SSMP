@@ -405,6 +405,20 @@ internal partial class ServerFightTracker {
         }
     }
 
+    /// <summary>The boss is beaten but nothing has ended its fight without doors: end it, with those who are there.</summary>
+    public void EndBeaten(string scene) {
+        lock (_lock) {
+            if (!_rooms.TryGetValue(scene, out var room) || !room.Open) return;
+
+            room.Won = room.Finished = true;
+            room.BossDiedAt = DateTime.UtcNow;
+            NoteWinners(scene);
+            End(scene, room, "beaten_limit");
+        }
+
+        Update(scene, true);
+    }
+
     /// <summary>A fight without doors that nobody won is over (a lost duel): there is nothing to join.</summary>
     public void OnOver(string scene) {
         lock (_lock) {

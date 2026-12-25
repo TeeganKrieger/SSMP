@@ -54,6 +54,8 @@ internal partial class ServerBossDeathManager {
                 fight.Downed.Add(id);
                 TestEventLog.Log("downed_accepted", ("scene", scene), ("player", player.Username));
                 Broadcast(scene, fight);
+                // Down after the win, to what was still flying
+                ArmBeatenLimit(scene, fight);
             } else {
                 lost = true;
                 TestEventLog.Log(

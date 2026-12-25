@@ -2806,8 +2806,11 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 * Server: `downed_accepted`, `downed_refused`, `downed_got_up`.
 * Server `late_win_waiting` (`scene`, `flag`): the scene host's boss is past losing and its flag still to come (Phantom
   after the landed parry; Blue Angel, Kelp Pirate, Bay Gull, Bell Beast and Lace on the corpse's way to it, the
-  Unravelled from her death to the heart; Last Judge through her long death; Forebrothers once both have fallen; White Cloverstag on her corpse's way). `late_win_stored` (`scene`,
+  Unravelled from her death to the heart; Last Judge through her long death; Forebrothers once both have fallen; White Cloverstag on her corpse's way; Tormented Trobbio, Second Sentinel (only with shared boss rewards) and the Bay town captain from the kill, though their talk is still to come). `late_win_stored` (`scene`,
   `flag`, `reason` = `nobody_left` or `server_stop`): nobody was left to write it, so the server did. Silent when the
   game wrote the flag itself.
+* Server `boss_beaten_limit` (`scene`, `seconds`): somebody still lay 15 s after the defeat flag or the end of the fight's
+  script. A fight without doors then ends (`boss_fight_ended` reason `beaten_limit`), `boss_fight_over` is `Won`. A fight
+  that ends by a rule of its own (`quiet`, `no_boss`, arena stopped) after it was beaten is `Won`, not `Ended`.
 * Server `boss_fight_beaten` (`scene`, `by` = `boss_dead`, `finisher` or the defeat flag): from here on the fight can only be won;
   whatever ends it (last living player leaves, quits, is lost or dies) gives `boss_fight_over` result `Won`, no `boss_wipe`.

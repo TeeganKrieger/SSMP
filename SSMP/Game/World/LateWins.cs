@@ -7,7 +7,8 @@ namespace SSMP.Game.World;
 /// The bosses whose defeat flag the game writes some seconds after the fight can no longer be lost, and which need
 /// nothing more from the player until then. Who quits, crashes or walks out in between would lose the win: the scene
 /// host tells the server when its script gets to one of these states, and the server stores the flag if the game is
-/// left no time to (see ServerLateWins). Not here: a win that still takes an input (Widow's bind), or a talk.
+/// left no time to (see ServerLateWins). Not here: a win that still takes an input (Widow's bind). A talk after the
+/// kill is here only where what it gives still reaches the players once the flag is stored.
 /// </summary>
 internal static class LateWins {
     /// <summary>
@@ -42,6 +43,21 @@ internal static class LateWins {
         ("Clover_19", "defeatedWhiteCloverstag", "Disappear", "Corpse White Cloverstag", [
             "Wait Frame", "Stagger", "Tele Out", "Tele Out Effect", "Tele In", "Steam", "Blow", "Disappear Start",
             "Disappear"
+        ]),
+        // The corpse waits for its talk to be clicked through. The mirror then lies in the room for the flag
+        ("Library_13", "defeatedTormentedTrobbio", "Control", "Corpse Tormented Trobbio", [
+            "Stagger", "Steam", "Blow", "Air", "Land", "Spin To Centre?", "Spin L", "Spin R", "Do Spin",
+            "Check Talk Pos", "L", "R", "Interactable", "Dialogue", "End Dialogue", "Death Pose 2", "Death Stream",
+            "Leave Shake", "Leave", "Leave End", "Take Control", "Hero Facing", "Hero Is L", "Hero Is R",
+            "Capture Hero", "Outro Shake", "Outro Convo", "End Dialogue 1", "Dialogue Pause"
+        ]),
+        // The dying knight waits to be talked to. His Reserve Bind is a shared reward, see NeedsSharedRewards
+        ("Hang_07", "defeatedSongChevalierBoss", "Death", "Corpse Song Knight", KnightStates()),
+        ("Hang_17b", "defeatedSongChevalierBoss", "Death", "Corpse Song Knight", KnightStates()),
+        // The beaten captain waits to be talked to, and the talk gives nothing. Only the assault of the town: on the
+        // island her script goes another way
+        ("Bay_01", "defeatedBayTownAssault", "Control", "Bay Pirate Boss", [
+            "Bay Death Start", "Bay Death Air", "Bay Death Land", "Death Facing", "Death L", "Death R", "Activate NPC"
         ])
     ];
 
@@ -54,6 +70,18 @@ internal static class LateWins {
     ];
 
     private static string[] CorpseStates() => ["Stagger", "Steam", "Blow"];
+
+    private static string[] KnightStates() => [
+        "Death Hit", "Steam", "Blow", "Death Air", "Force Facing?", "Face L", "Face R", "Land", "Activate NPC",
+        "Set Talk Pos L", "Set Talk Pos R", "NPC Idle", "Convo A 1", "Convo A 2", "Convo A 3", "Stand Up",
+        "Complete Quest", "Convo B"
+    ];
+
+    /// <summary>
+    /// Whether the talk that sets the flag gives something that reaches the others only as a shared boss reward.
+    /// With those off a stored flag would take it away from everybody, so the boss comes back instead.
+    /// </summary>
+    public static bool NeedsSharedRewards(string scene) => FlagOf(scene) == "defeatedSongChevalierBoss";
 
     /// <summary>What the game sets together with a flag and has to be stored with it, null for nothing.</summary>
     public static string? AlsoSet(string flag) => flag == "defeatedBellBeast" ? "bonebottomQuestBoardFixed" : null;

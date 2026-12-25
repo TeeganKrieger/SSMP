@@ -518,7 +518,7 @@ internal class BossJoinManager {
             }
 
             var health = boss.GetComponent<HealthManager>();
-            if (!IsAlive(entity, health)) continue;
+            if (!IsAlive(entity, health) || BossRegistry.IsBossHazard(entity.Type, boss.name)) continue;
 
             if (follows && health != null) _wins.Watch(entity.Type, health);
 
