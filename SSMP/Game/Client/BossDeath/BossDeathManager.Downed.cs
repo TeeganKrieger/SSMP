@@ -351,7 +351,8 @@ internal partial class BossDeathManager {
         InvulnerableMethod?.Invoke(hero, [rising + ProtectedSeconds]);
         camera.StopFreeze(true);
         if (camera.CurrentLockArea != null) camera.SetMode(CameraController.CameraMode.LOCKED);
-        if (_dark) camera.PositionToHeroInstant(true);
+        // Not "direct": that ignores the camera zone of the arena, and the camera would slide into it while the screen lights up
+        if (_dark) camera.PositionToHeroInstant(false);
         gameManager.SaveGame(_ => { });
         SendDown(false);
         TestEventLog.Log("got_up", ("scene", SceneUtil.GetCurrentSceneName()), ("reason", reason));
