@@ -35,6 +35,8 @@ internal sealed class WebApp : IDisposable {
         ["/"] = ("text/html; charset=utf-8", Resource("index.html")),
         ["/app.css"] = ("text/css; charset=utf-8", Resource("app.css")),
         ["/app.js"] = ("text/javascript; charset=utf-8", Resource("app.js")),
+        ["/map.css"] = ("text/css; charset=utf-8", Resource("map.css")),
+        ["/map.js"] = ("text/javascript; charset=utf-8", Resource("map.js")),
         ["/pad.js"] = ("text/javascript; charset=utf-8", Resource("pad.js")),
         ["/icon.svg"] = ("image/svg+xml", Resource("icon.svg")),
         ["/ink.svg"] = ("image/svg+xml", Resource("ink.svg")),
@@ -51,6 +53,8 @@ internal sealed class WebApp : IDisposable {
     /// <summary>Listening on every address: each of them is a name of this server.</summary>
     private bool _anyAddress;
     private readonly string _worldName;
+    /// <summary>Null if the map is switched off.</summary>
+    private readonly SketchMap? _map;
     private readonly object _worldCacheLock = new();
     private (DateTime At, List<WorldEntry> Worlds, List<string> Unreadable)? _worldCache;
     private HttpServer? _http;
@@ -65,6 +69,7 @@ internal sealed class WebApp : IDisposable {
         _server = server;
         Auth = auth;
         _worldName = settings.World;
+        if (settings.WebPageMap) _map = new SketchMap(settings.WebPageMapSource);
         _proxyNames = new HashSet<string>(
             (settings.WebPageHostNames ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries |
                                                           StringSplitOptions.TrimEntries),
@@ -204,7 +209,12 @@ internal sealed class WebApp : IDisposable {
         }
 
         if (request.Method is "GET" or "HEAD") {
-            if (Files.TryGetValue(request.Path, out var file)) return new HttpResponse(200, file.Type, file.Content);
+            if (Files.TryGetValue(request.Path, out var file)) {
+                return new HttpResponse(200, file.Type, file.Content) {
+                    PictureHost = request.Path == "/" ? _map?.Host : null
+                };
+            }
+
             if (request.Path is not ("/api/state" or "/api/worlds")) return Answer(404, "Nothing here.");
             if (Auth.Find(Token(request)) is not { } reader) return Answer(401, "Please log in.");
 
@@ -325,15 +335,14 @@ internal sealed class WebApp : IDisposable {
 
     private HttpResponse State(WebSession session) => Locked(() => {
         var settings = _server.InternalServerSettings;
-        var players = _server.Players.Cast<ServerPlayerData>().OrderBy(p => p.Id).Select(p => new {
-            id = p.Id, name = p.Username, scene = p.CurrentScene, team = p.Team.ToString(), admin = p.IsAuthorized
-        }).ToList();
+        var players = _server.Players.Cast<ServerPlayerData>().OrderBy(p => p.Id).Select(Describe).ToList();
 
         return Object(200, new {
             csrf = session.Csrf,
             version = VersionInfo.Current,
             world = _server.Worlds.IsOpen ? _worldName : null,
             diskError = _server.Worlds.DiskError,
+            map = _map?.Picture,
             settings = SettingCatalog.All.Select(s => new {
                 id = s.Id, group = s.Group, name = s.Name, help = s.Help, min = s.Min, max = s.Max, step = s.Step,
                 section = s.Section?.Name, sectionHelp = s.Section?.Help,
@@ -343,6 +352,19 @@ internal sealed class WebApp : IDisposable {
             players
         });
     });
+
+    private object Describe(ServerPlayerData player) {
+        var drawn = true;
+        var place = _map?.Place(player, out drawn);
+        return new {
+            id = player.Id, name = player.Username, team = player.Team.ToString(), admin = player.IsAuthorized,
+            // The room's own name is for reports of faults, the page has it in a tooltip only
+            area = SketchMap.Area(player), scene = player.Room.Name,
+            seconds = (int) System.Math.Max(0, (DateTime.UtcNow - player.Room.Since).TotalSeconds),
+            // "here": the place is where the player is; "last": where they were last; "undrawn": not on the picture
+            x = place?.X, y = place?.Y, at = !drawn ? "undrawn" : place is { Current: true } ? "here" : "last"
+        };
+    }
 
     private HttpResponse ChangeSetting(JObject body, bool reset) {
         if (SettingCatalog.Find(Text(body, "id")) is not { } info) return Answer(400, "No such setting.");

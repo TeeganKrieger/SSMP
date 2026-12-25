@@ -39,7 +39,7 @@ internal class ReceiveOrder {
         PlayerPosition, PlayerScale, PlayerMap, PlayerAnimation, PlayerPresence, PlayerConnection, PlayerMapIcon,
         PlayerSetting, EntityPosition, EntityScale, EntityAnimation, EntityActive, EntityData, HostFsm, Save,
         SemiReset, AlreadyInScene, HostTransfer, SelfEnter, ServerSettings, Difficulty, PlayerStatus, Teleport,
-        SettingsAccess
+        SettingsAccess, Whereabouts
     }
 
     /// <summary>Whether a save value is sent as a difference to the last one.</summary>
@@ -309,6 +309,8 @@ internal class ReceiveOrder {
                 return true;
             case DifficultyProfileUpdate:
                 return Newest(Field.Difficulty, order);
+            case WhereaboutsUpdate:
+                return Newest(Field.Whereabouts, order);
             case PlayerStatusUpdate:
                 return Newest(Field.PlayerStatus, order);
             case TeleportData:

@@ -2867,3 +2867,9 @@ first, to see the menu as a player does.
 | `Measure()` | Check that all names, choice, help and heading texts fit (menu open): `checked=.. smaller=.. \| help=.. smallerHelp=.. \| headings: ..`. Nothing is ever cut off. |
 | `State()` | `page=.. row=.. value=.. buttons=.. asking=.. status=..` or `closed`. |
 | `Close()` | Close the menu. |
+
+## Map of the web page
+
+| Event | Fields | When |
+|---|---|---|
+| `map_whereabouts` (server) | `player`, `scene`, `mapRoom`, `zone`, `mapZone`, `x`, `y` | A player told their place in another scene than before. `x`/`y` are units of the game's map from the middle of Bonetown, empty if the room is not on the map. Moves within a scene are not logged. |

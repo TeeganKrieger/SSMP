@@ -15,6 +15,9 @@ internal record HttpRequest(
 
 internal record HttpResponse(int Status, string ContentType, byte[] Body) {
     public List<(string Name, string Value)> Headers { get; } = [];
+
+    /// <summary>A foreign host that this page may load pictures from, as scheme://host.</summary>
+    public string? PictureHost { get; init; }
 }
 
 /// <summary>
@@ -254,7 +257,8 @@ internal sealed class HttpServer : IDisposable {
             .Append("Connection: close\r\n")
             .Append("Cache-Control: no-store\r\n")
             .Append(
-                "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+                "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'" +
+                (response.PictureHost == null ? "" : " " + response.PictureHost) + "; " +
                 "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'\r\n"
             )
             .Append("X-Content-Type-Options: nosniff\r\n")
