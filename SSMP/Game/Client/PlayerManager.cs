@@ -30,7 +30,7 @@ internal class PlayerManager : IPlayerManager {
     /// <summary>
     /// The name of the game object for the player object prefab.
     /// </summary>
-    private const string PlayerObjectPrefabName = "Player Prefab";
+    internal const string PlayerObjectPrefabName = "Player Prefab";
 
     /// <summary>
     /// The name (and prefix) of the game object for player containers.

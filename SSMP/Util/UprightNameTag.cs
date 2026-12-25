@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using GlobalEnums;
+using SSMP.Game.Client;
 using SSMP.Game.Client.Ending;
 using TMProOld;
 using UnityEngine;
@@ -35,8 +36,29 @@ internal class UprightNameTag : MonoBehaviour {
 
     private static int _rowsFrame = -1;
 
+    /// <summary>World units between the figure's top and the letters.</summary>
+    private const float Clearance = 0.15f;
+
+    /// <summary>The middle of the name above the player's origin, at least, at most and without a figure.</summary>
+    private const float LowestHeight = 1.2f;
+
+    private const float HighestHeight = 3.2f;
+    private const float UsualHeight = 2.15f;
+
+    /// <summary>The figure's top moves with every step: the name follows up at once and down only when it stays.</summary>
+    private const float FallDelay = 0.5f;
+
+    private const float RiseSpeed = 12f;
+    private const float FallSpeed = 2f;
+
     private MeshRenderer? _renderer;
     private TextMeshPro? _text;
+    private Renderer? _figure;
+
+    private float _height = UsualHeight;
+    private float _highSince;
+    private float _loggedHeight;
+    private float _loggedAt;
 
     /// <summary>Where the tag belongs, as part of the player.</summary>
     private Vector3 _home;
@@ -51,11 +73,21 @@ internal class UprightNameTag : MonoBehaviour {
 
     private void Awake() => _home = transform.localPosition;
 
+    /// <summary>Where the middle of the name belongs: above the figure as it is drawn now.</summary>
+    private Vector3 Place() {
+        var place = transform.parent.TransformPoint(_home);
+        place.y = transform.parent.position.y + _height;
+        return place;
+    }
+
     private void OnEnable() => Tags.Add(this);
 
     private void OnDisable() {
         Tags.Remove(this);
         _raise = _raiseTo = 0f;
+        // The object is reused for another player
+        _height = UsualHeight;
+        _figure = null;
     }
 
     /// <summary>
@@ -103,7 +135,7 @@ internal class UprightNameTag : MonoBehaviour {
         var size = new Vector2(letters.size.x * Mathf.Abs(scale.x), letters.size.y * Mathf.Abs(scale.y));
         if (size.x is not (> 0f and < 100f) || size.y is not (> 0f and < 10f)) return null;
 
-        return new Rect((Vector2) transform.parent.TransformPoint(_home) - size / 2f, size);
+        return new Rect((Vector2) Place() - size / 2f, size);
     }
 
     /// <summary>
@@ -125,10 +157,11 @@ internal class UprightNameTag : MonoBehaviour {
             selfTransform.rotation = Quaternion.identity;
         }
 
+        if (selfTransform.parent != null) FollowFigure();
         FindRows();
         _raise = Mathf.MoveTowards(_raise, _raiseTo, RowSpeed * Time.unscaledDeltaTime);
         if (selfTransform.parent != null) {
-            selfTransform.position = selfTransform.parent.TransformPoint(_home) + Vector3.up * _raise;
+            selfTransform.position = OnScreen(Place() + Vector3.up * _raise);
         }
 
         var lossyScale = selfTransform.lossyScale;
@@ -146,6 +179,63 @@ internal class UprightNameTag : MonoBehaviour {
         }
 
         selfTransform.localScale = localScale;
+    }
+
+    /// <summary>
+    /// Keep the name clear of the head in every pose, crest and skin: the top of what is drawn of the player says where
+    /// the head is.
+    /// </summary>
+    private void FollowFigure() {
+        var player = transform.parent;
+        if (_figure == null) {
+            // The own player draws itself; another one has a child that does
+            var sprite = player.GetComponent<tk2dSprite>();
+            if (sprite == null && player.Find(PlayerManager.PlayerObjectPrefabName) is { } child) {
+                sprite = child.GetComponent<tk2dSprite>();
+            }
+
+            if (sprite != null) _figure = sprite.GetComponent<Renderer>();
+        }
+
+        var wanted = UsualHeight;
+        var top = 0f;
+        if (_figure != null && _figure.enabled && _figure.gameObject.activeInHierarchy &&
+            _figure.bounds.size.y > 0f) {
+            top = _figure.bounds.max.y - player.position.y;
+            wanted = Mathf.Clamp(top + Clearance + HalfHeight(), LowestHeight, HighestHeight);
+        }
+
+        if (wanted >= _height - 0.05f) {
+            _highSince = Time.unscaledTime;
+            _height = Mathf.MoveTowards(_height, wanted, RiseSpeed * Time.unscaledDeltaTime);
+        } else if (Time.unscaledTime - _highSince > FallDelay) {
+            _height = Mathf.MoveTowards(_height, wanted, FallSpeed * Time.unscaledDeltaTime);
+        }
+
+        if (_text == null || Mathf.Abs(_height - _loggedHeight) < 0.25f || Time.unscaledTime - _loggedAt < 1f) return;
+
+        _loggedHeight = _height;
+        _loggedAt = Time.unscaledTime;
+        TestEventLog.Log("name_tag_height", ("name", _text.text), ("height", _height), ("figureTop", top));
+    }
+
+    private float HalfHeight() {
+        if (_text == null) _text = GetComponent<TextMeshPro>();
+        if (_text == null || _text.textInfo == null || _text.textInfo.characterCount == 0) return 0.2f;
+
+        var half = _text.textBounds.size.y * Mathf.Abs(transform.lossyScale.y) / 2f;
+        return half is > 0f and < 2f ? half : 0.2f;
+    }
+
+    /// <summary>A player at the upper edge keeps their name in view. One above the screen takes the name along.</summary>
+    private Vector3 OnScreen(Vector3 place) {
+        var cameras = GameCameras.SilentInstance;
+        var camera = cameras != null ? cameras.mainCamera : null;
+        if (camera == null) return place;
+
+        var top = camera.ViewportToWorldPoint(new Vector3(0.5f, 1f, place.z - camera.transform.position.z)).y;
+        if (transform.parent.position.y < top) place.y = Mathf.Min(place.y, top - HalfHeight() - Clearance);
+        return place;
     }
 
     /// <summary>

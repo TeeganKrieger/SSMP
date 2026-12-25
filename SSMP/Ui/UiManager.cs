@@ -675,6 +675,7 @@ internal class UiManager : IUiManager {
     /// Hide the multiplayer menu for a world menu.
     /// </summary>
     private void HideForWorldUi() {
+        _navigator.Remember();
         if (_connectGroup.IsActive()) HideMultiplayerMenu();
     }
 

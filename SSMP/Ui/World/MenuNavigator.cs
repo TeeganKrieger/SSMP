@@ -33,6 +33,9 @@ internal class MenuNavigator {
 
     private GameObject? _openPanel;
 
+    /// <summary>The selection to come back to when another menu over this one closes.</summary>
+    private RectTransform? _returnTo;
+
     private readonly Action _leaveMenu;
     private readonly WorldScreen _dialog = new();
     private readonly List<RectTransform> _items = [];
@@ -54,6 +57,9 @@ internal class MenuNavigator {
         _leaveMenu = leaveMenu;
     }
 
+    /// <summary>The menu is about to be hidden for another one: keep the selection for the way back.</summary>
+    public void Remember() => _returnTo = _focus;
+
     /// <summary>Call every frame.</summary>
     /// <param name="menuShown">Whether the multiplayer menu is on show.</param>
     public void Update(bool menuShown) {
@@ -64,7 +70,8 @@ internal class MenuNavigator {
 
         if (!_active) {
             _active = true;
-            _focus = null;
+            _focus = _returnTo;
+            _returnTo = null;
             // For a controller from the start; keyboard and mouse share a player, so the first key shows it
             _marked = !Platform.Current.WasLastInputKeyboard;
             _mouse = Input.mousePosition;
