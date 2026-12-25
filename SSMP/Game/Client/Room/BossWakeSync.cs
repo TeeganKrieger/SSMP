@@ -29,6 +29,13 @@ internal partial class BossWakeSync {
     /// <summary>How long the scene host waits for its boss to be ready.</summary>
     private const float ApplySeconds = 5f;
 
+    /// <summary>Marks what is asked for as a bool to set instead of an event to send.</summary>
+    private const string BoolMark = "=";
+
+    /// <summary>Only bools that say a fight begins: a room also tells its boss things about its own hero.</summary>
+    private static bool SaysStart(string name) =>
+        StartWords.Concat(["ENTER", "ARRIVE"]).Any(word => name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
+
     /// <summary>The same event of one action is not asked for again within this time.</summary>
     private const float RepeatSeconds = 2f;
 
@@ -106,6 +113,13 @@ internal partial class BossWakeSync {
         AddDirect<SendEventToFsm>(a => (a.gameObject, a.fsmName?.Value, a.sendEvent?.Value, a.delay));
         AddDirect<SendEventToGameObjectOptimized>(a => (a.target, null, a.sendEvent?.Value, null));
         AddDirect<SendEventEnableFsm>(a => (a.Target, null, a.EventName?.Value, null));
+        // A room that tells its boss with a variable instead of an event ("Hero Entered")
+        Hook<SetFsmBool>("OnEnter", a => {
+            var name = a.variableName?.Value;
+            if (a.setValue?.Value != true || name == null || !SaysStart(name)) return;
+
+            Note(a, a.gameObject, a.fsmName?.Value, BoolMark + name, null);
+        });
         HookEntryRanges();
         Entity.Action.RoarStun.Ended += OnRoarEnded;
         ArenaSync.BossDying += OnBossDying;
@@ -132,6 +146,7 @@ internal partial class BossWakeSync {
         _cleanup.Clear();
         _opens.Clear();
         _unended.Clear();
+        ClearSkippedTalks();
         ClearRanges();
         ClearHold();
     }
@@ -271,6 +286,7 @@ internal partial class BossWakeSync {
 
         TrackBosses();
         CheckBossRanges();
+        UpdateSkippedTalks();
         UpdateHold();
 
         UpdateEnds();
@@ -300,6 +316,16 @@ internal partial class BossWakeSync {
         foreach (var fsm in host.GetComponents<PlayMakerFSM>()) {
             if (!fsm.isActiveAndEnabled || pending.Fsm.Length > 0 && fsm.FsmName != pending.Fsm) continue;
 
+            if (pending.Event.StartsWith(BoolMark, StringComparison.Ordinal)) {
+                if (fsm.FsmVariables.FindFsmBool(pending.Event.Substring(BoolMark.Length)) is not { } flag) continue;
+                if (flag.Value) return "already";
+
+                _applied[(pending.Id, pending.Event)] = Time.unscaledTime;
+                ArenaSync.RemoteWakeAt = Time.unscaledTime;
+                flag.Value = true;
+                return "set";
+            }
+
             // Only what the state waits for: a global transition (death, stun) is never set off from outside
             if (fsm.FsmGlobalTransitions.Any(t => t.EventName == pending.Event)) continue;
 
@@ -308,7 +334,7 @@ internal partial class BossWakeSync {
             if (next == null) continue;
 
             // A first meeting with a scene would hold this player, who may be elsewhere: it starts when they walk in
-            if (StateThatTakesHero(fsm, next) != null) {
+            if (StateThatTakesHero(fsm, next) != null && (HostPresent(host) || !SkipTalk(fsm))) {
                 if (!MeetsHostAnywhere.Contains((CurrentScene, host.name))) return "takes_hero";
                 if (HostBusy() != null) return "host_busy";
             }

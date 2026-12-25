@@ -2954,3 +2954,6 @@ first, to see the menu as a player does.
   player). Logged when the stand-in changes.
 * `arena_enemy_held_inside` (scene host, at most one per 5 s): the body of an enemy of a running arena went into a
   side door that stands open in this game and was put back. `scene`, `object`, `from`, `to` (x).
+* `boss_talk_skipped` / `boss_talk_passed` (scene host): another player woke a boss while the scene host is not at it;
+  the parts of its script that act on the hero were left out (`object`, `actions`), and the event of a left out talk
+  was sent (`state`, `event`).
