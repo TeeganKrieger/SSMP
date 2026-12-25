@@ -64,6 +64,10 @@ internal partial class ServerFightTracker {
         public bool SawDeath;
         /// <summary>Between the walls that are not gates.</summary>
         public bool Inside;
+        /// <summary>The area behind doors that are shut on them in their game, null if none are.</summary>
+        public (Vector2 Min, Vector2 Max)? Shut;
+        /// <summary>Shut out as of their last report: a change brings the fight up to date.</summary>
+        public bool Out;
         public Vector2? Grounded;
     }
 
@@ -223,7 +227,9 @@ internal partial class ServerFightTracker {
                 return players.Select(id => (
                     id, OpenArenaKey,
                     IsDead(room, id) ? ArenaMemberState.Dead :
-                    !room.Walled || IsInside(room, id) ? ArenaMemberState.Inside : ArenaMemberState.Outside
+                    (room.Walled ? IsInside(room, id) : !ShutOut(room, id))
+                        ? ArenaMemberState.Inside
+                        : ArenaMemberState.Outside
                 )).ToList();
             }
 
@@ -251,6 +257,7 @@ internal partial class ServerFightTracker {
             return _getPlayers()
                    .Where(p => p.CurrentScene == scene && p.Id != requester && !IsDead(room, p.Id))
                    .Select(p => p.Id)
+                   .Where(id => !ShutOut(room, id))
                    .Where(id => room.Open && room.Walled ? IsInside(room, id) : UsesNear(room, id)
                        ? IsNear(room, id)
                        : membership.Any(m => m.PlayerId == id && m.State == ArenaMemberState.Inside) &&
@@ -272,12 +279,31 @@ internal partial class ServerFightTracker {
             return _getPlayers().Any(p => p.CurrentScene == scene && p.Id != except && !IsDead(room, p.Id) && (
                 room.Open
                     // Once the dead are left alone, who stands elsewhere in the room is nobody to join
-                    ? room.Walled ? IsInside(room, p.Id) : room.AloneSince == null
+                    ? room.Walled ? IsInside(room, p.Id) : room.AloneSince == null && !ShutOut(room, p.Id)
                     : membership.Any(m => m.PlayerId == p.Id && m.State == ArenaMemberState.Inside) &&
                       membership.All(m => m.PlayerId != p.Id || m.State != ArenaMemberState.Dead) ||
                       UsesNear(room, p.Id) && IsNear(room, p.Id)
             ));
         }
+    }
+
+    /// <summary>
+    /// Whether the player stands outside doors that are shut on another one: in a fight without doors that the server
+    /// knows of, but no fighter of it, as outside an arena's doors.
+    /// </summary>
+    public bool IsShutOut(string scene, ushort id) {
+        lock (_lock) {
+            return _rooms.TryGetValue(scene, out var room) && ShutOut(room, id);
+        }
+    }
+
+    private bool ShutOut(Room room, ushort id) {
+        if (!room.Open || room.Walled || room.Players.TryGetValue(id, out var own) && own.Shut != null ||
+            room.Players.Values.All(i => i.Shut == null) ||
+            _getPlayers().FirstOrDefault(p => p.Id == id)?.Position is not { } at) return false;
+
+        return !room.Players.Values.Any(i => i.Shut is { } area && at.X >= area.Min.X && at.X <= area.Max.X &&
+                                             at.Y >= area.Min.Y && at.Y <= area.Max.Y);
     }
 
     /// <summary>
@@ -351,14 +377,20 @@ internal partial class ServerFightTracker {
             }
 
             info.BoundsUnknown = data.BoundsUnknown;
+            var shutChanged = info.Shut.HasValue != data.ShutIn;
+            info.Shut = data.ShutIn ? (data.ShutMin, data.ShutMax) : null;
             // Known from the geometry of the scene, so any report tells it
             if (room.Open && data.Near) room.Engaged.Add(id);
-            membershipChanged = room.Open && data.Walled && (!room.Walled || info.Inside != data.Inside);
+            membershipChanged = room.Open && (shutChanged || data.Walled && (!room.Walled || info.Inside != data.Inside));
             room.Walled |= data.Walled;
             info.Inside = data.Inside;
             // Only the change: a refresh after the winners have gone on must not add who came since
             if (data.BossDead && !info.SawDeath) NoteWinners(scene);
             info.SawDeath = data.BossDead;
+            // Walked in or out of what is shut on the others: their own doors need not tell it
+            var shutOut = ShutOut(room, id);
+            membershipChanged |= shutOut != info.Out;
+            info.Out = shutOut;
             if (data.BossDead && !room.Won && (room.Open || room.Arena)) {
                 room.Won = true;
                 room.BossDiedAt = DateTime.UtcNow;
