@@ -38,7 +38,8 @@ internal class ReceiveOrder {
     private enum Field : byte {
         PlayerPosition, PlayerScale, PlayerMap, PlayerAnimation, PlayerPresence, PlayerConnection, PlayerMapIcon,
         PlayerSetting, EntityPosition, EntityScale, EntityAnimation, EntityActive, EntityData, HostFsm, Save,
-        SemiReset, AlreadyInScene, HostTransfer, SelfEnter, ServerSettings, Difficulty, PlayerStatus, Teleport
+        SemiReset, AlreadyInScene, HostTransfer, SelfEnter, ServerSettings, Difficulty, PlayerStatus, Teleport,
+        SettingsAccess
     }
 
     /// <summary>Whether a save value is sent as a difference to the last one.</summary>
@@ -68,6 +69,7 @@ internal class ReceiveOrder {
     private readonly Dictionary<ulong, long> _newest = new();
     private readonly Dictionary<(ArenaDataKind, string, string), long> _newestArena = new();
     private readonly Dictionary<string, long> _leftScenes = new();
+    private readonly Dictionary<string, long> _newestSettingChange = new();
     private readonly Arrival[] _arrivals = new Arrival[History];
 
     /// <summary>The newest semi-persistent value of each index, in case a bench reset from before it comes late.</summary>
@@ -88,6 +90,7 @@ internal class ReceiveOrder {
         _newest.Clear();
         _newestArena.Clear();
         _leftScenes.Clear();
+        _newestSettingChange.Clear();
         Array.Clear(_arrivals, 0, _arrivals.Length);
         _semiValues.Clear();
         _enteredScene = null;
@@ -293,6 +296,17 @@ internal class ReceiveOrder {
                 return true;
             case ServerSettingsUpdate:
                 return Newest(Field.ServerSettings, order);
+            case SettingsAccessData:
+                return Newest(Field.SettingsAccess, order);
+            case SettingChangeData change:
+                // Per setting: a resent older value must not undo a newer one
+                if (_newestSettingChange.TryGetValue(change.Id, out var newestChange) && newestChange > order) {
+                    Drop("SettingChange", newestChange - order);
+                    return false;
+                }
+
+                _newestSettingChange[change.Id] = order;
+                return true;
             case DifficultyProfileUpdate:
                 return Newest(Field.Difficulty, order);
             case PlayerStatusUpdate:

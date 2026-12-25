@@ -21,6 +21,9 @@ internal class AuthKeyList {
     /// </summary>
     [JsonProperty("approved")] private readonly HashSet<string> _approved;
 
+    /// <summary>Raised after a key was added or removed.</summary>
+    public event Action? Changed;
+
     /// <summary>
     /// Construct the auth key list.
     /// </summary>
@@ -48,6 +51,7 @@ internal class AuthKeyList {
         }
 
         WriteToFile();
+        Changed?.Invoke();
         return true;
     }
 
@@ -62,6 +66,7 @@ internal class AuthKeyList {
         }
 
         WriteToFile();
+        Changed?.Invoke();
         return true;
     }
 
@@ -72,6 +77,7 @@ internal class AuthKeyList {
         _approved.Clear();
 
         WriteToFile();
+        Changed?.Invoke();
     }
 
     /// <summary>

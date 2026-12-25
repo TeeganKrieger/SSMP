@@ -153,4 +153,9 @@ internal enum ClientUpdatePacketId {
     /// A donation that the pool did not take.
     /// </summary>
     QuestRefund = 29,
+
+    /// <summary>
+    /// Whether the player may change the server settings.
+    /// </summary>
+    SettingsAccess = 30,
 }

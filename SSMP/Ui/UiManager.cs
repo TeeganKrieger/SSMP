@@ -211,6 +211,9 @@ internal class UiManager : IUiManager {
 
     private TitleMenuGuard _titleGuard = null!;
 
+    /// <summary>The server settings pages of the pause menu.</summary>
+    internal ServerSettingsMenu ServerSettingsMenu { get; } = new();
+
     private readonly TitleNotice _notice = new();
 
     /// <summary>
@@ -349,12 +352,14 @@ internal class UiManager : IUiManager {
         MultiplayerSaveLocation.MultiplayerFlowActive = IsInMultiplayerFlow;
         
         _titleGuard = new TitleMenuGuard(
-            () => SceneUtil.GetCurrentSceneName() == MenuTitleSceneName &&
-                  (_connectGroup.IsActive() || _worldUi.IsOpen || _returningFromWorldUi),
+            () => ServerSettingsMenu.Blocking || SceneUtil.GetCurrentSceneName() == MenuTitleSceneName &&
+                (_connectGroup.IsActive() || _worldUi.IsOpen || _returningFromWorldUi),
             IsInMultiplayerFlow,
             () => UM.mainMenuButtons?.gameObject.FindGameObjectInChildren(MultiplayerButtonName)
         );
         _titleGuard.Initialize();
+        ServerSettingsMenu.Initialize();
+        ServerSettingsUiDebug.Menu = ServerSettingsMenu;
 
         MonoBehaviourUtil.Instance.OnUpdateEvent += CheckKeyBinds;
         
@@ -470,13 +475,18 @@ internal class UiManager : IUiManager {
     /// Handles language system queries for custom text keys.
     /// </summary>
     private bool? OnLanguageHas(string key, string sheet) =>
-        IsMultiplayerButtonKey(key, sheet) ? true : null;
+        IsMultiplayerButtonKey(key, sheet) || IsSettingsEntryKey(key, sheet) ? true : null;
 
     /// <summary>
     /// Provides localized text for custom UI elements.
     /// </summary>
     private string? OnLanguageGet(string key, string sheet) =>
-        IsMultiplayerButtonKey(key, sheet) ? "Start Multiplayer" : null;
+        IsMultiplayerButtonKey(key, sheet) ? "Start Multiplayer"
+        : IsSettingsEntryKey(key, sheet) ? PauseMenuEntry.Text
+        : null;
+
+    private static bool IsSettingsEntryKey(string key, string sheet) =>
+        key == PauseMenuEntry.TextKey && sheet == PauseMenuEntry.TextSheet;
 
     /// <summary>
     /// Checks if the provided key and sheet match the multiplayer button localization.

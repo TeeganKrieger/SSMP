@@ -132,5 +132,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// A refund of a donation is in the save.
     /// </summary>
-    QuestRefundAck = 25
+    QuestRefundAck = 25,
+
+    /// <summary>
+    /// A change of one server setting from the settings menu.
+    /// </summary>
+    SettingChange = 26
 }

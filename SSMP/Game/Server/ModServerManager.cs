@@ -186,6 +186,14 @@ internal class ModServerManager : ServerManager {
     }
 
     /// <inheritdoc />
+    public override void OnUpdateServerSettings() {
+        base.OnUpdateServerSettings();
+
+        // Not only on quitting the game: a change from the menu or /set must survive a crash too
+        ThreadUtil.RunActionOnMainThread(() => _modSettings.Save());
+    }
+
+    /// <inheritdoc />
     protected override void RegisterCommands() {
         base.RegisterCommands();
 

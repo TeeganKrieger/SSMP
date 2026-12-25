@@ -128,7 +128,7 @@ internal class TitleMenuGuard {
     }
 
     /// <summary>Whether a button that presses something in a menu is down.</summary>
-    private static bool AnyHeld() {
+    internal static bool AnyHeld() {
         if (Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter) || Input.GetKey(KeyCode.Escape) ||
             Input.GetMouseButton(0)) {
             return true;
