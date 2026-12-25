@@ -54,13 +54,13 @@ internal class GameQuestionDialog {
     private static GameQuestionDialog? Build(MenuScreen source, RectTransform holder, string title, string message,
         string yes, string no) {
         var canvas = source.GetComponentInParent<Canvas>(true);
-        if (canvas == null || source.backButton == null) return null;
+        if (canvas == null) return null;
 
-        // The back button of the game's question is its "no"; which is which only decides the arrangement, the copy
-        // does nothing by itself
+        // The game's questions set no back button, their answers are told apart by name. Which is which only decides the
+        // arrangement, the copy does nothing by itself
         var originals = source.GetComponentsInChildren<MenuButton>(true);
-        var noIndex = Array.IndexOf(originals, source.backButton);
-        if (originals.Length != 2 || noIndex < 0) return null;
+        var noIndex = Array.FindIndex(originals, b => b.name == "NoButton");
+        if (originals.Length != 2 || noIndex < 0 || originals[1 - noIndex].name != "YesButton") return null;
 
         // As large as the game's canvas and scaled to ours, so that the copy sits where the original does. Inactive,
         // so that nothing in the copy wakes up before it is stripped
