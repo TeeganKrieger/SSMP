@@ -193,6 +193,8 @@ internal partial class BossDeathManager {
         _sparedHook?.Dispose();
         _sparedHook = null;
         _sparedUntil = 0f;
+        _show++;
+        Lighten();
 
         _fights.Clear();
         _reloadUntil = 0f;
@@ -251,6 +253,7 @@ internal partial class BossDeathManager {
 
         _nextTick = Time.unscaledTime + 0.2f;
         try {
+            UpdateShow();
             UpdateDowned();
             UpdateLateWin();
             UpdateHidden();
@@ -628,7 +631,8 @@ internal partial class BossDeathManager {
         var goal = PlayerTargetRegistry.GetRemotePlayerObject(id)!.transform.position;
         var position = camera.transform.position;
         var aim = _watchView.Follow(camera, goal);
-        var blend = 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime);
+        var blend = _snapCamera ? 1f : 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime);
+        _snapCamera = false;
         camera.transform.position = new Vector3(
             Mathf.Lerp(position.x, aim.x, blend), Mathf.Lerp(position.y, aim.y, blend), position.z
         );

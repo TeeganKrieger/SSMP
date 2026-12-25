@@ -2828,6 +2828,9 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 * Client: `downed`, `downed_skipped`, `got_up`, `downed_lost`, `downed_left`. `got_up` reason `disconnect_beaten` or
   `server_lost_beaten`: the session ended without this player's doing after the boss was beaten.
 * Server: `downed_accepted`, `downed_refused`, `downed_got_up`.
+* Client `downed_show` (`step` = `fall` with `variant`, `black`, `watch` with `faded` and `seconds`, `black_before_rise`),
+  `downed_fall_shown` (`variant`, `player`: another player's fall), `downed_demo` (`variant`, `seconds`),
+  `downed_fall_clip_missing` (`clip`).
 * Client `after_win_spared` (`scene`, `source`, `hazard`), at most one a second: a hit of kind `ENEMY` or `EXPLOSION`
   was dropped within 10 s of standing up after a win (leftovers of the boss). A hit that the beaten boss still gives
   somebody else is reported as before, but starts no new fight on the server.

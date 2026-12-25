@@ -7,6 +7,7 @@ using SSMP.Animation.Effects.SilkSkills;
 using SSMP.Animation.Effects.Tools;
 using SSMP.Collection;
 using SSMP.Fsm;
+using SSMP.Game.Client.BossDeath;
 using SSMP.Game;
 using SSMP.Game.Client;
 using SSMP.Game.Settings;
@@ -1197,6 +1198,16 @@ internal class AnimationManager {
             return;
         }
 
+        if (animationClip == AnimationClip.DownedFall) {
+            if (effectInfo is { Length: > 0 }) {
+                DownShow.PlayRemote(
+                    playerObject, effectInfo[0], name => FindPlayerClip(playerObject, name, crestType, beastRage)
+                );
+            }
+
+            return;
+        }
+
         PlayClip(playerObject, animationClip, frame, crestType, beastRage);
 
         if (FindEffect(animationClip) is not { } effect) {
@@ -1263,11 +1274,33 @@ internal class AnimationManager {
             return;
         }
 
+        // Any clip ends a fall that is being shown
+        DownShow.StopRemote(playerObject);
+        var spriteAnimator = playerObject.GetComponent<tk2dSpriteAnimator>();
+        var clip = FindPlayerClip(playerObject, clipName, crestType, beastRage, namedLibrary);
+
+        if (clip == null) {
+            Logger.Warn($"Could not find clip '{clipName}' in the base library or the crest's override libraries");
+            TestEventLog.Log("hero_anim_clip_missing", ("clip", clipName), ("crest", crestType.ToString()));
+            return;
+        }
+
+        LogTrace($"  playing clip: {clipName}");
+        spriteAnimator.PlayFromFrame(clip, frame);
+        if (clip.wrapMode == ClipWrapMode.Single) {
+            TestEventLog.Log("hero_anim_pose", ("clip", clipName), ("side", "played"), ("player", playerObject.transform.parent?.name));
+        }
+    }
+
+    /// <summary>The clip of that name as the player with this crest has it, null if there is none.</summary>
+    private static tk2dSpriteAnimationClip? FindPlayerClip(
+        GameObject playerObject, string clipName, CrestType crestType, bool beastRage, string namedLibrary = ""
+    ) {
         if (!AnimationUtil.GetConfigsFromCrestType(
                 crestType, out var configGroup, out var overrideGroup, beastRage
             )) {
             Logger.Warn($"Could not get configs from crest type: {crestType}");
-            return;
+            return null;
         }
 
         var spriteAnimator = playerObject.GetComponent<tk2dSpriteAnimator>();
@@ -1289,19 +1322,7 @@ internal class AnimationManager {
 
         // The hero can play clips of libraries that the remote player object does not have (cutscene or sequence
         // libraries swapped in by FSMs), so look in every loaded library before giving up
-        clip ??= FindClipInAnyLibrary(clipName);
-
-        if (clip == null) {
-            Logger.Warn($"Could not find clip '{clipName}' in the base library or the crest's override libraries");
-            TestEventLog.Log("hero_anim_clip_missing", ("clip", clipName), ("crest", crestType.ToString()));
-            return;
-        }
-
-        LogTrace($"  playing clip: {clipName}");
-        spriteAnimator.PlayFromFrame(clip, frame);
-        if (clip.wrapMode == ClipWrapMode.Single) {
-            TestEventLog.Log("hero_anim_pose", ("clip", clipName), ("side", "played"), ("player", playerObject.transform.parent?.name));
-        }
+        return clip ?? FindClipInAnyLibrary(clipName);
     }
 
     private static readonly Dictionary<string, tk2dSpriteAnimationClip?> AnyLibraryCache = new();
