@@ -1809,7 +1809,7 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 
 * `fight_music_sent` (scene host): `scene`, `key`, `reason` (`fsm`|`player_entered`).
 * `fight_music_applied` (client): `scene`, `key`, `applied`.
-* `fight_music_kept` (client): `mixer`, `reason` (`boss_dead`). The silence is not ended by time after a boss's defeat.
+* `fight_music_kept` (client): `mixer`, `reason` (`boss_dead`|`no_fight_cue`|`left_after_win`). The silence is not ended by time after a boss's defeat, nor when no fight music runs in the room (a talk before a fight).
 * `fight_music_restored` (client): `mixer`, `reason` (`timeout`|`left_scene`|`disconnect`), `found`.
 * `roar_stun_started` (client): `burst`. `roar_stun_ended`: `reason`. `roar_stun_skipped`: `reason`, `own` (the scene host's own boss, in range rules for the host).
 

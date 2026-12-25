@@ -33,8 +33,8 @@ namespace SSMP.Game.Client;
 /// Also syncs the music of boss fights (<c>ApplyMusicCue</c> and <c>TransitionToAudioSnapshot</c>), which the FSMs of
 /// bosses and boss scenes start and which only run for the scene host. Only FSMs of enemies and fights are sent, never
 /// the music of places, which depends on where each player stands. The scene host sends the running fight music again
-/// when a player enters the scene (after a death, or as a late joiner). A client that was silenced this way gets its
-/// sound back even if the change that restores it never arrives, and a joiner whose scene applies its own music
+/// when a player enters the scene (after a death, or as a late joiner). A client that was silenced while a fight's music
+/// ran gets its sound back even if the change that restores it never arrives, and a joiner whose scene applies its own music
 /// while the entry finishes gets the fight music once more afterwards.
 /// </summary>
 internal class SceneEffectSync {
@@ -263,13 +263,26 @@ internal class SceneEffectSync {
 
         // The silence after a boss's defeat stays at the scene host too, until the room is left
         if (_bossFell || _entityManager.ActiveEntities.Any(IsFallenBoss)) {
-            TestEventLog.Log("fight_music_kept", ("mixer", mixer == null ? null : mixer.name), ("reason", "boss_dead"));
-            // Also not restored on leaving. Not for a dead player, who respawns elsewhere
-            if (HeroController.SilentInstance is { cState.dead: false }) _silenced.Remove(mixer!);
+            KeepSilence(mixer, "boss_dead");
+            yield break;
+        }
+
+        // Without a running fight's music there is nothing to bring back: the silence is the scene host's own (a talk
+        // before a fight), and undoing it would make the cue of a fight that is over heard again
+        if (!_fightMusic.ContainsKey("cue")) {
+            KeepSilence(mixer, "no_fight_cue");
             yield break;
         }
 
         Restore(mixer, "timeout");
+    }
+
+    /// <summary>
+    /// Leave the mixer silent, also when the room is left. Not for a dead player, who respawns elsewhere.
+    /// </summary>
+    private void KeepSilence(AudioMixer mixer, string reason) {
+        TestEventLog.Log("fight_music_kept", ("mixer", mixer == null ? null : mixer.name), ("reason", reason));
+        if (HeroController.SilentInstance is { cState.dead: false }) _silenced.Remove(mixer!);
     }
 
     /// <summary>A dead player's silence is not the one of the defeat: they respawn elsewhere and must hear again.</summary>
