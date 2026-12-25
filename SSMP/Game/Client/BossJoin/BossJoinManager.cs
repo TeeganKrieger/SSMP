@@ -151,6 +151,7 @@ internal class BossJoinManager {
     private const float AwakeSeconds = 60f;
 
     private float _awakeUntil;
+    private float _seenRemoteWake = float.NegativeInfinity;
     private float _nextAwake;
     private bool _awakeLogged;
 
@@ -784,6 +785,12 @@ internal class BossJoinManager {
     /// is not restarted by it.
     /// </summary>
     private void ReportAwake(string scene) {
+        // A boss woken for another player counts as awake: its title may be the business of that player's room only
+        if (Arena.ArenaSync.RemoteWakeAt > _seenRemoteWake) {
+            _seenRemoteWake = Arena.ArenaSync.RemoteWakeAt;
+            Awake();
+        }
+
         if (Time.unscaledTime >= _awakeUntil || !_entityManager.IsSceneHost) return;
 
         if (State != null || _bossDead) {
