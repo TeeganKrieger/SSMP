@@ -372,8 +372,16 @@ internal class ServerQuestManager {
 
     private void OnPlayerEnterScene(IServerPlayer player) {
         CheckPaleMonarch();
-        if (!_catchupSent.TryAdd(player.Id, true)) return;
+        if (_catchupSent.TryAdd(player.Id, true)) SendCatchup(player);
+    }
 
+    /// <summary>The stored quests are others now: whoever has got them gets them once more.</summary>
+    public void SendAgain() {
+        ApplyStorySteps();
+        foreach (var player in _serverManager.Players.Where(p => _catchupSent.ContainsKey(p.Id))) SendCatchup(player);
+    }
+
+    private void SendCatchup(IServerPlayer player) {
         List<QuestStateData> states;
         lock (_saveData.Quests) {
             states = _saveData.Quests.Select(q => StateOf(q.Key, q.Value)).ToList();

@@ -24,7 +24,13 @@ internal enum WorldMessageKind : byte {
     /// <summary>S: the whole <see cref="WorldSave"/>, for the copy of the player.</summary>
     Mirror = 5,
     /// <summary>C: <see cref="CharacterEdit"/>, only from the host.</summary>
-    CharacterEdit = 6
+    CharacterEdit = 6,
+    /// <summary>
+    /// C: the player's own <see cref="WorldSave"/> of this world, which has something the server's has not. Before the pick.
+    /// </summary>
+    CopyOffer = 7,
+    /// <summary>S: <see cref="CopyAnswer"/>, after a new <see cref="CharacterList"/> if anything was taken.</summary>
+    CopyAnswer = 8
 }
 
 /// <summary>A character in the list a player picks from.</summary>
@@ -87,6 +93,11 @@ internal class CharacterStored {
 
     /// <summary>The upload was not taken (somebody saved the character since, or it is not this player's).</summary>
     public bool Refused { get; set; }
+}
+
+internal class CopyAnswer {
+    /// <summary>The server's world has everything of the offered copy now. Otherwise the two stay apart.</summary>
+    public bool Taken { get; set; }
 }
 
 internal class CharacterEdit {

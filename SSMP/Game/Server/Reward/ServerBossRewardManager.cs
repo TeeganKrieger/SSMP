@@ -200,10 +200,15 @@ internal class ServerBossRewardManager {
     }
 
     private void OnPlayerEnterScene(Api.Server.IServerPlayer player) {
-        if (!_catchupSent.TryAdd(player.Id, true)) {
-            return;
-        }
+        if (_catchupSent.TryAdd(player.Id, true)) SendCatchup(player);
+    }
 
+    /// <summary>The stored rewards are others now: whoever has got them gets them once more, the game knows what is new.</summary>
+    public void SendAgain() {
+        foreach (var player in _serverManager.Players.Where(p => _catchupSent.ContainsKey(p.Id))) SendCatchup(player);
+    }
+
+    private void SendCatchup(Api.Server.IServerPlayer player) {
         List<KeyValuePair<string, List<string>>> snapshot;
         lock (_saveData.BossRewards) {
             snapshot = _saveData.BossRewards

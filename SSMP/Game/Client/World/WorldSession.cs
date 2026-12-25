@@ -32,6 +32,10 @@ internal partial class WorldSession {
     private const string FolderFailed = "Your worlds cannot be opened. The game's log says why.";
     private const string Unsupported = "Multiplayer worlds do not work on this system.";
 
+    private const string OlderOnServer =
+        "The server you are connecting to has an older version of a save file you have. " +
+        "Your newer save will be preserved.";
+
     private const float ListTimeout = 15f;
     private const float AnswerTimeout = 15f;
     private const float SwapTimeout = 10f;
@@ -50,6 +54,7 @@ internal partial class WorldSession {
     private enum State {
         None,
         WaitingForList,
+        OfferingCopy,
         Picking,
         WaitingForPick,
         OfferingCache,
@@ -224,7 +229,7 @@ internal partial class WorldSession {
         MultiplayerSaveLocation.RequestWorldCache(false);
 
         // It may have arrived before the connect event
-        if (_list != null) ShowCharacters();
+        if (_list != null) Compare();
         else Wait(ListTimeout, State.WaitingForList, "The server did not send the characters. Try again.");
     }
 
@@ -270,8 +275,11 @@ internal partial class WorldSession {
             switch (message.Kind) {
                 case WorldMessageKind.CharacterList:
                     _list = message.Read<CharacterList>();
-                    if (_state == State.WaitingForList) ShowCharacters();
+                    if (_state == State.WaitingForList) Compare();
                     else if (_state is State.Picking or State.WaitingForPick) Ui.UpdateCharacters(_list);
+                    break;
+                case WorldMessageKind.CopyAnswer:
+                    if (_state == State.OfferingCopy) ShowCharacters(message.Read<CopyAnswer>().Taken ? null : OlderOnServer);
                     break;
                 case WorldMessageKind.CharacterPickResult:
                     OnPickResult(message.Read<CharacterPickResult>());
@@ -292,27 +300,48 @@ internal partial class WorldSession {
         }
     }
 
-    private void ShowCharacters() {
+    /// <summary>
+    /// If the own copy of the world has something the server's has not, the server is offered it before the list is shown.
+    /// Mostly it can go on with both; if not, the own copy stays beside the server's.
+    /// </summary>
+    private void Compare() {
+        _worldId = _list!.World.WorldId;
+        try {
+            // The host has the world itself
+            if (!_isHost && Store() is { } store && store.NewerThan(_list.World) is { } own && !store.IsHeld(own.Folder)) {
+                TestEventLog.Log("world_older_on_server", ("world", _worldId), ("counter", _list.World.SaveCounter));
+                _state = State.OfferingCopy;
+                var session = _session;
+                Post(() => {
+                    if (store.Load(own.Folder, out _) is { } save) {
+                        _netClient.SendWorldMessage(WorldMessage.Of(WorldMessageKind.CopyOffer, save));
+                    }
+                });
+                MonoBehaviourUtil.Instance.StartCoroutine(ShowWithoutAnswer(session));
+                return;
+            }
+        } catch (Exception e) {
+            Logger.Warn($"Could not compare with the copy of the world: {e.Message}");
+        }
+
+        ShowCharacters(null);
+    }
+
+    private IEnumerator ShowWithoutAnswer(int session) {
+        yield return new WaitForSecondsRealtime(AnswerTimeout);
+        if (session != _session || _state != State.OfferingCopy) yield break;
+
+        TestEventLog.Log("world_client_timeout", ("state", _state.ToString()));
+        ShowCharacters(OlderOnServer);
+    }
+
+    private void ShowCharacters(string? notice) {
         if (_list == null || Cache() is not { } cache) {
             GiveUp(Unsupported);
             return;
         }
 
         _state = State.Picking;
-        _worldId = _list.World.WorldId;
-
-        string? notice = null;
-        try {
-            // The host has the world itself
-            if (!_isHost && Store() is { } store && store.HasNewerThan(_list.World)) {
-                notice = "The server you are connecting to has an older version of a save file you have. " +
-                         "Your newer save will be preserved.";
-                TestEventLog.Log("world_older_on_server", ("world", _worldId), ("counter", _list.World.SaveCounter));
-            }
-        } catch (Exception e) {
-            Logger.Warn($"Could not compare with the copy of the world: {e.Message}");
-        }
-
         var session = _session;
         Ui.PickCharacter(
             _list, cache.LastUsed(_worldId), _username, _isHost, notice,

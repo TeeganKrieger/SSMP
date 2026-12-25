@@ -2794,7 +2794,11 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 * `world_client_refused` (`message`), `world_client_timeout` (`state`), `world_client_error` (`message`).
 * Server: `world_written` (`counter`, `progress`, `ms`) and `world_upload_stored` have `progress`; false: only play time
   and the like changed, the counter stayed.
-* `world_older_on_server` (`world`, `counter`): the notice about the older version was shown.
+* `world_older_on_server` (`world`, `counter`): the own copy has something the server's has not, it is offered. The notice
+  about the older version is only shown if the server does not take it (`world_auto_character` has `notice`).
+* Server: `world_copy_offered` (`player`, `taken`, `refused`, `world` = the world part was taken, `characters` = IDs taken,
+  `counter`). `refused`: `changed_in_both:world` or `:ID` (a fork), `changed_meanwhile`, `not_now`, `not_allowed` (dedicated
+  server, not authorized), `not_saved`, `invalid`.
 * `world_cache_offered` (`character`, `basedOn`): a save that never arrived is offered before loading.
 * `world_character_loaded` (`character`, `new`), followed by `world_value_reset` (`name`, `scene`, `old`; one per
   world value of the loaded save that the server's world does not have) and `world_overlay_applied`.

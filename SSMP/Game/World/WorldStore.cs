@@ -36,6 +36,7 @@ internal class WorldStore {
     private const string TempName = "save.json.tmp";
     private const string LockName = "in-use.lock";
     private const string PlayedName = "played-here.txt";
+    private const string LineName = "line.txt";
     private const string BackupFolder = "backups";
     private const string TrashFolder = "deleted";
     private const int RecentBackups = 5;
@@ -218,13 +219,46 @@ internal class WorldStore {
     /// Write a world that was played here. Only with progress (see <see cref="SaveProgress"/>) its counter goes up, which
     /// makes it newer than the copies that others have.
     /// </summary>
-    public void Save(string folder, WorldSave save, bool progress = true) {
+    /// <param name="folder">The folder of the world.</param>
+    /// <param name="save">The world.</param>
+    /// <param name="progress">Whether it has progress.</param>
+    /// <param name="mark">Gives the parts that changed the version of this save. Without it all have changed.</param>
+    public void Save(string folder, WorldSave save, bool progress = true, Action<SaveVersion>? mark = null) {
         lock (_lock) {
-            if (progress) save.Meta.Hosts[_computer] = ++save.Meta.SaveCounter;
+            if (progress) {
+                var line = LineOf(folder, save.Meta);
+                save.Meta.Hosts[line] = ++save.Meta.SaveCounter;
+                // Before the world: after a crash in between it is a new line, never the same number twice
+                File.WriteAllLines(PathOf(folder, LineName), [folder, line, save.Meta.SaveCounter.ToString()]);
+
+                var version = new SaveVersion { Host = line, Counter = save.Meta.SaveCounter };
+                if (mark != null) {
+                    mark(version);
+                } else {
+                    save.Meta.WorldVersion = version;
+                    foreach (var character in save.Characters.Values) character.Version = version;
+                }
+            }
+
             save.Meta.LastPlayed = DateTime.UtcNow;
             Write(folder, save);
             NotePlayed(folder, save.Meta.LastPlayed);
         }
+    }
+
+    /// <summary>
+    /// The name under which the saves of this folder are counted in <see cref="WorldMeta.Hosts"/>. Every save of a line
+    /// has everything of those before it. So it is a new one if the folder was copied, or if the world in it is not the
+    /// one that was saved last (an older version was put back).
+    /// </summary>
+    private string LineOf(string folder, WorldMeta meta) {
+        var path = PathOf(folder, LineName);
+        if (File.Exists(path) && File.ReadAllLines(path) is [var name, var line, var last, ..] && name == folder &&
+            long.TryParse(last, out var counter) && meta.Hosts.TryGetValue(line, out var known) && known == counter) {
+            return line;
+        }
+
+        return $"{_computer}.{Guid.NewGuid().ToString("N").Substring(0, 8)}";
     }
 
     /// <summary>
@@ -287,7 +321,8 @@ internal class WorldStore {
     /// Whether this copy was last saved by a server on this computer (or never by any), not received from another one.
     /// </summary>
     public bool HostedHere(WorldMeta meta) =>
-        meta.Hosts.Count == 0 || (meta.Hosts.TryGetValue(_computer, out var counter) && counter >= meta.SaveCounter);
+        meta.Hosts.Count == 0 ||
+        meta.Hosts.Any(h => h.Value >= meta.SaveCounter && (h.Key == _computer || h.Key.StartsWith(_computer + ".")));
 
     /// <summary>The newest copy of a world on this computer.</summary>
     public WorldEntry? Find(string worldId) =>
@@ -330,10 +365,10 @@ internal class WorldStore {
     }
 
     /// <summary>
-    /// Whether the newest copy on this computer has something the server's copy does not have. An older one that has does
+    /// The newest copy on this computer if it has something the server's copy does not have. An older one that has does
     /// not count: the player has gone on without it.
     /// </summary>
-    public bool HasNewerThan(WorldMeta server) => List().Any(e =>
+    public WorldEntry? NewerThan(WorldMeta server) => List().FirstOrDefault(e =>
         e.Meta.WorldId == server.WorldId && e.Age != CopyAge.Older && !server.Includes(e.Meta));
 
     private void Write(string folder, WorldSave save) {
@@ -366,11 +401,16 @@ internal class WorldStore {
         );
     }
 
-    private void BackUp(string folder, string path) {
+    /// <summary>Keep the current file of a world among its backups, however new the last one is.</summary>
+    public void BackUp(string folder) {
+        lock (_lock) BackUp(folder, PathOf(folder, FileName), true);
+    }
+
+    private void BackUp(string folder, string path, bool always = false) {
         try {
             var now = DateTime.UtcNow;
             var backups = Backups(folder);
-            if (backups.Count > 0 && StampOf(backups[0]) is { } last && now - last < RecentInterval) return;
+            if (!always && backups.Count > 0 && StampOf(backups[0]) is { } last && now - last < RecentInterval) return;
 
             Directory.CreateDirectory(PathOf(folder, BackupFolder));
             File.Copy(path, PathOf(folder, Path.Combine(BackupFolder, now.ToString(StampFormat) + ".json")), true);

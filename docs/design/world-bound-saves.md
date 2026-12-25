@@ -78,6 +78,23 @@ rename and delete a character. The server still refuses a username that is alrea
   older version of a save file you have. Your newer save will be preserved."* Their newer copy is kept, and the
   server's older copy is stored as a second, separately labelled entry of the same world. A mirror that is further
   along is never overwritten. Only the newest copy on the joiner's PC counts for this notice.
+* **Putting copies together.** Usually the two do not contradict each other: the host went on alone for a minute after
+  the others had left. So a joiner whose newest copy has something the server's lacks offers it before picking a
+  character (`CopyOffer`), and `WorldMerge` decides:
+  * A copy has parts: the world part (values, boss rewards, quests) and each character. Each part carries the save that
+    last changed it (`version` = line of copies + counter), each copy the last save it knows of every line (`hosts`). If
+    the other copy knows a part's last change, the part has not changed since the two went apart. `savedAt`, `savedBy` and
+    `ownSince` alone cannot tell: two copies reach the same number with different contents.
+  * A part changed on one side only comes from that side. A part changed on both sides (with different contents), or a
+    character that is newer in the copy but being played right now: nothing at all is taken, the two are a fork as above.
+    All or nothing, so that what a player has and what is gone from the world always fit together.
+  * If the world part is taken, those in the game get it like changes of another player. Before, the server's file goes to
+    its backups. The name of the server's copy counts. A character deleted on the server stays deleted; one deleted only
+    in the joiner's copy comes back.
+  * On a dedicated server only authorized players can bring a copy.
+  * A line of copies is one folder on one computer (`line.txt` in it, not sent). A folder that was copied, or in which an
+    older state was put back, starts a new line, so no number ever stands for two different saves. In saves from before,
+    `hosts` has computers and the parts have no version; there only the very same save or content counts as known.
 * Several copies of a world in the list: the one played last **on this PC** is on top and marked "Newest", the others
   "Older copy" (a world with one copy has no mark). A copy of which another has everything and more is never the newest.
   Hosting an older one asks once, with No selected. The time is written on this PC (`played-here.txt` in the folder of

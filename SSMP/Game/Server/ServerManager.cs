@@ -3236,6 +3236,7 @@ internal abstract class ServerManager : IServerManager {
         var worlds = new ServerWorldManager(ServerSaveData, NetServer.SendWorldMessage, SendMessage);
         worlds.Opened += id => WorldId = id;
         worlds.StopRequired += Stop;
+        worlds.WorldTaken += OnWorldTaken;
         PlayerConnectEvent += player => {
             var data = (ServerPlayerData) player;
             worlds.OnPlayerConnect(
@@ -3246,6 +3247,17 @@ internal abstract class ServerManager : IServerManager {
         NetServer.ClientRegisteredEvent += worlds.OnPlayerReady;
         NetServer.WorldMessageEvent += worlds.OnMessage;
         return worlds;
+    }
+
+    /// <summary>The world went on with the copy of a joining player: tell everybody, the joining one too.</summary>
+    private void OnWorldTaken(IReadOnlyCollection<KeyValuePair<ushort, byte[]>> values) {
+        foreach (var id in _playerData.Keys) {
+            var manager = NetServer.GetUpdateManagerForClient(id);
+            foreach (var value in values) manager?.SetSaveUpdate(value.Key, value.Value);
+        }
+
+        _bossRewardManager.SendAgain();
+        _questManager.SendAgain();
     }
 
     /// <summary>Keep the values of the save host and pass them on. Nothing of it is part of the world.</summary>

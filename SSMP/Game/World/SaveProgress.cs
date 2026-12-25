@@ -26,6 +26,8 @@ internal static class SaveProgress {
         "shermaWoundedPilgrim", "mapperAway"
     ];
 
+    public static bool IsPassing(string name) => Passing.Contains(name);
+
     /// <summary>Whether two saves of a character, as the game writes them, have the same progress.</summary>
     public static bool Same(string save, string other) {
         if (save == other) return true;
@@ -37,21 +39,63 @@ internal static class SaveProgress {
         }
     }
 
-    /// <summary>
-    /// All of a world that counts as progress, to compare with <see cref="JToken.DeepEquals"/>. Of the save of a character
-    /// that is <see cref="WorldCharacter.SavedAt"/>, which only a save with progress changes.
-    /// </summary>
-    public static JToken Of(WorldSave save) => new JObject {
-        ["name"] = save.Meta.Name,
-        ["hostName"] = save.Meta.HostName,
-        ["act"] = save.Meta.Act,
-        ["world"] = WithoutPassing(JObject.FromObject(save.World)),
-        ["bossRewards"] = JObject.FromObject(save.BossRewards),
-        ["quests"] = JObject.FromObject(save.Quests),
-        ["characters"] = new JObject(save.Characters.Select(c => new JProperty(c.Key, new JArray(
-            c.Value.Name, c.Value.CreatedBy, c.Value.LastPlayedBy, c.Value.SavedAt, c.Value.SavedBy, c.Value.OwnSince
-        ))))
-    };
+    /// <summary>Whether the world part of two saves has the same progress.</summary>
+    public static bool SameWorld(WorldSave save, WorldSave other) => JToken.DeepEquals(WorldOf(save), WorldOf(other));
+
+    /// <summary>Whether two versions of a character have the same progress.</summary>
+    public static bool SameCharacter(WorldCharacter character, WorldCharacter other) =>
+        character.Name == other.Name && (character.Save == null) == (other.Save == null) &&
+        (character.Save == null || Same(character.Save.ToString(), other.Save!.ToString()));
+
+    /// <summary>All of a world that counts as progress, by its parts.</summary>
+    public static Parts Of(WorldSave save) => new(
+        WorldOf(save),
+        save.Characters.ToDictionary(
+            c => c.Key, c => (c.Value.Name, c.Value.CreatedBy, c.Value.SavedAt, c.Value.SavedBy, c.Value.OwnSince)
+        ),
+        string.Join("\n", new[] { save.Meta.Name, save.Meta.HostName }.Concat(
+            save.Characters.Select(c => $"{c.Key} {c.Value.LastPlayedBy}")
+        ))
+    );
+
+    /// <param name="world">The values, boss rewards and quests of the world.</param>
+    /// <param name="characters">
+    /// Of the save of a character only its SavedAt, which only a save with progress changes.
+    /// </param>
+    /// <param name="labels">What only the lists show.</param>
+    internal class Parts(
+        JToken world,
+        Dictionary<string, (string, string, long, string, long)> characters,
+        string labels
+    ) {
+        private readonly JToken _world = world;
+        private readonly Dictionary<string, (string, string, long, string, long)> _characters = characters;
+        private readonly string _labels = labels;
+
+        public bool SameWorld(Parts other) => JToken.DeepEquals(_world, other._world);
+
+        public bool SameCharacter(Parts other, string id) =>
+            _characters.TryGetValue(id, out var own) && other._characters.TryGetValue(id, out var theirs) && own == theirs;
+
+        public bool Same(Parts other) =>
+            _labels == other._labels && _characters.Count == other._characters.Count &&
+            _characters.Keys.All(id => SameCharacter(other, id)) && SameWorld(other);
+    }
+
+    private static JObject WorldOf(WorldSave save) {
+        var world = WithoutPassing(JObject.FromObject(save.World));
+        // Killed enemies and the like, which are back after the next rest of anybody
+        foreach (var item in world["sceneData"]!.Children<JProperty>().SelectMany(list => list.Value)
+                     .Where(item => (bool?) item["semi"] == true).ToList()) {
+            item.Remove();
+        }
+
+        return new JObject {
+            ["values"] = world,
+            ["bossRewards"] = JObject.FromObject(save.BossRewards),
+            ["quests"] = JObject.FromObject(save.Quests)
+        };
+    }
 
     private static JObject Read(string save) {
         using var reader = new JsonTextReader(new StringReader(save)) { DateParseHandling = DateParseHandling.None };
