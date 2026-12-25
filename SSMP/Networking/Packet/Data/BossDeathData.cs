@@ -59,6 +59,9 @@ internal class BossDeathData : IPacketData {
     /// <summary>The players who are spectating.</summary>
     public List<ushort> Spectators { get; set; } = [];
 
+    /// <summary>Kind Fight: the boss counts as beaten, also while the fight still runs.</summary>
+    public bool Beaten { get; set; }
+
     /// <summary>Kind Fight: whether the receiver is counted as downed.</summary>
     public bool Down { get; set; }
 
@@ -77,6 +80,7 @@ internal class BossDeathData : IPacketData {
         packet.Write(LockedOut);
         WriteIds(packet, Alive);
         WriteIds(packet, Spectators);
+        packet.Write(Beaten);
         packet.Write(Down);
         WriteIds(packet, Downed);
         packet.Write(Sequence);
@@ -92,6 +96,7 @@ internal class BossDeathData : IPacketData {
         LockedOut = packet.ReadBool();
         Alive = ReadIds(packet);
         Spectators = ReadIds(packet);
+        Beaten = packet.ReadBool();
         Down = packet.ReadBool();
         Downed = ReadIds(packet);
         Sequence = packet.ReadUInt();

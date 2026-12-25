@@ -2798,3 +2798,11 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 
 * `entity_collider_sent` (scene host) / `entity_collider_applied` (client), at most 5 per second: `ssmpId`, `object`,
   `enabled` (one bit per collider of the entity object), `count`. The last value of both must match.
+
+## Downed in a boss fight (docs/design/downed.md)
+
+* Client: `downed`, `downed_skipped`, `got_up`, `downed_lost`, `downed_left`. `got_up` reason `disconnect_beaten` or
+  `server_lost_beaten`: the session ended without this player's doing after the boss was beaten.
+* Server: `downed_accepted`, `downed_refused`, `downed_got_up`.
+* Server `boss_fight_beaten` (`scene`, `by` = `boss_dead` or the defeat flag): from here on the fight can only be won;
+  whatever ends it (last living player leaves, quits, is lost or dies) gives `boss_fight_over` result `Won`, no `boss_wipe`.

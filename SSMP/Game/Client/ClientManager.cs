@@ -1097,6 +1097,7 @@ internal class ClientManager : IClientManager {
             _ => "You are disconnected from the server"
         };
 
+        _bossDeathManager.RiseBeforeLeaving();
         if (_fullSynchronisation) {
             _saveManager.EndSession(disconnect.Reason == DisconnectReason.Shutdown ? "host_left" : "disconnect");
         }
@@ -1776,6 +1777,7 @@ internal class ClientManager : IClientManager {
 
         Logger.Info("Connection to server timed out, moving to main menu");
 
+        _bossDeathManager.RiseBeforeLeaving();
         if (_fullSynchronisation) {
             _saveManager.EndSession("timeout");
         }
