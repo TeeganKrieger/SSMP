@@ -127,6 +127,9 @@ The server's window says where to open it, normally [http://localhost:26980/](ht
 - **Settings** apply at once, are saved to `serversettings.json` and reach all players.
 - **Players** can be kicked, banned (`unban` in the server's window takes it back) and made admins.
 - **World**: characters and worlds can be renamed and deleted, but not the ones in use.
+- **Controller**: works too, once you press a button. Stick or D-pad move and change values, the lower button selects,
+  the right one goes back, the upper one resets a setting, the shoulder buttons change the section. Typing needs a
+  keyboard. Browsers may offer controllers only on `localhost` or over HTTPS.
 
 In `consolesettings.json`:
 
@@ -174,7 +177,7 @@ There are a lot of configurable settings that can change how the mod functions.
 
 The host and server admins can change them in the game: pause and choose "Server Settings". The entry is only there
 while you are connected and allowed. Each row shows its help text and default; a value that differs from the default
-is coloured. Left and right change a value (hold to go faster), "Reset" sets one back, "Reset all" all of them.
+is colored. Left and right change a value (hold to go faster), "Reset" sets one back, "Reset all" all of them.
 Changes apply at once for everybody and are saved. Unlike in single player, the game goes on while the menu is open,
 and it closes if you are hit.
 
