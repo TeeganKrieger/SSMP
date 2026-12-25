@@ -210,8 +210,8 @@ internal partial class ArenaSync {
     /// <summary>
     /// What a boss or a wave brings along need not be a child of either (Broodmother's flies are roots). An enemy that
     /// appears while the fight runs belongs to it from the first time it is between the doors, also on its way out;
-    /// where it is first seen does not decide. Not one that was there when the fight started, unless it is only then
-    /// taken out of the folder it waited in (a spawner's stock).
+    /// where it is first seen does not decide. Not one that was there when the fight started, unless it waited as a
+    /// spawner's stock: parked outside the room, or in a folder that it is only then taken out of.
     /// </summary>
     private void AddHelpers(TargetFight fight, object key) {
         var running = _lastHelpers.TryGetValue(key, out var last);
@@ -230,7 +230,13 @@ internal partial class ArenaSync {
             (bool? Belongs, Transform? Parent) seen = (running ? null : false, parent);
             if (last != null && last.TryGetValue(id, out var before)) seen = before;
 
-            if (seen.Belongs == false && (object?) seen.Parent != null && parent == null) seen.Belongs = null;
+            // A room starts at zero: whatever is left of or below it is parked stock, not an enemy standing outside
+            var position = enemy.transform.position;
+            if (seen.Belongs == false &&
+                (position.x < 0f || position.y < 0f || (object?) seen.Parent != null && parent == null)) {
+                seen.Belongs = null;
+            }
+
             if (seen.Belongs == null && fight.Inside.Contains(enemy.transform.position)) {
                 seen.Belongs = true;
                 TestEventLog.Log("arena_helper_added", ("object", enemy.name));
