@@ -2957,3 +2957,5 @@ first, to see the menu as a player does.
 * `boss_talk_skipped` / `boss_talk_passed` (scene host): another player woke a boss while the scene host is not at it;
   the parts of its script that act on the hero were left out (`object`, `actions`), and the event of a left out talk
   was sent (`state`, `event`).
+* `boss_room_started` (scene host): another player stood in the start range of a room that runs its fight itself
+  (The Unravelled, the Forebrothers), so the scene host's room was started. `scene`, `state`, `event`.
