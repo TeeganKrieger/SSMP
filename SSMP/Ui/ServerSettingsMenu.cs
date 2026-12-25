@@ -23,8 +23,7 @@ internal class ServerSettingsMenu {
     private const string Back = "Back";
     private const string Reset = "Reset";
     private const string ResetAll = "Reset all";
-    private const string ResetQuestion = "Reset all settings?";
-    private const string ResetMessage = "Every server setting goes back to its default.";
+    private const string ResetQuestion = "Reset all server settings?";
     private const string NoAnswer = "No answer from the server.";
 
     /// <summary>A number or choice is sent this long after the last press.</summary>
@@ -336,7 +335,7 @@ internal class ServerSettingsMenu {
         _statusUntil = Time.unscaledTime + StatusTime;
     }
 
-    private void AskResetAll() => _screen.Ask(ResetQuestion, ResetMessage, yes => {
+    private void AskResetAll() => _screen.Ask(ResetQuestion, "", yes => {
         if (!yes || _open == null) return;
 
         foreach (var info in SettingCatalog.All) {
@@ -376,17 +375,11 @@ internal class ServerSettingsMenu {
         Id = "server_settings",
         Title = Title,
         Compact = true,
+        Centred = true,
         Error = _status,
         Select = select,
-        Rows = SettingCatalog.All.GroupBy(s => s.Group).Select(group => {
-            var changed = group.Count(s => Value(s) != s.Default);
-            return new PageRow {
-                Key = group.Key,
-                Title = group.Key,
-                Right = changed == 0 ? "" : $"{changed} changed",
-                Marked = changed > 0
-            };
-        }).ToList(),
+        Rows = SettingCatalog.All.Select(s => s.Group).Distinct()
+            .Select(group => new PageRow { Key = group, Title = group }).ToList(),
         Choose = row => Go(row.Key),
         Back = () => Close("back"),
         Buttons = [
@@ -466,7 +459,7 @@ internal class ServerSettingsMenu {
     private string Help(SettingInfo info) {
         if (!Usable(info)) return $"{info.Help} Needs \"{SettingCatalog.Find(info.Parent!)!.Name}\".";
 
-        return $"{info.Help} Default: {Display(info, info.Default)}.";
+        return $"{info.Help} <color=#ffffff99>Default: {Display(info, info.Default)}.</color>";
     }
 
     #endregion
@@ -502,6 +495,17 @@ internal class ServerSettingsMenu {
         Set(info, value, 0f);
         Draw();
         return State();
+    }
+
+    /// <summary>Every name and every value text of the settings, measured in the open menu.</summary>
+    internal string Measure() {
+        if (_open == null) return "closed";
+
+        var result = _screen.Measure(SettingCatalog.All.Select(s => (s.Name, false))
+            .Concat(SettingCatalog.All.Select(s => s.Group).Distinct().Select(g => (g, false)))
+            .Concat(SettingCatalog.All.SelectMany(s => s.Choices ?? []).Select(c => (c, true))));
+        TestEventLog.Log("server_settings_fit", ("result", result));
+        return result;
     }
 
     internal string AskReset() {

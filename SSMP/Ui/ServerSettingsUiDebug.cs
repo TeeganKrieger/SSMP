@@ -38,6 +38,9 @@ internal static class ServerSettingsUiDebug {
     /// <summary>Show the question of "Reset all".</summary>
     public static string AskResetAll() => Menu?.AskReset() ?? "no ui";
 
+    /// <summary>Measure all names and values of the open menu: which ones had to be drawn smaller.</summary>
+    public static string Measure() => Menu?.Measure() ?? "no ui";
+
     public static string State() => Menu?.State() ?? "no ui";
 
     public static string Close() {
