@@ -138,6 +138,7 @@ internal partial class ServerBossDeathManager {
         lock (_lock) {
             _fights.Clear();
             _spectators.Clear();
+            _lying.Clear();
         }
     }
 
@@ -232,6 +233,7 @@ internal partial class ServerBossDeathManager {
     public void OnPlayerLeaveScene(ushort id, string scene) {
         lock (_lock) {
             var spectated = _spectators.Remove(id);
+            _lying.Remove(id);
             if (_fights.TryGetValue(scene, out var left)) left.Downed.Remove(id);
             Evaluate(scene);
             if (_fights.TryGetValue(scene, out var fight)) {
@@ -393,6 +395,10 @@ internal partial class ServerBossDeathManager {
                 var reported = states.TryGetValue(pair.Key, out var state);
                 if (players.All(p => p.Id != pair.Key)) {
                     // Left the scene
+                    member.Alive = false;
+                    changed = true;
+                } else if (reported && state == ArenaMemberState.Outside && _fightSource.IsShutOut(scene, pair.Key)) {
+                    // Behind doors that shut others in: out at once, so that the last one inside falling is the wipe
                     member.Alive = false;
                     changed = true;
                 } else if (!reported && running || reported && state == ArenaMemberState.Outside) {
@@ -596,7 +602,9 @@ internal partial class ServerBossDeathManager {
                 Phase = fight.Phase,
                 Participant = fight.Members.TryGetValue(player.Id, out var member) && (member.Alive || member.Died),
                 LockedOut = fight.Locked.Contains(player.Id),
-                Alive = fight.Members.Where(p => p.Value.Alive && p.Key != player.Id).Select(p => p.Key).ToList(),
+                Alive = fight.Members
+                             .Where(p => p.Value.Alive && p.Key != player.Id && !_fightSource.IsShutOut(scene, p.Key))
+                             .Select(p => p.Key).ToList(),
                 Spectators = _spectators.Where(id => id != player.Id).ToList(),
                 Beaten = fight.Beaten,
                 Down = fight.Downed.Contains(player.Id),

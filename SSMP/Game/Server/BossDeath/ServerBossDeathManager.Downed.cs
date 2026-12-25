@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using SSMP.Game.Settings;
@@ -24,6 +25,8 @@ internal partial class ServerBossDeathManager {
     private void GoDown(ushort id, string scene, bool mayWait) {
         var accepted = false;
         var lost = false;
+        // Who is inside shut doors is told by where they stand now, not only by their last report
+        Evaluate(scene);
         lock (_lock) {
             var player = _getPlayers().FirstOrDefault(p => p.Id == id);
             if (player == null || player.CurrentScene != scene) return;
@@ -47,7 +50,7 @@ internal partial class ServerBossDeathManager {
                 fight.Names[id] = player.Username;
             }
 
-            accepted = fight.Members.Any(p => p.Key != id && p.Value.Alive);
+            accepted = fight.Members.Any(p => p.Key != id && p.Value.Alive && !_fightSource.IsShutOut(scene, p.Key));
             Die(fight, id, member);
             member.DeathPending = true;
             if (accepted) {
@@ -57,6 +60,7 @@ internal partial class ServerBossDeathManager {
                 // Down after the win, to what was still flying
                 ArmBeatenLimit(scene, fight);
                 ArmQuietLimit(scene, fight);
+                Watch(id, scene);
             } else {
                 lost = true;
                 TestEventLog.Log(
@@ -76,6 +80,7 @@ internal partial class ServerBossDeathManager {
             var player = _getPlayers().FirstOrDefault(p => p.Id == id);
             if (player == null) return;
 
+            _lying.Remove(id);
             foreach (var pair in _fights) {
                 if (!pair.Value.Downed.Remove(id)) continue;
 
@@ -92,6 +97,47 @@ internal partial class ServerBossDeathManager {
         }
 
         GotUp?.Invoke(id);
+    }
+
+    /// <summary>
+    /// The last resort: who lies down and has had nobody for a while who could be fighting for them dies after all,
+    /// whatever kept the fight from ending.
+    /// </summary>
+    internal static double HopelessSeconds = 60;
+
+    private sealed class Lying {
+        public string Scene = "";
+        public DateTime? Since;
+    }
+
+    private readonly Dictionary<ushort, Lying> _lying = new();
+
+    /// <summary>Called inside the lock.</summary>
+    private void Watch(ushort id, string scene) {
+        var lying = _lying[id] = new Lying { Scene = scene };
+        Check();
+
+        void Check() => Task.Delay(TimeSpan.FromSeconds(HopelessSeconds / 6)).ContinueWith(_ => {
+            lock (_lock) {
+                if (!_lying.TryGetValue(id, out var current) || current != lying) return;
+
+                // A living player of the room who is neither down nor dead nor behind shut doors can help, however far
+                var helped = _fights.TryGetValue(scene, out var fight) && (fight.Beaten || fight.Phase == BossFightPhase.Won) ||
+                             _getPlayers().Any(p => p.Id != id && p.CurrentScene == scene && !_lying.ContainsKey(p.Id) &&
+                                                    !_fightSource.IsFallen(scene, p.Id) &&
+                                                    !_fightSource.IsShutOut(scene, p.Id));
+                lying.Since = helped ? null : lying.Since ?? DateTime.UtcNow;
+                if (lying.Since is not { } since || (DateTime.UtcNow - since).TotalSeconds < HopelessSeconds * 0.99) {
+                    Check();
+                    return;
+                }
+
+                _lying.Remove(id);
+                fight?.Downed.Remove(id);
+                TestEventLog.Log("downed_hopeless", ("scene", scene), ("player", id));
+                Refuse(id, scene);
+            }
+        });
     }
 
     private void Refuse(ushort id, string scene) {
