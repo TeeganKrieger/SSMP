@@ -1559,7 +1559,7 @@ dropped; every event carries a running `seq`).
 
 ### `entity_switch_state_sent` / `_applied` / `_taken_over`
 
-What the FSMs of an entity switched (active state of children and scene objects, renderers, colliders) is recorded by
+What the FSMs of an entity switched (active state of children and scene objects, renderers, colliders, looping particles; those only from the entry packet) is recorded by
 the scene host and stored by the server, so players who enter later get it (Moss Mother: `Cocoon`, `Cocoon Mound`,
 `Trap Cocoons`). `_sent` (scene host, on change): `ssmpId`, `object`, `targets` (`path:Kind=0|1, ...`). `_applied`
 (client): `ssmpId`, `object`, `onEntry` (from the scene entry packet), `changed` (only what differed), `missing` (paths
