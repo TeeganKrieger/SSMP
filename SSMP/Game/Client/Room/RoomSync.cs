@@ -126,6 +126,8 @@ internal class RoomSync {
 
     private readonly MoverClock _movers = new();
     private readonly CogworkGates _cogworkGates = new();
+    private readonly SharedChoices _choices;
+    private bool _rollsLooked;
 
     private float _enteredAt;
 
@@ -200,6 +202,11 @@ internal class RoomSync {
         );
         _wisps = new WispSync(entityManager, message => Send(RoomDataKind.Pulse, message));
         _randomParts = new RandomPartsSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
+        _choices = new SharedChoices(
+            () => _netClient.IsConnected && entityManager.IsSceneRoleDetermined && entityManager.IsSceneHost,
+            () => _netClient.IsConnected && entityManager.IsSceneRoleDetermined && !entityManager.IsSceneHost,
+            othersInScene, message => Send(RoomDataKind.Pulse, message)
+        );
         float RoundTrip() => netClient.UpdateManager.AverageRtt / 1000f;
         _openings = [
             new SilkRoomSync(othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip),
@@ -321,6 +328,7 @@ internal class RoomSync {
         _quests.RegisterHooks();
         _scriptSounds.RegisterHooks();
         _shots.RegisterHooks();
+        _choices.RegisterHooks();
         Clear();
     }
 
@@ -350,6 +358,7 @@ internal class RoomSync {
         _quests.DeregisterHooks();
         _scriptSounds.DeregisterHooks();
         _shots.DeregisterHooks();
+        _choices.DeregisterHooks();
         Clear();
     }
 
@@ -387,6 +396,8 @@ internal class RoomSync {
         _bossScript.Clear();
         _scriptSounds.Clear();
         _cogworkGates.Clear();
+        _choices.Clear();
+        _rollsLooked = false;
         _cameraZones.Clear();
         _looks.Clear();
         _needs.Clear();
@@ -456,6 +467,11 @@ internal class RoomSync {
         _silkHearts.Update();
         _bossScript.Update();
         _cogworkGates.Update();
+        _choices.Update();
+        if (!_rollsLooked && Time.unscaledTime - _enteredAt > 1f) {
+            _rollsLooked = true;
+            SharedChoices.LogUnshared();
+        }
         _cameraZones.Update();
         _grade.Update();
         _saviourRoom.Update();
@@ -525,6 +541,7 @@ internal class RoomSync {
                     break;
                 case RoomDataKind.StateRequest:
                     _volumes.Resend();
+                    _choices.Resend();
                     Answer();
                     break;
                 case RoomDataKind.State:
@@ -685,6 +702,11 @@ internal class RoomSync {
 
         if (parts[0] == PyreSync.PulseType) {
             _pyre.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == SharedChoices.PulseType) {
+            _choices.OnPulse(parts);
             return;
         }
 
