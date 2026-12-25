@@ -137,8 +137,7 @@ internal class BossJoinManager {
                 "Stop Run", "Turn To Patrol", "Turn 1", "Turn 2", "Turn 3", "Turn 4", "Turn End", "Death"
             ]
         },
-        { EntityType.GrandMotherSilk, ["Init", "Dormant", "Ready"] },
-        { EntityType.LostLace, ["Init", "Dormant"] }
+        { EntityType.GrandMotherSilk, ["Init", "Dormant", "Ready"] }
     };
 
     /// <summary>The bosses of <see cref="CalmStates"/> that were last seen calm.</summary>
