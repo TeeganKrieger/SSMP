@@ -6,79 +6,119 @@
 <meta name="color-scheme" content="dark">
 <title>SSMP Server</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/garamond.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
 <script src="/app.js" defer></script>
 </head>
 <body>
-<header>
-<svg class="swag" viewBox="0 0 600 70" preserveAspectRatio="xMidYMin meet" aria-hidden="true" focusable="false"><path class="thread" d="M0 6C90 6 130 26 200 6C240 24 270 30 300 8C330 30 360 24 400 6C470 26 510 6 600 6"/><path class="thread faint" d="M0 12C120 44 220 14 300 40C380 14 480 44 600 12"/><g class="bell one"><path class="thread" d="M200 6V20"/><path class="metal" d="M191.9 35.3C195.5 31.7 193.2 20 200 20S204.5 31.7 208.1 35.3Z"/><circle class="metal" cx="200" cy="38.5" r="2.0"/></g><g class="bell two"><path class="thread" d="M300 6V34"/><path class="metal" d="M288.3 56.1C293.5 50.9 290.2 34 300 34S306.5 50.9 311.7 56.1Z"/><circle class="metal" cx="300" cy="60.6" r="2.9"/></g><g class="bell three"><path class="thread" d="M400 6V20"/><path class="metal" d="M391.9 35.3C395.5 31.7 393.2 20 400 20S404.5 31.7 408.1 35.3Z"/><circle class="metal" cx="400" cy="38.5" r="2.0"/></g><path class="metal" d="M300 2l5 6-5 6-5-6Z"/></svg>
+<noscript><p class="no-script">This page needs JavaScript.</p></noscript>
+
+<main id="login" hidden>
+<svg class="bells left" viewBox="0 0 620 640" aria-hidden="true"><use href="/ink.svg#bells"/></svg>
+<svg class="bells right" viewBox="0 0 620 640" aria-hidden="true"><use href="/ink.svg#bells"/></svg>
+<div class="gate">
+<svg class="head" viewBox="0 0 230 54" aria-hidden="true"><use href="/ink.svg#head"/></svg>
 <h1>SSMP Server</h1>
-<p id="status" class="status"></p>
-</header>
-
-<noscript><p class="frame narrow">This page needs JavaScript.</p></noscript>
-
-<main>
-<section id="login" class="frame narrow" hidden aria-labelledby="login-title">
-<h2 id="login-title">Log in</h2>
-<svg class="divider" viewBox="0 0 240 14" aria-hidden="true" focusable="false"><path class="thread" d="M0 7H96C104 7 108 2 113 2M240 7H144C136 7 132 2 127 2"/><path class="metal" d="M120 1l5 6-5 6-5-6Z"/></svg>
+<svg class="foot" viewBox="0 0 200 40" aria-hidden="true"><use href="/ink.svg#foot"/></svg>
 <form id="login-form" method="post">
 <label for="password">Password</label>
-<input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200">
+<input id="password" class="line" name="password" type="password" autocomplete="current-password" required maxlength="200">
 <p id="login-error" class="error" role="alert"></p>
-<button type="submit" class="primary">Enter</button>
+<button type="submit" class="word">Enter</button>
 </form>
-<p class="small">The password was shown in the server's window at the first start. <code>webpassword</code> there makes a new one.</p>
-</section>
-
-<div id="app" hidden>
-<div class="bar">
-<div class="tabs" role="tablist" aria-label="Sections">
-<button type="button" role="tab" id="tab-settings" aria-controls="panel-settings">Settings</button>
-<button type="button" role="tab" id="tab-players" aria-controls="panel-players">Players</button>
-<button type="button" role="tab" id="tab-world" aria-controls="panel-world">World</button>
-</div>
-<button type="button" id="logout" class="quiet">Log out</button>
-</div>
-<p id="warning" class="warning" role="alert" hidden></p>
-
-<section id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
-<div class="toolbar">
-<nav id="jump" aria-label="Groups of settings"></nav>
-<button type="button" id="reset-all">Reset all</button>
-</div>
-<p class="small">Changes apply at once and are saved.</p>
-<div id="groups"></div>
-</section>
-
-<section id="panel-players" role="tabpanel" aria-labelledby="tab-players" hidden>
-<div class="frame"><h2>Online</h2><svg class="divider" viewBox="0 0 240 14" aria-hidden="true" focusable="false"><path class="thread" d="M0 7H96C104 7 108 2 113 2M240 7H144C136 7 132 2 127 2"/><path class="metal" d="M120 1l5 6-5 6-5-6Z"/></svg><div id="players"></div></div>
-</section>
-
-<section id="panel-world" role="tabpanel" aria-labelledby="tab-world" hidden>
-<p id="no-world" class="frame" hidden>This server plays no world (see "World" in consolesettings.json).</p>
-<div id="world-content">
-<div class="frame"><h2>Characters</h2><svg class="divider" viewBox="0 0 240 14" aria-hidden="true" focusable="false"><path class="thread" d="M0 7H96C104 7 108 2 113 2M240 7H144C136 7 132 2 127 2"/><path class="metal" d="M120 1l5 6-5 6-5-6Z"/></svg><p class="small">The characters of the world being played.</p><div id="characters"></div></div>
-<div class="frame"><h2>Worlds</h2><svg class="divider" viewBox="0 0 240 14" aria-hidden="true" focusable="false"><path class="thread" d="M0 7H96C104 7 108 2 113 2M240 7H144C136 7 132 2 127 2"/><path class="metal" d="M120 1l5 6-5 6-5-6Z"/></svg><p class="small">The world being played cannot be renamed or deleted. A deleted world is moved to <code>worlds/deleted</code>.</p><div id="worlds"></div></div>
-</div>
-</section>
+<p class="note">The password was shown in the server's window at the first start. <code>webpassword</code> there makes a new one.</p>
 </div>
 </main>
 
+<div id="app" hidden>
+<header>
+<svg class="corner tl" viewBox="0 0 130 420" aria-hidden="true"><use href="/ink.svg#corner-tl"/></svg>
+<svg class="corner tr" viewBox="0 0 176 300" aria-hidden="true"><use href="/ink.svg#corner-tr"/></svg>
+<h1 id="page-name"></h1>
+<svg class="sprig" viewBox="0 0 240 64" aria-hidden="true"><use href="/ink.svg#sprig"/></svg>
+<svg class="taper out" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><use href="/ink.svg#taper"/></svg>
+<nav aria-label="Sections">
+<button type="button" id="previous" class="arrow" tabindex="-1" aria-label="Previous section"><svg viewBox="0 0 20 24" aria-hidden="true"><use href="/ink.svg#arrow"/></svg></button>
+<!-- A further section: one tab here, one panel below, its emblem in ink.svg -->
+<div class="tabs" role="tablist" aria-label="Sections">
+<button type="button" role="tab" id="tab-settings" aria-controls="panel-settings"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-settings"/></svg><span>Settings</span></button>
+<button type="button" role="tab" id="tab-players" aria-controls="panel-players"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-players"/></svg><span>Players</span></button>
+<button type="button" role="tab" id="tab-world" aria-controls="panel-world"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-world"/></svg><span>World</span></button>
+</div>
+<button type="button" id="next" class="arrow" tabindex="-1" aria-label="Next section"><svg viewBox="0 0 20 24" aria-hidden="true"><use href="/ink.svg#arrow"/></svg></button>
+</nav>
+<svg class="taper in" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><use href="/ink.svg#taper"/></svg>
+</header>
+
+<main>
+<p id="warning" role="alert" hidden></p>
+
+<section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings">
+<div class="menu">
+<svg class="head" viewBox="0 0 230 54" aria-hidden="true"><use href="/ink.svg#head"/></svg>
+<div id="group-menu" role="group" aria-label="Groups of settings"></div>
+<svg class="foot" viewBox="0 0 200 40" aria-hidden="true"><use href="/ink.svg#foot"/></svg>
+<p class="note">Changes apply at once and are saved.</p>
+<button type="button" id="reset-all" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/ink.svg#e-reset"/></svg>Reset all</button>
+</div>
+<div class="scroll"><div id="groups"></div></div>
+<svg class="crest" viewBox="0 0 500 400" aria-hidden="true"><use href="/ink.svg#crest"/></svg>
+<aside id="setting-details" class="details" aria-label="Details"></aside>
+</section>
+
+<section id="panel-players" class="panel lists" role="tabpanel" aria-labelledby="tab-players" hidden>
+<div class="scroll">
+<h2 id="players-title">Online</h2>
+<svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
+<div id="players" class="entries" aria-labelledby="players-title"></div>
+</div>
+<svg class="crest" viewBox="0 0 500 400" aria-hidden="true"><use href="/ink.svg#crest"/></svg>
+<aside id="player-details" class="details" aria-label="Details"></aside>
+</section>
+
+<section id="panel-world" class="panel lists" role="tabpanel" aria-labelledby="tab-world" hidden>
+<div class="scroll">
+<p id="no-world" hidden>This server plays no world (see "World" in consolesettings.json).</p>
+<div id="world-content">
+<h2 id="characters-title">Characters</h2>
+<svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
+<p class="note">The characters of the world being played.</p>
+<div id="characters" class="entries" aria-labelledby="characters-title"></div>
+<h2 id="worlds-title">Worlds</h2>
+<svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
+<p class="note">The world being played cannot be renamed or deleted. A deleted world is moved to <code>worlds/deleted</code>.</p>
+<div id="worlds" class="entries" aria-labelledby="worlds-title"></div>
+</div>
+</div>
+<aside id="world-details" class="details" aria-label="Details"></aside>
+</section>
+</main>
+
+<footer>
+<svg class="corner bl" viewBox="0 0 210 240" aria-hidden="true"><use href="/ink.svg#corner-bl"/></svg>
+<svg class="corner br" viewBox="0 0 380 244" aria-hidden="true"><use href="/ink.svg#corner-br"/></svg>
+<p id="status"></p>
+<button type="button" id="logout" class="quiet">Log out</button>
+<svg class="taper in" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><use href="/ink.svg#taper"/></svg>
+</footer>
+</div>
+
 <p id="toast" role="status" aria-live="polite"></p>
 
-<dialog id="ask" aria-labelledby="ask-title">
+<dialog id="ask" aria-labelledby="ask-title" aria-describedby="ask-text">
 <form method="dialog">
+<svg class="head" viewBox="0 0 230 54" aria-hidden="true"><use href="/ink.svg#head"/></svg>
 <h2 id="ask-title"></h2>
 <p id="ask-text"></p>
 <div id="ask-field">
 <label id="ask-label" for="ask-input"></label>
-<input id="ask-input" type="text" autocomplete="off" spellcheck="false" maxlength="64">
+<input id="ask-input" class="line" type="text" autocomplete="off" spellcheck="false" maxlength="64">
 </div>
-<div class="actions">
-<button type="submit" value="cancel" formnovalidate>Cancel</button>
+<div class="answers">
+<button type="submit" value="cancel" class="word" formnovalidate>Cancel</button>
 <button type="submit" value="ok" id="ask-ok"></button>
 </div>
+<svg class="foot" viewBox="0 0 200 40" aria-hidden="true"><use href="/ink.svg#foot"/></svg>
 </form>
 </dialog>
 </body>

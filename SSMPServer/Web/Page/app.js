@@ -21,9 +21,37 @@ function make(tag, className, text) {
     return element;
 }
 
+// A drawing from ink.svg
+function ink(name, width, height, className) {
+    const space = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(space, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.setAttribute('aria-hidden', 'true');
+    if (className) svg.setAttribute('class', className);
+    const use = document.createElementNS(space, 'use');
+    use.setAttribute('href', '/ink.svg#' + name);
+    svg.append(use);
+    return svg;
+}
+
+const divider = () => ink('divider', 240, 20, 'divider');
+
+// The marks at the corners of whatever is selected; new ones each time, so that they unfold
+function mark(element, on) {
+    element.classList.toggle('on', on);
+    for (const old of element.querySelectorAll(':scope > .mark')) old.remove();
+    if (on) element.append(ink('mark-a', 44, 36, 'mark a'), ink('mark-b', 44, 36, 'mark b'));
+}
+
+// A word to press has an ornament on both sides
+function dress(element) {
+    element.append(ink('beside', 34, 26, 'side a'), ink('beside', 34, 26, 'side b'));
+}
+
 function button(text, onClick, className, label) {
     const element = make('button', className, text);
     element.type = 'button';
+    if (element.classList.contains('word')) dress(element);
     if (label) element.setAttribute('aria-label', label);
     element.addEventListener('click', onClick);
     return element;
@@ -77,7 +105,6 @@ function showLogin(message) {
     csrf = '';
     $('app').hidden = true;
     $('login').hidden = false;
-    $('status').textContent = '';
     $('login-error').textContent = message || '';
     if ($('ask').open) $('ask').close('cancel');
     $('password').focus();
@@ -107,8 +134,8 @@ async function refresh() {
 
 function show(state) {
     const count = state.players.length;
-    $('status').textContent = `Version ${state.version} · ${state.world === null ? 'no world' : 'world ' + state.world}`
-        + ` · ${count} ${count === 1 ? 'player' : 'players'} online`;
+    $('status').textContent = $('status').title = `${count} ${count === 1 ? 'player' : 'players'} online`
+        + ` · ${state.world === null ? 'no world' : 'world ' + state.world} · SSMP Server ${state.version}`;
     $('warning').hidden = !state.diskError;
     $('warning').textContent = state.diskError ? `The world is NOT being saved: ${state.diskError}` : '';
     if (rows.size === 0) buildSettings(state.settings);
@@ -116,145 +143,213 @@ function show(state) {
     showPlayers(state.players);
 }
 
-/* Settings */
+/* Settings: groups on the left, their rows in the middle, the selected row explained on the right */
+
+const groups = new Map();   // name -> { panel, choose, last }
+let selected = null;        // the entry of the selected row
 
 function buildSettings(settings) {
-    const groups = new Map();
     for (const setting of settings) {
         let group = groups.get(setting.group);
         if (!group) {
-            const id = 'group-' + groups.size;
-            group = make('div', 'frame');
-            group.id = id;
-            group.tabIndex = -1;
-            group.append(make('h2', '', setting.group), document.querySelector('.divider').cloneNode(true));
+            const panel = make('div', 'rows');
+            panel.id = 'group-' + groups.size;
+            panel.setAttribute('role', 'group');
+            panel.setAttribute('aria-label', setting.group);
+            const choose = button(setting.group, () => showGroup(setting.group), 'word');
+            choose.setAttribute('aria-controls', panel.id);
+            group = { panel, choose, last: null };
             groups.set(setting.group, group);
-            $('groups').append(group);
-            const link = make('a', '', setting.group);
-            link.href = '#' + id;
-            $('jump').append(link);
+            $('group-menu').append(choose);
+            $('groups').append(panel);
         }
-        group.append(buildRow(setting));
+        const entry = buildRow(setting);
+        group.last ??= entry;
+        group.panel.append(entry.row);
     }
+    // A long list of numbers stands in two columns where there is room
+    for (const { panel } of groups.values()) panel.classList.toggle('many', panel.children.length > 12);
+    for (const setting of settings) updateRow(setting);
+    showGroup(settings[0].group);
+}
+
+function showGroup(name) {
+    for (const [other, { panel, choose }] of groups) {
+        panel.hidden = other !== name;
+        choose.setAttribute('aria-current', String(other === name));
+    }
+    $('groups').parentElement.scrollTop = 0;
+    selectRow(groups.get(name).last);
+}
+
+function selectRow(entry) {
+    if (entry === selected) return;
+    if (selected) mark(selected.row, false);
+    selected = entry;
+    groups.get(entry.setting.group).last = entry;
+    mark(entry.row, true);
+    explain();
+}
+
+const shown = (setting, value) => setting.isSwitch ? (value === 'true' ? 'On' : 'Off')
+    : setting.choices ? setting.choices[Number(value)] : value;
+
+function explain() {
+    const setting = selected.setting;
+    const parts = [make('h3', '', setting.name), divider(), make('p', 'help', setting.help)];
+    if (isOff(setting)) parts.push(make('p', 'needs', selected.needs.textContent));
+    if (setting.choices) {
+        const list = make('ul', 'choices');
+        setting.choices.forEach((choice, index) =>
+            list.append(make('li', String(index) === setting.value ? 'now' : '', choice)));
+        parts.push(list);
+    }
+    const facts = make('dl');
+    const fact = (name, value) => facts.append(make('dt', '', name), make('dd', '', value));
+    if (!setting.isSwitch && !setting.choices) fact('Allowed', `${setting.min} to ${setting.max}`);
+    fact('Default', shown(setting, setting.def));
+    parts.push(facts);
+    $('setting-details').replaceChildren(...parts);
 }
 
 function buildRow(setting) {
     const id = 'set-' + setting.id;
     const row = make('div', 'row');
-    const text = make('div', 'text');
-    const name = make('label', 'name', setting.name);
-    name.htmlFor = id;
-    const help = make('p', '', setting.help);
+    const name = make('span', 'name', setting.name);
+    name.id = id + '-name';
+    // Read out with the control; to be seen in the details
+    const help = make('p', '', `${setting.help} Default: ${shown(setting, setting.def)}.`);
     help.id = id + '-help';
-    const shownDefault = setting.isSwitch ? (setting.def === 'true' ? 'on' : 'off')
-        : setting.choices ? setting.choices[Number(setting.def)] : setting.def;
-    const def = make('p', '', 'Default: ' + shownDefault);
-    def.id = id + '-default';
-    const needs = make('p', 'needs');
+    const needs = make('p');
     needs.id = id + '-needs';
-    text.append(name, help, def, needs);
+    help.hidden = needs.hidden = true;
 
     const entry = { setting, row, needs, dirty: false };
     const control = make('div', 'control');
     const send = value => {
         entry.dirty = false;
         entry.setting.value = String(value);
-        mark(entry);
+        showRow(entry);
         change('/api/setting', { id: setting.id, value: String(value) }, true);
     };
 
     let input;
     if (setting.isSwitch) {
-        const holder = make('label', 'switch');
+        control.classList.add('switch');
         input = make('input');
         input.type = 'checkbox';
         input.setAttribute('role', 'switch');
-        const word = make('span');
-        word.setAttribute('aria-hidden', 'true');
-        holder.append(input, word);
-        control.append(holder);
-        entry.word = word;
+        entry.word = make('span', 'state');
+        entry.word.setAttribute('aria-hidden', 'true');
+        control.append(input, entry.word);
         input.addEventListener('change', () => send(input.checked));
-    } else if (setting.choices) {
-        input = make('select');
-        setting.choices.forEach((choice, index) => {
-            const option = make('option', '', choice);
-            option.value = String(index);
-            input.append(option);
-        });
-        control.append(input);
-        input.addEventListener('change', () => send(input.value));
     } else {
-        const stepper = make('div', 'stepper');
-        input = make('input');
-        input.type = 'number';
-        input.min = setting.min;
-        input.max = setting.max;
-        input.step = setting.step;
-        input.inputMode = setting.step < 1 ? 'decimal' : 'numeric';
+        let min = setting.min, max = setting.max, step = setting.step;
+        if (setting.choices) {
+            [min, max, step] = [0, setting.choices.length - 1, 1];
+            input = make('select');
+            setting.choices.forEach((choice, index) => {
+                const option = make('option', '', choice);
+                option.value = String(index);
+                input.append(option);
+            });
+            input.addEventListener('change', () => send(input.value));
+        } else {
+            input = make('input');
+            input.type = 'number';
+            input.min = min;
+            input.max = max;
+            input.step = step;
+            input.inputMode = step < 1 ? 'decimal' : 'numeric';
+            input.addEventListener('input', () => entry.dirty = true);
+            input.addEventListener('change', () => {
+                // An empty or broken field goes back to what it was
+                if (input.value === '') {
+                    entry.dirty = false;
+                    input.value = entry.setting.value;
+                } else send(input.value);
+            });
+            input.addEventListener('blur', () => entry.dirty = false);
+        }
         const press = direction => {
             if (input.disabled) return;
             const now = Number(entry.setting.value);
-            const next = Math.min(setting.max, Math.max(setting.min, now + direction * setting.step));
+            const next = Math.min(max, Math.max(min, now + direction * step));
             const rounded = Math.round(next * 1000) / 1000;
             if (rounded === now) return;
             input.value = rounded;
             send(rounded);
         };
-        entry.less = button('−', () => press(-1), '', 'Less: ' + setting.name);
-        entry.more = button('+', () => press(1), '', 'More: ' + setting.name);
-        stepper.append(entry.less, input, entry.more);
-        control.append(stepper);
-        input.addEventListener('input', () => entry.dirty = true);
-        input.addEventListener('change', () => {
-            // An empty or broken field goes back to what it was
-            if (input.value === '') {
-                entry.dirty = false;
-                input.value = entry.setting.value;
-            } else send(input.value);
-        });
-        input.addEventListener('blur', () => entry.dirty = false);
+        // For the mouse and the finger; the keyboard has the arrow keys of the field itself
+        const arrow = (direction, label) => {
+            const element = button('', () => press(direction), 'arrow', `${label}: ${setting.name}`);
+            element.tabIndex = -1;
+            element.append(ink('arrow', 20, 24));
+            return element;
+        };
+        entry.atEnd = () => [Number(entry.setting.value) <= min, Number(entry.setting.value) >= max];
+        entry.less = arrow(-1, setting.choices ? 'Previous' : 'Less');
+        entry.more = arrow(1, setting.choices ? 'Next' : 'More');
+        control.append(entry.less, input, entry.more);
+        row.classList.add(setting.choices ? 'choice' : 'number');
     }
 
     input.id = id;
-    input.setAttribute('aria-describedby', `${id}-help ${id}-default ${id}-needs`);
+    input.setAttribute('aria-labelledby', name.id);
+    input.setAttribute('aria-describedby', `${help.id} ${needs.id}`);
     entry.input = input;
-    entry.reset = button('Reset', () => {
+    entry.reset = button('', () => {
         input.focus();
         change('/api/setting/reset', { id: setting.id }, true);
-    }, 'reset quiet', 'Reset ' + setting.name);
-    row.append(text, control, entry.reset);
+    }, 'reset', 'Reset ' + setting.name);
+    entry.reset.title = 'Back to the default: ' + shown(setting, setting.def);
+    entry.reset.append(ink('e-reset', 24, 24));
+    row.append(name, control, entry.reset, help, needs);
+    row.addEventListener('focusin', () => selectRow(entry));
+    row.addEventListener('click', () => selectRow(entry));
+    // Only when the mouse really moves, not when the list moves under it
+    row.addEventListener('pointermove', event => {
+        if (event.pointerType === 'mouse' && (event.movementX || event.movementY)) selectRow(entry);
+    });
     rows.set(setting.id, entry);
-    return row;
+    return entry;
 }
 
 function updateRow(setting) {
     const entry = rows.get(setting.id);
     if (!entry) return;
+    const news = entry.setting.value !== setting.value;
     entry.setting = setting;
     if (!entry.dirty) {
         if (setting.isSwitch) entry.input.checked = setting.value === 'true';
         else if (entry.input.value !== setting.value) entry.input.value = setting.value;
     }
-    mark(entry);
+    if (news || !entry.shown) showRow(entry);
+}
+
+function isOff(setting) {
+    const parent = setting.parent && rows.get(setting.parent);
+    return !!parent && parent.setting.value !== 'true';
 }
 
 // Greyed without its parent; reset only where there is something to reset
-function mark(entry) {
+function showRow(entry) {
     const setting = entry.setting;
-    const parent = setting.parent ? rows.get(setting.parent) : null;
-    const off = !!parent && parent.setting.value !== 'true';
+    const off = isOff(setting);
+    entry.shown = true;
     entry.row.classList.toggle('off', off);
-    entry.needs.textContent = off ? `Has an effect only with "${parent.setting.name}" on.` : '';
+    entry.needs.textContent = off ? `Has an effect only with "${rows.get(setting.parent).setting.name}" on.` : '';
     entry.input.disabled = off;
     entry.reset.disabled = off || setting.value === setting.def;
-    if (entry.word) entry.word.textContent = setting.value === 'true' ? 'On' : 'Off';
+    if (entry.word) entry.word.textContent = shown(setting, setting.value);
     if (entry.less) {
-        entry.less.setAttribute('aria-disabled', String(off || Number(setting.value) <= setting.min));
-        entry.more.setAttribute('aria-disabled', String(off || Number(setting.value) >= setting.max));
+        const [first, last] = entry.atEnd();
+        entry.less.setAttribute('aria-disabled', String(off || first));
+        entry.more.setAttribute('aria-disabled', String(off || last));
     }
+    if (entry === selected) explain();
     for (const other of rows.values()) {
-        if (other.setting.parent === setting.id) mark(other);
+        if (other.setting.parent === setting.id) showRow(other);
     }
 }
 
@@ -270,8 +365,9 @@ function ask({ title, text, label, value, match, ok, danger }) {
     $('ask-label').textContent = label || '';
     input.value = value || '';
     input.required = label !== undefined;
+    accept.className = danger ? 'word danger' : 'word';
     accept.textContent = ok;
-    accept.className = danger ? 'danger' : 'primary';
+    dress(accept);
     const check = () => accept.disabled = match !== undefined && input.value !== match;
     input.oninput = check;
     check();
@@ -283,30 +379,87 @@ function ask({ title, text, label, value, match, ok, danger }) {
     ));
 }
 
-/* Lists */
+/* Lists: entries on the left, the selected one with its actions on the right */
 
-// Rebuilt only on a change; the focus stays where it was
-function fill(container, items, empty) {
-    const key = container.contains(document.activeElement) ? document.activeElement.dataset.key : null;
-    container.replaceChildren(...items);
-    if (items.length === 0) container.append(make('p', 'small', empty));
-    if (key) [...container.querySelectorAll('button')].find(b => b.dataset.key === key)?.focus();
+class Lists {
+    // One entry is selected in all the containers together
+    constructor(details, ...containers) {
+        this.details = details;
+        this.containers = containers;
+        this.items = new Map();
+        this.key = null;
+        for (const container of containers) {
+            container.setAttribute('role', 'listbox');
+            container.addEventListener('keydown', event => this.move(event));
+        }
+    }
+
+    // [container, items, text if there are none]; the focus stays where it was
+    fill(...parts) {
+        const focused = this.containers.some(c => c.contains(document.activeElement)) ? 'entry'
+            : this.details.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+        this.items.clear();
+        for (const [container, items, empty] of parts) {
+            container.replaceChildren(...items.map(item => this.entry(item)));
+            container.hidden = items.length === 0;
+            container.nextElementSibling?.classList.contains('empty') && container.nextElementSibling.remove();
+            if (items.length === 0) container.after(make('p', 'empty', empty));
+        }
+        const there = this.items.has(this.key);
+        this.select(there ? this.key : this.items.keys().next().value);
+        if (!focused) return;
+        const same = [...this.details.querySelectorAll('button')].find(b => b.dataset.key === focused && !b.disabled);
+        (there && same || this.items.get(this.key)?.element)?.focus();
+    }
+
+    entry(item) {
+        const element = make('div', 'entry');
+        element.setAttribute('role', 'option');
+        const text = make('div', 'text');
+        text.append(make('p', 'kind ' + (item.colour || ''), item.kind), make('p', 'title', item.name));
+        if (item.line) text.append(make('p', 'sub', item.line));
+        element.append(ink(item.emblem, 40, 40, 'emblem'), text);
+        element.addEventListener('focus', () => this.select(item.key));
+        element.addEventListener('click', () => element.focus());
+        this.items.set(item.key, { ...item, element });
+        return element;
+    }
+
+    select(key) {
+        this.key = key;
+        for (const [other, { element }] of this.items) {
+            const on = other === key;
+            element.setAttribute('aria-selected', String(on));
+            if (element.classList.contains('on') !== on) mark(element, on);
+            // Tab goes from the selected entry straight to its actions
+            element.tabIndex = on ? 0 : -1;
+        }
+        const item = this.items.get(key);
+        this.details.hidden = !item;
+        if (!item || this.drawn === item) return;
+        this.drawn = item;
+        const actions = make('div', 'actions');
+        actions.append(...item.actions);
+        this.details.replaceChildren(make('h3', '', item.name), divider(),
+            ...item.lines.map(line => make('p', '', line)), ...item.actions.length ? [actions] : []);
+    }
+
+    move(event) {
+        const all = [...this.items.values()].map(item => item.element);
+        const now = all.indexOf(document.activeElement);
+        const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+        const next = step ? now + step : event.key === 'Home' ? 0 : event.key === 'End' ? all.length - 1 : -1;
+        if (now < 0 || !step && next < 0) return;
+        event.preventDefault();
+        all[next]?.focus();
+    }
 }
 
-function item(title, tags, lines, actions) {
-    const element = make('div', 'item');
-    const text = make('div');
-    const heading = make('h3', '', title);
-    for (const tag of tags) heading.append(make('span', 'tag', tag));
-    text.append(heading, ...lines.map(line => make('p', '', line)));
-    const buttons = make('div', 'actions');
-    buttons.append(...actions);
-    element.append(text, buttons);
-    return element;
-}
+const playerLists = new Lists($('player-details'), $('players'));
+const worldLists = new Lists($('world-details'), $('characters'), $('worlds'));
 
 function action(text, name, key, onClick, className, disabled) {
-    const element = button(text, onClick, className, `${text} ${name}`);
+    const element = button(text, onClick, 'word ' + (className || ''), `${text} ${name}`);
     element.dataset.key = key;
     element.disabled = !!disabled;
     return element;
@@ -317,24 +470,30 @@ function showPlayers(players) {
     if (json === shownPlayers) return;
     shownPlayers = json;
 
-    fill($('players'), players.map(player => {
+    playerLists.fill([$('players'), players.map(player => {
         const act = (what, extra) => change('/api/player', { id: player.id, name: player.name, action: what }, extra);
         const confirmed = async (what, title, text) => {
             if (await ask({ title, text, ok: title, danger: true }) !== null) act(what);
         };
-        const lines = [player.scene ? 'In ' + player.scene : 'Not in a room yet'];
-        if (player.team !== 'None') lines.push('Team ' + player.team);
-        return item(player.name, player.admin ? ['Admin'] : [], [lines.join(' · ')], [
-            action(player.admin ? 'Remove admin' : 'Make admin', player.name, 'admin' + player.id,
-                () => act(player.admin ? 'unadmin' : 'admin')),
-            action('Kick', player.name, 'kick' + player.id,
-                () => confirmed('kick', 'Kick', `Disconnect ${player.name}? They can join again.`)),
-            action('Ban', player.name, 'ban' + player.id,
-                () => confirmed('ban', 'Ban',
-                    `Ban ${player.name}? They cannot join again until you type "unban" on the server's console.`),
-                'danger')
-        ]);
-    }), 'Nobody is online.');
+        const room = player.scene ? 'In ' + player.scene : 'Not in a room yet';
+        const team = player.team !== 'None' ? 'Team ' + player.team : '';
+        return {
+            key: String(player.id), name: player.name, emblem: 'e-one',
+            kind: player.admin ? 'Admin' : 'Player', colour: player.admin ? 'ochre' : '',
+            line: [room, team].filter(Boolean).join(' · '),
+            lines: [room, team, player.admin ? 'An admin of this server.' : ''].filter(Boolean),
+            actions: [
+                action(player.admin ? 'Remove admin' : 'Make admin', player.name, 'admin' + player.id,
+                    () => act(player.admin ? 'unadmin' : 'admin')),
+                action('Kick', player.name, 'kick' + player.id,
+                    () => confirmed('kick', 'Kick', `Disconnect ${player.name}? They can join again.`)),
+                action('Ban', player.name, 'ban' + player.id,
+                    () => confirmed('ban', 'Ban',
+                        `Ban ${player.name}? They cannot join again until you type "unban" on the server's console.`),
+                    'danger')
+            ]
+        };
+    }), 'Nobody is online.']);
 }
 
 async function loadWorlds() {
@@ -360,39 +519,58 @@ async function loadWorlds() {
         if (typed !== null) change(path, { ...ids, action: 'delete', confirm: typed });
     };
 
-    fill($('characters'), data.characters.map(c => {
+    const characters = data.characters.map(c => {
         const ids = { id: c.id };
-        const hours = (c.playTime / 3600).toFixed(1);
-        return item(c.name, c.inUse ? ['Playing now'] : [], [
-            `Last played by ${c.lastPlayedBy || 'nobody'}, ${day(c.lastPlayed)}`,
-            `${hours} hours · ${Math.round(c.completion)}% complete`
-        ], [
-            action('Rename', c.name, 'cr' + c.id, () => rename('/api/character', ids, c.name, 'character'), '', c.inUse),
-            action('Delete', c.name, 'cd' + c.id, () => remove('/api/character', ids, c.name, 'character',
-                'This deletes the character for good.'), 'danger', c.inUse)
-        ]);
-    }), 'The world has no characters yet.');
+        const played = `${(c.playTime / 3600).toFixed(1)} hours`;
+        const complete = `${Math.round(c.completion)}% complete`;
+        return {
+            key: 'c' + c.id, name: c.name, emblem: 'e-one',
+            kind: c.inUse ? 'Playing now' : 'Character', colour: c.inUse ? 'green' : '',
+            line: `${played} · ${complete}`,
+            lines: [`Last played by ${c.lastPlayedBy || 'nobody'}, ${day(c.lastPlayed)}`, `${played}, ${complete}`],
+            actions: [
+                action('Rename', c.name, 'cr' + c.id, () => rename('/api/character', ids, c.name, 'character'), '', c.inUse),
+                action('Delete', c.name, 'cd' + c.id, () => remove('/api/character', ids, c.name, 'character',
+                    'This deletes the character for good.'), 'danger', c.inUse)
+            ]
+        };
+    });
 
     const worlds = data.worlds.map(w => {
         const ids = { folder: w.folder };
-        const tags = w.open ? ['Being played'] : w.inUse ? ['In use'] : [];
-        if (w.damaged) tags.push('Damaged: from a backup');
-        return item(w.name, tags, [
-            `Act ${w.act}, last played ${day(w.lastPlayed)} · folder ${w.folder}`,
-            w.characters.length ? 'Characters: ' + w.characters.join(', ') : 'No characters'
-        ], [
-            action('Rename', w.name, 'wr' + w.folder, () => rename('/api/world', ids, w.name, 'world'), '', w.inUse),
-            action('Delete', w.name, 'wd' + w.folder, () => remove('/api/world', ids, w.name, 'world',
-                'The world is moved to the folder of deleted worlds. It can be moved back by hand.'), 'danger', w.inUse)
-        ]);
+        const lines = [
+            `Act ${w.act}, last played ${day(w.lastPlayed)}`,
+            w.characters.length ? 'Characters: ' + w.characters.join(', ') : 'No characters',
+            'Folder: ' + w.folder
+        ];
+        if (w.damaged) lines.push('Damaged: from a backup.');
+        return {
+            key: 'w' + w.folder, name: w.name, emblem: 'e-world',
+            kind: w.damaged ? 'Damaged: from a backup' : w.open ? 'Being played' : w.inUse ? 'In use' : 'World',
+            colour: w.damaged ? 'red' : w.open || w.inUse ? 'green' : '',
+            line: `Act ${w.act} · ${day(w.lastPlayed)}`,
+            lines,
+            actions: [
+                action('Rename', w.name, 'wr' + w.folder, () => rename('/api/world', ids, w.name, 'world'), '', w.inUse),
+                action('Delete', w.name, 'wd' + w.folder, () => remove('/api/world', ids, w.name, 'world',
+                    'The world is moved to the folder of deleted worlds. It can be moved back by hand.'), 'danger', w.inUse)
+            ]
+        };
     });
-    for (const folder of data.unreadable) worlds.push(item(folder, ['Cannot be read'], [], []));
-    fill($('worlds'), worlds, 'No worlds.');
+    for (const folder of data.unreadable) {
+        worlds.push({
+            key: 'u' + folder, name: folder, emblem: 'e-world', kind: 'Cannot be read', colour: 'red',
+            lines: ['This world cannot be read.'], actions: []
+        });
+    }
+    worldLists.fill([$('characters'), characters, 'The world has no characters yet.'], [$('worlds'), worlds, 'No worlds.']);
 }
 
-/* Tabs, login */
+/* Sections, login */
 
+// Every tab in the page is a section; what it needs when it is opened stands here
 const tabs = [...document.querySelectorAll('[role="tab"]')];
+const opened = { world: loadWorlds };
 
 function select(name) {
     tab = name;
@@ -401,8 +579,9 @@ function select(name) {
         element.setAttribute('aria-selected', String(selected));
         element.tabIndex = selected ? 0 : -1;
         $(element.getAttribute('aria-controls')).hidden = !selected;
+        if (selected) $('page-name').textContent = element.textContent.trim();
     }
-    if (name === 'world' && csrf) loadWorlds();
+    if (csrf) opened[name]?.();
 }
 
 tabs.forEach((element, index) => {
@@ -418,6 +597,13 @@ tabs.forEach((element, index) => {
     });
 });
 
+for (const [id, step] of [['previous', -1], ['next', 1]]) {
+    $(id).addEventListener('click', () => {
+        const now = tabs.findIndex(element => element.id === 'tab-' + tab);
+        select(tabs[(now + step + tabs.length) % tabs.length].id.slice(4));
+    });
+}
+
 $('login-form').addEventListener('submit', async event => {
     event.preventDefault();
     const submit = event.target.querySelector('button');
@@ -430,6 +616,13 @@ $('login-form').addEventListener('submit', async event => {
     shownPlayers = shownWorlds = '';
     await refresh();
     $('tab-' + tab).focus();
+});
+
+// Enter in the field means the action, not the first button
+$('ask-input').addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    if (!$('ask-ok').disabled) $('ask-ok').click();
 });
 
 $('logout').addEventListener('click', async () => {
@@ -445,5 +638,6 @@ $('reset-all').addEventListener('click', async () => {
     if (yes !== null) change('/api/settings/reset', {});
 });
 
+document.querySelectorAll('button.word').forEach(dress);
 select('settings');
 refresh();
