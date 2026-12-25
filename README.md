@@ -75,14 +75,19 @@ the server or execute commands that require higher permission.
 
 ### Standalone server
 It is possible to run a standalone server on Windows, Linux and Mac.
-The latest executable of the server can be found on the [releases page](https://github.com/Extremelyd1/SSMP/releases).
-Make sure to download the correct version for your OS.
+The server must be built from the same version of this mod as the one the players use.
+The downloads on the page of the original project do not fit: they know no worlds, and players of this version are refused there.
+
+To build it, install the .NET 9.0 SDK and run `dotnet publish SSMPServer -o server` in the folder of this repository.
+The finished server is then in the folder `server`. The program file made this way runs on the kind of system it was built on;
+`dotnet SSMPServer.dll` works on Windows, Linux and Mac.
 
 The standalone server can be run using .NET 9.0.
-If you are only concerned with running it, then download the latest [.NET 9.0 runtime](https://dotnet.microsoft.com/en-us/download/dotnet/9.0).
+On a machine that only runs a finished server, the [.NET 9.0 runtime](https://dotnet.microsoft.com/en-us/download/dotnet/9.0) is enough.
 
-After installing the .NET runtime, the executable can be run from a terminal using `./SSMPServer [port]`.
-The port argument is optional and defaults to `26960` if omitted.
+Start it from a terminal in its folder with `dotnet SSMPServer.dll [port]`.
+Without a port it uses the one in `consolesettings.json`, which is `26960` until you change it.
+The first line shows the full version and the port. Players need exactly that version.
 
 #### Starting and choosing a world
 The server saves the game of everybody who plays on it, in a folder called `worlds` beside the program.
@@ -92,6 +97,12 @@ A "world" is one playthrough: what has happened in the game (levers, walls, boss
 2. To play another world, stop the server (`exit`), open `consolesettings.json`, change `"World"` to the name you want and start it again.
    A name that does not exist yet creates a new world. An empty name (`""`) means nothing is saved at all.
 3. `"Port"` in the same file is the port that is used if you give none on the command line.
+4. `"FullSynchronisation"` only matters without a world (empty name). With a world it is always on.
+
+#### Joining
+In the game, open the multiplayer menu, go to "Direct IP" and enter the address of the server's machine and the port.
+Then pick one of your characters from the server's list or make a new one.
+For players outside your own network, the UDP port has to be open and forwarded to that machine.
 
 Players join with the same version of the mod as the server. Anybody else is refused and told both versions.
 
@@ -100,7 +111,7 @@ If a world file is damaged, the server loads an older copy, keeps the damaged fi
 If it cannot write the world (for example because the disk is full), it tells the players too.
 
 The server will also read/create a server settings file called `serversettings.json`, which can be changed to control the server settings as listed in the following section.
-Alternatively, settings can be changed by running the settings command on the command line.
+Alternatively, type `set <name> <value>` in the server's window. `help` lists all commands.
 
 #### Commands of the server
 Type these in the server's window, without a `/`. Names with spaces go in "quotes".

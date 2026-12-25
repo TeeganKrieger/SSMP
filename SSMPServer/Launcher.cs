@@ -78,11 +78,8 @@ public class Launcher {
         ConsoleInputManager consoleInputManager,
         ConsoleLogger consoleLogger
     ) {
-        var assembly = System.Reflection.Assembly.GetExecutingAssembly();
-        var fvi = System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location);
-        var version = fvi.FileVersion;
-
-        Logger.Info($"Starting server v{version}");
+        // The full version with the commit: exactly what players are compared with when they join
+        Logger.Info($"Starting server v{SSMP.Util.VersionInfo.Current} on UDP port {consoleSettings.Port}");
 
         var packetManager = new PacketManager();
 
