@@ -87,7 +87,9 @@ internal partial class BossWakeSync {
         foreach (var action in fsm.FsmStates.SelectMany(s => s.Actions)) {
             if (action.GetType().Name.StartsWith("DialogueYesNo")) return false;
 
-            if (action.Enabled && (TakesHero(action) || PausesNot(action))) skip.Off.Add(action);
+            if (action.Enabled && (TakesHero(action) || PausesNot(action) || AnimatesHero(fsm, action))) {
+                skip.Off.Add(action);
+            }
         }
 
         if (skip.Off.Count == 0) return false;
@@ -104,6 +106,22 @@ internal partial class BossWakeSync {
     private static bool PausesNot(FsmStateAction action) =>
         action is HutongGames.PlayMaker.Actions.SetPlayerDataBool set && set.boolName?.Value == "disablePause" &&
         set.value?.Value == true;
+
+    /// <summary>
+    /// An animation of the hero. Nobody has taken this hero's animator from them, so one that the script waits for
+    /// (Lace's "Challenge Talk End") never ends.
+    /// </summary>
+    private static bool AnimatesHero(PlayMakerFSM fsm, FsmStateAction action) {
+        var type = action.GetType();
+        if (!type.Name.StartsWith("Tk2dPlay", StringComparison.Ordinal) &&
+            !type.Name.StartsWith("Tk2dWatch", StringComparison.Ordinal)) return false;
+
+        var field = type.GetField("gameObject") ?? type.GetField("Target");
+        if (field?.GetValue(action) is not FsmOwnerDefault target) return false;
+
+        var hero = HeroController.SilentInstance;
+        return hero != null && fsm.Fsm.GetOwnerDefaultTarget(target) == hero.gameObject;
+    }
 
     private void UpdateSkippedTalks() {
         for (var i = _skippedTalks.Count - 1; i >= 0; i--) {
@@ -146,7 +164,10 @@ internal partial class BossWakeSync {
     private static string? EndOf(FsmStateAction action) {
         if (action.GetType().Name.StartsWith("RunDialogue")) return "CONVO_END";
 
-        return (action.GetType().GetField("finishEvent")?.GetValue(action) as FsmEvent)?.Name;
+        var type = action.GetType();
+        var field = type.GetField("finishEvent") ?? type.GetField("animationCompleteEvent") ??
+                    type.GetField("AnimationCompleteEvent");
+        return (field?.GetValue(action) as FsmEvent)?.Name;
     }
 
     private static void Restore(SkippedTalk skip) {
