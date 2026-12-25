@@ -25,6 +25,12 @@ internal static class QuestTable {
 
         /// <summary>PlayerData bool that stays once the player received it, also after it was used up.</summary>
         [JsonProperty("ownedFlag")] public string OwnedFlag { get; set; } = "";
+
+        /// <summary>
+        /// PlayerData bool of the game that says the player handed the reward over. Unlike <see cref="OwnedFlag"/> it
+        /// is only read: setting it would skip what the game does at the handover.
+        /// </summary>
+        [JsonProperty("usedFlag")] public string UsedFlag { get; set; } = "";
     }
 
     internal class Pool {

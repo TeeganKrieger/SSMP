@@ -78,7 +78,7 @@
     {"name": "Bay Donation 2", "title": "Rebuilding the Bay", "group": "B", "pooled": {"price": 580, "currency": "Money"}},
     {"name": "Bay Gull Eggs", "title": "Egg Gathering", "group": "E"},
     {"name": "Retrieve Fishing Hooks", "title": "Retrieve Squib Jigs", "group": "E"},
-    {"name": "Obtain Lightning Shield", "title": "Bugs Adrift", "group": "C"},
+    {"name": "Obtain Lightning Shield", "title": "Bugs Adrift", "group": "C", "rewards": [{"id": "item:Bay Lightning Shield", "enabled": true, "confidence": "inferred", "note": "Lightning Bulb from the end of the reelers' raft, which also ends the wish; the Bay boat asks the player for it before its first trip to the blue island and takes it", "waitScene": "Bay_Raft", "usedFlag": "Boatbug_gaveLightningShield"}]},
     {"name": "Bay Linecaster", "title": "Reeler’s Rite", "group": "E"},
     {"name": "Giant Gull Hunt Pre", "title": "Abersham the Insatiable", "group": "D"},
     {"name": "Giant Gull Hunt", "title": "Abersham the Insatiable", "group": "D"},

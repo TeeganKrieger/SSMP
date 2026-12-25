@@ -2817,6 +2817,7 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 | `quest_board_kept` | `quest`, `board` | A wish with a partly filled pool was put back into the list the board remembers. `board` is its scene. |
 | `quest_board_pool` | `quest`, `given`, `price`, `give`, `label` | The board wrote or changed what it says about a pool; `give` is what this player would give now, `label` whether the word "Donation" was found to take the pool's numbers. |
 | `story_step_set` | `name` | Server: a world flag set because of the state of a shared wish (`StorySteps`), live or for a world from before. |
+| `caravan_spool_granted` | | The world's caravan is in Fleatopia and this character never met its leader at the Blasted Steps: it got his spool piece. |
 | `quest_refund_applied` | `quest`, `amount` | A part of a donation came back. |
 | `quest_huntress_kept` | `by` | Somebody else fed the Huntress, so she lives here too. |
 ## Quest rooms (`RoomQuests`)

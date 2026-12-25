@@ -196,12 +196,12 @@ Judged harmless (the others lose a talk, a line or nothing):
 * Shared rewards already cover: Flea Brew, Hornet Statuette, Bellhome, Spool Fragment, Reserve Bind, Throwing Ring,
   Hero's Memento, Dock Key, Needle Strike, the Conductor's melody.
 
-Not judged (no dump of the script):
+Judged from the second set of dumps:
 
-* Bugs Adrift: `Boatbug_gaveLightningShield` (Bay boat), needed by the boat's later trips?
-* The Lost Fleas: the caravan moves in one game only (`CaravanTroupeLocation`); can the others still move theirs once
-  the wish is done?
-* Ecstasy of the End: whether the festival can be played after somebody else finished the wish (Pale Oil is not
-  shared).
-* Last Dive: what the dive in Abyss_05 asks for.
-* Strength of the Sea: whether the shrine that gives the Seafarer Crest still opens (the crest is not shared).
+| Wish | What the others would miss | Result |
+|---|---|---|
+| Bugs Adrift | the boat takes the Lightning Bulb (`Bay Lightning Shield`) from each player before its first trip to the blue island; the bulb comes from the end of the reelers' raft, which ends the wish | Quest reward `item:Bay Lightning Shield` (`usedFlag` `Boatbug_gaveLightningShield`). That the raft hands out exactly this item is inferred |
+| The Lost Fleas | the talk that ends it moves the caravan (`CaravanTroupeLocation`, one writer: Quest End Sequence); a game left at the Marrow could not end the wish again | World value (max). Fleatopia means the caravan left the Blasted Steps arena, whose leader gives a spool piece: a character that never met him gets it (`caravan_spool_granted`) |
+| Last Dive | nothing: the dive's script in Abyss_05 asks only for the curse (and `EncounteredLostLace` picks the version) | harmless, as far as the object's two FSMs show |
+| Ecstasy of the End | the game itself sets `FleaGamesEnded` from the wish, so the others come to a festival that is over (mini games stay); the Pale Oil is not shared | stops nothing; whether the Pale Oil can still be had needs a dump of `Aqueduct_05_festival` |
+| Strength of the Sea | the shrine in Bay_Fort_08 asks only whether the character has the crest, not for the wish | harmless if the shrine appears for somebody who did not fight; it follows the world's `bayFort08_battleCompleted` (not dumped, to be tried) |
