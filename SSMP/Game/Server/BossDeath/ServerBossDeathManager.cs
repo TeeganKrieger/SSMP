@@ -73,8 +73,10 @@ internal partial class ServerBossDeathManager {
         public bool BossDead;
         /// <summary>The defeat flag of its boss was set: that is never taken back.</summary>
         public bool FlagSet;
+        /// <summary>Its script is past the point where it can be lost (LateWins).</summary>
+        public bool Decided;
         /// <summary>The boss counts as beaten: whatever ends the fight now, it is no loss.</summary>
-        public bool Beaten => BossDead || FlagSet;
+        public bool Beaten => BossDead || FlagSet || Decided;
     }
 
     private readonly NetServer _netServer;
@@ -268,6 +270,11 @@ internal partial class ServerBossDeathManager {
         if (data.Kind == BossDeathKind.Down) {
             if (data.Spectating) GoDown(id, data.Scene, true);
             else GetUp(id);
+            return;
+        }
+
+        if (data.Kind == BossDeathKind.Decided) {
+            OnDecidedReport(id, data.Scene);
             return;
         }
 

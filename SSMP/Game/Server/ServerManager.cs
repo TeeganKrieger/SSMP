@@ -369,6 +369,12 @@ internal abstract class ServerManager : IServerManager {
         _fightTracker.FirstBlowDeath += _bossDeathManager.OnFirstBlowDeath;
         _bossDeathManager.WentDown += OnPlayerDown;
         _bossDeathManager.GotUp += OnPlayerGotUp;
+        _lateWins = new ServerLateWins(() => _playerData.Values, IsDefeatStored, StoreLateWin);
+        _bossDeathManager.WentDown += id => _lateWins.SetDown(id, true);
+        _bossDeathManager.GotUp += id => _lateWins.SetDown(id, false);
+        _bossDeathManager.Decided += OnBossDecided;
+        PlayerDisconnectEvent += player => _lateWins.SetDown(player.Id, false);
+        ServerShutdownEvent += _lateWins.Reset;
         _bossJoinManager = new ServerBossJoinManager(
             NetServer, InternalServerSettings, _fightTracker, () => _playerData.Values,
             _bossDeathManager.IsLockedOut, _bossDeathManager.IsOut
@@ -716,6 +722,9 @@ internal abstract class ServerManager : IServerManager {
     /// </summary>
     private void StopInternal() {
         if (!NetServer.IsStarted) return;
+
+        // Before the world is saved for the last time: a win whose flag the game has not written yet
+        _lateWins.StoreAll();
 
         // While the players are still there: save and send them the last copy of the world
         Worlds.EndSession();
@@ -1566,6 +1575,9 @@ internal abstract class ServerManager : IServerManager {
                 TestEventLog.Log("world_rolls_handed_on", ("to", next));
             }
         }
+
+        // After the fight has ended and the player is gone from the room
+        _lateWins.Check();
 
         return newHostId;
     }
@@ -2578,6 +2590,39 @@ internal abstract class ServerManager : IServerManager {
     }
 
     #region Boss defeat events
+
+    private readonly ServerLateWins _lateWins;
+
+    private void OnBossDecided(ushort id, string scene) {
+        if (FullSynchronisation && _lateWins.Report(id, scene, _fightTracker.RecordOf(scene))) {
+            _fightTracker.NoteFinish(scene);
+        }
+    }
+
+    private bool IsDefeatStored(string flag) {
+        if (!TryResolvePlayerData(flag, null, out var index, out _, out _)) return true;
+
+        lock (ServerSaveData.Lock) {
+            return ServerSaveData.GlobalSaveData.TryGetValue(index, out var stored) &&
+                   SaveDataMapping.IsSharedDefeatValue(flag, stored);
+        }
+    }
+
+    /// <summary>
+    /// Do for a flag that no game will write what a game's report of it does: store it, send it, name those who won.
+    /// The rewards follow the flag, each game takes what it does not have yet.
+    /// </summary>
+    private void StoreLateWin(ServerLateWins.Win win) {
+        if (!TrySetPlayerDataWorldData(win.Flag, "true", null, "late win", out var message)) {
+            Logger.Warn($"Could not store the win of {win.Scene}: {message}");
+            return;
+        }
+
+        var fighters = _fightTracker.Winners(win.Scene, win.Reporter, win.Flag);
+        _bossRewardManager.AnnounceDefeat(
+            win.Flag, win.Room.Select(p => (p.Key, p.Value)).ToList(), win.Record, fighters
+        );
+    }
 
     /// <summary>
     /// How long a defeat flag is held back to see whether it is part of a bulk update.

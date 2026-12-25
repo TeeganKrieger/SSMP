@@ -32,3 +32,11 @@ that follows the boss's death, not the doors.
 ## Later
 
 A way to revive a downed player during the fight (Steel Soul idea of the owner) is not part of this.
+
+## Late wins
+
+Where the game writes the defeat flag some seconds after the fight can no longer be lost (`LateWins`), the scene host
+tells the server. From then on the fight counts as beaten. The flag is left to the game while somebody stands in the
+room; when nobody does, or the server stops, the server stores it, and the rewards follow the flag as usual (once).
+Not covered: a crash of the hosting game itself (the server goes with it), and wins that still need an input or a
+talk.
