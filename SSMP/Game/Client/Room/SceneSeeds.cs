@@ -14,29 +14,23 @@ using Random = System.Random;
 namespace SSMP.Game.Client.Room;
 
 /// <summary>
-/// What the game picks with its scene seed (the trap sets of the Mist, children switched on by chance) is the same for
-/// everybody in a room. The game has one stream of random numbers per room visit, made after the room's first objects
-/// drew from the one of the room before, so a shared seed alone would not do: while a game is connected, every chooser
-/// draws from a stream of its own, made of the room's seed, the chooser and how often it drew. The seed of the first
-/// player of a room is kept by the server while anybody is in it, and told to everybody before they get there.
+/// What a room picks by chance (the trap sets of the Mist, children switched on at random) is the same for everybody,
+/// without anybody rolling for the others: every game derives it from the session's number, which the server gives
+/// everybody, the room's round (see the server's RoomRounds), the chooser and how often it drew. The game has one
+/// stream of numbers per room visit, made after the room's first objects drew from the one of the room before, so each
+/// chooser gets a stream of its own.
 /// </summary>
 internal class SceneSeeds {
-    /// <summary>For this many changes of rooms a game keeps a seed of its own, as the game does.</summary>
-    private const int Kept = 3;
-
     private readonly Func<bool> _connected;
     private readonly List<Hook> _hooks = [];
 
-    /// <summary>What the server says, per scene: the room it was told for and the seed.</summary>
-    private readonly Dictionary<string, (string Room, int Seed)> _shared = new();
-
-    private readonly Dictionary<string, (int Seed, int Left)> _own = new();
-
-    /// <summary>Own seeds that were drawn from and that the server has not heard of.</summary>
-    private readonly Dictionary<string, int> _untold = new();
+    private int? _session;
+    private readonly Dictionary<string, (int Kept, int Fresh)> _rounds = new();
 
     /// <summary>How often a chooser of a loaded scene drew.</summary>
     private readonly Dictionary<(Scene Scene, string Chooser), int> _draws = new();
+
+    private readonly HashSet<Scene> _logged = [];
 
     private static readonly PropertyInfo? Stream = typeof(global::GameManager).GetProperty(
         "SceneSeededRandom", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
@@ -52,12 +46,12 @@ internal class SceneSeeds {
             _hooks.Add(new Hook(
                 typeof(ActivateRandomChildren).GetMethod("OnEnable", members),
                 (Action<Action<ActivateRandomChildren>, ActivateRandomChildren>) ((orig, self) =>
-                    Draw(self, "", () => orig(self)))
+                    Seeded(self, "", () => orig(self)))
             ));
             _hooks.Add(new Hook(
                 typeof(GetRandomChildSceneSeed).GetMethod(nameof(GetRandomChildSceneSeed.OnEnter), members),
                 (Action<Action<GetRandomChildSceneSeed>, GetRandomChildSceneSeed>) ((orig, self) =>
-                    Draw(self.Fsm.FsmComponent, self.Fsm.Name + "/" + self.State?.Name, () => orig(self)))
+                    Seeded(self.Fsm.FsmComponent, self.Fsm.Name + "/" + self.State?.Name, () => orig(self)))
             ));
         } catch (Exception e) {
             Logger.Warn($"Could not hook the scene seed: {e.Message}");
@@ -67,28 +61,22 @@ internal class SceneSeeds {
     public void DeregisterHooks() {
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
-        _shared.Clear();
-        _own.Clear();
-        _untold.Clear();
+        _session = null;
+        _rounds.Clear();
         _draws.Clear();
+        _logged.Clear();
     }
 
-    private void Draw(Component? chooser, string what, System.Action draw) {
+    /// <summary>The game's scene seed: kept over a few changes of rooms.</summary>
+    private void Seeded(Component? chooser, string what, System.Action draw) {
         var manager = global::GameManager.instance;
-        if (!_connected() || !manager || !chooser || Stream == null ||
-            chooser!.gameObject.scene.name == "DontDestroyOnLoad") {
+        if (!manager || Stream == null || NumberFor(chooser, what, false) is not { } number) {
             draw();
             return;
         }
 
-        var scene = chooser.gameObject.scene;
-        var key = RoomSync.PathOf(chooser.transform) + "/" + what;
-        _draws.TryGetValue((scene, key), out var before);
-        _draws[(scene, key)] = before + 1;
-
-        var seed = SeedOf(scene.name);
         var games = manager.SceneSeededRandom;
-        Stream.SetValue(manager, new Random(Mix(seed, scene.name + "/" + key, before)));
+        Stream.SetValue(manager, new Random(number));
         try {
             draw();
         } finally {
@@ -96,20 +84,39 @@ internal class SceneSeeds {
         }
     }
 
-    private int SeedOf(string scene) {
-        if (_shared.TryGetValue(scene, out var told)) {
-            _own[scene] = (told.Seed, Kept);
-            return told.Seed;
+    /// <summary>A roll with Unity's chance: new at every visit of the room, the same for all who are in that one.</summary>
+    public void Common(Component chooser, string what, System.Action draw) {
+        if (NumberFor(chooser, what, true) is not { } number) {
+            draw();
+            return;
         }
 
-        if (!_own.TryGetValue(scene, out var own)) {
-            own = (UnityEngine.Random.Range(0, 99999), Kept);
-            _own[scene] = own;
-            TestEventLog.Log("scene_seed", ("scene", scene), ("seed", own.Seed), ("from", "own"));
+        var games = UnityEngine.Random.state;
+        UnityEngine.Random.InitState(number);
+        try {
+            draw();
+        } finally {
+            UnityEngine.Random.state = games;
+        }
+    }
+
+    private int? NumberFor(Component? chooser, string what, bool fresh) {
+        if (!_connected() || _session is not { } session || !chooser ||
+            chooser!.gameObject.scene.name == "DontDestroyOnLoad") return null;
+
+        var scene = chooser.gameObject.scene;
+        _rounds.TryGetValue(scene.name, out var round);
+        if (_logged.Add(scene)) {
+            TestEventLog.Log(
+                "scene_seed", ("scene", scene.name), ("session", session), ("kept", round.Kept), ("fresh", round.Fresh)
+            );
         }
 
-        _untold[scene] = own.Seed;
-        return own.Seed;
+        var key = scene.name + "/" + RoomSync.PathOf(chooser.transform) + "/" + what + (fresh ? "/fresh" : "");
+        _draws.TryGetValue((scene, key), out var before);
+        _draws[(scene, key)] = before + 1;
+
+        return Mix(Mix(session, scene.name, fresh ? round.Fresh : round.Kept), key, before);
     }
 
     /// <summary>The same number for the same words in every game: a string's own hash is not promised to be.</summary>
@@ -124,41 +131,25 @@ internal class SceneSeeds {
     }
 
     public void OnRoomChanged(string room) {
-        foreach (var scene in _own.Keys.ToList()) {
-            var (seed, left) = _own[scene];
-            if (scene == room) _own[scene] = (seed, Kept);
-            else if (left <= 1) _own.Remove(scene);
-            else _own[scene] = (seed, left - 1);
-        }
-
         foreach (var key in _draws.Keys.Where(k => !k.Scene.isLoaded).ToList()) _draws.Remove(key);
+        _logged.RemoveWhere(s => !s.isLoaded);
     }
 
-    /// <summary>"scene|seed" for each seed of this game that the server should know, once it has this player in the room.</summary>
-    public IEnumerable<string> Untold() {
-        if (_untold.Count == 0) return [];
-
-        // A room that was left before it could be told is forgotten
-        var messages = _untold.Where(u => SceneManager.GetSceneByName(u.Key).isLoaded)
-                              .Select(u => u.Key + "|" + u.Value.ToString(CultureInfo.InvariantCulture))
-                              .ToList();
-        _untold.Clear();
-        return messages;
-    }
-
-    public void OnTold(string room, string payload) {
+    /// <summary>"session|scene:kept:fresh;...", see the server's RoomRounds.</summary>
+    public void OnTold(string payload) {
         var parts = payload.Split('|');
-        if (parts.Length != 2 ||
-            !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed)) return;
+        if (parts.Length != 2 || !TryNumber(parts[0], out var session)) return;
 
-        _shared[parts[0]] = (room, seed);
-        TestEventLog.Log("scene_seed", ("scene", parts[0]), ("seed", seed), ("from", "server"));
-    }
-
-    /// <summary>The room is empty: the next one in it picks anew.</summary>
-    public void OnForget(string room) {
-        foreach (var scene in _shared.Where(s => s.Value.Room == room).Select(s => s.Key).ToList()) {
-            _shared.Remove(scene);
+        if (_session != session) _rounds.Clear();
+        _session = session;
+        foreach (var entry in parts[1].Split(';')) {
+            var values = entry.Split(':');
+            if (values.Length == 3 && TryNumber(values[1], out var kept) && TryNumber(values[2], out var fresh)) {
+                _rounds[values[0]] = (kept, fresh);
+            }
         }
     }
+
+    private static bool TryNumber(string text, out int number) =>
+        int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out number);
 }

@@ -20,7 +20,8 @@ internal enum RoomDataKind : byte {
     /// </summary>
     Ending = 5,
     /// <summary>
-    /// The seed a room picks with by chance, "scene|seed" (client to server, server to everybody, see SceneSeeds).
+    /// The session's number and the rounds of rooms, from which every game derives the same chance (server to
+    /// everybody, see SceneSeeds).
     /// </summary>
     Seed = 6,
     /// <summary>
