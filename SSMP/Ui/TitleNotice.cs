@@ -13,7 +13,7 @@ internal class TitleNotice {
     private const float ShownTime = 15f;
 
     private const float Width = 1500f;
-    private const float Height = 108f;
+    private const float Height = 96f;
 
     private string _message = "";
     private float _left;
@@ -51,7 +51,7 @@ internal class TitleNotice {
     private void Create() {
         _box = W.Box(UiManager.UiGameObject!.transform, "SSMP_TitleNotice", 0f, 0f, Width, Height, W.PanelColor);
         _box.anchorMin = _box.anchorMax = new Vector2(0.5f, 1f);
-        _box.anchoredPosition = new Vector2(0f, -Height / 2f - 8f);
+        _box.anchoredPosition = new Vector2(0f, -Height / 2f - 4f);
         W.Frame(_box, W.Error, 4f);
         W.Paragraph(_box, _message, 0f, 0f, Width - 40f, Height - 8f, 36, W.Plain);
         // It must not take clicks from the menu under it
