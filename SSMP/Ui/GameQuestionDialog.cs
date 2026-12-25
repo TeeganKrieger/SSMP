@@ -45,7 +45,8 @@ internal class GameQuestionDialog {
             TestEventLog.Log("game_question", ("source", source.name), ("copied", false));
         }
 
-        foreach (Transform child in holder) Object.Destroy(child.gameObject);
+        // At once: a copy that is not stripped must be gone before the holder is active again
+        for (var i = holder.childCount - 1; i >= 0; i--) Object.DestroyImmediate(holder.GetChild(i).gameObject);
         holder.gameObject.SetActive(true);
         return null;
     }
