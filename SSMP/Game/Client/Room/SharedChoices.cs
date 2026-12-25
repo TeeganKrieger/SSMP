@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using MonoMod.RuntimeDetour;
@@ -25,6 +26,9 @@ internal class SharedChoices {
 
     /// <summary>A layout does not change while the local player is this close to anything that would.</summary>
     private const float Distance = 7f;
+
+    /// <summary>A room with many choosers says them in a few messages, not in one each.</summary>
+    private const int PerMessage = 20;
 
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
@@ -50,6 +54,12 @@ internal class SharedChoices {
 
         /// <summary>Whether the chosen options leave their parent, as the game's chooser has them do.</summary>
         public bool Deparents;
+
+        /// <summary>A yes or no instead of options (whether a lily pad is an enemy): the variables that hold it.</summary>
+        public List<FsmBool>? Flags;
+
+        /// <summary>The frame of the pick: several picks in one frame make one layout.</summary>
+        public int Frame;
     }
 
     public SharedChoices(Func<bool> isSceneHost, Func<bool> isGuest, Func<bool> othersInScene, Action<string> send) {
@@ -119,6 +129,12 @@ internal class SharedChoices {
                 });
             }));
 
+        Add(typeof(RandomBool), nameof(RandomBool.OnEnter),
+            (Action<Action<RandomBool>, RandomBool>) ((orig, self) => {
+                orig(self);
+                Guard(() => NoteFlag(self));
+            }));
+
         Add(typeof(SelectRandomGameObject), nameof(SelectRandomGameObject.OnEnter),
             (Action<Action<SelectRandomGameObject>, SelectRandomGameObject>) ((orig, self) => {
                 orig(self);
@@ -158,13 +174,69 @@ internal class SharedChoices {
     /// </summary>
     private void NoteFsm(FsmStateAction action, GameObject[] options, FsmGameObject variable) {
         var fsm = action.Fsm.FsmComponent;
-        if (!fsm || variable == null || !variable.Value || !StartStates(fsm).Contains(action.State)) return;
+        if (!fsm || variable == null || !variable.Value) return;
+
+        var start = StartStates(fsm);
+        // One that rolls into the same variable again later (which picture a falling boulder has) lays out nothing
+        if (!start.Contains(action.State) || IsRolledAgain(fsm, start, variable.Name)) return;
 
         var activates = fsm.FsmStates.SelectMany(s => s.Actions).OfType<ActivateGameObject>().Any(a =>
             a.gameObject?.GameObject != null && a.gameObject.GameObject.Name == variable.Name
         );
         if (activates) Note(fsm, options, action.State.Name, variable);
     }
+
+    private static bool IsRolledAgain(PlayMakerFSM fsm, List<FsmState> start, string variable) =>
+        fsm.FsmStates.Where(s => !start.Contains(s)).SelectMany(s => s.Actions).Any(a => variable == a switch {
+            GetRandomChild roll => roll.storeResult?.Name,
+            GetRandomChildSceneSeed roll => roll.StoreResult?.Name,
+            SelectRandomGameObject roll => roll.storeGameObject?.Name,
+            RandomBool roll => roll.storeResult?.Name,
+            _ => null
+        });
+
+    /// <summary>
+    /// A yes or no that an FSM rolls when it starts, also handed to other FSMs in the same state (a lily pad that is
+    /// an enemy or not).
+    /// </summary>
+    private void NoteFlag(RandomBool action) {
+        var fsm = action.Fsm.FsmComponent;
+        var variable = action.storeResult;
+        if (!fsm || variable == null) return;
+
+        var start = StartStates(fsm);
+        if (!start.Contains(action.State) || IsRolledAgain(fsm, start, variable.Name)) return;
+
+        var flags = new List<FsmBool> { variable };
+        foreach (var set in action.State.Actions.OfType<SetFsmBool>()) {
+            if (set.setValue?.Name != variable.Name) continue;
+
+            var target = action.Fsm.GetOwnerDefaultTarget(set.gameObject);
+            if (!target) continue;
+
+            flags.AddRange(
+                target.GetComponents<PlayMakerFSM>().Where(f => f.FsmName == set.fsmName.Value)
+                      .Select(f => f.FsmVariables.FindFsmBool(set.variableName.Value)).Where(v => v != null)
+            );
+        }
+
+        if (!IsOfTheRoom(fsm)) return;
+
+        var key = KeyOf(fsm, action.State.Name + "/" + variable.Name);
+        var mask = variable.Value ? 1UL : 0UL;
+        var matters = Matters(fsm.gameObject);
+        TestEventLog.Log("room_roll", ("key", key), ("options", 2), ("mask", mask), ("shared", matters));
+        if (matters) _rolls[key] = new Roll { Chooser = fsm, Mask = mask, Flags = flags };
+    }
+
+    private static bool IsOfTheRoom(Component chooser) =>
+        chooser && chooser.gameObject.scene.name != "DontDestroyOnLoad" &&
+        !chooser.GetComponentInParent<HeroController>(true) && !chooser.GetComponentInParent<HealthManager>(true) &&
+        RegisterRelay.IsSyncedEntity?.Invoke(chooser.gameObject) != true;
+
+    private static string KeyOf(Component chooser, string state) => string.Join(
+        "/", chooser.gameObject.scene.name, RoomSync.PathOf(chooser.transform), chooser.GetType().Name, state
+    );
 
     /// <summary>The states an FSM goes through by itself when it starts.</summary>
     private static List<FsmState> StartStates(PlayMakerFSM fsm) {
@@ -184,14 +256,19 @@ internal class SharedChoices {
         bool deparents = false
     ) {
         options = options.Where(o => o).ToArray();
-        if (options.Length == 0 || options.Length > 64 || !chooser ||
-            chooser.gameObject.scene.name == "DontDestroyOnLoad" ||
-            chooser.GetComponentInParent<HeroController>(true) || chooser.GetComponentInParent<HealthManager>(true) ||
-            RegisterRelay.IsSyncedEntity?.Invoke(chooser.gameObject) == true) return;
+        if (options.Length == 0 || !IsOfTheRoom(chooser)) return;
 
-        var key = string.Join(
-            "/", chooser.gameObject.scene.name, RoomSync.PathOf(chooser.transform), chooser.GetType().Name, state
-        );
+        var key = KeyOf(chooser, state);
+        // An FSM that picks several one after the other (a crowd of two to four) adds to what it picked before
+        if (variable != null && _rolls.TryGetValue(key, out var earlier) && earlier.Chooser == chooser &&
+            earlier.Frame == Time.frameCount) {
+            earlier.Mask |= MaskOf(earlier.Options, variable.Value);
+            earlier.Sent = false;
+            return;
+        }
+
+        if (options.Length > 64) return;
+
         var matters = options.Any(Matters);
         var mask = variable != null ? MaskOf(options, variable.Value) : MaskOf(options);
         TestEventLog.Log(
@@ -201,7 +278,8 @@ internal class SharedChoices {
         if (!matters) return;
 
         var roll = new Roll {
-            Chooser = chooser, Options = options, Mask = mask, Variable = variable, Deparents = deparents
+            Chooser = chooser, Options = options, Mask = mask, Variable = variable, Deparents = deparents,
+            Frame = Time.frameCount
         };
         // A scene host's word that is here already is followed at the next update
         _rolls[key] = roll;
@@ -257,14 +335,18 @@ internal class SharedChoices {
         if (_isSceneHost()) {
             if (!_othersInScene()) return;
 
+            var message = new StringBuilder(PulseType);
+            var count = 0;
             foreach (var (key, roll) in _rolls) {
                 if (roll.Sent || !roll.Chooser) continue;
 
                 roll.Sent = true;
-                _send($"{PulseType}|{key}|{roll.Mask.ToString(CultureInfo.InvariantCulture)}");
+                message.Append('|').Append(key).Append('|').Append(roll.Mask.ToString(CultureInfo.InvariantCulture));
                 TestEventLog.Log("room_roll_sent", ("key", key), ("mask", roll.Mask));
+                if (++count == PerMessage) break;
             }
 
+            if (count > 0) _send(message.ToString());
             return;
         }
 
@@ -277,19 +359,33 @@ internal class SharedChoices {
         }
     }
 
-    /// <summary>"roll|key|mask" from the scene host.</summary>
+    /// <summary>"roll|key|mask|key|mask..." from the scene host.</summary>
     public void OnPulse(string[] parts) {
-        if (parts.Length < 3 || !_isGuest() ||
-            !ulong.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var mask)) return;
+        if (!_isGuest()) return;
 
-        _hostPicks[parts[1]] = mask;
-        if (_rolls.TryGetValue(parts[1], out var roll) && roll.Chooser && roll.Mask != mask) {
-            Show(parts[1], roll, mask);
+        for (var i = 1; i + 1 < parts.Length; i += 2) {
+            if (!ulong.TryParse(parts[i + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var mask)) {
+                continue;
+            }
+
+            _hostPicks[parts[i]] = mask;
+            if (_rolls.TryGetValue(parts[i], out var roll) && roll.Chooser && roll.Mask != mask) {
+                Show(parts[i], roll, mask);
+            }
         }
     }
 
     /// <summary>Change to the scene host's pick, unless the local player is next to something that would change.</summary>
     private void Show(string key, Roll roll, ulong pick) {
+        if (roll.Flags != null) {
+            if (IsHeroNear(roll.Chooser.gameObject)) return;
+
+            foreach (var flag in roll.Flags) flag.Value = pick != 0;
+            roll.Mask = pick;
+            TestEventLog.Log("room_roll_applied", ("key", key), ("mask", pick));
+            return;
+        }
+
         var changes = roll.Mask ^ pick;
         for (var i = 0; i < roll.Options.Length; i++) {
             if ((changes >> i & 1) != 0 && roll.Options[i] && IsHeroNear(roll.Options[i])) return;
@@ -333,7 +429,7 @@ internal class SharedChoices {
 
             var rolls = StartStates(fsm).SelectMany(s => s.Actions).Select(a => a.GetType().Name).Where(n =>
                 n.StartsWith("SendRandomEvent", StringComparison.Ordinal) ||
-                n is "RandomBool" or "RandomInt" or "RandomEvent" or "RandomlyFlipInt" or "GetRandomFromChildList"
+                n is "RandomInt" or "RandomEvent" or "RandomlyFlipInt" or "GetRandomFromChildList"
                     or "SelectRandomGameObjectFair" or "SelectRandomGameObjectV2" or "ArrayGetRandom"
             ).Distinct().ToArray();
             if (rolls.Length == 0) continue;
