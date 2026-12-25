@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Client.Arena;
 using SSMP.Game.Client.Entity;
@@ -11,10 +12,10 @@ using UnityEngine;
 namespace SSMP.Game.Client.BossDeath;
 
 /// <summary>
-/// Keeps the objects of <see cref="BossStarterTable"/> in step between players. Only the scene host may start the
-/// fight (on anybody else the boss does not run, so the intro would never end), nobody may once it started or the boss
-/// is defeated, and the players who did not start it get the rebuilt room. A player who is stuck in an intro anyway
-/// gets control back.
+/// Keeps the objects of <see cref="BossStarterTable"/> in step between players. Whoever starts the fight, the scene
+/// host's starter has to run its intro too, as only its boss runs: another player's start is told to it. Nobody may
+/// start once the fight started or the boss is defeated, and the players who did not start it get the rebuilt room.
+/// A player who is stuck in an intro anyway gets control back.
 /// </summary>
 internal class BossStarterGuard {
     private const float Interval = 0.25f;
@@ -86,6 +87,8 @@ internal class BossStarterGuard {
             _joinedAt = -1f;
             _introAsked = -1f;
             _introRequests.Clear();
+            _starterRequests.Clear();
+            _starterAsked = _landingSince = -1f;
             _challenges.Clear();
             _challengeScans = 0;
             _sceneSince = Time.unscaledTime;
@@ -135,10 +138,10 @@ internal class BossStarterGuard {
 
     /// <summary>"talk|intro|key": a player of the room is in the intro of a fight that only the scene host can run.</summary>
     public void OnPulse(string[] parts) {
-        if (parts.Length < 3 || parts[1] != "intro" || !_entityManager.IsSceneRoleDetermined ||
-            !_entityManager.IsSceneHost) return;
+        if (parts.Length < 3 || !_entityManager.IsSceneRoleDetermined || !_entityManager.IsSceneHost) return;
 
-        _introRequests[parts[2]] = Time.unscaledTime + IntroRequestSeconds;
+        if (parts[1] == "intro") _introRequests[parts[2]] = Time.unscaledTime + IntroRequestSeconds;
+        else if (parts[1] == "starter") _starterRequests[parts[2]] = Time.unscaledTime + IntroRequestSeconds;
     }
 
     /// <summary>Move the room FSM into the intro if it still waits for a player.</summary>
@@ -344,6 +347,12 @@ internal class BossStarterGuard {
         Watchdog(starter, fsm, state);
 
         var defeated = pd.GetBool(starter.DefeatFlag);
+        if (isHost) {
+            JoinStarter(starter, fsm, state, key, started || defeated);
+        } else if (_entityManager.IsSceneRoleDetermined) {
+            TellStarter(starter, fsm, state, key, inIntro && !started && !defeated);
+        }
+
         // Only once the FSM has looked up its objects
         if (started && (state is "Idle" or "Encountered" or "Complete" || !fsm.enabled) && _roomRebuilt.Add(key)) {
             RebuildRoom(starter, fsm);
@@ -351,9 +360,91 @@ internal class BossStarterGuard {
 
         // Never touch the object while this player is using it. A switched off FSM is one this guard switched off
         if (state is "Idle" or "Encountered" || !fsm.enabled) {
-            var reason = started ? "fight_started" : defeated ? "defeated" : !isHost ? "not_scene_host" : null;
-            SetLocked(starter.Object, reason != null, reason ?? "scene_host");
+            var reason = started ? "fight_started" : defeated ? "defeated" : null;
+            SetLocked(starter.Object, reason != null, reason ?? "open");
         }
+    }
+
+    /// <summary>Scene host: until when another player's start of a starter is acted on, by fight.</summary>
+    private readonly Dictionary<string, float> _starterRequests = new();
+
+    /// <summary>When this player last told the scene host of their start, or -1.</summary>
+    private float _starterAsked = -1f;
+
+    /// <summary>Since when this player's starter waits for the boss, or -1.</summary>
+    private float _landingSince = -1f;
+
+    /// <summary>How long it may wait before it is told that it happened.</summary>
+    private const float LandingSeconds = 3f;
+
+    /// <summary>A player other than the scene host is in the intro: tell the one whose boss runs.</summary>
+    private void TellStarter(
+        BossStarterTable.Starter starter, PlayMakerFSM fsm, string state, string key, bool starting
+    ) {
+        // Their own starter waits for a boss that does not move in this game
+        if (state != starter.Landing.State) {
+            _landingSince = -1f;
+        } else if (_landingSince < 0f) {
+            _landingSince = Time.unscaledTime;
+        } else if (Time.unscaledTime - _landingSince >= LandingSeconds) {
+            _landingSince = -1f;
+            fsm.SendEvent(starter.Landing.Event);
+        }
+
+        if (!starting) {
+            _starterAsked = -1f;
+            return;
+        }
+
+        if (_starterAsked >= 0f && Time.unscaledTime - _starterAsked < IntroRequestSeconds) return;
+
+        _starterAsked = Time.unscaledTime;
+        _netClient.UpdateManager.AddRoomData(
+            new RoomData { Kind = RoomDataKind.Pulse, Scene = _scene, Payload = "talk|starter|" + key }
+        );
+        TestEventLog.Log("boss_starter_asked", ("scene", starter.Scene), ("state", state));
+    }
+
+    /// <summary>Scene host: run the intro that another player started, without doing anything to this hero.</summary>
+    private void JoinStarter(
+        BossStarterTable.Starter starter, PlayMakerFSM fsm, string state, string key, bool over
+    ) {
+        if (!_starterRequests.TryGetValue(key, out var until)) return;
+
+        if (over || Time.unscaledTime > until) {
+            _starterRequests.Remove(key);
+            return;
+        }
+
+        var join = starter.Joins.FirstOrDefault(j => j.Waiting == state).Join;
+        var next = fsm.FsmStates.FirstOrDefault(s => s.Name == join);
+        var hero = HeroController.SilentInstance;
+        // In the middle of an own look at it: that goes on and starts the fight itself
+        if (join == null || next == null || hero == null) return;
+
+        _starterRequests.Remove(key);
+        SetLocked(starter.Object, true, "fight_started");
+        fsm.enabled = true;
+
+        var off = next.Actions.Where(a => a.Enabled && ActsOn(fsm, a, hero.gameObject)).ToList();
+        foreach (var action in off) action.Enabled = false;
+        try {
+            // The state is entered within this call
+            fsm.SetState(join);
+        } finally {
+            foreach (var action in off) action.Enabled = true;
+        }
+
+        TestEventLog.Log("boss_starter_joined", ("scene", starter.Scene), ("from", state), ("to", join));
+    }
+
+    /// <summary>Whether the action animates or messages the hero.</summary>
+    private static bool ActsOn(PlayMakerFSM fsm, FsmStateAction action, GameObject hero) {
+        var type = action.GetType();
+        if (!type.Name.StartsWith("Tk2dPlay") && type.Name != "SendMessage") return false;
+
+        var field = type.GetField("gameObject");
+        return field?.GetValue(action) is FsmOwnerDefault target && fsm.Fsm.GetOwnerDefaultTarget(target) == hero;
     }
 
     /// <summary>
