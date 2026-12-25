@@ -37,6 +37,11 @@ internal static class LateWins {
         ("Coral_Judge_Arena", "defeatedLastJudge", "Control", "Corpse Last Judge", [
             "Death Start", "Fall", "Land", "Start Chant", "Steam 1", "Steam 2", "Dots", "Spark", "Flame",
             "Damager Check", "Explode", "Final Blow", "Break 1", "Break 2", "Break 3", "Break 4"
+        ]),
+        // Only the flag is the world's: the room shows its memory orbs to whoever comes after, too
+        ("Clover_19", "defeatedWhiteCloverstag", "Disappear", "Corpse White Cloverstag", [
+            "Wait Frame", "Stagger", "Tele Out", "Tele Out Effect", "Tele In", "Steam", "Blow", "Disappear Start",
+            "Disappear"
         ])
     ];
 
