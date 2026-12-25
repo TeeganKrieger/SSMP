@@ -350,7 +350,10 @@ internal class ClientManager : IClientManager {
         PlayerEnterSceneEvent += _ => _sceneEffectSync.OnPlayerEnterScene();
         _blackScreenWatch = new BlackScreenWatch(netClient);
         _arenaSync = new ArenaSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
-        _roomSync = new Room.RoomSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
+        _roomSync = new Room.RoomSync(
+            netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene),
+            () => _playerData.Values.Count(p => p.IsInLocalScene), () => _username ?? ""
+        );
         _roomSync.MayCloseGates = _arenaSync.MayCloseNow;
         _roomSync.MayCloseBattleDoors = _arenaSync.MayCloseBattleDoors;
         _bossStarterGuard = new BossDeath.BossStarterGuard(netClient, _entityManager, _arenaSync);

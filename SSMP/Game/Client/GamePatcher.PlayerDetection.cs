@@ -270,6 +270,8 @@ internal partial class GamePatcher {
         var any = false;
         foreach (var player in PlayerTargetRegistry.GetTrackedPlayers()) {
             if (player == null || !player.activeInHierarchy) continue;
+            // Who sits out a lost duel only watches: they must not hold up the end for who walks out of it
+            if (PlayerTargetRegistry.SittingOut?.Invoke(player) == true) continue;
             if (!IsPlayerInsideAlertRange(range, player)) return false;
 
             any = true;

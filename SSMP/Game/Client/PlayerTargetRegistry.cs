@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -120,10 +121,15 @@ internal static class PlayerTargetRegistry {
         RemotePlayerDeathTimes.Remove(playerId);
     }
 
+    /// <summary>Who sits out a duel they have lost (<c>DuelLossSync</c>): no target, like the dead.</summary>
+    public static Func<GameObject, bool>? SittingOut;
+
     /// <summary>
     /// Whether the given tracked player root is known to be dead (local hero state or a recent remote death report).
     /// </summary>
     public static bool IsPlayerDead(GameObject player) {
+        if (SittingOut?.Invoke(player) == true) return true;
+
         var hero = HeroController.instance;
         if (hero != null && hero.gameObject == player) {
             return hero.cState != null && hero.cState.dead;

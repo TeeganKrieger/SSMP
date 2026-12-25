@@ -186,6 +186,9 @@ internal class IntroTalkSync {
         FinishedTalker = FindFinishedTalker;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
         EventHooks.SparesDeath.Add(SparesDeath);
+        Room.DuelLossSync.Running["Library_09"] = () => BossStarterTable.TalkIntros.Any(
+            i => i.Duel != null && i.Scene == "Library_09" && _arenaSync.IsFightStarted(i.Key)
+        );
         try {
             _talkHook = new Hook(
                 typeof(PlayMakerNPC).GetMethod(
@@ -264,6 +267,7 @@ internal class IntroTalkSync {
         FinishedTalker = null;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         EventHooks.SparesDeath.Remove(SparesDeath);
+        Room.DuelLossSync.Running.Remove("Library_09");
         _talkHook?.Dispose();
         _talkHook = null;
         _stateHook?.Dispose();
@@ -786,6 +790,7 @@ internal class IntroTalkSync {
             // Where to wake up in the room, which a room loaded anew has forgotten
             if (FindBoss(intro.Boss) is { } boss) NonLethal(intro, boss);
             TestEventLog.Log("intro_talk_death_spared", ("scene", scene));
+            Room.DuelLossSync.Lose();
             return true;
         } catch (Exception e) {
             Logger.Warn($"Could not check a death in a duel: {e.Message}");

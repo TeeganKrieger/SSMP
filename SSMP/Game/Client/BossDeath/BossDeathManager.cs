@@ -159,6 +159,7 @@ internal partial class BossDeathManager {
         EventHooks.HeroControllerDie += OnDie;
         EventHooks.InterceptsDeath = OnDeathBegins;
         EventHooks.SparesDeath.Add(SparesPinstressDeath);
+        Room.DuelLossSync.Running["Peak_07"] = () => CurrentFight is { Phase: BossFightPhase.Running };
         _watchSound.RegisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
@@ -188,6 +189,7 @@ internal partial class BossDeathManager {
         EventHooks.HeroControllerDie -= OnDie;
         EventHooks.InterceptsDeath = null;
         EventHooks.SparesDeath.Remove(SparesPinstressDeath);
+        Room.DuelLossSync.Running.Remove("Peak_07");
         _watchSound.DeregisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
 
@@ -259,6 +261,7 @@ internal partial class BossDeathManager {
             }
 
             TestEventLog.Log("pinstress_death_spared");
+            Room.DuelLossSync.Lose();
             return true;
         } catch (Exception e) {
             Logger.Warn($"Could not check a death in Pinstress' duel: {e.Message}");
