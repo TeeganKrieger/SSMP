@@ -155,6 +155,7 @@ internal partial class BossWakeSync {
         _opens.Clear();
         _unended.Clear();
         ClearSkippedTalks();
+        ClearRoomWalls();
         ClearRanges();
         ClearHold();
     }
