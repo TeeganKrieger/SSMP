@@ -2961,6 +2961,8 @@ first, to see the menu as a player does.
   was sent (`state`, `event`).
 * `boss_starter_asked` (a player other than the scene host who started a fight at its shrine) / `boss_starter_joined`
   (the scene host's shrine runs the intro too, `from`, `to`).
+* `view_answered` (scene host): another player's view decided what the game asks the camera (at most one per kind in
+  10 s). `what` (`camera_distance`|`out_of_camera`|`visible`|`child_off_screen`|`walker_start`|`void_range`), `object`.
 * `boss_room_started` (scene host): another player stood in the start range of a room that runs its fight itself
   (The Unravelled, the Forebrothers, Savage Beastfly), so the scene host's room was started. `scene`, `state`, `event`.
 * `boss_room_walls` (scene host): a room was started while its doors may not close for this player, so unseen walls

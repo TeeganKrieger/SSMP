@@ -221,6 +221,7 @@ internal partial class GamePatcher {
 
         RegisterTargetedFsmActionEnterHooks();
         RegisterHeroReadHooks();
+        RegisterViewHooks();
 
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdateRetargetEnemyTransforms;
         SSMP.Util.SceneEvents.ActiveSceneChanged += OnActiveSceneChanged;
@@ -238,6 +239,7 @@ internal partial class GamePatcher {
 
         DisposeTargetedFsmActionEnterHooks();
         DisposeHeroReadHooks();
+        DisposeViewHooks();
 
         if (MonoBehaviourUtil.Instance != null) {
             MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdateRetargetEnemyTransforms;
