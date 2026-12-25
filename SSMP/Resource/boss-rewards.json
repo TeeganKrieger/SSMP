@@ -204,6 +204,21 @@
       ]
     },
     {
+      "flag": "defeatedBayGull",
+      "boss": "Huge Bay Gull",
+      "scene": "Bay_Island_Pillars",
+      "rewards": [
+        {
+          "id": "item:Giant Gull Remains",
+          "ownedFlag": "collectedGiantGullRemains",
+          "pickup": true,
+          "enabled": true,
+          "confidence": "observed",
+          "note": "As with the Watcher: the pickup on the client copy of the corpse is disabled, only the one that lies in the arena later worked (pair C, kit 74). The owned flag keeps that one from giving it a second time."
+        }
+      ]
+    },
+    {
       "flag": "defeatedGreyWarrior",
       "boss": "Watcher (Coral Warrior Grey)",
       "scene": "Coral_39",
