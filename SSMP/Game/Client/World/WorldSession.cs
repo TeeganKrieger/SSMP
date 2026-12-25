@@ -500,15 +500,22 @@ internal partial class WorldSession {
 
     private int _writtenNumber;
 
-    private void OnSaving(PlayerData pd) {
-        _summary = new CharacterSummary {
-            Health = pd.maxHealth,
-            Silk = pd.silkMax,
-            PlayTime = pd.playTime,
-            Completion = pd.completionPercentage,
-            Area = pd.mapZone.ToString()
-        };
-    }
+    private void OnSaving(PlayerData pd) => _summary = SummaryOf(pd);
+
+    /// <summary>What the lists show of a character with this save.</summary>
+    public static CharacterSummary SummaryOf(PlayerData pd) => new() {
+        Health = pd.maxHealth,
+        Silk = pd.silkMax,
+        PlayTime = pd.playTime,
+        Completion = pd.completionPercentage,
+        Area = pd.mapZone.ToString(),
+        Rest = pd.extraRestZone == GlobalEnums.ExtraRestZones.None ? null : pd.extraRestZone.ToString(),
+        Act3 = pd.blackThreadWorld,
+        Crest = pd.CurrentCrestID,
+        BrokenSpool = pd.IsSilkSpoolBroken,
+        Rosaries = pd.geo,
+        Shards = pd.ShellShards
+    };
 
     /// <summary>The game is about to write a save: the same JSON is cached and sent.</summary>
     private void OnSaveJson(

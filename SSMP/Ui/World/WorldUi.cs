@@ -32,6 +32,9 @@ internal class WorldUi : IWorldUi {
     private const string WorldsPage = "worlds";
     private const string CharactersPage = "characters";
 
+    /// <summary>The key of the empty slot that starts something new.</summary>
+    private const string NewKey = "new:";
+
     public WorldUi(Func<string> username, Action hideMenu, Action showMenu) {
         _username = username;
         _hideMenu = hideMenu;
@@ -53,22 +56,26 @@ internal class WorldUi : IWorldUi {
         var page = new Page {
             Id = WorldsPage,
             Title = T.WorldsTitle,
+            Kind = PageKind.Slots,
             Notice = worlds.Any(w => w.FromBackup) ? T.FromBackupNotice : "",
-            Empty = T.WorldsEmpty,
             Error = error,
-            Rows = worlds.Select(w => WorldRow(source, worlds, w)).ToList(),
-            Select = select,
-            Choose = row => Pick(row.Key),
-            Back = () => Pick(null)
+            Rows = [NewRow(T.NewWorld), .. worlds.Select(w => WorldRow(source, worlds, w))],
+            // The last played one, not the empty slot above it
+            Select = select ?? worlds.FirstOrDefault()?.Folder,
+            Help = row => row.Key == NewKey
+                ? T.NewWorldHelp
+                : worlds.FirstOrDefault(w => w.Folder == row.Key) is { } world ? T.WorldHelp(world.Characters) : "",
+            Choose = row => {
+                if (row.Key == NewKey) New();
+                else Pick(row.Key);
+            },
+            Back = () => Pick(null),
+            Buttons = [new PageButton { Label = T.Back }],
+            Actions = [
+                new PageButton { Label = T.Rename, For = NotNew, Press = Rename },
+                new PageButton { Label = T.Delete, For = NotNew, Press = Delete }
+            ]
         };
-        var any = worlds.Count > 0;
-        page.Buttons = [
-            new PageButton { Label = T.Back },
-            new PageButton { Label = T.NewWorld, Press = New },
-            new PageButton { Label = T.OpenWorld, Enabled = any, Press = () => Pick(_screen.Selected?.Key) },
-            new PageButton { Label = T.Rename, Enabled = any, Press = Rename },
-            new PageButton { Label = T.Delete, Enabled = any, Press = Delete }
-        ];
         _screen.Show(page);
         Log("worlds", "shown", ("count", worlds.Count));
         return;
@@ -124,12 +131,39 @@ internal class WorldUi : IWorldUi {
         WorldEntry? Selected() => worlds.FirstOrDefault(w => w.Folder == _screen.Selected?.Key);
     }
 
+    private static bool NotNew(PageRow? row) => row != null && row.Key != NewKey;
+
+    private static PageRow NewRow(string title) => new() {
+        Key = NewKey, Title = title, Slot = new SlotInfo { Name = title, Empty = true }
+    };
+
     private static PageRow WorldRow(IWorldSource source, List<WorldEntry> worlds, WorldEntry world) => new() {
         Key = world.Folder,
         Title = world.Meta.Name,
-        Right = T.Act(world.Meta.Act),
-        Detail = T.WorldDetail(world.Characters, world.Meta.LastPlayed),
-        Tag = world.FromBackup ? T.FromBackup : Origin(source, worlds, world)
+        Slot = new SlotInfo {
+            Name = world.Meta.Name,
+            Line = T.WorldLine(world.Meta.Act, world.Meta.LastPlayed),
+            People = T.CharacterNames(world.Characters),
+            Tag = world.FromBackup ? T.FromBackup : Origin(source, worlds, world),
+            // Where the one who played last rests
+            Picture = world.Characters.Where(c => c.Summary.PlayTime > 0f).OrderByDescending(c => c.LastPlayed)
+                .FirstOrDefault()?.Summary
+        }
+    };
+
+    private static PageRow CharacterRow(
+        string id, string name, CharacterSummary summary, bool played, bool inUse, bool enabled
+    ) => new() {
+        Key = id,
+        Title = name,
+        Enabled = enabled,
+        Slot = new SlotInfo {
+            Name = name,
+            Line = inUse ? T.InUse : played ? T.CharacterLine(summary) : T.NotPlayed,
+            Stats = played ? summary : null,
+            Picture = played ? summary : null,
+            Taken = !enabled
+        }
     };
 
     /// <summary>Which copy of a world this is: whose server it came from, or which of two own saves.</summary>
@@ -246,20 +280,23 @@ internal class WorldUi : IWorldUi {
         var page = new Page {
             Id = CharactersPage,
             Title = T.CharactersTitle,
+            Kind = PageKind.Slots,
             Notice = _notice,
             Error = _error,
-            Empty = T.CharactersEmpty,
             Busy = _waiting,
-            Rows = characters.Select(c => new PageRow {
-                Key = c.Id,
-                Title = c.Name,
-                Right = T.CharacterWhen(c.LastPlayed),
-                Detail = T.CharacterDetail(c.Summary, c.LastPlayedBy),
-                Tag = c.InUse ? T.InUse : "",
-                Enabled = !c.InUse
-            }).ToList(),
-            Select = first?.Id,
-            Choose = row => Choose(row.Key),
+            Rows = [
+                NewRow(T.NewCharacter),
+                .. characters.Select(c =>
+                    CharacterRow(c.Id, c.Name, c.Summary, c.Summary.PlayTime > 0f, c.InUse, !c.InUse))
+            ],
+            Select = first?.Id ?? NewKey,
+            Help = row => row.Key == NewKey
+                ? T.NewCharacterHelp
+                : Find(row.Key) is { } c ? T.CharacterHelp(c.LastPlayedBy, c.LastPlayed) : "",
+            Choose = row => {
+                if (row.Key == NewKey) NewCharacter();
+                else Choose(row.Key);
+            },
             Back = () => {
                 var picked = _onPicked;
                 _onPicked = null;
@@ -270,18 +307,15 @@ internal class WorldUi : IWorldUi {
             }
         };
 
-        var any = characters.Count > 0;
-        page.Buttons = [
-            new PageButton { Label = T.Back },
-            new PageButton { Label = T.NewCharacter, Press = NewCharacter },
-            new PageButton { Label = T.Play, Enabled = any, Press = () => Choose(_screen.Selected?.Key) }
-        ];
+        page.Buttons = [new PageButton { Label = T.Back }];
         // The host of this computer's server, or authorized on a dedicated one
         if (_canEdit || _list.CanEdit) {
             // Not for a character that somebody is playing; the server sends the list anew when it is let go
-            Func<PageRow?, bool> free = row => row is { Enabled: true };
-            page.Buttons.Add(new PageButton { Label = T.Rename, Enabled = any, For = free, Press = () => Edit(false) });
-            page.Buttons.Add(new PageButton { Label = T.Delete, Enabled = any, For = free, Press = () => Edit(true) });
+            Func<PageRow?, bool> free = row => NotNew(row) && row!.Enabled;
+            page.Actions = [
+                new PageButton { Label = T.Rename, For = free, Press = () => Edit(false) },
+                new PageButton { Label = T.Delete, For = free, Press = () => Edit(true) }
+            ];
         }
 
         _screen.Show(page);
@@ -385,19 +419,18 @@ internal class WorldUi : IWorldUi {
         _screen.Show(new Page {
             Id = "export-worlds",
             Title = T.ExportWorldTitle,
+            Kind = PageKind.Slots,
             Notice = T.ExportNotice,
             Error = error,
             Empty = T.ExportEmpty,
             Rows = worlds.Select(w => WorldRow(source, worlds, w)).ToList(),
             Select = select,
             Choose = row => Characters(row.Key),
+            Help = row => worlds.FirstOrDefault(w => w.Folder == row.Key) is { } world
+                ? T.WorldHelp(world.Characters)
+                : "",
             Back = back,
-            Buttons = [
-                new PageButton { Label = T.Back },
-                new PageButton {
-                    Label = T.Choose, Enabled = worlds.Count > 0, Press = () => Characters(_screen.Selected?.Key)
-                }
-            ]
+            Buttons = [new PageButton { Label = T.Back }]
         });
         Log("export", "worlds", ("count", worlds.Count));
         return;
@@ -419,25 +452,17 @@ internal class WorldUi : IWorldUi {
             Title = T.ExportCharacterTitle,
             Error = error,
             Empty = T.ExportNoCharacters,
+            Kind = PageKind.Slots,
             // A character that was never saved has nothing to copy
-            Rows = characters.Select(c => new PageRow {
-                Key = c.Key,
-                Title = c.Value.Name,
-                Right = T.CharacterWhen(c.Value.LastPlayed),
-                Detail = c.Value.Save == null
-                    ? T.NotPlayed
-                    : T.CharacterDetail(c.Value.Summary, c.Value.LastPlayedBy),
-                Enabled = c.Value.Save != null
-            }).ToList(),
+            Rows = characters.Select(c => CharacterRow(
+                c.Key, c.Value.Name, c.Value.Summary, c.Value.Save != null, false, c.Value.Save != null)).ToList(),
+            Help = row => characters.FirstOrDefault(c => c.Key == row.Key).Value is { } c
+                ? T.CharacterHelp(c.LastPlayedBy, c.LastPlayed)
+                : "",
             Select = select,
             Choose = row => Slots(row.Key),
             Back = () => ExportWorlds(source, slots, onPicked, folder),
-            Buttons = [
-                new PageButton { Label = T.Back },
-                new PageButton {
-                    Label = T.Choose, Enabled = characters.Count > 0, Press = () => Slots(_screen.Selected?.Key)
-                }
-            ]
+            Buttons = [new PageButton { Label = T.Back }]
         });
         return;
 
@@ -459,12 +484,20 @@ internal class WorldUi : IWorldUi {
         void Show(string locked) => _screen.Show(new Page {
             Id = "export-slots",
             Title = T.ExportSlotTitle,
+            Kind = PageKind.Slots,
             Locked = locked,
             Rows = slots.Select(s => new PageRow {
                 Key = s.Slot.ToString(),
                 Title = T.Slot(s.Slot),
-                Detail = s.IsUsed ? s.Description : T.SlotEmpty
+                Slot = new SlotInfo {
+                    Name = s.IsUsed ? T.Slot(s.Slot) : T.EmptySlot(s.Slot),
+                    Line = s.Description,
+                    Empty = !s.IsUsed
+                }
             }).ToList(),
+            Help = row => slots.FirstOrDefault(s => s.Slot.ToString() == row.Key) is { IsUsed: true }
+                ? T.SlotUsedHelp
+                : T.SlotEmptyHelp,
             // Only counts when the page is first shown: an empty slot, so nothing is replaced without going there
             Select = slots.FirstOrDefault(s => !s.IsUsed)?.Slot.ToString(),
             Choose = row => Choose(row.Key),
@@ -472,10 +505,7 @@ internal class WorldUi : IWorldUi {
                 _exportResult = null;
                 ExportCharacters(source, slots, onPicked, folder, id);
             },
-            Buttons = [
-                new PageButton { Label = T.Back },
-                new PageButton { Label = T.Choose, Press = () => Choose(_screen.Selected?.Key) }
-            ]
+            Buttons = [new PageButton { Label = T.Back }]
         });
 
         void Choose(string? key) {
@@ -530,6 +560,9 @@ internal class WorldUi : IWorldUi {
 
         _hideMenu();
     }
+
+    /// <summary>The slot of the game that the lists are drawn after, to look at from tools.</summary>
+    internal string DescribeSlots() => _screen.DescribeSlots();
 
     /// <summary>Close the menu. Going back leads to the multiplayer menu.</summary>
     private void Leave(bool back) {

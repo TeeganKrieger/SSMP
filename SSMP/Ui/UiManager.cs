@@ -39,11 +39,6 @@ internal class UiManager : IUiManager {
     public const int ChatFontSize = 22;
 
     /// <summary>
-    /// The font size for subtitle and secondary text (22 pixels).
-    /// </summary>
-    public const int SubTextFontSize = 22;
-    
-    /// <summary>
     /// The localhost IP address used for self-connecting.
     /// When hosting, the host automatically connects to their own server using this address.
     /// </summary>
@@ -88,12 +83,6 @@ internal class UiManager : IUiManager {
     /// Whether the transition to the multiplayer menu is running (the menu is not visible yet).
     /// </summary>
     private bool _isGoingToMultiplayerMenu;
-
-    /// <summary>
-    /// Ratio for scaling UI elements based on screen height.
-    /// Calculated as (actual screen height) / 1080, where 1080 is the reference resolution.
-    /// </summary>
-    public static readonly float ScreenHeightRatio = Screen.height / 1080f;
 
     #endregion
 
@@ -199,9 +188,6 @@ internal class UiManager : IUiManager {
 
     /// <summary>The menus around worlds and characters.</summary>
     private WorldUi _worldUi = null!;
-
-    /// <summary>Keyboard and controller in the multiplayer menu.</summary>
-    private MenuNavigator _navigator = null!;
 
     /// <summary>A world menu was left and the multiplayer menu is about to show.</summary>
     private bool _returningFromWorldUi;
@@ -461,6 +447,7 @@ internal class UiManager : IUiManager {
         // The multiplayer menu only belongs in the main menu scene
         if (newScene.name != MenuTitleSceneName) {
             HideMultiplayerUi("left_main_menu");
+            _connectInterface?.ResetMenu();
             _worldUi?.Dismiss();
         }
 
@@ -513,17 +500,16 @@ internal class UiManager : IUiManager {
     }
 
     /// <summary>
-    /// Hides the multiplayer menu (including an unanswered dialog, without answering it) if it is visible. Called
+    /// Hides the multiplayer menu if it is visible. Called
     /// whenever a session starts or the game leaves the main menu, regardless of how that happened.
     /// </summary>
     /// <param name="reason">The reason, for logging.</param>
     private void HideMultiplayerUi(string reason) {
-        if (!_connectGroup.IsActive() && !_connectInterface.IsAnyDialogOpen) {
+        if (!_connectGroup.IsActive()) {
             return;
         }
 
         Logger.Info($"Hiding multiplayer menu ({reason})");
-        _connectInterface.CloseDialogs();
         HideMultiplayerMenu();
     }
 
@@ -653,10 +639,9 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void CreateConnectionInterface(ComponentGroup parent) {
         _connectGroup = new ComponentGroup(false, parent);
-        _connectInterface = new ConnectInterface(_modSettings, _connectGroup);
+        _connectInterface = new ConnectInterface(_modSettings, _notice);
         _worldUi = new WorldUi(() => _modSettings.Username, HideForWorldUi, ReturnFromWorldUi);
         WorldUiDebug.Ui = _worldUi;
-        _navigator = new MenuNavigator(HandlePauseKey);
     }
 
     /// <summary>
@@ -680,6 +665,7 @@ internal class UiManager : IUiManager {
         _connectInterface.StartHostButtonPressed += OnStartHostRequested;
         _connectInterface.ConnectButtonPressed += OnConnectRequested;
         _connectInterface.ExportButtonPressed += OnExportRequested;
+        _connectInterface.LeaveRequested += HandlePauseKey;
     }
 
     /// <summary>
@@ -700,7 +686,6 @@ internal class UiManager : IUiManager {
     /// Hide the multiplayer menu for a world menu.
     /// </summary>
     private void HideForWorldUi() {
-        _navigator.Remember();
         if (!_connectGroup.IsActive()) return;
 
         _worldUiFromMultiplayerMenu = true;
@@ -1568,6 +1553,7 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void OnMultiplayerMenuRequested() {
         MultiplayerButtonPressed?.Invoke();
+        _connectInterface.ResetMenu();
         _multiplayerMenuChain.Invoke();
     }
 
@@ -1761,24 +1747,22 @@ internal class UiManager : IUiManager {
         if (!atTitle) _worldUiFromMultiplayerMenu = false;
         _titleGuard.Update(atTitle);
         FadeOutLateTitle(atTitle);
-        _notice.Update(global::GameManager.SilentInstance is { GameState: GameState.MAIN_MENU });
+        _notice.Update(global::GameManager.SilentInstance is { GameState: GameState.MAIN_MENU } &&
+                       !_connectGroup.IsActive() && !_worldUi.IsOpen);
 
         // Safety net: never draw the multiplayer menu outside the main menu scene (e.g. if a session was started
         // without going through the menu's own buttons)
         if (_connectGroup.IsActive() && SceneUtil.GetCurrentSceneName() != MenuTitleSceneName) {
             HideMultiplayerUi("not_in_main_menu");
-            return;
         }
-
-        _navigator.Update(_connectGroup.IsActive() && !_worldUi.IsOpen);
     }
 
     /// <summary>
-    /// The multiplayer menu can be opened (after a kick, or by a quick click) before the game has finished showing its
+    /// A menu of ours can be opened (after a kick, by a quick click, or for a Steam invite) before the game has finished showing its
     /// title menu, which then appears underneath with "Start Game" selected: take it away again.
     /// </summary>
     private void FadeOutLateTitle(bool atTitle) {
-        if (!atTitle || !_connectGroup.IsActive() || _isGoingToMultiplayerMenu) return;
+        if (!atTitle || _isGoingToMultiplayerMenu || !_connectGroup.IsActive() && !_worldUi.IsOpen) return;
 
         var um = UM;
         if (um == null || um.menuState != MainMenuState.MAIN_MENU) return;
@@ -1798,6 +1782,7 @@ internal class UiManager : IUiManager {
         UM.StartCoroutine(UM.HideCurrentMenu());
         UM.UIGoToMainMenu();
         HideMultiplayerMenu();
+        _connectInterface.ResetMenu();
 
         _isEnteringGame = false;
         MultiplayerSaveLocation.RequestDefault("left_multiplayer_menu");

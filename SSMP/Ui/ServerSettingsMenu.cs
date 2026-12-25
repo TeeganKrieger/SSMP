@@ -41,7 +41,7 @@ internal class ServerSettingsMenu {
         public bool Sent;
     }
 
-    private readonly WorldScreen _screen = new();
+    private readonly WorldScreen _screen = new() { Dim = true };
     private readonly PauseMenuEntry _entry;
     private readonly Dictionary<string, Change> _changes = new();
 
@@ -118,7 +118,6 @@ internal class ServerSettingsMenu {
             }
         }
 
-        _screen.Look ??= GameMenuLook.Load();
         TestEventLog.Log("server_settings_menu", ("action", "open"), ("page", group ?? "groups"));
         Hold();
         Draw();
@@ -138,8 +137,6 @@ internal class ServerSettingsMenu {
         _changes.Clear();
         _open = null;
         _screen.Close();
-        // The fonts and ornaments are looked up again next time, the game may have made its menus anew
-        _screen.Look = null;
         _releasing = true;
         _freeFrames = 0;
 
@@ -374,8 +371,7 @@ internal class ServerSettingsMenu {
     private Page Groups(string? select) => new() {
         Id = "server_settings",
         Title = Title,
-        Compact = true,
-        Centred = true,
+        Kind = PageKind.Entries,
         Error = _status,
         Select = select,
         Rows = SettingCatalog.All.Select(s => s.Group).Distinct()
@@ -394,7 +390,6 @@ internal class ServerSettingsMenu {
     private Page Group(string group) => new() {
         Id = "server_settings:" + group,
         Title = group,
-        Compact = true,
         Error = _status,
         Rows = SettingCatalog.All.Where(s => s.Group == group).Select(info => new PageRow {
             Key = info.Id,
