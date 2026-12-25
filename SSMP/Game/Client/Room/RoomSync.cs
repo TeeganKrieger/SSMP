@@ -73,6 +73,7 @@ internal class RoomSync {
     private readonly StartSignalSync _starts;
     private readonly BossWakeSync _wakes;
     private readonly SharedRoomOpening[] _openings;
+    private readonly OceanRiseSync _ocean;
     private readonly GateBlockers _gateBlockers = new();
     private readonly KitchenGongSync _kitchenGong;
     private readonly RoomLooks _looks = new();
@@ -198,6 +199,10 @@ internal class RoomSync {
             entityManager, message => {
                 if (_othersInScene()) Send(RoomDataKind.Pulse, message);
             }
+        );
+        _ocean = new OceanRiseSync(
+            () => entityManager.IsSceneRoleDetermined ? entityManager.IsSceneHost : null, othersInScene,
+            message => Send(RoomDataKind.Pulse, message)
         );
         _wisps = new WispSync(entityManager, message => Send(RoomDataKind.Pulse, message));
         _randomParts = new RandomPartsSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
@@ -406,6 +411,7 @@ internal class RoomSync {
         RoomBroken.Forget();
         _later.Clear();
         foreach (var opening in _openings) opening.Clear();
+        _ocean.Clear();
         _gateBlockers.Clear();
         _saviourRoom.Clear();
         _watched.Clear();
@@ -454,6 +460,7 @@ internal class RoomSync {
         BlueAngelGrab.Update(_entityManager);
         _shakra.Update();
         foreach (var opening in _openings) opening.Update();
+        _ocean.Update();
         _gateBlockers.Update();
         _follow.Update();
         _silkHair.Update();
@@ -657,6 +664,11 @@ internal class RoomSync {
     private void ApplyPulse(string[] parts) {
         if (parts[0] == "wake") {
             _wakes.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == OceanRiseSync.PulseType) {
+            _ocean.OnPulse(parts);
             return;
         }
 
