@@ -25,7 +25,11 @@ internal partial class BossDeathManager {
     /// <summary>Seconds after the win before a downed player gets up.</summary>
     private const float GetUpSeconds = 3f;
 
-    private const float ProtectedSeconds = 3f;
+    /// <summary>The game's slow way up from the ground: like "Prostrate Rise", but resting on the knees for longer.</summary>
+    private const string RiseClip = "Prostrate Rise Slow";
+
+    /// <summary>Safe for this long after standing again.</summary>
+    private const float ProtectedSeconds = 2f;
 
     /// <summary>A lost connection is a death only when the player is still there after this long.</summary>
     private const float OfflineSeconds = 2f;
@@ -300,7 +304,9 @@ internal partial class BossDeathManager {
         Stand(hero);
         PlayerData.instance.health = 0;
         hero.AddHealth(1);
-        InvulnerableMethod?.Invoke(hero, [ProtectedSeconds]);
+        var animation = hero.GetComponent<HeroAnimationController>();
+        var rising = moved ? 0f : Mathf.Max(0f, animation.GetClipDuration(RiseClip));
+        InvulnerableMethod?.Invoke(hero, [rising + ProtectedSeconds]);
         camera.StopFreeze(true);
         if (camera.CurrentLockArea != null) camera.SetMode(CameraController.CameraMode.LOCKED);
         gameManager.SaveGame(_ => { });
@@ -309,9 +315,8 @@ internal partial class BossDeathManager {
 
         // A scene that was entered meanwhile has its own way in
         if (!moved) {
-            var animation = hero.GetComponent<HeroAnimationController>();
-            animation.PlayClipForced("Prostrate Rise");
-            yield return new WaitForSeconds(animation.GetClipDuration("Prostrate Rise"));
+            animation.PlayClipForced(RiseClip);
+            yield return new WaitForSeconds(rising);
         }
 
         hero.StartAnimationControl();

@@ -140,6 +140,17 @@ internal static class SettingCatalog {
     public static SettingInfo? Find(string id) =>
         All.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>The value of a setting as the menus name it.</summary>
+    public static string Describe(string id, ServerSettings settings) {
+        var info = Find(id);
+        if (info == null) return "";
+
+        var value = info.Read(settings);
+        return info.Choices != null && int.TryParse(value, out var index) && index >= 0 && index < info.Choices.Count
+            ? info.Choices[index]
+            : value;
+    }
+
     private static SettingInfo Switch(string id, string group, string name, string help, string? parent = null) =>
         new(id, group, name, help, 0, 1, 1, null, parent);
 

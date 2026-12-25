@@ -160,10 +160,11 @@ internal class ServerSettingsMenu {
         if (!Paused) return "unpaused";
         if (global::UIManager.instance.menuState != MainMenuState.PAUSE_MENU) return "menu_changed";
         if (HeroController.SilentInstance is { cState.dead: true }) return "died";
-        if (PlayerData.instance is { disablePause: true }) return "no_pause";
 
         var health = Health;
         if (health < _health) return "hit";
+        // A hit forbids the pause as well
+        if (PlayerData.instance is { disablePause: true }) return "no_pause";
 
         _health = health;
         return null;
