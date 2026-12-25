@@ -86,6 +86,10 @@ internal static class WorldUiDebug {
     /// first.</summary>
     public static string DescribeSlots() => Ui?.DescribeSlots() ?? "no ui";
 
+    /// <summary>The slots on the open list as they were built: places and sizes on the canvas (1080 high), their
+    /// pictures and texts as drawn, and which texts leave their slot.</summary>
+    public static string MeasureSlots() => Ui?.MeasureSlots() ?? "no ui";
+
     public static string Hide() {
         Ui?.Cancel();
         return "hidden";

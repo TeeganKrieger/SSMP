@@ -8,10 +8,15 @@ using SSMP.Ui.World;
 namespace SSMP.Ui;
 
 /// <summary>
-/// The page of the multiplayer menu for the player's own difficulty. A preset is chosen or a single setting changed,
-/// which makes it "Custom"; nothing counts before it is saved.
+/// The page of the multiplayer menu for what is the player's own: the name and the difficulty. Of the difficulty a
+/// preset is chosen or a single value changed, which makes it "Custom". Each change is saved at once.
 /// </summary>
-internal class DifficultyPage(Func<IMultiplayerSource> source, Action back, Action<string> say) {
+internal class OwnSettingsPage(Func<IMultiplayerSource> source, Action askName, Action back) {
+    private const string NameKey = "name";
+    private const string PresetKey = "preset";
+    private const string Difficulty = "Difficulty";
+    private const string DifficultyNote = "Only for you. The others choose their own.";
+
     private record Setting(
         string Name, string Help, Action<DifficultyProfile, int> Step, Func<DifficultyProfile, string> Value,
         Func<DifficultyProfile, bool> Changed
@@ -52,63 +57,70 @@ internal class DifficultyPage(Func<IMultiplayerSource> source, Action back, Acti
         )
     ];
 
-    private DifficultyProfile _profile = new();
-
-    /// <summary>Begin with what is saved.</summary>
-    public void Start() {
-        _profile = source().Difficulty.Clone();
-        _profile.Sanitize();
-    }
-
     public Page Build() {
-        var saved = source().Difficulty;
-        var changed = !_profile.Equals(saved);
+        var profile = Current();
+        var name = source().Name;
         var rows = new List<PageRow> {
+            new() { Key = NameKey, Title = "Your name", Right = name.Length > 0 ? name : "Not set", Heading = "Name" },
             new() {
-                Key = "preset", Title = "Preset", Right = Capitalize(_profile.Preset), Arrows = true,
-                Marked = _profile.Preset != DifficultyProfile.NormalPresetName
+                Key = PresetKey, Title = "Preset", Right = Capitalize(profile.Preset), Arrows = true,
+                Marked = profile.Preset != DifficultyProfile.NormalPresetName,
+                Heading = Difficulty, HeadingNote = DifficultyNote
             }
         };
         rows.AddRange(Settings.Select(s => new PageRow {
-            Key = s.Name, Title = s.Name, Right = s.Value(_profile), Arrows = true, Marked = s.Changed(_profile)
+            Key = s.Name, Title = s.Name, Right = s.Value(profile), Arrows = true, Marked = s.Changed(profile),
+            Heading = Difficulty, HeadingNote = DifficultyNote
         }));
 
         return new Page {
-            Title = "Difficulty",
+            Title = "Multiplayer Settings",
             OneClick = true,
             Rows = rows,
-            Help = row => Settings.FirstOrDefault(s => s.Name == row.Key)?.Help ??
-                          "Only for you. The other players choose their own.",
-            Adjust = (row, direction) => Step(row.Key, direction),
-            Choose = row => Step(row.Key, 1),
-            Status = changed ? "Not saved yet." : "",
+            Help = row => row.Key switch {
+                NameKey => "The others see this name.",
+                PresetKey => "How hard the game is for you.",
+                _ => Settings.FirstOrDefault(s => s.Name == row.Key)?.Help ?? ""
+            },
+            Adjust = (row, direction) => {
+                if (row.Key != NameKey) Step(row.Key, direction);
+            },
+            Choose = row => {
+                if (row.Key == NameKey) askName();
+                else Step(row.Key, 1);
+            },
             Back = back,
             Buttons = [
                 new PageButton { Label = "Back" },
-                new PageButton { Label = "Reset", Press = () => _profile = new DifficultyProfile() },
-                new PageButton { Label = "Save", Enabled = changed, Press = Save }
+                new PageButton {
+                    Label = "Reset Difficulty", Enabled = !profile.Equals(new DifficultyProfile()),
+                    Press = () => source().Difficulty = new DifficultyProfile()
+                }
             ]
         };
     }
 
-    // The menu draws the page again when something on it is different
-    private void Step(string key, int direction) {
-        if (key == "preset") StepPreset(direction);
-        else Settings.First(s => s.Name == key).Step(_profile, direction);
+    /// <summary>A copy of what is saved, to change.</summary>
+    private DifficultyProfile Current() {
+        var profile = source().Difficulty.Clone();
+        profile.Sanitize();
+        return profile;
     }
 
-    private void StepPreset(int direction) {
-        var index = Array.IndexOf(Presets, _profile.Preset);
+    // The menu draws the page again when something on it is different
+    private void Step(string key, int direction) {
+        var profile = Current();
+        if (key == PresetKey) profile = StepPreset(profile, direction);
+        else Settings.First(s => s.Name == key).Step(profile, direction);
+        source().Difficulty = profile;
+    }
+
+    private static DifficultyProfile StepPreset(DifficultyProfile profile, int direction) {
+        var index = Array.IndexOf(Presets, profile.Preset);
         index = index < 0
             ? direction > 0 ? 0 : Presets.Length - 1
             : (index + direction + Presets.Length) % Presets.Length;
-        if (DifficultyProfile.TryCreateFromPreset(Presets[index], out var profile)) _profile = profile;
-    }
-
-    private void Save() {
-        source().Difficulty = _profile.Clone();
-        back();
-        say($"Difficulty set to: {Capitalize(source().Difficulty.Preset)}");
+        return DifficultyProfile.TryCreateFromPreset(Presets[index], out var next) ? next : profile;
     }
 
     private static string Percent(float value) =>

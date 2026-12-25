@@ -69,6 +69,7 @@ internal class ServerSettingsMenu {
     private float _pauseAlpha;
 
     public ServerSettingsMenu() {
+        _screen.TakenOver = () => Close("other_menu");
         _entry = new PauseMenuEntry(() => {
             if (Source != null) Open(Source, null);
         });

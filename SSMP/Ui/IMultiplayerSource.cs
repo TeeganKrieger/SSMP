@@ -32,7 +32,6 @@ internal interface IMultiplayerSource {
     void JoinPublic(PublicLobbyInfo lobby);
     void JoinAddress(string address, int port);
     void FetchLobbies();
-    void Export();
     /// <summary>Back to the title menu.</summary>
     void Leave();
 }

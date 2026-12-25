@@ -193,7 +193,11 @@ internal class ConnectInterface : IMultiplayerSource {
     }
 
     /// <summary>The menu starts with its first page the next time.</summary>
-    public void ResetMenu() => _menu.Reset();
+    public void ResetMenu() {
+        // Example data does not outlive the menu it was shown in
+        MultiplayerMenuDebug.Close();
+        _menu.Reset();
+    }
 
     private void ShowStatus(string message) => _menu.Say(message);
 

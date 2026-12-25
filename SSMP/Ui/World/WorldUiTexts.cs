@@ -84,15 +84,15 @@ internal static class WorldUiTexts {
 
     public static string EmptySlot(int slot) => $"Slot {slot} (empty)";
 
-    public static string WorldLine(int act, DateTime lastPlayed) => $"Act {act}   Last played {When(lastPlayed)}";
+    public static string WorldLine(int act, DateTime lastPlayed) => $"Act {act}\nLast played {When(lastPlayed)}";
 
-    /// <summary>The names of a world's characters, as many as fit in a slot.</summary>
+    /// <summary>The names of a world's characters, one per line, as many as fit in a slot.</summary>
     public static string CharacterNames(IReadOnlyList<WorldCharacter> characters) {
         const int shown = 3;
         if (characters.Count == 0) return "No characters yet";
 
-        var names = string.Join(", ", characters.OrderByDescending(c => c.LastPlayed).Take(shown).Select(c => c.Name));
-        return characters.Count > shown ? $"{names} and {characters.Count - shown} more" : names;
+        var names = string.Join("\n", characters.OrderByDescending(c => c.LastPlayed).Take(shown).Select(c => c.Name));
+        return characters.Count > shown ? $"{names}\nand {characters.Count - shown} more" : names;
     }
 
     public static string WorldHelp(IReadOnlyList<WorldCharacter> characters) {
@@ -108,13 +108,13 @@ internal static class WorldUiTexts {
     public static string CharacterLine(CharacterSummary summary) {
         var minutes = (int) (summary.PlayTime / 60f);
         var parts = new List<string>();
-        if (summary.Area.Length > 0) parts.Add(Area(summary.Area));
         parts.Add(minutes >= 60 ? $"{minutes / 60}h {minutes % 60:00}m" : $"{minutes}m");
         if (summary.Completion > 0f) {
             parts.Add(summary.Completion.ToString("0.#", CultureInfo.InvariantCulture) + "%");
         }
 
-        return string.Join("   ", parts);
+        var line = string.Join("   ", parts);
+        return summary.Area.Length > 0 ? $"{Area(summary.Area)}\n{line}" : line;
     }
 
     public static string CharacterHelp(string lastPlayedBy, DateTime lastPlayed) =>

@@ -18,9 +18,9 @@ internal record SlotInfo {
     public string Name { get; init; } = "";
     /// <summary>The smaller line under the name.</summary>
     public string Line { get; init; } = "";
-    /// <summary>Left, where the game has the health, if <see cref="Stats"/> is null.</summary>
+    /// <summary>Above, where the game has the health, if <see cref="Stats"/> is null.</summary>
     public string People { get; init; } = "";
-    /// <summary>Left below it, standing out.</summary>
+    /// <summary>Below it, standing out.</summary>
     public string Tag { get; init; } = "";
     /// <summary>The health, silk and money of a character.</summary>
     public CharacterSummary? Stats { get; init; }
@@ -45,9 +45,16 @@ internal class SlotLook {
     private readonly HashSet<Transform> _skipped = [];
     /// <summary>What a slot needs, with everything above it: visible in the copy whatever the original shows.</summary>
     private readonly HashSet<Transform> _wanted = [];
-    /// <summary>The size of the original on our canvas, and the distance to the next one.</summary>
-    private readonly Vector3 _scale = Vector3.one;
-    private readonly float _pitch;
+    private readonly Font? _font;
+
+    /// <summary>The slot of the game is an upright card of 475x840; this is its width as a part of its height.</summary>
+    public const float Proportion = 475f / 840f;
+
+    /// <summary>From one slot of the game to the next, in widths of a slot; 0 if that is not known.</summary>
+    public float Spacing { get; }
+
+    /// <summary>What was measured on the game's slot, for tools.</summary>
+    public string Source { get; } = "source=none";
 
     public SlotLook(GameMenuLook? look) {
         _look = look;
@@ -55,27 +62,32 @@ internal class SlotLook {
             var ui = global::UIManager.instance;
             var slot = ui != null ? ui.slotOne : null;
             _found = slot != null ? slot.transform : null;
-            if (slot == null || slot.transform is not RectTransform rect || slot.locationText == null ||
-                slot.background == null || rect.rect.width < 100f || rect.rect.height < 20f) {
+            if (slot == null || slot.transform is not RectTransform rect || slot.background == null) {
                 Log(false, slot == null ? "no slot" : "unexpected slot");
                 return;
             }
 
-            var canvas = rect.GetComponentInParent<Canvas>(true);
-            var root = canvas != null ? canvas.rootCanvas.transform.lossyScale : Vector3.one;
-            _scale = new Vector3(Ratio(rect.lossyScale.x, root.x), Ratio(rect.lossyScale.y, root.y), 1f);
+            var size = rect.rect.size;
             var next = ui!.slotTwo;
-            _pitch = next != null && Mathf.Abs(root.y) > 0.00001f
-                ? Mathf.Abs(next.transform.position.y - rect.position.y) / Mathf.Abs(root.y)
+            var spacing = next != null && size.x > 0f
+                ? Mathf.Abs(rect.InverseTransformPoint(next.transform.position).x) / size.x
                 : 0f;
-            if (_pitch < 20f) _pitch = rect.rect.height * Mathf.Abs(_scale.y);
+            // A screen that the game has not laid out yet has them all in one place
+            if (spacing is > 1f and < 2f) Spacing = spacing;
+            Source = $"source={size.x:0}x{size.y:0} spacing={spacing:0.00}";
+            // Something else than the upright card this was made for: its parts would end up anywhere
+            if (size.x < 100f || Mathf.Abs(size.x / size.y - Proportion) > 0.12f) {
+                Log(false, $"unexpected size {size.x:0}x{size.y:0}");
+                return;
+            }
 
+            _font = slot.locationText != null ? slot.locationText.font : null;
             foreach (var part in Parts(slot)) Want(part, rect);
             foreach (var part in new UnityEngine.Component?[] {
                          slot.clearSaveButton, slot.clearSavePrompt, slot.clearSaveConfirmPrompt,
                          slot.restoreSaveButton, slot.saveCorruptedText, slot.saveIncompatibleText, slot.loadingText,
                          slot.defeatedText, slot.defeatedBackground, slot.brokenSteelOrb, slot.slotNumberText,
-                         slot.completionText, slot.saveSlotCompletionIcons, slot.blackThreadInfectedGroup,
+                         slot.locationText, slot.playTimeText, slot.newGameText, slot.completionText, slot.saveSlotCompletionIcons, slot.blackThreadInfectedGroup,
                          slot.blackThreadsParent
                      }) {
                 if (part != null && !_wanted.Contains(part.transform)) _skipped.Add(part.transform);
@@ -107,9 +119,6 @@ internal class SlotLook {
         yield return slot.silkBar;
         yield return slot.rosaryText;
         yield return slot.shardText;
-        yield return slot.locationText;
-        yield return slot.playTimeText;
-        yield return slot.newGameText;
     }
 
     private void Want(UnityEngine.Component? part, Transform root) {
@@ -143,90 +152,68 @@ internal class SlotLook {
         root.gameObject.SetActive(false);
         var slot = (RectTransform) Copy(_sourceRect!, root, copies);
         slot.anchorMin = slot.anchorMax = slot.pivot = new Vector2(0.5f, 0.5f);
-        slot.sizeDelta = _sourceRect!.rect.size;
-
-        // As large as in the game, unless four of them or the actions beside them need the room
-        var wide = _sourceRect.rect.width;
-        var picture = source.background.rectTransform.rect.width;
-        if (picture > wide * 0.4f && picture < wide) wide = picture;
-        var fit = Mathf.Min(height / _pitch, width / (wide * Mathf.Abs(_scale.x)), 1.15f);
-        slot.localScale = new Vector3(_scale.x * fit, _scale.y * fit, 1f);
+        var size = _sourceRect!.rect.size;
+        slot.sizeDelta = size;
+        var fit = Mathf.Min(width / size.x, height / size.y);
+        slot.localScale = new Vector3(fit, fit, 1f);
         slot.anchoredPosition = Vector2.zero;
 
-        var view = new SlotView(root, info);
+        var view = new SlotView(root, info, true);
         view.Fleurs.AddRange((source.frameFluers ?? []).Select(f => Find<Animator>(f, copies)).OfType<Animator>());
         view.Highlight = Find<Animator>(source.highlight, copies);
-        if (view.Highlight == null && Find<Image>(source.highlightImage, copies) is { } still) {
-            view.StillHighlight = still.gameObject;
+        if (Find<Image>(source.highlightImage, copies) is { } still) {
+            var material = info.Empty ? source.highlightMatEmpty : source.highlightMatFull;
+            if (material != null) still.material = material;
+            if (view.Highlight == null) view.StillHighlight = still.gameObject;
         }
 
         var background = Find<Image>(source.background, copies)!;
-        var location = Find<Text>(source.locationText, copies)!;
-        var time = Find<Text>(source.playTimeText, copies);
-        // The room of a text in the units of the slot: half of it, the other half has the health and names
-        var half = width * 0.47f / Mathf.Abs(slot.localScale.x);
-
         if (info.Empty) {
-            background.gameObject.SetActive(false);
-            foreach (var part in new UnityEngine.Component?[] {
-                         source.healthSlots, source.silkBar, source.rosaryText, source.shardText, source.locationText,
-                         source.playTimeText, source.activeSaveSlot
-                     }) {
-                Hide(part, copies);
-            }
-
-            Hide(source.rosaryGroup != null ? source.rosaryGroup.transform : null, copies);
-            Hide(source.shardGroup != null ? source.shardGroup.transform : null, copies);
-            var label = source.newGameText != null && copies.TryGetValue(source.newGameText.transform, out var empty)
-                ? empty.GetComponentInChildren<Text>(true)
-                : null;
-            if (label != null) Write(label, info.Name, half * 2f, W.Plain);
-            else Own(root, info.Name, 0f, 0f, width, 40, W.Plain, TextAnchor.MiddleCenter);
-            root.gameObject.SetActive(true);
-            return view;
+            background.enabled = false;
+            foreach (Transform child in background.transform) child.gameObject.SetActive(false);
+        } else {
+            var sprite = Picture(source.saveSlots, info.Picture);
+            background.sprite = sprite;
+            background.enabled = sprite != null;
+            if (info.Taken) background.color *= new Color(0.45f, 0.45f, 0.45f, 1f);
         }
 
-        Hide(source.newGameText, copies);
-        var sprite = Picture(source.saveSlots, info.Picture);
-        background.sprite = sprite;
-        background.enabled = sprite != null;
-        if (info.Taken) background.color *= new Color(0.45f, 0.45f, 0.45f, 1f);
-
-        Write(location, info.Name, half, info.Taken ? W.Faint : location.color);
-        if (time != null) Write(time, info.Line, half, info.Taken ? W.Warning : time.color);
-        else Own(root, info.Line, width * 0.25f, -height * 0.2f, width * 0.45f, 28, info.Taken ? W.Warning : W.Plain,
-            TextAnchor.MiddleRight);
-
-        var health = source.healthSlots;
-        if (info.Stats is { } stats) {
-            if (health != null) Health(health, stats, copies);
+        if (info.Stats is { } stats && !info.Empty) {
+            if (source.healthSlots != null) Health(source.healthSlots, stats, copies);
             if (source.silkBar != null) Silk(source.silkBar, stats, copies);
             Money(source.rosaryGroup, source.rosaryText, stats.Rosaries, copies);
             Money(source.shardGroup, source.shardText, stats.Shards, copies);
         } else {
-            Hide(health, copies);
-            Hide(source.silkBar, copies);
-            Money(source.rosaryGroup, source.rosaryText, null, copies);
-            Money(source.shardGroup, source.shardText, null, copies);
+            Hide(source.activeSaveSlot, copies);
         }
 
         root.gameObject.SetActive(true);
-
-        // Where the health begins in the game, the names and the state do too
-        var left = -width / 2f + 60f;
-        if (health != null) {
-            var corner = root.InverseTransformPoint(copies[health.transform].TransformPoint(
-                ((RectTransform) health.transform).rect.min)).x;
-            if (corner > -width / 2f && corner < -width / 5f) left = corner;
-        }
-
-        var room = -left - 20f;
-        var both = info.People.Length > 0 && info.Tag.Length > 0;
-        // With the health shown, the state goes under the name instead: it has its own line there
-        if (info.People.Length > 0) Own(root, info.People, left + room / 2f, both ? 20f : 0f, room, 30, W.Plain);
-        if (info.Tag.Length > 0) Own(root, info.Tag, left + room / 2f, both ? -22f : 0f, room, 28, W.Warning);
+        Texts(root, info, width, height, false);
         Still(root);
         return view;
+    }
+
+    /// <summary>
+    /// The texts of a slot, in the game's places: its line at the bottom right and the name above it, as the game has
+    /// the time and the place. The names of a world's characters are where a character has its health and money.
+    /// </summary>
+    private void Texts(RectTransform root, SlotInfo info, float width, float height, bool plain) {
+        // The game keeps its texts this far from the edge
+        var room = width * 0.83f;
+        if (info.Empty) {
+            Own(root, info.Name, 0f, room, height * 0.3f, 38, W.Plain, TextAnchor.MiddleCenter);
+            return;
+        }
+
+        Own(root, info.Line, height * -0.348f, room, height * 0.154f, 25, info.Taken ? W.Warning : W.Plain,
+            TextAnchor.LowerRight);
+        Own(root, info.Name, height * -0.165f, room, height * 0.198f, 34, info.Taken ? W.Faint : W.Plain,
+            TextAnchor.LowerRight);
+        var people = plain && info.Stats is { } stats
+            ? $"Health {stats.Health}\nSilk {stats.Silk}" + (stats.Rosaries is { } money ? $"\nRosaries {money}" : "")
+            : info.People;
+        Own(root, people, height * 0.225f, room, height * 0.34f, 30, W.Plain, TextAnchor.UpperLeft);
+        Own(root, info.Tag, height * -0.005f, room, height * 0.106f, 26, W.Warning, TextAnchor.MiddleLeft);
     }
 
     private static void Health(SaveProfileHealthBar source, CharacterSummary stats, Dictionary<Transform, Transform> copies) {
@@ -344,12 +331,17 @@ internal class SlotLook {
         foreach (Transform child in source) {
             // Health and silk that the game added for its own save
             if (_skipped.Contains(child) || (child.name.EndsWith("(Clone)") && !_wanted.Contains(child))) continue;
+            // Other pages of the slot, as its restore points, and effects
+            if (!_wanted.Contains(child) && (source == _sourceRect || !HasLooks(child))) continue;
 
             Copy(child, rect, copies);
         }
 
         return rect;
     }
+
+    private static bool HasLooks(Transform part) =>
+        part.GetComponentInChildren<Graphic>(true) != null || part.GetComponentInChildren<LayoutElement>(true) != null;
 
     private static void CopyLooks(Transform source, GameObject target, bool wanted) {
         if (source.GetComponent<CanvasGroup>() is { } group && group != null) {
@@ -483,51 +475,50 @@ internal class SlotLook {
         if (source != null && copies.TryGetValue(source.transform, out var copy)) copy.gameObject.SetActive(false);
     }
 
-    private static void Write(Text text, string content, float width, Color color) {
-        text.text = content;
-        text.color = color;
-        text.resizeTextForBestFit = false;
-        text.horizontalOverflow = HorizontalWrapMode.Overflow;
-        text.verticalOverflow = VerticalWrapMode.Overflow;
-        WorldScreen.Shrink(text, width);
-    }
+    /// <summary>A text over as many lines as its box holds. Too long, it gets smaller; it is never cut off.</summary>
+    private void Own(RectTransform parent, string content, float y, float width, float height, int size, Color color,
+        TextAnchor alignment) {
+        if (content.Length == 0) return;
 
-    private void Own(RectTransform parent, string content, float x, float y, float width, int size, Color color,
-        TextAnchor alignment = TextAnchor.MiddleLeft) =>
-        WorldScreen.Label(parent, content, x, y, width, 44f, size, color, _look?.EntryFont, alignment);
+        var text = W.Line(parent, "", 0f, y, width, height, size, color, alignment);
+        if (_font != null) text.font = _font;
+        // Readable on any picture
+        var shadow = text.gameObject.AddComponent<Shadow>();
+        shadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
+        shadow.effectDistance = new Vector2(2f, -2f);
+
+        // A word is only broken where it would have to be tiny otherwise
+        foreach (var word in content.Split(' ', '\n')) {
+            text.text = word;
+            while (text.fontSize > size * 0.65f && text.preferredWidth > width) text.fontSize--;
+        }
+
+        text.text = content;
+        text.horizontalOverflow = HorizontalWrapMode.Wrap;
+        while (text.fontSize > 10 && text.preferredHeight > height) text.fontSize--;
+    }
 
     private static void Still(UnityEngine.Component root) {
         foreach (var graphic in root.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
     }
 
+    /// <summary>The same card without anything of the game: a thin frame, golden while selected.</summary>
     private SlotView Plain(Transform parent, SlotInfo info, float width, float height) {
         var root = W.Empty(parent, "SSMP_Slot", 0f, 0f, width, height);
-        var line = info.Taken ? W.Disabled : W.Edge;
-        W.Box(root, "Top", 0f, height / 2f - 6f, width * 0.8f, 2f, line);
-        W.Box(root, "Bottom", 0f, -height / 2f + 6f, width * 0.8f, 2f, line);
-        if (info.Empty) {
-            Own(root, info.Name, 0f, 0f, width - 40f, 40, W.Plain, TextAnchor.MiddleCenter);
-        } else {
-            var half = width / 2f - 40f;
-            var people = info.Stats is { } stats
-                ? $"Health {stats.Health}   Silk {stats.Silk}" + (stats.Rosaries is { } money ? $"   Rosaries {money}" : "")
-                : info.People;
-            Own(root, info.Name, width / 4f, 24f, half, 38, info.Taken ? W.Faint : W.Plain, TextAnchor.MiddleRight);
-            Own(root, info.Line, width / 4f, -26f, half, 28, info.Taken ? W.Warning : W.Faint,
-                TextAnchor.MiddleRight);
-            Own(root, people, -width / 4f, info.Tag.Length > 0 ? 20f : 0f, half, 30, W.Plain);
-            Own(root, info.Tag, -width / 4f, people.Length > 0 ? -22f : 0f, half, 28, W.Warning);
-        }
-
+        var card = W.Box(root, "Card", 0f, 0f, width, height, new Color(0f, 0f, 0f, 0.45f));
+        W.Frame(card, info.Taken ? W.Disabled : W.Edge);
+        var selected = W.Empty(root, "Selected", 0f, 0f, width, height);
+        W.Frame(selected, W.Gold, 3f);
+        Texts(root, info, width, height, true);
         Still(root);
-        return new SlotView(root, info);
+        return new SlotView(root, info, false) { StillHighlight = selected.gameObject };
     }
 
     /// <summary>What the game's slot consists of, with the places of its parts, to look at from tools.</summary>
     public string Describe() {
         if (_found == null) return "no slot of the game";
 
-        var text = new StringBuilder($"used={_source != null} scale={_scale} pitch={_pitch:0}\n");
+        var text = new StringBuilder($"used={_source != null} {Source}\n");
         Add(_found, 0);
         return text.ToString();
 
@@ -551,7 +542,7 @@ internal class SlotLook {
 }
 
 /// <summary>One slot on the page.</summary>
-internal class SlotView(RectTransform root, SlotInfo info) {
+internal class SlotView(RectTransform root, SlotInfo info, bool gameLook) {
     private static readonly int Show = Animator.StringToHash("show");
     private static readonly int Hide = Animator.StringToHash("hide");
 
@@ -564,13 +555,10 @@ internal class SlotView(RectTransform root, SlotInfo info) {
     /// <summary>A highlight without an animation.</summary>
     public GameObject? StillHighlight { get; set; }
 
-    /// <summary>Whether the slot itself shows that it is selected.</summary>
-    public bool HasHighlight => Highlight != null || StillHighlight != null;
-
     public bool Shows(PageRow row) => Root != null && info.Equals(row.Slot);
 
-    public void Place(float y, bool selected) {
-        Root.anchoredPosition = new Vector2(0f, y);
+    public void Place(float x, float y, bool selected) {
+        Root.anchoredPosition = new Vector2(x, y);
         var again = !_drawn || !Root.gameObject.activeSelf;
         if (!Root.gameObject.activeSelf) Root.gameObject.SetActive(true);
         // Being switched off puts an animation back to its start
@@ -589,6 +577,55 @@ internal class SlotView(RectTransform root, SlotInfo info) {
 
         animator.ResetTrigger(show ? Hide : Show);
         animator.SetTrigger(show ? Show : Hide);
+    }
+
+    /// <summary>
+    /// Write down where the slot, its pictures and its texts are, in the units of the canvas from the middle of the
+    /// slot. Texts as they are drawn, not their boxes.
+    /// </summary>
+    /// <returns>How many texts leave the slot.</returns>
+    public int Measure(StringBuilder text) {
+        var card = Root.rect;
+        var at = Root.anchoredPosition;
+        text.Append($" look={(gameLook ? "game" : "plain")} at {at.x:0},{at.y:0} size {card.width:0}x{card.height:0}\n");
+        foreach (var image in Root.GetComponentsInChildren<Image>(false)) {
+            if (!image.enabled || image.color.a <= 0f) continue;
+
+            var box = image.rectTransform.rect;
+            text.Append($"  image {image.name} {Place(image, box.min, box.max, out _)}\n");
+        }
+
+        var outside = 0;
+        foreach (var label in Root.GetComponentsInChildren<Text>(false)) {
+            if (label.text.Length == 0) continue;
+
+            var verts = label.cachedTextGenerator.verts;
+            var where = "not drawn yet";
+            var inside = true;
+            if (verts.Count > 0) {
+                Vector2 min = verts[0].position, max = min;
+                foreach (var vert in verts) {
+                    min = Vector2.Min(min, vert.position);
+                    max = Vector2.Max(max, vert.position);
+                }
+
+                where = Place(label, min / label.pixelsPerUnit, max / label.pixelsPerUnit, out inside);
+            }
+
+            if (!inside) outside++;
+            text.Append($"  text \"{label.text.Replace("\n", " / ")}\" font={label.fontSize} {where}{(inside ? "" : " OUTSIDE")}\n");
+        }
+
+        return outside;
+
+        string Place(Graphic part, Vector2 min, Vector2 max, out bool within) {
+            Vector2 low = Root.InverseTransformPoint(part.transform.TransformPoint(min));
+            Vector2 high = Root.InverseTransformPoint(part.transform.TransformPoint(max));
+            within = low.x >= card.xMin - 1f && high.x <= card.xMax + 1f && low.y >= card.yMin - 1f &&
+                     high.y <= card.yMax + 1f;
+            var middle = (low + high) / 2f;
+            return $"at {middle.x:0},{middle.y:0} size {high.x - low.x:0}x{high.y - low.y:0}";
+        }
     }
 
     public void Destroy() {

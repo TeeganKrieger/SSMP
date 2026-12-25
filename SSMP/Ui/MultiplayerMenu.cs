@@ -10,13 +10,13 @@ using UnityEngine;
 namespace SSMP.Ui;
 
 /// <summary>
-/// The pages of the multiplayer menu, which take the place of the title menu. First what to do (host, join), then with
-/// whom: Steam friends, a lobby code, the public lobbies or an address. What the pages do is up to the
+/// The pages of the multiplayer menu, which take the place of the title menu. First what to do (host, join, own
+/// settings), then with whom: Steam friends, a lobby code, the public lobbies or an address. What the pages do is up to the
 /// <see cref="IMultiplayerSource"/>.
 /// </summary>
 internal class MultiplayerMenu {
     internal enum PageOf {
-        Main, Host, HostSteam, HostLobby, HostAddress, Join, JoinLobby, JoinPublic, JoinAddress, Difficulty
+        Main, Host, HostSteam, HostLobby, HostAddress, Join, JoinLobby, JoinPublic, JoinAddress, Settings
     }
 
     private const string Hidden = "Hidden";
@@ -47,7 +47,7 @@ internal class MultiplayerMenu {
 
     private readonly WorldScreen _screen = new();
     private readonly TitleNotice _notice;
-    private readonly DifficultyPage _difficulty;
+    private readonly OwnSettingsPage _settings;
 
     /// <summary>The entry that was selected on each page, for the way back.</summary>
     private readonly Dictionary<PageOf, string> _selected = new();
@@ -71,7 +71,7 @@ internal class MultiplayerMenu {
     public MultiplayerMenu(IMultiplayerSource source, TitleNotice notice) {
         _source = source;
         _notice = notice;
-        _difficulty = new DifficultyPage(() => _source, () => Go(PageOf.Main), message => Say(message));
+        _settings = new OwnSettingsPage(() => _source, () => AskName(null), () => Go(PageOf.Main));
         MonoBehaviourUtil.Instance.OnUpdateEvent += Update;
     }
 
@@ -180,7 +180,6 @@ internal class MultiplayerMenu {
         _drawn = "";
         if (_page is PageOf.HostLobby or PageOf.JoinLobby or PageOf.JoinPublic) _source.CheckMatchmaking();
         if (_page == PageOf.JoinPublic) _source.FetchLobbies();
-        if (_page == PageOf.Difficulty) _difficulty.Start();
         Draw(true);
     }
 
@@ -253,7 +252,7 @@ internal class MultiplayerMenu {
         PageOf.JoinLobby => JoinLobbyPage(),
         PageOf.JoinPublic => PublicPage(),
         PageOf.JoinAddress => JoinAddressPage(),
-        PageOf.Difficulty => _difficulty.Build(),
+        PageOf.Settings => _settings.Build(),
         _ => MainPage()
     };
 
@@ -273,8 +272,7 @@ internal class MultiplayerMenu {
     private Page MainPage() => Entries(
         "Multiplayer",
         [
-            Entry("host", "Host a Game"), Entry("join", "Join a Game"), Entry("name", "Name"),
-            Entry("difficulty", "Difficulty"), Entry("export", "Export to Single Player")
+            Entry("host", "Host a Game"), Entry("join", "Join a Game"), Entry("settings", "Multiplayer Settings")
         ],
         key => {
             switch (key) {
@@ -284,14 +282,8 @@ internal class MultiplayerMenu {
                 case "join":
                     Go(PageOf.Join);
                     break;
-                case "name":
-                    AskName(null);
-                    break;
-                case "difficulty":
-                    Go(PageOf.Difficulty);
-                    break;
-                case "export":
-                    _source.Export();
+                case "settings":
+                    Go(PageOf.Settings);
                     break;
             }
         },
@@ -299,9 +291,9 @@ internal class MultiplayerMenu {
         key => key switch {
             "host" => "Open one of your worlds for others.",
             "join" => "Play in the world of somebody else.",
-            "name" => _source.Name.Length > 0 ? $"You play as {_source.Name}." : "You have no name yet.",
-            "difficulty" => "How hard the game is for you. The others choose for themselves.",
-            _ => "Copy one of your characters and its world into a single player save."
+            _ => _source.Name.Length > 0
+                ? $"Your name and how hard the game is for you. You play as {_source.Name}."
+                : "Your name and how hard the game is for you."
         }
     );
 

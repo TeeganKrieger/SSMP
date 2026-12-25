@@ -189,6 +189,25 @@ internal class UiManager : IUiManager {
     /// <summary>The menus around worlds and characters.</summary>
     private WorldUi _worldUi = null!;
 
+    /// <summary>The longest wait for a fade of the title menu, so that nothing hangs on one that never ends.</summary>
+    private const float TitleWait = 8f;
+
+    /// <summary>Frames that the title has to be whole: its fades end a frame or two later than it looks.</summary>
+    private const int SteadyFrames = 4;
+
+    /// <summary>For how many frames the entries of the title, and its logo, have been fully there.</summary>
+    private int _titleSteady;
+    private int _logoSteady;
+
+    /// <summary>The game is fading its title in.</summary>
+    private bool _titleComing;
+    private float _titleComingUntil;
+
+    /// <summary>How many of our fades of the title are running.</summary>
+    private int _titleFades;
+    private bool _isLeavingMultiplayerMenu;
+    private SpriteRenderer? _titleRepaired;
+
     /// <summary>A world menu was left and the multiplayer menu is about to show.</summary>
     private bool _returningFromWorldUi;
 
@@ -339,7 +358,8 @@ internal class UiManager : IUiManager {
         
         _titleGuard = new TitleMenuGuard(
             () => ServerSettingsMenu.Blocking || SceneUtil.GetCurrentSceneName() == MenuTitleSceneName &&
-                (_connectGroup.IsActive() || _worldUi.IsOpen || _returningFromWorldUi),
+                (_connectGroup.IsActive() || _worldUi.IsOpen || _returningFromWorldUi || _isGoingToMultiplayerMenu ||
+                 _isLeavingMultiplayerMenu),
             IsInMultiplayerFlow,
             () => UM.mainMenuButtons?.gameObject.FindGameObjectInChildren(MultiplayerButtonName)
         );
@@ -422,6 +442,7 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void RegisterMenuHooks() {
         EventHooks.UIManagerUIGoToMainMenu += TryAddMultiplayerScreen;
+        EventHooks.UIManagerUIGoToMainMenu += OnTitleRequested;
         EventHooks.UIManagerReturnToMainMenu += OnReturnToMainMenu;
         EventHooks.GameManagerReturnToMainMenu += OnGameManagerReturnToMainMenu;
     }
@@ -450,6 +471,12 @@ internal class UiManager : IUiManager {
             _connectInterface?.ResetMenu();
             _worldUi?.Dismiss();
         }
+
+        // What was fading is gone, and its coroutines with it
+        _isGoingToMultiplayerMenu = false;
+        _titleFades = 0;
+        _titleSteady = _logoSteady = 0;
+        _titleComing = false;
 
         if (_eventSystem != null) {
             _eventSystem.enabled = !isNonGameplayScene;
@@ -686,9 +713,7 @@ internal class UiManager : IUiManager {
     /// Hide the multiplayer menu for a world menu.
     /// </summary>
     private void HideForWorldUi() {
-        if (!_connectGroup.IsActive()) return;
-
-        _worldUiFromMultiplayerMenu = true;
+        if (_connectGroup.IsActive()) _worldUiFromMultiplayerMenu = true;
         HideMultiplayerMenu();
     }
 
@@ -1553,6 +1578,8 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void OnMultiplayerMenuRequested() {
         MultiplayerButtonPressed?.Invoke();
+        // Whatever was left open before
+        _worldUi.GiveUp();
         _connectInterface.ResetMenu();
         _multiplayerMenuChain.Invoke();
     }
@@ -1567,10 +1594,15 @@ internal class UiManager : IUiManager {
     private IEnumerator GoToMultiplayerMenu() {
         _isGoingToMultiplayerMenu = true;
         try {
+            var limit = Time.unscaledTime + TitleWait;
+            while ((_isLeavingMultiplayerMenu || _titleComing) && Time.unscaledTime < limit) yield return null;
+
             IH.StopUIInput();
             yield return FadeOutCurrentMenu();
             IH.StartUIInput();
-            ShowMultiplayerMenu();
+            // A list that opened meanwhile, as after a Steam invite, stays and leads back to the menu
+            if (_worldUi.IsOpen) _worldUiFromMultiplayerMenu = true;
+            else ShowMultiplayerMenu();
         } finally {
             _isGoingToMultiplayerMenu = false;
         }
@@ -1579,14 +1611,23 @@ internal class UiManager : IUiManager {
     /// <summary>
     /// Fades out the current menu based on state.
     /// </summary>
-    private IEnumerator FadeOutCurrentMenu() {
+    private IEnumerator FadeOutCurrentMenu() => CountFade(FadeOutTitle());
+
+    private IEnumerator CountFade(IEnumerator fade) {
+        _titleFades++;
+        try {
+            yield return fade;
+        } finally {
+            _titleFades = System.Math.Max(0, _titleFades - 1);
+        }
+    }
+
+    private IEnumerator FadeOutTitle() {
         switch (UM.menuState) {
             case MainMenuState.MAIN_MENU:
                 // The menu objects are recreated when the menu scene reloads (after returning from a game), so every
                 // reference is read from the current UIManager and checked
-                if (UM.gameTitle != null) {
-                    UM.StartCoroutine(UM.FadeOutSprite(UM.gameTitle));
-                }
+                var logo = UM.gameTitle != null ? UM.StartCoroutine(UM.FadeOutSprite(UM.gameTitle)) : null;
 
                 if (UM.subtitleFSM != null) {
                     UM.subtitleFSM.SendEvent("FADE OUT");
@@ -1597,6 +1638,9 @@ internal class UiManager : IUiManager {
                 if (UM.mainMenuScreen != null) {
                     yield return UM.StartCoroutine(UM.FadeOutCanvasGroup(UM.mainMenuScreen));
                 }
+
+                // It ends a little later. A fade in that starts before would cancel it out for good
+                if (logo != null) yield return logo;
                 break;
             
             case MainMenuState.SAVE_PROFILES:
@@ -1746,6 +1790,7 @@ internal class UiManager : IUiManager {
         var atTitle = SceneUtil.GetCurrentSceneName() == MenuTitleSceneName;
         if (!atTitle) _worldUiFromMultiplayerMenu = false;
         _titleGuard.Update(atTitle);
+        WatchTitle(atTitle);
         FadeOutLateTitle(atTitle);
         _notice.Update(global::GameManager.SilentInstance is { GameState: GameState.MAIN_MENU } &&
                        !_connectGroup.IsActive() && !_worldUi.IsOpen);
@@ -1755,6 +1800,9 @@ internal class UiManager : IUiManager {
         if (_connectGroup.IsActive() && SceneUtil.GetCurrentSceneName() != MenuTitleSceneName) {
             HideMultiplayerUi("not_in_main_menu");
         }
+
+        // Never two of them, whatever brought the second one up: the list is on top
+        if (_connectGroup.IsActive() && _worldUi.IsOpen) HideForWorldUi();
     }
 
     /// <summary>
@@ -1767,25 +1815,107 @@ internal class UiManager : IUiManager {
         var um = UM;
         if (um == null || um.menuState != MainMenuState.MAIN_MENU) return;
 
-        var title = um.mainMenuScreen;
-        // The fade makes it not interactable at once, so this happens once
-        if (title == null || !title.gameObject.activeInHierarchy || !title.interactable || title.alpha < 1f) return;
+        // The logo has a fade of its own
+        if (_logoSteady < SteadyFrames) return;
 
-        TestEventLog.Log("title_under_multiplayer_menu");
-        um.StartCoroutine(FadeOutCurrentMenu());
+        if (_titleSteady >= SteadyFrames) {
+            TestEventLog.Log("title_under_multiplayer_menu");
+            um.StartCoroutine(FadeOutCurrentMenu());
+        } else if (um.gameTitle != null) {
+            um.StartCoroutine(CountFade(um.FadeOutSprite(um.gameTitle)));
+        }
+
+        _titleSteady = _logoSteady = 0;
+    }
+
+    /// <summary>
+    /// Follow the game's title menu fading in. Its fades are as fast as ours: two that run against each other never
+    /// end, and a fade out that ends late switches off the menu that has just come back. So neither starts before the
+    /// other is over.
+    /// </summary>
+    private void WatchTitle(bool atTitle) {
+        var um = atTitle ? UM : null;
+        if (um == null) {
+            _titleSteady = _logoSteady = 0;
+            return;
+        }
+
+        RepairTitle(um);
+        var logo = um.gameTitle;
+        _logoSteady = logo == null || logo.gameObject.activeInHierarchy && logo.color.a >= 1f ? _logoSteady + 1 : 0;
+        var title = um.mainMenuScreen;
+        _titleSteady = um.menuState == MainMenuState.MAIN_MENU && title != null && title.gameObject.activeInHierarchy &&
+                       title.interactable && title.alpha >= 1f
+            ? _titleSteady + 1
+            : 0;
+        if (_titleComing && (IsTitleComplete || Time.unscaledTime >= _titleComingUntil)) _titleComing = false;
+    }
+
+    private bool IsTitleComplete => _titleSteady >= SteadyFrames && _logoSteady >= SteadyFrames;
+
+    /// <summary>
+    /// The title scene was loaded again under a UI manager that stayed: the game finds its new logo but not the
+    /// subtitle, and showing the title then stops before its entries.
+    /// </summary>
+    private void RepairTitle(UIManager um) {
+        if (um.subtitleFSM != null || um.gameTitle == null || _titleRepaired == um.gameTitle) return;
+
+        _titleRepaired = um.gameTitle;
+        var scene = um.gameTitle.gameObject.scene;
+        PlayMakerFSM? fsm = null;
+        foreach (var found in Object.FindObjectsByType<PlayMakerFSM>(
+                     FindObjectsInactive.Include, FindObjectsSortMode.None)) {
+            if (found.gameObject.scene != scene || !Array.Exists(found.FsmEvents, e => e.Name == "FADE IN") ||
+                !Array.Exists(found.FsmEvents, e => e.Name == "FADE OUT")) continue;
+
+            var named = found.name.IndexOf("subtitle", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (fsm == null || named) fsm = found;
+            if (named) break;
+        }
+
+        um.subtitleFSM = fsm;
+        // Without one, an empty one that ignores the events
+        if (um.subtitleFSM == null) um.subtitleFSM = um.gameTitle.gameObject.AddComponent<PlayMakerFSM>();
+        TestEventLog.Log("title_repaired", ("subtitle", fsm != null ? fsm.name : ""));
+    }
+
+    private void OnTitleRequested() {
+        _titleComing = true;
+        _titleComingUntil = Time.unscaledTime + TitleWait;
     }
 
     /// <summary>
     /// Leave the multiplayer menu for the main menu: pause key or the back button.
     /// </summary>
     private void HandlePauseKey() {
-        UM.StartCoroutine(UM.HideCurrentMenu());
-        UM.UIGoToMainMenu();
+        // Once is enough, whoever asks
+        if (_isLeavingMultiplayerMenu ||
+            !_connectGroup.IsActive() && !_worldUi.IsOpen && (_titleComing || IsTitleComplete)) return;
+
+        _worldUi.GiveUp();
         HideMultiplayerMenu();
         _connectInterface.ResetMenu();
 
         _isEnteringGame = false;
         MultiplayerSaveLocation.RequestDefault("left_multiplayer_menu");
+        MonoBehaviourUtil.Instance.StartCoroutine(ShowTitle());
+    }
+
+    /// <summary>Bring back the game's title menu, after whatever still fades there.</summary>
+    private IEnumerator ShowTitle() {
+        _isLeavingMultiplayerMenu = true;
+        try {
+            var limit = Time.unscaledTime + TitleWait;
+            while ((_titleFades > 0 || _titleComing) && Time.unscaledTime < limit) yield return null;
+
+            if (IsTitleComplete || _connectGroup.IsActive() || _worldUi.IsOpen ||
+                SceneUtil.GetCurrentSceneName() != MenuTitleSceneName) yield break;
+
+            // Hides what else is open by itself
+            UM.UIGoToMainMenu();
+        } finally {
+            _isLeavingMultiplayerMenu = false;
+        }
     }
 
     #endregion

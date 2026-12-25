@@ -26,6 +26,8 @@ internal class WorldUi : IWorldUi {
     private bool _waiting;
     private Action<CharacterPick?>? _onPicked;
     private Action<CharacterEdit>? _onEdit;
+    /// <summary>Tells whoever waits for a choice that there will be none.</summary>
+    private Action? _giveUp;
     /// <summary>Set while an export is being written.</summary>
     private Action<string?>? _exportResult;
 
@@ -39,6 +41,7 @@ internal class WorldUi : IWorldUi {
         _username = username;
         _hideMenu = hideMenu;
         _showMenu = showMenu;
+        _screen.TakenOver = GiveUp;
     }
 
     public bool IsOpen => _screen.IsOpen;
@@ -48,6 +51,7 @@ internal class WorldUi : IWorldUi {
 
     internal void PickWorld(IWorldSource source, Action<string?> onPicked) {
         Open(WorldsPage);
+        _giveUp = () => onPicked(null);
         ShowWorlds(source, onPicked, null, "");
     }
 
@@ -194,10 +198,9 @@ internal class WorldUi : IWorldUi {
         CharacterList list, string? lastUsedId, string username, bool canEdit, string? notice,
         Action<CharacterPick?> onPicked, Action<CharacterEdit> onEdit
     ) {
-        if (_screen.PageId != CharactersPage) {
-            Open(CharactersPage);
-            _error = "";
-        }
+        if (_screen.PageId != CharactersPage) _error = "";
+        Open(CharactersPage);
+        _giveUp = () => onPicked(null);
 
         _list = list;
         _lastUsed = lastUsedId;
@@ -242,6 +245,7 @@ internal class WorldUi : IWorldUi {
         if (_screen.PageId != CharactersPage) return;
 
         Log("characters", "closed");
+        _giveUp = null;
         _onPicked = null;
         _onEdit = null;
         _screen.Close();
@@ -266,8 +270,24 @@ internal class WorldUi : IWorldUi {
         Leave(true);
     }
 
+    /// <summary>
+    /// Another menu takes the place of whatever is open: as going back, but that menu shows itself.
+    /// </summary>
+    public void GiveUp() {
+        var answer = _giveUp;
+        _giveUp = null;
+        _onPicked = null;
+        _onEdit = null;
+        _screen.Close();
+        if (answer == null) return;
+
+        TestEventLog.Log("world_ui", ("screen", "any"), ("action", "given_up"));
+        answer();
+    }
+
     /// <summary>The game left the main menu.</summary>
     public void Dismiss() {
+        _giveUp = null;
         _onPicked = null;
         _onEdit = null;
         _screen.Close();
@@ -403,6 +423,7 @@ internal class WorldUi : IWorldUi {
 
     internal void PickExport(IWorldSource source, IReadOnlyList<ExportSlot> slots, Action<ExportChoice?> onPicked) {
         Open("export-worlds");
+        _giveUp = () => onPicked(null);
         ExportWorlds(source, slots, onPicked, null);
     }
 
@@ -553,19 +574,21 @@ internal class WorldUi : IWorldUi {
     }
 
     private void Open(string page) {
-        if (_screen.IsOpen) {
-            if (_screen.PageId != page) _screen.Close();
-            else return;
-        }
+        if (_screen.PageId != page) _screen.Close();
 
+        // Also when this list is open already: the menu may have come up since
         _hideMenu();
     }
 
     /// <summary>The slot of the game that the lists are drawn after, to look at from tools.</summary>
     internal string DescribeSlots() => _screen.DescribeSlots();
 
+    /// <summary>The slots on show with their sizes and texts.</summary>
+    internal string MeasureSlots() => _screen.MeasureSlots();
+
     /// <summary>Close the menu. Going back leads to the multiplayer menu.</summary>
     private void Leave(bool back) {
+        _giveUp = null;
         _screen.Close();
         if (back) _showMenu();
     }
