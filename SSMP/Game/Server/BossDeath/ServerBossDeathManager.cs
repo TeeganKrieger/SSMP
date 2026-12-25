@@ -69,6 +69,12 @@ internal partial class ServerBossDeathManager {
         public bool BossAfterArena;
         /// <summary>A check of the fight being left alone is due.</summary>
         public bool AloneCheck;
+        /// <summary>No boss of the fight lives any more, as of the last look with a living member there.</summary>
+        public bool BossDead;
+        /// <summary>The defeat flag of its boss was set: that is never taken back.</summary>
+        public bool FlagSet;
+        /// <summary>The boss counts as beaten: whatever ends the fight now, it is no loss.</summary>
+        public bool Beaten => BossDead || FlagSet;
     }
 
     private readonly NetServer _netServer;
@@ -100,6 +106,8 @@ internal partial class ServerBossDeathManager {
         _resetEntities = resetEntities;
         _lastMode = Mode;
 
+        // First of all: the others judge the fight by it
+        _fightSource.Heard += NoteBeaten;
         _fightSource.MembershipChanged += Evaluate;
         _fightSource.Heard += CheckAlone;
         _fightSource.Heard += CheckClimbWon;
@@ -324,7 +332,7 @@ internal partial class ServerBossDeathManager {
                 return;
             }
 
-            var changed = false;
+            var changed = UpdateBeaten(scene, fight);
             var states = new Dictionary<ushort, ArenaMemberState>();
             foreach (var (id, arena, state) in membership) {
                 fight.Arenas.Add(arena);
@@ -393,9 +401,12 @@ internal partial class ServerBossDeathManager {
             }
 
             var bossEnds = climb || !running || HeartRooms.Contains(scene) && !_fightSource.HasBoss(scene);
-            if (completed && !bossToCome || bossEnds && _fightSource.IsBossDefeated(scene)) {
+            var nobody = fight.Members.Values.All(m => !m.Alive);
+            if (completed && !bossToCome || bossEnds && _fightSource.IsBossDefeated(scene) ||
+                // The last one left or fell after the boss: the fight was won, not lost
+                nobody && fight.Beaten) {
                 fight.Phase = BossFightPhase.Won;
-            } else if (fight.Members.Values.All(m => !m.Alive)) {
+            } else if (nobody) {
                 fight.Phase = BossFightPhase.Wiped;
             } else if (!running && !climb) {
                 fight.Phase = BossFightPhase.Ended;
@@ -433,7 +444,7 @@ internal partial class ServerBossDeathManager {
     private void CheckAlone(string scene) {
         lock (_lock) {
             if (Mode == BossDeathMode.Normal || !_fights.TryGetValue(scene, out var fight) ||
-                fight.Phase != BossFightPhase.Running || fight.Members.Values.All(m => !m.Died) ||
+                fight.Phase != BossFightPhase.Running || fight.Beaten || fight.Members.Values.All(m => !m.Died) ||
                 _fightSource.AloneSeconds(scene) is not { } alone) {
                 return;
             }
@@ -568,6 +579,7 @@ internal partial class ServerBossDeathManager {
                 LockedOut = fight.Locked.Contains(player.Id),
                 Alive = fight.Members.Where(p => p.Value.Alive && p.Key != player.Id).Select(p => p.Key).ToList(),
                 Spectators = _spectators.Where(id => id != player.Id).ToList(),
+                Beaten = fight.Beaten,
                 Down = fight.Downed.Contains(player.Id),
                 Downed = fight.Downed.Where(id => id != player.Id).ToList(),
                 Sequence = ++_sequence

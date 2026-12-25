@@ -188,6 +188,13 @@ internal partial class ServerFightTracker {
         }
     }
 
+    /// <summary>Whether the flag is the one of a boss that was seen in the scene.</summary>
+    public bool FlagFits(string scene, string flag) {
+        lock (_lock) {
+            return _rooms.TryGetValue(scene, out var room) && Client.Reward.BossNames.CanBe(room.Bosses, flag) == true;
+        }
+    }
+
     /// <summary>Whether a living boss belongs to what runs in the scene.</summary>
     public bool HasBoss(string scene) => IsOpen(scene) || _getPlayers().Any(p => p.CurrentScene == scene && _inBossFight(p));
 

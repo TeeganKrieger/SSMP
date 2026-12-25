@@ -2525,6 +2525,7 @@ internal abstract class ServerManager : IServerManager {
                                                                  p.CurrentScene == playerData.CurrentScene))
                                       .Select(p => (p.Id, p.Username))
                                       .ToList();
+                _bossDeathManager.OnBossDefeated(playerData.CurrentScene ?? "", pdVarName!);
                 var record = _fightTracker.RecordOf(playerData.CurrentScene ?? "");
                 var fighters = _fightTracker.Winners(playerData.CurrentScene ?? "", id, pdVarName!);
                 QueueBossDefeatShared(pdVarName!, id, playerData.CurrentScene, recipientIds, room, record, fighters);

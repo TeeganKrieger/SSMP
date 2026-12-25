@@ -142,6 +142,8 @@ internal partial class BossDeathManager {
             _heldFrame = Time.frameCount;
             yield return null;
 
+            // Got up already, before the way to the menu (see RiseBeforeLeaving)
+            if (_undoDeath == null) break;
             // A quit keeps the death that is in the player data
             if (IsAtMenu()) break;
             if (EventHooks.IsReturningToMainMenu) continue;
@@ -153,7 +155,10 @@ internal partial class BossDeathManager {
                 else if (!_netClient.IsConnected) {
                     // Quitting disconnects first and leaves the scene a moment later: that is no death to play
                     if (offlineAt <= 0f) offlineAt = Time.unscaledTime;
-                    else if (Time.unscaledTime - offlineAt > OfflineSeconds) die = "disconnect";
+                    else if (Time.unscaledTime - offlineAt > OfflineSeconds) {
+                        if (IsBeaten(fight)) getUp = "disconnect_beaten";
+                        else die = "disconnect";
+                    }
                 }
                 else if (_refused) die = "refused";
                 else if (Mode != BossDeathMode.Downed) getUp = "mode_changed";
@@ -166,7 +171,8 @@ internal partial class BossDeathManager {
                 }
                 else if (fight?.Phase == BossFightPhase.Running) {
                     overAt = 0f;
-                    if (fight.Alive.Count > 0) loneAt = 0f;
+                    // With the boss beaten the server calls it won, whoever is left
+                    if (fight.Alive.Count > 0 || fight.Beaten) loneAt = 0f;
                     else if (loneAt <= 0f) loneAt = Time.unscaledTime;
                     else if (Time.unscaledTime - loneAt > AnswerSeconds) die = "nobody_alive";
                 } else if (KeepSpectating?.Invoke(scene, fight) != true) {
@@ -217,6 +223,36 @@ internal partial class BossDeathManager {
             Die(body, nonLethal, deathType, die);
         } else {
             yield return GetUp(body, getUp!);
+        }
+    }
+
+    private bool IsBeaten(BossDeathData? fight) =>
+        _accepted && fight != null && (fight.Beaten || fight.Phase == BossFightPhase.Won);
+
+    /// <summary>
+    /// The session is about to end by no doing of this player (the server closed, the connection is gone). With the
+    /// boss beaten they are up: the living values go back into the player data before anything saves it on the way out.
+    /// </summary>
+    public void RiseBeforeLeaving() {
+        // Somebody who is quitting already left by their own doing
+        if (!IsDown || EventHooks.IsReturningToMainMenu || !_fights.TryGetValue(_downScene, out var fight) || !IsBeaten(fight)) return;
+
+        try {
+            var undo = _undoDeath;
+            _undoDeath = null;
+            undo?.Invoke();
+            var hero = HeroController.SilentInstance;
+            if (hero == null) return;
+
+            Stand(hero);
+            PlayerData.instance.health = 0;
+            hero.AddHealth(1);
+            hero.StartAnimationControl();
+            hero.RegainControl();
+            global::GameManager.instance.SaveGame(_ => { });
+            TestEventLog.Log("got_up", ("scene", SceneUtil.GetCurrentSceneName()), ("reason", "server_lost_beaten"));
+        } catch (Exception e) {
+            Logger.Error($"Could not get up before leaving:\n{e}");
         }
     }
 
