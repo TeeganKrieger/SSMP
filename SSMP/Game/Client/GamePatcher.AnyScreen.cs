@@ -5,6 +5,7 @@ using System.Reflection;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Entity.Action;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
