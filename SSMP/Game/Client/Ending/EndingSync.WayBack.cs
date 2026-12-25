@@ -198,6 +198,8 @@ internal partial class EndingSync {
             VibrationManager.StopAllVibration();
             gameManager.AwardQueuedAchievements();
             gameManager.TimePasses();
+            // The silk of Grand Mother Silk's sequence is not saved
+            EndingHud.ResetSilk();
             gameManager.SaveGame(didSave => saved = didSave);
         } catch (Exception e) {
             Logger.Error($"Could not save after the ending:\n{e}");
@@ -344,6 +346,7 @@ internal partial class EndingSync {
         cameras.OnCinematicEnd();
         cameras.silkSpool.RemoveUsing(SilkSpool.SilkUsingFlags.Normal, 1);
         cameras.silkSpool.RefreshSilk();
+        EndingHud.Restore();
         gameManager.inputHandler.SetSkipMode(SkipPromptMode.NOT_SKIPPABLE);
         gameManager.AudioManager.StopAndClearMusic();
         gameManager.AudioManager.StopAndClearAtmos();
