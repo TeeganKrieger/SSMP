@@ -98,6 +98,11 @@ internal partial class ServerFightTracker {
         public readonly HashSet<string> Bosses = [];
         /// <summary>Bosses without a defeat flag whose defeat was passed on, by entity type.</summary>
         public readonly HashSet<string> Beaten = [];
+        /// <summary>
+        /// Bosses whose defeat flag was set, or is certain, since the room was last empty: what they leave behind
+        /// still hurts in their death show, and starts no fight.
+        /// </summary>
+        public readonly HashSet<string> Defeated = [];
         /// <summary>What was last announced.</summary>
         public (bool, bool) Announced;
     }
@@ -405,6 +410,17 @@ internal partial class ServerFightTracker {
         }
     }
 
+    /// <summary>A boss of the room is beaten by its flag: which of those seen there, its name says.</summary>
+    public void NoteDefeated(string scene, string flag) {
+        lock (_lock) {
+            if (!_rooms.TryGetValue(scene, out var room)) return;
+
+            foreach (var boss in room.Bosses) {
+                if (Client.Reward.BossNames.CanBe([boss], flag) == true) room.Defeated.Add(boss);
+            }
+        }
+    }
+
     /// <summary>The boss is beaten but nothing has ended its fight without doors: end it, with those who are there.</summary>
     public void EndBeaten(string scene) {
         lock (_lock) {
@@ -449,6 +465,7 @@ internal partial class ServerFightTracker {
             var killed = data.Fatal && !counts &&
                          _getPlayers().Any(p => p.Id != id && p.CurrentScene == scene && !IsDead(room, p.Id));
             counts |= killed;
+            if (!room.Open && room.Defeated.Contains(data.Boss)) counts = false;
             if (data.Walled) {
                 room.Walled = true;
                 var inside = room.Players.Where(p => p.Value.Inside && !p.Value.Dead).Select(p => p.Key).ToList();

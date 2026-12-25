@@ -2824,6 +2824,9 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 * Client: `downed`, `downed_skipped`, `got_up`, `downed_lost`, `downed_left`. `got_up` reason `disconnect_beaten` or
   `server_lost_beaten`: the session ended without this player's doing after the boss was beaten.
 * Server: `downed_accepted`, `downed_refused`, `downed_got_up`.
+* Client `after_win_spared` (`scene`, `source`, `hazard`), at most one a second: a hit of kind `ENEMY` or `EXPLOSION`
+  was dropped within 10 s of standing up after a win (leftovers of the boss). A hit that the beaten boss still gives
+  somebody else is reported as before, but starts no new fight on the server.
 * Server `late_win_waiting` (`scene`, `flag`): the scene host's boss is past losing and its flag still to come (Phantom
   after the landed parry; Blue Angel, Kelp Pirate, Bay Gull, Bell Beast and Lace on the corpse's way to it, the
   Unravelled from her death to the heart; Last Judge through her long death; Forebrothers once both have fallen; White Cloverstag on her corpse's way; Tormented Trobbio, Second Sentinel (only with shared boss rewards) and the Bay town captain from the kill, though their talk is still to come). `late_win_stored` (`scene`,

@@ -2599,6 +2599,7 @@ internal abstract class ServerManager : IServerManager {
                                       .Select(p => (p.Id, p.Username))
                                       .ToList();
                 _bossDeathManager.OnBossDefeated(playerData.CurrentScene ?? "", pdVarName!);
+                _fightTracker.NoteDefeated(playerData.CurrentScene ?? "", pdVarName!);
                 var record = _fightTracker.RecordOf(playerData.CurrentScene ?? "");
                 var fighters = _fightTracker.Winners(playerData.CurrentScene ?? "", id, pdVarName!);
                 QueueBossDefeatShared(pdVarName!, id, playerData.CurrentScene, recipientIds, room, record, fighters);
@@ -2655,6 +2656,8 @@ internal abstract class ServerManager : IServerManager {
     private readonly ServerLateWins _lateWins;
 
     private void OnBossDecided(ushort id, string scene) {
+        if (LateWins.FlagOf(scene) is { } flag) _fightTracker.NoteDefeated(scene, flag);
+
         if (!FullSynchronisation || LateWins.NeedsSharedRewards(scene) && !InternalServerSettings.ShareBossRewards) {
             return;
         }

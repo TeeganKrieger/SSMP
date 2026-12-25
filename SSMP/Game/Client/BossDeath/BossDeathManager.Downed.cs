@@ -31,6 +31,9 @@ internal partial class BossDeathManager {
     /// <summary>Safe for this long after standing again.</summary>
     private const float ProtectedSeconds = 2f;
 
+    /// <summary>Spared from what is left of a beaten boss for this long after standing again.</summary>
+    private const float SparedSeconds = 10f;
+
     /// <summary>A lost connection is a death only when the player is still there after this long.</summary>
     private const float OfflineSeconds = 2f;
 
@@ -306,6 +309,10 @@ internal partial class BossDeathManager {
         hero.AddHealth(1);
         var animation = hero.GetComponent<HeroAnimationController>();
         var rising = moved ? 0f : Mathf.Max(0f, animation.GetClipDuration(RiseClip));
+        if (reason == "fight_won") {
+            _sparedScene = SceneUtil.GetCurrentSceneName();
+            _sparedUntil = Time.time + rising + SparedSeconds;
+        }
         InvulnerableMethod?.Invoke(hero, [rising + ProtectedSeconds]);
         camera.StopFreeze(true);
         if (camera.CurrentLockArea != null) camera.SetMode(CameraController.CameraMode.LOCKED);
@@ -322,6 +329,32 @@ internal partial class BossDeathManager {
         hero.StartAnimationControl();
         hero.RegainControl();
         hero.AcceptInput();
+    }
+
+    /// <summary>
+    /// A boss's farewell show can still hit (Trobbio's last flash). Who got up after a win is not hurt by enemies and
+    /// explosions in that room for a moment; spikes, acid and the like do, and so does a new fight there.
+    /// </summary>
+    private void OnTakeDamage(
+        Action<HeroController, GameObject, CollisionSide, int, HazardType, DamagePropertyFlags, bool> orig,
+        HeroController self, GameObject go, CollisionSide side, int amount, HazardType hazard,
+        DamagePropertyFlags flags, bool playWoundAudio
+    ) {
+        if (Time.time < _sparedUntil && amount > 0 && hazard is HazardType.ENEMY or HazardType.EXPLOSION &&
+            SceneUtil.GetCurrentSceneName() == _sparedScene && CurrentFight is not { Phase: BossFightPhase.Running }) {
+            // Contact asks every physics step: say it once a second
+            if (Time.time >= _sparedSaid) {
+                _sparedSaid = Time.time + 1f;
+                TestEventLog.Log(
+                    "after_win_spared", ("scene", _sparedScene), ("source", go == null ? "" : go.name),
+                    ("hazard", hazard.ToString())
+                );
+            }
+
+            return;
+        }
+
+        orig(self, go!, side, amount, hazard, flags, playWoundAudio);
     }
 
     /// <summary>The fight is lost: the game's own death, with everything it costs.</summary>
