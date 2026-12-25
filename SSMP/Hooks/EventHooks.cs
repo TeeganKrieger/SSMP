@@ -523,31 +523,54 @@ public static class EventHooks {
         );
     }
 
+    /// <summary>
+    /// Run the handlers of an event. A fault in one of them must neither skip the game's own method nor reach the game.
+    /// </summary>
+    private static void Raise(string name, Action raise) {
+        try {
+            raise();
+        } catch (Exception e) {
+            Logger.Error($"Exception thrown in {name} event:\n{e}");
+        }
+    }
+
     private static void OnUIManagerSetState(Action<UIManager, UIState> orig, UIManager self, UIState state) {
         orig(self, state);
 
-        UIManagerSetState?.Invoke(self, state);
+        Raise(nameof(UIManagerSetState), () => UIManagerSetState?.Invoke(self, state));
     }
 
     private static void OnUIManagerUIGoToMainMenu(Action<UIManager> orig, UIManager self) {
         orig(self);
 
-        UIManagerUIGoToMainMenu?.Invoke();
+        Raise(nameof(UIManagerUIGoToMainMenu), () => UIManagerUIGoToMainMenu?.Invoke());
     }
 
     private static IEnumerator OnUIManagerReturnToMainMenu(Func<UIManager, IEnumerator> orig, UIManager self) {
-        UIManagerReturnToMainMenu?.Invoke();
+        Raise(nameof(UIManagerReturnToMainMenu), () => UIManagerReturnToMainMenu?.Invoke());
 
         return orig(self);
     }
 
     private static bool OnLanguageHas(Func<string, string, bool> orig, string key, string sheet) {
-        var result = LanguageHas?.Invoke(key, sheet);
+        bool? result = null;
+        try {
+            result = LanguageHas?.Invoke(key, sheet);
+        } catch (Exception e) {
+            Logger.Error($"Exception thrown in LanguageHas event:\n{e}");
+        }
+
         return result ?? orig(key, sheet);
     }
 
     private static string OnLanguageGet(Func<string, string, string> orig, string key, string sheet) {
-        var result = LanguageGet?.Invoke(key, sheet);
+        string? result = null;
+        try {
+            result = LanguageGet?.Invoke(key, sheet);
+        } catch (Exception e) {
+            Logger.Error($"Exception thrown in LanguageGet event:\n{e}");
+        }
+
         return result ?? orig(key, sheet);
     }
 
@@ -559,17 +582,17 @@ public static class EventHooks {
     ) {
         orig(self, permaDeathMode, bossRushMode);
 
-        GameManagerStartNewGame?.Invoke();
+        Raise(nameof(GameManagerStartNewGame), () => GameManagerStartNewGame?.Invoke());
     }
 
     private static void OnGameManagerContinueGame(Action<GameManager> orig, GameManager self) {
         orig(self);
 
-        GameManagerContinueGame?.Invoke();
+        Raise(nameof(GameManagerContinueGame), () => GameManagerContinueGame?.Invoke());
     }
 
     private static IEnumerator OnGameManagerQuitGame(Func<GameManager, IEnumerator> orig, GameManager self) {
-        GameManagerQuitGame?.Invoke();
+        Raise(nameof(GameManagerQuitGame), () => GameManagerQuitGame?.Invoke());
 
         return orig(self);
     }
@@ -587,6 +610,9 @@ public static class EventHooks {
         } catch (Exception e) {
             Logger.Error($"Error in ReturnToMenuInstead handler:\n{e}");
         }
+
+        // Outside multiplayer the return is the game's own: no guard, no protection of the hero, no held back loads
+        if (!Util.SessionState.IsActive) return Leave(willSave, callback!);
 
         // A second GameManager.ReturnToMainMenu while one is running (e.g. the host left just as the player pressed quit)
         // loads Quit_To_Menu twice and leaves the game hung in that scene, so duplicates are dropped. The guard expires
@@ -923,14 +949,19 @@ public static class EventHooks {
         bool nonLethal,
         HeroController.DeathTypes deathTypes
     ) {
-        foreach (var spares in SparesDeath) {
-            nonLethal |= spares();
+        try {
+            foreach (var spares in SparesDeath) {
+                nonLethal |= spares();
+            }
+
+            // Before anybody hears of a death: this one may not happen
+            if (InterceptsDeath?.Invoke(self, nonLethal, deathTypes) is { } instead) return instead;
+
+            HeroControllerDie?.Invoke(nonLethal, deathTypes);
+        } catch (Exception e) {
+            // Without the game's own method the hero would stay dead for good
+            Logger.Error($"Exception thrown in a handler of the hero's death:\n{e}");
         }
-
-        // Before anybody hears of a death: this one may not happen
-        if (InterceptsDeath?.Invoke(self, nonLethal, deathTypes) is { } instead) return instead;
-
-        HeroControllerDie?.Invoke(nonLethal, deathTypes);
 
         return orig(self, nonLethal, deathTypes);
     }

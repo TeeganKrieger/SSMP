@@ -459,6 +459,8 @@ internal class ClientManager : IClientManager {
         // Then authorize the key on the locally hosted server
         serverManager.AuthorizeKey(_modSettings.AuthKey!);
 
+        SessionState.Connected = () => _netClient.IsConnected;
+
         // Register handlers for events from UI
         _uiManager.RequestClientConnectEvent +=
             (address, port, username, transportType, autoConnect, fallbackAddress) => {
@@ -855,6 +857,7 @@ internal class ClientManager : IClientManager {
 
         _autoConnect = false;
 
+        SessionState.OnDisconnected();
         _netClient.Disconnect();
         _worldSession.OnDisconnected();
         _settingsLink.OnDisconnect();

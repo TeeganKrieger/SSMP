@@ -77,7 +77,12 @@ internal class AdditiveSceneSync {
                 ),
                 (Action<Action<Scene, List<AsyncOperationHandle<SceneInstance>>>, Scene,
                     List<AsyncOperationHandle<SceneInstance>>>) ((orig, scene, operations) => {
-                    RemoveDeadLoaders();
+                    try {
+                        RemoveDeadLoaders();
+                    } catch (Exception e) {
+                        Logger.Warn($"Could not remove dead scene loaders: {e.Message}");
+                    }
+
                     orig(scene, operations);
                 })
             );

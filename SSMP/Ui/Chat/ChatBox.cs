@@ -148,6 +148,10 @@ internal class ChatBox : IChatBox {
     /// </summary>
     /// <param name="chatInput">The string message that was input.</param>
     private void OnChatSubmit(string chatInput) {
+        // The input field reports every press of Return, also with the chat closed. Closing it then would give back
+        // the pause and the hero's controls while the game holds them
+        if (!IsOpen) return;
+
         if (chatInput.Length > 0) {
             ChatInputEvent?.Invoke(chatInput);
         }
@@ -310,6 +314,13 @@ internal class ChatBox : IChatBox {
         InputHandler.Instance.StopMouseInput();
         InputHandler.Instance.PreventPause();
         SetEnabledHeroActions(false);
+    }
+
+    /// <summary>
+    /// Close the chat if it is open, giving back the pause and the hero's controls.
+    /// </summary>
+    public void Close() {
+        if (IsOpen) HideChatInput();
     }
 
     /// <summary>
