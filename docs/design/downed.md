@@ -22,7 +22,7 @@ default death mode. `Normal` and `RespawnOutside` stay as they are.
   For 10 s after standing (in that room, no new fight running) enemies and explosions cannot hurt them: a beaten boss's
   farewell show must not kill who just got up. Spikes, acid and the like still do. A hit by a boss beaten by its flag
   starts no new fight until the room was empty.
-* **Fight lost** (nobody alive in it any more, by the rules of `boss-death.md`, also left alone for 20 s): now the
+* **Fight lost** (nobody alive in it any more, by the rules of `boss-death.md`, also left alone for 20 s, see "What keeps and ends a fight" in `boss-join.md`): now the
   game's own death runs for every downed player, with everything it costs, then the wipe as today.
 * **Leaving while down is a death:** quitting to the menu, closing the game, a lost connection, `/return`: the save
   has the cocoon and the bench respawn. The character's save must therefore already be the dead one while the player is
