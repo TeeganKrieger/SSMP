@@ -1528,14 +1528,14 @@ internal class ClientManager : IClientManager {
         }
 
         if (_serverSettings.BossDeathMode != newServerSettings.BossDeathMode) {
-            var message = $"Boss death mode is now {(BossDeathMode) newServerSettings.BossDeathMode}";
+            var message = $"Dying in a boss fight: {SettingCatalog.Describe(nameof(ServerSettings.BossDeathMode), newServerSettings)}";
 
             UiManager.InternalChatBox.AddMessage(message);
             Logger.Info(message);
         }
 
         if (_serverSettings.BossJoinMode != newServerSettings.BossJoinMode) {
-            var message = $"Boss join is now {(BossJoinMode) newServerSettings.BossJoinMode}";
+            var message = $"Joining a running boss fight: {SettingCatalog.Describe(nameof(ServerSettings.BossJoinMode), newServerSettings)}";
 
             UiManager.InternalChatBox.AddMessage(message);
             Logger.Info(message);
