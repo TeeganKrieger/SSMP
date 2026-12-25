@@ -2821,7 +2821,8 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 |---|---|---|
 | `server_settings_access` (client) | `allowed` | The server says whether this player may change the settings: on joining if allowed, and on `/auth` / `/deauth`. |
 | `server_settings_menu` (client) | `action` = `entry_added` (`layout`), `entry_removed`, `open` (`page`), `page` (`page`), `close` (`reason`) | The pause menu entry and its pages. `reason`: `back`, `hit`, `died`, `no_pause`, `unpaused`, `menu_changed`, `room_changed`, `disconnected`, `not_admin`, `debug`. |
-| `server_settings_assets` (client) | `cursors`, `fleurs`, `titleFont`, `entryFont` | What of the game's own menu looks was found when the menu opened. |
+| `server_settings_fit` (client) | `result` | From `Measure()`: names and values checked, the room they have, and those drawn smaller. |
+| `server_settings_assets` (client) | `cursors`, `topFleur`, `bottomFleur`, `scrollbar`, `stackedAnswers`, `titleFont`, `entryFont` | What of the game's own menu looks was found when the menu opened. |
 | `server_settings_change` (client) | `id`, `value` | A change is sent. |
 | `server_settings_refused` (client) | `message` | The server refused a change. |
 | `server_setting_change` (server) | `by`, `id`, `value`, `ok`, `message` | A change from a menu arrived. |
@@ -2835,5 +2836,6 @@ first, to see the menu as a player does.
 | `Select(id)` | Select a setting (ID as in `/set`, e.g. `BossHealthScalingPercent`) or a group by name, opening its page. |
 | `Set(id, value)` | Change a setting as the menu does (`true`/`false` or a number). |
 | `AskResetAll()` | Show the question of "Reset all". |
+| `Measure()` | Check that all names and choice texts fit (menu open): `checked=.. smaller=..`. Nothing is ever cut off. |
 | `State()` | `page=.. row=.. value=.. buttons=.. asking=.. status=..` or `closed`. |
 | `Close()` | Close the menu. |
