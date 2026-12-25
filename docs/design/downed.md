@@ -30,6 +30,8 @@ default death mode. `Normal` and `RespawnOutside` stay as they are.
 * Down over a pit, spikes, lava, water or in the air: down at the nearest safe ground inside the arena (last safe
   ground of the hero, else next to a living member).
 * A fight that goes on in another room or on another floor: downed players come along and get up where the fight ends.
+* Duels that do not kill in the game (Shakra, Garmond in the Library, Pinstress): nobody goes down, the game's own way
+  stays. The loser wakes in the room with everything, also after a hit of something else than the duellist.
 * Alone in the fight, outside boss fights, Steel Soul: the game's own death.
 * Memories: the same rules; a lost fight ends as the game ends a death in a memory (no cocoon).
 

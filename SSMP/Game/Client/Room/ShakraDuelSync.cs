@@ -5,6 +5,7 @@ using HutongGames.PlayMaker.Actions;
 using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.BossDeath;
 using SSMP.Game.Client.Entity;
+using SSMP.Hooks;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -84,6 +85,7 @@ internal class ShakraDuelSync {
     private delegate void LeaveOrig(global::GameManager self, string seenBool);
 
     public void RegisterHooks() {
+        EventHooks.SparesDeath.Add(SparesDeath);
         try {
             _leaveHook = new Hook(
                 typeof(global::GameManager).GetMethod(
@@ -97,6 +99,7 @@ internal class ShakraDuelSync {
     }
 
     public void DeregisterHooks() {
+        EventHooks.SparesDeath.Remove(SparesDeath);
         _leaveHook?.Dispose();
         _leaveHook = null;
         Clear();
@@ -332,6 +335,27 @@ internal class ShakraDuelSync {
             // Idle switches it on as it is entered; this is for one that was in it all along
             prompt.Activate();
             _promptOff = false;
+        }
+    }
+
+    /// <summary>
+    /// Her duel does not kill, whatever dealt the last hit: only her own hits say so, and anything else in the room
+    /// would cost the rosaries. The same as in Garmond's duel.
+    /// </summary>
+    private bool SparesDeath() {
+        try {
+            if (_phase != Phase.Fight || SceneUtil.GetCurrentSceneName() != "Greymoor_08") return false;
+
+            // Where to wake up, which the game forgets with every death
+            var shakra = _entityManager.ActiveEntities.FirstOrDefault(e => e.Type == EntityType.MapperSparNPC);
+            var mine = IsHost ? shakra?.Object.Host : shakra?.Object.Client;
+            if (mine != null && Find(mine, Fsm) is { } talk) NonLethal(talk);
+
+            TestEventLog.Log("shakra_death_spared");
+            return true;
+        } catch (Exception e) {
+            Logger.Warn($"Could not check a death in Shakra's duel: {e.Message}");
+            return false;
         }
     }
 

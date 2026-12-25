@@ -185,7 +185,7 @@ internal class IntroTalkSync {
     public void RegisterHooks() {
         FinishedTalker = FindFinishedTalker;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
-        EventHooks.SparesDeath = SparesDeath;
+        EventHooks.SparesDeath.Add(SparesDeath);
         try {
             _talkHook = new Hook(
                 typeof(PlayMakerNPC).GetMethod(
@@ -263,7 +263,7 @@ internal class IntroTalkSync {
     public void DeregisterHooks() {
         FinishedTalker = null;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
-        EventHooks.SparesDeath = null;
+        EventHooks.SparesDeath.Remove(SparesDeath);
         _talkHook?.Dispose();
         _talkHook = null;
         _stateHook?.Dispose();

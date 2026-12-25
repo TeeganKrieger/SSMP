@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Client.Entity;
 using SSMP.Util;
 using UnityEngine;
@@ -92,6 +94,30 @@ internal class PinstressDuel {
             npc.SetState(EndedState);
             TestEventLog.Log("pinstress_talk_opened", ("object", npc.transform.parent.name), ("from", state));
         }
+    }
+
+    /// <summary>
+    /// Where to wake up after losing to her in the room. Her own script sets it as the duel begins, which runs for the
+    /// scene host only: another player would wake at their bench.
+    /// </summary>
+    /// <returns>Whether she is here to set it.</returns>
+    public static bool SetNonLethalRespawn() {
+        var gameManager = global::GameManager.instance;
+        if (!gameManager) return false;
+
+        foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)) {
+            if (fsm.FsmName != "Control" || !fsm.name.StartsWith(Boss, StringComparison.Ordinal)) continue;
+
+            EntityInitializer.CheckPreProcessFsm(fsm);
+            foreach (var action in fsm.FsmStates.SelectMany(s => s.Actions).OfType<SetDeathRespawnNonLethal>()) {
+                gameManager.SetNonlethalDeathRespawn(
+                    action.respawnMarkerName.Value, action.respawnType.Value, action.respawnFacingRight.Value
+                );
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Note that this player saw her stand and fall in this room.</summary>

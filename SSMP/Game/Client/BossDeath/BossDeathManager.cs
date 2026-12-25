@@ -7,6 +7,7 @@ using GlobalEnums;
 using MonoMod.RuntimeDetour;
 using SSMP.Api.Server;
 using SSMP.Game.Client.Arena;
+using SSMP.Game.Client.Reward;
 using SSMP.Game.Client.Teleport;
 using SSMP.Game.Settings;
 using SSMP.Hooks;
@@ -157,6 +158,7 @@ internal partial class BossDeathManager {
     public void RegisterHooks() {
         EventHooks.HeroControllerDie += OnDie;
         EventHooks.InterceptsDeath = OnDeathBegins;
+        EventHooks.SparesDeath.Add(SparesPinstressDeath);
         _watchSound.RegisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
@@ -185,6 +187,7 @@ internal partial class BossDeathManager {
     public void DeregisterHooks() {
         EventHooks.HeroControllerDie -= OnDie;
         EventHooks.InterceptsDeath = null;
+        EventHooks.SparesDeath.Remove(SparesPinstressDeath);
         _watchSound.DeregisterHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
 
@@ -242,6 +245,25 @@ internal partial class BossDeathManager {
         }
 
         _fights[data.Scene] = data;
+    }
+
+    /// <summary>
+    /// The duel with Pinstress does not kill in the game. For the scene host her script says where to wake up; this
+    /// does the same for everybody else in the room, and keeps a hit of anything else from costing the rosaries.
+    /// </summary>
+    private bool SparesPinstressDeath() {
+        try {
+            if (!_netClient.IsConnected || SceneUtil.GetCurrentSceneName() != "Peak_07" ||
+                CurrentFight is not { Phase: BossFightPhase.Running } || !PinstressDuel.SetNonLethalRespawn()) {
+                return false;
+            }
+
+            TestEventLog.Log("pinstress_death_spared");
+            return true;
+        } catch (Exception e) {
+            Logger.Warn($"Could not check a death in Pinstress' duel: {e.Message}");
+            return false;
+        }
     }
 
     private void OnDie(bool nonLethal, HeroController.DeathTypes deathType) {
