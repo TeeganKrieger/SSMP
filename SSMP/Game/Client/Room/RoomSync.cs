@@ -127,6 +127,7 @@ internal class RoomSync {
 
     private readonly MoverClock _movers = new();
     private readonly CogworkGates _cogworkGates = new();
+    private readonly SceneSeeds _seeds;
     private readonly SharedChoices _choices;
 
     private float _enteredAt;
@@ -206,6 +207,7 @@ internal class RoomSync {
         );
         _wisps = new WispSync(entityManager, message => Send(RoomDataKind.Pulse, message));
         _randomParts = new RandomPartsSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
+        _seeds = new SceneSeeds(() => _netClient.IsConnected);
         _choices = new SharedChoices(
             () => _netClient.IsConnected && entityManager.IsSceneRoleDetermined && entityManager.IsSceneHost,
             () => _netClient.IsConnected && entityManager.IsSceneRoleDetermined && !entityManager.IsSceneHost,
@@ -332,6 +334,7 @@ internal class RoomSync {
         _quests.RegisterHooks();
         _scriptSounds.RegisterHooks();
         _shots.RegisterHooks();
+        _seeds.RegisterHooks();
         _choices.RegisterHooks();
         Clear();
     }
@@ -363,6 +366,7 @@ internal class RoomSync {
         _scriptSounds.DeregisterHooks();
         _shots.DeregisterHooks();
         _choices.DeregisterHooks();
+        _seeds.DeregisterHooks();
         Clear();
     }
 
@@ -437,6 +441,7 @@ internal class RoomSync {
 
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
         _additive.OnRoomChanged(newScene.name);
+        _seeds.OnRoomChanged(newScene.name);
         Clear();
     }
 
@@ -491,6 +496,11 @@ internal class RoomSync {
 
         AlignWaiting();
 
+        // The server takes them once it has this player in the room
+        if (Time.unscaledTime - _enteredAt >= 0.5f && _entityManager.IsSceneRoleDetermined) {
+            foreach (var seed in _seeds.Untold()) Send(RoomDataKind.Seed, seed);
+        }
+
         if (_requested) return;
 
         // Once, shortly after entering a room that somebody else runs
@@ -514,6 +524,12 @@ internal class RoomSync {
         // Kept for every room, to be known while entering it
         if (data.Kind == RoomDataKind.Forgotten) {
             _additive.OnForget(data.Scene);
+            _seeds.OnForget(data.Scene);
+            return;
+        }
+
+        if (data.Kind == RoomDataKind.Seed) {
+            _seeds.OnTold(data.Scene, data.Payload);
             return;
         }
 
