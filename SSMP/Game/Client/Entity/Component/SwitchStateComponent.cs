@@ -32,7 +32,10 @@ internal class SwitchStateComponent : EntityComponent {
         Sound,
 
         /// <summary>Whether a fade group shows at all (the perch lights of Crawfather's jurors).</summary>
-        Alpha
+        Alpha,
+
+        /// <summary>A looping particle system that emits (the petals that follow Lost Lace).</summary>
+        Particles
     }
 
     /// <summary>
@@ -131,7 +134,9 @@ internal class SwitchStateComponent : EntityComponent {
             or ActivateAllChildrenV2 or SetMeshRenderer or SetSpriteRenderer or SetMeshRendererChildren
             or SetCollider or SetCircleCollider or SetPolygonCollider or SetColliderV2 or ActivateBoxCollider2D
             or SetAllPolygonColliders or SetVisibility or SetMeshRendererEveryFrame
-            or AudioPlaySimple or AudioPlaySimpleV2 or SetAudioSource or FadeNestedFadeGroup;
+            or AudioPlaySimple or AudioPlaySimpleV2 or SetAudioSource or FadeNestedFadeGroup
+            or PlayParticleEmitter or PlayParticleEmitterInState or PlayParticleEmitterInStateV2
+            or StopParticleEmitter;
 
     /// <summary>
     /// Scene host: record the targets of an action that was just entered.
@@ -209,12 +214,31 @@ internal class SwitchStateComponent : EntityComponent {
                 var faded = action.Fsm.GetOwnerDefaultTarget(fade.Target);
                 if (faded != null && faded.GetComponent<NestedFadeGroupBase>() != null) Track(faded, Kind.Alpha);
                 break;
+            case PlayParticleEmitter emitter:
+                TrackParticles(action.Fsm.GetOwnerDefaultTarget(emitter.gameObject));
+                break;
+            case PlayParticleEmitterInState inState:
+                TrackParticles(action.Fsm.GetOwnerDefaultTarget(inState.gameObject));
+                break;
+            case PlayParticleEmitterInStateV2 inStateV2:
+                TrackParticles(action.Fsm.GetOwnerDefaultTarget(inStateV2.gameObject));
+                break;
+            case StopParticleEmitter stopped:
+                TrackParticles(action.Fsm.GetOwnerDefaultTarget(stopped.gameObject));
+                break;
         }
     }
 
     private void TrackLoop(GameObject? target) {
         if (target != null && target.TryGetComponent<AudioSource>(out var source) && source.loop) {
             Track(target, Kind.Loop);
+        }
+    }
+
+    /// <summary>Only loops: a burst is over before anyone could enter.</summary>
+    private void TrackParticles(GameObject? target) {
+        if (target != null && target.TryGetComponent<ParticleSystem>(out var particles) && particles.main.loop) {
+            Track(target, Kind.Particles);
         }
     }
 
@@ -449,8 +473,8 @@ internal class SwitchStateComponent : EntityComponent {
             if (target == null && value && key.Path.Length > 0) target = MakeChild(key);
             if (target == null) {
                 missing.Add(key.Path.Replace('\n', '/'));
-            } else if (kind == Kind.Alpha && !alreadyInSceneUpdate) {
-                // A player who is here gets the fade itself replayed, this would cut it short
+            } else if (kind is Kind.Alpha or Kind.Particles && !alreadyInSceneUpdate) {
+                // A player who is here gets the fade or the particles themselves replayed, this would cut in
             } else if (Write(target, key.Kind, value)) {
                 changed[key] = value;
             }
@@ -552,6 +576,10 @@ internal class SwitchStateComponent : EntityComponent {
             return target.TryGetComponent<NestedFadeGroupBase>(out var group) && group.AlphaSelf > 0.01f;
         }
 
+        if (kind == Kind.Particles) {
+            return target.TryGetComponent<ParticleSystem>(out var particles) && particles.isEmitting;
+        }
+
         return target.TryGetComponent<Collider2D>(out var collider) && collider.enabled;
     }
 
@@ -591,6 +619,16 @@ internal class SwitchStateComponent : EntityComponent {
             }
 
             sound.enabled = value;
+        } else if (kind == Kind.Particles) {
+            if (!target.TryGetComponent<ParticleSystem>(out var particles)) {
+                return false;
+            }
+
+            if (value) {
+                particles.Play(false);
+            } else {
+                particles.Stop(false);
+            }
         } else {
             if (!target.TryGetComponent<Collider2D>(out var collider)) {
                 return false;
