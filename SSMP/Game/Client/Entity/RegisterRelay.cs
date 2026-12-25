@@ -72,8 +72,8 @@ internal static class RegisterRelay {
 
     /// <summary>What a responder may call on its own object: it only moves, or is seen and heard.</summary>
     private static readonly HashSet<string> ResponderCalls = [
-        "FlingSelf.DoFling", "FlingSelf.SetSpeedMin", "FlingSelf.SetSpeedMax", "ObjectBounce.StartBounce",
-        "ObjectBounce.StopBounce", "ParticleSystem.Play", "ParticleSystem.Stop", "AudioSource.Play",
+        "FlingSelf.DoFling", "FlingSelf.SetSpeedMin", "FlingSelf.SetSpeedMax", "SpinSelf.ReSpin",
+        "ObjectBounce.StartBounce", "ObjectBounce.StopBounce", "ParticleSystem.Play", "ParticleSystem.Stop", "AudioSource.Play",
         "AudioSource.Stop", "PlayRandomAudioEvent.Play"
     ];
 
