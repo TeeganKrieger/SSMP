@@ -23,6 +23,8 @@ internal class PageButton {
     public string Label = "";
     public Action Press = () => { };
     public bool Enabled = true;
+    /// <summary>Not null: also greyed unless the selected row passes.</summary>
+    public Func<PageRow?, bool>? For;
 }
 
 /// <summary>What a screen shows. Set anew with every change; the selection is kept.</summary>
@@ -138,12 +140,14 @@ internal class WorldScreen {
         if (page.Rows.Count == 0) _onButtons = true;
         _button = System.Math.Max(0, System.Math.Min(_button, page.Buttons.Count - 1));
         // Not on a greyed button, as after the last world was deleted with the Delete button
-        if (_onButtons && page.Buttons.Count > 0 && !page.Buttons[_button].Enabled) {
-            var usable = page.Buttons.FindIndex(1, b => b.Enabled);
+        if (_onButtons && page.Buttons.Count > 0 && !Usable(page.Buttons[_button])) {
+            var usable = page.Buttons.FindIndex(1, Usable);
             _button = System.Math.Max(0, usable);
         }
         Draw();
     }
+
+    private bool Usable(PageButton button) => button.Enabled && (button.For == null || button.For(Selected));
 
     /// <summary>The row the buttons act on.</summary>
     public PageRow? Selected => _row < _page.Rows.Count ? _page.Rows[_row] : null;
@@ -423,15 +427,15 @@ internal class WorldScreen {
             var button = _page.Buttons[i];
             var focused = _onButtons && i == _button && _modal == null;
             var box = DrawWidget(_pageRoot!, button.Label, x, -440f, width, 74f, focused,
-                button.Enabled && _page.Locked.Length == 0 && (!_page.Busy || i == 0));
+                Usable(button) && _page.Locked.Length == 0 && (!_page.Busy || i == 0));
             _targets.Add(new Target(box, () => {
-                if (!button.Enabled || (_onButtons && _button == index)) return;
+                if (!Usable(button) || (_onButtons && _button == index)) return;
 
                 _onButtons = true;
                 _button = index;
                 Draw();
             }, () => {
-                if (!button.Enabled) return;
+                if (!Usable(button)) return;
 
                 _onButtons = true;
                 _button = index;
@@ -651,7 +655,7 @@ internal class WorldScreen {
                 // Past the greyed ones; the first is always there to go back
                 do {
                     _button = (_button + x + buttons) % buttons;
-                } while (_button != 0 && !_page.Buttons[_button].Enabled);
+                } while (_button != 0 && !Usable(_page.Buttons[_button]));
             } else if (y != 0 && rows > 0) _onButtons = false;
         } else if (x != 0) {
             // Sideways leads to the buttons and keeps the row they act on
@@ -683,7 +687,7 @@ internal class WorldScreen {
             }
 
             var button = _page.Buttons[_button];
-            if (_page.Busy || !button.Enabled) return;
+            if (_page.Busy || !Usable(button)) return;
 
             PlaySubmit();
             button.Press();

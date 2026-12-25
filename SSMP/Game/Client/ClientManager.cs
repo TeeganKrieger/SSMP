@@ -894,9 +894,14 @@ internal class ClientManager : IClientManager {
                 ConnectionFailedReason.Other) {
             var detail = result is ConnectionFailedMessageResult rejected ? rejected.Message : result.Reason.ToString();
             _uiManager.ShowSessionMessage($"Could not connect: {detail}");
+            _uiManager.ShowTitleNotice($"Could not connect: {detail}");
         }
 
         if (result.Reason == ConnectionFailedReason.UsernameTaken) {
+            if (!_uiManager.IsMultiplayerMenuOpen) {
+                _uiManager.ShowTitleNotice($"Could not connect: the username '{_username}' is already in use");
+            }
+
             UiManager.InternalChatBox.AddMessage(
                 $"Could not connect: the username '{_username}' is already in use by another connected player"
             );
@@ -906,9 +911,10 @@ internal class ClientManager : IClientManager {
         if (result.Reason == ConnectionFailedReason.InvalidVersion) {
             // Where the refusal can be read, also when the join was started without the menu (e.g. a Steam invite)
             _uiManager.OpenMultiplayerMenuForMessage();
-            UiManager.InternalChatBox.AddMessage(
-                $"Could not connect: version mismatch. Server runs SSMP {((ConnectionVersionMismatchResult) result).ServerVersion}, you run SSMP {VersionInfo.Current}"
-            );
+            var mismatch =
+                $"Could not connect: version mismatch. Server runs SSMP {((ConnectionVersionMismatchResult) result).ServerVersion}, you run SSMP {VersionInfo.Current}";
+            UiManager.InternalChatBox.AddMessage(mismatch);
+            _uiManager.ShowTitleNotice(mismatch);
             return;
         }
 

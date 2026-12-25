@@ -2730,6 +2730,7 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 | `quest_applied` | `quest`, `flags`, `count`, `by` | The world was laid over an own quest and changed it. |
 | `quest_donated` | `quest`, `amount` | Currency taken for a donation quest. |
 | `quest_completion_held` | `quest`, `missing` | The game wanted to end a donation quest whose pool is not full. |
+| `title_notice` | `message` | The framed line at the top of the menu was set: why the player is back at the title screen, or could not join. |
 | `name_tag_height` | `name`, `height`, `figureTop` | A name tag moved by a quarter unit or more (at most once a second): the middle of the name and the top of the drawn player, in units above the player's origin. `figureTop` 0: no figure to measure, the usual height. |
 | `quest_board_done` | `quest`, `action` | Another player completed a wish of the open board. `removed`: it left the list; `closed`: the frame was on it, so the board closed; `closed_confirm`: its confirm view was open, nothing was taken. |
 | `quest_board_kept` | `quest`, `board` | A wish with a partly filled pool was put back into the list the board remembers. `board` is its scene. |

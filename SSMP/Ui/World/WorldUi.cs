@@ -182,6 +182,7 @@ internal class WorldUi : IWorldUi {
         if (_screen.PageId != CharactersPage) return;
 
         _list = list;
+        if (_error == T.ErrorInUse && !list.Characters.Any(c => c.InUse)) _error = "";
         ShowCharacters();
         Log("characters", "updated", ("count", list.Characters.Count));
     }
@@ -277,8 +278,10 @@ internal class WorldUi : IWorldUi {
         ];
         // The host of this computer's server, or authorized on a dedicated one
         if (_canEdit || _list.CanEdit) {
-            page.Buttons.Add(new PageButton { Label = T.Rename, Enabled = any, Press = () => Edit(false) });
-            page.Buttons.Add(new PageButton { Label = T.Delete, Enabled = any, Press = () => Edit(true) });
+            // Not for a character that somebody is playing; the server sends the list anew when it is let go
+            Func<PageRow?, bool> free = row => row is { Enabled: true };
+            page.Buttons.Add(new PageButton { Label = T.Rename, Enabled = any, For = free, Press = () => Edit(false) });
+            page.Buttons.Add(new PageButton { Label = T.Delete, Enabled = any, For = free, Press = () => Edit(true) });
         }
 
         _screen.Show(page);
@@ -295,6 +298,7 @@ internal class WorldUi : IWorldUi {
             return;
         }
 
+        ClearError();
         if (character.LastPlayedBy.Length == 0 ||
             string.Equals(character.LastPlayedBy, _ownName, StringComparison.OrdinalIgnoreCase)) {
             Send(new CharacterPick { Id = character.Id });
@@ -308,7 +312,16 @@ internal class WorldUi : IWorldUi {
         });
     }
 
+    /// <summary>A message is about the action before: it goes with the next one.</summary>
+    private void ClearError() {
+        if (_error.Length == 0) return;
+
+        _error = "";
+        ShowCharacters();
+    }
+
     private void NewCharacter() {
+        ClearError();
         var proposal = Unused(_ownName, _list.Characters.Select(c => c.Name));
         _screen.AskName(T.NewCharacterTitle, proposal, name => Send(new CharacterPick { NewName = name }));
     }
@@ -322,6 +335,7 @@ internal class WorldUi : IWorldUi {
             return;
         }
 
+        ClearError();
         if (delete) {
             _screen.Ask(T.DeleteCharacterTitle, T.CharacterDeleteQuestion(character.Name), yes => {
                 if (yes) SendEdit(new CharacterEdit { Id = character.Id });
