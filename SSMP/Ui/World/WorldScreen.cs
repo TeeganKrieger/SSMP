@@ -137,6 +137,11 @@ internal class WorldScreen {
 
         if (page.Rows.Count == 0) _onButtons = true;
         _button = System.Math.Max(0, System.Math.Min(_button, page.Buttons.Count - 1));
+        // Not on a greyed button, as after the last world was deleted with the Delete button
+        if (_onButtons && page.Buttons.Count > 0 && !page.Buttons[_button].Enabled) {
+            var usable = page.Buttons.FindIndex(1, b => b.Enabled);
+            _button = System.Math.Max(0, usable);
+        }
         Draw();
     }
 
@@ -420,12 +425,14 @@ internal class WorldScreen {
             var box = DrawWidget(_pageRoot!, button.Label, x, -440f, width, 74f, focused,
                 button.Enabled && _page.Locked.Length == 0 && (!_page.Busy || i == 0));
             _targets.Add(new Target(box, () => {
-                if (_onButtons && _button == index) return;
+                if (!button.Enabled || (_onButtons && _button == index)) return;
 
                 _onButtons = true;
                 _button = index;
                 Draw();
             }, () => {
+                if (!button.Enabled) return;
+
                 _onButtons = true;
                 _button = index;
                 Activate();
@@ -496,6 +503,8 @@ internal class WorldScreen {
                     modal.Column = atColumn;
                     DrawModal();
                 }, () => {
+                    if (!widget.Enabled) return;
+
                     modal.Line = atLine;
                     modal.Column = atColumn;
                     PlaySubmit();
@@ -638,8 +647,12 @@ internal class WorldScreen {
         var rows = _page.Rows.Count;
         var buttons = _page.Buttons.Count;
         if (_onButtons) {
-            if (x != 0 && buttons > 0) _button = (_button + x + buttons) % buttons;
-            else if (y != 0 && rows > 0) _onButtons = false;
+            if (x != 0 && buttons > 0) {
+                // Past the greyed ones; the first is always there to go back
+                do {
+                    _button = (_button + x + buttons) % buttons;
+                } while (_button != 0 && !_page.Buttons[_button].Enabled);
+            } else if (y != 0 && rows > 0) _onButtons = false;
         } else if (x != 0) {
             // Sideways leads to the buttons and keeps the row they act on
             _onButtons = buttons > 0;
