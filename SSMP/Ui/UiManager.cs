@@ -1256,6 +1256,8 @@ internal class UiManager : IUiManager {
     /// Updates UI to show disconnected state and disables ping display.
     /// </summary>
     public void OnClientDisconnect() {
+        // Left open, it would keep the pause and the hero's controls off in the next game
+        InternalChatBox.Close();
         _connectInterface.OnClientDisconnect();
         _worldUi.OnDisconnected();
         _pingInterface.SetEnabled(false);

@@ -143,7 +143,8 @@ internal static class TimeControlGuard {
     }
 
     private static void CheckStall() {
-        if (UnityEngine.Time.timeScale >= StalledTimeScale || !IsStalled()) {
+        // Outside multiplayer the game's clock is its own business
+        if (!SessionState.IsActive || UnityEngine.Time.timeScale >= StalledTimeScale || !IsStalled()) {
             _stalledSince = -1f;
             return;
         }

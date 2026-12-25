@@ -454,6 +454,7 @@ internal static class MultiplayerSaveLocation {
             Logger.Error($"Could not swap save folder:\n{e}");
             // Do not retry every frame
             _wantMultiplayer = IsMultiplayerActive;
+            _wantWorldCache = _activeWorldCache;
         }
     }
 
@@ -473,12 +474,17 @@ internal static class MultiplayerSaveLocation {
         var multiplayerHandler =
             GetMultiplayerRestoreHandler(_defaultSaveDirPath, _defaultRestoreHandler, multiplayerDir);
 
+        // Before anything changes: multiplayer with the single-player shared data would write into the default folder
+        var multiplayerSharedData = GetMultiplayerSharedData(multiplayerDir);
+        if (multiplayerSharedData == null && _defaultSharedData != null) {
+            throw new IOException("The multiplayer save folder has no shared data of its own");
+        }
+
         platform.saveDirPath = multiplayerDir;
         if (multiplayerHandler != null) {
             platform.desktopSaveRestoreHandler = multiplayerHandler;
         }
 
-        var multiplayerSharedData = GetMultiplayerSharedData(multiplayerDir);
         if (multiplayerSharedData != null) {
             platform.roamingSharedData = multiplayerSharedData;
         }
@@ -579,7 +585,7 @@ internal static class MultiplayerSaveLocation {
             _multiplayerSharedDataFor = multiplayerDir;
             return _multiplayerSharedData;
         } catch (Exception e) {
-            Logger.Warn($"Could not create multiplayer shared data, it stays in the default folder: {e.Message}");
+            Logger.Warn($"Could not create multiplayer shared data, the folder is not used: {e.Message}");
             return null;
         }
     }
