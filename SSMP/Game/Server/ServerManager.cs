@@ -573,6 +573,10 @@ internal abstract class ServerManager : IServerManager {
             ServerUpdatePacketId.PlayerMapUpdate,
             OnPlayerMapUpdate
         );
+        _packetManager.RegisterServerUpdatePacketHandler<WhereaboutsUpdate>(
+            ServerUpdatePacketId.Whereabouts,
+            OnWhereabouts
+        );
         _packetManager.RegisterServerUpdatePacketHandler(
             ServerUpdatePacketId.PlayerDisconnect,
             OnPlayerDisconnect
@@ -644,6 +648,7 @@ internal abstract class ServerManager : IServerManager {
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerLeaveScene);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerUpdate);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerMapUpdate);
+        _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Whereabouts);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerDisconnect);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerDeath);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.ChatMessage);
@@ -812,6 +817,7 @@ internal abstract class ServerManager : IServerManager {
 
         // Store it in their PlayerData object
         playerData.CurrentScene = newSceneName;
+        playerData.EnterRoom(newSceneName);
         playerData.Position = playerEnterScene.Position;
         playerData.Scale = playerEnterScene.Scale;
         playerData.AnimationId = playerEnterScene.AnimationClipId;
@@ -1181,6 +1187,33 @@ internal abstract class ServerManager : IServerManager {
                 NetServer.GetUpdateManagerForClient(idPlayerDataPair.Key)?
                     .UpdatePlayerMapPosition(id, playerData.MapPosition, playerData.MapZone);
             }
+        }
+    }
+
+    /// <summary>
+    /// Callback method for when a player tells where on the map they are. It stays here: other players see each other on
+    /// the map only as the settings allow.
+    /// </summary>
+    /// <param name="id">The ID of the player.</param>
+    /// <param name="update">The WhereaboutsUpdate packet data.</param>
+    private void OnWhereabouts(ushort id, WhereaboutsUpdate update) {
+        if (!TryGetPlayerData(id, "Whereabouts data", out var playerData)) {
+            return;
+        }
+
+        var newRoom = playerData.Whereabouts?.Scene != update.Scene;
+        playerData.SetWhereabouts(update);
+        if (newRoom) {
+            TestEventLog.Log(
+                "map_whereabouts",
+                ("player", id),
+                ("scene", update.Scene),
+                ("mapRoom", update.MapRoom),
+                ("zone", update.Zone),
+                ("mapZone", update.MapZone),
+                ("x", update.HasPlace ? update.Place.X : null),
+                ("y", update.HasPlace ? update.Place.Y : null)
+            );
         }
     }
 

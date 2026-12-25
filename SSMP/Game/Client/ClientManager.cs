@@ -93,6 +93,11 @@ internal class ClientManager : IClientManager {
     private readonly MapManager _mapManager;
 
     /// <summary>
+    /// Tells the server where on the map the local player is.
+    /// </summary>
+    private readonly WhereaboutsReporter _whereaboutsReporter;
+
+    /// <summary>
     /// The entity manager instance.
     /// </summary>
     private readonly EntityManager _entityManager;
@@ -327,6 +332,7 @@ internal class ClientManager : IClientManager {
         _playerManager = new PlayerManager(serverSettings, netClient, _playerData);
         _animationManager = new AnimationManager(netClient, _playerManager, serverSettings, _playerData);
         _mapManager = new MapManager(netClient, serverSettings);
+        _whereaboutsReporter = new WhereaboutsReporter(netClient);
 
         _entityManager = new EntityManager(netClient);
         Entity.EntitySpawner.GenericSpawnEnabled = () => modSettings.GenericEntitySpawn;
@@ -432,6 +438,7 @@ internal class ClientManager : IClientManager {
         _animationManager.Initialize(_serverSettings);
         _uiManager.ServerSettingsMenu.Source = _settingsLink;
         _mapManager.Initialize();
+        _whereaboutsReporter.Initialize();
 
         _entityManager.Initialize();
         _saveManager.Initialize();
@@ -487,6 +494,7 @@ internal class ClientManager : IClientManager {
         _playerManager.RegisterHooks();
         _animationManager.RegisterHooks();
         _mapManager.RegisterHooks();
+        _whereaboutsReporter.RegisterHooks();
         _pauseManager.RegisterHooks();
         _deathWatchdog.RegisterHooks();
         _blackScreenWatch.RegisterHooks();
@@ -533,6 +541,7 @@ internal class ClientManager : IClientManager {
         _playerManager.DeregisterHooks();
         _animationManager.DeregisterHooks();
         _mapManager.DeregisterHooks();
+        _whereaboutsReporter.DeregisterHooks();
         _pauseManager.DeregisterHooks();
         _deathWatchdog.DeregisterHooks();
         _blackScreenWatch.DeregisterHooks();

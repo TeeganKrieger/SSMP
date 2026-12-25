@@ -137,5 +137,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// A change of one server setting from the settings menu.
     /// </summary>
-    SettingChange = 26
+    SettingChange = 26,
+
+    /// <summary>
+    /// Where the player is on the map, for the server only.
+    /// </summary>
+    Whereabouts = 27
 }

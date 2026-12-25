@@ -42,4 +42,14 @@ internal class ConsoleSettings {
     /// for names other than "localhost" and the address it listens on.
     /// </summary>
     public string WebPageHostNames { get; set; } = "";
+
+    /// <summary>
+    /// Whether the web page has the map. Its picture is loaded by the visitor's browser from another site.
+    /// </summary>
+    public bool WebPageMap { get; set; } = true;
+
+    /// <summary>
+    /// What to change about the picture of the map if its site changes it; null for the built-in values.
+    /// </summary>
+    public Web.SketchMapSource? WebPageMapSource { get; set; }
 }

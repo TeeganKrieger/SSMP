@@ -140,7 +140,10 @@ function show(state) {
     $('warning').textContent = state.diskError ? `The world is NOT being saved: ${state.diskError}` : '';
     if (rows.size === 0) buildSettings(state.settings);
     for (const setting of state.settings) updateRow(setting);
+    $('tab-map').hidden = !state.map;
+    if (!state.map && tab === 'map') select('players');
     showPlayers(state.players);
+    showMap(state);
 }
 
 /* Settings: groups on the left, their rows in the middle, the selected row explained on the right */
@@ -418,6 +421,7 @@ class Lists {
         const text = make('div', 'text');
         text.append(make('p', 'kind ' + (item.colour || ''), item.kind), make('p', 'title', item.name));
         if (item.line) text.append(make('p', 'sub', item.line));
+        if (item.hint) element.title = item.hint;
         element.append(ink(item.emblem, 40, 40, 'emblem'), text);
         element.addEventListener('focus', () => this.select(item.key));
         element.addEventListener('click', () => element.focus());
@@ -466,7 +470,8 @@ function action(text, name, key, onClick, className, disabled) {
 }
 
 function showPlayers(players) {
-    const json = JSON.stringify(players);
+    // Not again for every step they take
+    const json = JSON.stringify(players, ['id', 'name', 'team', 'admin', 'area', 'scene']);
     if (json === shownPlayers) return;
     shownPlayers = json;
 
@@ -475,12 +480,12 @@ function showPlayers(players) {
         const confirmed = async (what, title, text) => {
             if (await ask({ title, text, ok: title, danger: true }) !== null) act(what);
         };
-        const room = player.scene ? 'In ' + player.scene : 'Not in a room yet';
+        const room = player.area || 'Not in the game yet';
         const team = player.team !== 'None' ? 'Team ' + player.team : '';
         return {
             key: String(player.id), name: player.name, emblem: 'e-one',
             kind: player.admin ? 'Admin' : 'Player', colour: player.admin ? 'ochre' : '',
-            line: [room, team].filter(Boolean).join(' · '),
+            line: [room, team].filter(Boolean).join(' · '), hint: player.scene && 'Room: ' + player.scene,
             lines: [room, team, player.admin ? 'An admin of this server.' : ''].filter(Boolean),
             actions: [
                 action(player.admin ? 'Remove admin' : 'Make admin', player.name, 'admin' + player.id,
@@ -570,7 +575,8 @@ async function loadWorlds() {
 
 // Every tab in the page is a section; what it needs when it is opened stands here
 const tabs = [...document.querySelectorAll('[role="tab"]')];
-const opened = { world: loadWorlds };
+const opened = { world: loadWorlds, map: openMap };
+const openTabs = () => tabs.filter(element => !element.hidden);
 
 function select(name) {
     tab = name;
@@ -584,9 +590,10 @@ function select(name) {
     if (csrf) opened[name]?.();
 }
 
-tabs.forEach((element, index) => {
+tabs.forEach(element => {
     element.addEventListener('click', () => select(element.id.slice(4)));
     element.addEventListener('keydown', event => {
+        const tabs = openTabs(), index = tabs.indexOf(element);
         const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
         const next = step ? (index + step + tabs.length) % tabs.length
             : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
@@ -599,6 +606,7 @@ tabs.forEach((element, index) => {
 
 for (const [id, step] of [['previous', -1], ['next', 1]]) {
     $(id).addEventListener('click', () => {
+        const tabs = openTabs();
         const now = tabs.findIndex(element => element.id === 'tab-' + tab);
         select(tabs[(now + step + tabs.length) % tabs.length].id.slice(4));
     });
