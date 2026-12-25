@@ -320,6 +320,7 @@ internal partial class BossDeathManager {
         HeroBox.Inactive = true;
         hero.gameObject.layer = 2;
         PlayerData.instance.disablePause = false;
+        _fightArea = Arena.ArenaSync.FightArea() ?? _arenaSync.ShutInArea();
         // Where to lie is decided now, the hero gets there with the show
         var below = GroundBelow(hero);
         _dropping = below != null;
@@ -384,7 +385,7 @@ internal partial class BossDeathManager {
         gameManager.SaveGame(_ => { });
         SendDown(false);
         TestEventLog.Log(
-            "got_up", ("scene", SceneUtil.GetCurrentSceneName()), ("reason", reason), ("spot", from),
+            "got_up", ("scene", SceneUtil.GetCurrentSceneName()), ("reason", reason), ("spot", from), ("living_away", _livingAway),
             ("x", System.Math.Round(hero.transform.position.x, 1)), ("y", System.Math.Round(hero.transform.position.y, 1))
         );
 
@@ -456,6 +457,8 @@ internal partial class BossDeathManager {
         var at = hero.transform.position;
         var ground = hero.FindGroundPoint(at, true);
         if (at.y - ground.y < 0.1f) return null;
+        // Falling in a way out of the room: lie beside it
+        if (AtExit(hero, new Vector3(ground.x, ground.y, at.z))) return null;
 
         var middle = new Vector2(at.x, (at.y + ground.y) / 2f);
         // Down to a little below the feet: spikes can be level with the ground
