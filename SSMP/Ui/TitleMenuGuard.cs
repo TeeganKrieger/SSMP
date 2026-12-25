@@ -38,6 +38,7 @@ internal class TitleMenuGuard {
     private float _releasedSince;
     private bool _homePending;
     private float _homeSince;
+    private Vector3 _homeMouse;
 
     private Hook? _buttonHook;
     private Hook? _moveHook;
@@ -146,7 +147,10 @@ internal class TitleMenuGuard {
                                    actions.Pause.IsPressed);
     }
 
-    /// <summary>Move the selection of the returned title menu from "Start Game" to the multiplayer button.</summary>
+    /// <summary>
+    /// Move the selection of the returned title menu to the multiplayer button. The game selects the entry it knows as
+    /// the last one, which is never ours: "Start Game", or "Options" if the player came by from there.
+    /// </summary>
     private void SelectHome() {
         var um = global::UIManager.instance;
         var events = EventSystem.current;
@@ -173,18 +177,26 @@ internal class TitleMenuGuard {
             return;
         }
 
-        var selected = events.currentSelectedGameObject;
-        var start = um.mainMenuButtons?.startButton;
-        if (selected == null || start != null && selected == start.gameObject) {
-            global::UIManager.HighlightSelectableNoSound(selectable);
-            TestEventLog.Log("title_selection_moved", ("from", selected == null ? "nothing" : "start_game"));
+        // From here on the player may choose; what he selects stays
+        if (!_holding) {
+            if (_homeSince == 0f) {
+                _homeSince = Time.unscaledTime;
+                _homeMouse = Input.mousePosition;
+            }
+
+            var actions = global::InputHandler.Instance != null ? global::InputHandler.Instance.inputActions : null;
+            if (actions != null && (actions.Up.IsPressed || actions.Down.IsPressed) ||
+                (Input.mousePosition - _homeMouse).sqrMagnitude > 1f ||
+                Time.unscaledTime - _homeSince >= HomeSettle) {
+                _homePending = false;
+                return;
+            }
         }
 
-        if (_holding) return;
+        var selected = events.currentSelectedGameObject;
+        if (selected == button || selected != null && !selected.transform.IsChildOf(screen.transform)) return;
 
-        if (_homeSince == 0f) _homeSince = Time.unscaledTime;
-        var actions = global::InputHandler.Instance != null ? global::InputHandler.Instance.inputActions : null;
-        var moved = actions != null && (actions.Up.IsPressed || actions.Down.IsPressed);
-        if (moved || Time.unscaledTime - _homeSince >= HomeSettle) _homePending = false;
+        global::UIManager.HighlightSelectableNoSound(selectable);
+        TestEventLog.Log("title_selection_moved", ("from", selected == null ? "nothing" : selected.name));
     }
 }

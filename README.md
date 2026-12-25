@@ -27,7 +27,7 @@ Your name and your own difficulty are set on the first page too.
 To go on alone with a multiplayer character, choose "Start Game" and select an empty save slot: below it is "Import from Multiplayer".
 It copies the character with its world into that slot; the multiplayer character stays as it is.
 Existing saves are never replaced. The choice only appears if no file of the slot is left in the game's save folder.
-A slot that you cleared in the game still has backups there (such as `user2.dat.bak1`); move them to another folder first.
+Otherwise a line below the slot says that files of an old save are left: a slot that you cleared in the game still has backups there (such as `user2.dat.bak1`); move them to another folder first.
 
 ### Steam Support
 SSMP fully supports Steam networking.

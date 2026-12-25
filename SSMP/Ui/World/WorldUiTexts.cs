@@ -52,6 +52,8 @@ internal static class WorldUiTexts {
     public const string ErrorNoWorld = "The world is not ready. Go back and try again.";
 
     public const string Import = "Import from\nMultiplayer";
+    public const string ImportFilesLeft =
+        "No import from Multiplayer: files of an old save are still in this slot.";
     public const string ImportWorldTitle = "Import: choose a World";
     public const string ImportCharacterTitle = "Import: choose a Character";
     public const string ImportEmpty = "You have no multiplayer worlds yet.";
