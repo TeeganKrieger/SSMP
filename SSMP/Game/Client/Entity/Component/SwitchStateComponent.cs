@@ -95,6 +95,13 @@ internal class SwitchStateComponent : EntityComponent {
     /// </summary>
     private readonly Dictionary<Key, GameObject> _unchanged = new();
 
+    /// <summary>
+    /// Scene host: the FSMs that switched something, and the state each was last seen in.
+    /// </summary>
+    private readonly Dictionary<HutongGames.PlayMaker.Fsm, string> _switchingIn = new();
+
+    private readonly List<HutongGames.PlayMaker.Fsm> _switching = [];
+
     private bool _dirty;
     private float _nextSample;
     private readonly bool _isBoss;
@@ -145,6 +152,9 @@ internal class SwitchStateComponent : EntityComponent {
         if (IsControlled || action.Fsm == null) {
             return;
         }
+
+        if (!_switchingIn.ContainsKey(action.Fsm)) _switching.Add(action.Fsm);
+        _switchingIn[action.Fsm] = action.Fsm.ActiveStateName;
 
         switch (action) {
             case ActivateGameObject activate:
@@ -387,6 +397,10 @@ internal class SwitchStateComponent : EntityComponent {
             OnBossDeath();
         }
 
+        // What a state switches back when it is left is told at once, in the same update as the entity's own collider:
+        // the rosary pilgrim's charge hit box was otherwise still on when its body was back, and clinked on the floor
+        if (!IsControlled && StateLeft()) _nextSample = 0f;
+
         if (IsControlled || _targets.Count + _unchanged.Count == 0 || Time.unscaledTime < Mathf.Min(_nextSample, _delayedSample)) {
             return;
         }
@@ -421,6 +435,20 @@ internal class SwitchStateComponent : EntityComponent {
 
         _dirty = false;
         Send();
+    }
+
+    /// <summary>Whether an FSM that switched something has changed its state since the last update.</summary>
+    private bool StateLeft() {
+        var left = false;
+        foreach (var fsm in _switching) {
+            var state = fsm.ActiveStateName;
+            if (state == _switchingIn[fsm]) continue;
+
+            _switchingIn[fsm] = state;
+            left = true;
+        }
+
+        return left;
     }
 
     private void Send() {

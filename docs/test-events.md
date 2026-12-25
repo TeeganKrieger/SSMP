@@ -2768,3 +2768,8 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 | Event | Fields | When |
 |---|---|---|
 | `story_item_reported` | `flag` (`story:<field>`), `reward` | This character has a story item the world did not know of; the server stores and relays it like a boss reward (`boss_reward_relayed`, `boss_reward_catchup_sent`, `boss_reward_granted`). |
+
+## Colliders of an enemy
+
+* `entity_collider_sent` (scene host) / `entity_collider_applied` (client), at most 5 per second: `ssmpId`, `object`,
+  `enabled` (one bit per collider of the entity object), `count`. The last value of both must match.

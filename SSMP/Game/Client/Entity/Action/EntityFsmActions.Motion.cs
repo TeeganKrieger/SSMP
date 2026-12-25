@@ -573,12 +573,16 @@ internal static partial class EntityFsmActions {
             return;
         }
 
-        var collider = gameObject.GetComponent<Collider2D>();
-        if (collider == null) {
+        // All of them, as the game does
+        var colliders = gameObject.GetComponents<Collider2D>();
+        if (colliders.Length == 0) {
             return;
         }
 
-        collider.enabled = data == null ? action.active.Value : data.Packet.ReadBool();
+        var enabled = data == null ? action.active.Value : data.Packet.ReadBool();
+        foreach (var collider in colliders) {
+            collider.enabled = enabled;
+        }
     }
 
     #endregion
