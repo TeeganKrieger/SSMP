@@ -104,8 +104,8 @@ rename and delete a character. The server still refuses a username that is alrea
   the world, not part of what is sent), as `lastPlayed` in the world comes from the clock of whoever served it.
 * `saveCounter` only goes up for a save with progress (`SaveProgress`). The game also saves on quitting; if only play
   time and the random bystanders of a rest changed, the file is written but the copy stays equal to those of the players
-  who left before. Everything that is not on the list of such fields counts as progress: rosaries, tools, bench, health,
-  silk, opened objects, quests, and what a rest starts once.
+  who left before. Everything that is not on the list of such fields counts as progress: rosaries, tools, bench, silk,
+  opened objects, quests, and what a rest starts once.
 * Multiplayer saves are a list on the PC, not fixed slots.
 
 ### Story and cutscenes
