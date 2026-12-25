@@ -51,6 +51,11 @@ doors: Second Sentinel, Lace 2, The Unravelled, Seth, First Sinner, Nyleth, Last
 Moorwing, Skull Tyrant, Sister Splinter, Lugoli, Plasmified Zango, Grand Mother Silk, Raging Conchfly. A boss not named
 here follows its room's class by the same rule.
 
+`Acting` is the scene host seeing a boss go through 3 states that are not rest within 20 s, with a living player within
+60 units. Only scripts that move or attack are read, all of a boss's own at once: `Control`, `Attack Control`,
+`Behaviour`, `Summon Control`, `Cast Control`, `Summon Bullets`, `Spawn Bombs`, `Spurt Bullets`. Looks, sound, stun,
+phase and check scripts never count. No script of a child object is read: what a child does is started by these.
+
 Without doors, never a fight without end: a sleeping or stuck boss changes no state, a friendly one is in talk or idle
 states, and with everybody alive more than 60 units from the boss nothing is reported, so 180 s after the last hit it
 ends. The open case is a boss that goes on attacking nobody it can reach while a fighter stays within 60 units.

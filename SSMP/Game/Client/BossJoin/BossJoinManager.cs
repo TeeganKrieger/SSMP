@@ -713,14 +713,21 @@ internal class BossJoinManager {
             if (body == null || !body.activeInHierarchy ||
                 !IsAlive(entity, body.GetComponent<HealthManager>())) continue;
 
-            var fsm = entity.HostFsms.FirstOrDefault(f => f != null && f.FsmName == "Control") ??
-                      entity.HostFsms.FirstOrDefault(f => f != null);
-            var state = fsm == null || !fsm.isActiveAndEnabled ? null : fsm.ActiveStateName;
-            if (string.IsNullOrEmpty(state)) continue;
-
             if (!_activity.TryGetValue(entity.Id, out var activity)) _activity[entity.Id] = activity = new();
             CalmStates.TryGetValue(entity.Type, out var calm);
-            activity.Note(state!, calm, now);
+
+            var noted = "";
+            foreach (var fsm in entity.HostFsms) {
+                if (fsm == null || !fsm.isActiveAndEnabled || !BossActivity.Counts(fsm.FsmName)) continue;
+
+                var state = fsm.ActiveStateName;
+                if (string.IsNullOrEmpty(state)) continue;
+
+                activity.Note(state, calm, now, fsm.FsmName);
+                // For the log: an attack script says more than "Control"
+                if (noted.Length == 0 || fsm.FsmName != "Control") noted = fsm.FsmName + ":" + state;
+            }
+
             if (now < _nextActing || !activity.IsActing(now) || !PlayerTargetRegistry.GetTrackedPlayers().Any(
                     p => !PlayerTargetRegistry.IsPlayerDead(p) &&
                          Vector2.Distance(p.transform.position, body.transform.position) < BusyFromBoss
@@ -731,7 +738,7 @@ internal class BossJoinManager {
             if (now < _nextBusyLog) continue;
 
             _nextBusyLog = now + 30f;
-            TestEventLog.Log("boss_fight_busy", ("scene", scene), ("what", "boss_acting"), ("state", state));
+            TestEventLog.Log("boss_fight_busy", ("scene", scene), ("what", "boss_acting"), ("state", noted));
         }
     }
 
