@@ -74,7 +74,8 @@ internal static class RegisterRelay {
     private static readonly HashSet<string> ResponderCalls = [
         "FlingSelf.DoFling", "FlingSelf.SetSpeedMin", "FlingSelf.SetSpeedMax", "SpinSelf.ReSpin",
         "ObjectBounce.StartBounce", "ObjectBounce.StopBounce", "ParticleSystem.Play", "ParticleSystem.Stop", "AudioSource.Play",
-        "AudioSource.Stop", "PlayRandomAudioEvent.Play"
+        "AudioSource.Stop", "PlayRandomAudioEvent.Play", "JitterSelf.StartJitter", "JitterSelf.StopJitter",
+        "JitterSelf.StopJitterWithDecay", "CurveRotationAnimation.StartAnimationRandomFlip"
     ];
 
     private static bool IsDeniedEvent(string eventName) =>
@@ -242,10 +243,21 @@ internal static class RegisterRelay {
             if (target == null || !target.transform.IsChildOf(listener.transform) || !ResponderCalls.Contains(call)) {
                 return "responder:" + call;
             }
+
+            if (Continues(target)) return "responder:continues:" + call;
         }
 
         return null;
     }
+
+    /// <summary>
+    /// Whether the movement calls something itself when it starts or ends, which can be anything.
+    /// </summary>
+    private static bool Continues(UnityEngine.Component target) =>
+        target.GetType()
+            .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Any(field => field.GetValue(target) is UnityEngine.Events.UnityEventBase next &&
+                          next.GetPersistentEventCount() > 0);
 
     private static bool IsEnemyShot(GameObject gameObject) =>
         gameObject.GetComponent<DamageHero>() != null && !ClientHeroGuard.IsLocalHero(gameObject);
