@@ -1837,6 +1837,10 @@ black thread cores (things with hit points): `live` they die as from a hit, with
 * `scene_seed` (client): `scene`, `session`, `kept`, `fresh` (the rounds the room's numbers are derived from), once per
   loaded room.
 
+## The Architect's melody (`MelodyPlate`)
+
+* `melody_known` (client): `state`; this player learned the melody elsewhere, the puzzle stands as known.
+
 ## The flea festival (`FleaFestival`)
 
 * `flea_festival_open` (client): on loading, the game had called the festival over for a player who has not had its
