@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using SSMP.Api.Server;
+using SSMP.Game.Client.Save;
 using SSMP.Game.Server.Save;
 using SSMP.Game.Settings;
 using SSMP.Game.World;
@@ -47,7 +48,10 @@ internal class ServerQuestManager {
         _saveData = saveData;
         _characterOf = characterOf;
 
-        _serverManager.PlayerDisconnectEvent += player => _catchupSent.TryRemove(player.Id, out _);
+        _serverManager.PlayerDisconnectEvent += player => {
+            _catchupSent.TryRemove(player.Id, out _);
+            CheckPaleMonarch(player.Id);
+        };
         _serverManager.PlayerEnterSceneEvent += OnPlayerEnterScene;
         _serverManager.ServerShutdownEvent += () => _catchupSent.Clear();
     }
@@ -299,7 +303,45 @@ internal class ServerQuestManager {
         By = quest.By
     };
 
+    /// <summary>
+    /// Start the wish for the end of the story if nobody is left who could get it from the game, see
+    /// <see cref="PaleMonarch"/>. Looked at whenever a player changes rooms or leaves.
+    /// </summary>
+    /// <param name="gone">A player who is leaving and does not count, or null.</param>
+    private void CheckPaleMonarch(ushort? gone = null) {
+        var scenes = _serverManager.Players.Where(p => p.Id != gone).Select(p => p.CurrentScene).ToList();
+        var beaten = IsWorldSet(PaleMonarch.BossFlag);
+        var further = IsWorldSet("blackThreadWorld");
+
+        QuestStateData state;
+        lock (_saveData.Quests) {
+            _saveData.Quests.TryGetValue(PaleMonarch.Quest, out var stored);
+            if (!PaleMonarch.Due(beaten, further, stored, scenes)) return;
+
+            stored ??= new WorldQuest();
+            stored.Accepted = true;
+            _saveData.Quests[PaleMonarch.Quest] = stored;
+            _saveData.Touch();
+            state = StateOf(PaleMonarch.Quest, stored);
+        }
+
+        foreach (var player in _serverManager.Players.Where(p => p.Id != gone)) {
+            _netServer.GetUpdateManagerForClient(player.Id)?.AddQuestState(state);
+        }
+
+        TestEventLog.Log("quest_started_by_world", ("quest", PaleMonarch.Quest));
+    }
+
+    private bool IsWorldSet(string name) {
+        if (!SaveDataMapping.Instance.PlayerDataIndices.TryGetValue(name, out var index)) return false;
+
+        lock (_saveData.Lock) {
+            return _saveData.GlobalSaveData.TryGetValue(index, out var value) && value is [1];
+        }
+    }
+
     private void OnPlayerEnterScene(IServerPlayer player) {
+        CheckPaleMonarch();
         if (!_catchupSent.TryAdd(player.Id, true)) return;
 
         List<QuestStateData> states;

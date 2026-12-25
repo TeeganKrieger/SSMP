@@ -33,9 +33,9 @@ internal sealed class MemoryLeave {
     private Point? _last;
 
     /// <summary>
-    /// The one memory after which the game itself sets the defeat flag: the room it returns to loads its boss scene,
-    /// with the script of the way back, only while the flag is not set (Bone_05, "Boss Additive Loader"), and that
-    /// script sets it. The other heart bosses have their flag set before or inside the memory.
+    /// The one memory in which the player is kept without the world's defeat flag. The game sets that flag only on the
+    /// way back, and the room it returns to loads its boss scene only while it is not set (Bone_05, "Boss Additive
+    /// Loader"): with it, the way back would run in a room that the game never has at that moment.
     /// </summary>
     private const string LateFlagMemory = "Memory_Silk_Heart_BellBeast";
 
@@ -88,7 +88,7 @@ internal sealed class MemoryLeave {
 
     /// <summary>
     /// The world's value of the late flag arrives. Returns whether it must not be written into the player data now:
-    /// another player finished first, and with the flag set this player's way back would have no script.
+    /// another player finished first, and this player's memory and way back must run as in the game.
     /// </summary>
     public bool ParkLateFlag(PlayerData pd, string scene, bool value) {
         if (!InLateFlagMemory(pd, scene)) return false;
