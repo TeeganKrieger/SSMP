@@ -32,6 +32,9 @@ internal partial class BossWakeSync {
     /// <summary>Marks what is asked for as a bool to set instead of an event to send.</summary>
     private const string BoolMark = "=";
 
+    /// <summary>Asks for a boss that can be hurt.</summary>
+    private const string Vulnerable = "!vulnerable";
+
     /// <summary>Only bools that say a fight begins: a room also tells its boss things about its own hero.</summary>
     private static bool SaysStart(string name) =>
         StartWords.Concat(["ENTER", "ARRIVE"]).Any(word => name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
@@ -119,6 +122,11 @@ internal partial class BossWakeSync {
             if (a.setValue?.Value != true || name == null || !SaysStart(name)) return;
 
             Note(a, a.gameObject, a.fsmName?.Value, BoolMark + name, null);
+        });
+        // A room that keeps its boss from being hurt until a player is in (Savage Beastfly): the scene host's room
+        // still does
+        Hook<SetInvincible>("OnEnter", a => {
+            if (a.Invincible?.Value == false) Note(a, a.target, null, Vulnerable, null);
         });
         HookEntryRanges();
         Entity.Action.RoarStun.Ended += OnRoarEnded;
@@ -312,6 +320,13 @@ internal partial class BossWakeSync {
         if (!host.activeInHierarchy) return "not_waiting";
 
         if (!IsUnharmed(pending.Id, host)) return "harmed";
+
+        if (pending.Event == Vulnerable) {
+            if (host.GetComponent<HealthManager>() is not { IsInvincible: true } health) return "already";
+
+            health.IsInvincible = false;
+            return "set";
+        }
 
         foreach (var fsm in host.GetComponents<PlayMakerFSM>()) {
             if (!fsm.isActiveAndEnabled || pending.Fsm.Length > 0 && fsm.FsmName != pending.Fsm) continue;
