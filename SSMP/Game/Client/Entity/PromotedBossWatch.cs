@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Util;
+using SSMP.Game.Client.BossDeath;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
 
@@ -265,6 +266,8 @@ internal class PromotedBossWatch {
 
         TickTrace();
 
+        if (IsBackFromDuel()) return;
+
         var now = Time.unscaledTime;
         if (_keptByGates && now >= _nextGateCheck) {
             _nextGateCheck = now + 0.1f;
@@ -359,6 +362,33 @@ internal class PromotedBossWatch {
                 TryRecover(i, fsm, state, body, inState, now);
             }
         }
+    }
+
+    private bool _duelRestLogged;
+
+    /// <summary>
+    /// Whether this is the boss of a duel that stands where it is talked to, or is on the way there. It stands still on
+    /// purpose, and rescued from that it would fight with no duel accepted: nothing would spare who it beats. The way
+    /// back has its own watch (<c>IntroTalkSync</c>).
+    /// </summary>
+    private bool IsBackFromDuel() {
+        var duel = BossStarterTable.TalkIntros.FirstOrDefault(
+            i => i.Duel != null && i.Boss == _host.name && i.Scene == SceneUtil.GetCurrentSceneName()
+        )?.Duel;
+        if (duel == null) return false;
+
+        var state = _fsms.FirstOrDefault(f => f != null && f.FsmName == "Control")?.ActiveStateName;
+        if (state == null) return false;
+
+        var home = duel.Home;
+        var back = state == home.Resting || state == home.Appear || state == home.Cleanup ||
+                   home.Underway.Contains(state) && state.StartsWith("Cit", StringComparison.Ordinal);
+        if (back && !_duelRestLogged) {
+            _duelRestLogged = true;
+            TestEventLog.Log("promoted_duel_boss_left_at_rest", ("object", _host.name), ("state", state));
+        }
+
+        return back;
     }
 
     /// <summary>Most animation waits that are ended per boss and promotion.</summary>
