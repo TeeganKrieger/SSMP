@@ -33,6 +33,7 @@ using SSMP.Game.History;
 using SSMP.Game.Server.History;
 using SSMP.Game.Server.Save;
 using SSMP.Game.Server.World;
+using SSMP.Game.World;
 using SSMP.Game.Client.Save;
 using SSMP.Util;
 
@@ -2616,6 +2617,11 @@ internal abstract class ServerManager : IServerManager {
         if (!TrySetPlayerDataWorldData(win.Flag, "true", null, "late win", out var message)) {
             Logger.Warn($"Could not store the win of {win.Scene}: {message}");
             return;
+        }
+
+        if (LateWins.AlsoSet(win.Flag) is { } also &&
+            !TrySetPlayerDataWorldData(also, "true", null, "late win", out message)) {
+            Logger.Warn($"Could not store {also}: {message}");
         }
 
         var fighters = _fightTracker.Winners(win.Scene, win.Reporter, win.Flag);
