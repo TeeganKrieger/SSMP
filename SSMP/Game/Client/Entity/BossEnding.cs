@@ -15,8 +15,9 @@ internal static class BossEnding {
     public record State(bool HeartEnding, IReadOnlyList<string> SetsTrue);
 
     /// <summary>
-    /// What a forced death has to do. <paramref name="Wait"/>: nothing, the ending takes the player along (a heart, a
-    /// new ability) and only the game can give that. <paramref name="Flags"/>: defeat flags to set after it.
+    /// What a forced death has to do. <paramref name="Wait"/>: nothing yet, the ending takes the player along (a heart,
+    /// a new ability). <paramref name="Flags"/>: defeat flags to set after it. With both, the wait has an end: the
+    /// flags bring the ability as the boss's reward. A heart has no flag here and is always waited for.
     /// </summary>
     public record Plan(bool Wait, IReadOnlyList<string> Flags);
 
@@ -29,7 +30,7 @@ internal static class BossEnding {
             if (defeats.Count == 0) continue;
 
             // "hasParry", "hasNeedolin": given together with the defeat, by nothing else
-            if (state.SetsTrue.Any(name => name.StartsWith("has", StringComparison.Ordinal))) return new Plan(true, []);
+            if (state.SetsTrue.Any(name => name.StartsWith("has", StringComparison.Ordinal))) return new Plan(true, defeats);
 
             flags.AddRange(defeats);
         }

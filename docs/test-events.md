@@ -1539,7 +1539,8 @@ and before the game respawns the hero (not for a save inside a memory, see `memo
   after the heart or the talk, and goes to the world.
 * `boss_special_death_held` (client): `ssmpId`, `object`, `states`. The safety net would force the death of a boss
   whose own FSM still has its ending to run (a heart, or a defeat flag stored together with an ability: Phantom,
-  Widow): it does nothing.
+  Widow): it waits. With a defeat flag it forces the death after 120 s more and stores the flag
+  (`boss_flag_after_forced_death`), which brings the ability as the reward; a heart is always waited for.
 * `boss_flag_after_forced_death` (client): `object`, `flag`. After `boss_special_death_forced`, a defeat flag that a
   skipped state of the boss would have stored is stored.
 * `quest_started_by_world` (server): `quest`. Lace in the Cradle is beaten, nobody is in her room or her memory and

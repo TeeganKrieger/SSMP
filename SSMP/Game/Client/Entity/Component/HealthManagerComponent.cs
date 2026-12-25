@@ -2140,8 +2140,13 @@ internal class HealthManagerComponent : EntityComponent {
     private static readonly FieldInfo? ZeroHpTargetField =
         typeof(HealthManager).GetField("zeroHPEventOverride", BindingFlags.Instance | BindingFlags.NonPublic);
 
-    /// <summary>Whether it was said that the boss is not forced, see <see cref="BossEnding"/>.</summary>
-    private bool _endingWaitLogged;
+    /// <summary>
+    /// How much longer an ending that waits for the player may take (Phantom's parry) before the boss dies after all.
+    /// </summary>
+    private const float HeldEndingSeconds = 120f;
+
+    /// <summary>The ending of the boss that is about to be forced, read once.</summary>
+    private BossEnding.Plan? _ending;
 
     /// <summary>Seconds at zero HP, counted only while the boss could be killed.</summary>
     private float _zeroSeconds;
@@ -2341,6 +2346,7 @@ internal class HealthManagerComponent : EntityComponent {
         _deciderState = null;
         _deciderTotal = 0f;
         _deciderStuckLogged = false;
+        _ending = null;
     }
 
     /// <summary>
@@ -2437,17 +2443,20 @@ internal class HealthManagerComponent : EntityComponent {
             return;
         }
 
-        var ending = BossEnding.Decide(BossEnding.Read(host.gameObject), PlayerData.instance.GetBool);
-        if (ending.Wait) {
-            // The boss waits for the player (Phantom's parry): a forced death would take the win and its reward
-            if (!_endingWaitLogged) {
-                _endingWaitLogged = true;
+        var ending = _ending;
+        if (ending == null) {
+            ending = _ending = BossEnding.Decide(BossEnding.Read(host.gameObject), PlayerData.instance.GetBool);
+            if (ending.Wait) {
                 TestEventLog.Log(
                     "boss_special_death_held", ("ssmpId", EntityId), ("object", host.gameObject.name),
                     ("states", string.Join(",", host.GetComponents<PlayMakerFSM>().Select(f => $"{f.FsmName}:{f.ActiveStateName}")))
                 );
             }
+        }
 
+        // The boss waits for the player (Phantom's parry): a forced death would take the win and its reward. Should it
+        // hang there for good, the fight still ends, and the flags below keep both
+        if (ending.Wait && (ending.Flags.Count == 0 || _zeroSeconds < limit + HeldEndingSeconds)) {
             return;
         }
 
