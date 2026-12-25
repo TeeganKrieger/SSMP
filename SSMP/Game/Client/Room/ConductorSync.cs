@@ -755,7 +755,7 @@ internal class ConductorSync {
     }
 
     /// <summary>The gates that entering the state closes.</summary>
-    private static List<PlayMakerFSM> GatesClosedBy(PlayMakerFSM fsm, string stateName) {
+    internal static List<PlayMakerFSM> GatesClosedBy(PlayMakerFSM fsm, string stateName) {
         var gates = new List<PlayMakerFSM>();
         var state = fsm.FsmStates.FirstOrDefault(s => s.Name == stateName);
         if (state == null) return gates;

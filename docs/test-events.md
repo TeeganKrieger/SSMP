@@ -2959,4 +2959,7 @@ first, to see the menu as a player does.
   the parts of its script that act on the hero were left out (`object`, `actions`), and the event of a left out talk
   was sent (`state`, `event`).
 * `boss_room_started` (scene host): another player stood in the start range of a room that runs its fight itself
-  (The Unravelled, the Forebrothers), so the scene host's room was started. `scene`, `state`, `event`.
+  (The Unravelled, the Forebrothers, Savage Beastfly), so the scene host's room was started. `scene`, `state`, `event`.
+* `boss_room_walls` (scene host): a room was started while its doors may not close for this player, so unseen walls
+  that this player passes through stand for them (`up` true, `walls`). Gone again (`up` false) when the fight is over
+  (`over` true) or when the player is inside and the doors close (`over` false).

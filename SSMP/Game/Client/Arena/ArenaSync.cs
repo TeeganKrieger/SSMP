@@ -1098,6 +1098,9 @@ internal partial class ArenaSync {
         return ArenaDoorPolicy.MayClose(arena.Inside, arena.Trigger, arena.Gates.Concat(doors).ToList(), lockedOut);
     }
 
+    /// <summary><see cref="MayCloseNow"/> for those who have no hold of this object.</summary>
+    public static bool MayCloseHere(IReadOnlyList<PlayMakerFSM> gates) => _current?.MayCloseNow(gates) != false;
+
     /// <summary>
     /// Whether these gates may close now, for a fight without a BattleScene whose room FSM is about to close them.
     /// </summary>
