@@ -1840,7 +1840,8 @@ A room FSM that sends an event straight to a synced boss (e.g. `BATTLE START` of
 * `boss_wake_asked` (client): `ssmpId`, `event`. The own room told the own copy; the scene host was asked.
 * `boss_wake_applied` (scene host): `ssmpId`, `event`, `how`: `sent`, `not_waiting` (no state of the boss waits for it,
   after 5 s), `harmed` (lost HP or dead: a fight runs or ran), `takes_hero` (a first meeting whose scene would hold the
-  scene host, who may be elsewhere), `already`, `no_boss`.
+  scene host, who may be elsewhere), `host_busy` (Lace 1 and the Trobbios, whose first meeting the scene host gets where
+  they stand: after 5 s still dead, in a menu, on a bench, held or away), `already`, `no_boss`.
 * `boss_wake_room_stopped`: `object`, `state`. The boss died and this player had not walked in: the room FSM does not
   start the fight any more.
 * `boss_wake_released`: `reason` (`roar_over`, `timeout`), `seconds`. The room held the player who started the fight and the
@@ -1856,6 +1857,8 @@ Ranges of the boss's own FSM (`Trigger2dEvent` of the active state), tested by t
   event was sent to the boss.
 * `boss_range_skipped` (scene host, once per boss and state): `ssmpId`, `state`, `event`, `takesHeroIn`. The event was
   not sent, because that state takes the control of the hero or talks to them.
+* `boss_meet_waits` (scene host, once per boss and reason): `ssmpId`, `why`. Another player stands in the range of a
+  Trobbio and the scene host can not be given the meeting yet; asked again while they stand there.
 
 ## Talks that start a fight (`IntroTalkSync`)
 

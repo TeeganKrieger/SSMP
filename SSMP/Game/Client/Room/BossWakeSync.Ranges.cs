@@ -5,7 +5,9 @@ using System.Reflection;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.BossDeath;
 using SSMP.Game.Client.Entity;
+using SSMP.Game.Client.Entity.Action;
 using SSMP.Util;
 using UnityEngine;
 
@@ -14,7 +16,8 @@ namespace SSMP.Game.Client.Room;
 /// <summary>
 /// A boss that waits in its own FSM for the hero to touch one of its ranges (Trigger2dEvent). The physics of the scene
 /// host only know the own hero there, so the other players of the room are tested against the range here. An event that
-/// would take the control of the hero or start a talk is left alone: it would hold a scene host who is elsewhere.
+/// would take the control of the hero or start a talk is left alone: it would hold a scene host who did not walk in. The
+/// first meetings of <see cref="MeetsHostAnywhere"/> are the exception.
 /// </summary>
 internal partial class BossWakeSync {
     /// <summary>How many states are followed after a range event before it counts as harmless.</summary>
@@ -23,6 +26,23 @@ internal partial class BossWakeSync {
     private static readonly string[] ReleaseCalls = [
         "RelinquishControl", "RelinquishControlNotVelocity", "StopAnimationControl"
     ];
+
+    /// <summary>
+    /// First meetings that only turn the hero and talk to them, and never walk them anywhere. They are in the boss's
+    /// own script, so only the scene host can have them: left alone, nobody else could ever start the fight. The scene
+    /// host, who is in the room, gets the meeting where they stand.
+    /// </summary>
+    private static readonly HashSet<(string Scene, string Boss)> MeetsHostAnywhere = [
+        ("Bone_East_12", "Lace Boss1"), ("Library_13", "Trobbio"), ("Library_13", "Tormented Trobbio")
+    ];
+
+    /// <summary>Why the scene host can not be given a meeting right now, or null.</summary>
+    private static string? HostBusy() {
+        var hero = HeroController.SilentInstance;
+        if (RoarStun.WhyNot(hero) is { } why) return why;
+
+        return hero!.controlReqlinquished || BossDeathManager.IsHolding ? "held" : null;
+    }
 
     /// <summary>Who stood in which range, and in which state of the boss that was seen.</summary>
     private readonly Dictionary<(ushort Id, PlayMakerFSM Fsm), (string State, HashSet<(FsmStateAction, GameObject)> Inside)>
@@ -143,7 +163,19 @@ internal partial class BossWakeSync {
                 if (kind == 0 && (!entered || !seenBefore)) continue;
 
                 var takes = StateThatTakesHero(fsm, next);
-                if (takes != null) {
+                if (takes != null && MeetsHostAnywhere.Contains((CurrentScene, fsm.gameObject.name))) {
+                    if (HostBusy() is { } busy) {
+                        // Asked again as long as the player stands there
+                        inside.Remove(id);
+                        if (_skippedRanges.Add((boss.Id, state.Name, busy))) {
+                            TestEventLog.Log(
+                                "boss_meet_waits", ("scene", CurrentScene), ("ssmpId", boss.Id), ("why", busy)
+                            );
+                        }
+
+                        break;
+                    }
+                } else if (takes != null) {
                     if (_skippedRanges.Add((boss.Id, state.Name, eventName))) {
                         TestEventLog.Log(
                             "boss_range_skipped", ("scene", CurrentScene), ("ssmpId", boss.Id),
