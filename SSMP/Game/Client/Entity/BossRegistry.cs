@@ -67,6 +67,30 @@ internal static class BossRegistry {
     ];
 
     /// <summary>
+    /// What bosses throw, by the start of the object's name: the prefabs their scripts spawn (from scene dumps, the
+    /// Moorwing sickle from a test run). No effects, and nothing of a boss that only fights behind doors is needed.
+    /// </summary>
+    private static readonly Dictionary<EntityType, string[]> Thrown = new() {
+        { EntityType.Moorwing, ["Vampire Gnat Sickle"] },
+        { EntityType.Widow, ["Spinner_vertical_slash"] },
+        { EntityType.DisgracedChefLugoli, ["Chef Maggot Blob"] },
+        { EntityType.RagingConchfly, ["Conch Projectile"] },
+        { EntityType.GreatConchflies, ["Conch Projectile"] },
+        { EntityType.FatherOfTheFlame, ["Wisp Fireball"] },
+        {
+            EntityType.GroalTheGreat,
+            ["Swamp Shaman Fireball", "Swamp Shaman Projectile", "Swamp Bounce Pod Explosion Shaman"]
+        },
+        { EntityType.TormentedTrobbio, ["Trobbio Cross Bomb", "Tormented Trobbio Tornado", "Delayed Pop Explosion Trobbio"] },
+        { EntityType.BayPirateHulkKelp, ["Bay Kelp Jelly Bomb", "Bay Jelly Tiny"] }
+    };
+
+    /// <summary>Whether an object with this name is one that the boss throws.</summary>
+    public static bool Throws(EntityType type, string objectName) =>
+        Thrown.TryGetValue(type, out var names) &&
+        System.Array.Exists(names, name => objectName.StartsWith(name, System.StringComparison.Ordinal));
+
+    /// <summary>
     /// Has a boss's type by its name and health of its own, but is no body of it: Sister Splinter's spikes stay as they
     /// are when she dies, and would hold up her death for good.
     /// </summary>

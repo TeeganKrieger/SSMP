@@ -113,14 +113,15 @@ internal class BossJoinManager {
     /// Title cards that mean a boss without doors is awake: each is shown by the boss's own script at its wake, never
     /// while it sleeps or once it is beaten. Fourth Chorus, Last Judge, Blue Whale, Second Sentinel, Sister Splinter,
     /// Lace, Trobbio, Palestag, Plasmified Zango, Seth, Voltvyrm, The Unravelled, Lost Garmond, Skull Tyrant, Summoned
-    /// Saviour, Watcher, First Sinner, Pinstress, Bay Gull, Bell Beast, the Pirate Captain, Savage Beastfly and Nyleth. A room
+    /// Saviour, Watcher, First Sinner, Pinstress, Bay Gull, Bell Beast, the Pirate Captain, Savage Beastfly, Nyleth and
+    /// Moorwing. A room
     /// that does shut its doors hands the fight over to its arena, as after a first hit.
     /// </summary>
     private static readonly HashSet<string> WakeTitles = [
         "SONG_GOLEM", "LAST_JUDGE", "BAY_BLUE_WHALE", "SONG_KNIGHT", "SPLINTER_QUEEN", "LACE", "TROBBIO",
         "WHITE_CLOVERSTAG", "BLUE_ASSISTANT", "SETH", "ZAPNEST_BOSS", "WARD_BOSS", "GARMOND_BT", "SKULL_KING",
         "ABYSS_MASS", "GREY_CORAL_WARRIOR", "FIRST_WEAVER", "PINSTRESS", "BAY_GULL_BOSS", "BELLBEAST",
-        "BAY_PIRATE_BOSS", "GIANT_BONE_FLYER", "FLOWER_QUEEN"
+        "BAY_PIRATE_BOSS", "GIANT_BONE_FLYER", "FLOWER_QUEEN", "VAMPIRE_GNAT"
     ];
 
     /// <summary>
@@ -391,7 +392,7 @@ internal class BossJoinManager {
         try {
             if (playerData != null && playerData.health + playerData.healthBlue < before && go != null) {
                 if (IsArenaEnemy(go.transform)) TakePart();
-                if (LivingBossAt(go.transform) is { } boss) {
+                if ((LivingBossAt(go.transform) ?? ThrowerOf(go.transform)) is { } boss) {
                     ReportHit("hit_by_boss", boss, playerData.health <= 0);
                     return;
                 }
@@ -497,6 +498,27 @@ internal class BossJoinManager {
             ? BossRegistry.LivesWithoutHealth(entity.Type)
             : !health.isDead && (health.hp > 0 || health.hasSpecialDeath && !ArenaSync.BossDied) &&
               !(health.hasSpecialDeath && _scriptedDeaths.IsOver(entity.Type, health));
+
+    /// <summary>
+    /// The living boss of the scene that threw this: what it throws is no part of it, and may be the first thing that
+    /// hits, or kills. A sleeping boss throws nothing.
+    /// </summary>
+    private EntityType? ThrowerOf(Transform source) {
+        if (!_netClient.IsConnected) return null;
+
+        foreach (var entity in _entityManager.ActiveEntities) {
+            var boss = BossObject(entity);
+            if (boss == null || !boss.activeInHierarchy || !IsAlive(entity, boss.GetComponent<HealthManager>())) {
+                continue;
+            }
+
+            for (var t = source; t != null; t = t.parent) {
+                if (BossRegistry.Throws(entity.Type, t.name)) return entity.Type;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>A part of a boss that still lives: what hits a dead one (Widow's bind) is no fight.</summary>
     private EntityType? LivingBossAt(Transform transform) {
