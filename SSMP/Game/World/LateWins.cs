@@ -16,6 +16,14 @@ internal static class LateWins {
     /// others: the corpse's own way to the state that writes the flag.
     /// </summary>
     private static readonly (string Scene, string Flag, string Fsm, string Object, string[] States)[] All = [
+        // The heart bosses: their own record (HeartBossWin) only comes with the heart, for Bell Beast some 10 s after
+        // the kill. These are her corpse's and the Unravelled's way there, and Lace's corpse for the same
+        ("Bone_05", "defeatedBellBeast", "Death", "Bone Beast Corpse",
+            ["Stagger", "Steam", "Blow", "Submerge", "End Pause", "End"]),
+        ("Ward_02", "wardBossDefeated", "Control", "Conductor Boss", ["Die", "Death Steam", "Death Blow"]),
+        ("Ward_02", "wardBossDefeated", "Control", "Boss Scene", ["Death Steam", "Death Explode"]),
+        ("Song_Tower_01", "defeatedLaceTower", "Control", "Corpse Lace2",
+            ["Start", "Constrain X?", "Stagger", "Steam", "Blow", "Air", "Land"]),
         ("Organ_01", "defeatedPhantom", "Control", "Phantom", [
             "Parry Facing", "Hornet Face L", "Hornet Face R", "Hornet Parry", "Raise Phantom", "Cross Slash",
             "Cross Slash End", "Blood Stream", "Death Steam", "Death Explode", "Fade To Black"
@@ -27,6 +35,9 @@ internal static class LateWins {
     ];
 
     private static string[] CorpseStates() => ["Stagger", "Steam", "Blow"];
+
+    /// <summary>What the game sets together with a flag and has to be stored with it, null for nothing.</summary>
+    public static string? AlsoSet(string flag) => flag == "defeatedBellBeast" ? "bonebottomQuestBoardFixed" : null;
 
     /// <summary>The flag of the late win of a scene, null if it has none.</summary>
     public static string? FlagOf(string scene) => All.FirstOrDefault(win => win.Scene == scene).Flag;

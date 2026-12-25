@@ -127,6 +127,10 @@ internal class BossJoinManager {
     /// Going from one of these to any other state means awake. The Gargant Gloom only patrols after it woke.
     /// </summary>
     private static readonly Dictionary<EntityType, HashSet<string>> CalmStates = new() {
+        // Bell Beast has a title card too; this holds where that one was not this game's own to show
+        { EntityType.BellBeast, ["Init", "Dormant"] },
+        // No title card: "START" is what takes her out of "Dormant"
+        { EntityType.LostLace, ["Init", "Dormant"] },
         {
             EntityType.GargantGloom, [
                 "Init", "Spawn Gloomflies", "Check Start Pos", "Start L", "Start R", "Dormant", "Idle", "Patrol Run",
