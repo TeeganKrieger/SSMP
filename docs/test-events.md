@@ -2816,6 +2816,7 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 | `quest_board_done` | `quest`, `action` | Another player completed a wish of the open board. `removed`: it left the list; `closed`: the frame was on it, so the board closed; `closed_confirm`: its confirm view was open, nothing was taken. |
 | `quest_board_kept` | `quest`, `board` | A wish with a partly filled pool was put back into the list the board remembers. `board` is its scene. |
 | `quest_board_pool` | `quest`, `given`, `price`, `give`, `label` | The board wrote or changed what it says about a pool; `give` is what this player would give now, `label` whether the word "Donation" was found to take the pool's numbers. |
+| `story_step_set` | `name` | Server: a world flag set because of the state of a shared wish (`StorySteps`), live or for a world from before. |
 | `quest_refund_applied` | `quest`, `amount` | A part of a donation came back. |
 | `quest_huntress_kept` | `by` | Somebody else fed the Huntress, so she lives here too. |
 ## Quest rooms (`RoomQuests`)

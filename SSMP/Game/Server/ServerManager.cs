@@ -2103,6 +2103,8 @@ internal abstract class ServerManager : IServerManager {
 
         if (FullSynchronisation) {
             // Obtain the save data for the connecting client and add it to the server info
+            // A world from before may lack what a shared wish stands for
+            _questManager.ApplyStorySteps();
             serverInfo.CurrentSave = ServerSaveData.GetCurrentSaveData(out var personalExcluded);
             if (_hostPresence != null) serverInfo.CurrentSave.SaveData[SaveUpdate.HostPresenceIndex] = _hostPresence;
             serverInfo.CurrentSave.SaveData[SaveUpdate.WorldIdIndex] = WorldId;

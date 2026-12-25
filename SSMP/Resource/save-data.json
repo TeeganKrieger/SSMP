@@ -118,7 +118,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "BallowSeenInSauna": {
       "Sync": true,
