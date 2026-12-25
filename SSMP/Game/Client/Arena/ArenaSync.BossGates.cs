@@ -69,6 +69,7 @@ internal partial class ArenaSync {
         _bossDead = false;
         _scriptedDeath = false;
         ScriptedDead.Clear();
+        _overruledDeathLogged = null;
         _askedToOpen.Clear();
         _bossGates = null;
         _shutSince.Clear();

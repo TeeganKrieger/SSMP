@@ -167,10 +167,18 @@ internal partial class ArenaSync {
         a => a.Scene != null && a.Phase is ArenaPhase.Locked or ArenaPhase.Started
     );
 
-    private bool IsBossFighting() => _entityManager.ActiveEntities.Any(entity =>
-        BossRegistry.IsLivingActiveBoss(entity, true) &&
-        !(entity.Object.Host.GetComponent<PlayMakerFSM>() is { } fsm && AsleepState.IsMatch(fsm.ActiveStateName ?? ""))
-    );
+    private bool IsBossFighting() {
+        var host = IsHost;
+        // A client's originals are switched off, its copies are the bosses it sees. After a death seen here one may be
+        // left over, as on the host's word
+        if (!host && _bossDead) return false;
+
+        return _entityManager.ActiveEntities.Any(entity =>
+            BossRegistry.IsLivingActiveBoss(entity, host) &&
+            !((host ? entity.Object.Host : entity.Object.Client).GetComponent<PlayMakerFSM>() is { } fsm &&
+              AsleepState.IsMatch(fsm.ActiveStateName ?? ""))
+        );
+    }
 
     /// <summary>Why the held gates have to open now, null while the fight goes on (or may still start again).</summary>
     private string? FightOverReason() {
@@ -188,7 +196,9 @@ internal partial class ArenaSync {
             _fightSeen = now;
             _endSeen = 0f;
         } else {
-            var ended = BossDied || _scriptedDeath ? "boss_dead" :
+            var died = (BossDied || _scriptedDeath) &&
+                       !(PlayerData.instance is { } data && UnbeatenBossStands(data));
+            var ended = died ? "boss_dead" :
                 _arenas.Values.Any(a => a.Scene != null && a.Phase == ArenaPhase.Completed) ? "arena_completed" : null;
             if (ended != null) {
                 if (_endSeen <= 0f) _endSeen = now;
