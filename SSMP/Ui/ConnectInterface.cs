@@ -158,9 +158,6 @@ internal class ConnectInterface : IMultiplayerSource {
     /// </summary>
     public event Action<string, int, string, TransportType, string?>? StartHostButtonPressed;
 
-    /// <summary>The player wants to copy a character into a single-player save.</summary>
-    public event Action? ExportButtonPressed;
-
     /// <summary>The player goes back to the title menu.</summary>
     public event Action? LeaveRequested;
 
@@ -352,8 +349,6 @@ internal class ConnectInterface : IMultiplayerSource {
         ShowStatus("Loading the lobbies...");
         MonoBehaviourUtil.Instance.StartCoroutine(FetchLobbiesCoroutine());
     }
-
-    public void Export() => ExportButtonPressed?.Invoke();
 
     public void Leave() => LeaveRequested?.Invoke();
 

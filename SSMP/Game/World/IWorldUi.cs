@@ -35,24 +35,4 @@ internal interface IWorldUi {
     void ShowPickError(CharacterPickError error);
 
     void CloseCharacters();
-
-    /// <summary>
-    /// Export to single player: world, character, slot, question before a used slot. The slots come from the caller,
-    /// who also writes; the menu itself never touches a save. After a choice the menu waits, taking no input, for
-    /// <see cref="ShowExportResult"/>.
-    /// </summary>
-    void PickExport(
-        WorldStore store, IReadOnlyList<ExportSlot> slots, Action<ExportChoice?> onPicked
-    );
-
-    /// <summary>
-    /// How the export of the last choice went: null when it is written, else a reason for the player. After a reason
-    /// the slots are shown again, so <c>onPicked</c> of <see cref="PickExport"/> may be called once more.
-    /// </summary>
-    void ShowExportResult(string? error);
 }
-
-/// <summary>A single-player slot as the export shows it.</summary>
-internal record ExportSlot(int Slot, bool IsUsed, string Description);
-
-internal record ExportChoice(string WorldFolder, string CharacterId, int Slot);

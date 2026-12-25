@@ -1,11 +1,9 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using SSMP.Game.World;
 using SSMP.Util;
-using UnityEngine;
 using CharacterInfo = SSMP.Game.World.CharacterInfo;
 
 namespace SSMP.Ui.World;
@@ -18,7 +16,10 @@ internal static class WorldUiDebug {
     /// <summary>Set by the UI manager.</summary>
     internal static WorldUi? Ui;
 
-    /// <param name="screen"><c>worlds</c>, <c>characters</c>, <c>joiner</c>, <c>export</c> or <c>error</c>.</param>
+    /// <summary>Set by the UI manager: whether the multiplayer menu is on show.</summary>
+    internal static Func<bool> MenuOpen = () => false;
+
+    /// <param name="screen"><c>worlds</c>, <c>characters</c>, <c>joiner</c>, <c>import</c> or <c>error</c>.</param>
     /// <param name="count">How many entries.</param>
     public static string Show(string screen, int count) {
         if (Ui == null) return "no ui";
@@ -51,35 +52,18 @@ internal static class WorldUiDebug {
                 );
                 if (screen == "error") Ui.ShowPickError(CharacterPickError.InUse);
                 break;
-            case "export":
-                Ui.PickExport(
-                    source,
-                    [
-                        new ExportSlot(1, true, "100%   52h 10m   Citadel"),
-                        new ExportSlot(2, false, ""),
-                        new ExportSlot(3, true, "12%   3h 05m   Moss Grotto"),
-                        new ExportSlot(4, false, "")
-                    ],
-                    choice => {
-                        Log("export", choice == null ? "back" : $"{choice.CharacterId} slot {choice.Slot}");
-                        // Slot 3 fails, so that both ends can be looked at
-                        if (choice != null) {
-                            MonoBehaviourUtil.Instance.StartCoroutine(ExportAnswer(
-                                choice.Slot == 3 ? "The disk is full, nothing was written." : null));
-                        }
-                    }
-                );
+            case "import":
+                // Slot 3 fails, so that both ends can be looked at
+                Ui.PickImport(source, count == 3 ? 3 : 2, choice => {
+                    Log("import", choice.CharacterId);
+                    return count == 3 ? "The disk is full, nothing was written." : null;
+                }, () => Log("import", "done"), MenuOpen());
                 break;
             default:
                 return "unknown screen";
         }
 
         return "shown";
-    }
-
-    private static IEnumerator ExportAnswer(string? error) {
-        yield return new WaitForSecondsRealtime(3f);
-        Ui?.ShowExportResult(error);
     }
 
     /// <summary>The parts of the game's save slot that the lists are drawn after, with their places. Open a list

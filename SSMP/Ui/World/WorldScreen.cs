@@ -145,6 +145,9 @@ internal class WorldScreen {
     /// <summary>Whether the game is seen behind and has to be dimmed. The title menu's background is left as it is.</summary>
     public bool Dim;
 
+    /// <summary>Whether what is behind is not to be seen at all: another screen that stays as it is.</summary>
+    public bool Cover;
+
     /// <summary>Whether entries are drawn as the game does: no boxes, its cursors beside the selected one.</summary>
     private bool GameLook => _look is { HasCursors: true };
 
@@ -524,7 +527,7 @@ internal class WorldScreen {
         rect.anchorMax = Vector2.one;
         rect.offsetMin = rect.offsetMax = Vector2.zero;
         // Also takes the clicks that would go to what is behind
-        _root.AddComponent<Image>().color = Dim ? PauseDim : Color.clear;
+        _root.AddComponent<Image>().color = Cover ? Color.black : Dim ? PauseDim : Color.clear;
         // The game may have made its menus anew since the last time
         _look = GameMenuLook.Load();
 

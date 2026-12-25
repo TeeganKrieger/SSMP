@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using SSMP.Game.Server.World;
 using SSMP.Game.Settings;
@@ -23,7 +22,7 @@ internal class OptionsWorldUi : IWorldUi {
     public OptionsWorldUi(ModSettings modSettings) => _modSettings = modSettings;
 
     public static bool Applies(ModSettings modSettings) =>
-        LaunchOptions.World != null || LaunchOptions.Character != null || LaunchOptions.Export != null ||
+        LaunchOptions.World != null || LaunchOptions.Character != null ||
         modSettings.World != null || modSettings.Character != null || modSettings.EffectiveJoinSlot.Slot != null;
 
     public void PickWorld(WorldStore store, Action<string?> onPicked) {
@@ -62,25 +61,6 @@ internal class OptionsWorldUi : IWorldUi {
     }
 
     public void CloseCharacters() => _onPicked = null;
-
-    /// <summary>The option is <c>world|character|slot</c>.</summary>
-    public void PickExport(WorldStore store, IReadOnlyList<ExportSlot> slots, Action<ExportChoice?> onPicked) {
-        var parts = LaunchOptions.Export?.Split('|');
-        ExportChoice? choice = null;
-        if (parts is { Length: 3 } && int.TryParse(parts[2], out var slot)) {
-            var world = store.List().FirstOrDefault(w => w.Meta.Name.Equals(parts[0], StringComparison.OrdinalIgnoreCase));
-            var save = world == null ? null : store.Load(world.Folder, out _);
-            var character = save?.Characters.FirstOrDefault(
-                c => c.Value.Name.Equals(parts[1], StringComparison.OrdinalIgnoreCase)
-            );
-            if (character?.Value != null) choice = new ExportChoice(world!.Folder, character.Value.Key, slot);
-        }
-
-        TestEventLog.Log("world_auto_export", ("found", choice != null));
-        Later(() => onPicked(choice));
-    }
-
-    public void ShowExportResult(string? error) => TestEventLog.Log("world_auto_export_result", ("error", error));
 
     /// <summary>Like a menu: the answer comes in a later frame.</summary>
     private static void Later(Action action) {

@@ -159,10 +159,8 @@ internal class UiManager : IUiManager {
     /// <inheritdoc />
     public event Action? MultiplayerButtonPressed;
 
-    /// <summary>
-    /// The player pressed the export button. Whoever writes saves answers with <see cref="IWorldUi.PickExport"/>.
-    /// </summary>
-    public event Action? RequestExportEvent;
+    /// <summary>Set by whoever reads and writes saves: the import on the game's own save selection.</summary>
+    public ISlotImport? SlotImport { set => _saveScreenImport.Importer = value; }
 
     #endregion
 
@@ -217,6 +215,11 @@ internal class UiManager : IUiManager {
     private bool _worldUiFromMultiplayerMenu;
 
     private TitleMenuGuard _titleGuard = null!;
+
+    private SaveScreenImport _saveScreenImport = null!;
+
+    /// <summary>The game's save selection is fading out under a menu of ours.</summary>
+    private bool _hidingSaveScreen;
 
     /// <summary>The server settings pages of the pause menu.</summary>
     internal ServerSettingsMenu ServerSettingsMenu { get; } = new();
@@ -361,9 +364,10 @@ internal class UiManager : IUiManager {
         _titleGuard = new TitleMenuGuard(
             () => ServerSettingsMenu.Blocking || SceneUtil.GetCurrentSceneName() == MenuTitleSceneName &&
                 (_connectGroup.IsActive() || _worldUi.IsOpen || _returningFromWorldUi || _isGoingToMultiplayerMenu ||
-                 _isLeavingMultiplayerMenu),
+                 _isLeavingMultiplayerMenu || _saveScreenImport.Blocking),
             IsInMultiplayerFlow,
-            () => UM.mainMenuButtons?.gameObject.FindGameObjectInChildren(MultiplayerButtonName)
+            () => UM.mainMenuButtons?.gameObject.FindGameObjectInChildren(MultiplayerButtonName),
+            module => _saveScreenImport.TakeMove(module)
         );
         _titleGuard.Initialize();
         ServerSettingsMenu.Initialize();
@@ -518,7 +522,8 @@ internal class UiManager : IUiManager {
     /// </summary>
     private bool IsInMultiplayerFlow() {
         return _connectGroup.IsActive() ||
-               _worldUi.IsOpen ||
+               // Not for an import: the save selection behind it shows the single-player saves
+               _worldUi.IsOpen && !_worldUi.IsImport ||
                _returningFromWorldUi ||
                _isGoingToMultiplayerMenu ||
                _isSlotSelectionActive ||
@@ -671,6 +676,8 @@ internal class UiManager : IUiManager {
         _connectInterface = new ConnectInterface(_modSettings, _notice);
         _worldUi = new WorldUi(() => _modSettings.Username, HideForWorldUi, ReturnFromWorldUi);
         WorldUiDebug.Ui = _worldUi;
+        WorldUiDebug.MenuOpen = _connectGroup.IsActive;
+        _saveScreenImport = new SaveScreenImport(_worldUi, IsInMultiplayerFlow);
     }
 
     /// <summary>
@@ -693,22 +700,7 @@ internal class UiManager : IUiManager {
     private void RegisterInterfaceCallbacks() {
         _connectInterface.StartHostButtonPressed += OnStartHostRequested;
         _connectInterface.ConnectButtonPressed += OnConnectRequested;
-        _connectInterface.ExportButtonPressed += OnExportRequested;
         _connectInterface.LeaveRequested += HandlePauseKey;
-    }
-
-    /// <summary>
-    /// Handles the export button.
-    /// </summary>
-    private void OnExportRequested() {
-        TestEventLog.Log("world_ui", ("screen", "export"), ("action", "requested"),
-            ("handled", RequestExportEvent != null));
-        if (RequestExportEvent == null) {
-            Logger.Warn("Nothing handles the export");
-            return;
-        }
-
-        RequestExportEvent.Invoke();
     }
 
     /// <summary>
@@ -1792,8 +1784,9 @@ internal class UiManager : IUiManager {
     private void CheckKeyBinds() {
         CheckSessionLost();
         var atTitle = SceneUtil.GetCurrentSceneName() == MenuTitleSceneName;
-        if (!atTitle) _worldUiFromMultiplayerMenu = false;
+        if (!atTitle) _worldUiFromMultiplayerMenu = _hidingSaveScreen = false;
         _titleGuard.Update(atTitle);
+        _saveScreenImport.Update(atTitle);
         WatchTitle(atTitle);
         FadeOutLateTitle(atTitle);
         _notice.Update(global::GameManager.SilentInstance is { GameState: GameState.MAIN_MENU } &&
@@ -1814,9 +1807,16 @@ internal class UiManager : IUiManager {
     /// title menu, which then appears underneath with "Start Game" selected: take it away again.
     /// </summary>
     private void FadeOutLateTitle(bool atTitle) {
-        if (!atTitle || _isGoingToMultiplayerMenu || !_connectGroup.IsActive() && !_worldUi.IsOpen) return;
+        if (!atTitle || _isGoingToMultiplayerMenu || !_connectGroup.IsActive() && !_worldUi.IsOpen ||
+            _worldUi.IsImport) return;
 
         var um = UM;
+        // An invite that was accepted on the save selection
+        if (um != null && um.menuState == MainMenuState.SAVE_PROFILES && !_hidingSaveScreen &&
+            um.saveProfileScreen != null && um.saveProfileScreen.alpha >= 1f) {
+            um.StartCoroutine(HideSaveScreen());
+        }
+
         if (um == null || um.menuState != MainMenuState.MAIN_MENU) return;
 
         // The logo has a fade of its own
@@ -1830,6 +1830,15 @@ internal class UiManager : IUiManager {
         }
 
         _titleSteady = _logoSteady = 0;
+    }
+
+    private IEnumerator HideSaveScreen() {
+        _hidingSaveScreen = true;
+        try {
+            yield return FadeOutCurrentMenu();
+        } finally {
+            _hidingSaveScreen = false;
+        }
     }
 
     /// <summary>

@@ -1782,7 +1782,7 @@ internal class SaveManager {
     }
 
     /// <summary>
-    /// Lay a world over a save that is not the loaded one (the export to single player): first the world values that the
+    /// Lay a world over a save that is not the loaded one (the import into single player): first the world values that the
     /// world does not have go to those of a new game, then the world's are written.
     /// </summary>
     public static void LayWorldOver(PlayerData pd, SceneData sceneData, IReadOnlyDictionary<ushort, byte[]> world) {

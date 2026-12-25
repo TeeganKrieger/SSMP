@@ -48,9 +48,6 @@ internal static class MultiplayerSaveLocation {
 
     private static bool _activeWorldCache;
 
-    /// <summary>While set, the default folder stays: an export is being written to it.</summary>
-    public static bool HoldDefault { get; set; }
-
     /// <summary>Whether the folder of world sessions is the active save folder.</summary>
     public static bool IsWorldCacheActive => IsMultiplayerActive && _activeWorldCache;
 
@@ -377,8 +374,6 @@ internal static class MultiplayerSaveLocation {
     /// Set the requested location and try to apply it immediately.
     /// </summary>
     private static void Request(bool multiplayer, string reason) {
-        if (multiplayer && HoldDefault) return;
-
         if (_wantMultiplayer != multiplayer) {
             Logger.Info($"Requested {(multiplayer ? "multiplayer" : "default")} save folder ({reason})");
         }
@@ -403,7 +398,7 @@ internal static class MultiplayerSaveLocation {
             }
 
             if (!inFlow) _wantWorldCache = false;
-            var want = inFlow && IsRequired && !HoldDefault;
+            var want = inFlow && IsRequired;
             if (want != _wantMultiplayer) {
                 Request(want, want ? "multiplayer_flow" : "multiplayer_flow_ended");
             }
