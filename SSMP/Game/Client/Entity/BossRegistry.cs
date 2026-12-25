@@ -106,7 +106,8 @@ internal static class BossRegistry {
         }
 
         var gameObject = isSceneHost ? entity.Object.Host : entity.Object.Client;
-        if (gameObject == null || !gameObject.activeInHierarchy) {
+        if (gameObject == null || !gameObject.activeInHierarchy ||
+            entity.Type == EntityType.SisterSplinter && IsBossHazard(entity.Type, gameObject.name)) {
             return false;
         }
 
