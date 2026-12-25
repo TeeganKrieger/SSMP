@@ -37,6 +37,11 @@ internal partial class QuestSync {
 
     private const string Huntress = "Huntress Quest";
 
+    /// <summary>The wish the game starts for whoever walks into the Citadel's gate room first.</summary>
+    private const string CitadelWish = "Citadel Investigate";
+
+    private const string CitadelGateRoom = "Coral_10";
+
     private const byte CompletedBits = QuestFlags.Completed | QuestFlags.EverCompleted;
 
     private static readonly FieldInfo? TargetsField =
@@ -213,6 +218,7 @@ internal partial class QuestSync {
             if (!_isDown() && !hero.cState.dead && (!hero.controlReqlinquished || pd.atBench)) {
                 Apply(pd);
                 KeepHuntress(pd);
+                KeepCitadelVisit(pd);
                 GiveRefunds(pd);
                 UpdatePrices();
             }
@@ -368,6 +374,23 @@ internal partial class QuestSync {
 
         pd.HuntressRuntAppeared = false;
         TestEventLog.Log("quest_huntress_kept", ("by", state.By));
+    }
+
+    /// <summary>
+    /// The gate room's starter (FSM "Start Citadel Investigate Quest") does nothing once the wish is there, and the
+    /// wish is there for everybody as soon as one player has been in. Besides the wish it marks the player's own visit
+    /// to the Citadel (read by Shakra's map, shops and residents) and unlocks a menu style: whoever walks in after gets
+    /// those here.
+    /// </summary>
+    private void KeepCitadelVisit(PlayerData pd) {
+        if (pd.visitedCitadel || !pd.act2Started || SceneManager.GetActiveScene().name != CitadelGateRoom ||
+            Find(CitadelWish) is not { IsAccepted: true }) {
+            return;
+        }
+
+        pd.visitedCitadel = true;
+        MenuStyleUnlock.Unlock("ENDING_B", false);
+        TestEventLog.Log("quest_citadel_visit_marked");
     }
 
     private void OnTimePasses(Action<global::GameManager> orig, global::GameManager self) {
