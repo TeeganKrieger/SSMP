@@ -54,7 +54,9 @@ here follows its room's class by the same rule.
 `Acting` is the scene host seeing a boss go through 3 states that are not rest within 20 s, with a living player within
 60 units. Only scripts that move or attack are read, all of a boss's own at once: `Control`, `Attack Control`,
 `Behaviour`, `Summon Control`, `Cast Control`, `Summon Bullets`, `Spawn Bombs`, `Spurt Bullets`. Looks, sound, stun,
-phase and check scripts never count. No script of a child object is read: what a child does is started by these.
+phase and check scripts never count. No script of a child object is read: what a child does is started by these. A part of
+a boss without health of its own is read while another part of the same boss lives: Fourth Chorus has its health on the
+head (`SG_head`) and its attacks on the golem (`song_golem`).
 
 Without doors, never a fight without end: a sleeping or stuck boss changes no state, a friendly one is in talk or idle
 states, and with everybody alive more than 60 units from the boss nothing is reported, so 180 s after the last hit it

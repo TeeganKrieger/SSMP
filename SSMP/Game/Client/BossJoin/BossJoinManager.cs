@@ -693,6 +693,7 @@ internal class BossJoinManager {
     }
 
     private readonly Dictionary<ushort, BossActivity> _activity = new();
+    private readonly HashSet<EntityType> _livingBodies = [];
     private float _nextActing;
 
     /// <summary>
@@ -706,12 +707,24 @@ internal class BossJoinManager {
         }
 
         var now = Time.unscaledTime;
+        // A boss can be more than one entity, with the health on one and the attacks on another: Fourth Chorus's
+        // head has the health, the golem that swings has none
+        _livingBodies.Clear();
+        foreach (var entity in _entityManager.ActiveEntities) {
+            if (BossRegistry.IsBoss(entity.Type) && entity.Object.Host != null &&
+                entity.Object.Host.GetComponent<HealthManager>() is { } health && IsAlive(entity, health)) {
+                _livingBodies.Add(entity.Type);
+            }
+        }
+
         foreach (var entity in _entityManager.ActiveEntities) {
             if (!BossRegistry.IsBoss(entity.Type)) continue;
 
             var body = entity.Object.Host;
-            if (body == null || !body.activeInHierarchy ||
-                !IsAlive(entity, body.GetComponent<HealthManager>())) continue;
+            if (body == null || !body.activeInHierarchy) continue;
+
+            var own = body.GetComponent<HealthManager>();
+            if (!IsAlive(entity, own) && !(own == null && _livingBodies.Contains(entity.Type))) continue;
 
             if (!_activity.TryGetValue(entity.Id, out var activity)) _activity[entity.Id] = activity = new();
             CalmStates.TryGetValue(entity.Type, out var calm);
