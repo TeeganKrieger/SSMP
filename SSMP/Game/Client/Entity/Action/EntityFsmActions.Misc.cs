@@ -374,24 +374,7 @@ internal static partial class EntityFsmActions {
             return;
         }
 
-        object parameter = action.functionCall.ParameterType switch {
-            "Array" => action.functionCall.ArrayParameter.Values,
-            "Color" => action.functionCall.ColorParameter.Value,
-            "Enum" => action.functionCall.EnumParameter.Value,
-            "GameObject" => action.functionCall.GameObjectParameter.Value,
-            "Material" => action.functionCall.MaterialParameter.Value,
-            "Object" => action.functionCall.ObjectParameter.Value,
-            "Quaternion" => action.functionCall.QuaternionParameter.Value,
-            "Rect" => action.functionCall.RectParamater.Value,
-            "Texture" => action.functionCall.TextureParameter.Value,
-            "Vector2" => action.functionCall.Vector2Parameter.Value,
-            "Vector3" => action.functionCall.Vector3Parameter.Value,
-            "bool" => action.functionCall.BoolParameter.Value,
-            "float" => action.functionCall.FloatParameter.Value,
-            "int" => action.functionCall.IntParameter.Value,
-            "string" => action.functionCall.StringParameter.Value,
-            _ => null
-        };
+        var parameter = MessageParameter(action.functionCall);
 
         switch (action.delivery) {
             case SendMessage.MessageType.SendMessage:
@@ -406,6 +389,62 @@ internal static partial class EntityFsmActions {
             default:
                 throw new ArgumentOutOfRangeException();
         }
+    }
+
+    private static object? MessageParameter(FunctionCall call) => call.ParameterType switch {
+        "Array" => call.ArrayParameter.Values,
+        "Color" => call.ColorParameter.Value,
+        "Enum" => call.EnumParameter.Value,
+        "GameObject" => call.GameObjectParameter.Value,
+        "Material" => call.MaterialParameter.Value,
+        "Object" => call.ObjectParameter.Value,
+        "Quaternion" => call.QuaternionParameter.Value,
+        "Rect" => call.RectParamater.Value,
+        "Texture" => call.TextureParameter.Value,
+        "Vector2" => call.Vector2Parameter.Value,
+        "Vector3" => call.Vector3Parameter.Value,
+        "bool" => call.BoolParameter.Value,
+        "float" => call.FloatParameter.Value,
+        "int" => call.IntParameter.Value,
+        "string" => call.StringParameter.Value,
+        _ => null
+    };
+
+    #endregion
+
+    #region SendMessageDelay
+
+    /// <summary>Builds network data from the FSM action, at the time the scene host sends the message.</summary>
+    private static bool GetNetworkDataFromAction(EntityNetworkData data, SendMessageDelay action) {
+        return true;
+    }
+
+    /// <summary>Applies network data to the FSM action: the delay has passed on the scene host.</summary>
+    private static void ApplyNetworkDataFromAction(EntityNetworkData? data, SendMessageDelay action) {
+        // Not for a late entrant (no data): the host may not have sent it yet
+        var gameObject = data == null ? null : action.Fsm.GetOwnerDefaultTarget(action.gameObject);
+        if (gameObject == null) {
+            return;
+        }
+
+        var function = action.functionCall.FunctionName;
+        var parameter = MessageParameter(action.functionCall);
+
+        switch (action.delivery) {
+            case SendMessageDelay.MessageType.SendMessage:
+                gameObject.SendMessage(function, parameter, action.options);
+                break;
+            case SendMessageDelay.MessageType.SendMessageUpwards:
+                gameObject.SendMessageUpwards(function, parameter, action.options);
+                break;
+            case SendMessageDelay.MessageType.BroadcastMessage:
+                gameObject.BroadcastMessage(function, parameter, action.options);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException();
+        }
+
+        TestEventLog.Log("delayed_message_replayed", ("object", gameObject.name), ("function", function));
     }
 
     #endregion
