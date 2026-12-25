@@ -107,12 +107,6 @@ internal class ModSettings : IModSettings {
     /// </summary>
     public MmsSettings MmsSettings { get; set; } = new();
 
-    /// <summary>
-    /// Whether the game's save slots are redirected to a separate folder (<c>ssmp</c> inside the save directory)
-    /// while in the multiplayer flow, so that multiplayer never touches single-player saves.
-    /// </summary>
-    public bool SeparateMultiplayerSaves { get; set; } = true;
-
     /// <summary>The world a host picks without the menus (tests), or null to ask.</summary>
     [Newtonsoft.Json.JsonIgnore]
     public string? World { get; set; }

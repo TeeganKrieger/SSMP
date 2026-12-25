@@ -126,7 +126,7 @@ internal static class MultiplayerSaveLocation {
     private const string SharedDataFileName = "shared.dat";
 
     /// <summary>
-    /// The mod settings with the <see cref="ModSettings.SeparateMultiplayerSaves"/> option.
+    /// The mod settings.
     /// </summary>
     private static ModSettings? _modSettings;
 
@@ -199,12 +199,10 @@ internal static class MultiplayerSaveLocation {
     public static bool IsMultiplayerActive { get; private set; }
 
     /// <summary>
-    /// Whether separate multiplayer saves apply: the option is enabled and the platform supports it. If false, the
-    /// multiplayer flow never needs to wait for a swap.
+    /// Whether separate multiplayer saves apply: always, where the platform supports it. If false, the multiplayer flow
+    /// never needs to wait for a swap.
     /// </summary>
-    public static bool IsRequired =>
-        (_wantWorldCache || _modSettings is not { SeparateMultiplayerSaves: false }) &&
-        Platform.Current is DesktopPlatform;
+    public static bool IsRequired => Platform.Current is DesktopPlatform;
 
     /// <summary>
     /// Whether the game is at the main menu (or no game manager exists yet), which is the only state in which the
@@ -253,16 +251,11 @@ internal static class MultiplayerSaveLocation {
     }
 
     /// <summary>
-    /// Request the multiplayer save folder. Does nothing if <see cref="ModSettings.SeparateMultiplayerSaves"/> is
-    /// disabled (in which case the default folder is requested instead).
+    /// Request the multiplayer save folder. There is no option to play in the default folder: multiplayer never touches
+    /// single-player saves.
     /// </summary>
     /// <param name="reason">The reason, for logging.</param>
     public static void RequestMultiplayer(string reason) {
-        if (!_wantWorldCache && _modSettings is { SeparateMultiplayerSaves: false }) {
-            RequestDefault(reason + " (separate multiplayer saves disabled)");
-            return;
-        }
-
         Request(true, reason);
     }
 

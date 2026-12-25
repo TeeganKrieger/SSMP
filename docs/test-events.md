@@ -189,7 +189,7 @@ compare thresholds ×factor). Thresholds checked in C# boss scripts or through o
 
 | Syntax | Effect |
 | --- | --- |
-| `/mpsaves` | Show the active save folder (`multiplayer` or `default`), the multiplayer folder path and the `SeparateMultiplayerSaves` option in chat; logs `save_location`. |
+| `/mpsaves` | Show the active save folder (`multiplayer` or `default`) and the multiplayer folder path in chat; logs `save_location`. |
 | `/mpsaves import` | Copy every existing single-player save slot into the multiplayer folder, never overwriting files that already exist there; logs `save_import` with `source:"command"`. |
 
 ### Separate multiplayer save folder (new)
@@ -224,8 +224,7 @@ version backups), then clears the main menu's cached slot previews.
   time the multiplayer menu opens).
 * SSMP's save slot selection (hosting, and joining without full sync) waits with the menus hidden until the
   multiplayer folder is active before showing the slots; after 15 s it aborts back to the multiplayer menu.
-* Client mod setting `SeparateMultiplayerSaves` (`modsettings.json`, default `true`): `false` disables the swap and
-  all of the gating above (as does an unsupported, non-desktop platform).
+* There is no setting to switch the swap off; only an unsupported, non-desktop platform has none.
 * One-time import prompt: the first time the multiplayer menu is opened (`MultiplayerSaveImportPrompted` is
   `false`) and single-player slot files exist, a Yes/No dialog asks "Copy your existing save files for use in
   multiplayer? Your single-player saves will not be changed." Either answer sets the flag. Without single-player
@@ -526,7 +525,6 @@ Logged by `/mpsaves`.
 | `active` | string | `"multiplayer"` or `"default"`. |
 | `path` | string | The active save directory. |
 | `multiplayerPath` | string | The multiplayer save directory. |
-| `separate` | bool | The `SeparateMultiplayerSaves` option. |
 
 ### `save_import` (client, new)
 
@@ -541,8 +539,7 @@ Logged after copying single-player saves into the multiplayer folder.
 
 ### `save_swap_required` (client, new)
 
-Logged when a connect, host or save slot selection needed the multiplayer save folder (only while
-`SeparateMultiplayerSaves` is on).
+Logged when a connect, host or save slot selection needed the multiplayer save folder.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
