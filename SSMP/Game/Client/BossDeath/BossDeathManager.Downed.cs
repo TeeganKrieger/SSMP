@@ -120,6 +120,8 @@ internal partial class BossDeathManager {
         _heldFrame = Time.frameCount;
 
         _watchNow = _placed = false;
+        _livingScene = "";
+        _risenUntil = 0f;
         try {
             _watchSound.OnDie();
             _watchSound.Enter();
@@ -356,8 +358,13 @@ internal partial class BossDeathManager {
         var gameManager = global::GameManager.instance;
         var camera = gameManager.cameraCtrl;
         var moved = SceneUtil.GetCurrentSceneName() != _downScene;
+        var from = "";
         if (!moved) {
-            hero.transform.position = StandingSpot(hero);
+            var spot = StandingSpot(hero);
+            hero.transform.position = spot.At;
+            from = spot.From;
+            // Or a hazard would put them back to where they were before they went down
+            hero.SetHazardRespawn(spot.At, hero.cState.facingRight);
         }
 
         Stand(hero);
@@ -369,12 +376,17 @@ internal partial class BossDeathManager {
             _sparedScene = SceneUtil.GetCurrentSceneName();
             _sparedUntil = Time.time + rising + SparedSeconds;
         }
+        _risenScene = SceneUtil.GetCurrentSceneName();
+        _risenUntil = Time.time + rising + SparedSeconds;
         InvulnerableMethod?.Invoke(hero, [rising + ProtectedSeconds + (_dark ? CameraSeconds : 0f)]);
         camera.StopFreeze(true);
         if (camera.CurrentLockArea != null) camera.SetMode(CameraController.CameraMode.LOCKED);
         gameManager.SaveGame(_ => { });
         SendDown(false);
-        TestEventLog.Log("got_up", ("scene", SceneUtil.GetCurrentSceneName()), ("reason", reason));
+        TestEventLog.Log(
+            "got_up", ("scene", SceneUtil.GetCurrentSceneName()), ("reason", reason), ("spot", from),
+            ("x", System.Math.Round(hero.transform.position.x, 1)), ("y", System.Math.Round(hero.transform.position.y, 1))
+        );
 
         // A scene that was entered meanwhile has its own way in
         if (!moved) {
@@ -414,6 +426,8 @@ internal partial class BossDeathManager {
             return;
         }
 
+        if (SparesRisen(self, go, amount, hazard)) return;
+
         orig(self, go!, side, amount, hazard, flags, playWoundAudio);
     }
 
@@ -430,18 +444,6 @@ internal partial class BossDeathManager {
         } finally {
             _dyingForReal = false;
         }
-    }
-
-    /// <summary>Where to lie: here if this is ground, else where the hero last stood, else beside a living one.</summary>
-    private Vector3 LyingSpot(HeroController hero) {
-        var at = hero.transform.position;
-        if (hero.cState.onGround && !hero.cState.swimming) return at;
-
-        if (_safeScene == SceneUtil.GetCurrentSceneName() && Vector2.Distance(_safeSpot, at) < SafeSpotReach) {
-            return _safeSpot;
-        }
-
-        return BesideTheLiving() ?? hero.FindGroundPoint(at, true);
     }
 
     /// <summary>
@@ -465,31 +467,6 @@ internal partial class BossDeathManager {
         }
 
         return new Vector3(at.x, ground.y, at.z);
-    }
-
-    /// <summary>The place where the hero lies, unless the ground of it is gone meanwhile.</summary>
-    private Vector3 StandingSpot(HeroController hero) {
-        var at = hero.transform.position;
-        var ground = hero.FindGroundPoint(at, true);
-        // A fight that went on far from here (a climb): up where those who finished it are
-        if (BesideTheLiving() is { } there && Vector2.Distance(there, at) > SafeSpotReach) return there;
-        if (Mathf.Abs(ground.y - at.y) < 1.5f) return ground;
-
-        return BesideTheLiving() ?? (_safeScene == SceneUtil.GetCurrentSceneName() ? _safeSpot : ground);
-    }
-
-    private Vector3? BesideTheLiving() {
-        if (CurrentFight is not { } fight) return null;
-
-        foreach (var id in fight.Alive) {
-            var player = PlayerTargetRegistry.GetRemotePlayerObject(id);
-            var hero = HeroController.SilentInstance;
-            if (player is { activeInHierarchy: true } && hero != null) {
-                return hero.FindGroundPoint(player.transform.position, true);
-            }
-        }
-
-        return null;
     }
 
     /// <summary>Remember where the hero stood safely.</summary>

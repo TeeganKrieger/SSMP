@@ -27,8 +27,12 @@ default death mode. `Normal` and `RespawnOutside` stay as they are.
 * **Leaving while down is a death:** quitting to the menu, closing the game, a lost connection, `/return`: the save
   has the cocoon and the bench respawn. The character's save must therefore already be the dead one while the player is
   down, and is only written alive again when they get up.
-* Down over a pit, spikes, lava, water or in the air: down at the nearest safe ground inside the arena (last safe
-  ground of the hero, else next to a living member).
+* Nobody lies or gets up where they would die: a place counts only with ground under both sides, room to stand and
+  nothing that hurts at or just below the feet (spikes, pit, acid, lava, void, water). Down over such a place or in
+  the air: own last safe ground, else where a living player of the fight stands, else the hazard respawn point of the
+  room. While somebody lies, the newest safe ground of the living is remembered a few times a second.
+* Should a hazard still catch who just got up with their last health (10 s after standing), they are put back as after
+  a hazard, without the hit.
 * A fight that goes on in another room or on another floor: downed players come along and get up where the fight ends.
 * Duels that do not kill in the game (Shakra, Garmond in the Library, Pinstress): nobody goes down, the game's own way
   stays. The loser wakes in the room with everything, also after a hit of something else than the duellist.

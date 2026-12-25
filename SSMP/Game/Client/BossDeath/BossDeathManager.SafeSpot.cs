@@ -1,0 +1,180 @@
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using GlobalEnums;
+using SSMP.Networking.Packet.Data;
+using SSMP.Util;
+using UnityEngine;
+
+namespace SSMP.Game.Client.BossDeath;
+
+/// <summary>
+/// Where somebody gets up after being down, and what becomes of them should that place still hurt: they get up with 1
+/// health, so it has to be ground that nothing kills on (docs/design/downed.md).
+/// </summary>
+internal partial class BossDeathManager {
+    /// <summary>The game's layers that a hero stands on, and the solid one of them.</summary>
+    private const int GroundMask = 1 << 8 | 1 << 13;
+
+    private const int TerrainMask = 1 << 8;
+
+    /// <summary>How far below a hero's middle the ground may be for them to count as standing.</summary>
+    private const float StandsWithin = 2f;
+
+    /// <summary>What hurts may not be closer to the side than this, nor further below the feet.</summary>
+    private const float HazardBeside = 0.25f;
+
+    private const float HazardBelow = 0.5f;
+
+    /// <summary>Health that the next hazard may take whole.</summary>
+    private const int LastHealth = 2;
+
+    private static readonly MethodInfo? DieFromHazardMethod = typeof(HeroController).GetMethod(
+        "DieFromHazard", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
+    );
+
+    /// <summary>The newest safe place a living player of the fight stood at while this player lay.</summary>
+    private Vector3 _livingSpot;
+
+    private string _livingScene = "";
+
+    private string _risenScene = "";
+    private float _risenUntil;
+
+    /// <summary>Whether a hero whose position is here stands: ground under both sides, room, nothing that hurts.</summary>
+    private static bool IsSafeStand(HeroController hero, Vector3 at) {
+        var box = hero.GetComponent<BoxCollider2D>();
+        if (box == null) return false;
+
+        var scale = hero.transform.lossyScale;
+        var factor = new Vector2(Mathf.Abs(scale.x), Mathf.Abs(scale.y));
+        var size = Vector2.Scale(box.size, factor);
+        var center = (Vector2) at + Vector2.Scale(box.offset, factor);
+        // Half over an edge is over what is below it
+        foreach (var side in new[] { -0.45f, 0f, 0.45f }) {
+            var from = center + new Vector2(side * size.x, 0f);
+            if (!Helper.IsRayHittingNoTriggers(from, Vector2.down, size.y / 2f + 0.3f, GroundMask, out _)) {
+                return false;
+            }
+        }
+
+        if (Physics2D.OverlapBoxAll(center + new Vector2(0f, 0.1f), size * 0.9f, 0f, TerrainMask)
+                     .Any(c => !c.isTrigger)) return false;
+
+        var area = new Vector2(size.x + 2f * HazardBeside, size.y + HazardBelow);
+        return !Physics2D.OverlapBoxAll(center - new Vector2(0f, HazardBelow / 2f), area, 0f).Any(Hurts);
+    }
+
+    /// <summary>Spikes, pits, acid, void and water: what a hero is put back from, or sinks in.</summary>
+    private static bool Hurts(Collider2D collider) =>
+        collider.GetComponentInParent<SurfaceWaterRegion>() != null ||
+        collider.GetComponentInParent<SilkAcidRegion>() != null ||
+        collider.GetComponent<DamageHero>() is { } damage && damage != null && IsHazard(damage.hazardType);
+
+    private static bool IsHazard(HazardType type) =>
+        type is not (HazardType.NON_HAZARD or HazardType.ENEMY or HazardType.EXPLOSION);
+
+    /// <summary>The safe place on the ground below a point, if the ground is within reach of it and safe.</summary>
+    private static Vector3? SafeStandBelow(HeroController hero, Vector3 from, float reach) {
+        if (!Helper.IsRayHittingNoTriggers(from, Vector2.down, reach, GroundMask, out _)) return null;
+
+        var ground = hero.FindGroundPoint(from, true);
+        var spot = new Vector3(ground.x, ground.y, hero.transform.position.z);
+        return IsSafeStand(hero, spot) ? spot : null;
+    }
+
+    /// <summary>A few times a second while down: a living player may be over anything when the fight ends.</summary>
+    private void NoteLivingSpots(BossDeathData fight) {
+        var hero = HeroController.SilentInstance;
+        if (hero == null) return;
+
+        foreach (var id in fight.Alive) {
+            var player = PlayerTargetRegistry.GetRemotePlayerObject(id);
+            if (player is not { activeInHierarchy: true } ||
+                SafeStandBelow(hero, player.transform.position, StandsWithin) is not { } spot) continue;
+
+            _livingSpot = spot;
+            _livingScene = SceneUtil.GetCurrentSceneName();
+        }
+    }
+
+    /// <summary>Looked at again: the floor there may have broken away since.</summary>
+    private Vector3? BesideTheLiving() {
+        if (CurrentFight is { } fight) NoteLivingSpots(fight);
+        var hero = HeroController.SilentInstance;
+        return hero != null && _livingScene == SceneUtil.GetCurrentSceneName() && IsSafeStand(hero, _livingSpot)
+            ? _livingSpot
+            : null;
+    }
+
+    private Vector3? OwnSafeSpot(HeroController hero) =>
+        _safeScene == SceneUtil.GetCurrentSceneName() && IsSafeStand(hero, _safeSpot) ? _safeSpot : null;
+
+    /// <summary>The last resort: where the game puts the hero back after a hazard, else a way into the room.</summary>
+    private static Vector3? RespawnSpot(HeroController hero) {
+        var at = PlayerData.instance == null ? Vector3.zero : PlayerData.instance.hazardRespawnLocation;
+        if (at == Vector3.zero) {
+            var entrance = TransitionPoint.TransitionPoints.FirstOrDefault(p => p != null && p.respawnMarker != null);
+            if (entrance == null) return null;
+
+            at = entrance.respawnMarker.transform.position;
+        }
+
+        var ground = hero.FindGroundPoint(at, true);
+        return new Vector3(ground.x, ground.y, hero.transform.position.z);
+    }
+
+    /// <summary>Where to lie: here if this is safe ground, else where the hero last stood, else beside a living one.</summary>
+    private Vector3 LyingSpot(HeroController hero) {
+        var at = hero.transform.position;
+        if (hero.cState.onGround && !hero.cState.swimming && IsSafeStand(hero, at)) return at;
+
+        if (OwnSafeSpot(hero) is { } own && Vector2.Distance(own, at) < SafeSpotReach) return own;
+
+        return BesideTheLiving() ?? OwnSafeSpot(hero) ?? RespawnSpot(hero) ?? at;
+    }
+
+    /// <summary>The place where the hero lies, unless it is no safe place to get up at.</summary>
+    private (Vector3 At, string From) StandingSpot(HeroController hero) {
+        var at = hero.transform.position;
+        var there = BesideTheLiving();
+        // A fight that went on far from here (a climb): up where those who finished it are
+        if (there is { } far && Vector2.Distance(far, at) > SafeSpotReach) return (far, "living");
+
+        if (SafeStandBelow(hero, at, StandsWithin) is { } here) return (here, "here");
+        if (there is { } living) return (living, "living");
+        if (OwnSafeSpot(hero) is { } own) return (own, "own");
+
+        return RespawnSpot(hero) is { } respawn ? (respawn, "respawn") : (at, "none");
+    }
+
+    /// <summary>
+    /// Just up with 1 health, a hazard would be a real death after all. It is the game's way back from a hazard then,
+    /// without the hit.
+    /// </summary>
+    private bool SparesRisen(HeroController hero, GameObject? go, int amount, HazardType hazard) {
+        var playerData = PlayerData.instance;
+        if (Time.time >= _risenUntil || amount <= 0 || !IsHazard(hazard) || DieFromHazardMethod == null ||
+            playerData == null || playerData.health + playerData.healthBlue > LastHealth ||
+            SceneUtil.GetCurrentSceneName() != _risenScene) return false;
+
+        // Under way already. Quicksand hits all the same, and would take the last health on the way back
+        if (hero.cState.hazardDeath) return true;
+        if (!hero.CanTakeDamageIgnoreInvul()) return false;
+
+        TestEventLog.Log(
+            "rise_hazard_spared", ("scene", _risenScene), ("source", go == null ? "" : go.name),
+            ("hazard", hazard.ToString())
+        );
+        hero.StartCoroutine(
+            (IEnumerator) DieFromHazardMethod.Invoke(
+                hero,
+                [
+                    hazard == HazardType.RESPAWN_PIT ? HazardType.PIT : hazard,
+                    go == null ? 0f : go.transform.rotation.z
+                ]
+            )
+        );
+        return true;
+    }
+}
