@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Linq;
 using System.Reflection;
@@ -31,6 +32,10 @@ internal partial class BossDeathManager {
 
     private static readonly MethodInfo? DieFromHazardMethod = typeof(HeroController).GetMethod(
         "DieFromHazard", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
+    );
+
+    private static readonly FieldInfo? SaltAmountField = typeof(HeroController).GetField(
+        "saltAmount", BindingFlags.Instance | BindingFlags.NonPublic
     );
 
     /// <summary>The newest safe place a living player of the fight stood at while this player lay.</summary>
@@ -176,5 +181,32 @@ internal partial class BossDeathManager {
             )
         );
         return true;
+    }
+
+    /// <summary>
+    /// Some hazards do not ask <see cref="HeroController.TakeDamage(GameObject, CollisionSide, int, HazardType,
+    /// DamagePropertyFlags, bool)"/>: a strong current (Blueblood's sea), frost, salt, chomping and what a tag on the
+    /// hero deals. They play as ever, the current also takes her back as ever, but just up they take nothing.
+    /// </summary>
+    private void OnSpecialDamage(
+        Action<HeroController, int, bool, string, bool, bool, bool, HeroController.DeathTypes> orig,
+        HeroController self, int amount, bool playEffects, string damageEvent, bool canDie,
+        bool allowFracturedMaskBreak, bool justTakeHealth, HeroController.DeathTypes deathType
+    ) {
+        var playerData = PlayerData.instance;
+        if (Time.time < _risenUntil && amount > 0 && playerData != null &&
+            playerData.health + playerData.healthBlue <= Mathf.Max(LastHealth, amount) &&
+            SceneUtil.GetCurrentSceneName() == _risenScene) {
+            TestEventLog.Log(
+                "rise_hazard_spared", ("scene", _risenScene), ("source", "special"), ("hazard", damageEvent),
+                ("death", deathType.ToString())
+            );
+            amount = 0;
+            canDie = false;
+            // A full salt meter asks again every frame: it has to fill anew
+            if (deathType == HeroController.DeathTypes.Salt) SaltAmountField?.SetValue(self, 0f);
+        }
+
+        orig(self, amount, playEffects, damageEvent, canDie, allowFracturedMaskBreak, justTakeHealth, deathType);
     }
 }

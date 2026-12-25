@@ -32,7 +32,8 @@ default death mode. `Normal` and `RespawnOutside` stay as they are.
   the air: own last safe ground, else where a living player of the fight stands, else the hazard respawn point of the
   room. While somebody lies, the newest safe ground of the living is remembered a few times a second.
 * Should a hazard still catch who just got up with their last health (10 s after standing), they are put back as after
-  a hazard, without the hit.
+  a hazard, without the hit. What hurts without a hit (a strong current as around Blueblood, frost, salt, chomping, tags on the hero)
+  takes nothing in that time; the current still carries them off and sets them back as it does.
 * A fight that goes on in another room or on another floor: downed players come along and get up where the fight ends.
 * Duels that do not kill in the game (Shakra, Garmond in the Library, Pinstress): nobody goes down, the game's own way
   stays. The loser wakes in the room with everything, also after a hit of something else than the duellist.
