@@ -301,6 +301,9 @@ internal partial class QuestSync {
 
             pd.QuestCompletionData.SetData(name, next);
             changed = true;
+            // As the game does when it starts this wish: the steps before it are done. It may have been started by the
+            // server, for a character who never finished them
+            if (name == PaleMonarch.Quest && (add & QuestFlags.Accepted) != 0) Find(name)?.SilentlyCompletePrevious();
             if (completedByOthers) {
                 _history.NoteSharedWish(name, state.By.Length == 0 ? "Everyone" : state.By);
             }

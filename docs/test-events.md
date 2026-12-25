@@ -1537,6 +1537,8 @@ and before the game respawns the hero (not for a save inside a memory, see `memo
 
 * `boss_win_recorded` (client): `flag`, `scene`. A Silk Heart boss is beaten: its flag is set at once, not only
   after the heart or the talk, and goes to the world.
+* `quest_started_by_world` (server): `quest`. Lace in the Cradle is beaten, nobody is in her room or her memory and
+  nobody has started the wish "Pale Monarch", which the game only starts on the way back from that memory.
 * `memory_resumed` (client): `memory`, `marker`. The character's save is inside a memory: the player wakes there and
   plays it, as when the game loads such a save by itself. Replaces `memory_borrowed` and the move to a bench.
 * `memory_entry_saved` (client): `memory`, `marker`. The first moment of play in a memory that holds the respawn point:
