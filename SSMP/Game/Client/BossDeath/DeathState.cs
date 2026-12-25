@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
 
@@ -93,7 +94,35 @@ internal static class DeathState {
             foreach (var undo in deliveries) undo();
             CollectableItemManager.IncrementVersion();
             QuestManager.IncrementVersion();
+            RedrawSpool();
         };
+    }
+
+    /// <summary>
+    /// Show the silk spool as the living values say. It was not told of the death, but whatever drew it meanwhile (the
+    /// way back after an ending, a spool piece as a reward) showed the broken one without silk, and nothing draws it
+    /// again on getting up.
+    /// </summary>
+    private static void RedrawSpool() {
+        try {
+            var cameras = GameCameras.SilentInstance;
+            var spool = cameras != null ? cameras.silkSpool : null;
+            if (spool == null) return;
+
+            var broken = typeof(SilkSpool).GetField(
+                "brokenParent", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
+            )?.GetValue(spool) as GameObject;
+            var shownBroken = broken != null && broken.activeSelf;
+            spool.DrawSpool();
+            // As the game does when the cocoon is taken back: the end of the spool and the spool extender return
+            if (shownBroken && !PlayerData.instance.IsSilkSpoolBroken) {
+                EventRegister.SendEvent(EventRegisterEvents.SpoolUnbroken);
+            }
+
+            TestEventLog.Log("downed_spool_redrawn", ("broken", shownBroken), ("silk", PlayerData.instance.silk));
+        } catch (Exception e) {
+            Logger.Warn($"Could not redraw the silk spool: {e.Message}");
+        }
     }
 
     /// <summary>A death loses what was being delivered: the data of it, without the game's effects.</summary>
