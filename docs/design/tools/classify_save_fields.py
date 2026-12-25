@@ -148,6 +148,7 @@ ov('unsure', 'story', 'story cutscene / area-intro flag: world-like, but replayi
 ov('unsure', 'story', 'world progress that is also a personal reward trigger', 'citadelHalfwayComplete shellGravePopulated gotPastDockSpearThrower GrowstoneState GrowstoneTimer CrawbellInstalled CrawbellTimer CrawbellCrawsInside bankOpened hasActivatedBellBench antMerchantKilled CrowCourtInSession FastTravelNPCLocation')
 ov('personal', 'collectible', 'item the player holds', 'IsPinGallerySetup gotPickledRoachEgg upgradedSeafarerCrest ToolLiquidsOverride')
 ov('world', 'world_event', 'world event', 'roachkeeperChefCorpsePrepared')
+ov('personal', 'ui', 'a creature seen once, no fight behind it: everybody sees it', 'encounteredVampireGnat_07 encounteredWhiteCloverstagMid')
 ov('personal', 'transient', 'transient state', 'BaySubEnteredFromScene')
 ov('unsure', 'mode', 'run mode / boss statue state: host wins would change the joiner\'s save mode', 'permadeathMode bossRushMode unlockedNewBossStatue unlockedBossScenes newDatTraitorLord currentBossSequence currentBossStatueCompletionKey bossStatueTargetLevel')
 

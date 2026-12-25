@@ -6577,8 +6577,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "encounteredWhiteCloverstag": {
       "Sync": true,
@@ -6595,8 +6594,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "enemyGroupAnt04": {
       "Sync": true,

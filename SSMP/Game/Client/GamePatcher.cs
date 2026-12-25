@@ -121,7 +121,7 @@ internal partial class GamePatcher {
     /// Registers all gameplay hooks owned by this patcher.
     /// </summary>
     public void RegisterHooks() {
-        MonoBehaviourUtil.Instance.OnUpdateEvent += InvulnerabilityWatch.Tick;
+        InvulnerabilityWatch.RegisterHooks();
         ToolsStateGuard.RegisterHooks();
         HeroShownGuard.Register();
         _tinkEffectTryDoTinkReactionNoDamagerHook = TryCreateILHook(
@@ -293,7 +293,7 @@ internal partial class GamePatcher {
     /// Deregisters and disposes all gameplay hooks owned by this patcher.
     /// </summary>
     public void DeregisterHooks() {
-        MonoBehaviourUtil.Instance.OnUpdateEvent -= InvulnerabilityWatch.Tick;
+        InvulnerabilityWatch.DeregisterHooks();
         ToolsStateGuard.DeregisterHooks();
         HeroShownGuard.Deregister();
         BossDeathTracker.Reset();
