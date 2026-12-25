@@ -150,6 +150,7 @@ internal class ServerQuestManager {
         }
 
         if (changed) {
+            ApplyStorySteps();
             foreach (var player in _serverManager.Players) {
                 _netServer.GetUpdateManagerForClient(player.Id)?.AddQuestState(state);
             }
@@ -330,6 +331,35 @@ internal class ServerQuestManager {
         }
 
         TestEventLog.Log("quest_started_by_world", ("quest", PaleMonarch.Quest));
+    }
+
+    /// <summary>
+    /// Set the world flags that go with the state of the shared wishes and are not set, see <see cref="StorySteps"/>.
+    /// Those who are connected are told.
+    /// </summary>
+    internal void ApplyStorySteps() {
+        List<string> due;
+        lock (_saveData.Quests) {
+            due = StorySteps.FlagsDue(_saveData.Quests).ToList();
+        }
+
+        foreach (var name in due) {
+            if (IsWorldSet(name) || !SaveDataMapping.Instance.PlayerDataIndices.TryGetValue(name, out var index)) {
+                continue;
+            }
+
+            var value = new byte[] { 1 };
+            lock (_saveData.Lock) {
+                _saveData.GlobalSaveData[index] = value;
+                _saveData.Touch();
+            }
+
+            foreach (var player in _serverManager.Players) {
+                _netServer.GetUpdateManagerForClient(player.Id)?.SetSaveUpdate(index, value);
+            }
+
+            TestEventLog.Log("story_step_set", ("name", name));
+        }
     }
 
     private bool IsWorldSet(string name) {

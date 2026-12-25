@@ -1823,7 +1823,9 @@ internal class SaveManager {
         "enclaveAddition_PinRack", "boneBottomAddition_RagLine", "HalfwayScarecrawAppeared", "shermaHealerActive",
         "BelltownHouseUnlocked", "BelltownHousePaintComplete", "BelltownFurnishingDesk",
         "BelltownFurnishingFairyLights", "BelltownFurnishingGramaphone", "BelltownFurnishingSpa",
-        "BelltownFurnishingSpaAvailable", "BelltownHouseFlagInstalled", "BelltownHouseColour"
+        "BelltownFurnishingSpaAvailable", "BelltownHouseFlagInstalled", "BelltownHouseColour",
+        // World since the story steps of the shared wishes, see StorySteps
+        "BallowMovedToDivingBell", "BelltownCouriersOpenedBay"
     ];
 
     private static void ResetUnknownWorldValues(

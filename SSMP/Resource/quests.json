@@ -22,7 +22,7 @@
     {"name": "Diving Bell Pt3 Descend", "title": "The Dark Below", "group": "A"},
     {"name": "Black Thread Pt3 Escape", "title": "Return to Pharloom", "group": "A", "rewards": [{"id": "pd:hasSuperJump", "enabled": true, "confidence": "scene data", "note": "Silk Soar: the ability is this bool (HeroController); written by the shrine in Abyss_08"}]},
     {"name": "Black Thread Pt4 Return", "title": "Spell Seeker", "group": "A", "rewards": [{"id": "pd:hasNeedolinMemoryPowerup", "enabled": true, "confidence": "scene data", "note": "Elegy of the Deep: written by the Snail Shamans' talk in Tut_04; the deep memories check this bool"}]},
-    {"name": "Black Thread Pt5 Heart", "title": "The Old Hearts", "group": "A", "rewards": [{"id": "item:White Flower", "enabled": false, "confidence": "unsure", "note": "Everbloom: the asset name is in no data we have"}]},
+    {"name": "Black Thread Pt5 Heart", "title": "The Old Hearts", "group": "A", "rewards": [{"id": "item:White Flower", "enabled": true, "confidence": "inferred", "note": "Everbloom (PlayerData.HasWhiteFlower reads this item): from the memory after the Snail Shamans' ritual, which ends this wish; the others are not offered the ritual anymore"}]},
     {"name": "Black Thread Pt6 Flower", "title": "Last Dive", "group": "A"},
     {"name": "Building Materials", "title": "Bone Bottom Repairs", "group": "B", "pooled": {"price": 200, "currency": "Shard"}},
     {"name": "Building Materials (Bridge)", "title": "A Lifesaving Bridge", "group": "B", "pooled": {"price": 300, "currency": "Shard"}},
