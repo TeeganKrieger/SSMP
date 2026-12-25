@@ -3,6 +3,7 @@ using System.Linq;
 using SSMP.Game.Client.Arena;
 using SSMP.Util;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace SSMP.Game.Client.Room;
 
@@ -10,7 +11,8 @@ namespace SSMP.Game.Client.Room;
 /// The room of the Bell Eater, for who enters the running fight. The segments of the body walls are woken once by the
 /// walls in the intro, which the entrant does not see, so they stay as they were loaded. The collapse behind the arena
 /// is a wall across the way in: it falls for the entrant only once they are between the body walls
-/// (<see cref="BodyWalls"/>). Until then the way back out stays open.
+/// (<see cref="BodyWalls"/>). Until then the way back out stays open. The same for who was in the room when the fight
+/// began but not between the walls: the fight's word that drops the collapse reaches their game too.
 /// </summary>
 internal class CentipedeRoom {
     /// <summary>The first part of an answer about this room.</summary>
@@ -38,7 +40,15 @@ internal class CentipedeRoom {
 
     private float _next;
 
-    public void Clear() => _pending = null;
+    /// <summary>The waiting collapse had fallen here and was taken back: it only returns while the walls stand.</summary>
+    private bool _heldBack;
+
+    private Transform? _blocker;
+
+    public void Clear() {
+        _pending = null;
+        _heldBack = false;
+    }
 
     /// <summary>Whether the object is the collapse, which only this class switches on for an entrant.</summary>
     public static bool IsBlocker(GameObject target) =>
@@ -58,7 +68,8 @@ internal class CentipedeRoom {
             yield return $"{Type}|{RoomSync.PathOf(fsm.transform)}|{fsm.ActiveStateName}";
         }
 
-        var blocker = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
+        // Also while this game holds it back for itself
+        var blocker = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                             .FirstOrDefault(t => IsBlocker(t.gameObject));
         if (blocker != null && !Beaten.Contains(conductor.ActiveStateName)) yield return $"{Type}|{RoomSync.PathOf(blocker!)}|{Blocker}";
     }
@@ -72,6 +83,7 @@ internal class CentipedeRoom {
             if (!IsBlocker(target!.gameObject) || target.gameObject.activeSelf) return "";
 
             _pending = parts[1];
+            _heldBack = false;
             _next = 0f;
             return "waiting";
         }
@@ -92,22 +104,56 @@ internal class CentipedeRoom {
     }
 
     public void Update() {
-        if (_pending == null || Time.unscaledTime < _next) return;
+        if (Time.unscaledTime < _next) return;
 
         _next = Time.unscaledTime + 0.25f;
+        if (SceneUtil.GetCurrentSceneName() != Scene) return;
+
         var hero = HeroController.SilentInstance;
         if (hero == null || hero.cState.transitioning) return;
+        if (!BodyWalls.TryGetInner(out var left, out _)) return;
+
+        var x = hero.transform.position.x;
+        if (_pending == null) {
+            HoldBack(left, x);
+            return;
+        }
 
         var target = RoomSync.FindByPath<Transform>(_pending);
         if (target == null) return;
 
         // Never in front of the hero: they stand between the collapse and the left body wall until they are teleported
         // in or leave
-        var x = hero.transform.position.x;
-        if (!BodyWalls.TryGetInner(out var left, out _) || x < left) return;
+        if (x < left) return;
+
+        // Walls that burst: the fight is over, the way out stays as it is
+        if (_heldBack && !BodyWalls.Solid()) {
+            Clear();
+            return;
+        }
 
         target.gameObject.SetActive(true);
-        TestEventLog.Log("room_collapse_closed", ("scene", Scene), ("x", hero.transform.position.x));
-        _pending = null;
+        TestEventLog.Log("room_collapse_closed", ("scene", Scene), ("x", x));
+        Clear();
+    }
+
+    /// <summary>
+    /// Take back a collapse that fell in front of the hero in a running fight: it would shut them out of the arena,
+    /// with its camera zone showing the other side of it.
+    /// </summary>
+    private void HoldBack(float left, float x) {
+        if (x >= left || !BodyWalls.Solid()) return;
+
+        if (_blocker == null) {
+            var root = SceneManager.GetActiveScene().GetRootGameObjects().FirstOrDefault(o => o.name == Controller);
+            _blocker = root == null ? null : root!.transform.Find(Blocker);
+        }
+
+        if (_blocker == null || !_blocker!.gameObject.activeSelf) return;
+
+        _blocker.gameObject.SetActive(false);
+        _pending = RoomSync.PathOf(_blocker);
+        _heldBack = true;
+        TestEventLog.Log("room_collapse_held", ("scene", Scene), ("x", x));
     }
 }
