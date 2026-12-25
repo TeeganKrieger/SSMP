@@ -1,4 +1,5 @@
 using System;
+using SSMP.Game.World;
 using UnityEngine;
 using UnityEngine.UI;
 using W = SSMP.Ui.World.WorldWidgets;
@@ -9,7 +10,8 @@ namespace SSMP.Ui.World;
 /// <param name="Act">The act that the world is in.</param>
 /// <param name="Copied">It came from another player's server.</param>
 /// <param name="FromBackup">The save was damaged and an older copy is used.</param>
-internal record WorldMarks(int Act, bool Copied, bool FromBackup);
+/// <param name="Age">Which of several copies of the world it is.</param>
+internal record WorldMarks(int Act, bool Copied, bool FromBackup, CopyAge Age);
 
 /// <summary>
 /// The icons of a world's card. The game has nothing for them that is known to be loaded at the title: the icons of its
@@ -25,6 +27,8 @@ internal static class WorldIcons {
     private static Sprite? _own;
     private static Sprite? _copy;
     private static Sprite? _warning;
+    private static Sprite? _star;
+    private static Sprite? _clock;
 
     /// <summary>
     /// The row of icons: act, whose world, warning. Each has its own place, also if the warning is missing.
@@ -60,6 +64,16 @@ internal static class WorldIcons {
         }
     }
 
+    /// <summary>The sign in front of the word that says which copy it is.</summary>
+    public static void DrawAge(Transform parent, bool newest, float x, float y, float size) {
+        var sign = W.Box(parent, newest ? "Icon newest" : "Icon older", x, y, size, size, newest ? W.Gold : W.Plain);
+        sign.GetComponent<Image>().sprite = newest ? Shape(ref _star, IsStar) : Shape(ref _clock, IsClock);
+        // As the word beside it
+        var shadow = sign.gameObject.AddComponent<Shadow>();
+        shadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
+        shadow.effectDistance = new Vector2(2f, -2f);
+    }
+
     // The shapes, in coordinates from -1 to 1 with y going up
 
     private static bool IsRing(float x, float y) => x * x + y * y is > 0.76f and < 0.94f;
@@ -80,6 +94,15 @@ internal static class WorldIcons {
                y is > -0.52f and < -0.4f && x < 0.5f ||
                y is > -0.52f and < -0.2f && x is > 0.38f and < 0.5f;
     }
+
+    /// <summary>A star with four points.</summary>
+    private static bool IsStar(float x, float y) =>
+        Mathf.Sqrt(Mathf.Abs(x)) + Mathf.Sqrt(Mathf.Abs(y)) < 0.98f || x * x + y * y < 0.1f;
+
+    /// <summary>A clock.</summary>
+    private static bool IsClock(float x, float y) =>
+        x * x + y * y is > 0.6f and < 0.9f ||
+        Mathf.Abs(x) < 0.09f && y is > -0.09f and < 0.58f || Mathf.Abs(y) < 0.09f && x is > -0.09f and < 0.45f;
 
     /// <summary>A triangle with an exclamation mark cut out of it.</summary>
     private static bool IsWarning(float x, float y) {

@@ -2752,7 +2752,7 @@ multiplayer menu first. With the example data nothing is saved, hosted or joined
 `picked` (`new` for a new character), `back`, `created`/`renamed`/`deleted` (worlds,
 with `ok`), `rename`/`delete` (characters, as sent to the server),
 `given_up` (another menu came in its place, counts as back), `error`, `take_over_question`
-(with `answer`), `closed`, `disconnected`; for the import `opened` (`slot`), `worlds` (`count`), `question` (`answer`,
+(with `answer`), `older_copy_question` (`answer`: an older copy was to be hosted), `closed`, `disconnected`; for the import `opened` (`slot`), `worlds` (`count`), `question` (`answer`,
 `slot`), `result` (`ok`).
 
 Import on the game's save selection (client): `slot_import_offered` (`slot`), `slot_import_refused` (`slot`, `file` = what
@@ -2768,7 +2768,7 @@ on the game's slot; `spacing` is the distance of two slots in widths), then per 
 size, and place and size of each picture and text as drawn, from the middle of the slot, in units of the canvas (1080
 high). A text that leaves its slot is marked `OUTSIDE`; `textsOutside=` counts them. The name of a world that is too
 long for three lines is marked `SHORTENED`. The icons of a world are the images `Icon act`, `Icon own` or `Icon copy`,
-and `Icon warning`. `LoadedSprites(part)` lists the pictures of the game that are loaded and have `part` in their name. The harness refuses the call while the default save folder is active, so open the multiplayer menu
+and `Icon warning`; below them, with several copies of a world, `Icon newest` or `Icon older`. `LoadedSprites(part)` lists the pictures of the game that are loaded and have `part` in their name. The harness refuses the call while the default save folder is active, so open the multiplayer menu
 first.
 
 ## World-bound saves (client)
@@ -2780,6 +2780,8 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 * `world_auto_pick` (`world`, `folder`), `world_auto_character` (`name`, `new`, `notice`), `world_auto_refused`
   (`error`).
 * `world_client_refused` (`message`), `world_client_timeout` (`state`), `world_client_error` (`message`).
+* Server: `world_written` (`counter`, `progress`, `ms`) and `world_upload_stored` have `progress`; false: only play time
+  and the like changed, the counter stayed.
 * `world_older_on_server` (`world`, `counter`): the notice about the older version was shown.
 * `world_cache_offered` (`character`, `basedOn`): a save that never arrived is offered before loading.
 * `world_character_loaded` (`character`, `new`), followed by `world_value_reset` (`name`, `scene`, `old`; one per

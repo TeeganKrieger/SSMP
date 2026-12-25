@@ -51,6 +51,7 @@ internal class SlotLook {
     private const int TitleSize = 40;
     private const float IconSize = 56f;
     private const float IconStep = 68f;
+    private const float AgeSize = 34f;
 
     /// <summary>From one slot of the game to the next, in widths of a slot; 0 if that is not known.</summary>
     public float Spacing { get; }
@@ -177,7 +178,7 @@ internal class SlotLook {
             var sprite = Picture(source.saveSlots, info.Picture);
             background.sprite = sprite;
             background.enabled = sprite != null;
-            if (info.Taken) background.color *= new Color(0.45f, 0.45f, 0.45f, 1f);
+            if (info.Taken || info.World is { Age: CopyAge.Older }) background.color *= new Color(0.45f, 0.45f, 0.45f, 1f);
         }
 
         if (info.Stats is { } stats && !info.Empty) {
@@ -209,7 +210,9 @@ internal class SlotLook {
 
         if (info.World is { } world) {
             Title(root, info.Name, height * -0.28f, room, height * 0.29f);
-            WorldIcons.Draw(root, world, room / -2f + 8f, height * 0.36f, IconSize, IconStep, _font);
+            var left = room / -2f + 8f;
+            WorldIcons.Draw(root, world, left, height * 0.36f, IconSize, IconStep, _font);
+            if (world.Age != CopyAge.Only) Age(root, world.Age == CopyAge.Newest, left, height * 0.36f - IconStep, room);
             return;
         }
 
@@ -485,10 +488,10 @@ internal class SlotLook {
 
     /// <summary>A text over as many lines as its box holds. Too long, it gets smaller; it is never cut off.</summary>
     private void Own(RectTransform parent, string content, float y, float width, float height, int size, Color color,
-        TextAnchor alignment) {
+        TextAnchor alignment, float x = 0f) {
         if (content.Length == 0) return;
 
-        var text = W.Line(parent, "", 0f, y, width, height, size, color, alignment);
+        var text = W.Line(parent, "", x, y, width, height, size, color, alignment);
         if (_font != null) text.font = _font;
         // Readable on any picture
         var shadow = text.gameObject.AddComponent<Shadow>();
@@ -504,6 +507,14 @@ internal class SlotLook {
         text.text = content;
         text.horizontalOverflow = HorizontalWrapMode.Wrap;
         while (text.fontSize > 10 && text.preferredHeight > height) text.fontSize--;
+    }
+
+    /// <summary>Under the icons, only if there are several copies of the world: a sign and a word.</summary>
+    private void Age(RectTransform root, bool newest, float left, float y, float room) {
+        WorldIcons.DrawAge(root, newest, left + AgeSize / 2f, y, AgeSize);
+        var width = room - 8f - AgeSize - 10f;
+        Own(root, newest ? WorldUiTexts.NewestCopy : WorldUiTexts.OlderCopy, y, width, AgeSize * 1.4f, 28,
+            newest ? W.Gold : W.Plain, TextAnchor.MiddleLeft, left + AgeSize + 10f + width / 2f);
     }
 
     /// <summary>

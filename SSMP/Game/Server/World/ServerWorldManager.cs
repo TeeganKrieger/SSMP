@@ -78,6 +78,8 @@ internal class ServerWorldManager : IDisposable {
     private WorldSave? _save;
     private string _folder = "";
     private long _savedVersion;
+    /// <summary>The progress in the file, null if the next write counts as progress in any case.</summary>
+    private JToken? _savedProgress;
     private DateTime? _changedSince;
     private DateTime _retryAt;
     private string? _diskError;
@@ -198,6 +200,7 @@ internal class ServerWorldManager : IDisposable {
             }
 
             _hold = hold;
+            _savedProgress = fromBackup ? null : SaveProgress.Of(save);
             // Set again when a hosting player joins; a standalone server has none
             save.Meta.HostName = "";
 
@@ -443,8 +446,16 @@ internal class ServerWorldManager : IDisposable {
         try {
             var watch = Stopwatch.StartNew();
             CopyWorld();
-            _store!.Save(_folder, _save!);
-            TestEventLog.Log("world_written", ("counter", _save!.Meta.SaveCounter), ("ms", watch.ElapsedMilliseconds));
+            var content = SaveProgress.Of(_save!);
+            var progress = !JToken.DeepEquals(content, _savedProgress);
+            _store!.Save(_folder, _save!, progress);
+            _savedProgress = content;
+            // Written without a new counter, the copy made for that counter is no longer the same
+            if (!progress && _mirror is { } mirror) _mirror = mirror with { Counter = -1 };
+            TestEventLog.Log(
+                "world_written",
+                ("counter", _save!.Meta.SaveCounter), ("progress", progress), ("ms", watch.ElapsedMilliseconds)
+            );
         } catch (Exception e) {
             _changedSince ??= DateTime.UtcNow;
             _retryAt = DateTime.UtcNow + RetryDelay;
@@ -714,13 +725,15 @@ internal class ServerWorldManager : IDisposable {
 
         peer.UploadNumber = upload.Number;
         var key = KeyOf(peer);
-        if (character!.SavedBy != key) {
+        var progress = character!.SavedBy != key || character.Save is not { } known ||
+                       !SaveProgress.Same(known.ToString(), upload.Save);
+        if (character.SavedBy != key) {
             character.SavedBy = key;
             character.OwnSince = character.SavedAt;
         }
 
-        // The number the write below gives the world
-        character.SavedAt = _save!.Meta.SaveCounter + 1;
+        // The number the write below gives the world. Without progress it is still the same version of the character
+        if (progress) character.SavedAt = _save!.Meta.SaveCounter + 1;
         character.Save = new JRaw(upload.Save);
         character.Summary = upload.Summary;
         character.LastPlayed = DateTime.UtcNow;
@@ -728,7 +741,8 @@ internal class ServerWorldManager : IDisposable {
         TestEventLog.Log(
             "world_upload_stored",
             ("player", peer.Name), ("character", upload.Id), ("number", upload.Number),
-            ("length", upload.Save.Length), ("offline", upload.BasedOn != null), ("final", upload.Final)
+            ("length", upload.Save.Length), ("offline", upload.BasedOn != null), ("final", upload.Final),
+            ("progress", progress)
         );
 
         _pending.Add(new PendingAnswer(peer.Id, upload.Number, character.SavedAt, upload.Final));
