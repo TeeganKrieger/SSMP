@@ -260,7 +260,7 @@ internal partial class BossWakeSync {
         for (var i = _toApply.Count - 1; i >= 0; i--) {
             var pending = _toApply[i];
             var how = TryApply(pending);
-            if (how == "not_waiting" && Time.unscaledTime < pending.Until) continue;
+            if (how is "not_waiting" or "host_busy" && Time.unscaledTime < pending.Until) continue;
 
             _toApply.RemoveAt(i);
             TestEventLog.Log(
@@ -308,7 +308,10 @@ internal partial class BossWakeSync {
             if (next == null) continue;
 
             // A first meeting with a scene would hold this player, who may be elsewhere: it starts when they walk in
-            if (StateThatTakesHero(fsm, next) != null) return "takes_hero";
+            if (StateThatTakesHero(fsm, next) != null) {
+                if (!MeetsHostAnywhere.Contains((CurrentScene, host.name))) return "takes_hero";
+                if (HostBusy() != null) return "host_busy";
+            }
 
             _applied[(pending.Id, pending.Event)] = Time.unscaledTime;
             ArenaSync.RemoteWakeAt = Time.unscaledTime;

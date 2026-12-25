@@ -196,7 +196,7 @@ internal static class RoarStun {
     /// <summary>
     /// Why the hero must not be held right now, or null.
     /// </summary>
-    private static string? WhyNot(HeroController? hero) {
+    internal static string? WhyNot(HeroController? hero) {
         var gameManager = global::GameManager.instance;
         var playerData = PlayerData.instance;
         if (hero == null || gameManager == null || playerData == null) return "no_hero";
