@@ -206,6 +206,8 @@ internal class UiManager : IUiManager {
     /// <summary>A world menu was left and the multiplayer menu is about to show.</summary>
     private bool _returningFromWorldUi;
 
+    private readonly TitleNotice _notice = new();
+
     /// <summary>
     /// Unity EventSystem for handling UI input and navigation.
     /// Required for button clicks and keyboard navigation.
@@ -852,6 +854,9 @@ internal class UiManager : IUiManager {
     /// </summary>
     public void ShowSessionMessage(string message) => InternalChatBox?.AddMessage(message.Replace('\n', ' '));
 
+    /// <summary>Show prominently why the player is back at the menu, or could not join.</summary>
+    public void ShowTitleNotice(string message) => _notice.Show(message);
+
     /// <summary>A failure that the player should see in the multiplayer menu.</summary>
     public void ShowMenuError(string message) {
         ShowSessionMessage(message);
@@ -1019,6 +1024,7 @@ internal class UiManager : IUiManager {
     public void ReturnToMainMenuFromGame(bool save = true, string? message = null) {
         if (message != null) {
             ShowSessionMessage(message);
+            _notice.Show(message);
             _returnMessage = message;
         }
 
@@ -1188,6 +1194,7 @@ internal class UiManager : IUiManager {
     /// Updates UI to show connected state and enables ping display.
     /// </summary>
     public void OnSuccessfulConnect() {
+        _notice.Clear();
         _connectInterface.OnSuccessfulConnect();
         _pingInterface.SetEnabled(true);
 
@@ -1718,6 +1725,7 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void CheckKeyBinds() {
         CheckSessionLost();
+        _notice.Update(global::GameManager.SilentInstance is { GameState: GameState.MAIN_MENU });
 
         // Safety net: never draw the multiplayer menu outside the main menu scene (e.g. if a session was started
         // without going through the menu's own buttons)
