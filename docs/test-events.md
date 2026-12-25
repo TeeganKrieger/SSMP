@@ -1804,7 +1804,7 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 `joined`: `scene`, `target`, `to`. The protection lasts 1.5 s.
 ### Boss starter objects (client)
 
-* `boss_starter_lock`: `object`, `locked`, `reason` (`not_scene_host`|`fight_started`|`defeated`|`has_reward`|`scene_host`|`disconnected`).
+* `boss_starter_lock`: `object`, `locked`, `reason` (`fight_started`|`defeated`|`has_reward`|`open`|`disconnected`).
 * `boss_starter_started` (scene host): `scene`, `object`. The fight record was sent.
 * `boss_starter_room` (a player who did not start the fight): `scene`, `objects` (room objects switched).
 * `boss_starter_stuck_released`: `scene`, `object`, `state`. The intro held the player for 20 s; control given back.
@@ -2959,6 +2959,8 @@ first, to see the menu as a player does.
   player at Tormented Trobbio's last words);
   the parts of its script that act on the hero were left out (`object`, `actions`), and the event of a left out talk
   was sent (`state`, `event`).
+* `boss_starter_asked` (a player other than the scene host who started a fight at its shrine) / `boss_starter_joined`
+  (the scene host's shrine runs the intro too, `from`, `to`).
 * `boss_room_started` (scene host): another player stood in the start range of a room that runs its fight itself
   (The Unravelled, the Forebrothers, Savage Beastfly), so the scene host's room was started. `scene`, `state`, `event`.
 * `boss_room_walls` (scene host): a room was started while its doors may not close for this player, so unseen walls

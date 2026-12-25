@@ -18,7 +18,11 @@ internal static class BossStarterTable {
         // The state that rebuilds the room, repeated for everybody else
         string RoomState,
         // Events of the room that the room state sends
-        string[] RoomEvents
+        string[] RoomEvents,
+        // Where the scene host's starter waits, and the state it is put into when another player started
+        (string Waiting, string Join)[] Joins,
+        // A state that waits for something the boss does, which only the scene host sees, and the event it then sends
+        (string State, string Event) Landing
     );
 
     /// <summary>
@@ -171,7 +175,8 @@ internal static class BossStarterTable {
     public static readonly Starter[] Starters = [
         new(
             "Slab_10b", "Shrine First Weaver", "defeatedFirstWeaver",
-            ["Break Out", "Shoot Down", "Intro Land", "Set Respawn", "Refight"], "Break Out", ["MEMORY ACTIVATE"]
+            ["Break Out", "Shoot Down", "Intro Land", "Set Respawn", "Refight"], "Break Out", ["MEMORY ACTIVATE"],
+            [("Idle", "Break Out"), ("Encountered", "Refight")], ("Shoot Down", "LAND")
         )
     ];
 
