@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
 
@@ -9,6 +10,48 @@ namespace SSMP.Game.Server.BossDeath;
 /// When the boss of a fight counts as beaten (docs/design/downed.md: nothing is lost from then on).
 /// </summary>
 internal partial class ServerBossDeathManager {
+    /// <summary>
+    /// Nobody lies longer than this after the defeat flag or the end of the fight's script, whatever holds up the end
+    /// of the fight. By then nothing is left that could take the win back, and no step that waits for an input comes
+    /// after either. Not for a boss that is only seen dead: another may follow it.
+    /// </summary>
+    internal static double BeatenLimitSeconds = 15;
+
+    /// <summary>Called inside the lock.</summary>
+    private void ArmBeatenLimit(string scene, Fight fight) {
+        if (fight.LimitDue || !(fight.FlagSet || fight.Decided) || fight.Downed.Count == 0) return;
+
+        fight.LimitDue = true;
+        Task.Delay(TimeSpan.FromSeconds(BeatenLimitSeconds)).ContinueWith(_ => EndBeaten(scene, fight));
+    }
+
+    private void EndBeaten(string scene, Fight fight) {
+        lock (_lock) {
+            fight.LimitDue = false;
+            if (!_fights.TryGetValue(scene, out var current) || current != fight ||
+                fight.Phase != BossFightPhase.Running || fight.Downed.Count == 0) {
+                return;
+            }
+
+            TestEventLog.Log("boss_beaten_limit", ("scene", scene), ("seconds", BeatenLimitSeconds));
+        }
+
+        // A fight without doors ends for the others too. Outside the lock: it calls back here
+        _fightSource.EndBeaten(scene);
+
+        lock (_lock) {
+            if (!_fights.TryGetValue(scene, out var current) || current != fight ||
+                fight.Phase != BossFightPhase.Running) {
+                return;
+            }
+
+            // Doors that stay shut
+            fight.Phase = BossFightPhase.Won;
+            TestEventLog.Log("boss_fight_over", ("scene", scene), ("result", fight.Phase.ToString()));
+            Broadcast(scene, fight);
+        }
+    }
+
     /// <summary>
     /// The boss dies before the fight is called won (a last message, a heart, a long death, doors that wait): from then
     /// on those who lie down lose nothing, and their games are told so at once.
@@ -34,6 +77,7 @@ internal partial class ServerBossDeathManager {
                 fight.Decided = true;
                 TestEventLog.Log("boss_fight_beaten", ("scene", scene), ("by", "finisher"));
                 Broadcast(scene, fight);
+                ArmBeatenLimit(scene, fight);
             }
         }
 
@@ -52,6 +96,7 @@ internal partial class ServerBossDeathManager {
             fight.FlagSet = true;
             TestEventLog.Log("boss_fight_beaten", ("scene", scene), ("by", flag));
             Broadcast(scene, fight);
+            ArmBeatenLimit(scene, fight);
         }
     }
 

@@ -67,6 +67,13 @@ internal static class BossRegistry {
     ];
 
     /// <summary>
+    /// Has a boss's type by its name and health of its own, but is no body of it: Sister Splinter's spikes stay as they
+    /// are when she dies, and would hold up her death for good.
+    /// </summary>
+    public static bool IsBossHazard(EntityType type, string objectName) =>
+        type == EntityType.SisterSplinter && objectName.StartsWith("Splinter Queen Spike", System.StringComparison.Ordinal);
+
+    /// <summary>
     /// Whether the given entity type is a boss.
     /// </summary>
     /// <param name="type">The entity type.</param>
@@ -99,7 +106,8 @@ internal static class BossRegistry {
         }
 
         var gameObject = isSceneHost ? entity.Object.Host : entity.Object.Client;
-        if (gameObject == null || !gameObject.activeInHierarchy) {
+        if (gameObject == null || !gameObject.activeInHierarchy ||
+            entity.Type == EntityType.SisterSplinter && IsBossHazard(entity.Type, gameObject.name)) {
             return false;
         }
 

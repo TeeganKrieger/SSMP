@@ -2595,7 +2595,11 @@ internal abstract class ServerManager : IServerManager {
     private readonly ServerLateWins _lateWins;
 
     private void OnBossDecided(ushort id, string scene) {
-        if (FullSynchronisation && _lateWins.Report(id, scene, _fightTracker.RecordOf(scene))) {
+        if (!FullSynchronisation || LateWins.NeedsSharedRewards(scene) && !InternalServerSettings.ShareBossRewards) {
+            return;
+        }
+
+        if (_lateWins.Report(id, scene, _fightTracker.RecordOf(scene))) {
             _fightTracker.NoteFinish(scene);
         }
     }

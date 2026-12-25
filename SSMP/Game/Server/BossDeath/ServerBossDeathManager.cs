@@ -75,6 +75,8 @@ internal partial class ServerBossDeathManager {
         public bool FlagSet;
         /// <summary>Its script is past the point where it can be lost (LateWins).</summary>
         public bool Decided;
+        /// <summary>The time that those who lie down have left after the win is running.</summary>
+        public bool LimitDue;
         /// <summary>The boss counts as beaten: whatever ends the fight now, it is no loss.</summary>
         public bool Beaten => BossDead || FlagSet || Decided;
     }
@@ -416,7 +418,8 @@ internal partial class ServerBossDeathManager {
             } else if (nobody) {
                 fight.Phase = BossFightPhase.Wiped;
             } else if (!running && !climb) {
-                fight.Phase = BossFightPhase.Ended;
+                // Ended by a rule of its own (quiet, no boss seen) after the win: that is the win
+                fight.Phase = fight.Beaten ? BossFightPhase.Won : BossFightPhase.Ended;
             }
 
             if (fight.Phase == BossFightPhase.Running) {
