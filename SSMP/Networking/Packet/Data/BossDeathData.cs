@@ -20,7 +20,12 @@ internal enum BossDeathKind : byte {
     /// The boss of the sender's scene is past the point where the fight can be lost, its flag not written yet (scene
     /// host to server).
     /// </summary>
-    Decided = 5
+    Decided = 5,
+    /// <summary>
+    /// Whether an enemy of a running wave lives in the sender's scene, sent while somebody lies there (scene host to
+    /// server).
+    /// </summary>
+    Wave = 6
 }
 
 /// <summary>
@@ -49,7 +54,7 @@ internal class BossDeathData : IPacketData {
     public string Scene { get; set; } = "";
     public BossFightPhase Phase { get; set; }
 
-    /// <summary>Kind Spectate and Down: whether the sender spectates or lies down now.</summary>
+    /// <summary>Kind Spectate and Down: whether the sender spectates or lies down now. Kind Wave: an enemy lives.</summary>
     public bool Spectating { get; set; }
 
     /// <summary>Whether the receiver has been inside this fight.</summary>

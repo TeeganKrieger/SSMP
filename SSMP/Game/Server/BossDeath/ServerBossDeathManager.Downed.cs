@@ -56,6 +56,7 @@ internal partial class ServerBossDeathManager {
                 Broadcast(scene, fight);
                 // Down after the win, to what was still flying
                 ArmBeatenLimit(scene, fight);
+                ArmQuietLimit(scene, fight);
             } else {
                 lost = true;
                 TestEventLog.Log(
@@ -83,6 +84,7 @@ internal partial class ServerBossDeathManager {
                     member.DeathPending = false;
                 }
 
+                ArmQuietLimit(pair.Key, pair.Value);
                 Broadcast(pair.Key, pair.Value);
             }
 

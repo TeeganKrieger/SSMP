@@ -2869,7 +2869,10 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
   game wrote the flag itself.
 * Server `boss_beaten_limit` (`scene`, `seconds`): somebody still lay 15 s after the defeat flag or the end of the fight's
   script. A fight without doors then ends (`boss_fight_ended` reason `beaten_limit`), `boss_fight_over` is `Won`. A fight
-  that ends by a rule of its own (`quiet`, `no_boss`, arena stopped) after it was beaten is `Won`, not `Ended`.
+  that ends by a rule of its own (`quiet`, `no_boss`, arena stopped) after it was beaten is `Won`, not `Ended`. Also
+  15 s after a boss that is only seen dead, with no boss and no wave enemy alive all that time.
+* Server `boss_fight_wave` (`scene`, `alive`): the scene host's word changed on whether an enemy of a running wave
+  lives (sent while somebody lies there).
 * Server `boss_fight_beaten` (`scene`, `by` = `boss_dead`, `finisher` or the defeat flag): from here on the fight can only be won;
   whatever ends it (last living player leaves, quits, is lost or dies) gives `boss_fight_over` result `Won`, no `boss_wipe`.
 
