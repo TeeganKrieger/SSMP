@@ -27,7 +27,7 @@ internal static class DownShow {
     ];
 
     /// <summary>The fall that is used.</summary>
-    public const int Used = 1;
+    public const int Used = 3;
 
     /// <summary>The fall that each copy is showing; any other clip ends it.</summary>
     private static readonly ConditionalWeakTable<GameObject, object> Falling = new();
