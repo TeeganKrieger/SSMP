@@ -66,6 +66,7 @@ internal partial class ArenaSync {
     public static bool BossDied => _bossDead;
 
     private void ClearBossGates() {
+        _shutArea = null;
         _bossDead = false;
         _scriptedDeath = false;
         ScriptedDead.Clear();

@@ -86,6 +86,15 @@ internal class BossJoinData : IPacketData {
     /// <summary>Report: the sender is between those walls.</summary>
     public bool Inside { get; set; }
 
+    /// <summary>
+    /// Report: a fight's doors are shut on the sender in their game, and <see cref="ShutMin"/> to
+    /// <see cref="ShutMax"/> is what lies behind them.
+    /// </summary>
+    public bool ShutIn { get; set; }
+
+    public Vector2 ShutMin { get; set; } = Vector2.Zero;
+    public Vector2 ShutMax { get; set; } = Vector2.Zero;
+
     /// <summary>Answer: the request was granted.</summary>
     public bool Granted { get; set; }
 
@@ -126,6 +135,12 @@ internal class BossJoinData : IPacketData {
         packet.Write(Fatal);
         packet.Write(Walled);
         packet.Write(Inside);
+        packet.Write(ShutIn);
+        if (ShutIn) {
+            packet.Write(ShutMin);
+            packet.Write(ShutMax);
+        }
+
         packet.Write(Granted);
         packet.Write(HasPosition);
         if (HasPosition) {
@@ -154,6 +169,12 @@ internal class BossJoinData : IPacketData {
         Fatal = packet.ReadBool();
         Walled = packet.ReadBool();
         Inside = packet.ReadBool();
+        ShutIn = packet.ReadBool();
+        if (ShutIn) {
+            ShutMin = packet.ReadVector2();
+            ShutMax = packet.ReadVector2();
+        }
+
         Granted = packet.ReadBool();
         HasPosition = packet.ReadBool();
         if (HasPosition) {

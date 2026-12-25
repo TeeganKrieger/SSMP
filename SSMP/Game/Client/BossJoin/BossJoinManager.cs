@@ -103,7 +103,7 @@ internal class BossJoinManager {
 
     /// <summary>The journal record of each boss body seen in the scene, looked up once.</summary>
     private readonly Dictionary<HealthManager, (EntityType Type, string Record)> _records = new();
-    private (bool, bool, bool, bool?) _reported;
+    private (bool, bool, bool, bool?, Rect?) _reported;
     private Vector2? _sentPosition;
     private float _nextScan;
     private float _nextHit;
@@ -660,12 +660,17 @@ internal class BossJoinManager {
 
         var boundsUnknown = _arenaSync.BoundsUnknown;
         var inside = IsBetweenWalls();
-        var report = (_near, _bossDead, boundsUnknown, inside);
+        var shutIn = _arenaSync.ShutInArea();
+        var report = (_near, _bossDead, boundsUnknown, inside, shutIn);
         var refresh = report != default && Time.unscaledTime >= _nextRefresh;
         if (Time.unscaledTime >= _nextRefresh) _sentPosition = null;
 
         var position = GroundedPosition();
         if (report == _reported && position == null && !refresh) return;
+
+        if (shutIn.HasValue != _reported.Item5.HasValue) {
+            TestEventLog.Log("boss_shut_in", ("scene", scene), ("shut", shutIn.HasValue));
+        }
 
         _reported = report;
         _nextRefresh = Time.unscaledTime + RefreshSeconds;
@@ -680,6 +685,12 @@ internal class BossJoinManager {
             data.BoundsUnknown = boundsUnknown;
             data.Walled = inside != null;
             data.Inside = inside == true;
+            if (shutIn is { } area) {
+                data.ShutIn = true;
+                data.ShutMin = new SSMP.Math.Vector2(area.xMin, area.yMin);
+                data.ShutMax = new SSMP.Math.Vector2(area.xMax, area.yMax);
+            }
+
             if (position == null) return;
 
             data.HasPosition = true;

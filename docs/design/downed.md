@@ -24,6 +24,12 @@ default death mode. `Normal` and `RespawnOutside` stay as they are.
   starts no new fight until the room was empty.
 * **Fight lost** (nobody alive in it any more, by the rules of `boss-death.md`, also left alone for 20 s, see "What keeps and ends a fight" in `boss-join.md`): now the
   game's own death runs for every downed player, with everything it costs, then the wipe as today.
+* **Behind shut doors:** where a fight's doors are shut on somebody inside, a living player outside them is no fighter,
+  as outside an arena: the last one inside dies instead of lying down, and the wipe follows at once should the others
+  there go. It goes by the doors of those inside (their game reports them, the host's may stand open), not by the
+  outsider's own. Who walks in counts again. A room without shut doors is not changed.
+* **Last resort:** somebody who has lain for 60 s with no living player in the room who is neither down, dead nor
+  behind shut doors dies after all.
 * **Leaving while down is a death:** quitting to the menu, closing the game, a lost connection, `/return`: the save
   has the cocoon and the bench respawn. The character's save must therefore already be the dead one while the player is
   down, and is only written alive again when they get up.
@@ -31,6 +37,9 @@ default death mode. `Normal` and `RespawnOutside` stay as they are.
   nothing that hurts at or just below the feet (spikes, pit, acid, lava, void, water). Down over such a place or in
   the air: own last safe ground, else where a living player of the fight stands, else the hazard respawn point of the
   room. While somebody lies, the newest safe ground of the living is remembered a few times a second.
+* No place in or beside a way out of the room (the transition triggers, the left and right end of the room), or getting
+  up carries them into the next room: the nearest safe ground further inside is taken instead. A living player at a way
+  out or outside the fight's doors is not gone to while the lying player's own place is safe.
 * Should a hazard still catch who just got up with their last health (10 s after standing), they are put back as after
   a hazard, without the hit. What hurts without a hit (a strong current as around Blueblood, frost, salt, chomping, tags on the hero)
   takes nothing in that time; the current still carries them off and sets them back as it does.
