@@ -51,6 +51,9 @@ doors: Second Sentinel, Lace 2, The Unravelled, Seth, First Sinner, Nyleth, Last
 Moorwing, Skull Tyrant, Sister Splinter, Lugoli, Plasmified Zango, Grand Mother Silk, Raging Conchfly. A boss not named
 here follows its room's class by the same rule.
 
+Thrown things are no part of their boss. Those in `BossRegistry.Thrown` count as its hit while it lives in the room, so
+that the first shot starts the fight, also the one that kills. Bosses with a wake title card are running before that.
+
 `Acting` is the scene host seeing a boss go through 3 states that are not rest within 20 s, with a living player within
 60 units. Only scripts that move or attack are read, all of a boss's own at once: `Control`, `Attack Control`,
 `Behaviour`, `Summon Control`, `Cast Control`, `Summon Bullets`, `Spawn Bombs`, `Spurt Bullets`. Looks, sound, stun,
