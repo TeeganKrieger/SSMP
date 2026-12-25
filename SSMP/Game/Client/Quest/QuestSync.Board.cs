@@ -71,6 +71,10 @@ internal partial class QuestSync {
                 (Action<Action<QuestBoardInteractable>, QuestBoardInteractable>) OnDonationSequenceComplete
             ));
             _hooks.Add(new Hook(
+                typeof(QuestBoardInteractable).GetMethod("OpenBoard", BoardFlags)!,
+                (Action<Action<QuestBoardInteractable>, QuestBoardInteractable>) OnOpenBoard
+            ));
+            _hooks.Add(new Hook(
                 typeof(QuestItemDescription).GetMethod(nameof(QuestItemDescription.SetDisplay), BoardFlags)!,
                 (Action<Action<QuestItemDescription, BasicQuestBase>, QuestItemDescription, BasicQuestBase>)
                 OnDescribeQuest
@@ -126,7 +130,28 @@ internal partial class QuestSync {
             Logger.Warn($"Could not keep a donation on the board: {e.Message}");
         }
 
-        return orig(self);
+        var quests = orig(self);
+        // Filled by others and not told to the own game yet, which waits while a board is used
+        return quests.Any(q => q is BasicQuestBase quest && IsDoneInWorld(quest))
+            ? quests.Where(q => q is not BasicQuestBase quest || !IsDoneInWorld(quest)).ToList()
+            : quests;
+    }
+
+    /// <summary>
+    /// The board keeps the list it first showed in this room and only ever takes wishes out of it, so one that was
+    /// taken out for a donation would stay away until the room is loaded again. Each opening makes the list anew.
+    /// </summary>
+    private void OnOpenBoard(Action<QuestBoardInteractable> orig, QuestBoardInteractable self) {
+        try {
+            if (_netClient.IsConnected && _saveManager.HasSessionCharacter && self.questBoard != null) {
+                self.questBoard.availableQuests = null;
+                UpdatePrices();
+            }
+        } catch (Exception e) {
+            Logger.Warn($"Could not make the board's list anew: {e.Message}");
+        }
+
+        orig(self);
     }
 
     private void KeepOnBoard(QuestBoardInteractable board) {
