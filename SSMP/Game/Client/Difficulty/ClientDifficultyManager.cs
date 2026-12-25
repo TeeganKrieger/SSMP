@@ -275,7 +275,7 @@ internal class ClientDifficultyManager {
 
             if (damageAmount > 0 && defaultCanTakeDamage) {
                 LogDamageTaken(
-                    damageAmount, damageAmount, hazardType, false, defaultHpBefore, defaultPlayerData?.health ?? -1
+                    go, damageAmount, damageAmount, hazardType, false, defaultHpBefore, defaultPlayerData?.health ?? -1
                 );
             }
 
@@ -322,6 +322,7 @@ internal class ClientDifficultyManager {
         }
 
         LogDamageTaken(
+            go,
             damageAmount,
             isProtectedHazard ? 0 : appliedDamage,
             hazardType,
@@ -334,9 +335,15 @@ internal class ClientDifficultyManager {
     /// <summary>
     /// Log the test event <c>damage_taken</c>.
     /// </summary>
-    private void LogDamageTaken(int raw, int applied, HazardType hazardType, bool isProtected, int hpBefore, int hpAfter) {
+    private void LogDamageTaken(
+        GameObject? go, int raw, int applied, HazardType hazardType, bool isProtected, int hpBefore, int hpAfter
+    ) {
+        // Names what hurt, with its parent: a child is often just "Damager"
+        var parent = go == null ? null : go.transform.parent;
         TestEventLog.Log(
             "damage_taken",
+            ("source", go == null ? "" : parent == null ? go.name : $"{parent.name}/{go.name}"),
+            ("layer", go == null ? -1 : go.layer),
             ("raw", raw),
             ("applied", applied),
             ("hazard", hazardType.ToString()),
