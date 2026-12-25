@@ -10,7 +10,8 @@ namespace SSMP.Game.Server.Room;
 
 /// <summary>
 /// Relays the room data between the players of a scene. What a later entrant needs, they ask the scene host for; only
-/// the extra scenes that are loaded in a room with players are kept, as those are needed before the entrant is in it.
+/// the extra scenes that are loaded in a room with players and the seeds it picks with are kept, as those are needed
+/// before the entrant is in it.
 /// Contains no Unity or game code.
 /// </summary>
 internal class ServerRoomRelay {
@@ -71,6 +72,27 @@ internal class ServerRoomRelay {
         }
     }
 
+    /// <summary>The first seed of a room counts while anybody is in it. One who says another hears which.</summary>
+    private void OnSeed(ServerPlayerData player, RoomData data) {
+        var separator = data.Payload.IndexOf('|');
+        if (separator <= 0) return;
+
+        // Not a loader: no path of one starts like this
+        var key = (data.Scene, "seed|" + data.Payload.Substring(0, separator));
+        if (_loaded.TryGetValue(key, out var first)) {
+            if (first.Payload != data.Payload) {
+                _netServer.GetUpdateManagerForClient(player.Id)?.AddRoomData(first);
+            }
+
+            return;
+        }
+
+        _loaded[key] = data;
+        foreach (var other in _getPlayers()) {
+            if (other.Id != player.Id) _netServer.GetUpdateManagerForClient(other.Id)?.AddRoomData(data);
+        }
+    }
+
     private void OnRoomData(ushort id, RoomData data) {
         var player = _getPlayer(id);
         if (player == null || string.IsNullOrEmpty(data.Scene)) return;
@@ -87,6 +109,11 @@ internal class ServerRoomRelay {
         if (player.CurrentScene != data.Scene) return;
         if (data.Kind == RoomDataKind.Loaded) {
             OnLoaded(player, data);
+            return;
+        }
+
+        if (data.Kind == RoomDataKind.Seed) {
+            OnSeed(player, data);
             return;
         }
 

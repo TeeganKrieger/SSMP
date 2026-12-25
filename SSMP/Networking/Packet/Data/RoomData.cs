@@ -18,7 +18,11 @@ internal enum RoomDataKind : byte {
     /// The end of the Lost Lace fight, see EndingSync (client to server to all others: the cutscenes are in other
     /// scenes than the fight).
     /// </summary>
-    Ending = 5
+    Ending = 5,
+    /// <summary>
+    /// The seed a room picks with by chance, "scene|seed" (client to server, server to everybody, see SceneSeeds).
+    /// </summary>
+    Seed = 6
 }
 
 /// <summary>

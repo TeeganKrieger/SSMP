@@ -1832,6 +1832,10 @@ its first states ran again), `hero_near` (sliding platform not moved under or in
 toll held back until the local player has finished talking or paying), `failed`. `item` also covers moss cocoons and
 black thread cores (things with hit points): `live` they die as from a hit, with drops for this player too.
 
+## What a room picks with the scene seed (`SceneSeeds`)
+
+* `scene_seed` (client): `scene`, `seed`, `from` (`own`: this game is first in the room, `server`: what everybody gets).
+
 ## A boss woken by a player who is not the scene host (`BossWakeSync`)
 
 A room FSM that sends an event straight to a synced boss (e.g. `BATTLE START` of Bell Beast, Sister Splinter, Widow).
