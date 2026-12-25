@@ -6,6 +6,7 @@ using SSMP.Networking.Transport.UDP;
 using SSMP.Util;
 using SSMPServer.Command;
 using SSMPServer.Logging;
+using SSMPServer.Web;
 
 namespace SSMPServer;
 
@@ -88,6 +89,9 @@ public class Launcher {
         var serverManager = new ConsoleServerManager(netServer, packetManager, serverSettings, consoleLogger);
         serverManager.Initialize();
 
+        var webAuth = WebApp.CreateAuth();
+        serverManager.AddCommand(new WebPasswordCommand(webAuth, consoleInputManager.WriteLine));
+
         var fullSynchronisation = consoleSettings.FullSynchronisation;
         if (!string.IsNullOrWhiteSpace(consoleSettings.World)) {
             try {
@@ -103,6 +107,9 @@ public class Launcher {
 
         serverManager.Start(consoleSettings.Port, fullSynchronisation, new UdpEncryptedTransportServer());
 
+        var web = WebApp.TryStart(serverManager, consoleSettings, webAuth, consoleInputManager.WriteLine);
+        serverManager.ServerShutdownEvent += () => web?.Dispose();
+
         // Stop reading console input when the server shuts down
         serverManager.ServerShutdownEvent += () => {
             Logger.Info("Server shutdown detected. Stopping console input manager.");
@@ -110,8 +117,10 @@ public class Launcher {
         };
         // Console input -> server commands
         consoleInputManager.ConsoleInputEvent += input => {
-            if (!serverManager.TryProcessCommand(new ConsoleCommandSender(), "/" + input)) {
-                Logger.Info($"&cUnknown command: {input}");
+            lock (serverManager.ControlLock) {
+                if (!serverManager.TryProcessCommand(new ConsoleCommandSender(), "/" + input)) {
+                    Logger.Info($"&cUnknown command: {input}");
+                }
             }
         };
         consoleInputManager.Start();

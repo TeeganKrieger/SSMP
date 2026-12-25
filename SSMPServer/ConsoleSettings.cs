@@ -20,4 +20,26 @@ internal class ConsoleSettings {
     /// full synchronisation. Empty: no world, nothing is saved.
     /// </summary>
     public string World { get; set; } = "world";
+
+    /// <summary>
+    /// Whether the web page to manage the server is on.
+    /// </summary>
+    public bool WebPage { get; set; } = true;
+
+    /// <summary>
+    /// The address the web page listens on; empty or "localhost" means this computer only. Any other address is reachable
+    /// from outside and not encrypted.
+    /// </summary>
+    public string WebPageAddress { get; set; } = "localhost";
+
+    /// <summary>
+    /// The TCP port of the web page; not the port of the game.
+    /// </summary>
+    public int WebPagePort { get; set; } = 26980;
+
+    /// <summary>
+    /// Further names the web page is opened under (e.g. the domain of a reverse proxy), separated by commas. Needed only
+    /// for names other than "localhost" and the address it listens on.
+    /// </summary>
+    public string WebPageHostNames { get; set; } = "";
 }

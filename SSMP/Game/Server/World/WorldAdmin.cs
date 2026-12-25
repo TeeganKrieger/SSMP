@@ -46,12 +46,19 @@ internal class WorldAdmin(ServerWorldManager worlds) {
 
         if (found.Count != 1) return found.Count == 0 ? AdminResult.NotFound : AdminResult.Ambiguous;
 
+        return EditCharacterById(found[0].Id, newName, by);
+    }
+
+    /// <summary>The same by ID only: a name that reads like another one's ID cannot get in the way.</summary>
+    public AdminResult EditCharacterById(string id, string? newName, string by) {
+        if (worlds.Characters() is not { } characters) return AdminResult.NoWorld;
+
         // Two of the same name could not be told apart here
-        if (newName != null && characters.Any(c => c.Id != found[0].Id && Same(c.Name, newName.Trim()))) {
+        if (newName != null && characters.Any(c => c.Id != id && Same(c.Name, newName.Trim()))) {
             return AdminResult.NameTaken;
         }
 
-        return worlds.EditCharacter(found[0].Id, newName, by);
+        return worlds.EditCharacter(id, newName, by);
     }
 
     /// <summary>

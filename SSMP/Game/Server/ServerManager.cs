@@ -763,7 +763,7 @@ internal abstract class ServerManager : IServerManager {
     /// <summary>
     /// Called when the server settings are updated, and need to be broadcast.
     /// </summary>
-    public void OnUpdateServerSettings() {
+    public virtual void OnUpdateServerSettings() {
         _bossDeathManager.OnSettingsChanged();
         _questManager.OnSettingsChanged();
 
