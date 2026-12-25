@@ -77,6 +77,10 @@ internal partial class ServerBossDeathManager {
         public bool Decided;
         /// <summary>The time that those who lie down have left after the win is running.</summary>
         public bool LimitDue;
+        /// <summary>An enemy of a running wave lives, as the scene host last said.</summary>
+        public bool WaveAlive;
+        /// <summary>Since when nothing fights a dead boss while somebody lies there, null while that is not so.</summary>
+        public DateTime? QuietSince;
         /// <summary>The boss counts as beaten: whatever ends the fight now, it is no loss.</summary>
         public bool Beaten => BossDead || FlagSet || Decided;
     }
@@ -272,6 +276,11 @@ internal partial class ServerBossDeathManager {
         if (data.Kind == BossDeathKind.Down) {
             if (data.Spectating) GoDown(id, data.Scene, true);
             else GetUp(id);
+            return;
+        }
+
+        if (data.Kind == BossDeathKind.Wave) {
+            OnWaveReport(id, data.Scene, data.Spectating);
             return;
         }
 

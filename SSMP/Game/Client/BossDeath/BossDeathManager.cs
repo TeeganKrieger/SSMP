@@ -303,6 +303,8 @@ internal partial class BossDeathManager {
         foreach (var id in fight.Downed) {
             PlayerTargetRegistry.MarkRemotePlayerDead(id);
         }
+
+        ReportWave(fight);
     }
 
     /// <summary>

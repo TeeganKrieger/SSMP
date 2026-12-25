@@ -13,7 +13,8 @@ internal partial class ServerBossDeathManager {
     /// <summary>
     /// Nobody lies longer than this after the defeat flag or the end of the fight's script, whatever holds up the end
     /// of the fight. By then nothing is left that could take the win back, and no step that waits for an input comes
-    /// after either. Not for a boss that is only seen dead: another may follow it.
+    /// after either. A boss that is only seen dead counts as much, but only while no wave enemy lives either (see
+    /// <see cref="ArmQuietLimit"/>): a battle that does not end by itself must keep nobody down.
     /// </summary>
     internal static double BeatenLimitSeconds = 15;
 
@@ -23,6 +24,49 @@ internal partial class ServerBossDeathManager {
 
         fight.LimitDue = true;
         Task.Delay(TimeSpan.FromSeconds(BeatenLimitSeconds)).ContinueWith(_ => EndBeaten(scene, fight));
+    }
+
+    /// <summary>
+    /// The boss is dead, no other one lives and no wave enemy either, and somebody lies there: after the limit they are
+    /// up, whatever still waits (a battle that never completes, a pickup, a talk). Anything living again starts the
+    /// time anew. Called inside the lock.
+    /// </summary>
+    private void ArmQuietLimit(string scene, Fight fight) {
+        if (!(fight.BossDead && !fight.WaveAlive && fight.Downed.Count > 0)) {
+            fight.QuietSince = null;
+            return;
+        }
+
+        if (fight.QuietSince != null) return;
+
+        var since = fight.QuietSince = DateTime.UtcNow;
+        Task.Delay(TimeSpan.FromSeconds(BeatenLimitSeconds)).ContinueWith(_ => {
+            lock (_lock) {
+                if (fight.QuietSince != since) return;
+
+                fight.QuietSince = null;
+            }
+
+            EndBeaten(scene, fight);
+        });
+    }
+
+    /// <summary>The scene host says whether an enemy of a running wave lives.</summary>
+    private void OnWaveReport(ushort id, string scene, bool alive) {
+        lock (_lock) {
+            var player = _getPlayers().FirstOrDefault(p => p.Id == id);
+            if (player == null || player.CurrentScene != scene || !player.IsSceneHost ||
+                !_fights.TryGetValue(scene, out var fight) || fight.Phase != BossFightPhase.Running) {
+                return;
+            }
+
+            if (fight.WaveAlive != alive) {
+                fight.WaveAlive = alive;
+                TestEventLog.Log("boss_fight_wave", ("scene", scene), ("alive", alive));
+            }
+
+            ArmQuietLimit(scene, fight);
+        }
     }
 
     private void EndBeaten(string scene, Fight fight) {
@@ -114,6 +158,7 @@ internal partial class ServerBossDeathManager {
 
         fight.BossDead = dead;
         if (dead) TestEventLog.Log("boss_fight_beaten", ("scene", scene), ("by", "boss_dead"));
+        ArmQuietLimit(scene, fight);
         return true;
     }
 }

@@ -56,4 +56,8 @@ talk gives nothing).
 
 Nobody lies longer than 15 s after the flag or the end of the script (`BeatenLimitSeconds`): the fight is then ended as
 won, whatever still keeps it open.
+The same holds for a boss that is only seen dead, without flag or script: nobody lies longer than 15 s while no boss
+and no wave enemy lives, for a battle that never completes must keep nobody down. Anything living again starts the time
+anew. The scene host reports the wave enemies while somebody lies there. Not ended by this: an ending that everybody
+watches.
 Not covered: a crash of the hosting game itself (the server goes with it), and wins that still need an input.

@@ -117,6 +117,17 @@ internal partial class ArenaSync {
                                         _arenas.Values.Any(a => a.Scene != null && a.Member == ArenaMemberState.Inside);
 
     /// <summary>
+    /// Whether an enemy of a started battle lives and is switched on, in the waves up to the running one. Later waves
+    /// do not count: their enemies can stand there long before they fight.
+    /// </summary>
+    public bool HasLivingWaveEnemy => _arenas.Values.Any(a =>
+        a.Scene != null && a.Phase == ArenaPhase.Started &&
+        a.Scene.waves.Take(a.Scene.currentWave + 1).Any(wave =>
+            wave != null && wave.GetComponentsInChildren<HealthManager>().Any(h => h.hp > 0 && !h.isDead)
+        )
+    );
+
+    /// <summary>
     /// Whether doors of the room may still shut: those of a battle that is not finished, or gates that FSMs drive. A
     /// room with a gate that has been shut since it loaded has its doors in that state already.
     /// </summary>

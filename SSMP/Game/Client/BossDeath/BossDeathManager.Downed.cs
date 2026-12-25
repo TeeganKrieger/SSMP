@@ -505,6 +505,24 @@ internal partial class BossDeathManager {
         _safeScene = SceneUtil.GetCurrentSceneName();
     }
 
+    private float _nextWaveReport;
+
+    /// <summary>
+    /// While somebody lies down, tell the server whether a wave enemy still lives: a dead boss alone does not say that
+    /// nothing fights. The server takes it from the scene host only.
+    /// </summary>
+    private void ReportWave(BossDeathData fight) {
+        if (fight.Downed.Count == 0 || Time.unscaledTime < _nextWaveReport) return;
+
+        _nextWaveReport = Time.unscaledTime + 1f;
+        _netClient.UpdateManager.AddBossDeathData(
+            new BossDeathData {
+                Kind = BossDeathKind.Wave, Scene = SceneUtil.GetCurrentSceneName(),
+                Spectating = _arenaSync.HasLivingWaveEnemy
+            }
+        );
+    }
+
     private void SendDown(bool down) {
         if (!_netClient.IsConnected) return;
 
