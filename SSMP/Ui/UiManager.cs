@@ -359,6 +359,7 @@ internal class UiManager : IUiManager {
         SetupUi();
 
         MultiplayerSaveLocation.Initialize(_modSettings);
+        FleaFestival.Initialize();
         MultiplayerSaveLocation.MultiplayerFlowActive = IsInMultiplayerFlow;
         
         _titleGuard = new TitleMenuGuard(

@@ -98,7 +98,7 @@
     {"name": "Tormented Trobbio", "title": "Pain, Anguish and Misery", "group": "D"},
     {"name": "Ant Trapper", "title": "The Hidden Hunter", "group": "D"},
     {"name": "Flea Games Pre", "title": "Ecstasy of the End", "group": "C"},
-    {"name": "Flea Games", "title": "Ecstasy of the End", "group": "C", "rewards": [{"id": "item:Pale_Oil", "enabled": false, "confidence": "inferred", "note": "Pale Oil is used up (needs a record per character), and whether the festival leaves it as a pickup for everyone is not known"}]},
+    {"name": "Flea Games", "title": "Ecstasy of the End", "group": "C", "rewards": [{"id": "item:Pale_Oil", "enabled": false, "confidence": "inferred", "note": "Each player's own: the festival's closing celebration, which everybody can have for themselves (see FleaFestival)"}]},
     {"name": "Steel Sentinel", "title": "A Vassal Lost", "group": "D"},
     {"name": "Steel Sentinel Pt2", "title": "A Vassal Lost", "group": "D"},
     {"name": "Mr Mushroom", "title": "Passing of the Age", "group": "E"}

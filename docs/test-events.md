@@ -1837,6 +1837,11 @@ black thread cores (things with hit points): `live` they die as from a hit, with
 * `scene_seed` (client): `scene`, `session`, `kept`, `fresh` (the rounds the room's numbers are derived from), once per
   loaded room.
 
+## The flea festival (`FleaFestival`)
+
+* `flea_festival_open` (client): on loading, the game had called the festival over for a player who has not had its
+  celebration yet; it is open again.
+
 ## The maze of the Mist (`MazeSync`)
 
 * `maze_followed` (client): `scene`, `changed` (doors), `way_back`, `right` (the right doors).
