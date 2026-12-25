@@ -141,10 +141,46 @@ internal partial class GamePatcher {
         }
 
         var owner = GetEnemyTargetOwner(requester);
-        return owner != null && EnemyApprovedTargets.TryGetValue(owner.GetInstanceID(), out var target) &&
-               target != null && target.activeInHierarchy
+        var approved = owner != null && EnemyApprovedTargets.TryGetValue(owner.GetInstanceID(), out var target) &&
+                       target != null && target.activeInHierarchy
             ? target
             : null;
+        return PlayerTargetRegistry.AnySittingOut?.Invoke() == true ? SkipSittingOut(requester, approved) : approved;
+    }
+
+    private static readonly RateLimitedEventLog DuelTargetLog = new("duel_target_skipped", 1);
+
+    /// <summary>
+    /// Who has lost a duel is no target of it, however they were picked before. Without a target an enemy aims at the
+    /// hero of this game, so when that one sits out, another is named.
+    /// </summary>
+    private static GameObject? SkipSittingOut(GameObject requester, GameObject? approved) {
+        if (approved != null && !PlayerTargetRegistry.SitsOut(approved)) return approved;
+
+        var hero = HeroController.instance;
+        // Only enemies: an NPC of the room goes on looking at who is there
+        if (approved == null && (hero == null || !PlayerTargetRegistry.SitsOut(hero.gameObject) ||
+                                 requester.GetComponentInParent<HealthManager>(true) == null)) {
+            return null;
+        }
+
+        GameObject? nearest = null;
+        var best = float.PositiveInfinity;
+        foreach (var player in PlayerTargetRegistry.GetTrackedPlayers()) {
+            if (player == null || !player.activeInHierarchy || PlayerTargetRegistry.IsPlayerDead(player)) continue;
+
+            var distance = ((Vector2) player.transform.position - (Vector2) requester.transform.position).sqrMagnitude;
+            if (distance >= best) continue;
+
+            best = distance;
+            nearest = player;
+        }
+
+        if (nearest != null) {
+            DuelTargetLog.Log(("object", requester.name), ("target", GetAggroPlayerName(nearest)));
+        }
+
+        return nearest;
     }
 
     /// <summary>

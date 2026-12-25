@@ -79,6 +79,7 @@ internal class DuelLossSync {
     public void RegisterHooks() {
         _current = this;
         PlayerTargetRegistry.SittingOut = IsSittingOut;
+        PlayerTargetRegistry.AnySittingOut = () => _out || _outNames.Count > 0;
         try {
             _damageHook = new Hook(
                 typeof(HeroController).GetMethod(
@@ -98,6 +99,7 @@ internal class DuelLossSync {
     public void DeregisterHooks() {
         _current = null;
         PlayerTargetRegistry.SittingOut = null;
+        PlayerTargetRegistry.AnySittingOut = null;
         _damageHook?.Dispose();
         _hitHook?.Dispose();
         _damageHook = _hitHook = null;

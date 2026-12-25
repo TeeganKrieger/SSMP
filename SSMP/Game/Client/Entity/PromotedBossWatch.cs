@@ -381,7 +381,10 @@ internal class PromotedBossWatch {
         if (state == null) return false;
 
         var home = duel.Home;
-        var back = state == home.Resting || state == home.Appear || state == home.Cleanup ||
+        // With no duel accepted there is nothing to rescue, wherever it stands
+        var back = Room.DuelLossSync.Running.TryGetValue(SceneUtil.GetCurrentSceneName(), out var running) &&
+                   !running() ||
+                   state == home.Resting || state == home.Appear || state == home.Cleanup ||
                    home.Underway.Contains(state) && state.StartsWith("Cit", StringComparison.Ordinal);
         if (back && !_duelRestLogged) {
             _duelRestLogged = true;

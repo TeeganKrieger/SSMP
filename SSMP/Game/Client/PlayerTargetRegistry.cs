@@ -124,6 +124,12 @@ internal static class PlayerTargetRegistry {
     /// <summary>Who sits out a duel they have lost (<c>DuelLossSync</c>): no target, like the dead.</summary>
     public static Func<GameObject, bool>? SittingOut;
 
+    /// <summary>Whether anybody sits out, to spare the frames in which nobody does.</summary>
+    public static Func<bool>? AnySittingOut;
+
+    /// <summary>Whether this player sits out a lost duel.</summary>
+    public static bool SitsOut(GameObject player) => AnySittingOut?.Invoke() == true && SittingOut?.Invoke(player) == true;
+
     /// <summary>
     /// Whether the given tracked player root is known to be dead (local hero state or a recent remote death report).
     /// </summary>

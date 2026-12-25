@@ -90,8 +90,7 @@ internal static class BossStarterTable {
     /// boss's FSM and sends it an event.
     /// </summary>
     /// <param name="Unmet">The state of the boss that has heard neither.</param>
-    /// <param name="Gone">The player data flag after which the boss stays away.</param>
-    internal record Again(string State, string Bool, string Event, string Unmet, string Gone, float X);
+    internal record Again(string State, string Bool, string Event, string Unmet, float X);
 
     /// <summary>A fight that can be lost or walked away from, after which the boss can be asked again.</summary>
     /// <param name="LostState">The boss's state once it has beaten the player; the game leaves it there.</param>
@@ -142,7 +141,7 @@ internal static class BossStarterTable {
             new Arrival(
                 "Control", ["Start Garmond", "Seen"], "Idle", "ENTER",
                 new Again(
-                    "Seen", "Citadel Remeet", "CITADEL REMEET", "Dormant", "garmondLibraryDefeatedHornet", 75f
+                    "Seen", "Citadel Remeet", "CITADEL REMEET", "Dormant", 75f
                 )
             ),
             new Duel(

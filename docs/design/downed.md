@@ -35,6 +35,10 @@ default death mode. `Normal` and `RespawnOutside` stay as they are.
   With others in the room the loser sits the duel out (not attacked, their hits do not count, may watch) until it
   is won, or everybody in the room has lost or left: then it ends as lost and can be asked for again
   (`DuelLossSync`, Garmond: `IntroTalkSync`).
+  Every pick of a target skips who sits out (approved target, hero reads, alert ranges). A death within 30 s of the
+  duel's record ending is still spared, and a duel boss with no duel accepted is never "rescued" after a takeover.
+  Garmond is told again that he was met whatever `garmondLibraryDefeatedHornet` says: it means he has beaten the
+  player, and the game sets it already when the duel is accepted.
 * Alone in the fight, outside boss fights, Steel Soul: the game's own death.
 * Memories: the same rules; a lost fight ends as the game ends a death in a memory (no cocoon).
 

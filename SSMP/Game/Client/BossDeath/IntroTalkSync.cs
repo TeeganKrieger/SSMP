@@ -58,6 +58,8 @@ internal class IntroTalkSync {
 
     /// <summary>How long everybody has to have lost before a duel is ended.</summary>
     private const float LostAllSeconds = 3f;
+    /// <summary>How long after its record ended a duel still spares who dies.</summary>
+    private const float AfterDuelSeconds = 30f;
 
     /// <summary>How long a duel that counts as running may be without its boss before it is ended.</summary>
     private const float GoneSeconds = 3f;
@@ -126,6 +128,8 @@ internal class IntroTalkSync {
         public float LostAllSince = -1f;
         /// <summary>A duel ran in this room and its boss has not been back where it is talked to since.</summary>
         public bool Duelled;
+        /// <summary>When a duel was last seen running.</summary>
+        public float LastRunning = float.NegativeInfinity;
         /// <summary>Scene host: since when that boss has been away, or -1, and how often it was set back.</summary>
         public float AwaySince = -1f;
         public int Returns;
@@ -506,6 +510,7 @@ internal class IntroTalkSync {
 
             state.Others = others;
             state.Duelled = true;
+            state.LastRunning = Time.unscaledTime;
             state.AwaySince = -1f;
             state.Returns = 0;
         } else {
@@ -710,8 +715,7 @@ internal class IntroTalkSync {
         var fsm = boss.activeInHierarchy
             ? boss.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control")
             : null;
-        if (room.ActiveStateName != met.State || fsm == null || fsm.ActiveStateName != met.Unmet ||
-            PlayerData.instance.GetBool(met.Gone)) {
+        if (room.ActiveStateName != met.State || fsm == null || fsm.ActiveStateName != met.Unmet) {
             state.UnmetSince = -1f;
             return;
         }
@@ -782,8 +786,11 @@ internal class IntroTalkSync {
             if (!_netClient.IsConnected) return false;
 
             var scene = SceneUtil.GetCurrentSceneName();
+            // A duel whose record has just ended may still be hitting: its deaths are spared all the same
             var intro = BossStarterTable.TalkIntros.FirstOrDefault(
-                i => i.Duel != null && i.Scene == scene && _arenaSync.IsFightStarted(i.Key)
+                i => i.Duel != null && i.Scene == scene &&
+                     (_arenaSync.IsFightStarted(i.Key) ||
+                      Time.unscaledTime - Get(i).LastRunning < AfterDuelSeconds)
             );
             if (intro == null) return false;
 
