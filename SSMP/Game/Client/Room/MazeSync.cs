@@ -33,8 +33,12 @@ internal class MazeSync {
     private static readonly FieldInfo? Correct =
         typeof(MazeController).GetField("correctDoors", BindingFlags.Instance | BindingFlags.NonPublic);
 
-    public MazeSync(Func<bool> connected) {
+    /// <summary>Links the doors with the number that every game derives for it (see SceneSeeds).</summary>
+    private readonly Action<Component, string, System.Action> _common;
+
+    public MazeSync(Func<bool> connected, Action<Component, string, System.Action> common) {
         _connected = connected;
+        _common = common;
     }
 
     public void RegisterHooks() {
@@ -58,14 +62,20 @@ internal class MazeSync {
                 (Action<Action<MazeController, IReadOnlyList<TransitionPoint>>, MazeController,
                     IReadOnlyList<TransitionPoint>>) ((orig, self, doors) => {
                     // It calls itself until there is a right door
+                    if (_linking > 0) {
+                        orig(self, doors);
+                        return;
+                    }
+
                     _linking++;
                     try {
-                        orig(self, doors);
+                        // Two who come the same way at once get the same doors before anybody has said a word
+                        _common(self, Way(), () => orig(self, doors));
                     } finally {
                         _linking--;
                     }
 
-                    if (_linking == 0) Guard(() => OnLinked(self, doors));
+                    Guard(() => OnLinked(self, doors));
                 })
             ));
         } catch (Exception e) {
@@ -88,6 +98,14 @@ internal class MazeSync {
         } catch (Exception e) {
             Logger.Warn($"Could not share the maze:\n{e}");
         }
+    }
+
+    /// <summary>What the game links the doors by, apart from chance.</summary>
+    private static string Way() {
+        var data = PlayerData.instance;
+        return string.Join(
+            "/", "maze", data.PreviousMazeScene, data.PreviousMazeDoor, data.PreviousMazeTargetDoor, Count().Write()
+        );
     }
 
     private void OnLinked(MazeController controller, IReadOnlyList<TransitionPoint> doors) {

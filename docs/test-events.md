@@ -1834,7 +1834,8 @@ black thread cores (things with hit points): `live` they die as from a hit, with
 
 ## What a room picks with the scene seed (`SceneSeeds`)
 
-* `scene_seed` (client): `scene`, `seed`, `from` (`own`: this game is first in the room, `server`: what everybody gets).
+* `scene_seed` (client): `scene`, `session`, `kept`, `fresh` (the rounds the room's numbers are derived from), once per
+  loaded room.
 
 ## The maze of the Mist (`MazeSync`)
 

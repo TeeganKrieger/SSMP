@@ -214,11 +214,11 @@ internal class RoomSync {
         _wisps = new WispSync(entityManager, message => Send(RoomDataKind.Pulse, message));
         _randomParts = new RandomPartsSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _seeds = new SceneSeeds(() => _netClient.IsConnected);
-        _maze = new MazeSync(() => _netClient.IsConnected);
+        _maze = new MazeSync(() => _netClient.IsConnected, _seeds.Common);
         _choices = new SharedChoices(
             () => _netClient.IsConnected && entityManager.IsSceneRoleDetermined && entityManager.IsSceneHost,
             () => _netClient.IsConnected && entityManager.IsSceneRoleDetermined && !entityManager.IsSceneHost,
-            othersInScene, message => Send(RoomDataKind.Pulse, message)
+            othersInScene, message => Send(RoomDataKind.Pulse, message), _seeds.Common
         );
         float RoundTrip() => netClient.UpdateManager.AverageRtt / 1000f;
         _openings = [
@@ -524,11 +524,6 @@ internal class RoomSync {
             }
         }
 
-        // The server takes them once it has this player in the room
-        if (Time.unscaledTime - _enteredAt >= 0.5f && _entityManager.IsSceneRoleDetermined) {
-            foreach (var seed in _seeds.Untold()) Send(RoomDataKind.Seed, seed);
-        }
-
         if (_requested) return;
 
         // Once, shortly after entering a room that somebody else runs
@@ -552,7 +547,6 @@ internal class RoomSync {
         // Kept for every room, to be known while entering it
         if (data.Kind == RoomDataKind.Forgotten) {
             _additive.OnForget(data.Scene);
-            _seeds.OnForget(data.Scene);
             _maze.OnForget(data.Scene);
             return;
         }
@@ -568,7 +562,7 @@ internal class RoomSync {
         }
 
         if (data.Kind == RoomDataKind.Seed) {
-            _seeds.OnTold(data.Scene, data.Payload);
+            _seeds.OnTold(data.Payload);
             return;
         }
 

@@ -37,6 +37,9 @@ internal class SharedChoices {
     private readonly Func<bool> _othersInScene;
     private readonly Action<string> _send;
 
+    /// <summary>Makes a roll with the number that every game derives for it (see SceneSeeds).</summary>
+    private readonly Action<Component, string, System.Action> _common;
+
     private readonly List<Hook> _hooks = [];
     private readonly Dictionary<string, Roll> _rolls = new();
 
@@ -62,7 +65,11 @@ internal class SharedChoices {
         public int Frame;
     }
 
-    public SharedChoices(Func<bool> isSceneHost, Func<bool> isGuest, Func<bool> othersInScene, Action<string> send) {
+    public SharedChoices(
+        Func<bool> isSceneHost, Func<bool> isGuest, Func<bool> othersInScene, Action<string> send,
+        Action<Component, string, System.Action> common
+    ) {
+        _common = common;
         _isSceneHost = isSceneHost;
         _isGuest = isGuest;
         _othersInScene = othersInScene;
@@ -74,7 +81,7 @@ internal class SharedChoices {
     public void RegisterHooks() {
         Add(typeof(ActivateRandomChild), "DoActivateRandomChildren",
             (Action<Action<ActivateRandomChild>, ActivateRandomChild>) ((orig, self) => {
-                orig(self);
+                Lay(self, () => orig(self));
                 Guard(() => Note(
                     self,
                     Get(self, "getChildren") is true ? Children(self.transform) : ToObjects(Get(self, "children"))
@@ -83,13 +90,13 @@ internal class SharedChoices {
 
         Add(typeof(RandomiseEnabledChild), "OnEnable",
             (Action<Action<RandomiseEnabledChild>, RandomiseEnabledChild>) ((orig, self) => {
-                orig(self);
+                Lay(self, () => orig(self));
                 Guard(() => Note(self, ToObjects(Get(self, "targets"))));
             }));
 
         Add(typeof(EnableRandomGameObjectOnEnable), "OnEnable",
             (Action<Action<EnableRandomGameObjectOnEnable>, EnableRandomGameObjectOnEnable>) ((orig, self) => {
-                orig(self);
+                Lay(self, () => orig(self));
                 Guard(() => {
                     if (Get(self, "gameObjects") is not Array entries) return;
 
@@ -107,13 +114,13 @@ internal class SharedChoices {
 
         Add(typeof(DeactivateRandomly), "Start",
             (Action<Action<DeactivateRandomly>, DeactivateRandomly>) ((orig, self) => {
-                orig(self);
+                Lay(self, () => orig(self));
                 Guard(() => Note(self, [self.gameObject]));
             }));
 
         Add(typeof(GetRandomChild), nameof(GetRandomChild.OnEnter),
             (Action<Action<GetRandomChild>, GetRandomChild>) ((orig, self) => {
-                orig(self);
+                Lay(self, self.storeResult?.Name, () => orig(self));
                 Guard(() => {
                     var parent = self.Fsm.GetOwnerDefaultTarget(self.gameObject);
                     if (parent) NoteFsm(self, Children(parent.transform), self.storeResult);
@@ -131,13 +138,13 @@ internal class SharedChoices {
 
         Add(typeof(RandomBool), nameof(RandomBool.OnEnter),
             (Action<Action<RandomBool>, RandomBool>) ((orig, self) => {
-                orig(self);
+                Lay(self, self.storeResult?.Name, () => orig(self));
                 Guard(() => NoteFlag(self));
             }));
 
         Add(typeof(SelectRandomGameObject), nameof(SelectRandomGameObject.OnEnter),
             (Action<Action<SelectRandomGameObject>, SelectRandomGameObject>) ((orig, self) => {
-                orig(self);
+                Lay(self, self.storeGameObject?.Name, () => orig(self));
                 Guard(() => NoteFsm(
                     self, self.gameObjects.Select(o => o.Value).ToArray(), self.storeGameObject
                 ));
@@ -157,6 +164,29 @@ internal class SharedChoices {
         } catch (Exception e) {
             Logger.Warn($"Could not hook {type.Name}.{name}: {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// Rolls what lays out the room with the common number, so that two who enter at once have the same without a
+    /// word between them. Everything else rolls as the game does.
+    /// </summary>
+    private void Lay(Component chooser, System.Action roll) {
+        if (IsOfTheRoom(chooser)) _common(chooser, chooser.GetType().Name, roll);
+        else roll();
+    }
+
+    private void Lay(FsmStateAction action, string? variable, System.Action roll) {
+        var fsm = action.Fsm.FsmComponent;
+        var lays = false;
+        Guard(() => {
+            if (!fsm || variable == null || !IsOfTheRoom(fsm)) return;
+
+            var start = StartStates(fsm);
+            lays = start.Contains(action.State) && !IsRolledAgain(fsm, start, variable);
+        });
+
+        if (lays) _common(fsm, fsm.FsmName + "/" + action.State.Name + "/" + variable, roll);
+        else roll();
     }
 
     /// <summary>The room must load whatever happens here.</summary>
