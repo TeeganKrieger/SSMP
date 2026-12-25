@@ -1659,7 +1659,7 @@ Keys are the hierarchy path of the BattleScene (gates: path plus FSM name). `sce
 - All clients: `arena_state_received` (`kind`, `key`, `state`, `wave`, `seq`), `arena_doors_closed` /
   `arena_doors_deferred` (`key`, `heroX`, `heroY`, `inside` = xMin, yMin, xMax, yMax), `arena_membership` (`key`,
   `state` None/Outside/Inside/Dead).
-- Any: `arena_room_not_beaten` (`boss`, once per room): a boss death was seen here, but a boss whose defeat flag is not set
+- Any: `arena_room_not_beaten` (`boss`, once per room): a boss death was seen here, but a switched on boss whose defeat flag is not set
   still lives (a gauntlet's enemy that counts as a boss, the first of a pair), so the room does not count as beaten and
   its shut doors stay a fight.
 - Server: `arena_server_state`, `arena_state_stored_sent`, `arena_start_relayed`, `arena_member`, `arena_scene_cleared`.

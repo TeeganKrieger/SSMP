@@ -60,7 +60,10 @@ internal partial class ArenaSync {
         return flags.Count > 0 && flags.All(data.GetBool);
     }
 
-    /// <summary>A living boss of the room, awake or not, whose defeat flag is not set.</summary>
+    /// <summary>
+    /// A living boss that is switched on here and whose defeat flag is not set. Never a switched off one: rooms hold
+    /// pooled copies and other variants of their boss, which would keep a won room's doors shut for good.
+    /// </summary>
     private bool UnbeatenBossStands(PlayerData data) {
         foreach (var entity in _entityManager.ActiveEntities) {
             if (!BossRegistry.IsBoss(entity.Type) || BossNames.FlagOf(entity.Type) is not { } flag ||
@@ -68,11 +71,10 @@ internal partial class ArenaSync {
                 continue;
             }
 
+            if (!BossRegistry.IsLivingActiveBoss(entity, IsHost)) continue;
+
             var boss = IsHost ? entity.Object.Host : entity.Object.Client;
-            if (boss == null || boss.GetComponent<HealthManager>() is not { hp: > 0, isDead: false } health ||
-                ScriptedDead.Contains(health)) {
-                continue;
-            }
+            if (boss.GetComponent<HealthManager>() is { } health && ScriptedDead.Contains(health)) continue;
 
             if (_overruledDeathLogged != CurrentScene) {
                 _overruledDeathLogged = CurrentScene;
