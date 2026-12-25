@@ -857,20 +857,20 @@ internal class Entity {
             //addedComponentsString += " Climber Rotation";
         }
 
-        var hostCollider = Object.Host.GetComponent<Collider2D>();
-        var clientCollider = Object.Client.GetComponent<Collider2D>();
-        if (hostCollider != null && clientCollider != null) {
+        var hostColliders = Object.Host.GetComponents<Collider2D>();
+        var clientColliders = Object.Client.GetComponents<Collider2D>();
+        if (hostColliders.Length > 0 && clientColliders.Length > 0) {
 
-            var collider = new HostClientPair<Collider2D> {
-                Host = hostCollider,
-                Client = clientCollider
+            var colliders = new HostClientPair<Collider2D[]> {
+                Host = hostColliders,
+                Client = clientColliders
             };
 
             _components[EntityComponentType.Collider] = new ColliderComponent(
                 _netClient,
                 Id,
                 Object,
-                collider
+                colliders
             );
 
             //addedComponentsString += " Collider";

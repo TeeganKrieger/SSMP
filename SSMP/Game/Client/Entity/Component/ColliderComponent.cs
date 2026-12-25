@@ -1,34 +1,40 @@
+using System.Linq;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
+using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
 
 namespace SSMP.Game.Client.Entity.Component;
 
 /// <inheritdoc />
-/// This component manages the <see cref="Collider2D"/> unity component of an entity.
+/// This component manages the <see cref="Collider2D"/> unity components of an entity. All of them: the game's
+/// SetCollider switches every collider of the object.
 internal class ColliderComponent : EntityComponent {
     /// <summary>
-    /// Host-client pair for the box collider of the entity.
+    /// Host-client pair for the colliders of the entity object, in the same order on both.
     /// </summary>
-    private readonly HostClientPair<Collider2D> _collider;
+    private readonly HostClientPair<Collider2D[]> _colliders;
 
     /// <summary>
-    /// Optional bool indicating whether the collider was last enabled.
+    /// Which colliders were last enabled, one bit each, or null before the first send.
     /// </summary>
-    private bool? _lastEnabled;
+    private int? _lastEnabled;
+
+    private static readonly RateLimitedEventLog SentLog = new("entity_collider_sent", 5);
+    private static readonly RateLimitedEventLog AppliedLog = new("entity_collider_applied", 5);
 
     public ColliderComponent(
         NetClient netClient,
         ushort entityId,
         HostClientPair<GameObject> gameObject,
-        HostClientPair<Collider2D> collider
+        HostClientPair<Collider2D[]> colliders
     ) : base(netClient, entityId, gameObject) {
-        _collider = collider;
+        _colliders = colliders;
     }
 
     /// <summary>
-    /// Callback for checking the collider each update.
+    /// Callback for checking the colliders each update.
     /// </summary>
     /// <inheritdoc />
     public override void OnUpdate() {
@@ -36,23 +42,34 @@ internal class ColliderComponent : EntityComponent {
             return;
         }
 
-        if (_collider.Host == null) {
+        var colliders = _colliders.Host;
+        // Destroyed with the object
+        if (colliders.Any(collider => collider == null)) {
             return;
         }
 
-        var newEnabled = _collider.Host.enabled;
-        if (!_lastEnabled.HasValue || newEnabled != _lastEnabled.Value) {
-            var hostName = GameObject?.Host != null ? GameObject.Host.name : "Unknown";
-            Logger.Info($"Collider of {hostName} enabled changed to: {newEnabled}");
-            _lastEnabled = newEnabled;
-
-            var data = new EntityNetworkData {
-                Type = EntityComponentType.Collider
-            };
-            data.Packet.Write(newEnabled);
-
-            SendData(data);
+        var count = Mathf.Min(colliders.Length, 32);
+        var enabled = 0;
+        for (var i = 0; i < count; i++) {
+            if (colliders[i].enabled) enabled |= 1 << i;
         }
+
+        if (_lastEnabled == enabled) {
+            return;
+        }
+
+        _lastEnabled = enabled;
+
+        var data = new EntityNetworkData {
+            Type = EntityComponentType.Collider
+        };
+        data.Packet.Write((byte) count);
+        for (var i = 0; i < count; i++) {
+            data.Packet.Write((enabled & (1 << i)) != 0);
+        }
+
+        SendData(data);
+        SentLog.Log(("ssmpId", EntityId), ("object", GameObject.Host?.name), ("enabled", enabled), ("count", count));
     }
 
     /// <inheritdoc />
@@ -61,29 +78,32 @@ internal class ColliderComponent : EntityComponent {
 
     /// <inheritdoc />
     public override void Update(EntityNetworkData data, bool alreadyInSceneUpdate) {
-        var clientName = GameObject?.Client != null ? GameObject.Client.name : "Unknown";
-        Logger.Debug($"Received collider update for {clientName}");
-
         if (!IsControlled) {
-            Logger.Debug("  Entity was not controlled");
             return;
         }
 
         if (data.Packet.Length < 1) {
-            Logger.Warn($"Received empty collider update for entity {clientName}, ignoring");
+            Logger.Warn($"Received empty collider update for entity {EntityId}, ignoring");
             return;
         }
 
-        var enabled = data.Packet.ReadBool();
-        if (_collider.Host != null) {
-            _collider.Host.enabled = enabled;
+        var count = data.Packet.ReadByte();
+        var mask = 0;
+        for (var i = 0; i < count; i++) {
+            var enabled = data.Packet.ReadBool();
+            if (enabled) mask |= 1 << i;
+
+            Set(_colliders.Host, i, enabled);
+            Set(_colliders.Client, i, enabled);
         }
 
-        if (_collider.Client != null) {
-            _collider.Client.enabled = enabled;
-        }
+        AppliedLog.Log(("ssmpId", EntityId), ("object", GameObject.Client?.name), ("enabled", mask), ("count", count));
+    }
 
-        Logger.Info($"  Enabled: {enabled}");
+    private static void Set(Collider2D[] colliders, int index, bool enabled) {
+        if (index < colliders.Length && colliders[index] != null) {
+            colliders[index].enabled = enabled;
+        }
     }
 
     /// <inheritdoc />
