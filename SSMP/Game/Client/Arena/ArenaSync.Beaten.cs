@@ -51,12 +51,43 @@ internal partial class ArenaSync {
                                    .Where(b => b.Scene == scene && !b.Flag.Contains(':')).Select(b => b.Flag).ToList();
         if (SilkHearts.FlagOfRoom(scene) is { } heart) flags.Add(heart);
         if (flags.Count > 0) return flags.All(data.GetBool);
-        if (_bossDead || _scriptedDeath) return true;
+        // A death seen here is not the room's while a boss that is still to be beaten lives: a wave of the gauntlet
+        // before it can count as a boss (the Fly Chief before Karmelita), and so can the first of a pair
+        if (_bossDead || _scriptedDeath) return !UnbeatenBossStands(data);
 
         flags = _entityManager.ActiveEntities.Select(e => BossNames.FlagOf(e.Type)).OfType<string>()
                               .Where(f => !f.Contains(':')).ToList();
         return flags.Count > 0 && flags.All(data.GetBool);
     }
+
+    /// <summary>
+    /// A living boss that is switched on here and whose defeat flag is not set. Never a switched off one: rooms hold
+    /// pooled copies and other variants of their boss, which would keep a won room's doors shut for good.
+    /// </summary>
+    private bool UnbeatenBossStands(PlayerData data) {
+        foreach (var entity in _entityManager.ActiveEntities) {
+            if (!BossRegistry.IsBoss(entity.Type) || BossNames.FlagOf(entity.Type) is not { } flag ||
+                flag.Contains(':') || data.GetBool(flag)) {
+                continue;
+            }
+
+            if (!BossRegistry.IsLivingActiveBoss(entity, IsHost)) continue;
+
+            var boss = IsHost ? entity.Object.Host : entity.Object.Client;
+            if (boss.GetComponent<HealthManager>() is { } health && ScriptedDead.Contains(health)) continue;
+
+            if (_overruledDeathLogged != CurrentScene) {
+                _overruledDeathLogged = CurrentScene;
+                TestEventLog.Log("arena_room_not_beaten", ("scene", CurrentScene), ("boss", entity.Type.ToString()));
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private string? _overruledDeathLogged;
 
     /// <summary>The boss is beaten and nothing is left that could want the doors shut.</summary>
     private bool IsBeatenAndQuiet() =>

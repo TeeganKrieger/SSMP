@@ -188,7 +188,9 @@ internal partial class ArenaSync {
             _fightSeen = now;
             _endSeen = 0f;
         } else {
-            var ended = BossDied || _scriptedDeath ? "boss_dead" :
+            var died = (BossDied || _scriptedDeath) &&
+                       !(PlayerData.instance is { } data && UnbeatenBossStands(data));
+            var ended = died ? "boss_dead" :
                 _arenas.Values.Any(a => a.Scene != null && a.Phase == ArenaPhase.Completed) ? "arena_completed" : null;
             if (ended != null) {
                 if (_endSeen <= 0f) _endSeen = now;
