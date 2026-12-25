@@ -369,6 +369,7 @@ internal class ClientManager : IClientManager {
             netClient, _serverSettings, _playerData, _arenaSync, _teleportManager,
             () => _returnManager?.Execute(true, true)
         );
+        _arenaSync.LocalDown = () => _bossDeathManager.IsDown;
         _bossJoinManager = new BossJoinManager(
             netClient, _serverSettings, modSettings, _entityManager, _arenaSync, _teleportManager, _bossDeathManager
         );

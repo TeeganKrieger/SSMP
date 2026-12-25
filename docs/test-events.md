@@ -2949,3 +2949,8 @@ first, to see the menu as a player does.
 - `ocean_rise`: `what` (`taken_over`: this player got the scene host's sea; `raised_for_other`, `fast_for_other`: the
   scene host's sea rose or hurried because another player got there; `lowered`: the scene host's sea is low again),
   `y`, `stage` (`None`, `Stopped`, `Rising`, `Fast`, `Top`).
+* `arena_target_restricted` (scene host): an arena runs with a living player inside, and an enemy of it that had no
+  permitted target was given one inside. `scene`, `object`, `targetPlayer`, `targetPlayerId` (absent for the local
+  player). Logged when the stand-in changes.
+* `arena_enemy_held_inside` (scene host, at most one per 5 s): the body of an enemy of a running arena went into a
+  side door that stands open in this game and was put back. `scene`, `object`, `from`, `to` (x).

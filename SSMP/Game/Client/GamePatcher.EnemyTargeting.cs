@@ -133,8 +133,10 @@ internal partial class GamePatcher {
     /// Gets the currently approved multiplayer target for an enemy.
     /// </summary>
     /// <param name="requester">The enemy object or one of its child/component objects.</param>
+    /// <param name="standIn">Whether to name a player inside an arena when the approved one may not be targeted;
+    /// false for the acquisition checks, which then pick among the players in their range.</param>
     /// <returns>The approved tracked player target, or <see langword="null"/> when no valid target is approved.</returns>
-    private static GameObject? GetApprovedEnemyTarget(GameObject? requester) {
+    private static GameObject? GetApprovedEnemyTarget(GameObject? requester, bool standIn = true) {
         // A shot keeps the target it was given when it was spawned
         if (requester == null || HomingShots.IsBound(requester)) {
             return null;
@@ -145,7 +147,8 @@ internal partial class GamePatcher {
                        target != null && target.activeInHierarchy
             ? target
             : null;
-        return PlayerTargetRegistry.AnySittingOut?.Invoke() == true ? SkipSittingOut(requester, approved) : approved;
+        if (PlayerTargetRegistry.AnySittingOut?.Invoke() == true) approved = SkipSittingOut(requester, approved);
+        return Arena.ArenaSync.TargetInArena(requester, approved, standIn);
     }
 
     private static readonly RateLimitedEventLog DuelTargetLog = new("duel_target_skipped", 1);

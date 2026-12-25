@@ -227,6 +227,7 @@ internal partial class ArenaSync {
         _gateMember = ArenaMemberState.None;
         _fightSide = null;
         _fought = false;
+        ClearTargetFights();
     }
 
     private void OnSceneChanged(Scene oldScene, Scene newScene) {
@@ -262,6 +263,8 @@ internal partial class ArenaSync {
                 // Doors that waited for this player to walk in belong to the fight that is gone
                 arena.DoorsPending = false;
             }
+
+            ClearTargetFights();
 
             TestEventLog.Log("arena_reset", ("scene", data.Scene), ("seq", data.Sequence));
             return;
@@ -719,6 +722,7 @@ internal partial class ArenaSync {
     private void OnUpdate() {
         TickRoomDoor();
         _finalParry.Tick();
+        if (_targetFights.Count > 0 && _netClient.IsConnected) TickSideDoors();
         if (Time.unscaledTime < _nextTick) return;
 
         _nextTick = Time.unscaledTime + TickInterval;
@@ -776,6 +780,7 @@ internal partial class ArenaSync {
         if (!_muted) UpdateGateMember();
         TickEmptyArena();
         TickBeatenDoors();
+        RefreshTargetFights();
     }
 
     /// <summary>
