@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using GlobalEnums;
+using MonoMod.RuntimeDetour;
 using SSMP.Game.Client;
 using SSMP.Game.Client.Ending;
 using TMProOld;
@@ -68,10 +70,32 @@ internal class UprightNameTag : MonoBehaviour {
 
     private float _raise;
 
+    /// <summary>Seconds to fade a name out of the way of a prompt, or back.</summary>
+    private const float FadeTime = 0.15f;
+
+    /// <summary>The game's prompts on screen ("Take", "Listen", "Rest"): only the own player gets them.</summary>
+    private static readonly List<(PromptMarker Prompt, Renderer[] Parts)> Prompts = [];
+
+    private static Hook? _promptHook;
+
+    /// <summary>How much of the name is to be seen.</summary>
+    private float _shown = 1f;
+
     /// <summary>Whether the player is out of sight (in a closed ride), and the name with them.</summary>
     public bool Hidden { get; set; }
 
-    private void Awake() => _home = transform.localPosition;
+    private void Awake() {
+        _home = transform.localPosition;
+        _promptHook ??= new Hook(
+            typeof(PromptMarker).GetMethod(nameof(PromptMarker.Show)),
+            (Action<Action<PromptMarker>, PromptMarker>) OnPromptShow
+        );
+    }
+
+    private static void OnPromptShow(Action<PromptMarker> orig, PromptMarker self) {
+        orig(self);
+        if (!Prompts.Exists(p => p.Prompt == self)) Prompts.Add((self, self.GetComponentsInChildren<Renderer>(true)));
+    }
 
     /// <summary>Where the middle of the name belongs: above the figure as it is drawn now.</summary>
     private Vector3 Place() {
@@ -88,6 +112,8 @@ internal class UprightNameTag : MonoBehaviour {
         // The object is reused for another player
         _height = UsualHeight;
         _figure = null;
+        if (_shown < 1f && _text != null) _text.alpha = 1f;
+        _shown = 1f;
     }
 
     /// <summary>
@@ -164,6 +190,8 @@ internal class UprightNameTag : MonoBehaviour {
             selfTransform.position = OnScreen(Place() + Vector3.up * _raise);
         }
 
+        FadeForPrompts();
+
         var lossyScale = selfTransform.lossyScale;
         if (lossyScale.x >= 0f && lossyScale.y >= 0f) {
             return;
@@ -225,6 +253,58 @@ internal class UprightNameTag : MonoBehaviour {
 
         var half = _text.textBounds.size.y * Mathf.Abs(transform.lossyScale.y) / 2f;
         return half is > 0f and < 2f ? half : 0.2f;
+    }
+
+    /// <summary>The game's prompt says what a button does: a name that would lie over it gives way.</summary>
+    private void FadeForPrompts() {
+        if (Prompts.Count == 0 && _shown >= 1f) return;
+
+        var wanted = CoversPrompt() ? 0f : 1f;
+        if (Mathf.Approximately(wanted, _shown) && wanted >= 1f) return;
+
+        if (wanted < 1f && _shown >= 1f) TestEventLog.Log("name_tag_under_prompt", ("name", _text!.text));
+        _shown = Mathf.MoveTowards(_shown, wanted, Time.unscaledDeltaTime / FadeTime);
+        // Every frame while faded: a change of team colour brings the name back
+        if (_text != null) _text.alpha = _shown;
+    }
+
+    private bool CoversPrompt() {
+        Prompts.RemoveAll(p => p.Prompt == null || !p.Prompt.isActiveAndEnabled || !p.Prompt.IsVisible);
+        if (Prompts.Count == 0 || Area() is not { } area) return false;
+
+        var cameras = GameCameras.SilentInstance;
+        if (cameras == null || cameras.mainCamera == null || cameras.hudCamera == null) return false;
+
+        // The name is in the world, the prompt on the HUD: compared as places on the screen
+        var centre = transform.position;
+        var half = (Vector3) (area.size / 2f);
+        var name = OnView(cameras.mainCamera, centre - half, centre + half);
+
+        foreach (var (_, parts) in Prompts) {
+            Bounds? drawn = null;
+            foreach (var part in parts) {
+                if (part == null || !part.enabled || !part.gameObject.activeInHierarchy ||
+                    part.bounds.size == Vector3.zero) continue;
+
+                if (drawn is not { } sum) {
+                    drawn = part.bounds;
+                    continue;
+                }
+
+                sum.Encapsulate(part.bounds);
+                drawn = sum;
+            }
+
+            if (drawn is { } prompt && name.Overlaps(OnView(cameras.hudCamera, prompt.min, prompt.max))) return true;
+        }
+
+        return false;
+    }
+
+    private static Rect OnView(Camera camera, Vector3 min, Vector3 max) {
+        Vector2 from = camera.WorldToViewportPoint(min);
+        Vector2 to = camera.WorldToViewportPoint(max);
+        return Rect.MinMaxRect(from.x, from.y, to.x, to.y);
     }
 
     /// <summary>A player at the upper edge keeps their name in view. One above the screen takes the name along.</summary>

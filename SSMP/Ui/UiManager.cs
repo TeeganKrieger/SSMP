@@ -802,7 +802,8 @@ internal class UiManager : IUiManager {
             if (transportType == TransportType.Udp && GetPortProblem(port) is { } problem) {
                 TestEventLog.Log("host_failed", ("stage", "port_check"), ("port", port), ("message", problem));
                 AbortHosting(transportType);
-                ShowSessionMessage(problem);
+                // Once is enough: the menu says it in its own place, the chat line only when that is not on show
+                if (!IsMultiplayerMenuOpen) ShowSessionMessage(problem);
                 _connectInterface.OnConnectRefused(problem);
                 return;
             }
