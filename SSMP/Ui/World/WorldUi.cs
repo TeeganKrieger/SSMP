@@ -574,7 +574,8 @@ internal class WorldUi : IWorldUi {
     }
 
     private void Open(string page) {
-        if (_screen.PageId != page) _screen.Close();
+        // Another list, as after a Steam invite: whoever waits for the old one learns that it is over
+        if (_screen.IsOpen && _screen.PageId != page) GiveUp();
 
         // Also when this list is open already: the menu may have come up since
         _hideMenu();

@@ -2714,7 +2714,8 @@ it is shown when the menu opens within a minute. `multiplayer_menu_fit` (`result
 `save_slot_look` (`found`, `problem`): whether the lists of worlds and characters could be drawn as the game's save
 slots; with `found` false they are plain.
 `menu_taken_over` (`page`): another menu of the mod opened and closed this one. Only one is ever open and reads input.
-`title_repaired` (`subtitle`): the title scene was loaded again and the game had lost its subtitle, which would have
+`menu_closed_for_title`: something other than the mod's own way back went to the title while a menu of the mod was open;
+that menu was closed. `title_repaired` (`subtitle`): the title scene was loaded again and the game had lost its subtitle, which would have
 kept the entries of the title away; empty if none was found and a stand-in is used.
 
 Debug calls (reflection only), class `SSMP.Ui.MultiplayerMenuDebug`, all static and returning text. Open the

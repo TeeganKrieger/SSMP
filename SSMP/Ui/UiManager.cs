@@ -201,6 +201,8 @@ internal class UiManager : IUiManager {
 
     /// <summary>The game is fading its title in.</summary>
     private bool _titleComing;
+    /// <summary>It has been whole since the title scene was loaded.</summary>
+    private bool _titleSeen;
     private float _titleComingUntil;
 
     /// <summary>How many of our fades of the title are running.</summary>
@@ -476,7 +478,7 @@ internal class UiManager : IUiManager {
         _isGoingToMultiplayerMenu = false;
         _titleFades = 0;
         _titleSteady = _logoSteady = 0;
-        _titleComing = false;
+        _titleComing = _titleSeen = false;
 
         if (_eventSystem != null) {
             _eventSystem.enabled = !isNonGameplayScene;
@@ -865,7 +867,8 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void AbortHosting(TransportType transportType) {
         try {
-            if (transportType == TransportType.Steam && SSMP.Game.SteamManager.IsInitialized) {
+            // Not one of somebody else that was joined meanwhile
+            if (transportType == TransportType.Steam && SSMP.Game.SteamManager.IsHostingLobby) {
                 SSMP.Game.SteamManager.LeaveLobby();
             }
 
@@ -909,7 +912,8 @@ internal class UiManager : IUiManager {
     /// Bring up the multiplayer menu from the title screen, where its line of feedback can be read.
     /// </summary>
     public void OpenMultiplayerMenuForMessage() {
-        if (IsMultiplayerMenuOpen || _isGoingToMultiplayerMenu) return;
+        // An open list stays and leads back to the menu, which then has the message
+        if (IsMultiplayerMenuOpen || _worldUi.IsOpen || _isGoingToMultiplayerMenu) return;
         if (global::GameManager.SilentInstance is not { GameState: GameState.MAIN_MENU } || _isEnteringGame) return;
 
         UM.StartCoroutine(GoToMultiplayerMenu());
@@ -1848,6 +1852,7 @@ internal class UiManager : IUiManager {
                        title.interactable && title.alpha >= 1f
             ? _titleSteady + 1
             : 0;
+        if (IsTitleComplete) _titleSeen = true;
         if (_titleComing && (IsTitleComplete || Time.unscaledTime >= _titleComingUntil)) _titleComing = false;
     }
 
@@ -1880,6 +1885,13 @@ internal class UiManager : IUiManager {
     }
 
     private void OnTitleRequested() {
+        // Something else goes to the title over our heads: nothing of ours stays open above it. Only while the title is
+        // first set up, as after a kick or an invite, a menu of ours may be there before it and stays
+        if (_titleSeen && (_connectGroup.IsActive() || _worldUi.IsOpen)) {
+            TestEventLog.Log("menu_closed_for_title");
+            CloseMenus();
+        }
+
         _titleComing = true;
         _titleComingUntil = Time.unscaledTime + TitleWait;
     }
@@ -1892,13 +1904,19 @@ internal class UiManager : IUiManager {
         if (_isLeavingMultiplayerMenu ||
             !_connectGroup.IsActive() && !_worldUi.IsOpen && (_titleComing || IsTitleComplete)) return;
 
+        CloseMenus();
+        MonoBehaviourUtil.Instance.StartCoroutine(ShowTitle());
+    }
+
+    /// <summary>Close every menu of ours at the title, with all that it was doing.</summary>
+    private void CloseMenus() {
         _worldUi.GiveUp();
         HideMultiplayerMenu();
         _connectInterface.ResetMenu();
+        _worldUiFromMultiplayerMenu = false;
 
         _isEnteringGame = false;
         MultiplayerSaveLocation.RequestDefault("left_multiplayer_menu");
-        MonoBehaviourUtil.Instance.StartCoroutine(ShowTitle());
     }
 
     /// <summary>Bring back the game's title menu, after whatever still fades there.</summary>
