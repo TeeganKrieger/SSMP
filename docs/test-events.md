@@ -2804,5 +2804,9 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 * Client: `downed`, `downed_skipped`, `got_up`, `downed_lost`, `downed_left`. `got_up` reason `disconnect_beaten` or
   `server_lost_beaten`: the session ended without this player's doing after the boss was beaten.
 * Server: `downed_accepted`, `downed_refused`, `downed_got_up`.
-* Server `boss_fight_beaten` (`scene`, `by` = `boss_dead` or the defeat flag): from here on the fight can only be won;
+* Server `late_win_waiting` (`scene`, `flag`): the scene host's boss is past losing and its flag still to come (Phantom
+  after the landed parry; Blue Angel, Kelp Pirate, Bay Gull on the corpse's way to it). `late_win_stored` (`scene`,
+  `flag`, `reason` = `nobody_left` or `server_stop`): nobody was left to write it, so the server did. Silent when the
+  game wrote the flag itself.
+* Server `boss_fight_beaten` (`scene`, `by` = `boss_dead`, `finisher` or the defeat flag): from here on the fight can only be won;
   whatever ends it (last living player leaves, quits, is lost or dies) gives `boss_fight_over` result `Won`, no `boss_wipe`.

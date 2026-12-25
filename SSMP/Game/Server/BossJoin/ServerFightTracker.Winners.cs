@@ -46,6 +46,11 @@ internal partial class ServerFightTracker {
         }
     }
 
+    /// <summary>A win that is certain before any report of a dead boss: note who was there.</summary>
+    public void NoteFinish(string scene) {
+        lock (_lock) NoteWinners(scene);
+    }
+
     /// <summary>
     /// The players who were at the win that a defeat flag belongs to, empty if none is known. That is the last win of
     /// the flag's boss that the sender was at and that no flag has taken yet, in their scene if there is one. Flags are

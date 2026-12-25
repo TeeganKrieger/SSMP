@@ -15,7 +15,12 @@ internal enum BossDeathKind : byte {
     /// <summary>The sender went down, or got up (client to server).</summary>
     Down = 3,
     /// <summary>Nobody is left in the fight: the receiver dies (server to client).</summary>
-    Refused = 4
+    Refused = 4,
+    /// <summary>
+    /// The boss of the sender's scene is past the point where the fight can be lost, its flag not written yet (scene
+    /// host to server).
+    /// </summary>
+    Decided = 5
 }
 
 /// <summary>

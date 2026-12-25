@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
@@ -19,6 +20,25 @@ internal partial class ServerBossDeathManager {
                 Broadcast(scene, fight);
             }
         }
+    }
+
+    /// <summary>The scene host says that the fight of its scene can no longer be lost.</summary>
+    public event Action<ushort, string>? Decided;
+
+    private void OnDecidedReport(ushort id, string scene) {
+        lock (_lock) {
+            var player = _getPlayers().FirstOrDefault(p => p.Id == id);
+            if (player == null || player.CurrentScene != scene || !player.IsSceneHost) return;
+
+            if (_fights.TryGetValue(scene, out var fight) && fight.Phase == BossFightPhase.Running && !fight.Decided) {
+                fight.Decided = true;
+                TestEventLog.Log("boss_fight_beaten", ("scene", scene), ("by", "finisher"));
+                Broadcast(scene, fight);
+            }
+        }
+
+        // Also without a fight: the win is to be kept in any mode
+        Decided?.Invoke(id, scene);
     }
 
     /// <summary>The defeat flag of a boss was newly set by a player of the scene.</summary>

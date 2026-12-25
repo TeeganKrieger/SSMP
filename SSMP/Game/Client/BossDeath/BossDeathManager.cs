@@ -16,6 +16,7 @@ using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Packet.Update;
 using SSMP.Ui;
 using SSMP.Ui.Component;
+using SSMP.Game.World;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -235,6 +236,7 @@ internal partial class BossDeathManager {
         _nextTick = Time.unscaledTime + 0.2f;
         try {
             UpdateDowned();
+            UpdateLateWin();
             UpdateHidden();
             UpdateReload();
             UpdateBlocked();
@@ -242,6 +244,30 @@ internal partial class BossDeathManager {
             _nextTick = Time.unscaledTime + 5f;
             Logger.Error($"Boss death update failed:\n{e}");
         }
+    }
+
+    private float _nextWinReport;
+
+    /// <summary>
+    /// Tell the server that the boss here is past losing while its flag is still to come (<see cref="LateWins"/>). Only
+    /// the scene host's boss runs its script; the server takes it from nobody else.
+    /// </summary>
+    private void UpdateLateWin() {
+        if (!_netClient.IsConnected || Time.unscaledTime < _nextWinReport) return;
+
+        _nextWinReport = Time.unscaledTime + 0.5f;
+        var scene = SceneUtil.GetCurrentSceneName();
+        var pd = PlayerData.instance;
+        if (pd == null || LateWins.FlagOf(scene) is not { } flag || pd.GetBool(flag)) return;
+
+        var shown = UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None).Any(
+            fsm => LateWins.Shows(scene, fsm.FsmName, fsm.gameObject.name, fsm.ActiveStateName)
+        );
+        if (!shown) return;
+
+        _netClient.UpdateManager.AddBossDeathData(
+            new BossDeathData { Kind = BossDeathKind.Decided, Scene = scene }
+        );
     }
 
     /// <summary>Downed players are seen but are no target.</summary>
