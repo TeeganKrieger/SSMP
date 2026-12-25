@@ -35,7 +35,12 @@ internal sealed class WebApp : IDisposable {
         ["/"] = ("text/html; charset=utf-8", Resource("index.html")),
         ["/app.css"] = ("text/css; charset=utf-8", Resource("app.css")),
         ["/app.js"] = ("text/javascript; charset=utf-8", Resource("app.js")),
-        ["/icon.svg"] = ("image/svg+xml", Resource("icon.svg"))
+        ["/icon.svg"] = ("image/svg+xml", Resource("icon.svg")),
+        ["/ink.svg"] = ("image/svg+xml", Resource("ink.svg")),
+        ["/garamond.woff2"] = ("font/woff2", Resource("garamond.woff2")),
+        ["/garamond-ext.woff2"] = ("font/woff2", Resource("garamond-ext.woff2")),
+        ["/cinzel.woff2"] = ("font/woff2", Resource("cinzel.woff2")),
+        ["/fonts-licence.txt"] = ("text/plain; charset=utf-8", Resource("fonts-licence.txt"))
     };
 
     private readonly ConsoleServerManager _server;
