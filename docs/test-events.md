@@ -2687,6 +2687,10 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 - `ending_bind_caught_up` (follower of Silk's ending): `state` (the "To Bind" state entered or made up), `wanted`, `own`.
 - `boss_hit_reported` now also counts what has left a boss (finger blades); no `boss_damage_unmatched` for those.
 - `entity_attack_object_replayed` also with `action` `Translate` (a particle emitter that sweeps out, Last Judge's stomp).
+- `entity_damage_switch_replayed` (`action` = `SetDamageHero`, `SetDamageHeroAndRecord`, `SetDamageHeroAmount` or
+  `SetDamageHeroDelay`, `state`, `object`, `target`, `value`): a copy made the scene host's switch of an attack object's
+  damage, in the order of the state and so before the object is shown. `target` null: the copy did not find the object.
+- `damage_taken` also has `source` (parent/object that hurt) and `layer`.
 
 ## fix/s140-judgeembers
 
