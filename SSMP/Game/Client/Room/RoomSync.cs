@@ -127,7 +127,6 @@ internal class RoomSync {
     private readonly MoverClock _movers = new();
     private readonly CogworkGates _cogworkGates = new();
     private readonly SharedChoices _choices;
-    private bool _rollsLooked;
 
     private float _enteredAt;
 
@@ -397,7 +396,6 @@ internal class RoomSync {
         _scriptSounds.Clear();
         _cogworkGates.Clear();
         _choices.Clear();
-        _rollsLooked = false;
         _cameraZones.Clear();
         _looks.Clear();
         _needs.Clear();
@@ -468,10 +466,6 @@ internal class RoomSync {
         _bossScript.Update();
         _cogworkGates.Update();
         _choices.Update();
-        if (!_rollsLooked && Time.unscaledTime - _enteredAt > 1f) {
-            _rollsLooked = true;
-            SharedChoices.LogUnshared();
-        }
         _cameraZones.Update();
         _grade.Update();
         _saviourRoom.Update();

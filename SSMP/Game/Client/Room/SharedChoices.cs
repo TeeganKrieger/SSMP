@@ -271,7 +271,8 @@ internal class SharedChoices {
         if (!_isGuest()) return;
 
         // What waited until the local player went away
-        foreach (var (key, roll) in _rolls) {
+        // (a copy of the list: what gets switched on may roll too)
+        foreach (var (key, roll) in _rolls.ToArray()) {
             if (roll.Chooser && _hostPicks.TryGetValue(key, out var pick) && pick != roll.Mask) Show(key, roll, pick);
         }
     }
@@ -321,6 +322,7 @@ internal class SharedChoices {
 
     /// <summary>
     /// For testing: the FSMs of the room that roll something else by chance when they start, which is not shared.
+    /// Only on demand: it looks at every FSM of the room.
     /// </summary>
     public static void LogUnshared() {
         foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(
