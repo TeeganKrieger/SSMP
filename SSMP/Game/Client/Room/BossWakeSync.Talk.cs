@@ -13,7 +13,7 @@ namespace SSMP.Game.Client.Room;
 /// and the events they would have ended with are sent instead. The player inside gets no talk.
 /// </summary>
 internal partial class BossWakeSync {
-    /// <summary>Farther from the boss than this, the scene host is not at the fight.</summary>
+    /// <summary>Farther from the boss than this, the player is not at the fight.</summary>
     private const float PresentX = 30f, PresentY = 15f;
 
     /// <summary>After this the script is put back as it was.</summary>
@@ -31,6 +31,39 @@ internal partial class BossWakeSync {
     }
 
     private readonly List<SkippedTalk> _skippedTalks = [];
+
+    /// <summary>
+    /// Bodies that talk by themselves after their fight, in every game that has the room loaded: the room, and how the
+    /// name of the body begins.
+    /// </summary>
+    private static readonly (string Scene, string Body)[] DefeatTalks = [
+        ("Library_13", "Corpse Tormented Trobbio")
+    ];
+
+    private const float BodySearchSeconds = 0.5f;
+
+    private PlayMakerFSM? _talkingBody;
+    private float _nextBodySearch;
+
+    /// <summary>Leave this player out of the last words of a boss whom they are not at.</summary>
+    private void CheckDefeatTalks() {
+        if (Time.unscaledTime < _nextBodySearch || !_othersInScene()) return;
+
+        _nextBodySearch = Time.unscaledTime + BodySearchSeconds;
+        var scene = CurrentScene;
+        var talk = DefeatTalks.FirstOrDefault(t => t.Scene == scene);
+        if (talk.Body == null) return;
+
+        // Only found once it is switched on, which is at the death
+        var body = UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None).FirstOrDefault(
+            f => f.FsmName == "Control" && f.gameObject.name.StartsWith(talk.Body, StringComparison.Ordinal)
+        );
+        // Decided once, when the body appears
+        if (body == null || body == _talkingBody) return;
+
+        _talkingBody = body;
+        if (!HostPresent(body.gameObject)) SkipTalk(body);
+    }
 
     private static bool HostPresent(GameObject boss) {
         var hero = HeroController.SilentInstance;

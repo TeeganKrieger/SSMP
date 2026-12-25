@@ -295,6 +295,7 @@ internal partial class BossWakeSync {
         TrackBosses();
         CheckBossRanges();
         CheckRoomStarts();
+        CheckDefeatTalks();
         UpdateSkippedTalks();
         UpdateHold();
 
