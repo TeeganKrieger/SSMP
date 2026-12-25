@@ -16,16 +16,22 @@ internal static class SaveProgress {
     /// what it is for.
     /// </summary>
     private static readonly HashSet<string> Passing = [
-        // Clocks
-        "playTime", "date", "FisherWalkerTimer", "FisherWalkerDirection", "FisherWalkerIdleTimeLeft",
-        // Set anew by the game when it loads the save or enters a room
-        "profileID", "environmentType", "previousDarkness", "hazardRespawnFacing", "prevHealth",
+        // Clocks. The sprout only counts the rests
+        "playTime", "date", "splinterQueenSproutTimer", "FisherWalkerTimer", "FisherWalkerDirection", "FisherWalkerIdleTimeLeft",
+        // Set anew by the game when it loads the save (health: always full, HeroController.Start) or enters a room
+        "profileID", "health", "hazardRespawnLocation", "environmentType", "previousDarkness", "hazardRespawnFacing", "prevHealth",
         // Rolled anew with every rest (GameManager.TimePasses), whatever was rolled before: who is where. Not the rolls
         // that only happen once or that something else is built on
         "TavernDiceGameBank", "enemyGroupAnt04", "halfwayCrowEnemyGroup", "halfwayCrowd", "pilgrimGroupBonegrave",
         "pilgrimGroupShellgrave", "pilgrimGroupGreymoorField", "pilgrimRestCrowd", "bonetownCrowd", "belltownCrowd",
         "shermaWoundedPilgrim", "mapperAway", "pinstressInsideSitting", "skullKingWillInvade"
     ];
+
+    /// <summary>
+    /// Where the Second Sentinel is. Before its quest is done that is part of the story, after it in Act 3 every rest
+    /// clears all of these and rolls one.
+    /// </summary>
+    private static readonly string[] SentinelRooms = ["Song_25", "Song_27", "Song_02", "Song_24", "Song_07", "Hang_02"];
 
     public static bool IsPassing(string name) => Passing.Contains(name);
 
@@ -103,9 +109,22 @@ internal static class SaveProgress {
         return JObject.Load(reader);
     }
 
+    private static bool IsQuestDone(JObject playerData, string quest) =>
+        playerData["QuestCompletionData"] is JObject quests && quests["savedData"] is JArray saved && saved.Any(
+            q => q is JObject && (string?) q["Name"] == quest && q["Data"] is JObject data &&
+                 (bool?) data["IsCompleted"] == true
+        );
+
     private static JObject WithoutPassing(JObject save) {
         if (save["playerData"] is JObject playerData) {
             foreach (var name in Passing) playerData.Remove(name);
+
+            if ((bool?) playerData["blackThreadWorld"] == true && IsQuestDone(playerData, "Song Knight")) {
+                foreach (var room in SentinelRooms) {
+                    playerData.Remove("songChevalierActiveIn" + room);
+                    playerData.Remove("songChevalierSeenIn" + room);
+                }
+            }
         }
 
         return save;
