@@ -150,7 +150,8 @@ internal class AudioComponent : EntityComponent {
         foreach (var (path, source) in _hostSources) {
             if (source == null) continue;
 
-            var position = source.loop ? source.timeSamples : 0;
+            // Without a clip (a random container) there is no position, and Unity warns about every look at it
+            var position = source.loop && source.clip != null ? source.timeSamples : 0;
             var now = Read(source, position, _positions.TryGetValue(path, out var before) ? before : null);
             _positions[path] = position;
             now.Playing = StillPlaying(path, source, now.Playing);
@@ -316,7 +317,8 @@ internal class AudioComponent : EntityComponent {
     }
 
     /// <summary>Whether the source runs its own clip. One-shots make isPlaying true, but do not move the position.</summary>
-    private static bool RunsClip(AudioSource source) => source.isPlaying && source.timeSamples > 0;
+    private static bool RunsClip(AudioSource source) =>
+        source.isPlaying && source.clip != null && source.timeSamples > 0;
 
     private static bool IsDead(GameObject? owner) =>
         owner != null && owner.TryGetComponent<HealthManager>(out var health) && health.isDead;
