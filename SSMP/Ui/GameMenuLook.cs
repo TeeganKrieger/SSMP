@@ -37,6 +37,8 @@ internal class GameMenuLook {
     private Scrollbar? _bar;
     private RectTransform? _barSlider;
 
+    private MenuScreen? _question;
+
     public Font? TitleFont { get; private set; }
     public Font? EntryFont { get; private set; }
     public bool HasCursors => _leftSource != null && _rightSource != null;
@@ -81,8 +83,11 @@ internal class GameMenuLook {
                 .Select(h => h.scrollBar != null ? h.scrollBar : h.GetComponentInParent<Scrollbar>(true))
                 .FirstOrDefault(b => b != null && b.GetComponentsInChildren<Image>(true).Any(i => i.sprite != null));
 
-            if (ui.returnMainMenuPrompt != null) {
-                var answers = ui.returnMainMenuPrompt.GetComponentsInChildren<MenuButton>(true);
+            // The shorter of the game's two questions
+            look._question = ui.quitGamePrompt != null ? ui.quitGamePrompt : ui.returnMainMenuPrompt;
+
+            if (look._question != null) {
+                var answers = look._question.GetComponentsInChildren<MenuButton>(true);
                 if (answers.Length == 2) {
                     var apart = answers[0].transform.position - answers[1].transform.position;
                     look.StackedAnswers = Mathf.Abs(apart.y) >= Mathf.Abs(apart.x);
@@ -110,6 +115,16 @@ internal class GameMenuLook {
         _fleurAt = page;
         _top = Place(_topSource, _top, parent, 0f, top, again);
         _bottom = Place(_bottomSource, _bottom, parent, 0f, bottom, again);
+    }
+
+    /// <summary>The game's own yes/no dialog with these texts, or null; see <see cref="GameQuestionDialog"/>.</summary>
+    public GameQuestionDialog? Question(RectTransform holder, string title, string message, string yes, string no) =>
+        _question != null ? GameQuestionDialog.Copy(_question, holder, title, message, yes, no) : null;
+
+    public void HideFleurs() {
+        _fleurAt = "";
+        if (_top != null) _top.gameObject.SetActive(false);
+        if (_bottom != null) _bottom.gameObject.SetActive(false);
     }
 
     /// <summary>The cursors to both sides of the selected entry; they unfold again on another entry.</summary>

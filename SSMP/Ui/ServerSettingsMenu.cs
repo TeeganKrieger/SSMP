@@ -23,8 +23,7 @@ internal class ServerSettingsMenu {
     private const string Back = "Back";
     private const string Reset = "Reset";
     private const string ResetAll = "Reset all";
-    private const string ResetQuestion = "Reset all settings?";
-    private const string ResetMessage = "Every server setting goes back to its default.";
+    private const string ResetQuestion = "Reset all server settings?";
     private const string NoAnswer = "No answer from the server.";
 
     /// <summary>A number or choice is sent this long after the last press.</summary>
@@ -336,7 +335,7 @@ internal class ServerSettingsMenu {
         _statusUntil = Time.unscaledTime + StatusTime;
     }
 
-    private void AskResetAll() => _screen.Ask(ResetQuestion, ResetMessage, yes => {
+    private void AskResetAll() => _screen.Ask(ResetQuestion, "", yes => {
         if (!yes || _open == null) return;
 
         foreach (var info in SettingCatalog.All) {

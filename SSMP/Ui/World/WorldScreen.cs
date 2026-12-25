@@ -152,6 +152,8 @@ internal class WorldScreen {
         public List<List<Widget>> Grid = [];
         public int Line;
         public int Column;
+        /// <summary>The copy of the game's own dialog that shows this question, if there is one.</summary>
+        public GameQuestionDialog? Dialog;
         public Action Cancel = () => { };
     }
 
@@ -761,12 +763,27 @@ internal class WorldScreen {
         if (_pageRoot != null) _pageRoot.gameObject.SetActive(false);
         _modalRoot = W.Empty(_root!.transform, "Question", 0f, 0f, 1920f, 1080f);
 
-        Label(_modalRoot, modal.Title, 0f, 190f, Wide, 80f, 56, W.Plain, Look!.TitleFont);
+        // The widgets are No and Yes, as the other dialogs have them
+        var no = modal.Grid[0][0];
+        var yes = modal.Grid[0][1];
+        modal.Dialog = Look!.Question(_modalRoot, modal.Title, modal.Message, yes.Label, no.Label);
+        if (modal.Dialog != null) {
+            Look.HideFleurs();
+            Answer(modal, 0, modal.Dialog.No, no);
+            Answer(modal, 1, modal.Dialog.Yes, yes);
+            modal.Dialog.Select(modal.Column == 1);
+            return;
+        }
+
+        // Without the game's dialog: the same drawn here
+        _modalRoot.sizeDelta = new Vector2(1920f, 1080f);
+        _modalRoot.localScale = Vector3.one;
+        Label(_modalRoot, modal.Title, 0f, 190f, Wide, 80f, 56, W.Plain, Look.TitleFont);
         Look.Fleurs(_root.transform, "question", 120f, CompactBottomFleur);
         var message = W.Paragraph(_modalRoot, modal.Message, 0f, 40f, 1100f, 90f, 40, W.Plain);
         if (Look.EntryFont != null) message.font = Look.EntryFont;
 
-        // The widgets are No and Yes, as the other dialogs have them; the game has Yes first
+        // The game has Yes first
         var widgets = modal.Grid[0];
         for (var column = 0; column < widgets.Count; column++) {
             var widget = widgets[column];
@@ -775,19 +792,23 @@ internal class WorldScreen {
             var y = Look.StackedAnswers ? first ? -80f : -160f : -110f;
             var box = GameEntry(_modalRoot, widget.Label, x, y, 260f, 44, column == modal.Column, true,
                 "answer:" + column);
-            var atColumn = column;
-            _modalTargets.Add(new Target(box, () => {
-                if (modal.Column == atColumn) return;
-
-                modal.Column = atColumn;
-                DrawModal();
-            }, () => {
-                modal.Column = atColumn;
-                PlaySubmit();
-                widget.Press();
-            }));
+            Answer(modal, column, box, widget);
         }
     }
+
+    /// <summary>The mouse on an answer of a game question.</summary>
+    private void Answer(Modal modal, int column, RectTransform box, Widget widget) =>
+        _modalTargets.Add(new Target(box, () => {
+            if (modal.Column == column) return;
+
+            modal.Column = column;
+            PlaySelect();
+            DrawModal();
+        }, () => {
+            modal.Column = column;
+            PlaySubmit();
+            widget.Press();
+        }));
 
     private static RectTransform DrawWidget(Transform parent, string label, float x, float y, float width,
         float height, bool focused, bool enabled) {
@@ -800,6 +821,13 @@ internal class WorldScreen {
     private void DrawModal() {
         var modal = _modal;
         if (modal == null || _root == null) return;
+
+        // The copy of the game's dialog stays while its question is open, or its ornaments would unfold again
+        if (modal.Dialog != null && _modalRoot != null) {
+            if (_pageRoot != null) _pageRoot.gameObject.SetActive(false);
+            modal.Dialog.Select(modal.Column == 1);
+            return;
+        }
 
         _modalTargets.Clear();
         Look?.HideCursors();
@@ -962,11 +990,13 @@ internal class WorldScreen {
 
     private void Move(int x, int y) {
         if (_modal is { } modal) {
-            if (GameQuestion && Look!.StackedAnswers) {
-                // Yes above No
-                if (y == 0) return;
+            if (GameQuestion) {
+                // Towards Yes or towards No, as they are arranged
+                var stacked = modal.Dialog?.Stacked ?? Look!.StackedAnswers;
+                var step = stacked ? y : x;
+                if (step == 0) return;
 
-                modal.Column = y < 0 ? 1 : 0;
+                modal.Column = step < 0 == (modal.Dialog?.YesFirst ?? true) ? 1 : 0;
                 PlaySelect();
                 DrawModal();
                 return;

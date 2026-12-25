@@ -2821,6 +2821,7 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 |---|---|---|
 | `server_settings_access` (client) | `allowed` | The server says whether this player may change the settings: on joining if allowed, and on `/auth` / `/deauth`. |
 | `server_settings_menu` (client) | `action` = `entry_added` (`layout`), `entry_removed`, `open` (`page`), `page` (`page`), `close` (`reason`) | The pause menu entry and its pages. `reason`: `back`, `hit`, `died`, `no_pause`, `unpaused`, `menu_changed`, `room_changed`, `disconnected`, `not_admin`, `debug`. |
+| `game_question` (client) | `source`, `copied` | A yes/no question in the game's style opened; `copied` false means the game's dialog could not be used and it was drawn by the mod. |
 | `server_settings_fit` (client) | `result` | From `Measure()`: names and values checked, the room they have, and those drawn smaller. |
 | `server_settings_assets` (client) | `cursors`, `topFleur`, `bottomFleur`, `scrollbar`, `stackedAnswers`, `titleFont`, `entryFont` | What of the game's own menu looks was found when the menu opened. |
 | `server_settings_change` (client) | `id`, `value` | A change is sent. |
