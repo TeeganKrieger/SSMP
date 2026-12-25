@@ -232,8 +232,8 @@ internal class SharedChoices {
 
     private static GameObject[] ToObjects(object? list) =>
         list is System.Collections.IEnumerable entries
-            ? entries.Cast<object>().Select(e => e is Transform t ? t ? t.gameObject : null : e as GameObject)
-                     .ToArray()!
+            ? entries.Cast<object>().Select(e => e is Transform t ? t ? t.gameObject : null! : (e as GameObject)!)
+                     .ToArray()
             : [];
 
     private static object? Get(object target, string field) => RoomLiveState.Get(target, field);
