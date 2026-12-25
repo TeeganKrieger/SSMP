@@ -31,7 +31,21 @@ internal static class LateWins {
         ("Bay_Cave_10", "defeatedBlueAngel", "Death", "Corpse Blue Angel", CorpseStates()),
         ("Bay_Cave_11", "defeatedKelpPirateCrew", "Death", "Corpse Bay Pirate Hulk Kelp", CorpseStates()),
         ("Bay_Island_Pillars", "defeatedBayGull", "Death", "Corpse Bay Gull Huge New", CorpseStates()),
-        ("Bay_Island_Tavern", "defeatedBayGull", "Death", "Corpse Bay Gull Huge New", CorpseStates())
+        ("Bay_Island_Tavern", "defeatedBayGull", "Death", "Corpse Bay Gull Huge New", CorpseStates()),
+        // Her long death, some 14 s of it. The game itself drops the win if its player dies before the end; here it
+        // stays won, as after every boss that is beaten
+        ("Coral_Judge_Arena", "defeatedLastJudge", "Control", "Corpse Last Judge", [
+            "Death Start", "Fall", "Land", "Start Chant", "Steam 1", "Steam 2", "Dots", "Spark", "Flame",
+            "Damager Check", "Explode", "Final Blow", "Break 1", "Break 2", "Break 3", "Break 4"
+        ])
+    ];
+
+    /// <summary>
+    /// Where no single state says it: the switches of a script that are all set once the fight is won. Forebrothers:
+    /// each brother sets his on the hit that fells him, so both together mean the second is down too.
+    /// </summary>
+    private static readonly (string Scene, string Flag, string Fsm, string Object, string[] Switches)[] AllSet = [
+        ("Dock_09", "defeatedDockForemen", "Music End", "Boss Scene", ["Slasher Defeated", "Thrower Defeated"])
     ];
 
     private static string[] CorpseStates() => ["Stagger", "Steam", "Blow"];
@@ -40,7 +54,14 @@ internal static class LateWins {
     public static string? AlsoSet(string flag) => flag == "defeatedBellBeast" ? "bonebottomQuestBoardFixed" : null;
 
     /// <summary>The flag of the late win of a scene, null if it has none.</summary>
-    public static string? FlagOf(string scene) => All.FirstOrDefault(win => win.Scene == scene).Flag;
+    public static string? FlagOf(string scene) =>
+        All.FirstOrDefault(win => win.Scene == scene).Flag ?? AllSet.FirstOrDefault(win => win.Scene == scene).Flag;
+
+    /// <summary>Whether the switches of this script say that the boss of the scene is beaten.</summary>
+    public static bool ShowsSwitches(string scene, string fsm, string objectName, Func<string, bool> isSet) =>
+        AllSet.Any(
+            win => win.Scene == scene && win.Fsm == fsm && objectName == win.Object && win.Switches.All(isSet)
+        );
 
     /// <summary>Whether this script in this state says that the boss of the scene is beaten.</summary>
     public static bool Shows(string scene, string fsm, string objectName, string state) =>

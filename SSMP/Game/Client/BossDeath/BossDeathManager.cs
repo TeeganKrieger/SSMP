@@ -261,7 +261,11 @@ internal partial class BossDeathManager {
         if (pd == null || LateWins.FlagOf(scene) is not { } flag || pd.GetBool(flag)) return;
 
         var shown = UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None).Any(
-            fsm => LateWins.Shows(scene, fsm.FsmName, fsm.gameObject.name, fsm.ActiveStateName)
+            fsm => LateWins.Shows(scene, fsm.FsmName, fsm.gameObject.name, fsm.ActiveStateName) ||
+                   LateWins.ShowsSwitches(
+                       scene, fsm.FsmName, fsm.gameObject.name,
+                       name => fsm.FsmVariables.FindFsmBool(name)?.Value == true
+                   )
         );
         if (!shown) return;
 
