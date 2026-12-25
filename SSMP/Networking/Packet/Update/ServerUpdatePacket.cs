@@ -31,6 +31,8 @@ internal class ServerUpdatePacket : UpdatePacket<ServerUpdatePacketId> {
                 return new PacketDataCollection<ChatMessage>();
             case ServerUpdatePacketId.SaveUpdate:
                 return new PacketDataCollection<SaveUpdate>();
+            case ServerUpdatePacketId.SettingChange:
+                return new PacketDataCollection<SettingChangeData>();
             case ServerUpdatePacketId.ServerSettings:
                 return new ServerSettingsUpdate();
             case ServerUpdatePacketId.PlayerSetting:

@@ -69,6 +69,9 @@ internal class ClientManager : IClientManager {
     /// </summary>
     private readonly ServerSettings _serverSettings;
 
+    /// <summary>The client's side of the server settings menu.</summary>
+    private readonly ServerSettingsLink _settingsLink;
+
     /// <summary>
     /// The loaded mod settings.
     /// </summary>
@@ -316,6 +319,7 @@ internal class ClientManager : IClientManager {
         _packetManager = packetManager;
         _uiManager = uiManager;
         _serverSettings = serverSettings;
+        _settingsLink = new ServerSettingsLink(netClient, serverSettings);
         _modSettings = modSettings;
 
         _playerData = new Dictionary<ushort, ClientPlayerData>();
@@ -426,6 +430,7 @@ internal class ClientManager : IClientManager {
     public void Initialize(ServerManager serverManager) {
         _playerManager.Initialize();
         _animationManager.Initialize(_serverSettings);
+        _uiManager.ServerSettingsMenu.Source = _settingsLink;
         _mapManager.Initialize();
 
         _entityManager.Initialize();
@@ -636,6 +641,10 @@ internal class ClientManager : IClientManager {
             ClientUpdatePacketId.ServerSettingsUpdated,
             OnServerSettingsUpdated
         );
+        _packetManager.RegisterClientUpdatePacketHandler<SettingsAccessData>(
+            ClientUpdatePacketId.SettingsAccess,
+            _settingsLink.OnAccess
+        );
         _packetManager.RegisterClientUpdatePacketHandler<ChatMessage>(
             ClientUpdatePacketId.ChatMessage,
             OnChatMessage
@@ -702,6 +711,7 @@ internal class ClientManager : IClientManager {
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerUpdate);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerMapUpdate);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ServerSettingsUpdated);
+        _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SettingsAccess);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ChatMessage);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerDeath);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerSetting);
@@ -830,6 +840,7 @@ internal class ClientManager : IClientManager {
 
         _netClient.Disconnect();
         _worldSession.OnDisconnected();
+        _settingsLink.OnDisconnect();
 
         // Leave Steam Lobby in case we are connected
         if (SteamManager.IsInLobby) {
@@ -1008,6 +1019,7 @@ internal class ClientManager : IClientManager {
         // Register hooks and packet handlers before we load into the game
         RegisterHooks();
         RegisterPacketHandlers();
+        _settingsLink.Ask();
 
         // Relay the addon order from the server info to the addon manager
         _addonManager.UpdateNetworkedAddonOrder(serverInfo.AddonOrder);

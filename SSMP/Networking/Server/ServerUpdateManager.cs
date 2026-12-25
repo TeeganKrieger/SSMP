@@ -615,6 +615,14 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     }
 
     /// <summary>
+    /// Tell the player whether they may change the server settings, and why a change was refused.
+    /// </summary>
+    public void SetSettingsAccess(bool allowed, string refusal) {
+        SetPacketData(ClientUpdatePacketId.SettingsAccess,
+            new SettingsAccessData { Allowed = allowed, Refusal = refusal });
+    }
+
+    /// <summary>
     /// Update the server settings in the current packet.
     /// </summary>
     /// <param name="serverSettings">The ServerSettings instance.</param>

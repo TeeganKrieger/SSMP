@@ -520,6 +520,17 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     }
 
     /// <summary>
+    /// Ask the server to change one setting; an empty ID only asks whether this player may.
+    /// </summary>
+    public void AddSettingChange(string id, string value) {
+        lock (Lock) {
+            GetOrCreateCollection<SettingChangeData>(ServerUpdatePacketId.SettingChange).DataInstances.Add(
+                new SettingChangeData { Id = id, Value = value }
+            );
+        }
+    }
+
+    /// <summary>
     /// Set server settings update.
     /// </summary>
     /// <param name="serverSettings">The server settings instance that contains the updated values.</param>

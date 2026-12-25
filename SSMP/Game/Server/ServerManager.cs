@@ -8,6 +8,7 @@ using SSMP.Game.Server.Arena;
 using SSMP.Game.Server.BossDeath;
 using SSMP.Game.Server.BossJoin;
 using SSMP.Animation;
+using SSMP.Api.Command;
 using SSMP.Api.Command.Server;
 using SSMP.Api.Eventing.ServerEvents;
 using SSMP.Api.Server;
@@ -326,6 +327,7 @@ internal abstract class ServerManager : IServerManager {
         // Load the lists
         _whiteList = WhiteList.LoadFromFile();
         _authorizedList = AuthKeyList.LoadFromFile(AuthorizedFileName);
+        _authorizedList.Changed += OnAuthorizationChanged;
         _banList = BanList.LoadFromFile();
 
         _listCommand = new ListCommand(this);
@@ -587,6 +589,10 @@ internal abstract class ServerManager : IServerManager {
             ServerUpdatePacketId.ServerSettings,
             OnServerSettingsUpdate
         );
+        _packetManager.RegisterServerUpdatePacketHandler<SettingChangeData>(
+            ServerUpdatePacketId.SettingChange,
+            OnSettingChange
+        );
         _packetManager.RegisterServerUpdatePacketHandler<ServerPlayerSettingUpdate>(
             ServerUpdatePacketId.PlayerSetting,
             OnPlayerSettingUpdate
@@ -642,6 +648,7 @@ internal abstract class ServerManager : IServerManager {
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerDeath);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.ChatMessage);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.ServerSettings);
+        _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.SettingChange);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerSetting);
         _teleportManager.DeregisterPacketHandlers(_packetManager);
         _bossRewardManager.DeregisterPacketHandlers(_packetManager);
@@ -763,7 +770,7 @@ internal abstract class ServerManager : IServerManager {
     /// <summary>
     /// Called when the server settings are updated, and need to be broadcast.
     /// </summary>
-    public void OnUpdateServerSettings() {
+    public virtual void OnUpdateServerSettings() {
         _bossDeathManager.OnSettingsChanged();
         _questManager.OnSettingsChanged();
 
@@ -2253,6 +2260,59 @@ internal abstract class ServerManager : IServerManager {
 
         InternalServerSettings.SetAllProperties(serverSettingsUpdate.ServerSettings);
         OnUpdateServerSettings();
+    }
+
+    /// <summary>
+    /// A change of one setting from the settings menu. It goes through /set, so that it is checked, applied and saved
+    /// in the same way, and two admins never overwrite each other's other settings.
+    /// </summary>
+    private void OnSettingChange(ushort id, SettingChangeData change) {
+        if (!_playerData.TryGetValue(id, out var playerData)) {
+            Logger.Debug($"Could not process setting change from unknown player ID: {id}");
+            return;
+        }
+
+        if (change.Id.Length == 0) {
+            SendSettingsAccess(id, playerData, "");
+            return;
+        }
+
+        var info = SettingCatalog.Find(change.Id);
+        var checkedSettings = InternalServerSettings.GetCopy();
+        var refusal = !playerData.IsAuthorized ? "You are not an admin."
+            : info == null ? "The server does not know this setting."
+            : info.Write(checkedSettings, change.Value);
+
+        if (refusal == null && !TryProcessCommand(
+                new SettingsMenuSender(id), $"/set {info!.Id} {info.Read(checkedSettings)}"
+            )) {
+            refusal = "The server cannot change settings.";
+        }
+
+        TestEventLog.Log("server_setting_change", ("by", playerData.Username), ("id", change.Id),
+            ("value", change.Value), ("ok", refusal == null), ("message", refusal ?? ""));
+        if (refusal != null) SendSettingsAccess(id, playerData, refusal);
+    }
+
+    private void SendSettingsAccess(ushort id, ServerPlayerData playerData, string refusal) {
+        NetServer.GetUpdateManagerForClient(id)?.SetSettingsAccess(playerData.IsAuthorized, refusal);
+    }
+
+    /// <summary>Somebody became an admin or stopped being one: their settings menu follows.</summary>
+    private void OnAuthorizationChanged() {
+        if (!NetServer.IsStarted) return;
+
+        foreach (var pair in _playerData) SendSettingsAccess(pair.Key, pair.Value, "");
+    }
+
+    /// <summary>The sender of a /set from the menu: the player hears nothing in the chat.</summary>
+    private class SettingsMenuSender(ushort id) : IPlayerCommandSender {
+        public bool IsAuthorized => true;
+        public CommandSenderType Type => CommandSenderType.Player;
+        public ushort Id { get; } = id;
+
+        public void SendMessage(string message) {
+        }
     }
 
     /// <summary>

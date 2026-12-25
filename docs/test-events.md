@@ -2811,3 +2811,26 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
   game wrote the flag itself.
 * Server `boss_fight_beaten` (`scene`, `by` = `boss_dead`, `finisher` or the defeat flag): from here on the fight can only be won;
   whatever ends it (last living player leaves, quits, is lost or dies) gives `boss_fight_over` result `Won`, no `boss_wipe`.
+
+## Server settings menu (pause menu, host and admins)
+
+| Event | Fields | When |
+|---|---|---|
+| `server_settings_access` (client) | `allowed` | The server says whether this player may change the settings: on joining if allowed, and on `/auth` / `/deauth`. |
+| `server_settings_menu` (client) | `action` = `entry_added` (`layout`), `entry_removed`, `open` (`page`), `page` (`page`), `close` (`reason`) | The pause menu entry and its pages. `reason`: `back`, `hit`, `died`, `no_pause`, `unpaused`, `menu_changed`, `room_changed`, `disconnected`, `not_admin`, `debug`. |
+| `server_settings_assets` (client) | `cursors`, `fleurs`, `titleFont`, `entryFont` | What of the game's own menu looks was found when the menu opened. |
+| `server_settings_change` (client) | `id`, `value` | A change is sent. |
+| `server_settings_refused` (client) | `message` | The server refused a change. |
+| `server_setting_change` (server) | `by`, `id`, `value`, `ok`, `message` | A change from a menu arrived. |
+
+Debug calls (reflection only), class `SSMP.Ui.ServerSettingsUiDebug`, all static and returning text. Pause the game
+first, to see the menu as a player does.
+
+| Call | Effect |
+|---|---|
+| `Open(source, group)` | `source`: `live` (the server's settings, needs the right), `fake` (made-up, reach no server), `refuse` (made-up, every change refused). `group`: `""` for the list of groups, or `Bosses`, `Enemies`, `Players`, `World and server`, `Player versus player`. |
+| `Select(id)` | Select a setting (ID as in `/set`, e.g. `BossHealthScalingPercent`) or a group by name, opening its page. |
+| `Set(id, value)` | Change a setting as the menu does (`true`/`false` or a number). |
+| `AskResetAll()` | Show the question of "Reset all". |
+| `State()` | `page=.. row=.. value=.. buttons=.. asking=.. status=..` or `closed`. |
+| `Close()` | Close the menu. |

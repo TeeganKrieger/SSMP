@@ -137,6 +137,12 @@ and can use `/characters` in the game's chat. Worlds can only be renamed or dele
 ### Settings
 There are a lot of configurable settings that can change how the mod functions.
 
+The host and server admins can change them in the game: pause and choose "Server Settings". The entry is only there
+while you are connected and allowed. Each row shows its help text and default; a value that differs from the default
+is coloured. Left and right change a value (hold to go faster), "Reset" sets one back, "Reset all" all of them.
+Changes apply at once for everybody and are saved. Unlike in single player, the game goes on while the menu is open,
+and it closes if you are hit.
+
 The values below can be read and modified by the `/set` command described above.
 All names for the settings are case-insensitive, but are written in case for clarity.
 - `IsPvpEnabled`: whether player vs. player damage is enabled.
