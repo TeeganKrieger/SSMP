@@ -248,9 +248,10 @@ public static class EventHooks {
     public static event Action<HeroController>? HeroControllerUpdate;
 
     /// <summary>
-    /// Asked as the hero dies, before anybody is told: true makes a death that does not kill out of one that would.
+    /// Asked as the hero dies, before anybody is told: true from any of them makes a death that does not kill out of
+    /// one that would.
     /// </summary>
-    public static Func<bool>? SparesDeath;
+    public static readonly List<Func<bool>> SparesDeath = [];
 
     /// <summary>
     /// Event that executes when HeroController.Die is called
@@ -922,7 +923,10 @@ public static class EventHooks {
         bool nonLethal,
         HeroController.DeathTypes deathTypes
     ) {
-        nonLethal |= SparesDeath?.Invoke() == true;
+        foreach (var spares in SparesDeath) {
+            nonLethal |= spares();
+        }
+
         // Before anybody hears of a death: this one may not happen
         if (InterceptsDeath?.Invoke(self, nonLethal, deathTypes) is { } instead) return instead;
 
