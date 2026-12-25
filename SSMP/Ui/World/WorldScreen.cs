@@ -160,7 +160,8 @@ internal class WorldScreen {
     /// <summary>A locked page whose work never reports back can be left after this, as nothing else would help.</summary>
     private const float LockedBackDelay = 120f;
 
-    private static readonly string[] Keys = ["ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789'-._:"];
+    /// <summary>Lines of one length, so that the keys stand in columns. The colon is beside "Space".</summary>
+    private static readonly string[] Keys = ["ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ'-._", "1234567890"];
 
     /// <summary>The one screen that is shown and reads input. Opening another one closes it.</summary>
     private static WorldScreen? _front;
@@ -486,7 +487,8 @@ internal class WorldScreen {
                 DrawModal();
             }),
             new Widget(WorldUiTexts.Space, 320f, () => Type(modal, ' '), modal.Allowed("", ' ')),
-            new Widget(WorldUiTexts.Erase, 260f, () => Erase(modal))
+            new Widget(WorldUiTexts.Erase, 260f, () => Erase(modal)),
+            new Widget(":", KeyWidth, () => Type(modal, ':'), modal.Allowed("", ':'))
         ]);
         modal.Grid.Add([
             new Widget(WorldUiTexts.Cancel, 320f, () => modal.Cancel()),
