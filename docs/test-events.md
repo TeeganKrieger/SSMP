@@ -2382,6 +2382,14 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 * `daze_shown` (scene client): `ssmpId`, `object`, `effect`. A player who came in while the boss is stunned gets the stars
   and the ringing.
 
+## A player who cannot be hurt (#82)
+
+* `hero_parry_state_cleared`: the parry flags stayed on with full control for 3 s and were taken back; fields `scene`,
+  `parrying`, `parryAttack`.
+* `hero_hits_ignored`: enemy hits reached the hero for 5 s without costing health; once per spell, with every value the
+  game drops a hit for (`parryAttack`, `damageMode`, `tools`, `takeNoDamage`, `blockDamage`, `sources`, ...).
+* `hero_box_off`: the hit box stayed switched off with full control; only said.
+
 ## The place of the Bell Beast (#310)
 
 * `beast_place_waits`: another player moved the beast while the own player rides or teleports; fields `travelling`,

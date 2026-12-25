@@ -196,6 +196,9 @@ internal sealed class MemoryLeave {
         pd.respawnScene = point.Scene;
         pd.respawnMarkerName = point.Marker;
         pd.respawnType = point.Type;
+        // The save may say that the player rests, from the bench she sat on when the visit ended (#290). Type 1 is a
+        // bench: only there it stays
+        if (point.Type != 1) pd.atBench = false;
         pd.mapZone = point.Zone;
         pd.extraRestZone = point.Extra;
     }
