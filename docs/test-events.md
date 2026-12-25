@@ -2707,12 +2707,16 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 `Port`, `Lobby Code`).
 
 Multiplayer menu (client): `multiplayer_menu` (`page`) for each page that opens: `Main`, `Host`, `HostSteam`, `HostLobby`,
-`HostAddress`, `Join`, `JoinLobby`, `JoinPublic`, `JoinAddress`, `Difficulty`. `multiplayer_menu_message` (`message`,
+`HostAddress`, `Join`, `JoinLobby`, `JoinPublic`, `JoinAddress`, `Settings`. `multiplayer_menu_message` (`message`,
 `error`, `open`): a message was set. An error stays until the player goes on, anything else for 10 s; with `open` false
 it is shown when the menu opens within a minute. `multiplayer_menu_fit` (`result`) from `Measure()`.
 `menu_look_missing` (`part`, `scene`): a part of the game's menus that is copied was not found, a plain one is used.
 `save_slot_look` (`found`, `problem`): whether the lists of worlds and characters could be drawn as the game's save
 slots; with `found` false they are plain.
+`menu_taken_over` (`page`): another menu of the mod opened and closed this one. Only one is ever open and reads input.
+`menu_closed_for_title`: something other than the mod's own way back went to the title while a menu of the mod was open;
+that menu was closed. `title_repaired` (`subtitle`): the title scene was loaded again and the game had lost its subtitle, which would have
+kept the entries of the title away; empty if none was found and a stand-in is used.
 
 Debug calls (reflection only), class `SSMP.Ui.MultiplayerMenuDebug`, all static and returning text. Open the
 multiplayer menu first. With the example data nothing is saved, hosted or joined; what would be done is logged as
@@ -2723,31 +2727,40 @@ multiplayer menu first. With the example data nothing is saved, hosted or joined
 | `Show(page, count)` | A page (names as above) with example data; `count` public lobbies. |
 | `Set(what, value)` | Change the example: `state` (`Checking`, `Ready`, `Unavailable`, `Outdated`), `steam` and `connecting` (`true`/`false`), `name`, `address`, `code` (text, may be empty). |
 | `Say(message, error)` | Show a message; `\n` in it is a new line. |
-| `Select(key)`, `Press()` | Select a row (`host`, `join`, `name`, `difficulty`, `export`, `steam`, `code`, `public`, `address`, `port`, `who`), press what is selected. |
+| `Select(key)`, `Press()` | Select a row (`host`, `join`, `settings`, `name`, `preset`, `steam`, `code`, `public`, `address`, `port`, `who`), press what is selected. |
 | `Measure()` | Check that all fixed texts fit: `checked=.. smaller=..`. Nothing is ever cut off. |
 | `State()` | `page=.. row=.. value=.. buttons=.. asking=.. message=..` or `closed`. |
 | `Close()` | Back to the real data, on the first page. |
 
-`world_ui` (client): `screen` (`worlds`, `characters`, `export`) and `action`: `shown`/`updated` (with `count`),
-`picked` (`new` for a new character; `slot` and `used` for the export), `back`, `created`/`renamed`/`deleted` (worlds,
-with `ok`), `rename`/`delete` (characters, as sent to the server), `error`, `take_over_question`/`overwrite_question`
-(with `answer`), `result` (the export, with `ok`), `requested` (the export button, with `handled`), `closed`, `disconnected`.
+`world_ui` (client): `screen` (`worlds`, `characters`, `import`) and `action`: `shown`/`updated` (with `count`),
+`picked` (`new` for a new character), `back`, `created`/`renamed`/`deleted` (worlds,
+with `ok`), `rename`/`delete` (characters, as sent to the server),
+`given_up` (another menu came in its place, counts as back), `error`, `take_over_question`
+(with `answer`), `closed`, `disconnected`; for the import `opened` (`slot`), `worlds` (`count`), `question` (`answer`,
+`slot`), `result` (`ok`).
+
+Import on the game's save selection (client): `slot_import_offered` (`slot`), `slot_import_refused` (`slot`, `file` = what
+of the slot is still on disk), `slot_import` (`slot`, `error`; without an error the save was written). The tools cannot
+operate that screen: it lies in the single-player folder.
 
 Pictures with made-up entries: `reflect/call` of `WorldUiDebug.Show(screen, count)` with `screen` one of `worlds`,
-`characters`, `joiner`, `error`, `export`, and `Hide()`. Nothing is read or written; what is chosen there is logged as
-`world_ui_debug`. `DescribeSlots()`, with a list open, returns the parts of the game's save slot that the lists are
-drawn after. The harness refuses the call while the default save folder is active, so open the multiplayer menu
+`characters`, `joiner`, `error`, `import` (3 entries: the copying fails), and `Hide()`. Nothing is read or written; what
+is chosen there is logged as `world_ui_debug`. `DescribeSlots()`, with a list open, returns the parts of the game's save slot that the lists are
+drawn after. `MeasureSlots()`, with a list open and one frame after it was drawn, returns the slots on show as they were
+built: `canvas=.. screen=.. slots=.. visible=.. first=.. card=WxH step=.. source=WxH spacing=..` (the last two measured
+on the game's slot; `spacing` is the distance of two slots in widths), then per slot its look (`game`/`plain`), place and
+size, and place and size of each picture and text as drawn, from the middle of the slot, in units of the canvas (1080
+high). A text that leaves its slot is marked `OUTSIDE`; `textsOutside=` counts them. The harness refuses the call while the default save folder is active, so open the multiplayer menu
 first.
 
 ## World-bound saves (client)
 
 Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), `--ssmp-character=NAME`
-(`SSMP_CHARACTER`), `--ssmp-export=world|character|slot` (`SSMP_EXPORT`, used when the export button is pressed); or
-`World` / `Character` in `modsettings*.json`. With any of them, or a join slot set, no world menu is shown (world
+(`SSMP_CHARACTER`); or `World` / `Character` in `modsettings*.json`. With any of them, or a join slot set, no world menu is shown (world
 `Test world`, character = user name if not named).
 
 * `world_auto_pick` (`world`, `folder`), `world_auto_character` (`name`, `new`, `notice`), `world_auto_refused`
-  (`error`), `world_auto_export` (`found`), `world_auto_export_result` (`error`).
+  (`error`).
 * `world_client_refused` (`message`), `world_client_timeout` (`state`), `world_client_error` (`message`).
 * `world_older_on_server` (`world`, `counter`): the notice about the older version was shown.
 * `world_cache_offered` (`character`, `basedOn`): a save that never arrived is offered before loading.
@@ -2762,7 +2775,6 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
   `world_upload_refused_here` (`character`), `world_left` (`stored`, `number`): the last save on quitting.
 * `world_mirror_stored` (`folder`, `counter`).
 * `act3_personal_applied` (`scene`) / `act3_personal_failed` (`message`).
-* `world_export` (`slot`, `error`).
 * Developer conversion of the old multiplayer slots: `reflect` `SSMP.Game.Client.World.WorldConvert.Run(worldName,
   hostSlot, hostCharacter, guestSlot, guestCharacter, replace)` at the main menu without a session (`guestSlot` 0 =
   none); returns the folder or `error: ...`. Events `world_converted` (`folder`, `name`, `act`, `values`, `semi`,

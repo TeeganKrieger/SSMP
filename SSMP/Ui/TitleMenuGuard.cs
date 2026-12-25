@@ -30,6 +30,8 @@ internal class TitleMenuGuard {
     private readonly Func<bool> _oursOpen;
     private readonly Func<bool> _inMultiplayerFlow;
     private readonly Func<GameObject?> _homeButton;
+    /// <summary>A move of the selection that leads to an entry of ours, not where the game would go.</summary>
+    private readonly Func<HollowKnightInputModule, bool> _takeMove;
 
     private bool _holding;
     private int _freeFrames;
@@ -40,10 +42,14 @@ internal class TitleMenuGuard {
     private Hook? _buttonHook;
     private Hook? _moveHook;
 
-    public TitleMenuGuard(Func<bool> oursOpen, Func<bool> inMultiplayerFlow, Func<GameObject?> homeButton) {
+    public TitleMenuGuard(
+        Func<bool> oursOpen, Func<bool> inMultiplayerFlow, Func<GameObject?> homeButton,
+        Func<HollowKnightInputModule, bool> takeMove
+    ) {
         _oursOpen = oursOpen;
         _inMultiplayerFlow = inMultiplayerFlow;
         _homeButton = homeButton;
+        _takeMove = takeMove;
     }
 
     /// <summary>Hook the two places where the game's input module hands presses to the selected button.</summary>
@@ -61,7 +67,7 @@ internal class TitleMenuGuard {
             _moveHook = new Hook(
                 typeof(HollowKnightInputModule).GetMethod("SendVectorEventToSelectedObject", flags),
                 (Func<Func<HollowKnightInputModule, bool>, HollowKnightInputModule, bool>) ((orig, self) =>
-                    !Blocked && orig(self))
+                    !Blocked && (_takeMove(self) || orig(self)))
             );
         } catch (Exception e) {
             Logger.Error($"Could not hook the menu input, a press may reach the title menu:\n{e}");

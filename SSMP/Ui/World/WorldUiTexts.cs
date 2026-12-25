@@ -51,18 +51,14 @@ internal static class WorldUiTexts {
     public const string ErrorBadName = "That name cannot be used.";
     public const string ErrorNoWorld = "The world is not ready. Go back and try again.";
 
-    public const string ExportWorldTitle = "Export: choose a World";
-    public const string ExportCharacterTitle = "Export: choose a Character";
-    public const string ExportSlotTitle = "Export: choose a single player slot";
-    public const string ExportNotice = "Copies a character and its world into a single player save.";
-    public const string ExportEmpty = "You have no worlds yet.";
-    public const string ExportNoCharacters = "This world has no characters yet.";
-    public const string SlotEmptyHelp = "This slot is empty.";
-    public const string SlotUsedHelp = "This slot has a save. You will be asked before it is replaced.";
-    public const string OverwriteTitle = "Are you sure?";
-    public const string ExportFailed = "The export did not work. The game's log says why.";
-    public const string Exporting = "Exporting...";
-    public const string ExportFailedTitle = "Not exported";
+    public const string Import = "Import from\nMultiplayer";
+    public const string ImportWorldTitle = "Import: choose a World";
+    public const string ImportCharacterTitle = "Import: choose a Character";
+    public const string ImportEmpty = "You have no multiplayer worlds yet.";
+    public const string ImportNoCharacters = "This world has no characters yet.";
+    public const string ImportQuestionTitle = "Import?";
+    public const string Importing = "Importing...";
+    public const string ImportFailedTitle = "Not imported";
 
     public static string CopyFrom(string host) =>
         host.Length > 0 ? $"From {host}'s server" : "From another server";
@@ -75,24 +71,20 @@ internal static class WorldUiTexts {
 
     public static string TakeOverQuestion(string player) => $"Last played by {player}. Continue?";
 
-    public static string OverwriteQuestion(int slot, string description) =>
-        $"Slot {slot} already has a save ({description}). Replace it?";
+    public static string ImportNotice(int slot) =>
+        $"Copies a character with its world into the empty slot {slot}. The multiplayer character stays as it is.";
 
-    public static string ExportDone(string name, int slot) => $"{name} was copied to single player slot {slot}.";
+    public static string ImportQuestion(string name, int slot) => $"Copy \"{name}\" into the empty slot {slot}?";
 
-    public static string Slot(int slot) => $"Slot {slot}";
+    public static string WorldLine(int act, DateTime lastPlayed) => $"Act {act}\nLast played {When(lastPlayed)}";
 
-    public static string EmptySlot(int slot) => $"Slot {slot} (empty)";
-
-    public static string WorldLine(int act, DateTime lastPlayed) => $"Act {act}   Last played {When(lastPlayed)}";
-
-    /// <summary>The names of a world's characters, as many as fit in a slot.</summary>
+    /// <summary>The names of a world's characters, one per line, as many as fit in a slot.</summary>
     public static string CharacterNames(IReadOnlyList<WorldCharacter> characters) {
         const int shown = 3;
         if (characters.Count == 0) return "No characters yet";
 
-        var names = string.Join(", ", characters.OrderByDescending(c => c.LastPlayed).Take(shown).Select(c => c.Name));
-        return characters.Count > shown ? $"{names} and {characters.Count - shown} more" : names;
+        var names = string.Join("\n", characters.OrderByDescending(c => c.LastPlayed).Take(shown).Select(c => c.Name));
+        return characters.Count > shown ? $"{names}\nand {characters.Count - shown} more" : names;
     }
 
     public static string WorldHelp(IReadOnlyList<WorldCharacter> characters) {
@@ -108,13 +100,13 @@ internal static class WorldUiTexts {
     public static string CharacterLine(CharacterSummary summary) {
         var minutes = (int) (summary.PlayTime / 60f);
         var parts = new List<string>();
-        if (summary.Area.Length > 0) parts.Add(Area(summary.Area));
         parts.Add(minutes >= 60 ? $"{minutes / 60}h {minutes % 60:00}m" : $"{minutes}m");
         if (summary.Completion > 0f) {
             parts.Add(summary.Completion.ToString("0.#", CultureInfo.InvariantCulture) + "%");
         }
 
-        return string.Join("   ", parts);
+        var line = string.Join("   ", parts);
+        return summary.Area.Length > 0 ? $"{Area(summary.Area)}\n{line}" : line;
     }
 
     public static string CharacterHelp(string lastPlayedBy, DateTime lastPlayed) =>

@@ -583,7 +583,7 @@ internal class ClientManager : IClientManager {
         // ModHooks.ApplicationQuitHook -= OnApplicationQuit;
     }
 
-    /// <summary>Worlds and characters: picking, loading, uploading, the export.</summary>
+    /// <summary>Worlds and characters: picking, loading, uploading, the import into single player.</summary>
     private readonly WorldSession _worldSession;
 
     /// <summary>

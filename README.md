@@ -24,6 +24,11 @@ Choose "Host a Game" to open one of your worlds for others, or "Join a Game" to 
 Then choose how you find each other: through Steam, with a lobby code, or by address and port.
 Your name and your own difficulty are set on the first page too.
 
+To go on alone with a multiplayer character, choose "Start Game" and select an empty save slot: below it is "Import from Multiplayer".
+It copies the character with its world into that slot; the multiplayer character stays as it is.
+Existing saves are never replaced. The choice only appears if no file of the slot is left in the game's save folder.
+A slot that you cleared in the game still has backups there (such as `user2.dat.bak1`); move them to another folder first.
+
 ### Steam Support
 SSMP fully supports Steam networking.
 This means you can easily host a game and invite your friends through the Steam overlay without worrying about port forwarding or IP addresses.

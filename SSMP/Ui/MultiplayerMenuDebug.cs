@@ -23,7 +23,7 @@ internal static class MultiplayerMenuDebug {
 
     /// <summary>Show a page with example data.</summary>
     /// <param name="page">Main, Host, HostSteam, HostLobby, HostAddress, Join, JoinLobby, JoinPublic, JoinAddress or
-    /// Difficulty.</param>
+    /// Settings.</param>
     /// <param name="count">How many public lobbies there are.</param>
     public static string Show(string page, int count) {
         if (_menu == null) return "no ui";
@@ -121,7 +121,6 @@ internal static class MultiplayerMenuDebug {
         public void JoinPublic(PublicLobbyInfo lobby) => Log($"join public {lobby.Name}");
         public void JoinAddress(string address, int port) => Log($"join {address}:{port}");
         public void FetchLobbies() => Log("fetch");
-        public void Export() => Log("export");
 
         /// <summary>Really back, so that nobody is stuck in the example.</summary>
         public void Leave() {

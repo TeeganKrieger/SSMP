@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using SSMP.Game.World;
@@ -26,11 +27,16 @@ internal class WorldUi : IWorldUi {
     private bool _waiting;
     private Action<CharacterPick?>? _onPicked;
     private Action<CharacterEdit>? _onEdit;
-    /// <summary>Set while an export is being written.</summary>
-    private Action<string?>? _exportResult;
+    /// <summary>Tells whoever waits for a choice that there will be none.</summary>
+    private Action? _giveUp;
+    /// <summary>Counts the lists that were opened: an import only goes on in its own.</summary>
+    private int _importNumber;
+    private bool _importFromMenu;
 
     private const string WorldsPage = "worlds";
     private const string CharactersPage = "characters";
+    private const string ImportWorldsPage = "import-worlds";
+    private const string ImportCharactersPage = "import-characters";
 
     /// <summary>The key of the empty slot that starts something new.</summary>
     private const string NewKey = "new:";
@@ -39,6 +45,7 @@ internal class WorldUi : IWorldUi {
         _username = username;
         _hideMenu = hideMenu;
         _showMenu = showMenu;
+        _screen.TakenOver = GiveUp;
     }
 
     public bool IsOpen => _screen.IsOpen;
@@ -48,6 +55,7 @@ internal class WorldUi : IWorldUi {
 
     internal void PickWorld(IWorldSource source, Action<string?> onPicked) {
         Open(WorldsPage);
+        _giveUp = () => onPicked(null);
         ShowWorlds(source, onPicked, null, "");
     }
 
@@ -194,10 +202,9 @@ internal class WorldUi : IWorldUi {
         CharacterList list, string? lastUsedId, string username, bool canEdit, string? notice,
         Action<CharacterPick?> onPicked, Action<CharacterEdit> onEdit
     ) {
-        if (_screen.PageId != CharactersPage) {
-            Open(CharactersPage);
-            _error = "";
-        }
+        if (_screen.PageId != CharactersPage) _error = "";
+        Open(CharactersPage);
+        _giveUp = () => onPicked(null);
 
         _list = list;
         _lastUsed = lastUsedId;
@@ -242,6 +249,7 @@ internal class WorldUi : IWorldUi {
         if (_screen.PageId != CharactersPage) return;
 
         Log("characters", "closed");
+        _giveUp = null;
         _onPicked = null;
         _onEdit = null;
         _screen.Close();
@@ -266,8 +274,24 @@ internal class WorldUi : IWorldUi {
         Leave(true);
     }
 
+    /// <summary>
+    /// Another menu takes the place of whatever is open: as going back, but that menu shows itself.
+    /// </summary>
+    public void GiveUp() {
+        var answer = _giveUp;
+        _giveUp = null;
+        _onPicked = null;
+        _onEdit = null;
+        _screen.Close();
+        if (answer == null) return;
+
+        TestEventLog.Log("world_ui", ("screen", "any"), ("action", "given_up"));
+        answer();
+    }
+
     /// <summary>The game left the main menu.</summary>
     public void Dismiss() {
+        _giveUp = null;
         _onPicked = null;
         _onEdit = null;
         _screen.Close();
@@ -397,175 +421,136 @@ internal class WorldUi : IWorldUi {
         _onPicked?.Invoke(pick);
     }
 
-    /// <inheritdoc />
-    public void PickExport(WorldStore store, IReadOnlyList<ExportSlot> slots, Action<ExportChoice?> onPicked) =>
-        PickExport(new StoreWorldSource(store), slots, onPicked);
+    /// <summary>Whether the lists of an import are open, which belong to the game's save selection.</summary>
+    public bool IsImport => ImportOpen && !_importFromMenu;
 
-    internal void PickExport(IWorldSource source, IReadOnlyList<ExportSlot> slots, Action<ExportChoice?> onPicked) {
-        Open("export-worlds");
-        ExportWorlds(source, slots, onPicked, null);
+    private bool ImportOpen => _screen.PageId is ImportWorldsPage or ImportCharactersPage;
+
+    /// <summary>
+    /// Import to single player: world, character, question. Going back leaves everything as it was and leads to
+    /// whatever is behind, not to the multiplayer menu.
+    /// </summary>
+    /// <param name="source">The worlds, or null if they cannot be read.</param>
+    /// <param name="slot">The number of the empty slot.</param>
+    /// <param name="import">Writes the choice, returns null or a reason for the player.</param>
+    /// <param name="imported">Called after it is written and the lists are closed.</param>
+    /// <param name="fromMenu">Opened from the multiplayer menu and leading back there, only to look at the lists.</param>
+    public void PickImport(
+        IWorldSource? source, int slot, Func<ImportChoice, string?> import, Action imported, bool fromMenu = false
+    ) {
+        _importFromMenu = fromMenu;
+        Open(ImportWorldsPage);
+        ImportWorlds(source, slot, import, imported, null);
     }
 
-    private void ExportWorlds(
-        IWorldSource source, IReadOnlyList<ExportSlot> slots, Action<ExportChoice?> onPicked, string? select
+    private void ImportWorlds(
+        IWorldSource? source, int slot, Func<ImportChoice, string?> import, Action imported, string? select
     ) {
-        var error = "";
-        var worlds = Attempt(source.List, ref error) ?? [];
-        Action back = () => {
-            Log("export", "back");
-            Leave(true);
-            onPicked(null);
-        };
+        var error = source == null ? T.StoreFailed : "";
+        var worlds = source != null ? Attempt(source.List, ref error) ?? [] : [];
         _screen.Show(new Page {
-            Id = "export-worlds",
-            Title = T.ExportWorldTitle,
+            Id = ImportWorldsPage,
+            Title = T.ImportWorldTitle,
             Kind = PageKind.Slots,
-            Notice = T.ExportNotice,
+            Notice = T.ImportNotice(slot),
             Error = error,
-            Empty = T.ExportEmpty,
-            Rows = worlds.Select(w => WorldRow(source, worlds, w)).ToList(),
+            Empty = error.Length > 0 ? "" : T.ImportEmpty,
+            Rows = worlds.Select(w => WorldRow(source!, worlds, w)).ToList(),
             Select = select,
-            Choose = row => Characters(row.Key),
+            Choose = row => ImportCharacters(source!, slot, import, imported, row.Key),
             Help = row => worlds.FirstOrDefault(w => w.Folder == row.Key) is { } world
                 ? T.WorldHelp(world.Characters)
                 : "",
-            Back = back,
+            Back = () => {
+                Log("import", "back");
+                Leave(true);
+            },
             Buttons = [new PageButton { Label = T.Back }]
         });
-        Log("export", "worlds", ("count", worlds.Count));
-        return;
-
-        void Characters(string? folder) {
-            if (folder != null) ExportCharacters(source, slots, onPicked, folder, null);
-        }
+        Log("import", "worlds", ("count", worlds.Count));
     }
 
-    private void ExportCharacters(
-        IWorldSource source, IReadOnlyList<ExportSlot> slots, Action<ExportChoice?> onPicked, string folder,
-        string? select
+    private void ImportCharacters(
+        IWorldSource source, int slot, Func<ImportChoice, string?> import, Action imported, string folder
     ) {
         var error = "";
         var characters = (Attempt(() => source.Characters(folder), ref error) ?? [])
             .OrderByDescending(c => c.Value.LastPlayed).ToList();
-        _screen.Show(new Page {
-            Id = "export-characters",
-            Title = T.ExportCharacterTitle,
+        Show("");
+        return;
+
+        void Show(string locked) => _screen.Show(new Page {
+            Id = ImportCharactersPage,
+            Title = T.ImportCharacterTitle,
             Error = error,
-            Empty = T.ExportNoCharacters,
+            Empty = error.Length > 0 ? "" : T.ImportNoCharacters,
             Kind = PageKind.Slots,
+            Locked = locked,
             // A character that was never saved has nothing to copy
             Rows = characters.Select(c => CharacterRow(
                 c.Key, c.Value.Name, c.Value.Summary, c.Value.Save != null, false, c.Value.Save != null)).ToList(),
             Help = row => characters.FirstOrDefault(c => c.Key == row.Key).Value is { } c
                 ? T.CharacterHelp(c.LastPlayedBy, c.LastPlayed)
                 : "",
-            Select = select,
-            Choose = row => Slots(row.Key),
-            Back = () => ExportWorlds(source, slots, onPicked, folder),
-            Buttons = [new PageButton { Label = T.Back }]
-        });
-        return;
-
-        void Slots(string? id) {
-            var character = characters.FirstOrDefault(c => c.Key == id);
-            if (character.Value?.Save != null) {
-                ExportSlots(source, slots, onPicked, folder, character.Key, character.Value.Name);
-            }
-        }
-    }
-
-    private void ExportSlots(
-        IWorldSource source, IReadOnlyList<ExportSlot> slots, Action<ExportChoice?> onPicked, string folder,
-        string id, string name
-    ) {
-        Show("");
-        return;
-
-        void Show(string locked) => _screen.Show(new Page {
-            Id = "export-slots",
-            Title = T.ExportSlotTitle,
-            Kind = PageKind.Slots,
-            Locked = locked,
-            Rows = slots.Select(s => new PageRow {
-                Key = s.Slot.ToString(),
-                Title = T.Slot(s.Slot),
-                Slot = new SlotInfo {
-                    Name = s.IsUsed ? T.Slot(s.Slot) : T.EmptySlot(s.Slot),
-                    Line = s.Description,
-                    Empty = !s.IsUsed
-                }
-            }).ToList(),
-            Help = row => slots.FirstOrDefault(s => s.Slot.ToString() == row.Key) is { IsUsed: true }
-                ? T.SlotUsedHelp
-                : T.SlotEmptyHelp,
-            // Only counts when the page is first shown: an empty slot, so nothing is replaced without going there
-            Select = slots.FirstOrDefault(s => !s.IsUsed)?.Slot.ToString(),
             Choose = row => Choose(row.Key),
-            Back = () => {
-                _exportResult = null;
-                ExportCharacters(source, slots, onPicked, folder, id);
-            },
+            Back = () => ImportWorlds(source, slot, import, imported, folder),
             Buttons = [new PageButton { Label = T.Back }]
         });
 
-        void Choose(string? key) {
-            var slot = slots.FirstOrDefault(s => s.Slot.ToString() == key);
-            if (slot == null) return;
+        void Choose(string id) {
+            var character = characters.FirstOrDefault(c => c.Key == id);
+            if (character.Value?.Save == null) return;
 
-            if (!slot.IsUsed) {
-                Export(slot);
-                return;
-            }
+            _screen.Ask(T.ImportQuestionTitle, T.ImportQuestion(character.Value.Name, slot), yes => {
+                Log("import", "question", ("answer", yes), ("slot", slot));
+                if (!yes) return;
 
-            _screen.Ask(T.OverwriteTitle, T.OverwriteQuestion(slot.Slot, slot.Description), yes => {
-                Log("export", "overwrite_question", ("answer", yes), ("slot", slot.Slot));
-                if (yes) Export(slot);
+                Show(T.Importing);
+                MonoBehaviourUtil.Instance.StartCoroutine(Import(id));
             });
         }
 
-        void Export(ExportSlot slot) {
-            Log("export", "picked", ("slot", slot.Slot), ("used", slot.IsUsed));
-            // Before the call: the answer may come from within it
-            _exportResult = error => {
-                Log("export", "result", ("ok", error == null));
-                Show("");
-                if (error == null) {
-                    _screen.Tell(T.ExportSlotTitle, T.ExportDone(name, slot.Slot), () => Leave(true));
-                } else {
-                    _screen.Tell(T.ExportFailedTitle, error, () => { });
-                }
-            };
-            Show(T.Exporting);
-            try {
-                onPicked(new ExportChoice(folder, id, slot.Slot));
-            } catch (Exception e) {
-                Logger.Error($"Export failed:\n{e}");
-                ShowExportResult(T.ExportFailed);
-            }
-        }
-    }
+        IEnumerator Import(string id) {
+            var number = _importNumber;
+            // The text first, as reading a large save takes a moment
+            yield return null;
+            yield return null;
+            // Closed meanwhile, whatever by
+            if (number != _importNumber || !ImportOpen) yield break;
 
-    /// <inheritdoc />
-    public void ShowExportResult(string? error) {
-        var result = _exportResult;
-        _exportResult = null;
-        if (_screen.PageId == "export-slots") result?.Invoke(error);
+            var failed = import(new ImportChoice(folder, id));
+            Log("import", "result", ("ok", failed == null));
+            if (failed == null) {
+                Leave(true);
+                imported();
+                yield break;
+            }
+
+            Show("");
+            _screen.Tell(T.ImportFailedTitle, failed, () => { });
+        }
     }
 
     private void Open(string page) {
-        if (_screen.IsOpen) {
-            if (_screen.PageId != page) _screen.Close();
-            else return;
-        }
+        // Another list, as after a Steam invite: whoever waits for the old one learns that it is over
+        if (_screen.IsOpen && _screen.PageId != page) GiveUp();
 
-        _hideMenu();
+        _importNumber++;
+        _screen.Cover = page == ImportWorldsPage && !_importFromMenu;
+        // Also when this list is open already: the menu may have come up since
+        if (!_screen.Cover) _hideMenu();
     }
 
     /// <summary>The slot of the game that the lists are drawn after, to look at from tools.</summary>
     internal string DescribeSlots() => _screen.DescribeSlots();
 
+    /// <summary>The slots on show with their sizes and texts.</summary>
+    internal string MeasureSlots() => _screen.MeasureSlots();
+
     /// <summary>Close the menu. Going back leads to the multiplayer menu.</summary>
     private void Leave(bool back) {
+        _giveUp = null;
+        if (IsImport) back = false;
         _screen.Close();
         if (back) _showMenu();
     }

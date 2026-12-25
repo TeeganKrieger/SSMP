@@ -120,7 +120,7 @@ internal partial class WorldSession {
         WorldConvert.IsSessionRunning = () => _netClient.IsConnected;
         _uiManager.PickHostWorld = done => PickHostWorld(serverManager, done);
         _uiManager.SessionSavesBeforeLeaving = () => NeedsSaveToLeave;
-        _uiManager.RequestExportEvent += OnExportRequested;
+        _uiManager.SlotImport = this;
         EventHooks.SaveBeforeLeaving = willSave => willSave && NeedsSaveToLeave ? SaveToLeave() : null;
         _saveManager.Saving += OnSaving;
         _netClient.WorldMessageEvent += OnMessage;
@@ -258,7 +258,11 @@ internal partial class WorldSession {
         _characterId = "";
         _disconnect();
         if (_isHost) _uiManager.RequestServerStop();
-        if (message != null) Fail(message);
+        if (message == null) return;
+
+        Fail(message);
+        // The list closed by itself: without this neither menu would be there
+        _uiManager.OpenMultiplayerMenuForMessage();
     }
 
     private void OnMessage(WorldMessage message) {

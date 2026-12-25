@@ -11,7 +11,7 @@ A multiplayer world is **one file, `save.json`**, holding the shared world and t
 joined it. The server (an in-game host or the standalone server) is the authority. Every player who joins gets a full
 copy (the **mirror**), so anyone can host that world later. A character belongs to exactly one world. Nothing from a
 world is ever merged into a player's single-player save; multiplayer and single-player saves are fully separate. A
-copy can leave a world only through an explicit **Export to single player**.
+copy can leave a world only through an explicit **Import from Multiplayer** into an empty single-player slot.
 
 This matches how the game itself saves (one world + one character per file) and removes the merge of two worlds,
 which caused the save problems that rules could not fix (a guest past an act boss that is alive at home, one save
@@ -66,7 +66,7 @@ A character has its own ID and a name; the username is only what others see onli
    Picking a character that somebody else played last asks first: "Last played by Jax. Continue?"
 4. Only then the server sends the character's save and the player's game loads.
 
-The host picks from the same list after choosing the world, and the export to single player uses it too. Host only:
+The host picks from the same list after choosing the world, and the import into single player uses it too. Host only:
 rename and delete a character. The server still refuses a username that is already online.
 
 ### Mirrors and the newer copy
@@ -97,13 +97,24 @@ rename and delete a character. The server still refuses a username that is alrea
 
 ### UI
 
-* Single-player slot selection is unchanged.
+* Single-player slot selection is unchanged, except for one added choice below an empty slot (see the import).
 * Multiplayer: **host first, then select or create a save** from a list showing name, players who joined, act, last
   played. Rename and delete (delete removes only the local copy).
 * Joiners never pick a save; the server provides it.
-* **Export to single player** sits next to Host/Join, lists the mirrored saves, lets you pick any character in that
-  mirror and a single-player slot; an "Are you sure?" prompt appears before overwriting a used slot. The export is a
-  copy that never comes back.
+* **Import from Multiplayer** stands on the game's own save selection, below the selected slot if that one is empty:
+  world, character, one question, then the character is copied into the slot. The multiplayer character stays as it is,
+  and the copy never comes back.
+  * **A single-player save can never be replaced**, not even after a question. A slot is empty only if the game shows it
+    as empty (not loading, damaged or incompatible) *and* nothing of it is on disk in the real single-player folder:
+    `userN.dat`, its backups `userN.dat.bak*`, `.del` and `.new`, saves of older versions `userN_*.dat`, any other name
+    beginning with `userN`, restore points in `Restore_PointsN`. A folder that cannot be read counts as used.
+  * This is checked when the choice is offered, when it is pressed and again right before the file gets its name. The
+    save is written to a temporary file first; its move to `userN.dat` fails if there is a file. `EmptySlot` is the only
+    code that writes there.
+  * The game's own "Clear Save" leaves the backups `userN.dat.bak*` behind, so a cleared slot gets no choice until the
+    player moves those files elsewhere.
+  * The game's slots are only read. After an import the game reads that slot again (`SaveSlotButton.ResetButton`). The
+    save folder is not switched.
 * Standalone server: the save is chosen in its text config (later in its UI); it can create a new world itself.
 
 ## Story items of NPCs: the list
@@ -219,7 +230,7 @@ until the next call or ride.
 * Our current multiplayer test saves are converted once: the host's multiplayer slot becomes `world` + the host's
   character; each guest's multiplayer slot becomes their character in that world. (Only the dev team has the mod.)
 * Single-player saves are never touched. The new design uses a new folder; the old multiplayer folder is left as it
-  is, so an older mod build can still use it. Any character can also be exported to single player.
+  is, so an older mod build can still use it. Any character can also be imported into an empty single-player slot.
 
 ## 5. Plan
 
@@ -230,7 +241,7 @@ Build order (play test only after everything is built):
    load it, lay the world over it; remove merge-back. Character list on join, with its UI. No more cutscene replay. NPC
    story items on join.
 3. Host as a character: the world comes from `save.json`, not from the host's slot.
-4. Mirrors (send on join and at save points, newer-copy rule), the multiplayer save list UI, export to single player.
+4. Mirrors (send on join and at save points, newer-copy rule), the multiplayer save list UI, import into single player.
 5. Standalone server: new world, config, saving to disk.
 6. Convert our test saves, adapt the test harness (slot selection, boss-test worlds via a dev-only tool), retest.
 

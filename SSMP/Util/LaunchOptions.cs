@@ -14,16 +14,12 @@ internal static class LaunchOptions {
     private const string JoinSlotEnvironment = "SSMP_JOIN_SLOT";
     private const string WorldArgument = "--ssmp-world=";
     private const string CharacterArgument = "--ssmp-character=";
-    private const string ExportArgument = "--ssmp-export=";
 
     /// <summary>The world a host picks without the menus (<c>SSMP_WORLD</c>), or null.</summary>
     public static string? World { get; } = Read(WorldArgument, "SSMP_WORLD");
 
     /// <summary>The character that is picked without the menus (<c>SSMP_CHARACTER</c>), or null.</summary>
     public static string? Character { get; } = Read(CharacterArgument, "SSMP_CHARACTER");
-
-    /// <summary>An export without the menus: <c>world|character|slot</c> (<c>SSMP_EXPORT</c>), or null.</summary>
-    public static string? Export { get; } = Read(ExportArgument, "SSMP_EXPORT");
 
     private static string? Read(string argument, string variable) {
         string? value = null;

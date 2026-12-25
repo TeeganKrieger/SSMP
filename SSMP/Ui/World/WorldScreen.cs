@@ -58,7 +58,7 @@ internal class Page {
     public string Empty = "";
     public List<PageRow> Rows = [];
     public List<PageButton> Buttons = [];
-    /// <summary>Slots: what can be done with the selected one, beside it as the game's "Clear Save".</summary>
+    /// <summary>Slots: what can be done with the selected one, below it as the game's "Clear Save".</summary>
     public List<PageButton> Actions = [];
     /// <summary>The row to select when the page is shown first. Without rows the second button is focused.</summary>
     public string? Select;
@@ -101,12 +101,19 @@ internal class WorldScreen {
     private const float EntryTop = 190f;
     private const int VisibleEntries = 6;
     private const float ShortTop = 200f;
-    /// <summary>Four slots fit, as in the game.</summary>
-    private const float SlotStep = 148f;
-    private const float SlotTop = 350f;
-    private const int VisibleSlots = 4;
-    private const float SlotHelpY = -268f;
-    private const float ActionWidth = 200f;
+    /// <summary>The slots are cards side by side, four at once as in the game and nearly as large.</summary>
+    private const int MostCards = 4;
+    private const float CardTop = 338f;
+    private const float CardHeight = 546f;
+    private const float CardWidth = CardHeight * SlotLook.Proportion;
+    /// <summary>Room for the cursors between two cards.</summary>
+    private const float CardGap = 50f;
+    /// <summary>What the arrows need at both ends of the row together.</summary>
+    private const float CardMargin = 240f;
+    private const float CardBarY = 352f;
+    private const float ActionY = -238f;
+    private const float ActionStep = 170f;
+    private const float SlotHelpY = -286f;
     private const float KeysTop = 170f;
     private const float KeyStep = 80f;
     /// <summary>Wide enough that the game's cursors fit between two letters.</summary>
@@ -138,6 +145,9 @@ internal class WorldScreen {
     /// <summary>Whether the game is seen behind and has to be dimmed. The title menu's background is left as it is.</summary>
     public bool Dim;
 
+    /// <summary>Whether what is behind is not to be seen at all: another screen that stays as it is.</summary>
+    public bool Cover;
+
     /// <summary>Whether entries are drawn as the game does: no boxes, its cursors beside the selected one.</summary>
     private bool GameLook => _look is { HasCursors: true };
 
@@ -149,6 +159,9 @@ internal class WorldScreen {
     private const float LockedBackDelay = 120f;
 
     private static readonly string[] Keys = ["ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789'-._:"];
+
+    /// <summary>The one screen that is shown and reads input. Opening another one closes it.</summary>
+    private static WorldScreen? _front;
 
     private GameObject? _root;
     private RectTransform? _pageRoot;
@@ -164,7 +177,7 @@ internal class WorldScreen {
     private int _button;
     private int _hover = -1;
     private bool _onButtons;
-    /// <summary>The action beside the selected slot that has the focus, or -1.</summary>
+    /// <summary>The action below the selected slot that has the focus, or -1.</summary>
     private int _action = -1;
     private float _ignoreUntil;
     private float _busySince;
@@ -172,8 +185,10 @@ internal class WorldScreen {
 
     /// <summary>The scroll bar of a page, the part of it that the list runs along, and whether it is held.</summary>
     private RectTransform? _bar;
-    private float _barTop;
-    private float _barHeight;
+    private float _barStart;
+    private float _barLength;
+    /// <summary>The bar over a row of slots runs from left to right.</summary>
+    private bool _barAcross;
     private bool _dragging;
 
     /// <summary>What the mouse can point at, filled while drawing.</summary>
@@ -205,6 +220,9 @@ internal class WorldScreen {
         public Action Cancel = () => { };
     }
 
+    /// <summary>Called when another screen has opened and closed this one.</summary>
+    public Action? TakenOver;
+
     public bool IsOpen => _root != null;
 
     /// <summary>Whether one of the buttons has the focus, not a row.</summary>
@@ -231,7 +249,7 @@ internal class WorldScreen {
     private bool GameQuestion => GameLook && _modal is { Name: null };
 
     private int Visible => _page.Kind switch {
-        PageKind.Slots => VisibleSlots,
+        PageKind.Slots => VisibleCards,
         PageKind.Entries => VisibleEntries,
         _ => VisibleRows
     };
@@ -295,6 +313,27 @@ internal class WorldScreen {
     /// <summary>What the look of the slots is taken from, see <see cref="SlotLook.Describe"/>.</summary>
     public string DescribeSlots() => IsOpen ? (_slotLook ?? new SlotLook(_look)).Describe() : "closed";
 
+    /// <summary>The slots on show as they were built, to check them without a picture.</summary>
+    public string MeasureSlots() {
+        if (_root == null) return "closed";
+        if (_page.Kind != PageKind.Slots || _slotLook == null) return "no slots on this page";
+
+        var canvas = ((RectTransform) _root.transform).rect;
+        var text = new System.Text.StringBuilder(
+            $"canvas={canvas.width:0}x{canvas.height:0} screen={Screen.width}x{Screen.height} slots={_page.Rows.Count} " +
+            $"visible={VisibleCards} first={_scroll} card={CardWidth:0}x{CardHeight:0} step={CardStep:0} " +
+            $"{_slotLook.Source}\n");
+        var outside = 0;
+        for (var i = 0; i < _page.Rows.Count; i++) {
+            if (!_slots.TryGetValue(_page.Rows[i].Key, out var view) || !view.Root.gameObject.activeSelf) continue;
+
+            text.Append($"\"{_page.Rows[i].Title}\"{(i == _row && !_onButtons ? " selected" : "")}");
+            outside += view.Measure(text);
+        }
+
+        return text.Append($"textsOutside={outside}").ToString();
+    }
+
     /// <summary>The ID of the page on show.</summary>
     public string PageId => IsOpen ? _page.Id : "";
 
@@ -345,6 +384,7 @@ internal class WorldScreen {
     public void Close() {
         if (_root == null) return;
 
+        if (_front == this) _front = null;
         CloseModal();
         ClearSlots();
         _look = null;
@@ -476,6 +516,10 @@ internal class WorldScreen {
     private void Open() {
         if (_root != null) return;
 
+        var before = _front;
+        _front = this;
+        before?.Close();
+
         _root = new GameObject("SSMP_WorldScreen");
         var rect = _root.AddComponent<RectTransform>();
         rect.SetParent(UiManager.UiGameObject!.transform, false);
@@ -483,13 +527,18 @@ internal class WorldScreen {
         rect.anchorMax = Vector2.one;
         rect.offsetMin = rect.offsetMax = Vector2.zero;
         // Also takes the clicks that would go to what is behind
-        _root.AddComponent<Image>().color = Dim ? PauseDim : Color.clear;
+        _root.AddComponent<Image>().color = Cover ? Color.black : Dim ? PauseDim : Color.clear;
         // The game may have made its menus anew since the last time
         _look = GameMenuLook.Load();
 
         _ignoreUntil = Time.unscaledTime + InputDelay;
         _mouse = Input.mousePosition;
         MonoBehaviourUtil.Instance.OnUpdateEvent += Update;
+        if (before == null) return;
+
+        // Last: what it calls may open or close menus itself
+        TestEventLog.Log("menu_taken_over", ("page", before._page.Id));
+        before.TakenOver?.Invoke();
     }
 
     private void OpenModal(Modal modal) {
@@ -544,10 +593,10 @@ internal class WorldScreen {
         var help = _page.Help != null && Selected is { } selected ? _page.Help(selected) : "";
 
         if (_page.Kind == PageKind.Slots) {
-            Text(help, SlotHelpY, 44f, 32, W.Plain);
+            Text(help, SlotHelpY, 40f, 30, W.Plain);
             var both = status.Length > 0 && _page.Notice.Length > 0;
-            Text(status, both ? -312f : -332f, both ? 40f : 80f, 34, color);
-            Text(_page.Notice, both ? -356f : -332f, both ? 48f : 80f, 32, W.Warning);
+            Text(status, both ? -322f : -341f, both ? 32f : 66f, 32, color);
+            Text(_page.Notice, both ? -356f : -341f, both ? 36f : 66f, 30, W.Warning);
             return;
         }
 
@@ -585,7 +634,7 @@ internal class WorldScreen {
         targets.Add(new Target(rect, hover, click));
         var entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
         entry.callback.AddListener(_ => {
-            if (_root != null && _page.Locked.Length == 0) click();
+            if (_root != null && _front == this && _page.Locked.Length == 0) click();
         });
         rect.gameObject.AddComponent<EventTrigger>().triggers.Add(entry);
     }
@@ -721,11 +770,15 @@ internal class WorldScreen {
             return;
         }
 
+        if (_page.Kind == PageKind.Slots) {
+            DrawSlots();
+            return;
+        }
+
         var visible = Visible;
-        var rowHeight = _page.Kind == PageKind.List ? RowHeight : _page.Kind == PageKind.Slots ? SlotStep : EntryStep;
+        var rowHeight = _page.Kind == PageKind.List ? RowHeight : EntryStep;
         var step = _page.Kind == PageKind.List ? RowStep : rowHeight;
         var top = _page.Kind switch {
-            PageKind.Slots => SlotTop,
             PageKind.Entries => EntryTop + EntryStep / 2f,
             _ => _page.Short ? ShortTop : ListTop
         };
@@ -733,19 +786,6 @@ internal class WorldScreen {
         var lines = LineCount;
         _scroll = System.Math.Max(System.Math.Min(_scroll, FirstLineOf(_row)), LineOf(_row) - visible + 1);
         _scroll = System.Math.Max(0, System.Math.Min(_scroll, lines - visible));
-
-        if (_page.Kind == PageKind.Slots) {
-            // The others go on where they are, or their ornaments would unfold with each move
-            for (var i = 0; i < rows.Count; i++) {
-                if (i >= _scroll && i < _scroll + visible && _modal == null) continue;
-                if (_slots.TryGetValue(rows[i].Key, out var hidden)) hidden.Root.gameObject.SetActive(false);
-            }
-
-            foreach (var gone in _slots.Keys.Where(k => rows.TrueForAll(row => row.Key != k)).ToList()) {
-                _slots[gone].Destroy();
-                _slots.Remove(gone);
-            }
-        }
 
         var line = 0;
         for (var index = 0; index < rows.Count && line < _scroll + visible; index++, line++) {
@@ -762,9 +802,6 @@ internal class WorldScreen {
 
             var y = top - rowHeight / 2f - (line - _scroll) * step;
             switch (_page.Kind) {
-                case PageKind.Slots:
-                    DrawSlot(index, y);
-                    break;
                 case PageKind.Entries:
                     DrawEntry(index, y);
                     break;
@@ -778,11 +815,11 @@ internal class WorldScreen {
 
         // Where in the list one is
         var height = visible * step - (step - rowHeight);
-        // Beyond the right cursor of a row, or beyond the actions of a slot
-        var x = _page.Kind == PageKind.Slots ? BarBesideSlots : RowWidth / 2f + 62f;
+        // Beyond the right cursor of a row
+        var x = RowWidth / 2f + 62f;
         if (GameLook && _look!.Scrollbar(_root!.transform, x, top - height / 2f, height,
                 (float) _scroll / (lines - visible)) is { } bar) {
-            KeepBar(bar, top, height);
+            KeepBar(bar, top, height, false);
             return;
         }
 
@@ -790,13 +827,14 @@ internal class WorldScreen {
         var thumb = System.Math.Max(30f, height * visible / lines);
         var offset = (height - thumb) * _scroll / (lines - visible);
         W.Box(_pageRoot!, "Thumb", x, top - offset - thumb / 2f, 8f, thumb, W.Gold);
-        KeepBar(track, top, height);
+        KeepBar(track, top, height, false);
     }
 
-    private void KeepBar(RectTransform bar, float top, float height) {
+    private void KeepBar(RectTransform bar, float start, float length, bool across) {
         _bar = bar;
-        _barTop = top;
-        _barHeight = height;
+        _barStart = start;
+        _barLength = length;
+        _barAcross = across;
     }
 
     /// <summary>A click on the scroll bar, and holding it, moves the list there.</summary>
@@ -811,25 +849,30 @@ internal class WorldScreen {
         }
 
         // Wider than the track: the ornament that slides on it is
-        var x = ((RectTransform) _bar.transform).anchoredPosition.x;
-        if (click && Mathf.Abs(mouse.x - x) <= 36f && mouse.y <= _barTop && mouse.y >= _barTop - _barHeight) {
-            _dragging = true;
-        }
+        var bar = _bar.anchoredPosition;
+        var along = _barAcross ? mouse.x - _barStart : _barStart - mouse.y;
+        var beside = _barAcross ? Mathf.Abs(mouse.y - bar.y) <= 14f : Mathf.Abs(mouse.x - bar.x) <= 36f;
+        if (click && beside && along >= 0f && along <= _barLength) _dragging = true;
 
         if (!_dragging) return false;
 
         var hidden = LineCount - Visible;
-        var scroll = Mathf.RoundToInt(Mathf.Clamp01((_barTop - mouse.y) / _barHeight) * hidden);
+        var scroll = Mathf.RoundToInt(Mathf.Clamp01(along / _barLength) * hidden);
         if (scroll == _scroll || hidden <= 0) return true;
 
+        ScrollTo(scroll);
+        return true;
+    }
+
+    /// <summary>Show the list from this line on. The selection stays in view.</summary>
+    private void ScrollTo(int scroll) {
         _scroll = scroll;
-        // The selection stays in view, and its heading does not pull the list back
+        // Its heading does not pull the list back
         while (_row < _page.Rows.Count - 1 && FirstLineOf(_row) < scroll) _row++;
         while (_row > 0 && LineOf(_row) >= scroll + Visible) _row--;
         _onButtons = false;
         _action = -1;
         Draw();
-        return true;
     }
 
     private void DrawEntry(int index, float y) {
@@ -847,51 +890,107 @@ internal class WorldScreen {
         AddTarget(_targets, box, () => HoverRow(index), () => ClickRow(index));
     }
 
-    /// <summary>The room that the slots leave for the actions and the scroll bar at their right.</summary>
-    private float SlotWidth => Mathf.Min(1160f, ((RectTransform) _root!.transform).rect.width - 620f);
+    /// <summary>The width that the row of slots may take.</summary>
+    private float CardRoom => ((RectTransform) _root!.transform).rect.width - CardMargin;
 
-    private float ActionX => SlotWidth / 2f + 60f + ActionWidth / 2f;
+    /// <summary>As many as the game shows, fewer only on a narrow screen.</summary>
+    private int VisibleCards =>
+        Mathf.Clamp(Mathf.FloorToInt((CardRoom + CardGap) / (CardWidth + CardGap)), 1, MostCards);
 
-    private float BarBesideSlots => ActionX + ActionWidth / 2f + 40f;
+    /// <summary>From one slot to the next: as in the game where the screen has the room.</summary>
+    private float CardStep {
+        get {
+            var spacing = _slotLook is { Spacing: > 0f } look ? look.Spacing : 1.25f;
+            var most = VisibleCards > 1 ? (CardRoom - CardWidth) / (VisibleCards - 1) : CardWidth + CardGap;
+            return Mathf.Min(Mathf.Max(CardWidth * spacing, CardWidth + CardGap), most);
+        }
+    }
 
-    private void DrawSlot(int index, float y) {
+    /// <summary>The slots side by side. Fewer than fit are centred.</summary>
+    private void DrawSlots() {
+        _slotLook ??= new SlotLook(_look);
+        var rows = _page.Rows;
+        var visible = VisibleCards;
+        var step = CardStep;
+        _scroll = System.Math.Max(System.Math.Min(_scroll, _row), _row - visible + 1);
+        _scroll = System.Math.Max(0, System.Math.Min(_scroll, rows.Count - visible));
+
+        // The others go on where they are, or their ornaments would unfold with each move
+        for (var i = 0; i < rows.Count; i++) {
+            if (i >= _scroll && i < _scroll + visible && _modal == null) continue;
+            if (_slots.TryGetValue(rows[i].Key, out var hidden)) hidden.Root.gameObject.SetActive(false);
+        }
+
+        foreach (var gone in _slots.Keys.Where(k => rows.TrueForAll(row => row.Key != k)).ToList()) {
+            _slots[gone].Destroy();
+            _slots.Remove(gone);
+        }
+
+        var shown = System.Math.Min(visible, rows.Count);
+        var left = -(shown - 1) * step / 2f;
+        for (var i = 0; i < shown; i++) DrawSlot(_scroll + i, left + i * step);
+
+        var hiddenRows = rows.Count - visible;
+        if (hiddenRows <= 0) return;
+
+        // More of them at the left or right
+        var length = (shown - 1) * step + CardWidth;
+        if (_scroll > 0) Arrow("<", -1);
+        if (_scroll < hiddenRows) Arrow(">", 1);
+        var track = W.Box(_pageRoot!, "Track", 0f, CardBarY, length, 3f, W.Edge);
+        var thumb = length * visible / rows.Count;
+        W.Box(_pageRoot!, "Thumb", (length - thumb) * ((float) _scroll / hiddenRows - 0.5f), CardBarY, thumb, 6f,
+            GameLook ? W.Plain : W.Gold);
+        KeepBar(track, -length / 2f, length, true);
+        return;
+
+        void Arrow(string sign, int direction) {
+            var arrow = W.Empty(_pageRoot!, "Arrow", direction * (length / 2f + 66f), CardTop - CardHeight / 2f, 60f,
+                140f);
+            W.Line(arrow, sign, 0f, 0f, 60f, 80f, 64, W.Plain);
+            AddTarget(_targets, arrow, () => { }, () => {
+                PlaySelect();
+                ScrollTo(_scroll + direction);
+            });
+        }
+    }
+
+    private void DrawSlot(int index, float x) {
+        const float y = CardTop - CardHeight / 2f;
         var row = _page.Rows[index];
         var selected = index == _row && !_onButtons;
         // An own object for the mouse: the slot itself outlives the page
-        var box = W.Empty(_pageRoot!, "Slot", 0f, y, SlotWidth, SlotStep - 6f);
+        var box = W.Empty(_pageRoot!, "Slot", x, y, CardWidth, CardHeight);
         W.Line(box, "", 0f, 0f, 10f, 10f, 10, Color.clear).text = row.Title;
         AddTarget(_targets, box, () => HoverRow(index), () => ClickRow(index));
         if (_modal != null) return;
 
-        _slotLook ??= new SlotLook(_look);
         if (!_slots.TryGetValue(row.Key, out var view) || !view.Shows(row)) {
             view?.Destroy();
-            _slots[row.Key] = view = _slotLook.Create(_root!.transform, row, SlotWidth, SlotStep);
+            _slots[row.Key] = view = _slotLook!.Create(_root!.transform, row, CardWidth, CardHeight);
         }
 
-        view.Place(y, selected && _action < 0);
+        view.Place(x, y, selected && _action < 0);
         // Behind the texts and cursors of the page, before the background
         view.Root.SetAsFirstSibling();
 
-        if (selected && _action < 0 && _look is { HasCursors: true } && !view.HasHighlight) {
-            _look.Cursors(_root!.transform, "row:" + row.Key, -SlotWidth / 2f - 36f, SlotWidth / 2f + 36f, y);
-        } else if (selected && _action < 0) {
-            _look?.HideCursors();
+        if (selected && _action < 0 && GameLook) {
+            _look!.Cursors(_root!.transform, "row:" + row.Key, x - CardWidth / 2f - 22f, x + CardWidth / 2f + 22f, y);
         }
 
         if (!selected || _page.Busy || _page.Locked.Length > 0) return;
 
-        for (var i = 0; i < _page.Actions.Count; i++) {
-            var action = _page.Actions[i];
-            if (!Usable(action)) continue;
-
-            var at = i;
-            var actionY = y + ((_page.Actions.Count - 1) / 2f - i) * 58f;
-            var focused = _action == i;
+        var usable = Enumerable.Range(0, _page.Actions.Count).Where(i => Usable(_page.Actions[i])).ToList();
+        for (var i = 0; i < usable.Count; i++) {
+            var at = usable[i];
+            var label = _page.Actions[at].Label;
+            var actionX = x + (i - (usable.Count - 1) / 2f) * ActionStep;
+            const float width = ActionStep - 14f;
+            var focused = _action == at;
             var button = GameLook
-                ? GameEntry(_pageRoot!, action.Label, ActionX, actionY, ActionWidth, 32, focused, true, "action:" + i)
-                : DrawWidget(_pageRoot!, action.Label, ActionX, actionY, ActionWidth, 52f, focused, true);
-            button.sizeDelta = new Vector2(ActionWidth, 54f);
+                ? GameEntry(_pageRoot!, label, actionX, ActionY, width, 28, focused, true, "action:" + at)
+                : DrawWidget(_pageRoot!, label, actionX, ActionY, width, 44f, focused, true);
+            button.sizeDelta = new Vector2(width, 46f);
             AddTarget(_targets, button, () => {
                 if (_action == at && !_onButtons) return;
 
@@ -1215,7 +1314,7 @@ internal class WorldScreen {
     }
 
     private void Update() {
-        if (_root == null) return;
+        if (_root == null || _front != this) return;
 
         // Nothing of the menu behind may be selected, or a press would reach it
         var events = EventSystem.current;
@@ -1372,23 +1471,31 @@ internal class WorldScreen {
                 } while (_button != 0 && !Usable(_page.Buttons[_button]));
             } else if (y != 0 && rows > 0) _onButtons = false;
         } else if (_action >= 0) {
-            var next = _action;
-            do {
-                next += y;
-            } while (y != 0 && next >= 0 && next < _page.Actions.Count && !Usable(_page.Actions[next]));
-
-            // Beyond the actions the list goes on, sideways back to the slot
-            if (y == 0 || next < 0 || next >= _page.Actions.Count) {
+            if (y != 0) {
+                // Between the slot above and the buttons below
                 _action = -1;
-                if (y != 0 && _row + y >= 0 && _row + y < rows) _row += y;
+                _onButtons = y > 0 && buttons > 0;
             } else {
+                var next = _action;
+                do {
+                    next += x;
+                } while (next >= 0 && next < _page.Actions.Count && !Usable(_page.Actions[next]));
+
+                if (next < 0 || next >= _page.Actions.Count) return;
+
                 _action = next;
             }
-        } else if (x != 0 && _page.Kind == PageKind.Slots) {
-            var first = x > 0 && !_page.Busy ? _page.Actions.FindIndex(Usable) : -1;
-            if (first < 0) return;
+        } else if (_page.Kind == PageKind.Slots) {
+            if (x != 0) {
+                if (_row + x < 0 || _row + x >= rows) return;
 
-            _action = first;
+                _row += x;
+            } else if (y > 0) {
+                _action = _page.Busy ? -1 : _page.Actions.FindIndex(Usable);
+                _onButtons = _action < 0 && buttons > 0;
+            } else {
+                return;
+            }
         } else if (x != 0 && _page.Adjust != null) {
             if (!_page.Busy && Selected is { } row) {
                 PlaySelect();
