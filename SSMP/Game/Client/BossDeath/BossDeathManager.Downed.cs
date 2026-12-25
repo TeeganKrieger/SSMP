@@ -319,7 +319,9 @@ internal partial class BossDeathManager {
         hero.gameObject.layer = 2;
         PlayerData.instance.disablePause = false;
         // Where to lie is decided now, the hero gets there with the show
-        _lyingSpot = LyingSpot(hero);
+        var below = GroundBelow(hero);
+        _dropping = below != null;
+        _lyingSpot = below ?? LyingSpot(hero);
         hero.GetComponent<MeshRenderer>().enabled = true;
     }
 
@@ -422,6 +424,29 @@ internal partial class BossDeathManager {
         }
 
         return BesideTheLiving() ?? hero.FindGroundPoint(at, true);
+    }
+
+    /// <summary>
+    /// The ground straight below a hero in the air, null if she stands or if there is nothing to land on safely: no
+    /// ground, or water, spikes and the like on the way.
+    /// </summary>
+    private static Vector3? GroundBelow(HeroController hero) {
+        if (hero.cState.onGround || hero.cState.swimming || hero.cState.hazardDeath) return null;
+
+        var at = hero.transform.position;
+        var ground = hero.FindGroundPoint(at, true);
+        if (at.y - ground.y < 0.1f) return null;
+
+        var middle = new Vector2(at.x, (at.y + ground.y) / 2f);
+        // Down to a little below the feet: spikes can be level with the ground
+        var size = new Vector2(1f, at.y - ground.y + 3f);
+        foreach (var collider in Physics2D.OverlapBoxAll(middle, size, 0f)) {
+            if (collider.GetComponentInParent<SurfaceWaterRegion>() != null) return null;
+            if (collider.GetComponent<DamageHero>() is { } damage && damage != null &&
+                damage.hazardType is not (HazardType.NON_HAZARD or HazardType.ENEMY or HazardType.EXPLOSION)) return null;
+        }
+
+        return new Vector3(at.x, ground.y, at.z);
     }
 
     /// <summary>The place where the hero lies, unless the ground of it is gone meanwhile.</summary>

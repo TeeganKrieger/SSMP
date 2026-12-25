@@ -11,8 +11,8 @@ default death mode. `Normal` and `RespawnOutside` stay as they are.
   is never picked as scene host while a living player is there, and watches the others as spectators do today.
 * **The show** (own screen only; everything that counts happens at once, before any of it): the hit, then a 1.3 s fall
   with the game's big camera shake and rumble ebbing away, 0.4 s lying, 0.3 s to black, the change to the watching view
-  under black, 0.3 s back. With nobody left to watch there is no fade. In the air the hero stays where the hit was and
-  is moved to the lying spot under black. Getting up after a fight: 0.3 s to black, camera and hero placed, the slow
+  under black, 0.3 s back. With nobody left to watch there is no fade. A hero hit in the air falls straight down; over a pit,
+  spikes or water she stays where the hit was and is moved to the lying spot under black. Getting up after a fight: 0.3 s to black, camera and hero placed, the slow
   rise starts and the black fades over its first half (about 1 s). Others see the fall and the rise at normal speed,
   without shake or fades. The black is taken away on every way out. The falls are one table (`DownShow.Variants`,
   `DownShow.Used`); `/debug fall 1|2|3` plays each on a standing hero without any death.

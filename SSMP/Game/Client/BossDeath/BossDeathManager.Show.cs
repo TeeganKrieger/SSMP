@@ -22,6 +22,9 @@ internal partial class BossDeathManager {
     /// <summary>Seconds that the lying hero is seen before the screen goes dark.</summary>
     private const float LyingSeconds = 0.4f;
 
+    /// <summary>How a hero that was hit in the air comes down, in units and seconds; about as in the game.</summary>
+    private const float DropGravity = 45f, DropSpeed = 20f;
+
     /// <summary>A show that has not ended by now is broken off.</summary>
     private const float ShowLimit = 5f;
 
@@ -35,6 +38,9 @@ internal partial class BossDeathManager {
     private bool _snapCamera;
     private bool _placed;
     private Vector3 _lyingSpot;
+
+    /// <summary>Whether the hero was hit in the air and falls straight down to <see cref="_lyingSpot"/>.</summary>
+    private bool _dropping;
 
     private void Darken() {
         _dark = true;
@@ -125,6 +131,25 @@ internal partial class BossDeathManager {
         }
     }
 
+    /// <summary>
+    /// Down to the ground, faster and faster, while the fall is shown. By hand: the lying hero has no physics, so that
+    /// nothing can push her.
+    /// </summary>
+    private IEnumerator Drop(HeroController hero, Func<bool> goOn) {
+        var speed = 0f;
+        while (goOn() && !_placed && hero != null) {
+            speed = Mathf.Min(speed + DropGravity * Time.deltaTime, DropSpeed);
+            var at = hero.transform.position;
+            at.y = Mathf.Max(at.y - speed * Time.deltaTime, _lyingSpot.y);
+            hero.transform.position = at;
+            if (at.y <= _lyingSpot.y) break;
+
+            yield return null;
+        }
+
+        _dropping = false;
+    }
+
     /// <summary>Fall, lie, and go over to watching under a short black.</summary>
     private IEnumerator ShowGoingDown(HeroController hero, string scene) {
         var run = ++_show;
@@ -133,11 +158,16 @@ internal partial class BossDeathManager {
         bool GoOn() => run == _show && !manager.isPaused && Time.unscaledTime - start < ShowLimit;
         TestEventLog.Log("downed_show", ("step", "fall"), ("variant", DownShow.Used));
 
+        if (_dropping) MonoBehaviourUtil.Instance.StartCoroutine(Drop(hero, GoOn));
         var fall = FallDown(hero, DownShow.Used, GoOn);
         while (fall.MoveNext()) yield return fall.Current;
         if (run != _show) yield break;
 
-        // In the air the hero stays where the hit was until the screen is dark: no slide through the room
+        // Still on the way down from high up
+        while (_dropping && GoOn()) yield return null;
+        if (run != _show) yield break;
+
+        // Over a pit, spikes or water the hero stays where the hit was until the screen is dark: no slide through the room
         var away = Vector2.Distance(hero.transform.position, _lyingSpot) >= 0.5f;
         if (!away) Place();
 
