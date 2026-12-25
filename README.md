@@ -113,6 +113,38 @@ If it cannot write the world (for example because the disk is full), it tells th
 The server will also read/create a server settings file called `serversettings.json`, which can be changed to control the server settings as listed in the following section.
 Alternatively, type `set <name> <value>` in the server's window. `help` lists all commands.
 
+#### Managing the server in a browser
+The server has a web page for its settings, the players who are online, and the worlds and characters.
+It is on by default and only reachable from the server's own machine.
+The server's window says where to open it, normally [http://localhost:26980/](http://localhost:26980/).
+
+- **Password**: at the first start one is made and shown once in the server's window (not in the log files).
+  Note it down. `webpassword` in that window makes a new one, `webpassword <your own>` sets yours (12 signs or more).
+  Only a salted hash of it is kept, in `webpassword.json`.
+- **Settings** apply at once, are saved to `serversettings.json` and reach all players.
+- **Players** can be kicked, banned (`unban` in the server's window takes it back) and made admins.
+- **World**: characters and worlds can be renamed and deleted, but not the ones in use.
+
+In `consolesettings.json`:
+
+| Setting            | Default       | Meaning                                                                                       |
+|--------------------|---------------|-----------------------------------------------------------------------------------------------|
+| `WebPage`          | `true`        | `false` switches the page off.                                                                |
+| `WebPagePort`      | `26980`       | Its TCP port, not the port of the game. If it is taken, the server runs without the page.     |
+| `WebPageAddress`   | `"localhost"` | The IP address to listen on. Anything else than `localhost` is open to others, see below.     |
+| `WebPageHostNames` | `""`          | Further names the page is opened under (a domain), separated by commas.                       |
+
+A file from an older version does not have these lines: the defaults apply, add a line to change one.
+
+**From another machine**: the page is plain HTTP, so password and session could be read on the way.
+Leave `WebPageAddress` as it is and use one of these:
+
+- An SSH tunnel: `ssh -L 26980:localhost:26980 you@your-server`, then open `http://localhost:26980/` on your machine.
+  The number must be the same on both sides, the server checks it.
+- A reverse proxy with HTTPS. It has to pass on the name (nginx: `proxy_set_header Host $http_host;` with
+  `proxy_pass http://127.0.0.1:26980;`), and that name goes into `WebPageHostNames`.
+  Everybody behind the proxy then shares the limit of login attempts (5 wrong ones in 5 minutes).
+
 #### Commands of the server
 Type these in the server's window, without a `/`. Names with spaces go in "quotes".
 In addition to the commands described above there are:

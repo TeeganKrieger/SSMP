@@ -18,6 +18,11 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <!--The web page is inside the program-->
+        <EmbeddedResource Include="Web\Page\*" LogicalName="SSMPServer.Web.%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\SSMP\SSMP.csproj" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     </ItemGroup>

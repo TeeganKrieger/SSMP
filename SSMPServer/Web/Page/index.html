@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>SSMP Server</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+<svg class="swag" viewBox="0 0 600 70" preserveAspectRatio="xMidYMin meet" aria-hidden="true" focusable="false"><path class="thread" d="M0 6C90 6 130 26 200 6C240 24 270 30 300 8C330 30 360 24 400 6C470 26 510 6 600 6"/><path class="thread faint" d="M0 12C120 44 220 14 300 40C380 14 480 44 600 12"/><g class="bell one"><path class="thread" d="M200 6V20"/><path class="metal" d="M191.9 35.3C195.5 31.7 193.2 20 200 20S204.5 31.7 208.1 35.3Z"/><circle class="metal" cx="200" cy="38.5" r="2.0"/></g><g class="bell two"><path class="thread" d="M300 6V34"/><path class="metal" d="M288.3 56.1C293.5 50.9 290.2 34 300 34S306.5 50.9 311.7 56.1Z"/><circle class="metal" cx="300" cy="60.6" r="2.9"/></g><g class="bell three"><path class="thread" d="M400 6V20"/><path class="metal" d="M391.9 35.3C395.5 31.7 393.2 20 400 20S404.5 31.7 408.1 35.3Z"/><circle class="metal" cx="400" cy="38.5" r="2.0"/></g><path class="metal" d="M300 2l5 6-5 6-5-6Z"/></svg>
+<h1>SSMP Server</h1>
+<p id="status" class="status"></p>
+</header>
+
+<noscript><p class="frame narrow">This page needs JavaScript.</p></noscript>
+
+<main>
+<section id="login" class="frame narrow" hidden aria-labelledby="login-title">
+<h2 id="login-title">Log in</h2>
+<svg class="divider" viewBox="0 0 240 14" aria-hidden="true" focusable="false"><path class="thread" d="M0 7H96C104 7 108 2 113 2M240 7H144C136 7 132 2 127 2"/><path class="metal" d="M120 1l5 6-5 6-5-6Z"/></svg>
+<form id="login-form" method="post">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200">
+<p id="login-error" class="error" role="alert"></p>
+<button type="submit" class="primary">Enter</button>
+</form>
+<p class="small">The password was shown in the server's window at the first start. <code>webpassword</code> there makes a new one.</p>
+</section>
+
+<div id="app" hidden>
+<div class="bar">
+<div class="tabs" role="tablist" aria-label="Sections">
+<button type="button" role="tab" id="tab-settings" aria-controls="panel-settings">Settings</button>
+<button type="button" role="tab" id="tab-players" aria-controls="panel-players">Players</button>
+<button type="button" role="tab" id="tab-world" aria-controls="panel-world">World</button>
+</div>
+<button type="button" id="logout" class="quiet">Log out</button>
+</div>
+<p id="warning" class="warning" role="alert" hidden></p>
+
+<section id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
+<div class="toolbar">
+<nav id="jump" aria-label="Groups of settings"></nav>
+<button type="button" id="reset-all">Reset all</button>
+</div>
+<p class="small">Changes apply at once and are saved.</p>
+<div id="groups"></div>
+</section>
+
+<section id="panel-players" role="tabpanel" aria-labelledby="tab-players" hidden>
+<div class="frame"><h2>Online</h2><svg class="divider" viewBox="0 0 240 14" aria-hidden="true" focusable="false"><path class="thread" d="M0 7H96C104 7 108 2 113 2M240 7H144C136 7 132 2 127 2"/><path class="metal" d="M120 1l5 6-5 6-5-6Z"/></svg><div id="players"></div></div>
+</section>
+
+<section id="panel-world" role="tabpanel" aria-labelledby="tab-world" hidden>
+<p id="no-world" class="frame" hidden>This server plays no world (see "World" in consolesettings.json).</p>
+<div id="world-content">
+<div class="frame"><h2>Characters</h2><svg class="divider" viewBox="0 0 240 14" aria-hidden="true" focusable="false"><path class="thread" d="M0 7H96C104 7 108 2 113 2M240 7H144C136 7 132 2 127 2"/><path class="metal" d="M120 1l5 6-5 6-5-6Z"/></svg><p class="small">The characters of the world being played.</p><div id="characters"></div></div>
+<div class="frame"><h2>Worlds</h2><svg class="divider" viewBox="0 0 240 14" aria-hidden="true" focusable="false"><path class="thread" d="M0 7H96C104 7 108 2 113 2M240 7H144C136 7 132 2 127 2"/><path class="metal" d="M120 1l5 6-5 6-5-6Z"/></svg><p class="small">The world being played cannot be renamed or deleted. A deleted world is moved to <code>worlds/deleted</code>.</p><div id="worlds"></div></div>
+</div>
+</section>
+</div>
+</main>
+
+<p id="toast" role="status" aria-live="polite"></p>
+
+<dialog id="ask" aria-labelledby="ask-title">
+<form method="dialog">
+<h2 id="ask-title"></h2>
+<p id="ask-text"></p>
+<div id="ask-field">
+<label id="ask-label" for="ask-input"></label>
+<input id="ask-input" type="text" autocomplete="off" spellcheck="false" maxlength="64">
+</div>
+<div class="actions">
+<button type="submit" value="cancel" formnovalidate>Cancel</button>
+<button type="submit" value="ok" id="ask-ok"></button>
+</div>
+</form>
+</dialog>
+</body>
+</html>

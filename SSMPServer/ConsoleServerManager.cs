@@ -34,9 +34,25 @@ internal class ConsoleServerManager : ServerManager {
     private readonly IServerCommand[] _worldCommands;
 
     /// <summary>
+    /// Commands added from outside.
+    /// </summary>
+    private readonly List<IServerCommand> _addedCommands = [];
+
+    /// <summary>
     /// The worlds beside the program, null if the server plays none.
     /// </summary>
     private WorldStore? _worlds;
+
+    /// <summary>
+    /// Held by whoever manages the server from outside the game (a command of the console, the web page), so that they
+    /// take turns.
+    /// </summary>
+    public object ControlLock { get; } = new();
+
+    /// <summary>
+    /// Keeps two writes of the settings file apart.
+    /// </summary>
+    private readonly object _settingsFileLock = new();
 
     public ConsoleServerManager(
         NetServer netServer,
@@ -64,6 +80,20 @@ internal class ConsoleServerManager : ServerManager {
         var folder = ServerWorldManager.OpenOrCreate(_worlds, name);
         Worlds.Open(_worlds, folder);
         Logger.Info($"World '{name}' opened from {Path.Combine(root, folder)}");
+    }
+
+    /// <summary>
+    /// Add a command before the server starts.
+    /// </summary>
+    public void AddCommand(IServerCommand command) => _addedCommands.Add(command);
+
+    /// <summary>
+    /// Every change of the settings is kept, also one made by an admin in the game.
+    /// </summary>
+    public override void OnUpdateServerSettings() {
+        base.OnUpdateServerSettings();
+
+        lock (_settingsFileLock) ConfigManager.SaveServerSettings(InternalServerSettings);
     }
 
     /// <inheritdoc />
@@ -98,6 +128,7 @@ internal class ConsoleServerManager : ServerManager {
         CommandManager.RegisterCommand(_consoleSettingsCommand);
         CommandManager.RegisterCommand(_logCommand);
         foreach (var command in _worldCommands) CommandManager.RegisterCommand(command);
+        foreach (var command in _addedCommands) CommandManager.RegisterCommand(command);
     }
 
     /// <inheritdoc />
@@ -108,5 +139,6 @@ internal class ConsoleServerManager : ServerManager {
         CommandManager.DeregisterCommand(_consoleSettingsCommand);
         CommandManager.DeregisterCommand(_logCommand);
         foreach (var command in _worldCommands) CommandManager.DeregisterCommand(command);
+        foreach (var command in _addedCommands) CommandManager.DeregisterCommand(command);
     }
 }
