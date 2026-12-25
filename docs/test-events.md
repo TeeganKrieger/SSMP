@@ -1522,16 +1522,29 @@ events.
 ### `safe_respawn` (client, new)
 
 Once per join with an existing save (not for new games), after the host's world was applied on top of the own save
-and before the game respawns the hero. Fields: `outcome`, `reason`, `scene`/`marker` (the own respawn point),
+and before the game respawns the hero (not for a save inside a memory, see `memory_resumed`). Fields: `outcome`, `reason`, `scene`/`marker` (the own respawn point),
 `candidates` (alternative benches considered), `to` (`{"scene","marker"}` or null).
 
 * `outcome:"ok"`: the respawn point is valid and the overlay changed nothing in its scene.
 * `outcome:"moved"`: unsafe, `to` is the alternative bench (from `scenesEncounteredBench`, not in a scene with
-  conflicts). `reason` is `invalid_respawn` (empty, a memory, or not in the game's scene teleport map: the game would
+  conflicts). `reason` is `invalid_respawn` (empty, or not in the game's scene teleport map: the game would
   fall back to the start of the game) or `host_state_differs` (the overlay found a persistent world item in the
   respawn scene that the own save has ahead of the host, e.g. a gate she opened that is closed in the host's world).
 * `outcome:"no_alternative"`: unsafe but no other bench known; the respawn point is left as it is (`/return` and
   `/unstick` remain).
+
+### Quitting inside a memory
+
+* `boss_win_recorded` (client): `flag`, `scene`. A Silk Heart boss is beaten: its flag is set at once, not only
+  after the heart or the talk, and goes to the world.
+* `memory_resumed` (client): `memory`, `marker`. The character's save is inside a memory: the player wakes there and
+  plays it, as when the game loads such a save by itself. Replaces `memory_borrowed` and the move to a bench.
+* `memory_entry_saved` (client): `memory`, `marker`. The first moment of play in a memory that holds the respawn point:
+  the game is saved, so that a crash or a killed game still wakes the character there.
+* `memory_flag_held` / `memory_flag_released` (client): `flag`, `memory` or `scene`. Another player finished the Bell
+  Beast while this one is in (or wakes in) its Silk Heart memory: `defeatedBellBeast` stays out of this player's data
+  until the way back is over, since `Bone_05` loads the script of that way back only while the flag is not set.
+* `memory_left` / `memory_kept` (client, session end): `reason`, `memory`, `scene`, `marker`, `mapZone`, `granted`.
 
 #### `login_version_mismatch` (server and client, new)
 

@@ -7,10 +7,12 @@ using SSMP.Game.Client.Teleport;
 namespace SSMP.Game.Client.Save;
 
 /// <summary>
-/// Joiners and memories. The game keeps the respawn point of a memory inside it, so that loading the save plays it
-/// again. A joiner is only moved out of a memory for good where nothing of the story can be lost that way (see
-/// <see cref="CanLeave"/>). Every other memory stays in her save as the game wrote it; a visit that starts with such a
-/// save only borrows the respawn point.
+/// Memories. The game keeps the respawn point of most memories inside them, so that loading the save plays them again,
+/// and the character of a world is loaded exactly like that: she comes back into the memory. Nothing moves her out at
+/// the join, since there is no other place where her save would ever be loaded and the memory played.
+/// Only at the end of a session is she moved out for good, and only where nothing of the story can be lost that way
+/// (see <see cref="CanLeave"/>). The memories that keep the respawn point outside (the big ones) need nothing: their
+/// entrance stays open until the boss is beaten.
 /// </summary>
 internal sealed class MemoryLeave {
     /// <summary>The marker that the game saves at when a Silk Heart memory returns to the room of the boss.</summary>
@@ -30,16 +32,26 @@ internal sealed class MemoryLeave {
     /// <summary>The last respawn point outside a memory that was seen in this session.</summary>
     private Point? _last;
 
-    /// <summary>The own respawn point in a memory, while the visit uses another one.</summary>
-    private Point? _borrowed;
+    /// <summary>
+    /// The one memory after which the game itself sets the defeat flag: the room it returns to loads its boss scene,
+    /// with the script of the way back, only while the flag is not set (Bone_05, "Boss Additive Loader"), and that
+    /// script sets it. The other heart bosses have their flag set before or inside the memory.
+    /// </summary>
+    private const string LateFlagMemory = "Memory_Silk_Heart_BellBeast";
 
-    /// <summary>Whether the player was in the borrowed memory during this visit.</summary>
-    private bool _visited;
+    /// <summary>The flag of that memory, a field of the PlayerData.</summary>
+    public const string LateFlag = "defeatedBellBeast";
+
+    /// <summary>The world has the late flag set, and this player does not get it until the memory is over.</summary>
+    private bool _flagHeld;
+
+    /// <summary>The memory for which the save on entry was asked for.</summary>
+    private string? _entrySaved;
 
     public void Forget() {
         _last = null;
-        _borrowed = null;
-        _visited = false;
+        _flagHeld = false;
+        _entrySaved = null;
     }
 
     /// <summary>Remember the respawn point of the player while it is not in a memory.</summary>
@@ -51,50 +63,67 @@ internal sealed class MemoryLeave {
         _last = Of(pd);
     }
 
-    /// <summary>Keep the own respawn point in a memory, before it is changed for the visit.</summary>
-    public void Borrow(PlayerData pd) {
-        _borrowed = Of(pd);
-        _visited = false;
-    }
-
     /// <summary>
-    /// A borrowed memory that the player enters during the visit and leaves again is played: its respawn point is not
-    /// given back.
+    /// Whether the game has to save now: the first moment the player plays in a memory that holds her respawn point.
+    /// Only that save makes the server's character wake there; after a crash or a killed game it would otherwise be the
+    /// one from before the memory, with a fought boss and nothing for it.
     /// </summary>
-    public void Watch(string scene) {
-        if (_borrowed == null) return;
-
-        if (scene == _borrowed.Scene) {
-            _visited = true;
-        } else if (_visited && !RespawnHelper.IsMemoryPlace(scene)) {
-            _borrowed = null;
+    /// <param name="pd">The player data.</param>
+    /// <param name="scene">The scene the player is in.</param>
+    /// <param name="playing">Whether the player has control, with no transition running.</param>
+    public bool EntrySaveDue(PlayerData pd, string scene, bool playing) {
+        if (scene != pd.respawnScene || !RespawnHelper.IsMemoryPlace(scene)) {
+            _entrySaved = null;
+            return false;
         }
+
+        if (!playing || _entrySaved == scene) return false;
+
+        _entrySaved = scene;
+        return true;
     }
 
-    /// <summary>Give the borrowed respawn point back to the player data.</summary>
-    public void Restore(PlayerData pd) {
-        if (_borrowed != null) Apply(pd, _borrowed);
-    }
+    private static bool InLateFlagMemory(PlayerData pd, string scene) =>
+        pd.respawnScene == LateFlagMemory || scene == LateFlagMemory;
 
     /// <summary>
-    /// The player data as the save gets it during the visit: with the borrowed respawn point, on a copy if the given
-    /// data is the live instance.
+    /// The world's value of the late flag arrives. Returns whether it must not be written into the player data now:
+    /// another player finished first, and with the flag set this player's way back would have no script.
     /// </summary>
-    public PlayerData AsSaved(PlayerData saved, PlayerData live) {
-        if (_borrowed == null) return saved;
+    public bool ParkLateFlag(PlayerData pd, string scene, bool value) {
+        if (!InLateFlagMemory(pd, scene)) return false;
 
-        if (ReferenceEquals(saved, live)) saved = (PlayerData) CloneMethod.Invoke(live, null);
-        Apply(saved, _borrowed);
-        return saved;
+        _flagHeld = value;
+        return true;
     }
 
     /// <summary>
-    /// Whether the borrowed memory will be played again at home and gives the reward of this defeat flag then, so that
-    /// the reward must not be given during the visit.
+    /// Take the late flag out of the player data while its memory runs (it arrived before the player went in). Returns
+    /// whether it was taken out.
+    /// </summary>
+    public bool HoldLateFlag(PlayerData pd, string scene) {
+        if (!InLateFlagMemory(pd, scene) || !pd.defeatedBellBeast) return false;
+
+        pd.defeatedBellBeast = false;
+        _flagHeld = true;
+        return true;
+    }
+
+    /// <summary>Give a held flag back once the memory is over. Returns whether it was written.</summary>
+    public bool ReleaseLateFlag(PlayerData pd, string scene) {
+        if (!_flagHeld || InLateFlagMemory(pd, scene)) return false;
+
+        _flagHeld = false;
+        pd.defeatedBellBeast = true;
+        return true;
+    }
+
+    /// <summary>
+    /// Whether the memory that holds the respawn point gives the reward of this defeat flag when it is played, so that
+    /// the reward must not be given otherwise.
     /// </summary>
     public bool RewardWaitsAtHome(PlayerData pd, string flag) =>
-        _borrowed != null && SilkHearts.OfMemory(_borrowed.Scene) is { } heart && heart.Flag == flag &&
-        !CanLeave(pd, _borrowed.Scene);
+        SilkHearts.OfMemory(pd.respawnScene) is { } heart && heart.Flag == flag && !CanLeave(pd, pd.respawnScene);
 
     /// <summary>
     /// Whether the player may wake outside this memory for good: only where the reward can be given on the spot and no
