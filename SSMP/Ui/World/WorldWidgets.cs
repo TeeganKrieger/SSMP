@@ -15,8 +15,6 @@ internal static class WorldWidgets {
     public static readonly Color Warning = new(1f, 0.65f, 0.25f, 1f);
     public static readonly Color Error = new(1f, 0.45f, 0.4f, 1f);
 
-    public static readonly Color Dim = new(0f, 0f, 0f, 0.92f);
-    public static readonly Color PanelColor = new(0.05f, 0.05f, 0.06f, 0.98f);
     public static readonly Color Edge = new(1f, 1f, 1f, 0.25f);
     public static readonly Color Item = new(0.11f, 0.11f, 0.12f, 1f);
     public static readonly Color ItemSelected = new(0.16f, 0.14f, 0.12f, 1f);

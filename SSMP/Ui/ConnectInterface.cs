@@ -339,6 +339,7 @@ internal class ConnectInterface : IMultiplayerSource {
 
         Port = port;
         _connecting = true;
+        ShowStatus("Connecting...");
         Logger.Debug($"Connecting to {address}:{port} as {username}");
         ConnectButtonPressed?.Invoke(address, port, username, TransportType.Udp, null);
     }
