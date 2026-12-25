@@ -2148,6 +2148,11 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   60 s, `dead`, `scene_change`, `destroyed`, `reset`). The Needolin screen of a player who got it as a shared reward.
 * `random_part_sent` (scene host) / `random_part_shown` (scene client): `part`, `index`. A timer of the room switched one
   of its parts on by chance (`cannonballs` in Bay_01): the same part comes on for everybody.
+* `room_roll`: `key` (scene, path, chooser, state), `options`, `mask` (which are on), `shared`, `first` (name of the first option).
+  A room chose a layout by chance. `shared` false: only decoration, every game keeps its own.
+* `room_roll_sent` (scene host) / `room_roll_applied` (scene client): `key`, `mask`.
+* `room_roll_unshared`: `scene`, `path`, `fsm`, `actions`. An FSM of the room rolls something else by chance at its start,
+  which is not shared (logged once per room, about a second after entering).
 * `room_darkness_sent` (scene host): `scene`, `level`. A player entered a room whose darkness an FSM had changed (a fight).
 * `room_darkness_followed` (entrant): `level`. Set again once the entry is over, since the own scene sets its level then.
 * `room_uncovered`: `scene`, `part`, `alpha`. A covering that the opened room no longer has was faded out for a player who entered later (Lost Lace: `intro_darkness`).
