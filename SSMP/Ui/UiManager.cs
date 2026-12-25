@@ -206,6 +206,11 @@ internal class UiManager : IUiManager {
     /// <summary>A world menu was left and the multiplayer menu is about to show.</summary>
     private bool _returningFromWorldUi;
 
+    /// <summary>The world menus were opened from the multiplayer menu, which is where they lead back to.</summary>
+    private bool _worldUiFromMultiplayerMenu;
+
+    private TitleMenuGuard _titleGuard = null!;
+
     private readonly TitleNotice _notice = new();
 
     /// <summary>
@@ -343,6 +348,14 @@ internal class UiManager : IUiManager {
         MultiplayerSaveLocation.Initialize(_modSettings);
         MultiplayerSaveLocation.MultiplayerFlowActive = IsInMultiplayerFlow;
         
+        _titleGuard = new TitleMenuGuard(
+            () => SceneUtil.GetCurrentSceneName() == MenuTitleSceneName &&
+                  (_connectGroup.IsActive() || _worldUi.IsOpen || _returningFromWorldUi),
+            IsInMultiplayerFlow,
+            () => UM.mainMenuButtons?.gameObject.FindGameObjectInChildren(MultiplayerButtonName)
+        );
+        _titleGuard.Initialize();
+
         MonoBehaviourUtil.Instance.OnUpdateEvent += CheckKeyBinds;
         
         // Hook to make sure that after game completion cutscenes we do not head to the main menu, but stay hosting/
@@ -678,7 +691,10 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void HideForWorldUi() {
         _navigator.Remember();
-        if (_connectGroup.IsActive()) HideMultiplayerMenu();
+        if (!_connectGroup.IsActive()) return;
+
+        _worldUiFromMultiplayerMenu = true;
+        HideMultiplayerMenu();
     }
 
     /// <summary>
@@ -698,9 +714,15 @@ internal class UiManager : IUiManager {
 
             _returningFromWorldUi = false;
             if (_worldUi.IsOpen || SceneUtil.GetCurrentSceneName() != MenuTitleSceneName) yield break;
-            // Opened from the game's own main menu (only the pictures of the harness do): that one is still there
+            // Opened from the game's own main menu (only the pictures of the harness do): that one is still there.
+            // The title can also have faded in late under a menu of ours, which still leads back to the multiplayer one
             var mainMenu = UM.mainMenuScreen;
-            if (mainMenu != null && mainMenu.gameObject.activeInHierarchy && mainMenu.alpha > 0.5f) yield break;
+            if (!_worldUiFromMultiplayerMenu && mainMenu != null && mainMenu.gameObject.activeInHierarchy &&
+                mainMenu.alpha > 0.5f) {
+                yield break;
+            }
+
+            _worldUiFromMultiplayerMenu = false;
 
             ShowMultiplayerMenu();
         }
@@ -1725,6 +1747,10 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void CheckKeyBinds() {
         CheckSessionLost();
+        var atTitle = SceneUtil.GetCurrentSceneName() == MenuTitleSceneName;
+        if (!atTitle) _worldUiFromMultiplayerMenu = false;
+        _titleGuard.Update(atTitle);
+        FadeOutLateTitle(atTitle);
         _notice.Update(global::GameManager.SilentInstance is { GameState: GameState.MAIN_MENU });
 
         // Safety net: never draw the multiplayer menu outside the main menu scene (e.g. if a session was started
@@ -1735,6 +1761,24 @@ internal class UiManager : IUiManager {
         }
 
         _navigator.Update(_connectGroup.IsActive() && !_worldUi.IsOpen);
+    }
+
+    /// <summary>
+    /// The multiplayer menu can be opened (after a kick, or by a quick click) before the game has finished showing its
+    /// title menu, which then appears underneath with "Start Game" selected: take it away again.
+    /// </summary>
+    private void FadeOutLateTitle(bool atTitle) {
+        if (!atTitle || !_connectGroup.IsActive() || _isGoingToMultiplayerMenu) return;
+
+        var um = UM;
+        if (um == null || um.menuState != MainMenuState.MAIN_MENU) return;
+
+        var title = um.mainMenuScreen;
+        // The fade makes it not interactable at once, so this happens once
+        if (title == null || !title.gameObject.activeInHierarchy || !title.interactable || title.alpha < 1f) return;
+
+        TestEventLog.Log("title_under_multiplayer_menu");
+        um.StartCoroutine(FadeOutCurrentMenu());
     }
 
     /// <summary>

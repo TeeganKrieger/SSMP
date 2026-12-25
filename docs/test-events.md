@@ -2748,6 +2748,10 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 | `quest_donated` | `quest`, `amount` | Currency taken for a donation quest. |
 | `quest_completion_held` | `quest`, `missing` | The game wanted to end a donation quest whose pool is not full. |
 | `title_notice` | `message` | The framed line at the top of the menu was set: why the player is back at the title screen, or could not join. |
+| `title_input_held` | | A menu of the mod opened on the title scene: the game's own menu takes no controller or keyboard input. |
+| `title_input_released` | `folder` | That menu is closed and the buttons were let go: the game's menu listens again. `folder` should be `default`, or `multiplayer` on the way to a multiplayer save slot. |
+| `title_selection_moved` | `from` (`start_game`/`nothing`) | Back on the title screen, the selection was put on the multiplayer button. |
+| `title_under_multiplayer_menu` | | The game's title menu came up under the multiplayer menu (opened while it was still appearing) and was faded out again. |
 | `name_tag_height` | `name`, `height`, `figureTop` | A name tag moved by a quarter unit or more (at most once a second): the middle of the name and the top of the drawn player, in units above the player's origin. `figureTop` 0: no figure to measure, the usual height. |
 | `quest_board_done` | `quest`, `action` | Another player completed a wish of the open board. `removed`: it left the list; `closed`: the frame was on it, so the board closed; `closed_confirm`: its confirm view was open, nothing was taken. |
 | `quest_board_kept` | `quest`, `board` | A wish with a partly filled pool was put back into the list the board remembers. `board` is its scene. |
