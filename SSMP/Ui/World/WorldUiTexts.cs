@@ -31,9 +31,10 @@ internal static class WorldUiTexts {
         "Loaded from a backup: this world could not be read and may be missing your latest progress.";
     public const string DeleteWorldTitle = "Delete world?";
     public const string OwnWorld = "Your own world";
-    // The words of the notice about an older server, so that the two are recognised
-    public const string OwnNewer = "Your own copy";
-    public const string OwnOlder = "Your own copy";
+    public const string OwnCopy = "Your own copy";
+    public const string NewestCopy = "Newest";
+    public const string OlderCopy = "Older copy";
+    public const string OlderCopyTitle = "Older copy";
 
     public const string StoreFailed = "That did not work. The game's log says why.";
 
@@ -67,6 +68,9 @@ internal static class WorldUiTexts {
 
     public static string WorldDeleteQuestion(string name) =>
         $"\"{name}\" and all its characters will be removed from this computer.";
+
+    public static string OlderCopyQuestion(DateTime newerPlayed) =>
+        $"You played a newer copy of this world {Day(newerPlayed)}. Open the older one?";
 
     public static string CharacterDeleteQuestion(string name) =>
         $"\"{name}\" and everything this character has will be removed from the world.";
@@ -111,8 +115,23 @@ internal static class WorldUiTexts {
         ? Language.Get(zone, "Map Zones").Replace("<br>", " ").Trim()
         : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(zone.Replace('_', ' ').ToLowerInvariant());
 
+    private static DateTime Local(DateTime utc) =>
+        utc.Kind == DateTimeKind.Local ? utc : DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
+
+    /// <summary>The day inside a sentence; with the time if it was lately.</summary>
+    private static string Day(DateTime utc) {
+        var local = Local(utc);
+        var days = (DateTime.Now.Date - local.Date).Days;
+        var time = local.ToString("HH:mm", CultureInfo.InvariantCulture);
+        return days switch {
+            0 => $"today at {time}",
+            1 => $"yesterday at {time}",
+            _ => $"on {local.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}"
+        };
+    }
+
     private static string When(DateTime utc) {
-        var local = utc.Kind == DateTimeKind.Local ? utc : DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
+        var local = Local(utc);
         var days = (DateTime.Now.Date - local.Date).Days;
         var time = local.ToString("HH:mm", CultureInfo.InvariantCulture);
         if (days == 0) return $"today {time}";

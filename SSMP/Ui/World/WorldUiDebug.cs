@@ -134,7 +134,8 @@ internal static class WorldUiDebug {
                     Name = Name(j), LastPlayedBy = j % 2 == 0 ? "Jax" : "Sam",
                     LastPlayed = DateTime.UtcNow.AddHours(-j), Summary = Summary(i + j)
                 }).ToList(),
-                i == 2
+                i == 2, DateTime.UtcNow.AddHours(-i * 17),
+                count < 2 || i > 1 ? CopyAge.Only : i == 0 ? CopyAge.Newest : CopyAge.Older
             )).ToList();
         }
 
@@ -152,7 +153,7 @@ internal static class WorldUiDebug {
         public string Create(string name) {
             var folder = $"new{_worlds.Count}";
             _worlds.Insert(0, new WorldEntry(folder, new WorldMeta { Name = name, LastPlayed = DateTime.UtcNow }, [],
-                false));
+                false, DateTime.UtcNow));
             return folder;
         }
 

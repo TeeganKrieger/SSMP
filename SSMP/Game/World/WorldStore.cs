@@ -9,9 +9,19 @@ using SSMP.Util;
 
 namespace SSMP.Game.World;
 
+/// <summary>Which of several copies of the same world one is.</summary>
+internal enum CopyAge {
+    /// <summary>There is no other copy on this computer.</summary>
+    Only,
+    Newest,
+    Older
+}
+
 /// <summary>A world in the list of a <see cref="WorldStore"/>.</summary>
+/// <param name="PlayedHere">When it was last played on this computer, by the clock of this computer.</param>
 internal record WorldEntry(
-    string Folder, WorldMeta Meta, IReadOnlyList<WorldCharacter> Characters, bool FromBackup
+    string Folder, WorldMeta Meta, IReadOnlyList<WorldCharacter> Characters, bool FromBackup, DateTime PlayedHere,
+    CopyAge Age = CopyAge.Only
 );
 
 /// <summary>
@@ -25,6 +35,7 @@ internal class WorldStore {
     private const string PreviousName = "save.json.prev";
     private const string TempName = "save.json.tmp";
     private const string LockName = "in-use.lock";
+    private const string PlayedName = "played-here.txt";
     private const string BackupFolder = "backups";
     private const string TrashFolder = "deleted";
     private const int RecentBackups = 5;
@@ -82,17 +93,69 @@ internal class WorldStore {
         return null;
     }
 
-    /// <summary>All worlds, the one played last first. Broken ones are left out and logged, never deleted.</summary>
+    /// <summary>
+    /// All worlds, the one played last on this computer first; of several copies of a world the newest is the first.
+    /// Broken ones are left out and logged, never deleted.
+    /// </summary>
     public List<WorldEntry> List() {
         lock (_lock) {
-            return Directory.GetDirectories(_root)
+            return MarkCopies(Directory.GetDirectories(_root)
                 .Select(Path.GetFileName)
                 .Where(folder => folder != TrashFolder)
                 .Select(folder => (folder, save: Load(folder!, out var fromBackup), fromBackup))
                 .Where(e => e.save != null)
-                .Select(e => new WorldEntry(e.folder!, e.save!.Meta, e.save.Characters.Values.ToList(), e.fromBackup))
-                .OrderByDescending(e => e.Meta.LastPlayed)
-                .ToList();
+                .Select(e => new WorldEntry(
+                    e.folder!, e.save!.Meta, e.save.Characters.Values.ToList(), e.fromBackup,
+                    PlayedHere(e.folder!) ?? e.save.Meta.LastPlayed
+                )));
+        }
+    }
+
+    /// <summary>
+    /// Sort worlds and find the newest copy of each: the one played last on this computer, but never one of which another
+    /// copy has everything and more.
+    /// </summary>
+    private static List<WorldEntry> MarkCopies(IEnumerable<WorldEntry> worlds) => worlds
+        .GroupBy(e => e.Meta.WorldId)
+        .SelectMany(world => {
+            var copies = world.OrderByDescending(e => e.PlayedHere).ToList();
+            if (copies.Count == 1) return copies.Select(e => (entry: e, order: e.PlayedHere));
+
+            var newest = copies.First(e => !copies.Any(o => o.Meta.Includes(e.Meta) && !e.Meta.Includes(o.Meta)));
+            return copies.Select(e => e == newest
+                ? (entry: e with { Age = CopyAge.Newest }, order: copies[0].PlayedHere)
+                : (entry: e with { Age = CopyAge.Older }, order: e.PlayedHere));
+        })
+        .OrderByDescending(e => e.order).ThenBy(e => e.entry.Age)
+        .Select(e => e.entry)
+        .ToList();
+
+    /// <summary>
+    /// When a world was last played on this computer. <see cref="WorldMeta.LastPlayed"/> of a copy comes from the clock
+    /// of the computer that served it, so it is noted here. Without a note, as in older versions, the file tells.
+    /// </summary>
+    private DateTime? PlayedHere(string folder) {
+        try {
+            var note = PathOf(folder, PlayedName);
+            if (File.Exists(note) && DateTime.TryParse(
+                    File.ReadAllText(note), CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var played
+                )) return played;
+
+            var path = PathOf(folder, FileName);
+            return File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+            Logger.Warn($"Could not read when world '{folder}' was played: {e.Message}");
+            return null;
+        }
+    }
+
+    private void NotePlayed(string folder, DateTime when) {
+        try {
+            File.WriteAllText(PathOf(folder, PlayedName), when.ToString("O", CultureInfo.InvariantCulture));
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+            // The world itself is saved
+            Logger.Warn($"Could not note when world '{folder}' was played: {e.Message}");
         }
     }
 
@@ -151,15 +214,16 @@ internal class WorldStore {
         }
     }
 
-    /// <summary>Write a world. Raises its counter, unless it is a copy that must stay equal to the original.</summary>
-    public void Save(string folder, WorldSave save, bool raiseCounter = true) {
+    /// <summary>
+    /// Write a world that was played here. Only with progress (see <see cref="SaveProgress"/>) its counter goes up, which
+    /// makes it newer than the copies that others have.
+    /// </summary>
+    public void Save(string folder, WorldSave save, bool progress = true) {
         lock (_lock) {
-            if (raiseCounter) {
-                save.Meta.Hosts[_computer] = ++save.Meta.SaveCounter;
-                save.Meta.LastPlayed = DateTime.UtcNow;
-            }
-
+            if (progress) save.Meta.Hosts[_computer] = ++save.Meta.SaveCounter;
+            save.Meta.LastPlayed = DateTime.UtcNow;
             Write(folder, save);
+            NotePlayed(folder, save.Meta.LastPlayed);
         }
     }
 
@@ -198,6 +262,8 @@ internal class WorldStore {
             if (IsHeld(folder)) return false;
             if (Load(folder, out _) is not { } save) return false;
 
+            // The time of the file is about to change
+            if (PlayedHere(folder) is { } played) NotePlayed(folder, played);
             save.Meta.Name = name;
             Write(folder, save);
             return true;
@@ -256,16 +322,19 @@ internal class WorldStore {
                 }
             }
 
-            if (folder == null) return Create(save);
-
-            Write(folder, save);
+            if (folder == null) folder = Create(save);
+            else Write(folder, save);
+            NotePlayed(folder, DateTime.UtcNow);
             return folder;
         }
     }
 
-    /// <summary>Whether there is a copy on this computer that has something the server's copy does not have.</summary>
-    public bool HasNewerThan(WorldMeta server) =>
-        List().Any(e => e.Meta.WorldId == server.WorldId && !server.Includes(e.Meta));
+    /// <summary>
+    /// Whether the newest copy on this computer has something the server's copy does not have. An older one that has does
+    /// not count: the player has gone on without it.
+    /// </summary>
+    public bool HasNewerThan(WorldMeta server) => List().Any(e =>
+        e.Meta.WorldId == server.WorldId && e.Age != CopyAge.Older && !server.Includes(e.Meta));
 
     private void Write(string folder, WorldSave save) {
         var path = PathOf(folder, FileName);

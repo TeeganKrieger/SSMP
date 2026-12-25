@@ -75,7 +75,7 @@ internal class WorldUi : IWorldUi {
                 : WorldHelp(source, worlds, row),
             Choose = row => {
                 if (row.Key == NewKey) New();
-                else Pick(row.Key);
+                else Choose(row.Key);
             },
             Back = () => Pick(null),
             Buttons = [new PageButton { Label = T.Back }],
@@ -87,6 +87,20 @@ internal class WorldUi : IWorldUi {
         _screen.Show(page);
         Log("worlds", "shown", ("count", worlds.Count));
         return;
+
+        void Choose(string folder) {
+            var world = worlds.FirstOrDefault(w => w.Folder == folder);
+            var newest = worlds.FirstOrDefault(w => w.Age == CopyAge.Newest && w.Meta.WorldId == world?.Meta.WorldId);
+            if (world is not { Age: CopyAge.Older } || newest == null) {
+                Pick(folder);
+                return;
+            }
+
+            _screen.Ask(T.OlderCopyTitle, T.OlderCopyQuestion(newest.PlayedHere), yes => {
+                Log("worlds", "older_copy_question", ("answer", yes));
+                if (yes) Pick(folder);
+            });
+        }
 
         void Pick(string? folder) {
             Log("worlds", folder == null ? "back" : "picked");
@@ -150,7 +164,7 @@ internal class WorldUi : IWorldUi {
         Title = world.Meta.Name,
         Slot = new SlotInfo {
             Name = world.Meta.Name,
-            World = new WorldMarks(world.Meta.Act, !source.HostedHere(world.Meta), world.FromBackup),
+            World = new WorldMarks(world.Meta.Act, !source.HostedHere(world.Meta), world.FromBackup, world.Age),
             // Where the one who played last rests
             Picture = world.Characters.Where(c => c.Summary.PlayTime > 0f).OrderByDescending(c => c.LastPlayed)
                 .FirstOrDefault()?.Summary
@@ -160,7 +174,7 @@ internal class WorldUi : IWorldUi {
     /// <summary>What the icons of the selected world stand for, and the rest that is not on its card.</summary>
     private static string WorldHelp(IWorldSource source, List<WorldEntry> worlds, PageRow row) =>
         worlds.FirstOrDefault(w => w.Folder == row.Key) is { } world
-            ? T.WorldHelp(world.Meta.Act, Origin(source, worlds, world), world.Meta.LastPlayed, world.Characters.Count)
+            ? T.WorldHelp(world.Meta.Act, Origin(source, world), world.PlayedHere, world.Characters.Count)
             : "";
 
     private static string BackupWarning(List<WorldEntry> worlds, PageRow row) =>
@@ -181,16 +195,11 @@ internal class WorldUi : IWorldUi {
         }
     };
 
-    /// <summary>Which copy of a world this is: whose server it came from, or which of two own saves.</summary>
-    private static string Origin(IWorldSource source, List<WorldEntry> worlds, WorldEntry world) {
-        if (!source.HostedHere(world.Meta)) return T.CopyFrom(world.Meta.HostName);
-
-        var others = worlds.Where(w => w.Folder != world.Folder && w.Meta.WorldId == world.Meta.WorldId).ToList();
-        if (others.Count == 0) return T.OwnWorld;
-
-        var older = others.Any(o => o.Meta.Includes(world.Meta) && !world.Meta.Includes(o.Meta));
-        return older ? T.OwnOlder : T.OwnNewer;
-    }
+    /// <summary>Which copy of a world this is: whose server it came from, or an own save.</summary>
+    private static string Origin(IWorldSource source, WorldEntry world) =>
+        !source.HostedHere(world.Meta) ? T.CopyFrom(world.Meta.HostName)
+        : world.Age == CopyAge.Only ? T.OwnWorld
+        : T.OwnCopy;
 
     private string ProposeWorld(List<WorldEntry> worlds) {
         var name = _username().Length > 0 ? $"{_username()}'s world" : "New world";

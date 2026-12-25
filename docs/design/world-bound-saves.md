@@ -77,7 +77,15 @@ rename and delete a character. The server still refuses a username that is alrea
 * A joiner whose own copy of that world is newer than the server's sees: *"The server you are connecting to has an
   older version of a save file you have. Your newer save will be preserved."* Their newer copy is kept, and the
   server's older copy is stored as a second, separately labelled entry of the same world. A mirror that is further
-  along is never overwritten.
+  along is never overwritten. Only the newest copy on the joiner's PC counts for this notice.
+* Several copies of a world in the list: the one played last **on this PC** is on top and marked "Newest", the others
+  "Older copy" (a world with one copy has no mark). A copy of which another has everything and more is never the newest.
+  Hosting an older one asks once, with No selected. The time is written on this PC (`played-here.txt` in the folder of
+  the world, not part of what is sent), as `lastPlayed` in the world comes from the clock of whoever served it.
+* `saveCounter` only goes up for a save with progress (`SaveProgress`). The game also saves on quitting; if only play
+  time and the random bystanders of a rest changed, the file is written but the copy stays equal to those of the players
+  who left before. Everything that is not on the list of such fields counts as progress: rosaries, tools, bench, health,
+  silk, opened objects, quests, and rolls that start something.
 * Multiplayer saves are a list on the PC, not fixed slots.
 
 ### Story and cutscenes
