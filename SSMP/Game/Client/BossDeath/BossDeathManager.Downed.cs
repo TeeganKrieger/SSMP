@@ -119,6 +119,7 @@ internal partial class BossDeathManager {
         _accepted = _refused = false;
         _heldFrame = Time.frameCount;
 
+        _watchNow = _placed = false;
         try {
             _watchSound.OnDie();
             _watchSound.Enter();
@@ -132,6 +133,7 @@ internal partial class BossDeathManager {
         }
 
         SendDown(true);
+        if (!_refused) MonoBehaviourUtil.Instance.StartCoroutine(ShowGoingDown(hero, scene));
         TestEventLog.Log(
             "downed", ("scene", scene), ("x", hero.transform.position.x), ("y", hero.transform.position.y),
             ("memory", memory)
@@ -190,7 +192,13 @@ internal partial class BossDeathManager {
                     }
                 }
 
-                if (die == null && getUp == null && here) {
+                // Should the show have failed, watching starts all the same
+                if (!_watchNow && Time.unscaledTime - start > ShowLimit) {
+                    EndShow();
+                    _watchNow = true;
+                }
+
+                if (die == null && getUp == null && here && _watchNow) {
                     Watch(scene, gameManager, ref target, ref targetSeen);
                 }
             } catch (Exception e) {
@@ -200,6 +208,27 @@ internal partial class BossDeathManager {
         }
 
         SetText(null);
+        // Up again: the camera comes back to the hero under a short black
+        if (getUp is "fight_won" or "fight_over" && SceneUtil.GetCurrentSceneName() == _downScene &&
+            !gameManager.IsInSceneTransition && !EventHooks.IsReturningToMainMenu) {
+            _show++;
+            TestEventLog.Log("downed_show", ("step", "black_before_rise"));
+            Darken();
+            for (var time = 0f; time < FadeSeconds; time += Time.unscaledDeltaTime) {
+                _heldFrame = Time.frameCount;
+                yield return null;
+            }
+
+            Place();
+            // The server may have closed meanwhile and got the player up
+            if (_undoDeath == null) {
+                EndShow();
+                yield break;
+            }
+        } else {
+            EndShow();
+        }
+
         _watchView.Restore();
         _watchSound.Drop();
         _heldFrame = -10;
@@ -218,15 +247,20 @@ internal partial class BossDeathManager {
         // The player quit meanwhile: the death stays in the data, and no death may run on the way to the menu
         while (EventHooks.IsReturningToMainMenu && !IsAtMenu()) yield return null;
         if (IsAtMenu()) {
+            _dark = false;
             TestEventLog.Log("downed_left", ("reason", die ?? getUp));
             yield break;
         }
 
         undo?.Invoke();
         var body = HeroController.SilentInstance;
-        if (body == null) yield break;
+        if (body == null) {
+            Lighten();
+            yield break;
+        }
 
         if (die != null) {
+            Lighten();
             Die(body, nonLethal, deathType, die);
         } else {
             yield return GetUp(body, getUp!);
@@ -245,6 +279,7 @@ internal partial class BossDeathManager {
         if (!IsDown || EventHooks.IsReturningToMainMenu || !_fights.TryGetValue(_downScene, out var fight) || !IsBeaten(fight)) return;
 
         try {
+            EndShow();
             var undo = _undoDeath;
             _undoDeath = null;
             undo?.Invoke();
@@ -283,9 +318,9 @@ internal partial class BossDeathManager {
         HeroBox.Inactive = true;
         hero.gameObject.layer = 2;
         PlayerData.instance.disablePause = false;
-        hero.transform.position = LyingSpot(hero);
+        // Where to lie is decided now, the hero gets there with the show
+        _lyingSpot = LyingSpot(hero);
         hero.GetComponent<MeshRenderer>().enabled = true;
-        hero.GetComponent<HeroAnimationController>().PlayClipForced("Prostrate");
     }
 
     private static void Stand(HeroController hero) {
@@ -316,6 +351,7 @@ internal partial class BossDeathManager {
         InvulnerableMethod?.Invoke(hero, [rising + ProtectedSeconds]);
         camera.StopFreeze(true);
         if (camera.CurrentLockArea != null) camera.SetMode(CameraController.CameraMode.LOCKED);
+        if (_dark) camera.PositionToHeroInstant(true);
         gameManager.SaveGame(_ => { });
         SendDown(false);
         TestEventLog.Log("got_up", ("scene", SceneUtil.GetCurrentSceneName()), ("reason", reason));
@@ -323,8 +359,11 @@ internal partial class BossDeathManager {
         // A scene that was entered meanwhile has its own way in
         if (!moved) {
             animation.PlayClipForced(RiseClip);
+            Lighten(rising * 0.5f);
             yield return new WaitForSeconds(rising);
         }
+
+        Lighten();
 
         hero.StartAnimationControl();
         hero.RegainControl();

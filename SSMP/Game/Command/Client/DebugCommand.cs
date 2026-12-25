@@ -7,7 +7,7 @@ namespace SSMP.Game.Command.Client;
 /// <summary>
 /// Command for executing debug-related things.
 /// </summary>
-internal class DebugCommand : IClientCommand, ICommandWithDescription {
+internal class DebugCommand(System.Action<int> fall) : IClientCommand, ICommandWithDescription {
     /// <inheritdoc />
     public string Trigger => "/debug";
 
@@ -19,6 +19,12 @@ internal class DebugCommand : IClientCommand, ICommandWithDescription {
 
     /// <inheritdoc />
     public void Execute(string[] arguments) {
+        // /debug fall <1-3>: show one way of going down and getting up, without any death
+        if (arguments.Length > 2 && arguments[1] == "fall" && int.TryParse(arguments[2], out var variant)) {
+            fall(variant);
+            return;
+        }
+
         OutputBindFsmStateNames();
     }
 

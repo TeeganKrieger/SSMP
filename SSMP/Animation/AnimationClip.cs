@@ -857,5 +857,8 @@ internal enum AnimationClip {
     Named,
 
     // What the own Linecaster has out: lure, thread and reelbug
-    ToolLure
+    ToolLure,
+
+    // The own hero goes down: the slow fall, its variant in the effect info
+    DownedFall
 }
