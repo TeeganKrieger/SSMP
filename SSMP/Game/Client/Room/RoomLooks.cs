@@ -383,6 +383,9 @@ internal class RoomLooks {
         if (Read(target, kind) is not { } own || Mathf.Abs(own - value) < 0.01f) return "";
 
         var on = value > 0.5f;
+        // The doors and camera locks of a beaten boss's room are not switched on again for anybody
+        if (on && kind is Active or Collider && Arena.ArenaSync.IsBeatenRoom() && IsOfFight(target)) return "beaten";
+
         var before = own;
         switch (kind) {
             case Active:
@@ -421,6 +424,11 @@ internal class RoomLooks {
 
         return on ? "on" : kind == Alpha ? "faded" : "off";
     }
+
+    private static bool IsOfFight(GameObject target) =>
+        target.GetComponentInChildren<CameraLockArea>(true) ||
+        target.GetComponentsInChildren<PlayMakerFSM>(true).Any(f => f.FsmName == "BG Control") ||
+        target.GetComponentsInParent<PlayMakerFSM>(true).Any(f => f.FsmName == "BG Control");
 
     private static float? Read(GameObject target, string kind) {
         switch (kind) {

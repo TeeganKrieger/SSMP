@@ -49,6 +49,14 @@ internal static class BindSequence {
     /// <summary>The room in which the binder is known.</summary>
     private static int _deathRoom;
 
+    /// <summary>Seconds after the reload before the new room's gates are opened.</summary>
+    private const float ReopenSeconds = 2f;
+
+    /// <summary>The room that was reloaded, 0 without one; and when to open the gates of the new one.</summary>
+    private static int _reloadedFrom;
+
+    private static float _reopenAt = -1f;
+
     private static bool _binderLeft;
     private static bool _someoneLeft;
     private static bool _gatesOpened;
@@ -144,7 +152,8 @@ internal static class BindSequence {
     private static void UpdateRoom() {
         var scene = SceneManager.GetActiveScene();
         if (scene.name != Scene) {
-            _room = 0;
+            _room = _reloadedFrom = 0;
+            _reopenAt = -1f;
             return;
         }
 
@@ -157,6 +166,8 @@ internal static class BindSequence {
             _someoneLeft = _gatesOpened = false;
             _defeatedAt = _dueAt = -1f;
         }
+
+        ReopenAfterReload(scene.handle);
 
         // The original boss is only on for the player who runs it, who is the one that binds
         if (!_stale || GameObject.Find(Boss) != null) return;
@@ -186,8 +197,29 @@ internal static class BindSequence {
         // Without the defeat the boss would be there again after a load: the gates have to do
         if (defeated && ReloadRoom?.Invoke() == true) {
             _stale = false;
+            _reloadedFrom = _room;
             TestEventLog.Log("bind_room_reload", ("watched", watched), ("binderGone", binderGone));
         }
+    }
+
+    /// <summary>
+    /// The gates of the fight start shut in a freshly loaded room, and the reload does not always leave them switched
+    /// off as the defeated room would: open them in the new room too.
+    /// </summary>
+    private static void ReopenAfterReload(int room) {
+        if (_reloadedFrom == 0 || room == _reloadedFrom) return;
+
+        var now = Time.unscaledTime;
+        if (_reopenAt < 0f) {
+            _reopenAt = now + ReopenSeconds;
+            return;
+        }
+
+        if (now < _reopenAt) return;
+
+        _reloadedFrom = 0;
+        _reopenAt = -1f;
+        OpenGates(true);
     }
 
     /// <summary>
@@ -211,7 +243,8 @@ internal static class BindSequence {
     /// <summary>Forget the room, on disconnect.</summary>
     public static void Reset() {
         Release("disconnect");
-        _room = _deathRoom = 0;
+        _room = _deathRoom = _reloadedFrom = 0;
+        _reopenAt = -1f;
         _stale = false;
     }
 
@@ -225,6 +258,9 @@ internal static class BindSequence {
             }
         }
     }
+
+    /// <summary>Whether another player still binds in this room.</summary>
+    public static bool IsBinding => _held && !_binderLeft && SceneUtil.GetCurrentSceneName() == Scene;
 
     public static void Release(string reason) {
         if (!_held) return;

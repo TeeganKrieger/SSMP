@@ -121,6 +121,9 @@ internal static class BossNames {
         [EntityType.BayGullHuge] = "defeatedBayGull"
     };
 
+    /// <summary>The defeat flag of a boss by its type, null where none is known.</summary>
+    public static string? FlagOf(EntityType type) => FlagByType.TryGetValue(type, out var flag) ? flag : null;
+
     /// <summary>
     /// Whether a boss of one of these entity types can be the one of this defeat flag; null where that cannot be told.
     /// Uses no game code, the server asks. Flags of one boss share its name.

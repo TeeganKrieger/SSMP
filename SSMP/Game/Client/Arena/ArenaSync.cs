@@ -194,6 +194,7 @@ internal partial class ArenaSync {
     }
 
     private void Clear() {
+        _beatenRooms = this;
         _arenas.Clear();
         _byScene.Clear();
         _gates.Clear();
@@ -203,6 +204,7 @@ internal partial class ArenaSync {
         _shutBefore.Clear();
         ClearBossGates();
         ClearRoomDoor();
+        ClearBeatenDoors();
         _finalParry.Clear();
         _gateWatches.Clear();
         _brokenApplied.Clear();
@@ -542,6 +544,9 @@ internal partial class ArenaSync {
             // A gate that only reports being open since the scene loaded is no news
             if (_muted || !_netClient.IsConnected || !IsHost || (!close && !gate.WasClosed)) return;
 
+            // A door of a freshly loaded room that stands shut after the fight: not the others' business
+            if (close && IsBeatenAndQuiet()) return;
+
             var changed = gate.WasClosed != close;
             gate.WasClosed = close;
             if (!changed) return;
@@ -757,6 +762,7 @@ internal partial class ArenaSync {
 
         if (!_muted) UpdateGateMember();
         TickEmptyArena();
+        TickBeatenDoors();
     }
 
     /// <summary>
@@ -1005,6 +1011,14 @@ internal partial class ArenaSync {
                 continue;
             }
 
+            // Nobody shuts a player in with a beaten boss, whatever was reported before
+            if (close && IsBeatenAndQuiet()) {
+                gate.Pending = false;
+                gate.WaitLogged = false;
+                TestEventLog.Log("arena_beaten_gate_kept_open", ("scene", CurrentScene), ("key", gate.Key));
+                continue;
+            }
+
             if (close && gate.Footprint != null &&
                 !MayClose(gate, gate.Footprint.Value)) {
                 if (!gate.WaitLogged) {
@@ -1226,6 +1240,8 @@ internal partial class ArenaSync {
                           ? g.WasClosed
                           : _received.TryGetValue((ArenaDataKind.Gate, g.Key), out var data) &&
                             data.State == (byte) ArenaGateState.Closed);
+        // What is still shut after the fight is no fight: the server must not start one for it
+        if (running && IsBeatenAndQuiet()) running = false;
         if (!running) _fightSide = null;
         // Over, not yet to come: who started it is noted before the doors shut
         if (!running && _gateMember != ArenaMemberState.None) _fought = false;

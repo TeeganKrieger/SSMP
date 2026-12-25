@@ -182,6 +182,8 @@ internal partial class ArenaSync {
         }
 
         _fighting = ArenaRuns() || IsBossFighting();
+        if (!_fighting && IsBeatenAndQuiet()) return "beaten";
+
         if (_fighting) {
             _fightSeen = now;
             _endSeen = 0f;
