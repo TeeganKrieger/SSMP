@@ -195,6 +195,7 @@ internal partial class BossDeathManager {
         _sparedUntil = 0f;
         _show++;
         Lighten();
+        ShowPrompts();
 
         _fights.Clear();
         _reloadUntil = 0f;
@@ -255,6 +256,7 @@ internal partial class BossDeathManager {
         try {
             UpdateShow();
             UpdateDowned();
+            UpdatePrompts();
             UpdateLateWin();
             UpdateHidden();
             UpdateReload();

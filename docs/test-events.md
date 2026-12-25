@@ -2875,6 +2875,8 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
   script. A fight without doors then ends (`boss_fight_ended` reason `beaten_limit`), `boss_fight_over` is `Won`. A fight
   that ends by a rule of its own (`quiet`, `no_boss`, arena stopped) after it was beaten is `Won`, not `Ended`. Also
   15 s after a boss that is only seen dead, with no boss and no wave enemy alive all that time.
+* Client `downed_prompts` (`hidden`): the game's button prompts ("Bind" and the like) are hidden while the player lies
+  there, and back afterwards.
 * Server `boss_fight_wave` (`scene`, `alive`): the scene host's word changed on whether an enemy of a running wave
   lives (sent while somebody lies there).
 * Server `boss_fight_beaten` (`scene`, `by` = `boss_dead`, `finisher` or the defeat flag): from here on the fight can only be won;

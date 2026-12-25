@@ -523,6 +523,54 @@ internal partial class BossDeathManager {
         );
     }
 
+    /// <summary>The game's object for its button prompts ("Bind"), and its size while they are hidden.</summary>
+    private ControlReminder? _reminder;
+    private Vector3? _reminderScale;
+
+    /// <summary>
+    /// Somebody who lies there can press none of the buttons the game reminds of. The reminder is only shrunk away, so
+    /// that what the game shows or removes meanwhile stays its own business. The bind of a shared ending is shown.
+    /// Prompts over things in the room go by themselves: the hero has no control.
+    /// </summary>
+    private void UpdatePrompts() {
+        if (!IsDown) {
+            ShowPrompts();
+            return;
+        }
+
+        if (_reminder == null) {
+            _reminder = Resources.FindObjectsOfTypeAll<ControlReminder>()
+                                 .FirstOrDefault(r => r.gameObject.scene.IsValid());
+            _reminderScale = null;
+            if (_reminder == null) return;
+        }
+
+        var bossBind = ReminderList?.GetValue(_reminder) is IEnumerable shown &&
+                       shown.OfType<ControlReminder.ConfigBase>()
+                            .Any(c => c.AppearEvent?.StartsWith("BOSS BIND", StringComparison.Ordinal) == true);
+        if (bossBind) {
+            ShowPrompts();
+        } else if (_reminderScale == null) {
+            _reminderScale = _reminder.transform.localScale;
+            _reminder.transform.localScale = Vector3.zero;
+            TestEventLog.Log("downed_prompts", ("hidden", true));
+        }
+    }
+
+    private void ShowPrompts() {
+        if (_reminderScale is not { } scale) return;
+
+        _reminderScale = null;
+        if (_reminder == null) return;
+
+        _reminder.transform.localScale = scale;
+        TestEventLog.Log("downed_prompts", ("hidden", false));
+    }
+
+    private static readonly FieldInfo? ReminderList = typeof(ControlReminder).GetField(
+        "currentReminders", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
+    );
+
     private void SendDown(bool down) {
         if (!_netClient.IsConnected) return;
 
