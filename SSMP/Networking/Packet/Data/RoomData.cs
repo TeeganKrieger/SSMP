@@ -22,7 +22,11 @@ internal enum RoomDataKind : byte {
     /// <summary>
     /// The seed a room picks with by chance, "scene|seed" (client to server, server to everybody, see SceneSeeds).
     /// </summary>
-    Seed = 6
+    Seed = 6,
+    /// <summary>
+    /// How the doors of a room of the Mist lead (client to server, server to everybody, see MazeSync).
+    /// </summary>
+    Maze = 7
 }
 
 /// <summary>

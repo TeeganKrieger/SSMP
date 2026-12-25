@@ -1836,6 +1836,11 @@ black thread cores (things with hit points): `live` they die as from a hit, with
 
 * `scene_seed` (client): `scene`, `seed`, `from` (`own`: this game is first in the room, `server`: what everybody gets).
 
+## The maze of the Mist (`MazeSync`)
+
+* `maze_followed` (client): `scene`, `changed` (doors), `way_back`, `right` (the right doors).
+* `maze_count` (client): `correct`, `incorrect` (taken over from another player).
+
 ## A boss woken by a player who is not the scene host (`BossWakeSync`)
 
 A room FSM that sends an event straight to a synced boss (e.g. `BATTLE START` of Bell Beast, Sister Splinter, Widow).

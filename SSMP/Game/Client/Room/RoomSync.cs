@@ -129,6 +129,8 @@ internal class RoomSync {
     private readonly MoverClock _movers = new();
     private readonly CogworkGates _cogworkGates = new();
     private readonly SceneSeeds _seeds;
+    private readonly MazeSync _maze;
+    private bool _mazeCounted;
     private readonly SharedChoices _choices;
 
     private float _enteredAt;
@@ -212,6 +214,7 @@ internal class RoomSync {
         _wisps = new WispSync(entityManager, message => Send(RoomDataKind.Pulse, message));
         _randomParts = new RandomPartsSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _seeds = new SceneSeeds(() => _netClient.IsConnected);
+        _maze = new MazeSync(() => _netClient.IsConnected);
         _choices = new SharedChoices(
             () => _netClient.IsConnected && entityManager.IsSceneRoleDetermined && entityManager.IsSceneHost,
             () => _netClient.IsConnected && entityManager.IsSceneRoleDetermined && !entityManager.IsSceneHost,
@@ -346,6 +349,7 @@ internal class RoomSync {
         _scriptSounds.RegisterHooks();
         _shots.RegisterHooks();
         _seeds.RegisterHooks();
+        _maze.RegisterHooks();
         _choices.RegisterHooks();
         Clear();
     }
@@ -379,6 +383,7 @@ internal class RoomSync {
         _shots.DeregisterHooks();
         _choices.DeregisterHooks();
         _seeds.DeregisterHooks();
+        _maze.DeregisterHooks();
         Clear();
     }
 
@@ -446,6 +451,7 @@ internal class RoomSync {
         _movers.Release();
         _enteredAt = Time.unscaledTime;
         _requested = false;
+        _mazeCounted = false;
     }
 
     /// <summary>This player is about to become the scene host of the current room.</summary>
@@ -509,6 +515,15 @@ internal class RoomSync {
 
         AlignWaiting();
 
+        // As early as the server can take it: somebody else may come through the same door
+        if (_entityManager.IsSceneRoleDetermined && Time.unscaledTime - _enteredAt >= 0.2f) {
+            if (_maze.TakeOffer(CurrentScene) is { } doors) Send(RoomDataKind.Maze, doors);
+            if (!_mazeCounted && _othersInScene() && _maze.CountMessage() is { } count) {
+                _mazeCounted = true;
+                Send(RoomDataKind.Pulse, count);
+            }
+        }
+
         // The server takes them once it has this player in the room
         if (Time.unscaledTime - _enteredAt >= 0.5f && _entityManager.IsSceneRoleDetermined) {
             foreach (var seed in _seeds.Untold()) Send(RoomDataKind.Seed, seed);
@@ -538,6 +553,17 @@ internal class RoomSync {
         if (data.Kind == RoomDataKind.Forgotten) {
             _additive.OnForget(data.Scene);
             _seeds.OnForget(data.Scene);
+            _maze.OnForget(data.Scene);
+            return;
+        }
+
+        if (data.Kind == RoomDataKind.Maze) {
+            try {
+                _maze.OnTold(data.Scene, data.Payload);
+            } catch (Exception e) {
+                Logger.Warn($"Could not follow the maze '{data.Payload}':\n{e}");
+            }
+
             return;
         }
 
@@ -737,6 +763,11 @@ internal class RoomSync {
 
         if (parts[0] == PyreSync.PulseType) {
             _pyre.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == MazeSync.PulseType) {
+            if (_maze.OnCount(parts) is { } further) Send(RoomDataKind.Pulse, further);
             return;
         }
 
