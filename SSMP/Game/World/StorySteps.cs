@@ -15,7 +15,9 @@ internal static class StorySteps {
     public static readonly Step[] All = [
         // Ballow leaves the forge for the diving bell, and then starts the next wish
         new("Diving Bell Pt2 Ballow", false, "BallowMovedToDivingBell"),
-        new("Diving Bell Pt3 Descend", true, "BallowMovedToDivingBell")
+        new("Diving Bell Pt3 Descend", true, "BallowMovedToDivingBell"),
+        // The talk that ends The Forgotten Sea also opens the Bay for the courier's delivery there
+        new("Courier Bay Access Pt2", false, "BelltownCouriersOpenedBay")
     ];
 
     /// <summary>The flags the state of the shared wishes asks for.</summary>

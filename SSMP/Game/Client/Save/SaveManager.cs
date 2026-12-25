@@ -1824,8 +1824,8 @@ internal class SaveManager {
         "BelltownHouseUnlocked", "BelltownHousePaintComplete", "BelltownFurnishingDesk",
         "BelltownFurnishingFairyLights", "BelltownFurnishingGramaphone", "BelltownFurnishingSpa",
         "BelltownFurnishingSpaAvailable", "BelltownHouseFlagInstalled", "BelltownHouseColour",
-        // Where Ballow stands: world since the story steps of the shared wishes, see StorySteps
-        "BallowMovedToDivingBell"
+        // World since the story steps of the shared wishes, see StorySteps
+        "BallowMovedToDivingBell", "BelltownCouriersOpenedBay"
     ];
 
     private static void ResetUnknownWorldValues(

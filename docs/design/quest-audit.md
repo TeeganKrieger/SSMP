@@ -164,3 +164,44 @@ play test if we accept per-player towns for now.
 * **Silk and Soul points** (17 points + required wishes + Bellhome Key): completed shared wishes (groups A-C) count
   for every player, personal wishes for their owner. Any player who qualifies can start Silk and Soul and open
   Act 3 for the world.
+
+## 7. What a talk does besides the shared wish (2026-12-25)
+
+A shared wish reaches every player, so the talk that starts or ends it is not offered to the others. What that talk
+does besides the wish and is personal is then missing for them. Sources: FSM dumps (about 50 wish scripts, not all
+givers), the flag map (all scenes: who writes and reads each field), decompiled code, `quests-game.json`.
+
+Fixed:
+
+| Wish | Missing for the others | Fix |
+|---|---|---|
+| Diving Bell Pt2 (Ballow's talk in the forge) | `BallowMovedToDivingBell`: no Ballow at the bell, no Dock Key unless somebody takes it | World value; `StorySteps` sets it from the wish |
+| The Old Hearts (Snail Shamans' ritual) | the ritual and its memory: no Everbloom (`White Flower`) | Quest reward `item:White Flower` |
+| The Forgotten Sea Pt2 (courier's talk) | `BelltownCouriersOpenedBay`: the Bay delivery is never offered | World value; `StorySteps` |
+
+Judged harmless (the others lose a talk, a line or nothing):
+
+* Diving Bell: `ForgeDaughterMentionedDivingBell`, `BallowTalkedPostRepair(Gramaphone)`, `AbyssBellSeenDocks(Repaired)`,
+  `SeenDivingBellGoneAbyss` only pick dialogue or a map mark.
+* Spell Seeker: the Elegy is a quest reward already. Return to Pharloom: Silk Soar too.
+* Great Citadel: `visitedCitadel` is set by `QuestSync.KeepCitadelVisit`. Pale Monarch: `PaleMonarch`.
+* Pharloom's Crown: the lift is world (`UnlockedMelodyLift`); a melody is only needed to open it.
+* Grand Gate, Threadspun Town, Beast in the Bells: what matters is world (bell shrines, lift, bellway).
+* Queen's Egg: the own grub farm does not take the delivery's step (`grubFarmLevel`); looks only, as far as the dump
+  shows.
+* Offer conditions (`smeebugSentQuest`, `garmondFinalQuestReady`, `ShakraFinalQuestAppear`, `shermaQuestActive`,
+  `songChevalierQuestReady`, `BelltownRelicDealerGaveRelic`, `cityMerchantCanLeaveForBridge`, `FleaGamesCanStart`):
+  only decide whether the wish is offered; the others have it without the offer, and most are derived by every game
+  from its own state.
+* Shared rewards already cover: Flea Brew, Hornet Statuette, Bellhome, Spool Fragment, Reserve Bind, Throwing Ring,
+  Hero's Memento, Dock Key, Needle Strike, the Conductor's melody.
+
+Not judged (no dump of the script):
+
+* Bugs Adrift: `Boatbug_gaveLightningShield` (Bay boat), needed by the boat's later trips?
+* The Lost Fleas: the caravan moves in one game only (`CaravanTroupeLocation`); can the others still move theirs once
+  the wish is done?
+* Ecstasy of the End: whether the festival can be played after somebody else finished the wish (Pale Oil is not
+  shared).
+* Last Dive: what the dive in Abyss_05 asks for.
+* Strength of the Sea: whether the shrine that gives the Seafarer Crest still opens (the crest is not shared).
