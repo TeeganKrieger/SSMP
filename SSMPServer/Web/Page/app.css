@@ -209,6 +209,10 @@ dt { color: var(--grey); }
 .entry { display: flex; align-items: center; gap: 1rem; min-width: 0; padding: .7rem 1rem; cursor: pointer; }
 .entry:is(:focus-visible, .pad :focus) { outline: 2px solid transparent; }
 .entry .emblem { flex: none; width: 2.6rem; height: 2.6rem; color: #8d8d8a; transition: color .2s; }
+.entry .emblem.portrait { width: 2.9rem; height: 2.9rem; color: var(--player, #8d8d8a); }
+.portrait { display: block; flex: none; width: 2.4rem; height: 2.4rem; padding: .2em; border: 2px solid var(--player, #8d8d8a); border-radius: 50%; background: radial-gradient(circle, #1b1f22, #050607 75%); color: var(--player, #8d8d8a); }
+.portrait > * { display: block; width: 100%; height: 100%; object-fit: contain; }
+.portrait > img { transform: scale(1.2); filter: drop-shadow(0 0 1px #000); }
 .entry.on .emblem { color: var(--white); }
 .entry:is(:focus-visible, .pad :focus) .title { text-decoration: underline 1px; text-underline-offset: .25em; }
 .entry .text { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }

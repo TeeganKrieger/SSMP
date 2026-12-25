@@ -650,6 +650,10 @@ internal class ClientManager : IClientManager {
             ClientUpdatePacketId.ServerSettingsUpdated,
             OnServerSettingsUpdated
         );
+        _packetManager.RegisterClientUpdatePacketHandler<PictureRequest>(
+            ClientUpdatePacketId.PictureRequest,
+            request => HornetFace.Answer(_netClient, request)
+        );
         _packetManager.RegisterClientUpdatePacketHandler<SettingsAccessData>(
             ClientUpdatePacketId.SettingsAccess,
             _settingsLink.OnAccess
@@ -721,6 +725,7 @@ internal class ClientManager : IClientManager {
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerMapUpdate);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ServerSettingsUpdated);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SettingsAccess);
+        _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PictureRequest);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ChatMessage);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerDeath);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerSetting);

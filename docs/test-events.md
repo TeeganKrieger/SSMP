@@ -2888,3 +2888,5 @@ first, to see the menu as a player does.
 | Event | Fields | When |
 |---|---|---|
 | `map_whereabouts` (server) | `player`, `scene`, `mapRoom`, `zone`, `mapZone`, `x`, `y` | A player told their place in another scene than before. `x`/`y` are units of the game's map from the middle of Bonetown, empty if the room is not on the map. Moves within a scene are not logged. |
+| `web_picture` (server) | `player`, `result`, `bytes` | Hornet's face for the web page: `taken`, or why not (`no answer`, `has none`, `bad part`, `no good picture`). |
+| `web_picture_sent` (client) | `bytes` | The server asked for the face and the first part was sent; 0 if it could not be drawn. |

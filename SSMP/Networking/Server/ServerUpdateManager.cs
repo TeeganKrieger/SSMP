@@ -615,6 +615,13 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     }
 
     /// <summary>
+    /// Ask the player for a part of the picture for the web page.
+    /// </summary>
+    public void SetPictureRequest(int offset) {
+        SetPacketData(ClientUpdatePacketId.PictureRequest, new PictureRequest { Offset = offset });
+    }
+
+    /// <summary>
     /// Tell the player whether they may change the server settings, and why a change was refused.
     /// </summary>
     public void SetSettingsAccess(bool allowed, string refusal) {

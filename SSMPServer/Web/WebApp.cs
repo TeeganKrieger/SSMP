@@ -69,7 +69,10 @@ internal sealed class WebApp : IDisposable {
         _server = server;
         Auth = auth;
         _worldName = settings.World;
-        if (settings.WebPageMap) _map = new SketchMap(settings.WebPageMapSource);
+        if (settings.WebPageMap) {
+            _map = new SketchMap(settings.WebPageMapSource);
+            server.Picture.Check = PngPicture.Clean;
+        }
         _proxyNames = new HashSet<string>(
             (settings.WebPageHostNames ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries |
                                                           StringSplitOptions.TrimEntries),
@@ -215,8 +218,14 @@ internal sealed class WebApp : IDisposable {
                 };
             }
 
-            if (request.Path is not ("/api/state" or "/api/worlds")) return Answer(404, "Nothing here.");
+            if (request.Path is not ("/api/state" or "/api/worlds" or "/api/picture")) return Answer(404, "Nothing here.");
             if (Auth.Find(Token(request)) is not { } reader) return Answer(401, "Please log in.");
+
+            if (request.Path == "/api/picture") {
+                return _server.Picture.Picture is { } picture
+                    ? new HttpResponse(200, "image/png", picture.Bytes)
+                    : Answer(404, "There is no picture yet.");
+            }
 
             return request.Path == "/api/state" ? State(reader) : Worlds();
         }
@@ -335,7 +344,9 @@ internal sealed class WebApp : IDisposable {
 
     private HttpResponse State(WebSession session) => Locked(() => {
         var settings = _server.InternalServerSettings;
-        var players = _server.Players.Cast<ServerPlayerData>().OrderBy(p => p.Id).Select(Describe).ToList();
+        var online = _server.Players.Cast<ServerPlayerData>().OrderBy(p => p.Id).ToList();
+        var players = online.Select(Describe).ToList();
+        _server.Picture.Want(online);
 
         return Object(200, new {
             csrf = session.Csrf,
@@ -343,6 +354,8 @@ internal sealed class WebApp : IDisposable {
             world = _server.Worlds.IsOpen ? _worldName : null,
             diskError = _server.Worlds.DiskError,
             map = _map?.Picture,
+            // The number of Hornet's picture, null as long as there is none
+            picture = _server.Picture.Picture?.Version,
             settings = SettingCatalog.All.Select(s => new {
                 id = s.Id, group = s.Group, name = s.Name, help = s.Help, min = s.Min, max = s.Max, step = s.Step,
                 section = s.Section?.Name, sectionHelp = s.Section?.Help,
@@ -423,9 +436,12 @@ internal sealed class WebApp : IDisposable {
 
         // The same commands as in the console, by the key of the player, which never leaves the server
         Logger.Info($"Web page: {command[1..]} of player {player.Id} ({name})");
-        return _server.TryProcessCommand(new Sender(), $"{command} {player.AuthKey}")
-            ? Answer(200, done)
-            : Answer(503, "The game server isn't running.");
+        if (!_server.TryProcessCommand(new Sender(), $"{command} {player.AuthKey}")) {
+            return Answer(503, "The game server isn't running.");
+        }
+
+        if (command is "/kick" or "/ban") _server.Picture.Distrust(player.AuthKey);
+        return Answer(200, done);
     }
 
     /// <summary>Runs commands like the console and keeps what they say.</summary>

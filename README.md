@@ -136,6 +136,8 @@ The server's window says where to open it, normally [http://localhost:26980/](ht
   can log in here. The picture is the sketch map of [scripterswar.com](https://scripterswar.com/silksong/map?image=sketch)
   (artwork by Team Cherry). Your browser loads it from there once you open the section; the server neither has nor
   passes on any of it, and tells that site nothing. Without that site there is only the list of players and areas.
+  Hornet's face comes from the game of one of the players, who is asked for it once somebody is logged in here. The
+  server keeps it in memory only. Until then, or if there is none, a plain figure is shown.
 - **Controller**: works too, once you press a button. Stick or D-pad move and change values, the lower button selects,
   the right one goes back, the upper one resets a setting, the shoulder buttons change the section. Typing needs a
   keyboard. Browsers may offer controllers only on `localhost` or over HTTPS.
