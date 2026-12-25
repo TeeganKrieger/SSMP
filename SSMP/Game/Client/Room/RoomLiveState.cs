@@ -40,15 +40,18 @@ internal class RoomLiveState {
 
     /// <summary>
     /// Things of a room that an FSM sets up from a world flag when it starts: the flag (null for an FSM that names
-    /// it in its variable "Unlocked PD Bool"), the object and the FSM.
+    /// it in its variable "Unlocked PD Bool"), the object, the FSM, and the event that opens it while the player is
+    /// there (null to run the FSM again from its start).
     /// </summary>
-    private static readonly (string? Flag, string Object, string Fsm)[] FlagFsms = [
-        ("OpenedCrowSummonsDoor", "court_door", "Door"),
-        ("libraryStatueWoken", "Library Statue NPC", "Interaction"),
-        ("summonedLakeOrbs", "Plinth Inspect", "Sequence"),
-        // City Travel: the toll machine and the tube behind it
-        (null, "tube_toll_machine", "Unlock Behaviour"),
-        (null, "City Travel Tube", "Tube Travel")
+    private static readonly (string? Flag, string Object, string Fsm, string? Event)[] FlagFsms = [
+        ("OpenedCrowSummonsDoor", "court_door", "Door", null),
+        ("libraryStatueWoken", "Library Statue NPC", "Interaction", null),
+        ("summonedLakeOrbs", "Plinth Inspect", "Sequence", null),
+        // City Travel: the toll machine, and the tube behind it. Run again from its start, the tube would stay
+        // without its prompt, which only "Wait For Unlock" switches off and "Unlock" on again, and it would make a
+        // second travel map
+        (null, "tube_toll_machine", "Unlock Behaviour", null),
+        (null, "City Travel Tube", "Tube Travel", "UNLOCK")
     ];
 
     /// <summary>Locks that wait, like <see cref="_waiting"/>.</summary>
@@ -498,8 +501,9 @@ internal class RoomLiveState {
     }
 
     /// <summary>
-    /// Run the FSMs of <see cref="FlagFsms"/> again from their start: with the flag set they choose their own open
-    /// state, as for a player who enters now. No scene of the player who opened it is played.
+    /// Open the things of <see cref="FlagFsms"/>: by their own event, or by running the FSM again from its start,
+    /// so that with the flag set it chooses its open state as for a player who enters now. No scene of the player who
+    /// opened it is played.
     /// </summary>
     private void ApplyFlagFsms(string name, bool overlay) {
         // The player's own payment is on its way through the same FSM
@@ -510,10 +514,11 @@ internal class RoomLiveState {
                  )) {
             // One that did not start yet reads the flag by itself
             if (!fsm.isActiveAndEnabled || string.IsNullOrEmpty(fsm.ActiveStateName)) continue;
-            if (!FlagFsms.Any(row => row.Fsm == fsm.FsmName && fsm.name.StartsWith(row.Object, StringComparison.Ordinal) &&
-                                     name == (row.Flag ?? fsm.FsmVariables.FindFsmString("Unlocked PD Bool")?.Value))) {
-                continue;
-            }
+            var row = FlagFsms.FirstOrDefault(
+                r => r.Fsm == fsm.FsmName && fsm.name.StartsWith(r.Object, StringComparison.Ordinal) &&
+                     name == (r.Flag ?? fsm.FsmVariables.FindFsmString("Unlocked PD Bool")?.Value)
+            );
+            if (row.Fsm == null) continue;
 
             // Not under a player who is talking or paying
             if (IsHeroBusy()) {
@@ -522,8 +527,9 @@ internal class RoomLiveState {
             }
 
             try {
-                fsm.SetState(fsm.Fsm.StartState);
-                Log("flag_fsm", fsm.name, "fsm_restart");
+                if (row.Event != null) fsm.SendEvent(row.Event);
+                else fsm.SetState(fsm.Fsm.StartState);
+                Log("flag_fsm", fsm.name, row.Event ?? "fsm_restart");
             } catch (Exception e) {
                 Logger.Warn($"Could not show the flag '{name}' on '{fsm.name}':\n{e}");
                 Log("flag_fsm", fsm.name, "failed");
