@@ -319,7 +319,8 @@ internal class SaveManager {
 
         if (!_sessionEnded && HoldsLoadedCharacter && PlayerData.instance is { } playerData) {
             _memoryLeave.Note(playerData);
-            _memoryLeave.Watch(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+            UpdateMemory(playerData);
+            RecordHeartBossWin(playerData);
         }
 
         OnUpdatePlayerData();
@@ -331,6 +332,51 @@ internal class SaveManager {
     private readonly MemoryLeave _memoryLeave = new();
 
     private readonly BeastPlace _beastPlace = new();
+
+    private float _nextWinCheck;
+
+    /// <summary>A heart boss is stored as beaten when it dies, see <see cref="HeartBossWin"/>.</summary>
+    private void RecordHeartBossWin(PlayerData pd) {
+        if (Time.unscaledTime < _nextWinCheck) return;
+
+        _nextWinCheck = Time.unscaledTime + 0.5f;
+        var scene = SceneUtil.GetCurrentSceneName();
+        // Nothing is written into a player who lies down
+        if (HeartBossWin.Missing(pd, scene) is not { } flag || BossDeath.BossDeathManager.IsHolding ||
+            !HeartBossWin.RoomShows(scene)) return;
+
+        HeartBossWin.Record(pd, flag);
+        TestEventLog.Log("boss_win_recorded", ("flag", flag), ("scene", scene));
+    }
+
+    /// <summary>
+    /// What a running memory needs: the save that makes the player wake in it again, and the late defeat flag kept out
+    /// of the way (see <see cref="MemoryLeave"/>). Before the changes of the player data are looked at, so that taking
+    /// the flag out is never sent as a change.
+    /// </summary>
+    private void UpdateMemory(PlayerData pd) {
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        if (_memoryLeave.HoldLateFlag(pd, scene)) {
+            _lastPlayerData?.SetBool(MemoryLeave.LateFlag, false);
+            TestEventLog.Log("memory_flag_held", ("flag", MemoryLeave.LateFlag), ("memory", pd.respawnScene));
+        } else if (_memoryLeave.ReleaseLateFlag(pd, scene)) {
+            _lastPlayerData?.SetBool(MemoryLeave.LateFlag, true);
+            TestEventLog.Log("memory_flag_released", ("flag", MemoryLeave.LateFlag), ("scene", scene));
+        }
+
+        var gameManager = global::GameManager.SilentInstance;
+        var hero = HeroController.SilentInstance;
+        var playing = gameManager != null && hero != null && !gameManager.IsInSceneTransition &&
+                      hero.acceptingInput && !hero.controlReqlinquished;
+        if (!_memoryLeave.EntrySaveDue(pd, scene, playing)) return;
+
+        try {
+            gameManager!.SaveGame(_ => { });
+            TestEventLog.Log("memory_entry_saved", ("memory", scene), ("marker", pd.respawnMarkerName));
+        } catch (Exception e) {
+            Logger.Error($"Could not save on entering a memory:\n{e}");
+        }
+    }
 
     private static bool IsRiding(PlayerData pd) => pd.travelling || pd.IsTeleporting;
 
@@ -1632,6 +1678,11 @@ internal class SaveManager {
                 reason = "act3_intro_point";
                 // The wake-up gives the bind and the HUD back; without it the player would stay without them
                 playerData.bindCutscenePlayed = true;
+            } else if (Teleport.RespawnHelper.IsMemoryPlace(scene)) {
+                // As when the game loads such a save by itself: she wakes in the memory and plays it
+                _memoryLeave.HoldLateFlag(playerData, scene!);
+                TestEventLog.Log("memory_resumed", ("memory", scene), ("marker", marker));
+                return;
             } else if (!Teleport.RespawnHelper.IsValidRespawn(scene, marker)) {
                 reason = "invalid_respawn";
             } else if (_overlayAheadScenes.Contains(baseScene)) {
@@ -1660,12 +1711,6 @@ internal class SaveManager {
                     ("candidates", 0), ("to", $"{scene}/{Act3Personal.AwakeMarker}")
                 );
                 return;
-            }
-
-            // A save inside a memory (played again when loaded) is only lent another respawn point for the visit
-            if (reason == "invalid_respawn" && Teleport.RespawnHelper.IsMemoryPlace(scene)) {
-                _memoryLeave.Borrow(playerData);
-                TestEventLog.Log("memory_borrowed", ("memory", scene), ("marker", marker));
             }
 
             if (reason == "host_state_differs") {
@@ -2240,7 +2285,6 @@ internal class SaveManager {
             try {
                 StartWorldGapCheck();
                 Saving?.Invoke(playerData);
-                if (!_sessionEnded) playerData = _memoryLeave.AsSaved(playerData, playerData);
             } catch (Exception e) {
                 Logger.Error($"Error at the save of the character:\n{e}");
             }
@@ -2250,8 +2294,7 @@ internal class SaveManager {
     }
 
     /// <summary>
-    /// The session ends for this player (quit, kicked, connection gone): no more world changes are sent, a borrowed
-    /// respawn point comes back, and a memory that may be left for good is left. The next save keeps that.
+    /// The session ends for this player (quit, kicked, connection gone): no more world changes are sent, and a memory that may be left for good is left. The next save keeps that.
     /// </summary>
     /// <param name="reason">Why, for the log.</param>
     public void EndSession(string reason) {
@@ -2261,7 +2304,6 @@ internal class SaveManager {
         var playerData = PlayerData.instance;
         if (playerData == null || !HoldsLoadedCharacter) return;
 
-        _memoryLeave.Restore(playerData);
         LeaveMemory(playerData, reason);
     }
 
@@ -2404,6 +2446,13 @@ internal class SaveManager {
             }
 
             var decodedObject = DecodeSaveDataValue(name, encodedValue);
+
+            if (name == MemoryLeave.LateFlag && decodedObject is bool lateValue && _memoryLeave.ParkLateFlag(
+                    pd, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, lateValue
+                )) {
+                TestEventLog.Log("memory_flag_held", ("flag", name), ("memory", pd.respawnScene));
+                return;
+            }
 
             if (logEvent) {
                 LogSaveUpdateReceived(
