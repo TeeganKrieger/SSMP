@@ -139,7 +139,7 @@ nav > .arrow { padding: .8rem .6rem; color: var(--white); }
 
 /* Settings */
 .menu { text-align: center; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) 16rem 2.2rem; align-items: center; min-height: 3.3rem; padding: 0 .3rem 0 1rem; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 17.4rem 2.2rem; align-items: center; min-height: 3.3rem; padding: 0 .3rem 0 1rem; }
 .row .name { font-size: 1.25rem; line-height: 1.2; transition: color .2s; }
 .row.on .name { color: var(--white); }
 .row.off .name { color: #868683; }
@@ -250,7 +250,7 @@ dialog .line { max-width: 20rem; }
     .sprig { flex: none; width: 15rem; margin-left: .9rem; }
     .crest { position: absolute; z-index: -1; right: 0; bottom: 9%; left: 0; width: min(27rem, 40vw); margin: auto; color: #2f3432; pointer-events: none; }
     #panel-settings .crest { left: 15.5rem; right: 23%; }
-    #panel-settings:has(.many:not([hidden])) .crest { display: none; }
+    #panel-settings:has(.rows:not([hidden]) > .row:nth-child(5)) .crest { display: none; }
     #panel-players .crest { right: 27%; }
     #panel-players:has(.entry:nth-child(7)) .crest { display: none; }
     .taper { flex: 1; min-width: 0; height: .25rem; color: var(--white); }
@@ -302,7 +302,10 @@ dialog .line { max-width: 20rem; }
     footer .taper { display: none; }
     #group-menu .word { max-width: 13rem; padding-inline: 2rem; font-size: 1.05rem; }
     #group-menu .side { left: 0; }
-    .row { grid-template-columns: minmax(0, 1fr) 14.6rem 1.8rem; }
+    .row { grid-template-columns: minmax(0, 1fr) 15.4rem 1.8rem; }
+    .row .control > :is(select, input) { font-size: 1.1rem; }
+    .row .name { font-size: 1.15rem; }
+    .control .arrow { width: 1.8rem; }
     .row.number, .row:has(.switch) { grid-template-columns: minmax(0, 1fr) 9rem 1.8rem; }
     #panel-settings .crest { left: 13rem; right: 13.5rem; }
 }
@@ -341,6 +344,7 @@ dialog .line { max-width: 20rem; }
     .row .name { font-size: 1.12rem; }
     .mark { width: 1.6rem; height: 1.31rem; }
     .control .arrow { width: 2.75rem; }
+    .row .control select { padding: 0; font-size: 1.12rem; }
     .details { position: sticky; bottom: 0; z-index: 3; order: 3; max-height: 50vh; margin: auto calc(50% - 50vw) 0; padding: .9rem 1.25rem 1rem; overflow-y: auto; background: linear-gradient(90deg, transparent, #b9b9b4 20% 80%, transparent) top / 100% 1px no-repeat, var(--dark); font-size: 1.05rem; text-align: center; }
     .details .divider, .details .choices { display: none; }
     .details p + p { margin-top: 0; }
