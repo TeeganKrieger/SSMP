@@ -25,6 +25,9 @@ internal partial class BossDeathManager {
     /// <summary>How a hero that was hit in the air comes down, in units and seconds; about as in the game.</summary>
     private const float DropGravity = 45f, DropSpeed = 20f;
 
+    /// <summary>How long the screen stays black for the camera to find its place before getting up.</summary>
+    private const float CameraSeconds = 0.15f;
+
     /// <summary>A show that has not ended by now is broken off.</summary>
     private const float ShowLimit = 5f;
 

@@ -333,6 +333,25 @@ internal partial class BossDeathManager {
         hero.AffectedByGravity(true);
     }
 
+    /// <summary>
+    /// Put the camera where it belongs while the screen is still black. On the layer of a lying hero the arena's camera
+    /// zone lost her, and it only notices her again with the next steps of the physics: placed before that, the camera
+    /// would slide into the zone while the screen lights up.
+    /// </summary>
+    private static IEnumerator PlaceCamera(CameraController camera) {
+        var end = Time.time + CameraSeconds;
+        while (Time.time < end) {
+            yield return new WaitForFixedUpdate();
+            // Not "direct": that ignores the zone
+            if (camera != null) camera.PositionToHeroInstant(false);
+        }
+
+        TestEventLog.Log(
+            "downed_camera", ("zone", camera != null && camera.CurrentLockArea != null ? camera.CurrentLockArea.name : null),
+            ("y", camera != null ? camera.transform.position.y : 0f)
+        );
+    }
+
     private IEnumerator GetUp(HeroController hero, string reason) {
         var gameManager = global::GameManager.instance;
         var camera = gameManager.cameraCtrl;
@@ -350,17 +369,16 @@ internal partial class BossDeathManager {
             _sparedScene = SceneUtil.GetCurrentSceneName();
             _sparedUntil = Time.time + rising + SparedSeconds;
         }
-        InvulnerableMethod?.Invoke(hero, [rising + ProtectedSeconds]);
+        InvulnerableMethod?.Invoke(hero, [rising + ProtectedSeconds + (_dark ? CameraSeconds : 0f)]);
         camera.StopFreeze(true);
         if (camera.CurrentLockArea != null) camera.SetMode(CameraController.CameraMode.LOCKED);
-        // Not "direct": that ignores the camera zone of the arena, and the camera would slide into it while the screen lights up
-        if (_dark) camera.PositionToHeroInstant(false);
         gameManager.SaveGame(_ => { });
         SendDown(false);
         TestEventLog.Log("got_up", ("scene", SceneUtil.GetCurrentSceneName()), ("reason", reason));
 
         // A scene that was entered meanwhile has its own way in
         if (!moved) {
+            if (_dark) yield return PlaceCamera(camera);
             animation.PlayClipForced(RiseClip);
             Lighten(rising * 0.5f);
             yield return new WaitForSeconds(rising);
