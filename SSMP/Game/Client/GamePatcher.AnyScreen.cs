@@ -102,12 +102,12 @@ internal partial class GamePatcher {
 
         _viewHooks.Clear();
         ViewEvents.Clear();
+        _lockAreas = [];
+        _lockAreasUntil = 0f;
+        if (_viewProxy != null) Object.Destroy(_viewProxy);
     }
 
-    /// <summary>
-    /// The other living players of the scene, on the scene host. Their camera follows them, so where they are is where
-    /// they look.
-    /// </summary>
+    /// <summary>The other living players of the scene, on the scene host.</summary>
     private static IEnumerable<GameObject> OtherViewers() {
         if (!IsAggroSceneHost()) return [];
 
@@ -118,10 +118,62 @@ internal partial class GamePatcher {
         );
     }
 
-    private static bool OthersSee(Vector3 position, float marginX = 0f, float marginY = 0f) => OtherViewers().Any(
-        p => Mathf.Abs(position.x - p.transform.position.x) <= ViewHalfWidth + marginX &&
-             Mathf.Abs(position.y - p.transform.position.y) <= ViewHalfHeight + marginY
-    );
+    private static CameraLockArea[] _lockAreas = [];
+    private static float _lockAreasUntil;
+
+    /// <summary>Stands where another player's camera is, for actions that measure to an object.</summary>
+    private static GameObject? _viewProxy;
+
+    /// <summary>
+    /// Where the camera of a player at this position stands: on the player, held by the camera lock the player is in
+    /// (an arena's holds it well above the floor) and by the edges of the room.
+    /// </summary>
+    private static Vector3 ViewOf(Vector3 player) {
+        if (Time.unscaledTime >= _lockAreasUntil) {
+            _lockAreasUntil = Time.unscaledTime + 0.5f;
+            _lockAreas = Object.FindObjectsByType<CameraLockArea>(FindObjectsSortMode.None);
+        }
+
+        CameraLockArea? held = null;
+        foreach (var area in _lockAreas) {
+            if (area == null || !area.isActiveAndEnabled || held != null && area.priority < held.priority) continue;
+
+            var collider = area.GetComponent<Collider2D>();
+            if (collider != null && collider.enabled && collider.OverlapPoint(player)) held = area;
+        }
+
+        var view = player;
+        // Not yet filled in by the area itself where a limit is negative
+        if (held != null && held.positionSpace == Space.World) {
+            if (held.cameraXMin >= 0f && held.cameraXMax >= held.cameraXMin) {
+                view.x = Mathf.Clamp(view.x, held.cameraXMin, held.cameraXMax);
+            }
+
+            if (held.cameraYMin >= 0f && held.cameraYMax >= held.cameraYMin) {
+                view.y = Mathf.Clamp(view.y, held.cameraYMin, held.cameraYMax);
+            }
+        }
+
+        var game = GameCameras.instance;
+        if (game == null) return view;
+
+        var room = game.cameraController;
+        if (room != null) {
+            if (room.xLimit.End >= room.xLimit.Start) view.x = Mathf.Clamp(view.x, room.xLimit.Start, room.xLimit.End);
+            if (room.yLimit.End >= room.yLimit.Start) view.y = Mathf.Clamp(view.y, room.yLimit.Start, room.yLimit.End);
+        }
+
+        // The camera's own depth, which distances in space include
+        if (game.mainCamera != null) view.z = game.mainCamera.transform.position.z;
+        return view;
+    }
+
+    private static bool OthersSee(Vector3 position, float marginX = 0f, float marginY = 0f) => OtherViewers()
+        .Select(p => ViewOf(p.transform.position))
+        .Any(
+            view => Mathf.Abs(position.x - view.x) <= ViewHalfWidth + marginX &&
+                    Mathf.Abs(position.y - view.y) <= ViewHalfHeight + marginY
+        );
 
     /// <summary>
     /// Whether the script belongs to an enemy or a boss: something with health, or something the scene host runs.
@@ -164,17 +216,18 @@ internal partial class GamePatcher {
         float Far(Vector3 view) => self switch {
             GetXDistance => Mathf.Abs(view.x - position.x),
             GetYDistance => Mathf.Abs(view.y - position.y),
-            _ => Vector2.Distance(view, position)
+            _ => Vector3.Distance(view, position)
         };
 
-        GameObject? nearest = null;
+        Vector3? nearest = null;
         var best = Far(camera.transform.position);
         foreach (var player in OtherViewers()) {
-            var far = Far(player.transform.position);
+            var view = ViewOf(player.transform.position);
+            var far = Far(view);
             if (far >= best) continue;
 
             best = far;
-            nearest = player;
+            nearest = view;
         }
 
         if (nearest == null) {
@@ -182,9 +235,15 @@ internal partial class GamePatcher {
             return;
         }
 
+        if (_viewProxy == null) {
+            _viewProxy = new GameObject("SSMP Remote View");
+            Object.DontDestroyOnLoad(_viewProxy);
+        }
+
+        _viewProxy.transform.position = nearest.Value;
         var field = self.GetType().GetField("target")!;
         var original = field.GetValue(self);
-        field.SetValue(self, new FsmGameObject { Value = nearest });
+        field.SetValue(self, new FsmGameObject { Value = _viewProxy });
         NoteView("camera_distance", measured);
         try {
             orig(self);
@@ -321,7 +380,7 @@ internal partial class GamePatcher {
 
     private static void OnWalkerWaiting(Action<Walker> orig, Walker self) {
         if (WalkerNearField?.GetValue(self) is false && OtherViewers().Any(
-                p => Vector2.Distance(p.transform.position, self.transform.position) < WalkerCameraDistance
+                p => Vector3.Distance(ViewOf(p.transform.position), self.transform.position) < WalkerCameraDistance
             )) {
             WalkerNearField.SetValue(self, true);
             NoteView("walker_start", self);
