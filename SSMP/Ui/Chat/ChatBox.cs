@@ -324,6 +324,18 @@ internal class ChatBox : IChatBox {
     }
 
     /// <summary>
+    /// Remove all lines: they belong to the session before.
+    /// </summary>
+    public void Clear() {
+        for (var i = 0; i < MaxMessages; i++) {
+            _messages[i]?.Destroy();
+            _messages[i] = null;
+        }
+
+        _scrollOffset = 0;
+    }
+
+    /// <summary>
     /// Hide the chat input.
     /// </summary>
     private void HideChatInput() {

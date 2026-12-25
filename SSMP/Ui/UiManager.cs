@@ -1235,6 +1235,7 @@ internal class UiManager : IUiManager {
     /// </summary>
     public void OnSuccessfulConnect() {
         _notice.Clear();
+        InternalChatBox.Clear();
         _connectInterface.OnSuccessfulConnect();
         _pingInterface.SetEnabled(true);
 
