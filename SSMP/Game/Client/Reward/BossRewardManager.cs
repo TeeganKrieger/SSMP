@@ -263,6 +263,7 @@ internal class BossRewardManager {
             if (_serverSettings.ShareBossRewards) {
                 Detect(pd);
                 Catchup(pd);
+                CaravanSpool(pd);
             }
         } catch (Exception e) {
             Logger.Warn($"Boss reward manager error: {e.Message}");
@@ -629,7 +630,38 @@ internal class BossRewardManager {
             return true;
         }
 
-        return BoolFields.TryGetValue(OwnedFlagOf(flag, id), out var ownedField) && (bool) ownedField.GetValue(pd);
+        return IsTrueField(pd, OwnedFlagOf(flag, id)) || IsTrueField(pd, UsedFlagOf(flag, id));
+    }
+
+    private static bool IsTrueField(PlayerData pd, string name) =>
+        BoolFields.TryGetValue(name, out var field) && (bool) field.GetValue(pd);
+
+    /// <summary>The flag of the game that says the reward was handed over, empty if there is none.</summary>
+    private static string UsedFlagOf(string flag, string id) =>
+        flag.StartsWith(QuestTable.RewardFlagPrefix, StringComparison.Ordinal) &&
+        QuestTable.ByName.TryGetValue(flag.Substring(QuestTable.RewardFlagPrefix.Length), out var quest)
+            ? quest.Rewards.FirstOrDefault(r => r.Id == id)?.UsedFlag ?? ""
+            : "";
+
+    /// <summary>
+    /// The flea caravan is the world's. One that left the Blasted Steps arena for Fleatopia takes its leader's gift
+    /// there, a spool piece, with it for a character that never met him: he gets it where he is.
+    /// </summary>
+    private void CaravanSpool(PlayerData pd) {
+        if (pd.CaravanTroupeLocation != GlobalEnums.CaravanTroupeLocations.Aqueduct || pd.MetCaravanTroupeLeaderJudge) {
+            return;
+        }
+
+        var hero = HeroController.SilentInstance;
+        if (!OwnCharacter() || IsDown() || global::GameManager.instance.IsMemoryScene() || hero == null ||
+            hero.controlReqlinquished && !pd.atBench) {
+            return;
+        }
+
+        SpoolPiece.Give(pd);
+        pd.MetCaravanTroupeLeaderJudge = true;
+        _news.OnReceived("caravan", SpoolPiece.RewardId);
+        TestEventLog.Log("caravan_spool_granted");
     }
 
     /// <summary>The flag that stays once the player received the reward, empty if there is none.</summary>

@@ -1825,7 +1825,9 @@ internal class SaveManager {
         "BelltownFurnishingFairyLights", "BelltownFurnishingGramaphone", "BelltownFurnishingSpa",
         "BelltownFurnishingSpaAvailable", "BelltownHouseFlagInstalled", "BelltownHouseColour",
         // World since the story steps of the shared wishes, see StorySteps
-        "BallowMovedToDivingBell", "BelltownCouriersOpenedBay"
+        "BallowMovedToDivingBell", "BelltownCouriersOpenedBay",
+        // The flea caravan is where the wish that moves it was done
+        "CaravanTroupeLocation"
     ];
 
     private static void ResetUnknownWorldValues(

@@ -843,7 +843,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "max"
     },
     "CaretakerOfferedSnareQuest": {
       "Sync": true,
