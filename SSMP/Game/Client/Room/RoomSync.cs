@@ -130,6 +130,7 @@ internal class RoomSync {
     private readonly CogworkGates _cogworkGates = new();
     private readonly SceneSeeds _seeds;
     private readonly MazeSync _maze;
+    private readonly MelodyPlate _melodyPlate;
     private bool _mazeCounted;
     private readonly SharedChoices _choices;
 
@@ -214,6 +215,7 @@ internal class RoomSync {
         _wisps = new WispSync(entityManager, message => Send(RoomDataKind.Pulse, message));
         _randomParts = new RandomPartsSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _seeds = new SceneSeeds(() => _netClient.IsConnected);
+        _melodyPlate = new MelodyPlate(() => _netClient.IsConnected);
         _maze = new MazeSync(() => _netClient.IsConnected, _seeds.Common);
         _choices = new SharedChoices(
             () => _netClient.IsConnected && entityManager.IsSceneRoleDetermined && entityManager.IsSceneHost,
@@ -350,6 +352,7 @@ internal class RoomSync {
         _shots.RegisterHooks();
         _seeds.RegisterHooks();
         _maze.RegisterHooks();
+        _melodyPlate.RegisterHooks();
         _choices.RegisterHooks();
         Clear();
     }
@@ -384,6 +387,7 @@ internal class RoomSync {
         _choices.DeregisterHooks();
         _seeds.DeregisterHooks();
         _maze.DeregisterHooks();
+        _melodyPlate.DeregisterHooks();
         Clear();
     }
 
@@ -452,6 +456,7 @@ internal class RoomSync {
         _enteredAt = Time.unscaledTime;
         _requested = false;
         _mazeCounted = false;
+        _melodyPlate.Clear();
     }
 
     /// <summary>This player is about to become the scene host of the current room.</summary>
@@ -514,6 +519,7 @@ internal class RoomSync {
         }
 
         AlignWaiting();
+        _melodyPlate.Update(Time.unscaledTime - _enteredAt);
 
         // As early as the server can take it: somebody else may come through the same door
         if (_entityManager.IsSceneRoleDetermined && Time.unscaledTime - _enteredAt >= 0.2f) {
@@ -632,7 +638,8 @@ internal class RoomSync {
         // is forgotten by now: the sinking plate has switched its collider off
         var touched = typeof(PressurePlateBase).GetField("isTouched", Members)?.GetValue(self) is true;
         orig(self);
-        if (touched && IsHeroWithin(self, HeroDistance)) Pulse("plate", self);
+        // The melody's plate holds who stands on it: nobody else gets its press
+        if (touched && IsHeroWithin(self, HeroDistance) && !MelodyPlate.Is(self)) Pulse("plate", self);
     }
 
     private IHitResponder.HitResponse OnLeverHit(
@@ -851,7 +858,8 @@ internal class RoomSync {
             case "plate":
                 var plate = FindByPath<TempPressurePlate>(parts[1]);
                 // Sinks and opens what it opens, for as long as the gate or lift takes to raise it again
-                if (plate && plate!.isActiveAndEnabled && Get(plate, "isActivated") is false) {
+                if (plate && plate!.isActiveAndEnabled && Get(plate, "isActivated") is false &&
+                    !MelodyPlate.Is(plate)) {
                     // Not sent back when the local hero stands on it too
                     _lastPulse["plate" + PathOf(plate.transform)] = Time.unscaledTime;
                     typeof(PressurePlateBase).GetMethod("StartDrop", Members)?.Invoke(plate, [true]);
