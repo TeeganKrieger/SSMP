@@ -101,6 +101,7 @@ internal class RoomSync {
     private readonly CameraZones _cameraZones;
     private readonly SaviourRoomSync _saviourRoom;
     private readonly ShakraDuelSync _shakra;
+    private readonly DuelLossSync _duelLoss;
     private readonly ConductorSync _conductor;
     private readonly HashSet<PlayMakerFSM> _watched = [];
     private readonly HashSet<PlayMakerFSM> _rejected = [];
@@ -167,7 +168,10 @@ internal class RoomSync {
     /// <summary>A received pulse is being played: the device must not report it again.</summary>
     private bool _applying;
 
-    public RoomSync(NetClient netClient, EntityManager entityManager, Func<bool> othersInScene) {
+    public RoomSync(
+        NetClient netClient, EntityManager entityManager, Func<bool> othersInScene, Func<int> others,
+        Func<string> username
+    ) {
         _netClient = netClient;
         _entityManager = entityManager;
         _othersInScene = othersInScene;
@@ -225,6 +229,12 @@ internal class RoomSync {
             ),
             new ShrineTrapSync(othersInScene, message => Send(RoomDataKind.Pulse, message), RoundTrip)
         ];
+        _duelLoss = new DuelLossSync(
+            entityManager, others, username,
+            payload => {
+                if (_netClient.IsConnected) Send(RoomDataKind.Pulse, payload);
+            }
+        );
         _shakra = new ShakraDuelSync(
             entityManager, othersInScene,
             payload => {
@@ -326,6 +336,7 @@ internal class RoomSync {
         _conductor.RegisterHooks();
         _wakes.RegisterHooks();
         _shakra.RegisterHooks();
+        _duelLoss.RegisterHooks();
         _hearts.RegisterHooks();
         _cameraZones.RegisterHooks();
         _looks.RegisterHooks();
@@ -355,6 +366,7 @@ internal class RoomSync {
         _conductor.DeregisterHooks();
         _wakes.DeregisterHooks();
         _shakra.DeregisterHooks();
+        _duelLoss.DeregisterHooks();
         _hearts.DeregisterHooks();
         _silkHearts.Forget();
         _cameraZones.DeregisterHooks();
@@ -459,6 +471,7 @@ internal class RoomSync {
         _wakes.Update();
         BlueAngelGrab.Update(_entityManager);
         _shakra.Update();
+        _duelLoss.Update();
         foreach (var opening in _openings) opening.Update();
         _ocean.Update();
         _gateBlockers.Update();
@@ -748,6 +761,11 @@ internal class RoomSync {
 
         if (parts[0] == WispSync.PulseType) {
             _wisps.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == DuelLossSync.PulseType) {
+            _duelLoss.OnPulse(parts);
             return;
         }
 

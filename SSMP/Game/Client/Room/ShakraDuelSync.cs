@@ -86,6 +86,7 @@ internal class ShakraDuelSync {
 
     public void RegisterHooks() {
         EventHooks.SparesDeath.Add(SparesDeath);
+        DuelLossSync.Running["Greymoor_08"] = () => _phase == Phase.Fight;
         try {
             _leaveHook = new Hook(
                 typeof(global::GameManager).GetMethod(
@@ -100,6 +101,7 @@ internal class ShakraDuelSync {
 
     public void DeregisterHooks() {
         EventHooks.SparesDeath.Remove(SparesDeath);
+        DuelLossSync.Running.Remove("Greymoor_08");
         _leaveHook?.Dispose();
         _leaveHook = null;
         Clear();
@@ -352,6 +354,7 @@ internal class ShakraDuelSync {
             if (mine != null && Find(mine, Fsm) is { } talk) NonLethal(talk);
 
             TestEventLog.Log("shakra_death_spared");
+            DuelLossSync.Lose();
             return true;
         } catch (Exception e) {
             Logger.Warn($"Could not check a death in Shakra's duel: {e.Message}");
