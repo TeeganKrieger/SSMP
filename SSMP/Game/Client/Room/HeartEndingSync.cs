@@ -534,7 +534,7 @@ internal class HeartEndingSync {
             .Where(fsm => fsm.Fsm is { } own && (own.Initialized || fsm.gameObject.scene == scene));
     }
 
-    private static bool IsHeartEnding(FsmStateAction action) =>
+    internal static bool IsHeartEnding(FsmStateAction action) =>
         action is RunFSM run && run.fsmTemplateControl?.fsmTemplate != null &&
         run.fsmTemplateControl.fsmTemplate.name.IndexOf(TemplateName, StringComparison.OrdinalIgnoreCase) >= 0;
 }

@@ -1537,6 +1537,11 @@ and before the game respawns the hero (not for a save inside a memory, see `memo
 
 * `boss_win_recorded` (client): `flag`, `scene`. A Silk Heart boss is beaten: its flag is set at once, not only
   after the heart or the talk, and goes to the world.
+* `boss_special_death_held` (client): `ssmpId`, `object`, `states`. The safety net would force the death of a boss
+  whose own FSM still has its ending to run (a heart, or a defeat flag stored together with an ability: Phantom,
+  Widow): it does nothing.
+* `boss_flag_after_forced_death` (client): `object`, `flag`. After `boss_special_death_forced`, a defeat flag that a
+  skipped state of the boss would have stored is stored.
 * `quest_started_by_world` (server): `quest`. Lace in the Cradle is beaten, nobody is in her room or her memory and
   nobody has started the wish "Pale Monarch", which the game only starts on the way back from that memory.
 * `memory_resumed` (client): `memory`, `marker`. The character's save is inside a memory: the player wakes there and

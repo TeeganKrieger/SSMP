@@ -2140,6 +2140,9 @@ internal class HealthManagerComponent : EntityComponent {
     private static readonly FieldInfo? ZeroHpTargetField =
         typeof(HealthManager).GetField("zeroHPEventOverride", BindingFlags.Instance | BindingFlags.NonPublic);
 
+    /// <summary>Whether it was said that the boss is not forced, see <see cref="BossEnding"/>.</summary>
+    private bool _endingWaitLogged;
+
     /// <summary>Seconds at zero HP, counted only while the boss could be killed.</summary>
     private float _zeroSeconds;
 
@@ -2434,6 +2437,20 @@ internal class HealthManagerComponent : EntityComponent {
             return;
         }
 
+        var ending = BossEnding.Decide(BossEnding.Read(host.gameObject), PlayerData.instance.GetBool);
+        if (ending.Wait) {
+            // The boss waits for the player (Phantom's parry): a forced death would take the win and its reward
+            if (!_endingWaitLogged) {
+                _endingWaitLogged = true;
+                TestEventLog.Log(
+                    "boss_special_death_held", ("ssmpId", EntityId), ("object", host.gameObject.name),
+                    ("states", string.Join(",", host.GetComponents<PlayMakerFSM>().Select(f => $"{f.FsmName}:{f.ActiveStateName}")))
+                );
+            }
+
+            return;
+        }
+
         TestEventLog.Log(
             "boss_special_death_forced",
             ("ssmpId", EntityId), ("object", host.gameObject.name), ("hp", host.hp),
@@ -2446,6 +2463,13 @@ internal class HealthManagerComponent : EntityComponent {
         _remoteKillPending = false;
         host.hasSpecialDeath = false;
         host.Die(null, AttackTypes.Generic, true);
+
+        // What the skipped states of the boss would have stored
+        if (!host.isDead) return;
+        foreach (var flag in ending.Flags) {
+            PlayerData.instance.SetBool(flag, true);
+            TestEventLog.Log("boss_flag_after_forced_death", ("object", host.gameObject.name), ("flag", flag));
+        }
     }
 
     /// <summary>Whether any FSM of the object reacts to <c>ZERO HP</c> in some state.</summary>
