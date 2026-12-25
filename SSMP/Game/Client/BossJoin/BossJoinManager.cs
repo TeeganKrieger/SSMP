@@ -114,14 +114,16 @@ internal class BossJoinManager {
     /// while it sleeps or once it is beaten. Fourth Chorus, Last Judge, Blue Whale, Second Sentinel, Sister Splinter,
     /// Lace, Trobbio, Palestag, Plasmified Zango, Seth, Voltvyrm, The Unravelled, Lost Garmond, Skull Tyrant, Summoned
     /// Saviour, Watcher, First Sinner, Pinstress, Bay Gull, Bell Beast, the Pirate Captain, Savage Beastfly, Nyleth,
-    /// Moorwing and Widow. A room
+    /// Moorwing, Widow, Disgraced Chef Lugoli, the Raging Conchflies, Father of the Flame, Groal, Tormented Trobbio, Moss
+    /// Mother and the Kelp pirate. A room
     /// that does shut its doors hands the fight over to its arena, as after a first hit.
     /// </summary>
     private static readonly HashSet<string> WakeTitles = [
         "SONG_GOLEM", "LAST_JUDGE", "BAY_BLUE_WHALE", "SONG_KNIGHT", "SPLINTER_QUEEN", "LACE", "TROBBIO",
         "WHITE_CLOVERSTAG", "BLUE_ASSISTANT", "SETH", "ZAPNEST_BOSS", "WARD_BOSS", "GARMOND_BT", "SKULL_KING",
         "ABYSS_MASS", "GREY_CORAL_WARRIOR", "FIRST_WEAVER", "PINSTRESS", "BAY_GULL_BOSS", "BELLBEAST",
-        "BAY_PIRATE_BOSS", "GIANT_BONE_FLYER", "FLOWER_QUEEN", "VAMPIRE_GNAT", "SPINNER"
+        "BAY_PIRATE_BOSS", "GIANT_BONE_FLYER", "FLOWER_QUEEN", "VAMPIRE_GNAT", "SPINNER", "CHEF", "DRILLERS",
+        "WICKER_BUG", "SWAMP_SHAMAN", "TORMENTED_TROBBIO", "MOSSBONE_MOTHER", "BAY_PIRATE_KELP"
     ];
 
     /// <summary>
