@@ -20,6 +20,7 @@ using SSMP.Ui.Component;
 using SSMP.Game.World;
 using SSMP.Util;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Logger = SSMP.Logging.Logger;
 
 namespace SSMP.Game.Client.BossDeath;
@@ -37,6 +38,9 @@ namespace SSMP.Game.Client.BossDeath;
 /// </para>
 /// </summary>
 internal partial class BossDeathManager {
+
+    /// <summary>Seconds after which a reload that still has to wait is noted.</summary>
+    private const float ReloadLateSeconds = 30f;
 
     /// <summary>Time the kill stays on screen before a spectator respawns.</summary>
     private const float WonDelaySeconds = 3f;
@@ -91,7 +95,11 @@ internal partial class BossDeathManager {
     /// <summary>The held respawn is being handed back to the game.</summary>
     private bool _releasing;
     private string? _releaseRequest;
-    private float _reloadUntil;
+    /// <summary>The loaded room that the server wants loaded again, by its handle, or null.</summary>
+    private int? _reloadRoom;
+
+    /// <summary>When to say that the reload still has to wait.</summary>
+    private float _reloadLateAt;
     private float _nextTick;
     private float _insideSince;
 
@@ -211,7 +219,7 @@ internal partial class BossDeathManager {
         ShowPrompts();
 
         _fights.Clear();
-        _reloadUntil = 0f;
+        _reloadRoom = null;
         UpdateHidden();
     }
 
@@ -241,7 +249,8 @@ internal partial class BossDeathManager {
 
         if (data.Kind == BossDeathKind.Reload) {
             if (data.Scene == SceneUtil.GetCurrentSceneName()) {
-                _reloadUntil = Time.unscaledTime + 30f;
+                _reloadRoom = SceneManager.GetActiveScene().handle;
+                _reloadLateAt = Time.unscaledTime + ReloadLateSeconds;
             }
 
             return;
@@ -377,16 +386,27 @@ internal partial class BossDeathManager {
         });
     }
 
+    /// <summary>
+    /// Load the room again after a reset. There is no giving up: what is loaded here has a finished fight's arena, so
+    /// that the next one would shut the doors of this player without ever starting. A player who sits at a bench is
+    /// reloaded once they are up.
+    /// </summary>
     private void UpdateReload() {
-        if (_reloadUntil <= 0f) return;
+        if (_reloadRoom is not { } room) return;
 
-        if (Time.unscaledTime > _reloadUntil) {
-            _reloadUntil = 0f;
-            TestEventLog.Log("boss_reset_reload", ("ok", false), ("scene", SceneUtil.GetCurrentSceneName()));
+        // Any load since then, also of the same room, is a fresh one
+        if (SceneManager.GetActiveScene().handle != room) {
+            _reloadRoom = null;
         } else if (_teleportManager.TryReloadScene()) {
-            _reloadUntil = 0f;
+            _reloadRoom = null;
             UiManager.InternalChatBox.AddMessage("The boss fight was lost, the room resets");
             TestEventLog.Log("boss_reset_reload", ("ok", true), ("scene", SceneUtil.GetCurrentSceneName()));
+        } else if (_reloadLateAt > 0f && Time.unscaledTime > _reloadLateAt) {
+            _reloadLateAt = 0f;
+            ClientTeleportManager.CanTeleportNow(out var reason);
+            TestEventLog.Log(
+                "boss_reset_reload", ("ok", false), ("scene", SceneUtil.GetCurrentSceneName()), ("waiting", reason)
+            );
         }
     }
 

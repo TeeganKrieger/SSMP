@@ -259,6 +259,8 @@ internal partial class ArenaSync {
             _muted = true;
             foreach (var arena in _arenas.Values) {
                 arena.WantsStartUntil = 0f;
+                // Doors that waited for this player to walk in belong to the fight that is gone
+                arena.DoorsPending = false;
             }
 
             TestEventLog.Log("arena_reset", ("scene", data.Scene), ("seq", data.Sequence));
