@@ -19,6 +19,10 @@ A player in the scene of a running boss fight who is not in it is offered to joi
   from a living player within 40 units of where the boss was seen or 60 of a living one, and it starts no fight. So a
   long part with the boss dormant or away (the Unravelled's husks) stays a fight, while one that everybody left ends.
 
+  A boss that is **acting** keeps the fight too, hit or not (`boss_fight_busy` what `boss_acting`): the scene host
+  sees it go through 3 states that are not rest within 20 s (`BossActivity`, the calm states of a boss besides) with a
+  living player within 60 units. The server takes it only while somebody of the fight is alive in the room.
+
 * **Walls that are not gates** (table in `BodyWalls`: only the Bell Eater's two body walls): the walls shut the arena
   before any hit, so the scene host reports them once they stand (both solid, the fight's conductor awake) and the
   second source starts as from a hit (`source` `walls`), while somebody alive is between them. In such a room only who
@@ -29,6 +33,27 @@ A player in the scene of a running boss fight who is not in it is offered to joi
 
 In `bossdeathmode` spectate and respawnoutside the second source works like a fight with doors, except that a locked
 out player is sent back to the bench on entering the room (no doors to close).
+
+## What keeps and ends a fight
+The class is decided per room while it runs: a room whose arena reports (`boss_fight_running` source `arena`, also by a
+handover after the first hit) is an arena fight, every other one a fight without doors.
+
+| Class | Kept by | Ends | Dead left alone |
+| --- | --- | --- | --- |
+| Arena (doors or `BattleScene`) | the arena running, members inside | arena stops or is completed; nobody alive inside (outside for a few seconds counts as out) | that rule: no living member inside. Distance to the boss does not count |
+| Without doors | hits, `Busy` (enemies around the boss), `Acting` | boss dead or won; everybody in the room dead or gone; 60 s without a living boss and without a hit, busy or acting; 180 s without any of those | 20 s with no living player of the fight in the room. Of the fight: who saw the boss near, hit or was hit, until they leave the room. A player who only stands in the room is not |
+| Walls (Bell Eater) | as without doors | as without doors | members are who is between the walls; no left-alone rule |
+| Duels (Shakra, Garmond, Pinstress) | their own record | their own rules, see `downed.md` | nobody goes down |
+
+Seen as arena fights in test logs: Trobbio (Library_13), Crawfather, Phantom, Forebrothers, Clover Dancers,
+Broodmother, Cogwork Dancers, Great Conchflies, Bell Beast, Karmelita's memory, Summoned Saviour. Seen running without
+doors: Second Sentinel, Lace 2, The Unravelled, Seth, First Sinner, Nyleth, Last Judge, Watcher, Gargant Gloom, Widow,
+Moorwing, Skull Tyrant, Sister Splinter, Lugoli, Plasmified Zango, Grand Mother Silk, Raging Conchfly. A boss not named
+here follows its room's class by the same rule.
+
+Without doors, never a fight without end: a sleeping or stuck boss changes no state, a friendly one is in talk or idle
+states, and with everybody alive more than 60 units from the boss nothing is reported, so 180 s after the last hit it
+ends. The open case is a boss that goes on attacking nobody it can reach while a fighter stays within 60 units.
 
 ## When is the boss dead
 All boss entities of the scene are dead: `isDead`, or HP 0 without a special death, or HP 0 with a special death after

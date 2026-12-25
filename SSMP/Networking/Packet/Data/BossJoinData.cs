@@ -29,7 +29,12 @@ internal enum BossJoinKind : byte {
     /// The sender is still at the fight without a hit on the boss: enemies around it hit or are hit, or one that came
     /// with the fight lives. Keeps a fight without doors alive and starts none (client to server).
     /// </summary>
-    Busy = 8
+    Busy = 8,
+    /// <summary>
+    /// The scene host's boss is acting with a living player near it, hit or not. Keeps a fight without doors alive and
+    /// starts none.
+    /// </summary>
+    Acting = 9
 }
 
 /// <summary>

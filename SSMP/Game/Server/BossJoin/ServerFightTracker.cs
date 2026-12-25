@@ -91,7 +91,12 @@ internal partial class ServerFightTracker {
         public readonly HashSet<ushort> Carried = [];
         /// <summary>The last hit between a boss and a player in a fight without doors.</summary>
         public DateTime LastHit;
-        /// <summary>Somebody died, and since then no living player is near the boss. Without walls only.</summary>
+        /// <summary>
+        /// Who was at the fight that runs, without doors: saw the boss near, hit or was hit. They stay in it for as
+        /// long as they are in the room, however far a flying or roaming boss gets.
+        /// </summary>
+        public readonly HashSet<ushort> Engaged = [];
+        /// <summary>Somebody died, and since then no living player of the fight is in the room. Without walls only.</summary>
         public DateTime? AloneSince;
         public DateTime? BossDiedAt;
         public bool CheckPending;
@@ -276,8 +281,8 @@ internal partial class ServerFightTracker {
     }
 
     /// <summary>
-    /// Seconds for which the dead of a fight without doors have been left alone: no living player near the boss and no
-    /// hit. Null while somebody fights.
+    /// Seconds for which the dead of a fight without doors have been left alone: no living player of the fight in the
+    /// room and no hit. Null while somebody fights.
     /// </summary>
     public double? AloneSeconds(string scene) {
         lock (_lock) {
@@ -347,6 +352,7 @@ internal partial class ServerFightTracker {
 
             info.BoundsUnknown = data.BoundsUnknown;
             // Known from the geometry of the scene, so any report tells it
+            if (room.Open && data.Near) room.Engaged.Add(id);
             membershipChanged = room.Open && data.Walled && (!room.Walled || info.Inside != data.Inside);
             room.Walled |= data.Walled;
             info.Inside = data.Inside;
@@ -482,6 +488,7 @@ internal partial class ServerFightTracker {
                 if (!data.Walled || counts) {
                     room.LastHit = now;
                 }
+                if (!data.Walled) room.Engaged.Add(id);
             } else if (!running && counts && (!room.Finished || byHost) &&
                        !((now - room.BossDiedAt)?.TotalSeconds < DeadSeconds) &&
                        !scene.StartsWith("Memory_", StringComparison.OrdinalIgnoreCase)) {
@@ -496,6 +503,7 @@ internal partial class ServerFightTracker {
                 room.NoBossSince = null;
                 room.LastHit = now;
                 room.Starter = starter;
+                Engage(room, starter, id);
                 TestEventLog.Log(
                     "boss_fight_running", ("scene", scene), ("source", data.Walled ? "walls" : "hit"),
                     ("starter", Name(starter))
@@ -516,11 +524,38 @@ internal partial class ServerFightTracker {
     /// away): counts like a hit for the fight that runs, never starts one.
     /// </summary>
     public void OnBusy(ushort id, string scene) {
+        var back = false;
         lock (_lock) {
             if (_rooms.TryGetValue(scene, out var room) && room.Open && !IsDead(room, id)) {
                 room.LastHit = DateTime.UtcNow;
+                room.Engaged.Add(id);
+                back = room.AloneSince != null;
             }
         }
+
+        if (back) Update(scene, false);
+    }
+
+    /// <summary>
+    /// The scene host's boss is acting near a living player: a fight that nobody happens to hit is one all the same.
+    /// Who only stands in the room does not count, and it starts no fight.
+    /// </summary>
+    public void OnActing(string scene) {
+        lock (_lock) {
+            if (_rooms.TryGetValue(scene, out var room) && room.Open && _getPlayers().Any(
+                    p => p.CurrentScene == scene && !IsDead(room, p.Id) &&
+                         (room.Engaged.Contains(p.Id) || IsNear(room, p.Id))
+                )) {
+                room.LastHit = DateTime.UtcNow;
+            }
+        }
+    }
+
+    /// <summary>A new fight without doors: who is at it from the start.</summary>
+    private static void Engage(Room room, params ushort[] ids) {
+        room.Engaged.Clear();
+        room.Engaged.UnionWith(ids);
+        room.Engaged.UnionWith(room.Players.Where(p => p.Value.Near).Select(p => p.Key));
     }
 
     /// <summary>
@@ -542,6 +577,7 @@ internal partial class ServerFightTracker {
             room.NoBossSince = null;
             room.LastHit = now;
             room.Starter = near.Min();
+            Engage(room, near.ToArray());
             TestEventLog.Log(
                 "boss_fight_running", ("scene", scene), ("source", "awake"), ("starter", Name(room.Starter.Value))
             );
@@ -596,6 +632,7 @@ internal partial class ServerFightTracker {
         lock (_lock) {
             open = _rooms.TryGetValue(scene, out var room) && room.Open;
             room?.Players.Remove(player.Id);
+            room?.Engaged.Remove(player.Id);
         }
 
         Update(scene, open);
@@ -611,6 +648,7 @@ internal partial class ServerFightTracker {
 
             open = room.Open;
             room.Players.Remove(id);
+            room.Engaged.Remove(id);
             if (sceneEmpty) {
                 if (room.Open || room.Arena) {
                     TestEventLog.Log("boss_fight_ended", ("scene", scene), ("reason", "scene_empty"));
@@ -682,7 +720,8 @@ internal partial class ServerFightTracker {
 
                 // Not in a memory, where walking and climbing are part of the way to the boss
                 var alone = room.Open && !room.Walled && room.Died.Count > 0 && !IsMemoryRoom(scene) &&
-                            !players.Any(p => !IsDead(room, p.Id) && IsNear(room, p.Id));
+                            !players.Any(p => !IsDead(room, p.Id) &&
+                                              (room.Engaged.Contains(p.Id) || IsNear(room, p.Id)));
                 room.AloneSince = alone ? room.AloneSince ?? DateTime.UtcNow : null;
 
                 if (room.Open) {
@@ -740,6 +779,7 @@ internal partial class ServerFightTracker {
         room.NoBossSince = null;
         ForgetPositions(room);
         room.Died.Clear();
+        room.Engaged.Clear();
         if (!room.Arena) {
             room.Starter = null;
         }

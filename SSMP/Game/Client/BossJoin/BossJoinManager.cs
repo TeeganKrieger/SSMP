@@ -12,6 +12,7 @@ using SSMP.Game.Client.Arena;
 using SSMP.Game.Client.BossDeath;
 using SSMP.Game.Client.Entity;
 using SSMP.Game.Client.Teleport;
+using SSMP.Game.Server.BossJoin;
 using SSMP.Game.Settings;
 using SSMP.Hooks;
 using SSMP.Networking.Client;
@@ -691,6 +692,49 @@ internal class BossJoinManager {
         }
     }
 
+    private readonly Dictionary<ushort, BossActivity> _activity = new();
+    private float _nextActing;
+
+    /// <summary>
+    /// Scene host: a boss that fights keeps its fight without doors, also while nobody hits and nobody is hit. Only
+    /// with a living player near it.
+    /// </summary>
+    private void WatchActingBosses(string scene) {
+        if (!_entityManager.IsSceneRoleDetermined || !_entityManager.IsSceneHost || State is not { Open: true }) {
+            _activity.Clear();
+            return;
+        }
+
+        var now = Time.unscaledTime;
+        foreach (var entity in _entityManager.ActiveEntities) {
+            if (!BossRegistry.IsBoss(entity.Type)) continue;
+
+            var body = entity.Object.Host;
+            if (body == null || !body.activeInHierarchy ||
+                !IsAlive(entity, body.GetComponent<HealthManager>())) continue;
+
+            var fsm = entity.HostFsms.FirstOrDefault(f => f != null && f.FsmName == "Control") ??
+                      entity.HostFsms.FirstOrDefault(f => f != null);
+            var state = fsm == null || !fsm.isActiveAndEnabled ? null : fsm.ActiveStateName;
+            if (string.IsNullOrEmpty(state)) continue;
+
+            if (!_activity.TryGetValue(entity.Id, out var activity)) _activity[entity.Id] = activity = new();
+            CalmStates.TryGetValue(entity.Type, out var calm);
+            activity.Note(state!, calm, now);
+            if (now < _nextActing || !activity.IsActing(now) || !PlayerTargetRegistry.GetTrackedPlayers().Any(
+                    p => !PlayerTargetRegistry.IsPlayerDead(p) &&
+                         Vector2.Distance(p.transform.position, body.transform.position) < BusyFromBoss
+                )) continue;
+
+            _nextActing = now + HitRefreshSeconds;
+            Send(BossJoinKind.Acting);
+            if (now < _nextBusyLog) continue;
+
+            _nextBusyLog = now + 30f;
+            TestEventLog.Log("boss_fight_busy", ("scene", scene), ("what", "boss_acting"), ("state", state));
+        }
+    }
+
     /// <summary>
     /// Scene host: say that the boss is awake until the server has the fight. Once per title: a fight that ends again
     /// is not restarted by it.
@@ -792,6 +836,7 @@ internal class BossJoinManager {
         _nextWalls = 0f;
         _awakeUntil = 0f;
         _calm.Clear();
+        _activity.Clear();
         _enemiesAtStart = null;
         // Gone at once with the room, as the game's own prompts
         if (_prompt != null) _prompt.Hide(true);
@@ -833,6 +878,7 @@ internal class BossJoinManager {
                 ReportWalls(scene);
                 WatchCalmBosses(scene);
                 ReportAwake(scene);
+                WatchActingBosses(scene);
             }
 
             UpdateOffer();

@@ -94,6 +94,9 @@ internal class ServerBossJoinManager {
             case BossJoinKind.Busy:
                 _tracker.OnBusy(id, data.Scene);
                 break;
+            case BossJoinKind.Acting:
+                if (player.IsSceneHost) _tracker.OnActing(data.Scene);
+                break;
             case BossJoinKind.Request:
                 OnRequest(player);
                 break;
