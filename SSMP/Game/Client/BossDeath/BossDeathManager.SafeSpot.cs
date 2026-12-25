@@ -113,7 +113,7 @@ internal partial class BossDeathManager {
     /// The safe place on the ground below a point, if the ground is within reach of it and safe. At a way out of the
     /// room it is the nearest such place further inside.
     /// </summary>
-    private static Vector3? SafeStandBelow(HeroController hero, Vector3 from, float reach) {
+    internal static Vector3? SafeStandBelow(HeroController hero, Vector3 from, float reach) {
         if (GroundSpot(hero, from, reach) is { } spot && IsSafeStand(hero, spot)) return spot;
         if (!AtExit(hero, from)) return null;
 

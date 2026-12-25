@@ -16,6 +16,23 @@ internal static class ArenaDoorPolicy {
     /// <summary>Distance the hero has to keep from a gate before it closes.</summary>
     private const float GateMargin = 0.5f;
 
+    /// <summary>For how long, and how near to where they were put, a player who joined counts as inside.</summary>
+    private const float JoinedSeconds = 5f;
+
+    private const float JoinedDistance = 8f;
+
+    private static Vector2 _joinedAt;
+    private static float _joinedUntil;
+
+    /// <summary>
+    /// A join has put the local player into the fight: their doors shut as soon as they are not in them, with no other
+    /// condition.
+    /// </summary>
+    public static void NoteJoined(Vector2 spot) {
+        _joinedAt = spot;
+        _joinedUntil = Time.unscaledTime + JoinedSeconds;
+    }
+
     /// <summary>
     /// Whether the doors may close now: the hero is inside and no gate would close on top of them.
     /// </summary>
@@ -37,14 +54,21 @@ internal static class ArenaDoorPolicy {
             )
             : new Rect(position.x - 0.5f, position.y - 1f, 1f, 2f);
 
+        // Near the spot only: the hero may not have been moved there yet
+        var joined = !lockedOut && Time.unscaledTime < _joinedUntil &&
+                     Vector2.Distance(position, _joinedAt) < JoinedDistance;
+        var margin = joined ? 0f : GateMargin;
+
         foreach (var gate in gates) {
             var blocked = Rect.MinMaxRect(
-                gate.xMin - GateMargin, gate.yMin - GateMargin, gate.xMax + GateMargin, gate.yMax + GateMargin
+                gate.xMin - margin, gate.yMin - margin, gate.xMax + margin, gate.yMax + margin
             );
             if (blocked.Overlaps(body)) {
                 return false;
             }
         }
+
+        if (joined) return true;
 
         if (lockedOut) {
             return (inside == null && trigger == null) || !IsInside(inside, trigger, position);
