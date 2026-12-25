@@ -43,11 +43,41 @@ internal partial class BossDeathManager {
 
     private string _livingScene = "";
 
+    /// <summary>That living player stood at a way out of the room: not at the fight.</summary>
+    private bool _livingAway;
+
+    /// <summary>Where the fight was when this player went down, if it has doors to tell it by.</summary>
+    private Rect? _fightArea;
+
+    /// <summary>Units searched along the floor for a safe place away from a way out.</summary>
+    private const int InwardSteps = 16;
+
     private string _risenScene = "";
     private float _risenUntil;
 
     /// <summary>Whether a hero whose position is here stands: ground under both sides, room, nothing that hurts.</summary>
-    private static bool IsSafeStand(HeroController hero, Vector3 at) {
+    private static bool IsSafeStand(HeroController hero, Vector3 at) => StandsOnGround(hero, at) && !AtExit(hero, at);
+
+    private static bool AtExit(HeroController hero, Vector3 at) {
+        var box = hero.GetComponent<BoxCollider2D>();
+        if (box == null) return false;
+
+        var scale = hero.transform.lossyScale;
+        var factor = new Vector2(Mathf.Abs(scale.x), Mathf.Abs(scale.y));
+        var size = Vector2.Scale(box.size, factor);
+        var center = (Vector2) at + Vector2.Scale(box.offset, factor);
+        var exits = TransitionPoint.TransitionPoints
+                                   .Where(p => p != null && p.isActiveAndEnabled)
+                                   .Select(p => p.GetComponent<Collider2D>())
+                                   .Where(c => c != null && c.enabled)
+                                   .Select(c => (c.bounds.min.x, c.bounds.min.y, c.bounds.max.x, c.bounds.max.y));
+        var gameManager = global::GameManager.instance;
+        return RoomExits.IsAt(
+            (center.x - size.x / 2f, center.y - size.y / 2f, center.x + size.x / 2f, center.y + size.y / 2f), exits, gameManager == null ? 0f : gameManager.sceneWidth
+        );
+    }
+
+    private static bool StandsOnGround(HeroController hero, Vector3 at) {
         var box = hero.GetComponent<BoxCollider2D>();
         if (box == null) return false;
 
@@ -79,13 +109,32 @@ internal partial class BossDeathManager {
     private static bool IsHazard(HazardType type) =>
         type is not (HazardType.NON_HAZARD or HazardType.ENEMY or HazardType.EXPLOSION);
 
-    /// <summary>The safe place on the ground below a point, if the ground is within reach of it and safe.</summary>
+    /// <summary>
+    /// The safe place on the ground below a point, if the ground is within reach of it and safe. At a way out of the
+    /// room it is the nearest such place further inside.
+    /// </summary>
     private static Vector3? SafeStandBelow(HeroController hero, Vector3 from, float reach) {
+        if (GroundSpot(hero, from, reach) is { } spot && IsSafeStand(hero, spot)) return spot;
+        if (!AtExit(hero, from)) return null;
+
+        var gameManager = global::GameManager.instance;
+        var inward = gameManager != null && from.x > gameManager.sceneWidth / 2f ? -1f : 1f;
+        for (var step = 1; step <= InwardSteps; step++) {
+            // Towards the middle of the room first; a way out in the floor or ceiling has room on both sides
+            foreach (var side in new[] { inward, -inward }) {
+                var beside = from + new Vector3(side * step, 1f, 0f);
+                if (GroundSpot(hero, beside, reach + 2f) is { } inside && IsSafeStand(hero, inside)) return inside;
+            }
+        }
+
+        return null;
+    }
+
+    private static Vector3? GroundSpot(HeroController hero, Vector3 from, float reach) {
         if (!Helper.IsRayHittingNoTriggers(from, Vector2.down, reach, GroundMask, out _)) return null;
 
         var ground = hero.FindGroundPoint(from, true);
-        var spot = new Vector3(ground.x, ground.y, hero.transform.position.z);
-        return IsSafeStand(hero, spot) ? spot : null;
+        return new Vector3(ground.x, ground.y, hero.transform.position.z);
     }
 
     /// <summary>A few times a second while down: a living player may be over anything when the fight ends.</summary>
@@ -93,11 +142,19 @@ internal partial class BossDeathManager {
         var hero = HeroController.SilentInstance;
         if (hero == null) return;
 
+        var atFight = false;
         foreach (var id in fight.Alive) {
             var player = PlayerTargetRegistry.GetRemotePlayerObject(id);
             if (player is not { activeInHierarchy: true } ||
                 SafeStandBelow(hero, player.transform.position, StandsWithin) is not { } spot) continue;
 
+            var away = AtExit(hero, player.transform.position) ||
+                       _fightArea is { } area && !area.Contains(player.transform.position);
+            // Somebody at the fight says more than somebody at the door
+            if (away && atFight) continue;
+
+            atFight |= !away;
+            _livingAway = away;
             _livingSpot = spot;
             _livingScene = SceneUtil.GetCurrentSceneName();
         }
@@ -126,13 +183,16 @@ internal partial class BossDeathManager {
         }
 
         var ground = hero.FindGroundPoint(at, true);
-        return new Vector3(ground.x, ground.y, hero.transform.position.z);
+        var spot = new Vector3(ground.x, ground.y, hero.transform.position.z);
+        // The entrance's marker can be right at its door
+        return AtExit(hero, spot) ? SafeStandBelow(hero, spot + Vector3.up, StandsWithin + 1f) ?? spot : spot;
     }
 
     /// <summary>Where to lie: here if this is safe ground, else where the hero last stood, else beside a living one.</summary>
     private Vector3 LyingSpot(HeroController hero) {
         var at = hero.transform.position;
         if (hero.cState.onGround && !hero.cState.swimming && IsSafeStand(hero, at)) return at;
+        if (AtExit(hero, at) && SafeStandBelow(hero, at, StandsWithin) is { } inside) return inside;
 
         if (OwnSafeSpot(hero) is { } own && Vector2.Distance(own, at) < SafeSpotReach) return own;
 
@@ -143,8 +203,8 @@ internal partial class BossDeathManager {
     private (Vector3 At, string From) StandingSpot(HeroController hero) {
         var at = hero.transform.position;
         var there = BesideTheLiving();
-        // A fight that went on far from here (a climb): up where those who finished it are
-        if (there is { } far && Vector2.Distance(far, at) > SafeSpotReach) return (far, "living");
+        // A fight that went on far from here (a climb): up where those who finished it are. Not to who waits at a door
+        if (there is { } far && !_livingAway && Vector2.Distance(far, at) > SafeSpotReach) return (far, "living");
 
         if (SafeStandBelow(hero, at, StandsWithin) is { } here) return (here, "here");
         if (there is { } living) return (living, "living");
