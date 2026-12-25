@@ -142,5 +142,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// Where the player is on the map, for the server only.
     /// </summary>
-    Whereabouts = 27
+    Whereabouts = 27,
+
+    /// <summary>
+    /// A part of the picture for the web page, as asked for.
+    /// </summary>
+    PicturePart = 28
 }

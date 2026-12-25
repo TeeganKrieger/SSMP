@@ -20,8 +20,6 @@ function openMap() {
 }
 
 class SketchMap {
-    // Light enough for the dark map and apart from each other; the next player gets the next one
-    static colours = ['#ffc857', '#6fd3ff', '#ff8f7a', '#9be37d', '#d6a4ff', '#ffb3d9', '#5fe3c4', '#e9e36a', '#a9b8ff', '#ffb27a'];
     static most = 4;            // pixels to a unit when nearest
     static near = 2;            // at least, when one player is followed
 
@@ -152,10 +150,6 @@ class SketchMap {
         this.still = setTimeout(() => this.stage.classList.remove('moving'), 700);
         if (this.free) this.draw();
         else this.goToPlayers();
-    }
-
-    colour(player) {
-        return SketchMap.colours[player.id % SketchMap.colours.length];
     }
 
     // The one who is followed, or all of them
@@ -385,7 +379,7 @@ class SketchMap {
                 const element = this.elements.get(pin.player.id);
                 element.classList.toggle('left', left);
                 // To the left the pin ends at its place
-                element.style.transform = `translate(${x}px, ${y}px)` + (left ? ' translateX(-100%) translateX(.95rem)' : '');
+                element.style.transform = `translate(${x}px, ${y}px)` + (left ? ' translateX(-100%) translateX(1.1rem)' : '');
                 if (pins.length === 1) return;
                 threads.push(draw('line', { x1: pin.x, y1: pin.y, x2: x, y2: y }), draw('circle', { cx: pin.x, cy: pin.y, r: 2.5 }));
             });
@@ -430,11 +424,11 @@ class SketchMap {
             pin = button('', () => this.follow(this.followed === player.id ? null : player.id), 'pin');
             // The list has the same for the keyboard
             pin.tabIndex = -1;
-            pin.append(ink('e-one', 40, 40), make('span'));
+            pin.append(portrait(), make('span', 'name'));
             this.elements.set(player.id, pin);
             this.pins.append(pin);
         }
-        pin.style.setProperty('--player', this.colour(player));
+        pin.style.setProperty('--player', playerColour(player));
         pin.lastChild.textContent = player.name;
         pin.title = player.at === 'last' ? `${player.name} was here last` : `${player.name}, ${player.area}`;
         pin.setAttribute('aria-label', pin.title);
@@ -476,8 +470,8 @@ class SketchMap {
                 part.style.display = 'block';
                 return part;
             }));
-            element.append(ink('e-one', 40, 40), text);
-            element.style.setProperty('--player', this.colour(player));
+            element.append(portrait(), text);
+            element.style.setProperty('--player', playerColour(player));
             element.dataset.key = player.id;
             element.title = [place && (this.followed === player.id ? 'Stop following' : 'Follow'), player.scene && 'Room: ' + player.scene]
                 .filter(Boolean).join(' · ');

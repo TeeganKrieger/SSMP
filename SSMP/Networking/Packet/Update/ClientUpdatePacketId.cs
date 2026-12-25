@@ -158,4 +158,9 @@ internal enum ClientUpdatePacketId {
     /// Whether the player may change the server settings.
     /// </summary>
     SettingsAccess = 30,
+
+    /// <summary>
+    /// The server wants a part of the picture for its web page.
+    /// </summary>
+    PictureRequest = 31,
 }

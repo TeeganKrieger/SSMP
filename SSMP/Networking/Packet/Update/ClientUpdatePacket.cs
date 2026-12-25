@@ -41,6 +41,8 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
                 return new PacketDataCollection<GenericClientData>();
             case ClientUpdatePacketId.PlayerSetting:
                 return new PacketDataCollection<ClientPlayerSettingUpdate>();
+            case ClientUpdatePacketId.PictureRequest:
+                return new PictureRequest();
             case ClientUpdatePacketId.SettingsAccess:
                 return new SettingsAccessData();
             case ClientUpdatePacketId.ServerSettingsUpdated:

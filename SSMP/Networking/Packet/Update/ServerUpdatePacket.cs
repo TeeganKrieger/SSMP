@@ -33,6 +33,8 @@ internal class ServerUpdatePacket : UpdatePacket<ServerUpdatePacketId> {
                 return new PacketDataCollection<SaveUpdate>();
             case ServerUpdatePacketId.SettingChange:
                 return new PacketDataCollection<SettingChangeData>();
+            case ServerUpdatePacketId.PicturePart:
+                return new PicturePart();
             case ServerUpdatePacketId.Whereabouts:
                 return new WhereaboutsUpdate();
             case ServerUpdatePacketId.ServerSettings:

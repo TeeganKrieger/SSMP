@@ -75,6 +75,11 @@ internal abstract class ServerManager : IServerManager {
     private readonly ConcurrentDictionary<ushort, ServerPlayerData> _playerData;
 
     /// <summary>
+    /// Hornet's face for the web page, from the game of a player.
+    /// </summary>
+    internal PictureCollector Picture { get; }
+
+    /// <summary>
     /// Dictionary mapping entity keys to their server entity data instances.
     /// </summary>
     private readonly ConcurrentDictionary<ServerEntityKey, ServerEntityData> _entityData;
@@ -307,6 +312,9 @@ internal abstract class ServerManager : IServerManager {
         _packetManager = packetManager;
         InternalServerSettings = serverSettings;
         _playerData = new ConcurrentDictionary<ushort, ServerPlayerData>();
+        Picture = new PictureCollector((id, offset) =>
+            NetServer.GetUpdateManagerForClient(id)?.SetPictureRequest(offset)
+        );
         _entityData = new ConcurrentDictionary<ServerEntityKey, ServerEntityData>();
         _netStatsReporter = new ServerNetStatsReporter(
             () => _playerData.Values,
@@ -573,6 +581,10 @@ internal abstract class ServerManager : IServerManager {
             ServerUpdatePacketId.PlayerMapUpdate,
             OnPlayerMapUpdate
         );
+        _packetManager.RegisterServerUpdatePacketHandler<PicturePart>(
+            ServerUpdatePacketId.PicturePart,
+            OnPicturePart
+        );
         _packetManager.RegisterServerUpdatePacketHandler<WhereaboutsUpdate>(
             ServerUpdatePacketId.Whereabouts,
             OnWhereabouts
@@ -649,6 +661,7 @@ internal abstract class ServerManager : IServerManager {
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerUpdate);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerMapUpdate);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Whereabouts);
+        _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PicturePart);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerDisconnect);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerDeath);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.ChatMessage);
@@ -1188,6 +1201,13 @@ internal abstract class ServerManager : IServerManager {
                     .UpdatePlayerMapPosition(id, playerData.MapPosition, playerData.MapZone);
             }
         }
+    }
+
+    /// <summary>
+    /// Callback method for when a player sends a part of the picture for the web page.
+    /// </summary>
+    private void OnPicturePart(ushort id, PicturePart part) {
+        if (TryGetPlayerData(id, "PicturePart data", out var playerData)) Picture.Receive(playerData, part);
     }
 
     /// <summary>

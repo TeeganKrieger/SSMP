@@ -154,6 +154,7 @@ function show(state) {
     $('warning').textContent = state.diskError ? `The world is NOT being saved right now: ${state.diskError}` : '';
     if (rows.size === 0) buildSettings(state.settings);
     for (const setting of state.settings) updateRow(setting);
+    if (state.picture !== face) showFace(state.picture);
     $('tab-map').hidden = !state.map;
     if (!state.map && tab === 'map') select('players');
     showPlayers(state.players);
@@ -415,6 +416,35 @@ function ask({ title, text, label, value, match, ok, danger }) {
     ));
 }
 
+/* Players: Hornet's face, which the server gets from the game of one of them, until then a figure. As she looks the
+   same for everybody, a ring in the colour of the player is around it */
+
+const playerColours = ['#ffc857', '#6fd3ff', '#ff8f7a', '#9be37d', '#d6a4ff', '#ffb3d9', '#5fe3c4', '#e9e36a', '#a9b8ff', '#ffb27a'];
+const playerColour = player => playerColours[player.id % playerColours.length];
+let face = null;        // the number of the picture
+
+function portrait(className, colour) {
+    const element = make('span', 'portrait ' + (className || ''));
+    if (colour) element.style.setProperty('--player', colour);
+    fillPortrait(element);
+    return element;
+}
+
+function fillPortrait(element) {
+    if (face === null) return element.replaceChildren(ink('e-one', 40, 40));
+    const image = make('img');
+    image.alt = '';
+    image.draggable = false;
+    image.addEventListener('error', () => element.replaceChildren(ink('e-one', 40, 40)));
+    image.src = '/api/picture?' + face;
+    element.replaceChildren(image);
+}
+
+function showFace(number) {
+    face = number;
+    document.querySelectorAll('.portrait').forEach(fillPortrait);
+}
+
 /* Lists: entries on the left, the selected one with its actions on the right */
 
 class Lists {
@@ -455,7 +485,7 @@ class Lists {
         text.append(make('p', 'kind ' + (item.colour || ''), item.kind), make('p', 'title', item.name));
         if (item.line) text.append(make('p', 'sub', item.line));
         if (item.hint) element.title = item.hint;
-        element.append(ink(item.emblem, 40, 40, 'emblem'), text);
+        element.append(item.emblem ? ink(item.emblem, 40, 40, 'emblem') : portrait('emblem', item.ring), text);
         element.addEventListener('focus', () => this.select(item.key));
         element.addEventListener('click', () => element.focus());
         this.items.set(item.key, { ...item, element });
@@ -516,7 +546,7 @@ function showPlayers(players) {
         const room = player.area || 'Not in the game yet';
         const team = player.team !== 'None' ? 'Team ' + player.team : '';
         return {
-            key: String(player.id), name: player.name, emblem: 'e-one',
+            key: String(player.id), name: player.name, ring: playerColour(player),
             kind: player.admin ? 'Admin' : 'Player', colour: player.admin ? 'ochre' : '',
             line: [room, team].filter(Boolean).join(' · '), hint: player.scene && 'Room: ' + player.scene,
             lines: [room, team, player.admin ? 'Is an admin on this server.' : ''].filter(Boolean),
@@ -562,7 +592,7 @@ async function loadWorlds() {
         const played = `${(c.playTime / 3600).toFixed(1)} hours`;
         const complete = `${Math.round(c.completion)}% complete`;
         return {
-            key: 'c' + c.id, name: c.name, emblem: 'e-one',
+            key: 'c' + c.id, name: c.name,
             kind: c.inUse ? 'Playing now' : 'Character', colour: c.inUse ? 'green' : '',
             line: `${played} · ${complete}`,
             lines: [`Last played by ${c.lastPlayedBy || 'nobody'}, ${day(c.lastPlayed)}`, `${played}, ${complete}`],
