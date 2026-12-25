@@ -47,6 +47,8 @@ internal class RoomLiveState {
         ("OpenedCrowSummonsDoor", "court_door", "Door", null),
         ("libraryStatueWoken", "Library Statue NPC", "Interaction", null),
         ("summonedLakeOrbs", "Plinth Inspect", "Sequence", null),
+        // Green Prince's cell: the key's receptacle is set above, the door waits for its event, as the key sends it
+        ("UnlockedDustCage", "Prince Cell Door", "Cell Door", "UNLOCK"),
         // City Travel: the toll machine, and the tube behind it. Run again from its start, the tube would stay
         // without its prompt, which only "Wait For Unlock" switches off and "Unlock" on again, and it would make a
         // second travel map
