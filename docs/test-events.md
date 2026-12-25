@@ -2101,8 +2101,10 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
   losing health on the way back, before it was switched off.
 * `ending_silk_reset`: `before`, `silk`. The silk of Grand Mother Silk's sequence ended (before the save of the way
   back): the value is at most the real maximum again.
-* `ending_hud_restored`: `spool`, `hud`, `parts`. On the way back: the spool was drawn anew (`spool`), the look of the
-  ending was taken off the HUD (`hud`) and `parts` of the HUD's FSMs were told to appear again.
+* `ending_hud_restored`: `spool`, `hud`. On the way back: the spool was drawn anew (`spool`), the look of the ending was
+  taken off the HUD (`hud`). Also written with both `false` if the sequence only still holds the bind orb (Soul Snare).
+* `ending_hud_reappeared`: `parts`. The HUD's parts were told to appear again, at once or, if the HUD was not shown,
+  when the player is in the game again.
 * `ending_way_back_act3`: `from`, `saved`. The ending begins Act 3: the game goes on with its opening cutscene, as
   loading the save would, instead of going back to the entrance.
 * `ending_together`: `rank`, `waited` (seconds), `timeout`. The wait for the others before the scene of this rank is
