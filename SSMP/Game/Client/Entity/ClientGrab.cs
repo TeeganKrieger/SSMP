@@ -37,7 +37,7 @@ internal static class ClientGrab {
 
     private const float HoldTime = 3f;
 
-    private static readonly List<FsmStateAction> Defused = [];
+    private static readonly List<(PlayMakerFSM Fsm, FsmStateAction Action)> Defused = [];
     private static Func<bool>? _isSceneClient;
     private static Hook? _catchHook;
     private static bool _grabbing;
@@ -64,7 +64,7 @@ internal static class ClientGrab {
     public static void Stop() {
         _release = true;
 
-        foreach (var action in Defused) {
+        foreach (var (_, action) in Defused) {
             action.Enabled = true;
         }
 
@@ -72,15 +72,29 @@ internal static class ClientGrab {
     }
 
     /// <summary>
+    /// Let go of the actions of copies that are gone with their room: each of them keeps its whole FSM in memory, and a
+    /// guest may not stop for hours.
+    /// </summary>
+    public static void Forget() => Defused.RemoveAll(d => d.Fsm == null);
+
+    /// <summary>
     /// Switch off damage to the hero that runs on a timer under the given object. FSMs that test a collision or a
     /// trigger are hitboxes: those hit whoever touches them and stay.
     /// </summary>
     public static void Defuse(GameObject obj, List<FsmStateAction>? defused = null) {
+        Forget();
         foreach (var fsm in obj.GetComponentsInChildren<PlayMakerFSM>(true)) {
             if (fsm == null || fsm.Fsm == null) continue;
 
             try {
-                DefuseFsm(fsm, defused ?? Defused);
+                if (defused != null) {
+                    DefuseFsm(fsm, defused);
+                    continue;
+                }
+
+                var found = new List<FsmStateAction>();
+                DefuseFsm(fsm, found);
+                foreach (var action in found) Defused.Add((fsm, action));
             } catch (Exception e) {
                 Logger.Warn($"Could not check '{fsm.gameObject.name}' for timed damage: {e.Message}");
             }

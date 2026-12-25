@@ -502,6 +502,7 @@ internal partial class EntityManager {
         EntitySpawner.ClearCache();
         _nonEntityPrefabs.Clear();
         ClearEntities();
+        ClientGrab.Forget();
 
         if (!_netClient.IsConnected) return;
 
