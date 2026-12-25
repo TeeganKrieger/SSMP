@@ -1393,7 +1393,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "FleaGamesEnded": {
       "Sync": true,
@@ -1441,7 +1442,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "FleaQuestOffered": {
       "Sync": true,

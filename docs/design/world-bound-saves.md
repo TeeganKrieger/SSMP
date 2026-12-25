@@ -165,7 +165,7 @@ dumps of the NPCs (24 Dec 2026).
 | Spool Fragment | Sherma, at the end of "Balm for the Wounded" (Ward_09) | the number of pieces (`SpoolPiece`) | script dump, code | shared |
 | Bedroom Key, Reelbug Memento, Lava Lure | Bay Mansion attendant | `BayMansionAttendantGave*`, `hasLavaLure` | script dump | personal: they hang on the player's own number of reelbugs |
 | Bay flag | Bay greeter (Bay_01, "Hermit Man") | `bayTownGreeter_gaveFlag` | what is handed over is not known | open, off |
-| Pale Oil (wish "Flea Games") | not reached | | | open, off |
+| Pale Oil (wish "Flea Games") | the closing celebration's pinata in Aqueduct_05 | the pickup's own persistent bool | script and component dump | each player's own celebration; the festival itself is the world's |
 | Everbloom (wish of the fifth act 3 heart) | in no script dumped, the memory rooms were not loaded | | | open, off |
 | Seafarer Crest and its evolution | shrine | | the grant alone would leave the shrine's state unset | open, off |
 
