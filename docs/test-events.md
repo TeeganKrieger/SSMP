@@ -2963,6 +2963,8 @@ first, to see the menu as a player does.
   (the scene host's shrine runs the intro too, `from`, `to`).
 * `view_answered` (scene host): another player's view decided what the game asks the camera (at most one per kind in
   10 s). `what` (`camera_distance`|`out_of_camera`|`visible`|`child_off_screen`|`walker_start`|`void_range`), `object`.
+* `arena_helper_added` (scene host): an enemy that appeared during a fight behind doors is a fighter of it from now
+  on. `object`.
 * `boss_room_started` (scene host): another player stood in the start range of a room that runs its fight itself
   (The Unravelled, the Forebrothers, Savage Beastfly), so the scene host's room was started. `scene`, `state`, `event`.
 * `boss_room_walls` (scene host): a room was started while its doors may not close for this player, so unseen walls
