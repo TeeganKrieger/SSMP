@@ -398,9 +398,12 @@ internal class ServerSettingsMenu {
             Right = Display(info, Value(info)),
             Marked = Value(info) != info.Default,
             Enabled = Usable(info),
-            Arrows = true
+            Arrows = true,
+            Heading = info.Section?.Name ?? "",
+            HeadingNote = info.Section?.Help ?? ""
         }).ToList(),
         Help = row => Help(SettingCatalog.Find(row.Key)!),
+        TwoLineHelp = true,
         Adjust = (row, direction) => {
             Step(SettingCatalog.Find(row.Key)!, direction);
             Draw();
@@ -452,11 +455,13 @@ internal class ServerSettingsMenu {
             : value;
     }
 
-    private string Help(SettingInfo info) {
-        if (!Usable(info)) return $"{info.Help} Needs \"{SettingCatalog.Find(info.Parent!)!.Name}\".";
+    private string Help(SettingInfo info) => Usable(info) ? DefaultHelp(info) : NeedsHelp(info);
 
-        return $"{info.Help} <color=#ffffff99>Default: {Display(info, info.Default)}.</color>";
-    }
+    private static string DefaultHelp(SettingInfo info) =>
+        $"{info.Help} <color=#ffffff99>Default: {Display(info, info.Default)}.</color>";
+
+    private static string NeedsHelp(SettingInfo info) =>
+        $"{info.Help} Needs \"{SettingCatalog.Find(info.Parent!)!.Name}\".";
 
     #endregion
 
@@ -493,13 +498,20 @@ internal class ServerSettingsMenu {
         return State();
     }
 
-    /// <summary>Every name and every value text of the settings, measured in the open menu.</summary>
+    /// <summary>Every name, value, help and heading text of the settings, measured in the open menu.</summary>
     internal string Measure() {
         if (_open == null) return "closed";
 
         var result = _screen.Measure(SettingCatalog.All.Select(s => (s.Name, false))
             .Concat(SettingCatalog.All.Select(s => s.Group).Distinct().Select(g => (g, false)))
             .Concat(SettingCatalog.All.SelectMany(s => s.Choices ?? []).Select(c => (c, true))));
+        // Both endings a help line can have
+        result += " | " + _screen.MeasureHelp(SettingCatalog.All.Select(s => (s.Id, DefaultHelp(s)))
+            .Concat(SettingCatalog.All.Where(s => s.Parent != null).Select(s => (s.Id + " (greyed)", NeedsHelp(s)))));
+        // The share of their size that name and note of a heading keep
+        result += " | headings: " + string.Join("; ", SettingCatalog.All.Select(s => s.Section)
+            .Where(section => section != null).Distinct()
+            .Select(section => _screen.MeasureHeading(section!.Name, section.Help)));
         TestEventLog.Log("server_settings_fit", ("result", result));
         return result;
     }
