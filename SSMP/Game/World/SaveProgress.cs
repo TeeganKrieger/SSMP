@@ -20,10 +20,11 @@ internal static class SaveProgress {
         "playTime", "date", "FisherWalkerTimer", "FisherWalkerDirection", "FisherWalkerIdleTimeLeft",
         // Set anew by the game when it loads the save or enters a room
         "profileID", "environmentType", "previousDarkness", "hazardRespawnFacing", "prevHealth",
-        // Rolled anew with every rest (GameManager.TimePasses): who stands around. Not the rolls that start something
+        // Rolled anew with every rest (GameManager.TimePasses), whatever was rolled before: who is where. Not the rolls
+        // that only happen once or that something else is built on
         "TavernDiceGameBank", "enemyGroupAnt04", "halfwayCrowEnemyGroup", "halfwayCrowd", "pilgrimGroupBonegrave",
         "pilgrimGroupShellgrave", "pilgrimGroupGreymoorField", "pilgrimRestCrowd", "bonetownCrowd", "belltownCrowd",
-        "shermaWoundedPilgrim", "mapperAway"
+        "shermaWoundedPilgrim", "mapperAway", "pinstressInsideSitting", "skullKingWillInvade"
     ];
 
     public static bool IsPassing(string name) => Passing.Contains(name);

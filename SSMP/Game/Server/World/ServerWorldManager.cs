@@ -57,6 +57,16 @@ internal class ServerWorldManager : IDisposable {
     /// </summary>
     internal TimeSpan MirrorInterval = TimeSpan.FromSeconds(60);
 
+    /// <summary>
+    /// Whether the world part and the characters of others are taken too if only a joining player's copy went on with them
+    /// (see <see cref="WorldMerge"/>). OFF: the decided rule is that the save the host selects is used, whatever its
+    /// counter. Whether the owner wants it is an open question, see docs/design/world-bound-saves.md.
+    /// </summary>
+    internal bool TakesWorldOfJoiners = false;
+
+    /// <summary>The host chose a copy although there is a newer one on this computer. Then nobody else's world counts.</summary>
+    private bool _olderChosen;
+
     /// <summary>How long the end of a session waits for the last copies to arrive.</summary>
     internal TimeSpan EndTimeout = TimeSpan.FromSeconds(6);
 
@@ -101,7 +111,7 @@ internal class ServerWorldManager : IDisposable {
     public event Action<byte[]>? Opened;
 
     /// <summary>
-    /// The world of a joining player's copy was taken over: these values changed, and maybe quests and boss rewards.
+    /// The world of a joining player's copy was taken over (only with <see cref="TakesWorldOfJoiners"/>): these values changed, and maybe quests and boss rewards.
     /// </summary>
     public event Action<IReadOnlyCollection<KeyValuePair<ushort, byte[]>>>? WorldTaken;
 
@@ -207,6 +217,7 @@ internal class ServerWorldManager : IDisposable {
             }
 
             _hold = hold;
+            _olderChosen = TakesWorldOfJoiners && store.List().Any(w => w.Folder == folder && w.Age == CopyAge.Older);
             WorldMerge.Complete(save);
             _savedProgress = SaveProgress.Of(save);
             _forceProgress = fromBackup;
@@ -699,7 +710,7 @@ internal class ServerWorldManager : IDisposable {
 
     /// <summary>
     /// A joining player has a copy that knows more than this one, usually because they left after the last player who
-    /// hosts now. What went on in only one of the two is put together; see <see cref="WorldMerge"/>.
+    /// hosts now. Their own character goes on from there if nothing else is newer in it; see <see cref="WorldMerge"/>.
     /// </summary>
     private void OnCopyOffer(Peer peer, string json) {
         var refusal = TakeCopy(peer, json, out var plan);
@@ -720,9 +731,6 @@ internal class ServerWorldManager : IDisposable {
     private string? TakeCopy(Peer peer, string json, out MergePlan? plan) {
         plan = null;
         if (_save == null || !peer.Ready || peer.Character != null) return "not_now";
-        // On a dedicated server nobody chose that a player's copy counts, so only those who run it may bring one
-        if (!_peers.Values.Any(p => p.IsHost) && !MayEdit(peer)) return "not_allowed";
-
         WorldSave? offer;
         try {
             offer = WorldStore.Deserialize(json);
@@ -737,10 +745,14 @@ internal class ServerWorldManager : IDisposable {
         if (IsDirty && !Save()) return "not_saved";
 
         WorldMerge.Complete(offer);
+        var key = KeyOf(peer);
+        // On a dedicated server nobody invited the others, so there only those who run it may bring a world
+        var everything = TakesWorldOfJoiners && !_olderChosen && (_peers.Values.Any(p => p.IsHost) || MayEdit(peer));
         plan = WorldMerge.Plan(
-            _save, offer, _peers.Values.Where(p => p.Character != null).Select(p => p.Character!).ToList()
+            _save, offer, _peers.Values.Where(p => p.Character != null).Select(p => p.Character!).ToList(),
+            character => character.SavedBy == key, everything
         );
-        if (plan.Conflict != null) return "changed_in_both:" + plan.Conflict;
+        if (plan.Conflict != null) return "fork:" + plan.Conflict;
 
         foreach (var id in plan.Characters) {
             var character = offer.Characters[id];
@@ -771,7 +783,7 @@ internal class ServerWorldManager : IDisposable {
     }
 
     /// <summary>
-    /// Go on with the world part of a copy. Players who are in the world already get it like a change that another player
+    /// Go on with the world part of a copy (only with <see cref="TakesWorldOfJoiners"/>). Players who are in the world already get it like a change that another player
     /// made. Values the copy lacks are only what a rest has brought back since, so they stay until the next one.
     /// </summary>
     private bool TakeWorld(WorldSave offer) {
