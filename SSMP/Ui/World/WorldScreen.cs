@@ -20,6 +20,10 @@ internal class PageRow {
     public bool Arrows;
     /// <summary>The right text stands out, as a value that was changed.</summary>
     public bool Marked;
+    /// <summary>Not empty: a list has this heading above the first of the rows that carry it.</summary>
+    public string Heading = "";
+    /// <summary>A short line beside the heading.</summary>
+    public string HeadingNote = "";
     /// <summary>What the entry shows on a page of save slots.</summary>
     public SlotInfo? Slot;
 }
@@ -72,6 +76,8 @@ internal class Page {
     public bool OneClick;
     /// <summary>What the selected row says under the list.</summary>
     public Func<PageRow, string>? Help;
+    /// <summary>A list whose help texts are long: they take up to two lines of one size.</summary>
+    public bool TwoLineHelp;
     /// <summary>Not null: left and right change the selected row instead of leading to the buttons.</summary>
     public Action<PageRow, int>? Adjust;
 }
@@ -115,6 +121,11 @@ internal class WorldScreen {
     private const int EntrySize = 42;
     private const float EntryWidth = 600f;
     private const int HelpSize = 38;
+    private const float TwoLineY = -281f;
+    private const float TwoLineHeight = 92f;
+    private const int TwoLineSize = 34;
+    private const int HeadingSize = 38;
+    private const int HeadingNoteSize = 28;
     private const int StatusSize = 34;
     private const int ButtonSize = 40;
     private const float ButtonGap = 16f;
@@ -547,7 +558,9 @@ internal class WorldScreen {
         }
 
         // The default of a setting is coloured dimmer
-        if (Text(help, HelpY, 84f, HelpSize, W.Plain) is { } line) line.supportRichText = true;
+        if (_page.TwoLineHelp) {
+            if (help.Length > 0) TwoLines(_pageRoot!, help, Wide);
+        } else if (Text(help, HelpY, 84f, HelpSize, W.Plain) is { } line) line.supportRichText = true;
         Text(status, StatusY, 44f, StatusSize, color);
         return;
 
@@ -619,6 +632,88 @@ internal class WorldScreen {
                (smaller.Count == 0 ? "" : ": " + string.Join("; ", smaller));
     }
 
+    /// <summary>
+    /// A help text on up to two lines. Only where two do not hold it, as on a narrow screen, the letters get smaller;
+    /// nothing is cut off.
+    /// </summary>
+    private static Text TwoLines(Transform parent, string content, float width) {
+        var text = W.Paragraph(parent, "A", 0f, TwoLineY, width, TwoLineHeight, TwoLineSize, W.Plain);
+        text.resizeTextForBestFit = false;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.supportRichText = true;
+        var line = text.preferredHeight;
+        text.text = content;
+        while (text.fontSize > 18 && text.preferredHeight > line * 2.5f * text.fontSize / TwoLineSize) {
+            text.fontSize--;
+        }
+
+        return text;
+    }
+
+    /// <summary>As <see cref="Measure(IEnumerable{ValueTuple{string, bool}})"/>, for two-line help texts.</summary>
+    public string MeasureHelp(IEnumerable<(string Name, string Text)> texts) {
+        if (_root == null) return "no page";
+
+        var count = 0;
+        var smaller = new List<string>();
+        foreach (var (name, content) in texts) {
+            var text = TwoLines(_root.transform, content, Wide);
+            text.color = Color.clear;
+            count++;
+            if (text.fontSize < TwoLineSize) smaller.Add($"{name}={(float) text.fontSize / TwoLineSize:0.00}");
+            Object.Destroy(text.gameObject);
+        }
+
+        return $"help={count} helpRoom={Wide:0} smallerHelp={smaller.Count}" +
+               (smaller.Count == 0 ? "" : ": " + string.Join("; ", smaller));
+    }
+
+    /// <summary>A heading of a list: its name, the note at the other end and a thin line under both.</summary>
+    private (RectTransform Box, Text Name, Text Note) DrawHeading(Transform parent, string name, string note,
+        float y) {
+        var box = W.Empty(parent, "Heading", 0f, y, RowWidth, RowHeight);
+        var room = RowWidth - RowInset * 2f;
+        var left = -room / 2f;
+        var title = Label(box, name, left + room / 2f, 0f, room, 50f, HeadingSize, W.Gold, _look?.TitleFont,
+            TextAnchor.MiddleLeft);
+        var noteRoom = room - Mathf.Min(title.preferredWidth, room) - 40f;
+        var text = Label(box, note, room / 2f - noteRoom / 2f, -4f, noteRoom, 40f, HeadingNoteSize, W.Faint,
+            _look?.EntryFont, TextAnchor.MiddleRight);
+        W.Box(box, "Rule", 0f, -RowHeight / 2f + 3f, room, 2f, W.Edge);
+        return (box, title, text);
+    }
+
+    /// <summary>A heading as the list would draw it: the share of their size that its two texts keep.</summary>
+    public string MeasureHeading(string name, string note) {
+        if (_root == null) return "no page";
+
+        var heading = DrawHeading(_root.transform, name, note, 0f);
+        var result = $"{name}={(float) heading.Name.fontSize / HeadingSize:0.00}/" +
+                     $"{(float) heading.Note.fontSize / HeadingNoteSize:0.00}";
+        heading.Box.gameObject.SetActive(false);
+        Object.Destroy(heading.Box.gameObject);
+        return result;
+    }
+
+    /// <summary>Whether a heading stands above this row.</summary>
+    private bool Headed(int row) => _page.Kind == PageKind.List && _page.Rows[row].Heading.Length > 0 &&
+                                    (row == 0 || _page.Rows[row - 1].Heading != _page.Rows[row].Heading);
+
+    /// <summary>The line of the list that a row stands on; headings take lines too.</summary>
+    private int LineOf(int row) {
+        var line = row;
+        for (var i = 0; i <= row; i++) {
+            if (Headed(i)) line++;
+        }
+
+        return line;
+    }
+
+    /// <summary>The first line that has to be in view with a row: its heading, if it has one.</summary>
+    private int FirstLineOf(int row) => LineOf(row) - (Headed(row) ? 1 : 0);
+
+    private int LineCount => _page.Rows.Count == 0 ? 0 : LineOf(_page.Rows.Count - 1) + 1;
+
     private void DrawRows() {
         var rows = _page.Rows;
         if (rows.Count == 0) {
@@ -635,8 +730,9 @@ internal class WorldScreen {
             _ => _page.Short ? ShortTop : ListTop
         };
 
-        _scroll = System.Math.Max(System.Math.Min(_scroll, _row), _row - visible + 1);
-        _scroll = System.Math.Max(0, System.Math.Min(_scroll, rows.Count - visible));
+        var lines = LineCount;
+        _scroll = System.Math.Max(System.Math.Min(_scroll, FirstLineOf(_row)), LineOf(_row) - visible + 1);
+        _scroll = System.Math.Max(0, System.Math.Min(_scroll, lines - visible));
 
         if (_page.Kind == PageKind.Slots) {
             // The others go on where they are, or their ornaments would unfold with each move
@@ -651,36 +747,48 @@ internal class WorldScreen {
             }
         }
 
-        for (var i = 0; i < visible && _scroll + i < rows.Count; i++) {
-            var y = top - rowHeight / 2f - i * step;
+        var line = 0;
+        for (var index = 0; index < rows.Count && line < _scroll + visible; index++, line++) {
+            if (Headed(index)) {
+                if (line >= _scroll) {
+                    DrawHeading(_pageRoot!, rows[index].Heading, rows[index].HeadingNote,
+                        top - rowHeight / 2f - (line - _scroll) * step);
+                }
+
+                line++;
+            }
+
+            if (line < _scroll || line >= _scroll + visible) continue;
+
+            var y = top - rowHeight / 2f - (line - _scroll) * step;
             switch (_page.Kind) {
                 case PageKind.Slots:
-                    DrawSlot(_scroll + i, y);
+                    DrawSlot(index, y);
                     break;
                 case PageKind.Entries:
-                    DrawEntry(_scroll + i, y);
+                    DrawEntry(index, y);
                     break;
                 default:
-                    DrawRow(_scroll + i, y);
+                    DrawRow(index, y);
                     break;
             }
         }
 
-        if (rows.Count <= visible) return;
+        if (lines <= visible) return;
 
         // Where in the list one is
         var height = visible * step - (step - rowHeight);
         // Beyond the right cursor of a row, or beyond the actions of a slot
         var x = _page.Kind == PageKind.Slots ? BarBesideSlots : RowWidth / 2f + 62f;
         if (GameLook && _look!.Scrollbar(_root!.transform, x, top - height / 2f, height,
-                (float) _scroll / (rows.Count - visible)) is { } bar) {
+                (float) _scroll / (lines - visible)) is { } bar) {
             KeepBar(bar, top, height);
             return;
         }
 
         var track = W.Box(_pageRoot!, "Track", x, top - height / 2f, 8f, height, W.Item);
-        var thumb = System.Math.Max(30f, height * visible / rows.Count);
-        var offset = (height - thumb) * _scroll / (rows.Count - visible);
+        var thumb = System.Math.Max(30f, height * visible / lines);
+        var offset = (height - thumb) * _scroll / (lines - visible);
         W.Box(_pageRoot!, "Thumb", x, top - offset - thumb / 2f, 8f, thumb, W.Gold);
         KeepBar(track, top, height);
     }
@@ -710,14 +818,14 @@ internal class WorldScreen {
 
         if (!_dragging) return false;
 
-        var rows = _page.Rows.Count;
-        var hidden = rows - Visible;
+        var hidden = LineCount - Visible;
         var scroll = Mathf.RoundToInt(Mathf.Clamp01((_barTop - mouse.y) / _barHeight) * hidden);
         if (scroll == _scroll || hidden <= 0) return true;
 
         _scroll = scroll;
-        // The selection stays in view
-        _row = Mathf.Clamp(_row, scroll, scroll + Visible - 1);
+        // The selection stays in view, and its heading does not pull the list back
+        while (_row < _page.Rows.Count - 1 && FirstLineOf(_row) < scroll) _row++;
+        while (_row > 0 && LineOf(_row) >= scroll + Visible) _row--;
         _onButtons = false;
         _action = -1;
         Draw();
@@ -1173,7 +1281,7 @@ internal class WorldScreen {
     }
 
     private bool UpdateMouse(bool moved) {
-        if (_modal == null && _page.Rows.Count > Visible) {
+        if (_modal == null && LineCount > Visible) {
             var wheel = Input.mouseScrollDelta.y;
             if (wheel != 0f) {
                 _row = System.Math.Max(0, System.Math.Min(_page.Rows.Count - 1, _row + (wheel > 0f ? -1 : 1)));
