@@ -26,11 +26,6 @@ internal static class TextureManager {
     private const string TextureDataSuffix = ".dat";
 
     /// <summary>
-    /// The button background sprites.
-    /// </summary>
-    public static MultiStateSprite ButtonBg;
-
-    /// <summary>
     /// The input field background sprites.
     /// </summary>
     public static MultiStateSprite InputFieldBg;
@@ -194,18 +189,6 @@ internal static class TextureManager {
     /// <param name="sprite">The sprite to set.</param>
     private static void SetSpriteVariableByName(string textureName, Sprite sprite) {
         switch (textureName) {
-            case "button_background_neutral":
-                ButtonBg.Neutral = sprite;
-                return;
-            case "button_background_hover":
-                ButtonBg.Hover = sprite;
-                return;
-            case "button_background_active":
-                ButtonBg.Active = sprite;
-                return;
-            case "button_background_disabled":
-                ButtonBg.Disabled = sprite;
-                return;
             case "input_field_background_neutral":
                 InputFieldBg.Neutral = sprite;
                 return;

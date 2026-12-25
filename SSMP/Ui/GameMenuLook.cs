@@ -102,6 +102,15 @@ internal class GameMenuLook {
             ("bottomFleur", look._bottomSource != null ? look._bottomSource.name : ""),
             ("scrollbar", look._barSource != null), ("stackedAnswers", look.StackedAnswers), ("titleFont", look.TitleFont?.name ?? ""),
             ("entryFont", look.EntryFont?.name ?? ""));
+        foreach (var (part, found) in new[] {
+                     ("cursors", look.HasCursors), ("topFleur", look._topSource != null),
+                     ("bottomFleur", look._bottomSource != null), ("scrollbar", look._barSource != null),
+                     ("question", look._question != null), ("titleFont", look.TitleFont != null),
+                     ("entryFont", look.EntryFont != null)
+                 }) {
+            if (!found) TestEventLog.Log("menu_look_missing", ("part", part), ("scene", SceneUtil.GetCurrentSceneName()));
+        }
+
         return look;
     }
 

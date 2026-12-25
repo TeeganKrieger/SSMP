@@ -82,6 +82,10 @@ internal static class WorldUiDebug {
         Ui?.ShowExportResult(error);
     }
 
+    /// <summary>The parts of the game's save slot that the lists are drawn after, with their places. Open a list
+    /// first.</summary>
+    public static string DescribeSlots() => Ui?.DescribeSlots() ?? "no ui";
+
     public static string Hide() {
         Ui?.Cancel();
         return "hidden";
@@ -100,7 +104,11 @@ internal static class WorldUiDebug {
 
     private static CharacterSummary Summary(int i) => new() {
         Health = 5 + i % 6, PlayTime = i % 7 == 6 ? 0f : 3600f * i + 754f,
-        Area = i % 2 == 0 ? "MOSS_CAVE" : "CITY_OF_SONG"
+        Silk = 9 + i % 9, Completion = i * 9 % 101, Area = i % 2 == 0 ? "MOSS_CAVE" : "CITY_OF_SONG",
+        Rest = i % 5 == 4 ? "Bellhome" : null, Act3 = i % 4 == 3, BrokenSpool = i % 8 == 5,
+        Crest = (i % 4) switch { 0 => "Hunter", 1 => "Reaper", 2 => "Wanderer", _ => "Witch" },
+        // The third was last saved with an older version
+        Rosaries = i == 3 ? null : i * 137, Shards = i == 3 ? null : i * 45 % 400
     };
 
     private static CharacterList Characters(int count) => new() {
@@ -129,7 +137,8 @@ internal static class WorldUiDebug {
                     SaveCounter = i == 1 ? 1 : 0
                 },
                 Enumerable.Range(0, i % 4).Select(j => new WorldCharacter {
-                    Name = Name(j), LastPlayedBy = j % 2 == 0 ? "Jax" : "Sam"
+                    Name = Name(j), LastPlayedBy = j % 2 == 0 ? "Jax" : "Sam",
+                    LastPlayed = DateTime.UtcNow.AddHours(-j), Summary = Summary(i + j)
                 }).ToList(),
                 i == 2
             )).ToList();

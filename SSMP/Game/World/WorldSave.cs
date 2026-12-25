@@ -139,4 +139,25 @@ internal class CharacterSummary {
     /// <summary>The map zone of the bench, as the game names it.</summary>
     [JsonProperty("area")]
     public string Area { get; set; } = "";
+
+    /// <summary>The place in that zone which has a picture of its own, as the game names it.</summary>
+    [JsonProperty("rest", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Rest { get; set; }
+
+    [JsonProperty("act3", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public bool Act3 { get; set; }
+
+    /// <summary>The equipped crest, whose shape the health is shown on.</summary>
+    [JsonProperty("crest", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Crest { get; set; }
+
+    [JsonProperty("brokenSpool", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public bool BrokenSpool { get; set; }
+
+    /// <summary>Null if last saved with an older version, as the shards.</summary>
+    [JsonProperty("rosaries", NullValueHandling = NullValueHandling.Ignore)]
+    public int? Rosaries { get; set; }
+
+    [JsonProperty("shards", NullValueHandling = NullValueHandling.Ignore)]
+    public int? Shards { get; set; }
 }

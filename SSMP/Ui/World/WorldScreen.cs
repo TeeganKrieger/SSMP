@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SSMP.Util;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -14,13 +15,13 @@ internal class PageRow {
     public string Key = "";
     public string Title = "";
     public string Right = "";
-    public string Detail = "";
-    public string Tag = "";
     public bool Enabled = true;
-    /// <summary>Compact rows: the right text has arrows, which call <see cref="Page.Adjust"/>.</summary>
+    /// <summary>The right text has arrows, which call <see cref="Page.Adjust"/>.</summary>
     public bool Arrows;
-    /// <summary>Compact rows: the right text stands out, as a value that was changed.</summary>
+    /// <summary>The right text stands out, as a value that was changed.</summary>
     public bool Marked;
+    /// <summary>What the entry shows on a page of save slots.</summary>
+    public SlotInfo? Slot;
 }
 
 internal class PageButton {
@@ -31,30 +32,45 @@ internal class PageButton {
     public Func<PageRow?, bool>? For;
 }
 
+/// <summary>How the entries of a page look.</summary>
+internal enum PageKind {
+    /// <summary>One line per entry, with its value at the right, as the game's option pages.</summary>
+    List,
+    /// <summary>Only names in the middle, as the pause menu: each one opens or does something.</summary>
+    Entries,
+    /// <summary>As the game's save selection, but any number of them.</summary>
+    Slots
+}
+
 /// <summary>What a screen shows. Set anew with every change; the selection is kept.</summary>
 internal class Page {
     public string Id = "";
+    public PageKind Kind = PageKind.List;
     public string Title = "";
     public string Notice = "";
     public string Error = "";
+    /// <summary>What is going on or went well, in place of an error.</summary>
+    public string Status = "";
     public string Empty = "";
     public List<PageRow> Rows = [];
     public List<PageButton> Buttons = [];
+    /// <summary>Slots: what can be done with the selected one, beside it as the game's "Clear Save".</summary>
+    public List<PageButton> Actions = [];
     /// <summary>The row to select when the page is shown first. Without rows the second button is focused.</summary>
     public string? Select;
+    /// <summary>The button to focus when the page is shown first, in place of a row.</summary>
+    public int? Focus;
     public Action<PageRow> Choose = _ => { };
     public Action Back = () => { };
     /// <summary>Waiting for the server: nothing can be chosen, going back only after a while.</summary>
     public bool Busy;
     /// <summary>Not empty: work is going on, shown as this text. No input at all, going back neither.</summary>
     public string Locked = "";
-    /// <summary>No page is drawn: only a dialog over what is there.</summary>
-    public bool Bare;
-    /// <summary>One line per row, with a line of help under the list.</summary>
-    public bool Compact;
-    /// <summary>Compact rows as the entries of the pause menu: only the title, in the middle.</summary>
-    public bool Centred;
-    /// <summary>What the selected row says under the list, if compact.</summary>
+    /// <summary>A short list, which starts lower on the page.</summary>
+    public bool Short;
+    /// <summary>The mouse selects by pointing and chooses with one click. Always so for entries and slots.</summary>
+    public bool OneClick;
+    /// <summary>What the selected row says under the list.</summary>
     public Func<PageRow, string>? Help;
     /// <summary>Not null: left and right change the selected row instead of leading to the buttons.</summary>
     public Action<PageRow, int>? Adjust;
@@ -65,39 +81,55 @@ internal class Page {
 /// keyboard, controller and mouse itself, the same way for each, and does not use the game's event system.
 /// </summary>
 internal class WorldScreen {
-    private const float PanelWidth = 1240f;
-    private const float PanelHeight = 1060f;
-    private const float RowWidth = 1140f;
-    private const float RowHeight = 100f;
-    private const float RowStep = 105f;
-    private const int VisibleRows = 6;
-    private const float ListTop = 360f;
-    private const float CompactHeight = 62f;
-    private const float CompactStep = 64f;
-    private const int CompactVisible = 9;
-    private const float CompactTitle = 448f;
-    private const float CompactFleur = 388f;
-    private const float CompactTop = 345f;
-    private const float CompactHelp = -285f;
-    private const float CompactStatus = -348f;
-    private const float CompactButtons = -418f;
-    private const float CompactBottomFleur = -497f;
-    private const float CentredStep = 80f;
-    private const float CentredTop = 190f;
-    /// <summary>A compact page is this wide where the screen allows it.</summary>
-    private const float CompactWidth = 1500f;
-    /// <summary>From the edge of a compact row to its texts: the cursors stand in between.</summary>
-    private const float CompactInset = 70f;
+    private const float RowHeight = 62f;
+    private const float RowStep = 64f;
+    private const int VisibleRows = 9;
+    private const float TitleY = 448f;
+    private const float FleurY = 388f;
+    private const float ListTop = 345f;
+    private const float HelpY = -285f;
+    private const float StatusY = -348f;
+    private const float ButtonsY = -418f;
+    private const float BottomFleurY = -497f;
+    private const float EntryStep = 80f;
+    private const float EntryTop = 190f;
+    private const int VisibleEntries = 6;
+    private const float ShortTop = 200f;
+    /// <summary>Four slots fit, as in the game.</summary>
+    private const float SlotStep = 148f;
+    private const float SlotTop = 350f;
+    private const int VisibleSlots = 4;
+    private const float SlotHelpY = -268f;
+    private const float ActionWidth = 200f;
+    private const float KeysTop = 170f;
+    private const float KeyStep = 80f;
+    /// <summary>Wide enough that the game's cursors fit between two letters.</summary>
+    private const float KeyWidth = 118f;
+    /// <summary>A page is this wide where the screen allows it.</summary>
+    private const float PageWidth = 1500f;
+    /// <summary>From the edge of a row to its texts: the cursors stand in between.</summary>
+    private const float RowInset = 70f;
     private const int RowSize = 36;
     private const int ValueSize = 34;
+    private const int TitleSize = 56;
+    private const int EntrySize = 42;
+    private const float EntryWidth = 600f;
+    private const int HelpSize = 38;
+    private const int StatusSize = 34;
+    private const int ButtonSize = 40;
+    private const float ButtonGap = 16f;
     /// <summary>Over the game's own dimming of the pause, as its option pages have it.</summary>
-    private static readonly Color CompactDim = new(0f, 0f, 0f, 0.7f);
+    private static readonly Color PauseDim = new(0f, 0f, 0f, 0.7f);
 
-    /// <summary>The looks of the game's option pages for compact pages, or null for plain boxes.</summary>
-    public GameMenuLook? Look;
+    /// <summary>The looks of the game's option pages, or null for plain boxes. Taken anew each time this opens.</summary>
+    private GameMenuLook? _look;
+
+    /// <summary>Whether the game is seen behind and has to be dimmed. The title menu's background is left as it is.</summary>
+    public bool Dim;
 
     /// <summary>Whether entries are drawn as the game does: no boxes, its cursors beside the selected one.</summary>
-    private bool GameLook => _page.Compact && Look is { HasCursors: true };
+    private bool GameLook => _look is { HasCursors: true };
+
     private const int NameLimit = 32;
     /// <summary>Input is ignored this long after something opened, so that one press does not answer it too.</summary>
     private const float InputDelay = 0.2f;
@@ -111,6 +143,9 @@ internal class WorldScreen {
     private RectTransform? _pageRoot;
     private RectTransform? _modalRoot;
     private Page _page = new();
+    /// <summary>The slots of the page, kept while it is redrawn so that their ornaments do not unfold each time.</summary>
+    private readonly Dictionary<string, SlotView> _slots = new();
+    private SlotLook? _slotLook;
     private Modal? _modal;
 
     private int _row;
@@ -118,11 +153,13 @@ internal class WorldScreen {
     private int _button;
     private int _hover = -1;
     private bool _onButtons;
+    /// <summary>The action beside the selected slot that has the focus, or -1.</summary>
+    private int _action = -1;
     private float _ignoreUntil;
     private float _busySince;
     private Vector3 _mouse;
 
-    /// <summary>The scroll bar of a compact page, the part of it that the list runs along, and whether it is held.</summary>
+    /// <summary>The scroll bar of a page, the part of it that the list runs along, and whether it is held.</summary>
     private RectTransform? _bar;
     private float _barTop;
     private float _barHeight;
@@ -165,13 +202,16 @@ internal class WorldScreen {
     /// <summary>Whether a question or message lies over the page.</summary>
     public bool Asking => _modal != null;
 
-    /// <summary>The width of a compact page, less on a narrow screen.</summary>
-    private float Wide => Mathf.Min(CompactWidth, ((RectTransform) _root!.transform).rect.width - 260f);
+    /// <summary>The width of a page, less on a narrow screen.</summary>
+    private float Wide => Mathf.Min(PageWidth, ((RectTransform) _root!.transform).rect.width - 260f);
 
-    private float ValueWidth => Mathf.Min(680f, Wide * 0.45f);
+    /// <summary>With only a name and a value, those stand closer together.</summary>
+    private float RowWidth => _page.Short ? Mathf.Min(1000f, Wide) : Wide;
 
-    /// <summary>The room for the name of a compact row.</summary>
-    private float NameWidth => Wide - ValueWidth - CompactInset * 2f;
+    private float ValueWidth => Mathf.Min(680f, RowWidth * 0.45f);
+
+    /// <summary>The room for the name of a row.</summary>
+    private float NameWidth => RowWidth - ValueWidth - RowInset * 2f;
 
     /// <summary>The room for its value, between the arrows.</summary>
     private float TextWidth => ValueWidth - 110f;
@@ -179,12 +219,20 @@ internal class WorldScreen {
     /// <summary>A question is drawn as the game draws its own, in place of the page.</summary>
     private bool GameQuestion => GameLook && _modal is { Name: null };
 
-    private int Visible => _page.Compact ? CompactVisible : VisibleRows;
+    private int Visible => _page.Kind switch {
+        PageKind.Slots => VisibleSlots,
+        PageKind.Entries => VisibleEntries,
+        _ => VisibleRows
+    };
+
+    /// <summary>Whether pointing at an entry selects it.</summary>
+    private bool PointSelects => _page.Kind != PageKind.List || _page.OneClick;
 
     public void FocusRows() {
         if (_page.Rows.Count == 0) return;
 
         _onButtons = false;
+        _action = -1;
         Draw();
     }
 
@@ -207,6 +255,35 @@ internal class WorldScreen {
     /// <summary>As the back button of the menus: closes a question, else leaves the page.</summary>
     public void Back() => GoBack();
 
+    /// <summary>As the confirm button on what is selected.</summary>
+    public void Press() => Activate();
+
+    /// <summary>Whether a press counts already, and is not one that opened what is shown.</summary>
+    public bool Listening => IsOpen && Time.unscaledTime >= _ignoreUntil && _page.Locked.Length == 0;
+
+    /// <summary>The texts of a page with the size and the room they have, for measuring.</summary>
+    public IEnumerable<(string Text, int Size, float Room)> Texts(Page page) {
+        yield return (page.Title, TitleSize, Wide);
+        foreach (var row in page.Rows) {
+            if (page.Kind == PageKind.Entries) yield return (row.Title, EntrySize, EntryWidth);
+            else yield return (row.Title, RowSize, NameWidth);
+
+            if (row.Right.Length > 0) yield return (row.Right, ValueSize, TextWidth);
+            if (page.Help != null) yield return (page.Help(row), HelpSize, Wide);
+        }
+
+        foreach (var button in page.Buttons) {
+            yield return (button.Label, ButtonSize, ButtonWidth(page.Buttons.Count) - 16f);
+        }
+    }
+
+    /// <summary>The same for messages, line by line.</summary>
+    public IEnumerable<(string Text, int Size, float Room)> StatusTexts(params string[] messages) =>
+        messages.SelectMany(m => m.Split('\n').Select(line => (line, StatusSize, IsLong(m) ? Wide * 2.6f : Wide)));
+
+    /// <summary>What the look of the slots is taken from, see <see cref="SlotLook.Describe"/>.</summary>
+    public string DescribeSlots() => IsOpen ? (_slotLook ?? new SlotLook(_look)).Describe() : "closed";
+
     /// <summary>The ID of the page on show.</summary>
     public string PageId => IsOpen ? _page.Id : "";
 
@@ -225,13 +302,21 @@ internal class WorldScreen {
             CloseModal();
             _scroll = 0;
             _hover = -1;
+            _action = -1;
+            ClearSlots();
             // With nothing that can be chosen, the way to make something new is selected
             _onButtons = page.Rows.TrueForAll(r => !r.Enabled);
             _button = _onButtons ? System.Math.Min(1, page.Buttons.Count - 1) : 0;
+            if (page.Focus is { } focus && focus < page.Buttons.Count && Usable(page.Buttons[focus])) {
+                _onButtons = true;
+                _button = focus;
+            }
+
             _ignoreUntil = Time.unscaledTime + InputDelay;
         }
 
         if (page.Rows.Count == 0) _onButtons = true;
+        if (_action >= page.Actions.Count || (_action >= 0 && !Usable(page.Actions[_action]))) _action = -1;
         _button = System.Math.Max(0, System.Math.Min(_button, page.Buttons.Count - 1));
         // Not on a greyed button, as after the last world was deleted with the Delete button
         if (_onButtons && page.Buttons.Count > 0 && !Usable(page.Buttons[_button])) {
@@ -250,7 +335,9 @@ internal class WorldScreen {
         if (_root == null) return;
 
         CloseModal();
-        Look?.Clear();
+        ClearSlots();
+        _look = null;
+        _slotLook = null;
         Object.Destroy(_root);
         _root = null;
         _pageRoot = null;
@@ -333,24 +420,24 @@ internal class WorldScreen {
             var widgets = new List<Widget>();
             foreach (var letter in line) {
                 var shown = modal.Upper ? letter : char.ToLowerInvariant(letter);
-                widgets.Add(new Widget(shown.ToString(), 72f, () => Type(modal, shown), modal.Allowed("", shown)));
+                widgets.Add(new Widget(shown.ToString(), KeyWidth, () => Type(modal, shown), modal.Allowed("", shown)));
             }
 
             modal.Grid.Add(widgets);
         }
 
         modal.Grid.Add([
-            new Widget(WorldUiTexts.Shift, 160f, () => {
+            new Widget(WorldUiTexts.Shift, 220f, () => {
                 modal.Upper = !modal.Upper;
                 BuildKeys(modal, accept);
                 DrawModal();
             }),
             new Widget(WorldUiTexts.Space, 320f, () => Type(modal, ' '), modal.Allowed("", ' ')),
-            new Widget(WorldUiTexts.Erase, 200f, () => Erase(modal))
+            new Widget(WorldUiTexts.Erase, 260f, () => Erase(modal))
         ]);
         modal.Grid.Add([
-            new Widget(WorldUiTexts.Cancel, 220f, () => modal.Cancel()),
-            new Widget(WorldUiTexts.Ok, 220f, accept)
+            new Widget(WorldUiTexts.Cancel, 320f, () => modal.Cancel()),
+            new Widget(WorldUiTexts.Ok, 320f, accept)
         ]);
     }
 
@@ -385,7 +472,9 @@ internal class WorldScreen {
         rect.anchorMax = Vector2.one;
         rect.offsetMin = rect.offsetMax = Vector2.zero;
         // Also takes the clicks that would go to what is behind
-        _root.AddComponent<Image>().color = W.Dim;
+        _root.AddComponent<Image>().color = Dim ? PauseDim : Color.clear;
+        // The game may have made its menus anew since the last time
+        _look = GameMenuLook.Load();
 
         _ignoreUntil = Time.unscaledTime + InputDelay;
         _mouse = Input.mousePosition;
@@ -395,6 +484,7 @@ internal class WorldScreen {
     private void OpenModal(Modal modal) {
         CloseModal();
         _modal = modal;
+        _look?.HideCursors();
         _ignoreUntil = Time.unscaledTime + InputDelay;
         DrawModal();
     }
@@ -413,48 +503,82 @@ internal class WorldScreen {
         _targets.Clear();
         _bar = null;
         if (_pageRoot != null) Object.Destroy(_pageRoot.gameObject);
-        _pageRoot = null;
-        if (_page.Bare) return;
-
-        if (_page.Compact) _root.GetComponent<Image>().color = CompactDim;
-        _pageRoot = W.Box(_root.transform, "Panel", 0f, 0f, PanelWidth, PanelHeight,
-            GameLook ? Color.clear : W.PanelColor);
-        if (!GameLook) W.Frame(_pageRoot, W.Edge);
+        _pageRoot = W.Empty(_root.transform, "Page", 0f, 0f, PageWidth, 1080f);
         // Questions stay on top of a page that is redrawn under them
         _pageRoot.SetAsFirstSibling();
 
-        if (_page.Compact) {
-            Label(_pageRoot, _page.Title, 0f, CompactTitle, Wide, 70f, 56, GameLook ? W.Plain : W.Gold,
-                Look?.TitleFont);
-            if (Look == null) W.Box(_pageRoot, "Rule", 0f, CompactFleur, 500f, 2f, W.Edge);
-            // A question has the ornaments to itself
-            if (!GameQuestion) Look?.Fleurs(_root.transform, _page.Id, CompactFleur, CompactBottomFleur);
-        } else {
-            W.Line(_pageRoot, _page.Title, 0f, 480f, RowWidth, 64f, 54, W.Gold);
-            W.Box(_pageRoot, "Rule", 0f, 440f, 500f, 2f, W.Edge);
-        }
+        Label(_pageRoot, _page.Title, 0f, TitleY, Wide, 70f, TitleSize, GameLook ? W.Plain : W.Gold, _look?.TitleFont);
+        if (_look == null) W.Box(_pageRoot, "Rule", 0f, FleurY, 500f, 2f, W.Edge);
+        // A question has the ornaments to itself
+        if (_modal == null) _look?.Fleurs(_root.transform, _page.Id, FleurY, BottomFleurY);
 
-        if (_page.Notice.Length > 0) {
-            W.Paragraph(_pageRoot, _page.Notice, 0f, 401f, RowWidth, 72f, 30, W.Faint);
-        }
-
+        // Shown again below by whatever is selected
+        if (_modal == null && _onButtons && _page.Buttons.Count == 0) _look?.HideCursors();
         DrawRows();
         DrawButtons();
-        if (!GameLook) Look?.HideCursors();
-        if (_bar == null || GameQuestion) Look?.HideScrollbar();
-
-        var status = _page.Locked.Length > 0 ? _page.Locked : _page.Busy ? WorldUiTexts.Wait : _page.Error;
-        if (status.Length > 0) {
-            W.Line(_pageRoot, status, 0f, _page.Compact ? CompactStatus : -355f, RowWidth, 44f, 34,
-                _page.Busy || _page.Locked.Length > 0 ? W.Gold : W.Error);
-        }
+        DrawStatus();
+        if (_bar == null || _modal != null) _look?.HideScrollbar();
+        Passive(_pageRoot);
 
         // The page was drawn anew under a question
-        if (GameQuestion) DrawModal();
+        if (_modal != null) DrawModal();
     }
 
-    /// <summary>A whole text of a compact page, in the game's font if there is one: too long, it gets smaller.</summary>
-    private static Text Label(Transform parent, string content, float x, float y, float width, float height,
+    /// <summary>Messages, notices and the help of the selected entry, all between the list and the buttons.</summary>
+    private void DrawStatus() {
+        var busy = _page.Busy || _page.Locked.Length > 0;
+        var status = _page.Locked.Length > 0 ? _page.Locked : _page.Busy ? WorldUiTexts.Wait :
+            _page.Error.Length > 0 ? _page.Error : _page.Status;
+        var color = busy || _page.Error.Length == 0 ? W.Gold : W.Error;
+        var help = _page.Help != null && Selected is { } selected ? _page.Help(selected) : "";
+
+        if (_page.Kind == PageKind.Slots) {
+            Text(help, SlotHelpY, 44f, 32, W.Plain);
+            var both = status.Length > 0 && _page.Notice.Length > 0;
+            Text(status, both ? -312f : -332f, both ? 40f : 80f, 34, color);
+            Text(_page.Notice, both ? -356f : -332f, both ? 48f : 80f, 32, W.Warning);
+            return;
+        }
+
+        // A message of several lines takes the place of the help
+        if (IsLong(status)) {
+            Text(status, -315f, 140f, StatusSize, color);
+            return;
+        }
+
+        // The default of a setting is coloured dimmer
+        if (Text(help, HelpY, 84f, HelpSize, W.Plain) is { } line) line.supportRichText = true;
+        Text(status, StatusY, 44f, StatusSize, color);
+        return;
+
+        Text? Text(string content, float y, float height, int size, Color textColor) => content.Length == 0
+            ? null
+            : W.Paragraph(_pageRoot!, content, 0f, y, Wide, height, size, textColor);
+    }
+
+    /// <summary>
+    /// The mouse is read by <see cref="Update"/>. Only the background takes the events of the canvas, so that nothing
+    /// is clicked twice and nothing behind is clicked at all.
+    /// </summary>
+    private static void Passive(UnityEngine.Component root) {
+        foreach (var graphic in root.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
+    }
+
+    /// <summary>
+    /// Something the mouse can point at and click. The trigger is never reached by a real mouse (see
+    /// <see cref="Passive"/>): with it, tools find and press the entries by their text.
+    /// </summary>
+    private void AddTarget(List<Target> targets, RectTransform rect, Action hover, Action click) {
+        targets.Add(new Target(rect, hover, click));
+        var entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+        entry.callback.AddListener(_ => {
+            if (_root != null && _page.Locked.Length == 0) click();
+        });
+        rect.gameObject.AddComponent<EventTrigger>().triggers.Add(entry);
+    }
+
+    /// <summary>A whole text of a page, in the game's font if there is one: too long, it gets smaller.</summary>
+    internal static Text Label(Transform parent, string content, float x, float y, float width, float height,
         int size, Color color, Font? font, TextAnchor alignment = TextAnchor.MiddleCenter) {
         var text = W.Line(parent, "", x, y, width, height, size, color, alignment);
         if (font != null) text.font = font;
@@ -463,7 +587,7 @@ internal class WorldScreen {
         return text;
     }
 
-    private static void Shrink(Text text, float width) {
+    internal static void Shrink(Text text, float width) {
         var wanted = text.preferredWidth;
         if (wanted <= width) return;
 
@@ -472,18 +596,20 @@ internal class WorldScreen {
     }
 
     /// <summary>
-    /// Measure names and values of a compact page as its rows would draw them: how many fit, and those that had to
+    /// Measure names and values of a page as its rows would draw them: how many fit, and those that had to
     /// get smaller, with the share of their size that is left.
     /// </summary>
-    public string Measure(IEnumerable<(string Text, bool Value)> texts) {
-        if (_root == null || !_page.Compact) return "no compact page";
+    public string Measure(IEnumerable<(string Text, bool Value)> texts) => Measure(texts.Select(t =>
+        (t.Text, t.Value ? ValueSize : RowSize, t.Value ? TextWidth : NameWidth)));
+
+    /// <summary>The same for texts of any size and room.</summary>
+    public string Measure(IEnumerable<(string Text, int Size, float Room)> texts) {
+        if (_root == null) return "no page";
 
         var count = 0;
         var smaller = new List<string>();
-        foreach (var (content, value) in texts) {
-            var size = value ? ValueSize : RowSize;
-            var text = Label(_root.transform, content, 0f, 0f, value ? TextWidth : NameWidth, 50f, size,
-                Color.clear, Look?.EntryFont);
+        foreach (var (content, size, room) in texts) {
+            var text = Label(_root.transform, content, 0f, 0f, room, 50f, size, Color.clear, _look?.EntryFont);
             count++;
             if (text.fontSize < size) smaller.Add($"{content}={(float) text.fontSize / size:0.00}");
             Object.Destroy(text.gameObject);
@@ -496,38 +622,57 @@ internal class WorldScreen {
     private void DrawRows() {
         var rows = _page.Rows;
         if (rows.Count == 0) {
-            W.Paragraph(_pageRoot!, _page.Empty, 0f, 20f, RowWidth, 200f, 34, W.Faint);
+            W.Paragraph(_pageRoot!, _page.Empty, 0f, 40f, Wide, 200f, 38, W.Plain);
             return;
         }
 
         var visible = Visible;
-        var top = _page.Compact ? CompactTop : ListTop;
-        var rowHeight = _page.Compact ? CompactHeight : RowHeight;
-        var step = _page.Compact ? CompactStep : RowStep;
+        var rowHeight = _page.Kind == PageKind.List ? RowHeight : _page.Kind == PageKind.Slots ? SlotStep : EntryStep;
+        var step = _page.Kind == PageKind.List ? RowStep : rowHeight;
+        var top = _page.Kind switch {
+            PageKind.Slots => SlotTop,
+            PageKind.Entries => EntryTop + EntryStep / 2f,
+            _ => _page.Short ? ShortTop : ListTop
+        };
 
         _scroll = System.Math.Max(System.Math.Min(_scroll, _row), _row - visible + 1);
         _scroll = System.Math.Max(0, System.Math.Min(_scroll, rows.Count - visible));
 
-        for (var i = 0; i < visible && _scroll + i < rows.Count; i++) {
-            var y = top - rowHeight / 2f - i * step;
-            if (_page.Centred) DrawCentredRow(_scroll + i, CentredTop - i * CentredStep);
-            else if (_page.Compact) DrawCompactRow(_scroll + i, y);
-            else DrawRow(_scroll + i, y);
+        if (_page.Kind == PageKind.Slots) {
+            // The others go on where they are, or their ornaments would unfold with each move
+            for (var i = 0; i < rows.Count; i++) {
+                if (i >= _scroll && i < _scroll + visible && _modal == null) continue;
+                if (_slots.TryGetValue(rows[i].Key, out var hidden)) hidden.Root.gameObject.SetActive(false);
+            }
+
+            foreach (var gone in _slots.Keys.Where(k => rows.TrueForAll(row => row.Key != k)).ToList()) {
+                _slots[gone].Destroy();
+                _slots.Remove(gone);
+            }
         }
 
-        if (_page.Help != null && Selected is { } selected) {
-            var help = W.Paragraph(_pageRoot!, _page.Help(selected), 0f, CompactHelp, Wide, 84f, 38, W.Plain);
-            // The default is coloured dimmer
-            help.supportRichText = true;
+        for (var i = 0; i < visible && _scroll + i < rows.Count; i++) {
+            var y = top - rowHeight / 2f - i * step;
+            switch (_page.Kind) {
+                case PageKind.Slots:
+                    DrawSlot(_scroll + i, y);
+                    break;
+                case PageKind.Entries:
+                    DrawEntry(_scroll + i, y);
+                    break;
+                default:
+                    DrawRow(_scroll + i, y);
+                    break;
+            }
         }
 
         if (rows.Count <= visible) return;
 
         // Where in the list one is
         var height = visible * step - (step - rowHeight);
-        // Beyond the right cursor of a compact row
-        var x = _page.Compact ? Wide / 2f + 62f : RowWidth / 2f + 20f;
-        if (GameLook && Look!.Scrollbar(_root!.transform, x, top - height / 2f, height,
+        // Beyond the right cursor of a row, or beyond the actions of a slot
+        var x = _page.Kind == PageKind.Slots ? BarBesideSlots : RowWidth / 2f + 62f;
+        if (GameLook && _look!.Scrollbar(_root!.transform, x, top - height / 2f, height,
                 (float) _scroll / (rows.Count - visible)) is { } bar) {
             KeepBar(bar, top, height);
             return;
@@ -537,14 +682,7 @@ internal class WorldScreen {
         var thumb = System.Math.Max(30f, height * visible / rows.Count);
         var offset = (height - thumb) * _scroll / (rows.Count - visible);
         W.Box(_pageRoot!, "Thumb", x, top - offset - thumb / 2f, 8f, thumb, W.Gold);
-        // Compact rows leave no room for the count under the list
-        if (_page.Compact) {
-            KeepBar(track, top, height);
-            return;
-        }
-
-        W.Line(_pageRoot!, WorldUiTexts.Position(_row + 1, rows.Count), RowWidth / 2f - 100f, top - height - 24f,
-            200f, 36f, 30, W.Faint, TextAnchor.MiddleRight);
+        KeepBar(track, top, height);
     }
 
     private void KeepBar(RectTransform bar, float top, float height) {
@@ -581,90 +719,164 @@ internal class WorldScreen {
         // The selection stays in view
         _row = Mathf.Clamp(_row, scroll, scroll + Visible - 1);
         _onButtons = false;
+        _action = -1;
         Draw();
         return true;
     }
 
-    private void DrawCentredRow(int index, float y) {
+    private void DrawEntry(int index, float y) {
         var row = _page.Rows[index];
         var selected = index == _row && !_onButtons && _modal == null;
-        var box = W.Box(_pageRoot!, "Row", 0f, y, 640f, CentredStep - 8f,
+        var box = W.Box(_pageRoot!, "Row", 0f, y, 640f, EntryStep - 8f,
             GameLook ? Color.clear : selected ? W.ItemFocused : W.Item);
-        var text = Label(box, row.Title, 0f, 0f, 600f, 60f, 42,
-            !row.Enabled ? W.Disabled : selected && !GameLook ? W.Gold : W.Plain, Look?.EntryFont);
+        var text = Label(box, row.Title, 0f, 0f, EntryWidth, 60f, EntrySize,
+            !row.Enabled ? W.Disabled : selected && !GameLook ? W.Gold : W.Plain, _look?.EntryFont);
         if (selected && GameLook) {
             var half = text.preferredWidth / 2f + 40f;
-            Look!.Cursors(_root!.transform, "row:" + row.Key, -half, half, y);
+            _look!.Cursors(_root!.transform, "row:" + row.Key, -half, half, y);
         }
 
-        // As in the pause menu, pointing at an entry selects it
-        _targets.Add(new Target(box, () => {
-            if (_row == index && !_onButtons) return;
-
-            _row = index;
-            _onButtons = false;
-            PlaySelect();
-            Draw();
-        }, () => ClickRow(index)));
+        AddTarget(_targets, box, () => HoverRow(index), () => ClickRow(index));
     }
 
-    private void DrawCompactRow(int index, float y) {
+    /// <summary>The room that the slots leave for the actions and the scroll bar at their right.</summary>
+    private float SlotWidth => Mathf.Min(1160f, ((RectTransform) _root!.transform).rect.width - 620f);
+
+    private float ActionX => SlotWidth / 2f + 60f + ActionWidth / 2f;
+
+    private float BarBesideSlots => ActionX + ActionWidth / 2f + 40f;
+
+    private void DrawSlot(int index, float y) {
+        var row = _page.Rows[index];
+        var selected = index == _row && !_onButtons;
+        // An own object for the mouse: the slot itself outlives the page
+        var box = W.Empty(_pageRoot!, "Slot", 0f, y, SlotWidth, SlotStep - 6f);
+        W.Line(box, "", 0f, 0f, 10f, 10f, 10, Color.clear).text = row.Title;
+        AddTarget(_targets, box, () => HoverRow(index), () => ClickRow(index));
+        if (_modal != null) return;
+
+        _slotLook ??= new SlotLook(_look);
+        if (!_slots.TryGetValue(row.Key, out var view) || !view.Shows(row)) {
+            view?.Destroy();
+            _slots[row.Key] = view = _slotLook.Create(_root!.transform, row, SlotWidth, SlotStep);
+        }
+
+        view.Place(y, selected && _action < 0);
+        // Behind the texts and cursors of the page, before the background
+        view.Root.SetAsFirstSibling();
+
+        if (selected && _action < 0 && _look is { HasCursors: true } && !view.HasHighlight) {
+            _look.Cursors(_root!.transform, "row:" + row.Key, -SlotWidth / 2f - 36f, SlotWidth / 2f + 36f, y);
+        } else if (selected && _action < 0) {
+            _look?.HideCursors();
+        }
+
+        if (!selected || _page.Busy || _page.Locked.Length > 0) return;
+
+        for (var i = 0; i < _page.Actions.Count; i++) {
+            var action = _page.Actions[i];
+            if (!Usable(action)) continue;
+
+            var at = i;
+            var actionY = y + ((_page.Actions.Count - 1) / 2f - i) * 58f;
+            var focused = _action == i;
+            var button = GameLook
+                ? GameEntry(_pageRoot!, action.Label, ActionX, actionY, ActionWidth, 32, focused, true, "action:" + i)
+                : DrawWidget(_pageRoot!, action.Label, ActionX, actionY, ActionWidth, 52f, focused, true);
+            button.sizeDelta = new Vector2(ActionWidth, 54f);
+            AddTarget(_targets, button, () => {
+                if (_action == at && !_onButtons) return;
+
+                _onButtons = false;
+                _action = at;
+                PlaySelect();
+                Draw();
+            }, () => {
+                _onButtons = false;
+                _action = at;
+                Activate();
+            });
+        }
+    }
+
+    private void HideSlots() {
+        foreach (var view in _slots.Values) view.Root.gameObject.SetActive(false);
+    }
+
+    private void ClearSlots() {
+        foreach (var view in _slots.Values) view.Destroy();
+        _slots.Clear();
+    }
+
+    private void DrawRow(int index, float y) {
         var row = _page.Rows[index];
         var selected = index == _row;
         var focused = selected && !_onButtons && _modal == null;
-        var wide = Wide;
-        var box = W.Box(_pageRoot!, "Row", 0f, y, wide, CompactHeight,
+        var wide = RowWidth;
+        var box = W.Box(_pageRoot!, "Row", 0f, y, wide, RowHeight,
             // The mouse needs something to see; the game's look has no boxes
-            GameLook ? index == _hover ? new Color(1f, 1f, 1f, 0.06f) : Color.clear :
+            GameLook ? index == _hover && !PointSelects ? new Color(1f, 1f, 1f, 0.06f) : Color.clear :
             focused ? W.ItemFocused : selected || index == _hover ? W.ItemSelected : W.Item);
         if (selected && !GameLook) W.Frame(box, focused ? W.Gold : W.Edge);
         // Kept beside the row that the buttons act on
         if (selected && GameLook && !_onButtons && _modal == null) {
-            Look!.Cursors(_root!.transform, "row:" + row.Key, -wide / 2f + 12f, wide / 2f - 12f, y);
+            _look!.Cursors(_root!.transform, "row:" + row.Key, -wide / 2f + 12f, wide / 2f - 12f, y);
         }
 
-        var left = -wide / 2f + CompactInset;
-        var right = wide / 2f - CompactInset;
+        var left = -wide / 2f + RowInset;
+        var right = wide / 2f - RowInset;
         var titleWidth = NameWidth;
         // A row that only the buttons act on has no cursors in the game's look: its title tells
         var lit = focused || (GameLook && selected);
         Label(box, row.Title, left + titleWidth / 2f, 0f, titleWidth, 50f, RowSize,
-            !row.Enabled ? W.Disabled : lit ? W.Gold : W.Plain, Look?.EntryFont, TextAnchor.MiddleLeft);
+            !row.Enabled ? W.Disabled : lit ? W.Gold : W.Plain, _look?.EntryFont, TextAnchor.MiddleLeft);
         var value = !row.Enabled ? W.Disabled : row.Marked ? W.Warning : focused ? W.Gold : W.Plain;
-        Label(box, row.Right, right - ValueWidth / 2f, 0f, TextWidth, 46f, ValueSize, value, Look?.EntryFont);
+        Label(box, row.Right, right - ValueWidth / 2f, 0f, TextWidth, 46f, ValueSize, value, _look?.EntryFont);
 
         if (row.Arrows && row.Enabled) {
             Arrow("<", right - ValueWidth + 24f, -1);
             Arrow(">", right - 24f, 1);
         }
 
-        _targets.Add(new Target(box, () => HoverRow(index), () => ClickRow(index)));
+        AddTarget(_targets, box, () => HoverRow(index), () => ClickRow(index));
         return;
 
         // Before the row among the targets, so that it gets the click
         void Arrow(string sign, float x, int direction) {
-            var arrow = W.Empty(box, "Arrow", x, 0f, 60f, CompactHeight);
+            var arrow = W.Empty(box, "Arrow", x, 0f, 60f, RowHeight);
             W.Line(arrow, sign, 0f, 0f, 60f, 50f, 40, focused ? W.Gold : W.Faint);
-            _targets.Add(new Target(arrow, () => HoverRow(index), () => {
+            AddTarget(_targets, arrow, () => HoverRow(index), () => {
                 _row = index;
                 _onButtons = false;
                 PlaySelect();
                 Draw();
                 if (!_page.Busy) _page.Adjust?.Invoke(row, direction);
-            }));
+            });
         }
     }
 
     private void HoverRow(int index) {
-        if (_hover == index) return;
+        if (PointSelects) {
+            if (_row == index && !_onButtons && _action < 0) return;
+
+            _row = index;
+            _onButtons = false;
+            _action = -1;
+            PlaySelect();
+        } else if (_hover == index) {
+            return;
+        }
 
         _hover = index;
         Draw();
     }
 
     private void ClickRow(int index) {
-        // A first click selects, so that the buttons can act on it; a second one chooses
-        if (_row == index && !_onButtons) {
+        // Where the buttons act on the selected row, a first click selects and a second one chooses
+        if (PointSelects || (_row == index && !_onButtons)) {
+            _row = index;
+            _onButtons = false;
+            _action = -1;
             Activate();
             return;
         }
@@ -675,63 +887,36 @@ internal class WorldScreen {
         Draw();
     }
 
-    private void DrawRow(int index, float y) {
-        var row = _page.Rows[index];
-        var selected = index == _row;
-        var focused = selected && !_onButtons && _modal == null;
-        var box = W.Box(_pageRoot!, "Row", 0f, y, RowWidth, RowHeight,
-            focused ? W.ItemFocused : selected || index == _hover ? W.ItemSelected : W.Item);
-        if (selected) W.Frame(box, focused ? W.Gold : W.Edge);
-        if (focused) {
-            // The marks on both sides, as the game's menus have them
-            W.Box(box, "MarkLeft", -RowWidth / 2f + 14f, 0f, 6f, RowHeight - 30f, W.Gold);
-            W.Box(box, "MarkRight", RowWidth / 2f - 14f, 0f, 6f, RowHeight - 30f, W.Gold);
-        }
+    private float ButtonWidth(int count) =>
+        System.Math.Min(320f, (Wide - ButtonGap * (count - 1)) / System.Math.Max(1, count));
 
-        var title = !row.Enabled ? W.Disabled : focused ? W.Gold : W.Plain;
-        var detail = row.Enabled ? W.Faint : W.Disabled;
-        const float left = -RowWidth / 2f + 34f;
-        const float right = RowWidth / 2f - 34f;
-        W.Line(box, row.Title, left + 350f, 22f, 700f, 46f, 40, title, TextAnchor.MiddleLeft);
-        W.Line(box, row.Right, right - 170f, 22f, 340f, 40f, 32, detail, TextAnchor.MiddleRight);
-        // The second line gets all the room that the tag leaves
-        var tagWidth = 0f;
-        if (row.Tag.Length > 0) {
-            var tag = W.Line(box, row.Tag, right - 180f, -24f, 360f, 42f, 32, W.Warning, TextAnchor.MiddleRight);
-            tagWidth = tag.preferredWidth + 24f;
-        }
-
-        var detailWidth = RowWidth - 68f - tagWidth;
-        W.Line(box, row.Detail, left + detailWidth / 2f, -24f, detailWidth, 42f, 32, detail, TextAnchor.MiddleLeft);
-
-        _targets.Add(new Target(box, () => HoverRow(index), () => ClickRow(index)));
-    }
+    private static bool IsLong(string message) => message.Contains("\n") || message.Length > 75;
 
     private void DrawButtons() {
         var count = _page.Buttons.Count;
         if (count == 0) return;
 
-        const float gap = 16f;
-        var width = System.Math.Min(260f, (RowWidth - gap * (count - 1)) / count);
-        var x = -(width * count + gap * (count - 1)) / 2f + width / 2f;
+        var width = ButtonWidth(count);
+        var x = -(width * count + ButtonGap * (count - 1)) / 2f + width / 2f;
         for (var i = 0; i < count; i++) {
             var index = i;
             var button = _page.Buttons[i];
             var focused = _onButtons && i == _button && _modal == null;
             var enabled = Usable(button) && _page.Locked.Length == 0 && (!_page.Busy || i == 0);
-            var y = _page.Compact ? CompactButtons : -440f;
+            const float y = ButtonsY;
             RectTransform box;
             if (GameLook) {
-                box = GameEntry(_pageRoot!, button.Label, x, y, width, 40, focused, enabled, "button:" + i);
+                box = GameEntry(_pageRoot!, button.Label, x, y, width, ButtonSize, focused, enabled, "button:" + i);
             } else {
                 box = DrawWidget(_pageRoot!, button.Label, x, y, width, 74f, focused, enabled);
             }
 
-            _targets.Add(new Target(box, () => {
+            AddTarget(_targets, box, () => {
                 if (!Usable(button) || (_onButtons && _button == index)) return;
 
                 _onButtons = true;
                 _button = index;
+                PlaySelect();
                 Draw();
             }, () => {
                 if (!Usable(button)) return;
@@ -739,8 +924,8 @@ internal class WorldScreen {
                 _onButtons = true;
                 _button = index;
                 Activate();
-            }));
-            x += width + gap;
+            });
+            x += width + ButtonGap;
         }
     }
 
@@ -749,10 +934,10 @@ internal class WorldScreen {
         bool focused, bool enabled, string key) {
         var box = W.Empty(parent, "Button", x, y, width, 70f);
         var text = Label(box, label, 0f, 0f, width - 16f, 70f, size,
-            !enabled ? W.Disabled : focused ? W.Gold : W.Plain, Look!.TitleFont);
+            !enabled ? W.Disabled : focused ? W.Gold : W.Plain, _look!.TitleFont);
         if (focused) {
             var half = Mathf.Min(text.preferredWidth, width - 16f) / 2f + 40f;
-            Look.Cursors(_root!.transform, key, x - half, x + half, y);
+            _look.Cursors(_root!.transform, key, x - half, x + half, y);
         }
 
         return box;
@@ -760,45 +945,57 @@ internal class WorldScreen {
 
     /// <summary>A yes/no question as the game asks its own: in place of the page, without a box.</summary>
     private void DrawGameQuestion(Modal modal) {
-        if (_pageRoot != null) _pageRoot.gameObject.SetActive(false);
+        HidePage();
         _modalRoot = W.Empty(_root!.transform, "Question", 0f, 0f, 1920f, 1080f);
 
         // The widgets are No and Yes, as the other dialogs have them
         var no = modal.Grid[0][0];
-        var yes = modal.Grid[0][1];
-        modal.Dialog = Look!.Question(_modalRoot, modal.Title, modal.Message, yes.Label, no.Label);
+        var yes = modal.Grid[0].Count > 1 ? modal.Grid[0][1] : no;
+        // The game's dialog has room for one line; what needs an explanation is drawn here in the same way
+        if (modal.Grid[0].Count == 2 && modal.Message.Length <= 40) {
+            modal.Dialog = _look!.Question(_modalRoot, modal.Title, modal.Message, yes.Label, no.Label);
+        }
+
         if (modal.Dialog != null) {
-            Look.HideFleurs();
+            _look!.HideFleurs();
             Answer(modal, 0, modal.Dialog.No, no);
             Answer(modal, 1, modal.Dialog.Yes, yes);
             modal.Dialog.Select(modal.Column == 1);
             return;
         }
 
-        // Without the game's dialog: the same drawn here
         _modalRoot.sizeDelta = new Vector2(1920f, 1080f);
         _modalRoot.localScale = Vector3.one;
-        Label(_modalRoot, modal.Title, 0f, 190f, Wide, 80f, 56, W.Plain, Look.TitleFont);
-        Look.Fleurs(_root.transform, "question", 120f, CompactBottomFleur);
-        var message = W.Paragraph(_modalRoot, modal.Message, 0f, 40f, 1100f, 90f, 40, W.Plain);
-        if (Look.EntryFont != null) message.font = Look.EntryFont;
+        Label(_modalRoot, modal.Title, 0f, 112f, Wide, 80f, TitleSize, W.Plain, _look!.TitleFont);
+        _look.Fleurs(_root.transform, "question", 190f, BottomFleurY);
+        var message = W.Paragraph(_modalRoot, modal.Message, 0f, 5f, Mathf.Min(1200f, Wide), 130f, 38, W.Plain);
+        if (_look.EntryFont != null) message.font = _look.EntryFont;
 
         // The game has Yes first
         var widgets = modal.Grid[0];
         for (var column = 0; column < widgets.Count; column++) {
             var widget = widgets[column];
             var first = column == 1;
-            var x = Look.StackedAnswers ? 0f : first ? -160f : 160f;
-            var y = Look.StackedAnswers ? first ? -80f : -160f : -110f;
+            var single = widgets.Count == 1;
+            var x = _look.StackedAnswers || single ? 0f : first ? -160f : 160f;
+            var y = _look.StackedAnswers && !single ? first ? -105f : -180f : -130f;
             var box = GameEntry(_modalRoot, widget.Label, x, y, 260f, 44, column == modal.Column, true,
                 "answer:" + column);
             Answer(modal, column, box, widget);
         }
+
+        Passive(_modalRoot);
+    }
+
+    /// <summary>A question or a text entry stands in place of the page.</summary>
+    private void HidePage() {
+        if (_pageRoot != null) _pageRoot.gameObject.SetActive(false);
+        HideSlots();
     }
 
     /// <summary>The mouse on an answer of a game question.</summary>
     private void Answer(Modal modal, int column, RectTransform box, Widget widget) =>
-        _modalTargets.Add(new Target(box, () => {
+        AddTarget(_modalTargets, box, () => {
             if (modal.Column == column) return;
 
             modal.Column = column;
@@ -808,7 +1005,7 @@ internal class WorldScreen {
             modal.Column = column;
             PlaySubmit();
             widget.Press();
-        }));
+        });
 
     private static RectTransform DrawWidget(Transform parent, string label, float x, float y, float width,
         float height, bool focused, bool enabled) {
@@ -824,62 +1021,53 @@ internal class WorldScreen {
 
         // The copy of the game's dialog stays while its question is open, or its ornaments would unfold again
         if (modal.Dialog != null && _modalRoot != null) {
-            if (_pageRoot != null) _pageRoot.gameObject.SetActive(false);
+            HidePage();
             modal.Dialog.Select(modal.Column == 1);
             return;
         }
 
         _modalTargets.Clear();
-        Look?.HideCursors();
         if (_modalRoot != null) Object.Destroy(_modalRoot.gameObject);
+        _look?.HideScrollbar();
         if (GameQuestion) {
-            Look!.HideScrollbar();
             DrawGameQuestion(modal);
             return;
         }
 
-        _modalRoot = W.Box(_root.transform, "Modal", 0f, 0f, 1920f * 2f, 1080f, new Color(0f, 0f, 0f, 0.7f));
-
-        var named = modal.Name != null;
-        var height = named ? 760f : 440f;
-        var panel = W.Box(_modalRoot, "Question", 0f, 0f, 920f, height, W.PanelColor);
-        W.Frame(panel, W.Gold);
-        W.Line(panel, modal.Title, 0f, height / 2f - 60f, 860f, 56f, 42, W.Gold);
+        HidePage();
+        _modalRoot = W.Empty(_root.transform, "Modal", 0f, 0f, 1920f, 1080f);
+        Label(_modalRoot, modal.Title, 0f, TitleY, Wide, 70f, TitleSize, GameLook ? W.Plain : W.Gold, _look?.TitleFont);
+        if (_look == null) W.Box(_modalRoot, "Rule", 0f, FleurY, 500f, 2f, W.Edge);
+        _look?.Fleurs(_root.transform, "entry:" + modal.Title, FleurY, BottomFleurY);
 
         float y;
-        if (named) {
-            var field = W.Box(panel, "Field", 0f, height / 2f - 150f, 760f, 70f, W.Item);
-            W.Frame(field, W.Gold);
-            var shown = modal.Hidden && modal.Fresh && modal.Name!.Length > 0 ? WorldUiTexts.Hidden : modal.Name;
-            var text = W.Line(field, shown + (modal.Fresh ? "" : "_"), 0f, 0f, 720f, 60f, 36, W.Plain);
-            if (modal.Fresh && modal.Name!.Length > 0) {
-                var mark = W.Box(field, "Selected", 0f, 0f, System.Math.Min(720f, text.preferredWidth + 8f), 46f,
-                    new Color(1f, 0.85f, 0.6f, 0.25f));
-                mark.SetAsFirstSibling();
-            }
-
-            y = height / 2f - 250f;
+        if (modal.Name != null) {
+            DrawTyped(modal);
+            y = KeysTop;
         } else {
-            W.Paragraph(panel, modal.Message, 0f, 15f, 820f, 190f, 32, W.Plain);
-            y = -height / 2f + 75f;
+            W.Paragraph(_modalRoot, modal.Message, 0f, 40f, Mathf.Min(1200f, Wide), 190f, 38, W.Plain);
+            y = -170f;
         }
 
         for (var line = 0; line < modal.Grid.Count; line++) {
             var widgets = modal.Grid[line];
-            // Some air above the line with OK and Cancel
-            if (named && line == modal.Grid.Count - 1) y -= 20f;
+            // OK and Cancel are where the buttons of a page are
+            if (modal.Name != null && line == modal.Grid.Count - 1) y = ButtonsY;
 
-            var total = -8f;
-            foreach (var widget in widgets) total += widget.Width + 8f;
+            var total = 0f;
+            foreach (var widget in widgets) total += widget.Width;
             var x = -total / 2f;
             for (var column = 0; column < widgets.Count; column++) {
                 var widget = widgets[column];
                 var focused = line == modal.Line && column == modal.Column;
-                var box = DrawWidget(panel, widget.Label, x + widget.Width / 2f, y, widget.Width, 64f, focused,
-                    widget.Enabled);
+                var at = x + widget.Width / 2f;
+                var box = GameLook
+                    ? GameEntry(_modalRoot, widget.Label, at, y, widget.Width, 40, focused, widget.Enabled,
+                        $"key:{line}:{column}")
+                    : DrawWidget(_modalRoot, widget.Label, at, y, widget.Width - 8f, 64f, focused, widget.Enabled);
                 var atLine = line;
                 var atColumn = column;
-                _modalTargets.Add(new Target(box, () => {
+                AddTarget(_modalTargets, box, () => {
                     if (!widget.Enabled || (modal.Line == atLine && modal.Column == atColumn)) return;
 
                     modal.Line = atLine;
@@ -892,12 +1080,30 @@ internal class WorldScreen {
                     modal.Column = atColumn;
                     PlaySubmit();
                     widget.Press();
-                }));
-                x += widget.Width + 8f;
+                });
+                x += widget.Width;
             }
 
-            y -= 74f;
+            y -= KeyStep;
         }
+
+        Passive(_modalRoot);
+    }
+
+    /// <summary>The text typed so far, on a line.</summary>
+    private void DrawTyped(Modal modal) {
+        const float width = 900f;
+        const float y = 285f;
+        var hidden = modal is { Hidden: true, Fresh: true } && modal.Name!.Length > 0;
+        var shown = hidden ? WorldUiTexts.Hidden : modal.Name!;
+        var text = Label(_modalRoot!, shown + (modal.Fresh ? "" : "_"), 0f, y, width, 70f, 48,
+            modal.Fresh ? W.Gold : W.Plain, null);
+        W.Box(_modalRoot!, "Line", 0f, y - 42f, width, 2f, W.Faint);
+        if (!modal.Fresh || modal.Name!.Length == 0) return;
+
+        // Marked as a whole: the first letter replaces it
+        var mark = W.Box(_modalRoot!, "Marked", 0f, y, text.preferredWidth + 16f, 60f, new Color(1f, 0.85f, 0.6f, 0.2f));
+        mark.SetAsFirstSibling();
     }
 
     private void Update() {
@@ -941,6 +1147,13 @@ internal class WorldScreen {
             return false;
         }
 
+        // An address or a lobby code is often copied from a message
+        var control = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||
+                      Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
+        if (control && Input.GetKeyDown(KeyCode.V)) {
+            typed = (GUIUtility.systemCopyBuffer ?? "").Trim();
+        }
+
         foreach (var letter in typed) {
             if (letter == '\b') Erase(modal);
             else if (!char.IsControl(letter)) Type(modal, letter);
@@ -966,13 +1179,14 @@ internal class WorldScreen {
                 _row = System.Math.Max(0, System.Math.Min(_page.Rows.Count - 1, _row + (wheel > 0f ? -1 : 1)));
                 _scroll += wheel > 0f ? -1 : 1;
                 _onButtons = false;
+                _action = -1;
                 Draw();
                 return true;
             }
         }
 
         var click = Input.GetMouseButtonDown(0);
-        if (_page.Compact && DragBar(click)) return true;
+        if (DragBar(click)) return true;
         if (!click && !(moved && Cursor.visible)) return false;
 
         foreach (var target in _modal == null ? _targets : _modalTargets) {
@@ -992,9 +1206,9 @@ internal class WorldScreen {
         if (_modal is { } modal) {
             if (GameQuestion) {
                 // Towards Yes or towards No, as they are arranged
-                var stacked = modal.Dialog?.Stacked ?? Look!.StackedAnswers;
+                var stacked = modal.Dialog?.Stacked ?? _look!.StackedAnswers;
                 var step = stacked ? y : x;
-                if (step == 0) return;
+                if (step == 0 || modal.Grid[0].Count < 2) return;
 
                 modal.Column = step < 0 == (modal.Dialog?.YesFirst ?? true) ? 1 : 0;
                 PlaySelect();
@@ -1049,6 +1263,24 @@ internal class WorldScreen {
                     _button = (_button + x + buttons) % buttons;
                 } while (_button != 0 && !Usable(_page.Buttons[_button]));
             } else if (y != 0 && rows > 0) _onButtons = false;
+        } else if (_action >= 0) {
+            var next = _action;
+            do {
+                next += y;
+            } while (y != 0 && next >= 0 && next < _page.Actions.Count && !Usable(_page.Actions[next]));
+
+            // Beyond the actions the list goes on, sideways back to the slot
+            if (y == 0 || next < 0 || next >= _page.Actions.Count) {
+                _action = -1;
+                if (y != 0 && _row + y >= 0 && _row + y < rows) _row += y;
+            } else {
+                _action = next;
+            }
+        } else if (x != 0 && _page.Kind == PageKind.Slots) {
+            var first = x > 0 && !_page.Busy ? _page.Actions.FindIndex(Usable) : -1;
+            if (first < 0) return;
+
+            _action = first;
         } else if (x != 0 && _page.Adjust != null) {
             if (!_page.Busy && Selected is { } row) {
                 PlaySelect();
@@ -1090,6 +1322,11 @@ internal class WorldScreen {
 
             PlaySubmit();
             button.Press();
+        } else if (_action >= 0) {
+            if (_page.Busy || _action >= _page.Actions.Count || !Usable(_page.Actions[_action])) return;
+
+            PlaySubmit();
+            _page.Actions[_action].Press();
         } else if (!_page.Busy && Selected is { } row) {
             PlaySubmit();
             _page.Choose(row);

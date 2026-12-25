@@ -23,9 +23,8 @@ internal static class WorldUiTexts {
     public const string Hidden = "Hidden";
 
     public const string WorldsTitle = "Choose a World";
-    public const string WorldsEmpty = "You have no worlds yet.\nChoose \"New world\" to start one.";
-    public const string OpenWorld = "Open";
-    public const string NewWorld = "New world";
+    public const string NewWorld = "New World";
+    public const string NewWorldHelp = "Starts a new game. Everyone who joins plays in this world.";
     public const string NewWorldTitle = "Name of the new world";
     public const string RenameWorldTitle = "New name of the world";
     public const string FromBackup = "Loaded from a backup";
@@ -39,13 +38,12 @@ internal static class WorldUiTexts {
     public const string StoreFailed = "That did not work. The game's log says why.";
 
     public const string CharactersTitle = "Choose a Character";
-    public const string CharactersEmpty = "This world has no characters yet.\nChoose \"New character\".";
-    public const string Play = "Play";
-    public const string NewCharacter = "New character";
+    public const string NewCharacter = "New Character";
+    public const string NewCharacterHelp = "Starts from the beginning, in this world.";
     public const string NewCharacterTitle = "Name of the new character";
     public const string RenameCharacterTitle = "New name of the character";
     public const string InUse = "In use";
-    public const string NotPlayed = "New, not played yet";
+    public const string NotPlayed = "Not played yet";
     public const string DeleteCharacterTitle = "Delete character?";
     public const string TakeOverTitle = "Continue?";
     public const string ErrorInUse = "Someone else is using that character.";
@@ -59,8 +57,8 @@ internal static class WorldUiTexts {
     public const string ExportNotice = "Copies a character and its world into a single player save.";
     public const string ExportEmpty = "You have no worlds yet.";
     public const string ExportNoCharacters = "This world has no characters yet.";
-    public const string Choose = "Choose";
-    public const string SlotEmpty = "Empty";
+    public const string SlotEmptyHelp = "This slot is empty.";
+    public const string SlotUsedHelp = "This slot has a save. You will be asked before it is replaced.";
     public const string OverwriteTitle = "Are you sure?";
     public const string ExportFailed = "The export did not work. The game's log says why.";
     public const string Exporting = "Exporting...";
@@ -84,34 +82,46 @@ internal static class WorldUiTexts {
 
     public static string Slot(int slot) => $"Slot {slot}";
 
-    public static string Act(int act) => $"Act {act}";
+    public static string EmptySlot(int slot) => $"Slot {slot} (empty)";
 
-    public static string Position(int index, int count) => $"{index} / {count}";
+    public static string WorldLine(int act, DateTime lastPlayed) => $"Act {act}   Last played {When(lastPlayed)}";
 
-    public static string WorldDetail(IReadOnlyList<WorldCharacter> characters, DateTime lastPlayed) {
-        var players = characters.Select(c => c.LastPlayedBy).Where(n => n.Length > 0).Distinct().ToList();
-        var count = characters.Count == 1 ? "1 character" : $"{characters.Count} characters";
-        if (characters.Count == 0) return $"Last played {When(lastPlayed)}   No characters yet";
+    /// <summary>The names of a world's characters, as many as fit in a slot.</summary>
+    public static string CharacterNames(IReadOnlyList<WorldCharacter> characters) {
+        const int shown = 3;
+        if (characters.Count == 0) return "No characters yet";
 
-        var names = players.Count > 0 ? $"Players: {string.Join(", ", players)}" : "Nobody has played yet";
-        return $"Last played {When(lastPlayed)}   {count}   {names}";
+        var names = string.Join(", ", characters.OrderByDescending(c => c.LastPlayed).Take(shown).Select(c => c.Name));
+        return characters.Count > shown ? $"{names} and {characters.Count - shown} more" : names;
     }
 
-    public static string CharacterDetail(CharacterSummary summary, string lastPlayedBy) {
-        if (summary.PlayTime <= 0f) return NotPlayed;
+    public static string WorldHelp(IReadOnlyList<WorldCharacter> characters) {
+        if (characters.Count == 0) return "No characters yet";
 
+        var count = characters.Count == 1 ? "1 character" : $"{characters.Count} characters";
+        var players = characters.Select(c => c.LastPlayedBy).Where(n => n.Length > 0).Distinct().ToList();
+        return players.Count > 0
+            ? $"{count}   Players: {string.Join(", ", players)}"
+            : $"{count}   Nobody has played yet";
+    }
+
+    public static string CharacterLine(CharacterSummary summary) {
         var minutes = (int) (summary.PlayTime / 60f);
-        var parts = new List<string> {
-            $"Health {summary.Health}",
-            $"{minutes / 60}h {minutes % 60:00}m"
-        };
+        var parts = new List<string>();
         if (summary.Area.Length > 0) parts.Add(Area(summary.Area));
-        if (lastPlayedBy.Length > 0) parts.Add($"Played by {lastPlayedBy}");
+        parts.Add(minutes >= 60 ? $"{minutes / 60}h {minutes % 60:00}m" : $"{minutes}m");
+        if (summary.Completion > 0f) {
+            parts.Add(summary.Completion.ToString("0.#", CultureInfo.InvariantCulture) + "%");
+        }
+
         return string.Join("   ", parts);
     }
 
-    public static string CharacterWhen(DateTime lastPlayed) =>
-        lastPlayed == default ? "" : When(lastPlayed);
+    public static string CharacterHelp(string lastPlayedBy, DateTime lastPlayed) =>
+        lastPlayedBy.Length == 0 && lastPlayed == default ? ""
+        : lastPlayedBy.Length == 0 ? $"Last played {When(lastPlayed)}"
+        : lastPlayed == default ? $"Last played by {lastPlayedBy}"
+        : $"Last played {When(lastPlayed)} by {lastPlayedBy}";
 
     /// <summary>
     /// The game's own name of a map zone such as <c>MOSS_CAVE</c>, in the game's language; its ID made readable where

@@ -20,23 +20,26 @@ Follow the instructions for the BepInExPack on Thunderstore and once completed, 
 
 ## Usage
 The mod can be accessed by using the "Start Multiplayer" option in the main menu of the game.
-Once the multiplayer menu is opened, you will be greeted with a dashboard from which you can choose to play online or on a local network.
+Choose "Host a Game" to open one of your worlds for others, or "Join a Game" to play in the world of somebody else.
+Then choose how you find each other: through Steam, with a lobby code, or by address and port.
+Your name and your own difficulty are set on the first page too.
 
 ### Steam Support
 SSMP fully supports Steam networking.
 This means you can easily host a game and invite your friends through the Steam overlay without worrying about port forwarding or IP addresses.
-- **Hosting**: To host a Steam lobby, simply select the "Steam" option in the hosting menu.
+- **Hosting**: Choose "Host a Game", "Steam Friends" and who can join.
 - **Inviting**: Once hosting, you can use the Steam overlay to invite friends, or use the `/invite` command in-game.
 - **Joining**: Friends can join your game directly through their Friends list or by accepting your invite.
 
 ### Matchmaking Service (MMS)
 The mod includes a built-in server browser powered by our Matchmaking Service.
-- **Lobby Browser**: You can browse public lobbies directly from the multiplayer menu.
+- **Lobby Code**: Choose "Host a Game" and "Lobby Code". Others enter the code from your chat under "Join a Game".
+- **Lobby Browser**: You can browse public lobbies under "Join a Game" and "Public Lobbies".
 - **Hole Punching**: The MMS facilitates NAT hole-punching, which allows players to connect to each other directly (P2P) without needing to port forward in most cases.
 
 ### Direct Connection & LAN
 For those who prefer a traditional connection, you can still connect directly via IP address.
-- **Hosting**: Forward the port (default `26960`) on your router to your device.
+- **Hosting**: Choose "Host a Game" and "Address and Port", and forward the port (default `26960`) on your router to your device.
 - **LAN**: Playing on the same local network works out of the box.
 - **VPN**: Tools like [Hamachi](https://vpn.net) can be used to simulate a LAN over the internet.
 
@@ -100,7 +103,7 @@ A "world" is one playthrough: what has happened in the game (levers, walls, boss
 4. `"FullSynchronisation"` only matters without a world (empty name). With a world it is always on.
 
 #### Joining
-In the game, open the multiplayer menu, go to "Direct IP" and enter the address of the server's machine and the port.
+In the game, open the multiplayer menu, choose "Join a Game" and "Address and Port" and enter the address of the server's machine and the port.
 Then pick one of your characters from the server's list or make a new one.
 For players outside your own network, the UDP port has to be open and forwarded to that machine.
 

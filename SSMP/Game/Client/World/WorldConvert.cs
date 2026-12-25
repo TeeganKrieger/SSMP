@@ -157,13 +157,7 @@ internal static class WorldConvert {
             CreatedBy = name,
             LastPlayed = slot.Written,
             Save = new JRaw(json),
-            Summary = new CharacterSummary {
-                Health = pd.maxHealth,
-                Silk = pd.silkMax,
-                PlayTime = pd.playTime,
-                Completion = pd.completionPercentage,
-                Area = pd.mapZone.ToString()
-            }
+            Summary = WorldSession.SummaryOf(pd)
         };
     }
 

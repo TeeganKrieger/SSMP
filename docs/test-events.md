@@ -47,11 +47,8 @@ Every change is saved to `modsettings.json` immediately (logs `difficulty_set` w
 offline too. While connected, it is applied right away and re-sent to the server (`difficulty_applied` on the
 client, `difficulty_synced` on the server), and the chat shows "Your difficulty is now: <preset>".
 
-The same profile can be edited in the main menu: **Multiplayer menu → `DIFFICULTY` button** (next to the username
-input). Saving there logs `difficulty_set` with `source:"ui"`.
-The panel (and the save import dialog) stays on top while tab content finishes loading in the background (e.g. the
-matchmaking version check right after opening the menu); the tab content is updated underneath and shown once the
-panel or dialog closes.
+The same profile can be edited in the main menu: **Multiplayer menu → Difficulty**. Saving there logs
+`difficulty_set` with `source:"ui"`.
 
 On connect the client applies the stored profile (logs `difficulty_set` with `source:"connect"` and
 `difficulty_applied`) and sends it to the server in a `DifficultyProfile` packet (server-bound packet ID 16). On
@@ -95,12 +92,11 @@ Presets:
 | `assist` | 0.5 | 1 | 1.5 | true | 2 |
 | `story` | 0.5 | 1 | 2 | true | 3 |
 
-Difficulty panel (main menu UI): a preset selector (`< Normal >`, cycles through the presets and replaces all
-values) and one `< value >` stepper per setting: Damage taken (10–400 %), Max damage per hit (No cap, 1–10 masks),
-Damage dealt (10–1000 %), Hazard protection (On/Off), Invulnerability time (50–1000 %). Steppers only offer values
-from fixed lists, so invalid input is impossible; values set by command that lie between steps step to the next
-listed value. Values that differ from normal are shown in green. Buttons: `RESET` (normal values, not saved yet),
-`CANCEL` (discard), `SAVE` (persist).
+Difficulty page (multiplayer menu): the preset (cycles through the presets and replaces all values) and one row per
+setting: Damage taken (10–400 %), Max damage per hit (No limit, 1–10 masks), Damage dealt (10–1000 %), Hazard
+protection (On/Off), Invulnerability time (50–1000 %). Left and right step through fixed lists, so invalid input is
+impossible; values set by command that lie between steps step to the next listed value. Values that differ from normal
+are orange. Buttons: `Back` (discards), `Reset` (normal values, not saved yet), `Save`.
 
 ### `/tp` (aliases `/goto`, `/teleport`) — server command
 
@@ -222,7 +218,7 @@ version backups), then clears the main menu's cached slot previews.
   the main menu (e.g. a Steam invite accepted during a single-player game), the request is refused with "Return to
   the main menu to join multiplayer." (chat and connect menu feedback), a joined Steam lobby is left again, and no
   swap stays pending. Logs `save_swap_required`.
-* The multiplayer menu (with any open dialog or difficulty panel) is hidden whenever a session starts (client
+* The multiplayer menu (on whatever page) is hidden whenever a session starts (client
   connected, by any path) and whenever the active scene is not `Menu_Title`. An unanswered import dialog is closed
   without answering (no `save_import_prompt` answer is logged and the flag stays unset, so it is shown again the next
   time the multiplayer menu opens).
@@ -295,7 +291,7 @@ the standalone server writes them to `serversettings.json` after every `/set`; a
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `player` | string | Local username (from the mod settings). |
-| `source` | string | `"ui"` (saved in the difficulty panel), `"command"` (`/difficulty` client command) or `"connect"` (stored profile applied when connecting to a server). |
+| `source` | string | `"ui"` (saved on the difficulty page), `"command"` (`/difficulty` client command) or `"connect"` (stored profile applied when connecting to a server). |
 | `profile` | object | The profile, see *Profile object*. |
 
 ### `difficulty_synced` (server, new)
@@ -1290,7 +1286,7 @@ enters the game with its own save. The server's save is no longer applied.
 
 Harness: set `--ssmp-join-slot=<1-4>` (launch argument) or the environment variable `SSMP_JOIN_SLOT`. Then no slot
 screen is shown after the connect: an existing slot is continued, an empty slot starts a new game (like pressing the
-slot button). Works with the multiplayer menu join (Direct IP -> CONNECT) without extra clicks. Invalid values are
+slot button). Works with the multiplayer menu join (Join a Game -> Address and Port -> Connect) without extra clicks. Invalid values are
 ignored with a warning. Without the option the slot screen is shown (the host path through the slot screen is unchanged).
 
 #### `join_slot_selected` (client, new)
@@ -2703,7 +2699,30 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 ## World and character menus
 
-`menu_text_entry` (client): a text field of the multiplayer menu was opened with keyboard or controller (`field`).
+`menu_text_entry` (client): a text of the multiplayer menu is being entered (`field`: `Your Name`, `Server Address`,
+`Port`, `Lobby Code`).
+
+Multiplayer menu (client): `multiplayer_menu` (`page`) for each page that opens: `Main`, `Host`, `HostSteam`, `HostLobby`,
+`HostAddress`, `Join`, `JoinLobby`, `JoinPublic`, `JoinAddress`, `Difficulty`. `multiplayer_menu_message` (`message`,
+`error`, `open`): a message was set. An error stays until the player goes on, anything else for 10 s; with `open` false
+it is shown when the menu opens within a minute. `multiplayer_menu_fit` (`result`) from `Measure()`.
+`menu_look_missing` (`part`, `scene`): a part of the game's menus that is copied was not found, a plain one is used.
+`save_slot_look` (`found`, `problem`): whether the lists of worlds and characters could be drawn as the game's save
+slots; with `found` false they are plain.
+
+Debug calls (reflection only), class `SSMP.Ui.MultiplayerMenuDebug`, all static and returning text. Open the
+multiplayer menu first. With the example data nothing is saved, hosted or joined; what would be done is logged as
+`multiplayer_menu_debug` (`action`).
+
+| Call | Effect |
+|---|---|
+| `Show(page, count)` | A page (names as above) with example data; `count` public lobbies. |
+| `Set(what, value)` | Change the example: `state` (`Checking`, `Ready`, `Unavailable`, `Outdated`), `steam` and `connecting` (`true`/`false`), `name`, `address`, `code` (text, may be empty). |
+| `Say(message, error)` | Show a message; `\n` in it is a new line. |
+| `Select(key)`, `Press()` | Select a row (`host`, `join`, `name`, `difficulty`, `export`, `steam`, `code`, `public`, `address`, `port`, `who`), press what is selected. |
+| `Measure()` | Check that all fixed texts fit: `checked=.. smaller=..`. Nothing is ever cut off. |
+| `State()` | `page=.. row=.. value=.. buttons=.. asking=.. message=..` or `closed`. |
+| `Close()` | Back to the real data, on the first page. |
 
 `world_ui` (client): `screen` (`worlds`, `characters`, `export`) and `action`: `shown`/`updated` (with `count`),
 `picked` (`new` for a new character; `slot` and `used` for the export), `back`, `created`/`renamed`/`deleted` (worlds,
@@ -2712,7 +2731,8 @@ with `ok`), `rename`/`delete` (characters, as sent to the server), `error`, `tak
 
 Pictures with made-up entries: `reflect/call` of `WorldUiDebug.Show(screen, count)` with `screen` one of `worlds`,
 `characters`, `joiner`, `error`, `export`, and `Hide()`. Nothing is read or written; what is chosen there is logged as
-`world_ui_debug`. The harness refuses the call while the default save folder is active, so open the multiplayer menu
+`world_ui_debug`. `DescribeSlots()`, with a list open, returns the parts of the game's save slot that the lists are
+drawn after. The harness refuses the call while the default save folder is active, so open the multiplayer menu
 first.
 
 ## World-bound saves (client)
@@ -2753,11 +2773,11 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 | `quest_applied` | `quest`, `flags`, `count`, `by` | The world was laid over an own quest and changed it. |
 | `quest_donated` | `quest`, `amount` | Currency taken for a donation quest. |
 | `quest_completion_held` | `quest`, `missing` | The game wanted to end a donation quest whose pool is not full. |
-| `title_notice` | `message` | The framed line at the top of the menu was set: why the player is back at the title screen, or could not join. |
+| `title_notice` | `message` | The line at the top of the title screen, or the message of the multiplayer menu, was set: why the player is back at the title screen, or could not join. |
 | `title_input_held` | | A menu of the mod opened on the title scene: the game's own menu takes no controller or keyboard input. |
 | `title_input_released` | `folder` | That menu is closed and the buttons were let go: the game's menu listens again. `folder` should be `default`, or `multiplayer` on the way to a multiplayer save slot. |
 | `title_selection_moved` | `from` (`start_game`/`nothing`) | Back on the title screen, the selection was put on the multiplayer button. |
-| `title_under_multiplayer_menu` | | The game's title menu came up under the multiplayer menu (opened while it was still appearing) and was faded out again. |
+| `title_under_multiplayer_menu` | | The game's title menu came up under the multiplayer menu, or the list of worlds or characters (opened while it was still appearing) and was faded out again. |
 | `name_tag_height` | `name`, `height`, `figureTop` | A name tag moved by a quarter unit or more (at most once a second): the middle of the name and the top of the drawn player, in units above the player's origin. `figureTop` 0: no figure to measure, the usual height. |
 | `quest_board_done` | `quest`, `action` | Another player completed a wish of the open board. `removed`: it left the list; `closed`: the frame was on it, so the board closed; `closed_confirm`: its confirm view was open, nothing was taken. |
 | `quest_board_kept` | `quest`, `board` | A wish with a partly filled pool was put back into the list the board remembers. `board` is its scene. |
@@ -2823,7 +2843,7 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 | `server_settings_menu` (client) | `action` = `entry_added` (`layout`), `entry_removed`, `open` (`page`), `page` (`page`), `close` (`reason`) | The pause menu entry and its pages. `reason`: `back`, `hit`, `died`, `no_pause`, `unpaused`, `menu_changed`, `room_changed`, `disconnected`, `not_admin`, `debug`. |
 | `game_question` (client) | `source`, `copied` | A yes/no question in the game's style opened; `copied` false means the game's dialog could not be used and it was drawn by the mod. |
 | `server_settings_fit` (client) | `result` | From `Measure()`: names and values checked, the room they have, and those drawn smaller. |
-| `server_settings_assets` (client) | `cursors`, `topFleur`, `bottomFleur`, `scrollbar`, `stackedAnswers`, `titleFont`, `entryFont` | What of the game's own menu looks was found when the menu opened. |
+| `server_settings_assets` (client) | `cursors`, `topFleur`, `bottomFleur`, `scrollbar`, `stackedAnswers`, `titleFont`, `entryFont` | What of the game's own menu looks was found when this or any other menu of the mod opened. |
 | `server_settings_change` (client) | `id`, `value` | A change is sent. |
 | `server_settings_refused` (client) | `message` | The server refused a change. |
 | `server_setting_change` (server) | `by`, `id`, `value`, `ok`, `message` | A change from a menu arrived. |
