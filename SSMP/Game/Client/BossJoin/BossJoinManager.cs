@@ -351,6 +351,7 @@ internal class BossJoinManager {
     private void OnEnemyDamage(Action<HealthManager, HitInstance> orig, HealthManager self, HitInstance hit) {
         HealthManager? target = null;
         EntityType? boss = null;
+        HealthManager? other = null;
         var before = 0;
         try {
             var own = GamePatcher.IsLocalHitSource(hit);
@@ -358,6 +359,9 @@ internal class BossJoinManager {
             if (own && (boss = LivingBossAt(self.transform)) != null) {
                 target = self.SendDamageTo != null ? self.SendDamageTo : self;
                 before = target.hp;
+            } else if (own && State is { Open: true }) {
+                other = self.SendDamageTo != null ? self.SendDamageTo : self;
+                before = other.hp;
             }
         } catch (Exception e) {
             Logger.Warn($"Could not check a hit for joining boss fights: {e.Message}");
@@ -366,6 +370,7 @@ internal class BossJoinManager {
         orig(self, hit);
 
         if (target != null && target.hp < before) ReportHit("hit_boss", boss);
+        if (other != null && other.hp < before) ReportBusy("hit_enemy");
     }
 
     private void OnTakeDamage(
@@ -387,7 +392,13 @@ internal class BossJoinManager {
                 if (IsArenaEnemy(go.transform)) TakePart();
                 if (LivingBossAt(go.transform) is { } boss) {
                     ReportHit("hit_by_boss", boss, playerData.health <= 0);
-                } else if (State == null && _near) {
+                    return;
+                }
+
+                // What an enemy of the room throws or does is part of the fight; its spikes and waters are not
+                if (hazardType is HazardType.ENEMY or HazardType.EXPLOSION) ReportBusy("hit_by_enemy");
+
+                if (State == null && _near) {
                     // Names what a boss hurts with that is no part of it, should a fight ever not begin with that
                     TestEventLog.Log(
                         "boss_damage_unmatched", ("scene", SceneUtil.GetCurrentSceneName()), ("source", go.name),
@@ -397,6 +408,77 @@ internal class BossJoinManager {
             }
         } catch (Exception e) {
             Logger.Warn($"Could not check a hit for joining boss fights: {e.Message}");
+        }
+    }
+
+    /// <summary>Units from where the boss was last seen that still count as being at its fight.</summary>
+    private const float BusyFromSeen = 40f;
+
+    /// <summary>The same from a boss that waits, switched off or out of sight.</summary>
+    private const float BusyFromBoss = 60f;
+
+    private float _nextBusy;
+    private float _nextBusyLog;
+
+    /// <summary>The enemies that were there when the fight without doors began, null while none runs.</summary>
+    private HashSet<ushort>? _enemiesAtStart;
+
+    /// <summary>
+    /// Tell the server that the fight without doors goes on although nobody hits its boss. Only from somebody alive who
+    /// is at it: who walked away keeps no fight running.
+    /// </summary>
+    private void ReportBusy(string what) {
+        var hero = HeroController.SilentInstance;
+        if (Time.unscaledTime < _nextBusy || State is not { Open: true } || hero == null || hero.cState.dead ||
+            !IsAtTheBoss(hero)) return;
+
+        _nextBusy = Time.unscaledTime + HitRefreshSeconds;
+        Send(BossJoinKind.Busy);
+        if (Time.unscaledTime < _nextBusyLog) return;
+
+        _nextBusyLog = Time.unscaledTime + 30f;
+        TestEventLog.Log("boss_fight_busy", ("scene", SceneUtil.GetCurrentSceneName()), ("what", what));
+    }
+
+    private bool IsAtTheBoss(HeroController hero) {
+        var at = (Vector2) hero.transform.position;
+        if (_nearAt is { } seen && Vector2.Distance(seen, at) < BusyFromSeen) return true;
+
+        return _entityManager.ActiveEntities.Any(entity =>
+            BossObject(entity) is { } boss && IsAlive(entity, boss.GetComponent<HealthManager>()) &&
+            Vector2.Distance(boss.transform.position, at) < BusyFromBoss
+        );
+    }
+
+    /// <summary>
+    /// An enemy that came with the fight (a wave, a summoned one) and lives near the hero: the fight goes on although
+    /// nothing hits anything at the moment. What stood in the room before does not count.
+    /// </summary>
+    private void WatchFightEnemies() {
+        if (State is not { Open: true }) {
+            _enemiesAtStart = null;
+            return;
+        }
+
+        var first = _enemiesAtStart == null;
+        _enemiesAtStart ??= [];
+        var hero = HeroController.SilentInstance;
+        if (hero == null || !first && Time.unscaledTime < _nextBusy) return;
+
+        foreach (var entity in _entityManager.ActiveEntities) {
+            if (BossRegistry.IsBoss(entity.Type)) continue;
+
+            var enemy = _entityManager.IsSceneHost ? entity.Object.Host : entity.Object.Client;
+            if (enemy == null || !enemy.activeInHierarchy ||
+                enemy.GetComponent<HealthManager>() is not { hp: > 0, isDead: false }) continue;
+
+            if (first) {
+                _enemiesAtStart.Add(entity.Id);
+            } else if (!_enemiesAtStart.Contains(entity.Id) &&
+                       Vector2.Distance(enemy.transform.position, hero.transform.position) < CloseDistance) {
+                ReportBusy("enemy_alive");
+                return;
+            }
         }
     }
 
@@ -710,6 +792,7 @@ internal class BossJoinManager {
         _nextWalls = 0f;
         _awakeUntil = 0f;
         _calm.Clear();
+        _enemiesAtStart = null;
         // Gone at once with the room, as the game's own prompts
         if (_prompt != null) _prompt.Hide(true);
         _autoDone = false;
@@ -746,6 +829,7 @@ internal class BossJoinManager {
             if (Time.unscaledTime >= _nextScan) {
                 _nextScan = Time.unscaledTime + ScanInterval;
                 Scan(scene);
+                WatchFightEnemies();
                 ReportWalls(scene);
                 WatchCalmBosses(scene);
                 ReportAwake(scene);

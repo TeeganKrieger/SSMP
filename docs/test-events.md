@@ -1744,6 +1744,8 @@ The rest of its FSM runs now.
 
 A boss fight that can be joined started or ended, in every death mode. `running`: `scene`, `source` (`arena`, `hit`,
 `walls`: walls that are not gates stand, somebody is between them), `starter`. `ended`: `scene`, `reason` (`boss_dead`, `arena_stopped`, `scene_empty`, `nobody_alive`, `no_boss`, `quiet`).
+`boss_fight_busy` (client, at most every 30 s): `scene`, `what` (`hit_enemy`, `hit_by_enemy`, `enemy_alive`): the
+fight without doors goes on without a hit on its boss, and the server is told.
 `boss_fight_handover` (`scene`): an arena took over a fight that had started without doors.
 
 ### `boss_scripted_death` (client, scene host)

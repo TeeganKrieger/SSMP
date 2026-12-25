@@ -14,7 +14,10 @@ A player in the scene of a running boss fight who is not in it is offered to joi
   If an arena then runs with a player inside, it takes over (`boss_fight_handover`): no wipe or win, starter kept, the
   other members count as outside until their client reports. Ends when the boss is dead or everyone there died or left.
   A boss that is away or untouchable does not end it: only 60 s without a living boss and without a hit, or 180 s
-  without any hit. Damage from a projectile that is not part of the boss object does not count; hitting the boss does.
+  without any hit. Fighting around the boss counts as a hit for both times (`Busy`): an enemy of the room that the
+  hero hits or is hurt by (not spikes or water), or one that came after the fight began and lives near the hero. Only
+  from a living player within 40 units of where the boss was seen or 60 of a living one, and it starts no fight. So a
+  long part with the boss dormant or away (the Unravelled's husks) stays a fight, while one that everybody left ends.
 
 * **Walls that are not gates** (table in `BodyWalls`: only the Bell Eater's two body walls): the walls shut the arena
   before any hit, so the scene host reports them once they stand (both solid, the fight's conductor awake) and the
