@@ -199,7 +199,8 @@ internal partial class GamePatcher {
     /// </summary>
     private static void OnHeroReadAction(Action<FsmStateAction> orig, FsmStateAction self) {
         var swap = default(HeroReadSwap);
-        var substituted = EnemyApprovedTargets.Count > 0 && TrySubstituteHeroRead(self, ref swap);
+        var substituted = (EnemyApprovedTargets.Count > 0 || PlayerTargetRegistry.AnySittingOut?.Invoke() == true) &&
+                          TrySubstituteHeroRead(self, ref swap);
         var reach = default(HeroReadSwap);
         var reached = TrySubstituteOutOfReach(self, ref reach);
 
@@ -232,16 +233,20 @@ internal partial class GamePatcher {
 
         var target = GetApprovedEnemyTarget(enemy);
         var heroObject = hero.gameObject;
-        // Same as vanilla when the target is the local hero. While the local hero is under the control of a
-        // sequence (grab, bind, cutscene) the action may belong to that sequence: keep it on the local hero
-        if (target == null || target == heroObject || hero.controlReqlinquished) {
+        var sitting = PlayerTargetRegistry.AnySittingOut?.Invoke() == true;
+        // A variable may still hold a player who has lost since: the fighting local hero is read instead
+        if (target == null && sitting && !PlayerTargetRegistry.SitsOut(heroObject)) target = heroObject;
+        // While the local hero is under the control of a sequence (grab, bind, cutscene) the action may belong to
+        // that sequence: keep it on the local hero
+        if (target == null || target == heroObject && !sitting || hero.controlReqlinquished) {
             return false;
         }
 
         // First field that is the local hero decides cheaply; the state check is only needed for a real substitution
         var count = 0;
         foreach (var field in fields) {
-            if (!ResolvesToLocalHero(action, field, heroObject)) continue;
+            var read = ReadTarget(action, field);
+            if (read == null || read == target || read != heroObject && !PlayerTargetRegistry.SitsOut(read)) continue;
 
             if (count == 0 && ActsOnHeroInState(action.State, heroObject)) {
                 return false;
@@ -281,17 +286,16 @@ internal partial class GamePatcher {
         return count > 0;
     }
 
-    private static bool ResolvesToLocalHero(FsmStateAction action, HeroReadField field, GameObject heroObject) {
+    private static GameObject? ReadTarget(FsmStateAction action, HeroReadField field) {
         var value = field.Info.GetValue(action);
-        if (value == null) return false;
+        if (value == null) return null;
 
         if (field.IsOwnerDefault) {
             var owner = (FsmOwnerDefault) value;
-            return owner.OwnerOption == OwnerDefaultOption.SpecifyGameObject && owner.gameObject != null &&
-                   owner.gameObject.Value == heroObject;
+            return owner.OwnerOption == OwnerDefaultOption.SpecifyGameObject ? owner.gameObject?.Value : null;
         }
 
-        return ((FsmGameObject) value).Value == heroObject;
+        return ((FsmGameObject) value).Value;
     }
 
     /// <summary>

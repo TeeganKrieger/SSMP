@@ -163,7 +163,19 @@ internal partial class GamePatcher {
     private static bool OnAlertRangeIsHeroInRange(Func<AlertRange, bool> orig, AlertRange self) {
         if (IsDuelExit(self)) return AreAllPlayersInside(self);
         // Garmond gives up her spar when the player is gone: one who is far back must not end it for the fighters
-        if (IsSparRange(self)) return orig(self) || IsLivingPlayerInside(self) || IsSparRangeHeld();
+        var hero = HeroController.instance;
+        var localSitsOut = hero != null && PlayerTargetRegistry.SitsOut(hero.gameObject);
+        if (IsSparRange(self)) {
+            if (!localSitsOut && orig(self) || IsLivingPlayerInside(self)) return true;
+
+            return IsSparRangeHeld() && !IsAskedInCircles();
+        }
+
+        // The native flag knows only the hero of this game, who has lost: an enemy's range holds who still fights
+        if (localSitsOut && self.GetComponentInParent<HealthManager>(true) != null) {
+            var fighting = GetNearestPlayerInsideAlertRange(self);
+            return fighting != null && HasLineOfSightToAlertRangeTarget(self, fighting);
+        }
 
         var owner = GetEnemyTargetOwner(self.gameObject);
         if (owner == null) {
@@ -246,6 +258,25 @@ internal partial class GamePatcher {
                                              PlayerTargetRegistry.GetTrackedPlayers().Any(
                                                  p => p != null && !PlayerTargetRegistry.IsPlayerDead(p)
                                              );
+
+    private static int _heldFrame;
+    private static int _heldAsks;
+
+    /// <summary>
+    /// Garmond's chase turns where the floor ends and asks this range on every turn. With nobody in it and the player
+    /// out of her reach, the hold kept her turning within one frame until the game switched her script off.
+    /// </summary>
+    private static bool IsAskedInCircles() {
+        if (_heldFrame != Time.frameCount) {
+            _heldFrame = Time.frameCount;
+            _heldAsks = 0;
+        }
+
+        if (++_heldAsks <= 8) return false;
+
+        SSMP.Util.TestEventLog.Log("duel_range_hold_dropped", ("asks", _heldAsks));
+        return true;
+    }
 
     private static bool IsSparRange(AlertRange range) =>
         range.name == "Spar Unalert Range" &&
@@ -466,7 +497,7 @@ internal partial class GamePatcher {
 
         var players = PlayerTargetRegistry.GetTrackedPlayers();
         foreach (var player in players) {
-            if (player == null) {
+            if (player == null || PlayerTargetRegistry.SitsOut(player)) {
                 continue;
             }
 
