@@ -200,7 +200,7 @@ internal partial class GamePatcher {
             return nearest != null && HasLineOfSightToAlertRangeTarget(self, nearest);
         }
 
-        var approvedTarget = GetApprovedEnemyTarget(owner);
+        var approvedTarget = GetApprovedEnemyTarget(owner, false);
 
         if (!CanAcquireMultiplayerTarget(self)) {
             // Before the enemy has a target it is whoever is there, as in the game (an enemy whose only range is a
@@ -410,12 +410,12 @@ internal partial class GamePatcher {
     /// <param name="detector">The detector requesting a target.</param>
     /// <returns>The approved or newly acquired target if visible; otherwise null.</returns>
     private static GameObject? GetNearestVisiblePlayer(LineOfSightDetector detector) {
-        var approvedTarget = GetApprovedEnemyTarget(detector.gameObject);
+        var approvedTarget = GetApprovedEnemyTarget(detector.gameObject, false);
 
         if (LineOfSightDetectorAlertRangesField?.GetValue(detector) is not AlertRange[] alertRanges ||
             alertRanges.Length == 0) {
             // Without ranges the game looks for the player at any distance
-            return approvedTarget != null ? approvedTarget : GetNearestTrackedPlayer(detector.transform.position);
+            return approvedTarget != null ? approvedTarget : GetNearestTrackedPlayer(detector.gameObject);
         }
 
         var owner = GetEnemyTargetOwner(detector.gameObject);
@@ -470,11 +470,12 @@ internal partial class GamePatcher {
     /// <summary>
     /// Finds the nearest tracked player at any distance.
     /// </summary>
-    private static GameObject? GetNearestTrackedPlayer(Vector2 position) {
+    private static GameObject? GetNearestTrackedPlayer(GameObject enemy) {
+        var position = (Vector2) enemy.transform.position;
         GameObject? nearest = null;
         var nearestDistance = float.PositiveInfinity;
         foreach (var player in PlayerTargetRegistry.GetTrackedPlayers()) {
-            if (player == null || !player.activeInHierarchy) continue;
+            if (player == null || !player.activeInHierarchy || Arena.ArenaSync.ShutsOut(enemy, player)) continue;
 
             var distance = (position - (Vector2) player.transform.position).sqrMagnitude;
             if (distance >= nearestDistance) continue;
@@ -497,7 +498,8 @@ internal partial class GamePatcher {
 
         var players = PlayerTargetRegistry.GetTrackedPlayers();
         foreach (var player in players) {
-            if (player == null || PlayerTargetRegistry.SitsOut(player)) {
+            if (player == null || PlayerTargetRegistry.SitsOut(player) ||
+                Arena.ArenaSync.ShutsOut(alertRange.gameObject, player)) {
                 continue;
             }
 

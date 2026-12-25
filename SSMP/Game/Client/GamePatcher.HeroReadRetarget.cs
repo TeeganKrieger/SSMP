@@ -199,8 +199,8 @@ internal partial class GamePatcher {
     /// </summary>
     private static void OnHeroReadAction(Action<FsmStateAction> orig, FsmStateAction self) {
         var swap = default(HeroReadSwap);
-        var substituted = (EnemyApprovedTargets.Count > 0 || PlayerTargetRegistry.AnySittingOut?.Invoke() == true) &&
-                          TrySubstituteHeroRead(self, ref swap);
+        var substituted = (EnemyApprovedTargets.Count > 0 || PlayerTargetRegistry.AnySittingOut?.Invoke() == true ||
+                           Arena.ArenaSync.AnyShutOut) && TrySubstituteHeroRead(self, ref swap);
         var reach = default(HeroReadSwap);
         var reached = TrySubstituteOutOfReach(self, ref reach);
 
@@ -237,8 +237,12 @@ internal partial class GamePatcher {
         // A variable may still hold a player who has lost since: the fighting local hero is read instead
         if (target == null && sitting && !PlayerTargetRegistry.SitsOut(heroObject)) target = heroObject;
         // While the local hero is under the control of a sequence (grab, bind, cutscene) the action may belong to
-        // that sequence: keep it on the local hero
-        if (target == null || target == heroObject && !sitting || hero.controlReqlinquished) {
+        // that sequence: keep it on the local hero. Not for a local hero outside the enemy's arena (sitting on a
+        // bench there also counts as such control)
+        var restricted = Arena.ArenaSync.Restricts(enemy);
+        var localOutside = restricted && Arena.ArenaSync.ShutsOut(enemy, heroObject);
+        if (target == null || target == heroObject && !sitting && !restricted ||
+            hero.controlReqlinquished && !localOutside) {
             return false;
         }
 
@@ -246,7 +250,9 @@ internal partial class GamePatcher {
         var count = 0;
         foreach (var field in fields) {
             var read = ReadTarget(action, field);
-            if (read == null || read == target || read != heroObject && !PlayerTargetRegistry.SitsOut(read)) continue;
+            if (read == null || read == target || read != heroObject && !PlayerTargetRegistry.SitsOut(read) &&
+                !(restricted && PlayerTargetRegistry.GetTrackedPlayerRoot(read) == read &&
+                  Arena.ArenaSync.ShutsOut(enemy, read))) continue;
 
             if (count == 0 && ActsOnHeroInState(action.State, heroObject)) {
                 return false;

@@ -146,7 +146,8 @@ internal partial class GamePatcher {
     /// Whether the player exists in the scene, is active, alive and not absurdly far from the enemy.
     /// </summary>
     private static bool IsEligibleAggroPlayer(GameObject owner, GameObject? player) {
-        if (player == null || !player.activeInHierarchy || PlayerTargetRegistry.IsPlayerDead(player)) {
+        if (player == null || !player.activeInHierarchy || PlayerTargetRegistry.IsPlayerDead(player) ||
+            Arena.ArenaSync.ShutsOut(owner, player)) {
             return false;
         }
 
@@ -245,7 +246,8 @@ internal partial class GamePatcher {
 
     private static void RefreshEnemyAggroTarget(GameObject owner, AggroMode mode, List<GameObject> players) {
         EnemyApprovedTargets.TryGetValue(owner.GetInstanceID(), out var current);
-        if (current != null && (!current.activeInHierarchy || PlayerTargetRegistry.IsPlayerDead(current))) {
+        if (current != null && (!current.activeInHierarchy || PlayerTargetRegistry.IsPlayerDead(current) ||
+                                Arena.ArenaSync.ShutsOut(owner, current))) {
             current = null;
         }
 
