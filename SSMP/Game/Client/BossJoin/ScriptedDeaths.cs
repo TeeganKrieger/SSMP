@@ -32,7 +32,8 @@ internal class ScriptedDeaths {
     /// <summary>
     /// Bosses that are dead for everybody long before their object says so: the states of the script from the last hit
     /// to the end of the death. Such a boss is no fight to join and starts none. The Bell Eater's parts stay whole
-    /// through its death, which lasts half a minute.
+    /// through its death, which lasts half a minute. The pair of Great Conchflies ends with one of them: the room's
+    /// script kills that one and only stops the other, which keeps its HP.
     /// </summary>
     private static readonly Dictionary<EntityType, (string Object, string Fsm, string[] States)> DeathStates = new() {
         {
@@ -40,6 +41,11 @@ internal class ScriptedDeaths {
                 "Wait For Both Left", "Death Pause", "Death Head Antic", "Death Head Up", "Death Head Roar",
                 "Bellbeast Jumps In", "Bell Beast Connect", "Yank Wall L", "Shake Sequence", "Spit Head Out",
                 "Bell Best Appear"
+            ])
+        }, {
+            // The pair (listed under this type)
+            EntityType.RagingConchfly, ("Boss Scene", "Control", [
+                "Kill Final Driller", "Send Mourn Driller", "End Pause", "Battle End"
             ])
         }
     };
@@ -94,7 +100,8 @@ internal class ScriptedDeaths {
 
             _nextLookup[type] = Time.unscaledTime + 1f;
             script = UnityEngine.Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)
-                                .FirstOrDefault(f => f.name == death.Object && f.FsmName == death.Fsm);
+                                .FirstOrDefault(f => f.name == death.Object && f.FsmName == death.Fsm &&
+                                                     f.FsmStates.Any(s => s.Name == death.States[0]));
             if (script == null) return false;
 
             _deathScripts[type] = script;
