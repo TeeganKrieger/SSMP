@@ -24,7 +24,12 @@ internal enum BossJoinKind : byte {
     /// </summary>
     Boss = 6,
     /// <summary>The scene host's boss showed its title: it is awake and fighting before any hit.</summary>
-    Awake = 7
+    Awake = 7,
+    /// <summary>
+    /// The sender is still at the fight without a hit on the boss: enemies around it hit or are hit, or one that came
+    /// with the fight lives. Keeps a fight without doors alive and starts none (client to server).
+    /// </summary>
+    Busy = 8
 }
 
 /// <summary>

@@ -29,16 +29,19 @@ internal partial class ServerFightTracker {
     /// A fight without doors ends when nobody has seen a living boss and no hit was dealt for this long. A boss that
     /// is away or untouchable for a phase comes back sooner.
     /// </summary>
-    private const double NoBossSeconds = 60;
+    internal static double NoBossSeconds = 60;
 
-    /// <summary>It also ends after this long without a hit: a boss that went back to sleep or turned friendly.</summary>
-    private const double QuietSeconds = 180;
+    /// <summary>
+    /// It also ends after this long without a hit: a boss that went back to sleep or turned friendly. Fighting what is
+    /// around the boss counts as much, see <see cref="OnBusy"/>.
+    /// </summary>
+    internal static double QuietSeconds = 180;
 
     /// <summary>Hits that were under way when the boss died start nothing for this long.</summary>
     private const double DeadSeconds = 10;
 
     /// <summary>Seconds between two checks of those times.</summary>
-    private const double CheckSeconds = 10;
+    internal static double CheckSeconds = 10;
 
     /// <summary>Bosses that are one wave of a fight that goes on (Last Claw in Karmelita's memory).</summary>
     private static readonly HashSet<string> WaveBosses = ["LastClaw"];
@@ -506,6 +509,18 @@ internal partial class ServerFightTracker {
 
         Update(scene, started);
         if (firstBlow) FirstBlowDeath?.Invoke(id, scene);
+    }
+
+    /// <summary>
+    /// A living player is still at the fight without hitting the boss (its minions, a part with the boss dormant or
+    /// away): counts like a hit for the fight that runs, never starts one.
+    /// </summary>
+    public void OnBusy(ushort id, string scene) {
+        lock (_lock) {
+            if (_rooms.TryGetValue(scene, out var room) && room.Open && !IsDead(room, id)) {
+                room.LastHit = DateTime.UtcNow;
+            }
+        }
     }
 
     /// <summary>
