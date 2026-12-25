@@ -56,8 +56,8 @@ internal partial class ArenaSync {
     /// Per running fight, the living enemies that are there and whether they appeared between its doors while it ran.
     /// Built anew each time, so a fight that ends is forgotten and so is an enemy that goes back to its pool.
     /// </summary>
-    private Dictionary<object, Dictionary<int, bool>> _helpers = new();
-    private Dictionary<object, Dictionary<int, bool>> _lastHelpers = new();
+    private Dictionary<object, Dictionary<int, (bool? Belongs, Transform? Parent)>> _helpers = new();
+    private Dictionary<object, Dictionary<int, (bool? Belongs, Transform? Parent)>> _lastHelpers = new();
 
     /// <summary>The key of <see cref="_helpers"/> for a fight of gates that only FSMs drive.</summary>
     private static readonly object GateFightKey = new();
@@ -209,12 +209,13 @@ internal partial class ArenaSync {
 
     /// <summary>
     /// What a boss or a wave brings along need not be a child of either (Broodmother's flies are roots). An enemy that
-    /// appears between the doors while the fight runs belongs to it from then on, also on its way out. Not one that was
-    /// there when the fight started, or that appeared outside.
+    /// appears while the fight runs belongs to it from the first time it is between the doors, also on its way out;
+    /// where it is first seen does not decide. Not one that was there when the fight started, unless it is only then
+    /// taken out of the folder it waited in (a spawner's stock).
     /// </summary>
     private void AddHelpers(TargetFight fight, object key) {
         var running = _lastHelpers.TryGetValue(key, out var last);
-        var now = _helpers[key] = new Dictionary<int, bool>();
+        var now = _helpers[key] = new Dictionary<int, (bool? Belongs, Transform? Parent)>();
 
         foreach (var entity in _entityManager.ActiveEntities) {
             var enemy = entity.Object.Host;
@@ -224,12 +225,19 @@ internal partial class ArenaSync {
             if (health == null || health.hp <= 0 || health.isDead) continue;
 
             var id = enemy.GetInstanceID();
-            if (last == null || !last.TryGetValue(id, out var belongs)) {
-                belongs = running && fight.Inside.Contains(enemy.transform.position);
+            var parent = enemy.transform.parent;
+            // Null: appeared during the fight and not yet seen inside
+            (bool? Belongs, Transform? Parent) seen = (running ? null : false, parent);
+            if (last != null && last.TryGetValue(id, out var before)) seen = before;
+
+            if (seen.Belongs == false && (object?) seen.Parent != null && parent == null) seen.Belongs = null;
+            if (seen.Belongs == null && fight.Inside.Contains(enemy.transform.position)) {
+                seen.Belongs = true;
+                TestEventLog.Log("arena_helper_added", ("object", enemy.name));
             }
 
-            now[id] = belongs;
-            if (belongs) AddFighter(fight, enemy.transform);
+            now[id] = (seen.Belongs, parent);
+            if (seen.Belongs == true) AddFighter(fight, enemy.transform);
         }
     }
 
