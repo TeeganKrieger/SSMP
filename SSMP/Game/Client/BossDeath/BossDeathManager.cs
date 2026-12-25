@@ -198,6 +198,7 @@ internal partial class BossDeathManager {
         _sparedHook?.Dispose();
         _sparedHook = null;
         _sparedUntil = 0f;
+        _risenUntil = 0f;
         _show++;
         Lighten();
         ShowPrompts();
@@ -331,6 +332,7 @@ internal partial class BossDeathManager {
             PlayerTargetRegistry.MarkRemotePlayerDead(id);
         }
 
+        if (IsDown) NoteLivingSpots(fight);
         ReportWave(fight);
     }
 
