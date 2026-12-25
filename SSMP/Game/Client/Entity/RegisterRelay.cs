@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -15,7 +16,7 @@ namespace SSMP.Game.Client.Entity;
 /// global: it also reaches the hero, the HUD, the camera and scripts that save things, so it is never simply sent
 /// again. A listener gets it only if it is part of the room (not under DontDestroyOnLoad, so not the hero, the HUD,
 /// the camera or a pooled object), is not synced otherwise (entity, health manager, batch kill, battle gate), has no
-/// script behind it, and every state it can reach with the event only contains actions that are known to stage
+/// script behind it (but a responder that only moves or sounds the listener itself), and every state it can reach with the event only contains actions that are known to stage
 /// something: nothing that gives an item, sets a flag, loads a scene or touches the hero.
 /// </summary>
 internal static class RegisterRelay {
@@ -64,6 +65,17 @@ internal static class RegisterRelay {
     private static readonly FieldInfo? AliasField = typeof(EventRegister).GetField("aliasEvent", Fields);
     private static readonly FieldInfo? AliasModeField = typeof(EventRegister).GetField("aliasEventMode", Fields);
     private static readonly FieldInfo? ReceivedField = typeof(EventBase).GetField("ReceivedEvent", Fields);
+    private static readonly FieldInfo? ResponderRegisterField =
+        typeof(EventResponder).GetField("sendEventRegister", Fields);
+    private static readonly FieldInfo? ResponderFsmsField =
+        typeof(EventResponder).GetField("playmakerEventTargets", Fields);
+
+    /// <summary>What a responder may call on its own object: it only moves, or is seen and heard.</summary>
+    private static readonly HashSet<string> ResponderCalls = [
+        "FlingSelf.DoFling", "FlingSelf.SetSpeedMin", "FlingSelf.SetSpeedMax", "ObjectBounce.StartBounce",
+        "ObjectBounce.StopBounce", "ParticleSystem.Play", "ParticleSystem.Stop", "AudioSource.Play",
+        "AudioSource.Stop", "PlayRandomAudioEvent.Play"
+    ];
 
     private static bool IsDeniedEvent(string eventName) =>
         DeniedEvents.Contains(eventName) ||
@@ -167,11 +179,20 @@ internal static class RegisterRelay {
         }
 
         // A script behind the register can do anything
+        var responds = false;
         if (ReceivedField!.GetValue(register) is Delegate received) {
             // Only puts itself out
             if (gameObject.GetComponent<WispFireballLight>() != null) return null;
 
-            return "script:" + received.GetInvocationList()[0].Method.DeclaringType?.Name;
+            // The loose debris of a floor (the crow parts in Crawfather's room) hops through a responder
+            foreach (var subscriber in received.GetInvocationList()) {
+                var reason = subscriber.Target is EventResponder responder
+                    ? CheckResponder(gameObject, responder)
+                    : "script:" + subscriber.Method.DeclaringType?.Name;
+                if (reason != null) return reason;
+            }
+
+            responds = true;
         }
 
         var eventName = register.SubscribedEvent;
@@ -186,7 +207,7 @@ internal static class RegisterRelay {
         var setsBool = target != null && SetBoolField!.GetValue(register) is string { Length: > 0 };
 
         var visited = new HashSet<(PlayMakerFSM, string)>();
-        var reacts = setsBool;
+        var reacts = setsBool || responds;
         foreach (var fsm in fsms) {
             var reason = CheckFsm(fsm, eventName, setsBool, visited, out var listens);
             if (reason != null) return reason;
@@ -194,6 +215,36 @@ internal static class RegisterRelay {
         }
 
         return reacts ? null : "no_reaction";
+    }
+
+    /// <returns>Why the responses of the responder must not run here, or null.</returns>
+    private static string? CheckResponder(GameObject listener, EventResponder responder) {
+        // It can pass the event on to everyone, or to any FSM
+        if (ResponderRegisterField == null || ResponderFsmsField?.GetValue(responder) is not IEnumerable targets) {
+            return "responder:unknown";
+        }
+
+        if (!string.IsNullOrEmpty(ResponderRegisterField.GetValue(responder) as string)) return "responder:register";
+
+        // The game stops at the first empty entry
+        var first = targets.Cast<object>().FirstOrDefault();
+        if (first?.GetType().GetField("EventTarget")?.GetValue(first) is PlayMakerFSM fsm && fsm != null) {
+            return "responder:fsm";
+        }
+
+        var responses = responder.OnRespond;
+        var count = responses?.GetPersistentEventCount() ?? 0;
+        if (count == 0) return "responder:nothing";
+
+        for (var i = 0; i < count; i++) {
+            var target = responses!.GetPersistentTarget(i) as UnityEngine.Component;
+            var call = $"{responses.GetPersistentTarget(i)?.GetType().Name}.{responses.GetPersistentMethodName(i)}";
+            if (target == null || !target.transform.IsChildOf(listener.transform) || !ResponderCalls.Contains(call)) {
+                return "responder:" + call;
+            }
+        }
+
+        return null;
     }
 
     private static bool IsEnemyShot(GameObject gameObject) =>

@@ -1662,7 +1662,9 @@ Fields: `scene`, `event`, `object` (name of the listener).
 
 A listener in the room that did not get the event. Fields: `scene`, `event`, `object`, `reason`: `not_room`, `entity`,
 `death_synced`, `battle_gate`, `no_reaction`, `denied_alias`, `script:<type>`, `action:<name>`,
-`target_outside_room:<action>`, `pickup:<action>`. Inactive listeners are not logged.
+`target_outside_room:<action>`, `pickup:<action>`, `responder:<what>` (an `EventResponder` that does more than move or
+sound its own object: `register`, `fsm`, `nothing`, `unknown` or the refused `Type.Method`). Inactive listeners are not
+logged. Loose floor debris (`Crown Part`, `Fling Beak`) must now be `register_delivered`.
 
 ### `register_relayed` (client, new)
 
