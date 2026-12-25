@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HutongGames.PlayMaker;
 using SSMP.Util;
@@ -33,6 +34,22 @@ internal class RoomLiveState {
 
     /// <summary>A world object was opened by another player, see <see cref="PayGuard"/>.</summary>
     public static Action<string>? Opened;
+
+    /// <summary>Whether the local player has just paid for this herself, see <see cref="PayGuard"/>.</summary>
+    public static Func<string, bool>? PaidHere;
+
+    /// <summary>
+    /// Things of a room that an FSM sets up from a world flag when it starts: the flag (null for an FSM that names
+    /// it in its variable "Unlocked PD Bool"), the object and the FSM.
+    /// </summary>
+    private static readonly (string? Flag, string Object, string Fsm)[] FlagFsms = [
+        ("OpenedCrowSummonsDoor", "court_door", "Door"),
+        ("libraryStatueWoken", "Library Statue NPC", "Interaction"),
+        ("summonedLakeOrbs", "Plinth Inspect", "Sequence"),
+        // City Travel: the toll machine and the tube behind it
+        (null, "tube_toll_machine", "Unlock Behaviour"),
+        (null, "City Travel Tube", "Tube Travel")
+    ];
 
     /// <summary>Locks that wait, like <see cref="_waiting"/>.</summary>
     private readonly List<(string Name, bool Overlay)> _waitingFlags = [];
@@ -430,6 +447,9 @@ internal class RoomLiveState {
         }
         var quiet = IsQuiet(overlay);
 
+        ApplyFlagFsms(name, overlay);
+        ApplyMemoryOrbs(name);
+
         foreach (var device in _devices) {
             if (!device || !device.gameObject.activeInHierarchy) continue;
 
@@ -474,6 +494,54 @@ internal class RoomLiveState {
                 Logger.Warn($"Could not show the flag '{name}' on '{device.name}':\n{e}");
                 Log("flag", device.name, "failed");
             }
+        }
+    }
+
+    /// <summary>
+    /// Run the FSMs of <see cref="FlagFsms"/> again from their start: with the flag set they choose their own open
+    /// state, as for a player who enters now. No scene of the player who opened it is played.
+    /// </summary>
+    private void ApplyFlagFsms(string name, bool overlay) {
+        // The player's own payment is on its way through the same FSM
+        if (PaidHere?.Invoke(PayGuard.FlagKey(name)) == true) return;
+
+        foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(
+                     FindObjectsInactive.Exclude, FindObjectsSortMode.None
+                 )) {
+            // One that did not start yet reads the flag by itself
+            if (!fsm.isActiveAndEnabled || string.IsNullOrEmpty(fsm.ActiveStateName)) continue;
+            if (!FlagFsms.Any(row => row.Fsm == fsm.FsmName && fsm.name.StartsWith(row.Object, StringComparison.Ordinal) &&
+                                     name == (row.Flag ?? fsm.FsmVariables.FindFsmString("Unlocked PD Bool")?.Value))) {
+                continue;
+            }
+
+            // Not under a player who is talking or paying
+            if (IsHeroBusy()) {
+                _waitingFlags.Add((name, overlay));
+                return;
+            }
+
+            try {
+                fsm.SetState(fsm.Fsm.StartState);
+                Log("flag_fsm", fsm.name, "fsm_restart");
+            } catch (Exception e) {
+                Logger.Warn($"Could not show the flag '{name}' on '{fsm.name}':\n{e}");
+                Log("flag_fsm", fsm.name, "failed");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Memory orbs that a flag brings up. Only those appear that this player has not collected herself.
+    /// </summary>
+    private static void ApplyMemoryOrbs(string name) {
+        foreach (var group in Object.FindObjectsByType<MemoryOrbGroup>(
+                     FindObjectsInactive.Exclude, FindObjectsSortMode.None
+                 )) {
+            if (Get(group, "readPdBool") as string != name) continue;
+
+            group.Appear();
+            Log("flag", group.name, "live");
         }
     }
 

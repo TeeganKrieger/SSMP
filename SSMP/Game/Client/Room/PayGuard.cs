@@ -67,10 +67,13 @@ internal class PayGuard {
         Add(typeof(YesNoAction), "SendEvent", OnPromptAnswer);
         Add(typeof(ItemReceptacle), "AcceptedPrompt", OnReceptacleAccepted);
         RoomLiveState.Opened = MarkPaid;
+        RoomLiveState.PaidHere = key => _own.TryGetValue(key, out var own) &&
+                                        Time.unscaledTime - own.Time < ConcurrentWindow;
     }
 
     public void DeregisterHooks() {
         RoomLiveState.Opened = null;
+        RoomLiveState.PaidHere = null;
         foreach (var hook in _hooks) hook.Dispose();
         _hooks.Clear();
         Clear();
@@ -277,6 +280,10 @@ internal class PayGuard {
                 keys.Add(FlagKey(set.boolName.Value));
             }
         }
+
+        // Tolls name the flag they set in a variable
+        var toll = fsm.FsmVariables.FindFsmString("Unlocked PD Bool")?.Value;
+        if (IsWorldFlag(toll)) keys.Add(FlagKey(toll!));
 
         return keys.Distinct().ToArray();
     }
