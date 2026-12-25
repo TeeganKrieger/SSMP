@@ -542,7 +542,7 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
                 continue;
             }
     
-            if (prop.GetValue(this) != prop.GetValue(other)) {
+            if (!object.Equals(prop.GetValue(this), prop.GetValue(other))) {
                 return false;
             }
         }

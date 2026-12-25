@@ -118,10 +118,10 @@ internal class AuthKeyList {
     /// <typeparam name="T">The type of the auth key list.</typeparam>
     /// <returns>The loaded or fresh instance of the class.</returns>
     protected static T LoadFromFile<T>(Func<T> instantiator, string fileName) where T : AuthKeyList {
-        if (File.Exists(fileName)) {
-            var loaded = FileUtil.LoadObjectFromJsonFile<T>(
-                Path.Combine(FileUtil.GetCurrentPath(), fileName)
-            );
+        // Where it is written, not the folder the program was started from: otherwise every start empties the list
+        var path = Path.Combine(FileUtil.GetCurrentPath(), fileName);
+        if (File.Exists(path)) {
+            var loaded = FileUtil.LoadObjectFromJsonFile<T>(path);
 
             if (loaded != null) {
                 loaded.FileName = fileName;
