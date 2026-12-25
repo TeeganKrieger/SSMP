@@ -10,8 +10,9 @@ namespace SSMP.Game.Server.Room;
 
 /// <summary>
 /// Relays the room data between the players of a scene. What a later entrant needs, they ask the scene host for; only
-/// the extra scenes that are loaded in a room with players and the seeds it picks with are kept, as those are needed
-/// before the entrant is in it.
+/// the extra scenes that are loaded in a room with players and the doors of the maze are kept, as those are needed
+/// before the entrant is in it. Everybody is also told the session's number and the round of each room, from which
+/// every game derives the same chance (see <see cref="RoomRounds"/>).
 /// Contains no Unity or game code.
 /// </summary>
 internal class ServerRoomRelay {
@@ -21,6 +22,9 @@ internal class ServerRoomRelay {
 
     /// <summary>The loaded extra scenes: room and loader to loader path and loaded scene.</summary>
     private readonly Dictionary<(string Scene, string Loader), RoomData> _loaded = new();
+
+    private readonly RoomRounds _rounds = new();
+    private int _session;
 
     public ServerRoomRelay(
         NetServer netServer,
@@ -34,6 +38,8 @@ internal class ServerRoomRelay {
 
     public void RegisterPacketHandlers(PacketManager packetManager) {
         _loaded.Clear();
+        _rounds.Clear();
+        _session = new Random().Next();
         packetManager.RegisterServerUpdatePacketHandler<RoomData>(ServerUpdatePacketId.Room, OnRoomData);
     }
 
@@ -44,6 +50,24 @@ internal class ServerRoomRelay {
     /// <summary>Tell a player who connects what is loaded where.</summary>
     public void OnPlayerConnect(ServerUpdateManager updateManager) {
         foreach (var data in _loaded.Values) updateManager.AddRoomData(data);
+        foreach (var message in _rounds.Messages(_session)) {
+            updateManager.AddRoomData(new RoomData { Kind = RoomDataKind.Seed, Payload = message });
+        }
+    }
+
+    public void OnEnterScene(ushort id, string scene) => Tell(_rounds.Enter(id, scene));
+
+    public void OnDisconnect(ushort id) => Tell(_rounds.Leave(id));
+
+    private void Tell(IReadOnlyList<string> scenes) {
+        if (scenes.Count == 0) return;
+
+        foreach (var message in _rounds.Messages(_session, scenes)) {
+            var data = new RoomData { Kind = RoomDataKind.Seed, Payload = message };
+            foreach (var player in _getPlayers()) {
+                _netServer.GetUpdateManagerForClient(player.Id)?.AddRoomData(data);
+            }
+        }
     }
 
     public void OnSceneEmpty(string scene) {
@@ -67,27 +91,8 @@ internal class ServerRoomRelay {
         if (_loaded.TryGetValue(key, out var old) && (!player.IsSceneHost || old.Payload == data.Payload)) return;
 
         _loaded[key] = data;
-        foreach (var other in _getPlayers()) {
-            if (other.Id != player.Id) _netServer.GetUpdateManagerForClient(other.Id)?.AddRoomData(data);
-        }
-    }
-
-    /// <summary>The first seed of a room counts while anybody is in it. One who says another hears which.</summary>
-    private void OnSeed(ServerPlayerData player, RoomData data) {
-        var separator = data.Payload.IndexOf('|');
-        if (separator <= 0) return;
-
-        // Not a loader: no path of one starts like this
-        var key = (data.Scene, "seed|" + data.Payload.Substring(0, separator));
-        if (_loaded.TryGetValue(key, out var first)) {
-            if (first.Payload != data.Payload) {
-                _netServer.GetUpdateManagerForClient(player.Id)?.AddRoomData(first);
-            }
-
-            return;
-        }
-
-        _loaded[key] = data;
+        var loaded = data.Payload.Substring(separator + 1);
+        if (loaded.Length > 0) _rounds.Loaded(data.Scene, loaded);
         foreach (var other in _getPlayers()) {
             if (other.Id != player.Id) _netServer.GetUpdateManagerForClient(other.Id)?.AddRoomData(data);
         }
@@ -140,12 +145,8 @@ internal class ServerRoomRelay {
             return;
         }
 
-        if (data.Kind == RoomDataKind.Seed) {
-            OnSeed(player, data);
-            return;
-        }
-
-        if (data.Kind == RoomDataKind.Forgotten) return;
+        // Only the server says these
+        if (data.Kind is RoomDataKind.Forgotten or RoomDataKind.Seed) return;
         // Only the scene host says how the room is
         if (data.Kind == RoomDataKind.State && !player.IsSceneHost) return;
 

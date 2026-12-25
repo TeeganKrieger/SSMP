@@ -849,6 +849,8 @@ internal abstract class ServerManager : IServerManager {
     /// </summary>
     /// <param name="playerData">The ServerPlayerData corresponding to the player.</param>
     private void OnClientEnterScene(ServerPlayerData playerData) {
+        _roomRelay.OnEnterScene(playerData.Id, playerData.CurrentScene);
+
         var enterSceneList = new List<ClientPlayerEnterScene>();
         var alreadyPlayersInScene = false;
         var hostAlreadyInScene = false;
@@ -1628,6 +1630,8 @@ internal abstract class ServerManager : IServerManager {
         _bossDeathManager.OnPlayerLeaveScene(id, sceneName);
 
         if (disconnected) {
+            _roomRelay.OnDisconnect(id);
+
             // Now remove the client from the player data mapping
             _playerData.TryRemove(id, out _);
 
