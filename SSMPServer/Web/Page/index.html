@@ -8,6 +8,8 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/garamond.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/map.css">
+<script src="/map.js" defer></script>
 <script src="/app.js" defer></script>
 <script src="/pad.js" defer></script>
 </head>
@@ -45,6 +47,7 @@
 <button type="button" role="tab" id="tab-settings" aria-controls="panel-settings"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-settings"/></svg><span>Settings</span></button>
 <button type="button" role="tab" id="tab-players" aria-controls="panel-players"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-players"/></svg><span>Players</span></button>
 <button type="button" role="tab" id="tab-world" aria-controls="panel-world"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-world"/></svg><span>World</span></button>
+<button type="button" role="tab" id="tab-map" aria-controls="panel-map" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-map"/></svg><span>Map</span></button>
 </div>
 <button type="button" id="next" class="arrow" tabindex="-1" aria-label="Next section"><svg viewBox="0 0 20 24" aria-hidden="true"><use href="/ink.svg#arrow"/></svg></button>
 </nav>
@@ -93,18 +96,28 @@
 </div>
 <aside id="world-details" class="details" aria-label="Details"></aside>
 </section>
+
+<section id="panel-map" class="panel full" role="tabpanel" aria-labelledby="tab-map" hidden>
+<div id="map-sheet">
+<div id="map-stage" tabindex="0" role="application" aria-label="Map" aria-describedby="map-keys"></div>
+<p id="map-keys" hidden>Arrow keys move the map, plus and minus zoom, 0 shows all players.</p>
+<div id="map-tools" role="group" aria-label="View"></div>
+<div id="map-failed" role="status" hidden></div>
+<p id="map-credit" class="note"></p>
+</div>
+<aside id="map-players" class="details" aria-label="Players on the map"></aside>
+</section>
 </main>
 
 <footer>
 <svg class="corner bl" viewBox="0 0 210 240" aria-hidden="true"><use href="/ink.svg#corner-bl"/></svg>
 <svg class="corner br" viewBox="0 0 380 244" aria-hidden="true"><use href="/ink.svg#corner-br"/></svg>
 <p id="status"></p>
+<p id="toast" role="status" aria-live="polite"></p>
 <button type="button" id="logout" class="quiet">Log out</button>
 <svg class="taper in" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><use href="/ink.svg#taper"/></svg>
 </footer>
 </div>
-
-<p id="toast" role="status" aria-live="polite"></p>
 
 <dialog id="ask" aria-labelledby="ask-title" aria-describedby="ask-text">
 <form method="dialog">

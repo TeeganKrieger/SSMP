@@ -265,6 +265,9 @@ dialog .line { max-width: 20rem; }
     .tabs button:not([aria-selected="true"]):is(:hover, :focus-visible, .pad :focus) span { opacity: 1; }
     .tabs button:hover { color: var(--text); }
     .tabs button[aria-selected="true"]:hover { color: var(--white); }
+    /* A message takes the place of the status, so that it covers nothing */
+    #toast { position: static; flex: 0 1 auto; min-width: 0; max-width: none; padding: .35rem 1.6rem; transform: none; line-height: 1.2; }
+    #status:has(+ #toast:not(:empty)) { display: none; }
     #status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #logout { flex: none; margin: 0 1.2rem 0 1.6rem; }
 

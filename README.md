@@ -127,6 +127,10 @@ The server's window says where to open it, normally [http://localhost:26980/](ht
 - **Settings** apply at once, are saved to `serversettings.json` and reach all players.
 - **Players** can be kicked, banned (`unban` in the server's window takes it back) and made admins.
 - **World**: characters and worlds can be renamed and deleted, but not the ones in use.
+- **Map**: shows where everybody is, whatever the settings for map icons and the Compass say. It is only for those who
+  can log in here. The picture is the sketch map of [scripterswar.com](https://scripterswar.com/silksong/map?image=sketch)
+  (artwork by Team Cherry). Your browser loads it from there once you open the section; the server neither has nor
+  passes on any of it, and tells that site nothing. Without that site there is only the list of players and areas.
 - **Controller**: works too, once you press a button. Stick or D-pad move and change values, the lower button selects,
   the right one goes back, the upper one resets a setting, the shoulder buttons change the section. Typing needs a
   keyboard. Browsers may offer controllers only on `localhost` or over HTTPS.
@@ -139,6 +143,13 @@ In `consolesettings.json`:
 | `WebPagePort`      | `26980`       | Its TCP port, not the port of the game. If it is taken, the server runs without the page.     |
 | `WebPageAddress`   | `"localhost"` | The IP address to listen on. Anything else than `localhost` is open to others, see below.     |
 | `WebPageHostNames` | `""`          | Further names the page is opened under (a domain), separated by commas.                       |
+| `WebPageMap`       | `true`        | `false` removes the map; the page then loads nothing from other sites.                        |
+| `WebPageMapSource` | `null`        | Only needed if the map's site changes its picture, see below.                                 |
+
+`WebPageMapSource` replaces single built-in values, everything in it may be left out:
+`{ "Tiles": "https://…/{z}_{x}_{y}.webp?v=2", "Page": "https://…", "Scale": 19.2, "X": 197.9, "Y": 673.9, "Areas": { "Bay_Fort": { "Scale": 19.3, "X": 504.8, "Y": 832.8 } } }`.
+`X` and `Y` are where the middle of the first town is on the picture; `Areas` are the islands that it shows apart
+(all built-in values are in `SSMPServer/Web/SketchMap.cs`).
 
 A file from an older version does not have these lines: the defaults apply, add a line to change one.
 

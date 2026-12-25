@@ -1,8 +1,10 @@
+using System;
 using SSMP.Api.Server;
 using SSMP.Game.Server.Auth;
 using SSMP.Game.Settings;
 using SSMP.Internals;
 using SSMP.Math;
+using SSMP.Networking.Packet.Data;
 
 namespace SSMP.Game.Server;
 
@@ -75,6 +77,42 @@ internal class ServerPlayerData : IServerPlayer {
     /// Whether the client of this player has sent its difficulty profile at least once in this session.
     /// </summary>
     public bool HasReceivedDifficulty { get; set; }
+
+    /// <summary>
+    /// Where the player last said to be on the map; null until then. Replaced as a whole, never changed: the web page
+    /// reads it from other threads. Only kept while the player is connected.
+    /// </summary>
+    public WhereaboutsUpdate? Whereabouts { get; private set; }
+
+    /// <summary>
+    /// The last whereabouts that had a place on the map.
+    /// </summary>
+    public WhereaboutsUpdate? LastPlace { get; private set; }
+
+    /// <summary>
+    /// The room that the player entered last, and when.
+    /// </summary>
+    public (string Name, DateTime Since) Room { get; private set; } = ("", DateTime.UtcNow);
+
+    /// <summary>
+    /// Note the room the player enters; one entered again, for example after a death, does not count as new.
+    /// </summary>
+    public void EnterRoom(string name) {
+        if (name != Room.Name) Room = (name, DateTime.UtcNow);
+    }
+
+    /// <summary>
+    /// Note where the player is. What cannot be a place on the map is taken for none.
+    /// </summary>
+    public void SetWhereabouts(WhereaboutsUpdate update) {
+        // Also false for NaN
+        if (!(System.Math.Abs(update.Place.X) < 1000 && System.Math.Abs(update.Place.Y) < 1000)) {
+            update.HasPlace = false;
+        }
+
+        Whereabouts = update;
+        if (update.HasPlace) LastPlace = update;
+    }
 
     /// <summary>
     /// Reference of the authorized list for checking whether this player is authorized.
