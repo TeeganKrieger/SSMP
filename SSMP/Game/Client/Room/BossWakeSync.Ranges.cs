@@ -163,6 +163,9 @@ internal partial class BossWakeSync {
                 if (kind == 0 && (!entered || !seenBefore)) continue;
 
                 var takes = StateThatTakesHero(fsm, next);
+                // Not on a scene host who is away: the talk is left out and the boss woken
+                if (takes != null && !HostPresent(boss.Object.Host) && SkipTalk(fsm)) takes = null;
+
                 if (takes != null && MeetsHostAnywhere.Contains((CurrentScene, fsm.gameObject.name))) {
                     if (HostBusy() is { } busy) {
                         // Asked again as long as the player stands there

@@ -131,6 +131,11 @@ internal static class BossNames {
     public static bool? CanBe(IReadOnlyCollection<string> types, string flag) {
         if (types.Count == 0 || !ByFlag.TryGetValue(flag, out var boss) || boss.Name.Length == 0) return null;
 
+        // Both fights of Coral_11: the pair is listed as the Raging Conchfly and the single one as the Great Conchflies
+        if (flag is "defeatedCoralDrillers" or "defeatedCoralDrillerSolo") {
+            return types.Any(t => t is nameof(EntityType.RagingConchfly) or nameof(EntityType.GreatConchflies));
+        }
+
         return types.Any(
             t => Enum.TryParse(t, out EntityType type) && FlagByType.TryGetValue(type, out var own) &&
                  ByFlag[own].Name == boss.Name
