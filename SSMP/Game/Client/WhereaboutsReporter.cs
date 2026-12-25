@@ -26,6 +26,13 @@ internal class WhereaboutsReporter {
     private readonly NetClient _netClient;
 
     private WhereaboutsUpdate? _last;
+
+    /// <summary>
+    /// The map that the reference room was looked up on, and its place there; null if it has none.
+    /// </summary>
+    private GameMap? _map;
+    private Vector2? _origin;
+
     private float _nextTime;
     private bool _failed;
 
@@ -68,7 +75,7 @@ internal class WhereaboutsReporter {
         System.Math.Abs(last.Place.X - now.Place.X) > MinimumMove ||
         System.Math.Abs(last.Place.Y - now.Place.Y) > MinimumMove;
 
-    private static WhereaboutsUpdate Read(global::GameManager gameManager, GameMap map, HeroController hero) {
+    private WhereaboutsUpdate Read(global::GameManager gameManager, GameMap map, HeroController hero) {
         // The room as the game chooses it for its compass
         string scene;
         MapZone zone;
@@ -93,11 +100,16 @@ internal class WhereaboutsReporter {
         };
 
         map.GetSceneInfo(room, zone, out var mapScene, out var mapObject, out var middle);
-        map.GetSceneInfo(
-            WhereaboutsUpdate.ReferenceRoom, map.GetMapZoneFromSceneName(WhereaboutsUpdate.ReferenceRoom),
-            out _, out var reference, out var origin
-        );
-        if (!mapObject || !reference) return result;
+        if (_map != map) {
+            map.GetSceneInfo(
+                WhereaboutsUpdate.ReferenceRoom, map.GetMapZoneFromSceneName(WhereaboutsUpdate.ReferenceRoom),
+                out _, out var reference, out var at
+            );
+            _origin = reference ? at : null;
+            _map = map;
+        }
+
+        if (!mapObject || _origin is not { } origin) return result;
 
         var place = map.GetMapPosition(hero.transform.position, mapScene, mapObject, middle, map.currentSceneSize);
 

@@ -81,6 +81,10 @@ internal partial class BossDeathManager {
     private readonly HashSet<GameObject> _hidden = [];
 
     private Hook? _playerDeadHook;
+    private Hook? _sparedHook;
+    private string _sparedScene = "";
+    private float _sparedUntil;
+    private float _sparedSaid;
     private bool _nonLethal;
     /// <summary>The held respawn is being handed back to the game.</summary>
     private bool _releasing;
@@ -161,6 +165,15 @@ internal partial class BossDeathManager {
                 nameof(global::GameManager.PlayerDead), BindingFlags.Instance | BindingFlags.Public
             );
             _playerDeadHook = new Hook(method, OnPlayerDead);
+            _sparedHook = new Hook(
+                typeof(HeroController).GetMethod(
+                    nameof(HeroController.TakeDamage), [
+                        typeof(GameObject), typeof(CollisionSide), typeof(int), typeof(HazardType),
+                        typeof(DamagePropertyFlags), typeof(bool)
+                    ]
+                ),
+                OnTakeDamage
+            );
         } catch (Exception e) {
             Logger.Error($"Could not hook GameManager.PlayerDead for the boss death modes:\n{e}");
         }
@@ -177,6 +190,9 @@ internal partial class BossDeathManager {
 
         _playerDeadHook?.Dispose();
         _playerDeadHook = null;
+        _sparedHook?.Dispose();
+        _sparedHook = null;
+        _sparedUntil = 0f;
 
         _fights.Clear();
         _reloadUntil = 0f;

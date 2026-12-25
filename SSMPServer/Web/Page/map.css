@@ -2,13 +2,13 @@
 
 #panel-map { position: relative; }
 #map-sheet { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-#map-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; mask-image: linear-gradient(90deg, transparent, #000 1.6rem calc(100% - 1.6rem), transparent), linear-gradient(transparent, #000 1.6rem calc(100% - 1.6rem), transparent); mask-composite: intersect; }
+#map-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 #map-stage.held { cursor: grabbing; }
 #map-stage:focus-visible { outline: 2px solid transparent; }
 #map-stage:focus-visible ~ #map-tools { outline: 1px solid var(--grey); outline-offset: .3rem; }
 
 /* The picture is white on black: only what is lighter than the page shows */
-.map-tiles { position: absolute; inset: 0; mix-blend-mode: lighten; filter: brightness(1.45); pointer-events: none; }
+.map-tiles { position: absolute; inset: 0; mix-blend-mode: lighten; filter: brightness(1.7); pointer-events: none; mask-image: linear-gradient(90deg, transparent, #000 1.6rem calc(100% - 1.6rem), transparent), linear-gradient(transparent, #000 1.6rem calc(100% - 1.6rem), transparent); mask-composite: intersect; }
 .map-tiles img { position: absolute; top: 0; left: 0; width: 1024px; height: 1024px; max-width: none; transform-origin: 0 0; opacity: 0; transition: opacity .25s; }
 .map-tiles img.there { opacity: 1; }
 
@@ -52,9 +52,7 @@
 @media (max-width: 63.99em) {
     #map-stage { flex: none; height: 56vh; height: 56dvh; min-height: 16rem; margin: 0 -1rem; }
     /* Below, away from the thorns of the frame */
-    #map-tools { top: auto; bottom: 0; left: 0; }
-    #map-credit { order: 1; }
-    #map-sheet { padding-bottom: 2.9rem; }
+    #map-tools { position: static; justify-content: center; background: none; }
     #map-players { position: static; max-height: none; margin: 0; padding: .4rem 0 1rem; background: none; }
     #map-players .traveller { text-align: left; }
 }

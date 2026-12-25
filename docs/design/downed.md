@@ -12,6 +12,9 @@ default death mode. `Normal` and `RespawnOutside` stay as they are.
 * **Fight won:** every downed player gets up (`Prostrate Rise`) in the arena with 1 health, keeps everything (rosaries,
   silk, cocoon from before, deliveries) and is invulnerable for a moment. If the boss's death plays a sequence or
   cutscene, they get up when it is over. They count as present for the win, its rewards and what the boss leaves.
+  For 10 s after standing (in that room, no new fight running) enemies and explosions cannot hurt them: a beaten boss's
+  farewell show must not kill who just got up. Spikes, acid and the like still do. A hit by a boss beaten by its flag
+  starts no new fight until the room was empty.
 * **Fight lost** (nobody alive in it any more, by the rules of `boss-death.md`, also left alone for 20 s): now the
   game's own death runs for every downed player, with everything it costs, then the wipe as today.
 * **Leaving while down is a death:** quitting to the menu, closing the game, a lost connection, `/return`: the save

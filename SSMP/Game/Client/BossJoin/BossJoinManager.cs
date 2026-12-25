@@ -350,11 +350,12 @@ internal class BossJoinManager {
     /// </summary>
     private void OnEnemyDamage(Action<HealthManager, HitInstance> orig, HealthManager self, HitInstance hit) {
         HealthManager? target = null;
+        EntityType? boss = null;
         var before = 0;
         try {
             var own = GamePatcher.IsLocalHitSource(hit);
             if (own && IsArenaEnemy(self.transform)) TakePart();
-            if (own && IsLivingBossObject(self.transform)) {
+            if (own && (boss = LivingBossAt(self.transform)) != null) {
                 target = self.SendDamageTo != null ? self.SendDamageTo : self;
                 before = target.hp;
             }
@@ -364,7 +365,7 @@ internal class BossJoinManager {
 
         orig(self, hit);
 
-        if (target != null && target.hp < before) ReportHit("hit_boss");
+        if (target != null && target.hp < before) ReportHit("hit_boss", boss);
     }
 
     private void OnTakeDamage(
@@ -384,8 +385,8 @@ internal class BossJoinManager {
         try {
             if (playerData != null && playerData.health + playerData.healthBlue < before && go != null) {
                 if (IsArenaEnemy(go.transform)) TakePart();
-                if (IsLivingBossObject(go.transform)) {
-                    ReportHit("hit_by_boss", playerData.health <= 0);
+                if (LivingBossAt(go.transform) is { } boss) {
+                    ReportHit("hit_by_boss", boss, playerData.health <= 0);
                 } else if (State == null && _near) {
                     // Names what a boss hurts with that is no part of it, should a fight ever not begin with that
                     TestEventLog.Log(
@@ -415,17 +416,18 @@ internal class BossJoinManager {
               !(health.hasSpecialDeath && _scriptedDeaths.IsOver(entity.Type, health));
 
     /// <summary>A part of a boss that still lives: what hits a dead one (Widow's bind) is no fight.</summary>
-    private bool IsLivingBossObject(Transform transform) {
-        if (!_netClient.IsConnected) return false;
+    private EntityType? LivingBossAt(Transform transform) {
+        if (!_netClient.IsConnected) return null;
 
         foreach (var entity in _entityManager.ActiveEntities) {
             var boss = BossObject(entity);
             if (boss != null && IsPartOfBoss(transform, entity, boss)) {
-                return IsAlive(entity, boss.GetComponent<HealthManager>()) && !_scriptedDeaths.IsDying(entity.Type);
+                var alive = IsAlive(entity, boss.GetComponent<HealthManager>()) && !_scriptedDeaths.IsDying(entity.Type);
+                return alive ? entity.Type : null;
             }
         }
 
-        return false;
+        return null;
     }
 
     /// <summary>
@@ -470,7 +472,7 @@ internal class BossJoinManager {
         return false;
     }
 
-    private void ReportHit(string what, bool fatal = false) {
+    private void ReportHit(string what, EntityType? boss, bool fatal = false) {
         TakePart();
 
         // An arena fight needs no hits, one without doors lives on them
@@ -482,6 +484,8 @@ internal class BossJoinManager {
         _nextHit = Time.unscaledTime + (state == null ? 1f : HitRefreshSeconds);
         var hasDoors = _arenaSync.HasDoors;
         Send(BossJoinKind.Hit, data => {
+            // So that the server can tell the leftovers of a beaten boss from another one
+            data.Boss = boss?.ToString() ?? "";
             data.HasDoors = hasDoors;
             data.Fatal = fatal;
         });

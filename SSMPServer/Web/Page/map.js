@@ -19,14 +19,6 @@ function openMap() {
     theMap.update(mapState.players);
 }
 
-// For a gamepad: steps in pixels, a factor for the zoom (1 for none). False if the map is not to be seen
-function moveMap(right, down, zoom) {
-    if (tab !== 'map' || !theMap || theMap.failed) return false;
-    if (right || down) theMap.pan(right, down);
-    if (zoom !== 1) theMap.zoomBy(zoom);
-    return true;
-}
-
 class SketchMap {
     // Light enough for the dark map and apart from each other; the next player gets the next one
     static colours = ['#ffc857', '#6fd3ff', '#ff8f7a', '#9be37d', '#d6a4ff', '#ffb3d9', '#5fe3c4', '#e9e36a', '#a9b8ff', '#ffb27a'];
@@ -84,17 +76,23 @@ class SketchMap {
             const [a, b] = [...held.values()];
             return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, far: Math.max(10, Math.hypot(a[0] - b[0], a[1] - b[1])) };
         };
+        const take = event => {
+            stage.setPointerCapture(event.pointerId);
+            stage.classList.add('held');
+        };
         stage.addEventListener('pointerdown', event => {
             if (event.button !== 0 || held.size === 2) return;
-            // A pin is pressed, not dragged, unless a second finger is there
-            if (event.target.closest('.pin') && held.size === 0) return;
-            stage.setPointerCapture(event.pointerId);
             held.set(event.pointerId, [event.clientX, event.clientY]);
-            stage.classList.add('held');
+            // On a pin it may become a press
+            if (!event.target.closest('.pin')) take(event);
         });
         stage.addEventListener('pointermove', event => {
             const last = held.get(event.pointerId);
             if (!last) return;
+            if (!stage.hasPointerCapture(event.pointerId)) {
+                if (Math.hypot(event.clientX - last[0], event.clientY - last[1]) < 6) return;
+                take(event);
+            }
             const before = held.size === 2 && spread();
             held.set(event.pointerId, [event.clientX, event.clientY]);
             if (before) {
@@ -103,7 +101,7 @@ class SketchMap {
                 this.zoomBy(now.far / before.far, now.x - box.left, now.y - box.top);
             } else this.pan(last[0] - event.clientX, last[1] - event.clientY);
         });
-        for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        for (const end of ['pointerup', 'pointercancel', 'pointerleave']) {
             stage.addEventListener(end, event => {
                 held.delete(event.pointerId);
                 if (held.size === 0) stage.classList.remove('held');
@@ -194,6 +192,11 @@ class SketchMap {
         if (id !== null) this.free = false;
         this.list();
         this.free ? this.draw() : this.goToPlayers();
+    }
+
+    followNext() {
+        const there = this.players.filter(p => p.x !== null);
+        if (there.length) this.follow(there[(there.findIndex(p => p.id === this.followed) + 1) % there.length].id);
     }
 
     pan(right, down) {
@@ -343,57 +346,85 @@ class SketchMap {
         this.stage.focus();
     }
 
-    // Names that would lie over each other are fanned out beside the middle of their places, each on a thread
+    // Pins that would lie over each other are fanned out beside the middle of their places, each on a thread
     placePins() {
-        // Heights of the pins, and what a pin with its name is wide at most, or nearly
-        const row = 1.9 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-        const wide = 6 * row;
-        const groups = [];
+        const seen = new Set();
+        let groups = [];
         for (const player of this.players) {
             if (player.x === null) continue;
-            const pin = { player, x: (player.x - this.left) * this.scale, y: (player.y - this.top) * this.scale };
-            const near = groups.filter(g => g.some(o => Math.abs(o.x - pin.x) < wide && Math.abs(o.y - pin.y) < row));
-            for (const group of near) groups.splice(groups.indexOf(group), 1);
-            groups.push([...near.flat(), pin]);
-        }
-        const lines = [];
-        const seen = new Set();
-        for (const group of groups) {
-            const alone = group.length === 1;
-            const rows = Math.ceil(group.length / 2);
-            let middle = [0, 1].map(k => group.reduce((sum, p) => sum + (k ? p.y : p.x), 0) / group.length);
-            if (!alone && middle[0] > 0 && middle[0] < this.width && middle[1] > 0 && middle[1] < this.height) {
-                // Not over the edge
-                const within = (v, edge, size) => size < 2 * edge ? size / 2 : Math.min(size - edge, Math.max(edge, v));
-                middle = [within(middle[0], wide, this.width), within(middle[1], (rows + 1) * row / 2, this.height)];
-            }
-            group.sort((a, b) => a.x - b.x || a.player.id - b.player.id);
-            group.forEach((pin, index) => {
-                const left = alone ? pin.x > this.width - wide && pin.x < this.width : index < rows;
-                const place = index < rows ? index : index - rows;
-                const count = left ? rows : group.length - rows;
-                const x = alone ? pin.x : middle[0] + (left ? -1 : 1) * row * .9;
-                const y = alone ? pin.y : middle[1] + (place - (count - 1) / 2) * row;
-                this.placePin(pin.player, x, y, left);
-                seen.add(pin.player.id);
-                if (!alone) lines.push([pin, x, y]);
-            });
+            seen.add(player.id);
+            const element = this.pin(player);
+            groups.push(this.arrange([{ player, wide: element.offsetWidth, high: element.offsetHeight,
+                x: (player.x - this.left) * this.scale, y: (player.y - this.top) * this.scale }]));
         }
         for (const [id, element] of this.elements) {
             if (seen.has(id)) continue;
             element.remove();
             this.elements.delete(id);
         }
+
+        const over = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        for (let i = 0; i < groups.length; i++) {
+            const other = groups.findIndex((group, k) => k > i && over(groups[i], group));
+            if (other < 0) continue;
+            const both = this.arrange([...groups[i].pins, ...groups[other].pins]);
+            groups = [both, ...groups.filter((_, k) => k !== i && k !== other)];
+            i = -1;
+        }
+
         const space = 'http://www.w3.org/2000/svg';
-        this.threads.replaceChildren(...lines.flatMap(([pin, x, y]) => {
-            const line = document.createElementNS(space, 'line'), dot = document.createElementNS(space, 'circle');
-            for (const [name, value] of [['x1', pin.x], ['y1', pin.y], ['x2', x], ['y2', y]]) line.setAttribute(name, value);
-            for (const [name, value] of [['cx', pin.x], ['cy', pin.y], ['r', 2.5]]) dot.setAttribute(name, value);
-            return [line, dot];
-        }));
+        const draw = (name, values) => {
+            const element = document.createElementNS(space, name);
+            for (const [key, value] of Object.entries(values)) element.setAttribute(key, value);
+            return element;
+        };
+        const threads = [];
+        for (const { pins, places } of groups) {
+            pins.forEach((pin, index) => {
+                const { x, y, left } = places[index];
+                const element = this.elements.get(pin.player.id);
+                element.classList.toggle('left', left);
+                // To the left the pin ends at its place
+                element.style.transform = `translate(${x}px, ${y}px)` + (left ? ' translateX(-100%) translateX(.95rem)' : '');
+                if (pins.length === 1) return;
+                threads.push(draw('line', { x1: pin.x, y1: pin.y, x2: x, y2: y }), draw('circle', { cx: pin.x, cy: pin.y, r: 2.5 }));
+            });
+        }
+        this.threads.replaceChildren(...threads);
     }
 
-    placePin(player, x, y, left) {
+    // Where the pins of a group go, and the box they fill together
+    arrange(pins) {
+        const { high } = pins[0], half = high / 2;
+        if (pins.length === 1) {
+            const [{ x, y, wide }] = pins;
+            // The name on the other side where it would be cut off
+            const left = x - half + wide > this.width && x < this.width + half && x > wide;
+            const from = left ? x + half - wide : x - half;
+            return { pins, places: [{ x, y, left }], left: from, right: from + wide, top: y - half, bottom: y + half };
+        }
+
+        pins.sort((a, b) => a.x - b.x || a.player.id - b.player.id);
+        const rows = Math.ceil(pins.length / 2), aside = high * .9;
+        const wide = side => Math.max(...side.map(pin => pin.wide)) + aside - half;
+        const before = wide(pins.slice(0, rows)), after = wide(pins.slice(rows)), tall = rows * half;
+        const middle = key => pins.reduce((sum, pin) => sum + pin[key], 0) / pins.length;
+        const within = (v, from, to) => from > to ? (from + to) / 2 : Math.min(to, Math.max(from, v));
+        let x = middle('x'), y = middle('y');
+        // Not over the edge, if the place itself is to be seen
+        if (x > 0 && x < this.width && y > 0 && y < this.height) {
+            x = within(x, before, this.width - after);
+            y = within(y, tall, this.height - tall);
+        }
+        const places = pins.map((_, index) => {
+            const left = index < rows;
+            const [place, count] = left ? [index, rows] : [index - rows, pins.length - rows];
+            return { x: x + (left ? -aside : aside), y: y + (place - (count - 1) / 2) * high, left };
+        });
+        return { pins, places, left: x - before, right: x + after, top: y - tall, bottom: y + tall };
+    }
+
+    pin(player) {
         let pin = this.elements.get(player.id);
         if (!pin) {
             pin = button('', () => this.follow(this.followed === player.id ? null : player.id), 'pin');
@@ -408,10 +439,8 @@ class SketchMap {
         pin.title = player.at === 'last' ? `${player.name} was here last` : `${player.name}, ${player.area}`;
         pin.setAttribute('aria-label', pin.title);
         pin.classList.toggle('last', player.at === 'last');
-        pin.classList.toggle('left', left);
         pin.classList.toggle('chosen', player.id === this.followed);
-        // To the left the pin ends at its place
-        pin.style.transform = `translate(${x}px, ${y}px)` + (left ? ' translateX(-100%) translateX(.95rem)' : '');
+        return pin;
     }
 
     /* The list beside the map */
@@ -434,7 +463,12 @@ class SketchMap {
         const focused = box.contains(document.activeElement) ? document.activeElement.dataset.key : null;
         const entries = rows.map(({ player, where, note }) => {
             const place = !this.failed && player.x !== null;
-            const element = button('', () => place && this.follow(this.followed === player.id ? null : player.id), 'traveller');
+            const element = button('', () => {
+                if (!place) return;
+                this.follow(this.followed === player.id ? null : player.id);
+                // On a phone the list goes on below the map
+                this.stage.scrollIntoView({ block: 'nearest' });
+            }, 'traveller');
             const text = make('span');
             const lines = [['title', player.name], ['sub', where], ['sub', note]].filter(line => line[1]);
             text.append(...lines.map(([className, line]) => {
@@ -455,4 +489,34 @@ class SketchMap {
             ...entries.length ? entries : [make('p', 'empty', 'Nobody is online.')]);
         if (focused !== null) entries.find(e => e.dataset.key === focused)?.focus();
     }
+}
+
+// With a controller: sticks and cross move the map, the triggers zoom, buttons go from player to player (see pad.js)
+{
+    const steps = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+    let step = null;
+    addEventListener('DOMContentLoaded', () => {
+        controllers.map = {
+            hints: () => theMap?.failed ? [['pad-down', 'Try again']] : [['pad-stick', 'Move the map'],
+                ['pad-triggers', 'Zoom'], ['pad-down', 'Next player'], ['pad-up', 'All players']],
+            press(button) {
+                if (!theMap) return false;
+                if (theMap.failed) {
+                    if (button === 'a') theMap.retry();
+                } else if (button === 'a') theMap.followNext();
+                else if (button === 'y') theMap.showAll();
+                // The stick comes as a direction too, but moves smoothly by itself
+                else if (steps[button]) step = steps[button];
+                return button === 'a' || button === 'y' || button in steps;
+            },
+            frame({ x, y, rx, ry, lt, rt, seconds }) {
+                const [right, down] = [x || rx, y || ry];
+                if (!theMap || theMap.failed) step = null;
+                else if (right || down) theMap.pan(right * 750 * seconds, down * 750 * seconds);
+                else if (step) theMap.pan(step[0] * 80, step[1] * 80);
+                step = null;
+                if (theMap && !theMap.failed && rt !== lt) theMap.zoomBy(Math.exp((rt - lt) * 1.8 * seconds));
+            }
+        };
+    });
 }
