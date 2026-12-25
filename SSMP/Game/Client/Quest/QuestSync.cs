@@ -212,6 +212,7 @@ internal partial class QuestSync {
             if (InMemory()) return;
 
             RefreshPoolLines();
+            KeepQuestBoard(pd);
 
             // A dialogue, a board and a cutscene take the control away; a bench does too, but nothing is open there
             var hero = HeroController.SilentInstance;
@@ -391,6 +392,17 @@ internal partial class QuestSync {
         pd.visitedCitadel = true;
         MenuStyleUnlock.Unlock("ENDING_B", false);
         TestEventLog.Log("quest_citadel_visit_marked");
+    }
+
+    /// <summary>
+    /// The Bell Beast's end also repairs the quest board of Bone Bottom, but only in the save of the player whose game
+    /// ran that end. The beast is beaten for everybody, so the board is whole for everybody.
+    /// </summary>
+    private static void KeepQuestBoard(PlayerData pd) {
+        if (!pd.defeatedBellBeast || pd.bonebottomQuestBoardFixed) return;
+
+        pd.bonebottomQuestBoardFixed = true;
+        TestEventLog.Log("quest_board_kept");
     }
 
     private void OnTimePasses(Action<global::GameManager> orig, global::GameManager self) {

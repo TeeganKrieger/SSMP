@@ -83,9 +83,6 @@ internal static class LateWins {
     /// </summary>
     public static bool NeedsSharedRewards(string scene) => FlagOf(scene) == "defeatedSongChevalierBoss";
 
-    /// <summary>What the game sets together with a flag and has to be stored with it, null for nothing.</summary>
-    public static string? AlsoSet(string flag) => flag == "defeatedBellBeast" ? "bonebottomQuestBoardFixed" : null;
-
     /// <summary>The flag of the late win of a scene, null if it has none.</summary>
     public static string? FlagOf(string scene) =>
         All.FirstOrDefault(win => win.Scene == scene).Flag ?? AllSet.FirstOrDefault(win => win.Scene == scene).Flag;

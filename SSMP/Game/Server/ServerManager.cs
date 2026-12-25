@@ -2739,11 +2739,6 @@ internal abstract class ServerManager : IServerManager {
             return;
         }
 
-        if (LateWins.AlsoSet(win.Flag) is { } also &&
-            !TrySetPlayerDataWorldData(also, "true", null, "late win", out message)) {
-            Logger.Warn($"Could not store {also}: {message}");
-        }
-
         var fighters = _fightTracker.Winners(win.Scene, win.Reporter, win.Flag);
         _bossRewardManager.AnnounceDefeat(
             win.Flag, win.Room.Select(p => (p.Key, p.Value)).ToList(), win.Record, fighters
