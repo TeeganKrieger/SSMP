@@ -319,12 +319,13 @@ internal class BossJoinManager {
             return;
         }
 
-        var position = new Vector2(data.Position.X, data.Position.Y);
+        var position = _arenaSync.ClearOfDoors(new Vector2(data.Position.X, data.Position.Y));
         // Not controllable any more: stays pending and asks again
         if (!_teleportManager.TryJoinAt(position, out _)) return;
 
         _pending = Source.None;
         Protect();
+        ArenaDoorPolicy.NoteJoined(position);
         Joined?.Invoke();
         TakePart();
         _arenaSync.JudgeNow();
