@@ -65,7 +65,7 @@ internal static class DownShow {
     }
 
     /// <summary>
-    /// Show a fall on an animator, for as long as <paramref name="goOn"/> says. Stops with the game's time.
+    /// Show a fall on an animator, for as long as <paramref name="goOn"/> says. Counts game time, which the pause menu does not stop online.
     /// </summary>
     public static IEnumerator Fall(
         tk2dSpriteAnimator animator, int variant, Func<string, tk2dSpriteAnimationClip?> find, Func<bool> goOn

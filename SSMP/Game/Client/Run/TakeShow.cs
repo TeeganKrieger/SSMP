@@ -18,10 +18,11 @@ namespace SSMP.Game.Client.Run;
 /// <summary>
 /// What taking a cocoon does to the own player: she hangs where she is, the shadow in the broken shell glows and goes
 /// over into her in threads as with a Silk Heart, the screen goes black, and she wakes on safe ground and gets up. It
-/// is a state that is stepped once a frame with the game's time; whatever ends it goes through <see cref="Release"/>.
+/// is a state that is stepped once a frame with game time (which the pause menu does not stop online); whatever ends it
+/// goes through <see cref="Release"/>.
 /// </summary>
 internal class TakeShow {
-    /// <summary>The longest it may hold her, in seconds of the running game.</summary>
+    /// <summary>The longest it may hold her, in seconds of game time.</summary>
     private const float LimitSeconds = 12f;
 
     /// <summary>The glow before the first thread; in step with <see cref="TakeEffect"/>.</summary>
@@ -423,13 +424,13 @@ internal enum TakePart { All, Glow, Threads }
 /// with the room, and with its end.
 /// </summary>
 internal class TakeEffect : MonoBehaviour {
-    private const int Strands = 10, Points = 32, Rings = 3, RimCopies = 8;
+    private const int Strands = 14, Points = 48, Samples = 64, RimCopies = 8;
 
-    /// <summary>The length of a thread, in parts of its flight.</summary>
-    private const float Length = 0.4f;
+    /// <summary>The length of a thread in units, and how much faster it gets on its way (the power of the time).</summary>
+    private const float Length = 1.5f, EaseIn = 1.8f;
 
-    /// <summary>Where the threads come into her from, in degrees: the sides and below, never over her face.</summary>
-    private static readonly float[] Ways = [8f, 172f, 35f, 145f, -28f, 208f, 22f, 158f, -8f, 188f];
+    /// <summary>Her white glow: what it climbs to, what each thread adds for a moment, and how fast that goes.</summary>
+    private const float Glow = 0.8f, Flash = 0.35f, FlashSeconds = 0.09f;
 
     /// <summary>How long after the arrival the others still keep the aura and the infested bar back: until the
     /// screen of who took it is black.</summary>
@@ -452,10 +453,17 @@ internal class TakeEffect : MonoBehaviour {
     private SpriteRenderer? _body, _white, _halo;
     private readonly List<SpriteRenderer> _rim = [];
     private LineRenderer[] _lines = [], _edges = [];
-    private LineRenderer[] _rings = [], _ringEdges = [];
     private Vector3[] _starts = [], _outs = [], _ins = [];
-    private float[] _launch = [];
-    private float _width;
+    private float[] _launch = [], _widths = [];
+    private bool[] _in = [];
+    private readonly Vector3[] _way = new Vector3[Samples];
+    private readonly float[] _far = new float[Samples];
+    private Vector3 _aim;
+    private bool _aimed;
+    private int _entered;
+    private float _flash, _level;
+    private MeshRenderer? _shine;
+    private MeshFilter? _shineShape;
     private float _time, _glowStart, _glowSeconds, _start, _spread, _flight, _wind, _nextTremble;
     private int _layer, _order;
     private bool _arrivedSaid, _full;
@@ -497,9 +505,9 @@ internal class TakeEffect : MonoBehaviour {
         _glowStart = full ? 0.1f : 0f;
         _glowSeconds = full ? 0.3f : 0f;
         _start = full ? 0.4f : 0f;
-        _spread = full ? 0.65f : 0.08f;
-        _flight = full ? 0.65f : 0.22f;
-        _wind = full ? 0.3f : 0.1f;
+        _spread = full ? 0.93f : 0.08f;
+        _flight = full ? 0.5f : 0.22f;
+        _wind = full ? 0.17f : 0.1f;
         if (_part == TakePart.Threads) _glowStart = _glowSeconds = _start = 0f;
         // The threads never leave
         else if (_part == TakePart.Glow) _start = 1000f;
@@ -562,94 +570,54 @@ internal class TakeEffect : MonoBehaviour {
 
     private void MakeThreads(Vector3 centre, Vector2 size) {
         _lineMaterial ??= new Material(Shader.Find("Sprites/Default"));
-        var thick = LooksSettings.Current.Thick;
-        _width = 0.045f * thick;
         _lines = new LineRenderer[Strands];
         _edges = new LineRenderer[Strands];
         _starts = new Vector3[Strands];
         _outs = new Vector3[Strands];
         _ins = new Vector3[Strands];
         _launch = new float[Strands];
+        _widths = new float[Strands];
+        _in = new bool[Strands];
         for (var i = 0; i < Strands; i++) {
-            _edges[i] = Line(_width + 0.022f, Edge, Edge);
-            _lines[i] = Line(_width, Color.white, Pale);
+            _widths[i] = UnityEngine.Random.Range(0.08f, 0.12f) * LooksSettings.Current.Thick / 1.4f;
+            _edges[i] = Line(_widths[i] + 0.025f, new Color(Edge.r, Edge.g, Edge.b, 0.85f));
+            _lines[i] = Line(_widths[i], Color.white);
             _starts[i] = centre + new Vector3(
                 UnityEngine.Random.Range(-0.3f, 0.3f) * size.x, UnityEngine.Random.Range(-0.3f, 0.3f) * size.y, 0f
             );
-            Way(i);
+            // Out to both sides in turn: most high above the shadow, every third far to the side
+            var side = i % 2 == 0 ? -1f : 1f;
+            _outs[i] = i % 3 == 2
+                ? new Vector3(side * UnityEngine.Random.Range(5f, 6f), UnityEngine.Random.Range(1.5f, 2.8f), 0f)
+                : new Vector3(side * UnityEngine.Random.Range(3f, 4.8f), UnityEngine.Random.Range(4f, 6f), 0f);
+            _ins[i] = new Vector3(
+                side * UnityEngine.Random.Range(1.4f, 2.6f), UnityEngine.Random.Range(-0.4f, 1.6f), 0f
+            );
             _launch[i] = _spread * i / (Strands - 1f);
         }
-
-        _rings = new LineRenderer[Rings];
-        _ringEdges = new LineRenderer[Rings];
-        for (var i = 0; i < Rings; i++) {
-            _ringEdges[i] = Line(_width * 0.8f + 0.018f, Edge, Edge);
-            _rings[i] = Line(_width * 0.8f, Color.white, Pale);
-        }
     }
 
-    /// <summary>
-    /// Out of the shadow up and to both sides in turn, wide, and into her from its own side. Tried again as long as
-    /// it would pass over her face.
-    /// </summary>
-    private void Way(int i) {
-        var chest = Chest();
-        var side = i % 2 == 0 ? -1f : 1f;
-        for (var attempt = 0; attempt < 60; attempt++) {
-            _outs[i] = new Vector3(
-                side * UnityEngine.Random.Range(1.6f, 3.4f), UnityEngine.Random.Range(1.6f, 3.4f), 0f
-            );
-            var way = (Ways[i % Ways.Length] + UnityEngine.Random.Range(-6f, 6f)) * Mathf.Deg2Rad;
-            _ins[i] = new Vector3(Mathf.Cos(way), Mathf.Sin(way), 0f) * UnityEngine.Random.Range(1.4f, 2.6f);
-            if (!CrossesFace(i, chest)) return;
-        }
-
-        // Low round instead
-        _outs[i] = new Vector3(side * 2f, -0.6f, 0f);
-    }
-
-    private bool CrossesFace(int i, Vector3 chest) {
-        for (var p = 0; p <= 40; p++) {
-            var from = At(i, p / 40f, chest) - chest;
-            if (Mathf.Abs(from.x) < 0.4f && from.y is > 0.35f and < 1.2f) return true;
-        }
-
-        return false;
-    }
-
-    private Vector3 Chest() {
-        var collider = _target.GetComponent<Collider2D>();
-        var chest = collider != null && collider.enabled ? (Vector3) (Vector2) collider.bounds.center : _target.position;
-        chest.y -= 0.12f;
-        // Just in front of her
-        chest.z = _target.position.z - 0.002f;
-        return chest;
-    }
-
-    /// <summary>A thread, thin and faint at its head, which goes into her.</summary>
-    private LineRenderer Line(float width, Color head, Color tail) {
+    /// <summary>A pure white thread, or its dark edge: a point at its tail.</summary>
+    private LineRenderer Line(float width, Color colour) {
         var line = new GameObject("Thread").AddComponent<LineRenderer>();
         line.transform.SetParent(transform, false);
         line.sharedMaterial = _lineMaterial;
         line.useWorldSpace = true;
         line.positionCount = Points;
+        line.numCapVertices = 2;
         line.widthCurve = new AnimationCurve(
-            new Keyframe(0f, 0.15f), new Keyframe(0.3f, 1f), new Keyframe(0.7f, 0.7f), new Keyframe(1f, 0.1f)
+            new Keyframe(0f, 0.45f), new Keyframe(0.15f, 1f), new Keyframe(0.55f, 0.65f), new Keyframe(1f, 0f)
         );
         line.widthMultiplier = width;
-        var colours = new Gradient();
-        colours.SetKeys(
-            [new GradientColorKey(head, 0f), new GradientColorKey(tail, 1f)],
-            [new GradientAlphaKey(0.15f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(0.85f, 1f)]
-        );
-        line.colorGradient = colours;
+        line.startColor = line.endColor = colour;
         line.sortingLayerID = _layer;
         line.sortingOrder = _order;
         line.enabled = false;
         return line;
     }
 
-    private void Update() {
+    // Late: her frame of this moment is drawn by then
+    private void LateUpdate() {
         if (_target == null) {
             Destroy(gameObject);
             return;
@@ -657,9 +625,9 @@ internal class TakeEffect : MonoBehaviour {
 
         _time += Time.deltaTime;
         var glow = _glowSeconds <= 0f ? 1f : Mathf.Clamp01((_time - _glowStart) / _glowSeconds);
-        // Used up as the threads leave it
-        var used = Mathf.Clamp01((_time - _start) / (_spread + _flight * 0.6f));
-        var left = 1f - Mathf.Clamp01((used - 0.6f) / 0.4f);
+        // Used up in the same measure as she fills with light
+        var used = _level;
+        var left = 1f - used;
 
         var emerged = Mathf.SmoothStep(0f, 1f, _time / EmergeSeconds);
         if (_holder != null && _figure != null && _body != null && _body.sprite != null) {
@@ -685,6 +653,7 @@ internal class TakeEffect : MonoBehaviour {
         }
 
         Draw();
+        Shine();
         if (!_arrivedSaid && _time >= End) {
             _arrivedSaid = true;
             Arrive();
@@ -701,55 +670,123 @@ internal class TakeEffect : MonoBehaviour {
     }
 
     /// <summary>
-    /// Each thread leaves the shadow in a wide arc and goes into her chest, its tail after its head. In the last
-    /// moment a few rings are drawn tight round her there.
+    /// Each thread leaves the shadow in a wide arc, gets faster on its way and goes into the middle of her, its tail
+    /// after its head.
     /// </summary>
     private void Draw() {
+        _level = Mathf.MoveTowards(_level, (float) _entered / Strands, Time.deltaTime * 4f);
         var chest = Chest();
+        _entered = 0;
         for (var i = 0; i < Strands; i++) {
-            var head = (_time - _start - _launch[i]) / _flight;
-            var shown = head > 0f && head - Length < 1f;
+            var time = (_time - _start - _launch[i]) / _flight;
+            if (time >= 1f) {
+                _entered++;
+                if (!_in[i]) {
+                    _in[i] = true;
+                    _flash = Flash;
+                }
+            }
+
+            if (time <= 0f) {
+                _lines[i].enabled = _edges[i].enabled = false;
+                continue;
+            }
+
+            var length = Way(i, chest);
+            // Past the end it keeps the speed it has there, until the tail is in as well
+            var head = time < 1f ? Mathf.Pow(time, EaseIn) * length : length * (1f + EaseIn * (time - 1f));
+            var tail = head - Length;
+            var shown = tail < length;
             _lines[i].enabled = _edges[i].enabled = shown;
             if (!shown) continue;
 
-            // Thinner as it is used up
-            var used = Mathf.Clamp01((head - 1f) / Length);
-            _lines[i].widthMultiplier = _width * (1f - 0.6f * used);
-            _edges[i].widthMultiplier = (_width + 0.022f) * (1f - 0.6f * used);
+            var from = Mathf.Min(head, length);
+            var to = Mathf.Max(0f, tail);
             for (var p = 0; p < Points; p++) {
-                var at = At(i, Mathf.Clamp01(head - Length * p / (Points - 1)), chest);
+                var at = At(Mathf.Lerp(from, to, p / (Points - 1f)));
                 _lines[i].SetPosition(p, at);
                 _edges[i].SetPosition(p, at + Vector3.forward * 0.0005f);
             }
         }
-
-        var wound = (_time - (End - _wind)) / _wind;
-        for (var i = 0; i < Rings; i++) {
-            var shown = wound > 0f && wound < 1f;
-            _rings[i].enabled = _ringEdges[i].enabled = shown;
-            if (!shown) continue;
-
-            // Level, one above the other, closing and tightening
-            var wide = Mathf.Lerp(0.5f, 0.2f, wound * wound);
-            var height = (i - 1) * Mathf.Lerp(0.26f, 0.14f, wound) - 0.05f;
-            var turn = i * 2.1f + wound * 5f;
-            var round = Mathf.Min(1f, wound * 2f) * 1.9f * Mathf.PI;
-            for (var p = 0; p < Points; p++) {
-                var angle = turn - round * p / (Points - 1);
-                var at = chest + new Vector3(Mathf.Cos(angle) * wide, height + Mathf.Sin(angle) * wide * 0.22f, 0f);
-                _rings[i].SetPosition(p, at);
-                _ringEdges[i].SetPosition(p, at + Vector3.forward * 0.0005f);
-            }
-        }
     }
 
-    /// <summary>A point of a thread's way, 0 in the shadow to 1 in her chest.</summary>
-    private Vector3 At(int i, float u, Vector3 chest) {
+    /// <summary>Take the way of a thread as points with their distance from its start; its length comes back.</summary>
+    private float Way(int i, Vector3 chest) {
         var start = new Vector3(_starts[i].x, _starts[i].y, chest.z);
         var first = start + _outs[i];
         var second = chest + _ins[i];
-        var v = 1f - u;
-        return v * v * v * start + 3f * v * v * u * first + 3f * v * u * u * second + u * u * u * chest;
+        for (var s = 0; s < Samples; s++) {
+            var u = s / (Samples - 1f);
+            var v = 1f - u;
+            _way[s] = v * v * v * start + 3f * v * v * u * first + 3f * v * u * u * second + u * u * u * chest;
+            _far[s] = s == 0 ? 0f : _far[s - 1] + Vector3.Distance(_way[s - 1], _way[s]);
+        }
+
+        return _far[Samples - 1];
+    }
+
+    private Vector3 At(float far) {
+        var s = Array.BinarySearch(_far, far);
+        if (s >= 0) return _way[s];
+
+        s = Mathf.Clamp(~s, 1, Samples - 1);
+        return Vector3.Lerp(_way[s - 1], _way[s], Mathf.InverseLerp(_far[s - 1], _far[s], far));
+    }
+
+    /// <summary>
+    /// The middle of what is drawn of her now, smoothed, and a little towards the cape: her pose in the threads lies
+    /// flat and high, far from the middle of what she collides with.
+    /// </summary>
+    private Vector3 Chest() {
+        var look = _target.GetComponent<MeshRenderer>();
+        var middle = look != null && look.enabled ? look.bounds.center : _target.position;
+        // Her art faces left at a positive scale
+        middle.x += Mathf.Sign(_target.lossyScale.x) * 0.12f;
+        var offset = middle - _target.position;
+        _aim = _aimed ? Vector3.Lerp(_aim, offset, 1f - Mathf.Exp(-12f * Time.deltaTime)) : offset;
+        _aimed = true;
+        var chest = _target.position + _aim;
+        // Just in front of her
+        chest.z = _target.position.z - 0.002f;
+        return chest;
+    }
+
+    /// <summary>Her own frame once more, all white, as strong as she is full.</summary>
+    private void Shine() {
+        if (!_full || _part != TakePart.All && _part != TakePart.Threads) return;
+
+        var sprite = _target.GetComponent<tk2dSprite>();
+        var shape = _target.GetComponent<MeshFilter>();
+        var look = _target.GetComponent<MeshRenderer>();
+        var definition = sprite == null ? null : sprite.CurrentSprite;
+        var material = definition == null ? null
+            : definition.materialInst != null ? definition.materialInst : definition.material;
+        _flash = Mathf.MoveTowards(_flash, 0f, Time.deltaTime * Flash / FlashSeconds);
+        // Gone in the black, before the light shows her lying
+        var alpha = Mathf.Min(1f, Glow * _level + _flash) * (1f - Mathf.Clamp01((_time - End - 0.15f) / 0.35f));
+        if (_shine == null) {
+            var shader = Shader.Find("GUI/Text Shader");
+            if (shader == null || shape == null || look == null) return;
+
+            var made = new GameObject("Shine");
+            made.transform.SetParent(transform, false);
+            _shineShape = made.AddComponent<MeshFilter>();
+            _shine = made.AddComponent<MeshRenderer>();
+            _shine.material = new Material(shader);
+            _shine.sortingLayerID = _layer;
+            _shine.sortingOrder = _order;
+        }
+
+        _shine.enabled = alpha > 0.01f && material != null && shape != null && look != null && look.enabled;
+        if (!_shine.enabled) return;
+
+        _shineShape!.sharedMesh = shape!.sharedMesh;
+        _shine.sharedMaterial.mainTexture = material!.mainTexture;
+        _shine.sharedMaterial.color = new Color(1f, 1f, 1f, alpha);
+        var at = _target.position;
+        _shine.transform.position = new Vector3(at.x, at.y, at.z - 0.001f);
+        _shine.transform.rotation = _target.rotation;
+        _shine.transform.localScale = _target.lossyScale;
     }
 
     private void Arrive() {
@@ -844,6 +881,7 @@ internal class TakeEffect : MonoBehaviour {
 
     private void OnDestroy() {
         if (_white != null) Destroy(_white.sharedMaterial);
+        if (_shine != null) Destroy(_shine.sharedMaterial);
         foreach (var rim in _rim) {
             if (rim != null) Destroy(rim.sharedMaterial);
         }
