@@ -65,7 +65,8 @@ internal class LooksTry {
         for (var i = 0; i < Cocoons; i++) {
             if (Fill[i] >= 1f) continue;
 
-            Fill[i] = Mathf.Min(1f, Fill[i] + 1f / 12f);
+            // Twelve are full: in twelfths, or the sum stays a hair below
+            Fill[i] = Mathf.Min(1f, (Mathf.Round(Fill[i] * 12f) + 1f) / 12f);
             return;
         }
     }
@@ -197,7 +198,7 @@ internal class LooksPanel : MonoBehaviour {
         GUILayout.Space(8f);
         GUI.changed = false;
         // Some pages are longer than the window
-        _scroll = GUILayout.BeginScrollView(_scroll);
+        _scroll = GUILayout.BeginScrollView(_scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
 
         var take = false;
         var hit = false;
@@ -310,7 +311,7 @@ internal class LooksPanel : MonoBehaviour {
         var index = System.Math.Max(0, Array.IndexOf(all, now));
         var names = all.Select(id => black && id.StartsWith("wisps") ? "Black " + Word(id).ToLowerInvariant() : Word(id))
                        .ToArray();
-        return all[GUILayout.SelectionGrid(index, names, all.Length > 5 ? 2 : all.Length > 4 ? 3 : all.Length)];
+        return all[GUILayout.SelectionGrid(index, names, all.Length > 2 ? 2 : all.Length)];
     }
 
     private static float Slider(string name, float value, float least, float most) {
