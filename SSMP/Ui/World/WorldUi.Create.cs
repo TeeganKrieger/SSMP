@@ -53,8 +53,14 @@ internal partial class WorldUi {
             Choose = row => {
                 draft.Mode = row.Key == nameof(Gamemode.SteelSoul) ? Gamemode.SteelSoul : Gamemode.Standard;
                 Log("new-world", "gamemode", ("gamemode", row.Key));
-                if (draft.Mode == Gamemode.Standard) _draftDone(draft);
-                else ShowPresets();
+                if (draft.Mode != Gamemode.Standard) {
+                    ShowPresets();
+                    return;
+                }
+
+                // What was changed for a world with rules does not come along
+                draft.Settings = _hostSettings().GetCopy();
+                _draftDone(draft);
             },
             Back = () => {
                 _draftBack();
@@ -119,11 +125,12 @@ internal partial class WorldUi {
 
     private void ShowSettings() {
         var draft = _draft!;
-        RuleCatalog.ApplyFixed(draft.Mode, draft.Settings);
+        var shown = draft.Settings.GetCopy();
+        RuleCatalog.ApplyFixed(draft.Mode, shown);
         _screen.Show(new Page {
             Id = SettingsPage,
             Title = T.SettingsTitle,
-            Rows = WorldPageRows.LockedSettings(draft.Mode, draft.Settings),
+            Rows = WorldPageRows.LockedSettings(draft.Mode, shown),
             Notice = T.SettingsNotice,
             Help = row => SettingCatalog.Find(row.Key) is { } info
                 ? RuleCatalog.LockOf(draft.Mode, info.Id) == SettingLock.Fixed

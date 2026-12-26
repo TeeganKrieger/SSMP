@@ -47,6 +47,7 @@
 <button type="button" role="tab" id="tab-settings" aria-controls="panel-settings"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-settings"/></svg><span>Settings</span></button>
 <button type="button" role="tab" id="tab-players" aria-controls="panel-players"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-players"/></svg><span>Players</span></button>
 <button type="button" role="tab" id="tab-world" aria-controls="panel-world"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-world"/></svg><span>World</span></button>
+<button type="button" role="tab" id="tab-characters" aria-controls="panel-characters" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-one"/></svg><span>Characters</span></button>
 <button type="button" role="tab" id="tab-map" aria-controls="panel-map" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-map"/></svg><span>Map</span></button>
 </div>
 <button type="button" id="next" class="arrow" tabindex="-1" aria-label="Next section"><svg viewBox="0 0 20 24" aria-hidden="true"><use href="/ink.svg#arrow"/></svg></button>
@@ -60,7 +61,7 @@
 <section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings">
 <div class="menu">
 <svg class="head" viewBox="0 0 230 54" aria-hidden="true"><use href="/ink.svg#head"/></svg>
-<div id="group-menu" role="group" aria-label="Groups of settings"></div>
+<div id="group-menu" class="group-menu" role="group" aria-label="Groups of settings"></div>
 <svg class="foot" viewBox="0 0 200 40" aria-hidden="true"><use href="/ink.svg#foot"/></svg>
 <p class="note">Changes work right away and are saved.</p>
 <button type="button" id="reset-all" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/ink.svg#e-reset"/></svg>Reset all</button>
@@ -84,6 +85,10 @@
 <div class="scroll">
 <p id="no-world" hidden>This server isn't running a world. You can set one with "World" in consolesettings.json.</p>
 <div id="world-content">
+<h2 id="mode-title"></h2>
+<svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
+<p class="note" id="mode-note">Set when the world was created.</p>
+<dl id="world-rules" aria-labelledby="mode-title"></dl>
 <h2 id="characters-title">Characters</h2>
 <svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
 <p class="note">Everyone's characters in the world you're playing.</p>
@@ -95,6 +100,21 @@
 </div>
 </div>
 <aside id="world-details" class="details" aria-label="Details"></aside>
+</section>
+
+<section id="panel-characters" class="panel" role="tabpanel" aria-labelledby="tab-characters" hidden>
+<div class="menu">
+<svg class="head" viewBox="0 0 230 54" aria-hidden="true"><use href="/ink.svg#head"/></svg>
+<div id="character-menu" class="group-menu" role="group" aria-label="Characters"></div>
+<svg class="foot" viewBox="0 0 200 40" aria-hidden="true"><use href="/ink.svg#foot"/></svg>
+<p class="note" id="difficulty-note"></p>
+</div>
+<div class="scroll">
+<p id="no-characters" class="empty" hidden>Nobody has made a character in this world yet.</p>
+<div id="difficulty" class="rows" role="group" aria-label="Difficulty"></div>
+<button type="button" id="difficulty-save" class="word">Save</button>
+</div>
+<aside id="character-details" class="details" aria-label="Details"></aside>
 </section>
 
 <section id="panel-map" class="panel full" role="tabpanel" aria-labelledby="tab-map" hidden>

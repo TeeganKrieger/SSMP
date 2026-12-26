@@ -205,6 +205,7 @@
     // Where a section begins
     function home() {
         if (tab === 'settings') return go(group()?.choose);
+        if (tab === 'characters') return go($('character-menu').querySelector('[aria-current="true"]'));
         const list = lists();
         return go(list ? list.items.get(list.key)?.element : $('tab-' + tab));
     }
@@ -256,6 +257,7 @@
         else if (!panel().contains(active()) && active() !== $('logout')) home();
         else if (active() === $('logout')) atLogout(button);
         else if (tab === 'settings') inSettings(button);
+        else if (tab === 'characters') inCharacters(button);
         else if (lists()) inLists(button);
         else if (button === 'a') active().click();
     }
@@ -308,6 +310,27 @@
             if (setting.isSwitch) selected.input.click();
             else if (setting.choices) selected.step(selected.atEnd()[1] ? 1 - setting.choices.length : 1);
         }
+    }
+
+    // Names on the left as the groups of the settings, the values of the chosen one and "Save" on the right
+    function inCharacters(button) {
+        const names = $('character-menu');
+        const inputs = () => [...difficultyRows.values()].map(entry => entry.input);
+        const all = () => [...inputs(), $('difficulty-save')];
+        if (names.contains(active())) {
+            if (button === 'up' || button === 'down') {
+                if (along([...names.children, $('logout')], button === 'up' ? -1 : 1) && names.contains(active())) {
+                    active().click();
+                }
+            } else if (button === 'a' || button === 'right') go(inputs().find(input => !input.disabled));
+            return;
+        }
+
+        const entry = [...difficultyRows.values()].find(e => e.input === active());
+        if (button === 'b') home();
+        else if (button === 'up' || button === 'down') along(all(), button === 'up' ? -1 : 1);
+        else if (entry && (button === 'left' || button === 'right')) entry.step(button === 'left' ? -1 : 1);
+        else if (button === 'a' && active() === $('difficulty-save')) active().click();
     }
 
     function inLists(button) {
