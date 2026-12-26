@@ -6,6 +6,12 @@ namespace SSMP.Ui.Hunt;
 /// </summary>
 internal static class HuntUiTexts {
     public const string LobbyTitle = "Manhunt";
+
+    public const string BackToLobby = "Back to the lobby...";
+    public const string TurnedTitle = "You are a hunter now.";
+    public const string TurnedLine = "Preparing your new character...";
+    public const string LeaveJoined = "Leave the session?";
+    public const string LeaveHosted = "Leave and close your server?";
     public const string Join = "Join";
     public const string You = " (you)";
     public const string PressToMove = "Press to change the team.";

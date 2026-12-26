@@ -196,6 +196,8 @@ internal class HuntStatus {
     public double? ResumeIn { get; set; }
     /// <summary>Why it is paused, as a sentence.</summary>
     public string? PauseReason { get; set; }
+    /// <summary>Paused until somebody who manages the match goes on: a pause for missing players ends by itself.</summary>
+    public bool ResumeByHand { get; set; }
     /// <summary>The clock at which the time is up, null without a limit.</summary>
     public double? TimeLimit { get; set; }
     public List<HuntPlayer> Players { get; set; } = [];

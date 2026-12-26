@@ -102,6 +102,9 @@ internal partial class ServerHuntManager {
     private string _pauseReason = "";
     /// <summary>Somebody paused on purpose: no team loses by being away.</summary>
     private bool _pausedByManager;
+
+    /// <summary>More names than this do not fit on the line of a pause.</summary>
+    private const int NamesShown = 3;
     private DateTime? _goneSince;
     private HuntTeam _gone;
 
@@ -499,6 +502,15 @@ internal partial class ServerHuntManager {
             : HuntTeam.None;
     }
 
+    /// <summary>Who would let the match go on by coming back.</summary>
+    private string WaitingFor(HuntTeam team) {
+        var names = State.Members.Values.Where(m => m.Team == team).Select(m => m.Name).ToList();
+        if (names.Count == 0) return team == HuntTeam.Runner ? "No runner is online." : "No hunter is online.";
+
+        var shown = string.Join(" or ", names.Take(NamesShown));
+        return names.Count > NamesShown ? $"Waiting for {shown} or others." : $"Waiting for {shown}.";
+    }
+
     /// <summary>Whether this player's game is on its way back right now.</summary>
     private bool Rejoins(string key) => _rejoins.TryGetValue(key, out var until) && Now() < until;
 
@@ -576,6 +588,7 @@ internal partial class ServerHuntManager {
             _goneSince = null;
             _gone = HuntTeam.None;
             _resumeAt = now.AddSeconds(ResumeSeconds);
+            _pauseReason = "";
             Publish();
             return false;
         }
@@ -585,7 +598,7 @@ internal partial class ServerHuntManager {
         if (_goneSince == null || _gone != missing) {
             _goneSince = now;
             _gone = missing;
-            Pause(missing == HuntTeam.Runner ? "No runner is online." : "No hunter is online.");
+            Pause(WaitingFor(missing));
             Stored();
             return false;
         }

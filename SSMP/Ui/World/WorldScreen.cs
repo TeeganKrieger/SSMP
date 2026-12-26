@@ -256,7 +256,13 @@ internal class WorldScreen {
     public bool IsOpen => _root != null;
 
     /// <summary>Whether any screen is in front now.</summary>
-    public static bool AnyOpen => _front != null;
+    public static bool AnyOpen => _front is { GivesWay: false };
+
+    /// <summary>A screen that only fills a wait: whatever else wants to open does so and takes its place.</summary>
+    public bool GivesWay;
+
+    /// <summary>Put this over everything that the mod has drawn since it opened.</summary>
+    public void Raise() => _root?.transform.SetAsLastSibling();
 
 
     /// <summary>Whether one of the buttons has the focus, not a row.</summary>

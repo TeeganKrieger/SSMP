@@ -92,7 +92,7 @@ internal class HuntHud {
         if (status.Phase == HuntPhase.Paused) {
             content.Main = resumeIn is { } left ? T.GoingOn((int) System.Math.Ceiling(left)) : T.Paused;
             content.Sub = resumeIn != null ? ""
-                : (status.PauseReason ?? "") + (status.CanManage ? "\n" + T.ResumeHint : "");
+                : (status.PauseReason ?? "") + (status is { CanManage: true, ResumeByHand: true } ? "\n" + T.ResumeHint : "");
             content.Cover = Shade;
             return;
         }

@@ -102,6 +102,7 @@ internal partial class ServerHuntManager {
             Clock = State.Clock,
             ResumeIn = _resumeAt is { } at ? System.Math.Max(0, (at - Now()).TotalSeconds) : null,
             PauseReason = State.Phase == HuntPhase.Paused ? _pauseReason : null,
+            ResumeByHand = State.Phase == HuntPhase.Paused && _pausedByManager,
             TimeLimit = InMatch ? TimeLimit() : null,
             Players = players.Select(m => new HuntPlayer {
                 Id = m.Peer.Id,

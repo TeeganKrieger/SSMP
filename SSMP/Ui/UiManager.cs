@@ -13,6 +13,7 @@
 // 2026-12-25: The return to the menu waits for a room that loads for spectating
 // 2026-12-25: Added the Manhunt lobby and HUD; the pause menu has a "Run" entry
 // 2026-12-25: The title menu is hidden for as long as a menu of the mod lies over it
+// 2026-12-26: A cover stands over the menus while the player joins a match again
 
 using System;
 using System.Collections;
@@ -242,6 +243,17 @@ internal class UiManager : IUiManager {
 
     private readonly TitleCover _titleCover = new();
 
+    /// <summary>Stands over everything while the player is taken through the menu into a match again.</summary>
+    internal RejoinCover RejoinCover { get; } = new();
+
+    /// <summary>Whether a screen of the mod has taken over from <see cref="RejoinCover"/>.</summary>
+    internal bool HasRejoinArrived => _huntUi.IsOpen || _worldUi.IsOpen;
+
+    /// <summary>Back to the title menu from wherever a rejoin that was given up has got to.</summary>
+    internal void ShowTitleAfterRejoin() => HandlePauseKey();
+
+    internal bool IsGoingToMultiplayerMenu => _isGoingToMultiplayerMenu;
+
     private SaveScreenImport _saveScreenImport = null!;
 
     /// <summary>The game's save selection is fading out under a menu of ours.</summary>
@@ -391,7 +403,7 @@ internal class UiManager : IUiManager {
         _titleGuard = new TitleMenuGuard(
             () => ServerSettingsMenu.Blocking || SceneUtil.GetCurrentSceneName() == MenuTitleSceneName &&
                 (_connectGroup.IsActive() || _worldUi.IsOpen || _huntUi.IsOpen || _huntUi.HoldsTitle ||
-                 _returningFromWorldUi || _isGoingToMultiplayerMenu ||
+                 _returningFromWorldUi || RejoinCover.IsUp || _isGoingToMultiplayerMenu ||
                  _isLeavingMultiplayerMenu || _saveScreenImport.Blocking),
             IsInMultiplayerFlow,
             () => UM.mainMenuButtons?.gameObject.FindGameObjectInChildren(MultiplayerButtonName),
@@ -1853,7 +1865,7 @@ internal class UiManager : IUiManager {
         if (!atTitle) _worldUiFromMultiplayerMenu = _hidingSaveScreen = false;
         _titleGuard.Update(atTitle);
         _titleCover.Update(atTitle && (_connectGroup.IsActive() || _worldUi.IsOpen || _huntUi.IsOpen ||
-                                       _huntUi.HoldsTitle || _returningFromWorldUi));
+                                       _huntUi.HoldsTitle || _returningFromWorldUi || RejoinCover.IsUp));
         _saveScreenImport.Update(atTitle);
         WatchTitle(atTitle);
         FadeOutLateTitle(atTitle);
@@ -1981,7 +1993,8 @@ internal class UiManager : IUiManager {
     /// </summary>
     private void HandlePauseKey() {
         // Once is enough, whoever asks
-        if (_isLeavingMultiplayerMenu ||
+        // The multiplayer menu may be open behind the cover, which has its own way of leaving
+        if (_isLeavingMultiplayerMenu || RejoinCover.IsUp ||
             !_connectGroup.IsActive() && !_worldUi.IsOpen && !_huntUi.IsOpen && (_titleComing || IsTitleComplete)) return;
 
         CloseMenus();

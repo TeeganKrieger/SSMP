@@ -222,6 +222,13 @@ internal partial class HuntManager {
 
         _sitting = sitting;
 
+        // Never more health than masks, also where nothing else looks, as between two rooms
+        if (Team == HuntTeam.Hunter && pd.health > pd.CurrentMaxHealth) {
+            TestEventLog.Log("hunt_clamped", ("health", pd.health), ("max", pd.CurrentMaxHealth));
+            pd.health = pd.CurrentMaxHealth;
+            Run.HealthDisplay.RefreshWhenBack();
+        }
+
         if (Team == HuntTeam.Runner) {
             Tell(pd);
         } else if (Team == HuntTeam.Hunter && InRoom()) {
@@ -271,7 +278,8 @@ internal partial class HuntManager {
         }
 
         var masks = HuntRules.HunterMasks(rules, gained);
-        if (pd.maxHealthBase != masks) pd.maxHealthBase = pd.maxHealth = masks;
+        // Both, also when only one of them is off
+        pd.maxHealthBase = pd.maxHealth = masks;
         pd.health = System.Math.Min(pd.health, masks);
     }
 
