@@ -7,8 +7,8 @@ namespace SSMP.Game.Client.Run;
 
 /// <summary>
 /// A soft edge around her own shape, taken from the very frame that is drawn: copies of it in one colour, moved a little
-/// to all sides and put behind her. Empty it is a dark smoke; as the cocoon fills it fades over silver to white and grows
-/// wider and stronger. Full it is a wide glow that breathes slowly, after one sweep from the feet to the tips.
+/// to all sides and put behind her. Empty it is a wide black halo; as the cocoon fills it fades over silver to white and
+/// grows stronger. Full it is a wide glow that breathes slowly, after one sweep from the feet to the tips.
 /// </summary>
 [DefaultExecutionOrder(1001)]
 internal class OutlineFill : ProgressAura {
@@ -16,6 +16,15 @@ internal class OutlineFill : ProgressAura {
 
     /// <summary>How long the sweep takes as it becomes full.</summary>
     private const float SweepSeconds = 0.5f;
+
+    // The look at these fills; in between it goes evenly from one to the next. How light it is, how far it reaches (in
+    // widths), and how dense one copy of each of its three layers is
+    private static readonly float[] Fills = [0f, 0.2f, 0.4f, 0.6f, 0.8f, 0.95f, 1f];
+    private static readonly float[] Shades = [0f, 0.36f, 0.6f, 0.75f, 0.86f, 0.97f, 1f];
+    private static readonly float[] Reaches = [3.4f, 2.8f, 2.3f, 2.6f, 3f, 3.5f, 3.6f];
+    private static readonly float[] Outer = [0.05f, 0.045f, 0.035f, 0.028f, 0.035f, 0.045f, 0.047f];
+    private static readonly float[] Middle = [0.085f, 0.075f, 0.07f, 0.075f, 0.085f, 0.095f, 0.098f];
+    private static readonly float[] Inner = [0.22f, 0.2f, 0.23f, 0.24f, 0.27f, 0.3f, 0.31f];
 
     private static readonly Dictionary<Texture, Material> Materials = new();
 
@@ -96,25 +105,23 @@ internal class OutlineFill : ProgressAura {
             Ring(width * 3.2f, Faint(Whole, (0.08f + 0.05f * pulse) * strength), float.MinValue, float.MaxValue, 12);
             Ring(width * 4.6f, Faint(Whole, (0.04f + 0.025f * pulse) * strength), float.MinValue, float.MaxValue, 12);
         } else {
-            var colour = Shade(_level);
+            // Empty a wide black halo; with the fill it turns light and draws in, then grows again
             var bright = 1f + 0.4f * _flash;
-            colour = Color.Lerp(colour, Color.white, 0.3f * _flash);
-            // A trace of cool grey where it is dark, or it is lost in a dark room
-            var grey = (1f - Mathf.Clamp01(_level * 2f)) * (Carry.maxColorComponent < 0.45f ? Rim : 0f);
-            var cool = new Color(0.42f, 0.49f, 0.64f);
-            var inner = Color.Lerp(colour, cool, 0.2f * grey);
-            var outer = Color.Lerp(colour, cool, 0.75f * grey);
-            Ring(
-                width * (1.15f + 0.15f * _level), Faint(inner, Mathf.Lerp(0.28f, 0.38f, _level) * bright * strength),
-                float.MinValue, float.MaxValue, 8
-            );
-            Ring(
-                width * (2.3f + 0.3f * _level), Faint(outer, Mathf.Lerp(0.14f, 0.12f, _level) * bright * strength),
-                float.MinValue, float.MaxValue, 12
-            );
-            if (_level > 0.3f) {
-                Ring(width * 3f, Faint(colour, 0.035f * _level * strength), float.MinValue, float.MaxValue, 12);
+            var colour = Color.Lerp(Shade(At(Shades, _level)), Color.white, 0.3f * _flash);
+            var reach = At(Reaches, _level);
+            // A thin cool grey edge outside the dark halo, or it is lost in a dark room. It is drawn first: the halo
+            // covers all of it but that edge
+            var dark = 1f - Mathf.Clamp01(_level / 0.4f);
+            if (dark > 0f && Carry.maxColorComponent < 0.45f) {
+                Band(reach + 0.45f, new Color(0.42f, 0.49f, 0.60f), 0.065f * dark * Rim, 12);
             }
+
+            Band(reach, colour, At(Outer, _level) * bright, 12);
+            Band(reach * 0.66f, colour, At(Middle, _level) * bright, 12);
+            Band(Mathf.Max(1.1f, reach * 0.36f), colour, At(Inner, _level) * bright, 8);
+
+            void Band(float away, Color shade, float alpha, int ways) =>
+                Ring(width * away, Faint(shade, alpha * strength), float.MinValue, float.MaxValue, ways);
         }
 
         // Becoming full: one short bright sweep from the feet to the tips
@@ -149,15 +156,23 @@ internal class OutlineFill : ProgressAura {
         }
     }
 
-    /// <summary>From the carry color over silver to the full one, so that the middle is no flat grey.</summary>
-    private Color Shade(float fill) {
-        var silver = Color.Lerp(Carry, Whole, 0.5f);
-        // Between dark and light a cool, clear silver stands better than the plain middle
-        if (Carry.maxColorComponent < 0.45f && Whole.maxColorComponent > 0.8f && Whole.b > 0.8f) {
-            silver = new Color(0.56f, 0.64f, 0.8f);
-        }
+    /// <summary>A value of one of the tables at this fill.</summary>
+    private static float At(float[] values, float fill) {
+        var i = 1;
+        while (i < Fills.Length - 1 && fill > Fills[i]) i++;
+        return Mathf.Lerp(values[i - 1], values[i], Mathf.InverseLerp(Fills[i - 1], Fills[i], fill));
+    }
 
-        return fill < 0.5f ? Color.Lerp(Carry, silver, fill * 2f) : Color.Lerp(silver, Whole, fill * 2f - 1f);
+    /// <summary>
+    /// Between the carry color (0) and the full one (1). Between black and white the silver is a touch cool, as a plain
+    /// grey looks brown or lilac.
+    /// </summary>
+    private Color Shade(float along) {
+        var colour = Color.Lerp(Carry, Whole, along);
+        var cool = Mathf.Clamp01(4f * along * (1f - along));
+        colour.r *= 1f - 0.04f * cool;
+        colour.b = Mathf.Min(1f, colour.b * (1f + 0.035f * cool));
+        return colour;
     }
 
     /// <summary>Add the part of one triangle that lies between two heights, moved to its side.</summary>
