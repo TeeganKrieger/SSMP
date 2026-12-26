@@ -87,6 +87,12 @@ internal class ServerPlayerData : IServerPlayer {
     /// <summary>The count of the loads of a spectator, as last reported.</summary>
     public ushort SpectateLoad { get; set; }
 
+    /// <summary>Whether this player was told that somebody watches them.</summary>
+    public bool IsHudWanted { get; set; }
+
+    /// <summary>The display of this player as last reported while watched.</summary>
+    public HudValues? Hud { get; set; }
+
     /// <summary>Counted up with every room the player enters.</summary>
     public ushort SceneVisit { get; set; }
 
