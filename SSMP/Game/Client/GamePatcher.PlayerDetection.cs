@@ -7,6 +7,7 @@
 // 2026-12-22: Range checks test collider shape and also work before an enemy has a target
 // 2026-12-22 to 2026-12-23: Fixed when Shakra's and Garmond's duels end with several players
 // 2026-12-25: Duel losers and players outside a running arena are ignored by detection
+// 2026-12-25: Manhunt: hunters in fights, boss rooms and enemy targeting; who counts for health scaling
 
 using System;
 using System.Linq;
@@ -174,7 +175,8 @@ internal partial class GamePatcher {
         if (IsDuelExit(self)) return AreAllPlayersInside(self);
         // Garmond gives up her spar when the player is gone: one who is far back must not end it for the fighters
         var hero = HeroController.instance;
-        var localSitsOut = hero != null && PlayerTargetRegistry.SitsOut(hero.gameObject);
+        var localSitsOut = hero != null && (PlayerTargetRegistry.SitsOut(hero.gameObject) ||
+                                             Arena.HuntFights.Unaimed(self.gameObject, hero.gameObject));
         if (IsSparRange(self)) {
             if (!localSitsOut && orig(self) || IsLivingPlayerInside(self)) return true;
 

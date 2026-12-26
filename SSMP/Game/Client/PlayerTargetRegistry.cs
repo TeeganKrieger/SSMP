@@ -5,6 +5,7 @@
 // 2026-12-20: Remote players are tracked with ID, name and recent deaths, for aggro targeting
 // 2026-12-24: A downed player who gets up is no longer treated as dead
 // 2026-12-25: Players sitting out a lost duel count as dead for targeting
+// 2026-12-25: a character dead in a Steel Soul run is no target of enemies
 
 using System;
 using System.Collections.Generic;
@@ -138,6 +139,9 @@ internal static class PlayerTargetRegistry {
     /// <summary>Whether this player sits out a lost duel.</summary>
     public static bool SitsOut(GameObject player) => AnySittingOut?.Invoke() == true && SittingOut?.Invoke(player) == true;
 
+    /// <summary>Whether a remote player's character is dead in a Steel Soul run, for targets and health scaling.</summary>
+    public static Func<ushort, bool>? DeadForGood;
+
     /// <summary>
     /// Whether the given tracked player root is known to be dead (local hero state or a recent remote death report).
     /// </summary>
@@ -150,8 +154,9 @@ internal static class PlayerTargetRegistry {
         }
 
         return TryGetRemotePlayerInfo(player, out var id, out _) &&
-               RemotePlayerDeathTimes.TryGetValue(id, out var time) &&
-               Time.unscaledTime - time < RemoteDeathIgnoreSeconds;
+               (DeadForGood?.Invoke(id) == true ||
+                RemotePlayerDeathTimes.TryGetValue(id, out var time) &&
+                Time.unscaledTime - time < RemoteDeathIgnoreSeconds);
     }
 
     /// <summary>

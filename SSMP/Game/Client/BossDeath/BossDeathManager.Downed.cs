@@ -89,14 +89,16 @@ internal partial class BossDeathManager {
     private bool ShouldGoDown(bool nonLethal) {
         try {
             var gameManager = global::GameManager.instance;
-            if (!_netClient.IsConnected || Mode != BossDeathMode.Downed || gameManager == null) return false;
+            // A hunter of Manhunt dies the game's way and comes back by the match's rules
+            if (!_netClient.IsConnected || Mode != BossDeathMode.Downed || gameManager == null ||
+                Arena.HuntFights.LocalIsHunter) return false;
 
             var playerData = PlayerData.instance;
             var scene = SceneUtil.GetCurrentSceneName();
             // Every death in a memory is non-lethal. Red's is one way and is left alone
             var memory = gameManager.IsMemoryScene();
             var fight = CurrentFight;
-            var others = _playerData.Values.Any(p => p.IsInLocalScene);
+            var others = _playerData.Values.Any(p => p.IsInLocalScene && !Arena.HuntFights.IsHunter(p.Id));
             string? why = null;
             if (memory ? scene == "Memory_Red" : nonLethal) why = "non_lethal";
             // Steel Soul without a world of it (a player's own save) keeps the game's death
@@ -440,6 +442,8 @@ internal partial class BossDeathManager {
         HeroController self, GameObject go, CollisionSide side, int amount, HazardType hazard,
         DamagePropertyFlags flags, bool playWoundAudio
     ) {
+        if (amount > 0 && IsHuntSafe) return;
+
         if (Time.time < _sparedUntil && amount > 0 && hazard is HazardType.ENEMY or HazardType.EXPLOSION &&
             SceneUtil.GetCurrentSceneName() == _sparedScene && CurrentFight is not { Phase: BossFightPhase.Running }) {
             // Contact asks every physics step: say it once a second

@@ -12,6 +12,7 @@
 // 2026-12-24 to 2026-12-25: Web page data, taking a joiner's newer world copy, wish story steps
 // 2026-12-25: Spectators of the whole world are sent what happens in the room they watch
 // 2026-12-25: Gamemodes: locked settings, the dead of a Steel Soul run, no more old Steel Soul wipe
+// 2026-12-25: Manhunt: hunters in fights, boss rooms and enemy targeting; who counts for health scaling
 
 using System;
 using Newtonsoft.Json;
@@ -392,7 +393,10 @@ internal abstract partial class ServerManager : IServerManager {
             NetServer, id => _playerData.TryGetValue(id, out var p) ? p : null, () => _playerData.Values
         );
         // The dead of a Steel Soul run are no fighters
-        _fightTracker = new ServerFightTracker(ArenaManager, LivingPlayers, _teleportManager.IsInBossFight);
+        _fightTracker = new ServerFightTracker(ArenaManager, LivingPlayers, _teleportManager.IsInBossFight) {
+            Outsider = IsHunter
+        };
+        ArenaManager.Hunt.IsHunter = IsHunter;
         // Before the death modes, which ask the tracker
         _teleportManager.BossStatusChanged += _fightTracker.OnBossStatus;
         ServerShutdownEvent += _fightTracker.Reset;
@@ -408,14 +412,14 @@ internal abstract partial class ServerManager : IServerManager {
         _fightTracker.FirstBlowDeath += _bossDeathManager.OnFirstBlowDeath;
         _bossDeathManager.WentDown += OnPlayerDown;
         _bossDeathManager.GotUp += OnPlayerGotUp;
-        _lateWins = new ServerLateWins(LivingPlayers, IsDefeatStored, StoreLateWin);
+        _lateWins = new ServerLateWins(FightingPlayers, IsDefeatStored, StoreLateWin);
         _bossDeathManager.WentDown += id => _lateWins.SetDown(id, true);
         _bossDeathManager.GotUp += id => _lateWins.SetDown(id, false);
         _bossDeathManager.Decided += OnBossDecided;
         PlayerDisconnectEvent += player => _lateWins.SetDown(player.Id, false);
         ServerShutdownEvent += _lateWins.Reset;
         _bossJoinManager = new ServerBossJoinManager(
-            NetServer, InternalServerSettings, _fightTracker, LivingPlayers,
+            NetServer, InternalServerSettings, _fightTracker, FightingPlayers,
             _bossDeathManager.IsLockedOut, _bossDeathManager.IsOut
         ) { IsCarrying = Worlds.IsCarrying };
         _teleportManager.BossStatusChanged += _bossDeathManager.OnBossStatus;

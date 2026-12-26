@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using SSMP.Game.Client.Entity;
+using SSMP.Game.Client.Hunt;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
 using UnityEngine;
@@ -69,27 +70,62 @@ internal partial class ArenaSync {
     public Func<bool>? LocalDown;
 
     /// <summary>Whether enemies of some arena are kept from a player outside right now.</summary>
-    public static bool AnyShutOut => _current is { } sync && sync._targetFights.Exists(f => f.Outsiders);
+    public static bool AnyShutOut =>
+        _current is { } sync && sync._targetFights.Exists(f => f.Outsiders) || HuntFights.AnyUnaimed;
 
     /// <summary>Whether this enemy belongs to an arena that has a player outside to be kept from.</summary>
-    public static bool Restricts(GameObject enemy) => _current?.FightOf(enemy) != null;
+    public static bool Restricts(GameObject enemy) =>
+        _current?.FightOf(enemy) != null || HuntFights.AnyUnaimed && HuntFights.IgnoresHunters(enemy);
 
     /// <summary>Whether this player is no target of this enemy, as the arena's fight goes on without them.</summary>
     public static bool ShutsOut(GameObject enemy, GameObject player) =>
+        HuntFights.Unaimed(enemy, player) ||
         _current?.FightOf(enemy) is { } fight && !fight.Contains(player.transform.position);
 
     /// <summary>
     /// The target of an enemy: the approved one if it may be, else (with <paramref name="standIn"/>) a player inside.
     /// </summary>
     public static GameObject? TargetInArena(GameObject enemy, GameObject? approved, bool standIn) {
-        if (_current is not { } sync || sync.FightOf(enemy) is not { } fight) return approved;
+        if (_current is not { } sync || sync.FightOf(enemy) is not { } fight) {
+            return Hunted(enemy, approved, standIn);
+        }
 
         if (approved != null && fight.Contains(approved.transform.position) &&
+            !HuntFights.Unaimed(enemy, approved) &&
             !PlayerTargetRegistry.IsPlayerDead(approved)) {
             return approved;
         }
 
         return standIn ? sync.StandIn(fight, enemy) : null;
+    }
+
+    /// <summary>
+    /// Manhunt, outside of arenas: an enemy that leaves hunters alone and would be after one (with no target that is
+    /// the own hero) gets the nearest runner.
+    /// </summary>
+    private static GameObject? Hunted(GameObject enemy, GameObject? approved, bool standIn) {
+        if (!HuntFights.InMatch) return approved;
+
+        var hero = HeroController.SilentInstance;
+        var aimed = approved != null ? approved : hero != null ? hero.gameObject : null;
+        if (aimed == null || !HuntFights.Unaimed(enemy, aimed) ||
+            enemy.GetComponentInParent<HealthManager>(true) == null) return approved;
+        if (!standIn) return null;
+
+        GameObject? nearest = null;
+        var best = float.PositiveInfinity;
+        foreach (var player in PlayerTargetRegistry.GetTrackedPlayers()) {
+            if (player == null || !player.activeInHierarchy || PlayerTargetRegistry.IsPlayerDead(player) ||
+                HuntFights.IsHunterObject(player)) continue;
+
+            var distance = ((Vector2) player.transform.position - (Vector2) enemy.transform.position).sqrMagnitude;
+            if (distance >= best) continue;
+
+            best = distance;
+            nearest = player;
+        }
+
+        return nearest;
     }
 
     private TargetFight? FightOf(GameObject enemy) {
@@ -119,7 +155,7 @@ internal partial class ArenaSync {
             : float.PositiveInfinity;
         var target = current;
         foreach (var player in fight.Living) {
-            if (player == null || player == current) continue;
+            if (player == null || player == current || HuntFights.Unaimed(enemy, player)) continue;
 
             var distance = ((Vector2) player.transform.position - position).sqrMagnitude;
             if (distance >= best) continue;
@@ -280,7 +316,10 @@ internal partial class ArenaSync {
         foreach (var player in PlayerTargetRegistry.GetTrackedPlayers()) {
             if (player == null || !player.activeInHierarchy) continue;
 
+            // Manhunt: a hunter in the arena is no fighter of it
             if (!fight.Contains(player.transform.position)) {
+                fight.Outsiders = true;
+            } else if (HuntFights.IsHunterObject(player) && HuntLink.Current?.Rules.HuntBossesAimAtHunters != true) {
                 fight.Outsiders = true;
             } else if (!PlayerTargetRegistry.IsPlayerDead(player) &&
                        !(hero != null && player == hero.gameObject && LocalDown?.Invoke() == true)) {

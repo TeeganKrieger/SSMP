@@ -80,6 +80,8 @@ internal partial class RunManager {
         bossDeath.SteelGetsUp = () => _worldSession.Rules?.GetUpAfterBoss == true;
         bossDeath.SteelDied = OnDied;
         bossDeath.OutOfTheRun = () => IsOut;
+        PlayerTargetRegistry.DeadForGood = id =>
+            Active && _status?.Characters.Any(c => c.Player == id && c.Life != LifeState.Alive) == true;
     }
 
     /// <summary>Whether the world's character plays by Steel Soul: its world is one, or it is a runner of a match.</summary>

@@ -25,7 +25,9 @@ internal enum ArenaDataKind : byte {
     /// <summary>
     /// The parry that ends a boss, <see cref="ArenaParryState"/> (scene host to the others, and back). Not stored.
     /// </summary>
-    FinalParry = 8
+    FinalParry = 8,
+    /// <summary>Manhunt: whether the sending player is inside the boss area of the scene (client to server).</summary>
+    HuntPresence = 9
 }
 
 /// <summary>

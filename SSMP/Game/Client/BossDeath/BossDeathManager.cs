@@ -128,7 +128,7 @@ internal partial class BossDeathManager {
         _teleportManager = teleportManager;
         _returnToBench = returnToBench;
 
-        _arenaSync.LockedOut = () => IsLockedOut;
+        _arenaSync.LockedOut = () => IsLockedOut || IsHuntShut;
     }
 
     /// <summary>
@@ -171,6 +171,7 @@ internal partial class BossDeathManager {
         EventHooks.SparesDeath.Add(SparesPinstressDeath);
         Room.DuelLossSync.Running["Peak_07"] = () => CurrentFight is { Phase: BossFightPhase.Running };
         _watchSound.RegisterHooks();
+        RegisterHuntHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         try {
@@ -205,6 +206,7 @@ internal partial class BossDeathManager {
         EventHooks.SparesDeath.Remove(SparesPinstressDeath);
         Room.DuelLossSync.Running.Remove("Peak_07");
         _watchSound.DeregisterHooks();
+        DeregisterHuntHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
 
         _playerDeadHook?.Dispose();
@@ -265,6 +267,11 @@ internal partial class BossDeathManager {
         }
 
         _fights[data.Scene] = data;
+        // Manhunt: a runner gets a moment after the win
+        if (data.Phase == BossFightPhase.Won && known is { Phase: BossFightPhase.Running } &&
+            data.Scene == SceneUtil.GetCurrentSceneName()) {
+            ProtectRunner("boss_won");
+        }
     }
 
     /// <summary>
@@ -293,6 +300,7 @@ internal partial class BossDeathManager {
     }
 
     private void OnUpdate() {
+        UpdateHunt();
         if (Time.unscaledTime < _nextTick) return;
 
         _nextTick = Time.unscaledTime + 0.2f;
@@ -450,7 +458,8 @@ internal partial class BossDeathManager {
 
     private bool ShouldHold(global::GameManager gameManager) {
         try {
-            if (!_netClient.IsConnected || Mode != BossDeathMode.Spectate) return false;
+            // A hunter of Manhunt dies the game's way and comes back by the match's rules
+            if (!_netClient.IsConnected || Mode != BossDeathMode.Spectate || Arena.HuntFights.LocalIsHunter) return false;
 
             var playerData = PlayerData.instance;
             var fight = CurrentFight;
