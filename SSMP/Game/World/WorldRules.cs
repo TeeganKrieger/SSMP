@@ -84,6 +84,7 @@ internal class WorldRules {
     public int HuntRevivals { get; set; } = 1;
     public int HuntSilkBase { get; set; } = 15;
     public int HuntSilkPerDeath { get; set; } = 15;
+    public bool HuntGetUpAfterBoss { get; set; }
     public int HuntOutRunners { get; set; }
     public int HuntTurnAfter { get; set; } = 180;
     public int HuntRespawnPerTurned { get; set; } = 15;
@@ -118,7 +119,7 @@ internal class WorldRules {
         rules.SilkOnlyInArea = false;
         rules.MasksLost = 0;
         rules.BindPenalty = false;
-        rules.GetUpAfterBoss = false;
+        rules.GetUpAfterBoss = HuntGetUpAfterBoss;
         rules.EasiestDifficulty = 0;
         return rules;
     }
@@ -243,6 +244,8 @@ internal static class RuleCatalog {
             "Silk that a runner has to put into the cocoon.", 0, 500, 5, null),
         new(nameof(WorldRules.HuntSilkPerDeath), Gamemode.Manhunt, "Runners", "More silk per further death",
             "", 0, 500, 5, null),
+        new(nameof(WorldRules.HuntGetUpAfterBoss), Gamemode.Manhunt, "Runners", "Get up after a won boss fight",
+            "A runner who falls in a boss fight gets up if the other runners win it. Only with \"Steel Soul\".", 0, 1, 1, null),
         new(nameof(WorldRules.HuntOutRunners), Gamemode.Manhunt, "Runners", "Runners who are out",
             "They watch the rest, or become hunters.", 0, 1, 1, ["Spectate", "Infection"]),
         new(nameof(WorldRules.HuntTurnAfter), Gamemode.Manhunt, "Runners", "Infection: time to be revived",

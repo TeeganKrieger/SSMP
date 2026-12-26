@@ -236,7 +236,7 @@ Replaces what sections 4.2 and 4.3 say about looks and texts. The same in Steel 
   comes in, glowing when it is full. They fill one after the other in the order they were taken. No line of text.
 * **Dying** plays the game's own death animation, fades to black, then watching begins; also in a boss fight, where the
   cocoon appears once the fight is over. **Exception:** if the rule lets players get up after a won fight, a death in a
-  boss fight is going down, with the slow fall and getting up of a Standard world.
+  boss fight is going down (Steel Soul and Manhunt), with the slow fall and getting up of a Standard world.
 * **A watcher sees the display of the player they watch:** health, silk, and their cocoons. The name of who is
   watched stands at the top of the screen, in every kind of world.
 * **The own cocoon can be watched too,** as long as it lies: it is one more choice beside the living players. So the dead
@@ -480,6 +480,7 @@ show it. In the same room it must be sent; elsewhere it must not be. Three more 
 | Time limit | Off, or 10 minutes to 10 hours | Off; 2 hours with "clock" |
 | Time lost per runner death | 0 to 30 minutes | 7 minutes (only with "clock") |
 | Revivals per runner | 0 to 20, or no limit | 1 |
+| Get up after a won boss fight | on/off | Off |
 | Silk for a revival, more per further death | 0 to 500 each | 15, 15 |
 | Runners who are out | Spectate / infection | Spectate |
 | Infection: time to be revived | 0 to 10 minutes | 3 minutes |
