@@ -12,6 +12,7 @@
 // 2026-12-25: Character difficulty of worlds and the client side of Steel Soul runs
 // 2026-12-25: Manhunt matches on the players' side, joining again through the menu
 // 2026-12-25: Wired in spectating anywhere in the world; nothing of a watched room is sent
+// 2026-12-25: The pause menu gets what a dead player can do
 
 using System;
 using System.Collections.Generic;
@@ -490,6 +491,7 @@ internal partial class ClientManager : IClientManager {
         _playerManager.Initialize();
         _animationManager.Initialize(_serverSettings);
         _uiManager.ServerSettingsMenu.Source = _settingsLink;
+        _uiManager.ServerSettingsMenu.Run = (object) _runManager as Run.IRunMenu;
         _mapManager.Initialize();
         _whereaboutsReporter.Initialize();
 

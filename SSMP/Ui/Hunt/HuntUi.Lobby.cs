@@ -371,14 +371,23 @@ internal partial class HuntUi {
         rows.AddRange(recap.Highlights.Select((h, i) => new PageRow {
             Key = "highlight:" + i, Title = h, Heading = T.Highlights
         }));
-        var players = HuntTexts.Ordered(recap).ToList();
-        rows.AddRange(players.Select((p, i) => new PageRow {
-            Key = "recap-player:" + i,
-            Title = p.Turned ? p.Name + T.WasTurned : p.Name,
-            Right = HuntTexts.Short(p),
-            Color = ColorOf(p.Team),
-            Heading = T.Players
-        }));
+        foreach (var team in HuntTexts.Sides) {
+            var members = HuntTexts.Members(recap, team);
+            if (members.Count == 0) continue;
+
+            rows.Add(new PageRow {
+                Key = "table:" + (int) team, Title = HuntTexts.Teams(team), Color = ColorOf(team),
+                Cells = HuntTexts.Heads(team), Head = true, Heading = T.Players
+            });
+            rows.AddRange(members.Select((p, i) => new PageRow {
+                Key = $"recap-player:{(int) team}:{i}",
+                Title = p.Turned ? p.Name + T.WasTurned : p.Name,
+                Cells = HuntTexts.Values(team, p),
+                Color = ColorOf(team),
+                Heading = T.Players
+            }));
+        }
+
         rows.AddRange(recap.Events.Select((e, i) => new PageRow {
             Key = "event:" + i, Title = HuntTexts.Sentence(e, Area), Right = HuntTexts.Time(e.At), Heading = T.Timeline
         }));
@@ -389,10 +398,7 @@ internal partial class HuntUi {
             Rows = rows,
             ValueRoom = 420f,
             TwoLineHelp = true,
-            Help = row => row.Key.StartsWith("recap-player:", StringComparison.Ordinal)
-                ? string.Join(",  ", HuntTexts.Stats(players[int.Parse(row.Key.Substring(13), CultureInfo.InvariantCulture)])
-                    .Select(s => $"{s.Name} {s.Value}"))
-                : row.Title,
+            Help = row => row.Cells == null ? row.Title : HuntTexts.Legend,
             Back = () => Go(LobbyPage),
             Buttons = [new PageButton { Label = T.ToLobby }]
         };
