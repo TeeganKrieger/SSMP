@@ -18,7 +18,7 @@ internal class LooksSettings {
     private const string FileName = "looks.json";
 
     public static readonly string[] Auras = [
-        "threads-loose", "outline-fill", "tornado", "tornado-tight", "brew", "brew-dense", "brew-poison", "none", "charge-faint", "charge-strong", "silk-threads", "silk-long", "wisps", "wisps-dense", "thread",
+        "ribbon", "outline-fill", "tornado", "tornado-tight", "brew", "brew-dense", "brew-poison", "none", "charge-faint", "charge-strong", "silk-threads", "silk-long", "wisps", "wisps-dense", "thread",
         "thread-pulse", "thread-pooled"
     ];
 
@@ -110,6 +110,9 @@ internal class LooksSettings {
                 if (read.Sizes?.Length != Indicators.Length) read.Sizes = Each(1f);
                 if (read.Rights?.Length != Indicators.Length) read.Rights = Each(0f);
                 if (read.Ups?.Length != Indicators.Length) read.Ups = Each(0f);
+                // The loose threads became the ribbon
+                if (read.CarryAura == "threads-loose") read.CarryAura = "ribbon";
+                if (read.FullAura == "threads-loose") read.FullAura = "ribbon";
                 read.Indicator = System.Math.Max(1, System.Math.Min(Indicators.Length, read.Indicator));
                 return read;
             }

@@ -18,7 +18,7 @@ internal abstract class ProgressAura : MonoBehaviour {
     protected Transform Carrier = null!;
     protected Renderer Look = null!;
 
-    public static bool Is(string name) => name is "threads-loose" or "outline-fill";
+    public static bool Is(string name) => name is "ribbon" or "outline-fill";
 
     public virtual void Make(Renderer look, Transform carrier) {
         Look = look;

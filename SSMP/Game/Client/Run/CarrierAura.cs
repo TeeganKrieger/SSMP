@@ -254,7 +254,7 @@ internal class CarrierAura {
             var look = at.GetComponent<MeshRenderer>() ?? hero.GetComponent<MeshRenderer>();
             var made = name switch {
                 "brew" or "brew-dense" or "brew-poison" => BrewAura.Make(name, look),
-                "threads-loose" => Quiet<LooseThreads>(look, at),
+                "ribbon" => Quiet<SilkRibbon>(look, at),
                 "outline-fill" => Quiet<OutlineFill>(look, at),
                 "tornado" => Tornado(at, false),
                 "tornado-tight" => Tornado(at, true),

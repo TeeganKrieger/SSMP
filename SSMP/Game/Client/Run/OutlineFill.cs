@@ -6,14 +6,20 @@ using UnityEngine;
 namespace SSMP.Game.Client.Run;
 
 /// <summary>
-/// A thin soft edge of light around her own shape, taken from the very frame that is drawn: copies of it in one colour,
-/// moved a little to all sides and put behind her. It is light up to a level and thin and dark above; the level rises
-/// from the feet to the horns as the cocoon fills. Full, it is closed all round and breathes slowly.
+/// A soft edge around her own shape, taken from the very frame that is drawn: copies of it in one colour, moved a little
+/// to all sides and put behind her. It is light up to a level and a wider dark smoke above; the level rises from the
+/// feet to the root of the horns as the cocoon fills. Only full does the light close over the horns, wider, breathing
+/// slowly, after one sweep from the feet to the tips.
 /// </summary>
 [DefaultExecutionOrder(1001)]
 internal class OutlineFill : ProgressAura {
-    private const int Ways = 8;
-    private const float Width = 0.04f;
+    private const float Width = 0.045f;
+
+    /// <summary>Where the level ends short of full: at the root of the horns, of her height.</summary>
+    private const float HornRoot = 0.8f;
+
+    /// <summary>Half the height over which the light turns into the dark, and how long the sweep of full takes.</summary>
+    private const float Soft = 0.07f, SweepSeconds = 0.5f;
 
     private static readonly Dictionary<Texture, Material> Materials = new();
 
@@ -29,8 +35,8 @@ internal class OutlineFill : ProgressAura {
     private Transform _shape = null!;
     private tk2dSprite? _sprite;
     private AuraPose _pose = null!;
-    private float _level, _flash, _fill, _time, _low;
-    private bool _started;
+    private float _level, _flash, _fill, _time, _low, _sweep = 2f;
+    private bool _started, _wasFull;
 
     public override void Make(Renderer look, Transform carrier) {
         base.Make(look, carrier);
@@ -64,7 +70,12 @@ internal class OutlineFill : ProgressAura {
         if (!_started) {
             _started = true;
             _level = _fill = fill;
+            _wasFull = Full;
         }
+
+        if (Full && !_wasFull) _sweep = 0f;
+        _wasFull = Full;
+        _sweep += passed / SweepSeconds;
 
         if (fill > _fill + 0.01f || fill < _fill - 0.01f) _flash = 1f;
         _fill = fill;
@@ -84,32 +95,58 @@ internal class OutlineFill : ProgressAura {
         var box = _sprite.GetBounds();
         var from = Mathf.Lerp(_pose.Ground, box.min.y, _low);
         var height = Mathf.Lerp(_pose.StandingHeight, box.size.y, _low);
-        var level = Full || _level > 0.995f ? float.MaxValue : from + height * _level;
+        // Full is closed all round; short of it the level stays below the horns
+        var level = Full ? float.MaxValue : from + height * HornRoot * _level;
 
         var pulse = Full ? 0.5f + 0.5f * Mathf.Sin(_time * 3f) : 0f;
         var width = Width * Size * (1f + 0.25f * pulse) / size;
         var strength = Mathf.Clamp01(Strength);
-        var dark = Carry.maxColorComponent < 0.45f;
+        var light = Whole;
+        var dark = Carry;
+        // A trace of cool grey in the outer smoke, or it is lost in a dark room
+        var smoke = Color.Lerp(Carry, new Color(0.34f, 0.4f, 0.52f), Carry.maxColorComponent < 0.45f ? 0.55f * Rim : 0f);
 
         _points.Clear();
         _uvs.Clear();
         _colours.Clear();
         _triangles.Clear();
+
         // Under the level: light, with a fainter rim around it
-        Ring(width, Faint(Whole, 0.3f * strength), float.MinValue, level);
-        Ring(width * 2.2f, Faint(Whole, (0.09f + 0.05f * pulse) * strength), float.MinValue, level);
-        // Above: thin and dark, with a trace of a pale edge to be seen in dark rooms
+        var under = level < float.MaxValue ? level - Soft : level;
+        Ring(width, Faint(light, 0.45f * strength), float.MinValue, under, 8);
+        Ring(width * 2f, Faint(light, (0.14f + 0.06f * pulse) * strength), float.MinValue, under, 12);
         if (level < float.MaxValue) {
-            if (dark && Rim > 0f) {
-                Ring(width * 1.2f, Faint(new Color(0.8f, 0.79f, 0.92f), 0.08f * Rim * strength), level, float.MaxValue);
+            // A short soft step from the light to the dark
+            const int slices = 3;
+            for (var i = 0; i < slices; i++) {
+                var part = (i + 0.5f) / slices;
+                var above = level - Soft + 2f * Soft * i / slices;
+                var below = level - Soft + 2f * Soft * (i + 1) / slices;
+                var colour = Color.Lerp(light, dark, part);
+                Ring(width * (1f + 0.3f * part), Faint(colour, Mathf.Lerp(0.45f, 0.26f, part) * strength), above, below, 8);
+                Ring(width * (2f + 0.4f * part), Faint(colour, Mathf.Lerp(0.14f, 0.09f, part) * strength), above, below, 12);
             }
 
-            Ring(width * 0.65f, Faint(Carry, 0.6f * strength), level, float.MaxValue);
+            // Above: a soft dark smoke, clearly wider than her own line
+            Ring(width * 1.3f, Faint(dark, 0.26f * strength), level + Soft, float.MaxValue, 8);
+            Ring(width * 2.4f, Faint(smoke, 0.11f * strength), level + Soft, float.MaxValue, 12);
+            // A tiny brighter spot where the level meets her sides
+            Ring(width * 1.3f, Faint(Color.white, 0.55f * strength), level - 0.025f, level + 0.025f, 8);
+        } else {
+            // Full: a wider glow
+            Ring(width * 3.2f, Faint(light, (0.08f + 0.05f * pulse) * strength), float.MinValue, level, 12);
+            Ring(width * 4.6f, Faint(light, (0.04f + 0.025f * pulse) * strength), float.MinValue, level, 12);
         }
 
         // New silk or lost: a short light where the level is
         if (_flash > 0f && level < float.MaxValue) {
-            Ring(width * 2.6f, Faint(Color.white, 0.3f * _flash * strength), level - 0.12f, level + 0.12f);
+            Ring(width * 2.6f, Faint(Color.white, 0.25f * _flash * strength), level - 0.12f, level + 0.12f, 8);
+        }
+
+        // Becoming full: one short bright sweep from the feet to the tips
+        if (_sweep < 1f) {
+            var at = from + height * 1.1f * _sweep;
+            Ring(width * 2.8f, Faint(Color.white, 0.6f * strength), at - 0.2f, at + 0.2f, 8);
         }
 
         _mesh.Clear();
@@ -118,9 +155,9 @@ internal class OutlineFill : ProgressAura {
         _mesh.SetColors(_colours);
         _mesh.SetTriangles(_triangles, 0);
 
-        void Ring(float away, Color32 colour, float above, float below) {
-            for (var way = 0; way < Ways; way++) {
-                var angle = way * Mathf.PI * 2f / Ways;
+        void Ring(float away, Color32 colour, float above, float below, int ways) {
+            for (var way = 0; way < ways; way++) {
+                var angle = way * Mathf.PI * 2f / ways;
                 var moved = new Vector3(Mathf.Cos(angle) * away, Mathf.Sin(angle) * away, 0f);
                 var indices = definition.indices;
                 for (var i = 0; i + 2 < indices.Length; i += 3) {
