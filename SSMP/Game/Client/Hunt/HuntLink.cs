@@ -53,6 +53,11 @@ internal class HuntLink {
     public bool IsPlaying(ushort id) =>
         InMatch && Status!.Players.Any(p => p.Id == id && p.Role == HuntRole.Playing);
 
+    /// <summary>Whether nothing of this player is to be seen: they wait to spawn, or are dead.</summary>
+    public bool IsHidden(ushort id) => InMatch && Status!.Players.Any(
+        p => p.Id == id && p.Role is HuntRole.Waiting or HuntRole.Bound or HuntRole.Out
+    );
+
     /// <summary>Whether the own player is a hunter in a match: the world is not theirs to change.</summary>
     public bool IsHunter => InMatch && OwnTeam == HuntTeam.Hunter;
 

@@ -415,6 +415,8 @@ internal partial class ServerHuntManager {
         state.NextLifeline = 0;
         state.Events = [];
         state.Abilities = [];
+        state.Chase = "";
+        state.ChaseSeconds = 0;
         state.Recap = null;
         ResetMatch();
 
@@ -426,6 +428,7 @@ internal partial class ServerHuntManager {
             member.FirstSpawn = true;
             member.Lives = Rules.HuntLives;
             member.Stats = new HuntStats();
+            member.Rooms = [];
         }
 
         var place = 0;

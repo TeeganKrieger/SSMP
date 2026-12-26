@@ -172,8 +172,8 @@ internal partial class ServerHuntManager {
 
         var first = recap.Events.FirstOrDefault(e => e.Kind == HuntEventKind.Kill);
         if (first != null) lines.Add($"First blood: {first.By} killed {first.Who} after {Time(first.At)}");
-        if (_longestChase.Seconds > 0) {
-            lines.Add($"Longest chase: {_longestChase.Text}, {Time(_longestChase.Seconds)}");
+        if (State.ChaseSeconds > 0) {
+            lines.Add($"Longest chase: {State.Chase}, {Time(State.ChaseSeconds)}");
         }
 
         var killer = recap.Players.OrderByDescending(p => p.Stats.Kills).FirstOrDefault();

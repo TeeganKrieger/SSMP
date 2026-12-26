@@ -5,12 +5,14 @@
 // 2026-12-23: Position updates carry the map zone; other players are shown on the overview of all areas
 // 2026-12-23: Remote icons are parented like the game's own so their positions are right
 // 2026-12-25: A spectator has no map icon
+// 2026-12-25: Nor has who waits or is dead in a Manhunt match
 
 using System.Collections.Generic;
 using System.Linq;
 using GlobalEnums;
 using GlobalSettings;
 using SSMP.Api.Client;
+using SSMP.Game.Client.Hunt;
 using SSMP.Game.Settings;
 using SSMP.Hooks;
 using SSMP.Networking.Client;
@@ -86,6 +88,9 @@ internal class MapManager : IMapManager {
     public void Initialize() {
         // Register the disconnect event so we can remove map icons
         _netClient.DisconnectEvent += OnDisconnect;
+
+        // Somebody may die, or come back, while the map is open
+        HuntLink.Current.Changed += UpdateMapIconsActive;
     }
 
     /// <summary>
@@ -374,8 +379,8 @@ internal class MapManager : IMapManager {
             return;
         }
 
-        foreach (var entry in _mapEntries.Values) {
-            if (!entry.HasMapIcon || entry.GameObject == null) continue;
+        foreach (var (id, entry) in _mapEntries) {
+            if (!entry.HasMapIcon || entry.GameObject == null || HuntLink.Current.IsHidden(id)) continue;
 
             // Zones that no area of the overview stands for (and no zone at all) have no place for an icon
             var zone = entry.Zone;
@@ -406,9 +411,9 @@ internal class MapManager : IMapManager {
     /// Update all existing map icons based on whether they should be active according to server settings.
     /// </summary>
     private void UpdateMapIconsActive() {
-        foreach (var mapEntry in _mapEntries.Values) {
+        foreach (var (id, mapEntry) in _mapEntries) {
             if (mapEntry.HasMapIcon && mapEntry.GameObject != null) {
-                mapEntry.GameObject.SetActive(_displayingIcons);
+                mapEntry.GameObject.SetActive(_displayingIcons && !HuntLink.Current.IsHidden(id));
             }
         }
     }
@@ -440,7 +445,7 @@ internal class MapManager : IMapManager {
             // The position is relative to the parent of the game's own icon
             compassIconPrefab.transform.parent
         );
-        mapIcon.SetActive(_displayingIcons);
+        mapIcon.SetActive(_displayingIcons && !HuntLink.Current.IsHidden(id));
 
         var unityPosition = new Vector3(
             position.X,

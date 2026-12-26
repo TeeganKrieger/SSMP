@@ -9,6 +9,7 @@ using GlobalEnums;
 using MonoMod.RuntimeDetour;
 using SSMP.Api.Server;
 using SSMP.Game.Client.Arena;
+using SSMP.Game.Client.Hunt;
 using SSMP.Game.Client.Reward;
 using SSMP.Game.Client.Spectate;
 using SSMP.Game.Client.Teleport;
@@ -301,6 +302,8 @@ internal partial class BossDeathManager {
 
     private void OnUpdate() {
         UpdateHunt();
+        // Every frame in a match: who has just come into the room is not to flash up
+        if (HuntLink.Current.InMatch) UpdateHidden();
         if (Time.unscaledTime < _nextTick) return;
 
         _nextTick = Time.unscaledTime + 0.2f;
@@ -364,16 +367,15 @@ internal partial class BossDeathManager {
 
     /// <summary>
     /// Spectators are not there for the others: not drawn, not targeted, not hit (all via the inactive container).
+    /// Nor is who waits or is dead in a match, with their name tag.
     /// </summary>
     private void UpdateHidden() {
         var fight = _netClient.IsConnected ? CurrentFight : null;
         var wanted = new HashSet<GameObject>();
-        if (fight != null) {
-            foreach (var id in fight.Spectators) {
-                if (_playerData.TryGetValue(id, out var player) && player.IsInLocalScene &&
-                    player.PlayerContainer != null) {
-                    wanted.Add(player.PlayerContainer);
-                }
+        foreach (var (id, player) in _playerData) {
+            if ((fight?.Spectators.Contains(id) == true || HuntLink.Current.IsHidden(id)) &&
+                player.IsInLocalScene && player.PlayerContainer != null) {
+                wanted.Add(player.PlayerContainer);
             }
         }
 

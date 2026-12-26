@@ -75,10 +75,13 @@ internal class HuntHud {
         ref Content content, HuntStatus status, HuntLink link, double? resumeIn, string lifelineKey, bool choosing
     ) {
         var clock = link.Clock;
-        content.Clock = status.TimeLimit is { } limit
-            ? $"{HuntTexts.Time(clock)} / {HuntTexts.Time(limit)}"
-            : HuntTexts.Time(clock);
-        content.Goal = HuntTexts.Goal(status.Rules);
+        // A menu of the mod over the game, such as the choice of a station, has its title where these stand
+        if (!choosing && !WorldScreen.AnyOpen) {
+            content.Clock = status.TimeLimit is { } limit
+                ? $"{HuntTexts.Time(clock)} / {HuntTexts.Time(limit)}"
+                : HuntTexts.Time(clock);
+            content.Goal = HuntTexts.Goal(status.Rules);
+        }
 
         if (status.Phase == HuntPhase.Loading) {
             content.Main = T.Loading;

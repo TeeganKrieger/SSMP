@@ -52,6 +52,9 @@ internal partial class HuntManager {
     private readonly HuntAlarm _alarm = new();
     private List<HuntSighting> _sightings = [];
 
+    /// <summary>The map that was shown last and not closed since.</summary>
+    private GameMap? _openMap;
+
     public HuntManager(
         NetClient netClient,
         Dictionary<ushort, ClientPlayerData> playerData,
@@ -116,6 +119,7 @@ internal partial class HuntManager {
         ResetCharacter();
         _loaded = false;
         _map.Clear();
+        _openMap = null;
         _sightings = [];
         _link.Clear();
     }
@@ -184,6 +188,8 @@ internal partial class HuntManager {
 
         if (notice.Sightings is { } sightings) {
             _sightings = sightings;
+            // Also on a map that is open: the marks go when the lifeline is over
+            if (_openMap != null) ShowSightings(_openMap);
             TestEventLog.Log("hunt_sightings", ("count", sightings.Count));
         }
     }
@@ -263,10 +269,21 @@ internal partial class HuntManager {
     }
 
     private void OnMapShown(GameMap map) {
-        if (!Hunter || _sightings.Count == 0) return;
+        _openMap = map;
+        ShowSightings(map);
+    }
+
+    private void ShowSightings(GameMap map) {
+        if (!Hunter || _sightings.Count == 0) {
+            _map.Clear();
+            return;
+        }
 
         _map.Show(map, _sightings.Select(s => (s.Scene, s.X, s.Y)).ToList(), map.compassIcon.gameObject);
     }
 
-    private void OnMapClosed(GameMap map) => _map.Clear();
+    private void OnMapClosed(GameMap map) {
+        _openMap = null;
+        _map.Clear();
+    }
 }
