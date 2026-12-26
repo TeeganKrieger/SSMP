@@ -12,6 +12,7 @@ using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SSMP.Game.Client.Save;
+using SSMP.Game.Server.Hunt;
 using SSMP.Game.Server.Run;
 using SSMP.Game.Server.Save;
 using SSMP.Game.Settings;
@@ -137,6 +138,8 @@ internal partial class ServerWorldManager : IDisposable {
         public int UploadNumber = int.MinValue;
         public DateTime MirrorAt = DateTime.MinValue;
         public long MirrorCounter = -1;
+        public readonly Numbers RunNumbers = new();
+        public readonly Numbers HuntNumbers = new();
     }
 
     private record PendingAnswer(ushort Id, int Number, long SavedAt, bool Final);
@@ -342,6 +345,7 @@ internal partial class ServerWorldManager : IDisposable {
             TestEventLog.Log("world_closed", ("folder", _folder), ("saved", saved));
             _save = null;
             _run = null;
+            _hunt = null;
             _store = null;
             _hold?.Dispose();
             _hold = null;
@@ -373,6 +377,10 @@ internal partial class ServerWorldManager : IDisposable {
         if (_save == null || !_peers.TryGetValue(id, out var peer)) return;
 
         peer.Ready = true;
+        // A match sends its state first, so that the game shows the lobby and not the list of characters
+        _hunt?.OnReady(
+            new HuntPeer(peer.Id, KeyOf(peer), peer.Name, peer.IsHost, MayEdit(peer), true, peer.Character)
+        );
         SendList(peer);
         if (peer.IsHost) _save.Meta.HostName = peer.Name;
 
@@ -389,11 +397,13 @@ internal partial class ServerWorldManager : IDisposable {
 
         _peers.Remove(id);
         _pending.RemoveAll(p => p.Id == id);
+        if (_hunt != null && _peers.Values.All(p => p.Key != peer.Key)) _hunt.OnLeft(KeyOf(peer));
         if (peer.Character == null) return;
 
         TestEventLog.Log("world_character_released", ("player", peer.Name), ("character", peer.Character));
         _run?.OnLeft();
         _run?.Refresh();
+        _hunt?.SyncRunners();
         ApplyHeldDifficulties(false);
         SendListToPickers();
     });
@@ -465,7 +475,9 @@ internal partial class ServerWorldManager : IDisposable {
     private void Tick() {
         if (_save == null) return;
 
-        _run?.Tick();
+        // The waits of a run stand while a match is paused
+        if (_hunt?.Phase != HuntPhase.Paused) _run?.Tick();
+        _hunt?.Tick();
         ApplyHeldDifficulties(false);
 
         var now = DateTime.UtcNow;
@@ -486,7 +498,8 @@ internal partial class ServerWorldManager : IDisposable {
 
     /// <summary>The host needs no copy: the world is on its computer.</summary>
     private bool NeedsMirror(Peer peer) =>
-        peer is { IsHost: false, Character: not null } && peer.MirrorCounter < _save!.Meta.SaveCounter;
+        // A copy has the saves of both teams, so there is none while a match runs
+        !InMatch && peer is { IsHost: false, Character: not null } && peer.MirrorCounter < _save!.Meta.SaveCounter;
 
     private (long Counter, WorldMessage Message, int Size) CurrentMirror() {
         var counter = _save!.Meta.SaveCounter;
@@ -640,7 +653,8 @@ internal partial class ServerWorldManager : IDisposable {
             if (_save == null) return AdminResult.NoWorld;
 
             var name = CleanName(newName);
-            var result = !_save.Characters.ContainsKey(id) ? AdminResult.NotFound
+            var result = InMatch ? AdminResult.NotAllowed
+                : !_save.Characters.ContainsKey(id) ? AdminResult.NotFound
                 : HolderOf(id) != null ? AdminResult.InUse
                 : newName != null && name == null ? AdminResult.BadName
                 : AdminResult.Ok;
@@ -667,7 +681,10 @@ internal partial class ServerWorldManager : IDisposable {
         }
     }
 
-    private List<CharacterInfo> CharacterInfos() => _save!.Characters.Select(c => new CharacterInfo {
+    /// <param name="only">The only character to list, for a player of a Manhunt world.</param>
+    private List<CharacterInfo> CharacterInfos(Func<string, bool>? only = null) => _save!.Characters.Where(
+        c => only == null || only(c.Key)
+    ).Select(c => new CharacterInfo {
         Id = c.Key,
         Name = c.Value.Name,
         LastPlayedBy = c.Value.LastPlayedBy,
@@ -681,10 +698,12 @@ internal partial class ServerWorldManager : IDisposable {
     }).OrderByDescending(c => c.LastPlayed).ToList();
 
     private void SendList(Peer peer) {
+        // In a match nobody learns of the characters of others
+        var own = _hunt == null ? null : HuntCharacterOf(peer);
         var list = new CharacterList {
             World = _save!.Meta,
             Rules = _save.Rules,
-            Characters = CharacterInfos(),
+            Characters = CharacterInfos(_hunt == null ? null : id => id == own),
             CanEdit = MayEdit(peer)
         };
         Send(peer, WorldMessageKind.CharacterList, list);
@@ -720,9 +739,15 @@ internal partial class ServerWorldManager : IDisposable {
             return;
         }
 
+        // A match gives each player their character
+        if (_hunt != null && (pick.Id == null || HuntCharacterOf(peer) != pick.Id)) {
+            Refuse(peer, CharacterPickError.Unknown);
+            return;
+        }
+
         // Somebody who picks again gives the first one back
         if (peer.Character != null) {
-            _run?.OnLeaving(peer.Id, new RunLeaving(null));
+            if (_hunt == null) _run?.OnLeaving(peer.Id, new RunLeaving(null));
             peer.Character = null;
             _run?.OnLeft();
         }
@@ -781,16 +806,20 @@ internal partial class ServerWorldManager : IDisposable {
 
         var own = character.Difficulty!.Clone();
         _effects.Enqueue(() => DifficultyChosen?.Invoke(peer.Id, own));
+        var runs = _run != null && ((IRunWorld) this).Takes(id);
         Send(peer, WorldMessageKind.CharacterPickResult, new CharacterPickResult {
             Id = id, Name = character.Name, Save = character.Save?.ToString(), SaveCounter = character.SavedAt,
-            Gamemode = _save.Meta.Gamemode, Rules = _save.Rules, Difficulty = own, Run = _run?.Describe(id)
+            Gamemode = _save.Meta.Gamemode, Rules = _save.Rules, Difficulty = own,
+            Run = runs ? _run!.Describe(id) : null
         });
         TestEventLog.Log(
             "world_character_picked",
             ("player", peer.Name), ("character", id), ("name", character.Name), ("new", character.Save == null),
             ("savedAt", character.SavedAt), ("difficulty", own.Preset)
         );
-        _run?.OnPicked(id);
+        if (runs) _run!.OnPicked(id);
+        _hunt?.SyncRunners();
+        _hunt?.Publish();
         SendListToPickers();
         if (NeedsMirror(peer)) SendMirror(peer, null);
     }
@@ -817,7 +846,7 @@ internal partial class ServerWorldManager : IDisposable {
     /// <summary>Null if everything of the copy is in the world of the server now, or why nothing was taken.</summary>
     private string? TakeCopy(Peer peer, string json, out MergePlan? plan) {
         plan = null;
-        if (_save == null || !peer.Ready || peer.Character != null) return "not_now";
+        if (_save == null || !peer.Ready || peer.Character != null || _hunt != null) return "not_now";
         WorldSave? offer;
         try {
             offer = WorldStore.Deserialize(json);

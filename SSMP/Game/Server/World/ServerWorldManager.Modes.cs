@@ -5,6 +5,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using SSMP.Game.Server.Hunt;
 using SSMP.Game.Server.Run;
 using SSMP.Game.Settings;
 using SSMP.Game.World;
@@ -56,7 +57,7 @@ internal partial class ServerWorldManager : IRunWorld {
     private readonly ConcurrentQueue<Action> _effects = new();
 
     /// <summary>Whether the character of the player is out of the game (Steel Soul). From any thread, without waiting.</summary>
-    public bool IsDead(ushort id) => _run?.IsDead(id) == true;
+    public bool IsDead(ushort id) => _run?.IsDead(id) == true || _hunt?.IsDead(id) == true;
 
     public bool IsCarrying(ushort id) => _run?.IsCarrying(id) == true;
 
@@ -65,7 +66,7 @@ internal partial class ServerWorldManager : IRunWorld {
         lock (_gate) {
             if (_save == null) return null;
 
-            return RuleCatalog.LockOf(_save.Meta.Gamemode, id) switch {
+            return RuleCatalog.LockOf(_save.Meta.Gamemode, id, InLobby) switch {
                 SettingLock.Locked => "This was set when the world was created and cannot be changed.",
                 SettingLock.Fixed => "The gamemode of this world decides this setting.",
                 _ => null
@@ -82,7 +83,7 @@ internal partial class ServerWorldManager : IRunWorld {
             if (_save?.Settings == null || Settings == null) return;
 
             foreach (var info in SettingCatalog.All) {
-                if (RuleCatalog.LockOf(_save.Meta.Gamemode, info.Id) != SettingLock.Open &&
+                if (RuleCatalog.LockOf(_save.Meta.Gamemode, info.Id, InLobby) != SettingLock.Open &&
                     _save.Settings.TryGetValue(info.Id, out var stored)) {
                     info.Write(Settings, stored);
                 }
@@ -98,6 +99,8 @@ internal partial class ServerWorldManager : IRunWorld {
         }
     }
 
+    private bool InLobby => _hunt?.Phase == HuntPhase.Lobby;
+
     /// <summary>Called inside the lock when a world is opened.</summary>
     private void OpenModes(WorldSave save) {
         _heldDifficulties.Clear();
@@ -109,6 +112,13 @@ internal partial class ServerWorldManager : IRunWorld {
         _run = save.Meta.Gamemode == Gamemode.SteelSoul
             ? new ServerRunManager(this) { ReturnTime = FightReturnTime, DeathGrace = DeathGrace }
             : null;
+        _hunt = null;
+        if (save.Meta.Gamemode == Gamemode.Manhunt) {
+            save.Hunt ??= new HuntState();
+            _hunt = new ServerHuntManager(this);
+        }
+
+        _hunt?.Opened();
         if (Settings == null) return;
 
         _ownSettings = Settings.GetCopy();
@@ -261,7 +271,14 @@ internal partial class ServerWorldManager : IRunWorld {
     #region The Steel Soul run
 
     /// <summary>A message of a player's game. Handled at once, so that a death is noted before what follows it.</summary>
-    public void OnRunAction(ushort id, RunAction action) => InRun(run => run.OnAction(id, action));
+    public void OnRunAction(ushort id, RunAction action) => InRun(run => {
+        if (_peers.TryGetValue(id, out var peer) && !peer.RunNumbers.IsNew(action.Number)) return;
+        // A match is ended from its own menu
+        if (_hunt != null && action.Kind == RunActionKind.EndRun) return;
+
+        run.OnAction(id, action);
+        _hunt?.SyncRunners();
+    });
 
     /// <summary>Called before the player is taken out of the server, with what it still knows of them.</summary>
     public void OnLeaving(ushort id, RunLeaving leaving) => Post(() => _run?.OnLeaving(id, leaving));
@@ -271,7 +288,12 @@ internal partial class ServerWorldManager : IRunWorld {
     public void OnPlayerUp(ushort id) => InRun(run => run.OnUp(id));
 
     public void OnPlayerMoved(ushort id) {
-        if (_run != null) Post(() => _run?.OnMoved(id));
+        if (_run != null || _hunt != null) {
+            Post(() => {
+                _run?.OnMoved(id);
+                _hunt?.OnMoved(id);
+            });
+        }
     }
 
     public void OnBossWin(IReadOnlyCollection<ushort> players) {
@@ -307,7 +329,16 @@ internal partial class ServerWorldManager : IRunWorld {
 
     WorldSave IRunWorld.Save => _save!;
 
-    IReadOnlyList<RunPeer> IRunWorld.Peers => _peers.Values.Select(
+    WorldRules IRunWorld.Rules => _hunt == null ? _save!.Rules ??= new WorldRules() : _runnerRules!;
+
+    bool IRunWorld.Takes(string character) => _hunt == null || _save!.Hunt!.Members.Values.Any(
+        m => m.Team == HuntTeam.Runner && m.Character == character
+    );
+
+    IReadOnlyList<RunPeer> IRunWorld.Peers => _peers.Values.Where(
+        p => _hunt == null ||
+             _save!.Hunt!.Members.TryGetValue(KeyOf(p), out var member) && member.Team == HuntTeam.Runner
+    ).Select(
         p => new RunPeer(p.Id, p.Character, p.IsHost, p.IsAdmin?.Invoke() == true, p.Ready)
     ).ToList();
 

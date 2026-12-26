@@ -24,6 +24,13 @@ internal record RunPeer(ushort Id, string? Character, bool IsHost, bool IsAdmin,
 /// <summary>What the run needs of the world that is played. All of it is called while the world is locked.</summary>
 internal interface IRunWorld {
     WorldSave Save { get; }
+
+    /// <summary>The rules the run goes by. In a Manhunt world those of its runners.</summary>
+    WorldRules Rules { get; }
+
+    /// <summary>Whether this character takes part in the run: in a Manhunt world only those of the runners.</summary>
+    bool Takes(string character);
+
     IReadOnlyList<RunPeer> Peers { get; }
     RunPlace? Locate(ushort id);
 
@@ -80,7 +87,10 @@ internal class ServerRunManager(IRunWorld world) {
     private volatile HashSet<ushort> _carriers = [];
 
     private WorldSave Save => world.Save;
-    private WorldRules Rules => Save.Rules ??= new WorldRules();
+    private WorldRules Rules => world.Rules;
+
+    /// <summary>The characters that take part.</summary>
+    private IEnumerable<KeyValuePair<string, WorldCharacter>> Characters => Save.Characters.Where(c => world.Takes(c.Key));
 
     private Dictionary<string, CocoonState> Cocoons => Save.Cocoons ?? new Dictionary<string, CocoonState>();
 
@@ -101,7 +111,7 @@ internal class ServerRunManager(IRunWorld world) {
         Number = _number,
         Over = Save.Meta.RunOver,
         WaitingFor = WaitingFor().Select(id => Save.Characters[id].Name).ToList(),
-        Characters = Save.Characters.Keys.Select(id => Describe(id)!).ToList(),
+        Characters = Characters.Select(c => Describe(c.Key)!).ToList(),
         Cocoons = Cocoons.Select(c => new RunCocoon {
             Character = c.Key,
             Name = Save.Characters.TryGetValue(c.Key, out var inside) ? inside.Name : "",
@@ -365,6 +375,26 @@ internal class ServerRunManager(IRunWorld world) {
         }
     }
 
+    /// <summary>A character leaves the run for good: a runner who became a hunter.</summary>
+    public void Retire(string id) {
+        if (!Save.Characters.TryGetValue(id, out var character)) return;
+
+        character.Life = LifeState.Fallen;
+        character.Wake = null;
+        character.LeftFight = null;
+        RemoveCocoon(id);
+        _down.Remove(id);
+        _doomed.Remove(id);
+        _due.Remove(id);
+        foreach (var cocoon in Cocoons.Values.Where(c => c.Carrier == id)) cocoon.Carrier = null;
+    }
+
+    /// <summary>Who lives now, and tell everybody.</summary>
+    public void SendAll() {
+        Refresh();
+        Send();
+    }
+
     /// <summary>A character was deleted.</summary>
     public void OnDeleted(string id) {
         RemoveCocoon(id);
@@ -484,8 +514,8 @@ internal class ServerRunManager(IRunWorld world) {
 
     private List<string> AwayKeeping() {
         // Somebody who never beat a boss here could be parked to keep a run going
-        var anyCounts = Save.Characters.Values.Any(c => c.Counts);
-        return Save.Characters.Where(
+        var anyCounts = Characters.Any(c => c.Value.Counts);
+        return Characters.Where(
             c => c.Value.Life == LifeState.Alive && !_doomed.ContainsKey(c.Key) && HolderOf(c.Key) == null &&
                  (!anyCounts || c.Value.Counts)
         ).Select(c => c.Key).ToList();
@@ -494,14 +524,14 @@ internal class ServerRunManager(IRunWorld world) {
     private void CheckEnd() {
         if (Save.Meta.RunOver || AnyAliveOnline() || AwayKeeping().Count > 0) return;
         // Nobody has died: there is no run that could be over
-        if (_doomed.Count == 0 && Save.Characters.Values.All(c => c.Life == LifeState.Alive)) return;
+        if (_doomed.Count == 0 && Characters.All(c => c.Value.Life == LifeState.Alive)) return;
 
         End("nobody_alive");
     }
 
     private void End(string reason) {
         Save.Meta.RunOver = true;
-        foreach (var character in Save.Characters.Values) {
+        foreach (var (_, character) in Characters.ToList()) {
             character.Life = LifeState.Fallen;
             character.Wake = null;
             character.LeftFight = null;

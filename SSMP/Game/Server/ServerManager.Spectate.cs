@@ -31,15 +31,20 @@ internal abstract partial class ServerManager {
             StartSpectating(playerData);
         }
 
-        var target = data.HasTarget && data.Target != id ? data.Target : (ushort?) null;
+        var target = data.HasTarget && data.Target != id && SeesOnMap(id, data.Target) ? data.Target : (ushort?) null;
         var newTarget = target != playerData.SpectateTarget;
         playerData.SpectateTarget = target;
         if (newTarget && target is { } watched) TellSpectator(playerData, watched);
 
-        var newLoad = data.Load != playerData.SpectateLoad || data.Loaded != playerData.WatchedScene;
+        // In a match only the rooms of the own team are shown
+        var loaded = !Worlds.InMatch || target is { } shown && _playerData.TryGetValue(shown, out var seen) &&
+            seen.CurrentScene == data.Loaded
+                ? data.Loaded
+                : "";
+        var newLoad = data.Load != playerData.SpectateLoad || loaded != playerData.WatchedScene;
         playerData.SpectateLoad = data.Load;
-        playerData.WatchedScene = data.Loaded;
-        if (newLoad && data.Loaded.Length > 0 && data.NeedsRoom) SendWatchedRoom(playerData);
+        playerData.WatchedScene = loaded;
+        if (newLoad && loaded.Length > 0 && data.NeedsRoom) SendWatchedRoom(playerData);
     }
 
     /// <summary>The player leaves their room as on a way out of it.</summary>
@@ -66,6 +71,16 @@ internal abstract partial class ServerManager {
             PlayerLeaveSceneEvent?.Invoke(playerData);
         } catch (System.Exception e) {
             Logging.Logger.Error($"Exception thrown while invoking PlayerLeaveScene event:\n{e}");
+        }
+    }
+
+    /// <summary>Stop whoever watches somebody they may not see any more (the sides of a match).</summary>
+    private void CheckWatched() {
+        foreach (var spectator in _playerData.Values) {
+            if (spectator.SpectateTarget is not { } target || SeesOnMap(spectator.Id, target)) continue;
+
+            spectator.SpectateTarget = null;
+            spectator.WatchedScene = "";
         }
     }
 

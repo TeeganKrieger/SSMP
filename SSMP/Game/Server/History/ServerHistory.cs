@@ -59,6 +59,9 @@ internal class ServerHistory {
     private string? _path;
     private bool _closed;
 
+    /// <summary>Whether beaten bosses and opened ways are not news for everybody now (a match).</summary>
+    public Func<bool>? IsQuiet { get; set; }
+
     /// <summary>The play time of the hosted save.</summary>
     public Func<float> PlayTime { get; set; } = () => 0f;
 
@@ -103,6 +106,8 @@ internal class ServerHistory {
     }
 
     public void OnBossDefeated(string flag, string record, string names, ICollection<ushort> present) {
+        if (IsQuiet?.Invoke() == true) return;
+
         lock (_lock) {
             var now = Now();
             if (_state.Entries.Any(e => e.Kind == HistoryKind.Boss && now - e.Time < RepeatSeconds &&
@@ -118,6 +123,8 @@ internal class ServerHistory {
     }
 
     public void OnWorldOpened(string flag, ushort by) {
+        if (IsQuiet?.Invoke() == true) return;
+
         lock (_lock) {
             if (_state.Entries.Any(e => e.Kind == HistoryKind.World && e.Subject == flag)) return;
 

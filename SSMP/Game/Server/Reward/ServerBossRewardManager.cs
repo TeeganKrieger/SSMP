@@ -1,5 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -66,6 +67,9 @@ internal class ServerBossRewardManager {
         packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.BossReward);
     }
 
+    /// <summary>Players who take and get no rewards: the hunters of a match.</summary>
+    public Func<ushort, bool> IsOutsider = _ => false;
+
     /// <summary>
     /// Forget the stored rewards (a new world).
     /// </summary>
@@ -102,7 +106,7 @@ internal class ServerBossRewardManager {
         var named = room.Concat((fighters ?? []).Where(f => room.All(p => p.Id != f.Id))).ToList();
         var names = JoinNames(named.Select(p => p.Name).ToList());
         var present = room.Select(p => p.Id).ToHashSet();
-        foreach (var player in _serverManager.Players) {
+        foreach (var player in _serverManager.Players.Where(p => !IsOutsider(p.Id))) {
             _netServer.GetUpdateManagerForClient(player.Id)?.AddBossReward(
                 new BossRewardData {
                     Flag = flag, Reason = BossRewardData.ReasonDefeat, Player = names,
@@ -139,6 +143,8 @@ internal class ServerBossRewardManager {
     }
 
     private void OnBossReward(ushort id, BossRewardData data) {
+        if (IsOutsider(id)) return;
+
         // A duel without a defeat flag: the players who saw it end report it
         if (data.Flag == PinstressDuelFlag) {
             AnnounceDefeat(data.Flag, RoomOf(id));
@@ -178,7 +184,7 @@ internal class ServerBossRewardManager {
 
         var recipients = new List<ushort>();
         foreach (var player in _serverManager.Players) {
-            if (player.Id == id) {
+            if (player.Id == id || IsOutsider(player.Id)) {
                 continue;
             }
 
@@ -211,6 +217,8 @@ internal class ServerBossRewardManager {
     }
 
     private void SendCatchup(Api.Server.IServerPlayer player) {
+        if (IsOutsider(player.Id)) return;
+
         List<KeyValuePair<string, List<string>>> snapshot;
         lock (_saveData.BossRewards) {
             snapshot = _saveData.BossRewards

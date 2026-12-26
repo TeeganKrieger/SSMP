@@ -173,6 +173,18 @@ internal class WorldStore {
         }
     }
 
+    /// <summary>Keep the recap of a finished match in the folder of its world.</summary>
+    public void SaveRecap(string folder, HuntRecap recap) {
+        lock (_lock) {
+            var recaps = PathOf(folder, "recaps");
+            Directory.CreateDirectory(recaps);
+            File.WriteAllText(
+                Path.Combine(recaps, $"match-{recap.Match}.json"),
+                JsonConvert.SerializeObject(recap, Formatting.Indented)
+            );
+        }
+    }
+
     /// <summary>Create a world and its folder.</summary>
     public string Create(WorldSave save) {
         lock (_lock) {

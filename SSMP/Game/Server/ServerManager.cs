@@ -12,6 +12,7 @@
 // 2026-12-24 to 2026-12-25: Web page data, taking a joiner's newer world copy, wish story steps
 // 2026-12-25: Spectators of the whole world are sent what happens in the room they watch
 // 2026-12-25: Gamemodes: locked settings, the dead of a Steel Soul run, no more old Steel Soul wipe
+// 2026-12-25: Manhunt: teams, who is told where players are, closed boss rooms, hunters change nothing of the world
 
 using System;
 using Newtonsoft.Json;
@@ -421,6 +422,10 @@ internal abstract partial class ServerManager : IServerManager {
         _teleportManager.BossStatusChanged += _bossDeathManager.OnBossStatus;
         _teleportManager.IsLockedOut = _bossDeathManager.IsLockedOut;
         ServerShutdownEvent += _bossDeathManager.Reset;
+        _bossJoinManager.IsOff = () => Worlds.InMatch;
+        History.IsQuiet = () => Worlds.InMatch;
+        _questManager.IsOutsider = IsHuntOutsider;
+        _bossRewardManager.IsOutsider = IsHuntOutsider;
         _teleportCommand = new TeleportCommand(this, _teleportManager);
         _worldDataCommand = new WorldDataCommand(this);
         _netSimCommand = new NetSimCommand();
@@ -480,7 +485,10 @@ internal abstract partial class ServerManager : IServerManager {
 
         epoch = GetNextSceneHostEpoch(sceneName);
         // A player who is dead in a boss fight only if nobody else is there
-        var newHostPair = living.OrderBy(pair => _bossDeathManager.IsOut(pair.Key)).ThenBy(pair => pair.Key).First();
+        // In a match the runners come first: what a hunter does to a boss is not to count
+        var newHostPair = living.OrderBy(pair => _bossDeathManager.IsOut(pair.Key))
+                                .ThenBy(pair => Worlds.HuntTeamOf(pair.Key) == HuntTeam.Hunter)
+                                .ThenBy(pair => pair.Key).First();
 
         foreach (var pair in scenePlayers) {
             var isNewHost = pair.Key == newHostPair.Key;
@@ -658,6 +666,7 @@ internal abstract partial class ServerManager : IServerManager {
         _bossJoinManager.RegisterPacketHandlers(_packetManager);
         _difficultyManager.RegisterPacketHandlers(_packetManager);
         _packetManager.RegisterServerUpdatePacketHandler<RunData>(ServerUpdatePacketId.Run, OnRunData);
+        _packetManager.RegisterServerUpdatePacketHandler<RunData>(ServerUpdatePacketId.Hunt, OnHuntData);
 
         if (FullSynchronisation) {
             _packetManager.RegisterServerUpdatePacketHandler<SceneEffectData>(
@@ -714,6 +723,7 @@ internal abstract partial class ServerManager : IServerManager {
         _bossJoinManager.DeregisterPacketHandlers(_packetManager);
         _difficultyManager.DeregisterPacketHandlers(_packetManager);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Run);
+        _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Hunt);
 
         if (FullSynchronisation) {
             _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.SceneEffect);
@@ -953,7 +963,17 @@ internal abstract partial class ServerManager : IServerManager {
 
             // The dead never host
             var dead = Worlds.IsDead(playerData.Id);
-            var isReturningPreviousHost = !dead && playerData.LastHostedScene == playerData.CurrentScene;
+            // A runner takes a room over from the hunters, whose fights and changes do not count
+            var isRunner = Worlds.HuntTeamOf(playerData.Id) == HuntTeam.Runner;
+            var overHunter = !dead && isRunner && _playerData.Values.Any(
+                p => p.Id != playerData.Id && p.IsSceneHost && p.CurrentScene == playerData.CurrentScene &&
+                     Worlds.HuntTeamOf(p.Id) == HuntTeam.Hunter
+            );
+            var isReturningPreviousHost = overHunter || !dead && playerData.LastHostedScene == playerData.CurrentScene &&
+                (isRunner || !_playerData.Values.Any(
+                    p => p.IsSceneHost && p.CurrentScene == playerData.CurrentScene &&
+                         Worlds.HuntTeamOf(p.Id) == HuntTeam.Runner
+                ));
             var shouldDemoteCurrentHost = alreadyPlayersInScene && isReturningPreviousHost;
             makeEnteringPlayerHost = !dead && (!alreadyPlayersInScene || isReturningPreviousHost);
 
@@ -1202,7 +1222,7 @@ internal abstract partial class ServerManager : IServerManager {
             // If the map icons need to be broadcast, we add the data to the next packet
             if (InternalServerSettings.AlwaysShowMapIcons || InternalServerSettings.OnlyBroadcastMapIconWithCompass) {
                 foreach (var idPlayerDataPair in _playerData) {
-                    if (idPlayerDataPair.Key == id) {
+                    if (idPlayerDataPair.Key == id || !SeesOnMap(idPlayerDataPair.Key, id)) {
                         continue;
                     }
 
@@ -1212,7 +1232,8 @@ internal abstract partial class ServerManager : IServerManager {
             }
         }
 
-        if (playerUpdate.UpdateTypes.Contains(PlayerUpdateType.Animation)) {
+        // A hunter in a boss room that is closed to them attacks nobody there
+        if (playerUpdate.UpdateTypes.Contains(PlayerUpdateType.Animation) && !Worlds.IsRefused(id)) {
             var animationInfos = playerUpdate.AnimationInfos;
 
             // Check whether there is any animation info to be stored
@@ -1270,10 +1291,11 @@ internal abstract partial class ServerManager : IServerManager {
                 continue;
             }
 
+            var sees = SeesOnMap(idPlayerDataPair.Key, id);
             NetServer.GetUpdateManagerForClient(idPlayerDataPair.Key)?
-                .UpdatePlayerMapIcon(id, playerData.HasMapIcon);
+                .UpdatePlayerMapIcon(id, playerData.HasMapIcon && sees);
 
-            if (playerData.HasMapIcon && playerData.MapPosition != null) {
+            if (playerData.HasMapIcon && sees && playerData.MapPosition != null) {
                 // If the player now has a map icon, we also send the map position
                 NetServer.GetUpdateManagerForClient(idPlayerDataPair.Key)?
                     .UpdatePlayerMapPosition(id, playerData.MapPosition, playerData.MapZone);
@@ -1835,6 +1857,52 @@ internal abstract partial class ServerManager : IServerManager {
         }
     }
 
+    private void OnHuntData(ushort id, RunData data) {
+        try {
+            Worlds.OnHuntAction(id, data.Read<HuntAction>());
+        } catch (Exception e) when (e is JsonException or InvalidDataException) {
+            Logger.Warn($"Could not read the match action of player {id}: {e.Message}");
+        }
+    }
+
+    /// <summary>Whether what this player's game reports of the world is not to be taken (Manhunt).</summary>
+    private bool IsHuntOutsider(ushort id) =>
+        Worlds.Gamemode == Gamemode.Manhunt && Worlds.HuntTeamOf(id) != HuntTeam.Runner;
+
+    /// <summary>Whether this player is told where the other is on the map: in a match only one of the same team.</summary>
+    private bool SeesOnMap(ushort receiver, ushort subject) =>
+        !Worlds.InMatch ||
+        Worlds.HuntTeamOf(receiver) is var team && team != HuntTeam.None && team == Worlds.HuntTeamOf(subject);
+
+    /// <summary>The sides changed, or the match started or ended: give everybody the map icons they may see.</summary>
+    private void OnHuntSidesChanged() {
+        CheckWatched();
+        foreach (var (receiver, _) in _playerData) {
+            var manager = NetServer.GetUpdateManagerForClient(receiver);
+            foreach (var (subject, data) in _playerData) {
+                if (subject == receiver) continue;
+
+                var sees = data.HasMapIcon && SeesOnMap(receiver, subject);
+                manager?.UpdatePlayerMapIcon(subject, sees);
+                if (sees && data.MapPosition != null) {
+                    manager?.UpdatePlayerMapPosition(subject, data.MapPosition, data.MapZone);
+                }
+            }
+        }
+    }
+
+    /// <summary>The world was emptied for a new match: forget what the server holds of the old one.</summary>
+    private void OnNewGameStarted() {
+        _entityData.Clear();
+        _fightTracker.Reset();
+        _bossDeathManager.Reset();
+        _lateWins.Reset();
+        _bossRewardManager.Reset();
+        _questManager.Reset();
+        ArenaManager.Reset();
+        _hostPresence = null;
+    }
+
     /// <summary>The character of this player died in a Steel Soul run.</summary>
     private void OnRunDeath(ushort id) {
         if (!_playerData.TryGetValue(id, out var playerData)) return;
@@ -2265,7 +2333,8 @@ internal abstract partial class ServerManager : IServerManager {
         // Only changes of the map icons are passed on, so the new player is told what there is. Their own client
         // holds it until its handlers are registered
         foreach (var (otherId, otherPd) in _playerData) {
-            if (otherId == netServerClient.Id || !otherPd.HasMapIcon) continue;
+            // In a match the sides are not known yet: the icons follow once they are (OnHuntSidesChanged)
+            if (otherId == netServerClient.Id || !otherPd.HasMapIcon || Worlds.InMatch) continue;
 
             netServerClient.UpdateManager.SetPlayerMapState(otherId, otherPd.MapPosition, otherPd.MapZone);
             TestEventLog.Log("map_state_sent", ("player", clientInfo.Username), ("of", otherPd.Username));
@@ -2585,6 +2654,9 @@ internal abstract partial class ServerManager : IServerManager {
             return;
         }
 
+        // Hunters change nothing of the world, and in the lobby of a Manhunt world nobody plays in it
+        if (IsHuntOutsider(id)) return;
+
         Logger.Debug($"Save update from ({id}, {playerData.Username}), index: {packet.SaveDataIndex}");
 
         // Find the properties for syncing this save update, based on whether it is a geo rock, player data or 
@@ -2765,6 +2837,7 @@ internal abstract partial class ServerManager : IServerManager {
 
             if (opens) {
                 History.OnWorldOpened(pdVarName!, id);
+                Worlds.OnHuntOpened(id, WorldEvents.Opened[pdVarName!]);
             }
 
             // A semi-persistent scene item stays in the shared world until a player rests at a bench
@@ -2805,7 +2878,15 @@ internal abstract partial class ServerManager : IServerManager {
                 _fightTracker.NoteDefeated(playerData.CurrentScene ?? "", pdVarName!);
                 var record = _fightTracker.RecordOf(playerData.CurrentScene ?? "");
                 var fighters = _fightTracker.Winners(playerData.CurrentScene ?? "", id, pdVarName!);
-                Worlds.OnBossWin(room.Concat(fighters).Select(p => p.Item1).Distinct().ToList());
+                var winners = room.Concat(fighters).Select(p => p.Item1).Distinct().ToList();
+                Worlds.OnBossWin(winners);
+                Worlds.OnHuntBoss(pdVarName!, winners);
+                if (Worlds.InMatch) {
+                    // Rewards and names are for the runners only
+                    room = room.Where(p => Worlds.HuntTeamOf(p.Id) == HuntTeam.Runner).ToList();
+                    fighters = fighters.Where(p => Worlds.HuntTeamOf(p.Item1) == HuntTeam.Runner).ToList();
+                }
+
                 QueueBossDefeatShared(pdVarName!, id, playerData.CurrentScene, recipientIds, room, record, fighters);
             }
 
@@ -2829,6 +2910,9 @@ internal abstract partial class ServerManager : IServerManager {
             Logger.Debug($"Could not process semi reset from unknown player ID: {id}");
             return;
         }
+
+        // A hunter who rests brings nothing back for the others
+        if (IsHuntOutsider(id)) return;
 
         var removed = ServerSaveData.RemoveSemiPersistent();
         var recipients = 0;
@@ -2891,7 +2975,9 @@ internal abstract partial class ServerManager : IServerManager {
         }
 
         var fighters = _fightTracker.Winners(win.Scene, win.Reporter, win.Flag);
-        Worlds.OnBossWin(win.Room.Keys.Concat(fighters.Select(p => p.Id)).Distinct().ToList());
+        var winners = win.Room.Keys.Concat(fighters.Select(p => p.Id)).Distinct().ToList();
+        Worlds.OnBossWin(winners);
+        Worlds.OnHuntBoss(win.Flag, winners);
         _bossRewardManager.AnnounceDefeat(
             win.Flag, win.Room.Select(p => (p.Key, p.Value)).ToList(), win.Record, fighters
         );
@@ -3386,7 +3472,16 @@ internal abstract partial class ServerManager : IServerManager {
         var worlds = new ServerWorldManager(
             ServerSaveData, NetServer.SendWorldMessage, SendMessage,
             (id, status) => NetServer.GetUpdateManagerForClient(id)?.AddRunStatus(status)
-        ) { Settings = InternalServerSettings, Locate = LocatePlayer, InBossFight = IsInFight };
+        ) {
+            Settings = InternalServerSettings, Locate = LocatePlayer, InBossFight = IsInFight,
+            Zones = id => _playerData.TryGetValue(id, out var p) && p.Whereabouts is { } at && at.Scene == p.CurrentScene
+                ? (at.Zone, at.MapZone)
+                : ("", ""),
+            SendHunt = (id, message) => NetServer.GetUpdateManagerForClient(id)?.AddHuntMessage(message)
+        };
+        worlds.SettingsChanged += OnUpdateServerSettings;
+        worlds.NewGameStarted += OnNewGameStarted;
+        worlds.HuntSidesChanged += OnHuntSidesChanged;
         worlds.DifficultyChosen += (id, profile) => _difficultyManager.Set(id, profile);
         worlds.RunDeath += OnRunDeath;
         worlds.RunWake += OnRunWake;

@@ -1,0 +1,189 @@
+// Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SSMP.Game.World;
+using SSMP.Util;
+
+namespace SSMP.Game.Server.Hunt;
+
+/// <summary>Who is told what, the end of a match and its recap.</summary>
+internal partial class ServerHuntManager {
+    /// <summary>The team of each player of the match. Replaced as a whole.</summary>
+    private volatile Dictionary<ushort, HuntTeam> _teams = new();
+
+    private volatile HashSet<ushort> _notPlaying = [];
+    private volatile HashSet<ushort> _refused = [];
+
+    /// <summary>Safe to call from any thread, as the two below. None outside of a match.</summary>
+    public HuntTeam TeamOf(ushort id) => _teams.TryGetValue(id, out var team) ? team : HuntTeam.None;
+
+    /// <summary>A waiting hunter, or a runner who is bound or out: in no room as far as others count.</summary>
+    public bool IsDead(ushort id) => _notPlaying.Contains(id);
+
+    /// <summary>A hunter in a boss room that they should not be in: what they do there counts for nobody.</summary>
+    public bool IsRefused(ushort id) => _refused.Contains(id);
+
+    /// <summary>Take the sides and roles as they are now.</summary>
+    public void Refresh() {
+        var teams = new Dictionary<ushort, HuntTeam>();
+        var dead = new HashSet<ushort>();
+        var refused = new HashSet<ushort>();
+        if (InMatch) {
+            foreach (var (peer, member) in Here()) {
+                teams[peer.Id] = member.Team;
+                if (member.Team == HuntTeam.Hunter && member.Role != HuntRole.Playing ||
+                    member.Role is HuntRole.Bound or HuntRole.Out) {
+                    dead.Add(peer.Id);
+                }
+
+                if (member.Team == HuntTeam.Hunter && _world.Locate(peer.Id) is { } place &&
+                    ClosedFor(peer.Id).Contains(place.Scene)) {
+                    refused.Add(peer.Id);
+                }
+            }
+        }
+
+        _teams = teams;
+        _notPlaying = dead;
+        _refused = refused;
+    }
+
+    /// <summary>Tell everybody how the match stands.</summary>
+    public void Publish() {
+        _sentAt = Now();
+        _number++;
+        Refresh();
+        var players = Here().Where(m => m.Peer.Ready).ToList();
+        var stations = players.Any(m => m.Member is { Team: HuntTeam.Hunter, Role: HuntRole.Waiting, FirstSpawn: false })
+            ? Stations()
+            : null;
+
+        foreach (var (peer, member) in players) {
+            var hunter = InMatch && member.Team == HuntTeam.Hunter;
+            var status = Common(players, peer.Id);
+            status.CanManage = peer.CanManage;
+            status.Abilities = hunter ? State.Abilities.ToList() : [];
+            status.Stations = hunter && member is { Role: HuntRole.Waiting, FirstSpawn: false } ? stations : null;
+            status.ClosedArenas = hunter ? ClosedFor(peer.Id) : [];
+            if (!InMatch && State.Recap is { } recap &&
+                !(_recapSent.TryGetValue(peer.Id, out var had) && had == recap.Match)) {
+                status.Recap = recap;
+                _recapSent[peer.Id] = recap.Match;
+            }
+
+            _world.Send(peer.Id, new HuntMessage { Status = status });
+        }
+    }
+
+    /// <summary>The state for somebody who manages the server without playing.</summary>
+    public HuntStatus AdminStatus() {
+        var status = Common(Here().Where(m => m.Peer.Ready).ToList(), null);
+        status.CanManage = true;
+        status.Recap = InMatch ? null : State.Recap;
+        return status;
+    }
+
+    /// <summary>What everybody is told, with the character of <paramref name="own"/>.</summary>
+    private HuntStatus Common(List<(HuntPeer Peer, HuntMember Member)> players, ushort? own) {
+        var order = HunterOrder().ToList();
+        return new HuntStatus {
+            Number = _number,
+            Phase = State.Phase,
+            Match = State.Match,
+            Rules = Rules.Clone(),
+            Settings = InMatch ? null : _world.Settings,
+            Clock = State.Clock,
+            ResumeIn = _resumeAt is { } at ? System.Math.Max(0, (at - Now()).TotalSeconds) : null,
+            PauseReason = State.Phase == HuntPhase.Paused ? _pauseReason : null,
+            TimeLimit = InMatch ? TimeLimit() : null,
+            Players = players.Select(m => new HuntPlayer {
+                Id = m.Peer.Id,
+                Name = m.Member.Name,
+                Team = m.Member.Team,
+                Role = m.Member.Role,
+                Character = m.Peer.Id == own && InMatch ? m.Member.Character : null,
+                SpawnAt = m.Member.SpawnAt,
+                FirstSpawn = m.Member.FirstSpawn,
+                Lives = m.Member.Lives,
+                IsHost = m.Peer.IsHost,
+                Order = order.IndexOf(m.Peer.Key) + 1
+            }).ToList(),
+            StartRefusal = InMatch ? null : StartRefusal(),
+            NextLifeline = State.NextLifeline,
+            Abilities = [],
+            ClosedArenas = []
+        };
+    }
+
+    private void EndMatch(HuntEnd end, HuntTeam winner) {
+        var state = State;
+        var happened = AddEvent(HuntEventKind.Ended, "", null, end.ToString());
+        foreach (var member in state.Members.Values) {
+            // Who is still a runner lasted the whole match
+            if (member.Team == HuntTeam.Runner && member.Role != HuntRole.Out) {
+                member.Stats.Survived = (int) state.Clock;
+            }
+        }
+
+        var recap = new HuntRecap {
+            Match = state.Match,
+            Started = state.Started,
+            Length = (int) state.Clock,
+            End = end,
+            Winner = winner,
+            Goal = Rules.HuntGoal,
+            Events = state.Events.ToList(),
+            Players = state.Members.Values.Where(m => m.Team != HuntTeam.None || m.Turned).Select(m => new HuntRecapPlayer {
+                Name = m.Name, Team = m.Turned ? HuntTeam.Runner : m.Team, Turned = m.Turned, Stats = m.Stats
+            }).ToList()
+        };
+        recap.Highlights = Highlights(recap);
+        state.Recap = recap;
+        state.Phase = HuntPhase.Lobby;
+
+        // The next match starts with the teams of this one
+        foreach (var member in state.Members.Values) {
+            if (member.Turned) member.Team = HuntTeam.Runner;
+            member.Turned = false;
+            member.Role = HuntRole.None;
+        }
+
+        ResetMatch();
+        _closed.Clear();
+        _inside.Clear();
+        _world.SetRun(false);
+        _world.NewGame(false);
+        Refresh();
+        _world.WriteRecap(recap);
+        TestEventLog.Log("hunt_ended", ("end", end.ToString()), ("winner", winner.ToString()), ("length", recap.Length));
+        _world.SidesChanged();
+        Notify(null, happened, winner switch {
+            HuntTeam.Runner => "The runners have won.",
+            HuntTeam.Hunter => "The hunters have won.",
+            _ => "The match was stopped."
+        });
+        _world.Changed(true);
+        Publish();
+    }
+
+    private List<string> Highlights(HuntRecap recap) {
+        var lines = new List<string>();
+        static string Time(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
+
+        var first = recap.Events.FirstOrDefault(e => e.Kind == HuntEventKind.Kill);
+        if (first != null) lines.Add($"First blood: {first.By} killed {first.Who} after {Time(first.At)}");
+        if (_longestChase.Seconds > 0) {
+            lines.Add($"Longest chase: {_longestChase.Text}, {Time(_longestChase.Seconds)}");
+        }
+
+        var killer = recap.Players.OrderByDescending(p => p.Stats.Kills).FirstOrDefault();
+        if (killer is { Stats.Kills: > 0 }) lines.Add($"Most kills: {killer.Name}, {killer.Stats.Kills}");
+
+        var runner = recap.Players.Where(p => p.Team == HuntTeam.Runner).OrderByDescending(p => p.Stats.Survived)
+                          .FirstOrDefault();
+        if (runner != null) lines.Add($"Lasted longest: {runner.Name}, {Time(runner.Stats.Survived)}");
+        return lines;
+    }
+}

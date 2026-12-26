@@ -181,7 +181,7 @@ internal class ServerArenaManager {
         }
     }
 
-    private void Reset() {
+    internal void Reset() {
         lock (_lock) {
             _states.Clear();
             _members.Clear();

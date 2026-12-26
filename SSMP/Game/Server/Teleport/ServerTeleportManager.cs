@@ -88,6 +88,9 @@ internal class ServerTeleportManager {
     /// <param name="player">The player.</param>
     /// <returns>True if the player may teleport.</returns>
     public bool MayTeleport(ServerPlayerData player) {
+        // Nobody jumps to anybody while a match runs
+        if (_serverManager.Worlds?.InMatch == true) return false;
+
         // In Steel Soul the rule of the world counts for everybody, admins too
         return player.IsAuthorized && !IsSteelSoul || _serverSettings.AllowTeleport;
     }
@@ -142,6 +145,8 @@ internal class ServerTeleportManager {
 
         if (player.Id == target.Id) {
             reason = "Cannot teleport to yourself";
+        } else if (_serverManager.Worlds?.InMatch == true) {
+            reason = "Teleporting is off during a match";
         } else if (IsSteelSoul && !_serverSettings.AllowTeleport) {
             reason = "Teleporting is disabled in this world";
         } else if (_serverManager.Worlds?.IsCarrying(player.Id) == true) {

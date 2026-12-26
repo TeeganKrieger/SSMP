@@ -64,6 +64,9 @@ internal class ServerBossJoinManager {
 
     private bool IsAlone(string scene, ushort id) => !_tracker.HasOtherFighter(scene, id);
 
+    /// <summary>Whether nobody is brought into a fight now, whatever the setting says (a match).</summary>
+    public Func<bool>? IsOff;
+
     public void RegisterPacketHandlers(PacketManager packetManager) {
         packetManager.RegisterServerUpdatePacketHandler<BossJoinData>(ServerUpdatePacketId.BossJoin, OnData);
     }
@@ -121,7 +124,7 @@ internal class ServerBossJoinManager {
         var scene = player.CurrentScene;
 
         string? reason = null;
-        if (_settings.BossJoinMode == (byte) BossJoinMode.Off) reason = "joining is turned off";
+        if (_settings.BossJoinMode == (byte) BossJoinMode.Off || IsOff?.Invoke() == true) reason = "joining is turned off";
         else if (!_tracker.IsFightRunning(scene)) reason = "no boss fight runs here";
         else if (IsCarrying(player.Id)) reason = "you carry a cocoon";
         else if (_isLockedOut(player.Id, scene)) reason = "you fell in this fight";

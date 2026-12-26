@@ -70,6 +70,9 @@ internal class ServerQuestManager {
         packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.QuestRefundAck);
     }
 
+    /// <summary>Players whose wishes count for nobody: the hunters of a match.</summary>
+    public Func<ushort, bool> IsOutsider = _ => false;
+
     public void Reset() {
         lock (_saveData.Quests) {
             _saveData.Quests.Clear();
@@ -80,6 +83,8 @@ internal class ServerQuestManager {
     /// Merge what a player's game reports about a quest into the world.
     /// </summary>
     internal void OnChange(ushort id, QuestChangeData change) {
+        if (IsOutsider(id)) return;
+
         if (!QuestTable.ByName.TryGetValue(change.Name, out var quest) || !quest.IsShared && !quest.IsMixed) {
             if (_unknownLogged.TryAdd(change.Name, true)) {
                 Logger.Warn($"Ignored progress of a quest that is not shared: {change.Name}");
