@@ -170,14 +170,15 @@ internal partial class RunManager : IRunMenu {
 
     /// <summary>
     /// The data of the character before the game loads it (or right after it made a new one): Steel Soul is on, the
-    /// places of its wish are the world's, and somebody who was revived while away wakes at that bench.
+    /// places of its wish are the world's, and somebody who was revived at a bench while away wakes there.
     /// </summary>
     private void OnLoading(PlayerData pd) {
         if (!Steel) return;
 
         pd.permadeathMode = ModeFor(_mine?.Life);
         ApplySpots(pd);
-        if (_mine is { Life: LifeState.Alive, Wake: { } wake }) {
+        // Who wakes at their body loads at the own bench and goes from there
+        if (_mine is { Life: LifeState.Alive, Wake: { AtBody: false } wake }) {
             ApplyWakePlace(pd, wake);
             _wakeLoaded = _mine.Revivals;
             TestEventLog.Log("run_wake", ("step", "load"), ("scene", wake.Scene), ("marker", wake.Marker));

@@ -361,7 +361,13 @@ internal class ClientTeleportManager {
     /// <summary>Load a room and stand at the given position in it, the way back after watching by command.</summary>
     public bool TryLoadAt(string scene, Vector2 position) => TryStartLoad(scene, position, false);
 
-    private bool TryStartLoad(string scene, Vector2 position, bool unseen) {
+    /// <summary>
+    /// Load a room and stand at the given position in it while the screen is black, which it stays: the caller shows
+    /// the room when it suits them.
+    /// </summary>
+    public bool TryLoadDark(string scene, Vector2 position) => TryStartLoad(scene, position, false, true);
+
+    private bool TryStartLoad(string scene, Vector2 position, bool unseen, bool dark = false) {
         var gameManager = global::GameManager.SilentInstance;
         if (_pending != null || gameManager == null || gameManager.IsInSceneTransition ||
             HeroController.SilentInstance == null) {
@@ -375,7 +381,8 @@ internal class ClientTeleportManager {
                 Position = new SSMP.Math.Vector2(position.x, position.y)
             },
             SceneManager.GetActiveScene().name,
-            unseen
+            unseen,
+            dark
         );
         return _pending != null;
     }
@@ -383,7 +390,7 @@ internal class ClientTeleportManager {
     /// <summary>
     /// Start the scene transition of a teleport.
     /// </summary>
-    private void StartSceneTransition(TeleportData data, object from, bool unseen = false) {
+    private void StartSceneTransition(TeleportData data, object from, bool unseen = false, bool dark = false) {
         var gameManager = global::GameManager.instance;
         _pending = new PendingTeleport {
             RequestId = data.RequestId,
@@ -392,7 +399,8 @@ internal class ClientTeleportManager {
             Position = new Vector2(data.Position.X, data.Position.Y),
             From = from,
             StartTime = Time.unscaledTime,
-            Unseen = unseen
+            Unseen = unseen,
+            Dark = dark
         };
 
         Logger.Info($"Starting scene transition to {data.SceneName} for teleport {data.RequestId}");
@@ -414,8 +422,8 @@ internal class ClientTeleportManager {
                 HeroLeaveDirection = GatePosition.unknown,
                 EntryDelay = 0f,
                 // For an unseen load the screen is black already, and the game's fade to black starts from clear
-                PreventCameraFadeOut = unseen,
-                WaitForSceneTransitionCameraFade = !unseen,
+                PreventCameraFadeOut = unseen || dark,
+                WaitForSceneTransitionCameraFade = !(unseen || dark),
                 Visualization = global::GameManager.SceneLoadVisualizations.Default,
                 AlwaysUnloadUnusedAssets = false,
                 IsFirstLevelForPlayer = false
@@ -708,7 +716,7 @@ internal class ClientTeleportManager {
 
         // The dream gate entry of the game never fades the scene in, unlike every other entry. Whoever loads unseen
         // shows the room when it suits them
-        if (!_pending.Unseen && ScreenFaderUtils.GetColour().a > 0.01f) {
+        if (!_pending.Unseen && !_pending.Dark && ScreenFaderUtils.GetColour().a > 0.01f) {
             gameManager.FadeSceneIn();
         }
 
@@ -991,6 +999,9 @@ internal class ClientTeleportManager {
 
         /// <summary>Whether this only loads a room to watch it.</summary>
         public bool Unseen { get; init; }
+
+        /// <summary>Whether the screen stays black after the load.</summary>
+        public bool Dark { get; init; }
 
         /// <summary>Unscaled time at which the teleport started.</summary>
         public float StartTime { get; init; }

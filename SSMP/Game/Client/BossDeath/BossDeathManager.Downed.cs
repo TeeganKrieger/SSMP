@@ -477,7 +477,7 @@ internal partial class BossDeathManager {
         HeroController self, GameObject go, CollisionSide side, int amount, HazardType hazard,
         DamagePropertyFlags flags, bool playWoundAudio
     ) {
-        if (amount > 0 && IsHuntSafe) return;
+        if (amount > 0 && (IsHuntSafe || Time.time < _unhurtUntil)) return;
 
         if (Time.time < _sparedUntil && amount > 0 && hazard is HazardType.ENEMY or HazardType.EXPLOSION &&
             SceneUtil.GetCurrentSceneName() == _sparedScene && CurrentFight is not { Phase: BossFightPhase.Running }) {

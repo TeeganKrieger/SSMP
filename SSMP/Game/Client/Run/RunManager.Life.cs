@@ -142,7 +142,8 @@ internal partial class RunManager {
                     ResendWoke();
                 } else if (_wakeLoaded == _mine.Revivals) {
                     if (IsInRoom()) Woken();
-                } else {
+                } else if (!_mine.Wake.AtBody || IsInRoom()) {
+                    // To a body the way goes from the room that the character was loaded in
                     StartWaking();
                 }
 
@@ -198,7 +199,7 @@ internal partial class RunManager {
         _phase = Phase.Watching;
         PlayerData.instance.disablePause = false;
         if (Spectator != null) {
-            Spectator.Begin(Targets, OwnCocoonPlace);
+            Spectator.Begin(Targets, OwnPlaces);
             // It does not start if it cannot keep the character safe
             _blackFallback = !Spectator.IsActive;
             TestEventLog.Log(
@@ -218,35 +219,50 @@ internal partial class RunManager {
                .Select(c => c.Player!.Value)
                .ToList() ?? [];
 
-    /// <summary>The own cocoon as one more thing to watch, while it lies.</summary>
-    private WatchPlace? OwnCocoonPlace() =>
-        _status is { Over: false } && _mine?.Life == LifeState.Bound &&
-        _status.Cocoons.FirstOrDefault(c => c.Character == _mine.Id) is { Carrier: null } cocoon
-            ? new WatchPlace(cocoon.Scene, cocoon.X, cocoon.Y, "Your cocoon")
-            : null;
+    /// <summary>Cocoon and body count as one place if they are this close.</summary>
+    private const float SamePlace = 3f;
+
+    /// <summary>The own cocoon, while it lies, and the own body as more things to watch.</summary>
+    private IReadOnlyList<WatchPlace> OwnPlaces() {
+        var places = new List<WatchPlace>();
+        if (_status is not { Over: false } || _mine?.Life != LifeState.Bound ||
+            _status.Cocoons.FirstOrDefault(c => c.Character == _mine.Id) is not { } cocoon) return places;
+
+        if (cocoon.Carrier == null) places.Add(new WatchPlace(cocoon.Scene, cocoon.X, cocoon.Y, "Your cocoon"));
+        if (cocoon.BodyScene.Length > 0 && !places.Any(p => p.Scene == cocoon.BodyScene && Vector2.Distance(
+                new Vector2(p.X, p.Y), new Vector2(cocoon.BodyX, cocoon.BodyY)
+            ) < SamePlace)) {
+            places.Add(new WatchPlace(cocoon.BodyScene, cocoon.BodyX, cocoon.BodyY, "Your body", 1));
+        }
+
+        return places;
+    }
 
     private void StopWatching() {
         _blackFallback = false;
         if (Spectator is { IsActive: true }) Spectator.End(() => { });
     }
 
-    /// <summary>Revived: load the bench of the wake place.</summary>
+    /// <summary>Revived: wake at the wake place, a bench or where the body lay.</summary>
     private void StartWaking() {
         _turn++;
         _phase = Phase.Waking;
         _died = null;
         var turn = _turn;
-        TestEventLog.Log("run_wake", ("step", "start"), ("scene", _mine?.Wake?.Scene), ("marker", _mine?.Wake?.Marker));
+        TestEventLog.Log(
+            "run_wake", ("step", "start"), ("scene", _mine?.Wake?.Scene), ("marker", _mine?.Wake?.Marker),
+            ("body", _mine?.Wake?.AtBody)
+        );
         if (Spectator is { IsActive: true }) {
             Spectator.End(() => {
-                if (turn == _turn) MonoBehaviourUtil.Instance.StartCoroutine(Wake(turn));
+                if (turn == _turn) MonoBehaviourUtil.Instance.StartCoroutine(Wake(turn, true));
             });
         } else {
-            MonoBehaviourUtil.Instance.StartCoroutine(Wake(turn));
+            MonoBehaviourUtil.Instance.StartCoroutine(Wake(turn, false));
         }
     }
 
-    private IEnumerator Wake(int turn) {
+    private IEnumerator Wake(int turn, bool watched) {
         _blackFallback = false;
         Fade(Color.black, 0.3f);
         var gameManager = global::GameManager.instance;
@@ -261,7 +277,33 @@ internal partial class RunManager {
 
         var pd = PlayerData.instance;
         pd.permadeathMode = ModeFor(LifeState.Alive);
-        if (_mine.Wake is { } wake) ApplyWakePlace(pd, wake);
+        if (_mine.Wake is { AtBody: true } body) {
+            var lay = false;
+            yield return _bossDeath.WakeAtBody(
+                body.Scene, new Vector2(body.X!.Value, body.Y!.Value), watched, WakeSeconds, () => turn == _turn,
+                () => {
+                    lay = true;
+                    GameCameras.instance.HUDIn();
+                    Woken();
+                }
+            );
+            if (turn != _turn) yield break;
+
+            if (lay) {
+                _phase = Phase.Playing;
+                TestEventLog.Log("run_wake", ("step", "arrived"), ("scene", SceneUtil.GetCurrentSceneName()));
+                yield break;
+            }
+
+            // The room cannot be had: the own bench, rather than watching for ever
+            TestEventLog.Log("run_wake", ("step", "body_failed"), ("scene", body.Scene));
+            Fade(Color.black, 0.3f);
+            while (turn == _turn && (gameManager.IsInSceneTransition || gameManager.isPaused)) yield return null;
+            hero = HeroController.SilentInstance;
+            if (turn != _turn || hero == null) yield break;
+        }
+
+        if (_mine.Wake is { AtBody: false } wake) ApplyWakePlace(pd, wake);
         // The hero stays flagged as dead: the game's respawn then draws masks and HUD anew, as after a death
         _bossDeath.RiseForRespawn(hero);
         hero.RegainControl();
