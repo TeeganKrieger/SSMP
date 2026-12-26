@@ -579,7 +579,8 @@ internal class TakeEffect : MonoBehaviour {
         _widths = new float[Strands];
         _in = new bool[Strands];
         for (var i = 0; i < Strands; i++) {
-            _widths[i] = UnityEngine.Random.Range(0.08f, 0.12f) * LooksSettings.Current.Thick / 1.4f;
+            // Its own width: the slider for the auras is not for this
+            _widths[i] = UnityEngine.Random.Range(0.11f, 0.16f);
             _edges[i] = Line(_widths[i] + 0.025f, new Color(Edge.r, Edge.g, Edge.b, 0.85f));
             _lines[i] = Line(_widths[i], Color.white);
             _starts[i] = centre + new Vector3(
@@ -645,7 +646,8 @@ internal class TakeEffect : MonoBehaviour {
         }
 
         if (_body != null) Alpha(_body, left * Mathf.Lerp(_faint, 1f, emerged));
-        if (_white != null) Alpha(_white, glow * left);
+        // Darker again as it is used up: with both white it is not clear which one is her
+        if (_white != null) Alpha(_white, glow * left * Mathf.Lerp(1f, 0.25f, used * 2f));
         foreach (var rim in _rim) Alpha(rim, (0.75f + 0.25f * glow) * left);
         if (_halo != null) {
             Alpha(_halo, (0.45f + 0.35f * glow) * left);
