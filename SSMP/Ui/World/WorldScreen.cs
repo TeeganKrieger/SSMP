@@ -1208,7 +1208,7 @@ internal class WorldScreen {
             var width = cellRoom / row.Cells.Length;
             for (var i = 0; i < row.Cells.Length; i++) {
                 Label(box, row.Cells[i], right - cellRoom + width * (i + 0.5f), 0f, width - 8f, 46f,
-                    row.Head ? HelpSize : ValueSize, row.Head ? W.Faint : value, _look?.EntryFont);
+                    row.Head ? HeadingNoteSize : ValueSize, row.Head ? W.Faint : value, _look?.EntryFont);
             }
         }
 

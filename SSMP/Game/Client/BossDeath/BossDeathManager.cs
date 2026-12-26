@@ -9,6 +9,7 @@ using GlobalEnums;
 using MonoMod.RuntimeDetour;
 using SSMP.Api.Server;
 using SSMP.Game.Client.Arena;
+using SSMP.Game.Client.Hunt;
 using SSMP.Game.Client.Reward;
 using SSMP.Game.Client.Spectate;
 using SSMP.Game.Client.Teleport;
@@ -86,6 +87,12 @@ internal partial class BossDeathManager {
 
     private readonly Dictionary<string, BossDeathData> _fights = new();
     private readonly HashSet<GameObject> _hidden = [];
+
+    /// <summary>How long the death of another player is seen: its particles, then the burst after four seconds.</summary>
+    private const float RemoteDeathSeconds = 5f;
+
+    /// <summary>Those seen playing a match in this room, and once they play no more when they are to go.</summary>
+    private readonly Dictionary<ushort, float?> _seenPlaying = new();
 
     private Hook? _playerDeadHook;
     private Hook? _sparedHook;
@@ -301,6 +308,8 @@ internal partial class BossDeathManager {
 
     private void OnUpdate() {
         UpdateHunt();
+        // Every frame in a match: who has just come into the room is not to flash up
+        if (HuntLink.Current.InMatch) UpdateHidden();
         if (Time.unscaledTime < _nextTick) return;
 
         _nextTick = Time.unscaledTime + 0.2f;
@@ -364,16 +373,17 @@ internal partial class BossDeathManager {
 
     /// <summary>
     /// Spectators are not there for the others: not drawn, not targeted, not hit (all via the inactive container).
+    /// Nor is who waits or is dead in a match, with their name tag; a death in this room is seen to its end first.
     /// </summary>
     private void UpdateHidden() {
         var fight = _netClient.IsConnected ? CurrentFight : null;
         var wanted = new HashSet<GameObject>();
-        if (fight != null) {
-            foreach (var id in fight.Spectators) {
-                if (_playerData.TryGetValue(id, out var player) && player.IsInLocalScene &&
-                    player.PlayerContainer != null) {
-                    wanted.Add(player.PlayerContainer);
-                }
+        foreach (var (id, player) in _playerData) {
+            // Asked for everybody, so that it keeps track of who was seen playing
+            var outOfMatch = HidesInMatch(id, player.IsInLocalScene);
+            if ((fight?.Spectators.Contains(id) == true || outOfMatch) && player.IsInLocalScene &&
+                player.PlayerContainer != null) {
+                wanted.Add(player.PlayerContainer);
             }
         }
 
@@ -394,6 +404,25 @@ internal partial class BossDeathManager {
 
             return true;
         });
+    }
+
+    private bool HidesInMatch(ushort id, bool here) {
+        var link = HuntLink.Current;
+        if (!here || !link.InMatch) {
+            _seenPlaying.Remove(id);
+            return link.IsHidden(id);
+        }
+
+        if (link.IsPlaying(id)) {
+            _seenPlaying[id] = null;
+            return false;
+        }
+
+        if (!link.IsHidden(id)) return false;
+        if (!_seenPlaying.TryGetValue(id, out var until)) return true;
+
+        _seenPlaying[id] = until ??= Time.unscaledTime + RemoteDeathSeconds;
+        return Time.unscaledTime >= until;
     }
 
     /// <summary>

@@ -36,12 +36,8 @@ internal partial class ServerHuntManager {
     /// <summary>The latest hit of the other team that each player took.</summary>
     private readonly Dictionary<string, (HuntMember By, double At)> _lastHit = new();
 
-    /// <summary>The rooms each runner has been in.</summary>
-    private readonly Dictionary<string, HashSet<string>> _rooms = new();
-
     private readonly Dictionary<string, string> _lastRoom = new();
     private readonly Dictionary<string, int> _chase = new();
-    private (string Text, int Seconds) _longestChase = ("", 0);
 
     /// <summary>Since when a hunter is in their room, and whether they were reported.</summary>
     private readonly Dictionary<string, (string Scene, double Since, bool Reported)> _hunterIn = new();
@@ -52,10 +48,8 @@ internal partial class ServerHuntManager {
         _deaths.Clear();
         _seen.Clear();
         _lastHit.Clear();
-        _rooms.Clear();
         _lastRoom.Clear();
         _chase.Clear();
-        _longestChase = ("", 0);
         _shut = "";
         _hunterIn.Clear();
         _lifelineUntil = 0;
@@ -452,9 +446,8 @@ internal partial class ServerHuntManager {
         _lastRoom.TryGetValue(peer.Key, out var before);
         _lastRoom[peer.Key] = scene;
         if (member.Team == HuntTeam.Runner) {
-            if (!_rooms.TryGetValue(peer.Key, out var rooms)) _rooms[peer.Key] = rooms = [];
-            rooms.Add(scene);
-            member.Stats.Rooms = rooms.Count;
+            member.Rooms.Add(scene);
+            member.Stats.Rooms = member.Rooms.Count;
 
             // From one station straight to another: a ride
             if (Rules.HuntNoticeTravel && before != scene && IsStation(before) && IsStation(scene)) {
@@ -557,8 +550,9 @@ internal partial class ServerHuntManager {
                 hunter.Stats.LongestChase = System.Math.Max(hunter.Stats.LongestChase, length);
             }
 
-            if (length > _longestChase.Seconds) {
-                _longestChase = ($"{member.Name} by {string.Join(" and ", near.Select(h => h.Name))}", length);
+            if (length > State.ChaseSeconds) {
+                State.Chase = $"{member.Name} by {string.Join(" and ", near.Select(h => h.Name))}";
+                State.ChaseSeconds = length;
             }
         }
     }

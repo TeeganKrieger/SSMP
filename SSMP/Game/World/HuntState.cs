@@ -109,6 +109,9 @@ internal class HuntMember {
     public bool FirstSpawn { get; set; } = true;
     [JsonProperty("stats")]
     public HuntStats Stats { get; set; } = new();
+    /// <summary>The rooms of a runner, kept so that they count on after the world was opened again.</summary>
+    [JsonProperty("rooms")]
+    public HashSet<string> Rooms { get; set; } = [];
 }
 
 /// <summary>The recap of a match that is over. Also written to the folder "recaps" of the world.</summary>
@@ -170,6 +173,11 @@ internal class HuntState {
     public List<HuntEvent> Events { get; set; } = [];
     [JsonProperty("abilities")]
     public List<string> Abilities { get; set; } = [];
+    /// <summary>Who was chased the longest and by whom, and for how long.</summary>
+    [JsonProperty("chase")]
+    public string Chase { get; set; } = "";
+    [JsonProperty("chaseSeconds")]
+    public int ChaseSeconds { get; set; }
     [JsonProperty("recap", NullValueHandling = NullValueHandling.Ignore)]
     public HuntRecap? Recap { get; set; }
 }
