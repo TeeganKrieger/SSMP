@@ -12,6 +12,7 @@
 // 2026-12-25: The world menus get the host's settings and the own difficulty, for new worlds and characters
 // 2026-12-25: The return to the menu waits for a room that loads for spectating
 // 2026-12-25: Added the Manhunt lobby and HUD; the pause menu has a "Run" entry
+// 2026-12-25: The title menu is hidden for as long as a menu of the mod lies over it
 
 using System;
 using System.Collections;
@@ -238,6 +239,8 @@ internal class UiManager : IUiManager {
     private bool _worldUiFromMultiplayerMenu;
 
     private TitleMenuGuard _titleGuard = null!;
+
+    private readonly TitleCover _titleCover = new();
 
     private SaveScreenImport _saveScreenImport = null!;
 
@@ -1849,6 +1852,8 @@ internal class UiManager : IUiManager {
         var atTitle = SceneUtil.GetCurrentSceneName() == MenuTitleSceneName;
         if (!atTitle) _worldUiFromMultiplayerMenu = _hidingSaveScreen = false;
         _titleGuard.Update(atTitle);
+        _titleCover.Update(atTitle && (_connectGroup.IsActive() || _worldUi.IsOpen || _huntUi.IsOpen ||
+                                       _huntUi.HoldsTitle || _returningFromWorldUi));
         _saveScreenImport.Update(atTitle);
         WatchTitle(atTitle);
         FadeOutLateTitle(atTitle);
@@ -1929,6 +1934,9 @@ internal class UiManager : IUiManager {
     }
 
     private bool IsTitleComplete => _titleSteady >= SteadyFrames && _logoSteady >= SteadyFrames;
+
+    /// <summary>Whether the game's title menu is there for good: faded in and listening.</summary>
+    public bool IsTitleStanding => IsTitleComplete && SceneUtil.GetCurrentSceneName() == MenuTitleSceneName;
 
     /// <summary>
     /// The title scene was loaded again under a UI manager that stayed: the game finds its new logo but not the
