@@ -42,6 +42,12 @@ internal sealed class TornadoStrands {
         /// </summary>
         public float Bend, Tall, Feet;
 
+        /// <summary>
+        /// How much the body lies flat; then its middle, half its length (negative with the head to the left) and how
+        /// far it is around it.
+        /// </summary>
+        public float Lie, LieX, LieY, LieHalf, LieRound;
+
         public bool Full;
     }
 
@@ -156,6 +162,15 @@ internal sealed class TornadoStrands {
             // A round path seen a little from above, each strand tipped a little differently
             var standing = height + radius * (0.3f * sin + tip * cos);
             _midY[i] = -1.2f + state.Feet + (standing + 1.2f) * state.Tall - radius * cos * slope + state.LeanY * along;
+            if (state.Lie > 0f) {
+                // Around a body that lies: rings slanted by 45 degrees, which wander from the feet to the head
+                var round = state.LieRound * reach * (loose ? 1f + 0.85f * s * s : 1f);
+                var flatX = state.LieX + (Clamp(up) - 0.5f) * 2f * state.LieHalf + round * (cos + 0.3f * sin);
+                var flatY = state.LieY + round * (cos - 0.15f * sin);
+                _midX[i] += (flatX - _midX[i]) * state.Lie;
+                _midY[i] += (flatY - _midY[i]) * state.Lie;
+            }
+
             _depth[i] = sin;
         }
 

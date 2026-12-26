@@ -157,17 +157,26 @@ internal class AuraPose {
     /// </summary>
     private static readonly (string Begins, float Lean)[] Leans = [
         ("Idle To Run", 0.35f), ("Idle Hurt", 0.2f), ("Run To", 0.35f), ("Run", 0.8f),
-        ("Sprint Backflip", 0f), ("Sprint Skid", 0.4f), ("Sprint To Run", 0.7f), ("Sprint", 1.1f), ("Scuttle", 1f),
+        ("Sprint Backflip", 0f), ("Sprint Skid", 0.4f), ("Sprint To Run", 0.7f), ("Sprint", 0.9f), ("Skid End", 0.4f), ("Scuttle", 1f),
         ("Dash Down", 0.6f), ("Dash Upper", 0.3f), ("Dash Attack", 0.9f), ("Dash", 1.1f), ("Air Dash", 1.1f),
         ("Harpoon Dash", 1.1f), ("Swim Dash", 1.1f),
-        ("Downspike Recovery", 0.2f), ("DownSpike", 0.8f), ("Downspike", 0.6f),
-        ("Wallrun", 0.2f), ("Wall Scramble", 0.2f), ("Wall Slide", -0.3f), ("Wall Cling", -0.3f), ("Walljump", 0.2f),
+        ("Downspike Recovery", 0.2f), ("DownSpike", 0.3f), ("Downspike", 0.6f),
+        ("Wallrun", 0.2f), ("Wall Scramble", 0.2f), ("Wall Slide", -0.3f), ("Wall Cling", -0.1f), ("Walljump", 0.2f),
         ("FallToProstrate", 0.9f), ("Fall", 0.15f), ("Weak Fall", 0.2f),
-        ("Prostrate Rise", 0.6f), ("ProstrateRise", 0.5f), ("Prostrate", 1f), ("Kneel", 0.4f), ("Abyss Kneel", 0.35f),
+        ("Prostrate Rise", 0.6f), ("ProstrateRise", 0.5f), ("Kneeling", 0.4f), ("Abyss Kneel", 0.5f),
         ("Sit", 0.1f), ("Bench", 0.1f), ("NeedolinSit", 0.1f),
-        ("HardLand", 0.4f), ("Super Hard Land", 0.5f), ("Slide", 0.4f), ("Weak Walk", 0.35f), ("Walk", 0.2f),
+        ("HardLand", 0.2f), ("Super Hard Land", 0.5f), ("Slide", 0.4f), ("Weak Walk", 0.35f), ("Walk", 0.2f),
         ("Stun", 0.2f)
     ];
+
+    /// <summary>
+    /// Animations whose picture reaches below where the body stands (a needle, a cloak) or not down to it: here the
+    /// feet stay where they stand.
+    /// </summary>
+    private static readonly string[] Standing = ["DownSpike", "Airborne"];
+
+    /// <summary>Feet lower than this are a needle or a cloak in the picture, not the body.</summary>
+    private const float Lowest = -0.1f;
 
     private readonly Transform _carrier;
     private readonly tk2dSprite? _sprite;
@@ -177,6 +186,13 @@ internal class AuraPose {
 
     public float Bend, Feet;
     public float Tall = 1f;
+
+    /// <summary>
+    /// How much the body lies flat, 0 to 1, and then where its middle is from the carrier's place, half its length
+    /// towards the head, and how far it is around it.
+    /// </summary>
+    public float Lie, LieHalf, LieRound = 0.4f;
+    public Vector2 LieMiddle;
 
     public AuraPose(Transform carrier) {
         _carrier = carrier;
@@ -204,17 +220,30 @@ internal class AuraPose {
         // Heroes are drawn looking left, and mirrored to look right
         var forwards = scale.x < 0f ? 1f : -1f;
         var tall = Mathf.Clamp(box.size.y / _standing, 0.45f, 1.15f);
-        var feet = Mathf.Clamp((box.min.y - _ground) * Mathf.Abs(scale.y), -0.5f, 1.2f);
+        var feet = Mathf.Clamp((box.min.y - _ground) * Mathf.Abs(scale.y), Lowest, 1.2f);
+        foreach (var begins in Standing) {
+            if (name.StartsWith(begins, System.StringComparison.Ordinal)) feet = 0f;
+        }
+
+        // Lying flat: the whirl goes along the ground, over the whole length of the picture
+        var lies = name.StartsWith("Prostrate", System.StringComparison.Ordinal) && !name.Contains("Rise");
         var follow = _clip == null ? 1f : 1f - Mathf.Exp(-passed / Smoothing);
         Bend = Mathf.Lerp(Bend, lean * forwards, follow);
         Tall = Mathf.Lerp(Tall, tall, follow);
         Feet = Mathf.Lerp(Feet, feet, follow);
+        Lie = Mathf.Lerp(Lie, lies ? 1f : 0f, follow);
+        if (lies) {
+            LieMiddle = new Vector2(box.center.x * scale.x, box.center.y * Mathf.Abs(scale.y));
+            LieHalf = 0.45f * box.size.x * Mathf.Abs(scale.x) * forwards;
+            LieRound = Mathf.Clamp(0.55f * box.size.y * Mathf.Abs(scale.y), 0.25f, 0.6f);
+        }
 
         if (name == _clip) return;
 
         _clip = name;
         TestEventLog.Log(
             "looks_pose", ("clip", name), ("lean", lean), ("forwards", forwards), ("tall", tall), ("feet", feet),
+            ("lies", lies), ("width", box.size.x),
             ("box", box.size.y), ("standing", _standing)
         );
     }
@@ -257,6 +286,7 @@ internal class AuraTornado : MonoBehaviour {
     private static int[]? _triangles;
 
     private AuraPose _pose = null!;
+    private Transform _carrier = null!;
     private float _fill, _flash;
     private bool _wasFull, _started;
 
@@ -276,6 +306,7 @@ internal class AuraTornado : MonoBehaviour {
     private int _frames;
 
     public void Make(Renderer look, bool tight, Transform carrier) {
+        _carrier = carrier;
         _pose = new AuraPose(carrier);
         _strands = new TornadoStrands(tight);
         _triangles ??= TornadoStrands.Triangles();
@@ -343,7 +374,11 @@ internal class AuraTornado : MonoBehaviour {
         if (Full && !_wasFull) _flash = 1f;
         _wasFull = Full;
         _flash = Mathf.Max(0f, _flash - passed / 0.6f);
+        // The carrier may go before the aura is taken away
+        if (_carrier == null) return;
+
         _pose.Update(passed);
+        var lying = ((Vector2) (_carrier.position - transform.position) + _pose.LieMiddle) / size;
 
         _time += passed;
         _turned += passed * Speed * TornadoStrands.TurnRate(_fill);
@@ -359,7 +394,9 @@ internal class AuraTornado : MonoBehaviour {
             // Short of full, a few threads stay as they were
             Turn = Full ? 1f : Mix ? 0.92f * _fill : 0f,
             Flash = _flash,
-            Bend = _pose.Bend / size, Tall = _pose.Tall, Feet = _pose.Feet / size
+            Bend = _pose.Bend / size, Tall = _pose.Tall, Feet = _pose.Feet / size,
+            Lie = _pose.Lie, LieX = lying.x, LieY = lying.y, LieHalf = _pose.LieHalf / size,
+            LieRound = _pose.LieRound / size
         };
         var count = _strands.Build(state);
         var used = count * TornadoStrands.PerStrand;
@@ -387,9 +424,12 @@ internal class AuraTornado : MonoBehaviour {
             FullColour.r, FullColour.g, FullColour.b, Mathf.Clamp01(breath) * Mathf.Clamp01(Strength)
         );
         _light.transform.localScale = new Vector3(3.4f, 4.3f * _pose.Tall, 1f) * (1f + 0.4f * _flash);
-        _light.transform.localPosition = new Vector3(
+        var upright = new Vector3(
             0.5f * _pose.Bend / size, _pose.Feet / size - 1.2f * (1f - _pose.Tall), 2f * Step
         );
+        _light.transform.localPosition =
+            Vector3.Lerp(upright, new Vector3(lying.x, lying.y, 2f * Step), _pose.Lie);
+        if (_pose.Lie > 0.5f) _light.transform.localScale = new Vector3(4.3f, 2.4f, 1f) * (1f + 0.4f * _flash);
     }
 
     private void Upload(Mesh mesh, Color32[] colours, int used, bool changed) {
