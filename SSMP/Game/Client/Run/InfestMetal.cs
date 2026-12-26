@@ -31,11 +31,19 @@ internal static class InfestMetal {
     /// <summary>In the room the drawing's own outline stays dark: only a trace of the light edge.</summary>
     private const float WorldRimMix = 0.3f;
 
+    /// <summary>
+    /// In the room only this much of the tone's colour is kept, and of the reverse of the room's grading for blue only
+    /// this much: with all of both the metal was seen as violet navy and light blue (compared in the game with the bar).
+    /// </summary>
+    private const float WorldChroma = 0.55f, BlueBack = 0.3f;
+
     /// <summary>A room's colours have changed when a sample of them moved this far.</summary>
     private const float Changed = 0.04f;
 
     /// <summary>The colours from the darkest to the brightest part of the drawing, and that of the edge.</summary>
-    private class Metal(Color32 rim, params Color32[] stops) {
+    private class Metal(int floor, Color32 rim, params Color32[] stops) {
+        /// <summary>How far the dark parts are lifted in the room, where the Bind is large and reads as a tube.</summary>
+        public readonly int Floor = floor;
         public readonly Color32 Rim = rim;
         public readonly Color32[] Table = Enumerable.Range(0, 256).Select(i => At(stops, i / 255f)).ToArray();
 
@@ -54,21 +62,27 @@ internal static class InfestMetal {
     private static readonly Dictionary<string, Metal> Metals = new() {
         // The steel of the lying cocoon: its blue gray up to its glint
         ["steel"] = new Metal(
+            36,
             C(196, 212, 236), C(14, 17, 27), C(62, 74, 98), C(117, 133, 158), C(184, 201, 224), C(247, 252, 255)
         ),
         ["silver"] = new Metal(
+            20,
             C(255, 255, 255), C(40, 46, 62), C(112, 122, 142), C(180, 190, 205), C(232, 240, 250), C(255, 255, 255)
         ),
         ["dark steel"] = new Metal(
+            28,
             C(170, 188, 214), C(8, 9, 14), C(28, 34, 48), C(58, 66, 82), C(110, 124, 146), C(208, 222, 242)
         ),
         ["bronze"] = new Metal(
+            30,
             C(232, 196, 134), C(24, 12, 8), C(84, 52, 40), C(150, 98, 52), C(216, 166, 98), C(255, 236, 190)
         ),
         ["black"] = new Metal(
+            0,
             C(130, 126, 160), C(2, 2, 5), C(10, 10, 18), C(24, 22, 32), C(52, 50, 68), C(132, 128, 156)
         ),
         ["white"] = new Metal(
+            0,
             C(255, 255, 255), C(118, 126, 150), C(175, 182, 200), C(215, 220, 232), C(242, 244, 250), C(255, 255, 255)
         )
     };
@@ -102,7 +116,7 @@ internal static class InfestMetal {
 
     public static bool Has(string tone) => Metals.ContainsKey(tone);
 
-    public static Color32 ParticleColour(string tone) => _grade.Undo(Metals[tone].Table[190]);
+    public static Color32 ParticleColour(string tone) => InRoom(Metals[tone], Metals[tone].Table[190]);
 
     /// <summary>
     /// Once a frame: frees the pictures of a tone that is not chosen any more, and makes those for the room anew once
@@ -385,7 +399,7 @@ internal static class InfestMetal {
         }
 
         var table = piece.World ? RoomTable(metal) : metal.Table;
-        var rim = piece.World ? _grade.Undo(metal.Rim) : metal.Rim;
+        var rim = piece.World ? InRoom(metal, metal.Rim) : metal.Rim;
         var rimMix = piece.World ? WorldRimMix : RimMix;
         int width = piece.Area.width, height = piece.Area.height;
         var to = new Color32[from.Length];
@@ -434,14 +448,25 @@ internal static class InfestMetal {
     }
 
     /// <summary>
-    /// More contrast than on the bar, the frames of the Bind being softly shaded: dark stays dark and little shines.
-    /// And the reverse of the room's colours.
+    /// The frames of the Bind are softly shaded and large: most of each stays in the gray body and little shines.
     /// </summary>
-    private static Color32[] RoomTable(Metal metal) => Enumerable.Range(0, 256).Select(i => {
-        var t = i / 255f;
-        t = Mathf.Pow(Mathf.Lerp(t, t * t * (3f - 2f * t), 0.7f), 1.2f);
-        return _grade.Undo(metal.Table[Mathf.RoundToInt(t * 255f)]);
-    }).ToArray();
+    private static Color32[] RoomTable(Metal metal) => Enumerable.Range(0, 256)
+        .Select(i => InRoom(metal, metal.Table[Mathf.RoundToInt(Mathf.Pow(i / 255f, 1.8f) * 255f)]))
+        .ToArray();
+
+    /// <summary>What to draw in the room so that the wanted metal is seen.</summary>
+    private static Color32 InRoom(Metal metal, Color32 colour) {
+        var lifted = new Vector3(colour.r, colour.g, colour.b) * ((255 - metal.Floor) / 255f) +
+                     Vector3.one * metal.Floor;
+        var gray = 0.22f * lifted.x + 0.707f * lifted.y + 0.071f * lifted.z;
+        var soft = Vector3.one * gray + (lifted - Vector3.one * gray) * WorldChroma;
+        var wanted = new Color32(Byte(soft.x), Byte(soft.y), Byte(soft.z), colour.a);
+        var drawn = _grade.Undo(wanted);
+        drawn.b = Byte(Mathf.Lerp(drawn.g + wanted.b - wanted.g, drawn.b, BlueBack));
+        return drawn;
+
+        static byte Byte(float value) => (byte) Mathf.Clamp(Mathf.RoundToInt(value), 0, 255);
+    }
 
     /// <summary>What the camera of the room does to colours: a curve for each channel, then saturation.</summary>
     private class Grade {
