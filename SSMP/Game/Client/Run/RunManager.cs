@@ -257,7 +257,7 @@ internal partial class RunManager : IRunMenu {
     private void OnRunOver() {
         TestEventLog.Log("run_over");
         // A match says itself who has won
-        if (Hunt.HuntLink.Current?.Status is { Phase: not World.HuntPhase.Lobby }) return;
+        if (Match) return;
 
         UiManager.InternalChatBox.AddMessage("The run is over.");
         if (!Active) return;
