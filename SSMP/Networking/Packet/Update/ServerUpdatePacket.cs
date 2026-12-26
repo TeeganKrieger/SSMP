@@ -45,6 +45,7 @@ internal class ServerUpdatePacket : UpdatePacket<ServerUpdatePacketId> {
             case ServerUpdatePacketId.Spectate:
                 return new SpectateData();
             case ServerUpdatePacketId.Run:
+            case ServerUpdatePacketId.Hunt:
                 return new PacketDataCollection<Game.World.RunData>();
             case ServerUpdatePacketId.PicturePart:
                 return new PicturePart();

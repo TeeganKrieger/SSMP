@@ -46,6 +46,10 @@ internal class WorldSave {
     [JsonProperty("cocoons", NullValueHandling = NullValueHandling.Ignore)]
     public Dictionary<string, CocoonState>? Cocoons { get; set; }
 
+    /// <summary>The lobby and the match of a Manhunt world, null in any other.</summary>
+    [JsonProperty("hunt", NullValueHandling = NullValueHandling.Ignore)]
+    public HuntState? Hunt { get; set; }
+
     /// <summary>The state of the shared and mixed quests, by the name of the quest asset.</summary>
     [JsonProperty("quests")]
     public Dictionary<string, WorldQuest> Quests { get; set; } = new();
@@ -78,6 +82,7 @@ internal class WorldSave {
         save.Meta.Gamemode = mode;
         save.Meta.Preset = RuleCatalog.PresetOf(mode, save.Rules);
         save.Meta.FormatVersion = CurrentFormat;
+        if (mode == Gamemode.Manhunt) save.Hunt = new HuntState();
         return save;
     }
 }

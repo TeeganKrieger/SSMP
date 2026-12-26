@@ -52,6 +52,7 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
             case ClientUpdatePacketId.Spectate:
                 return new SpectateViewData();
             case ClientUpdatePacketId.Run:
+            case ClientUpdatePacketId.Hunt:
                 return new PacketDataCollection<Game.World.RunData>();
             case ClientUpdatePacketId.PictureRequest:
                 return new PictureRequest();

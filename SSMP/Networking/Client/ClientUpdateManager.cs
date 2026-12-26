@@ -438,11 +438,26 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
         }
     }
 
+    private int _runActions;
+    private int _huntActions;
+
+    /// <summary>
+    /// Add an action of the player in the lobby or match of a Manhunt world to the current packet.
+    /// </summary>
+    public void AddHuntAction(Game.World.HuntAction action) {
+        lock (Lock) {
+            action.Number = ++_huntActions;
+            GetOrCreateCollection<Game.World.RunData>(ServerUpdatePacketId.Hunt).DataInstances
+                .Add(Game.World.RunData.Of(action));
+        }
+    }
+
     /// <summary>
     /// Add an action of the player in a Steel Soul run to the current packet.
     /// </summary>
     public void AddRunAction(Game.World.RunAction action) {
         lock (Lock) {
+            action.Number = ++_runActions;
             GetOrCreateCollection<Game.World.RunData>(ServerUpdatePacketId.Run).DataInstances
                 .Add(Game.World.RunData.Of(action));
         }

@@ -165,5 +165,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// The player watches others anywhere in the world, or stops.
     /// </summary>
-    Spectate = 30
+    Spectate = 30,
+
+    /// <summary>
+    /// Something a player did in the lobby or the match of a Manhunt world.
+    /// </summary>
+    Hunt = 31
 }

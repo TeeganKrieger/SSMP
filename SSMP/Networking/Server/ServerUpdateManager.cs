@@ -711,6 +711,16 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     }
 
     /// <summary>
+    /// Add the state of a Manhunt match, or a notice of it, to the current packet.
+    /// </summary>
+    public void AddHuntMessage(Game.World.HuntMessage message) {
+        lock (Lock) {
+            GetOrCreateCollection<Game.World.RunData>(ClientUpdatePacketId.Hunt).DataInstances
+                .Add(Game.World.RunData.Of(message));
+        }
+    }
+
+    /// <summary>
     /// Add the state of the Steel Soul run to the current packet.
     /// </summary>
     public void AddRunStatus(Game.World.RunStatus status) {

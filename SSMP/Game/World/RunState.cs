@@ -112,6 +112,8 @@ internal enum RunActionKind : byte {
 /// <summary>C: something that a player did in the run. The server checks it and answers with the state.</summary>
 internal class RunAction {
     public RunActionKind Kind { get; set; }
+    /// <summary>Counts the actions of a connection: one that arrives twice is ignored. 0 is never ignored.</summary>
+    public int Number { get; set; }
     public string? Character { get; set; }
     public string? Scene { get; set; }
     public float X { get; set; }

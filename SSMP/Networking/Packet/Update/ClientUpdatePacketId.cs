@@ -182,4 +182,9 @@ internal enum ClientUpdatePacketId {
     /// Where the watched player is.
     /// </summary>
     Spectate = 33,
+
+    /// <summary>
+    /// The lobby and the match of a Manhunt world.
+    /// </summary>
+    Hunt = 34
 }
