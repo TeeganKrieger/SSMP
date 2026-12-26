@@ -398,6 +398,11 @@ internal class AnimationPlayer {
         if (hero == null || IsOthers(hero)) return;
 
         if (floating) Guarded(() => hero.AffectedByGravity(true));
+        // The frames were drawn past her animator: with the same clip as before it would stand still on the last one
+        Guarded(() => {
+            var animator = hero.GetComponent<tk2dSpriteAnimator>();
+            if (animator != null && animator.CurrentClip is { } clip) animator.PlayFromFrame(clip, 0);
+        });
         Guarded(hero.StartAnimationControl);
         if (hero.cState.transitioning) _owesControl = true;
         else {
