@@ -201,6 +201,15 @@ input:not(:checked) + .state { color: var(--grey); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: .1rem 1rem; margin-top: 1.4rem; }
 dt { color: var(--grey); }
 
+/* The rules of the world, and the difficulty of a character */
+#world-rules { max-width: 30rem; grid-template-columns: minmax(0, 1fr) auto; margin: 0 auto 2.4rem; }
+#world-rules h3 { grid-column: 1 / -1; margin-top: .6rem; color: var(--white); font: 500 1.1rem/1.3 var(--capitals); text-align: center; }
+#world-rules dd { color: var(--white); text-align: right; }
+#mode-title:empty, #mode-title:empty + .divider { display: none; }
+#difficulty { max-width: 40rem; margin: 0 auto; }
+#difficulty-save { margin-top: 1.2rem; }
+.row.locked .state { opacity: .6; }
+
 /* Players, characters, worlds */
 .lists h2 { color: var(--white); font: 500 1.3rem/1.2 var(--capitals); text-align: center; }
 .lists .note { max-width: 38rem; margin: -.4rem auto 1rem; text-align: center; }
@@ -282,10 +291,10 @@ dialog .line { max-width: 20rem; }
     .menu { display: flex; flex-direction: column; align-items: center; min-height: 0; padding-bottom: 2.6rem; }
     .menu .head { width: 13rem; flex: none; }
     .menu .foot { width: 10rem; flex: none; }
-    #group-menu { margin: 1rem 0 .8rem; }
-    #group-menu .word { max-width: 15.5rem; padding-inline: 2.6rem; text-wrap: balance; }
-    #group-menu .side { left: .2rem; }
-    #group-menu .side.b { left: auto; }
+     .group-menu { margin: 1rem 0 .8rem; }
+    .group-menu .word { max-width: 15.5rem; padding-inline: 2.6rem; text-wrap: balance; }
+    .group-menu .side { left: .2rem; }
+    .group-menu .side.b { left: auto; }
     .menu .note { margin-top: auto; }
     .scroll { min-height: 0; padding: .8rem 1.8rem 2.4rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4a4b4b transparent; mask-image: linear-gradient(transparent, #000 1rem, #000 calc(100% - 2.6rem), transparent); }
     .details { position: relative; padding: .8rem 0 3rem 2rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4a4b4b transparent; background: linear-gradient(transparent, #8b8b88 12% 78%, transparent) left / 1px 100% no-repeat; }
@@ -311,8 +320,8 @@ dialog .line { max-width: 20rem; }
     .scroll { padding-inline: 1.2rem; }
     .details { padding-left: 1.4rem; }
     footer .taper { display: none; }
-    #group-menu .word { max-width: 13rem; padding-inline: 2rem; font-size: 1.05rem; }
-    #group-menu .side { left: 0; }
+    .group-menu .word { max-width: 13rem; padding-inline: 2rem; font-size: 1.05rem; }
+    .group-menu .side { left: 0; }
     .row { grid-template-columns: minmax(0, 1fr) 15.4rem 1.8rem; }
     .row .control > :is(select, input) { font-size: 1.1rem; }
     .row .name { font-size: 1.15rem; }
@@ -340,9 +349,9 @@ dialog .line { max-width: 20rem; }
     .tabs button { flex: 0 1 4.3rem; width: 4.3rem; min-width: 0; height: 3.9rem; padding-top: .2rem; }
     .tabs span { font-size: .95rem; line-height: 1.1; }
     .menu .head, .menu .foot { display: none; }
-    #group-menu { display: flex; flex-wrap: wrap; justify-content: center; margin: .6rem -.6rem 0; }
-    #group-menu .word { margin: 0; padding: .3rem 1.35rem; font-size: .95rem; }
-    #group-menu .side { width: 1rem; height: .76rem; margin-top: -.38rem; }
+     .group-menu { display: flex; flex-wrap: wrap; justify-content: center; margin: .6rem -.6rem 0; }
+    .group-menu .word { margin: 0; padding: .3rem 1.35rem; font-size: .95rem; }
+    .group-menu .side { width: 1rem; height: .76rem; margin-top: -.38rem; }
     .menu { display: contents; }
     .menu .note { order: 1; margin: 1.6rem 0 0; }
     #reset-all { order: 2; margin: 0 auto 1.6rem; }

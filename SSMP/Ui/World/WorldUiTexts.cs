@@ -4,8 +4,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using SSMP.Game.Settings;
 using SSMP.Game.World;
 using TeamCherry.Localization;
+using CharacterInfo = SSMP.Game.World.CharacterInfo;
 
 namespace SSMP.Ui.World;
 
@@ -54,6 +56,41 @@ internal static class WorldUiTexts {
     public const string ErrorBadName = "That name cannot be used.";
     public const string ErrorNoWorld = "The world is not ready. Go back and try again.";
 
+    public const string ErrorNoDifficulty = "That character needs a difficulty first.";
+    public const string ErrorDifficulty = "This world does not allow that difficulty.";
+    public const string ErrorOwnDead = "Your character here is dead. You cannot make a new one.";
+
+    public const string ModeTitle = "Choose a Gamemode";
+    public const string StandardHelp = "Explore Pharloom together. Death costs what it costs in the game.";
+    public const string SteelSoulHelp = "Death is for good unless the living bring you back.";
+    public const string PresetTitle = "Choose the Rules";
+    public const string Custom = "Custom";
+    public const string CustomHelp = "Set every rule yourself.";
+    public const string RulesTitle = "Custom Rules";
+    public const string WorldRulesTitle = "World Rules";
+    public const string SettingsTitle = "Locked Settings";
+    public const string SettingsNotice = "These stay for as long as the world does.";
+    public const string Next = "Next";
+    public const string Continue = "Continue";
+    public const string Create = "Create";
+    public const string CreateWorld = "Create World";
+    public const string Rules = "Rules";
+    public const string Gamemode = "Gamemode";
+    public const string Preset = "Rules";
+    public const string WorldGroup = "World";
+    public const string NoLaterChange = "The rules cannot be changed later.";
+    public const string RunOver = "Run over";
+    public const string RunOverNotice = "The run is over. This world can only be looked at.";
+
+    public const string DifficultyTitle = "Difficulty";
+    public const string DifficultyFixed = "This cannot be changed later.";
+    public const string DifficultyAdmin = "Only an admin can change this later.";
+
+    public const string Fallen = "Dead for good";
+    public const string Bound = "Dead";
+    public const string FallenTitle = "Dead for good";
+    public const string BoundTitle = "Dead";
+
     public const string Import = "Import from\nMultiplayer";
     public const string ImportFilesLeft =
         "No import from Multiplayer: files of an old save are still in this slot.";
@@ -64,6 +101,10 @@ internal static class WorldUiTexts {
     public const string ImportQuestionTitle = "Import?";
     public const string Importing = "Importing...";
     public const string ImportFailedTitle = "Not imported";
+
+    public static string FallenQuestion(string name) => $"{name} cannot play again. Watch the others?";
+
+    public static string BoundQuestion(string name) => $"{name} is dead for now. Watch until revived?";
 
     public static string CopyFrom(string host) =>
         host.Length > 0 ? $"Copy from {host}'s server" : "Copy from another server";
@@ -101,6 +142,26 @@ internal static class WorldUiTexts {
 
         var line = string.Join("   ", parts);
         return summary.Area.Length > 0 ? $"{Area(summary.Area)}\n{line}" : line;
+    }
+
+    /// <summary>The help line of a character in the list to pick from.</summary>
+    public static string CharacterHelp(CharacterInfo character) {
+        var parts = new List<string>();
+        if (character.Life == LifeState.Fallen) parts.Add(Fallen);
+        else if (character.Life == LifeState.Bound) parts.Add(Bound);
+        if (character.Difficulty is { } difficulty) parts.Add($"Difficulty: {DifficultyRows.Name(difficulty)}");
+        var played = CharacterHelp(character.LastPlayedBy, character.LastPlayed);
+        if (played.Length > 0) parts.Add(played);
+        return string.Join(". ", parts);
+    }
+
+    /// <summary>The word above the name on a card: only what is not the usual.</summary>
+    public static string CharacterTag(CharacterInfo character) {
+        var life = character.Life switch { LifeState.Fallen => Fallen, LifeState.Bound => Bound, _ => "" };
+        var difficulty = character.Difficulty is { Preset: not DifficultyProfile.NormalPresetName } profile
+            ? DifficultyRows.Name(profile)
+            : "";
+        return life.Length == 0 ? difficulty : difficulty.Length == 0 ? life : $"{life}, {difficulty}";
     }
 
     public static string CharacterHelp(string lastPlayedBy, DateTime lastPlayed) =>

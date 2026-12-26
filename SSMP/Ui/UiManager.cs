@@ -9,6 +9,7 @@
 // 2026-12-24: Reworked title menu fades and input ownership; removed two unused size constants
 // 2026-12-25: Added import into empty save slots and flea festival setup; chat closed or cleared per session
 // 2026-12-25: A port error is shown once; the lost-session check leaves single-player games alone
+// 2026-12-25: The world menus get the host's settings and the own difficulty, for new worlds and characters
 
 using System;
 using System.Collections;
@@ -687,7 +688,10 @@ internal class UiManager : IUiManager {
     private void CreateConnectionInterface(ComponentGroup parent) {
         _connectGroup = new ComponentGroup(false, parent);
         _connectInterface = new ConnectInterface(_modSettings, _notice);
-        _worldUi = new WorldUi(() => _modSettings.Username, HideForWorldUi, ReturnFromWorldUi);
+        _worldUi = new WorldUi(
+            () => _modSettings.Username, () => _modSettings.ServerSettings ?? new ServerSettings(),
+            () => _modSettings.Difficulty, HideForWorldUi, ReturnFromWorldUi
+        );
         WorldUiDebug.Ui = _worldUi;
         WorldUiDebug.MenuOpen = _connectGroup.IsActive;
         _saveScreenImport = new SaveScreenImport(_worldUi, IsInMultiplayerFlow);

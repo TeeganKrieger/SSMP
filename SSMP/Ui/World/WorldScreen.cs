@@ -22,6 +22,8 @@ internal class PageRow {
     public bool Arrows;
     /// <summary>The right text stands out, as a value that was changed.</summary>
     public bool Marked;
+    /// <summary>The value is greyed, but can still be changed: it is not allowed.</summary>
+    public bool Dim;
     /// <summary>Not empty: a list has this heading above the first of the rows that carry it.</summary>
     public string Heading = "";
     /// <summary>A short line beside the heading.</summary>
@@ -53,6 +55,7 @@ internal class Page {
     public string Id = "";
     public PageKind Kind = PageKind.List;
     public string Title = "";
+    /// <summary>A lasting line under the list. On lists and entries it gives way to an error or status.</summary>
     public string Notice = "";
     public string Error = "";
     /// <summary>What is going on or went well, in place of an error.</summary>
@@ -103,7 +106,7 @@ internal class WorldScreen {
     private const float BottomFleurY = -497f;
     private const float EntryStep = 80f;
     private const float EntryTop = 190f;
-    private const int VisibleEntries = 6;
+    private const int VisibleEntries = 7;
     private const float ShortTop = 200f;
     /// <summary>The slots are cards side by side, four at once as in the game and nearly as large.</summary>
     private const int MostCards = 4;
@@ -337,6 +340,42 @@ internal class WorldScreen {
         }
 
         return text.Append($"textsOutside={outside}").ToString();
+    }
+
+    /// <summary>The page as text, for tools: every row, the buttons, the lines under the list and a question.</summary>
+    public string Describe() {
+        if (!IsOpen) return "closed";
+
+        var text = new System.Text.StringBuilder($"page={_page.Id} title={_page.Title}\n");
+        for (var i = 0; i < _page.Rows.Count; i++) {
+            var row = _page.Rows[i];
+            text.Append(i == _row && !_onButtons ? "> " : "  ").Append(row.Title);
+            if (row.Right.Length > 0) text.Append(" = ").Append(row.Right);
+            if (row.Slot is { } slot) {
+                if (slot.Line.Length > 0) text.Append(" | ").Append(slot.Line.Replace("\n", " / "));
+                if (slot.Tag.Length > 0) text.Append(" | ").Append(slot.Tag);
+            }
+
+            if (!row.Enabled) text.Append(" (off)");
+            if (row.Dim) text.Append(" (refused)");
+            text.Append('\n');
+        }
+
+        for (var i = 0; i < _page.Buttons.Count; i++) {
+            text.Append(_onButtons && i == _button ? "> [" : "  [").Append(_page.Buttons[i].Label)
+                .Append(Usable(_page.Buttons[i]) ? "]\n" : "] (off)\n");
+        }
+
+        if (_page.Help != null && Selected is { } selected) text.Append("help=").Append(_page.Help(selected)).Append('\n');
+        if (_page.Notice.Length > 0) text.Append("notice=").Append(_page.Notice).Append('\n');
+        if (_page.Error.Length > 0) text.Append("error=").Append(_page.Error).Append('\n');
+        if (_modal != null) text.Append("asking=").Append(_modal.Title).Append(' ').Append(_modal.Name ?? _modal.Message);
+        return text.ToString();
+    }
+
+    /// <summary>As left or right on the selected row, for tools.</summary>
+    public void Adjust(int direction) {
+        if (_modal == null && Selected is { Enabled: true } row) _page.Adjust?.Invoke(row, direction);
     }
 
     /// <summary>The ID of the page on show.</summary>
@@ -618,7 +657,8 @@ internal class WorldScreen {
         if (_page.TwoLineHelp) {
             if (help.Length > 0) TwoLines(_pageRoot!, help, Wide);
         } else if (Text(help, HelpY, 84f, HelpSize, W.Plain) is { } line) line.supportRichText = true;
-        Text(status, StatusY, 44f, StatusSize, color);
+        if (status.Length > 0) Text(status, StatusY, 44f, StatusSize, color);
+        else Text(_page.Notice, StatusY, 44f, StatusSize, W.Warning);
         return;
 
         Text? Text(string content, float y, float height, int size, Color textColor) => content.Length == 0
@@ -787,7 +827,8 @@ internal class WorldScreen {
         var rowHeight = _page.Kind == PageKind.List ? RowHeight : EntryStep;
         var step = _page.Kind == PageKind.List ? RowStep : rowHeight;
         var top = _page.Kind switch {
-            PageKind.Entries => EntryTop + EntryStep / 2f,
+            // Seven entries start higher, so that they end above the messages
+            PageKind.Entries => EntryTop + EntryStep / 2f + (System.Math.Min(rows.Count, visible) > 6 ? 40f : 0f),
             _ => _page.Short ? ShortTop : ListTop
         };
 
@@ -1045,7 +1086,7 @@ internal class WorldScreen {
         var lit = focused || (GameLook && selected);
         Label(box, row.Title, left + titleWidth / 2f, 0f, titleWidth, 50f, RowSize,
             !row.Enabled ? W.Disabled : lit ? W.Gold : W.Plain, _look?.EntryFont, TextAnchor.MiddleLeft);
-        var value = !row.Enabled ? W.Disabled : row.Marked ? W.Warning : focused ? W.Gold : W.Plain;
+        var value = !row.Enabled || row.Dim ? W.Disabled : row.Marked ? W.Warning : focused ? W.Gold : W.Plain;
         Label(box, row.Right, right - ValueWidth / 2f, 0f, TextWidth, 46f, ValueSize, value, _look?.EntryFont);
 
         if (row.Arrows && row.Enabled) {

@@ -138,7 +138,7 @@ async function refresh() {
         $('login').hidden = true;
         $('app').hidden = false;
         if (before === changes && pending === 0) show(data);
-        if (tab === 'world' && (shownWorlds === '' || ++polls % 5 === 0)) await loadWorlds();
+        if ((tab === 'world' || tab === 'characters') && (shownWorlds === '' || ++polls % 5 === 0)) await loadWorlds();
     } else {
         $('status').textContent = data.message || 'The server isn\'t answering.';
     }
@@ -154,6 +154,9 @@ function show(state) {
     $('warning').textContent = state.diskError ? `The world is NOT being saved right now: ${state.diskError}` : '';
     if (rows.size === 0) buildSettings(state.settings);
     for (const setting of state.settings) updateRow(setting);
+    showWorldRules(state.gamemode);
+    $('tab-characters').hidden = state.world === null;
+    if (state.world === null && tab === 'characters') select('players');
     if (state.picture !== face) showFace(state.picture);
     $('tab-map').hidden = !state.map;
     if (!state.map && tab === 'map') select('players');
@@ -226,7 +229,7 @@ const shown = (setting, value) => setting.isSwitch ? (value === 'true' ? 'On' : 
 function explain() {
     const setting = selected.setting;
     const parts = [make('h3', '', setting.name), divider(), make('p', 'help', setting.help)];
-    if (isOff(setting)) parts.push(make('p', 'needs', selected.needs.textContent));
+    if (isLocked(setting) || isOff(setting)) parts.push(make('p', 'needs', selected.needs.textContent));
     if (setting.choices) {
         const list = make('ul', 'choices');
         setting.choices.forEach((choice, index) =>
@@ -351,7 +354,7 @@ function buildRow(setting) {
 function updateRow(setting) {
     const entry = rows.get(setting.id);
     if (!entry) return;
-    const news = entry.setting.value !== setting.value;
+    const news = entry.setting.value !== setting.value || entry.setting.lock !== setting.lock;
     entry.setting = setting;
     if (!entry.dirty) {
         if (setting.isSwitch) entry.input.checked = setting.value === 'true';
@@ -365,13 +368,19 @@ function isOff(setting) {
     return !!parent && parent.setting.value !== 'true';
 }
 
-// Greyed without its parent; reset only where there is something to reset
+// Chosen when the world was created, or decided by its gamemode
+const isLocked = setting => setting.lock !== 'open';
+
+// Greyed without its parent or when locked; reset only where there is something to reset
 function showRow(entry) {
     const setting = entry.setting;
-    const off = isOff(setting);
+    const locked = isLocked(setting);
+    const off = locked || isOff(setting);
     entry.shown = true;
     entry.row.classList.toggle('off', off);
-    entry.needs.textContent = off ? `Turn on "${rows.get(setting.parent).setting.name}" to use this.` : '';
+    entry.row.classList.toggle('locked', locked);
+    entry.needs.textContent = locked ? 'Set when the world was created.'
+        : off ? `Turn on "${rows.get(setting.parent).setting.name}" to use this.` : '';
     entry.input.disabled = off;
     entry.reset.disabled = off || setting.value === setting.def;
     if (entry.word) entry.word.textContent = shown(setting, setting.value);
@@ -564,18 +573,177 @@ function showPlayers(players) {
     }), 'Nobody is online right now.']);
 }
 
+/* The gamemode and rules of the world, to read */
+
+let shownRules = '';
+
+function showWorldRules(world) {
+    const json = JSON.stringify(world);
+    if (json === shownRules) return;
+    shownRules = json;
+
+    $('mode-title').textContent = world?.mode || '';
+    const rules = world?.rules || [];
+    $('mode-note').hidden = rules.length === 0;
+    const parts = [];
+    let group = '';
+    for (const rule of rules) {
+        if (rule.group !== group) parts.push(make('h3', '', group = rule.group));
+        const name = make('dt', '', rule.name);
+        name.title = rule.help;
+        parts.push(name, make('dd', '', rule.value));
+    }
+    $('world-rules').replaceChildren(...parts);
+}
+
+/* Characters: names on the left, the difficulty of the chosen one in the middle. Changes are sent with "Save", not
+   with every press: each one is told to everybody and written down */
+
+const lives = { bound: 'Dead', fallen: 'Dead for good' };
+const day = text => new Date(text).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+let characterData = null;
+let characterId = null;
+let draft = null;          // what is chosen but not saved: { id, values }
+const difficultyRows = new Map();
+
+const chosenCharacter = () => characterData?.characters.find(c => c.id === characterId);
+
+const matching = values => characterData.difficulty.presets
+    .find(preset => Object.keys(values).every(key => preset.values[key] === values[key]));
+
+// The values on the page: the draft, the saved ones, or Normal for a character without any
+function shownValues(character) {
+    if (draft?.id === character.id) return draft.values;
+    return character.difficulty || characterData.difficulty.presets[0].values;
+}
+
+function showCharacters(data) {
+    characterData = data;
+    const characters = data.characters;
+    if (!characters.some(c => c.id === characterId)) characterId = characters[0]?.id ?? null;
+    const saved = chosenCharacter();
+    if (draft && (draft.id !== characterId || saved?.difficulty
+        && Object.keys(draft.values).every(key => draft.values[key] === saved.difficulty[key]))) draft = null;
+
+    const menu = $('character-menu');
+    const focused = menu.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    menu.replaceChildren(...characters.map(c => {
+        const element = button(c.name, () => chooseCharacter(c.id), 'word');
+        element.dataset.id = c.id;
+        element.setAttribute('aria-current', String(c.id === characterId));
+        return element;
+    }));
+    if (focused) [...menu.children].find(e => e.dataset.id === focused)?.focus();
+    if (difficultyRows.size === 0) buildDifficulty(data.difficulty);
+    showDifficulty();
+}
+
+function chooseCharacter(id) {
+    characterId = id;
+    draft = null;
+    for (const element of $('character-menu').children) {
+        element.setAttribute('aria-current', String(element.dataset.id === id));
+    }
+    showDifficulty();
+}
+
+function difficultyChanged(id, value) {
+    const character = chosenCharacter();
+    if (!character) return;
+    const values = id === 'preset'
+        ? { ...characterData.difficulty.presets.find(p => p.id === value).values }
+        : { ...shownValues(character), [id]: value };
+    draft = { id: character.id, values };
+    showDifficulty();
+}
+
+function buildDifficulty(choices) {
+    const preset = { id: 'preset', name: 'Preset', help: 'How hard the game is for this character.',
+        options: [...choices.presets.map(p => ({ value: p.id, label: p.name })), { value: 'custom', label: 'Custom' }] };
+    for (const setting of [preset, ...choices.settings]) {
+        const row = make('div', 'row choice');
+        const name = make('span', 'name', setting.name);
+        name.id = 'difficulty-' + setting.id + '-name';
+        const input = make('select');
+        input.id = 'difficulty-' + setting.id;
+        input.setAttribute('aria-labelledby', name.id);
+        const step = direction => {
+            if (input.disabled) return;
+            const options = [...input.options].filter(o => !o.disabled);
+            const next = options[options.findIndex(o => o.value === input.value) + direction];
+            if (!next) return;
+            input.value = next.value;
+            difficultyChanged(setting.id, next.value);
+        };
+        const arrow = (direction, label) => {
+            const element = button('', () => step(direction), 'arrow', `${label}: ${setting.name}`);
+            element.tabIndex = -1;
+            element.append(ink('arrow', 20, 24));
+            return element;
+        };
+        const control = make('div', 'control');
+        control.append(arrow(-1, 'Previous'), input, arrow(1, 'Next'));
+        input.addEventListener('change', () => difficultyChanged(setting.id, input.value));
+        row.append(name, control);
+        $('difficulty').append(row);
+        difficultyRows.set(setting.id, { setting, row, input, step });
+    }
+}
+
+function showDifficulty() {
+    const character = chosenCharacter();
+    const editable = !!characterData?.difficulty.editable;
+    $('no-characters').hidden = !!character;
+    $('difficulty').hidden = $('difficulty-save').hidden = $('character-details').hidden = !character;
+    $('difficulty-note').textContent = editable ? 'Admins can change the difficulty in a Standard world.'
+        : 'Set for good when the character was made.';
+    if (!character) return;
+
+    const values = shownValues(character);
+    const preset = matching(values);
+    for (const [id, { setting, row, input }] of difficultyRows) {
+        const value = id === 'preset' ? preset?.id ?? 'custom' : values[id];
+        const options = setting.options.map(o => [o.value, o.label]);
+        // A value from a command, between the steps
+        if (!options.some(([v]) => v === value)) options.push([value, value]);
+        const key = JSON.stringify(options);
+        if (input.dataset.options !== key) {
+            input.dataset.options = key;
+            input.replaceChildren(...options.map(([v, label]) => {
+                const option = make('option', '', label);
+                option.value = v;
+                // "Custom" comes from changing single values
+                option.disabled = v === 'custom';
+                return option;
+            }));
+        }
+        input.value = value;
+        input.disabled = !editable;
+        row.classList.toggle('off', !editable);
+    }
+    $('difficulty-save').hidden = !editable;
+    $('difficulty-save').disabled = !(draft || !character.difficulty);
+
+    const parts = [make('h3', '', character.name), divider()];
+    if (lives[character.life]) parts.push(make('p', 'needs', lives[character.life]));
+    parts.push(make('p', '', `Last played by ${character.lastPlayedBy || 'nobody'}, ${day(character.lastPlayed)}`));
+    if (!character.difficulty) parts.push(make('p', 'needs', 'No difficulty yet. Asked for when it is picked next.'));
+    if (editable) parts.push(make('p', '', 'In a boss fight a change counts after the fight.'));
+    $('character-details').replaceChildren(...parts);
+}
+
 async function loadWorlds() {
     const { status, data } = await request('/api/worlds');
     if (status !== 200) return;
     const json = JSON.stringify(data);
     if (json === shownWorlds) return;
     shownWorlds = json;
+    if (data.playing) showCharacters(data);
 
     $('no-world').hidden = data.playing;
     $('world-content').hidden = !data.playing;
     if (!data.playing) return;
 
-    const day = text => new Date(text).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
     const rename = async (path, ids, name, what) => {
         const next = await ask({ title: 'Rename ' + what, text: `What should ${name} be called?`, label: 'New name', value: name, ok: 'Rename' });
         if (next !== null) change(path, { ...ids, action: 'rename', name: next });
@@ -591,11 +759,13 @@ async function loadWorlds() {
         const ids = { id: c.id };
         const played = `${(c.playTime / 3600).toFixed(1)} hours`;
         const complete = `${Math.round(c.completion)}% complete`;
+        const dead = lives[c.life];
         return {
             key: 'c' + c.id, name: c.name,
-            kind: c.inUse ? 'Playing now' : 'Character', colour: c.inUse ? 'green' : '',
+            kind: dead || (c.inUse ? 'Playing now' : 'Character'), colour: dead ? 'red' : c.inUse ? 'green' : '',
             line: `${played} · ${complete}`,
-            lines: [`Last played by ${c.lastPlayedBy || 'nobody'}, ${day(c.lastPlayed)}`, `${played}, ${complete}`],
+            lines: [`Last played by ${c.lastPlayedBy || 'nobody'}, ${day(c.lastPlayed)}`, `${played}, ${complete}`,
+                c.preset ? 'Difficulty: ' + c.preset : ''].filter(Boolean),
             actions: [
                 action('Rename', c.name, 'cr' + c.id, () => rename('/api/character', ids, c.name, 'character'), '', c.inUse),
                 action('Delete', c.name, 'cd' + c.id, () => remove('/api/character', ids, c.name, 'character',
@@ -607,6 +777,7 @@ async function loadWorlds() {
     const worlds = data.worlds.map(w => {
         const ids = { folder: w.folder };
         const lines = [
+            w.runOver ? `${w.mode}. The run is over.` : w.mode,
             `Act ${w.act}, last played ${day(w.lastPlayed)}`,
             w.characters.length ? 'Characters: ' + w.characters.join(', ') : 'No characters',
             'Folder: ' + w.folder
@@ -616,7 +787,7 @@ async function loadWorlds() {
             key: 'w' + w.folder, name: w.name, emblem: 'e-world',
             kind: w.damaged ? 'Damaged: from a backup' : w.open ? 'Being played' : w.inUse ? 'In use' : 'World',
             colour: w.damaged ? 'red' : w.open || w.inUse ? 'green' : '',
-            line: `Act ${w.act} · ${day(w.lastPlayed)}`,
+            line: `${w.mode === 'Standard' ? '' : w.mode + ' · '}Act ${w.act} · ${day(w.lastPlayed)}`,
             lines,
             actions: [
                 action('Rename', w.name, 'wr' + w.folder, () => rename('/api/world', ids, w.name, 'world'), '', w.inUse),
@@ -638,7 +809,8 @@ async function loadWorlds() {
 
 // Every tab in the page is a section; what it needs when it is opened stands here
 const tabs = [...document.querySelectorAll('[role="tab"]')];
-const opened = { world: loadWorlds, map: openMap };
+// Loaded anew when it is opened, also if nothing changed meanwhile
+const opened = { world: loadWorlds, characters: () => { shownWorlds = ''; loadWorlds(); }, map: openMap };
 const openTabs = () => tabs.filter(element => !element.hidden);
 
 function select(name) {
@@ -701,9 +873,16 @@ $('logout').addEventListener('click', async () => {
     showLogin('');
 });
 
+$('difficulty-save').addEventListener('click', () => {
+    const character = chosenCharacter();
+    if (!character) return;
+    change('/api/difficulty', { id: character.id, ...shownValues(character) });
+});
+
 $('reset-all').addEventListener('click', async () => {
     const yes = await ask({
-        title: 'Reset all', text: 'Set everything back to normal? This changes right away for everyone playing.',
+        title: 'Reset all', text: 'Set everything back to normal? This changes right away for everyone playing.'
+            + ([...rows.values()].some(e => isLocked(e.setting)) ? ' What was set with the world stays.' : ''),
         ok: 'Reset all', danger: true
     });
     if (yes !== null) change('/api/settings/reset', {});

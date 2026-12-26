@@ -1,6 +1,10 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
+using System.Collections.Generic;
+using System.Linq;
 using SSMP.Game.Settings;
+using SSMP.Game.World;
+using CharacterInfo = SSMP.Game.World.CharacterInfo;
 
 namespace SSMP.Ui;
 
@@ -13,15 +17,17 @@ internal static class ServerSettingsUiDebug {
     internal static ServerSettingsMenu? Menu;
 
     /// <param name="source"><c>live</c>: the server's settings, if this player may change them. <c>fake</c>: made-up
-    /// ones that reach no server. <c>refuse</c>: made-up ones whose every change is refused.</param>
+    /// ones that reach no server, of a Standard world. <c>steel</c>: the same of a Steel Soul world. <c>refuse</c>:
+    /// made-up ones whose every change is refused.</param>
     /// <param name="group">A group of the catalogue to open at once, or empty for the list of groups.</param>
     public static string Open(string source, string group) {
         if (Menu == null) return "no ui";
 
         var from = source switch {
             "live" => Menu.Source is { Connected: true, Allowed: true } ? Menu.Source : null,
-            "fake" => new FakeSource(false),
-            "refuse" => new FakeSource(true),
+            "fake" => new FakeSource(false, Gamemode.Standard),
+            "steel" => new FakeSource(false, Gamemode.SteelSoul),
+            "refuse" => new FakeSource(true, Gamemode.Standard),
             _ => null
         };
         if (from == null) return "not available";
@@ -31,7 +37,8 @@ internal static class ServerSettingsUiDebug {
         return Menu.State();
     }
 
-    /// <summary>Select a setting by its ID, or a group by its name, opening the page it is on.</summary>
+    /// <summary>Select a setting by its ID, or a group by its name, opening the page it is on. Also a character (by name
+    /// or ID, then <see cref="Press"/> "confirm" opens it) or a row of the page on show.</summary>
     public static string Select(string id) => Menu?.Select(id) ?? "no ui";
 
     /// <summary>Change a setting as the menu does, the value as text (true/false or a number).</summary>
@@ -45,17 +52,43 @@ internal static class ServerSettingsUiDebug {
 
     public static string State() => Menu?.State() ?? "no ui";
 
+    /// <summary>Everything on the page as text.</summary>
+    public static string Describe() => Menu?.Describe() ?? "no ui";
+
+    /// <summary><c>left</c>, <c>right</c>, <c>confirm</c>, <c>back</c> or <c>button</c> (the second one).</summary>
+    public static string Press(string key) => Menu?.Press(key) ?? "no ui";
+
     public static string Close() {
         Menu?.Close("debug");
         return "closed";
     }
 
-    private class FakeSource(bool refuse) : IServerSettingsSource {
+    private class FakeSource(bool refuse, Gamemode mode) : IServerSettingsSource {
         public bool Connected => true;
         public bool Allowed => true;
-        public ServerSettings Settings { get; } = new();
+        public ServerSettings Settings { get; } = Start(mode);
         public string Refusal { get; private set; } = "";
         public int Refusals { get; private set; }
+        public Gamemode Gamemode => mode;
+        public WorldRules? Rules { get; } = mode == Gamemode.Standard ? null : new WorldRules();
+
+        private readonly List<CharacterInfo> _characters = [
+            new() { Id = "c0", Name = "Jax", Difficulty = new DifficultyProfile(), LastPlayedBy = "Jax" },
+            new() {
+                Id = "c1", Name = "Playthrough with a very long name WWWWWWW", Life = LifeState.Fallen,
+                Difficulty = DifficultyProfile.TryCreateFromPreset("assist", out var assist) ? assist : null
+            },
+            new() { Id = "c2", Name = "Sam" }
+        ];
+
+        public IReadOnlyList<CharacterInfo>? Characters => _characters;
+
+        public void AskCharacters() { }
+
+        public void SetDifficulty(string id, DifficultyProfile difficulty) {
+            var character = _characters.FirstOrDefault(c => c.Id == id);
+            if (character != null && !refuse) character.Difficulty = difficulty;
+        }
 
         public void Change(string id, string value) {
             if (refuse) {
@@ -65,6 +98,12 @@ internal static class ServerSettingsUiDebug {
             }
 
             SettingCatalog.Find(id)?.Write(Settings, value);
+        }
+
+        private static ServerSettings Start(Gamemode mode) {
+            var settings = new ServerSettings();
+            RuleCatalog.ApplyFixed(mode, settings);
+            return settings;
         }
     }
 }

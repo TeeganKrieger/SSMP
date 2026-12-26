@@ -1,7 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
 using System.Collections.Generic;
-using SSMP.Game.Settings;
 using SSMP.Networking.Matchmaking.Protocol;
 
 namespace SSMP.Ui;
@@ -15,7 +14,6 @@ internal interface IMultiplayerSource {
     string Name { get; set; }
     string Address { get; set; }
     int Port { get; set; }
-    DifficultyProfile Difficulty { get; set; }
 
     bool Steam { get; }
     MatchmakingState Matchmaking { get; }

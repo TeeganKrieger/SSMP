@@ -24,7 +24,7 @@ namespace SSMPServer.Web;
 /// server; whatever touches the server's state holds <see cref="ConsoleServerManager.ControlLock"/>, like a command
 /// typed into the console.
 /// </summary>
-internal sealed class WebApp : IDisposable {
+internal sealed partial class WebApp : IDisposable {
     private const string PasswordFileName = "webpassword.json";
     private const string JsonType = "application/json; charset=utf-8";
 
@@ -70,6 +70,8 @@ internal sealed class WebApp : IDisposable {
     public WebApp(ConsoleServerManager server, ConsoleSettings settings, WebAuth auth) {
         _server = server;
         Auth = auth;
+        Characters = () => _server.Worlds.Characters();
+        SetDifficulty = (id, profile, by) => new WorldAdmin(_server.Worlds).SetDifficulty(id, profile, by);
         _worldName = settings.World;
         if (settings.WebPageMap) {
             _map = new SketchMap(settings.WebPageMapSource);
@@ -264,6 +266,7 @@ internal sealed class WebApp : IDisposable {
             "/api/player" => () => EditPlayer(body),
             "/api/world" => () => EditWorld(body),
             "/api/character" => () => EditCharacter(body),
+            "/api/difficulty" => () => ChangeDifficulty(body),
             _ => null
         };
         if (change == null) return Answer(404, "Nothing here.");
@@ -358,11 +361,14 @@ internal sealed class WebApp : IDisposable {
             map = _map?.Picture,
             // The number of Hornet's picture, null as long as there is none
             picture = _server.Picture.Picture?.Version,
+            gamemode = WorldRulesOfPage(),
             settings = SettingCatalog.All.Select(s => new {
                 id = s.Id, group = s.Group, name = s.Name, help = s.Help, min = s.Min, max = s.Max, step = s.Step,
                 section = s.Section?.Name, sectionHelp = s.Section?.Help,
                 isSwitch = s.IsSwitch, choices = s.Choices, parent = s.Parent, def = s.Default,
-                value = s.Read(settings)
+                value = s.Read(settings),
+                // "open", "locked" or "fixed": only an open one can be changed now
+                @lock = LockOf(s).ToString().ToLowerInvariant()
             }),
             players
         });
@@ -384,6 +390,8 @@ internal sealed class WebApp : IDisposable {
     private HttpResponse ChangeSetting(JObject body, bool reset) {
         if (SettingCatalog.Find(Text(body, "id")) is not { } info) return Answer(400, "No such setting.");
 
+        if (LockOf(info) != SettingLock.Open) return Answer(400, LockedMessage);
+
         var settings = _server.InternalServerSettings;
         var before = info.Read(settings);
         if (info.Write(settings, reset ? info.Default : Text(body, "value")) is { } error) {
@@ -403,7 +411,7 @@ internal sealed class WebApp : IDisposable {
         var settings = _server.InternalServerSettings;
         var changed = 0;
         foreach (var info in SettingCatalog.All) {
-            if (info.Read(settings) == info.Default) continue;
+            if (LockOf(info) != SettingLock.Open || info.Read(settings) == info.Default) continue;
             if (info.Write(settings, info.Default) == null) changed++;
         }
 
@@ -412,7 +420,9 @@ internal sealed class WebApp : IDisposable {
             _server.OnUpdateServerSettings();
         }
 
-        return Answer(200, "All settings are back to normal.");
+        return Answer(200, Gamemode == Gamemode.Standard
+            ? "All settings are back to normal."
+            : "All settings that can change are back to normal.");
     }
 
     #endregion
@@ -481,13 +491,12 @@ internal sealed class WebApp : IDisposable {
             worlds = worlds.Select(w => new {
                 folder = w.Folder, name = w.Meta.Name, act = w.Meta.Act, lastPlayed = w.Meta.LastPlayed,
                 characters = w.Characters.Select(c => c.Name), open = w.Folder == open,
+                mode = ModeLine(w.Meta.Gamemode, w.Meta.Preset), runOver = w.Meta.RunOver,
                 inUse = w.Folder == open || store.IsHeld(w.Folder), damaged = w.FromBackup
             }),
             unreadable,
-            characters = (_server.Worlds.Characters() ?? []).Select(c => new {
-                id = c.Id, name = c.Name, lastPlayedBy = c.LastPlayedBy, lastPlayed = c.LastPlayed, inUse = c.InUse,
-                playTime = c.Summary.PlayTime, completion = c.Summary.Completion
-            })
+            characters = (Characters() ?? []).Select(CharacterOfPage),
+            difficulty = DifficultyChoices()
         });
     }
 

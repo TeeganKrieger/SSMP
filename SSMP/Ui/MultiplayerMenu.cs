@@ -293,9 +293,7 @@ internal class MultiplayerMenu {
         key => key switch {
             "host" => "Open one of your worlds for others.",
             "join" => "Play in the world of somebody else.",
-            _ => _source.Name.Length > 0
-                ? $"Your name and how hard the game is for you. You play as {_source.Name}."
-                : "Your name and how hard the game is for you."
+            _ => _source.Name.Length > 0 ? $"Your name. You play as {_source.Name}." : "Your name."
         }
     );
 

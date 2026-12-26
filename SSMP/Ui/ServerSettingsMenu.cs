@@ -6,17 +6,20 @@ using System.Globalization;
 using System.Linq;
 using GlobalEnums;
 using SSMP.Game.Settings;
+using SSMP.Game.World;
 using SSMP.Ui.World;
 using SSMP.Util;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using CharacterInfo = SSMP.Game.World.CharacterInfo;
 
 namespace SSMP.Ui;
 
 /// <summary>
 /// The server settings pages of the pause menu, for the host and server admins: the groups of the
-/// <see cref="SettingCatalog"/>, and one row per setting. In multiplayer the game goes on behind it, so it watches for
+/// <see cref="SettingCatalog"/>, and one row per setting. With a world open also its rules, to read, and its characters
+/// with their difficulty. What was set when the world was created is greyed. In multiplayer the game goes on behind it, so it watches for
 /// everything that must close it. While it is open, and after it until the buttons are let go, the pause menu behind
 /// gets no input and the game cannot be unpaused by a press that was meant for this menu.
 /// </summary>
@@ -27,6 +30,13 @@ internal class ServerSettingsMenu {
     private const string ResetAll = "Reset all";
     private const string ResetQuestion = "Reset all server settings?";
     private const string NoAnswer = "No answer from the server.";
+    private const string RulesGroup = "World Rules";
+    private const string CharactersGroup = "Characters";
+    private const string Save = "Save";
+    private const string Sent = "Sent to the server.";
+    private const string ChangesInStandard = "Admins can change this in a Standard world.";
+    private const string OnlyShown = "Set for good when the character was made.";
+    private const string NoDifficulty = "None yet. Asked for when it is picked next.";
 
     /// <summary>A number or choice is sent this long after the last press.</summary>
     private const float SendDelay = 0.4f;
@@ -54,6 +64,11 @@ internal class ServerSettingsMenu {
     private IServerSettingsSource? _open;
 
     private string? _group;
+    /// <summary>The ID of the character whose page is open, within the characters.</summary>
+    private string? _character;
+    /// <summary>The difficulty on that page, and whether something was pressed on it.</summary>
+    private DifficultyRows? _difficulty;
+    private bool _difficultyTouched;
     private string _drawn = "";
     private string _status = "";
     private float _statusUntil;
@@ -100,6 +115,8 @@ internal class ServerSettingsMenu {
         _open = source;
         _releasing = false;
         _group = group;
+        _character = null;
+        source.AskCharacters();
         _drawn = "";
         _status = "";
         _jumped = false;
@@ -264,8 +281,15 @@ internal class ServerSettingsMenu {
     private string Value(SettingInfo info) =>
         _changes.TryGetValue(info.Id, out var change) ? change.Value : info.Read(_open!.Settings);
 
-    private bool Usable(SettingInfo info) =>
+    /// <summary>Whether the setting belongs to the world's creation.</summary>
+    private bool Locked(SettingInfo info) => RuleCatalog.LockOf(_open!.Gamemode, info.Id) != SettingLock.Open;
+
+    private bool HasEffect(SettingInfo info) =>
         info.Parent == null || SettingCatalog.Find(info.Parent) is not { } parent || Value(parent) != "false";
+
+    private bool Usable(SettingInfo info) => !Locked(info) && HasEffect(info);
+
+    private bool Changed(SettingInfo info) => !Locked(info) && Value(info) != info.Default;
 
     /// <summary>Show a new value at once and send it soon.</summary>
     private void Set(SettingInfo info, string value, float delay) {
@@ -282,22 +306,12 @@ internal class ServerSettingsMenu {
 
         var value = Value(info);
         if (info.IsSwitch) {
-            Set(info, value == "true" ? "false" : "true", 0f);
+            Set(info, WorldPageRows.Stepped(info, value, direction), 0f);
             return;
         }
 
-        if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)) return;
-
-        if (info.Choices != null) {
-            var count = info.Choices.Count;
-            number = ((int) number + direction + count) % count;
-        } else {
-            var step = info.Step * (Time.unscaledTime - _holdSince > FastAfter ? FastSteps : 1);
-            number = System.Math.Round(number + direction * step, 2);
-            number = System.Math.Max(info.Min, System.Math.Min(info.Max, number));
-        }
-
-        Set(info, number.ToString("0.##", CultureInfo.InvariantCulture), SendDelay);
+        var steps = info.Choices == null && Time.unscaledTime - _holdSince > FastAfter ? FastSteps : 1;
+        Set(info, WorldPageRows.Stepped(info, value, direction, steps), SendDelay);
     }
 
     private void SendChanges(IServerSettingsSource source) {
@@ -340,7 +354,7 @@ internal class ServerSettingsMenu {
         if (!yes || _open == null) return;
 
         foreach (var info in SettingCatalog.All) {
-            if (Value(info) != info.Default) Set(info, info.Default, 0f);
+            if (Changed(info)) Set(info, info.Default, 0f);
         }
     });
 
@@ -352,44 +366,168 @@ internal class ServerSettingsMenu {
     private void Draw() {
         if (_open == null) return;
 
-        var now = _group + "|" + _status + "|" + string.Join(",", SettingCatalog.All.Select(Value));
+        var now = string.Join("|", _group, _character, _status, _open.Gamemode,
+            string.Join(",", SettingCatalog.All.Select(Value)),
+            _open.Rules is { } rules ? string.Join(",", RuleCatalog.All.Select(r => r.Read(rules))) : "",
+            _open.Characters is { } characters
+                ? string.Join(",", characters.Select(c => $"{c.Id}:{c.Name}:{c.Life}:{Difficulty(c.Difficulty)}"))
+                : "none",
+            Difficulty(_difficulty?.Profile));
         if (now == _drawn) return;
 
         _drawn = now;
-        _screen.Show(_group == null ? Groups(null) : Group(_group));
+        _screen.Show(Build(null));
+
+        static string Difficulty(DifficultyProfile? profile) => profile == null
+            ? ""
+            : string.Join("/", profile.Preset, profile.DamageTakenMultiplier, profile.MaxDamagePerHit,
+                profile.DamageDealtMultiplier, profile.HazardProtection, profile.InvulnerabilityMultiplier);
     }
+
+    private Page Build(string? select) => _group switch {
+        null => Groups(select),
+        RulesGroup when _open!.Rules is { } rules => RulesPage(rules),
+        CharactersGroup when _character != null && Find(_character) is { } character => CharacterPage(character),
+        CharactersGroup when _open!.Characters != null => CharactersPage(select),
+        RulesGroup or CharactersGroup => Groups(_group),
+        _ => Group(_group)
+    };
 
     private void Go(string? group) {
         var from = _group;
         _group = group;
+        _character = null;
+        _difficulty = null;
         _jumped = false;
         _drawn = "";
         if (_open == null) return;
 
         TestEventLog.Log("server_settings_menu", ("action", "page"), ("page", group ?? "groups"));
+        if (group == CharactersGroup) _open.AskCharacters();
         // Back on the list, the group that was left is selected
         if (group == null) _screen.Show(Groups(from));
         Draw();
     }
 
-    private Page Groups(string? select) => new() {
-        Id = "server_settings",
-        Title = Title,
-        Kind = PageKind.Entries,
+    private Page Groups(string? select) {
+        var names = SettingCatalog.All.Select(s => s.Group).Distinct().ToList();
+        if (_open!.Rules != null) names.Add(RulesGroup);
+        if (_open.Characters != null) names.Add(CharactersGroup);
+        return new Page {
+            Id = "server_settings",
+            Title = Title,
+            Kind = PageKind.Entries,
+            Error = _status,
+            Select = select,
+            Rows = names.Select(group => new PageRow { Key = group, Title = group }).ToList(),
+            Choose = row => Go(row.Key),
+            Back = () => Close("back"),
+            Buttons = [
+                new PageButton { Label = Back },
+                new PageButton { Label = ResetAll, Press = AskResetAll, Enabled = SettingCatalog.All.Any(Changed) }
+            ]
+        };
+    }
+
+    private Page RulesPage(WorldRules rules) => new() {
+        Id = "server_settings:" + RulesGroup,
+        Title = RulesGroup,
         Error = _status,
-        Select = select,
-        Rows = SettingCatalog.All.Select(s => s.Group).Distinct()
-            .Select(group => new PageRow { Key = group, Title = group }).ToList(),
-        Choose = row => Go(row.Key),
-        Back = () => Close("back"),
-        Buttons = [
-            new PageButton { Label = Back },
-            new PageButton {
-                Label = ResetAll, Press = AskResetAll,
-                Enabled = SettingCatalog.All.Any(s => Value(s) != s.Default)
-            }
-        ]
+        Rows = WorldPageRows.Rules(_open!.Gamemode, rules),
+        Notice = WorldPageRows.LockedHelp,
+        Help = row => RuleCatalog.Find(row.Key)?.Help ?? "",
+        TwoLineHelp = true,
+        Back = () => Go(null),
+        Buttons = [new PageButton { Label = Back }]
     };
+
+    private CharacterInfo? Find(string id) => _open?.Characters?.FirstOrDefault(c => c.Id == id);
+
+    private Page CharactersPage(string? select) => new() {
+        Id = "server_settings:" + CharactersGroup,
+        Title = CharactersGroup,
+        Status = _status,
+        Select = select,
+        OneClick = true,
+        Empty = "This world has no characters yet.",
+        Rows = _open!.Characters!.Select(c => new PageRow {
+            Key = c.Id,
+            Title = c.Name,
+            Right = c.Difficulty is { } difficulty ? DifficultyRows.Name(difficulty) : "Not set"
+        }).ToList(),
+        Help = row => Find(row.Key) is { } c ? WorldUiTexts.CharacterHelp(c) : "",
+        Choose = row => ShowCharacter(row.Key),
+        Back = () => Go(null),
+        Buttons = [new PageButton { Label = Back }]
+    };
+
+    private void ShowCharacter(string id) {
+        _character = id;
+        _difficulty = null;
+        _difficultyTouched = false;
+        _status = "";
+        _drawn = "";
+        TestEventLog.Log("server_settings_menu", ("action", "page"), ("page", "character"));
+        Draw();
+    }
+
+    private Page CharacterPage(CharacterInfo character) {
+        var editable = _open!.Gamemode == Gamemode.Standard;
+        // What nothing was pressed on follows the server
+        if (_difficulty == null || !_difficultyTouched ||
+            character.Difficulty != null && _difficulty.Profile.Equals(character.Difficulty)) {
+            _difficulty = new DifficultyRows(character.Difficulty, _open.Rules);
+            _difficultyTouched = false;
+        }
+
+        var difficulty = _difficulty;
+        var page = new Page {
+            Id = "server_settings:character",
+            Title = character.Name,
+            Short = true,
+            OneClick = true,
+            Status = _status,
+            Rows = difficulty.Rows(editable),
+            Notice = character.Difficulty == null ? NoDifficulty : editable ? "" : OnlyShown,
+            Help = row => editable ? difficulty.Help(row.Key) : $"{difficulty.Help(row.Key)} {ChangesInStandard}",
+            TwoLineHelp = true,
+            Adjust = (row, direction) => Step(row.Key, direction),
+            Choose = row => {
+                if (row.Enabled) Step(row.Key, 1);
+            },
+            Back = () => {
+                var from = _character;
+                _character = null;
+                _difficulty = null;
+                _status = "";
+                _drawn = "";
+                _screen.Show(CharactersPage(from));
+            },
+            Buttons = [new PageButton { Label = Back }]
+        };
+        if (editable) {
+            page.Buttons.Add(new PageButton {
+                Label = Save,
+                Enabled = character.Difficulty == null || !difficulty.Profile.Equals(character.Difficulty),
+                Press = () => {
+                    _open.SetDifficulty(character.Id, difficulty.Profile.Clone());
+                    _open.AskCharacters();
+                    Say(Sent);
+                    _screen.FocusRows();
+                    Draw();
+                }
+            });
+        }
+
+        return page;
+
+        void Step(string key, int direction) {
+            difficulty.Step(key, direction);
+            _difficultyTouched = true;
+            _status = "";
+            Draw();
+        }
+    }
 
     private Page Group(string group) => new() {
         Id = "server_settings:" + group,
@@ -398,8 +536,8 @@ internal class ServerSettingsMenu {
         Rows = SettingCatalog.All.Where(s => s.Group == group).Select(info => new PageRow {
             Key = info.Id,
             Title = info.Name,
-            Right = Display(info, Value(info)),
-            Marked = Value(info) != info.Default,
+            Right = WorldPageRows.Display(info, Value(info)),
+            Marked = Changed(info),
             Enabled = Usable(info),
             Arrows = true,
             Heading = info.Section?.Name ?? "",
@@ -449,19 +587,13 @@ internal class ServerSettingsMenu {
         ]
     };
 
-    private static string Display(SettingInfo info, string value) {
-        if (info.IsSwitch) return value == "true" ? "On" : "Off";
-        if (info.Choices == null) return value;
+    private string Help(SettingInfo info) =>
+        Locked(info) ? LockedHelp(info) : HasEffect(info) ? DefaultHelp(info) : NeedsHelp(info);
 
-        return int.TryParse(value, out var index) && index >= 0 && index < info.Choices.Count
-            ? info.Choices[index]
-            : value;
-    }
-
-    private string Help(SettingInfo info) => Usable(info) ? DefaultHelp(info) : NeedsHelp(info);
+    private static string LockedHelp(SettingInfo info) => $"{info.Help} {WorldPageRows.LockedHelp}";
 
     private static string DefaultHelp(SettingInfo info) =>
-        $"{info.Help} <color=#ffffff99>Default: {Display(info, info.Default)}.</color>";
+        $"{info.Help} <color=#ffffff99>Default: {WorldPageRows.Display(info, info.Default)}.</color>";
 
     private static string NeedsHelp(SettingInfo info) =>
         $"{info.Help} Needs \"{SettingCatalog.Find(info.Parent!)!.Name}\".";
@@ -475,17 +607,36 @@ internal class ServerSettingsMenu {
         if (_open == null) return "closed";
 
         var row = _screen.Selected;
-        return $"page={_group ?? "groups"} row={row?.Key} value={row?.Right} buttons={_screen.OnButtons} " +
+        var page = _character != null ? "character" : _group ?? "groups";
+        return $"page={page} row={row?.Key} value={row?.Right} buttons={_screen.OnButtons} " +
                $"asking={_screen.Asking} status={_status}";
     }
 
+    /// <summary>Everything on the page as text.</summary>
+    internal string Describe() => _open == null ? "closed" : _screen.Describe();
+
+    /// <summary>
+    /// A setting, a group, a character (by name or ID), or a row of the page on show, such as a rule or a value of the
+    /// difficulty.
+    /// </summary>
     internal string Select(string id) {
         if (_open == null) return "closed";
 
         var info = SettingCatalog.Find(id);
-        var group = info?.Group ?? SettingCatalog.All.Select(s => s.Group).FirstOrDefault(g => g == id);
-        if (group == null) return "unknown";
+        var group = info?.Group ?? SettingCatalog.All.Select(s => s.Group)
+            .Concat([RulesGroup, CharactersGroup]).FirstOrDefault(g => g == id);
+        if (group == null) {
+            if (_open.Characters?.FirstOrDefault(c => c.Id == id || c.Name == id) is { } character) {
+                Go(CharactersGroup);
+                _screen.Select(character.Id);
+                return State();
+            }
 
+            _screen.Select(id);
+            return _screen.Selected?.Key == id ? State() : "unknown";
+        }
+
+        // A group is selected on the list of groups, a setting on its page
         Go(info == null ? null : group);
         _screen.Select(info?.Id ?? group);
         return State();
@@ -501,16 +652,47 @@ internal class ServerSettingsMenu {
         return State();
     }
 
+    /// <summary>Press a key: <c>left</c>, <c>right</c>, <c>confirm</c>, <c>back</c> or <c>button</c> (the second one).</summary>
+    internal string Press(string key) {
+        if (_open == null) return "closed";
+
+        switch (key) {
+            case "left":
+                _screen.Adjust(-1);
+                break;
+            case "right":
+                _screen.Adjust(1);
+                break;
+            case "confirm":
+                _screen.Press();
+                break;
+            case "back":
+                _screen.Back();
+                break;
+            case "button":
+                _screen.FocusButton(1);
+                _screen.Press();
+                break;
+            default:
+                return "unknown key";
+        }
+
+        return State();
+    }
+
     /// <summary>Every name, value, help and heading text of the settings, measured in the open menu.</summary>
     internal string Measure() {
         if (_open == null) return "closed";
 
         var result = _screen.Measure(SettingCatalog.All.Select(s => (s.Name, false))
             .Concat(SettingCatalog.All.Select(s => s.Group).Distinct().Select(g => (g, false)))
-            .Concat(SettingCatalog.All.SelectMany(s => s.Choices ?? []).Select(c => (c, true))));
-        // Both endings a help line can have
+            .Concat(SettingCatalog.All.SelectMany(s => s.Choices ?? []).Select(c => (c, true)))
+            .Concat(RuleCatalog.All.Select(r => (r.Name, false))));
+        // Every ending a help line can have
         result += " | " + _screen.MeasureHelp(SettingCatalog.All.Select(s => (s.Id, DefaultHelp(s)))
-            .Concat(SettingCatalog.All.Where(s => s.Parent != null).Select(s => (s.Id + " (greyed)", NeedsHelp(s)))));
+            .Concat(SettingCatalog.All.Where(s => s.Parent != null).Select(s => (s.Id + " (greyed)", NeedsHelp(s))))
+            .Concat(SettingCatalog.All.Select(s => (s.Id + " (locked)", LockedHelp(s))))
+            .Concat(RuleCatalog.All.Select(r => (r.Id, r.Help))));
         // The share of their size that name and note of a heading keep
         result += " | headings: " + string.Join("; ", SettingCatalog.All.Select(s => s.Section)
             .Where(section => section != null).Distinct()

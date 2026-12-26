@@ -8,6 +8,7 @@
 // 2026-12-24: Public list fetches Steam and matchmaking lobbies together; nothing starts once the menu is closed
 // 2026-12-24: Matchmaking state, connect timeout and name handling are now plain properties; messages reworded
 // 2026-12-25: Removed the export button; a character is imported on the save selection instead
+// 2026-12-25: The difficulty belongs to the character now and is not offered here
 
 using System;
 using System.Collections;
@@ -264,11 +265,6 @@ internal class ConnectInterface : IMultiplayerSource {
             _modSettings.ConnectPort = value;
             _modSettings.Save();
         }
-    }
-
-    public DifficultyProfile Difficulty {
-        get => _modSettings.Difficulty;
-        set => _modSettings.SetDifficulty(value, "ui");
     }
 
     public bool Steam => SteamManager.IsInitialized;

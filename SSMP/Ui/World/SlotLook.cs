@@ -20,6 +20,10 @@ internal record SlotInfo {
     public string Name { get; init; } = "";
     /// <summary>The smaller line under the name.</summary>
     public string Line { get; init; } = "";
+    /// <summary>A word or two above the name, such as the state of a character.</summary>
+    public string Tag { get; init; } = "";
+    /// <summary>The tag is about something bad.</summary>
+    public bool TagWarns { get; init; }
     /// <summary>A world: icons in place of the health of a character, and a larger name without a line.</summary>
     public WorldMarks? World { get; init; }
     /// <summary>The health, silk and money of a character.</summary>
@@ -211,7 +215,13 @@ internal class SlotLook {
         }
 
         if (info.World is { } world) {
-            Title(root, info.Name, height * -0.28f, room, height * 0.29f);
+            // With a line under it, the name stands where a character has its name
+            if (info.Line.Length == 0) Title(root, info.Name, height * -0.28f, room, height * 0.29f);
+            else {
+                Title(root, info.Name, height * -0.165f, room, height * 0.198f);
+                Own(root, info.Line, height * -0.348f, room, height * 0.154f, 25, W.Gold, TextAnchor.LowerRight);
+            }
+
             var left = room / -2f + 8f;
             WorldIcons.Draw(root, world, left, height * 0.36f, IconSize, IconStep, _font);
             if (world.Age != CopyAge.Only) Age(root, world.Age == CopyAge.Newest, left, height * 0.36f - IconStep, room);
@@ -219,6 +229,8 @@ internal class SlotLook {
         }
 
         Own(root, info.Line, height * -0.348f, room, height * 0.154f, 25, info.Taken ? W.Warning : W.Plain,
+            TextAnchor.LowerRight);
+        Own(root, info.Tag, height * -0.02f, room, height * 0.08f, 26, info.TagWarns ? W.Warning : W.Gold,
             TextAnchor.LowerRight);
         Own(root, info.Name, height * -0.165f, room, height * 0.198f, 34, info.Taken ? W.Faint : W.Plain,
             TextAnchor.LowerRight);
