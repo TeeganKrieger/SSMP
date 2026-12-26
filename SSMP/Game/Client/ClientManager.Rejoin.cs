@@ -4,6 +4,7 @@ using System;
 using System.Collections;
 using GlobalEnums;
 using SSMP.Game.Client.Hunt;
+using SSMP.Game.Client.Save;
 using SSMP.Game.World;
 using SSMP.Networking.Client;
 using SSMP.Networking.Transport.Common;
@@ -20,6 +21,10 @@ namespace SSMP.Game.Client;
 internal partial class ClientManager {
     private const int RejoinAttempts = 5;
     private const float RejoinSeconds = 30f;
+    /// <summary>Leaving a game can take long on a slow machine, and so can loading one.</summary>
+    private const float RejoinMenuSeconds = 90f;
+
+    private const float RejoinLoadSeconds = 150f;
 
     /// <summary>How the current session was joined.</summary>
     private (string Address, int Port, string Username, TransportType Transport, bool Auto, string? Fallback)?
@@ -39,6 +44,7 @@ internal partial class ClientManager {
         _rejoining = true;
         var turn = ++_rejoinTurn;
         var cover = _uiManager.RejoinCover;
+        var arrived = false;
         try {
             TestEventLog.Log("hunt_rejoin", ("step", "leave"), ("host", join.Auto));
             // Read before the session ends, which forgets the match
@@ -54,9 +60,11 @@ internal partial class ClientManager {
             Disconnect();
             _uiManager.ReturnToMainMenuFromGame(false);
 
-            // Not only the scene: a menu of the mod that opens while the title fades in would lie under its entries
+            yield return WaitOnRejoin(IsAtTitle, RejoinMenuSeconds);
+            // Then for the title to have faded in: its fades and ours must not run against each other
             yield return WaitOnRejoin(() => _uiManager.IsTitleStanding, RejoinSeconds);
             if (cover.LeaveAsked) {
+                arrived = true;
                 yield return LeaveRejoin(join.Auto);
                 yield break;
             }
@@ -69,51 +77,85 @@ internal partial class ClientManager {
             // After the limit the way goes on: the title menu is hidden under ours whatever it does
             if (!_uiManager.IsTitleStanding) TestEventLog.Log("hunt_rejoin", ("step", "no_title_menu"));
 
+            // Not the multiplayer menu itself: it is a screen like the cover and would take its place
+            yield return _uiManager.PrepareRejoin();
+            yield return WaitOnRejoin(
+                () => !MultiplayerSaveLocation.IsRequired || MultiplayerSaveLocation.IsMultiplayerActive,
+                RejoinSeconds
+            );
+
             for (var attempt = 1; attempt <= RejoinAttempts; attempt++) {
+                yield return WaitOnRejoin(() => false, attempt == 1 ? 1f : 3f);
+                if (cover.LeaveAsked) break;
+
                 // Somebody chose something else meanwhile
                 if (_netClient.ConnectionStatus != ClientConnectionStatus.NotConnected || !IsAtTitle()) yield break;
 
-                _uiManager.OpenMultiplayerMenuForMessage();
-                yield return WaitOnRejoin(() => false, 2f);
-                if (!cover.LeaveAsked) {
-                    TestEventLog.Log("hunt_rejoin", ("step", "join"), ("attempt", attempt));
-                    _autoConnect = join.Auto;
-                    Connect(join.Address, join.Port, join.Username, join.Transport, join.Fallback);
-                    yield return WaitOnRejoin(
-                        () => _netClient.ConnectionStatus != ClientConnectionStatus.Connecting, RejoinSeconds
-                    );
-                }
+                if (MultiplayerSaveLocation.IsRequired && !MultiplayerSaveLocation.IsMultiplayerActive) break;
 
-                if (cover.LeaveAsked) {
-                    yield return LeaveRejoin(join.Auto);
-                    yield break;
-                }
-
-                if (_netClient.IsConnected) {
-                    _rejoining = false;
-                    // Until the lobby or the list opens, or the new character stands in the match
-                    yield return WaitOnRejoin(() => !_netClient.IsConnected || HasRejoinArrived(), RejoinSeconds);
-                    if (cover.LeaveAsked) yield return LeaveRejoin(join.Auto);
-                    else TestEventLog.Log("hunt_rejoin", ("step", "done"), ("arrived", HasRejoinArrived()));
-                    yield break;
-                }
-
-                yield return WaitOnRejoin(() => false, 3f);
-                if (cover.LeaveAsked) {
-                    yield return LeaveRejoin(join.Auto);
-                    yield break;
-                }
+                TestEventLog.Log("hunt_rejoin", ("step", "join"), ("attempt", attempt));
+                _autoConnect = join.Auto;
+                Connect(join.Address, join.Port, join.Username, join.Transport, join.Fallback);
+                yield return WaitOnRejoin(
+                    () => _netClient.ConnectionStatus != ClientConnectionStatus.Connecting, RejoinSeconds
+                );
+                if (cover.LeaveAsked || _netClient.IsConnected) break;
             }
 
-            _autoConnect = false;
-            cover.Close();
-            _uiManager.ShowSessionMessage("Could not join the match again. Join the server once more.");
+            if (cover.LeaveAsked) {
+                arrived = true;
+                yield return LeaveRejoin(join.Auto);
+                yield break;
+            }
+
+            if (!_netClient.IsConnected) {
+                _autoConnect = false;
+                FailRejoin(join.Auto);
+                yield break;
+            }
+
+            // Connected: a next way back may start from here on
+            _rejoining = false;
+            // Until the lobby or the list opens, or the new character stands in the match, however long it loads
+            var waiting = Time.unscaledTime;
+            while (turn == _rejoinTurn && !cover.LeaveAsked && _netClient.IsConnected && !HasRejoinArrived() &&
+                   Time.unscaledTime - waiting < (_uiManager.IsEnteringWorld ? RejoinLoadSeconds : RejoinSeconds)) {
+                yield return null;
+            }
+
+            if (turn != _rejoinTurn) yield break;
+
+            if (cover.LeaveAsked) {
+                arrived = true;
+                yield return LeaveRejoin(join.Auto);
+                yield break;
+            }
+
+            arrived = HasRejoinArrived();
+            TestEventLog.Log("hunt_rejoin", ("step", "done"), ("arrived", arrived));
+            if (!arrived) FailRejoin(join.Auto);
         } finally {
             if (turn == _rejoinTurn) {
                 _rejoining = false;
                 cover.Close();
+                // The title has faded away for the join: never leave it with nothing to choose
+                if (!arrived && IsAtTitle()) _uiManager.OpenMultiplayerMenuForMessage();
             }
         }
+    }
+
+    /// <summary>The way back has ended nowhere: out of whatever there is of a session, and say so.</summary>
+    private void FailRejoin(bool host) {
+        TestEventLog.Log("hunt_rejoin", ("step", "failed"), ("connected", _netClient.IsConnected));
+        if (_netClient.IsConnected) {
+            _worldSession.Abandon();
+            // Does nothing at the menu; a character that is still loading must not be played on offline
+            _uiManager.ReturnToMainMenuFromGame(false);
+            Disconnect();
+            if (host) _uiManager.RequestServerStop();
+        }
+
+        _uiManager.ShowSessionMessage("Could not join the match again. Join the server once more.");
     }
 
     /// <summary>Wait for something on the way back, unless the player wants out or it takes too long.</summary>
@@ -133,20 +175,26 @@ internal partial class ClientManager {
     /// <summary>The player stops the way back: out as from any session, a host's server stopped, the title usable.</summary>
     private IEnumerator LeaveRejoin(bool host) {
         TestEventLog.Log("hunt_rejoin", ("step", "given_up"), ("host", host));
+        var turn = _rejoinTurn;
         _rejoining = false;
         _autoConnect = false;
+        // A character may be loading already: nothing of it is kept, and the game goes back to the menu after it
+        _worldSession.Abandon();
+        _uiManager.ReturnToMainMenuFromGame(false);
         if (_netClient.ConnectionStatus != ClientConnectionStatus.NotConnected) Disconnect();
         else if (SteamManager.IsInLobby) SteamManager.LeaveLobby();
 
         if (host) _uiManager.RequestServerStop();
 
         // The game may still be on its way to the menu
-        var until = Time.unscaledTime + RejoinSeconds;
+        var until = Time.unscaledTime + RejoinMenuSeconds;
         while (Time.unscaledTime < until && !(IsAtTitle() && !_uiManager.IsGoingToMultiplayerMenu &&
-               (_uiManager.IsMultiplayerMenuOpen || _uiManager.IsTitleStanding))) yield return null;
+               !_uiManager.IsEnteringWorld)) yield return null;
+
+        if (turn != _rejoinTurn) yield break;
 
         _uiManager.RejoinCover.Close();
-        _uiManager.ShowTitleAfterRejoin();
+        if (IsAtTitle()) _uiManager.ShowTitleAfterRejoin();
     }
 
     private static bool IsAtTitle() =>

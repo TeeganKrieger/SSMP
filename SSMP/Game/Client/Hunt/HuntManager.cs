@@ -150,6 +150,9 @@ internal partial class HuntManager {
     }
 
     private void OnData(RunData data) {
+        // Handlers run a frame after the packet: one may come after the session it belongs to has ended
+        if (!_netClient.IsConnected) return;
+
         HuntMessage message;
         try {
             message = data.Read<HuntMessage>();

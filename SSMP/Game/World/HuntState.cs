@@ -112,6 +112,13 @@ internal class HuntMember {
     /// <summary>The rooms of a runner, kept so that they count on after the world was opened again.</summary>
     [JsonProperty("rooms")]
     public HashSet<string> Rooms { get; set; } = [];
+
+    /// <summary>
+    /// Whether they are part of the latest match: there at its start or joined since. Who only belongs to the world
+    /// keeps a team for the lobby and counts for nothing.
+    /// </summary>
+    [JsonIgnore]
+    public bool TookPart => Character != null || Turned;
 }
 
 /// <summary>The recap of a match that is over. Also written to the folder "recaps" of the world.</summary>

@@ -50,6 +50,9 @@ internal partial class HuntUi {
 
     public HuntLink? Link => _link;
 
+    /// <summary>Whether neither lobby nor recap may open now, whatever the link says.</summary>
+    public Func<bool>? Held;
+
     /// <summary>Whether the lobby or recap is on show.</summary>
     public bool IsOpen => _lobby.IsOpen;
 
@@ -118,7 +121,7 @@ internal partial class HuntUi {
 
         // The lobby stands wherever nobody is in the game: at the title screen
         if (status.Phase == HuntPhase.Lobby && AtTitle) {
-            if (!_lobby.IsOpen && !WorldScreen.AnyOpen && !_leaving) OpenLobby();
+            if (!_lobby.IsOpen && !WorldScreen.AnyOpen && !_leaving && Held?.Invoke() != true) OpenLobby();
         } else if (_lobby.IsOpen) {
             _lobby.Close();
             Log("lobby", "closed");
