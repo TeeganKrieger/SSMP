@@ -45,6 +45,17 @@ internal partial class RunManager {
 
     private float _takeBlocked;
 
+    /// <summary>
+    /// Cocoons of a death just now and from when they are seen: the death is shown first. The state is the server's at
+    /// once, only the picture waits.
+    /// </summary>
+    private readonly Dictionary<string, float> _forming = new();
+
+    /// <summary>How many cocoons each carrier had at the last state, to see one being taken.</summary>
+    private readonly Dictionary<ushort, int> _carrying = new();
+
+    private bool _carryingKnown;
+
     private JoinPrompt? _hint;
     private float _hintUntil;
 
@@ -78,6 +89,9 @@ internal partial class RunManager {
         _wasSitting = true;
         _putDownTap.Reset();
         _taken.Clear();
+        _carrying.Clear();
+        _carryingKnown = false;
+        _forming.Clear();
     }
 
     /// <summary>The cocoons the own player carries, in the order they were taken.</summary>
@@ -109,6 +123,18 @@ internal partial class RunManager {
         WithPending(CarriedBy(own), _filling + _fill).Any(c => c.Cocoon.Character == cocoon.Character &&
                                                              c.Silk >= c.Cocoon.Needed);
 
+    private void HoldNewCocoons(RunStatus before, RunStatus now) {
+        var until = Time.unscaledTime + BossDeathManager.DeathSeconds();
+        foreach (var cocoon in now.Cocoons) {
+            if (before.Cocoons.All(c => c.Character != cocoon.Character)) _forming[cocoon.Character] = until;
+        }
+    }
+
+    /// <summary>Whether the death that this cocoon comes from is still to be seen.</summary>
+    private bool Forming(string character) =>
+        character == _mine?.Id && _bossDeath.DeathBodyThere ||
+        _forming.TryGetValue(character, out var until) && Time.unscaledTime < until;
+
     private void OnCocoonsChanged() {
         // What was sent is in the state now, or lost
         _filling = 0;
@@ -116,10 +142,28 @@ internal partial class RunManager {
         if (carried.Count == 0) _fill = 0;
         foreach (var cocoon in _status!.Cocoons.Where(c => c.Carrier != null)) _taken.Remove(cocoon.Character);
 
+        NoteTaken();
         if (carried.Count > 0 && !_hinted) {
             _hinted = true;
             _hintUntil = Time.unscaledTime + HintSeconds;
         }
+    }
+
+    /// <summary>The burst of black thread at whoever has just taken a cocoon.</summary>
+    private void NoteTaken() {
+        var now = _status!.Cocoons.Where(c => c.Carrier != null)
+                          .GroupBy(c => c.Carrier!.Value)
+                          .ToDictionary(g => g.Key, g => g.Count());
+        if (_carryingKnown && Active && _loaded) {
+            foreach (var pair in now) {
+                _carrying.TryGetValue(pair.Key, out var before);
+                if (pair.Value > before && CarrierTransform(pair.Key) is { } at) _aura.Burst(at);
+            }
+        }
+
+        _carrying.Clear();
+        foreach (var pair in now) _carrying[pair.Key] = pair.Value;
+        _carryingKnown = true;
     }
 
     private bool TryFill(HitInstance hit) {
@@ -204,7 +248,8 @@ internal partial class RunManager {
         var scene = SceneUtil.GetCurrentSceneName();
         var wanted = new HashSet<string>();
         foreach (var cocoon in _status.Cocoons) {
-            if (cocoon.Carrier != null || cocoon.Scene != scene || _taken.ContainsKey(cocoon.Character)) continue;
+            if (cocoon.Carrier != null || cocoon.Scene != scene || _taken.ContainsKey(cocoon.Character) ||
+                Forming(cocoon.Character)) continue;
 
             wanted.Add(cocoon.Character);
             if (!_visuals.TryGetValue(cocoon.Character, out var visual) || !visual.Exists) {
@@ -300,7 +345,7 @@ internal partial class RunManager {
     }
 
     /// <summary><c>/debug aura</c>: try out the auras on the own hero.</summary>
-    public void DebugAura(string what, bool full) => Reply(_aura.Choose(what, full));
+    public void DebugAura(string what, string[] rest) => Reply(_aura.Choose(what, rest));
 
     private Transform? CarrierTransform(ushort player) {
         if (player == OwnPlayer) {

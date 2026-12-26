@@ -28,6 +28,24 @@ internal partial class BossDeathManager {
     /// <summary>The own death has been shown already: the game's death of a lost fight needs no second one.</summary>
     private bool _deathShown;
 
+    /// <summary>The object of the own death sequence, while it is there.</summary>
+    private GameObject? _deathBody;
+
+    /// <summary>Whether the body of the own death is still to be seen.</summary>
+    public bool DeathBodyThere => _deathBody != null;
+
+    /// <summary>How long a death is seen: from the blow until the body is gone.</summary>
+    public static float DeathSeconds() {
+        var hero = HeroController.SilentInstance;
+        var sequence = hero == null || hero.heroDeathPrefab == null
+            ? null
+            : hero.heroDeathPrefab.GetComponent<HeroDeathSequence>();
+        var shown = sequence == null ? MostDeathSeconds
+            : Mathf.Clamp(sequence.DeathWait, LeastDeathSeconds, MostDeathSeconds);
+        // And the fade to black after it
+        return shown + 0.8f;
+    }
+
     /// <summary>Whether the death of now has been shown, once.</summary>
     public bool TakeDeathShown() {
         var shown = _deathShown;
@@ -41,6 +59,7 @@ internal partial class BossDeathManager {
         var seconds = MostDeathSeconds;
         try {
             shown = SpawnDeath(hero, type, at);
+            _deathBody = shown;
             if (shown != null) {
                 hero.GetComponent<MeshRenderer>().enabled = false;
                 var sequence = shown.GetComponent<HeroDeathSequence>();

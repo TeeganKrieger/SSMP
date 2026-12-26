@@ -99,9 +99,13 @@ internal partial class BossDeathManager {
         hero.cState.dead = true;
     }
 
+    /// <summary>How far below a death in the air the ground may be for the cocoon to stay with it.</summary>
+    private const float CocoonReach = 12f;
+
     /// <summary>
-    /// Where the game would leave its cocoon: at a marker of the room, so that a death in a pit or lava does not put it
-    /// out of reach (as <c>HeroController.Die</c> chooses it).
+    /// Where the cocoon lies. In an ordinary room, on solid ground, that is where the player died. Elsewhere it is where
+    /// the game would leave its own (as <c>HeroController.Die</c> chooses it): at a marker of the room, so that a death
+    /// in a pit, on spikes or in an arena does not put it out of reach.
     /// </summary>
     private SteelDeathPlace CocoonPlace(HeroController hero) {
         var gameManager = global::GameManager.instance;
@@ -112,8 +116,20 @@ internal partial class BossDeathManager {
             return new SteelDeathPlace(proxy.TargetSceneName, target.x, target.y, area);
         }
 
+        var scene = gameManager.GetSceneNameString();
+        var fighting = _fightArea != null || _teleportManager.IsInBossFight;
+        if (!fighting && !hero.cState.hazardDeath && !hero.cState.swimming &&
+            SafeStandBelow(hero, hero.transform.position, CocoonReach) is { } spot) {
+            TestEventLog.Log("run_cocoon_place", ("way", "death"), ("x", spot.x), ("y", spot.y));
+            return new SteelDeathPlace(scene, spot.x, spot.y, area);
+        }
+
         var closest = HeroCorpseMarker.GetClosest(hero.transform.position);
         var at = closest != null ? closest.Position : (Vector2) _lyingSpot;
-        return new SteelDeathPlace(gameManager.GetSceneNameString(), at.x, at.y, area);
+        TestEventLog.Log(
+            "run_cocoon_place", ("way", closest != null ? "marker" : "lying"), ("fighting", fighting), ("x", at.x),
+            ("y", at.y)
+        );
+        return new SteelDeathPlace(scene, at.x, at.y, area);
     }
 }
