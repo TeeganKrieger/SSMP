@@ -234,9 +234,9 @@ Replaces what sections 4.2 and 4.3 say about looks and texts. The same in Steel 
   the aura changes its color.
 * **Below the silk** stands a small cocoon for each carried one, in a row: see-through, filled from below as the silk
   comes in, glowing when it is full. They fill one after the other in the order they were taken. No line of text.
-* **Dying** plays the game's own death animation, fades to black, then watching begins. In Steel Soul and Manhunt also in
-  a boss fight; going down with its slow fall and getting up is for Standard worlds. Whether somebody gets up after a won
-  fight stays a rule, and without it the cocoon appears when the fight is over.
+* **Dying** plays the game's own death animation, fades to black, then watching begins; also in a boss fight, where the
+  cocoon appears once the fight is over. **Exception:** if the rule lets players get up after a won fight, a death in a
+  boss fight is going down, with the slow fall and getting up of a Standard world.
 * **A watcher sees the display of the player they watch:** health, silk, and their cocoons. The name of who is
   watched stands at the top of the screen, in every kind of world.
 * **The own cocoon can be watched too,** as long as it lies: it is one more choice beside the living players. So the dead
