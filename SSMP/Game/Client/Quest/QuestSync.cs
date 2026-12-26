@@ -207,7 +207,8 @@ internal partial class QuestSync {
         _next = Time.unscaledTime + Interval;
 
         try {
-            if (!IsActive(out var pd)) return;
+            // A spectator's quests do not move and nothing of them is told
+            if (Spectate.WorldSpectator.IsSpectating || !IsActive(out var pd)) return;
 
             if (_readyAt < 0f) _readyAt = Time.unscaledTime;
 

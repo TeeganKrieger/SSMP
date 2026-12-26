@@ -4,6 +4,7 @@
 // 2026-12-23: Map icons are reported again when a player joins and missing icons are made when the map opens
 // 2026-12-23: Position updates carry the map zone; other players are shown on the overview of all areas
 // 2026-12-23: Remote icons are parented like the game's own so their positions are right
+// 2026-12-25: A spectator has no map icon
 
 using System.Collections.Generic;
 using System.Linq;
@@ -129,8 +130,8 @@ internal class MapManager : IMapManager {
         // Check whether the player has a map position for an icon
         var hasMapPosition = TryGetMapPosition(out var newPosition);
     
-        // Whether we have a map icon active
-        var hasMapIcon = hasMapPosition;
+        // Whether we have a map icon active. A spectator is nowhere for the others
+        var hasMapIcon = hasMapPosition && !Spectate.WorldSpectator.IsSpectating;
         if (!_serverSettings.AlwaysShowMapIcons) {
             if (!_serverSettings.OnlyBroadcastMapIconWithCompass) {
                 hasMapIcon = false;

@@ -971,7 +971,7 @@ internal class BossJoinManager {
         }
 
         if (hero.cState.dead || hero.cState.hazardDeath) return "dead";
-        if (BossDeathManager.IsHolding) return "spectating";
+        if (BossDeathManager.IsHolding || Spectate.WorldSpectator.IsSpectating) return "spectating";
         if (_bossDeathManager.IsLockedOut) return "locked_out";
         // Who is in the memory already only moves within it; from outside there is no way in
         if (ClientTeleportManager.IsMemoryScene(state.Scene) &&

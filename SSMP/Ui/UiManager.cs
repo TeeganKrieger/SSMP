@@ -9,6 +9,7 @@
 // 2026-12-24: Reworked title menu fades and input ownership; removed two unused size constants
 // 2026-12-25: Added import into empty save slots and flea festival setup; chat closed or cleared per session
 // 2026-12-25: A port error is shown once; the lost-session check leaves single-player games alone
+// 2026-12-25: The return to the menu waits for a room that loads for spectating
 
 using System;
 using System.Collections;
@@ -1158,6 +1159,12 @@ internal class UiManager : IUiManager {
 
     private IEnumerator ReturnToMainMenuRoutine(bool save) {
         LogMenuReturn("start", ("save", save));
+        // A spectator's room that is still loading: leaving in the middle of it would hang
+        var roomDeadline = Time.unscaledTime + 15f;
+        while (Game.Client.Spectate.WorldSpectator.IsLoadingRoom && Time.unscaledTime < roomDeadline) {
+            yield return null;
+        }
+
         yield return GM.ReturnToMainMenu(save);
         LogMenuReturn("game_manager_returned");
 

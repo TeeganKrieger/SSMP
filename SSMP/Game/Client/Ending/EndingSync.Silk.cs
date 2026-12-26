@@ -216,7 +216,9 @@ internal partial class EndingSync {
         if (hero == null || !sequence || sequence!.ActiveStateName is "" or "Init") return;
 
         var dead = hero.cState.dead;
-        if (dead && !BossDeathManager.IsHolding || hero.cState.transitioning) return;
+        if (Spectate.WorldSpectator.IsSpectating || dead && !BossDeathManager.IsHolding || hero.cState.transitioning) {
+            return;
+        }
 
         _sequence = sequence;
         _pending = null;

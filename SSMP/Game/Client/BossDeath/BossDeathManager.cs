@@ -10,6 +10,7 @@ using MonoMod.RuntimeDetour;
 using SSMP.Api.Server;
 using SSMP.Game.Client.Arena;
 using SSMP.Game.Client.Reward;
+using SSMP.Game.Client.Spectate;
 using SSMP.Game.Client.Teleport;
 using SSMP.Game.Settings;
 using SSMP.Hooks;
@@ -18,7 +19,6 @@ using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Packet.Update;
 using SSMP.Ui;
-using SSMP.Ui.Component;
 using SSMP.Game.World;
 using SSMP.Util;
 using UnityEngine;
@@ -111,8 +111,7 @@ internal partial class BossDeathManager {
     /// <summary>What a spectator hears.</summary>
     private readonly WatchSound _watchSound = new();
 
-    private ComponentGroup? _textGroup;
-    private ITextComponent? _text;
+    private readonly WatchText _text = new();
 
     public BossDeathManager(
         NetClient netClient,
@@ -341,7 +340,8 @@ internal partial class BossDeathManager {
 
     /// <summary>Downed players are seen but are no target.</summary>
     private void UpdateDowned() {
-        if (!_netClient.IsConnected) return;
+        // The hero of a spectator is in no place that could be got up at
+        if (!_netClient.IsConnected || WorldSpectator.IsSpectating) return;
 
         NoteSafeSpot();
         if (CurrentFight is not { Phase: BossFightPhase.Running } fight) return;
@@ -394,7 +394,8 @@ internal partial class BossDeathManager {
     /// reloaded once they are up.
     /// </summary>
     private void UpdateReload() {
-        if (_reloadRoom is not { } room) return;
+        // A spectator's rooms are the spectator's business
+        if (_reloadRoom is not { } room || WorldSpectator.IsSpectating) return;
 
         // Any load since then, also of the same room, is a fresh one
         if (SceneManager.GetActiveScene().handle != room) {
@@ -418,7 +419,7 @@ internal partial class BossDeathManager {
     private void UpdateBlocked() {
         var hero = HeroController.SilentInstance;
         // Not on a bench: one in the boss's room would send the player to it again and again
-        if (!IsLockedOut || hero == null || hero.cState.dead ||
+        if (!IsLockedOut || hero == null || hero.cState.dead || WorldSpectator.IsSpectating ||
             !(_arenaSync.IsHeroInRunningArena ||
               InOpenFightRoom?.Invoke() == true && PlayerData.instance?.atBench != true)) {
             _insideSince = 0f;
@@ -663,66 +664,24 @@ internal partial class BossDeathManager {
         if (candidates.Count == 0) return;
 
         targetSeen = Time.unscaledTime;
-        var index = target == null ? -1 : candidates.IndexOf(target.Value);
-        var next = index < 0 ? 0 : index;
-
-        var input = InputHandler.Instance?.inputActions;
-        if (index >= 0 && input != null) {
-            if (input.Right.WasPressed) next = (index + 1) % candidates.Count;
-            else if (input.Left.WasPressed) next = (index + candidates.Count - 1) % candidates.Count;
-        }
-
-        var id = candidates[next];
+        var id = Watching.Next(candidates, target);
         var name = _playerData.TryGetValue(id, out var player) ? player.Username : "?";
         if (target != id) {
             target = id;
             TestEventLog.Log("spectate_target", ("scene", scene), ("target", name), ("choices", candidates.Count));
         }
 
-        SetText(
-            HidesSpectateText?.Invoke() == true ? null
-            : candidates.Count > 1 ? $"Watching {name}  (left / right to switch)"
-            : $"Watching {name}"
-        );
+        SetText(HidesSpectateText?.Invoke() == true ? null : Watching.Label(name, candidates.Count));
 
-        var camera = gameManager.cameraCtrl;
-        if (camera.mode != CameraController.CameraMode.FROZEN) camera.FreezeInPlace(true);
-
-        var goal = PlayerTargetRegistry.GetRemotePlayerObject(id)!.transform.position;
-        var position = camera.transform.position;
-        var aim = _watchView.Follow(camera, goal);
-        var blend = _snapCamera ? 1f : 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime);
-        _snapCamera = false;
-        camera.transform.position = new Vector3(
-            Mathf.Lerp(position.x, aim.x, blend), Mathf.Lerp(position.y, aim.y, blend), position.z
+        Watching.Aim(
+            gameManager.cameraCtrl, _watchView, PlayerTargetRegistry.GetRemotePlayerObject(id)!.transform.position,
+            ref _snapCamera
         );
     }
 
-    private static void FadeTo(Color color) {
-        try {
-            ScreenFaderUtils.Fade(ScreenFaderUtils.GetColour(), color, 0.5f);
-        } catch (Exception e) {
-            Logger.Warn($"Could not fade the screen: {e.Message}");
-        }
-    }
+    private static void FadeTo(Color color) => Watching.Fade(color, 0.5f);
 
-    private void SetText(string? text) {
-        try {
-            if (_textGroup == null) {
-                if (text == null) return;
-
-                _textGroup = new ComponentGroup(false);
-                _text = new TextComponent(
-                    _textGroup, new Vector2(960f, 150f), new Vector2(1000f, 40f), "", UiManager.NormalFontSize
-                );
-            }
-
-            if (text != null) _text!.SetText(text);
-            _textGroup.SetActive(text != null);
-        } catch (Exception e) {
-            Logger.Warn($"Could not show the spectate text: {e.Message}");
-        }
-    }
+    private void SetText(string? text) => _text.Set(text);
 
     private void SendSpectate(bool spectating) {
         if (!_netClient.IsConnected) return;

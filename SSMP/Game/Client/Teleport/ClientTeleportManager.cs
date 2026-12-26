@@ -352,9 +352,38 @@ internal class ClientTeleportManager {
     }
 
     /// <summary>
+    /// Load a room for watching it: the hero is put at the given spot, nothing is said and the screen is left as it is.
+    /// False if a teleport runs already or the request could not be made; <see cref="IsTeleporting"/> says when it is
+    /// over, the active scene whether it worked.
+    /// </summary>
+    public bool TryLoadUnseen(string scene, Vector2 spot) => TryStartLoad(scene, spot, true);
+
+    /// <summary>Load a room and stand at the given position in it, the way back after watching by command.</summary>
+    public bool TryLoadAt(string scene, Vector2 position) => TryStartLoad(scene, position, false);
+
+    private bool TryStartLoad(string scene, Vector2 position, bool unseen) {
+        var gameManager = global::GameManager.SilentInstance;
+        if (_pending != null || gameManager == null || gameManager.IsInSceneTransition ||
+            HeroController.SilentInstance == null) {
+            return false;
+        }
+
+        StartSceneTransition(
+            new TeleportData {
+                TargetUsername = "",
+                SceneName = scene,
+                Position = new SSMP.Math.Vector2(position.x, position.y)
+            },
+            SceneManager.GetActiveScene().name,
+            unseen
+        );
+        return _pending != null;
+    }
+
+    /// <summary>
     /// Start the scene transition of a teleport.
     /// </summary>
-    private void StartSceneTransition(TeleportData data, object from) {
+    private void StartSceneTransition(TeleportData data, object from, bool unseen = false) {
         var gameManager = global::GameManager.instance;
         _pending = new PendingTeleport {
             RequestId = data.RequestId,
@@ -362,7 +391,8 @@ internal class ClientTeleportManager {
             SceneName = data.SceneName,
             Position = new Vector2(data.Position.X, data.Position.Y),
             From = from,
-            StartTime = Time.unscaledTime
+            StartTime = Time.unscaledTime,
+            Unseen = unseen
         };
 
         Logger.Info($"Starting scene transition to {data.SceneName} for teleport {data.RequestId}");
@@ -419,7 +449,9 @@ internal class ClientTeleportManager {
 
         var state = heroController.cState;
 
-        if (state.dead || state.hazardDeath || state.hazardRespawning) {
+        if (Spectate.WorldSpectator.IsSpectating) {
+            reason = "Cannot teleport while spectating";
+        } else if (state.dead || state.hazardDeath || state.hazardRespawning) {
             reason = "Cannot teleport while dead or respawning";
         } else if (gameManager.IsInSceneTransition ||
                    heroController.transitionState != HeroTransitionState.WAITING_TO_TRANSITION) {
@@ -530,7 +562,7 @@ internal class ClientTeleportManager {
         }
 
         _pending.SceneActive = true;
-        PlaceHero(_pending.Position);
+        PlacePending(_pending);
     }
 
     /// <summary>
@@ -547,7 +579,21 @@ internal class ClientTeleportManager {
         }
 
         Logger.Debug($"Placing hero at teleport target instead of scene entrance in {_pending.SceneName}");
-        PlaceHero(_pending.Position);
+        PlacePending(_pending);
+    }
+
+    /// <summary>Put the hero where the pending load wants it. A watched room keeps the camera to itself.</summary>
+    private static void PlacePending(PendingTeleport pending) {
+        if (!pending.Unseen) {
+            PlaceHero(pending.Position);
+            return;
+        }
+
+        var hero = HeroController.SilentInstance;
+        if (hero != null) {
+            hero.transform.position =
+                new Vector3(pending.Position.x, pending.Position.y, hero.transform.position.z);
+        }
     }
 
     /// <summary>
@@ -559,8 +605,8 @@ internal class ClientTeleportManager {
         }
 
         _pending.InPositionTime = Time.unscaledTime;
-        PlaceHero(_pending.Position);
-        SetHazardRespawn(_pending.Position);
+        PlacePending(_pending);
+        if (!_pending.Unseen) SetHazardRespawn(_pending.Position);
     }
 
     /// <summary>
@@ -598,6 +644,12 @@ internal class ClientTeleportManager {
             return;
         }
 
+        // Watching ends on the way to the menu; a recovery then would get in the way of it
+        if (_pending.Unseen && EventHooks.IsReturningToMainMenu) {
+            _pending = null;
+            return;
+        }
+
         var now = Time.unscaledTime;
         TrackStage(now);
         if (_pending == null) {
@@ -616,6 +668,16 @@ internal class ClientTeleportManager {
         var heroController = HeroController.SilentInstance;
         var gameManager = global::GameManager.SilentInstance;
         if (heroController == null || gameManager == null) {
+            return;
+        }
+
+        // The hero of a watched room never finishes entering it
+        if (_pending.Unseen) {
+            if (!gameManager.IsInSceneTransition) {
+                EnterStage(Stage.Finished, "finished");
+                _pending = null;
+            }
+
             return;
         }
 
@@ -684,7 +746,7 @@ internal class ClientTeleportManager {
         }
 
         var scene = SceneManager.GetActiveScene().name;
-        var inBossFight = _fullSyncFunc() &&
+        var inBossFight = _fullSyncFunc() && !Spectate.WorldSpectator.IsSpectating &&
                           _entityManager.ActiveEntities.Any(e =>
                               BossRegistry.IsLivingActiveBoss(e, _entityManager.IsSceneHost)
                           );
@@ -893,7 +955,7 @@ internal class ClientTeleportManager {
         _pending = null;
 
         Logger.Warn($"Teleport {pending.RequestId} failed: {reason}");
-        UiManager.InternalChatBox.AddMessage($"Teleport failed: {reason}");
+        if (!pending.Unseen) UiManager.InternalChatBox.AddMessage($"Teleport failed: {reason}");
         TestEventLog.Log(
             "teleport",
             ("requestId", pending.RequestId),
@@ -924,6 +986,9 @@ internal class ClientTeleportManager {
 
         /// <summary>Log object of the position before teleporting.</summary>
         public object? From { get; init; }
+
+        /// <summary>Whether this only loads a room to watch it.</summary>
+        public bool Unseen { get; init; }
 
         /// <summary>Unscaled time at which the teleport started.</summary>
         public float StartTime { get; init; }

@@ -9,6 +9,7 @@
 // 2026-12-21 to 2026-12-23: Wired in arena, room, boss fight, ending, history and title card sync
 // 2026-12-24: Worlds: joining, hosts too, picks a server character; added shared quests and settings menu link
 // 2026-12-24 to 2026-12-25: Map whereabouts, web page face pictures, arena door checks, session state flag
+// 2026-12-25: Wired in spectating anywhere in the world; nothing of a watched room is sent
 
 using System;
 using System.Collections.Generic;
@@ -175,6 +176,9 @@ internal class ClientManager : IClientManager {
     /// The boss fight death modes.
     /// </summary>
     private readonly BossDeathManager _bossDeathManager;
+
+    /// <summary>Watching living players anywhere in the world.</summary>
+    private readonly Spectate.WorldSpectator _worldSpectator;
 
     /// <summary>
     /// Joining a running boss fight.
@@ -382,6 +386,9 @@ internal class ClientManager : IClientManager {
             () => _returnManager?.Execute(true, true)
         );
         _arenaSync.LocalDown = () => _bossDeathManager.IsDown;
+        _worldSpectator = new Spectate.WorldSpectator(
+            netClient, _playerData, _teleportManager, _saveManager, () => _worldSession!.Gamemode
+        );
         _bossJoinManager = new BossJoinManager(
             netClient, _serverSettings, modSettings, _entityManager, _arenaSync, _teleportManager, _bossDeathManager
         );
@@ -399,14 +406,15 @@ internal class ClientManager : IClientManager {
         _endingSync.ActThreeNews = players => _history.NoteActThree(players);
         Entity.Action.RoarStun.HasOthers =
             () => netClient.IsConnected && _playerData.Values.Any(p => p.IsInLocalScene);
-        Entity.Action.RoarStun.IsAway = () => _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding;
+        Entity.Action.RoarStun.IsAway = () => _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding ||
+                                              Spectate.WorldSpectator.IsSpectating;
         _history = new History.HistoryManager(netClient);
         _bossRewardManager = new BossRewardManager(
             netClient, _entityManager, serverSettings, () => _username ?? ""
         ) {
             InBossFight = () => _teleportManager.IsInBossFight,
             OwnCharacter = () => _saveManager.HasSessionCharacter,
-            IsDown = () => _bossDeathManager.IsDown
+            IsDown = () => _bossDeathManager.IsDown || _worldSpectator.IsActive
         };
         _bossRewardManager.DefeatedHere += _sceneEffectSync.OnBossFell;
         _saveManager.GrantMemoryRewards = _bossRewardManager.GrantMemoryRewards;
@@ -422,9 +430,10 @@ internal class ClientManager : IClientManager {
             () => _saveManager.IsHostingServer
         );
 
-        _saveManager.IsDown = () => _bossDeathManager.IsDown;
+        _saveManager.IsDown = () => _bossDeathManager.IsDown || _worldSpectator.IsActive;
         _questSync = new Quest.QuestSync(
-            netClient, serverSettings, _saveManager, _history, () => _bossDeathManager.IsDown
+            netClient, serverSettings, _saveManager, _history,
+            () => _bossDeathManager.IsDown || _worldSpectator.IsActive
         );
         _saveManager.OwnOpeningRuns = () => _endingSync.TakesPart && PlayerData.instance is { act3_wokeUp: false };
         _worldSession = new WorldSession(
@@ -609,7 +618,9 @@ internal class ClientManager : IClientManager {
     /// </summary>
     private void RegisterCommands() {
         _commandManager.RegisterCommand(new AddonCommand(_addonManager, _netClient));
-        _commandManager.RegisterCommand(new DebugCommand(variant => _bossDeathManager.ShowDemo(variant)));
+        _commandManager.RegisterCommand(
+            new DebugCommand(variant => _bossDeathManager.ShowDemo(variant), _worldSpectator.Debug)
+        );
         _commandManager.RegisterCommand(new InviteCommand());
         _commandManager.RegisterCommand(new EnemyHealthCommand(_enemyHealthScaler.ReportState));
         _commandManager.RegisterCommand(new DifficultyCommand(_modSettings, SendChatToServer));
@@ -685,6 +696,7 @@ internal class ClientManager : IClientManager {
             OnPlayerSettingUpdate
         );
         _teleportManager.RegisterPacketHandlers(_packetManager);
+        _worldSpectator.RegisterPacketHandlers(_packetManager);
         _sceneEffectSync.RegisterPacketHandlers(_packetManager);
 
         // Register packet handlers related to full synchronisation
@@ -748,6 +760,7 @@ internal class ClientManager : IClientManager {
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerDeath);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerSetting);
         _teleportManager.DeregisterPacketHandlers(_packetManager);
+        _worldSpectator.DeregisterPacketHandlers(_packetManager);
         _sceneEffectSync.DeregisterPacketHandlers(_packetManager);
 
         if (_fullSynchronisation) {
@@ -1631,6 +1644,12 @@ internal class ClientManager : IClientManager {
         _sceneHostDetermined = false;
         _earlyEntityData.Clear();
 
+        // A watched room is not one this player is in: nothing to leave, now or after watching
+        if (_worldSpectator.IsActive) {
+            _lastScene = "";
+            return;
+        }
+
         // If the old scene is a gameplay scene, we need to notify the server that we left
         if (!SceneUtil.IsNonGameplayScene(oldScene.name) && oldScene.name == _lastScene) {
             Logger.Debug("Left scene, sending to server");
@@ -1650,7 +1669,7 @@ internal class ClientManager : IClientManager {
         }
 
         // If we are not connected, there is nothing to send to
-        if (!_netClient.IsConnected) {
+        if (!_netClient.IsConnected || _worldSpectator.IsActive) {
             return;
         }
 
@@ -1700,6 +1719,8 @@ internal class ClientManager : IClientManager {
     /// Callback method for the local player enters a scene. Used to network to the server that a scene is entered.
     /// </summary>
     private void OnEnterScene() {
+        if (_worldSpectator.IsActive) return;
+
         var sceneName = SceneManager.GetActiveScene().name;
 
         Logger.Debug($"OnEnterScene, scene: {sceneName}");

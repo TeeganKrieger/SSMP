@@ -4,6 +4,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using SSMP.Animation;
+using SSMP.Game.Client.Spectate;
 using SSMP.Hooks;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
@@ -59,13 +60,7 @@ internal partial class BossDeathManager {
         Fade(new Color(0f, 0f, 0f, 0f), seconds);
     }
 
-    private static void Fade(Color color, float seconds) {
-        try {
-            ScreenFaderUtils.Fade(ScreenFaderUtils.GetColour(), color, seconds);
-        } catch (Exception e) {
-            Logger.Warn($"Could not fade the screen: {e.Message}");
-        }
-    }
+    private static void Fade(Color color, float seconds) => Watching.Fade(color, seconds);
 
     /// <summary>The black must never stay: taken away whenever nobody is lying any more.</summary>
     private void UpdateShow() {
