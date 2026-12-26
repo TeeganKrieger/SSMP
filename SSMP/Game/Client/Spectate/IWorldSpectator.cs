@@ -6,7 +6,8 @@ using System.Collections.Generic;
 namespace SSMP.Game.Client.Spectate;
 
 /// <summary>A place that can be watched.</summary>
-internal record WatchPlace(string Scene, float X, float Y, string Label);
+/// <param name="Slot">Which of the places it is, so that the choice stays with it when another one goes: 0 to 3.</param>
+internal record WatchPlace(string Scene, float X, float Y, string Label, int Slot = 0);
 
 /// <summary>
 /// Watching a living player anywhere in the world: the own game follows them from room to room. The own hero is not
@@ -26,11 +27,12 @@ internal interface IWorldSpectator {
     /// from running; from here on the spectator owns hero, camera, sound and rooms.
     /// </summary>
     /// <param name="targets">The players who may be watched, asked again all the time.</param>
-    /// <param name="place">A place that can be chosen like a player (the own cocoon), null while there is none.</param>
+    /// <param name="places">Places that can be chosen like a player (the own cocoon and body).</param>
     /// <param name="blackWhenAlone">What to show while there is neither a player nor a place: black, or else after a
     /// moment the room that is loaded (where the hero lay).</param>
     void Begin(
-        Func<IReadOnlyCollection<ushort>> targets, Func<WatchPlace?>? place = null, bool blackWhenAlone = false
+        Func<IReadOnlyCollection<ushort>> targets, Func<IReadOnlyList<WatchPlace>>? places = null,
+        bool blackWhenAlone = false
     );
 
     /// <summary>

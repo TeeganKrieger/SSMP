@@ -54,8 +54,15 @@ internal class WorldSpectator : IWorldSpectator {
     /// <summary>Seconds with nothing to watch before the loaded room is shown.</summary>
     private const float AloneSeconds = 2f;
 
-    /// <summary>The place among the choices, after all players.</summary>
+    /// <summary>
+    /// The places among the choices, after all players: the one in slot 0 has this number, each further slot the number
+    /// below.
+    /// </summary>
     private const ushort PlaceChoice = ushort.MaxValue;
+
+    private const ushort MostPlaces = 4;
+
+    private static bool IsPlace(ushort? choice) => choice > PlaceChoice - MostPlaces;
 
     /// <summary>Whether the local player watches right now. Much of the client keeps still then.</summary>
     public static bool IsSpectating { get; private set; }
@@ -78,15 +85,15 @@ internal class WorldSpectator : IWorldSpectator {
     private readonly WatchText _text = new();
 
     private Func<IReadOnlyCollection<ushort>> _targets = () => [];
-    private Func<WatchPlace?>? _place;
+    private Func<IReadOnlyList<WatchPlace>>? _places;
 
-    /// <summary>The place as of the last choosing.</summary>
+    /// <summary>The chosen place as of the last choosing.</summary>
     private WatchPlace? _spot;
 
     /// <summary>The place was chosen by hand: a player who turns up does not take over.</summary>
     private bool _placeChosen;
 
-    /// <summary>A player's id, <see cref="PlaceChoice"/>, or null.</summary>
+    /// <summary>A player's id, a place's number (see <see cref="PlaceChoice"/>), or null.</summary>
     private ushort? _target;
     private ushort? _preferred;
 
@@ -161,7 +168,7 @@ internal class WorldSpectator : IWorldSpectator {
 
     public bool IsActive => IsSpectating;
 
-    public ushort? Target => IsSpectating && _target != PlaceChoice ? _target : null;
+    public ushort? Target => IsSpectating && !IsPlace(_target) ? _target : null;
 
     public void RegisterPacketHandlers(PacketManager packetManager) {
         packetManager.RegisterClientUpdatePacketHandler<SpectateViewData>(ClientUpdatePacketId.Spectate, OnView);
@@ -181,10 +188,11 @@ internal class WorldSpectator : IWorldSpectator {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= _reporter.Update;
     }
 
-    public bool AtPlace => IsSpectating && _target == PlaceChoice;
+    public bool AtPlace => IsSpectating && IsPlace(_target);
 
     public void Begin(
-        Func<IReadOnlyCollection<ushort>> targets, Func<WatchPlace?>? place = null, bool blackWhenAlone = false
+        Func<IReadOnlyCollection<ushort>> targets, Func<IReadOnlyList<WatchPlace>>? places = null,
+        bool blackWhenAlone = false
     ) {
         if (IsSpectating) return;
 
@@ -203,7 +211,7 @@ internal class WorldSpectator : IWorldSpectator {
 
         IsSpectating = true;
         _targets = targets;
-        _place = place;
+        _places = places;
         _spot = null;
         _placeChosen = false;
         _target = _preferred = null;
@@ -454,10 +462,10 @@ internal class WorldSpectator : IWorldSpectator {
 
         string name, label;
         SpectateViewData? where;
-        if (target == PlaceChoice) {
+        if (IsPlace(target)) {
             name = "place";
             label = Watching.PlaceLabel(_spot!.Label, choices);
-            where = new SpectateViewData { Target = PlaceChoice, Scene = _spot.Scene };
+            where = new SpectateViewData { Target = target, Scene = _spot.Scene };
         } else {
             name = _playerData.TryGetValue(target, out var player) ? player.Username : "?";
             label = Watching.Label(name, choices);
@@ -527,12 +535,12 @@ internal class WorldSpectator : IWorldSpectator {
     private int Choose() {
         var candidates = _targets().Where(_playerData.ContainsKey).OrderBy(id => id).ToList();
         var players = candidates.Count;
-        _spot = _place?.Invoke();
-        if (_spot != null) candidates.Add(PlaceChoice);
+        var places = _places?.Invoke() ?? [];
+        candidates.AddRange(places.Select(p => (ushort) (PlaceChoice - p.Slot)));
         ushort? next = null;
         if (candidates.Count > 0) {
             // The place was only watched for want of players
-            var fresh = _target is null || _target == PlaceChoice && !_placeChosen && players > 0;
+            var fresh = _target is null || IsPlace(_target) && !_placeChosen && players > 0;
             if (fresh && _preferred is { } preferred && candidates.Contains(preferred)) next = preferred;
             // Someone in this room first
             else if (fresh) {
@@ -541,22 +549,24 @@ internal class WorldSpectator : IWorldSpectator {
                     .First();
             } else {
                 next = Watching.Next(candidates, _target);
-                if (next == PlaceChoice && _target != PlaceChoice && candidates.Contains(_target!.Value)) {
+                if (IsPlace(next) && !IsPlace(_target) && candidates.Contains(_target!.Value)) {
                     _placeChosen = true;
                 }
             }
         }
 
+        // Every time: a place moves, or another one takes its number
+        _spot = IsPlace(next) ? places.First(p => p.Slot == PlaceChoice - next!.Value) : null;
         if (next == _target) return candidates.Count;
 
-        if (next != PlaceChoice) _placeChosen = false;
+        if (!IsPlace(next)) _placeChosen = false;
         _target = next;
         _awaySince = 0f;
         _snap = false;
         Send();
         TestEventLog.Log(
             "spectate_world_target", ("choices", candidates.Count),
-            ("target", next == PlaceChoice ? "place" :
+            ("target", IsPlace(next) ? _spot!.Label :
                 next is { } id && _playerData.TryGetValue(id, out var player) ? player.Username : null)
         );
         return candidates.Count;
@@ -568,7 +578,7 @@ internal class WorldSpectator : IWorldSpectator {
         _text.Set(label);
 
         Vector3? at = null;
-        if (target == PlaceChoice) at = new Vector3(_spot!.X, _spot.Y);
+        if (IsPlace(target)) at = new Vector3(_spot!.X, _spot.Y);
         else if (PlayerTargetRegistry.GetRemotePlayerObject(target) is { activeInHierarchy: true } seen) {
             at = seen.transform.position;
         }

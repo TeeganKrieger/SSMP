@@ -177,16 +177,7 @@ internal partial class BossDeathManager {
     /// </summary>
     internal (Vector3 At, string Way) SpotAfterTaking(HeroController hero) {
         var at = hero.transform.position;
-        if (SafeStandBelow(hero, at, 60f) is { } below && InRoom(below)) return (below, "below");
-
-        for (var step = 1; step <= 8; step++) {
-            foreach (var side in new[] { -1f, 1f }) {
-                if (Helper.IsRayHittingNoTriggers(at, new Vector2(side, 0f), step, TerrainMask, out _)) continue;
-
-                var beside = at + new Vector3(side * step, 0.5f, 0f);
-                if (SafeStandBelow(hero, beside, 20f) is { } near && InRoom(near)) return (near, "near");
-            }
-        }
+        if (StandNear(hero, at) is { } close) return close;
 
         if (OwnSafeSpot(hero) is { } own) return (own, "own");
 
@@ -282,7 +273,7 @@ internal partial class BossDeathManager {
         HeroController self, int amount, bool playEffects, string damageEvent, bool canDie,
         bool allowFracturedMaskBreak, bool justTakeHealth, HeroController.DeathTypes deathType
     ) {
-        if (amount > 0 && IsHuntSafe) return;
+        if (amount > 0 && (IsHuntSafe || Time.time < _unhurtUntil)) return;
 
         var playerData = PlayerData.instance;
         if (Time.time < _risenUntil && amount > 0 && playerData != null &&

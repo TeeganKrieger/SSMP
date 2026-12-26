@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections;
+using System.Linq;
 using GlobalEnums;
 using SSMP.Util;
 using UnityEngine;
@@ -102,34 +103,70 @@ internal partial class BossDeathManager {
     /// <summary>How far below a death in the air the ground may be for the cocoon to stay with it.</summary>
     private const float CocoonReach = 12f;
 
+    /// <summary>How far below a marker in the air its ground may be.</summary>
+    private const float MarkerReach = 30f;
+
     /// <summary>
-    /// Where the cocoon lies. In an ordinary room, on solid ground, that is where the player died. Elsewhere it is where
-    /// the game would leave its own (as <c>HeroController.Die</c> chooses it): at a marker of the room, so that a death
-    /// in a pit, on spikes or in an arena does not put it out of reach.
+    /// Where the body and its cocoon lie: ground on which somebody can stand beside them, as the cocoon has to be
+    /// brought back there. In an ordinary room that is where the player died. Elsewhere it is below a marker of the
+    /// room, so that a death in a pit, on spikes or in an arena does not put it out of reach.
     /// </summary>
     private SteelDeathPlace CocoonPlace(HeroController hero) {
         var gameManager = global::GameManager.instance;
         var area = gameManager.GetCurrentMapZone();
+        var scene = gameManager.GetSceneNameString();
         var proxy = HeroCorpseMarkerProxy.Instance;
         if (proxy != null) {
-            var target = proxy.TargetScenePos;
+            var target = (Vector2) proxy.TargetScenePos;
+            // Of another room nothing is known here: who wakes there looks again
+            if (proxy.TargetSceneName == scene && BodyGround(hero, target, CocoonReach) is { } under) target = under;
             return new SteelDeathPlace(proxy.TargetSceneName, target.x, target.y, area);
         }
 
-        var scene = gameManager.GetSceneNameString();
         var fighting = _fightArea != null || _teleportManager.IsInBossFight;
-        if (!fighting && !hero.cState.hazardDeath && !hero.cState.swimming &&
-            SafeStandBelow(hero, hero.transform.position, CocoonReach) is { } spot) {
-            TestEventLog.Log("run_cocoon_place", ("way", "death"), ("x", spot.x), ("y", spot.y));
-            return new SteelDeathPlace(scene, spot.x, spot.y, area);
+        Vector3? spot = null;
+        var way = "death";
+        if (!fighting && !hero.cState.hazardDeath && !hero.cState.swimming) {
+            spot = BodyGround(hero, hero.transform.position, CocoonReach);
         }
 
-        var closest = HeroCorpseMarker.GetClosest(hero.transform.position);
-        var at = closest != null ? closest.Position : (Vector2) _lyingSpot;
-        TestEventLog.Log(
-            "run_cocoon_place", ("way", closest != null ? "marker" : "lying"), ("fighting", fighting), ("x", at.x),
-            ("y", at.y)
-        );
+        // The game's markers, the closest first; they often hang in the air
+        if (spot == null) {
+            way = "marker";
+            var markers = UnityEngine.Object.FindObjectsByType<HeroCorpseMarker>(FindObjectsSortMode.None)
+                                     .Select(m => m.Position)
+                                     .OrderBy(p => Vector2.Distance(p, hero.transform.position));
+            foreach (var marker in markers) {
+                spot = BodyGround(hero, marker, MarkerReach);
+                if (spot != null) break;
+            }
+        }
+
+        if (spot == null) {
+            way = "lying";
+            spot = BodyGround(hero, _lyingSpot, CocoonReach) ?? RespawnSpot(hero);
+        }
+
+        var at = (Vector2) (spot ?? _lyingSpot);
+        TestEventLog.Log("run_cocoon_place", ("way", way), ("fighting", fighting), ("x", at.x), ("y", at.y));
         return new SteelDeathPlace(scene, at.x, at.y, area);
+    }
+
+    /// <summary>
+    /// The safe ground below a point, outside an arena that closes, if possible with room to stand beside it, so that
+    /// it is not at an edge.
+    /// </summary>
+    private Vector3? BodyGround(HeroController hero, Vector2 from, float reach) {
+        Vector3? first = null;
+        foreach (var shift in new[] { 0f, -1f, 1f, -2f, 2f }) {
+            var point = new Vector3(from.x + shift, from.y + 0.2f, hero.transform.position.z);
+            if (SafeStandBelow(hero, point, reach) is not { } spot || !InRoom(spot) ||
+                _fightArea is { } arena && arena.Contains(spot)) continue;
+
+            first ??= spot;
+            if (IsSafeStand(hero, spot + Vector3.left) || IsSafeStand(hero, spot + Vector3.right)) return spot;
+        }
+
+        return first;
     }
 }
