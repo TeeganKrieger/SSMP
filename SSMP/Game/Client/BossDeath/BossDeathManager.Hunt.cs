@@ -39,6 +39,16 @@ internal partial class BossDeathManager {
 
     private (string Scene, Vector2 Position)? _huntFree;
 
+    /// <summary>The last place where a hunter stood in this room while it was open to them.</summary>
+    private (string Scene, Vector2 Position)? _huntHere;
+
+    /// <summary>Seconds between looks at where the boss area is: rooms load their parts over a while.</summary>
+    private const float HuntAreaSeconds = 1f, HuntUnknownSeconds = 5f;
+
+    private (Rect Area, string Source)? _huntArea;
+    private string? _huntAreaSaid;
+    private float _huntAreaAt, _huntEnteredAt;
+
     private void RegisterHuntHooks() {
         try {
             _huntHitHook = new Hook(typeof(HealthManager).GetMethod(nameof(HealthManager.Hit)), OnHuntHit);
@@ -53,7 +63,7 @@ internal partial class BossDeathManager {
         _huntScene = "";
         _huntInside = false;
         _huntSafeUntil = 0f;
-        _huntFree = null;
+        _huntFree = _huntHere = null;
     }
 
     private static IHitResponder.HitResponse OnHuntHit(
@@ -68,9 +78,9 @@ internal partial class BossDeathManager {
 
     private static bool IsBeatenRoom(HuntBossRooms.Room room) {
         var data = PlayerData.instance;
-        return data != null && data.GetBool(
-            room.Act3Flag != null && data.GetBool("blackThreadWorld") ? room.Act3Flag : room.Flag
-        );
+        var flag = room.Act3Flag != null && data?.GetBool("blackThreadWorld") == true ? room.Act3Flag : room.Flag;
+        // Without a field for it, a room has a boss while one is to be seen
+        return flag == null ? !HuntFights.AnyBossHere() : data?.GetBool(flag) == true;
     }
 
     /// <summary>Whether the room is shut for the own hunter.</summary>
@@ -100,7 +110,12 @@ internal partial class BossDeathManager {
             _huntInside = false;
             _huntScene = scene;
             _huntOutside = null;
+            _huntArea = null;
+            _huntAreaSaid = null;
+            _huntAreaAt = 0f;
+            _huntEnteredAt = Time.unscaledTime;
             _huntWarnedAt = 0f;
+            _huntFree = _huntHere;
             if (_huntWasMemory && !memory) ProtectRunner("memory_left");
             _huntWasMemory = memory;
         }
@@ -114,7 +129,10 @@ internal partial class BossDeathManager {
             return;
         }
 
-        var inside = IsInBossArea(hero, scene);
+        if (!hero.cState.transitioning) LookForArea(scene);
+
+        // Where the area cannot be told, a runner counts as there and a hunter as not: the room is shut for nobody
+        var inside = IsInBossArea(hero, scene) ?? HuntFights.LocalIsRunner;
         ReportInside(inside && !hero.cState.dead);
 
         if (!HuntFights.LocalIsHunter) return;
@@ -122,11 +140,7 @@ internal partial class BossDeathManager {
         var shut = IsHuntShut;
         if (!shut || !inside) {
             _huntWarnedAt = 0f;
-            if (hero.cState.onGround && !hero.cState.dead && !hero.cState.transitioning) {
-                _huntOutside = hero.transform.position;
-                if (!shut) _huntFree = (scene, hero.transform.position);
-            }
-
+            NoteWayBack(hero, scene, shut);
             return;
         }
 
@@ -134,16 +148,64 @@ internal partial class BossDeathManager {
 
         if (_huntWarnedAt <= 0f) {
             _huntWarnedAt = Time.unscaledTime;
-            UiManager.InternalChatBox.AddMessage("This boss room is shut for you now");
+            var status = HuntLink.Current.Status;
+            UiManager.InternalChatBox.AddMessage(
+                status?.EarlyArenas.Contains(scene) == true ? "No runner is here yet." :
+                status?.FullArenas.Contains(scene) == true ? "Enough hunters are in there." :
+                "This boss room is shut for you now"
+            );
         } else if (Time.unscaledTime - _huntWarnedAt >= HuntWarnSeconds) {
             _huntWarnedAt = 0f;
             PutBack(hero, scene);
         }
     }
 
+    /// <summary>
+    /// Keep where a hunter can be put back to: the last place where they stood outside of the area, which is on the
+    /// side they come from, and the last in this room, for the next one.
+    /// </summary>
+    private void NoteWayBack(HeroController hero, string scene, bool shut) {
+        if (!hero.cState.onGround || hero.cState.dead || hero.cState.transitioning) return;
+
+        var at = hero.transform.position;
+        if (!IsSafeStand(hero, at)) return;
+
+        if (!shut) _huntHere = (scene, at);
+        if (_huntArea is not { } found) return;
+
+        var area = found.Area;
+        // A step away from it, so that nobody lands on its edge
+        area = Rect.MinMaxRect(area.xMin - 1f, area.yMin - 1f, area.xMax + 1f, area.yMax + 1f);
+        if (!area.Contains((Vector2) at)) _huntOutside = at;
+    }
+
+    private void LookForArea(string scene) {
+        if (Time.unscaledTime < _huntAreaAt) return;
+
+        _huntAreaAt = Time.unscaledTime + HuntAreaSeconds;
+        if (HuntBossRooms.Find(scene) is not { } room || IsBeatenRoom(room)) {
+            _huntArea = null;
+            return;
+        }
+
+        _huntArea = HuntArea.Find(room, _arenaSync.BattleAreas());
+        var source = _huntArea?.Source ?? "unknown";
+        if (source == _huntAreaSaid ||
+            _huntArea == null && Time.unscaledTime - _huntEnteredAt < HuntUnknownSeconds) return;
+
+        _huntAreaSaid = source;
+        TestEventLog.Log("hunt_area", ("scene", scene), ("source", source));
+        if (_huntArea != null) return;
+
+        _netClient.UpdateManager.AddArenaData(new ArenaData {
+            Kind = ArenaDataKind.HuntPresence, Scene = scene, Key = "", State = 2
+        });
+    }
+
     private void PutBack(HeroController hero, string scene) {
         string way;
-        if (_huntOutside is { } at) {
+        // Not one that the area has grown over since
+        if (_huntOutside is { } at && _huntArea?.Area.Contains((Vector2) at) != true) {
             way = "outside_area";
             hero.transform.position = at;
             if (hero.GetComponent<Rigidbody2D>() is { } body) body.linearVelocity = Vector2.zero;
@@ -159,19 +221,17 @@ internal partial class BossDeathManager {
     }
 
     /// <summary>
-    /// The area of the room's boss: the running arena's, else the one of the table, else the whole room. Without an
-    /// entry only a running fight counts.
+    /// Whether the hero is in the area of the room's boss, null where that cannot be told. A running arena counts
+    /// first; without an entry in the table only a running fight does.
     /// </summary>
-    private bool IsInBossArea(HeroController hero, string scene) {
+    private bool? IsInBossArea(HeroController hero, string scene) {
         if (HuntBossRooms.Find(scene) is not { } room || IsBeatenRoom(room)) {
             return _arenaSync.IsHeroInRunningArena && _teleportManager.IsInBossFight;
         }
 
         if (_arenaSync.IsHeroInRunningArena) return true;
-        if (room.Area is not { } area) return true;
 
-        var at = hero.transform.position;
-        return at.x >= area[0] && at.x <= area[2] && at.y >= area[1] && at.y <= area[3];
+        return _huntArea?.Area.Contains((Vector2) hero.transform.position);
     }
 
     private void ReportInside(bool inside) {

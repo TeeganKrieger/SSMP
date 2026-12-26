@@ -52,6 +52,13 @@ internal static class HuntFights {
         return false;
     }
 
+    /// <summary>Whether a boss is to be seen in the room.</summary>
+    public static bool AnyBossHere() =>
+        ActiveEntities?.Invoke().Any(
+            e => BossRegistry.IsBoss(e.Type) && (e.Object.Host != null && e.Object.Host.activeInHierarchy ||
+                                                 e.Object.Client != null && e.Object.Client.activeInHierarchy)
+        ) == true;
+
     /// <summary>Whether the rules keep this enemy from being after hunters.</summary>
     public static bool IgnoresHunters(GameObject enemy) =>
         Match is { } match && (match.Rules.HuntEnemiesIgnoreHunters ||

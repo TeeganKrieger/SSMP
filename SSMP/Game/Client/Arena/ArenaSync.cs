@@ -1139,6 +1139,13 @@ internal partial class ArenaSync {
         return ArenaDoorPolicy.MayClose(inside, null, footprints, IsLockedOut);
     }
 
+    /// <summary>The inside areas of the room's battles, for <see cref="HuntArea"/>.</summary>
+    public IEnumerable<Rect> BattleAreas() =>
+        UnityEngine.Object.FindObjectsByType<BattleScene>(FindObjectsSortMode.None)
+                   .Select(battle => GetArena(battle).Inside)
+                   .Where(area => area != null)
+                   .Select(area => area!.Value);
+
     private bool MayClose(Gate gate, Rect footprint) {
         // A gate of a battle that the battle does not close itself
         var battle = gate.Fsm.GetComponentInParent<BattleScene>(true);

@@ -2975,3 +2975,6 @@ first, to see the menu as a player does.
   (`outside_area`|`last_room`|`bench`).
 * `hunt_start_refused` (a hunter's game): their step into a battle trigger started nothing. `scene`, `key`.
 * `hunt_protected` (a runner's game): no damage for a moment. `why` (`boss_won`|`memory_left`), `scene`.
+* `hunt_area` (the game of who is in a listed boss room): where the boss area is from. `scene`, `source`
+  (`table`|`battle`|`camera`|`walls`|`room`|`unknown`).
+* `hunt_area_unknown` (server, once per room): no game could tell the area, the room is not shut. `scene`.

@@ -205,7 +205,8 @@ internal class ServerArenaManager {
 
         switch (data.Kind) {
             case ArenaDataKind.HuntPresence:
-                Hunt.Report(id, player.CurrentScene, data.State != 0);
+                if (data.State == 2) Hunt.NoteUnknownArea(player.CurrentScene);
+                else Hunt.Report(id, player.CurrentScene, data.State != 0);
                 break;
             case ArenaDataKind.Battle:
             case ArenaDataKind.Gate:

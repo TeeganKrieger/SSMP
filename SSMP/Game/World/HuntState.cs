@@ -203,6 +203,10 @@ internal class HuntStatus {
     public List<HuntStation>? Stations { get; set; }
     /// <summary>To hunters: rooms with an arena that is shut for them now.</summary>
     public List<string> ClosedArenas { get; set; } = [];
+    /// <summary>To hunters: those of <see cref="ClosedArenas"/> in which no runner is yet.</summary>
+    public List<string> EarlyArenas { get; set; } = [];
+    /// <summary>To hunters: those of <see cref="ClosedArenas"/> in which enough hunters are.</summary>
+    public List<string> FullArenas { get; set; } = [];
     /// <summary>In the lobby: the last match. Sent only with a changed <see cref="Match"/> or to who just came.</summary>
     public HuntRecap? Recap { get; set; }
 }

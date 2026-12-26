@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using SSMP.Game.World;
 using SSMP.Util;
+using Logger = SSMP.Logging.Logger;
 
 namespace SSMP.Game.Server.Arena;
 
@@ -18,6 +19,18 @@ internal class ServerHuntArenas {
 
     /// <summary>Scene to the players inside its boss area, in the order in which they came, with the time.</summary>
     private readonly Dictionary<string, List<(ushort Id, DateTime Since)>> _inside = new();
+
+    private readonly HashSet<string> _unknown = [];
+
+    /// <summary>A game could not tell the area of this boss room, so it is not shut there. Logged once.</summary>
+    public void NoteUnknownArea(string scene) {
+        lock (_lock) {
+            if (!_unknown.Add(scene)) return;
+        }
+
+        Logger.Info($"Manhunt: the boss area of {scene} cannot be worked out, hunters may pass");
+        TestEventLog.Log("hunt_area_unknown", ("scene", scene));
+    }
 
     /// <summary>Who is a hunter. Set by the server; everybody else counts as a runner.</summary>
     public Func<ushort, bool> IsHunter = _ => false;
@@ -76,15 +89,21 @@ internal class ServerHuntArenas {
     /// <param name="rules">The rules of the world.</param>
     /// <param name="isSet">Whether a bool of the world's PlayerData is true: the defeat flags, and
     /// <c>blackThreadWorld</c> for the third act.</param>
-    public List<string> ClosedFor(ushort hunter, WorldRules rules, Func<string, bool> isSet) {
+    /// <param name="noRunner">Gets the rooms that are shut because no runner is there, for
+    /// <see cref="HuntStatus.EarlyArenas"/>.</param>
+    /// <param name="enough">Gets those with enough hunters, for <see cref="HuntStatus.FullArenas"/>.</param>
+    public List<string> ClosedFor(
+        ushort hunter, WorldRules rules, Func<string, bool> isSet, List<string>? noRunner = null,
+        List<string>? enough = null
+    ) {
         var closed = new List<string>();
         var now = DateTime.UtcNow;
         var most = rules.HuntHuntersPerFight;
         lock (_lock) {
             foreach (var scene in HuntBossRooms.All.Select(r => r.Scene).Union(_inside.Keys)) {
                 var room = HuntBossRooms.Find(scene);
-                if (room != null &&
-                    isSet(room.Act3Flag != null && isSet("blackThreadWorld") ? room.Act3Flag : room.Flag)) continue;
+                var flag = room?.Act3Flag != null && isSet("blackThreadWorld") ? room.Act3Flag : room?.Flag;
+                if (flag != null && isSet(flag)) continue;
 
                 var inside = _inside.TryGetValue(scene, out var list) ? list : [];
                 // 0 is "Closed"; "Report" and "Open" let them in. A room without a known boss only has the limit
@@ -94,6 +113,8 @@ internal class ServerHuntArenas {
                 var others = inside.TakeWhile(p => p.Id != hunter).Count(p => IsHunter(p.Id));
                 var full = most >= 0 && others >= most;
                 if (early || full) closed.Add(scene);
+                if (early) noRunner?.Add(scene);
+                else if (full) enough?.Add(scene);
             }
         }
 
