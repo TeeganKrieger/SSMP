@@ -6,6 +6,7 @@
 // 2026-12-25: Added a looks argument that tries out how carried cocoons look
 // 2026-12-26: /debug take
 // 2026-12-26: /debug animations
+// 2026-12-26: /debug bundles
 
 using SSMP.Api.Command;
 using SSMP.Api.Command.Client;
@@ -20,7 +21,7 @@ internal class DebugCommand(
     System.Action<int> fall,
     System.Action<string> spectate,
     System.Action<string[]> looks,
-    System.Action take, System.Action cocoon, System.Action<string[]> animations
+    System.Action take, System.Action cocoon, System.Action<string[]> animations, System.Action<string[]> bundles
 ) : IClientCommand, ICommandWithDescription {
     /// <inheritdoc />
     public string Trigger => "/debug";
@@ -54,6 +55,12 @@ internal class DebugCommand(
         // /debug animations [play <name>|stop|sequence ...]: every clip of Hornet, without arguments the window (F8)
         if (arguments.Length > 1 && arguments[1] == "animations") {
             animations(arguments.Length > 2 ? arguments[2..] : []);
+            return;
+        }
+
+        // /debug bundles [load <file> [asset]]: where the game's art lies, and what loading it costs
+        if (arguments.Length > 1 && arguments[1] == "bundles") {
+            bundles(arguments.Length > 2 ? arguments[2..] : []);
             return;
         }
 

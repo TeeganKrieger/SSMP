@@ -80,6 +80,9 @@ internal partial class RunManager {
         Reply("The body you bound is alive again: its player would rise here now.");
     }
 
+    /// <summary><c>/debug bundles</c>: which bundles hold the game's art.</summary>
+    public void DebugBundles(string[] arguments) => BundleSurvey.Run(arguments, Reply);
+
     /// <summary>
     /// <c>/debug body</c>, the same as <c>/debug cocoon</c>: a body with a cocoon over it next to the own player. A
     /// needle hit takes the cocoon as a real one, with the show, the aura and the infested bar; hits on enemies fill

@@ -86,6 +86,7 @@ internal partial class RunManager {
         RegisterAnimations();
         // While connecting, before the first room is shown: loading it later would be seen
         TakeVoice.Prepare();
+        ChapelArt.Prepare();
         EventHooks.GameMapPositionCompassAndCorpse += OnMapShown;
         EventHooks.GameMapCloseQuickMap += OnMapClosed;
     }
@@ -96,6 +97,7 @@ internal partial class RunManager {
         _takeShow?.Release("session");
         EndBinding("session");
         TakeVoice.Unload();
+        ChapelArt.Unload();
         DeregisterAnimations();
         ClearCocoons();
         _map.Clear();

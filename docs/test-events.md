@@ -2992,3 +2992,9 @@ the table played, another than asked for is the stand-in; `whose`: `own`, `other
 
 The animation window (F8, `/debug animations [play <name>|stop|sequence ...]`): `anim_play` (`clip`), `anim_sequence` (`steps`), `anim_end` (`why`,
 when she was held).
+
+Finding the game's art (`/debug bundles`, by hand only): `bundle_catalog` (the catalogue was read once: `bundles`,
+`frames`, `seconds`), `bundle_survey` (a loaded bundle with a match: `bundle`, `file`, `scene`, `size`, `assets`,
+`depends`), `bundle_survey_done` (`loaded`, `matched`, `missing` names, `file` with every asset path), `bundle_load`
+(`file`, `already_loaded`, `scene`, `size`, `seconds`, `longest_frame_ms`, `heap_added`, `process_added`, `assets` with
+whether their textures came), `chapel_art` (once a session when bundles are filled in: `found`).

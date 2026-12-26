@@ -39,7 +39,10 @@ internal static class BindLook {
         if (phase >= BindPhase.Hang) BindLight.Feed(animator.gameObject);
 
         var (name, loop) = ClipOf(phase);
-        var clip = find(name);
+        // The game's own stand-in of the scene, where it is to be had
+        var clip = ChapelArt.Clip(phase switch {
+            BindPhase.Jump => "Stab Antic", BindPhase.Stab => "Stab", BindPhase.Hang => "Stab Land", _ => ""
+        }) ?? find(name);
         if (clip?.frames is not { Length: > 0 } frames) return;
 
         var frame = phase == BindPhase.Hang ? frames.Length - 1 : (int) (seconds * clip.fps);
@@ -59,31 +62,32 @@ internal static class BindLook {
             switch (phase) {
                 case BindPhase.Jump:
                     Voice(who, hero.gruntAudioTable, own);
-                    Sound(who, "hornet_jump_ss", own);
+                    Sound(who, ChapelArt.Jump, own);
                     break;
                 case BindPhase.Stab:
                     Voice(who, hero.attackAudioTable, own);
-                    Sound(who, "hornet_sword_5", own);
+                    Sound(who, ChapelArt.Sword, own);
                     break;
                 case BindPhase.Hang:
                     // The needle has just gone in, unless she only hangs again after a bind
                     var light = BindLight.For(who, out var stabbed);
                     if (stabbed) {
-                        light.Strike(0);
-                        Sound(who, "boss_final_hit", own);
+                        if (!ChapelArt.Stroke(who, true)) light.Strike(0);
+                        Sound(who, ChapelArt.Hit, own);
                     }
 
                     break;
                 case BindPhase.Bind:
                     Voice(who, hero.attackAudioTable, own);
-                    Sound(who, "boss_final_hit", own);
+                    Sound(who, ChapelArt.Hit, own);
                     TakeEffect.BindSilk(who.transform, who.transform, "Bind Silk", 2f);
                     var around = BindLight.For(who, out _);
-                    around.Strike(bind);
+                    if (!ChapelArt.Stroke(who, false)) around.Strike(bind);
                     around.Loops(bind);
                     break;
                 case BindPhase.Burst:
                     BindLight.For(who, out _).Burst(bind);
+                    if (bind >= BindShow.Binds) ChapelArt.Finish(who);
                     Voice(who, hero.woundHeavyAudioTable, own);
                     break;
             }
@@ -116,6 +120,8 @@ internal static class BindLook {
             }
         }
 
+        var art = ChapelArt.Sound(name);
+        if (art != null) clip = art;
         clip ??= HeroController.SilentInstance?.nailArtChargeComplete;
         if (clip == null) return;
 

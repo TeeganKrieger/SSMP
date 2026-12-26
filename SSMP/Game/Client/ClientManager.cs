@@ -16,6 +16,7 @@
 // 2026-12-25: The debug command tries out the looks of carried cocoons
 // 2026-12-26: /debug take
 // 2026-12-26: /debug animations
+// 2026-12-26: /debug bundles
 
 using System;
 using System.Collections.Generic;
@@ -662,7 +663,7 @@ internal partial class ClientManager : IClientManager {
             new DebugCommand(
                 variant => _bossDeathManager.ShowDemo(variant), _worldSpectator.Debug, _runManager.DebugLooks,
                 _runManager.DebugTake, _runManager.DebugCocoon,
-                _runManager.DebugAnimations
+                _runManager.DebugAnimations, _runManager.DebugBundles
             )
         );
         _commandManager.RegisterCommand(new InviteCommand());
