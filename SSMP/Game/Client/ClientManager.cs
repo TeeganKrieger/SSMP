@@ -669,7 +669,7 @@ internal partial class ClientManager : IClientManager {
         _returnManager = new ClientReturnManager(
             _serverSettings,
             // The host has no exception in a gamemode with rules
-            () => _saveManager.IsHostingServer && _worldSession.Gamemode == Gamemode.Standard,
+            () => _saveManager.IsHostingServer && _worldSession.Gamemode == Game.World.Gamemode.Standard,
             () => _teleportManager.IsInBossFight
         ) {
             ReleaseHeldRespawn = () => _bossDeathManager.TryRelease("return_command"),
