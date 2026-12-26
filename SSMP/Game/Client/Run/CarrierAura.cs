@@ -155,17 +155,17 @@ internal class CarrierAura {
             if (layer.Object == null) return;
         }
 
-        var centre = Centre(at);
-        layer.Object.transform.position = new Vector3(centre.x, centre.y, at.position.z);
+        AuraAnchor.Hold(layer.Object, at);
         if (Mathf.Abs(layer.Weight - weight) < 0.02f) return;
 
         layer.Weight = weight;
         foreach (var weigh in layer.Weigh) weigh(weight);
     }
 
-    private static Vector2 Centre(Transform at) {
+    internal static Vector2 Centre(Transform at) {
+        // Not the bounds: they stand where the last step of the physics put her, the picture between two steps
         var body = at.GetComponent<Collider2D>();
-        return body != null && body.enabled ? body.bounds.center : at.position;
+        return body != null && body.enabled ? at.TransformPoint(body.offset) : at.position;
     }
 
     /// <summary>The dark tint that comes and goes on the game's black-threaded enemies.</summary>

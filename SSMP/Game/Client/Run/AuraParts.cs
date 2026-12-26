@@ -6,6 +6,29 @@ using UnityEngine;
 namespace SSMP.Game.Client.Run;
 
 /// <summary>
+/// Holds an aura on its carrier. It is no child of the hero, whose scale turns with her and who takes children along
+/// into the next room, but it is placed after everything that moves her in the frame, so that it never trails behind.
+/// </summary>
+[DefaultExecutionOrder(1000)]
+internal class AuraAnchor : MonoBehaviour {
+    private Transform _carrier = null!;
+
+    public static void Hold(GameObject aura, Transform carrier) {
+        var anchor = aura.GetComponent<AuraAnchor>();
+        if (anchor == null) anchor = aura.AddComponent<AuraAnchor>();
+        anchor._carrier = carrier;
+        anchor.LateUpdate();
+    }
+
+    private void LateUpdate() {
+        if (_carrier == null) return;
+
+        var centre = CarrierAura.Centre(_carrier);
+        transform.position = new Vector3(centre.x, centre.y, _carrier.position.z);
+    }
+}
+
+/// <summary>
 /// Keeps a copied animated effect of the game going and in one colour: its animation runs once, and it puts its own
 /// material back with every frame of it.
 /// </summary>
@@ -52,6 +75,7 @@ internal class AuraSprite : MonoBehaviour {
 /// Loose silk made here: thin threads that wind slowly around the body and drag behind it. Each is a chain of points that
 /// follows its first one, which circles the carrier. The longer kind is finer, slower and fainter.
 /// </summary>
+[DefaultExecutionOrder(1001)]
 internal class AuraThreads : MonoBehaviour {
     private const float Step = 0.001f;
 
@@ -149,7 +173,7 @@ internal class AuraThreads : MonoBehaviour {
 /// it leans from the name of the animation, for which the picture's box alone does not say it. Changes are smoothed.
 /// </summary>
 internal class AuraPose {
-    private const float Smoothing = 0.1f;
+    private const float Smoothing = 0.06f;
 
     /// <summary>Coming upright again is followed faster, or the top would stay ahead of her.</summary>
     private const float Straightening = 0.05f;
@@ -295,6 +319,7 @@ internal class AuraPose {
 /// behind it, made anew every frame without new memory. It leans back a little when the carrier moves. When full, a soft
 /// light stands behind it.
 /// </summary>
+[DefaultExecutionOrder(1001)]
 internal class AuraTornado : MonoBehaviour {
     private const float Step = 0.001f;
 
@@ -417,8 +442,8 @@ internal class AuraTornado : MonoBehaviour {
         var state = new TornadoStrands.State {
             Turned = _turned, Climbed = _climbed, Time = _time,
             // Only a little, or it would take back the forward lean of running
-            LeanX = Mathf.Clamp(-_moving.x * 0.015f, -0.12f, 0.12f) / size,
-            LeanY = Mathf.Clamp(-_moving.y * 0.025f, -0.3f, 0.3f) / size,
+            LeanX = Mathf.Clamp(-_moving.x * 0.006f, -0.05f, 0.05f) / size,
+            LeanY = Mathf.Clamp(-_moving.y * 0.008f, -0.1f, 0.1f) / size,
             Fill = _fill, Full = Full, Amount = Amount, Strength = Strength, Rim = Rim, Thick = Thick,
             Red = Colour.r, Green = Colour.g, Blue = Colour.b,
             FullRed = FullColour.r, FullGreen = FullColour.g, FullBlue = FullColour.b,
