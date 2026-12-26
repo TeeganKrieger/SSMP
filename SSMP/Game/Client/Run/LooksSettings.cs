@@ -29,10 +29,12 @@ internal class LooksSettings {
     public static readonly string[] CarryColours = ["black", "steel", "own"];
     public static readonly string[] FullColours = ["white", "gold", "green", "own"];
     /// <summary>The game's cursed silk bar and Bind for a carrier whose cocoon is not full.</summary>
-    public static readonly string[] InfestColours = ["black", "white", "game", "off"];
+    public static readonly string[] InfestColours = [
+        "steel", "silver", "dark steel", "bronze", "black", "white", "game", "off"
+    ];
 
     /// <summary>A file of an older version is started fresh: its choices were made among other looks.</summary>
-    private const int NewestVersion = 3;
+    private const int NewestVersion = 4;
 
     /// <summary>Set the try of the Bind in the window, by who makes the Bind.</summary>
     public static Action? TryBind;
@@ -44,14 +46,12 @@ internal class LooksSettings {
     public string FullAura = "tornado-tight";
     public string CarryColour = "black";
     public string FullColour = "white";
-    public string InfestColour = "black";
+    public string InfestColour = "steel";
     public float[] CarryOwn = [0.1f, 0.1f, 0.15f];
     public float[] FullOwn = [1f, 0.5f, 0.2f];
     public float Amount = 1f, Size = 1f, Opacity = 1f, Speed = 1f, Rim = 1f;
     /// <summary>How thick the threads of the whirl are.</summary>
     public float Thick = 1.4f;
-    /// <summary>How much of black or white the infested parts take; the rest is the game's drawing.</summary>
-    public float InfestAmount = 0.5f;
     /// <summary>The aura changes to the full one as the cocoon fills, instead of at once.</summary>
     public bool MixOver = true;
     /// <summary>1 to 7, as listed in <see cref="Indicators"/>.</summary>

@@ -104,7 +104,7 @@ internal partial class RunManager {
         var tried = alive && Enumerable.Range(0, _try.Cocoons).Any(i => _try.Fill[i] < 1f);
         var watched = real && Spectator?.Target is { } target &&
                       CarriedBy(target).Any(c => c.Silk < c.Needed);
-        Infestation.Update(own, tried, watching, watched);
+        Infestation.Update(own, tried, watching, watched, running);
     }
 
     private List<CarriedLook> LooksOf(ushort player) {
