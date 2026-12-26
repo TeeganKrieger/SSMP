@@ -16,8 +16,8 @@ namespace SSMP.Game.Client.Run;
 /// <summary>
 /// The game's cursed vines in metal: no shader of the game is known to do that, so the pictures the vines are drawn from
 /// are recoloured. Only the parts of the atlas that are drawn are copied, each into a small texture of its own: the
-/// brightness of the drawing is mapped onto a ramp from dark outlines to narrow highlights, with a light edge to stand
-/// out from the dark. Done a little in each frame, ahead of time where possible, kept in memory only.
+/// brightness of the drawing is mapped onto a ramp from dark outlines to narrow highlights. Done a little in each frame,
+/// ahead of time where possible, kept in memory only.
 /// <para>The bar is drawn by the camera of the display, which shows colours as they are. The Bind and its burst are in
 /// the room, whose camera bends the colours of each scene and adds saturation: the pictures for the room are made with
 /// the reverse of that, so that the same metal is seen on the screen.</para>
@@ -26,10 +26,13 @@ internal static class InfestMetal {
     /// <summary>The work of one frame ends after this.</summary>
     private const float FrameMs = 4f;
 
-    private const float RimMix = 0.75f;
+    /// <summary>
+    /// How far the outline of the drawing goes to the darkest of the metal. The game draws it black, and black it stays:
+    /// a light edge was seen as a white line around the vines.
+    /// </summary>
+    private const float OutlineMix = 0.6f;
 
-    /// <summary>In the room the drawing's own outline stays dark: only a trace of the light edge.</summary>
-    private const float WorldRimMix = 0.3f;
+    private static readonly Color32 Outline = new(6, 7, 11, 255);
 
     /// <summary>
     /// In the room only this much of the tone's colour is kept, and of the reverse of the room's grading for blue only
@@ -40,11 +43,10 @@ internal static class InfestMetal {
     /// <summary>A room's colours have changed when a sample of them moved this far.</summary>
     private const float Changed = 0.04f;
 
-    /// <summary>The colours from the darkest to the brightest part of the drawing, and that of the edge.</summary>
-    private class Metal(int floor, Color32 rim, params Color32[] stops) {
+    /// <summary>The colours from the darkest to the brightest part of the drawing, from the outline on.</summary>
+    private class Metal(int floor, params Color32[] stops) {
         /// <summary>How far the dark parts are lifted in the room, where the Bind is large and reads as a tube.</summary>
         public readonly int Floor = floor;
-        public readonly Color32 Rim = rim;
         public readonly Color32[] Table = Enumerable.Range(0, 256).Select(i => At(stops, i / 255f)).ToArray();
 
         private static Color32 At(Color32[] stops, float t) {
@@ -63,27 +65,27 @@ internal static class InfestMetal {
         // The steel of the lying cocoon: its blue gray up to its glint
         ["steel"] = new Metal(
             36,
-            C(196, 212, 236), C(14, 17, 27), C(62, 74, 98), C(117, 133, 158), C(184, 201, 224), C(247, 252, 255)
+            C(14, 17, 27), C(62, 74, 98), C(117, 133, 158), C(184, 201, 224), C(247, 252, 255)
         ),
         ["silver"] = new Metal(
             20,
-            C(255, 255, 255), C(40, 46, 62), C(112, 122, 142), C(180, 190, 205), C(232, 240, 250), C(255, 255, 255)
+            C(40, 46, 62), C(112, 122, 142), C(180, 190, 205), C(232, 240, 250), C(255, 255, 255)
         ),
         ["dark steel"] = new Metal(
             28,
-            C(170, 188, 214), C(8, 9, 14), C(28, 34, 48), C(58, 66, 82), C(110, 124, 146), C(208, 222, 242)
+            C(8, 9, 14), C(28, 34, 48), C(58, 66, 82), C(110, 124, 146), C(208, 222, 242)
         ),
         ["bronze"] = new Metal(
             30,
-            C(232, 196, 134), C(24, 12, 8), C(84, 52, 40), C(150, 98, 52), C(216, 166, 98), C(255, 236, 190)
+            C(24, 12, 8), C(84, 52, 40), C(150, 98, 52), C(216, 166, 98), C(255, 236, 190)
         ),
         ["black"] = new Metal(
             0,
-            C(130, 126, 160), C(2, 2, 5), C(10, 10, 18), C(24, 22, 32), C(52, 50, 68), C(132, 128, 156)
+            C(2, 2, 5), C(10, 10, 18), C(24, 22, 32), C(52, 50, 68), C(132, 128, 156)
         ),
         ["white"] = new Metal(
             0,
-            C(255, 255, 255), C(118, 126, 150), C(175, 182, 200), C(215, 220, 232), C(242, 244, 250), C(255, 255, 255)
+            C(118, 126, 150), C(175, 182, 200), C(215, 220, 232), C(242, 244, 250), C(255, 255, 255)
         )
     };
 
@@ -399,8 +401,7 @@ internal static class InfestMetal {
         }
 
         var table = piece.World ? RoomTable(metal) : metal.Table;
-        var rim = piece.World ? InRoom(metal, metal.Rim) : metal.Rim;
-        var rimMix = piece.World ? WorldRimMix : RimMix;
+        var outline = piece.World ? InRoom(metal, Outline) : Outline;
         int width = piece.Area.width, height = piece.Area.height;
         var to = new Color32[from.Length];
         for (var y = 0; y < height; y++) {
@@ -413,9 +414,9 @@ internal static class InfestMetal {
                 }
 
                 var colour = table[Mathf.Clamp((Light(p) - low) * 255 / (high - low), 0, 255)];
-                // Near the outline of the drawing: a light edge
+                // The outline of the drawing, also where it is soft
                 if (p.a > 96 && (Clear(x - 2, y) || Clear(x + 2, y) || Clear(x, y - 2) || Clear(x, y + 2))) {
-                    colour = Color32.Lerp(colour, rim, rimMix);
+                    colour = Color32.Lerp(colour, outline, OutlineMix);
                 }
 
                 colour.a = p.a;
