@@ -128,11 +128,14 @@ internal partial class RunManager {
 
     private bool OnCanBind(Func<HeroController, bool> orig, HeroController self) {
         var can = orig(self);
+        // By the body of who they carry, the press binds the body instead
+        if (BindTaken) return false;
+
         // An infested carrier starts the game's failing Bind
         if (can && Infestation.LetsBind()) return true;
 
-        // Only while one of the carried cocoons still wants silk
-        if (!can || !Active || Rules.CarrierCanBind || Carried.All(Filled)) return can;
+        // As long as a cocoon is carried, also a full one
+        if (!can || !Active || Rules.CarrierCanBind || Carried.Count == 0) return can;
 
         return false;
     }

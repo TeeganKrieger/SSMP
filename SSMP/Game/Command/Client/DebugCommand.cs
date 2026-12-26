@@ -46,7 +46,7 @@ internal class DebugCommand(
         }
 
         // /debug cocoon: a cocoon to break, without a dead player
-        if (arguments.Length > 1 && arguments[1] == "cocoon") {
+        if (arguments.Length > 1 && arguments[1] is "cocoon" or "body") {
             cocoon();
             return;
         }

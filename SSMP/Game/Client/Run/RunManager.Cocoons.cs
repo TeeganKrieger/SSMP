@@ -94,6 +94,7 @@ internal partial class RunManager {
         EventHooks.GameMapPositionCompassAndCorpse -= OnMapShown;
         EventHooks.GameMapCloseQuickMap -= OnMapClosed;
         _takeShow?.Release("session");
+        EndBinding("session");
         TakeVoice.Unload();
         DeregisterAnimations();
         ClearCocoons();
@@ -106,6 +107,7 @@ internal partial class RunManager {
         _wasSitting = true;
         _putDownTap.Reset();
         _takeShow?.Release("reset");
+        EndBinding("reset");
         _taken.Clear();
         _carrying.Clear();
         _carryingKnown = false;
@@ -135,11 +137,6 @@ internal partial class RunManager {
             return (cocoon, cocoon.Silk + part);
         }).ToList();
     }
-
-    private bool Filled(RunCocoon cocoon) =>
-        OwnPlayer is { } own &&
-        WithPending(CarriedBy(own), _filling + _fill).Any(c => c.Cocoon.Character == cocoon.Character &&
-                                                             c.Silk >= c.Cocoon.Needed);
 
     private void HoldNewCocoons(RunStatus before, RunStatus now) {
         var until = Time.unscaledTime + BossDeathManager.DeathSeconds();
@@ -325,6 +322,7 @@ internal partial class RunManager {
         }
 
         var scene = SceneUtil.GetCurrentSceneName();
+        UpdateBodies(scene);
         var wanted = new HashSet<string>();
         foreach (var cocoon in _status.Cocoons) {
             if (cocoon.Carrier != null || cocoon.Scene != scene || _taken.ContainsKey(cocoon.Character) ||
@@ -341,7 +339,9 @@ internal partial class RunManager {
                 );
             }
 
-            visual.Place(cocoon.X, cocoon.Y);
+            var at = new Vector2(cocoon.X, cocoon.Y);
+            if (cocoon.BodyScene == scene) at = Hung(at, new Vector2(cocoon.BodyX, cocoon.BodyY));
+            visual.Place(at.x, at.y);
         }
 
         foreach (var id in _visuals.Keys.Where(id => !wanted.Contains(id)).ToList()) {
@@ -436,6 +436,7 @@ internal partial class RunManager {
     }
 
     private void ClearCocoons() {
+        ClearBodies();
         foreach (var visual in _visuals.Values) visual.Destroy();
         _visuals.Clear();
         _hintUntil = 0f;
@@ -446,6 +447,7 @@ internal partial class RunManager {
     private void UpdateCocoonInput() {
         // Every frame, also with no run: the debug command has none
         _takeShow?.Tick();
+        UpdateBinding();
 
         var hero = HeroController.SilentInstance;
         var input = InputHandler.Instance == null ? null : InputHandler.Instance.inputActions;
@@ -474,7 +476,7 @@ internal partial class RunManager {
     }
 
     private void OnMapShown(GameMap map) {
-        if (Active && _status != null) _map.Show(map, _status.Cocoons);
+        if (Active && _status != null) _map.Show(map, _status.Cocoons, OwnPlayer);
     }
 
     private void OnMapClosed(GameMap map) => _map.Clear();

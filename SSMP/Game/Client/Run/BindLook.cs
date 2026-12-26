@@ -1,0 +1,125 @@
+// Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using SSMP.Game.Client.BossDeath;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.Run;
+
+/// <summary>The parts of binding a body that are seen and heard, one after the other.</summary>
+internal enum BindPhase : byte { Jump = 6, Stab = 7, Hang = 8, Bind = 9, Burst = 10 }
+
+/// <summary>
+/// What every game shows of somebody who binds a body, the own hero as the copies of others: her clips drawn frame by
+/// frame, so that no event of theirs reaches anybody's scripts, the game's sounds and the silk.
+/// </summary>
+internal static class BindLook {
+    /// <summary>The first of the variants of <see cref="DownShow"/>'s message that mean these.</summary>
+    public const int First = (int) BindPhase.Jump;
+
+    private static readonly Dictionary<string, AudioClip> Clips = new();
+
+    private static (string Clip, bool Loop) ClipOf(BindPhase phase) => phase switch {
+        BindPhase.Jump => ("Airborne", true),
+        BindPhase.Stab => ("DownSpike", false),
+        // Hanging on the needle
+        BindPhase.Hang => ("DownSpike", false),
+        BindPhase.Bind => ("Bind First", true),
+        _ => ("BindBurst First", false)
+    };
+
+    /// <summary>Draw the frame of a phase at a time in it.</summary>
+    public static void Draw(
+        tk2dSpriteAnimator animator, Func<string, tk2dSpriteAnimationClip?> find, BindPhase phase, float seconds
+    ) {
+        var (name, loop) = ClipOf(phase);
+        var clip = find(name);
+        if (clip?.frames is not { Length: > 0 } frames) return;
+
+        var frame = phase == BindPhase.Hang ? frames.Length - 1 : (int) (seconds * clip.fps);
+        frame = loop ? frame % frames.Length : Mathf.Min(frame, frames.Length - 1);
+        animator.Stop();
+        animator.Sprite.SetSprite(frames[frame].spriteCollection, frames[frame].spriteId);
+    }
+
+    /// <summary>The sounds and effects at the start of a phase.</summary>
+    /// <param name="who">The hero or the copy of another player.</param>
+    public static void Begin(GameObject who, BindPhase phase, bool own) {
+        try {
+            var hero = HeroController.SilentInstance;
+            if (hero == null) return;
+
+            switch (phase) {
+                case BindPhase.Jump:
+                    Voice(who, hero.gruntAudioTable, own);
+                    Sound(who, "hornet_jump_ss", own);
+                    break;
+                case BindPhase.Stab:
+                    Voice(who, hero.attackAudioTable, own);
+                    Sound(who, "hornet_sword_5", own);
+                    break;
+                case BindPhase.Hang:
+                    Sound(who, "boss_final_hit", own);
+                    break;
+                case BindPhase.Bind:
+                    Voice(who, hero.attackAudioTable, own);
+                    Sound(who, "boss_final_hit", own);
+                    TakeEffect.BindSilk(who.transform, who.transform, "Bind Silk", 2f);
+                    // Silk between the body below her and her
+                    TakeEffect.Create(who.transform.position + Vector3.down * 0.6f, null, who.transform, false, _ => { });
+                    break;
+                case BindPhase.Burst:
+                    Voice(who, hero.woundHeavyAudioTable, own);
+                    break;
+            }
+        } catch (Exception e) {
+            Logger.Warn($"Could not show a step of binding a body: {e.Message}");
+        }
+    }
+
+    private static void Voice(GameObject who, RandomAudioClipTable? table, bool own) {
+        if (table == null) return;
+
+        if (own) {
+            table.SpawnAndPlayOneShot(who.transform.position, true);
+            return;
+        }
+
+        var clip = table.SelectClip(true);
+        if (clip != null) SSMP.Animation.RemoteSound.Play(who, clip, volume: table.SelectVolume());
+    }
+
+    /// <summary>A clip of the game by name; most are loaded with the rooms that have bodies to bind.</summary>
+    private static void Sound(GameObject who, string name, bool own) {
+        // Searching all loaded clips is not cheap
+        if (!Clips.TryGetValue(name, out var clip) || clip == null) {
+            foreach (var loaded in Resources.FindObjectsOfTypeAll<AudioClip>()) {
+                if (loaded.name != name) continue;
+
+                Clips[name] = clip = loaded;
+                break;
+            }
+        }
+
+        clip ??= HeroController.SilentInstance?.nailArtChargeComplete;
+        if (clip == null) return;
+
+        if (own) Util.AudioUtil.PlayAudio(clip, who);
+        else SSMP.Animation.RemoteSound.Play(who, clip);
+    }
+
+    /// <summary>Another player's phase, drawn until the next message or clip of theirs.</summary>
+    public static IEnumerator Remote(
+        GameObject player, tk2dSpriteAnimator animator, BindPhase phase,
+        Func<string, tk2dSpriteAnimationClip?> find, Func<bool> goOn
+    ) {
+        Begin(player, phase, false);
+        for (var time = 0f; time < 30f && animator != null && goOn(); time += Time.deltaTime) {
+            Draw(animator, find, phase, time);
+            yield return null;
+        }
+    }
+}
