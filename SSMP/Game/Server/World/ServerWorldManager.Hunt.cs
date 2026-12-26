@@ -149,8 +149,9 @@ internal partial class ServerWorldManager : IHuntWorld, IHuntAdmin {
     }
 
     void IHuntWorld.NewGame(bool characters) {
-        // The match before is kept in a backup
-        if (characters) _store!.BackUp(_folder);
+        // What is about to be emptied is kept in a backup
+        Save();
+        _store!.BackUp(_folder);
 
         lock (_saveData.Lock) {
             _saveData.GlobalSaveData = new Dictionary<ushort, byte[]>();
