@@ -45,13 +45,22 @@ internal class DifficultyCommand : IClientCommand, ICommandWithDescription {
     /// </summary>
     private readonly Func<string, bool> _sendToServer;
 
-    public DifficultyCommand(ModSettings modSettings, Func<string, bool> sendToServer) {
+    /// <summary>The own name while the server has a world open, null otherwise.</summary>
+    private readonly Func<string?> _nameInWorld;
+
+    public DifficultyCommand(ModSettings modSettings, Func<string, bool> sendToServer, Func<string?> nameInWorld) {
         _modSettings = modSettings;
         _sendToServer = sendToServer;
+        _nameInWorld = nameInWorld;
     }
 
     /// <inheritdoc />
     public void Execute(string[] arguments) {
+        if (_nameInWorld() is { } own) {
+            ShowFromServer(arguments, own);
+            return;
+        }
+
         if (arguments.Length < 2) {
             ShowOwn();
             return;
@@ -104,6 +113,28 @@ internal class DifficultyCommand : IClientCommand, ICommandWithDescription {
                 "Viewing other players' profiles requires being connected."
             );
         }
+    }
+
+    /// <summary>
+    /// With a world open the difficulty belongs to the character and the server knows it: every way of the command
+    /// only shows.
+    /// </summary>
+    private void ShowFromServer(string[] arguments, string own) {
+        var target = own;
+        if (arguments.Length >= 2) {
+            var first = arguments[1].ToLowerInvariant();
+            if (first is "set" or "reset" || DifficultyProfile.TryCreateFromPreset(first, out _)) {
+                Reply("The difficulty belongs to your character and cannot be changed here.");
+            } else if (first is "presets" or "list" or "help") {
+                ShowPresets();
+                return;
+            } else {
+                target = string.Join(" ", arguments.Skip(1));
+            }
+        }
+
+        var sent = _sendToServer($"{Trigger} {target}");
+        TestEventLog.Log("difficulty_view_request", ("target", target), ("sent", sent));
     }
 
     /// <summary>

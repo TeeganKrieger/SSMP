@@ -23,6 +23,27 @@ internal static class DeathState {
     );
 
     /// <summary>
+    /// The lying values of a Steel Soul world: a death there keeps rosaries, items, silk spool and deliveries, so only
+    /// the silk goes, and the masks are full in case the game is left now.
+    /// </summary>
+    /// <returns>What puts the living values back.</returns>
+    public static Action ApplyKept() {
+        var pd = PlayerData.instance;
+        var silk = pd.silk;
+        var silkParts = pd.silkParts;
+        var health = pd.health;
+        pd.silk = 0;
+        pd.silkParts = 0;
+        pd.health = pd.CurrentMaxHealth;
+        return () => {
+            pd.silk = silk;
+            pd.silkParts = silkParts;
+            pd.health = health;
+            RedrawSpool();
+        };
+    }
+
+    /// <summary>
     /// Write the death at the hero's place into the player data.
     /// </summary>
     /// <param name="hero">The hero, at the place where the cocoon would be.</param>

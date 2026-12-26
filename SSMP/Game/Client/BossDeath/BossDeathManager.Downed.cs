@@ -67,10 +67,15 @@ internal partial class BossDeathManager {
 
     private IEnumerator? OnDeathBegins(HeroController hero, bool nonLethal, HeroController.DeathTypes deathType) {
         if (_dyingForReal) return null;
-        // Down already: nothing may kill twice
-        if (IsDown) return Nothing();
+        // Down already, or dead in the run: nothing may kill twice
+        if (IsDown || OutOfTheRun?.Invoke() == true) return Nothing();
 
-        if (!ShouldGoDown(nonLethal)) return null;
+        if (!ShouldGoDown(nonLethal)) {
+            if (!RunTakes(nonLethal)) return null;
+
+            MonoBehaviourUtil.Instance.StartCoroutine(DieForTheRun(hero));
+            return Nothing();
+        }
 
         // Not as the hero's coroutine: it must outlive whatever a room or an ending does with those
         MonoBehaviourUtil.Instance.StartCoroutine(GoDown(hero, nonLethal, deathType));
@@ -94,7 +99,8 @@ internal partial class BossDeathManager {
             var others = _playerData.Values.Any(p => p.IsInLocalScene);
             string? why = null;
             if (memory ? scene == "Memory_Red" : nonLethal) why = "non_lethal";
-            else if (playerData == null || playerData.permadeathMode != PermadeathModes.Off) why = "steel_soul";
+            // Steel Soul without a world of it (a player's own save) keeps the game's death
+            else if (playerData == null || playerData.permadeathMode != PermadeathModes.Off && !IsSteel) why = "steel_soul";
             else if (!others) why = "alone";
             else if (fight is { Phase: BossFightPhase.Running, Participant: true, Alive.Count: > 0 }) why = null;
             else if (!memory && Time.unscaledTime - FirstBlowAt < FirstBlowSeconds) why = null;
@@ -116,6 +122,9 @@ internal partial class BossDeathManager {
         var gameManager = global::GameManager.instance;
         var scene = SceneUtil.GetCurrentSceneName();
         var memory = gameManager.IsMemoryScene();
+        // A death in a memory is the game's own, whatever the world
+        var steel = !memory && IsSteel;
+        _steelDown = null;
         _downScene = scene;
         _releaseRequest = null;
         _accepted = _refused = false;
@@ -128,7 +137,8 @@ internal partial class BossDeathManager {
             _watchSound.OnDie();
             _watchSound.Enter();
             Lie(hero);
-            _undoDeath = DeathState.Apply(hero, memory);
+            if (steel) _steelDown = CocoonPlace(hero);
+            _undoDeath = steel ? DeathState.ApplyKept() : DeathState.Apply(hero, memory);
             gameManager.SaveGame(_ => { });
         } catch (Exception e) {
             Logger.Error($"Could not put the player down:\n{e}");
@@ -212,6 +222,14 @@ internal partial class BossDeathManager {
         }
 
         SetText(null);
+        // Without the rule for it, a fight that ends leaves their cocoon
+        var place = _steelDown;
+        if (steel && getUp != null &&
+            !(SteelGetsUp?.Invoke() == true && _fights.TryGetValue(scene, out var ended) && IsBeaten(ended))) {
+            die = "cocoon_" + getUp;
+            getUp = null;
+        }
+
         // Up again: the camera comes back to the hero under a short black
         if (getUp is "fight_won" or "fight_over" && SceneUtil.GetCurrentSceneName() == _downScene &&
             !gameManager.IsInSceneTransition && !EventHooks.IsReturningToMainMenu) {
@@ -256,14 +274,20 @@ internal partial class BossDeathManager {
             yield break;
         }
 
-        undo?.Invoke();
+        _steelDown = null;
+        // The dead of a run keep their lying values: nothing is put back
+        if (!(steel && die != null)) undo?.Invoke();
         var body = HeroController.SilentInstance;
         if (body == null) {
             Lighten();
             yield break;
         }
 
-        if (die != null) {
+        if (die != null && steel) {
+            Lighten();
+            TestEventLog.Log("downed_lost", ("scene", SceneUtil.GetCurrentSceneName()), ("reason", die));
+            if (place != null) SteelDied?.Invoke(place, die);
+        } else if (die != null) {
             Lighten();
             Die(body, nonLethal, deathType, die);
         } else {
@@ -281,6 +305,7 @@ internal partial class BossDeathManager {
     public void RiseBeforeLeaving() {
         // Somebody who is quitting already left by their own doing
         if (!IsDown || EventHooks.IsReturningToMainMenu || !_fights.TryGetValue(_downScene, out var fight) || !IsBeaten(fight)) return;
+        if (_steelDown != null && SteelGetsUp?.Invoke() != true) return;
 
         try {
             EndShow();
@@ -515,7 +540,7 @@ internal partial class BossDeathManager {
     /// Prompts over things in the room go by themselves: the hero has no control.
     /// </summary>
     private void UpdatePrompts() {
-        if (!IsDown) {
+        if (!IsDown && OutOfTheRun?.Invoke() != true) {
             ShowPrompts();
             return;
         }

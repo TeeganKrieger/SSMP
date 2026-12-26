@@ -50,7 +50,13 @@ internal class OptionsWorldUi : IWorldUi {
         var name = LaunchOptions.Character ?? _modSettings.Character ?? username;
         var found = list.Characters.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         TestEventLog.Log("world_auto_character", ("name", name), ("new", found == null), ("notice", notice != null));
-        Later(() => onPicked(found != null ? new CharacterPick { Id = found.Id } : new CharacterPick { NewName = name }));
+        // The difficulty counts for a new character and for one without any
+        var difficulty = _modSettings.Difficulty.Clone();
+        Later(() => onPicked(
+            found != null
+                ? new CharacterPick { Id = found.Id, Difficulty = difficulty }
+                : new CharacterPick { NewName = name, Difficulty = difficulty }
+        ));
     }
 
     public void UpdateCharacters(CharacterList list) { }

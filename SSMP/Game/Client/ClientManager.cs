@@ -9,6 +9,7 @@
 // 2026-12-21 to 2026-12-23: Wired in arena, room, boss fight, ending, history and title card sync
 // 2026-12-24: Worlds: joining, hosts too, picks a server character; added shared quests and settings menu link
 // 2026-12-24 to 2026-12-25: Map whereabouts, web page face pictures, arena door checks, session state flag
+// 2026-12-25: Character difficulty of worlds and the client side of Steel Soul runs
 
 using System;
 using System.Collections.Generic;
@@ -185,6 +186,9 @@ internal class ClientManager : IClientManager {
     /// Sends the player back to the bench (<c>/return</c>).
     /// </summary>
     private ClientReturnManager? _returnManager;
+
+    /// <summary>The client side of a Steel Soul run.</summary>
+    private readonly Run.RunManager _runManager;
 
     /// <summary>
     /// Shares direct boss rewards (docs/design/boss-rewards.md).
@@ -381,7 +385,7 @@ internal class ClientManager : IClientManager {
             netClient, _serverSettings, _playerData, _arenaSync, _teleportManager,
             () => _returnManager?.Execute(true, true)
         );
-        _arenaSync.LocalDown = () => _bossDeathManager.IsDown;
+        _arenaSync.LocalDown = () => _bossDeathManager.IsDown || _runManager?.IsOut == true;
         _bossJoinManager = new BossJoinManager(
             netClient, _serverSettings, modSettings, _entityManager, _arenaSync, _teleportManager, _bossDeathManager
         );
@@ -399,14 +403,15 @@ internal class ClientManager : IClientManager {
         _endingSync.ActThreeNews = players => _history.NoteActThree(players);
         Entity.Action.RoarStun.HasOthers =
             () => netClient.IsConnected && _playerData.Values.Any(p => p.IsInLocalScene);
-        Entity.Action.RoarStun.IsAway = () => _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding;
+        Entity.Action.RoarStun.IsAway = () =>
+            _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding || _runManager?.IsOut == true;
         _history = new History.HistoryManager(netClient);
         _bossRewardManager = new BossRewardManager(
             netClient, _entityManager, serverSettings, () => _username ?? ""
         ) {
             InBossFight = () => _teleportManager.IsInBossFight,
             OwnCharacter = () => _saveManager.HasSessionCharacter,
-            IsDown = () => _bossDeathManager.IsDown
+            IsDown = () => _bossDeathManager.IsDown || _runManager?.IsOut == true
         };
         _bossRewardManager.DefeatedHere += _sceneEffectSync.OnBossFell;
         _saveManager.GrantMemoryRewards = _bossRewardManager.GrantMemoryRewards;
@@ -422,17 +427,26 @@ internal class ClientManager : IClientManager {
             () => _saveManager.IsHostingServer
         );
 
-        _saveManager.IsDown = () => _bossDeathManager.IsDown;
         _questSync = new Quest.QuestSync(
-            netClient, serverSettings, _saveManager, _history, () => _bossDeathManager.IsDown
+            netClient, serverSettings, _saveManager, _history,
+            () => _bossDeathManager.IsDown || _runManager?.IsOut == true
         );
         _saveManager.OwnOpeningRuns = () => _endingSync.TakesPart && PlayerData.instance is { act3_wokeUp: false };
         _worldSession = new WorldSession(
             netClient, _saveManager, uiManager, modSettings, Disconnect, () => _endingSync.TakesPart,
-            () => _netClient.UpdateManager.AddPlayerSettingUpdate(
-                crestType: CrestTypeExt.TryFromInternal(PlayerData.instance.CurrentCrestID)
-            )
+            () => {
+                _netClient.UpdateManager.AddPlayerSettingUpdate(
+                    crestType: CrestTypeExt.TryFromInternal(PlayerData.instance.CurrentCrestID)
+                );
+                _runManager?.OnCharacterLoaded();
+            }
         );
+
+        // Spectating anywhere sets _runManager.Spectator
+        _runManager = new Run.RunManager(netClient, _playerData, _saveManager, _worldSession, _bossDeathManager);
+        _saveManager.IsDown = () => _bossDeathManager.IsDown || _runManager.IsOut;
+        _worldSession.CharacterPicked += result => _difficultyManager.SetCharacterProfile(result.Difficulty, false);
+        _worldSession.DifficultyChanged += profile => _difficultyManager.SetCharacterProfile(profile, true);
 
         _commandManager = new ClientCommandManager();
         var eventAggregator = new EventAggregator();
@@ -519,7 +533,7 @@ internal class ClientManager : IClientManager {
         _netStatsReporter.RegisterHooks();
         _gamePatcher.RegisterHooks();
         _fsmPatcher.RegisterHooks();
-        _difficultyManager.RegisterHooks();
+        _difficultyManager.RegisterHooks(_fullSynchronisation);
         _teleportManager.RegisterHooks();
         _sceneEffectSync.RegisterHooks();
 
@@ -536,6 +550,7 @@ internal class ClientManager : IClientManager {
             _introTalkSync.RegisterHooks();
             Entity.Action.RoarStun.RegisterHooks();
             _bossDeathManager.RegisterHooks();
+            _runManager.RegisterHooks();
             _bossJoinManager.RegisterHooks();
             _enemyHealthScaler.RegisterHooks();
         }
@@ -583,6 +598,8 @@ internal class ClientManager : IClientManager {
             _introTalkSync.DeregisterHooks();
             Entity.Action.RoarStun.DeregisterHooks();
             _bossDeathManager.DeregisterHooks();
+            // After the death modes: it leaves a guard in the place they had for deaths
+            _runManager.DeregisterHooks();
             _bossJoinManager.DeregisterHooks();
             _enemyHealthScaler.DeregisterHooks();
         }
@@ -612,14 +629,20 @@ internal class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new DebugCommand(variant => _bossDeathManager.ShowDemo(variant)));
         _commandManager.RegisterCommand(new InviteCommand());
         _commandManager.RegisterCommand(new EnemyHealthCommand(_enemyHealthScaler.ReportState));
-        _commandManager.RegisterCommand(new DifficultyCommand(_modSettings, SendChatToServer));
+        _commandManager.RegisterCommand(new DifficultyCommand(
+            _modSettings, SendChatToServer,
+            () => _netClient.IsConnected && _fullSynchronisation ? _username : null
+        ));
         _commandManager.RegisterCommand(new MultiplayerSavesCommand());
         _commandManager.RegisterCommand(new SsmpInfoCommand(_modSettings));
         _commandManager.RegisterCommand(new JoinSlotCommand(_modSettings));
         _commandManager.RegisterCommand(new UnstickCommand());
         _returnManager = new ClientReturnManager(
             _serverSettings, () => _saveManager.IsHostingServer, () => _teleportManager.IsInBossFight
-        ) { ReleaseHeldRespawn = () => _bossDeathManager.TryRelease("return_command") };
+        ) {
+            ReleaseHeldRespawn = () => _bossDeathManager.TryRelease("return_command"),
+            RunForbids = () => _runManager.NoReturn()
+        };
         _commandManager.RegisterCommand(new ReturnCommand(_returnManager));
         _commandManager.RegisterCommand(new NetStatsCommand(_netStatsReporter.Report));
     }
@@ -725,6 +748,7 @@ internal class ClientManager : IClientManager {
             _arenaSync.RegisterPacketHandlers(_packetManager);
             _roomSync.RegisterPacketHandlers(_packetManager);
             _bossDeathManager.RegisterPacketHandlers(_packetManager);
+            _runManager.RegisterPacketHandlers(_packetManager);
             _bossJoinManager.RegisterPacketHandlers(_packetManager);
         }
     }
@@ -763,6 +787,7 @@ internal class ClientManager : IClientManager {
             _arenaSync.DeregisterPacketHandlers(_packetManager);
             _roomSync.DeregisterPacketHandlers(_packetManager);
             _bossDeathManager.DeregisterPacketHandlers(_packetManager);
+            _runManager.DeregisterPacketHandlers(_packetManager);
             _bossJoinManager.DeregisterPacketHandlers(_packetManager);
         }
     }
@@ -852,6 +877,7 @@ internal class ClientManager : IClientManager {
 
             Logger.Info("Application quitting, disconnecting from server");
             if (_fullSynchronisation) {
+                _runManager.OnLeaving();
                 _saveManager.EndSession("quit");
             }
 

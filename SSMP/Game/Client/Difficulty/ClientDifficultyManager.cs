@@ -18,9 +18,10 @@ using Logger = SSMP.Logging.Logger;
 namespace SSMP.Game.Client.Difficulty;
 
 /// <summary>
-/// Client-side manager that applies the local player's self-chosen difficulty (assist) profile, which is stored in
-/// <see cref="ModSettings.Difficulty"/>. The profile is applied only while connected to a server, and sent to the
-/// server after connecting and whenever it changes while connected. Only the local character is affected:
+/// Client-side manager that applies the difficulty (assist) profile of the local character. With a world open it is
+/// the character's, as the server tells it. Without one it is the player's own, stored in
+/// <see cref="ModSettings.Difficulty"/>, sent to the server after connecting and whenever it changes. Either applies
+/// only while connected, and only the local character is affected:
 /// <list type="bullet">
 /// <item>Damage taken: <see cref="HeroController.TakeDamage"/> is detoured to scale the damage amount.</item>
 /// <item>Hazard protection: while a protected hazard hit is processed, <see cref="PlayerData.TakeHealth"/> is skipped
@@ -79,6 +80,11 @@ internal class ClientDifficultyManager {
     private bool _active;
 
     /// <summary>
+    /// Whether the server has a world open: the profile then comes from the character, the own setting does not count.
+    /// </summary>
+    private bool _worldOpen;
+
+    /// <summary>
     /// The hooks that are registered while connected.
     /// </summary>
     private readonly List<Hook> _hooks = [];
@@ -122,10 +128,12 @@ internal class ClientDifficultyManager {
     }
 
     /// <summary>
-    /// Register the game hooks, apply the profile from the mod settings and send it to the server. Called after
-    /// connecting to a server.
+    /// Register the game hooks. Without a world, apply the profile from the mod settings and send it to the server.
+    /// Called after connecting to a server.
     /// </summary>
-    public void RegisterHooks() {
+    /// <param name="worldOpen">Whether the server has a world open.</param>
+    public void RegisterHooks(bool worldOpen) {
+        _worldOpen = worldOpen;
         AddHook(
             typeof(HeroController),
             nameof(HeroController.TakeDamage),
@@ -155,6 +163,8 @@ internal class ClientDifficultyManager {
         CustomHooks.HeroControllerStartAction += ApplyInvulnerabilityTime;
 
         _active = true;
+        // Unmodified until the character is picked
+        if (_worldOpen) return;
 
         TestEventLog.Log(
             "difficulty_set",
@@ -179,6 +189,7 @@ internal class ClientDifficultyManager {
         CustomHooks.HeroControllerStartAction -= ApplyInvulnerabilityTime;
 
         _active = false;
+        _worldOpen = false;
         _profile = new DifficultyProfile();
         _inProtectedHazardHit = false;
         _hazardProtectionUntil = 0f;
@@ -190,11 +201,34 @@ internal class ClientDifficultyManager {
     /// </summary>
     /// <param name="name">The name of the changed setting.</param>
     private void OnModSettingsChanged(string name) {
-        if (name != nameof(ModSettings.Difficulty) || !_active) {
+        if (name != nameof(ModSettings.Difficulty) || !_active || _worldOpen) {
             return;
         }
 
         ApplyProfile(true);
+    }
+
+    /// <summary>
+    /// The profile of the character, from the pick or changed by an admin. Only with a world open.
+    /// </summary>
+    /// <param name="profile">What the server says.</param>
+    /// <param name="announce">Whether to announce the change in chat.</param>
+    public void SetCharacterProfile(DifficultyProfile profile, bool announce) {
+        if (!_active || !_worldOpen) return;
+
+        _profile = profile.Clone();
+        ApplyInvulnerabilityTime();
+        Logger.Info($"Applied the character's difficulty: {_profile.ToDisplayString()}");
+        TestEventLog.Log(
+            "difficulty_applied",
+            ("player", _usernameFunc()),
+            ("source", "character"),
+            ("profile", _profile.ToLogObject())
+        );
+
+        if (announce) {
+            UiManager.InternalChatBox.AddMessage($"The difficulty of your character is now: {_profile.Preset}");
+        }
     }
 
     /// <summary>

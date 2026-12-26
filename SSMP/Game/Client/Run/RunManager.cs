@@ -1,0 +1,356 @@
+// Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GlobalEnums;
+using SSMP.Game.Client.BossDeath;
+using SSMP.Game.Client.Save;
+using SSMP.Game.Client.Spectate;
+using SSMP.Game.Client.World;
+using SSMP.Game.World;
+using SSMP.Hooks;
+using SSMP.Networking.Client;
+using SSMP.Networking.Packet;
+using SSMP.Networking.Packet.Update;
+using SSMP.Ui;
+using SSMP.Ui.Component;
+using SSMP.Util;
+using TeamCherry.Localization;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.Run;
+
+/// <summary>
+/// The client side of a Steel Soul run (docs/design/gamemodes-and-settings.md, 4; gamemodes-build.md). The server owns
+/// the state and sends it with every change; this keeps the newest, reports what the player does and lets the own game
+/// follow. Nothing of it does anything without a loaded character of a Steel Soul world.
+/// </summary>
+internal partial class RunManager {
+    private const float TickSeconds = 0.2f;
+
+    private readonly NetClient _netClient;
+    private readonly Dictionary<ushort, ClientPlayerData> _playerData;
+    private readonly SaveManager _saveManager;
+    private readonly WorldSession _worldSession;
+    private readonly BossDeathManager _bossDeath;
+
+    /// <summary>Watching the others, null without it: the screen then stays black.</summary>
+    public IWorldSpectator? Spectator;
+
+    private RunStatus? _status;
+
+    /// <summary>The own character: of the newest state, before the first one that of the pick.</summary>
+    private RunCharacter? _mine;
+
+    /// <summary>Whether the character is in the game.</summary>
+    private bool _loaded;
+
+    private bool _registered;
+    private float _nextTick;
+
+    private ComponentGroup? _textGroup;
+    private ITextComponent? _text;
+    private ITextComponent? _title;
+    private string _shownText = "";
+    private float _titleUntil;
+
+    public RunManager(
+        NetClient netClient,
+        Dictionary<ushort, ClientPlayerData> playerData,
+        SaveManager saveManager,
+        WorldSession worldSession,
+        BossDeathManager bossDeath
+    ) {
+        _netClient = netClient;
+        _playerData = playerData;
+        _saveManager = saveManager;
+        _worldSession = worldSession;
+        _bossDeath = bossDeath;
+
+        worldSession.CharacterPicked += OnPicked;
+        worldSession.CharacterLoading += OnLoading;
+        worldSession.BeforeLeaving += OnLeaving;
+        bossDeath.SteelSoulWorld = () => Active;
+        bossDeath.SteelGetsUp = () => _worldSession.Rules?.GetUpAfterBoss == true;
+        bossDeath.SteelDied = OnDied;
+        bossDeath.OutOfTheRun = () => IsOut;
+    }
+
+    /// <summary>Whether the game holds a character of a Steel Soul world.</summary>
+    public bool Active => _worldSession.Gamemode == Gamemode.SteelSoul && _worldSession.HoldsCharacter;
+
+    /// <summary>Whether the own player is dead: nothing of the game is theirs to do.</summary>
+    public bool IsOut => Active && (_phase is Phase.Dying or Phase.Watching or Phase.Waking ||
+                                    _phase == Phase.Playing && _mine is { Life: not LifeState.Alive });
+
+    private WorldRules Rules => _worldSession.Rules ?? new WorldRules();
+
+    public void RegisterHooks() {
+        if (_registered) return;
+
+        _registered = true;
+        RemoveGuard();
+        MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+        RegisterCostHooks();
+        RegisterCocoonHooks();
+    }
+
+    public void DeregisterHooks() {
+        if (!_registered) return;
+
+        _registered = false;
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
+        DeregisterCocoonHooks();
+        DeregisterCostHooks();
+        // The connection can go while the game still runs: no death of the game's own may reach the character
+        if (Active) AddGuard();
+
+        StopWatching();
+        ShowText(null);
+        ShowTitle(null);
+        Reset();
+        _status = null;
+        _mine = null;
+        _loaded = false;
+    }
+
+    public void RegisterPacketHandlers(PacketManager packetManager) =>
+        packetManager.RegisterClientUpdatePacketHandler<RunData>(ClientUpdatePacketId.Run, OnData);
+
+    public void DeregisterPacketHandlers(PacketManager packetManager) =>
+        packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.Run);
+
+    /// <summary>The character has entered the game.</summary>
+    public void OnCharacterLoaded() {
+        _loaded = true;
+        if (!Active) return;
+
+        TestEventLog.Log(
+            "run_character", ("character", _mine?.Id), ("life", _mine?.Life.ToString()), ("deaths", _mine?.Deaths),
+            ("revivals", _mine?.Revivals), ("lostMasks", _mine?.LostMasks), ("wake", _mine?.Wake != null),
+            ("permadeath", PlayerData.instance?.permadeathMode.ToString())
+        );
+    }
+
+    private void OnPicked(CharacterPickResult result) {
+        _loaded = false;
+        Reset();
+        if (result.Gamemode != Gamemode.SteelSoul) return;
+
+        // A state that arrived before the answer is at least as new
+        _mine = _status?.Characters.FirstOrDefault(c => c.Id == result.Id) ?? result.Run ??
+                new RunCharacter { Id = result.Id, Name = result.Name };
+    }
+
+    /// <summary>
+    /// The data of the character before the game loads it (or right after it made a new one): Steel Soul is on, the
+    /// places of its wish are the world's, and somebody who was revived while away wakes at that bench.
+    /// </summary>
+    private void OnLoading(PlayerData pd) {
+        if (_worldSession.Gamemode != Gamemode.SteelSoul) return;
+
+        pd.permadeathMode = _mine?.Life == LifeState.Fallen ? PermadeathModes.Dead : PermadeathModes.On;
+        ApplySpots(pd);
+        if (_mine is { Life: LifeState.Alive, Wake: { } wake }) {
+            ApplyWakePlace(pd, wake);
+            _wakeLoaded = _mine.Revivals;
+            TestEventLog.Log("run_wake", ("step", "load"), ("scene", wake.Scene), ("marker", wake.Marker));
+        }
+    }
+
+    private void ApplySpots(PlayerData pd) {
+        var scenes = RunRules.VassalSpots(_worldSession.WorldId);
+        var spots = pd.SteelQuestSpots;
+        if (spots is not { Length: SteelSoulQuestSpot.SPOT_COUNT }) {
+            spots = new SteelSoulQuestSpot.Spot[SteelSoulQuestSpot.SPOT_COUNT];
+        }
+
+        for (var i = 0; i < spots.Length; i++) {
+            spots[i] ??= new SteelSoulQuestSpot.Spot();
+            spots[i].SceneName = scenes[i];
+        }
+
+        pd.SteelQuestSpots = spots;
+        TestEventLog.Log("run_spots", ("scenes", scenes));
+    }
+
+    private void OnData(RunData data) {
+        RunStatus status;
+        try {
+            status = data.Read<RunStatus>();
+        } catch (Exception e) {
+            Logger.Error($"Could not read the state of the run:\n{e}");
+            return;
+        }
+
+        if (_status != null && status.Number < _status.Number) return;
+
+        var before = _status;
+        _status = status;
+        var own = status.Characters.FirstOrDefault(c => c.Id == _worldSession.CharacterId);
+        if (own != null) _mine = own;
+
+        TestEventLog.Log(
+            "run_status", ("number", status.Number), ("over", status.Over), ("own", own?.Life.ToString()),
+            ("characters", status.Characters.Select(c => $"{c.Name}:{c.Life}").ToList()),
+            ("cocoons", status.Cocoons.Select(c => $"{c.Name}:{c.Scene}:{c.Silk}/{c.Needed}:{c.Carrier}").ToList()),
+            ("waitingFor", status.WaitingFor)
+        );
+
+        if (before != null) Announce(before, status);
+        if (status.Over && before?.Over != true) OnRunOver();
+        OnCocoonsChanged();
+    }
+
+    private void Announce(RunStatus before, RunStatus now) {
+        foreach (var character in now.Characters) {
+            var old = before.Characters.FirstOrDefault(c => c.Id == character.Id);
+            if (old == null) continue;
+
+            var cocoon = now.Cocoons.FirstOrDefault(c => c.Character == character.Id) ??
+                         before.Cocoons.FirstOrDefault(c => c.Character == character.Id);
+            var revival = character.Wake is { } wake ? AreaName(((MapZone) wake.MapZone).ToString()) : "";
+            if (RunRules.News(old, character, AreaName(cocoon?.Area), revival) is not { } line) continue;
+
+            UiManager.InternalChatBox.AddMessage(line);
+            TestEventLog.Log("run_message", ("text", line));
+        }
+    }
+
+    /// <summary>The name the map shows for a zone, as the game names it.</summary>
+    private static string AreaName(string? zone) {
+        if (string.IsNullOrEmpty(zone) || zone == nameof(MapZone.NONE)) return "";
+
+        try {
+            return Language.Get(zone, "Map Zones").Replace("<br>", " ").Trim();
+        } catch (Exception) {
+            return zone!;
+        }
+    }
+
+    private void OnRunOver() {
+        TestEventLog.Log("run_over");
+        UiManager.InternalChatBox.AddMessage("The run is over.");
+        if (!Active) return;
+
+        ShowTitle("The run is over");
+        _titleUntil = Time.unscaledTime + 15f;
+    }
+
+    private void Send(RunAction action) {
+        if (!_netClient.IsConnected) return;
+
+        _netClient.UpdateManager.AddRunAction(action);
+    }
+
+    private void OnUpdate() {
+        try {
+            UpdateCocoonInput();
+            UpdateWatchInput();
+            if (Time.unscaledTime < _nextTick) return;
+
+            _nextTick = Time.unscaledTime + TickSeconds;
+            if (_titleUntil > 0f && Time.unscaledTime > _titleUntil) {
+                _titleUntil = 0f;
+                ShowTitle(null);
+            }
+
+            if (!Active || !_loaded) {
+                ShowText(null);
+                ClearCocoons();
+                return;
+            }
+
+            UpdateLife();
+            UpdateRest();
+            UpdateWound();
+            UpdateMasks();
+            UpdateCocoons();
+            ShowText(TextNow());
+        } catch (Exception e) {
+            _nextTick = Time.unscaledTime + 5f;
+            Logger.Error($"Update of the run failed:\n{e}");
+        }
+    }
+
+    /// <summary>The player whose character this is, as others know them.</summary>
+    private ushort? OwnPlayer => _mine?.Player;
+
+    private void ShowText(string? text) {
+        text ??= "";
+        if (text == _shownText) return;
+
+        _shownText = text;
+        try {
+            if (_textGroup == null) {
+                if (text.Length == 0) return;
+
+                MakeText();
+            }
+
+            _text!.SetText(text);
+        } catch (Exception e) {
+            Logger.Warn($"Could not show the text of the run: {e.Message}");
+        }
+    }
+
+    private void ShowTitle(string? title) {
+        try {
+            if (_textGroup == null) {
+                if (title == null) return;
+
+                MakeText();
+            }
+
+            _title!.SetText(title ?? "");
+        } catch (Exception e) {
+            Logger.Warn($"Could not show the title of the run: {e.Message}");
+        }
+    }
+
+    private void MakeText() {
+        _textGroup = new ComponentGroup();
+        _text = new TextComponent(
+            _textGroup, new Vector2(960f, 260f), new Vector2(1500f, 200f), "", UiManager.NormalFontSize, wrap: true
+        );
+        _title = new TextComponent(
+            _textGroup, new Vector2(960f, 640f), new Vector2(1500f, 120f), "", UiManager.NormalFontSize * 2
+        );
+    }
+
+    private static void Reply(string line) => UiManager.InternalChatBox.AddMessage(line);
+
+    #region The guard after the session
+
+    /// <summary>
+    /// Without a connection the death modes are gone, but the character is still in the game until the menu is there.
+    /// The game's own death would make it a lost Steel Soul save.
+    /// </summary>
+    private void AddGuard() {
+        EventHooks.InterceptsDeath = (hero, nonLethal, _) => {
+            if (nonLethal || !_worldSession.HoldsCharacter) return null;
+
+            PlayerData.instance.health = PlayerData.instance.CurrentMaxHealth;
+            TestEventLog.Log("run_death_guarded");
+            return Nothing();
+        };
+        _guarded = true;
+    }
+
+    private void RemoveGuard() {
+        if (!_guarded) return;
+
+        _guarded = false;
+        EventHooks.InterceptsDeath = null;
+    }
+
+    private bool _guarded;
+
+    private static System.Collections.IEnumerator Nothing() {
+        yield break;
+    }
+
+    #endregion
+}
