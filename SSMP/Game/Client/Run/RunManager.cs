@@ -329,24 +329,22 @@ internal partial class RunManager {
     /// The game's own death would make it a lost Steel Soul save.
     /// </summary>
     private void AddGuard() {
-        EventHooks.InterceptsDeath = (hero, nonLethal, _) => {
+        EventHooks.InterceptsDeath = _guard = (hero, nonLethal, _) => {
             if (nonLethal || !_worldSession.HoldsCharacter) return null;
 
             PlayerData.instance.health = PlayerData.instance.CurrentMaxHealth;
             TestEventLog.Log("run_death_guarded");
             return Nothing();
         };
-        _guarded = true;
     }
 
     private void RemoveGuard() {
-        if (!_guarded) return;
-
-        _guarded = false;
-        EventHooks.InterceptsDeath = null;
+        // Only the own one: the death modes have put theirs in its place by now
+        if (_guard != null && EventHooks.InterceptsDeath == _guard) EventHooks.InterceptsDeath = null;
+        _guard = null;
     }
 
-    private bool _guarded;
+    private Func<HeroController, bool, HeroController.DeathTypes, System.Collections.IEnumerator?>? _guard;
 
     private static System.Collections.IEnumerator Nothing() {
         yield break;
