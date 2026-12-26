@@ -4,101 +4,271 @@ Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 Changes:
 2026-12-20 to 2026-12-25: documented difficulty, teleport, worlds, saves, menus, commands, server and settings
 2026-12-25: added the section on license and origin
+2026-12-25: renamed to SSMP-Resynced, described the features, checked and corrected commands, settings and installation
 -->
-# SSMP <img src="res/round_icon.svg" width="52" align="right">
+# SSMP-Resynced <img src="res/round_icon.svg" width="52" align="right">
 
-## What is Silksong Multiplayer?
-As the name might suggest, Silksong Multiplayer (SSMP) is a multiplayer mod for the popular 2D action-adventure game Hollow Knight: Silksong.
-The main purpose of this mod is to allow people to host games and let others join them in their adventures.
-There is a dedicated [Discord server](https://discord.gg/KbgxvDyzHP) for the mod where you can ask questions or generally talk about the mod.
-Moreover, you can leave suggestions or bug reports. The latest announcements will be posted there.
+SSMP-Resynced is a multiplayer mod for Hollow Knight: Silksong. You host one of your worlds, others join it, and you play
+through the game together: the same enemies, bosses, doors, quests and story for everybody.
 
-## License and origin
-This is a modified version of [SSMP](https://github.com/Extremelyd1/SSMP) by Extremelyd1 and contributors, licensed
-under the [GNU Lesser General Public License, version 2.1](LICENSE) or later.
-What was changed, when, and from which version of the original is listed in [CHANGELOG.md](CHANGELOG.md) and at the top
-of the modified files. The source code of this version is at <https://github.com/TeeganKrieger/SSMP> (branch `dev`).
-The releases and the Thunderstore package mentioned below are those of the original project, not of this version.
+It is a modified version of [SSMP (Silksong Multiplayer)](https://github.com/Extremelyd1/SSMP) by Extremelyd1 and
+contributors, with its own worlds and saves, shared progress and boss fights made for groups.
+It is not made or supported by the original project.
+
+**The two do not work together.** Everybody in a game needs SSMP-Resynced, in exactly the same version.
+Inside the game and in file names the mod is still called SSMP.
+
+- [Status](#status)
+- [Features](#features)
+- [Install](#install)
+- [Playing](#playing)
+- [Commands](#commands)
+- [Settings](#settings)
+- [Standalone server](#standalone-server)
+- [Contributing](#contributing)
+- [License and origin](#license-and-origin)
+
+## Status
+SSMP-Resynced is in development and has no release yet; it has to be [built from source](#install).
+It was tested with version 1.1.33502 of the game, mostly with scripted tests of two or three players on one computer.
+Longer sessions of several people over the internet are still to come, so expect problems and keep a copy of your saves.
+
+Known limits:
+- There is no Steel Soul in multiplayer.
+- [Skins](#skins) are not finished.
+- A character cannot be brought from single player into a multiplayer world. The other way [works](#single-player).
+
+## Features
+
+### One world for everybody
+- **Worlds**: a world is one playthrough with its own name. It holds what has happened in it and the characters of
+  everybody who plays there. You can have as many as you like.
+- **Characters**: everybody plays their own character with their own items. A character belongs to its world.
+- **A copy for each player**: everybody who joins gets a copy of the world, so any of you can host it the next time.
+- **Your single-player saves are left alone.** Multiplayer keeps its worlds in a folder of its own.
+
+| Shared by everybody | Your own |
+|---|---|
+| Enemies, bosses and whether they are beaten | Rosaries and shell shards |
+| Doors, levers, walls and shortcuts | Items that you pick up, tools and crests |
+| Bellways and Ventrica stations | Mask shards, spool fragments and needle upgrades |
+| Main story and acts | Maps |
+| Wishes that change the world, donations | Wishes to collect or hunt something |
+| Abilities and items that a boss gives directly | Difficulty |
+
+- **Late joiners** get the story, the boss rewards and the items that characters of the story hand out. What lies around in the world they
+  have to pick up themselves.
+- **Donations** are paid by all together: anybody can give something, and it adds up.
+- **Resting** at a bench brings the enemies back for everybody.
+
+### Boss fights for groups
+- **Down instead of dead**: if you run out of health while others are still fighting, you go down and watch them. If they
+  win, you get up with 1 health and lose nothing. If everybody goes down, the fight is lost and all of you die as usual.
+  Leaving the game while you are down counts as a death. Duels that nobody dies in keep the game's own rules.
+- **Join a running fight**: if you are in the room of a fight that started without you, you are asked to join. Double tap the button of the
+  Needolin, or hold `G` or the left stick.
+- **Rewards for all**: Needolin, Cross Stitch, Rune Rage, Silk Hearts and other things that a boss gives directly go to
+  every player, even to those who were not there.
+- **Shared scenes**: endings and other scenes of the story are seen together by those who are there.
+
+### Enemies and more players
+- **Health** grows with the number of players in the room: 75 % for bosses and 50 % for other enemies per extra player.
+- **Targets**: enemies go after whoever hit them last, otherwise after the closest player.
+
+### For each player
+- **Difficulty** of your own, from "normal" to "story", without changing it for the others.
+- **History**: a page in the inventory that lists the bosses you beat together, and what you found.
+- **Map**: see where the others are (by default while they wear the Compass).
+- **Help when stuck**: `/return` takes you to your last bench, `/tp` to another player if the host allows it.
+
+### Hosting
+- **Menus in the style of the game** for hosting, joining, worlds and characters, for controller, keyboard and mouse.
+- **Server settings** in the pause menu, for the host and admins, while the game goes on.
+- **Standalone server** for Windows, Linux and Mac that keeps worlds without a running game, with a
+  [web page](#managing-the-server-in-a-browser) to manage it.
 
 ## Install
-### Thunderstore
-When using an installer that is compatible with Thunderstore, everything should work auto-magically.
+There is no download yet. The releases and the Thunderstore package of the original project are a different mod.
 
-### Manual install
-SSMP works with the [BepInExPack for Silksong](https://thunderstore.io/c/hollow-knight-silksong/p/BepInEx/BepInExPack_Silksong/) 
-found on the [Silksong Thunderstore community](https://thunderstore.io/c/hollow-knight-silksong).
-Follow the instructions for the BepInExPack on Thunderstore and once completed, do the following:
-- Make a new directory named `SSMP` in the BepInEx plugins folder found: `path\to\Hollow Knight Silksong\BepInEx\plugins\`
-- Unzip the `SSMP.zip` file from the [releases](https://github.com/Extremelyd1/SSMP/releases) into this new directory
-  - Make sure that all `.dll` files are in the `SSMP` directory without any additional directories
+1. Install the [BepInExPack for Silksong](https://thunderstore.io/c/hollow-knight-silksong/p/BepInEx/BepInExPack_Silksong/)
+   and follow its instructions.
+2. Remove the original SSMP if you have it. Only one of the two can be installed.
+3. Install the [.NET 9.0 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/9.0), get the source from the branch `dev` with git and build it:
+   ```
+   git clone -b dev https://github.com/TeeganKrieger/SSMP.git
+   cd SSMP
+   dotnet build SSMP -c Release
+   ```
+4. Make a folder named `SSMP` in the plugins folder of BepInEx (`Hollow Knight Silksong\BepInEx\plugins\`) and copy everything from
+   `bin/Release/netstandard2.1` into it, without further folders.
 
-## Usage
-The mod can be accessed by using the "Start Multiplayer" option in the main menu of the game.
-Choose "Host a Game" to open one of your worlds for others, or "Join a Game" to play in the world of somebody else.
-Then choose how you find each other: through Steam, with a lobby code, or by address and port.
-Your name and your own difficulty are set on the first page too.
+The version contains the commit it was built from. The simplest way to have the same version is to build once and
+give the same files to everybody.
 
-To go on alone with a multiplayer character, choose "Start Game" and select an empty save slot: below it is "Import from Multiplayer".
-It copies the character with its world into that slot; the multiplayer character stays as it is.
+## Playing
+Choose "Start Multiplayer" in the main menu. Under "Multiplayer Settings" you set your name and your own difficulty.
+
+- **Host a Game**: choose how the others find you, then one of your worlds or "New World", then a character.
+- **Join a Game**: choose how you find the host, then one of the characters of that world or "New Character".
+
+A character that somebody is playing cannot be chosen. The host can rename and delete characters and worlds in these lists.
+
+If you join a world of which you have a newer copy, for example because you played on with somebody else, you are told so.
+The host's copy is played and yours is kept.
+
+### Ways to connect
+- **Steam Friends**: needs no open ports. Your friends join through their friends list or an invite, which you send in
+  the Steam overlay or with `/invite`. You choose whether friends, everybody or only invited players can join.
+- **Lobby Code**: works without Steam. You get a code in the chat that the others enter. The game can also be put in the
+  list under "Public Lobbies". In most cases no port has to be opened, as the matchmaking service connects the players directly.
+  The service (`mms.ssmp.gg`) is run by the original project, so public lobbies may be games of the original mod, which you cannot join.
+- **Address and Port**: for the same network, a [standalone server](#standalone-server) or an open port. The port is UDP `26960`
+  unless you change it; over the internet it has to be forwarded to the host's computer.
+
+### Keys
+| Action | Default |
+|---|---|
+| Open the chat | `Y` |
+| Join a running boss fight | Double tap the button of the Needolin, or hold `G` or the left stick |
+| While you watch: next player | Left and right |
+
+The chat key and the keys that you hold to join a fight can be changed in `modsettings.json`, in the folder `ssmp` in the game's save folder. The worlds are there too.
+
+### Difficulty
+Your difficulty is only for you. Set it under "Multiplayer Settings" or in the chat:
+- `/difficulty`: Show yours.
+- `/difficulty <normal|easy|assist|story>`: Use a preset.
+- `/difficulty set <setting> <value>`: Change one value: `damagetaken`, `maxhit`, `damagedealt`, `hazardprotection` or `invuln`.
+  `/difficulty presets` explains them.
+- `/difficulty reset`: Back to normal.
+- `/difficulty <player name>`: Show the one of another player.
+
+### Single player
+To go on alone with a multiplayer character, choose "Start Game" and select an empty save slot: below it is
+"Import from Multiplayer". It copies the character with its world into that slot; the multiplayer character stays as it is.
+
 Existing saves are never replaced. The choice only appears if no file of the slot is left in the game's save folder.
-Otherwise a line below the slot says that files of an old save are left: a slot that you cleared in the game still has backups there (such as `user2.dat.bak1`); move them to another folder first.
+Otherwise a line below the slot says that files of an old save are left: a slot that you cleared in the game still has
+backups there (such as `user2.dat.bak1`). Move them to another folder first.
 
-### Steam Support
-SSMP fully supports Steam networking.
-This means you can easily host a game and invite your friends through the Steam overlay without worrying about port forwarding or IP addresses.
-- **Hosting**: Choose "Host a Game", "Steam Friends" and who can join.
-- **Inviting**: Once hosting, you can use the Steam overlay to invite friends, or use the `/invite` command in-game.
-- **Joining**: Friends can join your game directly through their Friends list or by accepting your invite.
+## Commands
+Type these in the chat. Aliases are in brackets.
 
-### Matchmaking Service (MMS)
-The mod includes a built-in server browser powered by our Matchmaking Service.
-- **Lobby Code**: Choose "Host a Game" and "Lobby Code". Others enter the code from your chat under "Join a Game".
-- **Lobby Browser**: You can browse public lobbies under "Join a Game" and "Public Lobbies".
-- **Hole Punching**: The MMS facilitates NAT hole-punching, which allows players to connect to each other directly (P2P) without needing to port forward in most cases.
+**Everybody**
+- `/help` (`/commands`, `/?`): List the commands.
+- `/list`: List the players.
+- `/difficulty` (`/diff`, `/assist`): See [Difficulty](#difficulty).
+- `/return` (`/home`): Go back to your last bench. `/return force` skips the safety checks. The server can turn it off.
+- `/tp <player>` (`/goto`, `/teleport`): Teleport to another player. Off by default, except for admins.
+- `/unstick`: Get out of a change of rooms that never ends.
+- `/invite` (`/inv`): Open Steam's invite window. Only while you host through Steam.
+- `/team <None|Moss|Hive|Grimm|Lifeblood>`: Choose a team, if the server allows teams.
+- `/skin <skin ID>`: Change your skin, see [Skins](#skins).
+- `/addon <enable|disable|list> [addon(s)]`: Manage addons.
 
-### Direct Connection & LAN
-For those who prefer a traditional connection, you can still connect directly via IP address.
-- **Hosting**: Choose "Host a Game" and "Address and Port", and forward the port (default `26960`) on your router to your device.
-- **LAN**: Playing on the same local network works out of the box.
-- **VPN**: Tools like [Hamachi](https://vpn.net) can be used to simulate a LAN over the internet.
+**Host and admins**
+- `/set <setting> [value]`: Show or change a [setting](#settings).
+- `/tp <player> <target>`: Teleport one player to another.
+- `/announce <message>`: Send a message to everybody.
+- `/kick <auth key|name|IP address>`: Kick a player.
+- `/ban <auth key|name>`, `/unban <auth key|name|all>`: Ban a player, or take it back.
+- `/banip <auth key|name|IP address|Steam ID>`, `/unbanip <auth key|name|IP address|Steam ID|all>`: The same for the address or Steam account.
+- `/auth <auth key|name>` (`/authorize`), `/deauth <auth key|name>` (`/deauthorize`): Make a player an admin, or take it back.
+- `/whitelist <on|off>`: Only let players on the whitelist join.
+- `/whitelist <add|remove> <auth key|name>`: Change the whitelist. The name of a player who is not online is kept until they join.
+- `/whitelist prelist`: List those names. `/whitelist clear [prelist]` clears the whitelist, or only those names.
 
-If you start hosting or joining a server, the mod will prompt you to select a save file to use.
-This save file is only used locally and will not synchronise with the server.
+The auth key is made on each player's computer and tells the server who they are.
 
-### Commands
-The mod features a chat window that allows users to enter commands.
-The chat input can be opened with a key-bind (`Y` by default), which features the following commands:
-- `/help`: Show the list of available commands.
-- `/list`: List the names of the currently connected players.
-- `/invite` or `/inv`: Open Steam's invite dialog to invite friends to your lobby.
-- `/addon <enable|disable|list> [addon(s)]`: Enable, disable, or list client addons.
-- `/set <setting name> [value]`: Read or write a setting with the given name and value.
-- `/skin <skin ID>`: Change the currently used skin ID for the player.
-- `/team <None|Moss|Hive|Grimm|Lifeblood>`: Change the team that the player is on.
-- `/announce <message>`: Broadcast a chat message to all connected players (Admin only).
-- `/kick <auth key|username|ip address>`: Kick a player (Admin only).
-- `/ban <auth key|username>`: Ban a player (Admin only).
-- `/unban <auth key>`: Unban a player (Admin only).
-- `/banip <auth key|username|ip address>`: Ban an IP address (Admin only).
-- `/unbanip <ip address>`: Unban an IP address (Admin only).
-- `/debug`: Output various debug information to the log.
+**For finding problems**
+- `/netstats` (`/net`): Quality of the connection.
+- `/enemyhp` (`/hpscale`): Extra health of the enemies in the room.
+- `/ssmpinfo` (`/instance`), `/mpsaves`: Which settings file and save folder are in use.
+- `/debug` (`/dbg`): Write details to the log.
+- `/worlddata` (`/wd`), `/netsim` (admins): Change values of the world, or [simulate a bad connection](docs/network-simulator.md). For tests
+  only; `/worlddata` can damage a world.
 
-### Authentication/authorization
-Each user will locally generate an auth key for authentication and authorization.
-This key can be used to whitelist and authorize specific users to allow them to join
-the server or execute commands that require higher permission.
+## Settings
+The host and admins can change these in the game: pause and choose "Server Settings". Each row shows its help text and
+default; a value that differs from the default is colored. Left and right change a value (hold to go faster), "Reset"
+sets one back, "Reset all" all of them. Changes apply at once for everybody and are saved. Unlike in single player, the
+game goes on while the menu is open, and it closes if you are hit.
 
-- `/whitelist [args]`: Manage the whitelist with following options:
-    - `on|off`: Enable/disable the whitelist.
-    - `add|remove [name|auth key]`: Add/remove a user.
-    - `clear [prelist]`: Clear the whitelist.
-- `/auth <name|auth key>`: Authorize a player.
-- `/deauth <name|auth key>`: De-authorize a player.
+The names below are for `/set` and for the file of the [standalone server](#standalone-server). For `/set`, upper and lower case do not matter.
+In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` are numbers from 0 in the order
+`Normal`, `Downed`, `RespawnOutside`, `Spectate` and `Off`, `Ask`, `Auto`.
 
-### Standalone server
+### Bosses
+| Setting | Default | Meaning | Also accepted |
+|---|---|---|---|
+| `BossDeathMode` | `Downed` | What happens when you die in a boss fight while others are still fighting. `Downed`: you stay down and get up if they win. `Normal`: back to your bench. `RespawnOutside`: back to your bench, and you sit the fight out. `Spectate`: you watch until it is over. | `bossdeath`, `deathmode` |
+| `BossJoinMode` | `Ask` | Joining a boss fight that is already running: `Off`, `Ask` or `Auto`. | `bossjoin`, `joinboss` |
+| `ShareBossRewards` | `true` | Abilities and items that a boss gives directly go to every player. | `bossrewards`, `sharerewards` |
+
+### Enemies
+| Setting | Default | Meaning | Also accepted |
+|---|---|---|---|
+| `EnemyHealthScaling` | `true` | Enemies and bosses get extra health for every extra player in the room. | `enemyhpscaling`, `hpscaling` |
+| `BossHealthScalingPercent` | `75` | Extra health of bosses per extra player, in percent (0 to 1000). | `bosshppercent`, `bosshpscale` |
+| `EnemyHealthScalingPercent` | `50` | Extra health of normal enemies per extra player, in percent (0 to 1000). | `enemyhppercent`, `enemyhpscale` |
+| `EnemyHealthScalingMaxPlayers` | `4` | The most players that count for the extra health (`0` = no limit). | `hpscalingmaxplayers`, `hpscalingcap` |
+| `EnemyHealthScaleDown` | `true` | The extra health goes away again when a player leaves the room. | `hpscaledown` |
+| `EnemyAggroMode` | `0` | Who enemies go after: `0` the last attacker, then the closest player; `1` the closest player; `2` the last attacker; `3` as in the original game. | `aggro`, `aggromode` |
+| `AggroLastHitSeconds` | `4` | How long they go after whoever hit them. Only matters for mode `0`. | `aggrolasthit`, `aggroseconds` |
+
+### Players
+| Setting | Default | Meaning | Also accepted |
+|---|---|---|---|
+| `DisplayNames` | `true` | Names are shown above the players. | `names` |
+| `AllowSkins` | `true` | Players may use skins (see [Skins](#skins)). | `skins` |
+| `AlwaysShowMapIcons` | `false` | Everybody is always shown on the map. | `globalmapicons` |
+| `OnlyBroadcastMapIconWithCompass` | `true` | Others see you on their map while you wear the Compass. If this and `AlwaysShowMapIcons` are both off, nobody is shown. | `compassicon`, `compassicons` |
+| `AllowTeleport` | `false` | Everybody may use `/tp`. Admins always can. | `teleport`, `tp` |
+| `AllowReturn` | `true` | Everybody may use `/return`. The host always can. | `return`, `allowreturn` |
+
+### World and server
+| Setting | Default | Meaning | Also accepted |
+|---|---|---|---|
+| `DonationPriceMultiplier` | `1` | What wishes that ask for a donation cost (0.1 to 10): `2` is twice the normal price. | `donationprice`, `donations` |
+| `EnforceVersion` | `true` | Only players with exactly the same version (number and commit) can join. | `enforceversion`, `versioncheck` |
+
+### Player versus player
+| Setting | Default | Meaning | Also accepted |
+|---|---|---|---|
+| `IsPvpEnabled` | `false` | Players can hurt each other. | `pvp` |
+| `TeamsEnabled` | `false` | Players can pick a team with `/team`. Teammates cannot hurt each other. | `teams` |
+
+The masks that a player loses when another player hits them, if `IsPvpEnabled` is on:
+
+| Setting | Default | Meaning | Also accepted |
+|---|---|---|---|
+| `NeedleDamage` | `1` | Needle | `needledmg` |
+| `NeedleStrikeDamage` | `2` | Needle Strike | `needlestrikedmg`, `strikedmg`, `artdmg` |
+| `SilkSpearDamage` | `1` | Silkspear | `silkspeardmg`, `speardmg` |
+| `ThreadStormDamage` | `1` | Thread Storm | `threadstormdmg`, `stormdmg` |
+| `CrossStitchDamage` | `1` | Cross Stitch | `crossstitchdmg`, `stitchdmg`, `parrydmg` |
+| `SharpDartDamage` | `1` | Sharpdart | `sharpdartdmg`, `dartdmg` |
+| `RuneRageDamage` | `1` | Rune Rage | `runeragedmg` |
+| `PaleNailsDamage` | `1` | Pale Nails | `palenailsdmg`, `palenaildmg`, `paledmg` |
+| `VoltFilamentDamage` | `1` | Volt Filament: extra **half** masks on silk skills, rounded down | `voltfilamentdmg`, `voltdmg`, `filamentdmg`, `voltmodifier`, `voltmod` |
+| `ShamanDamage` | `1` | Shaman Crest: extra **half** masks on silk skills, rounded down | `shamandmg`, `shamanmodifier`, `shamanmod` |
+| `StraightPinDamage` | `1` | Straight Pin | `straightpindmg`, `pindmg`, `pindamage` |
+| `ThreefoldPinDamage` | `1` | Threefold Pin | `threefoldpindmg`, `threepindmg`, `threepindamage` |
+| `LongpinDamage` | `1` | Longpin | `longpindmg` |
+| `TacksDamage` | `1` | Tacks | `tackdmg`, `tacksdmg`, `tackdamage` |
+| `WardingBellDamage` | `1` | Warding Bell | `wardingbelldmg`, `bindbelldmg`, `belldmg` |
+| `ClawMirrorDamage` | `1` | Claw Mirror | `clawmirrordmg`, `mirrordmg`, `mirror1dmg` |
+| `ClawMirrorUpgradedDamage` | `1` | Claw Mirrors (upgraded) | `clawmirrorupgradeddmg`, `mirror2dmg` |
+| `SawtoothCircletDamage` | `1` | Sawtooth Circlet | `sawtoothcircletdmg`, `circletdmg`, `umbrelladmg` |
+| `PoisonBrewDamage` | `1` | Cloud of poisoned Flea Brew | `poisonbrewdmg`, `brewdmg`, `fleabrewdmg` |
+
+### Skins
+Skins are not finished. You can change the skin ID with `/skin`, but it will most likely not work correctly.
+
+## Standalone server
 It is possible to run a standalone server on Windows, Linux and Mac.
-The server must be built from the same version of this mod as the one the players use.
-The downloads on the page of the original project do not fit: they know no worlds, and players of this version are refused there.
+The server must be built from the same version of SSMP-Resynced as the one the players use.
+The server downloads of the original project do not fit.
 
 To build it, install the .NET 9.0 SDK and run `dotnet publish SSMPServer -o server` in the folder of this repository.
 The finished server is then in the folder `server`. The program file made this way runs on the kind of system it was built on;
@@ -111,7 +281,7 @@ Start it from a terminal in its folder with `dotnet SSMPServer.dll [port]`.
 Without a port it uses the one in `consolesettings.json`, which is `26960` until you change it.
 The first line shows the full version and the port. Players need exactly that version.
 
-#### Starting and choosing a world
+### Starting and choosing a world
 The server saves the game of everybody who plays on it, in a folder called `worlds` beside the program.
 A "world" is one playthrough: what has happened in the game (levers, walls, bosses, shared quests) and the characters of the people who play it.
 
@@ -121,7 +291,7 @@ A "world" is one playthrough: what has happened in the game (levers, walls, boss
 3. `"Port"` in the same file is the port that is used if you give none on the command line.
 4. `"FullSynchronisation"` only matters without a world (empty name). With a world it is always on.
 
-#### Joining
+### Joining
 In the game, open the multiplayer menu, choose "Join a Game" and "Address and Port" and enter the address of the server's machine and the port.
 Then pick one of your characters from the server's list or make a new one.
 For players outside your own network, the UDP port has to be open and forwarded to that machine.
@@ -132,10 +302,10 @@ Stop the server with `exit` (or Ctrl+C), so that everything is written.
 If a world file is damaged, the server loads an older copy, keeps the damaged file and tells the players.
 If it cannot write the world (for example because the disk is full), it tells the players too.
 
-The server will also read/create a server settings file called `serversettings.json`, which can be changed to control the server settings as listed in the following section.
+The server will also read/create a server settings file called `serversettings.json`, which can be changed to control the server settings as listed under [Settings](#settings).
 Alternatively, type `set <name> <value>` in the server's window. `help` lists all commands.
 
-#### Managing the server in a browser
+### Managing the server in a browser
 The server has a web page for its settings, the players who are online, and the worlds and characters.
 It is on by default and only reachable from the server's own machine.
 The server's window says where to open it, normally [http://localhost:26980/](http://localhost:26980/).
@@ -183,9 +353,9 @@ Leave `WebPageAddress` as it is and use one of these:
   `proxy_pass http://127.0.0.1:26980;`), and that name goes into `WebPageHostNames`.
   Everybody behind the proxy then shares the limit of login attempts (5 wrong ones in 5 minutes).
 
-#### Commands of the server
+### Commands of the server
 Type these in the server's window, without a `/`. Names with spaces go in "quotes".
-In addition to the commands described above there are:
+In addition to the commands for admins [above](#commands) there are:
 - `exit`: Stop the server and disconnect its players.
 - `log [log level(s)]`: Choose which log messages are shown.
 - `saveworld`: Write the world to disk now (it also happens by itself).
@@ -199,137 +369,29 @@ In addition to the commands described above there are:
 A character somebody is playing and the world the server has open cannot be renamed or deleted.
 To rename or delete the open world, first change `"World"` to another one and restart.
 
-#### Admins
+### Admins
 `auth <player name>` makes a connected player an admin (`deauth` takes it back).
 Admins see "Rename" and "Delete" in the list of characters (join again after being made an admin),
 and can use `/characters` in the game's chat. Worlds can only be renamed or deleted in the server's window.
 
-### Settings
-There are a lot of configurable settings that can change how the mod functions.
-
-The host and server admins can change them in the game: pause and choose "Server Settings". The entry is only there
-while you are connected and allowed. Each row shows its help text and default; a value that differs from the default
-is colored. Left and right change a value (hold to go faster), "Reset" sets one back, "Reset all" all of them.
-Changes apply at once for everybody and are saved. Unlike in single player, the game goes on while the menu is open,
-and it closes if you are hit.
-
-The values below can be read and modified by the `/set` command described above.
-All names for the settings are case-insensitive, but are written in case for clarity.
-- `IsPvpEnabled`: whether player vs. player damage is enabled.
-    - Aliases: `pvp`
-- `AlwaysShowMapIcons`: whether player's map locations are always shared on the in-game map.
-    - Aliases: `globalmapicons`
-- `OnlyBroadcastMapIconWithWaywardCompass`: whether a player's map location is only shared when they have the Wayward Compass charm equipped.
-  Note that if map locations are always shared, this setting has no effect.
-    - Aliases: `compassicon`, `compassicons`, `waywardicon`, `waywardicons`
-- `DisplayNames`: Whether overhead names should be displayed.
-    - Aliases: `names`
-- `TeamsEnabled`: Whether player teams are enabled.
-  Players on the same team cannot damage each other.
-  Teams can be selected from the client settings menu.
-    - Aliases: `teams`
-- `AllowSkins`: Whether player skins are allowed.
-  If disabled, players will not be able to use a skin locally, nor will it be transmitted to other players.
-    - Aliases: `skins`
-- `EnforceVersion`: Whether players that run a different SSMP version (version number plus git commit) than the server
-  are refused when joining. Default on.
-    - Aliases: `enforceversion`, `versioncheck`
-- `EnemyHealthScaling`: Whether enemies and bosses have more health when more players are in the same room.
-    - Aliases: `enemyhpscaling`, `hpscaling`
-    - Default: true
-- `BossHealthScalingPercent`: The extra health, in percent, that bosses have for each additional player in the room.
-    - Aliases: `bosshppercent`, `bosshpscale`
-    - Default: 75
-- `EnemyHealthScalingPercent`: The same for normal enemies.
-    - Aliases: `enemyhppercent`, `enemyhpscale`
-    - Default: 50
-- `EnemyHealthScalingMaxPlayers`: The most players that count for the extra health (0 = no limit).
-    - Aliases: `hpscalingmaxplayers`, `hpscalingcap`
-    - Default: 4
-- `EnemyHealthScaleDown`: Whether the extra health goes down again when a player leaves the room.
-    - Alias: `hpscaledown`
-    - Default: true
-- `NeedleDamage`: The number of masks of damage that a player's needle swing deals.
-    - Aliases: `needledmg`
-    - Default: 1
-- `NeedleStrikeDamage`: The number of masks of damage that Needle Strikes deal.
-    - Aliases: `needlestrikedmg`, `strikedmg`, `artdmg`
-    - Default: 2
-- `VoltFilamentDamage`: The number of extra half-masks of damage that silk skills with volt filament should deal.
-  Damage is rounded down after modifiers.
-    - Aliases: `voltfilamentdmg`, `voltdmg`, `filamentdmg`, `voltmodifier`, `voltmod`
-    - Default: 1
-- `ShamanDamage`: The number of extra half-masks of damage that silk skills on shaman crest should deal.
-  Damage is rounded down after modifiers.
-    - Aliases: `shamandmg`, `shamanmodifier`, `shamanmod`
-    - Default: 1
-- `CrossStitchDamage`: The number of masks of damage that Cross Stitch deals.
-    - Aliases: `crossstitchdmg`, `stitchdmg`, `parrydmg`
-    - Default: 1
-- `PaleNailsDamage`: The number of masks of damage that Pale Nails deals.
-    - Aliases: `palenailsdmg`, `palenaildmg`, `paledmg`
-    - Default: 1
-- `RuneRageDamage`: The number of masks of damage that Rune Rage deals.
-    - Aliases: `runeragedmg`
-    - Default: 1
-- `SharpDartDamage`: The number of masks of damage that Sharpdart deals.
-    - Aliases: `sharpdartdmg`, `dartdmg`
-    - Default: 1
-- `SilkSpearDamage`: The number of masks of damage that Silk Spear deals.
-    - Aliases: `silkspeardmg`, `speardmg`
-    - Default: 1
-- `ThreadStormDamage`: The number of masks of damage that Thread Storm deals.
-    - Aliases: `threadstormdmg`, `stormdmg`
-    - Default: 1
-- `WardingBellDamage`: The number of masks of damage that the Warding Bell deals.
-    - Aliases: `wardingbelldmg`, `bindbelldmg`, `belldmg`
-    - Default: 1
-- `ClawMirrorDamage`: The number of masks of damage that the base Claw Mirror deals.
-    - Aliases: `clawmirrordmg`, `mirrordmg`, `mirror1dmg`
-    - Default: 1
-- `ClawMirrorUpgradedDamage`: The number of masks of damage that the upgraded Claw Mirrors deal.
-    - Aliases: `clawmirrorupgradeddmg`, `mirror2dmg`
-    - Default: 1
-- `SawtoothCircletDamage`: The number of masks of damage that Sawtooth Circlet deals.
-    - Aliases: `sawtoothcircletdmg`, `circletdmg`, `umbrelladmg`
-    - Default: 1
-- `PoisonBrewDamage`: The number of masks of damage that a cloud from the poisoned Flea Brew deals.
-    - Aliases: `poisonbrewdmg`, `brewdmg`, `fleabrewdmg`
-    - Default: 1
-- `StraightPinDamage`: The number of masks of damage that a Straight Pin deals.
-    - Aliases: `straightpindmg`, `pindmg`, `pindamage`
-    - Default: 1
-- `ThreefoldPinDamage`: The number of masks of damage that a Threefold Pin deals.
-    - Aliases: `threefoldpindmg`, `threepindmg`, `threepindamage`
-    - Default: 1
-- `LongpinDamage`: The number of masks of damage that a Longpin deals.
-    - Aliases: `longpindmg`
-    - Default: 1
-- `TacksDamage`: The number of masks of damage that Tacks deal.
-    - Aliases: `tackdmg`, `tacksdmg`, `tackdamage`
-    - Default: 1
-
-### Skins
-The system for skins is currently not implemented entirely.
-While it is possible to change skin IDs using the command system, it will most likely not work correctly.
-
 ## Contributing
-There are a few ways you can contribute to this project, which are all outlined below.
-Please also read and adhere to the [contributing guide](https://github.com/Extremelyd1/SSMP/blob/master/CONTRIBUTING.md).
+Please read the [contributing guide](CONTRIBUTING.md), which comes from the original project.
+How the parts of this version work is described in [docs](docs), and the changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-### Github issues
-If you have any suggestions or bug reports, please leave them at the [issues page](https://github.com/Extremelyd1/SSMP/issues).
-Make sure to label the issues correctly and provide a proper explanation.
-Suggestions or feature requests can be labeled with "Enhancement", bug reports with "Bug", etc.
+Please do not report problems with SSMP-Resynced to the original project. This repository has no issue page yet.
 
-## Patreon
-If you like this project and are interested in its development, consider becoming a supporter on
-[Patreon](https://www.patreon.com/Extremelyd1). You will get access to development posts, sneak peeks
-and early access to new features. Additionally, you'll receive a role in the Discord server with access
-to exclusive channels.
+## License and origin
+SSMP-Resynced is a modified version of [SSMP](https://github.com/Extremelyd1/SSMP) by Extremelyd1 and contributors, licensed
+under the [GNU Lesser General Public License, version 2.1](LICENSE) or later.
+It also contains the original project's `entity-sync` branch, on which the synchronization of enemies is based.
+What was changed, when, and from which version of the original is listed in [CHANGELOG.md](CHANGELOG.md) and at the top
+of the modified files. The source code of this version is at <https://github.com/TeeganKrieger/SSMP> (branch `dev`).
+The licenses of the libraries that go along with it are in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
-## Copyright and license
-HKMP is a game modification for Hollow Knight that adds multiplayer.  
+To support the original project, see its [Patreon](https://www.patreon.com/Extremelyd1) and
+[Discord server](https://discord.gg/KbgxvDyzHP).
+
+SSMP is a game modification for Hollow Knight: Silksong that adds multiplayer.  
 Copyright (C) 2026  Extremelyd1
 
     This library is free software; you can redistribute it and/or
