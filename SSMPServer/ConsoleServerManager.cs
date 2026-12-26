@@ -4,6 +4,7 @@
 // 2026-12-24: Removed the unused save file code and the server start override
 // 2026-12-24: Open a world chosen by name, add world and character commands, stop cleanly on Ctrl+C
 // 2026-12-24: Save changed settings, allow added commands and a lock for outside control
+// 2026-12-25: A new world takes gamemode and rules from the config; a world keeps its own settings
 
 using SSMP.Api.Command.Server;
 using SSMP.Game.Server;
@@ -68,7 +69,7 @@ internal class ConsoleServerManager : ServerManager {
         ConsoleLogger consoleLogger
     ) : base(netServer, packetManager, serverSettings) {
         _exitCommand = new ExitCommand(this);
-        _consoleSettingsCommand = new ConsoleSettingsCommand(this, InternalServerSettings);
+        _consoleSettingsCommand = new ConsoleSettingsCommand(this, InternalServerSettings, SaveDefaultSettings);
         _logCommand = new LogCommand(consoleLogger);
         _worldCommands = [
             new WorldsCommand(() => _worlds, Worlds),
@@ -82,9 +83,24 @@ internal class ConsoleServerManager : ServerManager {
     /// </summary>
     /// <param name="root">The folder that holds the worlds.</param>
     /// <param name="name">The name or folder of the world.</param>
-    public void OpenWorld(string root, string name) {
+    /// <param name="options">The settings that name the gamemode and rules of a new world.</param>
+    public void OpenWorld(string root, string name, ConsoleSettings options) {
         _worlds = new WorldStore(root, WorldStore.ComputerId(root));
-        var folder = ServerWorldManager.OpenOrCreate(_worlds, name);
+        var folder = ServerWorldManager.OpenOrCreate(
+            _worlds, name,
+            worldName => NewWorldOptions.Create(
+                worldName, options.Gamemode, options.Preset, options.Rules, InternalServerSettings
+            ),
+            out var created
+        );
+        if (!created && (!string.IsNullOrWhiteSpace(options.Gamemode) || !string.IsNullOrWhiteSpace(options.Preset) ||
+                         options.Rules is { Count: > 0 })) {
+            Logger.Info(
+                $"The world '{name}' exists already: \"Gamemode\", \"Preset\" and \"Rules\" of " +
+                "consolesettings.json only count for a new world"
+            );
+        }
+
         Worlds.Open(_worlds, folder);
         Logger.Info($"World '{name}' opened from {Path.Combine(root, folder)}");
     }
@@ -99,6 +115,14 @@ internal class ConsoleServerManager : ServerManager {
     /// </summary>
     public override void OnUpdateServerSettings() {
         base.OnUpdateServerSettings();
+        SaveDefaultSettings();
+    }
+
+    /// <summary>
+    /// With a world open its settings are kept in it, and the file only gives those of new worlds.
+    /// </summary>
+    public void SaveDefaultSettings() {
+        if (Worlds.IsOpen) return;
 
         lock (_settingsFileLock) ConfigManager.SaveServerSettings(InternalServerSettings);
     }

@@ -15,8 +15,8 @@ namespace SSMP.Game.Command.Server;
 /// Syntax: <c>/difficulty</c> lists the profile of every online player, <c>/difficulty &lt;player&gt;</c> shows the
 /// profile of a single player.
 /// </para>
-/// Players change their own profile with the client-side command of the same name (or the connect menu); the client
-/// command forwards <c>/difficulty &lt;player&gt;</c> to this command.
+/// In a world the difficulty belongs to the character and is chosen when it is created; without one, players change their
+/// own profile on the client, which forwards <c>/difficulty &lt;player&gt;</c> to this command.
 /// </summary>
 internal class DifficultyCommand : IServerCommand, ICommandWithDescription {
     /// <inheritdoc />
@@ -72,10 +72,7 @@ internal class DifficultyCommand : IServerCommand, ICommandWithDescription {
         );
 
         if (target == null) {
-            commandSender.SendMessage(
-                $"Could not find online player '{args[1]}'. Players change their own difficulty with the " +
-                "client command '/difficulty <preset>' or in the multiplayer menu."
-            );
+            commandSender.SendMessage($"Could not find online player '{args[1]}'.");
             return;
         }
 

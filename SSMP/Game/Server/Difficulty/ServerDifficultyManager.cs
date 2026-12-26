@@ -11,10 +11,10 @@ using Logger = SSMP.Logging.Logger;
 namespace SSMP.Game.Server.Difficulty;
 
 /// <summary>
-/// Server-side manager for per-player difficulty (assist) profiles. Players choose their profile themselves on the
-/// client, which applies it locally and sends it to the server after connecting and whenever it changes. The server
-/// trusts the profile and only stores it on the <see cref="ServerPlayerData"/> for the session, so that it can be
-/// viewed with the <c>/difficulty</c> command. Nothing is persisted.
+/// Server-side manager for per-player difficulty (assist) profiles, kept on the <see cref="ServerPlayerData"/> so that
+/// they can be viewed with the <c>/difficulty</c> command. With a world open the profile belongs to the character and
+/// comes from the world. Without one, players choose it on the client, which applies it locally and sends it here; it is
+/// trusted and not persisted.
 /// Contains no Unity or game code, so it works for both the in-game hosted server and the standalone server.
 /// </summary>
 internal class ServerDifficultyManager {
@@ -25,6 +25,19 @@ internal class ServerDifficultyManager {
 
     public ServerDifficultyManager(ServerManager serverManager) {
         _serverManager = serverManager;
+    }
+
+    /// <summary>The world says which difficulty counts for a player.</summary>
+    public void Set(ushort id, DifficultyProfile profile) {
+        var player = _serverManager.Players.Cast<ServerPlayerData>().FirstOrDefault(p => p.Id == id);
+        if (player == null) return;
+
+        player.HasReceivedDifficulty = true;
+        player.Difficulty = profile;
+        TestEventLog.Log(
+            "difficulty_synced",
+            ("player", player.Username), ("id", id), ("profile", profile.ToLogObject())
+        );
     }
 
     /// <summary>
@@ -72,6 +85,9 @@ internal class ServerDifficultyManager {
             Logger.Debug($"Received difficulty profile from unknown player ID {id}");
             return;
         }
+
+        // It belongs to the character then
+        if (_serverManager.Worlds.IsOpen) return;
 
         // Values are already clamped on read, Sanitize also limits the preset name
         var profile = update.Profile;

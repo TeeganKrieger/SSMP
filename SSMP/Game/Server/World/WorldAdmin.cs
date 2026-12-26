@@ -41,6 +41,13 @@ internal class WorldAdmin(ServerWorldManager worlds) {
     /// <param name="newName">The new name, or null to delete.</param>
     /// <param name="by">Who asked for it, for the log.</param>
     public AdminResult EditCharacter(string which, string? newName, string by) {
+        var result = FindCharacter(which, out var found);
+        return result == AdminResult.Ok ? EditCharacterById(found!.Id, newName, by) : result;
+    }
+
+    /// <summary>A character of the open world by its name, or the start of its ID (at least 4 signs).</summary>
+    public AdminResult FindCharacter(string which, out CharacterInfo? character) {
+        character = null;
         if (worlds.Characters() is not { } characters) return AdminResult.NoWorld;
 
         var found = characters.Where(c => Same(c.Name, which)).ToList();
@@ -50,7 +57,8 @@ internal class WorldAdmin(ServerWorldManager worlds) {
 
         if (found.Count != 1) return found.Count == 0 ? AdminResult.NotFound : AdminResult.Ambiguous;
 
-        return EditCharacterById(found[0].Id, newName, by);
+        character = found[0];
+        return AdminResult.Ok;
     }
 
     /// <summary>The same by ID only: a name that reads like another one's ID cannot get in the way.</summary>

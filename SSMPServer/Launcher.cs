@@ -4,6 +4,7 @@
 // 2026-12-24: Can open a named world with full synchronisation, and exits if it cannot be opened
 // 2026-12-24: Starts the web page and its password command; console commands run under the control lock
 // 2026-12-24: Start message shows the full version and the UDP port
+// 2026-12-25: Pass the gamemode settings of a new world on
 
 using SSMP.Game.Settings;
 using SSMP.Logging;
@@ -102,7 +103,9 @@ public class Launcher {
         var fullSynchronisation = consoleSettings.FullSynchronisation;
         if (!string.IsNullOrWhiteSpace(consoleSettings.World)) {
             try {
-                serverManager.OpenWorld(Path.Combine(FileUtil.GetCurrentPath(), "worlds"), consoleSettings.World);
+                serverManager.OpenWorld(
+                    Path.Combine(FileUtil.GetCurrentPath(), "worlds"), consoleSettings.World, consoleSettings
+                );
             } catch (Exception e) {
                 // Better no server than one that plays without saving
                 Logger.Error($"Could not open the world '{consoleSettings.World}', not starting: {e.Message}");

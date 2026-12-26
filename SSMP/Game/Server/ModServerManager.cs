@@ -7,6 +7,7 @@
 // 2026-12-22 to 2026-12-24: Tell the server and the network simulator which player is the host
 // 2026-12-23 to 2026-12-24: Keep the shared history per save or world, with play time and cleared slots
 // 2026-12-24: Save the mod settings on every server settings change
+// 2026-12-25: A world's settings stay out of the host's own ones
 
 using System;
 using System.Collections;
@@ -69,6 +70,8 @@ internal class ModServerManager : ServerManager {
     ) : base(netServer, packetManager, serverSettings) {
         _uiManager = uiManager;
         _modSettings = modSettings;
+        // The running settings are a copy, so that a world's are never written into the mod settings
+        DefaultSettings = modSettings.ServerSettings;
         _settingsCommand = new SettingsCommand(this, InternalServerSettings);
         NetworkSimulator.IsHostPlayer = id => Players.Any(p => p.Id == id && p.AuthKey == _modSettings.AuthKey);
     }

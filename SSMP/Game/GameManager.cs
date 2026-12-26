@@ -1,8 +1,9 @@
-﻿// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
 // Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Changes:
 // 2026-12-18: Claims an instance slot so several game copies use separate settings
 // 2026-12-19: Local server stops when the host's client leaves; each quit step is guarded
+// 2026-12-25: The server runs on a copy of the mod's server settings
 
 using System.IO;
 using SSMP.Game.Client;
@@ -60,7 +61,8 @@ internal class GameManager {
         if (modSettings.ServerSettings == null) {
             modSettings.ServerSettings = new ServerSettings();
         }
-        var serverServerSettings = modSettings.ServerSettings;
+        // A copy: an opened world sets the running settings, the mod settings keep the player's own
+        var serverServerSettings = modSettings.ServerSettings.GetCopy();
 
         _uiManager = new UiManager(
             modSettings,

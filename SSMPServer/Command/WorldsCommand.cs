@@ -40,7 +40,8 @@ internal class WorldsCommand(Func<WorldStore?> store, ServerWorldManager worlds)
         var open = worlds.Folder;
         foreach (var world in worldStore.List()) {
             commandSender.SendMessage(
-                $"{(world.Folder == open ? "* " : "  ")}{world.Meta.Name} (folder '{world.Folder}'): act {world.Meta.Act}, " +
+                $"{(world.Folder == open ? "* " : "  ")}{world.Meta.Name} (folder '{world.Folder}'): {Mode(world.Meta)}, " +
+                $"act {world.Meta.Act}, " +
                 $"last played {world.Meta.LastPlayed:yyyy-MM-dd HH:mm} UTC, characters: " +
                 (world.Characters.Count == 0 ? "none" : string.Join(", ", world.Characters.Select(c => c.Name))) +
                 (world.FromBackup ? " [damaged, loaded from a backup]" : "")
@@ -53,6 +54,11 @@ internal class WorldsCommand(Func<WorldStore?> store, ServerWorldManager worlds)
 
         if (worlds.DiskError is { } error) commandSender.SendMessage($"WARNING: the world is not being saved: {error}");
     }
+
+    private static string Mode(WorldMeta meta) => meta.Gamemode == Gamemode.Standard
+        ? "Standard"
+        : $"{(meta.Gamemode == Gamemode.SteelSoul ? "Steel Soul" : meta.Gamemode.ToString())}, preset {meta.Preset}" +
+          (meta.RunOver ? ", run over" : "");
 
     /// <summary>Only who sits at the server may change worlds.</summary>
     private void Edit(ICommandSender commandSender, string action, string[] arguments) {

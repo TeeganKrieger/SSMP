@@ -95,6 +95,7 @@ internal partial class ServerBossDeathManager {
             fight.Phase = BossFightPhase.Won;
             TestEventLog.Log("boss_fight_over", ("scene", scene), ("result", fight.Phase.ToString()));
             Broadcast(scene, fight);
+            NoteOver(scene, fight);
         }
     }
 

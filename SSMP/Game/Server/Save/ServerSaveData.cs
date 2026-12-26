@@ -6,13 +6,13 @@
 // 2026-12-19: The join snapshot holds world values only, no per-player data
 // 2026-12-20: Added semi-persistent item tracking with removal, and the granted boss rewards
 // 2026-12-24: Added shared quests, a lock for changes and a version number for saving
+// 2026-12-25: Removed the unused Steel Soul check
 
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using SSMP.Game.Client.Save;
 using SSMP.Game.World;
-using SSMP.Logging;
 using SSMP.Networking.Packet.Data;
 
 namespace SSMP.Game.Server.Save;
@@ -23,16 +23,6 @@ namespace SSMP.Game.Server.Save;
 /// serialization of this data to the save file is done with <see cref="ModSaveFile"/>.
 /// </summary>
 internal class ServerSaveData {
-    /// <summary>
-    /// Name of the variable in PlayerData that denotes a Steel Soul save file.
-    /// </summary>
-    private const string SteelSoulVarName = "permadeathMode";
-
-    /// <summary>
-    /// The index that corresponds with the Steel Soul variable.
-    /// </summary>
-    private static readonly ushort SteelSoulIndex;
-
     /// <summary>
     /// The global save data for the server. E.g. broken walls, open doors, etc.
     /// </summary>
@@ -72,15 +62,6 @@ internal class ServerSaveData {
 
     /// <summary>The world changed and has to be saved.</summary>
     public void Touch() => Interlocked.Increment(ref _version);
-
-    /// <summary>
-    /// Static constructor for initializing the indices for the Steel Soul variable.
-    /// </summary>
-    static ServerSaveData() {
-        if (!SaveDataMapping.Instance.PlayerDataIndices.TryGetValue(SteelSoulVarName, out SteelSoulIndex)) {
-            Logger.Warn("Could not find index for steel soul variable");
-        }
-    }
 
     /// <summary>
     /// Get the world snapshot for a joining player: the global save data restricted to world values. Personal values
@@ -127,17 +108,5 @@ internal class ServerSaveData {
             if (removed > 0) Touch();
             return removed;
         }
-    }
-
-    /// <summary>
-    /// Whether the global save data in this instance is for Steel Soul mode.
-    /// </summary>
-    /// <returns>True if the save data is for Steel Soul mode, false otherwise.</returns>
-    public bool IsSteelSoul() {
-        if (!GlobalSaveData.TryGetValue(SteelSoulIndex, out var value)) {
-            return false;
-        }
-
-        return value.Length > 0 && value[0] != 0;
     }
 }

@@ -6,6 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using SSMP.Api.Server;
 using SSMP.Game.Settings;
+using SSMP.Game.World;
 using SSMP.Logging;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
@@ -87,8 +88,11 @@ internal class ServerTeleportManager {
     /// <param name="player">The player.</param>
     /// <returns>True if the player may teleport.</returns>
     public bool MayTeleport(ServerPlayerData player) {
-        return player.IsAuthorized || _serverSettings.AllowTeleport;
+        // In Steel Soul the rule of the world counts for everybody, admins too
+        return player.IsAuthorized && !IsSteelSoul || _serverSettings.AllowTeleport;
     }
+
+    private bool IsSteelSoul => _serverManager.Worlds?.Gamemode == Gamemode.SteelSoul;
 
     /// <summary>
     /// Whether the given scene is a memory scene, which are entered and left through the game's own sequences.
@@ -138,6 +142,13 @@ internal class ServerTeleportManager {
 
         if (player.Id == target.Id) {
             reason = "Cannot teleport to yourself";
+        } else if (IsSteelSoul && !_serverSettings.AllowTeleport) {
+            reason = "Teleporting is disabled in this world";
+        } else if (_serverManager.Worlds?.IsCarrying(player.Id) == true) {
+            reason = $"'{player.Username}' carries a cocoon";
+        } else if (_serverManager.Worlds?.IsDead(player.Id) == true ||
+                   _serverManager.Worlds?.IsDead(target.Id) == true) {
+            reason = "The dead cannot teleport or be teleported to";
         } else if (string.IsNullOrEmpty(player.CurrentScene)) {
             reason = $"'{player.Username}' is not in a scene (loading or in a menu)";
         } else if (string.IsNullOrEmpty(target.CurrentScene) || target.Position == null) {

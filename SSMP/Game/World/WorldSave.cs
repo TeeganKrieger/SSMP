@@ -168,6 +168,10 @@ internal class WorldCharacter {
     [JsonProperty("createdBy")]
     public string CreatedBy { get; set; } = "";
 
+    /// <summary>A hash of who created it, as <see cref="SavedBy"/>. Empty for a character from before.</summary>
+    [JsonProperty("creatorKey", NullValueHandling = NullValueHandling.Ignore)]
+    public string? CreatorKey { get; set; }
+
     [JsonProperty("lastPlayedBy")]
     public string LastPlayedBy { get; set; } = "";
 
@@ -212,6 +216,10 @@ internal class WorldCharacter {
     [JsonProperty("wake", NullValueHandling = NullValueHandling.Ignore)]
     public WakePlace? Wake { get; set; }
 
+    /// <summary>Set while its player is away after leaving in a boss fight (Steel Soul).</summary>
+    [JsonProperty("leftFight", NullValueHandling = NullValueHandling.Ignore)]
+    public LeftFight? LeftFight { get; set; }
+
     /// <summary>The save that last changed this character, to put copies of the world together.</summary>
     [JsonProperty("version", NullValueHandling = NullValueHandling.Ignore)]
     public SaveVersion? Version { get; set; }
@@ -230,6 +238,21 @@ internal class WorldCharacter {
     /// <summary>Every version after this one was saved by <see cref="SavedBy"/>.</summary>
     [JsonProperty("ownSince")]
     public long OwnSince { get; set; }
+}
+
+/// <summary>Where somebody left a boss fight, and how long they have to come back before it counts as a death.</summary>
+internal class LeftFight {
+    [JsonProperty("scene")]
+    public string Scene { get; set; } = "";
+    [JsonProperty("x")]
+    public float X { get; set; }
+    [JsonProperty("y")]
+    public float Y { get; set; }
+    [JsonProperty("area")]
+    public string Area { get; set; } = "";
+    /// <summary>What is left of the time, counted only while the world is played.</summary>
+    [JsonProperty("seconds")]
+    public int Seconds { get; set; }
 }
 
 /// <summary>What the lists show of a character. Filled in by the game of its player with every save.</summary>
