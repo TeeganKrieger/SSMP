@@ -131,6 +131,8 @@ internal class WorldSpectator : IWorldSpectator {
 
     public bool IsActive => IsSpectating;
 
+    public ushort? Target => IsSpectating ? _target : null;
+
     public void RegisterPacketHandlers(PacketManager packetManager) {
         packetManager.RegisterClientUpdatePacketHandler<SpectateViewData>(ClientUpdatePacketId.Spectate, OnView);
     }
