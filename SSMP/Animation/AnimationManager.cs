@@ -8,12 +8,14 @@
 // 2026-12-21 to 2026-12-23: Clawline, Silk Soar, Needle Art charge, hurt, hazard death, status, needolin, taunts
 // 2026-12-21 to 2026-12-23: held poses and more clips sent, unlisted clips sent by name, failing effects caught
 // 2026-12-23: Bell Beast, Cogfly copies, movement sounds and hidden ride travellers shown to other players
+// 2026-12-25: Manhunt teams decide who can hurt whom
 // 2026-12-25: fall animation of a downed player played on other players and stopped by any new clip
 
 using System.Collections.Generic;
 using System.Linq;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Animation.Effects;
+using SSMP.Game.Client.Hunt;
 using SSMP.Animation.Effects.Movement;
 using SSMP.Animation.Effects.SilkSkills;
 using SSMP.Animation.Effects.Tools;
@@ -1372,6 +1374,12 @@ internal class AnimationManager {
     /// Teammates can't damage each other; a player without a team can damage and be damaged by anyone.
     /// </summary>
     private bool CanDamageLocalPlayer(ushort id) {
+        // A match has teams of its own
+        var hunt = HuntLink.Current;
+        if (hunt.InMatch) {
+            return HuntRules.CanHurt(hunt.TeamOf(id), hunt.OwnTeam, hunt.Rules.HuntFriendlyFire);
+        }
+
         var localTeam = _playerManager.LocalPlayerTeam;
         var otherTeam = _playerManager.GetPlayerTeam(id);
 
@@ -1875,6 +1883,7 @@ internal class AnimationManager {
     /// <param name="player">The player to check.</param>
     /// <returns>True if the player is a teammate, otherwise false.</returns>
     private bool IsTeammate(ClientPlayerData player) =>
+        HuntLink.Current.InMatch ? !CanDamageLocalPlayer(player.Id) :
         _serverSettings.TeamsEnabled
         && player.Team != Team.None
         && player.Team == _playerManager.LocalPlayerTeam;

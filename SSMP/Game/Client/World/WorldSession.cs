@@ -8,6 +8,7 @@ using System.Threading;
 using GlobalEnums;
 using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.History;
+using SSMP.Game.Client.Hunt;
 using SSMP.Game.Client.Save;
 using SSMP.Game.Server;
 using SSMP.Game.Server.World;
@@ -56,6 +57,10 @@ internal partial class WorldSession {
     private enum State {
         None,
         WaitingForList,
+        /// <summary>A world with rules: whether it is a match says the state of the server, which may still come.</summary>
+        WaitingForRules,
+        /// <summary>A Manhunt world, no character picked: the lobby, or a match that has none for this player.</summary>
+        InLobby,
         OfferingCopy,
         Picking,
         WaitingForPick,
@@ -82,8 +87,8 @@ internal partial class WorldSession {
     /// <summary>The gamemode of the world of this session, Standard without one.</summary>
     public Gamemode Gamemode => _picked?.Gamemode ?? Gamemode.Standard;
 
-    /// <summary>The rules of the world of this session, null in a Standard world.</summary>
-    public WorldRules? Rules => _picked?.Rules;
+    /// <summary>The rules of the world of this session, null in a Standard world. Those of runners in a match.</summary>
+    public WorldRules? Rules => Gamemode == Gamemode.Manhunt ? HuntLink.Current.Rules.ForRunners() : _picked?.Rules;
 
     /// <summary>The world and the character of the last pick.</summary>
     public string WorldId => _worldId;
@@ -372,6 +377,17 @@ internal partial class WorldSession {
             return;
         }
 
+        if (HuntLink.Current.Status != null) {
+            EnterLobby();
+            return;
+        }
+
+        if (_list.Rules != null && _state != State.WaitingForRules) {
+            _state = State.WaitingForRules;
+            MonoBehaviourUtil.Instance.StartCoroutine(PickWithoutMatch(_session, notice));
+            return;
+        }
+
         _state = State.Picking;
         var session = _session;
         Ui.PickCharacter(
@@ -398,6 +414,14 @@ internal partial class WorldSession {
 
     private void OnPickResult(CharacterPickResult result) {
         if (_state != State.WaitingForPick) return;
+
+        if (result.Error != CharacterPickError.None && HuntLink.Current.Status != null) {
+            // Tried again with a later state of the match
+            TestEventLog.Log("hunt_pick_refused", ("error", result.Error.ToString()));
+            _state = State.InLobby;
+            _nextHuntPick = Time.unscaledTime + 3f;
+            return;
+        }
 
         if (result.Error != CharacterPickError.None) {
             _state = State.Picking;
@@ -531,6 +555,8 @@ internal partial class WorldSession {
                         data.playerData.profileID = Slot;
                         CharacterLoading?.Invoke(data.playerData);
                         gameManager.LoadGameFromUI(Slot, data);
+                    } else if (Gamemode == Gamemode.Manhunt) {
+                        StartWithoutOpening(gameManager);
                     } else {
                         // Nothing of the character before: the game keeps the scene data for a new game
                         SceneData.instance = new SceneData();

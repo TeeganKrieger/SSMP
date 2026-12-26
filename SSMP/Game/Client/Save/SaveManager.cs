@@ -9,6 +9,7 @@
 // 2026-12-23: Items keyed as the game saves them; late room parts watched; boss presence and Act 3 notice
 // 2026-12-24: Server-world characters: unknown values reset, gap check, save import into single player
 // 2026-12-24: Shared quest values, memory exit and early heart boss wins; enum and Bell Beast place fixes
+// 2026-12-25: A hunter of a Manhunt match sends no world values
 // 2026-12-25: Flea caravan, Ballow move and Bay delivery values kept when a world does not have them yet
 // 2026-12-25: Nothing is sent while spectating, and what the server sends then is noted
 
@@ -738,7 +739,8 @@ internal partial class SaveManager {
         Func<byte[]>? deltaEncodeFunc = null
     ) {
         // If we are not connected or the 'permadeathMode' is 2, meaning we have broken/lost Steel Soul
-        if (!_netClient.IsConnected || _sessionEnded || PlayerData.instance.GetInt("permadeathMode") == 2) {
+        if (!_netClient.IsConnected || _sessionEnded || SendsNothing?.Invoke() == true ||
+            PlayerData.instance.GetInt("permadeathMode") == 2) {
             return;
         }
 
@@ -1197,7 +1199,7 @@ internal partial class SaveManager {
         bool isProgress,
         bool isLoading
     ) {
-        if (_sessionEnded) {
+        if (_sessionEnded || SendsNothing?.Invoke() == true) {
             return;
         }
 
@@ -1560,6 +1562,9 @@ internal partial class SaveManager {
     public bool HoldsLoadedCharacter =>
         _loadedSlot > 0 && _loadedData != null && ReferenceEquals(PlayerData.instance, _loadedData) &&
         ReferenceEquals(global::GameManager.SilentInstance?.playerData, _loadedData);
+
+    /// <summary>A hunter of a match changes nothing of the world.</summary>
+    public Func<bool>? SendsNothing;
 
     /// <summary>Whether the session is over for this player: changes of world values are no longer sent.</summary>
     private bool _sessionEnded;
