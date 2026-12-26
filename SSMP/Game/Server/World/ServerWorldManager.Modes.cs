@@ -61,6 +61,14 @@ internal partial class ServerWorldManager : IRunWorld {
 
     public bool IsCarrying(ushort id) => _run?.IsCarrying(id) == true;
 
+    /// <summary>Whether the cocoon of the player's own character lies in the room.</summary>
+    public bool IsOwnCocoonIn(ushort id, string scene) {
+        lock (_gate) {
+            return CharacterOf(id) is { } character && _save?.Cocoons?.TryGetValue(character, out var cocoon) == true &&
+                   cocoon.Carrier == null && cocoon.Scene == scene;
+        }
+    }
+
     /// <summary>Why a setting cannot be changed in the open world, null if it can.</summary>
     public string? SettingRefusal(string id) {
         lock (_gate) {

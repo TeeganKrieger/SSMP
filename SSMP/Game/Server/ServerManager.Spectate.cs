@@ -23,6 +23,7 @@ internal abstract partial class ServerManager {
             playerData.IsSpectating = false;
             playerData.SpectateTarget = null;
             playerData.WatchedScene = "";
+            UpdateHudWanted();
             TestEventLog.Log("spectator", ("player", playerData.Username), ("watching", false));
             return;
         }
@@ -34,13 +35,21 @@ internal abstract partial class ServerManager {
         var target = data.HasTarget && data.Target != id && SeesOnMap(id, data.Target) ? data.Target : (ushort?) null;
         var newTarget = target != playerData.SpectateTarget;
         playerData.SpectateTarget = target;
-        if (newTarget && target is { } watched) TellSpectator(playerData, watched);
+        if (newTarget && target is { } watched) {
+            TellSpectator(playerData, watched);
+            if (_playerData.TryGetValue(watched, out var other) && other.Hud is { } hud) {
+                SendHud(id, watched, hud);
+            }
+        }
 
-        // In a match only the rooms of the own team are shown
-        var loaded = !Worlds.InMatch || target is { } shown && _playerData.TryGetValue(shown, out var seen) &&
-            seen.CurrentScene == data.Loaded
-                ? data.Loaded
-                : "";
+        if (newTarget) UpdateHudWanted();
+
+        // In a match only the rooms of the own team are shown, and the room where the own cocoon lies
+        var loaded = !Worlds.InMatch || (target is { } shown
+            ? _playerData.TryGetValue(shown, out var seen) && seen.CurrentScene == data.Loaded
+            : !data.HasTarget && Worlds.IsOwnCocoonIn(id, data.Loaded))
+            ? data.Loaded
+            : "";
         var newLoad = data.Load != playerData.SpectateLoad || loaded != playerData.WatchedScene;
         playerData.SpectateLoad = data.Load;
         playerData.WatchedScene = loaded;
@@ -82,7 +91,40 @@ internal abstract partial class ServerManager {
             spectator.SpectateTarget = null;
             spectator.WatchedScene = "";
         }
+
+        UpdateHudWanted();
     }
+
+    /// <summary>
+    /// Ask those who are watched for their display, and tell those who are not any more to stop.
+    /// </summary>
+    private void UpdateHudWanted() {
+        foreach (var (id, playerData) in _playerData) {
+            var wanted = _playerData.Values.Any(p => p.IsSpectating && p.SpectateTarget == id);
+            if (wanted == playerData.IsHudWanted) continue;
+
+            playerData.IsHudWanted = wanted;
+            playerData.Hud = null;
+            NetServer.GetUpdateManagerForClient(id)?.SetPacketData(
+                ClientUpdatePacketId.SpectateHudWanted, new SpectateHudWantedData { Wanted = wanted }
+            );
+        }
+    }
+
+    /// <summary>The display of a watched player goes to those who watch them, and nobody else.</summary>
+    private void OnSpectateHud(ushort id, SpectateHudData data) {
+        if (!_playerData.TryGetValue(id, out var playerData) || !playerData.IsHudWanted) return;
+
+        playerData.Hud = data.Values;
+        foreach (var (key, spectator) in _playerData) {
+            if (spectator.IsSpectating && spectator.SpectateTarget == id) SendHud(key, id, data.Values);
+        }
+    }
+
+    private void SendHud(ushort spectator, ushort target, HudValues values) =>
+        NetServer.GetUpdateManagerForClient(spectator)?.SetPacketData(
+            ClientUpdatePacketId.SpectateHud, new SpectateHudViewData { Target = target, Values = values }
+        );
 
     /// <summary>Who and what is in the room that a spectator has just loaded.</summary>
     private void SendWatchedRoom(ServerPlayerData spectator) {

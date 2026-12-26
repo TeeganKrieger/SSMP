@@ -44,6 +44,8 @@ internal class ServerUpdatePacket : UpdatePacket<ServerUpdatePacketId> {
                 return new PacketDataCollection<SettingChangeData>();
             case ServerUpdatePacketId.Spectate:
                 return new SpectateData();
+            case ServerUpdatePacketId.SpectateHud:
+                return new SpectateHudData();
             case ServerUpdatePacketId.Run:
             case ServerUpdatePacketId.Hunt:
                 return new PacketDataCollection<Game.World.RunData>();
