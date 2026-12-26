@@ -18,7 +18,7 @@ internal class LooksSettings {
     private const string FileName = "looks.json";
 
     public static readonly string[] Auras = [
-        "tornado", "tornado-tight", "brew", "brew-dense", "brew-poison", "none", "charge-faint", "charge-strong", "silk-threads", "silk-long", "wisps", "wisps-dense", "thread",
+        "threads-loose", "outline-fill", "tornado", "tornado-tight", "brew", "brew-dense", "brew-poison", "none", "charge-faint", "charge-strong", "silk-threads", "silk-long", "wisps", "wisps-dense", "thread",
         "thread-pulse", "thread-pooled"
     ];
 

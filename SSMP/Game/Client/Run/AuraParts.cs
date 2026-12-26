@@ -215,6 +215,11 @@ internal class AuraPose {
     private readonly tk2dSprite? _sprite;
     private readonly tk2dSpriteAnimator? _animator;
     private float _standing, _ground;
+
+    /// <summary>Her height standing still and where her feet are then, in the units of her picture.</summary>
+    public float StandingHeight => _standing;
+
+    public float Ground => _ground;
     private string? _clip;
 
     public float Bend, Feet;
