@@ -34,7 +34,10 @@ internal class LooksSettings {
     ];
 
     /// <summary>A file of an older version is started fresh: its choices were made among other looks.</summary>
-    private const int NewestVersion = 4;
+    private const int NewestVersion = 5;
+
+    /// <summary>Files from here on keep their sliders; what was since decided is set in them once.</summary>
+    private const int KeptVersion = 4;
 
     /// <summary>Set the try of the Bind in the window, by who makes the Bind.</summary>
     public static Action? TryBind;
@@ -42,16 +45,18 @@ internal class LooksSettings {
     /// <summary>The version of the file; none in the first ones.</summary>
     public int FileVersion;
 
-    public string CarryAura = "tornado-tight";
-    public string FullAura = "tornado-tight";
+    public string CarryAura = "outline-fill";
+    public string FullAura = "outline-fill";
     public string CarryColour = "black";
     public string FullColour = "white";
-    public string InfestColour = "steel";
+    public string InfestColour = "dark steel";
     public float[] CarryOwn = [0.1f, 0.1f, 0.15f];
     public float[] FullOwn = [1f, 0.5f, 0.2f];
     public float Amount = 1f, Size = 1f, Opacity = 1f, Speed = 1f, Rim = 1f;
     /// <summary>How thick the threads of the whirl are.</summary>
     public float Thick = 1.4f;
+    /// <summary>How wide the outline is.</summary>
+    public float OutlineWidth = 1f;
     /// <summary>The brew: how long its particles live, how far they spread, and whether they stay behind her.</summary>
     public float BrewLength = 1f, BrewSpread = 1f;
     /// <summary>None for what the game's effect does.</summary>
@@ -106,7 +111,8 @@ internal class LooksSettings {
 
     private static LooksSettings Load() {
         try {
-            if (File.Exists(FilePath) && FileUtil.LoadObjectFromJsonFile<LooksSettings>(FilePath) is { FileVersion: >= NewestVersion } read) {
+            if (File.Exists(FilePath) && FileUtil.LoadObjectFromJsonFile<LooksSettings>(FilePath) is { FileVersion: >= KeptVersion } read) {
+                if (read.FileVersion < NewestVersion) read.TakeDecided();
                 if (read.Sizes?.Length != Indicators.Length) read.Sizes = Each(1f);
                 if (read.Rights?.Length != Indicators.Length) read.Rights = Each(0f);
                 if (read.Ups?.Length != Indicators.Length) read.Ups = Each(0f);
@@ -121,6 +127,14 @@ internal class LooksSettings {
         }
 
         return new LooksSettings();
+    }
+
+    /// <summary>The looks that were decided for everyone.</summary>
+    private void TakeDecided() {
+        CarryAura = FullAura = "outline-fill";
+        CarryColour = "black";
+        FullColour = "white";
+        InfestColour = "dark steel";
     }
 
     /// <summary>Something was changed: it shows at once and is written a moment later.</summary>

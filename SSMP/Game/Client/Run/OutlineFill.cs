@@ -7,19 +7,15 @@ namespace SSMP.Game.Client.Run;
 
 /// <summary>
 /// A soft edge around her own shape, taken from the very frame that is drawn: copies of it in one colour, moved a little
-/// to all sides and put behind her. It is light up to a level and a wider dark smoke above; the level rises from the
-/// feet to the root of the horns as the cocoon fills. Only full does the light close over the horns, wider, breathing
-/// slowly, after one sweep from the feet to the tips.
+/// to all sides and put behind her. Empty it is a dark smoke; as the cocoon fills it fades over silver to white and grows
+/// wider and stronger. Full it is a wide glow that breathes slowly, after one sweep from the feet to the tips.
 /// </summary>
 [DefaultExecutionOrder(1001)]
 internal class OutlineFill : ProgressAura {
     private const float Width = 0.045f;
 
-    /// <summary>Where the level ends short of full: at the root of the horns, of her height.</summary>
-    private const float HornRoot = 0.8f;
-
-    /// <summary>Half the height over which the light turns into the dark, and how long the sweep of full takes.</summary>
-    private const float Soft = 0.07f, SweepSeconds = 0.5f;
+    /// <summary>How long the sweep takes as it becomes full.</summary>
+    private const float SweepSeconds = 0.5f;
 
     private static readonly Dictionary<Texture, Material> Materials = new();
 
@@ -34,13 +30,11 @@ internal class OutlineFill : ProgressAura {
     private MeshRenderer _renderer = null!;
     private Transform _shape = null!;
     private tk2dSprite? _sprite;
-    private AuraPose _pose = null!;
-    private float _level, _flash, _fill, _time, _low, _sweep = 2f;
+    private float _level, _flash, _fill, _time, _sweep = 2f;
     private bool _started, _wasFull;
 
     public override void Make(Renderer look, Transform carrier) {
         base.Make(look, carrier);
-        _pose = new AuraPose(carrier);
         _sprite = carrier.GetComponent<tk2dSprite>();
         _mesh = new Mesh();
         _mesh.MarkDynamic();
@@ -53,11 +47,10 @@ internal class OutlineFill : ProgressAura {
         if (Carrier == null || _sprite == null) return;
 
         var passed = Time.deltaTime;
-        _pose.Update(passed);
         var definition = _sprite.CurrentSprite;
         var material = definition == null ? null
             : definition.materialInst != null ? definition.materialInst : definition.material;
-        _renderer.enabled = Look.enabled && material != null && material.mainTexture != null && _pose.StandingHeight > 0f;
+        _renderer.enabled = Look.enabled && material != null && material.mainTexture != null;
         if (!_renderer.enabled) return;
 
         _renderer.sharedMaterial = Flat(material!.mainTexture!);
@@ -77,7 +70,7 @@ internal class OutlineFill : ProgressAura {
         _wasFull = Full;
         _sweep += passed / SweepSeconds;
 
-        if (fill > _fill + 0.01f || fill < _fill - 0.01f) _flash = 1f;
+        if (Mathf.Abs(fill - _fill) > 0.01f) _flash = 1f;
         _fill = fill;
         _level += (fill - _level) * (1f - Mathf.Exp(-passed / 0.17f));
         _flash = Mathf.Max(0f, _flash - passed / 0.45f);
@@ -88,64 +81,46 @@ internal class OutlineFill : ProgressAura {
     private void Build(tk2dSpriteDefinition definition) {
         var scale = _sprite!.scale;
         var size = Mathf.Max(0.01f, Mathf.Abs(Carrier.lossyScale.y));
-        // By her height standing, so that the level does not jump with each pose; low on the ground or curled up, by
-        // the frame itself, which is calmer there
-        var low = _pose.Lie > 0.5f || _pose.Tall < 0.65f ? 1f : 0f;
-        _low = Mathf.MoveTowards(_low, low, Time.deltaTime * 5f);
-        var box = _sprite.GetBounds();
-        var from = Mathf.Lerp(_pose.Ground, box.min.y, _low);
-        var height = Mathf.Lerp(_pose.StandingHeight, box.size.y, _low);
-        // Full is closed all round; short of it the level stays below the horns
-        var level = Full ? float.MaxValue : from + height * HornRoot * _level;
-
         var pulse = Full ? 0.5f + 0.5f * Mathf.Sin(_time * 3f) : 0f;
         var width = Width * Size * (1f + 0.25f * pulse) / size;
         var strength = Mathf.Clamp01(Strength);
-        var light = Whole;
-        var dark = Carry;
-        // A trace of cool grey in the outer smoke, or it is lost in a dark room
-        var smoke = Color.Lerp(Carry, new Color(0.34f, 0.4f, 0.52f), Carry.maxColorComponent < 0.45f ? 0.55f * Rim : 0f);
 
         _points.Clear();
         _uvs.Clear();
         _colours.Clear();
         _triangles.Clear();
 
-        // Under the level: light, with a fainter rim around it
-        var under = level < float.MaxValue ? level - Soft : level;
-        Ring(width, Faint(light, 0.45f * strength), float.MinValue, under, 8);
-        Ring(width * 2f, Faint(light, (0.14f + 0.06f * pulse) * strength), float.MinValue, under, 12);
-        if (level < float.MaxValue) {
-            // A short soft step from the light to the dark
-            const int slices = 3;
-            for (var i = 0; i < slices; i++) {
-                var part = (i + 0.5f) / slices;
-                var above = level - Soft + 2f * Soft * i / slices;
-                var below = level - Soft + 2f * Soft * (i + 1) / slices;
-                var colour = Color.Lerp(light, dark, part);
-                Ring(width * (1f + 0.3f * part), Faint(colour, Mathf.Lerp(0.45f, 0.26f, part) * strength), above, below, 8);
-                Ring(width * (2f + 0.4f * part), Faint(colour, Mathf.Lerp(0.14f, 0.09f, part) * strength), above, below, 12);
-            }
-
-            // Above: a soft dark smoke, clearly wider than her own line
-            Ring(width * 1.3f, Faint(dark, 0.26f * strength), level + Soft, float.MaxValue, 8);
-            Ring(width * 2.4f, Faint(smoke, 0.11f * strength), level + Soft, float.MaxValue, 12);
-            // A tiny brighter spot where the level meets her sides
-            Ring(width * 1.3f, Faint(Color.white, 0.55f * strength), level - 0.025f, level + 0.025f, 8);
+        if (Full) {
+            Ring(width, Faint(Whole, 0.45f * strength), float.MinValue, float.MaxValue, 8);
+            Ring(width * 2f, Faint(Whole, (0.14f + 0.06f * pulse) * strength), float.MinValue, float.MaxValue, 12);
+            Ring(width * 3.2f, Faint(Whole, (0.08f + 0.05f * pulse) * strength), float.MinValue, float.MaxValue, 12);
+            Ring(width * 4.6f, Faint(Whole, (0.04f + 0.025f * pulse) * strength), float.MinValue, float.MaxValue, 12);
         } else {
-            // Full: a wider glow
-            Ring(width * 3.2f, Faint(light, (0.08f + 0.05f * pulse) * strength), float.MinValue, level, 12);
-            Ring(width * 4.6f, Faint(light, (0.04f + 0.025f * pulse) * strength), float.MinValue, level, 12);
-        }
-
-        // New silk or lost: a short light where the level is
-        if (_flash > 0f && level < float.MaxValue) {
-            Ring(width * 2.6f, Faint(Color.white, 0.25f * _flash * strength), level - 0.12f, level + 0.12f, 8);
+            var colour = Shade(_level);
+            var bright = 1f + 0.4f * _flash;
+            colour = Color.Lerp(colour, Color.white, 0.3f * _flash);
+            // A trace of cool grey where it is dark, or it is lost in a dark room
+            var grey = (1f - Mathf.Clamp01(_level * 2f)) * (Carry.maxColorComponent < 0.45f ? Rim : 0f);
+            var cool = new Color(0.42f, 0.49f, 0.64f);
+            var inner = Color.Lerp(colour, cool, 0.2f * grey);
+            var outer = Color.Lerp(colour, cool, 0.75f * grey);
+            Ring(
+                width * (1.15f + 0.15f * _level), Faint(inner, Mathf.Lerp(0.28f, 0.38f, _level) * bright * strength),
+                float.MinValue, float.MaxValue, 8
+            );
+            Ring(
+                width * (2.3f + 0.3f * _level), Faint(outer, Mathf.Lerp(0.14f, 0.12f, _level) * bright * strength),
+                float.MinValue, float.MaxValue, 12
+            );
+            if (_level > 0.3f) {
+                Ring(width * 3f, Faint(colour, 0.035f * _level * strength), float.MinValue, float.MaxValue, 12);
+            }
         }
 
         // Becoming full: one short bright sweep from the feet to the tips
         if (_sweep < 1f) {
-            var at = from + height * 1.1f * _sweep;
+            var box = _sprite.GetBounds();
+            var at = box.min.y + box.size.y * 1.1f * _sweep;
             Ring(width * 2.8f, Faint(Color.white, 0.6f * strength), at - 0.2f, at + 0.2f, 8);
         }
 
@@ -172,6 +147,17 @@ internal class OutlineFill : ProgressAura {
                 }
             }
         }
+    }
+
+    /// <summary>From the carry color over silver to the full one, so that the middle is no flat grey.</summary>
+    private Color Shade(float fill) {
+        var silver = Color.Lerp(Carry, Whole, 0.5f);
+        // Between dark and light a cool, clear silver stands better than the plain middle
+        if (Carry.maxColorComponent < 0.45f && Whole.maxColorComponent > 0.8f && Whole.b > 0.8f) {
+            silver = new Color(0.56f, 0.64f, 0.8f);
+        }
+
+        return fill < 0.5f ? Color.Lerp(Carry, silver, fill * 2f) : Color.Lerp(silver, Whole, fill * 2f - 1f);
     }
 
     /// <summary>Add the part of one triangle that lies between two heights, moved to its side.</summary>

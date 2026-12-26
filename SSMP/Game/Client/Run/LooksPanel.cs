@@ -90,7 +90,7 @@ internal class LooksPanel : MonoBehaviour {
 
     /// <summary>The words shown for the ids, which stay in the log and the commands.</summary>
     private static readonly Dictionary<string, string> Words = new() {
-        ["ribbon"] = "Silk ribbon", ["outline-fill"] = "Outline that fills", ["tornado"] = "Silk tornado", ["tornado-tight"] = "Silk tornado, tight", ["brew"] = "Flea brew", ["brew-dense"] = "Flea brew, dense",
+        ["ribbon"] = "Silk ribbon", ["outline-fill"] = "Outline", ["tornado"] = "Silk tornado", ["tornado-tight"] = "Silk tornado, tight", ["brew"] = "Flea brew", ["brew-dense"] = "Flea brew, dense",
         ["brew-poison"] = "Flea brew, poison", ["none"] = "None", ["charge-faint"] = "Charge glow, faint", ["charge-strong"] = "Charge glow, strong",
         ["silk-threads"] = "Silk threads, short", ["silk-long"] = "Silk threads, long", ["wisps"] = "Smoke, light",
         ["wisps-dense"] = "Smoke, dense", ["thread"] = "Black thread", ["thread-pulse"] = "Black thread, pulsing",
@@ -284,9 +284,11 @@ internal class LooksPanel : MonoBehaviour {
         // What the other auras have in common: copies of effects and loose silk
         var other = chosen.Any(a => a != "none" && !BrewAura.Is(a) && !a.StartsWith("tornado") && !ProgressAura.Is(a));
         var moving = brew || whirl || other;
+        var outline = chosen.Contains("outline-fill");
 
         if (moving) looks.Amount = Slider("Amount", looks.Amount, 0.2f, 3f);
-        looks.Size = Slider(brew && !whirl && !other ? "Particle size" : "Size", looks.Size, 0.4f, 2.5f);
+        if (outline) looks.OutlineWidth = Slider("Width", looks.OutlineWidth, 0.5f, 2f);
+        if (moving || ribbon) looks.Size = Slider(brew && !whirl && !other ? "Particle size" : "Size", looks.Size, 0.4f, 2.5f);
         looks.Opacity = Slider("Strength", looks.Opacity, 0.1f, 2f);
         if (moving) looks.Speed = Slider("Speed", looks.Speed, 0.2f, 3f);
 

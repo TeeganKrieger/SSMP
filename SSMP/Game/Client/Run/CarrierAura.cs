@@ -286,7 +286,7 @@ internal class CarrierAura {
             var layer = new Layer { Object = made, Name = name, Tornado = tornado, Brew = brew, Progress = quiet };
             made.SetActive(true);
             if (quiet != null) {
-                quiet.Size = looks.Size;
+                quiet.Size = quiet is OutlineFill ? looks.OutlineWidth : looks.Size;
                 quiet.Thick = looks.Thick;
                 quiet.Rim = looks.Rim;
                 layer.Weigh.Add(weight => quiet.Strength = Mathf.Clamp01(looks.Opacity * weight));
