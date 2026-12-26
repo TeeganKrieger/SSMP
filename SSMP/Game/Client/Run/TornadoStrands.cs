@@ -43,6 +43,11 @@ internal sealed class TornadoStrands {
         public float Bend, Tall, Feet;
 
         /// <summary>
+        /// The sides of the body's picture: no thread goes further beyond them than a little. Both zero for no limit.
+        /// </summary>
+        public float Left, Right;
+
+        /// <summary>
         /// How much the body lies flat; then its middle, half its length (negative with the head to the left) and how
         /// far it is around it.
         /// </summary>
@@ -105,6 +110,15 @@ internal sealed class TornadoStrands {
         return value * value * (3f - 2f * value);
     }
 
+    /// <summary>How far a thread may go beyond the body's sides, about a quarter of its width.</summary>
+    private const float Beyond = 0.25f;
+
+    /// <summary>Softly held: what goes further out is drawn in, never more than <see cref="Beyond"/>.</summary>
+    private static float Held(float x, float left, float right) {
+        var out_ = x > right ? x - right : x < left ? x - left : 0f;
+        return out_ == 0f ? x : x - out_ + Beyond * (float) System.Math.Tanh(out_ / Beyond);
+    }
+
     /// <summary>Make the strands of this moment. Returns how many there are.</summary>
     public int Build(in State state) {
         var fill = Clamp(state.Fill);
@@ -156,6 +170,7 @@ internal sealed class TornadoStrands {
             var along = Clamp(up);
             var root = (float) System.Math.Sqrt(along);
             _midX[i] = radius * broad * cos + aside + state.Bend * along * root + (sway + state.LeanX) * along;
+            if (state.Right > state.Left) _midX[i] = Held(_midX[i], state.Left, state.Right);
             // The paths stand across the axis
             var slope = 1.5f * state.Bend * root / (2.7f * System.Math.Max(0.4f, state.Tall));
             slope = slope < -0.6f ? -0.6f : slope > 0.6f ? 0.6f : slope;

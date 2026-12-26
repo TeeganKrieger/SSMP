@@ -151,6 +151,12 @@ internal class AuraThreads : MonoBehaviour {
 internal class AuraPose {
     private const float Smoothing = 0.1f;
 
+    /// <summary>Coming upright again is followed faster, or the top would stay ahead of her.</summary>
+    private const float Straightening = 0.05f;
+
+    /// <summary>Animations during which the lean goes away as they play.</summary>
+    private static readonly string[] Ending = ["Sprint To Run", "Sprint Skid", "Run To"];
+
     /// <summary>
     /// How far the head is ahead of the feet, forwards, for animations whose name begins so; the first that fits.
     /// These are estimates, to be set right by what is seen.
@@ -163,7 +169,7 @@ internal class AuraPose {
         ("Downspike Recovery", 0.2f), ("DownSpike", 0.3f), ("Downspike", 0.6f),
         ("Wallrun", 0.2f), ("Wall Scramble", 0.2f), ("Wall Slide", -0.3f), ("Wall Cling", -0.1f), ("Walljump", 0.2f),
         ("FallToProstrate", 0.9f), ("Fall", 0.15f), ("Weak Fall", 0.2f),
-        ("Prostrate Rise", 0.6f), ("ProstrateRise", 0.5f), ("Kneeling", 0.4f), ("Abyss Kneel", 0.5f),
+        ("Prostrate Rise", 0.3f), ("ProstrateRise", 0.3f), ("Kneeling", 0.4f), ("Abyss Kneel", 0.5f),
         ("Sit", 0.1f), ("Bench", 0.1f), ("NeedolinSit", 0.1f),
         ("HardLand", 0.2f), ("Super Hard Land", 0.5f), ("Slide", 0.4f), ("Weak Walk", 0.35f), ("Walk", 0.2f),
         ("Stun", 0.2f)
@@ -194,6 +200,9 @@ internal class AuraPose {
     public float Lie, LieHalf, LieRound = 0.4f;
     public Vector2 LieMiddle;
 
+    /// <summary>The sides of the drawn picture, from the carrier's place.</summary>
+    public float Left, Right;
+
     public AuraPose(Transform carrier) {
         _carrier = carrier;
         _sprite = carrier.GetComponent<tk2dSprite>();
@@ -216,6 +225,13 @@ internal class AuraPose {
             break;
         }
 
+        var clip = _animator.CurrentClip;
+        var frames = clip?.frames?.Length ?? 0;
+        var played = frames > 1 ? Mathf.Clamp01(_animator.CurrentFrame / (frames - 1f)) : 0f;
+        foreach (var begins in Ending) {
+            if (name.StartsWith(begins, System.StringComparison.Ordinal)) lean *= 1f - played;
+        }
+
         var scale = _carrier.lossyScale;
         // Heroes are drawn looking left, and mirrored to look right
         var forwards = scale.x < 0f ? 1f : -1f;
@@ -225,17 +241,32 @@ internal class AuraPose {
             if (name.StartsWith(begins, System.StringComparison.Ordinal)) feet = 0f;
         }
 
-        // Lying flat: the whirl goes along the ground, over the whole length of the picture
-        var lies = name.StartsWith("Prostrate", System.StringComparison.Ordinal) && !name.Contains("Rise");
+        // Low on the ground the whirl lies along the body, inside its picture: flat while lying, and coming up with
+        // the body as a rising animation plays
+        var lies = 0f;
+        if (name.StartsWith("Prostrate", System.StringComparison.Ordinal)) {
+            var rises = name.Contains("Rise");
+            var up = Mathf.Clamp01((played - 0.35f) / 0.65f);
+            lies = rises ? 1f - up * up * (3f - 2f * up) : 1f;
+        }
         var follow = _clip == null ? 1f : 1f - Mathf.Exp(-passed / Smoothing);
-        Bend = Mathf.Lerp(Bend, lean * forwards, follow);
+        var straightens = Mathf.Abs(lean) < Mathf.Abs(Bend) && _clip != null;
+        Bend = Mathf.Lerp(Bend, lean * forwards, straightens ? 1f - Mathf.Exp(-passed / Straightening) : follow);
+        float one = box.min.x * scale.x, other = box.max.x * scale.x;
+        var sides = _clip == null ? 1f : 1f - Mathf.Exp(-passed / Straightening);
+        Left = Mathf.Lerp(Left, Mathf.Min(one, other), sides);
+        Right = Mathf.Lerp(Right, Mathf.Max(one, other), sides);
         Tall = Mathf.Lerp(Tall, tall, follow);
         Feet = Mathf.Lerp(Feet, feet, follow);
-        Lie = Mathf.Lerp(Lie, lies ? 1f : 0f, follow);
-        if (lies) {
-            LieMiddle = new Vector2(box.center.x * scale.x, box.center.y * Mathf.Abs(scale.y));
-            LieHalf = 0.45f * box.size.x * Mathf.Abs(scale.x) * forwards;
-            LieRound = Mathf.Clamp(0.55f * box.size.y * Mathf.Abs(scale.y), 0.25f, 0.6f);
+        Lie = Mathf.Lerp(Lie, lies, follow);
+        if (lies > 0f) {
+            float width = box.size.x * Mathf.Abs(scale.x), height = box.size.y * Mathf.Abs(scale.y);
+            // Never higher than the picture, so nothing above the horns, and inside its two ends
+            LieRound = Mathf.Clamp(0.42f * height, 0.2f, 0.6f);
+            LieHalf = Mathf.Max(0.2f, 0.5f * width - LieRound) * forwards;
+            LieMiddle = new Vector2(
+                box.center.x * scale.x, box.min.y * Mathf.Abs(scale.y) + Mathf.Max(LieRound, 0.45f * height)
+            );
         }
 
         if (name == _clip) return;
@@ -243,7 +274,7 @@ internal class AuraPose {
         _clip = name;
         TestEventLog.Log(
             "looks_pose", ("clip", name), ("lean", lean), ("forwards", forwards), ("tall", tall), ("feet", feet),
-            ("lies", lies), ("width", box.size.x),
+            ("lies", lies), ("width", box.size.x), ("round", LieRound), ("middle", LieMiddle.y),
             ("box", box.size.y), ("standing", _standing)
         );
     }
@@ -378,7 +409,8 @@ internal class AuraTornado : MonoBehaviour {
         if (_carrier == null) return;
 
         _pose.Update(passed);
-        var lying = ((Vector2) (_carrier.position - transform.position) + _pose.LieMiddle) / size;
+        var apart = (Vector2) (_carrier.position - transform.position);
+        var lying = (apart + _pose.LieMiddle) / size;
 
         _time += passed;
         _turned += passed * Speed * TornadoStrands.TurnRate(_fill);
@@ -386,7 +418,7 @@ internal class AuraTornado : MonoBehaviour {
         var state = new TornadoStrands.State {
             Turned = _turned, Climbed = _climbed, Time = _time,
             // Only a little, or it would take back the forward lean of running
-            LeanX = Mathf.Clamp(-_moving.x * 0.02f, -0.2f, 0.2f) / size,
+            LeanX = Mathf.Clamp(-_moving.x * 0.015f, -0.12f, 0.12f) / size,
             LeanY = Mathf.Clamp(-_moving.y * 0.025f, -0.3f, 0.3f) / size,
             Fill = _fill, Full = Full, Amount = Amount, Strength = Strength, Rim = Rim, Thick = Thick,
             Red = Colour.r, Green = Colour.g, Blue = Colour.b,
@@ -395,6 +427,7 @@ internal class AuraTornado : MonoBehaviour {
             Turn = Full ? 1f : Mix ? 0.92f * _fill : 0f,
             Flash = _flash,
             Bend = _pose.Bend / size, Tall = _pose.Tall, Feet = _pose.Feet / size,
+            Left = (apart.x + _pose.Left) / size, Right = (apart.x + _pose.Right) / size,
             Lie = _pose.Lie, LieX = lying.x, LieY = lying.y, LieHalf = _pose.LieHalf / size,
             LieRound = _pose.LieRound / size
         };
