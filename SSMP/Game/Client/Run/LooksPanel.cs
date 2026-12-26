@@ -85,8 +85,11 @@ internal class LooksPanel : MonoBehaviour {
         ["second bar"] = "Second silk bar", ["hanging"] = "Hanging cocoons", ["at the hero"] = "Above the head",
         ["aura only"] = "Aura only", ["masks"] = "Heads with names", ["black"] = "Black", ["steel"] = "Steel",
         ["gold"] = "Gold", ["green"] = "Green", ["own"] = "My own", ["white"] = "White",
-        ["game"] = "The game's own", ["off"] = "Off"
+        ["silver"] = "Silver", ["dark steel"] = "Dark steel", ["bronze"] = "Bronze", ["game"] = "The game's own", ["off"] = "Off"
     };
+
+    /// <summary>An id without words is shown as it is: a missing one closed the window.</summary>
+    private static string Word(string id) => Words.TryGetValue(id, out var word) ? word : id;
 
     private int _tab = 3, _picked = 3;
     private bool _wasVisible;
@@ -170,6 +173,8 @@ internal class LooksPanel : MonoBehaviour {
         } catch (Exception e) {
             Logger.Warn($"The window of the looks failed: {e.Message}");
             Toggle();
+            // Otherwise it would open on the page that failed
+            _tab = _picked = 3;
         }
     }
 
@@ -208,7 +213,7 @@ internal class LooksPanel : MonoBehaviour {
                 break;
             case 2:
                 looks.Indicator = 1 + GUILayout.SelectionGrid(
-                    looks.Indicator - 1, LooksSettings.Indicators.Select(i => Words[i]).ToArray(), 1
+                    looks.Indicator - 1, LooksSettings.Indicators.Select(Word).ToArray(), 1
                 );
                 GUILayout.Space(8f);
                 GUILayout.Label("Size and place of this one");
@@ -254,7 +259,7 @@ internal class LooksPanel : MonoBehaviour {
 
     private static string Choice(string now, string[] all, bool black) {
         var index = System.Math.Max(0, Array.IndexOf(all, now));
-        var names = all.Select(id => black && id.StartsWith("wisps") ? "Black " + Words[id].ToLowerInvariant() : Words[id])
+        var names = all.Select(id => black && id.StartsWith("wisps") ? "Black " + Word(id).ToLowerInvariant() : Word(id))
                        .ToArray();
         return all[GUILayout.SelectionGrid(index, names, all.Length > 4 ? 2 : all.Length)];
     }
