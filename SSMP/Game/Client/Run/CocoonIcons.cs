@@ -58,7 +58,9 @@ internal class CocoonIcons {
                 var full = fills[i] >= 1f;
                 glow.enabled = full;
                 if (full) {
-                    glow.color = new Color(0.85f, 0.95f, 1f, 0.55f + 0.35f * Mathf.Sin(Time.unscaledTime * 4f));
+                    var colour = CarrierAura.FullColour;
+                    colour.a = 0.65f + 0.3f * Mathf.Sin(Time.unscaledTime * 4f);
+                    glow.color = colour;
                 }
             }
 

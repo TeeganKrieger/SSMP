@@ -14,18 +14,23 @@ namespace SSMP.Game.Client.Run;
 
 /// <summary>
 /// The dark aura of whoever carries cocoons, in another colour once one of them is full. There are several candidates to
-/// choose from (<c>/debug aura</c>): soft wisps made here, the black thread of the game's Act 3 enemies, and particle
-/// systems of the hero.
+/// choose from (<c>/debug aura</c>): the glow of a charging needle art, silk of the game's or made here, soft wisps made
+/// here, and the black thread of the game's Act 3 enemies.
 /// </summary>
 internal class CarrierAura {
     private static readonly Color Black = new(0f, 0f, 0f, 1f);
 
     /// <summary>The colours to choose from for a full cocoon, the first is used without a choice.</summary>
     private static readonly (string Name, Color Colour)[] FullColours = [
-        ("red", new Color(0.8f, 0.05f, 0.1f, 1f)),
-        ("silver", new Color(0.86f, 0.92f, 1f, 1f)),
-        ("gold", new Color(1f, 0.76f, 0.2f, 1f))
+        ("gold", new Color(1f, 0.76f, 0.2f, 1f)),
+        // Clear and cool, far from the yellowish green of the poison tools
+        ("green", new Color(0.3f, 1f, 0.62f, 1f))
     ];
+
+    private static int _colour;
+
+    /// <summary>The colour that says a cocoon is full, also for the icons below the silk.</summary>
+    public static Color FullColour => FullColours[_colour].Colour;
 
     /// <summary>A pale rim around the black wisps: black alone is lost in a dark room.</summary>
     private static readonly Color Rim = new(0.45f, 0.42f, 0.6f, 1f);
@@ -37,24 +42,28 @@ internal class CarrierAura {
     private const float Step = 0.001f;
 
     private enum Kind {
+        Charge,
+        SilkBind,
+        SilkThreads,
         Wisps,
         DenseWisps,
         Thread,
         ThreadPulse,
-        ThreadPooled,
-        HeroParticles
+        ThreadPooled
     }
 
-    private record Candidate(string Name, Kind Kind, string From, Func<HeroController, Component?>? Source = null);
+    private record Candidate(string Name, Kind Kind, string From, float Strength = 1f);
 
     private static readonly Candidate[] Candidates = [
+        new("charge-faint", Kind.Charge, "hero: artChargeEffect and artChargedEffect", 0.28f),
+        new("charge-strong", Kind.Charge, "hero: artChargeEffect and artChargedEffect", 0.85f),
+        new("silk-bind", Kind.SilkBind, "hero: Bind Effects/Bind Silk"),
+        new("silk-threads", Kind.SilkThreads, "made here: loose threads"),
         new("wisps", Kind.Wisps, "made here: light"),
         new("wisps-dense", Kind.DenseWisps, "made here: dense"),
         new("thread", Kind.Thread, "Effects.BlackThreadEnemyEffect"),
         new("thread-pulse", Kind.ThreadPulse, "Effects.BlackThreadEnemyEffect and the pulsing dark tint"),
-        new("thread-pooled", Kind.ThreadPooled, "Effects.BlackThreadPooledEffect"),
-        new("quicken", Kind.HeroParticles, "hero: quickeningEffectPrefab", h => h.quickeningEffectPrefab),
-        new("poison", Kind.HeroParticles, "hero: quickeningPoisonEffectPrefab", h => h.quickeningPoisonEffectPrefab)
+        new("thread-pooled", Kind.ThreadPooled, "Effects.BlackThreadPooledEffect")
     ];
 
     private class Aura {
@@ -71,14 +80,14 @@ internal class CarrierAura {
 
     private readonly Dictionary<ushort, Aura> _auras = new();
 
-    /// <summary>The candidate in use, and the colour for a full cocoon.</summary>
-    private int _chosen = 1, _colour;
+    /// <summary>The candidate in use.</summary>
+    private int _chosen = 5;
 
     /// <summary>Tried out on the own hero without any cocoon: whether with the colour of a full one.</summary>
     public bool? Trying { get; private set; }
 
     /// <summary>
-    /// <c>/debug aura &lt;number|name|off|burst&gt; [full [red|silver|gold]]</c>. Returns the line for the chat.
+    /// <c>/debug aura &lt;number|name|off|burst&gt; [full [gold|green]]</c>. Returns the line for the chat.
     /// </summary>
     public string Choose(string what, string[] rest) {
         if (what == "off") {
@@ -198,11 +207,13 @@ internal class CarrierAura {
             LogSources();
             var tint = full ? FullColours[_colour].Colour : Black;
             GameObject? made = candidate.Kind switch {
+                Kind.Charge => Animated(hero, tint, candidate.Strength, hero.artChargeEffect, hero.artChargedEffect),
+                Kind.SilkBind => Animated(hero, tint, 0.9f, BindSilk(hero)),
+                Kind.SilkThreads => Threads(at, tint),
                 Kind.Wisps => Wisps(at, tint, full, 1f),
                 Kind.DenseWisps => Wisps(at, tint, full, 2.2f),
                 Kind.Thread or Kind.ThreadPulse => Thread(Effects.BlackThreadEnemyEffect, full ? tint : null),
-                Kind.ThreadPooled => Thread(Effects.BlackThreadPooledEffect, full ? tint : null),
-                _ => HeroSystems(candidate.Source!(hero), tint)
+                _ => Thread(Effects.BlackThreadPooledEffect, full ? tint : null)
             };
             if (made == null) {
                 TestEventLog.Log("run_aura_candidate", ("name", candidate.Name), ("found", false));
@@ -215,7 +226,9 @@ internal class CarrierAura {
             foreach (var system in systems) system.Play();
             TestEventLog.Log(
                 "run_aura_candidate", ("number", _chosen + 1), ("name", candidate.Name), ("from", candidate.From),
-                ("full", full ? FullColours[_colour].Name : ""), ("found", true), ("systems", Describe(systems))
+                ("full", full ? FullColours[_colour].Name : ""), ("found", true), ("systems", Describe(systems)),
+                ("renderers", made.GetComponentsInChildren<Renderer>(true)
+                    .Select(r => $"{r.name}:{r.sharedMaterial?.shader.name}").Distinct().ToList())
             );
             return new Aura { Object = made, Full = full, Candidate = _chosen };
         } catch (Exception e) {
@@ -335,35 +348,53 @@ internal class CarrierAura {
         if (shader != null) renderer.material = new Material(shader) { mainTexture = renderer.sharedMaterial.mainTexture };
     }
 
-    /// <summary>The particle systems of one of the hero's effects, running for ever.</summary>
-    private static GameObject? HeroSystems(Component? source, Color tint) {
-        if (source == null) return null;
+    private static GameObject? BindSilk(HeroController hero) =>
+        hero.gameObject.FindGameObjectInChildren("Bind Effects")?.FindGameObjectInChildren("Bind Silk");
 
-        var made = Copy(source.gameObject);
-        made.transform.rotation = source.transform.rotation;
-        foreach (var part in made.GetComponentsInChildren<Transform>(true)) part.gameObject.SetActive(true);
-        var shader = Shader.Find("Sprites/Default");
-        foreach (var system in made.GetComponentsInChildren<ParticleSystem>(true)) {
-            var main = system.main;
-            main.loop = true;
-            main.playOnAwake = true;
-            main.startDelay = 0f;
-            main.stopAction = ParticleSystemStopAction.None;
-            main.startColor = tint;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
+    /// <summary>
+    /// Copies of animated effects of the hero, where they sit on the hero, in one colour. Only what draws is copied, so
+    /// no sound starts, and the hero's own objects are only read: a real charge or bind is not disturbed.
+    /// </summary>
+    private static GameObject? Animated(HeroController hero, Color tint, float alpha, params GameObject?[] sources) {
+        var made = new GameObject("SSMP Aura");
+        made.SetActive(false);
+        var centre = (Vector3) Centre(hero.transform);
+        centre.z = hero.transform.position.z;
+        var colour = new Color(tint.r, tint.g, tint.b, alpha);
+        foreach (var source in sources) {
+            if (source == null) continue;
 
-            var emission = system.emission;
-            emission.enabled = true;
-            // Systems that only burst once would show nothing after that
-            if (emission.rateOverTime.constantMax <= 0f) emission.rateOverTime = 18f;
+            var copy = Copy(source);
+            copy.transform.SetParent(made.transform, false);
+            copy.transform.localPosition = source.transform.position - centre;
+            var scale = source.transform.lossyScale;
+            copy.transform.localScale = new Vector3(Mathf.Abs(scale.x), scale.y, scale.z);
+            foreach (var part in copy.GetComponentsInChildren<Transform>(true)) part.gameObject.SetActive(true);
+            foreach (var renderer in copy.GetComponentsInChildren<Renderer>(true)) {
+                renderer.enabled = true;
+                renderer.gameObject.AddComponent<AuraSprite>().Tint = colour;
+            }
 
-            // Additive materials cannot show black
-            var renderer = system.GetComponent<ParticleSystemRenderer>();
-            if (renderer != null && shader != null && renderer.sharedMaterial != null) {
-                renderer.material = new Material(shader) { mainTexture = renderer.sharedMaterial.mainTexture };
+            foreach (var system in copy.GetComponentsInChildren<ParticleSystem>(true)) {
+                var main = system.main;
+                main.loop = true;
+                main.playOnAwake = true;
+                main.startColor = Color.white;
             }
         }
 
+        if (made.transform.childCount > 0) return made;
+
+        Object.Destroy(made);
+        return null;
+    }
+
+    private static GameObject Threads(Transform carrier, Color tint) {
+        var made = new GameObject("SSMP Aura");
+        made.SetActive(false);
+        var look = carrier.GetComponent<MeshRenderer>() ??
+                   HeroController.SilentInstance.GetComponent<MeshRenderer>();
+        made.AddComponent<AuraThreads>().Make(tint, look);
         return made;
     }
 

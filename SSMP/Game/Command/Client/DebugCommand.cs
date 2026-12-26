@@ -42,7 +42,7 @@ internal class DebugCommand(
             return;
         }
 
-        // /debug aura <number|name|off|burst> [full [red|silver|gold]]: try out what shows that somebody carries cocoons
+        // /debug aura <number|name|off|burst> [full [gold|green]]: try out what shows that somebody carries cocoons
         if (arguments.Length > 1 && arguments[1] == "aura") {
             aura(arguments.Length > 2 ? arguments[2] : "", arguments.Length > 3 ? arguments[3..] : []);
             return;
