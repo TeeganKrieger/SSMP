@@ -6,6 +6,7 @@
 // 2026-12-18: Added the player's difficulty profile and whether it was received
 // 2026-12-23: Added the map zone of the map position
 // 2026-12-24: Added whereabouts, last map place and current room for the web page
+// 2026-12-25: Added watching a player anywhere in the world
 
 using System;
 using SSMP.Api.Server;
@@ -70,6 +71,27 @@ internal class ServerPlayerData : IServerPlayer {
     /// Whether this player is the host of their current scene.
     /// </summary>
     public bool IsSceneHost { get; set; }
+
+    /// <summary>
+    /// Whether the player watches others anywhere in the world. They are in no room then (<see cref="CurrentScene"/> is
+    /// empty), so that nothing counts them; only what happens in the room they look at is sent to them.
+    /// </summary>
+    public bool IsSpectating { get; set; }
+
+    /// <summary>The player that a spectator watches.</summary>
+    public ushort? SpectateTarget { get; set; }
+
+    /// <summary>The room that a spectator has loaded, empty while there is none.</summary>
+    public string WatchedScene { get; set; } = "";
+
+    /// <summary>The count of the loads of a spectator, as last reported.</summary>
+    public ushort SpectateLoad { get; set; }
+
+    /// <summary>Counted up with every room the player enters.</summary>
+    public ushort SceneVisit { get; set; }
+
+    /// <summary>The room whose happenings this player is sent: their own, or the watched one.</summary>
+    public string ViewedScene => IsSpectating ? WatchedScene : CurrentScene;
 
     /// <summary>
     /// The name of the scene this player last hosted before dying or leaving.

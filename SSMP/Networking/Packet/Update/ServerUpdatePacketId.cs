@@ -4,6 +4,7 @@
 // 2026-12-18 to 2026-12-20: Added IDs for player status, difficulty, boss rewards and bench resets
 // 2026-12-21: Added IDs for scene effects, arenas, boss deaths, boss joining and room devices
 // 2026-12-24 to 2026-12-25: Added IDs for quests, setting changes, map position and picture parts
+// 2026-12-25: Added the spectate packet
 
 namespace SSMP.Networking.Packet.Update;
 
@@ -159,5 +160,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// Something a player did in a Steel Soul run.
     /// </summary>
-    Run = 29
+    Run = 29,
+
+    /// <summary>
+    /// The player watches others anywhere in the world, or stops.
+    /// </summary>
+    Spectate = 30
 }

@@ -117,7 +117,7 @@ internal class ServerArenaManager {
 
             var reset = new ArenaData { Kind = ArenaDataKind.Reset, Scene = scene, Sequence = ++_sequence };
             foreach (var player in _getPlayers()) {
-                if (player.CurrentScene == scene) {
+                if (player.ViewedScene == scene) {
                     _netServer.GetUpdateManagerForClient(player.Id)?.AddArenaData(reset);
                 }
             }
@@ -133,7 +133,7 @@ internal class ServerArenaManager {
     /// </summary>
     public void OnPlayerEnterScene(ServerPlayerData player) {
         lock (_lock) {
-            if (!_states.TryGetValue(player.CurrentScene, out var states)) {
+            if (!_states.TryGetValue(player.ViewedScene, out var states)) {
                 return;
             }
 
@@ -275,7 +275,7 @@ internal class ServerArenaManager {
             );
 
             foreach (var other in _getPlayers()) {
-                if (other.Id != host.Id && other.CurrentScene == host.CurrentScene) {
+                if (other.Id != host.Id && other.ViewedScene == host.CurrentScene) {
                     _netServer.GetUpdateManagerForClient(other.Id)?.AddArenaData(state);
                 }
             }

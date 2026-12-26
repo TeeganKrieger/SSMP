@@ -5,6 +5,7 @@
 // 2026-12-21: Reads scene effect, arena, boss death, boss join and room packets
 // 2026-12-24: Chat messages are read as a collection so several in one packet all arrive
 // 2026-12-24 to 2026-12-25: Reads setting change, quest, whereabouts and picture part packets
+// 2026-12-25: Added the spectate packet
 
 using SSMP.Networking.Packet.Data;
 
@@ -41,6 +42,8 @@ internal class ServerUpdatePacket : UpdatePacket<ServerUpdatePacketId> {
                 return new PacketDataCollection<SaveUpdate>();
             case ServerUpdatePacketId.SettingChange:
                 return new PacketDataCollection<SettingChangeData>();
+            case ServerUpdatePacketId.Spectate:
+                return new SpectateData();
             case ServerUpdatePacketId.Run:
                 return new PacketDataCollection<Game.World.RunData>();
             case ServerUpdatePacketId.PicturePart:

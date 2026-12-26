@@ -136,7 +136,9 @@ internal class ServerRoomRelay {
             return;
         }
 
-        if (player.CurrentScene != data.Scene) return;
+        if (player.ViewedScene != data.Scene) return;
+        // A spectator only asks how the room is, and says nothing about it
+        if (player.IsSpectating && data.Kind != RoomDataKind.StateRequest) return;
         if (data.Kind == RoomDataKind.Loaded) {
             OnLoaded(player, data);
             return;
@@ -153,7 +155,7 @@ internal class ServerRoomRelay {
         if (data.Kind == RoomDataKind.State && !player.IsSceneHost) return;
 
         foreach (var other in _getPlayers()) {
-            if (other.Id == id || other.CurrentScene != data.Scene) continue;
+            if (other.Id == id || other.ViewedScene != data.Scene) continue;
             if (data.Kind == RoomDataKind.StateRequest && !other.IsSceneHost) continue;
 
             _netServer.GetUpdateManagerForClient(other.Id)?.AddRoomData(data);
