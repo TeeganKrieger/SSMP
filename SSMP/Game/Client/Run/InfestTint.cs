@@ -18,6 +18,7 @@ internal class InfestTint : MonoBehaviour {
 
     private static readonly Dictionary<(Material, bool), Material> Made = new();
     private static readonly List<Renderer> Found = [];
+    private static MaterialPropertyBlock? _block;
 
     private readonly Dictionary<Renderer, (Material Own, Material Ours)> _swapped = new();
     private readonly Dictionary<ParticleSystem, ParticleSystem.MinMaxGradient> _particles = new();
@@ -72,6 +73,7 @@ internal class InfestTint : MonoBehaviour {
             var ours = Tinted(own, white);
             if (current != ours) part.sharedMaterial = ours;
             _swapped[part] = (own, ours);
+            if (ours.HasProperty(AmountName)) Override(part, ours.GetFloat(AmountName), ours.GetColor(ColourName));
         }
     }
 
@@ -79,6 +81,7 @@ internal class InfestTint : MonoBehaviour {
         foreach (var entry in _swapped) {
             if (entry.Key != null && entry.Key.sharedMaterial == entry.Value.Ours) {
                 entry.Key.sharedMaterial = entry.Value.Own;
+                if (entry.Value.Ours.HasProperty(AmountName)) Override(entry.Key, 0f, Color.clear);
             }
         }
 
@@ -91,6 +94,18 @@ internal class InfestTint : MonoBehaviour {
 
         _swapped.Clear();
         _particles.Clear();
+    }
+
+    /// <summary>
+    /// The mix is also set on the renderer itself. The game's sprite flash writes an amount of none there, among others
+    /// when the object is hidden, and that wins over the material: without this only the first Bind is tinted.
+    /// </summary>
+    private static void Override(Renderer part, float amount, Color colour) {
+        _block ??= new MaterialPropertyBlock();
+        part.GetPropertyBlock(_block);
+        _block.SetFloat(AmountName, amount);
+        _block.SetColor(ColourName, colour);
+        part.SetPropertyBlock(_block);
     }
 
     private static void Mix(Material made) {

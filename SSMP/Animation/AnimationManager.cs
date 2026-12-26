@@ -10,6 +10,7 @@
 // 2026-12-23: Bell Beast, Cogfly copies, movement sounds and hidden ride travellers shown to other players
 // 2026-12-25: Manhunt teams decide who can hurt whom
 // 2026-12-25: fall animation of a downed player played on other players and stopped by any new clip
+// 2026-12-26: the failing Bind (Cursed crest, infested carrier) is shown to other players
 
 using System.Collections.Generic;
 using System.Linq;
@@ -747,6 +748,9 @@ internal class AnimationManager {
         { AnimationClip.WitchTentacles, BindBurst.Instance },
         { AnimationClip.ShamanCancel, new Bind { BindState = Bind.State.ShamanCancel } },
         { AnimationClip.BindInterrupt, BindInterrupt.Instance },
+        // The failing Bind draws its vines on an object of its own: these two come from the states of the Bind
+        { AnimationClip.BindCursedStart, new Bind { Failing = true } },
+        { AnimationClip.BindCursedEnd, new Bind { FailingOver = true } },
         { AnimationClip.Bench, new Bench() },
         { AnimationClip.HeroHurt, new HeroHurt() },
 
@@ -1632,6 +1636,9 @@ internal class AnimationManager {
         FsmStateActionInjector.Inject(bindFsm.GetState("Witch Tentancles!"), OnWitchTentacles, 4);
         FsmStateActionInjector.Inject(bindFsm.GetState("Shaman Air Cancel"), OnShamanCancel);
         FsmStateActionInjector.Inject(bindFsm.GetState("Remove Silk?"), OnBindInterrupt, 2);
+        // The Bind of the Cursed crest and of an infested carrier, which starts with the clip of no other effect
+        FsmStateActionInjector.Inject(bindFsm.GetState("Cursed Bind Start"), _ => RaiseSyntheticClip("Bind Cursed Start"));
+        FsmStateActionInjector.Inject(bindFsm.GetState("Cursed Bind End"), _ => RaiseSyntheticClip("Bind Cursed End"));
     }
 
     /// <summary>

@@ -4,6 +4,7 @@
 // 2026-12-21: Copied bind effects are neutralised so they cannot damage or use local buffs
 // 2026-12-23: Removes own-screen parts from the copied bind bell and cursed fail effect
 // 2026-12-26: The failing bind of an infested cocoon carrier is shown as the cursed one, tinted
+// 2026-12-26: The failing bind has effects of its own for its start and end, and its vines go away
 
 using System;
 using System.Diagnostics.CodeAnalysis;
@@ -35,6 +36,12 @@ internal class Bind : DamageAnimationEffect {
     /// </summary>
     public State BindState = State.Normal;
 
+    /// <summary>The start of the failing Bind, whatever the sender's crest is.</summary>
+    public bool Failing;
+
+    /// <summary>The end of the failing Bind, also of an interrupted one.</summary>
+    public bool FailingOver;
+
     /// <summary>
     /// Cached FSM for Hornet's bind ability.
     /// </summary>
@@ -49,7 +56,12 @@ internal class Bind : DamageAnimationEffect {
     public override void Play(GameObject playerObject, CrestType crestType, byte[]? effectInfo) {
         var flags = new Flags(effectInfo);
         // An infested carrier fails to bind as with the Cursed crest, whatever their crest is
-        if (flags.Infested) crestType = CrestType.Cursed;
+        if (flags.Infested || Failing) crestType = CrestType.Cursed;
+
+        if (FailingOver) {
+            if (CreateObjects(playerObject, out var effects)) EndCursedFail(effects);
+            return;
+        }
 
         // The maggot state is cleared by the time the bind burst is sent.
         // This method keeps track of it, although at a slight possible loss of consistency
@@ -215,6 +227,14 @@ internal class Bind : DamageAnimationEffect {
         animator.Play("Bind Cursed Start");
     }
 
+    /// <summary>Skips to the last part of the failing Bind, as the sender does.</summary>
+    private void EndCursedFail(GameObject bindEffects) {
+        var failAntic = bindEffects.FindGameObjectInChildren(CursedBindFailObjectName);
+        if (failAntic == null || !failAntic.activeInHierarchy) return;
+
+        failAntic.GetComponent<tk2dSpriteAnimator>().Play("Bind Cursed End");
+    }
+
     /// <summary>
     /// Starts the next part of the Cursed Crest animation
     /// </summary>
@@ -223,6 +243,8 @@ internal class Bind : DamageAnimationEffect {
             animator.Play("Bind Cursed Mid");
         } else if (clip.name == "Bind Cursed Mid") {
             animator.Play("Bind Cursed End");
+        } else if (clip.name == "Bind Cursed End") {
+            animator.gameObject.SetActive(false);
         }
     }
 
