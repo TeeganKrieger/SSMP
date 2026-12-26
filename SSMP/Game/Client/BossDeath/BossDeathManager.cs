@@ -172,6 +172,9 @@ internal partial class BossDeathManager {
     /// <summary>How far the boss fight of this room is, null without one.</summary>
     internal BossFightPhase? PhaseHere => CurrentFight?.Phase;
 
+    /// <summary>Whether a boss fight runs where the own player is.</summary>
+    internal bool InBossFight => PhaseHere == BossFightPhase.Running || _teleportManager.IsInBossFight;
+
     public bool IsLockedOut => Mode == BossDeathMode.RespawnOutside &&
                                 CurrentFight is { Phase: BossFightPhase.Running, LockedOut: true };
 

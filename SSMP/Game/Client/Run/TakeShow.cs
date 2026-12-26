@@ -324,6 +324,9 @@ internal class TakeShow {
     }
 }
 
+/// <summary>What of a <see cref="TakeEffect"/> is shown: all, or for trying it out one half.</summary>
+internal enum TakePart { All, Glow, Threads }
+
 /// <summary>
 /// The figure in the broken shell, its glow and the threads to who takes it, as every game shows it for itself. It goes
 /// with the room, and with its end.
@@ -361,6 +364,7 @@ internal class TakeEffect : MonoBehaviour {
     private float _time, _glowStart, _glowSeconds, _start, _spread, _flight, _wind, _nextTremble;
     private int _layer, _order;
     private bool _arrivedSaid, _full;
+    private TakePart _part;
 
     /// <summary>Whether the threads have reached her and pulled tight.</summary>
     public bool Arrived => _arrivedSaid;
@@ -373,12 +377,14 @@ internal class TakeEffect : MonoBehaviour {
     /// <param name="cocoon">Where the cocoon lay.</param>
     /// <param name="figure">The dark Hornet out of it, which is the effect's from here on; null without one.</param>
     public static TakeEffect? Create(
-        Vector3 cocoon, GameObject? figure, Transform target, bool full, Action<Transform> arrive
+        Vector3 cocoon, GameObject? figure, Transform target, bool full, Action<Transform> arrive,
+        TakePart part = TakePart.All
     ) {
         try {
             var anchor = new GameObject("SSMP Take");
             anchor.transform.position = cocoon;
             var effect = anchor.AddComponent<TakeEffect>();
+            effect._part = part;
             effect.Make(cocoon, figure, target, full, arrive);
             return effect;
         } catch (Exception e) {
@@ -399,6 +405,9 @@ internal class TakeEffect : MonoBehaviour {
         _spread = full ? 0.4f : 0.08f;
         _flight = full ? 0.5f : 0.22f;
         _wind = full ? 0.35f : 0.1f;
+        if (_part == TakePart.Threads) _glowStart = _glowSeconds = _start = 0f;
+        // The threads never leave
+        else if (_part == TakePart.Glow) _start = 1000f;
 
         // In front of the debris and the scenery
         var look = target.GetComponent<MeshRenderer>();
@@ -545,7 +554,7 @@ internal class TakeEffect : MonoBehaviour {
         }
 
         // Long enough for the Bind silk, the sound of the arrival and what the others wait for
-        if (_time > End + 1.5f) Destroy(gameObject);
+        if (_time > (_part == TakePart.Glow ? 1.3f : End + 1.5f)) Destroy(gameObject);
     }
 
     private static void Alpha(SpriteRenderer sprite, float alpha) {

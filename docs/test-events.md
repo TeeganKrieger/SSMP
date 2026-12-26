@@ -2982,3 +2982,6 @@ first, to see the menu as a player does.
 Taking a cocoon (`TakeShow`): `take_step` (`step`, `seconds`), `take_end` (`why`: `done`, or what interrupted it;
 `step`, `seconds`), `take_effect` (every game that shows the threads; `full`, `figure`: the picture of the dark Hornet,
 null where none was found; `x`, `y`). `/debug take` plays it without a cocoon.
+
+The animation window (F8, `/debug animations`): `anim_play` (`clip`), `anim_sequence` (`steps`), `anim_end` (`why`,
+when she was held).

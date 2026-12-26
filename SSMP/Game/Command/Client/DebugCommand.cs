@@ -5,6 +5,7 @@
 // 2026-12-25: Added a spectate argument that watches a player anywhere in the world
 // 2026-12-25: Added a looks argument that tries out how carried cocoons look
 // 2026-12-26: /debug take
+// 2026-12-26: /debug animations
 
 using SSMP.Api.Command;
 using SSMP.Api.Command.Client;
@@ -19,7 +20,7 @@ internal class DebugCommand(
     System.Action<int> fall,
     System.Action<string> spectate,
     System.Action<string[]> looks,
-    System.Action take, System.Action cocoon
+    System.Action take, System.Action cocoon, System.Action animations
 ) : IClientCommand, ICommandWithDescription {
     /// <inheritdoc />
     public string Trigger => "/debug";
@@ -47,6 +48,12 @@ internal class DebugCommand(
         // /debug cocoon: a cocoon to break, without a dead player
         if (arguments.Length > 1 && arguments[1] == "cocoon") {
             cocoon();
+            return;
+        }
+
+        // /debug animations: the window with every clip of Hornet (also F8)
+        if (arguments.Length > 1 && arguments[1] == "animations") {
+            animations();
             return;
         }
 
