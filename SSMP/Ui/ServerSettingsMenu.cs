@@ -8,6 +8,7 @@ using GlobalEnums;
 using SSMP.Game.Settings;
 using SSMP.Game.World;
 using SSMP.Game.Client.Hunt;
+using SSMP.Game.Client.Run;
 using SSMP.Ui.Hunt;
 using SSMP.Ui.World;
 using SSMP.Util;
@@ -24,6 +25,7 @@ namespace SSMP.Ui;
 /// with their difficulty. What was set when the world was created is greyed. In multiplayer the game goes on behind it, so it watches for
 /// everything that must close it. While it is open, and after it until the buttons are let go, the pause menu behind
 /// gets no input and the game cannot be unpaused by a press that was meant for this menu.
+/// The pages "Match" and "Run", with entries of their own, are here as well, as they need the same care.
 /// </summary>
 internal class ServerSettingsMenu {
     private const string Title = "Server Settings";
@@ -35,6 +37,11 @@ internal class ServerSettingsMenu {
     private const string RulesGroup = "World Rules";
     private const string CharactersGroup = "Characters";
     private const string MatchGroup = "Match";
+    private const string RunGroup = "Run";
+    private const string GiveUpEntry = "Give Up";
+    private const string GiveUpQuestion = "Nobody can bring you back after that.";
+    private const string EndRunEntry = "End the Run";
+    private const string EndRunQuestion = "The run is over for everybody.";
     private const string Save = "Save";
     private const string Sent = "Sent to the server.";
     private const string ChangesInStandard = "Admins can change this in a Standard world.";
@@ -66,10 +73,25 @@ internal class ServerSettingsMenu {
     /// <summary>The Manhunt match of this game, for the host's part of the pause menu.</summary>
     public HuntLink? Hunt;
 
+    /// <summary>What a dead player of this game can do, set by the client manager.</summary>
+    public IRunMenu? Run;
+
     /// <summary>Opened on the page of the match, which the other pages lead back to.</summary>
     private bool _fromMatch;
 
     private bool ManagesMatch => Hunt is { InMatch: true, Status.CanManage: true };
+
+    private bool CanGiveUp => Run?.CanGiveUp == true;
+    private bool CanEndRun => Run?.CanEndRun == true;
+
+    /// <summary>Whether there is a "Match" entry: for who runs the match, and for a dead runner.</summary>
+    private bool HasMatchPage => ManagesMatch || Hunt is { InMatch: true } && CanGiveUp;
+
+    /// <summary>Whether there is a "Run" entry. In a match its choices are part of "Match".</summary>
+    private bool HasRunPage => Hunt is not { InMatch: true } && (CanGiveUp || CanEndRun);
+
+    /// <summary>The pages that are for everybody, not only for admins.</summary>
+    private bool OnOwnPage => _group is MatchGroup or RunGroup;
 
     /// <summary>What the open menu shows: the real one, or a made-up one for looking at it.</summary>
     private IServerSettingsSource? _open;
@@ -98,8 +120,14 @@ internal class ServerSettingsMenu {
 
     public ServerSettingsMenu() {
         _screen.TakenOver = () => Close("other_menu");
-        _entry = new PauseMenuEntry(() => {
-            if (Source != null) Open(Source, ManagesMatch ? MatchGroup : null);
+        _entry = new PauseMenuEntry(kind => {
+            if (Source != null) {
+                Open(Source, kind switch {
+                    PauseMenuEntry.Kind.Match => MatchGroup,
+                    PauseMenuEntry.Kind.Run => RunGroup,
+                    _ => null
+                });
+            }
         });
     }
 
@@ -128,7 +156,7 @@ internal class ServerSettingsMenu {
         _group = group;
         _fromMatch = group == MatchGroup;
         _character = null;
-        source.AskCharacters();
+        if (source.Allowed) source.AskCharacters();
         _drawn = "";
         _status = "";
         _jumped = false;
@@ -185,12 +213,15 @@ internal class ServerSettingsMenu {
     /// <summary>Why the menu has to go now, or null.</summary>
     private string? CloseReason(IServerSettingsSource source) {
         if (!source.Connected) return "disconnected";
-        if (!source.Allowed) return "not_admin";
+        if (!OnOwnPage && !source.Allowed) return "not_admin";
+        if (_group == RunGroup && !HasRunPage || _group == MatchGroup && !HasMatchPage) return "nothing_to_do";
         if (SceneManager.GetActiveScene().name != _scene) return "room_changed";
         if (!_paused) return null;
 
         if (!Paused) return "unpaused";
         if (global::UIManager.instance.menuState != MainMenuState.PAUSE_MENU) return "menu_changed";
+        // A dead player sees the health of who they watch, and nothing can happen to them
+        if (CanGiveUp) return null;
         if (HeroController.SilentInstance is { cState.dead: true }) return "died";
 
         var health = Health;
@@ -252,7 +283,15 @@ internal class ServerSettingsMenu {
         }
 
         _wasAllowed = allowed;
-        _entry.Update(allowed, ManagesMatch);
+        var entries = new List<PauseMenuEntry.Kind>(2);
+        if (HasMatchPage) {
+            entries.Add(PauseMenuEntry.Kind.Match);
+        } else {
+            if (allowed) entries.Add(PauseMenuEntry.Kind.Settings);
+            if (HasRunPage && source is { Connected: true }) entries.Add(PauseMenuEntry.Kind.Run);
+        }
+
+        _entry.Update(entries);
 
         if (_open == null) {
             if (_releasing) Release();
@@ -379,7 +418,7 @@ internal class ServerSettingsMenu {
         if (_open == null) return;
 
         var now = string.Join("|", _group, _character, _status, _open.Gamemode, Hunt?.Status?.Phase,
-            ManagesMatch,
+            ManagesMatch, CanGiveUp, CanEndRun,
             string.Join(",", SettingCatalog.All.Select(Value)),
             _open.Rules is { } rules ? string.Join(",", RuleCatalog.All.Select(r => r.Read(rules))) : "",
             _open.Characters is { } characters
@@ -399,8 +438,8 @@ internal class ServerSettingsMenu {
 
     private Page Build(string? select) => _group switch {
         null => Groups(select),
-        MatchGroup when ManagesMatch => MatchPage(),
-        MatchGroup => Groups(null),
+        MatchGroup => MatchPage(),
+        RunGroup => RunPage(),
         RulesGroup when _open!.Rules is { } rules => RulesPage(rules),
         CharactersGroup when _character != null && Find(_character) is { } character => CharacterPage(character),
         CharactersGroup when _open!.Characters != null => CharactersPage(select),
@@ -447,29 +486,36 @@ internal class ServerSettingsMenu {
         };
     }
 
-    /// <summary>What the host does with a running match.</summary>
+    /// <summary>What the host does with a running match, and a dead runner for themselves.</summary>
     private Page MatchPage() {
-        var paused = Hunt!.Status!.Phase == HuntPhase.Paused;
+        var rows = new List<PageRow>();
+        if (ManagesMatch) {
+            var paused = Hunt!.Status!.Phase == HuntPhase.Paused;
+            rows.Add(new PageRow {
+                Key = paused ? "resume" : "pause",
+                Title = paused ? HuntUiTexts.ResumeMatch : HuntUiTexts.PauseMatch,
+                // Nothing to pause while the games still load
+                Enabled = Hunt.Status.Phase != HuntPhase.Loading
+            });
+            rows.Add(new PageRow { Key = "abort", Title = HuntUiTexts.EndMatch });
+        }
+
+        if (CanGiveUp) rows.Add(new PageRow { Key = "giveup", Title = GiveUpEntry });
+        if (_open!.Allowed) rows.Add(new PageRow { Key = "settings", Title = Title });
         return new Page {
             Id = "server_settings:" + MatchGroup,
             Title = MatchGroup,
             Kind = PageKind.Entries,
-            Rows = [
-                new PageRow {
-                    Key = paused ? "resume" : "pause",
-                    Title = paused ? HuntUiTexts.ResumeMatch : HuntUiTexts.PauseMatch,
-                    // Nothing to pause while the games still load
-                    Enabled = Hunt.Status.Phase != HuntPhase.Loading
-                },
-                new PageRow { Key = "abort", Title = HuntUiTexts.EndMatch },
-                new PageRow { Key = "settings", Title = Title }
-            ],
+            Rows = rows,
             Choose = row => {
                 if (!row.Enabled) return;
 
                 switch (row.Key) {
                     case "settings":
                         Go(null);
+                        break;
+                    case "giveup":
+                        AskGiveUp();
                         break;
                     case "abort":
                         _screen.Ask(HuntUiTexts.EndMatch, HuntUiTexts.EndQuestion, yes => {
@@ -491,6 +537,43 @@ internal class ServerSettingsMenu {
             Close("match_action");
         }
     }
+
+    /// <summary>What a dead player can do in a Steel Soul world, and the host with a run that waits.</summary>
+    private Page RunPage() {
+        var rows = new List<PageRow>();
+        if (CanGiveUp) rows.Add(new PageRow { Key = "giveup", Title = GiveUpEntry });
+        if (CanEndRun) rows.Add(new PageRow { Key = "endrun", Title = EndRunEntry });
+        return new Page {
+            Id = "server_settings:" + RunGroup,
+            Title = RunGroup,
+            Kind = PageKind.Entries,
+            Rows = rows,
+            Choose = row => {
+                if (row.Key == "giveup") {
+                    AskGiveUp();
+                    return;
+                }
+
+                _screen.Ask(EndRunEntry, EndRunQuestion, yes => {
+                    if (!yes || !CanEndRun) return;
+
+                    Run!.EndRun();
+                    TestEventLog.Log("server_settings_menu", ("action", "run"), ("kind", "EndRun"));
+                    Close("run_action");
+                });
+            },
+            Back = () => Close("back"),
+            Buttons = [new PageButton { Label = Back }]
+        };
+    }
+
+    private void AskGiveUp() => _screen.Ask(GiveUpEntry, GiveUpQuestion, yes => {
+        if (!yes || _open == null || !CanGiveUp) return;
+
+        Run!.GiveUp();
+        TestEventLog.Log("server_settings_menu", ("action", "run"), ("kind", "GiveUp"));
+        Close("run_action");
+    });
 
     private Page RulesPage(WorldRules rules) => new() {
         Id = "server_settings:" + RulesGroup,

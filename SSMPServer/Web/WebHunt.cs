@@ -89,12 +89,17 @@ internal sealed partial class WebApp {
         how = HuntTexts.How(recap.End),
         length = HuntTexts.Time(recap.Length),
         highlights = recap.Highlights,
-        players = HuntTexts.Ordered(recap).Select(p => new {
-            name = p.Name,
-            team = p.Team.ToString().ToLowerInvariant(),
-            turned = p.Turned,
-            stats = HuntTexts.Stats(p).Select(s => new { name = s.Name, value = s.Value })
-        }),
+        tables = HuntTexts.Sides.Select(team => new {
+            team = team.ToString().ToLowerInvariant(),
+            name = HuntTexts.Teams(team),
+            columns = HuntTexts.Heads(team),
+            players = HuntTexts.Members(recap, team).Select(p => new {
+                name = p.Name,
+                turned = p.Turned,
+                values = HuntTexts.Values(team, p)
+            })
+        }).Where(t => t.players.Any()),
+        legend = HuntTexts.Legend,
         events = recap.Events.Select(e => new { at = HuntTexts.Time(e.At), text = HuntTexts.Sentence(e) })
     };
 

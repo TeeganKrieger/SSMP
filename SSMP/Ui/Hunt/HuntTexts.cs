@@ -109,39 +109,36 @@ internal static class HuntTexts {
         return string.IsNullOrEmpty(e.Area) ? text : $"{text} ({(area ?? PlainArea)(e.Area!)})";
     }
 
-    /// <summary>What a player did, in a few words: for the list of the players of a recap.</summary>
-    public static string Short(HuntRecapPlayer player) {
-        var stats = player.Stats;
-        return player.Team == HuntTeam.Hunter && !player.Turned
-            ? $"{Count(stats.Kills, "kill")}, {Count(stats.Deaths, "death")}"
-            : $"survived {Time(stats.Survived)}";
-    }
+    /// <summary>What the short heads of the recap's tables stand for, where it is not plain.</summary>
+    public const string Legend = "Near: time beside the other team. Chase: longest chase.";
 
-    /// <summary>Everything that was counted of a player.</summary>
-    public static IReadOnlyList<(string Name, string Value)> Stats(HuntRecapPlayer player) {
-        var stats = player.Stats;
-        var lines = new List<(string, string)>();
-        var ran = player.Team == HuntTeam.Runner || player.Turned;
-        var hunted = player.Team == HuntTeam.Hunter || player.Turned;
-        if (ran) lines.Add(("Survived", Time(stats.Survived)));
-        if (hunted) lines.Add(("Kills", Number(stats.Kills)));
-        lines.Add(("Deaths", Number(stats.Deaths)));
-        if (hunted) lines.Add(("Hits landed", Number(stats.HitsLanded)));
-        if (ran) {
-            lines.Add(("Hits taken", Number(stats.HitsTaken)));
-            lines.Add(("Bosses", Number(stats.Bosses)));
-            lines.Add(("Abilities", Number(stats.Abilities)));
-            lines.Add(("Rooms", Number(stats.Rooms)));
-        }
+    private static readonly (string Head, Func<HuntStats, string> Value)[] RunnerColumns = [
+        ("Alive", s => Time(s.Survived)), ("Deaths", s => Number(s.Deaths)), ("Taken", s => Number(s.HitsTaken)),
+        ("Bosses", s => Number(s.Bosses)), ("Skills", s => Number(s.Abilities)), ("Rooms", s => Number(s.Rooms)),
+        ("Near", s => Time(s.Chase)), ("Chase", s => Time(s.LongestChase))
+    ];
 
-        lines.Add(("Time near the other team", Time(stats.Chase)));
-        lines.Add(("Longest chase", Time(stats.LongestChase)));
-        return lines;
-    }
+    private static readonly (string Head, Func<HuntStats, string> Value)[] HunterColumns = [
+        ("Kills", s => Number(s.Kills)), ("Deaths", s => Number(s.Deaths)), ("Hits", s => Number(s.HitsLanded)),
+        ("Near", s => Time(s.Chase)), ("Chase", s => Time(s.LongestChase))
+    ];
+
+    /// <summary>The teams that a recap has a table for.</summary>
+    public static readonly HuntTeam[] Sides = [HuntTeam.Runner, HuntTeam.Hunter];
+
+    /// <summary>The heads of the table of a team: only what applies to it.</summary>
+    public static string[] Heads(HuntTeam team) =>
+        (team == HuntTeam.Runner ? RunnerColumns : HunterColumns).Select(c => c.Head).ToArray();
+
+    /// <summary>A player's line of that table.</summary>
+    public static string[] Values(HuntTeam team, HuntRecapPlayer player) =>
+        (team == HuntTeam.Runner ? RunnerColumns : HunterColumns).Select(c => c.Value(player.Stats)).ToArray();
+
+    /// <summary>The players of a table: who turned stands in both.</summary>
+    public static List<HuntRecapPlayer> Members(HuntRecap recap, HuntTeam team) =>
+        Ordered(recap).Where(p => p.Team == team || p.Turned).ToList();
 
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
-
-    private static string Count(int count, string what) => $"{count} {what}{(count == 1 ? "" : "s")}";
 
     /// <summary>Recap players: runners first, the best of each team first.</summary>
     public static IEnumerable<HuntRecapPlayer> Ordered(HuntRecap recap) => recap.Players

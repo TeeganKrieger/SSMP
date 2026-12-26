@@ -1,6 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using MonoMod.RuntimeDetour;
 using SSMP.Util;
@@ -14,8 +15,9 @@ using Object = UnityEngine.Object;
 namespace SSMP.Ui;
 
 /// <summary>
-/// The "Server Settings" entry of the game's pause menu: a copy of "Options" below it. During a Manhunt match it is
-/// "Match". While it is not wanted, it does not exist and the pause menu is the game's own.
+/// The entries of the mod in the game's pause menu, copies of "Options" below it: "Server Settings", during a Manhunt
+/// match "Match" instead, and "Run" for a dead player. What is not wanted does not exist, and without any the pause menu
+/// is the game's own.
 /// </summary>
 internal class PauseMenuEntry {
     public const string TextKey = "SSMP_SERVER_SETTINGS";
@@ -23,12 +25,20 @@ internal class PauseMenuEntry {
     public const string Text = "Server Settings";
     public const string MatchTextKey = "SSMP_MATCH";
     public const string MatchText = Hunt.HuntUiTexts.MatchEntry;
+    public const string RunTextKey = "SSMP_RUN";
+    public const string RunText = "Run";
 
-    private readonly Action _open;
+    /// <summary>The entries there can be, in the order they stand in.</summary>
+    public enum Kind {
+        Settings,
+        Match,
+        Run
+    }
+
+    private readonly Action<Kind> _open;
     private Hook? _submitHook;
 
-    private GameObject? _entry;
-    private PauseMenuButton? _button;
+    private readonly List<(Kind Kind, GameObject Entry, PauseMenuButton Button)> _entries = [];
     private PauseMenuButton? _options;
     private PauseMenuButton? _quit;
 
@@ -38,14 +48,21 @@ internal class PauseMenuEntry {
     private Vector2 _movedFrom;
     private bool _failed;
 
-    /// <summary>The entry reads "Match".</summary>
-    private bool _match;
+    /// <summary>The entry that was used last.</summary>
+    private Kind _used;
 
-    public PauseMenuEntry(Action open) {
+    public PauseMenuEntry(Action<Kind> open) {
         _open = open;
     }
 
-    public GameObject? Button => _button != null ? _button.gameObject : null;
+    /// <summary>The button to come back to: of the entry used last, else the first one.</summary>
+    public GameObject? Button {
+        get {
+            var found = _entries.FirstOrDefault(e => e.Kind == _used);
+            if (found.Button == null && _entries.Count > 0) found = _entries[0];
+            return found.Button != null ? found.Button.gameObject : null;
+        }
+    }
 
     public void Initialize() {
         const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
@@ -56,7 +73,8 @@ internal class PauseMenuEntry {
             _submitHook = new Hook(
                 typeof(PauseMenuButton).GetMethod("OnSubmit", flags),
                 (Action<Action<PauseMenuButton, BaseEventData>, PauseMenuButton, BaseEventData>) ((orig, self, data) => {
-                    if (_button == null || self != _button) {
+                    var index = _entries.FindIndex(e => e.Button == self);
+                    if (index < 0) {
                         orig(self, data);
                         return;
                     }
@@ -65,29 +83,29 @@ internal class PauseMenuEntry {
 
                     var ui = global::UIManager.instance;
                     if (ui != null && ui.uiAudioPlayer != null) ui.uiAudioPlayer.PlaySubmit();
-                    _open();
+                    _used = _entries[index].Kind;
+                    _open(_used);
                 })
             );
         } catch (Exception e) {
-            Logger.Error($"Could not hook the pause menu, it gets no entry for the server settings:\n{e}");
+            Logger.Error($"Could not hook the pause menu, it gets no entries of the mod:\n{e}");
         }
     }
 
-    /// <summary>Call every frame.</summary>
-    public void Update(bool wanted, bool match = false) {
-        // Made anew with the other text
-        if (match != _match) Remove();
-        _match = match;
-        if (!wanted || _submitHook == null) {
+    /// <summary>Call every frame with the entries there should be, in their order.</summary>
+    public void Update(IReadOnlyList<Kind> wanted) {
+        if (_submitHook == null) return;
+
+        // Made anew if anything differs, also if the game has taken them away
+        if (_entries.Count != wanted.Count || _entries.Where((e, i) => e.Kind != wanted[i] || e.Entry == null).Any()) {
             Remove();
-            return;
+            if (wanted.Count > 0) Add(wanted);
         }
 
-        if (_entry == null) Add();
-        if (_entry != null) Link();
+        if (_entries.Count > 0) Link();
     }
 
-    private void Add() {
+    private void Add(IReadOnlyList<Kind> wanted) {
         var ui = global::UIManager.instance;
         if (ui == null || ui.pauseMenuScreen == null || _failed) return;
 
@@ -96,7 +114,7 @@ internal class PauseMenuEntry {
         _quit = buttons.FirstOrDefault(b => b.pauseButtonType == PauseMenuButton.PauseButtonType.Quit);
         if (_options == null || _quit == null) {
             _failed = true;
-            Logger.Error("The pause menu has no Options or Quit button, no entry for the server settings");
+            Logger.Error("The pause menu has no Options or Quit button, no entries of the mod");
             return;
         }
 
@@ -107,36 +125,54 @@ internal class PauseMenuEntry {
 
         var optionsItem = Item(_options.transform);
         var quitItem = Item(_quit.transform);
-        _entry = Object.Instantiate(optionsItem.gameObject, list);
-        _entry.name = "SSMP_ServerSettingsEntry";
-        _entry.transform.SetSiblingIndex(optionsItem.GetSiblingIndex() + 1);
-        _button = _entry.GetComponentInChildren<PauseMenuButton>(true);
-
-        var localized = _entry.GetComponentsInChildren<AutoLocalizeTextUI>(true);
-        foreach (var label in localized) {
-            label.textKey = _match ? MatchTextKey : TextKey;
-            label.sheetTitle = TextSheet;
-            label.OnValidate();
-            label.RefreshTextFromLocalization();
-        }
-
-        if (localized.Length == 0) {
-            foreach (var label in _entry.GetComponentsInChildren<Text>(true)) label.text = _match ? MatchText : Text;
-        }
-
-        foreach (var trigger in _entry.GetComponentsInChildren<EventTrigger>(true)) trigger.triggers.Clear();
-
         var layout = list.GetComponent<LayoutGroup>() != null;
-        if (!layout && _entry.transform is RectTransform own && optionsItem is RectTransform above &&
-            quitItem is RectTransform below) {
-            // Takes the place of Quit, which moves down by one step
+        var above = optionsItem as RectTransform;
+        var below = quitItem as RectTransform;
+        var placed = !layout && above != null && below != null;
+        if (placed) {
             _moved = below;
-            _movedFrom = below.anchoredPosition;
-            own.anchoredPosition = _movedFrom;
-            below.anchoredPosition = _movedFrom + (_movedFrom - above.anchoredPosition);
+            _movedFrom = below!.anchoredPosition;
         }
 
-        TestEventLog.Log("server_settings_menu", ("action", "entry_added"), ("layout", layout));
+        var after = optionsItem.GetSiblingIndex();
+        foreach (var kind in wanted) {
+            var entry = Object.Instantiate(optionsItem.gameObject, list);
+            entry.name = kind == Kind.Run ? "SSMP_RunEntry" : "SSMP_ServerSettingsEntry";
+            entry.transform.SetSiblingIndex(++after);
+            var (key, text) = kind switch {
+                Kind.Match => (MatchTextKey, MatchText),
+                Kind.Run => (RunTextKey, RunText),
+                _ => (TextKey, Text)
+            };
+
+            var localized = entry.GetComponentsInChildren<AutoLocalizeTextUI>(true);
+            foreach (var label in localized) {
+                label.textKey = key;
+                label.sheetTitle = TextSheet;
+                label.OnValidate();
+                label.RefreshTextFromLocalization();
+            }
+
+            if (localized.Length == 0) {
+                foreach (var label in entry.GetComponentsInChildren<Text>(true)) label.text = text;
+            }
+
+            foreach (var trigger in entry.GetComponentsInChildren<EventTrigger>(true)) trigger.triggers.Clear();
+
+            // Takes the place of Quit, which moves down by one step for each
+            if (placed && entry.transform is RectTransform own) {
+                var step = _movedFrom - above!.anchoredPosition;
+                own.anchoredPosition = _movedFrom + step * _entries.Count;
+                below!.anchoredPosition = _movedFrom + step * (_entries.Count + 1);
+            }
+
+            _entries.Add((kind, entry, entry.GetComponentInChildren<PauseMenuButton>(true)));
+        }
+
+        TestEventLog.Log(
+            "server_settings_menu", ("action", "entry_added"), ("layout", layout),
+            ("entries", string.Join(",", wanted))
+        );
         return;
 
         Transform Item(Transform item) {
@@ -145,14 +181,20 @@ internal class PauseMenuEntry {
         }
     }
 
-    /// <summary>Up and down lead over the entry; the game links its own buttons anew each time it shows them.</summary>
+    /// <summary>Up and down lead over the entries; the game links its own buttons anew each time it shows them.</summary>
     private void Link() {
-        if (_button == null || _options == null || _quit == null) return;
+        if (_options == null || _quit == null || _entries.Any(e => e.Button == null)) return;
 
-        _button.interactable = _options.interactable;
-        Set(_options, null, _button);
-        Set(_button, _options, _quit);
-        Set(_quit, _button, null);
+        Selectable previous = _options;
+        foreach (var (_, _, button) in _entries) {
+            button.interactable = _options.interactable;
+            Set(previous, null, button);
+            Set(button, previous, null);
+            previous = button;
+        }
+
+        Set(previous, null, _quit);
+        Set(_quit, previous, null);
     }
 
     private static void Set(Selectable item, Selectable? up, Selectable? down) {
@@ -165,20 +207,22 @@ internal class PauseMenuEntry {
     }
 
     private void Remove() {
-        if (ReferenceEquals(_entry, null)) return;
+        if (_entries.Count == 0) return;
 
-        if (_entry != null) {
-            var events = EventSystem.current;
-            if (_button != null && events != null && events.currentSelectedGameObject == _button.gameObject &&
+        var events = EventSystem.current;
+        foreach (var (_, entry, button) in _entries) {
+            if (entry == null) continue;
+
+            if (button != null && events != null && events.currentSelectedGameObject == button.gameObject &&
                 _options != null) {
                 global::UIManager.HighlightSelectableNoSound(_options);
             }
 
-            _entry.SetActive(false);
-            Object.Destroy(_entry);
-            TestEventLog.Log("server_settings_menu", ("action", "entry_removed"));
+            entry.SetActive(false);
+            Object.Destroy(entry);
         }
 
+        TestEventLog.Log("server_settings_menu", ("action", "entry_removed"));
         if (_moved != null) _moved.anchoredPosition = _movedFrom;
         if (_options != null && _quit != null) {
             var down = _options.navigation;
@@ -189,8 +233,7 @@ internal class PauseMenuEntry {
             _quit.navigation = up;
         }
 
-        _entry = null;
-        _button = null;
+        _entries.Clear();
         _moved = null;
     }
 }

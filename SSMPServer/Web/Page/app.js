@@ -702,11 +702,26 @@ function showRecap(recap) {
     shownRecap = json;
     if (!recap) return $('match-recap').replaceChildren();
 
-    const players = make('dl', 'recap-players');
-    for (const player of recap.players) {
-        const name = make('dt', player.team, player.name + (player.turned ? ' (turned)' : ''));
-        players.append(name, make('dd', '', player.stats.map(s => `${s.name} ${s.value}`).join(' · ')));
+    const tables = make('div', 'recap-tables');
+    for (const data of recap.tables) {
+        const table = make('table');
+        const head = make('tr');
+        head.append(make('th', data.team, data.name), ...data.columns.map(column => make('th', '', column)));
+        for (const cell of head.children) cell.scope = 'col';
+        const body = make('tbody');
+        for (const player of data.players) {
+            const row = make('tr');
+            const name = make('th', data.team, player.name + (player.turned ? ' (turned)' : ''));
+            name.scope = 'row';
+            row.append(name, ...player.values.map(value => make('td', '', value)));
+            body.append(row);
+        }
+        const top = make('thead');
+        top.append(head);
+        table.append(top, body);
+        tables.append(table);
     }
+    tables.append(make('p', 'note', recap.legend));
     const highlights = make('ul', 'highlights');
     highlights.append(...recap.highlights.map(text => make('li', '', text)));
     const timeline = make('ol', 'timeline');
@@ -719,7 +734,7 @@ function showRecap(recap) {
     }
     $('match-recap').replaceChildren(make('h2', '', 'Last match'), divider(),
         make('p', 'winner', recap.winner), make('p', 'note', `${recap.how} Length ${recap.length}.`),
-        highlights, players, make('h3', '', 'Timeline'), timeline);
+        highlights, tables, make('h3', '', 'Timeline'), timeline);
 }
 
 /* Characters: names on the left, the difficulty of the chosen one in the middle. Changes are sent with "Save", not

@@ -11,7 +11,7 @@
 // 2026-12-25: A port error is shown once; the lost-session check leaves single-player games alone
 // 2026-12-25: The world menus get the host's settings and the own difficulty, for new worlds and characters
 // 2026-12-25: The return to the menu waits for a room that loads for spectating
-// 2026-12-25: Added the Manhunt lobby and HUD
+// 2026-12-25: Added the Manhunt lobby and HUD; the pause menu has a "Run" entry
 
 using System;
 using System.Collections;
@@ -520,7 +520,8 @@ internal class UiManager : IUiManager {
     /// Handles language system queries for custom text keys.
     /// </summary>
     private bool? OnLanguageHas(string key, string sheet) =>
-        IsMultiplayerButtonKey(key, sheet) || IsSettingsEntryKey(key, sheet) ? true : null;
+        IsMultiplayerButtonKey(key, sheet) || IsSettingsEntryKey(key, sheet) || IsMatchEntryKey(key, sheet) ||
+        IsRunEntryKey(key, sheet) ? true : null;
 
     /// <summary>
     /// Provides localized text for custom UI elements.
@@ -529,6 +530,7 @@ internal class UiManager : IUiManager {
         IsMultiplayerButtonKey(key, sheet) ? "Start Multiplayer"
         : IsSettingsEntryKey(key, sheet) ? PauseMenuEntry.Text
         : IsMatchEntryKey(key, sheet) ? PauseMenuEntry.MatchText
+        : IsRunEntryKey(key, sheet) ? PauseMenuEntry.RunText
         : null;
 
     private static bool IsSettingsEntryKey(string key, string sheet) =>
@@ -536,6 +538,9 @@ internal class UiManager : IUiManager {
 
     private static bool IsMatchEntryKey(string key, string sheet) =>
         key == PauseMenuEntry.MatchTextKey && sheet == PauseMenuEntry.TextSheet;
+
+    private static bool IsRunEntryKey(string key, string sheet) =>
+        key == PauseMenuEntry.RunTextKey && sheet == PauseMenuEntry.TextSheet;
 
     /// <summary>
     /// Checks if the provided key and sheet match the multiplayer button localization.

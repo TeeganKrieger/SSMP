@@ -34,6 +34,10 @@ internal class PageRow {
     public int Column;
     /// <summary>Not null: the colour of the title.</summary>
     public Color? Color;
+    /// <summary>Not null: a line of a table, with these side by side in place of the value.</summary>
+    public string[]? Cells;
+    /// <summary>The cells are the heads of the table.</summary>
+    public bool Head;
 }
 
 /// <summary>The head of a column of a page of <see cref="PageKind.Columns"/>.</summary>
@@ -383,6 +387,7 @@ internal class WorldScreen {
 
             text.Append(i == _row && !_onButtons ? "> " : "  ").Append(row.Title);
             if (row.Right.Length > 0) text.Append(" = ").Append(row.Right);
+            if (row.Cells != null) text.Append(" = ").Append(string.Join(" | ", row.Cells));
             if (row.Slot is { } slot) {
                 if (slot.Line.Length > 0) text.Append(" | ").Append(slot.Line.Replace("\n", " / "));
                 if (slot.Tag.Length > 0) text.Append(" | ").Append(slot.Tag);
@@ -1190,13 +1195,22 @@ internal class WorldScreen {
 
         var left = -wide / 2f + RowInset;
         var right = wide / 2f - RowInset;
-        var titleWidth = NameWidth;
+        // A table takes most of the line
+        var cellRoom = (wide - RowInset * 2f) * 0.72f;
+        var titleWidth = row.Cells == null ? NameWidth : wide - RowInset * 2f - cellRoom;
         // A row that only the buttons act on has no cursors in the game's look: its title tells
         var lit = focused || (GameLook && selected);
         Label(box, row.Title, left + titleWidth / 2f, 0f, titleWidth, 50f, RowSize,
             !row.Enabled ? W.Disabled : row.Color ?? (lit ? W.Gold : W.Plain), _look?.EntryFont, TextAnchor.MiddleLeft);
         var value = !row.Enabled || row.Dim ? W.Disabled : row.Marked ? W.Warning : focused ? W.Gold : W.Plain;
         Label(box, row.Right, right - ValueWidth / 2f, 0f, TextWidth, 46f, ValueSize, value, _look?.EntryFont);
+        if (row.Cells != null) {
+            var width = cellRoom / row.Cells.Length;
+            for (var i = 0; i < row.Cells.Length; i++) {
+                Label(box, row.Cells[i], right - cellRoom + width * (i + 0.5f), 0f, width - 8f, 46f,
+                    row.Head ? HelpSize : ValueSize, row.Head ? W.Faint : value, _look?.EntryFont);
+            }
+        }
 
         if (row.Arrows && row.Enabled) {
             Arrow("<", right - ValueWidth + 24f, -1);
