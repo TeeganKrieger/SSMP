@@ -177,8 +177,9 @@ internal partial class ServerHuntManager {
 
     /// <summary>A player joins a match that runs.</summary>
     private void Join(HuntPeer peer, HuntMember member) {
-        // Somebody new becomes a hunter, and so does a runner who was out while away (infection)
-        if (member.Team == HuntTeam.None) {
+        // Who was not there at the start becomes a hunter, whatever they chose in an earlier lobby, and so does a runner
+        // who was out while away (infection)
+        if (member.Team == HuntTeam.None || !member.TookPart) {
             member.Team = HuntTeam.Hunter;
             member.FirstSpawn = true;
             member.SpawnAt = System.Math.Max(State.Clock, Rules.HuntFirstHunter);
