@@ -69,6 +69,9 @@ internal class JoinPrompt : MonoBehaviour {
     /// <summary>How much higher than usual the small form stands, as part of the screen's height.</summary>
     public float Lift;
 
+    /// <summary>Also shown while the game's display is away, as it can be while watching.</summary>
+    public bool WithoutHud;
+
     /// <summary>A prompt of its own for another offer, null while the game's object is not there.</summary>
     public static JoinPrompt? Create() {
         if (_broken) return null;
@@ -264,7 +267,7 @@ internal class JoinPrompt : MonoBehaviour {
         try {
             var cameras = GameCameras.SilentInstance;
             // A talk or a cutscene takes the HUD away, and the prompt with it
-            var target = _visible && cameras != null && cameras.IsHudVisible ? 1f : 0f;
+            var target = _visible && cameras != null && (WithoutHud || cameras.IsHudVisible) ? 1f : 0f;
             _alpha = Mathf.MoveTowards(
                 _alpha, target, Time.unscaledDeltaTime / (target > _alpha ? FadeInSeconds : FadeOutSeconds)
             );

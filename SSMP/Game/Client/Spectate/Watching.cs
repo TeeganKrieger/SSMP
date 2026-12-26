@@ -35,8 +35,13 @@ internal static class Watching {
         return candidates[index];
     }
 
-    public static string Label(string name, int choices) =>
-        choices > 1 ? $"Watching {name}  (left / right to switch)" : $"Watching {name}";
+    public static string Label(string name, int choices) => WithHint($"Watching {name}", choices);
+
+    /// <summary>The line for a place, which is one of the choices too.</summary>
+    public static string PlaceLabel(string place, int choices) => WithHint($"Watching: {place}", choices);
+
+    private static string WithHint(string line, int choices) =>
+        choices > 1 ? $"{line}  (left / right to switch)" : line;
 
     /// <summary>
     /// Move the camera one frame towards the watched player, or right there.
@@ -62,9 +67,14 @@ internal static class Watching {
     }
 }
 
-/// <summary>The line at the bottom of a watcher's screen.</summary>
-/// <param name="height">Where it stands, from the lower edge of the screen.</param>
-internal class WatchText(float height = 150f) {
+/// <summary>
+/// The line of a watcher's screen, at the top and in the middle: under the clock and objective of a match and under a
+/// long row of masks. The bottom belongs to button prompts.
+/// </summary>
+/// <param name="height">
+/// Where it stands, from the lower edge of the screen, of the 1080 that the screen is high at every resolution.
+/// </param>
+internal class WatchText(float height = 910f) {
     private ComponentGroup? _group;
     private ITextComponent? _text;
     private string? _shown;

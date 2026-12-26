@@ -51,6 +51,10 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
                 return new PacketDataCollection<ClientPlayerSettingUpdate>();
             case ClientUpdatePacketId.Spectate:
                 return new SpectateViewData();
+            case ClientUpdatePacketId.SpectateHud:
+                return new SpectateHudViewData();
+            case ClientUpdatePacketId.SpectateHudWanted:
+                return new SpectateHudWantedData();
             case ClientUpdatePacketId.Run:
             case ClientUpdatePacketId.Hunt:
                 return new PacketDataCollection<Game.World.RunData>();

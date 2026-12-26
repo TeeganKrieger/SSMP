@@ -428,6 +428,7 @@ internal partial class RunManager {
         if (prompt == null) return;
 
         prompt.Lift = lift;
+        prompt.WithoutHud = true;
         prompt.Show("Hold", text, true, true, button);
     }
 

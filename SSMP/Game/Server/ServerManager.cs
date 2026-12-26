@@ -625,6 +625,9 @@ internal abstract partial class ServerManager : IServerManager {
             OnClientLeaveScene
         );
         _packetManager.RegisterServerUpdatePacketHandler<SpectateData>(ServerUpdatePacketId.Spectate, OnSpectate);
+        _packetManager.RegisterServerUpdatePacketHandler<SpectateHudData>(
+            ServerUpdatePacketId.SpectateHud, OnSpectateHud
+        );
         _packetManager.RegisterServerUpdatePacketHandler<PlayerUpdate>(
             ServerUpdatePacketId.PlayerUpdate,
             OnPlayerUpdate
@@ -731,6 +734,7 @@ internal abstract partial class ServerManager : IServerManager {
         _bossJoinManager.DeregisterPacketHandlers(_packetManager);
         _difficultyManager.DeregisterPacketHandlers(_packetManager);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Run);
+        _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.SpectateHud);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Hunt);
 
         if (FullSynchronisation) {
@@ -1748,6 +1752,9 @@ internal abstract partial class ServerManager : IServerManager {
                 NetServer.GetUpdateManagerForClient(next)?.SetSaveUpdate(SaveUpdate.RollOwnerIndex, [1]);
                 TestEventLog.Log("world_rolls_handed_on", ("to", next));
             }
+
+            // They may have been the last who watched somebody
+            UpdateHudWanted();
         }
 
         TellSpectators(id);

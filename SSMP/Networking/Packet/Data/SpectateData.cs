@@ -85,3 +85,98 @@ internal class SpectateViewData : IPacketData {
         Visit = packet.ReadUShort();
     }
 }
+
+/// <summary>What the display of a player shows: masks, lifeblood, silk, spool and the frame of the crest.</summary>
+internal record HudValues(
+    ushort Health,
+    ushort MaxHealth,
+    ushort Blue,
+    ushort Silk,
+    ushort SilkParts,
+    ushort SilkMax,
+    bool SpoolBroken,
+    string Crest
+) {
+    public void Write(IPacket packet) {
+        packet.Write(Health);
+        packet.Write(MaxHealth);
+        packet.Write(Blue);
+        packet.Write(Silk);
+        packet.Write(SilkParts);
+        packet.Write(SilkMax);
+        packet.Write(SpoolBroken);
+        packet.Write(Crest);
+    }
+
+    public static HudValues Read(IPacket packet) => new(
+        packet.ReadUShort(),
+        packet.ReadUShort(),
+        packet.ReadUShort(),
+        packet.ReadUShort(),
+        packet.ReadUShort(),
+        packet.ReadUShort(),
+        packet.ReadBool(),
+        packet.ReadString()
+    );
+
+    public static readonly HudValues Empty = new(0, 0, 0, 0, 0, 0, false, "");
+}
+
+/// <summary>Client-bound: somebody watches the receiving player, or nobody does any more.</summary>
+internal class SpectateHudWantedData : IPacketData {
+    /// <inheritdoc />
+    public bool IsReliable => true;
+
+    /// <inheritdoc />
+    public bool DropReliableDataIfNewerExists => true;
+
+    public bool Wanted { get; set; }
+
+    /// <inheritdoc />
+    public void WriteData(IPacket packet) => packet.Write(Wanted);
+
+    /// <inheritdoc />
+    public void ReadData(IPacket packet) => Wanted = packet.ReadBool();
+}
+
+/// <summary>Server-bound: the display of the sending player, only while somebody watches them.</summary>
+internal class SpectateHudData : IPacketData {
+    /// <inheritdoc />
+    public bool IsReliable => true;
+
+    /// <inheritdoc />
+    public bool DropReliableDataIfNewerExists => true;
+
+    public HudValues Values { get; set; } = HudValues.Empty;
+
+    /// <inheritdoc />
+    public void WriteData(IPacket packet) => Values.Write(packet);
+
+    /// <inheritdoc />
+    public void ReadData(IPacket packet) => Values = HudValues.Read(packet);
+}
+
+/// <summary>Client-bound: the display of the watched player.</summary>
+internal class SpectateHudViewData : IPacketData {
+    /// <inheritdoc />
+    public bool IsReliable => true;
+
+    /// <inheritdoc />
+    public bool DropReliableDataIfNewerExists => true;
+
+    public ushort Target { get; set; }
+
+    public HudValues Values { get; set; } = HudValues.Empty;
+
+    /// <inheritdoc />
+    public void WriteData(IPacket packet) {
+        packet.Write(Target);
+        Values.Write(packet);
+    }
+
+    /// <inheritdoc />
+    public void ReadData(IPacket packet) {
+        Target = packet.ReadUShort();
+        Values = HudValues.Read(packet);
+    }
+}

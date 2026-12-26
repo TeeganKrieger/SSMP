@@ -7,8 +7,9 @@ using UnityEngine;
 namespace SSMP.Game.Client.Run;
 
 /// <summary>
-/// Draws the masks of the game's display anew after the maximum changed. "HEALTH UPDATE" alone leaves the slot of a lost
-/// or new mask as it was: "TOOL EQUIPS CHANGED" wakes it, and it then waits for "HUD FRAME CHANGED".
+/// Draws the masks of the game's display anew after the maximum changed, also to fewer. "HEALTH UPDATE" alone leaves the
+/// slot of a lost or new mask as it was: "TOOL EQUIPS CHANGED" wakes it, and it then waits for "HUD FRAME CHANGED", which
+/// the game sends on a change of crest.
 /// </summary>
 internal static class HealthDisplay {
     /// <summary>A request that could not be served for this long is served anyway.</summary>
