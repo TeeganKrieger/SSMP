@@ -142,7 +142,8 @@ internal static class Infestation {
         var cursed = CursedParent?.GetValue(spool) as GameObject;
         // Ahead of the first cocoon: its pictures take a while to make
         if (on && (world || _bar)) InfestMetal.Prepare(cursed, BindFsm(hero));
-        InfestTint.Set(cursed, _bar);
+        InfestTint.Set(cursed, _bar, false);
+        InfestMetal.Watch(LooksSettings.Current.InfestColour);
         HideExtender(spool);
     }
 

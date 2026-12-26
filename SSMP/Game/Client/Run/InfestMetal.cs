@@ -18,12 +18,21 @@ namespace SSMP.Game.Client.Run;
 /// are recoloured. Only the parts of the atlas that are drawn are copied, each into a small texture of its own: the
 /// brightness of the drawing is mapped onto a ramp from dark outlines to narrow highlights, with a light edge to stand
 /// out from the dark. Done a little in each frame, ahead of time where possible, kept in memory only.
+/// <para>The bar is drawn by the camera of the display, which shows colours as they are. The Bind and its burst are in
+/// the room, whose camera bends the colours of each scene and adds saturation: the pictures for the room are made with
+/// the reverse of that, so that the same metal is seen on the screen.</para>
 /// </summary>
 internal static class InfestMetal {
     /// <summary>The work of one frame ends after this.</summary>
     private const float FrameMs = 4f;
 
     private const float RimMix = 0.75f;
+
+    /// <summary>In the room the drawing's own outline stays dark: only a trace of the light edge.</summary>
+    private const float WorldRimMix = 0.3f;
+
+    /// <summary>A room's colours have changed when a sample of them moved this far.</summary>
+    private const float Changed = 0.04f;
 
     /// <summary>The colours from the darkest to the brightest part of the drawing, and that of the edge.</summary>
     private class Metal(Color32 rim, params Color32[] stops) {
@@ -66,6 +75,8 @@ internal static class InfestMetal {
 
     private class Piece {
         public Texture2D Source = null!;
+        /// <summary>Drawn by the camera of the room.</summary>
+        public bool World;
         public RectInt Area;
         public Color32[]? Pixels;
         /// <summary>Null until it is made.</summary>
@@ -81,13 +92,37 @@ internal static class InfestMetal {
     /// <summary>The darkest and brightest of a source, the same for all its parts: else frames would flicker.</summary>
     private static readonly Dictionary<Texture2D, (int Low, int High)> Ranges = new();
 
+    private static Grade _grade = Grade.None;
+    private static float[]? _seen;
+    private static float _lookAt;
+
     private static string _tone = "";
     private static bool _working, _prepared;
     private static int _generation;
 
     public static bool Has(string tone) => Metals.ContainsKey(tone);
 
-    public static Color32 ParticleColour(string tone) => Metals[tone].Table[190];
+    public static Color32 ParticleColour(string tone) => _grade.Undo(Metals[tone].Table[190]);
+
+    /// <summary>
+    /// Once a frame: frees the pictures of a tone that is not chosen any more, and makes those for the room anew once
+    /// the colours of another room have settled.
+    /// </summary>
+    public static void Watch(string tone) {
+        if (_tone != "" && _tone != tone) Free();
+        if (_tone == "" || Time.unscaledTime < _lookAt) return;
+
+        _lookAt = Time.unscaledTime + 0.5f;
+        var now = Grade.Read();
+        // Still fading from one to another
+        var settled = _seen != null && now.Distance(_seen) < 0.01f;
+        _seen = now.Sample;
+        if (!settled || now.Distance(_grade.Sample) < Changed) return;
+
+        _grade = now;
+        foreach (var piece in Pieces.Values.Where(p => p.World && p.Made != null)) Waiting.Enqueue(piece);
+        Start();
+    }
 
     /// <summary>Drops everything made, when the tone changes or the session ends.</summary>
     public static void Free() {
@@ -101,6 +136,7 @@ internal static class InfestMetal {
         Waiting.Clear();
         Ranges.Clear();
         _working = _prepared = false;
+        _seen = null;
         _tone = "";
     }
 
@@ -109,6 +145,7 @@ internal static class InfestMetal {
 
         Free();
         _tone = tone;
+        _grade = Grade.Read();
     }
 
     /// <summary>
@@ -123,16 +160,17 @@ internal static class InfestMetal {
         if (_prepared || bar == null || bind == null) return;
 
         _prepared = true;
-        Gather(bar, "Spool Cursed");
-        Gather(bind.FsmVariables.GetFsmGameObject("Cursed Bind")?.Value, "Bind Cursed");
+        Gather(bar, "Spool Cursed", false);
+        Gather(bind.FsmVariables.GetFsmGameObject("Cursed Bind")?.Value, "Bind Cursed", true);
         var burst = bind.FsmStates.FirstOrDefault(s => s.Name == "Cursed Damage")?.Actions
                         .OfType<SpawnObjectFromGlobalPool>().FirstOrDefault()?.gameObject?.Value;
-        Gather(burst, null);
+        Gather(burst, null, true);
     }
 
     /// <param name="root">The object whose pictures are needed, with its children.</param>
     /// <param name="clips">How the clips to prepare start, null for the one that plays by itself.</param>
-    private static void Gather(GameObject? root, string? clips) {
+    /// <param name="world">Whether the camera of the room draws it.</param>
+    private static void Gather(GameObject? root, string? clips, bool world) {
         if (root == null) return;
 
         foreach (var animator in root.GetComponentsInChildren<tk2dSpriteAnimator>(true)) {
@@ -147,32 +185,34 @@ internal static class InfestMetal {
                 foreach (var frame in clip.frames) {
                     if (frame.spriteCollection == null) continue;
 
-                    Find(frame.spriteCollection.inst.spriteDefinitions[frame.spriteId]);
+                    Find(frame.spriteCollection.inst.spriteDefinitions[frame.spriteId], world);
                 }
             }
         }
 
         foreach (var renderer in root.GetComponentsInChildren<SpriteRenderer>(true)) {
-            if (renderer.sprite != null) Find(renderer.sprite);
+            if (renderer.sprite != null) Find(renderer.sprite, world);
         }
     }
 
     /// <summary>The recoloured part of a tk2d sprite and its places in it, false while it is not made.</summary>
-    public static bool TryGet(tk2dSpriteDefinition definition, out Texture2D texture, out Vector2[] uvs) {
+    public static bool TryGet(
+        tk2dSpriteDefinition definition, bool world, out Texture2D texture, out Vector2[] uvs
+    ) {
         Use(LooksSettings.Current.InfestColour);
-        var piece = Find(definition);
+        var piece = Find(definition, world);
         texture = piece?.Made!;
         uvs = piece?.Uvs!;
         return texture != null;
     }
 
     /// <summary>The recoloured sprite, null while it is not made.</summary>
-    public static Sprite? Get(Sprite sprite) {
+    public static Sprite? Get(Sprite sprite, bool world) {
         Use(LooksSettings.Current.InfestColour);
-        return Find(sprite)?.MadeSprite;
+        return Find(sprite, world)?.MadeSprite;
     }
 
-    private static Piece? Find(tk2dSpriteDefinition definition) {
+    private static Piece? Find(tk2dSpriteDefinition definition, bool world) {
         if (Pieces.TryGetValue(definition, out var piece)) return piece;
 
         var material = definition.materialInst != null ? definition.materialInst : definition.material;
@@ -192,7 +232,7 @@ internal static class InfestMetal {
         if (area.width <= 0 || area.height <= 0) return null;
 
         piece = new Piece {
-            Source = source, Area = area, Definition = definition,
+            Source = source, Area = area, World = world, Definition = definition,
             Uvs = definition.uvs.Select(
                 uv => new Vector2((uv.x * size.x - area.x) / area.width, (uv.y * size.y - area.y) / area.height)
             ).ToArray()
@@ -200,7 +240,7 @@ internal static class InfestMetal {
         return Queue(definition, piece);
     }
 
-    private static Piece? Find(Sprite sprite) {
+    private static Piece? Find(Sprite sprite, bool world) {
         if (Pieces.TryGetValue(sprite, out var piece)) return piece;
         // A sprite packed by its outline has no rectangle of its own to copy
         if (sprite.packed && sprite.packingMode == SpritePackingMode.Tight || sprite.texture == null) return null;
@@ -209,18 +249,21 @@ internal static class InfestMetal {
         var area = new RectInt((int) rect.x, (int) rect.y, (int) rect.width, (int) rect.height);
         return area.width <= 0 || area.height <= 0
             ? null
-            : Queue(sprite, new Piece { Source = sprite.texture, Area = area, Sprite = sprite });
+            : Queue(sprite, new Piece { Source = sprite.texture, Area = area, World = world, Sprite = sprite });
     }
 
     private static Piece Queue(object key, Piece piece) {
         Pieces[key] = piece;
         Waiting.Enqueue(piece);
-        if (!_working) {
-            _working = true;
-            MonoBehaviourUtil.Instance.StartCoroutine(Work(_generation));
-        }
-
+        Start();
         return piece;
+    }
+
+    private static void Start() {
+        if (_working || Waiting.Count == 0) return;
+
+        _working = true;
+        MonoBehaviourUtil.Instance.StartCoroutine(Work(_generation));
     }
 
     private static IEnumerator Work(int generation) {
@@ -236,7 +279,8 @@ internal static class InfestMetal {
             foreach (var piece in batch) {
                 Guarded(() => {
                     piece.Pixels = Read(piece.Source, piece.Area);
-                    if (Ranges.ContainsKey(piece.Source)) return;
+                    // In the room each picture is stretched by itself
+                    if (piece.World || Ranges.ContainsKey(piece.Source)) return;
 
                     if (!histograms.TryGetValue(piece.Source, out var histogram)) {
                         histograms[piece.Source] = histogram = new int[256];
@@ -328,7 +372,21 @@ internal static class InfestMetal {
 
         piece.Pixels = null;
         var metal = Metals[_tone];
-        var (low, high) = Ranges.TryGetValue(piece.Source, out var range) ? range : (0, 255);
+        int low = 0, high = 255;
+        if (piece.World) {
+            var histogram = new int[256];
+            foreach (var p in from) {
+                if (p.a > 128 && !Red(p)) histogram[Light(p)]++;
+            }
+
+            (low, high) = Range(histogram);
+        } else if (Ranges.TryGetValue(piece.Source, out var range)) {
+            (low, high) = range;
+        }
+
+        var table = piece.World ? RoomTable(metal) : metal.Table;
+        var rim = piece.World ? _grade.Undo(metal.Rim) : metal.Rim;
+        var rimMix = piece.World ? WorldRimMix : RimMix;
         int width = piece.Area.width, height = piece.Area.height;
         var to = new Color32[from.Length];
         for (var y = 0; y < height; y++) {
@@ -340,10 +398,10 @@ internal static class InfestMetal {
                     continue;
                 }
 
-                var colour = metal.Table[Mathf.Clamp((Light(p) - low) * 255 / (high - low), 0, 255)];
+                var colour = table[Mathf.Clamp((Light(p) - low) * 255 / (high - low), 0, 255)];
                 // Near the outline of the drawing: a light edge
                 if (p.a > 96 && (Clear(x - 2, y) || Clear(x + 2, y) || Clear(x, y - 2) || Clear(x, y + 2))) {
-                    colour = Color32.Lerp(colour, metal.Rim, RimMix);
+                    colour = Color32.Lerp(colour, rim, rimMix);
                 }
 
                 colour.a = p.a;
@@ -356,6 +414,9 @@ internal static class InfestMetal {
         };
         made.SetPixels32(to);
         made.Apply(false, true);
+        // One made anew for another room takes the place of the old one
+        if (piece.Made != null) Object.Destroy(piece.Made);
+        if (piece.MadeSprite != null) Object.Destroy(piece.MadeSprite);
         piece.Made = made;
         if (piece.Sprite is { } sprite && sprite != null) {
             piece.MadeSprite = Sprite.Create(
@@ -370,6 +431,75 @@ internal static class InfestMetal {
         return;
 
         bool Clear(int x, int y) => x < 0 || y < 0 || x >= width || y >= height || from[y * width + x].a < 64;
+    }
+
+    /// <summary>
+    /// More contrast than on the bar, the frames of the Bind being softly shaded: dark stays dark and little shines.
+    /// And the reverse of the room's colours.
+    /// </summary>
+    private static Color32[] RoomTable(Metal metal) => Enumerable.Range(0, 256).Select(i => {
+        var t = i / 255f;
+        t = Mathf.Pow(Mathf.Lerp(t, t * t * (3f - 2f * t), 0.7f), 1.2f);
+        return _grade.Undo(metal.Table[Mathf.RoundToInt(t * 255f)]);
+    }).ToArray();
+
+    /// <summary>What the camera of the room does to colours: a curve for each channel, then saturation.</summary>
+    private class Grade {
+        public static readonly Grade None = new(null, null, null, 1f);
+
+        private readonly AnimationCurve?[] _curves;
+        /// <summary>Made when first needed: a grading is read far more often than it is used.</summary>
+        private byte[][]? _back;
+        private readonly float _saturation;
+
+        /// <summary>A few values that tell one grading from another.</summary>
+        public readonly float[] Sample;
+
+        private Grade(AnimationCurve? red, AnimationCurve? green, AnimationCurve? blue, float saturation) {
+            _saturation = saturation < 0.05f ? 1f : saturation;
+            _curves = [red, green, blue];
+            Sample = _curves.SelectMany(c => new[] { 0.1f, 0.3f, 0.5f, 0.7f, 0.9f }.Select(x => c?.Evaluate(x) ?? x))
+                           .Append(_saturation).ToArray();
+        }
+
+        public static Grade Read() {
+            var cameras = GameCameras.SilentInstance;
+            var curves = cameras == null ? null : cameras.colorCorrectionCurves;
+            return curves == null || !curves.enabled
+                ? None
+                : new Grade(curves.redChannel, curves.greenChannel, curves.blueChannel, curves.saturation);
+        }
+
+        public float Distance(float[] sample) => Sample.Zip(sample, (a, b) => Mathf.Abs(a - b)).Max();
+
+        /// <summary>For each value wanted, the value that the curve turns into the nearest to it.</summary>
+        private static byte[] Reverse(AnimationCurve? curve) {
+            var out256 = Enumerable.Range(0, 256)
+                                   .Select(i => curve == null ? i / 255f : Mathf.Clamp01(curve.Evaluate(i / 255f)))
+                                   .ToArray();
+            var back = new byte[256];
+            for (var wanted = 0; wanted < 256; wanted++) {
+                var best = 0;
+                for (var i = 1; i < 256; i++) {
+                    if (Mathf.Abs(out256[i] - wanted / 255f) < Mathf.Abs(out256[best] - wanted / 255f)) best = i;
+                }
+
+                back[wanted] = (byte) best;
+            }
+
+            return back;
+        }
+
+        /// <summary>The colour that the camera turns into the wanted one, as near as it can.</summary>
+        public Color32 Undo(Color32 wanted) {
+            // Saturation moves a colour away from its gray and leaves the gray where it is
+            var gray = 0.22f * wanted.r + 0.707f * wanted.g + 0.071f * wanted.b;
+            var back = _back ??= _curves.Select(Reverse).ToArray();
+            return new Color32(Back(0, wanted.r), Back(1, wanted.g), Back(2, wanted.b), wanted.a);
+
+            byte Back(int channel, byte value) =>
+                back[channel][Mathf.Clamp(Mathf.RoundToInt(gray + (value - gray) / _saturation), 0, 255)];
+        }
     }
 
     private static void Guarded(Action action) {

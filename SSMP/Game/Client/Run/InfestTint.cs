@@ -25,7 +25,10 @@ internal class InfestTint : MonoBehaviour {
     /// <summary>Whether what is drawn here is an infestation, and no real curse of the game.</summary>
     public bool On;
 
-    public static void Set(GameObject? target, bool on) {
+    /// <summary>Whether the camera of the room draws this, not that of the display.</summary>
+    private bool _world;
+
+    public static void Set(GameObject? target, bool on, bool world = true) {
         if (target == null) return;
 
         var tint = target.GetComponent<InfestTint>();
@@ -37,6 +40,7 @@ internal class InfestTint : MonoBehaviour {
 
         // Applied by its own late update: a part that is not shown is left as the game made it, also for copies of it
         tint.On = on;
+        tint._world = world;
     }
 
     private void LateUpdate() => Apply();
@@ -78,7 +82,7 @@ internal class InfestTint : MonoBehaviour {
 
         var definition = collection.inst.spriteDefinitions[sprite.spriteId];
         var mesh = filter.sharedMesh;
-        if (!InfestMetal.TryGet(definition, out var texture, out var uvs) || mesh.vertexCount != uvs.Length) {
+        if (!InfestMetal.TryGet(definition, _world, out var texture, out var uvs) || mesh.vertexCount != uvs.Length) {
             // A frame that is not made yet shows as the game has it
             if (_metal.Remove(sprite)) Own(sprite, part);
             return;
@@ -104,10 +108,11 @@ internal class InfestTint : MonoBehaviour {
 
     private void Draw(SpriteRenderer renderer) {
         var current = renderer.sprite;
-        if (current == null) return;
-
-        var own = _sprites.TryGetValue(renderer, out var pair) && current == pair.Ours ? pair.Own : current;
-        if (own == null || InfestMetal.Get(own) is not { } ours) return;
+        // Empty where the picture that was set is gone, made anew for another room
+        var own = _sprites.TryGetValue(renderer, out var pair) && (current == pair.Ours || current == null)
+            ? pair.Own
+            : current;
+        if (own == null || InfestMetal.Get(own, _world) is not { } ours) return;
 
         if (current != ours) renderer.sprite = ours;
         _sprites[renderer] = (own, ours);
