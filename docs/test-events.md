@@ -2984,6 +2984,8 @@ Taking a cocoon (`TakeShow`): `take_step` (`step`, `seconds`), `take_end` (`why`
 null where none was found; `x`, `y`). `/debug take` plays it without a cocoon.
 
 Bodies of the dead: `body_shown` (`character`, `scene`, `x`, `y`), `body_gone` (`character`, `revived`).
+Binding a body: `bind_body` (`step`: `start` with `character`, `debug`; `Jump`, `Stab`, `Land`, `Ready`, `Bind`, `Burst`,
+`Final`, `Down` with `binds_left`, `seconds`; `end` with `reason`, `at`, `sent`; `refused` with `reason`).
 `take_place` (`way`: `below`, `near`, `own`, `respawn`, `none`; `distance`, `x`, `y`), `take_voice` (`sound`, `used`:
 the table played, another than asked for is the stand-in; `whose`: `own`, `other`), `take_voice_search` (once a session;
 `bundles` looked into, `known`: the known bundle was there, `seconds`, `found` tables), `take_voice_bundle` (`table`, `bundle`).

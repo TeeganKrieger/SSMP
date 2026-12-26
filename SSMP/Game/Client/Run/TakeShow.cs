@@ -802,17 +802,21 @@ internal class TakeEffect : MonoBehaviour {
     }
 
     /// <summary>The game's silk of a Bind, once, around whoever the threads went into.</summary>
-    private void BindSilk() {
+    private void BindSilk() => BindSilk(transform, _target, "Bind Silk Quick", 0f);
+
+    /// <summary>A copy of the silk around a target, under a parent that ends it.</summary>
+    public static void BindSilk(Transform parent, Transform target, string clipName, float seconds) {
         var hero = HeroController.SilentInstance;
         var source = hero == null ? null :
             hero.gameObject.FindGameObjectInChildren("Bind Effects")?.FindGameObjectInChildren("Bind Silk");
         if (hero == null || source == null) return;
 
-        var copy = RemoteCopy.Create(source, transform);
-        copy.transform.position = _target.position + (source.transform.position - hero.transform.position);
+        var copy = RemoteCopy.Create(source, parent);
+        copy.transform.position = target.position + (source.transform.position - hero.transform.position);
+        if (seconds > 0f) Destroy(copy, seconds);
         copy.SetActive(true);
         var animator = copy.GetComponent<tk2dSpriteAnimator>();
-        var clip = animator == null ? null : animator.GetClipByName("Bind Silk Quick");
+        var clip = animator == null ? null : animator.GetClipByName(clipName);
         if (clip != null) animator!.Play(clip);
     }
 

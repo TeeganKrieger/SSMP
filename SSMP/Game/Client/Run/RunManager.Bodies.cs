@@ -24,6 +24,12 @@ internal partial class RunManager {
     /// <summary>Bodies whose cocoon is gone and whose player lives again, and until when they wait.</summary>
     private readonly Dictionary<string, float> _arriving = new();
 
+    /// <summary>How long a bound body is seen at least, while the light goes into it.</summary>
+    private const float BoundSeconds = 3.2f;
+
+    /// <summary>Who carried the cocoon of each body that lies here.</summary>
+    private readonly Dictionary<string, ushort?> _boundBy = new();
+
     private void UpdateBodies(string scene) {
         var wanted = new HashSet<string>();
         foreach (var cocoon in _status!.Cocoons) {
@@ -31,6 +37,7 @@ internal partial class RunManager {
 
             wanted.Add(cocoon.Character);
             _arriving.Remove(cocoon.Character);
+            _boundBy[cocoon.Character] = cocoon.Carrier;
             var spot = new Vector2(cocoon.BodyX, cocoon.BodyY);
             if (_bodies.TryGetValue(cocoon.Character, out var body) && body != null && !body.Dissolving) {
                 if (Vector2.Distance(body.Spot, spot) < 0.1f) continue;
@@ -55,10 +62,22 @@ internal partial class RunManager {
 
             var character = _status.Characters.FirstOrDefault(c => c.Id == id);
             var revived = character is { Life: LifeState.Alive };
-            if (revived && character!.Player is { } player) {
-                if (!_arriving.TryGetValue(id, out var until)) _arriving[id] = until = Time.unscaledTime + ArriveSeconds;
+            if (revived) {
+                if (!_arriving.TryGetValue(id, out var until)) {
+                    _arriving[id] = until = Time.unscaledTime + ArriveSeconds;
+                    // The light of the cocoon leaves who carried it and goes into the body
+                    if (_boundBy.TryGetValue(id, out var carrier) && carrier is { } from &&
+                        CarrierTransform(from) is { } at) {
+                        Take.Show(null, at.position, null, body.transform, true);
+                    }
+                }
+
                 // Until they are there to be seen
-                if (Time.unscaledTime < until && (character.Wake != null || CarrierTransform(player) == null)) continue;
+                var seen = character!.Player is not { } player ||
+                           character.Wake == null && CarrierTransform(player) != null;
+                if (Time.unscaledTime < until && (Time.unscaledTime < until - ArriveSeconds + BoundSeconds || !seen)) {
+                    continue;
+                }
             }
 
             body.Dissolve(false);
@@ -80,6 +99,7 @@ internal partial class RunManager {
 
         _bodies.Clear();
         _arriving.Clear();
+        _boundBy.Clear();
     }
 
     /// <summary>

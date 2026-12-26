@@ -49,6 +49,7 @@ internal partial class RunManager {
 
         _laid?.Destroy();
         _laid = null;
+        ClearTriedBody();
         _try.Clear();
         _aura.Clear();
         _indicators.Clear();
@@ -57,9 +58,32 @@ internal partial class RunManager {
     /// <summary>A cocoon only seen here, to try how one is found and taken.</summary>
     private CocoonVisual? _laid;
 
+    /// <summary>The body under it.</summary>
+    private BodyVisual? _triedBody;
+
+    private void ClearTriedBody() {
+        if (_triedBody != null) Object.Destroy(_triedBody.gameObject);
+        _triedBody = null;
+    }
+
+    private void TriedBound(bool bound) {
+        if (!bound) return;
+
+        if (_triedBody != null) {
+            var hero = HeroController.SilentInstance;
+            if (hero != null) Take.Show(null, hero.transform.position, null, _triedBody.transform, true);
+            _triedBody.Dissolve(true);
+        }
+
+        _triedBody = null;
+        _try.Clear();
+        Reply("The body you bound is alive again: its player would rise here now.");
+    }
+
     /// <summary>
-    /// <c>/debug cocoon</c>: a lying cocoon next to the own player. A needle hit takes it as a real one: the show, the
-    /// aura and the infested bar, hits on enemies fill it and a bench ends it when it is full. Nothing of it is sent.
+    /// <c>/debug body</c>, the same as <c>/debug cocoon</c>: a body with a cocoon over it next to the own player. A
+    /// needle hit takes the cocoon as a real one, with the show, the aura and the infested bar; hits on enemies fill
+    /// it, and the full one is bound into the body. Nothing of it is sent.
     /// </summary>
     public void DebugCocoon() {
         var hero = HeroController.SilentInstance;
@@ -78,8 +102,11 @@ internal partial class RunManager {
 
         var beside = hero.transform.position + new Vector3(hero.cState.facingRight ? 3f : -3f, 0f, 0f);
         var spot = BossDeathManager.SafeStandBelow(hero, beside, 10f) ?? hero.transform.position;
-        _laid.Place(spot.x, spot.y);
-        Reply("A cocoon lies next to you. Hit it with the needle.");
+        ClearTriedBody();
+        _triedBody = BodyVisual.Create("Friend", "", spot);
+        var over = Hung(spot, spot);
+        _laid.Place(over.x, over.y);
+        Reply("A body lies next to you. Hit the cocoon, fill it on enemies, and bind it at the body.");
     }
 
     private bool OnLaidHit(HitInstance hit) {
@@ -102,18 +129,12 @@ internal partial class RunManager {
         return true;
     }
 
-    /// <summary>A bench ends the tried cocoon once it is full, as the revival would.</summary>
+    /// <summary>Nothing of a try is kept through a death, and its body goes with the room.</summary>
     private void EndTried() {
-        // Nothing is kept through a death
         if (_try.Real && HeroController.SilentInstance is { cState.dead: true }) {
             _try.Clear();
-            return;
+            ClearTriedBody();
         }
-
-        if (!_try.Real || _try.Fill[0] < 1f || PlayerData.instance is not { atBench: true }) return;
-
-        _try.Clear();
-        Reply("The cocoon you tried is done: its player would be back now.");
     }
 
     private void TryTake() {

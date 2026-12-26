@@ -94,6 +94,7 @@ internal partial class RunManager {
         EventHooks.GameMapPositionCompassAndCorpse -= OnMapShown;
         EventHooks.GameMapCloseQuickMap -= OnMapClosed;
         _takeShow?.Release("session");
+        EndBinding("session");
         TakeVoice.Unload();
         DeregisterAnimations();
         ClearCocoons();
@@ -106,6 +107,7 @@ internal partial class RunManager {
         _wasSitting = true;
         _putDownTap.Reset();
         _takeShow?.Release("reset");
+        EndBinding("reset");
         _taken.Clear();
         _carrying.Clear();
         _carryingKnown = false;
@@ -445,6 +447,7 @@ internal partial class RunManager {
     private void UpdateCocoonInput() {
         // Every frame, also with no run: the debug command has none
         _takeShow?.Tick();
+        UpdateBinding();
 
         var hero = HeroController.SilentInstance;
         var input = InputHandler.Instance == null ? null : InputHandler.Instance.inputActions;

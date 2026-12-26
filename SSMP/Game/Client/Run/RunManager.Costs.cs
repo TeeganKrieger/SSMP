@@ -128,6 +128,9 @@ internal partial class RunManager {
 
     private bool OnCanBind(Func<HeroController, bool> orig, HeroController self) {
         var can = orig(self);
+        // By the body of who they carry, the press binds the body instead
+        if (BindTaken) return false;
+
         // An infested carrier starts the game's failing Bind
         if (can && Infestation.LetsBind()) return true;
 
