@@ -13,7 +13,7 @@
 // 2026-12-25: Manhunt matches on the players' side, joining again through the menu
 // 2026-12-25: Wired in spectating anywhere in the world; nothing of a watched room is sent
 // 2026-12-25: The pause menu gets what a dead player can do
-// 2026-12-25: The debug command tries out the auras of cocoon carriers
+// 2026-12-25: The debug command tries out the looks of carried cocoons
 
 using System;
 using System.Collections.Generic;
@@ -658,7 +658,7 @@ internal partial class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new AddonCommand(_addonManager, _netClient));
         _commandManager.RegisterCommand(
             new DebugCommand(
-                variant => _bossDeathManager.ShowDemo(variant), _worldSpectator.Debug, _runManager.DebugAura
+                variant => _bossDeathManager.ShowDemo(variant), _worldSpectator.Debug, _runManager.DebugLooks
             )
         );
         _commandManager.RegisterCommand(new InviteCommand());

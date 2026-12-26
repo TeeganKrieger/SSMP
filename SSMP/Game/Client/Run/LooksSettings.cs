@@ -1,0 +1,106 @@
+// Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
+using System;
+using System.IO;
+using Newtonsoft.Json;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.Run;
+
+/// <summary>
+/// How carried cocoons look on this computer, chosen with <c>/debug looks</c> and kept in a small file next to the mod's
+/// settings. Purely what is seen here: nothing of it is sent or saved in a world.
+/// </summary>
+internal class LooksSettings {
+    private const string FileName = "looks.json";
+
+    public static readonly string[] Auras = [
+        "none", "charge-faint", "charge-strong", "silk-threads", "silk-long", "wisps", "wisps-dense", "thread",
+        "thread-pulse", "thread-pooled"
+    ];
+
+    public static readonly string[] Indicators = [
+        "icons", "ring", "second bar", "hanging", "at the hero", "aura only", "masks"
+    ];
+
+    public static readonly string[] CarryColours = ["black", "steel", "own"];
+    public static readonly string[] FullColours = ["gold", "green", "own"];
+
+    public string CarryAura = "wisps-dense";
+    public string FullAura = "wisps-dense";
+    public string CarryColour = "black";
+    public string FullColour = "gold";
+    public float[] CarryOwn = [0.1f, 0.1f, 0.15f];
+    public float[] FullOwn = [1f, 0.5f, 0.2f];
+    public float Amount = 1f, Size = 1f, Opacity = 1f, Speed = 1f, Rim = 1f;
+    /// <summary>The aura changes to the full one as the cocoon fills, instead of at once.</summary>
+    public bool MixOver;
+    /// <summary>1 to 7, as listed in <see cref="Indicators"/>.</summary>
+    public int Indicator = 1;
+    public float IndicatorSize = 1f, OffsetX, OffsetY;
+
+    private static LooksSettings? _current;
+    private static float _storeAt;
+
+    /// <summary>Goes up with every change: what is drawn is made anew.</summary>
+    public static int Version { get; private set; }
+
+    public static LooksSettings Current => _current ??= Load();
+
+    public Color Carry => CarryColour switch {
+        "steel" => new Color(0.24f, 0.28f, 0.34f),
+        "own" => Own(CarryOwn),
+        _ => Color.black
+    };
+
+    public Color Full => FullColour switch {
+        // Clear and cool, far from the yellowish green of the poison tools
+        "green" => new Color(0.3f, 1f, 0.62f),
+        "own" => Own(FullOwn),
+        _ => new Color(1f, 0.76f, 0.2f)
+    };
+
+    private static Color Own(float[]? rgb) => rgb is { Length: 3 } ? new Color(rgb[0], rgb[1], rgb[2]) : Color.gray;
+
+    private static string FilePath => Path.Combine(FileUtil.GetConfigPath(), FileName);
+
+    private static LooksSettings Load() {
+        try {
+            if (File.Exists(FilePath) && FileUtil.LoadObjectFromJsonFile<LooksSettings>(FilePath) is { } read) {
+                return read;
+            }
+        } catch (Exception e) {
+            Logger.Warn($"Could not read the chosen looks: {e.Message}");
+        }
+
+        return new LooksSettings();
+    }
+
+    /// <summary>Something was changed: it shows at once and is written a moment later.</summary>
+    public static void Changed() {
+        Version++;
+        _storeAt = Time.unscaledTime + 0.6f;
+    }
+
+    public static void Reset() {
+        _current = new LooksSettings();
+        Changed();
+    }
+
+    public string Describe() => JsonConvert.SerializeObject(this);
+
+    /// <summary>Once a frame: writes a change that has come to rest, and says it in the log.</summary>
+    public static void Store() {
+        if (_storeAt <= 0f || Time.unscaledTime < _storeAt) return;
+
+        _storeAt = 0f;
+        TestEventLog.Log("looks_choice", ("values", Current.Describe()));
+        try {
+            File.WriteAllText(FilePath, JsonConvert.SerializeObject(Current, Formatting.Indented));
+        } catch (Exception e) {
+            Logger.Warn($"Could not keep the chosen looks: {e.Message}");
+        }
+    }
+}

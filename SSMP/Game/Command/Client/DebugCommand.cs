@@ -3,7 +3,7 @@
 // Changes:
 // 2026-12-25: Added a fall argument that shows a way of going down and getting up
 // 2026-12-25: Added a spectate argument that watches a player anywhere in the world
-// 2026-12-25: Added an aura argument that tries out the look of who carries cocoons
+// 2026-12-25: Added a looks argument that tries out how carried cocoons look
 
 using SSMP.Api.Command;
 using SSMP.Api.Command.Client;
@@ -17,7 +17,7 @@ namespace SSMP.Game.Command.Client;
 internal class DebugCommand(
     System.Action<int> fall,
     System.Action<string> spectate,
-    System.Action<string, string[]> aura
+    System.Action<string[]> looks
 ) : IClientCommand, ICommandWithDescription {
     /// <inheritdoc />
     public string Trigger => "/debug";
@@ -42,9 +42,9 @@ internal class DebugCommand(
             return;
         }
 
-        // /debug aura <number|name|off|burst> [full [gold|green]]: try out what shows that somebody carries cocoons
-        if (arguments.Length > 1 && arguments[1] == "aura") {
-            aura(arguments.Length > 2 ? arguments[2] : "", arguments.Length > 3 ? arguments[3..] : []);
+        // /debug looks [...]: the window and commands that try out how carried cocoons look
+        if (arguments.Length > 1 && arguments[1] == "looks") {
+            looks(arguments.Length > 2 ? arguments[2..] : []);
             return;
         }
 

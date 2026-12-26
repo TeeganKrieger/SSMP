@@ -13,26 +13,12 @@ using Object = UnityEngine.Object;
 namespace SSMP.Game.Client.Run;
 
 /// <summary>
-/// The dark aura of whoever carries cocoons, in another colour once one of them is full. There are several candidates to
-/// choose from (<c>/debug aura</c>): the glow of a charging needle art, silk of the game's or made here, soft wisps made
-/// here, and the black thread of the game's Act 3 enemies.
+/// The aura of whoever carries cocoons: one look while carrying and one when a cocoon is full, each chosen from the same
+/// list (<see cref="LooksSettings"/>): the glow of a charging needle art, loose silk, soft wisps, and the black thread of
+/// the game's Act 3 enemies.
 /// </summary>
 internal class CarrierAura {
-    private static readonly Color Black = new(0f, 0f, 0f, 1f);
-
-    /// <summary>The colours to choose from for a full cocoon, the first is used without a choice.</summary>
-    private static readonly (string Name, Color Colour)[] FullColours = [
-        ("gold", new Color(1f, 0.76f, 0.2f, 1f)),
-        // Clear and cool, far from the yellowish green of the poison tools
-        ("green", new Color(0.3f, 1f, 0.62f, 1f))
-    ];
-
-    private static int _colour;
-
-    /// <summary>The colour that says a cocoon is full, also for the icons below the silk.</summary>
-    public static Color FullColour => FullColours[_colour].Colour;
-
-    /// <summary>A pale rim around the black wisps: black alone is lost in a dark room.</summary>
+    /// <summary>A pale rim around a dark aura: black alone is lost in a dark room.</summary>
     private static readonly Color Rim = new(0.45f, 0.42f, 0.6f, 1f);
 
     /// <summary>The size of a hero, which the effects are fitted to.</summary>
@@ -41,35 +27,21 @@ internal class CarrierAura {
     /// <summary>How far behind and in front of its carrier a part of the wisps is drawn.</summary>
     private const float Step = 0.001f;
 
-    private enum Kind {
-        Charge,
-        SilkBind,
-        SilkThreads,
-        Wisps,
-        DenseWisps,
-        Thread,
-        ThreadPulse,
-        ThreadPooled
+    /// <summary>Changes are not followed more often than this: a slider that is dragged would restart it all.</summary>
+    private const float RemakeSeconds = 0.2f;
+
+    /// <summary>One of the two looks of a carrier, and how strongly it shows now.</summary>
+    private class Layer {
+        public GameObject Object = null!;
+        public string Name = "";
+        public float Weight = -1f;
+        public readonly List<Action<float>> Weigh = [];
     }
 
-    private record Candidate(string Name, Kind Kind, string From, float Strength = 1f);
-
-    private static readonly Candidate[] Candidates = [
-        new("charge-faint", Kind.Charge, "hero: artChargeEffect and artChargedEffect", 0.28f),
-        new("charge-strong", Kind.Charge, "hero: artChargeEffect and artChargedEffect", 0.85f),
-        new("silk-bind", Kind.SilkBind, "hero: Bind Effects/Bind Silk"),
-        new("silk-threads", Kind.SilkThreads, "made here: loose threads"),
-        new("wisps", Kind.Wisps, "made here: light"),
-        new("wisps-dense", Kind.DenseWisps, "made here: dense"),
-        new("thread", Kind.Thread, "Effects.BlackThreadEnemyEffect"),
-        new("thread-pulse", Kind.ThreadPulse, "Effects.BlackThreadEnemyEffect and the pulsing dark tint"),
-        new("thread-pooled", Kind.ThreadPooled, "Effects.BlackThreadPooledEffect")
-    ];
-
     private class Aura {
-        public GameObject Object = null!;
-        public bool Full;
-        public int Candidate;
+        public Layer? Carry, Full;
+        public int Version;
+        public float MadeAt;
         /// <summary>The sprite of the carrier that pulses dark, and its own colour.</summary>
         public tk2dBaseSprite? Tinted;
         public Color Own;
@@ -80,60 +52,26 @@ internal class CarrierAura {
 
     private readonly Dictionary<ushort, Aura> _auras = new();
 
-    /// <summary>The candidate in use.</summary>
-    private int _chosen = 5;
-
-    /// <summary>Tried out on the own hero without any cocoon: whether with the colour of a full one.</summary>
-    public bool? Trying { get; private set; }
-
     /// <summary>
-    /// <c>/debug aura &lt;number|name|off|burst&gt; [full [gold|green]]</c>. Returns the line for the chat.
+    /// Who has an aura now: the player, where they are, how full their fullest cocoon is and whether it is full.
     /// </summary>
-    public string Choose(string what, string[] rest) {
-        if (what == "off") {
-            Trying = null;
-            return "Aura: trying out is off.";
-        }
+    public void Update(IReadOnlyList<(ushort Player, Transform At, float Fill, bool Full)> carriers) {
+        var looks = LooksSettings.Current;
+        foreach (var (player, at, fill, full) in carriers) {
+            if (!_auras.TryGetValue(player, out var aura)) _auras[player] = aura = new Aura { Version = -1 };
 
-        if (what == "burst") {
-            var hero = HeroController.SilentInstance;
-            if (hero != null) Burst(hero.transform);
-            return "Aura: the burst of taking a cocoon.";
-        }
-
-        var index = int.TryParse(what, out var number)
-            ? number - 1
-            : Array.FindIndex(Candidates, c => c.Name.Equals(what, StringComparison.OrdinalIgnoreCase));
-        if (index < 0 || index >= Candidates.Length) {
-            return "Auras: " + string.Join(", ", Candidates.Select((c, i) => $"{i + 1} {c.Name}"));
-        }
-
-        var full = rest.Length > 0 && rest[0] == "full";
-        var colour = rest.Length > 1
-            ? Array.FindIndex(FullColours, c => c.Name.Equals(rest[1], StringComparison.OrdinalIgnoreCase))
-            : -1;
-        if (colour >= 0) _colour = colour;
-
-        _chosen = index;
-        Trying = full;
-        Clear();
-        return $"Aura {index + 1} {Candidates[index].Name}{(full ? $", full {FullColours[_colour].Name}" : "")}";
-    }
-
-    /// <summary>Who has an aura now: the player, where they are, and whether one of their cocoons is full.</summary>
-    public void Update(IReadOnlyList<(ushort Player, Transform At, bool Full)> carriers) {
-        foreach (var (player, at, full) in carriers) {
-            if (!_auras.TryGetValue(player, out var aura) || aura.Object == null || aura.Full != full ||
-                aura.Candidate != _chosen) {
-                Remove(player);
-                if (Make(at, full) is not { } made) continue;
-
-                _auras[player] = aura = made;
+            if (aura.Version != LooksSettings.Version && Time.unscaledTime - aura.MadeAt >= RemakeSeconds) {
+                Destroy(aura);
+                aura.Version = LooksSettings.Version;
+                aura.MadeAt = Time.unscaledTime;
             }
 
-            var centre = Centre(at);
-            aura.Object.transform.position = new Vector3(centre.x, centre.y, at.position.z);
-            Pulse(aura, at);
+            // The aura alone has to tell how full it is
+            var mix = looks.MixOver || looks.Indicator == 6;
+            var weight = full ? 1f : mix ? Mathf.Clamp01(fill) : 0f;
+            Show(ref aura.Carry, at, looks.CarryAura, looks.Carry, 1f - weight);
+            Show(ref aura.Full, at, looks.FullAura, looks.Full, weight);
+            Pulse(aura, at, weight);
         }
 
         foreach (var player in _auras.Keys.Where(p => carriers.All(c => c.Player != p)).ToList()) Remove(player);
@@ -166,8 +104,39 @@ internal class CarrierAura {
         if (!_auras.TryGetValue(player, out var aura)) return;
 
         _auras.Remove(player);
+        Destroy(aura);
+    }
+
+    private static void Destroy(Aura aura) {
         if (aura.Tinted != null) aura.Tinted.color = aura.Own;
-        if (aura.Object != null) Object.Destroy(aura.Object);
+        aura.Tinted = null;
+        if (aura.Carry?.Object != null) Object.Destroy(aura.Carry.Object);
+        if (aura.Full?.Object != null) Object.Destroy(aura.Full.Object);
+        aura.Carry = aura.Full = null;
+    }
+
+    /// <summary>Make a layer when it is needed, place it on its carrier and give it its strength.</summary>
+    private void Show(ref Layer? layer, Transform at, string name, Color colour, float weight) {
+        if (weight <= 0.01f || name == "none") {
+            if (layer?.Object != null) Object.Destroy(layer.Object);
+            layer = null;
+            return;
+        }
+
+        if (layer == null || layer.Object == null) {
+            // A name without a source is not tried again until something changes
+            if (layer != null && layer.Name == name && layer.Weight < -1f) return;
+
+            layer = Make(at, name, colour) ?? new Layer { Name = name, Weight = -2f };
+            if (layer.Object == null) return;
+        }
+
+        var centre = Centre(at);
+        layer.Object.transform.position = new Vector3(centre.x, centre.y, at.position.z);
+        if (Mathf.Abs(layer.Weight - weight) < 0.02f) return;
+
+        layer.Weight = weight;
+        foreach (var weigh in layer.Weigh) weigh(weight);
     }
 
     private static Vector2 Centre(Transform at) {
@@ -176,8 +145,14 @@ internal class CarrierAura {
     }
 
     /// <summary>The dark tint that comes and goes on the game's black-threaded enemies.</summary>
-    private void Pulse(Aura aura, Transform at) {
-        if (Candidates[aura.Candidate].Kind != Kind.ThreadPulse) return;
+    private static void Pulse(Aura aura, Transform at, float weight) {
+        var looks = LooksSettings.Current;
+        var full = weight >= 0.5f;
+        if ((full ? looks.FullAura : looks.CarryAura) != "thread-pulse") {
+            if (aura.Tinted != null) aura.Tinted.color = aura.Own;
+            aura.Tinted = null;
+            return;
+        }
 
         if (aura.Tinted == null) {
             var sprite = at.GetComponent<tk2dBaseSprite>();
@@ -191,49 +166,97 @@ internal class CarrierAura {
         var curve = Effects.BlackThreadEnemyPulseTintCurve;
         if (curve == null || duration <= 0f) return;
 
-        var tint = aura.Full ? FullColours[_colour].Colour : Black;
-        var part = curve.Evaluate(Time.time % duration / duration);
-        var colour = Color.Lerp(aura.Own, tint, part);
+        var part = curve.Evaluate(Time.time * looks.Speed % duration / duration) * Mathf.Clamp01(looks.Opacity);
+        var colour = Color.Lerp(aura.Own, full ? looks.Full : looks.Carry, part);
         colour.a = aura.Own.a;
         aura.Tinted.color = colour;
     }
 
-    private Aura? Make(Transform at, bool full) {
-        var candidate = Candidates[_chosen];
+    private Layer? Make(Transform at, string name, Color colour) {
         try {
             var hero = HeroController.SilentInstance;
             if (hero == null) return null;
 
             LogSources();
-            var tint = full ? FullColours[_colour].Colour : Black;
-            GameObject? made = candidate.Kind switch {
-                Kind.Charge => Animated(hero, tint, candidate.Strength, hero.artChargeEffect, hero.artChargedEffect),
-                Kind.SilkBind => Animated(hero, tint, 0.9f, BindSilk(hero)),
-                Kind.SilkThreads => Threads(at, tint),
-                Kind.Wisps => Wisps(at, tint, full, 1f),
-                Kind.DenseWisps => Wisps(at, tint, full, 2.2f),
-                Kind.Thread or Kind.ThreadPulse => Thread(Effects.BlackThreadEnemyEffect, full ? tint : null),
-                _ => Thread(Effects.BlackThreadPooledEffect, full ? tint : null)
+            var looks = LooksSettings.Current;
+            var dark = colour.maxColorComponent < 0.4f;
+            // The game's thread is black by itself
+            Color? other = colour.maxColorComponent > 0.01f ? colour : null;
+            var made = name switch {
+                "charge-faint" => Animated(hero, colour, 0.28f, hero.artChargeEffect, hero.artChargedEffect),
+                "charge-strong" => Animated(hero, colour, 0.85f, hero.artChargeEffect, hero.artChargedEffect),
+                "silk-threads" => Threads(at, colour, false, looks.Amount),
+                "silk-long" => Threads(at, colour, true, looks.Amount),
+                "wisps" => Wisps(at, colour, 1f),
+                "wisps-dense" => Wisps(at, colour, 2.2f),
+                "thread" or "thread-pulse" => Thread(Effects.BlackThreadEnemyEffect, other),
+                "thread-pooled" => Thread(Effects.BlackThreadPooledEffect, other),
+                _ => null
             };
             if (made == null) {
-                TestEventLog.Log("run_aura_candidate", ("name", candidate.Name), ("found", false));
+                TestEventLog.Log("run_aura_candidate", ("name", name), ("found", false));
                 return null;
             }
 
             made.name = "SSMP Aura";
+            if (dark && looks.Rim > 0f) AddRim(made, at, looks.Rim);
+            // On top of the size that the game fitted it to
+            made.transform.localScale *= looks.Size;
+            var layer = new Layer { Object = made, Name = name };
             made.SetActive(true);
+            Prepare(layer, looks);
             var systems = made.GetComponentsInChildren<ParticleSystem>(true);
             foreach (var system in systems) system.Play();
             TestEventLog.Log(
-                "run_aura_candidate", ("number", _chosen + 1), ("name", candidate.Name), ("from", candidate.From),
-                ("full", full ? FullColours[_colour].Name : ""), ("found", true), ("systems", Describe(systems)),
+                "run_aura_candidate", ("name", name), ("found", true), ("systems", Describe(systems)),
                 ("renderers", made.GetComponentsInChildren<Renderer>(true)
                     .Select(r => $"{r.name}:{r.sharedMaterial?.shader.name}").Distinct().ToList())
             );
-            return new Aura { Object = made, Full = full, Candidate = _chosen };
+            return layer;
         } catch (Exception e) {
-            Logger.Warn($"Could not make the aura {candidate.Name}: {e.Message}");
+            Logger.Warn($"Could not make the aura {name}: {e.Message}");
             return null;
+        }
+    }
+
+    /// <summary>Apply the sliders, and note how each part is made weaker or stronger.</summary>
+    private static void Prepare(Layer layer, LooksSettings looks) {
+        foreach (var system in layer.Object.GetComponentsInChildren<ParticleSystem>(true)) {
+            var main = system.main;
+            main.simulationSpeed = looks.Speed;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            main.maxParticles = Mathf.CeilToInt(main.maxParticles * Mathf.Max(1f, looks.Amount));
+            var emission = system.emission;
+            var overTime = emission.rateOverTimeMultiplier * looks.Amount;
+            var overDistance = emission.rateOverDistanceMultiplier * looks.Amount;
+            Color? own = main.startColor.mode == ParticleSystemGradientMode.Color ? main.startColor.color : null;
+            layer.Weigh.Add(weight => {
+                if (system == null) return;
+
+                var rate = system.emission;
+                rate.rateOverTimeMultiplier = overTime * weight;
+                rate.rateOverDistanceMultiplier = overDistance * weight;
+                if (own is not { } colour) return;
+
+                var settings = system.main;
+                colour.a = Mathf.Clamp01(colour.a * looks.Opacity * Mathf.Sqrt(weight));
+                settings.startColor = colour;
+            });
+        }
+
+        foreach (var sprite in layer.Object.GetComponentsInChildren<AuraSprite>(true)) {
+            var alpha = sprite.Tint.a;
+            layer.Weigh.Add(weight => {
+                if (sprite != null) sprite.Tint.a = Mathf.Clamp01(alpha * looks.Opacity * weight);
+            });
+        }
+
+        foreach (var threads in layer.Object.GetComponentsInChildren<AuraThreads>(true)) {
+            threads.Speed = looks.Speed;
+            threads.Size = looks.Size;
+            layer.Weigh.Add(weight => {
+                if (threads != null) threads.Alpha(looks.Opacity * weight);
+            });
         }
     }
 
@@ -372,7 +395,9 @@ internal class CarrierAura {
             foreach (var part in copy.GetComponentsInChildren<Transform>(true)) part.gameObject.SetActive(true);
             foreach (var renderer in copy.GetComponentsInChildren<Renderer>(true)) {
                 renderer.enabled = true;
-                renderer.gameObject.AddComponent<AuraSprite>().Tint = colour;
+                var sprite = renderer.gameObject.AddComponent<AuraSprite>();
+                sprite.Tint = colour;
+                sprite.Speed = LooksSettings.Current.Speed;
             }
 
             foreach (var system in copy.GetComponentsInChildren<ParticleSystem>(true)) {
@@ -389,12 +414,12 @@ internal class CarrierAura {
         return null;
     }
 
-    private static GameObject Threads(Transform carrier, Color tint) {
+    private static GameObject Threads(Transform carrier, Color tint, bool longer, float amount) {
         var made = new GameObject("SSMP Aura");
         made.SetActive(false);
         var look = carrier.GetComponent<MeshRenderer>() ??
                    HeroController.SilentInstance.GetComponent<MeshRenderer>();
-        made.AddComponent<AuraThreads>().Make(tint, look);
+        made.AddComponent<AuraThreads>().Make(tint, look, longer, amount);
         return made;
     }
 
@@ -402,85 +427,87 @@ internal class CarrierAura {
     /// Wide soft wisps behind the whole body and a few thin ones in front, slowly rising and curling; they stay where
     /// they were made and so trail behind who runs.
     /// </summary>
-    private static GameObject Wisps(Transform carrier, Color tint, bool full, float amount) {
+    private static GameObject Wisps(Transform carrier, Color tint, float amount) {
         var made = new GameObject("SSMP Aura");
         made.SetActive(false);
-        var look = carrier.GetComponent<MeshRenderer>() ??
-                   HeroController.SilentInstance.GetComponent<MeshRenderer>();
-
         // Back to front
-        if (!full) Layer("Rim", Rim, 0.16f, 6f * amount, 1.2f, 1.9f, 2f * Step, new Vector2(1.1f, 1.8f));
-        Layer("Behind", tint, full ? 0.7f : 0.8f, 16f * amount, 0.7f, 1.4f, Step, new Vector2(0.9f, 1.7f));
-        Layer("Front", tint, 0.35f, 3f * amount, 0.3f, 0.7f, -Step, new Vector2(1f, 1.6f));
+        Puffs(made, carrier, "Behind", tint, 0.75f, 16f * amount, 0.7f, 1.4f, Step, new Vector2(0.9f, 1.7f));
+        Puffs(made, carrier, "Front", tint, 0.35f, 3f * amount, 0.3f, 0.7f, -Step, new Vector2(1f, 1.6f));
         return made;
+    }
 
-        void Layer(
-            string name, Color colour, float alpha, float rate, float smallest, float largest, float depth, Vector2 area
-        ) {
-            var part = new GameObject(name) { layer = look.gameObject.layer == 2 ? 0 : look.gameObject.layer };
-            part.transform.SetParent(made.transform, false);
-            part.transform.localPosition = new Vector3(0f, -0.2f, depth);
-            var system = part.AddComponent<ParticleSystem>();
+    private static void AddRim(GameObject made, Transform carrier, float strength) =>
+        Puffs(made, carrier, "Rim", Rim, 0.16f * strength, 10f, 1.2f, 1.9f, 2f * Step, new Vector2(1.1f, 1.8f));
 
-            var main = system.main;
-            main.loop = true;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(1f, 1.8f);
-            main.startSpeed = 0f;
-            main.startSize = new ParticleSystem.MinMaxCurve(smallest, largest);
-            main.startRotation = new ParticleSystem.MinMaxCurve(0f, 2f * Mathf.PI);
-            main.startColor = new Color(colour.r, colour.g, colour.b, alpha);
-            main.maxParticles = 300;
+    private static void Puffs(
+        GameObject made, Transform carrier, string name, Color colour, float alpha, float rate, float smallest,
+        float largest, float depth, Vector2 area
+    ) {
+        var look = carrier.GetComponent<MeshRenderer>() ??
+               HeroController.SilentInstance.GetComponent<MeshRenderer>();
+        var part = new GameObject(name) { layer = look.gameObject.layer == 2 ? 0 : look.gameObject.layer };
+        part.transform.SetParent(made.transform, false);
+        part.transform.localPosition = new Vector3(0f, -0.2f, depth);
+        var system = part.AddComponent<ParticleSystem>();
 
-            var emission = system.emission;
-            emission.rateOverTime = rate;
-            // Or running would tear the trail into single puffs
-            emission.rateOverDistance = rate * 0.25f;
+        var main = system.main;
+        main.loop = true;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(1f, 1.8f);
+        main.startSpeed = 0f;
+        main.startSize = new ParticleSystem.MinMaxCurve(smallest, largest);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, 2f * Mathf.PI);
+        main.startColor = new Color(colour.r, colour.g, colour.b, alpha);
+        main.maxParticles = 300;
 
-            var shape = system.shape;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(area.x, area.y, 0f);
+        var emission = system.emission;
+        emission.rateOverTime = rate;
+        // Or running would tear the trail into single puffs
+        emission.rateOverDistance = rate * 0.25f;
 
-            var velocity = system.velocityOverLifetime;
-            velocity.enabled = true;
-            velocity.space = ParticleSystemSimulationSpace.World;
-            velocity.x = new ParticleSystem.MinMaxCurve(-0.1f, 0.1f);
-            velocity.y = new ParticleSystem.MinMaxCurve(0.2f, 0.7f);
-            velocity.z = new ParticleSystem.MinMaxCurve(0f, 0f);
+        var shape = system.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(area.x, area.y, 0f);
 
-            var noise = system.noise;
-            noise.enabled = true;
-            noise.strength = 0.35f;
-            noise.frequency = 0.6f;
-            noise.scrollSpeed = 0.4f;
-            noise.separateAxes = true;
-            noise.strengthX = 0.35f;
-            noise.strengthY = 0.25f;
-            noise.strengthZ = 0f;
+        var velocity = system.velocityOverLifetime;
+        velocity.enabled = true;
+        velocity.space = ParticleSystemSimulationSpace.World;
+        velocity.x = new ParticleSystem.MinMaxCurve(-0.1f, 0.1f);
+        velocity.y = new ParticleSystem.MinMaxCurve(0.2f, 0.7f);
+        velocity.z = new ParticleSystem.MinMaxCurve(0f, 0f);
 
-            var spin = system.rotationOverLifetime;
-            spin.enabled = true;
-            spin.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
+        var noise = system.noise;
+        noise.enabled = true;
+        noise.strength = 0.35f;
+        noise.frequency = 0.6f;
+        noise.scrollSpeed = 0.4f;
+        noise.separateAxes = true;
+        noise.strengthX = 0.35f;
+        noise.strengthY = 0.25f;
+        noise.strengthZ = 0f;
 
-            var grow = system.sizeOverLifetime;
-            grow.enabled = true;
-            grow.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.3f));
+        var spin = system.rotationOverLifetime;
+        spin.enabled = true;
+        spin.z = new ParticleSystem.MinMaxCurve(-0.6f, 0.6f);
 
-            var fade = system.colorOverLifetime;
-            fade.enabled = true;
-            var gradient = new Gradient();
-            gradient.SetKeys(
-                [new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f)],
-                [new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(0f, 1f)]
-            );
-            fade.color = gradient;
+        var grow = system.sizeOverLifetime;
+        grow.enabled = true;
+        grow.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.3f));
 
-            var renderer = part.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = new Material(Shader.Find("Sprites/Default")) { mainTexture = Wisp() };
-            // As the hero is drawn: the little step in depth decides who is in front, the scenery stays behind both
-            renderer.sortingLayerID = look.sortingLayerID;
-            renderer.sortingOrder = look.sortingOrder;
-        }
+        var fade = system.colorOverLifetime;
+        fade.enabled = true;
+        var gradient = new Gradient();
+        gradient.SetKeys(
+            [new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f)],
+            [new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(0f, 1f)]
+        );
+        fade.color = gradient;
+
+        var renderer = part.GetComponent<ParticleSystemRenderer>();
+        renderer.sharedMaterial = new Material(Shader.Find("Sprites/Default")) { mainTexture = Wisp() };
+        // As the hero is drawn: the little step in depth decides who is in front, the scenery stays behind both
+        renderer.sortingLayerID = look.sortingLayerID;
+        renderer.sortingOrder = look.sortingOrder;
     }
 
     /// <summary>A soft ragged cloud.</summary>

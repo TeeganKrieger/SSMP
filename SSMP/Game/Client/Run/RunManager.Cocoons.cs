@@ -36,8 +36,6 @@ internal partial class RunManager {
 
     private readonly Dictionary<string, CocoonVisual> _visuals = new();
     private readonly CocoonMap _map = new();
-    private readonly CarrierAura _aura = new();
-    private readonly CocoonIcons _icons = new();
     private readonly DoubleTapDetector _putDownTap = new();
 
     /// <summary>Cocoons that were hit and until when the server's answer is waited for.</summary>
@@ -296,41 +294,6 @@ internal partial class RunManager {
         return true;
     }
 
-    /// <summary>What is drawn anew every frame: shine, auras, the icons of the display and the hint.</summary>
-    private void UpdateLooks() {
-        foreach (var visual in _visuals.Values) visual.Shine(Time.unscaledTime);
-
-        var running = Active && _loaded && _status != null && global::GameManager.SilentInstance != null;
-        var auras = new List<(ushort, Transform, bool)>();
-        if (running) {
-            foreach (var carrier in _status!.Cocoons.Where(c => c.Carrier != null).Select(c => c.Carrier!.Value)
-                                            .Distinct()) {
-                var cocoons = CarriedBy(carrier);
-                var full = carrier == OwnPlayer
-                    ? WithPending(cocoons, _filling + _fill).Any(c => c.Silk >= c.Cocoon.Needed)
-                    : cocoons.Any(c => c.Silk >= c.Needed);
-                if (CarrierTransform(carrier) is { } at) auras.Add((carrier, at, full));
-            }
-        }
-
-        var hero = HeroController.SilentInstance;
-        if (_aura.Trying is { } asFull && hero != null) {
-            auras.RemoveAll(a => a.Item1 == ushort.MaxValue || a.Item1 == OwnPlayer);
-            auras.Add((ushort.MaxValue, hero.transform, asFull));
-        }
-
-        _aura.Update(auras);
-
-        // While watching, the display is that of who is watched
-        ushort? shownOf = Spectator is { IsActive: true } watching ? watching.Target : OwnPlayer;
-        var fills = running && shownOf is { } of
-            ? WithPending(CarriedBy(of), of == OwnPlayer ? _filling + _fill : 0)
-                .Select(c => c.Cocoon.Needed <= 0 ? 1f : (float) c.Silk / c.Cocoon.Needed).ToList()
-            : [];
-        _icons.Update(fills);
-        UpdateHint();
-    }
-
     private void UpdateHint() {
         if (_hintUntil <= 0f) return;
 
@@ -343,9 +306,6 @@ internal partial class RunManager {
         if (_hint == null) _hint = JoinPrompt.Create();
         if (_hint != null) _hint.Show("Double tap", "Put the cocoon down", true, true, HeroActionButton.TAUNT);
     }
-
-    /// <summary><c>/debug aura</c>: try out the auras on the own hero.</summary>
-    public void DebugAura(string what, string[] rest) => Reply(_aura.Choose(what, rest));
 
     private Transform? CarrierTransform(ushort player) {
         if (player == OwnPlayer) {

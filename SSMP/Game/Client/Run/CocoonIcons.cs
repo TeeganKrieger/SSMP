@@ -31,6 +31,7 @@ internal class CocoonIcons {
 
     /// <summary>Show one icon for each part filled from 0 to 1, in this order.</summary>
     public void Update(IReadOnlyList<float> fills) {
+        var looks = LooksSettings.Current;
         try {
             var cameras = GameCameras.SilentInstance;
             var spool = cameras == null ? null : cameras.silkSpool;
@@ -41,6 +42,9 @@ internal class CocoonIcons {
                 _root = new GameObject("SSMP Cocoon Icons") { layer = spool.gameObject.layer };
                 _root.transform.SetParent(spool.transform, false);
             }
+
+            _root.transform.localPosition = First + new Vector3(looks.OffsetX, looks.OffsetY, 0f);
+            _root.transform.localScale = Vector3.one * looks.IndicatorSize;
 
             while (_icons.Count < fills.Count) Add(spool);
             for (var i = 0; i < _icons.Count; i++) {
@@ -58,7 +62,7 @@ internal class CocoonIcons {
                 var full = fills[i] >= 1f;
                 glow.enabled = full;
                 if (full) {
-                    var colour = CarrierAura.FullColour;
+                    var colour = looks.Full;
                     colour.a = 0.65f + 0.3f * Mathf.Sin(Time.unscaledTime * 4f);
                     glow.color = colour;
                 }
@@ -68,7 +72,7 @@ internal class CocoonIcons {
             if (say == _said) return;
 
             _said = say;
-            var at = cameras!.hudCamera.WorldToViewportPoint(_root.transform.TransformPoint(First));
+            var at = cameras!.hudCamera.WorldToViewportPoint(_root.transform.position);
             TestEventLog.Log(
                 "run_icons", ("percent", say), ("viewportX", at.x), ("viewportY", at.y), ("hud", cameras.IsHudVisible)
             );
@@ -82,7 +86,7 @@ internal class CocoonIcons {
         var beside = spool.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault();
         var one = new GameObject("Cocoon") { layer = _root!.layer };
         one.transform.SetParent(_root.transform, false);
-        one.transform.localPosition = First + new Vector3(Apart * _icons.Count, 0f, 0f);
+        one.transform.localPosition = new Vector3(Apart * _icons.Count, 0f, 0f);
 
         var glow = Part("Glow", Glow(), 0, Vector3.zero);
         var back = Part("Back", Shape(), 1, new Vector3(0f, -Height / 200f, 0f));
@@ -116,7 +120,7 @@ internal class CocoonIcons {
     }
 
     /// <summary>A cocoon: an egg that is wound with thread and hangs on one. The pivot is at its bottom.</summary>
-    private static Sprite Shape() {
+    public static Sprite Shape() {
         if (_shape != null) return _shape;
 
         var texture = Draw(Width, Height, (x, y) => {
@@ -135,7 +139,7 @@ internal class CocoonIcons {
         return _shape;
     }
 
-    private static Sprite Glow() {
+    public static Sprite Glow() {
         if (_glow != null) return _glow;
 
         const int size = 88;
@@ -147,7 +151,7 @@ internal class CocoonIcons {
         return _glow;
     }
 
-    private static Texture2D Draw(int width, int height, Func<int, int, float> alpha) {
+    public static Texture2D Draw(int width, int height, Func<int, int, float> alpha) {
         var texture = new Texture2D(width, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
         var pixels = new Color[width * height];
         for (var y = 0; y < height; y++) {

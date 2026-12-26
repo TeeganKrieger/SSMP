@@ -113,6 +113,7 @@ internal partial class RunManager : IRunMenu {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
         RegisterCostHooks();
         RegisterCocoonHooks();
+        RegisterLooks();
     }
 
     public void DeregisterHooks() {
@@ -122,8 +123,7 @@ internal partial class RunManager : IRunMenu {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         DeregisterCocoonHooks();
         DeregisterCostHooks();
-        _aura.Clear();
-        _icons.Clear();
+        DeregisterLooks();
         // The connection can go while the game still runs: no death of the game's own may reach the character
         if (Active) AddGuard();
 
