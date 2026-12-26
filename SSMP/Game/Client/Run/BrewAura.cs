@@ -20,6 +20,9 @@ namespace SSMP.Game.Client.Run;
 internal class BrewAura : MonoBehaviour {
     private const float Step = 0.001f;
 
+    /// <summary>The part of the effect that stays while the brew works.</summary>
+    private const string LoopName = "quickening_loop";
+
     /// <summary>One particle system and what it was made with.</summary>
     private class Source {
         public ParticleSystem System = null!;
@@ -74,17 +77,22 @@ internal class BrewAura : MonoBehaviour {
         var aura = made.AddComponent<BrewAura>();
         aura._dense = name == "brew-dense" ? 3f : 1f;
 
-        // Those that the game plays; the copy is in the same order as the prefab
-        var originals = prefab.GetComponentsInChildren<ParticleSystem>(true);
+        // Only what lasts. The rest is the moment of drinking (waves, splashes, and two flashes over the whole screen
+        // that a script of the game takes away again, which the copy does not have)
+        foreach (var flash in copy.GetComponentsInChildren<SpriteRenderer>(true)) flash.enabled = false;
         var copies = copy.GetComponentsInChildren<ParticleSystem>(true);
-        var played = prefab.particleEffects ?? [];
-        for (var i = 0; i < copies.Length; i++) {
-            var system = copies[i];
-            var plays = played.Length == 0 || prefab.useChildren ||
-                        i < originals.Length && Array.IndexOf(played, originals[i]) >= 0;
+        var lasting = copies.Where(c => c.name.StartsWith(LoopName, StringComparison.Ordinal)).ToList();
+        if (lasting.Count == 0) lasting = copies.Where(c => c.main.loop).ToList();
+        foreach (var system in copies) {
+            if (lasting.Contains(system)) {
+                aura.Keep(system);
+                continue;
+            }
+
             var emission = system.emission;
-            emission.enabled = plays;
-            if (plays) aura.Keep(system);
+            emission.enabled = false;
+            var renderer = system.GetComponent<ParticleSystemRenderer>();
+            if (renderer != null) renderer.enabled = false;
         }
 
         var light = new GameObject("Light") { layer = look.gameObject.layer == 2 ? 0 : look.gameObject.layer };
