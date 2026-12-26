@@ -7,6 +7,7 @@
 // 2026-12-24: Removed the tabbed panel UI and its layout code; this class now serves the new MultiplayerMenu
 // 2026-12-24: Public list fetches Steam and matchmaking lobbies together; nothing starts once the menu is closed
 // 2026-12-24: Matchmaking state, connect timeout and name handling are now plain properties; messages reworded
+// 2026-12-25: Removed the export button; a character is imported on the save selection instead
 
 using System;
 using System.Collections;

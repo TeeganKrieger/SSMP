@@ -6,7 +6,7 @@ Changes:
 2026-12-20: the git commit is put into the version; added the boss rewards resource
 2026-12-23: a switch that misses an enum value is an error
 2026-12-24: fixed names for embedded resources, added the quest table
-2026-12-25: LICENSE and CHANGELOG.md are copied into the build output
+2026-12-25: the license files and CHANGELOG.md are copied into the build output
 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
@@ -74,7 +74,7 @@ Changes:
 
     <!--The license and the list of changes go along with every build (LGPL 2.1)-->
     <ItemGroup>
-        <None Include="..\LICENSE;..\CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="\" Visible="false"/>
+        <None Include="..\LICENSE;..\CHANGELOG.md;..\THIRD-PARTY-LICENSES.md" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="\" Visible="false"/>
     </ItemGroup>
 
     <ItemGroup>
@@ -106,6 +106,7 @@ Changes:
             <Binaries Include="$(TargetDir)/*.dll"/>
             <Binaries Include="$(TargetDir)/LICENSE"/>
             <Binaries Include="$(TargetDir)/CHANGELOG.md"/>
+            <Binaries Include="$(TargetDir)/THIRD-PARTY-LICENSES.md"/>
         </ItemGroup>
 
         <Copy SourceFiles="@(Binaries)" DestinationFolder="%(OutputDirectory.Identity)/"/>

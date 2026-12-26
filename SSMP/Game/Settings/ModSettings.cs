@@ -5,6 +5,7 @@
 // 2026-12-18: Added the player's difficulty profile and the multiplayer save import prompt flag
 // 2026-12-19: Added entity spawn switches and a preset join slot
 // 2026-12-24: Added test-only world, character and worlds folder overrides
+// 2026-12-25: Removed the setting that let multiplayer use the single-player save folder
 
 using System.Collections.Generic;
 using System.IO;
