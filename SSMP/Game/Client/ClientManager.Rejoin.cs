@@ -38,12 +38,15 @@ internal partial class ClientManager {
             _uiManager.ReturnToMainMenuFromGame(false);
 
             var until = Time.unscaledTime + RejoinSeconds;
-            while (Time.unscaledTime < until && !IsAtTitle()) yield return null;
-            yield return new WaitForSecondsRealtime(1.5f);
+            // Not only the scene: a menu of the mod that opens while the title fades in would lie under its entries
+            while (Time.unscaledTime < until && !_uiManager.IsTitleStanding) yield return null;
             if (!IsAtTitle()) {
                 TestEventLog.Log("hunt_rejoin", ("step", "no_menu"));
                 yield break;
             }
+
+            // After the limit the way goes on: the title menu is hidden under ours whatever it does
+            if (!_uiManager.IsTitleStanding) TestEventLog.Log("hunt_rejoin", ("step", "no_title_menu"));
 
             for (var attempt = 1; attempt <= RejoinAttempts; attempt++) {
                 // Somebody chose something else meanwhile
