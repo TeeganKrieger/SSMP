@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
+using SSMP.Game.Settings;
 using SSMP.Game.World;
 using SSMP.Util;
 using CharacterInfo = SSMP.Game.World.CharacterInfo;
@@ -21,7 +22,9 @@ internal static class WorldUiDebug {
     /// <summary>Set by the UI manager: whether the multiplayer menu is on show.</summary>
     internal static Func<bool> MenuOpen = () => false;
 
-    /// <param name="screen"><c>worlds</c>, <c>characters</c>, <c>joiner</c>, <c>import</c> or <c>error</c>.</param>
+    /// <param name="screen"><c>worlds</c>, <c>characters</c>, <c>joiner</c>, <c>import</c> or <c>error</c>; for a Steel
+    /// Soul world <c>steel</c> and <c>steel-over</c> (the run is over). The pages behind them, as creating a world or a
+    /// character, are reached with <see cref="Select"/> and <see cref="Press"/>.</param>
     /// <param name="count">How many entries.</param>
     public static string Show(string screen, int count) {
         if (Ui == null) return "no ui";
@@ -35,9 +38,12 @@ internal static class WorldUiDebug {
             case "characters":
             case "joiner":
             case "error":
+            case "steel":
+            case "steel-over":
                 var list = Characters(count);
+                if (screen.StartsWith("steel")) MakeSteelSoul(list, screen == "steel-over");
                 Ui.PickCharacter(
-                    list, list.Characters.Count > 1 ? "c1" : null, "Jax", screen != "joiner",
+                    list, list.Characters.Count > 1 ? "c1" : null, "Jax", screen is "characters" or "error",
                     screen == "joiner"
                         ? "The server you are connecting to has an older version of a save file you have. Your newer save will be preserved."
                         : null,
@@ -82,9 +88,38 @@ internal static class WorldUiDebug {
             .Where(s => s.name.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0)
             .Select(s => $"{s.name} {s.rect.width:0}x{s.rect.height:0}").Distinct().OrderBy(s => s));
 
+    /// <summary>Everything on the page as text: rows, buttons, help, notice, error and a question.</summary>
+    public static string State() => Ui?.Describe() ?? "no ui";
+
+    /// <summary>Select an entry by its key, as <c>new:</c> for the empty slot or <c>c1</c> for a character.</summary>
+    public static string Select(string key) {
+        Ui?.Select(key);
+        return State();
+    }
+
+    /// <summary>Press a key: <c>left</c>, <c>right</c>, <c>confirm</c>, <c>back</c>, or <c>button</c> followed by the number
+    /// of a button.</summary>
+    public static string Press(string key) {
+        Ui?.Press(key);
+        return State();
+    }
+
     public static string Hide() {
         Ui?.Cancel();
         return "hidden";
+    }
+
+    private static void MakeSteelSoul(CharacterList list, bool over) {
+        list.World = new WorldMeta {
+            WorldId = "w", Name = "Steel", Gamemode = Gamemode.SteelSoul, Preset = "brutal", RunOver = over
+        };
+        list.Rules = RuleCatalog.Presets(Gamemode.SteelSoul).First(p => p.Id == "brutal").Create();
+        for (var i = 0; i < list.Characters.Count; i++) {
+            var character = list.Characters[i];
+            // Every third has none yet
+            character.Difficulty = i % 3 == 2 ? null : new DifficultyProfile();
+            character.Life = over || i % 5 == 3 ? LifeState.Fallen : i % 5 == 1 ? LifeState.Bound : LifeState.Alive;
+        }
     }
 
     private static void Log(string screen, string result) =>
@@ -113,6 +148,9 @@ internal static class WorldUiDebug {
             Name = Name(i),
             LastPlayedBy = i % 3 == 0 ? "Jax" : "Somebody with a long name",
             LastPlayed = DateTime.UtcNow.AddHours(-i * 11),
+            Difficulty = i % 4 == 3 ? null
+                : DifficultyProfile.TryCreateFromPreset(i % 2 == 0 ? "normal" : "assist", out var profile) ? profile
+                : null,
             InUse = i % 6 == 2,
             Summary = Summary(i)
         }).ToList()
@@ -130,6 +168,8 @@ internal static class WorldUiDebug {
                 new WorldMeta {
                     WorldId = i < 2 ? "w" : $"w{i}", Name = Name(i < 2 ? 0 : i), Act = 1 + i % 3,
                     LastPlayed = DateTime.UtcNow.AddHours(-i * 17), HostName = i == 1 ? "Jax" : "",
+                    Gamemode = i % 3 == 2 ? Gamemode.SteelSoul : Gamemode.Standard,
+                    Preset = i % 3 == 2 ? i % 2 == 0 ? "forgiving" : RuleCatalog.CustomPreset : null, RunOver = i == 8,
                     SaveCounter = i is 1 or 4 ? 1 : 0
                 },
                 Enumerable.Range(0, i % 4).Select(j => new WorldCharacter {
@@ -152,10 +192,10 @@ internal static class WorldUiDebug {
                     Summary = Summary(i), Save = i % 7 == 6 ? null : new JRaw("{}")
                 })).ToList();
 
-        public string Create(string name) {
+        public string Create(NewWorld world) {
             var folder = $"new{_worlds.Count}";
-            _worlds.Insert(0, new WorldEntry(folder, new WorldMeta { Name = name, LastPlayed = DateTime.UtcNow }, [],
-                false, DateTime.UtcNow));
+            var meta = WorldSave.Create(world.Name, world.Mode, world.Rules, world.Settings).Meta;
+            _worlds.Insert(0, new WorldEntry(folder, meta, [], false, DateTime.UtcNow));
             return folder;
         }
 

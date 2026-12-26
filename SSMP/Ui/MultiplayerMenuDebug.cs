@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using SSMP.Game.Settings;
 using SSMP.Networking.Matchmaking.Protocol;
 using SSMP.Util;
 
@@ -103,7 +102,6 @@ internal static class MultiplayerMenuDebug {
         public string Name { get; set; } = "Jax";
         public string Address { get; set; } = "example.org";
         public int Port { get; set; } = 26960;
-        public DifficultyProfile Difficulty { get; set; } = new();
         public bool Steam { get; set; } = true;
         public MatchmakingState Matchmaking { get; set; } = MatchmakingState.Ready;
         public bool Connecting { get; set; }

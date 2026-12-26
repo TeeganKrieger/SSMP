@@ -32,7 +32,7 @@ internal class OptionsWorldUi : IWorldUi {
         Later(() => {
             string? folder = null;
             try {
-                folder = ServerWorldManager.OpenOrCreate(store, name);
+                folder = CreateWithOptions(store, name) ?? ServerWorldManager.OpenOrCreate(store, name);
             } catch (Exception e) {
                 Logging.Logger.Error($"Could not pick the world '{name}':\n{e}");
             }
@@ -50,7 +50,38 @@ internal class OptionsWorldUi : IWorldUi {
         var name = LaunchOptions.Character ?? _modSettings.Character ?? username;
         var found = list.Characters.FirstOrDefault(c => c.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         TestEventLog.Log("world_auto_character", ("name", name), ("new", found == null), ("notice", notice != null));
-        Later(() => onPicked(found != null ? new CharacterPick { Id = found.Id } : new CharacterPick { NewName = name }));
+        // The server takes it for a new character and for one without any, otherwise it ignores it
+        var difficulty = LaunchOptions.Difficulty is { } preset &&
+                         DifficultyProfile.TryCreateFromPreset(preset, out var chosen)
+            ? chosen
+            : _modSettings.Difficulty.Clone();
+        Later(() => onPicked(found != null
+            ? new CharacterPick { Id = found.Id, Difficulty = difficulty }
+            : new CharacterPick { NewName = name, Difficulty = difficulty }));
+    }
+
+    /// <summary>
+    /// A new world of the gamemode of the launch options, if they name one and there is no world of this name yet.
+    /// </summary>
+    private string? CreateWithOptions(WorldStore store, string name) {
+        if (LaunchOptions.Gamemode is not { } text || !Enum.TryParse<Gamemode>(text, true, out var mode)) return null;
+
+        name = name.Trim();
+        if (store.List().Any(w => w.Folder.Equals(name, StringComparison.OrdinalIgnoreCase) ||
+                                  w.Meta.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ||
+            store.Unreadable().Any(f => f.Equals(name, StringComparison.OrdinalIgnoreCase))) return null;
+
+        var preset = RuleCatalog.Presets(mode).FirstOrDefault(p => p.Id == LaunchOptions.Preset);
+        var rules = preset?.Create() ?? new WorldRules();
+        foreach (var pair in (LaunchOptions.Rules ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) {
+            var parts = pair.Split('=');
+            if (parts.Length != 2 || RuleCatalog.Find(parts[0].Trim())?.Write(rules, parts[1]) != null) {
+                Logging.Logger.Warn($"Ignoring the rule '{pair}'");
+            }
+        }
+
+        var settings = _modSettings.ServerSettings ?? new ServerSettings();
+        return store.Create(WorldSave.Create(name, mode, rules, settings));
     }
 
     public void UpdateCharacters(CharacterList list) { }

@@ -9,7 +9,8 @@ namespace SSMP.Util;
 /// <summary>
 /// Launch arguments and environment variables that automated tests (and users) can use to steer the client without
 /// UI interaction: <c>--ssmp-join-slot=&lt;1-4&gt;</c> / <c>SSMP_JOIN_SLOT</c> chooses the save slot of a joining client
-/// and the world and character of a session.
+/// and the world and character of a session. For a world that a test makes: <c>--ssmp-gamemode=</c>,
+/// <c>--ssmp-preset=</c> and <c>--ssmp-rules=</c>; for a character: <c>--ssmp-difficulty=</c>.
 /// </summary>
 internal static class LaunchOptions {
     private const string JoinSlotArgument = "--ssmp-join-slot=";
@@ -22,6 +23,18 @@ internal static class LaunchOptions {
 
     /// <summary>The character that is picked without the menus (<c>SSMP_CHARACTER</c>), or null.</summary>
     public static string? Character { get; } = Read(CharacterArgument, "SSMP_CHARACTER");
+
+    /// <summary>The gamemode of a world that is made without the menus (<c>SSMP_GAMEMODE</c>): standard or steelsoul.</summary>
+    public static string? Gamemode { get; } = Read("--ssmp-gamemode=", "SSMP_GAMEMODE");
+
+    /// <summary>The preset of its rules (<c>SSMP_PRESET</c>), such as brutal.</summary>
+    public static string? Preset { get; } = Read("--ssmp-preset=", "SSMP_PRESET");
+
+    /// <summary>Single rules on top of the preset (<c>SSMP_RULES</c>): <c>silkBase=5,revivals=0</c>.</summary>
+    public static string? Rules { get; } = Read("--ssmp-rules=", "SSMP_RULES");
+
+    /// <summary>The preset of the difficulty of a character (<c>SSMP_DIFFICULTY</c>), such as easy.</summary>
+    public static string? Difficulty { get; } = Read("--ssmp-difficulty=", "SSMP_DIFFICULTY");
 
     private static string? Read(string argument, string variable) {
         string? value = null;
