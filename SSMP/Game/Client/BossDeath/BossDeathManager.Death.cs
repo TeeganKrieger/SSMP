@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Animation;
+using SSMP.Game.Client.Spectate;
 using SSMP.Util;
 using UnityEngine;
 using AnimationClip = SSMP.Animation.AnimationClip;
@@ -73,7 +74,18 @@ internal partial class BossDeathManager {
         TestEventLog.Log("death_shown", ("object", shown == null ? null : shown.name), ("seconds", seconds));
         if (shown == null) yield break;
 
-        for (var time = 0f; time < seconds && shown != null && goOn(); time += Time.deltaTime) yield return null;
+        // The sequence ends in black of its own, which goes away with its object: the screen's black takes over while
+        // that still covers everything. Its own fades of the screen are off (see Defuse)
+        var anim = shown.GetComponentsInChildren<PlayMakerFSM>(true).FirstOrDefault(f => f.FsmName == "Hero Death Anim");
+        var covered = false;
+        var longest = anim == null ? seconds : MostDeathSeconds;
+        for (var time = 0f; time < longest && !covered && goOn(); time += Time.deltaTime) {
+            covered = shown == null || !shown.activeInHierarchy ||
+                      anim != null && anim.ActiveStateName is "Fade Down" or "Ended";
+            if (!covered) yield return null;
+        }
+
+        if (covered && goOn()) Watching.Fade(Color.black, 0f);
 
         // What the sequence may have done to the camera and the display
         try {

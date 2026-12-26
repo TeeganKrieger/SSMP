@@ -413,8 +413,9 @@ internal class ClientTeleportManager {
                 EntryGateName = DreamGateEntryName,
                 HeroLeaveDirection = GatePosition.unknown,
                 EntryDelay = 0f,
-                PreventCameraFadeOut = false,
-                WaitForSceneTransitionCameraFade = true,
+                // For an unseen load the screen is black already, and the game's fade to black starts from clear
+                PreventCameraFadeOut = unseen,
+                WaitForSceneTransitionCameraFade = !unseen,
                 Visualization = global::GameManager.SceneLoadVisualizations.Default,
                 AlwaysUnloadUnusedAssets = false,
                 IsFirstLevelForPlayer = false
@@ -705,8 +706,9 @@ internal class ClientTeleportManager {
         var position = GetLiveTargetPosition(_pending.TargetUsername) ?? _pending.Position;
         PlaceHero(position);
 
-        // The dream gate entry of the game never fades the scene in, unlike every other entry
-        if (ScreenFaderUtils.GetColour().a > 0.01f) {
+        // The dream gate entry of the game never fades the scene in, unlike every other entry. Whoever loads unseen
+        // shows the room when it suits them
+        if (!_pending.Unseen && ScreenFaderUtils.GetColour().a > 0.01f) {
             gameManager.FadeSceneIn();
         }
 
