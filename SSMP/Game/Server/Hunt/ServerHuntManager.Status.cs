@@ -142,7 +142,8 @@ internal partial class ServerHuntManager {
             Goal = Rules.HuntGoal,
             Events = state.Events.ToList(),
             Players = state.Members.Values.Where(m => m.TookPart).Select(m => new HuntRecapPlayer {
-                Name = m.Name, Team = m.Turned ? HuntTeam.Runner : m.Team, Turned = m.Turned, Stats = m.Stats
+                Name = m.Name, Team = m.Turned ? HuntTeam.Runner : m.Team, Turned = m.Turned, Stats = m.Stats,
+                RunnerStats = m.RunnerStats
             }).ToList()
         };
         recap.Highlights = Highlights(recap);
@@ -177,12 +178,12 @@ internal partial class ServerHuntManager {
             lines.Add($"Longest chase: {State.Chase}, {Time(State.ChaseSeconds)}");
         }
 
-        var killer = recap.Players.OrderByDescending(p => p.Stats.Kills).FirstOrDefault();
-        if (killer is { Stats.Kills: > 0 }) lines.Add($"Most kills: {killer.Name}, {killer.Stats.Kills}");
+        var killer = recap.Players.OrderByDescending(p => p.AllKills).FirstOrDefault();
+        if (killer is { AllKills: > 0 }) lines.Add($"Most kills: {killer.Name}, {killer.AllKills}");
 
-        var runner = recap.Players.Where(p => p.Team == HuntTeam.Runner).OrderByDescending(p => p.Stats.Survived)
+        var runner = recap.Players.Where(p => p.Team == HuntTeam.Runner).OrderByDescending(p => p.AsRunner.Survived)
                           .FirstOrDefault();
-        if (runner != null) lines.Add($"Lasted longest: {runner.Name}, {Time(runner.Stats.Survived)}");
+        if (runner != null) lines.Add($"Lasted longest: {runner.Name}, {Time(runner.AsRunner.Survived)}");
         return lines;
     }
 }

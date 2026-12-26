@@ -132,7 +132,8 @@ internal static class HuntTexts {
 
     /// <summary>A player's line of that table.</summary>
     public static string[] Values(HuntTeam team, HuntRecapPlayer player) =>
-        (team == HuntTeam.Runner ? RunnerColumns : HunterColumns).Select(c => c.Value(player.Stats)).ToArray();
+        (team == HuntTeam.Runner ? RunnerColumns : HunterColumns).Select(c => c.Value(team == HuntTeam.Runner ? player.AsRunner : player.Stats))
+            .ToArray();
 
     /// <summary>The players of a table: who turned stands in both.</summary>
     public static List<HuntRecapPlayer> Members(HuntRecap recap, HuntTeam team) =>
@@ -143,6 +144,6 @@ internal static class HuntTexts {
     /// <summary>Recap players: runners first, the best of each team first.</summary>
     public static IEnumerable<HuntRecapPlayer> Ordered(HuntRecap recap) => recap.Players
         .OrderBy(p => p.Team)
-        .ThenByDescending(p => p.Stats.Kills)
-        .ThenByDescending(p => p.Stats.Survived);
+        .ThenByDescending(p => p.AllKills)
+        .ThenByDescending(p => p.AsRunner.Survived);
 }

@@ -109,6 +109,9 @@ internal class HuntMember {
     public bool FirstSpawn { get; set; } = true;
     [JsonProperty("stats")]
     public HuntStats Stats { get; set; } = new();
+    /// <summary>What they counted as a runner, kept apart once they were turned.</summary>
+    [JsonProperty("runnerStats", NullValueHandling = NullValueHandling.Ignore)]
+    public HuntStats? RunnerStats { get; set; }
     /// <summary>The rooms of a runner, kept so that they count on after the world was opened again.</summary>
     [JsonProperty("rooms")]
     public HashSet<string> Rooms { get; set; } = [];
@@ -153,6 +156,15 @@ internal class HuntRecapPlayer {
     public bool Turned { get; set; }
     [JsonProperty("stats")]
     public HuntStats Stats { get; set; } = new();
+    /// <summary>Only of who turned: their time as a runner. <see cref="Stats"/> is what came after.</summary>
+    [JsonProperty("runnerStats", NullValueHandling = NullValueHandling.Ignore)]
+    public HuntStats? RunnerStats { get; set; }
+
+    [JsonIgnore]
+    public HuntStats AsRunner => RunnerStats ?? Stats;
+
+    [JsonIgnore]
+    public int AllKills => Stats.Kills + (RunnerStats?.Kills ?? 0);
 }
 
 /// <summary>The match as the world stores it (<see cref="WorldSave.Hunt"/>), so that it can go on another day.</summary>

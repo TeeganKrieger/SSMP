@@ -741,7 +741,7 @@ internal class UiManager : IUiManager {
         WorldUiDebug.Ui = _worldUi;
         _huntUi = new HuntUi(_modSettings.Keybinds, LeaveSession, HideForWorldUi, ReturnFromHuntUi);
         HuntUiDebug.Ui = _huntUi;
-        _huntUi.Held = () => RejoinCover.IsUp && !_netClient.IsConnected;
+        _huntUi.Held = () => RejoinCover.IsUp && (!_netClient.IsConnected || RejoinCover.LeaveAsked);
         _huntUi.Attach(HuntLink.Current);
         ServerSettingsMenu.Hunt = HuntLink.Current;
         WorldUiDebug.MenuOpen = _connectGroup.IsActive;

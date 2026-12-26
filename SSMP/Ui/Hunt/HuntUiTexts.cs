@@ -10,6 +10,13 @@ internal static class HuntUiTexts {
     public const string BackToLobby = "Back to the lobby...";
     public const string TurnedTitle = "You are a hunter now.";
     public const string TurnedLine = "Preparing your new character...";
+    public const string Okay = "OK";
+    public const string HostGone = "The host is gone.";
+    public const string HostGoneLine = "Could not join the match again. Join once the host is back.";
+    public const string JoinFailed = "Could not join the match again.";
+    public const string JoinFailedLine = "Join the server once more.";
+    public const string NoAnswer = "The host does not answer. Trying again";
+    public const string Retrying = "Trying again";
     public const string LeaveJoined = "Leave the session?";
     public const string LeaveHosted = "Leave and close your server?";
     public const string Join = "Join";

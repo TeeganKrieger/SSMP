@@ -256,10 +256,14 @@ internal class WorldScreen {
     public bool IsOpen => _root != null;
 
     /// <summary>Whether any screen is in front now.</summary>
-    public static bool AnyOpen => _front is { GivesWay: false };
+    /// <remarks>One that gives way does not while it asks: the answer would be lost.</remarks>
+    public static bool AnyOpen => _front != null && (!_front.GivesWay || _front._modal != null);
 
     /// <summary>A screen that only fills a wait: whatever else wants to open does so and takes its place.</summary>
     public bool GivesWay;
+
+    /// <summary>Above zero: drawn in this order, over other canvases, as the game's while it loads.</summary>
+    public int SortingOrder;
 
     /// <summary>Put this over everything that the mod has drawn since it opened.</summary>
     public void Raise() => _root?.transform.SetAsLastSibling();
@@ -616,6 +620,13 @@ internal class WorldScreen {
         rect.offsetMin = rect.offsetMax = Vector2.zero;
         // Also takes the clicks that would go to what is behind
         _root.AddComponent<Image>().color = Cover ? Color.black : Dim ? PauseDim : Color.clear;
+        if (SortingOrder > 0) {
+            var canvas = _root.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = SortingOrder;
+            // A canvas of its own takes the clicks only with a raycaster of its own
+            _root.AddComponent<GraphicRaycaster>();
+        }
         // The game may have made its menus anew since the last time
         _look = GameMenuLook.Load();
 

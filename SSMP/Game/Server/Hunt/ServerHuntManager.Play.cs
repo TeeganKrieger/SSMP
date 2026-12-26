@@ -305,6 +305,9 @@ internal partial class ServerHuntManager {
         }
 
         member.Turned = true;
+        // From here on a hunter's counts
+        member.RunnerStats = member.Stats;
+        member.Stats = new HuntStats();
         _away.Remove(key);
         Notify(null, AddEvent(HuntEventKind.Turned, member.Name), $"{member.Name} is a hunter now.");
         if (peer == null) {

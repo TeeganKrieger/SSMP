@@ -432,6 +432,7 @@ internal partial class ServerHuntManager {
             member.FirstSpawn = true;
             member.Lives = Rules.HuntLives;
             member.Stats = new HuntStats();
+            member.RunnerStats = null;
             member.Rooms = [];
         }
 

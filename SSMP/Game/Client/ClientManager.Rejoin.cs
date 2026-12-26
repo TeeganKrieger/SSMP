@@ -94,6 +94,10 @@ internal partial class ClientManager {
                 if (MultiplayerSaveLocation.IsRequired && !MultiplayerSaveLocation.IsMultiplayerActive) break;
 
                 TestEventLog.Log("hunt_rejoin", ("step", "join"), ("attempt", attempt));
+                if (attempt > 1) {
+                    var again = join.Auto ? HuntUiTexts.Retrying : HuntUiTexts.NoAnswer;
+                    cover.Say($"{again} ({attempt} of {RejoinAttempts})...");
+                }
                 _autoConnect = join.Auto;
                 Connect(join.Address, join.Port, join.Username, join.Transport, join.Fallback);
                 yield return WaitOnRejoin(
@@ -118,8 +122,10 @@ internal partial class ClientManager {
             _rejoining = false;
             // Until the lobby or the list opens, or the new character stands in the match, however long it loads
             var waiting = Time.unscaledTime;
-            while (turn == _rejoinTurn && !cover.LeaveAsked && _netClient.IsConnected && !HasRejoinArrived() &&
-                   Time.unscaledTime - waiting < (_uiManager.IsEnteringWorld ? RejoinLoadSeconds : RejoinSeconds)) {
+            // A question that is open holds the lobby back and this way with it: the answer counts
+            while (turn == _rejoinTurn && !cover.LeaveAsked && _netClient.IsConnected &&
+                   (cover.Asking || !HasRejoinArrived() && Time.unscaledTime - waiting <
+                       (_uiManager.IsEnteringWorld ? RejoinLoadSeconds : RejoinSeconds))) {
                 yield return null;
             }
 
@@ -135,8 +141,9 @@ internal partial class ClientManager {
             TestEventLog.Log("hunt_rejoin", ("step", "done"), ("arrived", arrived));
             if (!arrived) FailRejoin(join.Auto);
         } finally {
-            if (turn == _rejoinTurn) {
-                _rejoining = false;
+            if (turn == _rejoinTurn) _rejoining = false;
+            // A message stays for the player to read, and leads on by itself
+            if (turn == _rejoinTurn && !cover.IsMessage) {
                 cover.Close();
                 // The title has faded away for the join: never leave it with nothing to choose
                 if (!arrived && IsAtTitle()) _uiManager.OpenMultiplayerMenuForMessage();
@@ -146,8 +153,9 @@ internal partial class ClientManager {
 
     /// <summary>The way back has ended nowhere: out of whatever there is of a session, and say so.</summary>
     private void FailRejoin(bool host) {
-        TestEventLog.Log("hunt_rejoin", ("step", "failed"), ("connected", _netClient.IsConnected));
-        if (_netClient.IsConnected) {
+        var connected = _netClient.IsConnected;
+        TestEventLog.Log("hunt_rejoin", ("step", "failed"), ("connected", connected));
+        if (connected) {
             _worldSession.Abandon();
             // Does nothing at the menu; a character that is still loading must not be played on offline
             _uiManager.ReturnToMainMenuFromGame(false);
@@ -155,7 +163,34 @@ internal partial class ClientManager {
             if (host) _uiManager.RequestServerStop();
         }
 
-        _uiManager.ShowSessionMessage("Could not join the match again. Join the server once more.");
+        var gone = !host && !connected;
+        var title = gone ? HuntUiTexts.HostGone : HuntUiTexts.JoinFailed;
+        var line = gone ? HuntUiTexts.HostGoneLine : HuntUiTexts.JoinFailedLine;
+        _uiManager.ShowSessionMessage($"{title} {line}");
+        var read = false;
+        _uiManager.RejoinCover.Tell(
+            title, line, () => {
+                if (read) return;
+
+                read = true;
+                MonoBehaviourUtil.Instance.StartCoroutine(AfterRejoinMessage());
+            }
+        );
+    }
+
+    /// <summary>From the message of a failed way back to the multiplayer menu, where one joins again.</summary>
+    private IEnumerator AfterRejoinMessage() {
+        var turn = _rejoinTurn;
+        // The key that closed the message may be the pause key, which leaves the menu while it is held
+        var until = Time.unscaledTime + RejoinMenuSeconds;
+        yield return null;
+        while (Time.unscaledTime < until &&
+               (!IsAtTitle() || InputHandler.Instance.inputActions.Pause.IsPressed)) yield return null;
+
+        if (turn != _rejoinTurn) yield break;
+
+        _uiManager.RejoinCover.Close();
+        _uiManager.OpenMultiplayerMenuForMessage();
     }
 
     /// <summary>Wait for something on the way back, unless the player wants out or it takes too long.</summary>
