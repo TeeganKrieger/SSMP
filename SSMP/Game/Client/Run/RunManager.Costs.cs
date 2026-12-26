@@ -1,6 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Reflection;
 using HutongGames.PlayMaker;
@@ -96,15 +97,14 @@ internal partial class RunManager {
             "run_masks", ("max", max), ("base", pd.maxHealthBase), ("lost", lost.CompletedCount),
             ("serverLost", _mine.LostMasks)
         );
+        HealthDisplay.RefreshWhenBack();
     }
 
     /// <summary>Should the count have come later than the game's last <c>CharmUpdate</c>.</summary>
     private void UpdateMasks() {
         if (_phase != Phase.Playing || HeroController.SilentInstance == null) return;
 
-        var before = PlayerData.instance.maxHealth;
         ApplyMasks();
-        if (PlayerData.instance.maxHealth != before) EventRegister.SendEvent(EventRegisterEvents.HealthUpdate);
     }
 
     private void OnCharmUpdate(Action<HeroController> orig, HeroController self) {
@@ -128,7 +128,8 @@ internal partial class RunManager {
 
     private bool OnCanBind(Func<HeroController, bool> orig, HeroController self) {
         var can = orig(self);
-        if (!can || !Active || Rules.CarrierCanBind || Carried is not { } cocoon || Filled(cocoon)) return can;
+        // Only while one of the carried cocoons still wants silk
+        if (!can || !Active || Rules.CarrierCanBind || Carried.All(Filled)) return can;
 
         return false;
     }
@@ -214,7 +215,7 @@ internal partial class RunManager {
     }
 
     private bool BlocksTravel(string way) {
-        if (!Active || Carried == null) return false;
+        if (!Active || Carried.Count == 0) return false;
 
         Reply("You cannot travel while you carry a cocoon.");
         TestEventLog.Log("run_travel_blocked", ("way", way));
@@ -225,7 +226,7 @@ internal partial class RunManager {
     public string? NoReturn() =>
         !Active ? null
         : IsOut ? "The dead cannot return"
-        : Carried != null ? "You cannot return while you carry a cocoon"
+        : Carried.Count > 0 ? "You cannot return while you carry a cocoon"
         : null;
 
     #endregion

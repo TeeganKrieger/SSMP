@@ -14,8 +14,9 @@ internal record SteelDeathPlace(string Scene, float X, float Y, string Area);
 
 /// <summary>
 /// Deaths in a Steel Soul world (docs/design/gamemodes-and-settings.md, 4.2). The game's own death never runs for a
-/// death that would cost the save. In a boss fight with others alive the player goes down as always; what is left is
-/// reported to the run.
+/// death that would cost the save. In a boss fight with others alive the player goes down as always if the world gets the
+/// downed up after a won fight; else, and as a runner of a match, the death is shown at once. What is left is reported to
+/// the run.
 /// </summary>
 internal partial class BossDeathManager {
     /// <summary>Whether the loaded character belongs to a Steel Soul world.</summary>
@@ -24,7 +25,10 @@ internal partial class BossDeathManager {
     /// <summary>The rule of the world: a won boss fight gets the downed up.</summary>
     public Func<bool>? SteelGetsUp;
 
-    /// <summary>The player is dead in the run: place of the cocoon and why, for the log.</summary>
+    /// <summary>Why, for a death that no fight and no going down came before.</summary>
+    public const string DiedAtOnce = "died";
+
+    /// <summary>The player is dead in the run: place of the cocoon and why.</summary>
     public Action<SteelDeathPlace, string>? SteelDied;
 
     /// <summary>Whether the player is dead in the run.</summary>
@@ -48,10 +52,12 @@ internal partial class BossDeathManager {
         return IsSteel && !nonLethal && gameManager != null && !gameManager.IsMemoryScene();
     }
 
-    /// <summary>Dead at once: the fall as when going down, then the run watches.</summary>
-    private IEnumerator DieForTheRun(HeroController hero) {
+    /// <summary>Dead at once: the game's death animation, then the run watches.</summary>
+    private IEnumerator DieForTheRun(HeroController hero, HeroController.DeathTypes type) {
         _heldFrame = Time.frameCount;
         _placed = false;
+        _deathShown = false;
+        var deathAt = hero.transform.position;
         SteelDeathPlace place;
         try {
             Lie(hero);
@@ -62,27 +68,20 @@ internal partial class BossDeathManager {
             place = new SteelDeathPlace(SceneUtil.GetCurrentSceneName(), at.x, at.y, "");
         }
 
+        _dropping = false;
         var run = ++_show;
-        var manager = global::GameManager.instance;
-        var start = Time.unscaledTime;
+        var scene = SceneUtil.GetCurrentSceneName();
         bool GoOn() {
             _heldFrame = Time.frameCount;
-            return run == _show && !manager.isPaused && Time.unscaledTime - start < ShowLimit;
+            return run == _show && SceneUtil.GetCurrentSceneName() == scene;
         }
 
-        // Reported and saved before the show: a quit during the fall must not find a living character
-        SteelDied?.Invoke(place, "died");
+        // Reported and saved before the show: a quit during it must not find a living character
+        SteelDied?.Invoke(place, DiedAtOnce);
 
-        TestEventLog.Log("run_fall", ("scene", place.Scene));
-        if (_dropping) MonoBehaviourUtil.Instance.StartCoroutine(Drop(hero, GoOn));
-        var fall = FallDown(hero, DownShow.Used, GoOn);
-        while (fall.MoveNext()) yield return fall.Current;
-        while (_dropping && GoOn()) yield return null;
-        if (run == _show && hero != null) {
-            hero.transform.position = _lyingSpot;
-            hero.GetComponent<HeroAnimationController>().PlayClipForced("Prostrate");
-            for (var time = 0f; time < LyingSeconds && GoOn(); time += Time.deltaTime) yield return null;
-        }
+        var death = PlayDeath(hero, type, deathAt, GoOn);
+        while (death.MoveNext()) yield return death.Current;
+        if (run == _show && hero != null) hero.transform.position = _lyingSpot;
     }
 
     /// <summary>Lie down and stay there: for a dead character that somebody has picked.</summary>

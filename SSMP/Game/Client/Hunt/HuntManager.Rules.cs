@@ -252,7 +252,7 @@ internal partial class HuntManager {
 
         hero.CharmUpdate();
         pd.health = pd.CurrentMaxHealth;
-        EventRegister.SendEvent(EventRegisterEvents.HealthUpdate);
+        Run.HealthDisplay.RefreshWhenBack();
         TestEventLog.Log("hunt_grown", ("masks", pd.maxHealthBase));
     }
 

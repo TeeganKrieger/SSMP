@@ -28,7 +28,7 @@ namespace SSMP.Game.Client.Run;
 /// the state and sends it with every change; this keeps the newest, reports what the player does and lets the own game
 /// follow. Nothing of it does anything without a loaded character of a Steel Soul world.
 /// </summary>
-internal partial class RunManager {
+internal partial class RunManager : IRunMenu {
     private const float TickSeconds = 0.2f;
 
     private readonly NetClient _netClient;
@@ -55,9 +55,7 @@ internal partial class RunManager {
     private float _nextTick;
 
     private ComponentGroup? _textGroup;
-    private ITextComponent? _text;
     private ITextComponent? _title;
-    private string _shownText = "";
     private float _titleUntil;
 
     public RunManager(
@@ -124,11 +122,13 @@ internal partial class RunManager {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         DeregisterCocoonHooks();
         DeregisterCostHooks();
+        _aura.Clear();
+        _icons.Clear();
         // The connection can go while the game still runs: no death of the game's own may reach the character
         if (Active) AddGuard();
 
         StopWatching();
-        ShowText(null);
+        HidePrompts();
         ShowTitle(null);
         Reset();
         _status = null;
@@ -269,6 +269,8 @@ internal partial class RunManager {
         try {
             UpdateCocoonInput();
             UpdateWatchInput();
+            // Every frame: what is seen moves and fades smoothly. The aura can be tried out without a run
+            UpdateLooks();
             if (Time.unscaledTime < _nextTick) return;
 
             _nextTick = Time.unscaledTime + TickSeconds;
@@ -278,7 +280,6 @@ internal partial class RunManager {
             }
 
             if (!Active || !_loaded) {
-                ShowText(null);
                 ClearCocoons();
                 return;
             }
@@ -288,7 +289,6 @@ internal partial class RunManager {
             UpdateWound();
             UpdateMasks();
             UpdateCocoons();
-            ShowText(TextNow());
         } catch (Exception e) {
             _nextTick = Time.unscaledTime + 5f;
             Logger.Error($"Update of the run failed:\n{e}");
@@ -297,24 +297,6 @@ internal partial class RunManager {
 
     /// <summary>The player whose character this is, as others know them.</summary>
     private ushort? OwnPlayer => _mine?.Player;
-
-    private void ShowText(string? text) {
-        text ??= "";
-        if (text == _shownText) return;
-
-        _shownText = text;
-        try {
-            if (_textGroup == null) {
-                if (text.Length == 0) return;
-
-                MakeText();
-            }
-
-            _text!.SetText(text);
-        } catch (Exception e) {
-            Logger.Warn($"Could not show the text of the run: {e.Message}");
-        }
-    }
 
     private void ShowTitle(string? title) {
         try {
@@ -332,9 +314,6 @@ internal partial class RunManager {
 
     private void MakeText() {
         _textGroup = new ComponentGroup();
-        _text = new TextComponent(
-            _textGroup, new Vector2(960f, 120f), new Vector2(1500f, 200f), "", UiManager.NormalFontSize, wrap: true
-        );
         _title = new TextComponent(
             _textGroup, new Vector2(960f, 640f), new Vector2(1500f, 120f), "", UiManager.NormalFontSize * 2
         );

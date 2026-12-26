@@ -170,7 +170,7 @@ internal partial class HuntManager {
                    Team == HuntTeam.Runner && !HuntRules.SteelRunners(_link.Rules));
         if (!own) return _deathsBefore?.Invoke(hero, nonLethal, type);
 
-        if (_life == Life.Alive) MonoBehaviourUtil.Instance.StartCoroutine(Die(hero));
+        if (_life == Life.Alive) MonoBehaviourUtil.Instance.StartCoroutine(Die(hero, type));
         return Nothing();
     }
 
@@ -178,22 +178,31 @@ internal partial class HuntManager {
         yield break;
     }
 
-    private IEnumerator Die(HeroController hero) {
+    private IEnumerator Die(HeroController hero, HeroController.DeathTypes type) {
         var turn = ++_turn;
         _life = Life.Dead;
         _since = Time.unscaledTime;
         _resendAt = Time.unscaledTime + ResendSeconds;
         _station = _stationScene = null;
         Release();
+        // A runner's death is shown as the game shows it, unless that was done when the blow hit
+        var shown = _bossDeath.TakeDeathShown();
+        var animate = !shown && Team == HuntTeam.Runner;
+        var deathAt = hero.transform.position;
         try {
             _bossDeath.LieAway(hero);
+            if (shown) hero.GetComponent<MeshRenderer>().enabled = false;
             var pd = PlayerData.instance;
             // Nothing is lost, and whatever saves now has a living character
             pd.health = pd.CurrentMaxHealth;
             if (_netClient.IsConnected) {
-                _netClient.UpdateManager.UpdatePlayerAnimation(
-                    AnimationClip.Death, 0, [(byte) HeroController.DeathTypes.Normal]
-                );
+                // The others have seen it already in a fight that was watched
+                if (!shown) {
+                    _netClient.UpdateManager.UpdatePlayerAnimation(
+                        AnimationClip.Death, 0, [(byte) HeroController.DeathTypes.Normal]
+                    );
+                }
+
                 _netClient.UpdateManager.SetDeath();
             }
 
@@ -202,7 +211,13 @@ internal partial class HuntManager {
             Logger.Error($"Could not lay down a dead player of the match:\n{e}");
         }
 
-        yield return new WaitForSecondsRealtime(1.5f);
+        if (animate) {
+            var death = _bossDeath.PlayDeath(hero, type, deathAt, () => turn == _turn);
+            while (death.MoveNext()) yield return death.Current;
+        } else {
+            yield return new WaitForSecondsRealtime(1.5f);
+        }
+
         if (turn == _turn) Blacken();
     }
 
