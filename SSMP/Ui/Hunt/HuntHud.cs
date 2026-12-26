@@ -167,8 +167,9 @@ internal class HuntHud {
 
         _clock = Line(0f, 500f, 800f, 44f, 34, W.Plain);
         _goal = Line(0f, 462f, 900f, 34f, 24, W.Faint);
-        _main = Line(0f, 40f, 1400f, 90f, 60, W.Gold);
-        _sub = Line(0f, -55f, 1400f, 90f, 32, W.Plain);
+        // Above the middle, where the heroes and their names are
+        _main = Line(0f, 345f, 1400f, 90f, 60, W.Gold);
+        _sub = Line(0f, 255f, 1400f, 90f, 32, W.Plain);
         _foot = Line(0f, -495f, 800f, 40f, 28, W.Plain);
     }
 
