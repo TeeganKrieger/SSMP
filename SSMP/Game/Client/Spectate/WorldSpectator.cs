@@ -51,6 +51,9 @@ internal class WorldSpectator : IWorldSpectator {
     /// <summary>Seconds after which a lost connection that did not lead to the menu ends the watching anyway.</summary>
     private const float NoMenuSeconds = 30f;
 
+    /// <summary>Seconds with nothing to watch before the loaded room is shown.</summary>
+    private const float AloneSeconds = 2f;
+
     /// <summary>The place among the choices, after all players.</summary>
     private const ushort PlaceChoice = ushort.MaxValue;
 
@@ -120,6 +123,17 @@ internal class WorldSpectator : IWorldSpectator {
     private string _waiting = "";
     private bool _snap;
 
+    private bool _blackWhenAlone;
+
+    /// <summary>Since when there is nothing to watch, 0 while there is.</summary>
+    private float _aloneSince;
+
+    /// <summary>The loaded room has been lit since then.</summary>
+    private bool _litAlone;
+
+    /// <summary>Where the camera last looked, or the hero lay at the start.</summary>
+    private (string Room, Vector3 Position) _seenAt;
+
     private bool _ending;
     private Action? _ended;
 
@@ -169,7 +183,9 @@ internal class WorldSpectator : IWorldSpectator {
 
     public bool AtPlace => IsSpectating && _target == PlaceChoice;
 
-    public void Begin(Func<IReadOnlyCollection<ushort>> targets, Func<WatchPlace?>? place = null) {
+    public void Begin(
+        Func<IReadOnlyCollection<ushort>> targets, Func<WatchPlace?>? place = null, bool blackWhenAlone = false
+    ) {
         if (IsSpectating) return;
 
         // Left over from the last time if no room was loaded after it
@@ -203,6 +219,12 @@ internal class WorldSpectator : IWorldSpectator {
         _ended = null;
         _debugReturn = null;
         _needsRoom = false;
+        _blackWhenAlone = blackWhenAlone;
+        _aloneSince = 0f;
+        _litAlone = false;
+        _seenAt = HeroController.SilentInstance is { } hero
+            ? (SceneUtil.GetCurrentSceneName(), hero.transform.position)
+            : default;
 
         // The picture stays where it is until there is another room to show
         global::GameManager.instance.cameraCtrl.FreezeInPlace(true);
@@ -421,12 +443,14 @@ internal class WorldSpectator : IWorldSpectator {
         }
 
         var choices = Choose();
-        // Nothing to watch: keep still
         if (_target is not { } target) {
             _text.Set(null);
-            Freeze(gameManager);
+            ShowAlone(gameManager);
             return;
         }
+
+        _aloneSince = 0f;
+        _litAlone = false;
 
         string name, label;
         SpectateViewData? where;
@@ -550,6 +574,7 @@ internal class WorldSpectator : IWorldSpectator {
         }
 
         if (at is { } spot) {
+            _seenAt = (_room, spot);
             // The light before the darkness, which keeps its own place
             _colours.Follow(spot);
             Watching.Aim(gameManager.cameraCtrl, _view, spot, ref _snap);
@@ -559,6 +584,41 @@ internal class WorldSpectator : IWorldSpectator {
             (at != null || Time.unscaledTime >= _showAt + ShowAnywaySeconds)) {
             Lighten();
         }
+    }
+
+    /// <summary>
+    /// There is neither a player nor a place: the run is over, or the last of a side is dead. The loaded room is seen
+    /// as it is, the hero stays put away.
+    /// </summary>
+    private void ShowAlone(global::GameManager gameManager) {
+        Freeze(gameManager);
+        var room = SceneUtil.GetCurrentSceneName();
+        if (_blackWhenAlone || RespawnHelper.IsMemoryPlace(room) || SceneUtil.IsNonGameplayScene(room)) {
+            Darken();
+            _aloneSince = 0f;
+            _litAlone = false;
+            return;
+        }
+
+        if (_aloneSince <= 0f) {
+            _aloneSince = Time.unscaledTime;
+            _snap = true;
+        }
+
+        if (Time.unscaledTime - _aloneSince < AloneSeconds) return;
+
+        // The darkness at the screen's edges has to come from the parked hero to where the camera looks
+        if (_seenAt.Room == room) {
+            _colours.Follow(_seenAt.Position);
+            Watching.Aim(gameManager.cameraCtrl, _view, _seenAt.Position, ref _snap);
+        }
+
+        if (_litAlone) return;
+
+        // Also lifts a black that the caller laid before the start
+        _litAlone = true;
+        Lighten();
+        TestEventLog.Log("spectate_world_alone", ("scene", room));
     }
 
     private static void Freeze(global::GameManager gameManager) {

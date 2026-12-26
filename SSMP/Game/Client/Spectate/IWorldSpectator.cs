@@ -25,9 +25,13 @@ internal interface IWorldSpectator {
     /// Start watching. The hero is dead or lying at this moment and the caller has already kept the game's own death
     /// from running; from here on the spectator owns hero, camera, sound and rooms.
     /// </summary>
-    /// <param name="targets">The players who may be watched, asked again all the time. Empty for a while: keep still.</param>
+    /// <param name="targets">The players who may be watched, asked again all the time.</param>
     /// <param name="place">A place that can be chosen like a player (the own cocoon), null while there is none.</param>
-    void Begin(Func<IReadOnlyCollection<ushort>> targets, Func<WatchPlace?>? place = null);
+    /// <param name="blackWhenAlone">What to show while there is neither a player nor a place: black, or else after a
+    /// moment the room that is loaded (where the hero lay).</param>
+    void Begin(
+        Func<IReadOnlyCollection<ushort>> targets, Func<WatchPlace?>? place = null, bool blackWhenAlone = false
+    );
 
     /// <summary>
     /// Stop watching under a black screen. The hero is still hidden and without control: the caller loads the room

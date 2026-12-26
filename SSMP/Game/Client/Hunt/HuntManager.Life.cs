@@ -273,12 +273,15 @@ internal partial class HuntManager {
             return;
         }
 
+        // Before the first spawn there is nothing to see but the other hunters
+        var early = Team == HuntTeam.Hunter && own is { Role: HuntRole.Waiting, FirstSpawn: true };
         if (_spectator.IsActive) {
             _black = false;
-        } else if (Targets().Count > 0) {
+        } else if (!early || Targets().Count > 0) {
             TestEventLog.Log("hunt_watching", ("targets", Targets().Count));
             _watched = true;
-            _spectator.Begin(Targets);
+            _spectator.Begin(Targets, blackWhenAlone: early);
+            if (!_spectator.IsActive) Blacken();
         } else {
             Blacken();
         }
