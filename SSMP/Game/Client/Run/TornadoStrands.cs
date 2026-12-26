@@ -26,7 +26,7 @@ internal sealed class TornadoStrands {
         /// <summary>How far the top lags behind.</summary>
         public float LeanX, LeanY;
 
-        public float Fill, Amount, Strength, Rim;
+        public float Fill, Amount, Strength, Rim, Thick;
         public float Red, Green, Blue;
         public bool Full;
     }
@@ -135,7 +135,7 @@ internal sealed class TornadoStrands {
             _depth[i] = sin;
         }
 
-        var core = (_tight ? 0.0125f : 0.018f) * (0.75f + 0.5f * other) * (loose ? 0.7f : 1f);
+        var core = (_tight ? 0.0125f : 0.018f) * state.Thick * (0.75f + 0.5f * other) * (loose ? 0.7f : 1f);
         var dark = System.Math.Max(state.Red, System.Math.Max(state.Green, state.Blue)) < 0.45f;
         // A pale rim around dark silk, a dark one around light silk: seen on any ground
         float rimRed = dark ? 0.8f : state.Red * 0.3f,

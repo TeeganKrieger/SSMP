@@ -93,8 +93,15 @@ internal class InfestTint : MonoBehaviour {
         _particles.Clear();
     }
 
+    private static void Mix(Material made) {
+        if (made.HasProperty(AmountName)) made.SetFloat(AmountName, Mathf.Clamp01(LooksSettings.Current.InfestAmount));
+    }
+
     private static Material Tinted(Material own, bool white) {
-        if (Made.TryGetValue((own, white), out var made) && made != null) return made;
+        if (Made.TryGetValue((own, white), out var made) && made != null) {
+            Mix(made);
+            return made;
+        }
 
         var hero = HeroController.SilentInstance;
         var renderer = hero == null ? null : hero.GetComponent<MeshRenderer>();
@@ -103,7 +110,7 @@ internal class InfestTint : MonoBehaviour {
         if (shader != null) made.shader = shader;
         if (made.HasProperty(AmountName) && made.HasProperty(ColourName)) {
             made.SetColor(ColourName, white ? new Color(0.95f, 0.96f, 1f) : new Color(0.03f, 0.02f, 0.05f));
-            made.SetFloat(AmountName, white ? 0.72f : 0.82f);
+            Mix(made);
         } else {
             // Without such a shader only darkening is possible
             made.shader = own.shader;

@@ -283,6 +283,7 @@ internal class CarrierAura {
             tornado.Speed = looks.Speed;
             tornado.Amount = looks.Amount;
             tornado.Rim = looks.Rim;
+            tornado.Thick = looks.Thick;
             layer.Weigh.Add(weight => {
                 if (tornado != null) tornado.Strength = Mathf.Clamp01(looks.Opacity * weight);
             });

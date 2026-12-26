@@ -157,7 +157,7 @@ internal class AuraTornado : MonoBehaviour {
 
     private const int CostFrames = 300;
 
-    public float Speed = 1f, Amount = 1f, Strength = 1f, Rim = 1f, Fill;
+    public float Speed = 1f, Amount = 1f, Strength = 1f, Rim = 1f, Thick = 1f, Fill;
     public bool Full;
     public Color Colour = Color.black;
 
@@ -242,7 +242,7 @@ internal class AuraTornado : MonoBehaviour {
             Turned = _turned, Climbed = _climbed, Time = _time,
             LeanX = Mathf.Clamp(-_moving.x * 0.055f, -0.5f, 0.5f) / size,
             LeanY = Mathf.Clamp(-_moving.y * 0.025f, -0.3f, 0.3f) / size,
-            Fill = Fill, Full = Full, Amount = Amount, Strength = Strength, Rim = Rim,
+            Fill = Fill, Full = Full, Amount = Amount, Strength = Strength, Rim = Rim, Thick = Thick,
             Red = Colour.r, Green = Colour.g, Blue = Colour.b
         };
         var count = _strands.Build(state);

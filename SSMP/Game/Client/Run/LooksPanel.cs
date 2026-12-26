@@ -162,6 +162,7 @@ internal class LooksPanel : MonoBehaviour {
                 looks.Size = Slider("Size", looks.Size, 0.4f, 2.5f);
                 looks.Opacity = Slider("Strength", looks.Opacity, 0.1f, 2f);
                 looks.Speed = Slider("Speed", looks.Speed, 0.2f, 3f);
+                looks.Thick = Slider("Thread", looks.Thick, 0.5f, 4f);
                 looks.Rim = Slider("Pale edge", looks.Rim, 0f, 3f);
                 break;
             case 1:
@@ -189,6 +190,7 @@ internal class LooksPanel : MonoBehaviour {
             case 4:
                 GUILayout.Label("The silk bar and Bind of a carrier until the cocoon is full");
                 looks.InfestColour = Choice(looks.InfestColour, LooksSettings.InfestColours, false);
+                looks.InfestAmount = Slider("Color", looks.InfestAmount, 0.1f, 1f);
                 GUILayout.Space(8f);
                 GUI.enabled = LooksSettings.TryBind != null;
                 if (GUILayout.Button("Try the Bind")) LooksSettings.TryBind?.Invoke();

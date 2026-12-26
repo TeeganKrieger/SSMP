@@ -48,6 +48,10 @@ internal class LooksSettings {
     public float[] CarryOwn = [0.1f, 0.1f, 0.15f];
     public float[] FullOwn = [1f, 0.5f, 0.2f];
     public float Amount = 1f, Size = 1f, Opacity = 1f, Speed = 1f, Rim = 1f;
+    /// <summary>How thick the threads of the whirl are.</summary>
+    public float Thick = 1.4f;
+    /// <summary>How much of black or white the infested parts take; the rest is the game's drawing.</summary>
+    public float InfestAmount = 0.5f;
     /// <summary>The aura changes to the full one as the cocoon fills, instead of at once.</summary>
     public bool MixOver;
     /// <summary>1 to 7, as listed in <see cref="Indicators"/>.</summary>
