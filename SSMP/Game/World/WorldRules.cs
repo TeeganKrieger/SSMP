@@ -48,6 +48,10 @@ internal class WorldRules {
     [JsonProperty("carrierCanBind")]
     public bool CarrierCanBind { get; set; }
 
+    /// <summary>How many cocoons one player can carry at once.</summary>
+    [JsonProperty("cocoonsCarried")]
+    public int CocoonsCarried { get; set; } = 1;
+
     [JsonProperty("silkOnlyInArea")]
     public bool SilkOnlyInArea { get; set; }
 
@@ -84,6 +88,7 @@ internal class WorldRules {
     public int HuntRevivals { get; set; } = 1;
     public int HuntSilkBase { get; set; } = 15;
     public int HuntSilkPerDeath { get; set; } = 15;
+    public int HuntCocoonsCarried { get; set; } = 1;
     public bool HuntGetUpAfterBoss { get; set; }
     public int HuntOutRunners { get; set; }
     public int HuntTurnAfter { get; set; } = 180;
@@ -115,6 +120,7 @@ internal class WorldRules {
         var rules = Clone();
         rules.SilkBase = HuntSilkBase;
         rules.SilkPerDeath = HuntSilkPerDeath;
+        rules.CocoonsCarried = HuntCocoonsCarried;
         rules.Revivals = HuntRevivals;
         rules.SilkOnlyInArea = false;
         rules.MasksLost = 0;
@@ -201,7 +207,9 @@ internal static class RuleCatalog {
         Number(nameof(WorldRules.SilkSpilledByRest), Reviving, "Silk lost by resting (%)",
             "What a cocoon that is not full loses when its carrier rests at a bench.", 0, 100, 10),
         Switch(nameof(WorldRules.CarrierCanBind), Reviving, "Carrier can heal",
-            "Whether you can use Bind while you carry a cocoon that is not full yet."),
+            "Off: a cocoon that is not full yet takes over your silk. You hold no more than 3 and cannot use Bind."),
+        Number(nameof(WorldRules.CocoonsCarried), Reviving, "Cocoons carried at once",
+            "How many one player can carry. They fill one after another.", 1, 8, 1),
         Switch(nameof(WorldRules.SilkOnlyInArea), Reviving, "Only silk from the same area",
             "Only hits in the area where the player died fill the cocoon."),
 
@@ -244,6 +252,8 @@ internal static class RuleCatalog {
             "Silk that a runner has to put into the cocoon.", 0, 500, 5, null),
         new(nameof(WorldRules.HuntSilkPerDeath), Gamemode.Manhunt, "Runners", "More silk per further death",
             "", 0, 500, 5, null),
+        new(nameof(WorldRules.HuntCocoonsCarried), Gamemode.Manhunt, "Runners", "Cocoons carried at once",
+            "How many one runner can carry. They fill one after another.", 1, 8, 1, null),
         new(nameof(WorldRules.HuntGetUpAfterBoss), Gamemode.Manhunt, "Runners", "Get up after a won boss fight",
             "A runner who falls in a boss fight gets up if the other runners win it. Only with \"Steel Soul\".", 0, 1, 1, null),
         new(nameof(WorldRules.HuntOutRunners), Gamemode.Manhunt, "Runners", "Runners who are out",

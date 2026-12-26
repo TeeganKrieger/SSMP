@@ -162,6 +162,7 @@ internal class ServerRunManager(IRunWorld world) {
         if (!CanAct(self, character)) return "not_alive";
         if (action.Character == null || !Cocoons.TryGetValue(action.Character, out var cocoon)) return "no_cocoon";
         if (cocoon.Carrier != null) return "carried";
+        if (Carried(self).Count >= Rules.CocoonsCarried) return "hands_full";
         if (world.Locate(peer.Id)?.Scene != cocoon.Scene) return "other_scene";
 
         cocoon.Carrier = self;

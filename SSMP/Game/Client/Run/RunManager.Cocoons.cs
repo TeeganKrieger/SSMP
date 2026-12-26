@@ -274,6 +274,11 @@ internal partial class RunManager {
         }
     }
 
+    /// <summary>How long the message that no more cocoons can be carried is not repeated.</summary>
+    private const float FullToldSeconds = 6f;
+
+    private float _fullToldAt;
+
     /// <summary>A needle hit on a lying cocoon takes it up.</summary>
     private bool OnCocoonHit(string character, HitInstance hit) {
         if (!hit.IsNailDamage || RemoteAttackComponent.IsRemoteAttack(hit.Source)) return false;
@@ -283,6 +288,20 @@ internal partial class RunManager {
             _mine?.Life != LifeState.Alive || hero.cState.dead || Time.unscaledTime < _takeBlocked ||
             _status.Cocoons.FirstOrDefault(c => c.Character == character) is not { Carrier: null } cocoon ||
             !_visuals.TryGetValue(character, out var visual)) return false;
+
+        if (Carried.Count >= Rules.CocoonsCarried) {
+            if (Time.unscaledTime >= _fullToldAt) {
+                _fullToldAt = Time.unscaledTime + FullToldSeconds;
+                UiManager.InternalChatBox.AddMessage(
+                    Rules.CocoonsCarried == 1
+                        ? "You already carry a cocoon. Double tap Taunt to put it down."
+                        : $"You can carry {Rules.CocoonsCarried} cocoons. Double tap Taunt to put one down."
+                );
+                TestEventLog.Log("run_pickup_full", ("character", character), ("carried", Carried.Count));
+            }
+
+            return false;
+        }
 
         _takeBlocked = Time.unscaledTime + TakeSeconds;
         _taken[character] = Time.unscaledTime + AnswerSeconds;

@@ -28,18 +28,21 @@ internal class LooksSettings {
 
     public static readonly string[] CarryColours = ["black", "steel", "own"];
     public static readonly string[] FullColours = ["gold", "green", "own"];
+    /// <summary>The game's cursed silk bar and Bind for a carrier whose cocoon is not full.</summary>
+    public static readonly string[] InfestColours = ["black", "white", "game", "off"];
 
     public string CarryAura = "wisps-dense";
     public string FullAura = "wisps-dense";
     public string CarryColour = "black";
     public string FullColour = "gold";
+    public string InfestColour = "black";
     public float[] CarryOwn = [0.1f, 0.1f, 0.15f];
     public float[] FullOwn = [1f, 0.5f, 0.2f];
     public float Amount = 1f, Size = 1f, Opacity = 1f, Speed = 1f, Rim = 1f;
     /// <summary>The aura changes to the full one as the cocoon fills, instead of at once.</summary>
     public bool MixOver;
     /// <summary>1 to 7, as listed in <see cref="Indicators"/>.</summary>
-    public int Indicator = 1;
+    public int Indicator = 6;
     /// <summary>
     /// Size and place of each indicator, in the order of <see cref="Indicators"/>: 1 and 0 are its own start place.
     /// </summary>

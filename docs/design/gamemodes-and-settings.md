@@ -145,6 +145,11 @@ Details, all **[Proposed]**:
 * **Resting before the cocoon is full spills some of its silk. The amount is a rule [Decided]**, half by default.
   Repeated enemies count and a bench brings enemies back, so without this the safest rescue is to fight beside a
   bench, rest, and repeat.
+* **One cocoon at a time [Decided 2026-12-26].** How many one player can carry is a rule of Steel Soul and of Manhunt, 1
+  by default. Several fill one after another in the order they were taken.
+* **The carrier looks infested [Decided 2026-12-26]** until the cocoon is full: the silk bar is overgrown as by the game's
+  Twisted Bud and holds 3 silk at most, and trying to Bind plays the game's animation for that. In black or white, not in
+  the game's colors. With the rule "Carrier can heal" on there is none of this.
 * **Putting it down** is allowed. It stays there with its silk and someone else can take it.
 * **The carrier dies:** both cocoons lie at that place, the first with half its silk. Each is carried by itself.
 * **The carrier disconnects:** the cocoon stays where they were, with its silk.
