@@ -42,7 +42,7 @@ internal static class CocoonBreak {
             }
 
             // The threads that fall, which the others are shown after a death as well
-            var fall = prefab.FindGameObjectInChildren("Core")?.FindGameObjectInChildren("Pt Spider Fall");
+            var fall = prefab.transform.Find("pivot/Core/Pt Spider Fall")?.gameObject;
             if (fall != null && !shown.Contains(fall.name)) Copy(fall, prefab, anchor.transform, shown);
 
             TestEventLog.Log("run_cocoon_break", ("x", at.x), ("y", at.y), ("shown", string.Join(",", shown)));

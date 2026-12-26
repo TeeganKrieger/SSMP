@@ -95,7 +95,7 @@ internal class CocoonVisual {
     public static GameObject? Figure(Vector3 cocoon) {
         var prefab = Prefab();
         var source = prefab == null ? null :
-            prefab.FindGameObjectInChildren("Core")?.FindGameObjectInChildren("Hornet")?.GetComponent<SpriteRenderer>();
+            prefab.transform.Find("pivot/Core/Hornet")?.GetComponent<SpriteRenderer>();
         if (prefab == null || source == null) return null;
 
         var made = new GameObject("SSMP Cocoon Figure") { layer = source.gameObject.layer };
