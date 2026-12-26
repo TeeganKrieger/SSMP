@@ -184,7 +184,7 @@ internal partial class RunManager {
                 if (CarrierTransform(pair.Value) is not { } at) continue;
 
                 if (_visuals.TryGetValue(pair.Key, out var visual) && visual.Exists) {
-                    Take.Show(pair.Value, visual.Position, at, first);
+                    Take.Show(pair.Value, visual.Position, visual.Figure(), at, first);
                 } else {
                     _aura.Burst(at);
                 }
@@ -232,7 +232,7 @@ internal partial class RunManager {
 
         var at = hero.transform.position + new Vector3(hero.cState.facingRight ? 2.5f : -2.5f, 0.5f, 0f);
         CocoonBreak.Play(at);
-        Take.Start("", at, 0f);
+        Take.Start("", at, CocoonVisual.Figure(at), 0f);
     }
 
     private bool TryFill(HitInstance hit) {
@@ -380,12 +380,15 @@ internal partial class RunManager {
         Send(new RunAction { Kind = RunActionKind.PickUp, Character = character });
         TestEventLog.Log("run_pickup", ("character", character), ("scene", cocoon.Scene));
         var where = visual.Position;
+        var shadow = visual.Figure();
         CocoonBreak.Play(where);
         visual.Destroy();
         _visuals.Remove(character);
-        if (OwnPlayer is { } own) {
-            if (!_takings.Contains((own, character, DeathsOf(character)))) Take.Start(character, where, AnswerSeconds);
-            else Take.Show(null, where, hero.transform, false);
+        if (OwnPlayer is not { } own) {
+            if (shadow != null) UnityEngine.Object.Destroy(shadow);
+        } else {
+            if (!_takings.Contains((own, character, DeathsOf(character)))) Take.Start(character, where, shadow, AnswerSeconds);
+            else Take.Show(null, where, shadow, hero.transform, false);
         }
 
         return true;

@@ -37,9 +37,11 @@ internal class TakeShow {
     /// </summary>
     public static bool Hides { get; private set; }
 
-    /// <summary>The same for the aura of another player: until the threads have reached them.</summary>
+    /// <summary>
+    /// The same for the aura of another player and the bar of who watches them: until their own screen would be black.
+    /// </summary>
     public static bool HidesFor(ushort player) =>
-        Arriving.TryGetValue(player, out var effect) && effect != null && !effect.Arrived;
+        Arriving.TryGetValue(player, out var effect) && effect != null && !effect.Over;
 
     private static readonly Dictionary<ushort, TakeEffect> Arriving = new();
 
@@ -87,7 +89,8 @@ internal class TakeShow {
     /// <param name="character">Whose cocoon.</param>
     /// <param name="figure">Where the cocoon lay.</param>
     /// <param name="answerSeconds">How long the server has to say that it is hers; 0 with nobody to ask.</param>
-    public void Start(string character, Vector3 figure, float answerSeconds) {
+    /// <param name="shadow">The dark Hornet out of it, null without one.</param>
+    public void Start(string character, Vector3 figure, GameObject? shadow, float answerSeconds) {
         if (Running) Release("another");
 
         _character = character;
@@ -100,6 +103,9 @@ internal class TakeShow {
         _fight = _bossDeath.PhaseHere;
         _step = Step.Pending;
         Hides = true;
+        // To be seen from the blow on
+        var hero = HeroController.SilentInstance;
+        if (hero != null) _effect = TakeEffect.Create(figure, shadow, hero.transform, true, _arrived);
     }
 
     /// <summary>The threads and nothing else: for a cocoon that was taken before.</summary>
@@ -107,8 +113,8 @@ internal class TakeShow {
     /// <param name="figure">Where the cocoon lay.</param>
     /// <param name="target">Who they go to.</param>
     /// <param name="full">With the glow, at the pace of the full form.</param>
-    public void Show(ushort? player, Vector3 figure, Transform target, bool full) {
-        var effect = TakeEffect.Create(figure, target, full, _arrived);
+    public void Show(ushort? player, Vector3 figure, GameObject? shadow, Transform target, bool full) {
+        var effect = TakeEffect.Create(figure, shadow, target, full, _arrived);
         if (player is { } id && effect != null) Arriving[id] = effect;
     }
 
@@ -223,7 +229,8 @@ internal class TakeShow {
         var ground = hero.cState.onGround;
         if (hero.cState.swimming ||
             !ground && BossDeathManager.SafeStandBelow(hero, hero.transform.position, 40f) == null) {
-            Show(null, _figure, hero.transform, false);
+            // The threads go on without her
+            _effect = null;
             Release("no_ground");
             return;
         }
@@ -239,8 +246,6 @@ internal class TakeShow {
         body.linearVelocity = Vector2.zero;
         if (_figure.x > hero.transform.position.x) hero.FaceRight();
         else hero.FaceLeft();
-
-        _effect = TakeEffect.Create(_figure, hero.transform, true, _arrived);
         if (ground) {
             Stand(hero);
             Next(Step.Threads);
@@ -324,57 +329,97 @@ internal class TakeShow {
 /// with the room, and with its end.
 /// </summary>
 internal class TakeEffect : MonoBehaviour {
-    private const int Strands = 12, Points = 16;
-    private const float Tail = 0.4f, Winding = 0.45f;
+    private const int Strands = 14, Points = 28, RimCopies = 8;
+
+    /// <summary>The length of a thread, in parts of its flight.</summary>
+    private const float Length = 0.8f;
+
+    /// <summary>How long after the arrival the others still keep the aura and the infested bar back: her fall and the
+    /// black on her own screen.</summary>
+    private const float UntilBlack = 1.2f;
+
+    private static readonly Color Pale = new(0.82f, 0.88f, 1f), Edge = new(0.04f, 0.04f, 0.09f);
 
     private static Material? _lineMaterial;
     private static Sprite? _light;
 
     private Transform _target = null!;
     private Action<Transform>? _arrive;
-    private GameObject? _figure;
+    private Transform? _holder, _figure;
+    private Vector3 _at;
     private SpriteRenderer? _body, _white, _halo;
-    private LineRenderer[] _lines = [];
+    private readonly List<SpriteRenderer> _rim = [];
+    private LineRenderer[] _lines = [], _edges = [];
     private Vector3[] _from = [];
-    private float[] _delay = [], _lift = [], _angle = [];
-    private float _time, _glowStart, _glowSeconds, _travelSeconds;
-    private bool _arrivedSaid;
+    private float[] _launch = [], _lift = [], _angle = [];
+    private float _time, _glowStart, _glowSeconds, _start, _spread, _flight, _wind, _nextTremble;
+    private int _layer, _order;
+    private bool _arrivedSaid, _full;
 
-    /// <summary>Whether the threads have reached her.</summary>
+    /// <summary>Whether the threads have reached her and pulled tight.</summary>
     public bool Arrived => _arrivedSaid;
 
-    public static TakeEffect? Create(Vector3 cocoon, Transform target, bool full, Action<Transform> arrive) {
+    /// <summary>Whether what she carries then may be seen by others.</summary>
+    public bool Over => _time >= End + (_full ? UntilBlack : 0f);
+
+    private float End => _start + _spread + _flight + _wind;
+
+    /// <param name="cocoon">Where the cocoon lay.</param>
+    /// <param name="figure">The dark Hornet out of it, which is the effect's from here on; null without one.</param>
+    public static TakeEffect? Create(
+        Vector3 cocoon, GameObject? figure, Transform target, bool full, Action<Transform> arrive
+    ) {
         try {
             var anchor = new GameObject("SSMP Take");
             anchor.transform.position = cocoon;
             var effect = anchor.AddComponent<TakeEffect>();
-            effect.Make(cocoon, target, full, arrive);
+            effect.Make(cocoon, figure, target, full, arrive);
             return effect;
         } catch (Exception e) {
             Logger.Warn($"Could not show the taking of a cocoon: {e.Message}");
+            if (figure != null) Destroy(figure);
             return null;
         }
     }
 
-    private void Make(Vector3 cocoon, Transform target, bool full, Action<Transform> arrive) {
+    private void Make(Vector3 cocoon, GameObject? figure, Transform target, bool full, Action<Transform> arrive) {
         _target = target;
         _arrive = arrive;
-        _glowStart = full ? 0.25f : 0f;
-        _glowSeconds = full ? 0.5f : 0f;
-        _travelSeconds = full ? 0.8f : 0.4f;
+        _full = full;
+        // The burst of the breaking shell covers the first fifth of a second
+        _glowStart = full ? 0.3f : 0f;
+        _glowSeconds = full ? 0.45f : 0f;
+        _start = full ? 0.7f : 0f;
+        _spread = full ? 0.4f : 0.08f;
+        _flight = full ? 0.5f : 0.22f;
+        _wind = full ? 0.35f : 0.1f;
+
+        // In front of the debris and the scenery
+        var look = target.GetComponent<MeshRenderer>();
+        _layer = look != null ? look.sortingLayerID : 0;
+        _order = look != null ? look.sortingOrder : 0;
 
         var centre = cocoon;
         var size = new Vector2(0.8f, 1.2f);
-        _figure = CocoonVisual.Figure(cocoon);
-        if (_figure != null) {
-            _figure.transform.SetParent(transform, true);
-            _body = _figure.GetComponent<SpriteRenderer>();
-            if (_body.sprite != null) {
-                centre = _body.bounds.center;
-                size = _body.bounds.size;
+        _body = figure == null ? null : figure.GetComponent<SpriteRenderer>();
+        if (_body != null && _body.sprite != null) {
+            var bounds = _body.bounds;
+            centre = bounds.center;
+            size = bounds.size;
+            // Held at its top, so that it is used up from below
+            _holder = new GameObject("Figure").transform;
+            _holder.SetParent(transform, false);
+            _holder.position = new Vector3(centre.x, bounds.max.y, figure!.transform.position.z);
+            _figure = figure.transform;
+            _figure.SetParent(_holder, true);
+            _at = _figure.localPosition;
+            Order(_body, 3);
+            if (full) {
+                MakeRim(_body);
+                _white = Silhouette(_body, "Glow", 4);
             }
-
-            if (full) _white = Overlay(_body);
+        } else if (figure != null) {
+            Destroy(figure);
         }
 
         if (full) {
@@ -387,36 +432,47 @@ internal class TakeEffect : MonoBehaviour {
             ("x", cocoon.x), ("y", cocoon.y)
         );
 
-        var look = target.GetComponent<MeshRenderer>();
+        MakeThreads(centre, size);
+    }
+
+    private void MakeThreads(Vector3 centre, Vector2 size) {
         _lineMaterial ??= new Material(Shader.Find("Sprites/Default"));
+        var thick = LooksSettings.Current.Thick;
         _lines = new LineRenderer[Strands];
+        _edges = new LineRenderer[Strands];
         _from = new Vector3[Strands];
-        _delay = new float[Strands];
+        _launch = new float[Strands];
         _lift = new float[Strands];
         _angle = new float[Strands];
         for (var i = 0; i < Strands; i++) {
-            var line = new GameObject("Thread").AddComponent<LineRenderer>();
-            line.transform.SetParent(transform, false);
-            line.sharedMaterial = _lineMaterial;
-            line.useWorldSpace = true;
-            line.positionCount = Points;
-            line.widthCurve = AnimationCurve.Linear(0f, 0.07f, 1f, 0.01f);
-            line.startColor = Color.white;
-            line.endColor = new Color(0.7f, 0.75f, 0.85f, 0.2f);
-            if (look != null) {
-                line.sortingLayerID = look.sortingLayerID;
-                line.sortingOrder = look.sortingOrder + 1;
-            }
-
-            line.enabled = false;
-            _lines[i] = line;
+            _edges[i] = Line(0.045f * thick + 0.045f, Edge, Edge, 5);
+            _lines[i] = Line(0.045f * thick, Color.white, Pale, 6);
             _from[i] = centre + new Vector3(
-                UnityEngine.Random.Range(-0.4f, 0.4f) * size.x, UnityEngine.Random.Range(-0.4f, 0.4f) * size.y, 0f
+                UnityEngine.Random.Range(-0.35f, 0.35f) * size.x, UnityEngine.Random.Range(-0.35f, 0.35f) * size.y, 0f
             );
-            _delay[i] = UnityEngine.Random.Range(0f, 0.25f);
-            _lift[i] = UnityEngine.Random.Range(-0.8f, 2.2f);
-            _angle[i] = i * Mathf.PI * 2f / Strands;
+            // One after another, each arc its own: mostly high, some low
+            _launch[i] = _spread * i / (Strands - 1f);
+            _lift[i] = i % 4 == 3 ? -0.6f : 1.2f + 2.2f * (i * 5 % Strands) / Strands;
+            _angle[i] = i * 2.4f;
         }
+    }
+
+    private LineRenderer Line(float width, Color head, Color tail, int order) {
+        var line = new GameObject("Thread").AddComponent<LineRenderer>();
+        line.transform.SetParent(transform, false);
+        line.sharedMaterial = _lineMaterial;
+        line.useWorldSpace = true;
+        line.positionCount = Points;
+        line.widthCurve = new AnimationCurve(
+            new Keyframe(0f, 0.45f), new Keyframe(0.15f, 1f), new Keyframe(0.6f, 0.75f), new Keyframe(1f, 0.1f)
+        );
+        line.widthMultiplier = width;
+        line.startColor = head;
+        line.endColor = tail;
+        line.sortingLayerID = _layer;
+        line.sortingOrder = _order + order;
+        line.enabled = false;
+        return line;
     }
 
     private void Update() {
@@ -427,64 +483,87 @@ internal class TakeEffect : MonoBehaviour {
 
         _time += Time.deltaTime;
         var glow = _glowSeconds <= 0f ? 1f : Mathf.Clamp01((_time - _glowStart) / _glowSeconds);
-        var travelStart = _glowStart + _glowSeconds;
-        var travel = (_time - travelStart) / _travelSeconds;
+        // Used up as the threads leave it
+        var used = Mathf.Clamp01((_time - _start) / (_spread + _flight * 0.6f));
+        var left = 1f - Mathf.Clamp01((used - 0.6f) / 0.4f);
 
-        // The figure brightens, then is used up by the threads
-        var left = 1f - Mathf.Clamp01(travel * 1.8f);
-        if (_white != null) _white.color = new Color(1f, 1f, 1f, glow * left);
-        if (_body != null) {
-            var colour = _body.color;
-            colour.a = left;
-            _body.color = colour;
+        if (_holder != null && _figure != null) {
+            _holder.localScale = new Vector3(1f - 0.45f * used, 1f - 0.85f * used, 1f);
+            if (Time.deltaTime > 0f && _time >= _nextTremble) {
+                _nextTremble = _time + 0.035f;
+                var shake = UnityEngine.Random.insideUnitCircle * (0.025f + 0.03f * glow);
+                _figure.localPosition = _at + new Vector3(shake.x, shake.y, 0f);
+            }
         }
 
+        if (_body != null) Alpha(_body, left);
+        if (_white != null) Alpha(_white, glow * left);
+        foreach (var rim in _rim) Alpha(rim, (0.75f + 0.25f * glow) * left);
         if (_halo != null) {
-            _halo.color = new Color(0.85f, 0.92f, 1f, 0.55f * glow * left);
-            _halo.transform.localScale = Vector3.one * (2f + 1.5f * glow);
+            Alpha(_halo, (0.45f + 0.35f * glow) * left);
+            _halo.transform.localScale = Vector3.one * (2.4f + 1.4f * glow);
         }
 
-        if (travel > 0f) Draw(travel);
-        if (!_arrivedSaid && travel >= 1f) {
+        Draw();
+        if (!_arrivedSaid && _time >= End) {
             _arrivedSaid = true;
             Arrive();
         }
 
-        // Long enough for the Bind silk and the sound of the arrival
-        if (_time > travelStart + _travelSeconds + 1.5f) Destroy(gameObject);
+        // Long enough for the Bind silk, the sound of the arrival and what the others wait for
+        if (_time > End + 1.5f) Destroy(gameObject);
     }
 
-    /// <summary>Each thread flies in an arc to her and then winds into her.</summary>
-    private void Draw(float travel) {
+    private static void Alpha(SpriteRenderer sprite, float alpha) {
+        var colour = sprite.color;
+        colour.a = alpha;
+        sprite.color = colour;
+    }
+
+    /// <summary>
+    /// Each thread flies in an arc to her, winds round her and pulls tight. Along its way, 0 to 1 is the flight and 1
+    /// to 2 the winding.
+    /// </summary>
+    private void Draw() {
         var collider = _target.GetComponent<Collider2D>();
         var to = collider != null && collider.enabled ? (Vector3) (Vector2) collider.bounds.center : _target.position;
         to.z = _target.position.z - 0.001f;
         for (var i = 0; i < Strands; i++) {
-            var head = (travel - _delay[i]) / (1f - 0.25f) * (1f + Winding);
-            var line = _lines[i];
-            line.enabled = head > 0f && head - Tail < 1f + Winding;
-            if (!line.enabled) continue;
+            var passed = _time - _start - _launch[i];
+            // All are tight at the same moment: the first ones wind longer
+            var winding = _wind + _spread - _launch[i];
+            var head = passed < _flight ? passed / _flight : 1f + (passed - _flight) / winding;
+            var shown = passed > 0f && head - Length < 2f;
+            _lines[i].enabled = _edges[i].enabled = shown;
+            if (!shown) continue;
 
             for (var p = 0; p < Points; p++) {
-                var u = Mathf.Clamp(head - Tail * p / (Points - 1), 0f, 1f + Winding);
-                line.SetPosition(p, At(i, u, to));
+                var u = Mathf.Clamp(head - Length * p / (Points - 1), 0f, 2f);
+                var at = At(i, u, to);
+                _lines[i].SetPosition(p, at);
+                _edges[i].SetPosition(p, at);
             }
         }
     }
 
     private Vector3 At(int i, float u, Vector3 to) {
-        var around = new Vector3(Mathf.Cos(_angle[i]), Mathf.Sin(_angle[i]) * 0.8f, 0f) * 0.75f;
+        var band = (i / (Strands - 1f) - 0.5f) * 1.5f;
+        var end = to + new Vector3(Mathf.Cos(_angle[i]) * 0.8f, band + Mathf.Sin(_angle[i]) * 0.3f, 0f);
         if (u <= 1f) {
-            var end = to + around;
             var middle = Vector3.Lerp(_from[i], end, 0.5f) + Vector3.up * _lift[i];
             var a = Vector3.Lerp(_from[i], middle, u);
             var b = Vector3.Lerp(middle, end, u);
             return Vector3.Lerp(a, b, u);
         }
 
-        var part = (u - 1f) / Winding;
-        var turn = _angle[i] + part * Mathf.PI * 1.5f;
-        return to + new Vector3(Mathf.Cos(turn), Mathf.Sin(turn) * 0.8f, 0f) * (0.75f * (1f - part));
+        var part = u - 1f;
+        var tight = part * part;
+        // Once or twice round, ever narrower
+        var turn = _angle[i] + part * Mathf.PI * (i % 2 == 0 ? 3f : 3.6f);
+        var width = Mathf.Lerp(0.8f, 0.16f, tight);
+        return to + new Vector3(
+            Mathf.Cos(turn) * width, band * (1f - 0.45f * tight) + Mathf.Sin(turn) * width * 0.38f, 0f
+        );
     }
 
     private void Arrive() {
@@ -516,23 +595,39 @@ internal class TakeEffect : MonoBehaviour {
         if (clip != null) AudioUtil.GetAudioSourceObject(gameObject).PlayOneShot(clip);
     }
 
-    /// <summary>The same picture once more, all white.</summary>
-    private static SpriteRenderer? Overlay(SpriteRenderer body) {
-        var shader = Shader.Find("GUI/Text Shader");
-        if (shader == null || body.sprite == null) return null;
+    private void Order(SpriteRenderer sprite, int order) {
+        sprite.sortingLayerID = _layer;
+        sprite.sortingOrder = _order + order;
+    }
 
-        var made = new GameObject("Glow").AddComponent<SpriteRenderer>();
+    /// <summary>A pale edge: the shape once more, moved a little to every side, behind the dark figure.</summary>
+    private void MakeRim(SpriteRenderer body) {
+        for (var i = 0; i < RimCopies; i++) {
+            if (Silhouette(body, "Rim", 2) is not { } copy) return;
+
+            var angle = i * Mathf.PI * 2f / RimCopies;
+            copy.transform.localPosition = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * 0.07f;
+            copy.color = new Color(Pale.r, Pale.g, Pale.b, 0.75f);
+            _rim.Add(copy);
+        }
+    }
+
+    /// <summary>The same picture once more, all in one colour.</summary>
+    private SpriteRenderer? Silhouette(SpriteRenderer body, string name, int order) {
+        var shader = Shader.Find("GUI/Text Shader");
+        if (shader == null) return null;
+
+        var made = new GameObject(name).AddComponent<SpriteRenderer>();
         made.transform.SetParent(body.transform, false);
         made.sprite = body.sprite;
         made.flipX = body.flipX;
         made.material = new Material(shader);
-        made.sortingLayerID = body.sortingLayerID;
-        made.sortingOrder = body.sortingOrder + 1;
+        Order(made, order);
         made.color = new Color(1f, 1f, 1f, 0f);
         return made;
     }
 
-    /// <summary>A soft round light, made here.</summary>
+    /// <summary>A soft round light behind the figure, made here.</summary>
     private SpriteRenderer Halo(Vector3 at) {
         if (_light == null) {
             const int size = 64;
@@ -553,16 +648,15 @@ internal class TakeEffect : MonoBehaviour {
         made.transform.SetParent(transform, false);
         made.transform.position = at;
         made.sprite = _light;
-        made.color = new Color(1f, 1f, 1f, 0f);
-        if (_body != null) {
-            made.sortingLayerID = _body.sortingLayerID;
-            made.sortingOrder = _body.sortingOrder - 1;
-        }
-
+        made.color = new Color(Pale.r, Pale.g, Pale.b, 0f);
+        Order(made, 1);
         return made;
     }
 
     private void OnDestroy() {
         if (_white != null) Destroy(_white.sharedMaterial);
+        foreach (var rim in _rim) {
+            if (rim != null) Destroy(rim.sharedMaterial);
+        }
     }
 }

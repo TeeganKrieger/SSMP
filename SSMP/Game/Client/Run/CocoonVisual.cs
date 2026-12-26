@@ -12,7 +12,7 @@ namespace SSMP.Game.Client.Run;
 
 /// <summary>
 /// A lying cocoon: a copy of the game's own hero cocoon (every room has its prefab) with nothing but what draws and what
-/// can be hit, tinted like steel and without the shadow of Hornet in it. Its scripts would hand out rosaries and mend the
+/// can be hit, tinted like steel around the dark shadow of Hornet in it. Its scripts would hand out rosaries and mend the
 /// spool of whoever hits it.
 /// </summary>
 internal class CocoonVisual {
@@ -32,7 +32,9 @@ internal class CocoonVisual {
     private CocoonVisual(GameObject made, float depth) {
         _object = made;
         _depth = depth;
-        _sprites = made.GetComponentsInChildren<SpriteRenderer>(true).Select(s => (s, s.color.a)).ToList();
+        // The dark Hornet inside stays dark
+        _sprites = made.GetComponentsInChildren<SpriteRenderer>(true).Where(s => s.name != "Hornet")
+                       .Select(s => (s, s.color.a)).ToList();
         _frames = made.GetComponentsInChildren<tk2dBaseSprite>(true).Select(s => (s, s.color.a)).ToList();
     }
 
@@ -88,24 +90,33 @@ internal class CocoonVisual {
         return gameManager == null || gameManager.sm == null ? null : gameManager.sm.heroCorpsePrefab;
     }
 
-    /// <summary>
-    /// The dark Hornet inside the game's cocoon on its own, where she is in a cocoon at this place; null where the game
-    /// has none. The prefab holds her as a picture of her own ("Core/Hornet").
-    /// </summary>
+    /// <summary>Where the prefab holds the dark Hornet, as a picture of her own.</summary>
+    private const string FigurePath = "pivot/Core/Hornet";
+
+    /// <summary>The dark Hornet out of this cocoon on its own, as it lies in it; null where there is none.</summary>
+    public GameObject? Figure() {
+        var source = _object == null ? null : _object.transform.Find(FigurePath)?.GetComponent<SpriteRenderer>();
+        return source == null ? null : Copy(source, source.transform.position);
+    }
+
+    /// <summary>The same from the game's prefab, for a cocoon at this place that is not there.</summary>
     public static GameObject? Figure(Vector3 cocoon) {
         var prefab = Prefab();
-        var source = prefab == null ? null :
-            prefab.transform.Find("pivot/Core/Hornet")?.GetComponent<SpriteRenderer>();
-        if (prefab == null || source == null) return null;
+        var source = prefab == null ? null : prefab.transform.Find(FigurePath)?.GetComponent<SpriteRenderer>();
+        return prefab == null || source == null
+            ? null
+            : Copy(source, cocoon + (source.transform.position - prefab.transform.position));
+    }
 
+    private static GameObject Copy(SpriteRenderer source, Vector3 at) {
         var made = new GameObject("SSMP Cocoon Figure") { layer = source.gameObject.layer };
-        var offset = source.transform.position - prefab.transform.position;
-        made.transform.position = cocoon + new Vector3(offset.x, offset.y, offset.z);
+        made.transform.position = at;
         made.transform.rotation = source.transform.rotation;
         made.transform.localScale = source.transform.lossyScale;
         var picture = made.AddComponent<SpriteRenderer>();
         picture.sprite = source.sprite;
-        picture.color = source.color;
+        // The colour as the prefab has it: the shine of the shell is not for her
+        picture.color = Color.white;
         picture.flipX = source.flipX;
         picture.sharedMaterial = source.sharedMaterial;
         picture.sortingLayerID = source.sortingLayerID;
@@ -165,14 +176,12 @@ internal class CocoonVisual {
         );
 
     /// <summary>
-    /// What the game's script would choose: the plain look, and no shadow of Hornet. The prefab holds every look
+    /// What the game's script would choose: the plain look, with the shadow of Hornet in it. The prefab holds every look
     /// ("Appearances/Normal", "Rosary", "Cursed") switched off.
     /// </summary>
     private static void Arrange(GameObject made) {
         foreach (var part in made.GetComponentsInChildren<Transform>(true)) {
-            if (part.name.StartsWith("Hornet", StringComparison.Ordinal)) {
-                part.gameObject.SetActive(false);
-            } else if (part.name == "Appearances") {
+            if (part.name == "Appearances") {
                 part.gameObject.SetActive(true);
                 foreach (Transform look in part) look.gameObject.SetActive(look.name == "Normal");
             }
