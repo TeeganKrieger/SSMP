@@ -45,6 +45,12 @@ internal partial class RunManager {
 
     private float _takeBlocked;
 
+    /// <summary>
+    /// Cocoons of a death just now and from when they are seen: the death is shown first. The state is the server's at
+    /// once, only the picture waits.
+    /// </summary>
+    private readonly Dictionary<string, float> _forming = new();
+
     /// <summary>How many cocoons each carrier had at the last state, to see one being taken.</summary>
     private readonly Dictionary<ushort, int> _carrying = new();
 
@@ -85,6 +91,7 @@ internal partial class RunManager {
         _taken.Clear();
         _carrying.Clear();
         _carryingKnown = false;
+        _forming.Clear();
     }
 
     /// <summary>The cocoons the own player carries, in the order they were taken.</summary>
@@ -115,6 +122,18 @@ internal partial class RunManager {
         OwnPlayer is { } own &&
         WithPending(CarriedBy(own), _filling + _fill).Any(c => c.Cocoon.Character == cocoon.Character &&
                                                              c.Silk >= c.Cocoon.Needed);
+
+    private void HoldNewCocoons(RunStatus before, RunStatus now) {
+        var until = Time.unscaledTime + BossDeathManager.DeathSeconds();
+        foreach (var cocoon in now.Cocoons) {
+            if (before.Cocoons.All(c => c.Character != cocoon.Character)) _forming[cocoon.Character] = until;
+        }
+    }
+
+    /// <summary>Whether the death that this cocoon comes from is still to be seen.</summary>
+    private bool Forming(string character) =>
+        character == _mine?.Id && _bossDeath.DeathBodyThere ||
+        _forming.TryGetValue(character, out var until) && Time.unscaledTime < until;
 
     private void OnCocoonsChanged() {
         // What was sent is in the state now, or lost
@@ -229,7 +248,8 @@ internal partial class RunManager {
         var scene = SceneUtil.GetCurrentSceneName();
         var wanted = new HashSet<string>();
         foreach (var cocoon in _status.Cocoons) {
-            if (cocoon.Carrier != null || cocoon.Scene != scene || _taken.ContainsKey(cocoon.Character)) continue;
+            if (cocoon.Carrier != null || cocoon.Scene != scene || _taken.ContainsKey(cocoon.Character) ||
+                Forming(cocoon.Character)) continue;
 
             wanted.Add(cocoon.Character);
             if (!_visuals.TryGetValue(cocoon.Character, out var visual) || !visual.Exists) {

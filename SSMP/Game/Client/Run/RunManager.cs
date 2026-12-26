@@ -219,7 +219,11 @@ internal partial class RunManager : IRunMenu {
             ("waitingFor", status.WaitingFor)
         );
 
-        if (before != null) Announce(before, status);
+        if (before != null) {
+            Announce(before, status);
+            HoldNewCocoons(before, status);
+        }
+
         if (status.Over && before?.Over != true) OnRunOver();
         OnCocoonsChanged();
     }
