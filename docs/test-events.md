@@ -2982,6 +2982,9 @@ first, to see the menu as a player does.
 Taking a cocoon (`TakeShow`): `take_step` (`step`, `seconds`), `take_end` (`why`: `done`, or what interrupted it;
 `step`, `seconds`), `take_effect` (every game that shows the threads; `full`, `figure`: the picture of the dark Hornet,
 null where none was found; `x`, `y`). `/debug take` plays it without a cocoon.
+`take_place` (`way`: `below`, `near`, `own`, `respawn`, `none`; `distance`, `x`, `y`), `take_voice` (`sound`, `used`:
+the table played, another than asked for is the stand-in; `whose`: `own`, `other`), `take_voice_search` (once a session;
+`bundles` looked into, `found` tables), `take_voice_bundle` (`table`, `bundle`).
 
 The animation window (F8, `/debug animations [play <name>|stop|sequence ...]`): `anim_play` (`clip`), `anim_sequence` (`steps`), `anim_end` (`why`,
 when she was held).

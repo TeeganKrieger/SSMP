@@ -92,6 +92,7 @@ internal partial class RunManager {
         EventHooks.GameMapPositionCompassAndCorpse -= OnMapShown;
         EventHooks.GameMapCloseQuickMap -= OnMapClosed;
         _takeShow?.Release("session");
+        TakeVoice.Unload();
         DeregisterAnimations();
         ClearCocoons();
         _map.Clear();
@@ -443,6 +444,8 @@ internal partial class RunManager {
     private void UpdateCocoonInput() {
         // Every frame, also with no run: the debug command has none
         _takeShow?.Tick();
+        // Long before the first cocoon is taken
+        if (_netClient.IsConnected && HeroController.SilentInstance != null) TakeVoice.Prepare();
 
         var hero = HeroController.SilentInstance;
         var input = InputHandler.Instance == null ? null : InputHandler.Instance.inputActions;

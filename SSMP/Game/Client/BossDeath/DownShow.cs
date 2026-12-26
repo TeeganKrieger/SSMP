@@ -3,6 +3,7 @@
 using System;
 using System.Collections;
 using System.Runtime.CompilerServices;
+using SSMP.Game.Client.Run;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -35,6 +36,24 @@ internal static class DownShow {
 
     /// <summary>The fall of a player who takes a cocoon.</summary>
     public const int Taken = 4;
+
+    /// <summary>Not a fall: held in the threads of a cocoon, until another clip comes.</summary>
+    public const int Held = 5;
+
+    public const string HeldClip = "Collect Silk Heart";
+
+    /// <summary>Which frame of it shows: 0 to 6 once, then 3 to 6 over and over.</summary>
+    public static int HeldFrame(float frames) {
+        var frame = (int) frames;
+        return frame < 7 ? frame : 3 + (frame - 7) % 4;
+    }
+
+    /// <summary>Show one frame of it, for as long as the caller counts.</summary>
+    public static void DrawHeld(tk2dSpriteAnimator animator, tk2dSpriteAnimationClip? clip, float seconds) {
+        if (clip?.frames is { Length: > 0 }) {
+            Draw(animator, clip.frames[Mathf.Min(HeldFrame(seconds * clip.fps), clip.frames.Length - 1)]);
+        }
+    }
 
     /// <summary>The fall that each copy is showing; any other clip ends it.</summary>
     private static readonly ConditionalWeakTable<GameObject, object> Falling = new();
@@ -81,16 +100,34 @@ internal static class DownShow {
     /// <summary>The fall of another player, at normal speed and without shake or fades.</summary>
     public static void PlayRemote(GameObject player, int variant, Func<string, tk2dSpriteAnimationClip?> find) {
         var animator = player.GetComponent<tk2dSpriteAnimator>();
-        if (animator == null || variant < 1 || variant > Variants.Length) return;
+        if (animator == null || variant < 1 || variant > Variants.Length && variant != Held) return;
 
         var token = new object();
         Falling.Remove(player);
         Falling.Add(player, token);
         TestEventLog.Log("downed_fall_shown", ("variant", variant), ("player", player.transform.parent?.name));
-        MonoBehaviourUtil.Instance.StartCoroutine(Fall(
-            animator, variant, find,
-            () => player != null && player.activeInHierarchy && Falling.TryGetValue(player, out var now) && now == token
-        ));
+        Func<bool> goOn = () =>
+            player != null && player.activeInHierarchy && Falling.TryGetValue(player, out var now) && now == token;
+        MonoBehaviourUtil.Instance.StartCoroutine(
+            variant == Held ? Hang(player, animator, find(HeldClip), goOn) : Fall(animator, variant, find, goOn)
+        );
+    }
+
+    /// <summary>Another player in the threads, with their yell; the arrival is heard as they lie down.</summary>
+    private static IEnumerator Hang(
+        GameObject player, tk2dSpriteAnimator animator, tk2dSpriteAnimationClip? clip, Func<bool> goOn
+    ) {
+        var yell = TakeVoice.PlayAt(player, TakeVoice.Yell);
+        // Not for ever, should the end be lost
+        for (var time = 0f; time < 12f && animator != null && goOn(); time += Time.deltaTime) {
+            DrawHeld(animator, clip, time);
+            yield return null;
+        }
+
+        if (yell != null) UnityEngine.Object.Destroy(yell);
+        if (player != null && animator != null && animator.CurrentClip?.name == "Prostrate") {
+            TakeVoice.PlayAt(player, TakeVoice.Impact);
+        }
     }
 
     public static void StopRemote(GameObject player) => Falling.Remove(player);
