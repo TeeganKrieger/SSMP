@@ -350,7 +350,8 @@ internal class AuraTornado : MonoBehaviour {
         _climbed += passed * Speed * (0.6f + 1.6f * _fill);
         var state = new TornadoStrands.State {
             Turned = _turned, Climbed = _climbed, Time = _time,
-            LeanX = Mathf.Clamp(-_moving.x * 0.055f, -0.5f, 0.5f) / size,
+            // Only a little, or it would take back the forward lean of running
+            LeanX = Mathf.Clamp(-_moving.x * 0.02f, -0.2f, 0.2f) / size,
             LeanY = Mathf.Clamp(-_moving.y * 0.025f, -0.3f, 0.3f) / size,
             Fill = _fill, Full = Full, Amount = Amount, Strength = Strength, Rim = Rim, Thick = Thick,
             Red = Colour.r, Green = Colour.g, Blue = Colour.b,
