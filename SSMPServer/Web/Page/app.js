@@ -663,7 +663,7 @@ function showMatch(hunt) {
 
     $('match-title').textContent = phases[hunt.phase];
     const time = hunt.clock && (hunt.limit ? `${hunt.clock} of ${hunt.limit}` : hunt.clock);
-    $('match-note').textContent = [`Goal: ${hunt.goal}.`, time, hunt.note].filter(Boolean).join(' · ');
+    $('match-note').textContent = [`Goal: ${hunt.goal}`, time, hunt.note].filter(Boolean).join(' · ');
 
     $('match-teams').replaceChildren(...hunt.teams.map(team => {
         const column = make('div', 'team ' + team.team);
