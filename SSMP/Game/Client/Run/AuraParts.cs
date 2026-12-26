@@ -12,18 +12,21 @@ namespace SSMP.Game.Client.Run;
 [DefaultExecutionOrder(1000)]
 internal class AuraAnchor : MonoBehaviour {
     private Transform _carrier = null!;
+    private bool _atRoot;
 
-    public static void Hold(GameObject aura, Transform carrier) {
+    /// <summary>At the middle of her body, or at her own place, where the game hangs its effects.</summary>
+    public static void Hold(GameObject aura, Transform carrier, bool atRoot = false) {
         var anchor = aura.GetComponent<AuraAnchor>();
         if (anchor == null) anchor = aura.AddComponent<AuraAnchor>();
         anchor._carrier = carrier;
+        anchor._atRoot = atRoot;
         anchor.LateUpdate();
     }
 
     private void LateUpdate() {
         if (_carrier == null) return;
 
-        var centre = CarrierAura.Centre(_carrier);
+        var centre = _atRoot ? (Vector2) _carrier.position : CarrierAura.Centre(_carrier);
         transform.position = new Vector3(centre.x, centre.y, _carrier.position.z);
     }
 }

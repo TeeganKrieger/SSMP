@@ -89,7 +89,8 @@ internal class LooksPanel : MonoBehaviour {
 
     /// <summary>The words shown for the ids, which stay in the log and the commands.</summary>
     private static readonly Dictionary<string, string> Words = new() {
-        ["tornado"] = "Silk tornado", ["tornado-tight"] = "Silk tornado, tight", ["none"] = "None", ["charge-faint"] = "Charge glow, faint", ["charge-strong"] = "Charge glow, strong",
+        ["tornado"] = "Silk tornado", ["tornado-tight"] = "Silk tornado, tight", ["brew"] = "Flea brew", ["brew-dense"] = "Flea brew, dense",
+        ["brew-poison"] = "Flea brew, poison", ["none"] = "None", ["charge-faint"] = "Charge glow, faint", ["charge-strong"] = "Charge glow, strong",
         ["silk-threads"] = "Silk threads, short", ["silk-long"] = "Silk threads, long", ["wisps"] = "Smoke, light",
         ["wisps-dense"] = "Smoke, dense", ["thread"] = "Black thread", ["thread-pulse"] = "Black thread, pulsing",
         ["thread-pooled"] = "Black thread, pooled", ["icons"] = "Small icons", ["ring"] = "Ring around the crest",
@@ -103,6 +104,7 @@ internal class LooksPanel : MonoBehaviour {
     private static string Word(string id) => Words.TryGetValue(id, out var word) ? word : id;
 
     private int _tab = 3, _picked = 3;
+    private Vector2 _scroll;
     private bool _wasVisible;
     private readonly List<PlayerAction> _muted = [];
 
@@ -194,6 +196,8 @@ internal class LooksPanel : MonoBehaviour {
         _picked = GUILayout.Toolbar(_picked, Tabs);
         GUILayout.Space(8f);
         GUI.changed = false;
+        // Some pages are longer than the window
+        _scroll = GUILayout.BeginScrollView(_scroll);
 
         var take = false;
         var hit = false;
@@ -205,12 +209,7 @@ internal class LooksPanel : MonoBehaviour {
                 GUILayout.Label("Aura when full");
                 looks.FullAura = Choice(looks.FullAura, LooksSettings.Auras, false);
                 GUILayout.Space(8f);
-                looks.Amount = Slider("Amount", looks.Amount, 0.2f, 3f);
-                looks.Size = Slider("Size", looks.Size, 0.4f, 2.5f);
-                looks.Opacity = Slider("Strength", looks.Opacity, 0.1f, 2f);
-                looks.Speed = Slider("Speed", looks.Speed, 0.2f, 3f);
-                looks.Thick = Slider("Thread", looks.Thick, 0.5f, 4f);
-                looks.Rim = Slider("Pale edge", looks.Rim, 0f, 3f);
+                AuraSliders(looks);
                 break;
             case 1:
                 GUILayout.Label("Color while carrying");
@@ -260,6 +259,7 @@ internal class LooksPanel : MonoBehaviour {
 
         if (GUI.changed) LooksSettings.Changed();
 
+        GUILayout.EndScrollView();
         GUILayout.FlexibleSpace();
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Copy settings")) GUIUtility.systemCopyBuffer = looks.Describe();
@@ -271,11 +271,46 @@ internal class LooksPanel : MonoBehaviour {
         if (hit) Try.Hit();
     }
 
+    /// <summary>Only those that do something for one of the two chosen auras.</summary>
+    private static void AuraSliders(LooksSettings looks) {
+        var chosen = new[] { looks.CarryAura, looks.FullAura };
+        if (chosen.All(a => a == "none")) return;
+
+        var brew = chosen.Any(BrewAura.Is);
+        var whirl = chosen.Any(a => a.StartsWith("tornado"));
+        // What the other auras have in common: copies of effects and loose silk
+        var other = chosen.Any(a => a != "none" && !BrewAura.Is(a) && !a.StartsWith("tornado"));
+
+        looks.Amount = Slider("Amount", looks.Amount, 0.2f, 3f);
+        looks.Size = Slider(brew && !whirl && !other ? "Particle size" : "Size", looks.Size, 0.4f, 2.5f);
+        looks.Opacity = Slider("Strength", looks.Opacity, 0.1f, 2f);
+        looks.Speed = Slider("Speed", looks.Speed, 0.2f, 3f);
+
+        if (brew) {
+            looks.BrewLength = Slider("Trail length", looks.BrewLength, 0.2f, 3f);
+            looks.BrewSpread = Slider("Spread", looks.BrewSpread, 0.2f, 3f);
+            var trails = looks.BrewTrails ?? BrewAura.GameTrails;
+            var chosenTrails = GUILayout.Toggle(trails, "Trail behind her");
+            if (chosenTrails != trails) looks.BrewTrails = chosenTrails;
+            looks.FlashCarrying = GUILayout.Toggle(looks.FlashCarrying, "Flash her sprite while carrying");
+            looks.FlashFull = GUILayout.Toggle(looks.FlashFull, "Flash her sprite when full");
+            looks.BrewThreads = GUILayout.Toggle(looks.BrewThreads, "Silk threads as well");
+            if (looks.BrewThreads) looks.ThreadCount = Slider("Threads", looks.ThreadCount, 0.1f, 2f);
+        }
+
+        var silk = whirl || brew && looks.BrewThreads;
+        if (silk) looks.Thick = Slider("Thread", looks.Thick, 0.5f, 4f);
+        // The rim of the whirl, or the pale puffs around a dark copy
+        if (silk || other && looks.Carry.maxColorComponent < 0.4f) {
+            looks.Rim = Slider("Pale edge", looks.Rim, 0f, 3f);
+        }
+    }
+
     private static string Choice(string now, string[] all, bool black) {
         var index = System.Math.Max(0, Array.IndexOf(all, now));
         var names = all.Select(id => black && id.StartsWith("wisps") ? "Black " + Word(id).ToLowerInvariant() : Word(id))
                        .ToArray();
-        return all[GUILayout.SelectionGrid(index, names, all.Length > 4 ? 2 : all.Length)];
+        return all[GUILayout.SelectionGrid(index, names, all.Length > 5 ? 2 : all.Length > 4 ? 3 : all.Length)];
     }
 
     private static float Slider(string name, float value, float least, float most) {

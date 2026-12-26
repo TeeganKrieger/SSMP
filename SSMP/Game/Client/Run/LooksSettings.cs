@@ -18,7 +18,7 @@ internal class LooksSettings {
     private const string FileName = "looks.json";
 
     public static readonly string[] Auras = [
-        "tornado", "tornado-tight", "none", "charge-faint", "charge-strong", "silk-threads", "silk-long", "wisps", "wisps-dense", "thread",
+        "tornado", "tornado-tight", "brew", "brew-dense", "brew-poison", "none", "charge-faint", "charge-strong", "silk-threads", "silk-long", "wisps", "wisps-dense", "thread",
         "thread-pulse", "thread-pooled"
     ];
 
@@ -26,8 +26,8 @@ internal class LooksSettings {
         "icons", "ring", "second bar", "hanging", "at the hero", "aura only", "masks"
     ];
 
-    public static readonly string[] CarryColours = ["black", "steel", "own"];
-    public static readonly string[] FullColours = ["white", "gold", "green", "own"];
+    public static readonly string[] CarryColours = ["black", "white", "steel", "own", "game"];
+    public static readonly string[] FullColours = ["white", "gold", "green", "own", "game"];
     /// <summary>The game's cursed silk bar and Bind for a carrier whose cocoon is not full.</summary>
     public static readonly string[] InfestColours = [
         "steel", "silver", "dark steel", "bronze", "black", "white", "game", "off"
@@ -52,6 +52,15 @@ internal class LooksSettings {
     public float Amount = 1f, Size = 1f, Opacity = 1f, Speed = 1f, Rim = 1f;
     /// <summary>How thick the threads of the whirl are.</summary>
     public float Thick = 1.4f;
+    /// <summary>The brew: how long its particles live, how far they spread, and whether they stay behind her.</summary>
+    public float BrewLength = 1f, BrewSpread = 1f;
+    /// <summary>None for what the game's effect does.</summary>
+    public bool? BrewTrails;
+    /// <summary>The whirl of silk threads beside the brew, and how many threads it has.</summary>
+    public bool BrewThreads;
+    public float ThreadCount = 1f;
+    /// <summary>The game's flash of her sprite, with the brew.</summary>
+    public bool FlashCarrying, FlashFull = true;
     /// <summary>The aura changes to the full one as the cocoon fills, instead of at once.</summary>
     public bool MixOver = true;
     /// <summary>1 to 7, as listed in <see cref="Indicators"/>.</summary>
@@ -75,6 +84,9 @@ internal class LooksSettings {
     public Color Carry => CarryColour switch {
         "steel" => new Color(0.24f, 0.28f, 0.34f),
         "own" => Own(CarryOwn),
+        "white" => new Color(0.96f, 0.97f, 1f),
+        // The brew's own colour, for what has none of the game's
+        "game" => new Color(1f, 0.85f, 0.47f),
         _ => Color.black
     };
 
@@ -84,6 +96,7 @@ internal class LooksSettings {
         "green" => new Color(0.3f, 1f, 0.62f),
         "own" => Own(FullOwn),
         "gold" => new Color(1f, 0.76f, 0.2f),
+        "game" => new Color(1f, 0.85f, 0.47f),
         _ => new Color(0.96f, 0.97f, 1f)
     };
 

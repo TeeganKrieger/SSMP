@@ -37,10 +37,14 @@ internal class CarrierAura {
         public float Weight = -1f;
         public readonly List<Action<float>> Weigh = [];
         public AuraTornado? Tornado;
+        public BrewAura? Brew;
     }
 
     private class Aura {
         public Layer? Carry, Full;
+        /// <summary>The whirl of threads that is shown beside the brew.</summary>
+        public Layer? Silk;
+        public readonly AuraFlash Flash = new();
         public int Version;
         public float MadeAt;
         /// <summary>The sprite of the carrier that pulses dark, and its own colour.</summary>
@@ -70,17 +74,36 @@ internal class CarrierAura {
             // The aura alone has to tell how full it is
             var mix = looks.MixOver || looks.Indicator == 6;
             var weight = full ? 1f : mix ? Mathf.Clamp01(fill) : 0f;
-            if (looks.CarryAura == looks.FullAura && IsTornado(looks.CarryAura)) {
-                // One whirl throughout: it grows with the fill and takes the full color when full
+            bool carryGame = looks.CarryColour == "game", fullGame = looks.FullColour == "game";
+            if (looks.CarryAura == looks.FullAura && Grows(looks.CarryAura)) {
+                // One throughout: it grows with the fill and takes the full color when full
                 Show(ref aura.Carry, at, looks.CarryAura, looks.Carry, 1f);
                 Show(ref aura.Full, at, "none", looks.Full, 0f);
                 Turn(aura.Carry, looks.Carry, looks.Full, looks.MixOver, fill, full);
+                Feed(aura.Carry, looks.Carry, carryGame, looks.Full, fullGame, looks.MixOver, fill, full);
             } else {
                 Show(ref aura.Carry, at, looks.CarryAura, looks.Carry, 1f - weight);
                 Show(ref aura.Full, at, looks.FullAura, looks.Full, weight);
                 Turn(aura.Carry, looks.Carry, looks.Carry, false, fill, false);
                 Turn(aura.Full, looks.Full, looks.Full, false, fill, full);
+                Feed(aura.Carry, looks.Carry, carryGame, looks.Carry, carryGame, false, fill, false);
+                Feed(aura.Full, looks.Full, fullGame, looks.Full, fullGame, false, fill, full);
             }
+
+            var shownAura = full ? looks.FullAura : looks.CarryAura;
+            var brews = BrewAura.Is(shownAura);
+            Show(ref aura.Silk, at, brews && looks.BrewThreads ? "tornado-tight" : "none", looks.Carry, 1f);
+            Turn(aura.Silk, looks.Carry, looks.Full, looks.MixOver, fill, full);
+            if (aura.Silk?.Tornado is { } silk) silk.Amount = looks.ThreadCount;
+
+            Color? flash = null;
+            if (brews && (full ? looks.FlashFull : looks.FlashCarrying)) {
+                flash = (full ? fullGame : carryGame)
+                    ? shownAura == "brew-poison" ? AuraFlash.Poison : new Color(1f, 0.85f, 0.47f, 1f)
+                    : full ? looks.Full : looks.Carry;
+            }
+
+            aura.Flash.Show(at, flash);
 
             Pulse(aura, at, weight);
         }
@@ -88,7 +111,17 @@ internal class CarrierAura {
         foreach (var player in _auras.Keys.Where(p => carriers.All(c => c.Player != p)).ToList()) Remove(player);
     }
 
-    private static bool IsTornado(string name) => name is "tornado" or "tornado-tight";
+    /// <summary>The auras that show the fill by themselves.</summary>
+    private static bool Grows(string name) => name is "tornado" or "tornado-tight" || BrewAura.Is(name);
+
+    private static void Feed(
+        Layer? layer, Color carry, bool carryGame, Color whenFull, bool fullGame, bool mix, float fill, bool full
+    ) {
+        if (layer?.Brew == null) return;
+
+        // Short of full, a few particles stay as they were
+        layer.Brew.Feed(carry, carryGame, whenFull, fullGame, full ? 1f : mix ? 0.92f * fill : 0f, fill, full);
+    }
 
     /// <summary>What a whirl shows changes as it goes, without making it anew.</summary>
     private static void Turn(Layer? layer, Color carry, Color whenFull, bool mix, float fill, bool full) {
@@ -134,9 +167,11 @@ internal class CarrierAura {
     private static void Destroy(Aura aura) {
         if (aura.Tinted != null) aura.Tinted.color = aura.Own;
         aura.Tinted = null;
+        aura.Flash.Stop();
         if (aura.Carry?.Object != null) Object.Destroy(aura.Carry.Object);
         if (aura.Full?.Object != null) Object.Destroy(aura.Full.Object);
-        aura.Carry = aura.Full = null;
+        if (aura.Silk?.Object != null) Object.Destroy(aura.Silk.Object);
+        aura.Carry = aura.Full = aura.Silk = null;
     }
 
     /// <summary>Make a layer when it is needed, place it on its carrier and give it its strength.</summary>
@@ -155,7 +190,7 @@ internal class CarrierAura {
             if (layer.Object == null) return;
         }
 
-        AuraAnchor.Hold(layer.Object, at);
+        AuraAnchor.Hold(layer.Object, at, layer.Brew != null);
         if (Mathf.Abs(layer.Weight - weight) < 0.02f) return;
 
         layer.Weight = weight;
@@ -206,7 +241,9 @@ internal class CarrierAura {
             var dark = colour.maxColorComponent < 0.4f;
             // The game's thread is black by itself
             Color? other = colour.maxColorComponent > 0.01f ? colour : null;
+            var look = at.GetComponent<MeshRenderer>() ?? hero.GetComponent<MeshRenderer>();
             var made = name switch {
+                "brew" or "brew-dense" or "brew-poison" => BrewAura.Make(name, look),
                 "tornado" => Tornado(at, false),
                 "tornado-tight" => Tornado(at, true),
                 "charge-faint" => Animated(hero, colour, 0.28f, hero.artChargeEffect, hero.artChargedEffect),
@@ -227,12 +264,14 @@ internal class CarrierAura {
             made.name = "SSMP Aura";
             // The whirl has a rim of its own
             var tornado = made.GetComponent<AuraTornado>();
-            if (dark && looks.Rim > 0f && tornado == null) AddRim(made, at, looks.Rim);
-            // On top of the size that the game fitted it to
-            made.transform.localScale *= looks.Size;
-            var layer = new Layer { Object = made, Name = name, Tornado = tornado };
+            var brew = made.GetComponent<BrewAura>();
+            if (dark && looks.Rim > 0f && tornado == null && brew == null) AddRim(made, at, looks.Rim);
+            // On top of the size that the game fitted it to; the brew's slider sizes its particles instead
+            if (brew == null) made.transform.localScale *= looks.Size;
+            var layer = new Layer { Object = made, Name = name, Tornado = tornado, Brew = brew };
             made.SetActive(true);
-            Prepare(layer, looks);
+            if (brew == null) Prepare(layer, looks);
+            else layer.Weigh.Add(weight => brew.Weight = weight);
             var systems = made.GetComponentsInChildren<ParticleSystem>(true);
             foreach (var system in systems) system.Play();
             TestEventLog.Log(
@@ -327,7 +366,7 @@ internal class CarrierAura {
     /// A copy of an effect with nothing but what draws: none of its scripts, sounds or things that hurt comes with it.
     /// It is inactive still.
     /// </summary>
-    private static GameObject Copy(GameObject source) {
+    internal static GameObject Copy(GameObject source) {
         var holder = new GameObject("SSMP Aura Holder");
         holder.SetActive(false);
         try {
