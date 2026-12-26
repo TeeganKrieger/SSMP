@@ -81,7 +81,7 @@ internal static class SettingCatalog {
 
     public static readonly IReadOnlyList<SettingInfo> All = [
         Choice(nameof(ServerSettings.BossDeathMode), Bosses, "If you die in a boss fight",
-            "What happens when you die while others are still fighting. If you stay down, you get back up once they win.",
+            "What happens when you die while others are still fighting. If you stay down, you get back up once they win, unless the rules of the world say otherwise.",
             "Go back to your bench", "Stay down until it's over", "Respawn and sit it out", "Watch the others fight"),
         Choice(nameof(ServerSettings.BossJoinMode), Bosses, "Join a fight in progress",
             "Players in the room can jump into a boss fight that started without them.",
@@ -119,9 +119,9 @@ internal static class SettingCatalog {
             "Others see you on their map while you wear the Compass. " +
             "If \"Show everyone on the map\" is off too, nobody is shown."),
         Switch(nameof(ServerSettings.AllowTeleport), Players, "Teleport to other players",
-            "Everyone can use /tp in the chat to jump to another player. Admins always can."),
+            "Everyone can use /tp in the chat to jump to another player. In a Standard world admins always can."),
         Switch(nameof(ServerSettings.AllowReturn), Players, "Return to the bench",
-            "Everyone can use /return in the chat to get back to their last bench. The host always can."),
+            "Everyone can use /return in the chat to get back to their last bench. In a Standard world the host always can."),
 
         Number(nameof(ServerSettings.DonationPriceMultiplier), World, "Cost of donations",
             "How much wishes that ask for a donation cost. 2 is twice the normal price, 0.5 is half.", 0.1, 10, 0.1),

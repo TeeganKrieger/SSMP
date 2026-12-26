@@ -333,7 +333,7 @@ internal partial class RunManager {
     private void MakeText() {
         _textGroup = new ComponentGroup();
         _text = new TextComponent(
-            _textGroup, new Vector2(960f, 260f), new Vector2(1500f, 200f), "", UiManager.NormalFontSize, wrap: true
+            _textGroup, new Vector2(960f, 120f), new Vector2(1500f, 200f), "", UiManager.NormalFontSize, wrap: true
         );
         _title = new TextComponent(
             _textGroup, new Vector2(960f, 640f), new Vector2(1500f, 120f), "", UiManager.NormalFontSize * 2

@@ -154,6 +154,7 @@ internal sealed record RuleInfo(
         bool on => on ? "On" : "Off",
         int index when Choices != null => index >= 0 && index < Choices.Count ? Choices[index] : "?",
         WorldRules.NoLimit => "No limit",
+        0 when Id == nameof(WorldRules.HuntTimeLimit) => "Off",
         int seconds when IsTime => $"{seconds / 60}:{seconds % 60:00}",
         var value => value!.ToString()!
     };
@@ -350,7 +351,7 @@ internal static class RuleCatalog {
                      profile.DamageDealtMultiplier > limit.DamageDealtMultiplier + 0.0001f ||
                      profile.HazardProtection && !limit.HazardProtection ||
                      profile.InvulnerabilityMultiplier > limit.InvulnerabilityMultiplier + 0.0001f;
-        return easier ? $"This world does not allow anything easier than \"{Difficulties[rules.EasiestDifficulty]}\"." : null;
+        return easier ? $"This world does not allow anything easier than {Find(nameof(WorldRules.EasiestDifficulty))!.Describe(rules)}." : null;
     }
 
     /// <summary>What stays open in Steel Soul. Everything else is locked, also a setting that is added later.</summary>
