@@ -19,7 +19,7 @@ internal class DebugCommand(
     System.Action<int> fall,
     System.Action<string> spectate,
     System.Action<string[]> looks,
-    System.Action take
+    System.Action take, System.Action cocoon
 ) : IClientCommand, ICommandWithDescription {
     /// <inheritdoc />
     public string Trigger => "/debug";
@@ -41,6 +41,12 @@ internal class DebugCommand(
         // /debug spectate <name> | off: watch a player anywhere, and come back
         if (arguments.Length > 2 && arguments[1] == "spectate") {
             spectate(string.Join(" ", arguments, 2, arguments.Length - 2));
+            return;
+        }
+
+        // /debug cocoon: a cocoon to break, without a dead player
+        if (arguments.Length > 1 && arguments[1] == "cocoon") {
+            cocoon();
             return;
         }
 

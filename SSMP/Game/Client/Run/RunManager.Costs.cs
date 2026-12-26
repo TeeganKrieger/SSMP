@@ -192,6 +192,7 @@ internal partial class RunManager {
         Action<PlayerData, int, bool, bool> orig, PlayerData self, int amount, bool hasBlueHealth, bool breakMask
     ) {
         orig(self, amount, hasBlueHealth, breakMask);
+        if (amount > 0) _try.Spill();
         // A hit that kills spills nothing of its own: the death halves the cocoon
         if (amount > 0 && self.health > 0) Guarded("hit", OnCarrierHit);
     }

@@ -14,6 +14,10 @@ internal class LooksTry {
     public const int Most = 4;
 
     public int Cocoons;
+
+    /// <summary>Taken from a cocoon that was laid down to try it: carried on when the window closes.</summary>
+    public bool Real;
+
     public readonly float[] Fill = new float[Most];
 
     /// <summary>Filling the first at a steady pace, with one spill in between.</summary>
@@ -46,8 +50,14 @@ internal class LooksTry {
 
     public void Clear() {
         _played = -1f;
+        Real = false;
         Cocoons = 0;
         Array.Clear(Fill, 0, Fill.Length);
+    }
+
+    /// <summary>What a hit taken spills, as in play.</summary>
+    public void Spill() {
+        if (Real && Fill[0] < 1f) Fill[0] = Mathf.Max(0f, Fill[0] - 0.1f);
     }
 
     /// <summary>Silk for the first that is not full, as in play.</summary>
@@ -73,6 +83,7 @@ internal class LooksPanel : MonoBehaviour {
 
     public LooksTry Try = null!;
     public Action Take = null!;
+    public Action Lay = null!;
 
     private static readonly string[] Tabs = ["Aura", "Colors", "Indicator", "Cocoons", "Infested"];
 
@@ -109,7 +120,7 @@ internal class LooksPanel : MonoBehaviour {
         } else {
             Cursor.visible = _wasVisible;
             Unmute();
-            Try.Clear();
+            if (!Try.Real) Try.Clear();
         }
     }
 
@@ -186,6 +197,7 @@ internal class LooksPanel : MonoBehaviour {
 
         var take = false;
         var hit = false;
+        var lay = false;
         switch (_tab) {
             case 0:
                 GUILayout.Label("Aura while carrying");
@@ -231,6 +243,7 @@ internal class LooksPanel : MonoBehaviour {
                 GUI.enabled = true;
                 break;
             default:
+                lay = GUILayout.Button("Lay a cocoon next to me, to break it");
                 GUILayout.Label("Try it on your hero: cocoons carried");
                 Try.Cocoons = GUILayout.Toolbar(Try.Cocoons, ["0", "1", "2", "3", "4"]);
                 for (var i = 0; i < Try.Cocoons; i++) {
@@ -254,6 +267,7 @@ internal class LooksPanel : MonoBehaviour {
         GUILayout.EndHorizontal();
 
         if (take) Take();
+        if (lay) Lay();
         if (hit) Try.Hit();
     }
 

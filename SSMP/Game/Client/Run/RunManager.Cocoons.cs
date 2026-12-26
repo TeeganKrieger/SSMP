@@ -236,6 +236,11 @@ internal partial class RunManager {
     }
 
     private bool TryFill(HitInstance hit) {
+        if (_try is { Real: true } && _try.Fill[0] < 1f && !RemoteAttackComponent.IsRemoteAttack(hit.Source)) {
+            _try.Hit();
+            return true;
+        }
+
         if (!Active || RemoteAttackComponent.IsRemoteAttack(hit.Source)) return false;
 
         var carried = Carried;

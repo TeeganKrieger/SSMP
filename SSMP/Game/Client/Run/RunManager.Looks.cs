@@ -1,5 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
+using SSMP.Game.Client.BossDeath;
+using SSMP.Util;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -33,6 +35,7 @@ internal partial class RunManager {
         _panel = holder.AddComponent<LooksPanel>();
         _panel.Try = _try;
         _panel.Take = TryTake;
+        _panel.Lay = DebugCocoon;
     }
 
     private void DeregisterLooks() {
@@ -44,9 +47,67 @@ internal partial class RunManager {
             _panel = null;
         }
 
+        _laid?.Destroy();
+        _laid = null;
         _try.Clear();
         _aura.Clear();
         _indicators.Clear();
+    }
+
+    /// <summary>A cocoon only seen here, to try how one is found and taken.</summary>
+    private CocoonVisual? _laid;
+
+    /// <summary>
+    /// <c>/debug cocoon</c>: a lying cocoon next to the own player. A needle hit takes it as a real one: the show, the
+    /// aura and the infested bar, hits on enemies fill it and a bench ends it when it is full. Nothing of it is sent.
+    /// </summary>
+    public void DebugCocoon() {
+        var hero = HeroController.SilentInstance;
+        if (hero == null || hero.cState.dead || !_netClient.IsConnected) {
+            Reply("Join a world first.");
+            return;
+        }
+
+        _laid?.Destroy();
+        _try.Clear();
+        _laid = CocoonVisual.Create(OnLaidHit);
+        if (_laid == null) {
+            Reply("The game has no cocoon to show in this room.");
+            return;
+        }
+
+        var beside = hero.transform.position + new Vector3(hero.cState.facingRight ? 3f : -3f, 0f, 0f);
+        var spot = BossDeathManager.SafeStandBelow(hero, beside, 10f) ?? hero.transform.position;
+        _laid.Place(spot.x, spot.y);
+        Reply("A cocoon lies next to you. Hit it with the needle.");
+    }
+
+    private bool OnLaidHit(HitInstance hit) {
+        var hero = HeroController.SilentInstance;
+        var laid = _laid;
+        if (!hit.IsNailDamage || RemoteAttackComponent.IsRemoteAttack(hit.Source) || hero == null || hero.cState.dead ||
+            _bossDeath.IsDown || laid is not { Exists: true } || Take.Running) {
+            return false;
+        }
+
+        var where = laid.Position;
+        var shadow = laid.Figure();
+        CocoonBreak.Play(where);
+        laid.Destroy();
+        _laid = null;
+        Take.Start("", where, shadow, 0f);
+        _try.Clear();
+        _try.Real = true;
+        _try.Cocoons = 1;
+        return true;
+    }
+
+    /// <summary>A bench ends the tried cocoon once it is full, as the revival would.</summary>
+    private void EndTried() {
+        if (!_try.Real || _try.Fill[0] < 1f || PlayerData.instance is not { atBench: true }) return;
+
+        _try.Clear();
+        Reply("The cocoon you tried is done: its player would be back now.");
     }
 
     private void TryTake() {
@@ -63,6 +124,8 @@ internal partial class RunManager {
         if (Input.GetKeyDown(LooksKey) && _panel != null) _panel.Toggle();
         LooksSettings.Store();
         foreach (var visual in _visuals.Values) visual.Shine(Time.unscaledTime);
+        if (_laid is { Exists: true }) _laid.Shine(Time.unscaledTime);
+        EndTried();
 
         var running = Active && _loaded && _status != null && global::GameManager.SilentInstance != null;
         var carriers = new List<(ushort Player, Transform At, List<CarriedLook> Cocoons)>();
@@ -79,7 +142,7 @@ internal partial class RunManager {
         // While watching, the display is that of who is watched
         ushort? shownOf = Spectator is { IsActive: true } watching ? watching.Target : OwnPlayer;
         var shown = running && shownOf is { } of ? LooksOf(of) : [];
-        if (_try.Cocoons > 0 && hero != null && !hero.cState.dead) {
+        if (_try.Cocoons > 0 && !TakeShow.Hides && hero != null && !hero.cState.dead) {
             var tried = Enumerable.Range(0, _try.Cocoons)
                                   .Select(i => new CarriedLook($"Friend {i + 1}", _try.Fill[i], Color.white))
                                   .ToList();
@@ -103,10 +166,10 @@ internal partial class RunManager {
         var watching = Spectator is { IsActive: true };
         var real = running && !Rules.CarrierCanBind && !_status!.Over;
         var own = real && alive && !IsOut && !TakeShow.Hides && Carried is { Count: > 0 } carried && !carried.All(Filled);
-        var tried = alive && Enumerable.Range(0, _try.Cocoons).Any(i => _try.Fill[i] < 1f);
+        var tried = alive && !TakeShow.Hides && Enumerable.Range(0, _try.Cocoons).Any(i => _try.Fill[i] < 1f);
         var watched = real && Spectator?.Target is { } target && !TakeShow.HidesFor(target) &&
                       CarriedBy(target).Any(c => c.Silk < c.Needed);
-        Infestation.Update(own, tried, watching, watched, running);
+        Infestation.Update(own, tried, watching, watched, running || _laid != null);
     }
 
     private List<CarriedLook> LooksOf(ushort player) {

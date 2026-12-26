@@ -660,7 +660,7 @@ internal partial class ClientManager : IClientManager {
         _commandManager.RegisterCommand(
             new DebugCommand(
                 variant => _bossDeathManager.ShowDemo(variant), _worldSpectator.Debug, _runManager.DebugLooks,
-                _runManager.DebugTake
+                _runManager.DebugTake, _runManager.DebugCocoon
             )
         );
         _commandManager.RegisterCommand(new InviteCommand());
