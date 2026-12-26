@@ -200,9 +200,6 @@ internal class AuraPose {
     public float Lie, LieHalf, LieRound = 0.4f;
     public Vector2 LieMiddle;
 
-    /// <summary>The sides of the drawn picture, from the carrier's place.</summary>
-    public float Left, Right;
-
     public AuraPose(Transform carrier) {
         _carrier = carrier;
         _sprite = carrier.GetComponent<tk2dSprite>();
@@ -232,6 +229,9 @@ internal class AuraPose {
             if (name.StartsWith(begins, System.StringComparison.Ordinal)) lean *= 1f - played;
         }
 
+        // She is upright after the first frames of the stop
+        if (name.StartsWith("Skid End", System.StringComparison.Ordinal)) lean *= Mathf.Clamp01(1f - 4f * played);
+
         var scale = _carrier.lossyScale;
         // Heroes are drawn looking left, and mirrored to look right
         var forwards = scale.x < 0f ? 1f : -1f;
@@ -252,10 +252,6 @@ internal class AuraPose {
         var follow = _clip == null ? 1f : 1f - Mathf.Exp(-passed / Smoothing);
         var straightens = Mathf.Abs(lean) < Mathf.Abs(Bend) && _clip != null;
         Bend = Mathf.Lerp(Bend, lean * forwards, straightens ? 1f - Mathf.Exp(-passed / Straightening) : follow);
-        float one = box.min.x * scale.x, other = box.max.x * scale.x;
-        var sides = _clip == null ? 1f : 1f - Mathf.Exp(-passed / Straightening);
-        Left = Mathf.Lerp(Left, Mathf.Min(one, other), sides);
-        Right = Mathf.Lerp(Right, Mathf.Max(one, other), sides);
         Tall = Mathf.Lerp(Tall, tall, follow);
         Feet = Mathf.Lerp(Feet, feet, follow);
         Lie = Mathf.Lerp(Lie, lies, follow);
@@ -301,6 +297,9 @@ internal class AuraPose {
 /// </summary>
 internal class AuraTornado : MonoBehaviour {
     private const float Step = 0.001f;
+
+    /// <summary>Half the width of a hero's body.</summary>
+    private const float HalfBody = 0.5f;
 
     /// <summary>How fast the lean follows the movement.</summary>
     private const float Follow = 6f;
@@ -427,7 +426,8 @@ internal class AuraTornado : MonoBehaviour {
             Turn = Full ? 1f : Mix ? 0.92f * _fill : 0f,
             Flash = _flash,
             Bend = _pose.Bend / size, Tall = _pose.Tall, Feet = _pose.Feet / size,
-            Left = (apart.x + _pose.Left) / size, Right = (apart.x + _pose.Right) / size,
+            // Her body's sides, wherever the pose takes it; a needle in the picture is no part of it
+            Left = (Mathf.Min(0f, _pose.Bend) - HalfBody) / size, Right = (Mathf.Max(0f, _pose.Bend) + HalfBody) / size,
             Lie = _pose.Lie, LieX = lying.x, LieY = lying.y, LieHalf = _pose.LieHalf / size,
             LieRound = _pose.LieRound / size
         };
