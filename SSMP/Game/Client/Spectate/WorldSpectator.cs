@@ -585,7 +585,9 @@ internal class WorldSpectator : IWorldSpectator {
                 Action<bool>, bool, AutoSaveName>) OnSaveGame
         );
         _restorePointHook = new Hook(
-            type.GetMethod("CreateRestorePoint", flags),
+            type.GetMethod("CreateRestorePoint", flags, null, [
+                typeof(int), typeof(AutoSaveName), typeof(Action<bool>)
+            ], null),
             (Action<Action<global::GameManager, int, AutoSaveName, Action<bool>>, global::GameManager, int,
                 AutoSaveName, Action<bool>>) OnCreateRestorePoint
         );
