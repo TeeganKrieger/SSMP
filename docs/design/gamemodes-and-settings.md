@@ -252,7 +252,8 @@ to the runners' game. Several of the rules below exist only for that reason.
 * Runners and hunters, any number of each, **at least one of each**. **[Decided]**
 * Teams are chosen in the **lobby**, see 5.2.1, then fixed. **[Decided]**
 * A match is a new world with new characters. Someone who joins later becomes a hunter. **[Proposed]**
-* If a team has nobody online, the match pauses. After 5 minutes the other team wins. **[Proposed]**
+* If a team has nobody online, the match pauses. After 5 minutes the other team wins, unless the host saves the match. **[Proposed]**
+* **The host can pause a match and save it, to finish it another day. [Decided]** Everybody keeps their team, all timers stop.
 * Suggested sizes: 1 runner against 2 to 4 hunters, or 2 against 4 to 5. The menu shows this as a hint only.
 
 #### 5.2.1 Lobby and start **[Decided, details proposed where marked]**
@@ -287,6 +288,8 @@ What the recap shows, all **[Proposed]**:
 * **Per runner:** time survived, deaths, hits taken from hunters, bosses beaten, abilities found, rooms visited.
 * **Per hunter:** runner kills, hits landed, deaths, time spent in the same room as a runner.
 * **A few highlights,** such as longest chase, first blood and closest escape.
+
+Later, after the first version: the route of the runners on the map. **[Decided]**
 
 The server records it from what it already sees. The recap stays open until the next match starts and is kept as a file
 in the world's folder.
@@ -361,8 +364,8 @@ Hunters play by Standard rules: they respawn and lose nothing for good. **[Decid
 * **They grow with the runners.** When a runner gains a movement ability, all hunters get it. On larger steps, such as a
   needle upgrade or a completed mask, they get a mask shard. A hunter who was offline catches up on joining.
 * **They start with** 4 masks and silk that regenerates quickly.
-* **After a death** they wait 90 seconds, then choose a Bellway station that is already open, but none in the runners'
-  area. No cocoon and no lost rosaries.
+* **After a death [Decided]** they wait 90 seconds, watching any active hunter, then choose a Bellway station that is
+  already open, but none in the runners' area. With none open they start where the game starts. No cocoon and no lost rosaries.
 * **Head start:** see 5.2.1. The videos use between 30 seconds and 2 minutes.
 * **Ordinary enemies** treat them as in Standard. "Enemies ignore hunters" is a rule to try if they fall behind.
 
