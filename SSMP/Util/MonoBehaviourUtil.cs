@@ -1,4 +1,9 @@
-﻿using System;
+﻿// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-21: Every update handler runs even when another throws; failures are logged at a limited rate
+
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 

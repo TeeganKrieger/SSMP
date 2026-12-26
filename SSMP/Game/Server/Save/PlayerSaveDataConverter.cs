@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-15: Reads HashSet<string> values and skips a value that cannot be read instead of failing
+// 2026-12-24: Null values are written as JSON null
+
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;

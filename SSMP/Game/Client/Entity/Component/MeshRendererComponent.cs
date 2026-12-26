@@ -1,3 +1,9 @@
+// Part of SSMP. Modified from the original by Extremelyd1 and contributors on their entity-sync branch,
+// which this fork includes; not edited further in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-08-01: Polled by the entity update loop; a new scene host sends the current visibility
+// 2026-11-19: Uses the shared send-if-changed helper
+
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using UnityEngine;

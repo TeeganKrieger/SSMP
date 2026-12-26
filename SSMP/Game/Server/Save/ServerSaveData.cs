@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-15: Removed the Godseeker save overrides
+// 2026-12-19: The join snapshot holds world values only, no per-player data
+// 2026-12-20: Added semi-persistent item tracking with removal, and the granted boss rewards
+// 2026-12-24: Added shared quests, a lock for changes and a version number for saving
+
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;

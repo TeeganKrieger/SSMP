@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-18 to 2026-12-20: Added IDs for player status, difficulty, boss rewards and bench resets
+// 2026-12-21: Added IDs for scene effects, arenas, boss deaths, boss joining and room devices
+// 2026-12-24 to 2026-12-25: Added IDs for quests, setting changes, map position and picture parts
+
 namespace SSMP.Networking.Packet.Update;
 
 /// <summary>

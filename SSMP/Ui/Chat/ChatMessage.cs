@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-19: Removed the unused Move method and stored alpha field
+// 2026-12-23: Added icons in chat messages, refreshed when shown or when the chat is toggled
+
 using System.Collections;
 using SSMP.Ui.Component;
 using SSMP.Util;

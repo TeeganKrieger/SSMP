@@ -1,3 +1,9 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-21: The remote slash copy no longer damages enemies or uses local buffs
+// 2026-12-22: Find the stance audio by action type instead of a fixed index
+
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using HutongGames.PlayMaker.Actions;

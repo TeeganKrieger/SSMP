@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-18: Accept 16-bit number settings and report the value actually stored after limiting
+// 2026-12-21 to 2026-12-24: Accept boss death and boss join modes by name
+// 2026-12-24: Accept decimal number settings
+
 using System;
 using System.Globalization;
 using System.Linq;

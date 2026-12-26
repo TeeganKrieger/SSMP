@@ -1,3 +1,9 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-20: Reads the client's version along with its client info
+// 2026-12-24: Added sending and receiving world messages; reworded the internal error message
+
 using System;
 using System.Timers;
 using SSMP.Game.World;

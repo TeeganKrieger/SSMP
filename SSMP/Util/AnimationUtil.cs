@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-20: missing crest config logged once, not for upgraded crests; null config matches no special config
+
 using System;
 using System.Collections;
 using GlobalSettings;

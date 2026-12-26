@@ -1,3 +1,8 @@
+// Part of SSMP. Modified from the original by Extremelyd1 and contributors on their entity-sync branch,
+// which this fork includes; not edited further in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-08-01: Added the ReadPacketView member (not supported here)
+
 using System;
 using System.Collections.Generic;
 using SSMP.Math;

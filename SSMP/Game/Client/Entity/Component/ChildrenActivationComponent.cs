@@ -1,3 +1,9 @@
+// Part of SSMP. Modified from the original by Extremelyd1 and contributors on their entity-sync branch,
+// which this fork includes; not edited further in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-08-01: Updated from the entity update loop and tolerates missing children
+// 2026-11-19: Uses the shared send-on-change helper
+
 using System.Collections.Generic;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;

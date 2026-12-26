@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-18 to 2026-12-20: Added IDs for teleport, boss rewards and semi-persistent item reset
+// 2026-12-21: Added IDs for scene effects, arenas, boss death, boss join and room devices
+// 2026-12-23 to 2026-12-24: Added IDs for history, quest state, quest refunds and settings access
+// 2026-12-25: Added the ID for picture requests of the web page
+
 namespace SSMP.Networking.Packet.Update;
 
 /// <summary>

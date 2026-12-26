@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Restored pause hooks on the current API so the world keeps running while paused in multiplayer
+// 2026-12-16: Adapted the hero death handler to the new signature of HeroController.Die
+// 2026-12-21: The pause menu state is read from the UI, so it no longer stays set after the first pause
+// 2026-12-22: Only the hero reaching a scene transition unpauses, not enemies or projectiles
+
 using System.Collections;
 using System.Reflection;
 using GlobalEnums;

@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: remote attacks show enemy hit reactions but restore enemy HP and cannot kill
+// 2026-12-21: remote attacks no longer freeze the game or report hits to the local hero; safe scene hook
+// 2026-12-23: hit FSMs, listeners and hook FSMs that act on the local hero removed; screen effects stripped
+
 using System;
 using System.Collections.Generic;
 using HutongGames.PlayMaker.Actions;

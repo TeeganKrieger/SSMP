@@ -1,3 +1,13 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-18: Refused joins and hosts reset the connect state and show why; difficulty profile can be edited
+// 2026-12-19 to 2026-12-20: Added messages for a username already in use and for a version mismatch
+// 2026-12-21: Unreachable address message; unused hosted lobbies are closed; failed Steam lobby creation handled
+// 2026-12-24: Removed the tabbed panel UI and its layout code; this class now serves the new MultiplayerMenu
+// 2026-12-24: Public list fetches Steam and matchmaking lobbies together; nothing starts once the menu is closed
+// 2026-12-24: Matchmaking state, connect timeout and name handling are now plain properties; messages reworded
+
 using System;
 using System.Collections;
 using System.Collections.Generic;

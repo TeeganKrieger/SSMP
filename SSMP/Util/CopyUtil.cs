@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-23: Copied sprites without a material instance get the base material
+
 using System.Collections.Generic;
 using UnityEngine;
 

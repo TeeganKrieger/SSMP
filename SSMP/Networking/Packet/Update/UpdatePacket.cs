@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Reuse the acknowledgement array instead of allocating one for every received packet
+// 2026-12-22 to 2026-12-23: Rewrote resending of lost data as an ordered queue of size-limited pieces
+// 2026-12-22 to 2026-12-23: Drop duplicate, late and out-of-date received data by sequence order
+
 using System;
 using System.Collections.Generic;
 using System.Linq;

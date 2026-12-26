@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01 to 2026-08-02: Replaced the Hollow Knight entity list with Silksong types, incl. stalactites
+// 2026-12-19: Added Song Automaton, Aspid Hatchling, Slab, Lilypad, Hive, Bay DLC and Blue Angel types
+// 2026-12-20: Added Blueblood defeat NPCs, Bay and Angel variants and Skull Tyrant boulder types
+// 2026-12-22: Added Mapper Spar NPC (Shakra duel), Blue Whale and Wisp Fireball types
+
 namespace SSMP.Game.Client.Entity;
 
 /// <summary>

@@ -1,3 +1,11 @@
+// Part of SSMP. First written by contributors of the original project on its entity-sync branch,
+// modified in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-12-21: SendEventByName and V2 share the scene host's random rolls with clients
+// 2026-12-21: Replayed events no longer close arena gates
+// 2026-12-22: Added replay of SendEventByNameOnExit for events sent to other objects
+
 using System.Collections;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;

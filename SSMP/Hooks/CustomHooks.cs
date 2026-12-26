@@ -1,3 +1,8 @@
+// Part of SSMP. Modified from the original by Extremelyd1 and contributors on their entity-sync branch,
+// which this fork includes; not edited further in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-11-15: Enabled the IL hooks for music cue and audio snapshot FSM actions; reformatted code
+
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;

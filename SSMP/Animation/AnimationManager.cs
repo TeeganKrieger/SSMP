@@ -1,3 +1,15 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-28 to 2026-12-04: simplified, dead Hollow Knight 1 code and hooks removed; server told of local death
+// 2026-12-16 to 2026-12-20: Die hook signature fixed; unmapped clips logged, clip fallback, Beast rage flag
+// 2026-12-20 to 2026-12-23: thrown and FSM-driven tool effects added, tool poses, lure, one send per tool use
+// 2026-12-21 to 2026-12-23: Clawline, Silk Soar, Needle Art charge, hurt, hazard death, status, needolin, taunts
+// 2026-12-21 to 2026-12-23: held poses and more clips sent, unlisted clips sent by name, failing effects caught
+// 2026-12-23: Bell Beast, Cogfly copies, movement sounds and hidden ride travellers shown to other players
+// 2026-12-25: fall animation of a downed player played on other players and stopped by any new clip
+
 using System.Collections.Generic;
 using System.Linq;
 using HutongGames.PlayMaker.Actions;

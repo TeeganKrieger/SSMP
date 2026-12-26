@@ -1,3 +1,6 @@
+// Part of the SSMP fork, with code moved from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
 using System;
 using System.Collections;
 using System.Collections.Generic;

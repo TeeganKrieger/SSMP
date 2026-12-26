@@ -1,3 +1,15 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01 to 2026-09-17: Components get scene host epochs and update polling; removed SpawnJar, FlipPlatform
+// 2026-11-19: Added shared send-if-changed helpers for bool and float values
+// 2026-12-21: Added component types for health, layer, switch state, body and scene variables
+// 2026-12-22: Added component types for silk blades, root body and black thread
+// 2026-12-23: Added setup field, hit, audio, interactable and daze types
+// 2026-12-23: Each component data type is classed as state, difference or event for late or resent data
+// 2026-12-24: Added the reaction sound component type
+
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using SSMP.Networking.Client;

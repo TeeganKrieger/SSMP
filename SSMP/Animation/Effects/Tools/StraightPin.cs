@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-19: Pin poison, deflection and prefab setup moved to shared base class helpers
+// 2026-12-20: Remote pins are made harmless to enemies
+// 2026-12-23: The cached pin prefab is restored from the original so later throws fly the right way
+
 using System.Collections;
 using SSMP.Internals;
 using SSMP.Util;

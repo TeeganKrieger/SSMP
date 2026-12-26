@@ -1,3 +1,15 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Made the class partial and moved the per-action network data methods out of this file
+// 2026-08-01: Enabled the random spawn IL hooks, now using ILHook and a weak table for rolled values
+// 2026-08-01: Stopped logging apply exceptions and state changes; spawn event call no longer returns a result
+// 2026-12-20: Registers hooks that sync host random spawns and values; replays no longer modify the local hero
+// 2026-12-21: Reports skipped or failed effect replays and installs shared random rolls for boss attacks
+// 2026-12-22: Only methods with the full data prefixes count as get or apply handlers; helpers are allowed
+// 2026-12-22: Installs the homing shot hooks
+
 using System;
 using System.Collections.Generic;
 using System.Reflection;

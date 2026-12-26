@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Attack direction is also set on the DamageEnemies component
+// 2026-12-21: Copied effects are neutralised so they cannot damage enemies on this client
+
 using SSMP.Game.Settings;
 using SSMP.Internals;
 using SSMP.Util;

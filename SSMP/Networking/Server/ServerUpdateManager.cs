@@ -1,3 +1,15 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01 to 2026-09-17: Scene host epoch and demotion, copied entity data, entity updates indexed by ID
+// 2026-12-18 to 2026-12-19: Generic packet setter, network statistics hook, full entity spawn data
+// 2026-12-20: Boss reward and semi-persistent reset messages; semi-persistent flag on save updates
+// 2026-12-21: Title card, arena, boss death, boss join and room device messages
+// 2026-12-22 to 2026-12-23: Network simulator and resend queue for bad links; scale updates combined
+// 2026-12-23: Map zone and late-joiner map state, scene name on join data, shared history entries
+// 2026-12-24 to 2026-12-25: Quest state and refund, settings access and web page picture messages
+
 using System;
 using System.Collections.Generic;
 using System.Linq;

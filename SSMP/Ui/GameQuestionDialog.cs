@@ -1,3 +1,5 @@
+// Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
 using System;
 using System.Linq;
 using SSMP.Util;

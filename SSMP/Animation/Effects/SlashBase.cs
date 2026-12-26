@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: remote slashes get a direction, a replacement down attack component and no hit callback
+// 2026-12-20: fallback slash lookup, safe crest lookup and slash travel stops when objects are destroyed
+// 2026-12-21: imbued needle (fire, poison, salt) tint, effect and sound on slashes and Needle Arts
+// 2026-12-23: hook FSMs removed from copied Seafarer slashes
+
 using System;
 using System.Collections;
 using System.Collections.Generic;

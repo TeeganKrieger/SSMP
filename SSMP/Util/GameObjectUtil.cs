@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Added finding the root transform of a hit source
+// 2026-11-28: Moved helpers into an extension block; destroy helpers now return nothing
+// 2026-11-28: Removed FindInactiveGameObject
+// 2026-12-21: Delayed activation skips objects that have been destroyed meanwhile
+
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;

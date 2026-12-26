@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-19: Traffic counters, bounded send thread shutdown and no timeout after a process-wide stall
+// 2026-12-22: A packet that cannot be built is dropped instead of blocking all later packets
+// 2026-12-22: Optional network simulator, fragments with headers, sequence numbers on all transports
+// 2026-12-22 to 2026-12-23: Queue lost data for resend and apply receive ordering to drop old or repeated data
+// 2026-12-23: Numbering can continue or restart when a connection is replaced
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

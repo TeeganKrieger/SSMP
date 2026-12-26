@@ -1,3 +1,13 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-18: Added teleport and enemy health scaling settings, percentages up to 1000
+// 2026-12-20: Added return, enemy aggro, boss reward sharing and version enforcement settings
+// 2026-12-21: Added boss death mode and boss join settings
+// 2026-12-23 to 2026-12-24: Downed is the default boss death mode, saved under a new key to drop old defaults
+// 2026-12-24: Added donation price multiplier; health scaling is on by default
+// 2026-12-24: Equality now compares setting values instead of boxed references
+
 using Newtonsoft.Json;
 using System;
 using SSMP.Api.Server;

@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-18: Added settings for teleporting and for enemy and boss health scaling by player count
+// 2026-12-20: Added settings for return, enemy aggro, shared boss rewards and version enforcement
+// 2026-12-21 to 2026-12-24: Added settings for death in boss fights (downed by default) and joining them
+
 using System;
 
 namespace SSMP.Api.Server;

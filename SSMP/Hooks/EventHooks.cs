@@ -1,3 +1,14 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-15: Added a GameManager.SaveGame hook and event
+// 2026-12-19 to 2026-12-21: Menu-return hooks: duplicate guard, hero protection, held-back loads, slot 0 block
+// 2026-12-22 to 2026-12-24: Language hooks no longer stack; return and save can be replaced or delayed
+// 2026-12-23: Map icon hook moved to also cover the quick map; added an overview map hook
+// 2026-12-23 to 2026-12-25: A death can be made non-lethal or replaced (duels, downed state)
+// 2026-12-25: Guards act only in a session; a failing handler no longer skips the game's own method
+
 using System;
 using System.Collections;
 using System.Collections.Generic;

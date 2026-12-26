@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-19: Stores the whole spawn data instead of only the spawning and spawned types
+
 using System.Collections.Generic;
 using SSMP.Game.Client.Entity;
 using SSMP.Math;

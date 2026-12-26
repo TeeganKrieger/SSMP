@@ -1,3 +1,9 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-22: Fragment assembler replaces leftover-byte joining; incomplete data is discarded
+// 2026-12-23: Resent data in an update packet is handled before the packet's own data
+
 using System;
 using System.Collections.Generic;
 using SSMP.Logging;

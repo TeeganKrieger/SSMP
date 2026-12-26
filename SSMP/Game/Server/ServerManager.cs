@@ -1,3 +1,16 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Scene host epochs and returning host, healing from non-hosts ignored
+// 2026-11-15 to 2026-11-19: Save data sync enabled with value validation; player lookup helper
+// 2026-12-18 to 2026-12-19: Difficulty, /tp, /worlddata, net stats, host handover fixes, duplicate name handling
+// 2026-12-19: World state sync: any player's progress counts, join snapshot, personal values refused, boss flags
+// 2026-12-20 to 2026-12-21: Version check, bench resets, rewards, arenas, death modes, fight join, room relay
+// 2026-12-22 to 2026-12-23: Netsim, late-joiner map icons, history, host's rolls, late-packet fixes
+// 2026-12-24: Worlds, characters, downed state, late boss wins, shared quests, settings menu, clearer messages
+// 2026-12-24 to 2026-12-25: Web page data, taking a joiner's newer world copy, wish story steps
+
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

@@ -1,3 +1,13 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-15 to 2026-12-24: Removed the old commented-out save data code
+// 2026-12-19: Stop the hosted server once at the main menu after the hosting player left the session
+// 2026-12-22 to 2026-12-24: Tell the server and the network simulator which player is the host
+// 2026-12-23 to 2026-12-24: Keep the shared history per save or world, with play time and cleared slots
+// 2026-12-24: Save the mod settings on every server settings change
+
 using System;
 using System.Collections;
 using System.Collections.Generic;

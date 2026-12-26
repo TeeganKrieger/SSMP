@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-22: Added a property telling whether this is the hosting Steam user's own connection
+
 using System;
 using System.Net;
 using SSMP.Game;

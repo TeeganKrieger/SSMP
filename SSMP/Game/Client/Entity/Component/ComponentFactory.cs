@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-09-17: Removed the spawn jar component; component lookup moved into helpers that tolerate missing parts
+// 2026-11-15: Music component creation now goes through TryCreateInstance
+// 2026-12-22: Added the silk blades and root body components
+
 using System;
 using SSMP.Networking.Client;
 using UnityEngine;

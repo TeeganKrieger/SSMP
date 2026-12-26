@@ -1,3 +1,9 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-21 to 2026-12-22: Death ends loops and effect objects of the player; guard for a player who left
+// 2026-12-23: Shows the silk burst of the death prefab, removes the thrown flier and screen-only effects
+
 using System;
 using System.Collections;
 using System.Collections.Generic;

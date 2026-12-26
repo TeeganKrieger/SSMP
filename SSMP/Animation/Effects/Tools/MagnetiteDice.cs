@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-23: The dice copy has all own-screen effects stripped, not only the camera events
+
 using System;
 using System.Collections;
 using SSMP.Internals;

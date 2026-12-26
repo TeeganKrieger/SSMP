@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-22: Holds a fragment assembler and packets that arrive before the client is registered
+
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

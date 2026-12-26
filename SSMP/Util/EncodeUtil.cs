@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-15: split into methods with length checks; new types, dynamic strings; boss door/statue types removed
+// 2026-11-19: removed a commented out log line
+// 2026-12-20: save data conversion keeps and returns the semi-persistent flags of scene items
+// 2026-12-24: persistent int and geo rock values are encoded as one byte for the server
+
 using System;
 using System.Collections.Generic;
 using System.IO;

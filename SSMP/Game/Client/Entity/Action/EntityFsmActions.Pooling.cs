@@ -1,3 +1,12 @@
+// Part of SSMP. First written by contributors of the original project on its entity-sync branch,
+// modified in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-12-20: Fixed pooled fling replays: skipped spawns, accumulating offsets, missing rigidbody or FSM
+// 2026-12-20: Moved the FlingObjectsFromGlobalPoolTime replay to another file, dropping client-side random rolls
+// 2026-12-22 to 2026-12-23: Spawned shots take the scene host's homing target and random seed
+// 2026-12-23: Objects spawned by black threaded enemies get the black thread effect
+
 using System.Collections;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;

@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-20 to 2026-12-21: Added clip IDs for Dustpilo, alternate binds, roar lock and two other hero clips
+// 2026-12-21: Added effect-only IDs for hurt, super jump, hazard death, status, needle and needolin song
+// 2026-12-23: Added IDs for hook slashes, snare, Bell Beast, tool pose, rides, named clips and lure
+// 2026-12-25: Added the downed fall ID
+
 namespace SSMP.Animation;
 
 /// <summary>

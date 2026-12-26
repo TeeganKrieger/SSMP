@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Restored the FSM enable hook on the current hooking API and adapted to the component base class
+// 2026-11-15: Re-enabled music sync with dictionary lookups, string music types and top-level data classes
+// 2026-12-20: The FSM enable hook tolerates missing data and no longer throws
+
 using System;
 using System.Collections.Generic;
 using HutongGames.PlayMaker.Actions;

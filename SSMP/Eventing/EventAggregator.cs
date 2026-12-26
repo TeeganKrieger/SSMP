@@ -1,3 +1,8 @@
+// Part of SSMP. Modified from the original by Extremelyd1 and contributors on their entity-sync branch,
+// which this fork includes; not edited further in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-11-28: Store events in a thread-safe dictionary
+
 using System;
 using System.Collections.Concurrent;
 using SSMP.Api.Eventing;

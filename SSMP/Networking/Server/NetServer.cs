@@ -1,3 +1,13 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-19: Count received traffic, survive processing errors, report stalls, keep fragments per client
+// 2026-12-21: Register an empty handler for the client version to stop a false error on every join
+// 2026-12-22: Route arriving data through an optional bad-network simulator
+// 2026-12-22 to 2026-12-23: Keep packets that arrive before a client is registered and handle them afterwards
+// 2026-12-23: A client that restarts its handshake on a live connection replaces the old one
+// 2026-12-24: Added world messages and a client-registered event; plainer unknown-client error text
+
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

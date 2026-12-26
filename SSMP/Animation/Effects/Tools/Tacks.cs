@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-19: Prefab setup moved to the shared base class
+// 2026-12-20: Remote tacks no longer damage enemies
+// 2026-12-23: Tacks use the thrower's poison state; recycler added only if missing
+
 using System.Collections.Generic;
 using System.Linq;
 using GlobalSettings;

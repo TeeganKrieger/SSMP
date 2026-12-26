@@ -1,3 +1,9 @@
+// Part of SSMP. Modified from the original by Extremelyd1 and contributors on their entity-sync branch,
+// which this fork includes; not edited further in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-08-01: Update and host initialisation now driven by the entity instead of an own update event
+// 2026-11-19: Change detection uses the shared SendIfChanged helper
+
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using UnityEngine;

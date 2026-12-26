@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Entity data carries a sender ID, can be cloned and is read as a packet view; enum counts cached
+// 2026-12-21: Entity data, host FSM and variable counts widened from byte to ushort
+// 2026-12-22 to 2026-12-23: Updates record their received order for late or resent packets
+// 2026-12-23: Two scale changes in one packet are combined instead of losing the first
+
 using System;
 using System.Collections.Generic;
 using SSMP.Game.Client.Entity.Component;

@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-09-17: Removed the commented-out Collector spawn jar code
+// 2026-12-19: Replaced the unimplemented spawn method with generic prefab lookup by name or spawner FSM
+// 2026-12-19: Added prefab caches, an own-spawn flag, spawn position and rotation and a Grass Ball fallback
+
 using System;
 using System.Collections.Generic;
 using System.Reflection;

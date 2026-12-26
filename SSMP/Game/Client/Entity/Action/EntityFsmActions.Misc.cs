@@ -1,3 +1,11 @@
+// Part of SSMP. First written by contributors of the original project on its entity-sync branch,
+// modified in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-12-21: CallMethodProper also replays conveyor zone, NonBouncer and ConstrainPosition calls
+// 2026-12-22: Added launch of spawned wisp fireballs with the scene host's position, velocity and curve
+// 2026-12-24: Added replay of SendMessageDelay; moved message parameter selection into a shared helper
+
 using System;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;

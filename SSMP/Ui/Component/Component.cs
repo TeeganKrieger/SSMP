@@ -1,4 +1,9 @@
-﻿using System;
+﻿// Part of SSMP. Modified from the original by Extremelyd1 and contributors on their entity-sync branch,
+// which this fork includes; not edited further in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-11-28: Added shared helpers for child objects and interactable background sprites
+
+using System;
 using SSMP.Ui.Resources;
 using UnityEngine;
 using UnityEngine.EventSystems;

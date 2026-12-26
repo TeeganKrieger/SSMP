@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-05 to 2026-09-17: Added spawning game object for component spawns and removed the spawn jar type
+// 2026-12-19: Added object pool spawn type with prefab and position; FSM action is now optional
+// 2026-12-24: Added spawn type for a waiting enemy let out by a corpse
+
 using HutongGames.PlayMaker;
 using UnityEngine;
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.

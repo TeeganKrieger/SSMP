@@ -1,4 +1,9 @@
-﻿using System.Collections.Generic;
+﻿// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-22: Added the End_Credits_Scroll scene to the scene name list
+
+using System.Collections.Generic;
 
 namespace SSMP.Util;
 

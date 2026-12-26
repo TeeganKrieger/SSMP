@@ -1,3 +1,15 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-15 to 2026-12-04: Enabled entity and save sync; a stopped player sends its position once more
+// 2026-12-18 to 2026-12-20: Added difficulty, health scaling, teleport, /return, boss rewards and commands
+// 2026-12-19 to 2026-12-25: Session end finalizes saves on disconnect, quit and timeout; reasons are shown
+// 2026-12-19 to 2026-12-23: Scene host demotion and epochs, early entity data, late snapshots, semi reset, death
+// 2026-12-21 to 2026-12-23: Wired in arena, room, boss fight, ending, history and title card sync
+// 2026-12-24: Worlds: joining, hosts too, picks a server character; added shared quests and settings menu link
+// 2026-12-24 to 2026-12-25: Map whereabouts, web page face pictures, arena door checks, session state flag
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

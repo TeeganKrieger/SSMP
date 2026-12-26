@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: scene host epoch added to the already-in-scene data
+// 2026-12-22 to 2026-12-23: added the receive order (not sent) and the room name (sent)
+
 using System.Collections.Generic;
 using SSMP.Math;
 

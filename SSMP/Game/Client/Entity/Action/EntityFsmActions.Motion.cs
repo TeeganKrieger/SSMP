@@ -1,3 +1,10 @@
+// Part of SSMP. First written by contributors of the original project on its entity-sync branch,
+// modified in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-12-22: Local positions are read and set through helpers for copies with a different parent
+// 2026-12-24: Collider switching now applies to all colliders on the object, not only the first
+
 using System;
 using System.Collections;
 using HutongGames.PlayMaker.Actions;

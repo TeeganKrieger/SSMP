@@ -1,3 +1,15 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01 to 2026-12-04: Restored hooks, added component updates, quiet-frame skip, takeover fix, smoothing
+// 2026-12-19 to 2026-12-24: Host takeover and demotion keep state, FSMs, body, animation, talks and arenas
+// 2026-12-19 to 2026-12-24: Keep client copies passive, kinematic, out of the save and mirrored onto originals
+// 2026-12-20 to 2026-12-24: Sync child animators, stable clip IDs, depth, colliders, sounds and more components
+// 2026-12-20 to 2026-12-24: Limit and order action sends, rehook reloaded FSMs, fill empty object references
+// 2026-12-20 to 2026-12-23: Handle special and boss deaths; removed Godhome and Hollow Knight corpse handling
+// 2026-12-22 to 2026-12-24: Special cases for Widow, Garmond, Shakra, Blueblood, the whale and hunt targets
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;

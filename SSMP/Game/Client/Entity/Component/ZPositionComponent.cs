@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Updated from the entity update loop instead of its own event subscription, with null checks
+// 2026-11-19: Uses the shared send-on-change helper
+// 2026-12-20: Depth changes are throttled: jumps go at once, small moves are rate limited until settled
+// 2026-12-22: Remembers the scene host's depth and applies it to the interpolation of the client copy
+
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using SSMP.Fsm;

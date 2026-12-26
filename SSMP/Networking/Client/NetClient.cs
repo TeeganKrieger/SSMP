@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-19: Count received traffic and report a rejected duplicate username
+// 2026-12-20: Report a version mismatch rejection with the server's version
+// 2026-12-22 to 2026-12-23: Reassemble fragments safely and hold early reliable data until handlers are ready
+// 2026-12-23: A connection attempt that gets no answer fails after 20 seconds
+// 2026-12-24: Added sending and receiving of world and character messages
+
 using System;
 using System.Collections.Generic;
 using System.IO;

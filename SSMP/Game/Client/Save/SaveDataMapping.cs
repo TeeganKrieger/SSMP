@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-15: Removed the boss door and boss statue variable lists
+// 2026-12-19: World/personal classes, story bundle, boss defeat flags; personal values and geo rocks not synced
+// 2026-12-23: The hosting player's random rolls of who is in a room are treated as world values
+// 2026-12-24: World PlayerData changes are no longer limited to the scene host
+
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-12-04: Rewrote prediction around snapshot arrival times, with fade-out, local positions and shared RTT
+// 2026-12-04: Removed sequence ids, teleport flag, the prediction on/off switch and the serialized settings
+// 2026-12-21: Added a state string for diagnostic events
+// 2026-12-22: Added setting the depth directly and a check for whether the object is at rest
+
 using UnityEngine;
 
 namespace SSMP.Fsm;

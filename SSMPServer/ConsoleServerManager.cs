@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-24: Removed the unused save file code and the server start override
+// 2026-12-24: Open a world chosen by name, add world and character commands, stop cleanly on Ctrl+C
+// 2026-12-24: Save changed settings, allow added commands and a lock for outside control
+
 using SSMP.Api.Command.Server;
 using SSMP.Game.Server;
 using SSMP.Game.Server.World;

@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-24: Can open a named world with full synchronisation, and exits if it cannot be opened
+// 2026-12-24: Starts the web page and its password command; console commands run under the control lock
+// 2026-12-24: Start message shows the full version and the UDP port
+
 using SSMP.Game.Settings;
 using SSMP.Logging;
 using SSMP.Networking.Packet;

@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-19: Removed the Hollow Knight GodHome menu check
+// 2026-12-19 to 2026-12-21: Chat lines logged as test events; input and inventory checks made internal
+// 2026-12-23: Messages can show small game icons
+// 2026-12-25: Return with the chat closed is ignored; added closing and clearing for session changes
+
 using System;
 using System.Collections.Generic;
 using System.Text;

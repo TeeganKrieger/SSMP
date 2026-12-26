@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Added lists of transfer-safe setup actions and of actions that take an enemy target
+// 2026-12-21: Unlisted actions that run every frame continue after a host transfer, except delayed one-shots
+
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;

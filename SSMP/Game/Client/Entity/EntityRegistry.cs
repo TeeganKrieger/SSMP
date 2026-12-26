@@ -1,3 +1,13 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Skips unknown types, matches lists of FSM names and drops the per-type component checks
+// 2026-08-01: Added non-acquiring alert ranges to entries and made lookups allocate less
+// 2026-12-19: Tells Cogwork Dancers apart from Clover Dancers by scene name
+// 2026-12-20 to 2026-12-22: Added a local FSM flag for entries, including child entries
+// 2026-12-22: Added exact name matching and reads the object name only once per lookup
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;

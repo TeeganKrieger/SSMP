@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-18 to 2026-12-21: Read data for teleport, boss rewards, resets, scene effects, arenas and rooms
+// 2026-12-21: Read data for boss fight deaths and joining boss fights
+// 2026-12-23 to 2026-12-25: Read data for history, quests, settings access and picture requests
+
 using SSMP.Networking.Packet.Data;
 
 namespace SSMP.Networking.Packet.Update;

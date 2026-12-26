@@ -1,3 +1,9 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-20: Tolerates a missing OnEnter or action and catches exceptions from hook callbacks
+// 2026-12-21: Hooks a shared OnEnter method only once and uses the mod's own scene change event
+
 using System;
 using System.Collections.Generic;
 using HutongGames.PlayMaker;

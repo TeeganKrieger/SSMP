@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Added ReadPacketView to read part of a packet without copying
+// 2026-12-20: Added the Remaining property with the number of unread bytes
+
 using System;
 using System.Collections.Generic;
 using System.Text;

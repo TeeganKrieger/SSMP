@@ -1,3 +1,9 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-21: Copied bind effects are neutralised so they cannot damage or use local buffs
+// 2026-12-23: Removes own-screen parts from the copied bind bell and cursed fail effect
+
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;

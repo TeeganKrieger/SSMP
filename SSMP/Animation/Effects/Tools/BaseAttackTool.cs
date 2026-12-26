@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-19: Moved shared poison, deflection and prefab setup of pin tools here
+// 2026-12-20: Added thrown and FSM-driven tools to the tool clip map and fixed reading of the on-wall flag
+// 2026-12-23: Send and apply the throw facing; only a wall slide counts as on wall
+// 2026-12-23: Cached tool copies keep their own scale and recycler and use the thrower's poison state
+
 using System.Collections.Generic;
 using GlobalSettings;
 using UnityEngine;

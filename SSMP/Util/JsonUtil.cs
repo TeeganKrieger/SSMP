@@ -1,3 +1,9 @@
+// Part of SSMP. First written by contributors of the original project on its entity-sync branch,
+// modified in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-12-19: Fast travel location data is serialised with Newtonsoft so that its list is kept
+
 using System;
 using Newtonsoft.Json.Linq;
 using UnityEngine;

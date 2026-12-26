@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: update type count cached instead of Enum.GetNames; animation clip and frame made init-only
+// 2026-12-23: map zone added to the map position data
+
 using System.Collections.Generic;
 using SSMP.Math;
 

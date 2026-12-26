@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-19: pin prefab and state setup moved to shared methods in BaseAttackTool
+// 2026-12-20: remote pins are marked visual-only so observers do not damage enemies
+// 2026-12-23: prefab setup is also given the source prefab
+
 using HutongGames.PlayMaker.Actions;
 using SSMP.Internals;
 using SSMP.Util;

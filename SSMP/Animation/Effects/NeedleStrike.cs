@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-20: Rebuild cached local hero objects when the hero is re-created or a cache is destroyed
+// 2026-12-21: Remote strikes no longer damage enemies or use local buffs, and show the thrower's imbued needle
+// 2026-12-23: Removed hook FSMs from the copied Seafarer strike so it leaves the local hero alone
+
 using System;
 using SSMP.Internals;
 using SSMP.Networking.Packet;

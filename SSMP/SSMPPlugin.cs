@@ -1,3 +1,9 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-19: Made quitting robust: releases time controls, logs the quit and catches shutdown errors
+// 2026-12-21: Starts the stalled clock watch and the FSM loop diagnostics
+
 using BepInEx;
 using SSMP.Hooks;
 using SSMP.Logging;

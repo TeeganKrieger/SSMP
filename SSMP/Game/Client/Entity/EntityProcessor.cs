@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Stable entity IDs from scene, hierarchy names and position
+// 2026-12-19: Child IDs from spawns, ID collision probing, rounded positions, entity type resolved per object
+// 2026-12-20: Late-loaded host entities get the current health epoch; flock flyer IDs ignore position
+// 2026-12-21: Scene change handler moved to SceneEvents, which runs every handler
+
 using System;
 using System.Collections.Generic;
 using System.Linq;

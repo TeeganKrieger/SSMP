@@ -1,3 +1,13 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01 to 2026-09-17: host FSM data copied into pooled objects; entity updates found through an index
+// 2026-12-18 to 2026-12-20: entity IDs for net stats, full spawn data, boss reward, semi reset, rage flag
+// 2026-12-21: senders for title card, arena, boss death, boss join and room data
+// 2026-12-22 to 2026-12-23: resend queue passed on, scale turns combined, map zone sent with map position
+// 2026-12-24: several chat messages per packet; senders for quest progress, refunds and setting changes
+
 using System.Collections.Generic;
 using SSMP.Animation;
 using SSMP.Game;

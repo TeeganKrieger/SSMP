@@ -1,3 +1,16 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-15 to 2026-11-19: Added JSON, set and scene item sync with throttled checks; removed HK boss door data
+// 2026-12-19: Join overwrite replaced by host world overlay; world/personal split; fast travel union; test logs
+// 2026-12-20: Semi-persistent items and shared bench-rest reset; safe respawn at join
+// 2026-12-21 to 2026-12-22: Live room display replaces SaveChanges; fixed item scans, undone payments, errors
+// 2026-12-23: Items keyed as the game saves them; late room parts watched; boss presence and Act 3 notice
+// 2026-12-24: Server-world characters: unknown values reset, gap check, save import into single player
+// 2026-12-24: Shared quest values, memory exit and early heart boss wins; enum and Bell Beast place fixes
+// 2026-12-25: Flea caravan, Ballow move and Bay delivery values kept when a world does not have them yet
+
 using System;
 using System.Collections;
 using System.Diagnostics;

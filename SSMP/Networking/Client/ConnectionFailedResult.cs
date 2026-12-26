@@ -1,3 +1,9 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-19: Added the username taken failure reason
+// 2026-12-20: Added the version mismatch reason and a result carrying the server version
+
 using System.Collections.Generic;
 using SSMP.Networking.Packet.Data;
 

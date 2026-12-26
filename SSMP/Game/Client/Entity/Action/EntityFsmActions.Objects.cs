@@ -1,3 +1,14 @@
+// Part of SSMP. First written by contributors of the original project on its entity-sync branch,
+// modified in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-12-20: FireAtTarget sends the scene host's resulting velocity instead of the target position
+// 2026-12-21 to 2026-12-22: GetParent and GetPosition respect the original parent of a client copy
+// 2026-12-22: Added BoolTestToGameObject and following of a GUID placeholder object after a boss wakes
+// 2026-12-22 to 2026-12-23: Added replay of flung room pieces, using the scene host's results
+// 2026-12-23: SetParent keeps a root copy unparented and notes room objects that left their folder
+// 2026-12-23: Spawned homing shots go for the player chosen by the scene host
+
 using HutongGames.PlayMaker.Actions;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;

@@ -1,3 +1,14 @@
+// Part of SSMP. First written by contributors of the original project on its entity-sync branch,
+// modified in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-12-21: Rewrote particle replays to share target lookup, end-of-state cleanup and logging
+// 2026-12-21: Added screen flash and fade, sprite colour, jitter, glow, light and darkness replays
+// 2026-12-22: Added stop-emitter-on-exit, flip-scale-on-exit and stopped tk2d animation replays
+// 2026-12-22: The darkness level set by a fight is remembered for later entrants
+// 2026-12-23: Added replay of random scale flips using the scene host's result
+// 2026-12-24: Object activation takes the scene host's random rolls
+
 using System.Collections;
 using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;

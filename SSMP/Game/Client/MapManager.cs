@@ -1,4 +1,11 @@
-﻿using System.Collections.Generic;
+﻿// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-23: Map icons are reported again when a player joins and missing icons are made when the map opens
+// 2026-12-23: Position updates carry the map zone; other players are shown on the overview of all areas
+// 2026-12-23: Remote icons are parented like the game's own so their positions are right
+
+using System.Collections.Generic;
 using System.Linq;
 using GlobalEnums;
 using GlobalSettings;

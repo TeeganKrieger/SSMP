@@ -1,3 +1,14 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Restored hooks on the current API with safe creation; added enemy retargeting and crash guards
+// 2026-12-18: Rewrote the tink effect IL patch for the new game version, leaving it unpatched on a mismatch
+// 2026-12-20 to 2026-12-22: Note local hits for enemy aggro and block clients' interaction with a dying boss
+// 2026-12-22: Touch pickups ignore other players, fixed local recoil filter, added hero death and speed hooks
+// 2026-12-23: Count Father of the Flame hits once, guard one-shot sounds, watch stuck invulnerability and tools
+// 2026-12-24: Parry and invulnerability watch registers its own hooks; added guard for a hero left hidden
+
 using System;
 using System.Collections.Generic;
 using System.Reflection;

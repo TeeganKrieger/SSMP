@@ -1,3 +1,15 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01 to 2026-08-02: Restored death sync with a Die hook, added HP delta sync by host epoch and corpse sync
+// 2026-12-19 to 2026-12-20: Fixed lost or repeated hits and special deaths, keep HP across takeover, sync revives
+// 2026-12-20 to 2026-12-22: Boss corpses follow the host's, rebuild missing corpses, send corpses without a death
+// 2026-12-21 to 2026-12-22: Own item pickups on boss bodies, mark the hidden original dead, heals capped to host
+// 2026-12-23: Safety net forces or pushes boss deaths that never happen; forward hits that leave HP unchanged
+// 2026-12-23: Corpse effects and body variant synced, no husk corpses, enemy damage cannot kill a copy, heal fix
+// 2026-12-24: Endings that wait for the player are not forced at once; a late forced death keeps the win flags
+
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -1,3 +1,13 @@
+// Part of SSMP. First written by contributors of the original project on its entity-sync branch,
+// modified in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-12-20: An enemy pinned by the last hit keeps its target when another player is in range
+// 2026-12-22: Range and sight checks of room objects, NPCs, traps and wall lanterns see players again
+// 2026-12-22: Range checks test collider shape and also work before an enemy has a target
+// 2026-12-22 to 2026-12-23: Fixed when Shakra's and Garmond's duels end with several players
+// 2026-12-25: Duel losers and players outside a running arena are ignored by detection
+
 using System;
 using System.Linq;
 using System.Reflection;

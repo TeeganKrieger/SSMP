@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-21: the remote circlet is neutralised so it does not damage enemies
+
 using System.Diagnostics.CodeAnalysis;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Settings;

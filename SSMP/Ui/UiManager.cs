@@ -1,3 +1,15 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-18 to 2026-12-19: Sessions use a separate multiplayer save folder and hide the menu once started
+// 2026-12-19: Joining players can pick their own save slot; event system is kept single and active
+// 2026-12-19 to 2026-12-21: Safer return to menu that leaves the session, stops the server and handles loss
+// 2026-12-21: Refuses hosting on a busy port and cleans up after failed or cancelled hosting
+// 2026-12-24: Added world and character menus, server settings pages and on-screen session notices
+// 2026-12-24: Reworked title menu fades and input ownership; removed two unused size constants
+// 2026-12-25: Added import into empty save slots and flea festival setup; chat closed or cleared per session
+// 2026-12-25: A port error is shown once; the lost-session check leaves single-player games alone
+
 using System;
 using System.Collections;
 using System.Collections.Generic;

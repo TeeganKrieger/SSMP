@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-23: Can carry a position and map zone for a player who has just joined
+
 using SSMP.Math;
 
 namespace SSMP.Networking.Packet.Data;

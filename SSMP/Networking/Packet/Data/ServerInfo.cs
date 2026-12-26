@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-15: The current save is written and read when full synchronisation is on
+// 2026-12-20: Added the server version to the rejection for a version mismatch
+
 using System;
 using System.Collections.Generic;
 using SSMP.Api.Addon;

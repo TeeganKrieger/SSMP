@@ -1,3 +1,14 @@
+// Part of SSMP. First written by contributors of the original project on its entity-sync branch,
+// modified in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-12-20: Added aggro modes that can pin an enemy to its last attacker
+// 2026-12-21: FSM actions that read the hero use the approved target; safer scene change event
+// 2026-12-22: Retargeting no longer overwrites target-named variables that hold no player
+// 2026-12-23: Shots already bound to a homing target are not retargeted
+// 2026-12-25: Players sitting out a lost duel are skipped; arenas limit targets to players inside
+// 2026-12-25: Added hooks for checks where the game asks the camera what is in view
+
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;

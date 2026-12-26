@@ -1,3 +1,13 @@
+// Part of SSMP. First written by contributors of the original project on its entity-sync branch,
+// modified in this fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-12-21: Added replay of one-shot, table and voice sounds, and of stopping and fading audio on copies
+// 2026-12-22: Added replay of enemy singing with its threads, lyrics and looped voice
+// 2026-12-22: Added looped and conditional in-state sounds, with the source's loop setting restored on exit
+// 2026-12-23: No silk threads or lyrics on copies for the sing forced by the black thread
+// 2026-12-23: Sounds use the scene host's spawn position and still play when the copy lacks the spawn point
+
 using System.Collections;
 using System.Reflection;
 using HutongGames.PlayMaker;

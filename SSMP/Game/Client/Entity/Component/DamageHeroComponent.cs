@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Syncs damage and active state of every damager in the entity, driven by the entity update loop
+// 2026-12-21: The enabled state of damagers is synced too
+// 2026-12-22: Damager updates no longer switch on the hidden original enemy or the client's enemy copy
+
 using System.Linq;
 using SSMP.Util;
 using SSMP.Networking.Client;

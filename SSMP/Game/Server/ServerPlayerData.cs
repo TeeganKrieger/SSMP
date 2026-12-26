@@ -1,3 +1,12 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Added the last hosted scene
+// 2026-12-18: Added the player's difficulty profile and whether it was received
+// 2026-12-23: Added the map zone of the map position
+// 2026-12-24: Added whereabouts, last map place and current room for the web page
+
 using System;
 using SSMP.Api.Server;
 using SSMP.Game.Server.Auth;

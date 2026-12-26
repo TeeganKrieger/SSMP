@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-15: Added global world save data; property initializers replace constructors
+// 2026-12-20: Semi-persistent flag stored for scene items and passed through conversion
+
 using System.Collections.Generic;
 using Newtonsoft.Json;
 using SSMP.Game.Client.Save;

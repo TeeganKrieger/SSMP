@@ -1,3 +1,10 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-19: Shared input erase method, Lock type for locking, input appended under the lock
+// 2026-12-24: Reads whole lines when input is redirected and stays running at end of input
+
 namespace SSMPServer.Command;
 
 /// <summary>

@@ -1,3 +1,15 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: Client copies keep rigidbodies as kinematic instead of destroying them; corpses are excluded
+// 2026-08-01: Removed components are searched in children and disabled first; Crawler is removed too
+// 2026-12-20: A removed Crawler is unsubscribed from damage events so hits no longer throw
+// 2026-12-21: Original body types are restored and copies kept kinematic; removed movers keep their sounds
+// 2026-12-21: A second init pass fills empty object references; the original's parent is remembered
+// 2026-12-22: Placeholder objects are followed to the real boss scene
+// 2026-12-23: Added a check for whether a state name is an init state
+
 using System;
 using System.Collections.Generic;
 using System.Linq;

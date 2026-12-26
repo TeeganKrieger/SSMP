@@ -1,3 +1,9 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-20: The client version is sent with the connection request
+// 2026-12-24: World and character messages can be sent and received
+
 using SSMP.Util;
 using System;
 using System.Collections.Generic;

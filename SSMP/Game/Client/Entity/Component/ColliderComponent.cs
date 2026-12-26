@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01: update run by the entity update loop, missing objects and empty data guarded
+// 2026-12-19: collider update logs lowered to debug level
+// 2026-12-24: all colliders of the object are synced instead of one; limited send and apply logs
+
 using System.Linq;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;

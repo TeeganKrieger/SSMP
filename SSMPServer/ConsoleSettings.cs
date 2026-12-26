@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-24: Added settings for the world name and the web page, including its map
+
 namespace SSMPServer;
 
 /// <summary>

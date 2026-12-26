@@ -1,3 +1,14 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-08-01 to 2026-09-17: host epochs, update buffers, corpse filter, inactive finds; cage, jar code removed
+// 2026-12-18 to 2026-12-19: host transfer log, local spawns ignored on clients, pool spawn hook and spawn packet
+// 2026-12-20 to 2026-12-21: late entity rescans, per-entity error guards, effect replay, shared rolls, grabs
+// 2026-12-21 to 2026-12-22: safe handler hookup, black thread sync, unstored spawns, inactive enemy find on host
+// 2026-12-24: no doubled living enemies, spawns stay in room, reaction sounds, quest rooms, deaths kept
+// 2026-12-25: client grab's list of switched off hero damage is cleared on scene change
+
 using System;
 using System.Collections.Generic;
 using System.Linq;

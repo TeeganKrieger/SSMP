@@ -1,3 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
+// Changes:
+// 2026-11-19: Uses the shared pin setup of the base attack tool
+// 2026-12-20: Remote pins are neutralised so they no longer deal duplicate enemy damage
+// 2026-12-23: Passes the source prefab when preparing its pooled pin copy
+
 using System;
 using System.Collections.Generic;
 using HutongGames.PlayMaker.Actions;
