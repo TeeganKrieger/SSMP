@@ -13,6 +13,12 @@ internal partial class ServerHuntManager {
     /// <summary>The hit of a player and the death that the run noted are one within this time.</summary>
     private const double SameDeathSeconds = 5;
 
+    /// <summary>
+    /// The match goes on for this long after the last runner is out: their death is seen to its end, and who did it may
+    /// be told after the run has noted the death.
+    /// </summary>
+    private const double LastDeathSeconds = 6;
+
     /// <summary>A hunter who stays this long in a boss room without a runner is reported.</summary>
     private const double LoiterSeconds = 30;
 
@@ -44,6 +50,9 @@ internal partial class ServerHuntManager {
 
     private double _lifelineUntil;
 
+    /// <summary>When the match ends because no runner is left.</summary>
+    private DateTime? _lostAt;
+
     private void ResetPlay() {
         _deaths.Clear();
         _seen.Clear();
@@ -53,6 +62,7 @@ internal partial class ServerHuntManager {
         _shut = "";
         _hunterIn.Clear();
         _lifelineUntil = 0;
+        _lostAt = null;
         _second = 0;
     }
 
@@ -267,7 +277,8 @@ internal partial class ServerHuntManager {
     private void Out(string key, HuntMember member) {
         member.Role = HuntRole.Out;
         member.Stats.Survived = (int) State.Clock;
-        if (!Infection) return;
+        // The last one ends the match, there is nothing left to hunt
+        if (!Infection || !AnyRunnerLeft()) return;
 
         var peer = _world.Peers.FirstOrDefault(p => p.Key == key);
         if (member.Character != null && _world.Run is { } run) {
@@ -316,8 +327,13 @@ internal partial class ServerHuntManager {
         if (!InMatch) return;
 
         if (SteelSoul && Save.Meta.RunOver || Rules.HuntLoseBy != 2 && !AnyRunnerLeft()) {
-            EndMatch(HuntEnd.RunnersDead, HuntTeam.Hunter);
-        } else if (TimeLimit() is { } limit && State.Clock >= limit) {
+            _lostAt ??= Now().AddSeconds(LastDeathSeconds);
+            if (Now() >= _lostAt) EndMatch(HuntEnd.RunnersDead, HuntTeam.Hunter);
+            return;
+        }
+
+        _lostAt = null;
+        if (TimeLimit() is { } limit && State.Clock >= limit) {
             EndMatch(HuntEnd.TimeUp, HuntTeam.Hunter);
         }
     }
@@ -500,7 +516,7 @@ internal partial class ServerHuntManager {
         }
 
         CheckEnd();
-        if (!InMatch) return;
+        if (!InMatch || _lostAt != null) return;
 
         if (Rules.HuntGoal == 0 && _world.IsSet("act2Started")) {
             GoalReached();
