@@ -397,6 +397,12 @@ internal partial class RunManager {
     private void UpdateHint() {
         if (_hintUntil <= 0f) return;
 
+        // Nothing can be pressed while the cocoon is being taken
+        if (_takeShow is { Running: true }) {
+            _hintUntil = Time.unscaledTime + HintSeconds;
+            return;
+        }
+
         if (Time.unscaledTime > _hintUntil || Carried.Count == 0 || _phase != Phase.Playing) {
             _hintUntil = 0f;
             if (_hint != null) _hint.Hide(false);

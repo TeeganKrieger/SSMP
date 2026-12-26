@@ -228,7 +228,7 @@ internal static class RuleCatalog {
         Switch(nameof(WorldRules.CanDropCocoon), Reviving, "Allow dropping cocoon",
             "Off: whoever takes a cocoon keeps it until its player is revived. On: double tap Taunt puts it down.")
             with { Applies = rules => rules.Revivals != 0 },
-        Number(nameof(WorldRules.SilkLostByDrop), Reviving, "Silk lost when dropping cocoon (%)",
+        Number(nameof(WorldRules.SilkLostByDrop), Reviving, "Silk lost when dropping (%)",
             "What a cocoon loses when its carrier puts it down. A full one keeps its silk.", 0, 100, 10)
             with { Applies = rules => rules.Revivals != 0 && rules.CanDropCocoon },
         Switch(nameof(WorldRules.SilkOnlyInArea), Reviving, "Only silk from the same area",
@@ -279,7 +279,7 @@ internal static class RuleCatalog {
             "Off: a runner who takes a cocoon keeps it until its player is revived. On: double tap Taunt puts it down.", 0, 1, 1, null) {
             Applies = rules => rules.ForRunners().Revivals != 0
         },
-        new(nameof(WorldRules.HuntSilkLostByDrop), Gamemode.Manhunt, "Runners", "Silk lost when dropping cocoon (%)",
+        new(nameof(WorldRules.HuntSilkLostByDrop), Gamemode.Manhunt, "Runners", "Silk lost when dropping (%)",
             "What a cocoon loses when a runner puts it down. A full one keeps its silk.", 0, 100, 10, null) {
             Applies = rules => rules.ForRunners() is { Revivals: not 0, CanDropCocoon: true }
         },
