@@ -104,6 +104,12 @@ internal partial class RunManager {
 
     /// <summary>A bench ends the tried cocoon once it is full, as the revival would.</summary>
     private void EndTried() {
+        // Nothing is kept through a death
+        if (_try.Real && HeroController.SilentInstance is { cState.dead: true }) {
+            _try.Clear();
+            return;
+        }
+
         if (!_try.Real || _try.Fill[0] < 1f || PlayerData.instance is not { atBench: true }) return;
 
         _try.Clear();
