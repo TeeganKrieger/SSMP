@@ -250,11 +250,46 @@ to the runners' game. Several of the rules below exist only for that reason.
 ### 5.2 Teams
 
 * Runners and hunters, any number of each, **at least one of each**. **[Decided]**
-* Teams are chosen in a lobby before the start, then fixed. The match starts when the host says so and everybody is
-  ready. **[Proposed]**
+* Teams are chosen in the **lobby**, see 5.2.1, then fixed. **[Decided]**
 * A match is a new world with new characters. Someone who joins later becomes a hunter. **[Proposed]**
 * If a team has nobody online, the match pauses. After 5 minutes the other team wins. **[Proposed]**
 * Suggested sizes: 1 runner against 2 to 4 hunters, or 2 against 4 to 5. The menu shows this as a hint only.
+
+#### 5.2.1 Lobby and start **[Decided, details proposed where marked]**
+
+1. Whoever joins a Manhunt world comes to the lobby, a menu screen: runners, hunters, undecided. Nobody is in the game.
+2. Players pick a team there. The host and admins can move people **[Proposed]** and start the match.
+3. **The rules can be changed in the lobby** and are locked once the match starts. This is the one exception to "rules are
+   set when the world is created".
+4. The runners spawn first. **Hunters spawn at the same place**, the start of the game, after a delay: all together, or
+   one after another (first at 1:30, second at 3:00, third at 4:30).
+5. **While they wait,** hunters see a black screen with their own countdown until the first hunter has spawned. From then
+   on they can spectate any hunter who is active. Never a runner: the server does not send them one.
+
+| Rule | Range | Default |
+|---|---|---|
+| How teams are picked | Players choose / host decides / random | Players choose |
+| Runners, for random teams | 1 or more | 1 |
+| First hunter after | 0 to 10 minutes | 1:30 |
+| Next hunters | All together, or one every 0:15 to 5:00 | All together |
+| Order of the hunters | Random / host decides | Random |
+
+#### 5.2.2 After the match **[Decided]**
+
+Everybody returns to the lobby, which shows a **recap** of the match: events and statistics. The next match starts from
+there with a fresh world, the same teams and rules unless somebody changes them **[Proposed]**.
+
+What the recap shows, all **[Proposed]**:
+
+* **Result:** who won, how (goal reached, last runner killed, time up), and the length of the match.
+* **Events on a timeline** with the time since the start: hunters spawned, kills (who, whom, with what, where), deaths
+  by enemies and hazards, revivals, turned runners, bosses beaten, abilities gained, acts reached.
+* **Per runner:** time survived, deaths, hits taken from hunters, bosses beaten, abilities found, rooms visited.
+* **Per hunter:** runner kills, hits landed, deaths, time spent in the same room as a runner.
+* **A few highlights,** such as longest chase, first blood and closest escape.
+
+The server records it from what it already sees. The recap stays open until the next match starts and is kept as a file
+in the world's folder.
 
 ### 5.3 Goal and end
 
@@ -267,11 +302,13 @@ to the runners' game. Several of the rules below exist only for that reason.
 | Get an ability or item | Clawline |
 | Finish the game | The normal ending, as in the videos |
 
-| Preset | Objective | For |
+| Goal **[Decided]** | Done when | How the game knows |
 |---|---|---|
-| Short | Beat the Bell Beast | First tries, testing |
-| **Medium** (default) | Reach the Citadel | An evening |
-| Long | The normal ending | Practised runners; for others it is many hours |
+| **Act 1** (default) | The Citadel is reached, by whichever route | `act2Started` |
+| **Act 2** | Act 2 is finished, with any of its endings | `CompletedEndings` |
+| **Act 3** | Act 3 is finished | `CompletedEndings` |
+
+Single objectives, such as beating one boss, can follow later.
 
 The runners in the videos are speedrunners. For ordinary groups the full game is far too long, so the shorter goals
 matter more to us than to them.
@@ -326,7 +363,7 @@ Hunters play by Standard rules: they respawn and lose nothing for good. **[Decid
 * **They start with** 4 masks and silk that regenerates quickly.
 * **After a death** they wait 90 seconds, then choose a Bellway station that is already open, but none in the runners'
   area. No cocoon and no lost rosaries.
-* **Head start:** hunters are held for 60 seconds. The videos use between 30 seconds and 2 minutes.
+* **Head start:** see 5.2.1. The videos use between 30 seconds and 2 minutes.
 * **Ordinary enemies** treat them as in Standard. "Enemies ignore hunters" is a rule to try if they fall behind.
 
 ### 5.5 Hunters in boss rooms **[Decided: they can enter a running fight]**
@@ -413,7 +450,7 @@ show it. In the same room it must be sent; elsewhere it must not be. Three more 
 
 | Rule | Range | Default |
 |---|---|---|
-| Goal | List of objectives | Reach the Citadel |
+| Goal | Act 1 / act 2 / act 3 | Act 1: reach the Citadel |
 | Runners lose by | Steel Soul / lives / clock | Steel Soul |
 | Lives per runner | 1 to 10 | 3 (only with "lives") |
 | Time limit | Off, or 10 minutes to 10 hours | Off; 2 hours with "clock" |
@@ -423,7 +460,6 @@ show it. In the same room it must be sent; elsewhere it must not be. Three more 
 | Runners who are out | Spectate / infection | Spectate |
 | Infection: time to be revived | 0 to 10 minutes | 3 minutes |
 | Infection: extra hunter respawn time per turned runner | 0 to 60 seconds | 15 seconds |
-| Head start | 0 to 10 minutes | 60 seconds |
 | Hunter respawn time | 0 to 5 minutes | 90 seconds |
 | Hunter starting masks | 1 to 10 | 4 |
 | Hunters gain the runners' abilities | on/off | On |
