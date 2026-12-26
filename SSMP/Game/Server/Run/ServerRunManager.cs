@@ -112,7 +112,7 @@ internal class ServerRunManager(IRunWorld world) {
         Over = Save.Meta.RunOver,
         WaitingFor = WaitingFor().Select(id => Save.Characters[id].Name).ToList(),
         Characters = Characters.Select(c => Describe(c.Key)!).ToList(),
-        Cocoons = Cocoons.Select(c => new RunCocoon {
+        Cocoons = Cocoons.OrderBy(c => c.Value.PickedUp).Select(c => new RunCocoon {
             Character = c.Key,
             Name = Save.Characters.TryGetValue(c.Key, out var inside) ? inside.Name : "",
             Scene = c.Value.Scene, X = c.Value.X, Y = c.Value.Y, Area = c.Value.Area,
@@ -160,18 +160,19 @@ internal class ServerRunManager(IRunWorld world) {
 
     private string? OnPickUp(RunPeer peer, string self, WorldCharacter character, RunAction action) {
         if (!CanAct(self, character)) return "not_alive";
-        if (Carried(self) != null) return "carries_already";
         if (action.Character == null || !Cocoons.TryGetValue(action.Character, out var cocoon)) return "no_cocoon";
         if (cocoon.Carrier != null) return "carried";
         if (world.Locate(peer.Id)?.Scene != cocoon.Scene) return "other_scene";
 
         cocoon.Carrier = self;
+        cocoon.PickedUp = ++_pickUps;
         Publish(true);
         return null;
     }
 
     private string? OnPutDown(RunPeer peer, string self, RunAction action) {
-        if (Carried(self) is not { } cocoon) return "carries_nothing";
+        // The one taken last
+        if (Carried(self).LastOrDefault() is not { } cocoon) return "carries_nothing";
         if (string.IsNullOrEmpty(action.Scene) || world.Locate(peer.Id)?.Scene != action.Scene) return "other_scene";
 
         if (!IsMemory(action.Scene!)) {
@@ -186,21 +187,40 @@ internal class ServerRunManager(IRunWorld world) {
     }
 
     private string? OnFill(string self, RunAction action) {
-        if (Carried(self) is not { } cocoon) return "carries_nothing";
-        if (cocoon.IsFull) return "full";
-        if (Rules.SilkOnlyInArea && action.Area != cocoon.Area) return "other_area";
+        var carried = Carried(self);
+        if (carried.Count == 0) return "carries_nothing";
 
         var amount = System.Math.Max(0, System.Math.Min(action.Amount, MaxFill));
         if (amount == 0) return "nothing";
 
-        cocoon.Silk = System.Math.Min(cocoon.Needed, cocoon.Silk + amount);
-        SilkChanged(cocoon.IsFull);
+        // One after the other, in the order they were taken; what is too much for one goes into the next
+        var filled = false;
+        var open = false;
+        foreach (var cocoon in carried.Where(c => !c.IsFull)) {
+            open = true;
+            if (Rules.SilkOnlyInArea && action.Area != cocoon.Area) continue;
+
+            var part = System.Math.Min(amount, cocoon.Needed - cocoon.Silk);
+            cocoon.Silk += part;
+            amount -= part;
+            filled |= cocoon.IsFull;
+            if (amount == 0) break;
+        }
+
+        if (!open) return "full";
+        if (amount == System.Math.Max(0, System.Math.Min(action.Amount, MaxFill))) return "other_area";
+
+        SilkChanged(filled);
         return null;
     }
 
     private string? OnHit(string self) {
-        if (Carried(self) is not { } cocoon) return "carries_nothing";
-        if (cocoon.IsFull || cocoon.Silk == 0 || Rules.SilkSpilledPerHit == 0) return "nothing";
+        var carried = Carried(self);
+        if (carried.Count == 0) return "carries_nothing";
+        // The one that is being filled. A full one is safe
+        if (Rules.SilkSpilledPerHit == 0 || carried.LastOrDefault(c => !c.IsFull && c.Silk > 0) is not { } cocoon) {
+            return "nothing";
+        }
 
         cocoon.Silk = System.Math.Max(0, cocoon.Silk - Rules.SilkSpilledPerHit);
         SilkChanged(false);
@@ -208,23 +228,30 @@ internal class ServerRunManager(IRunWorld world) {
     }
 
     private string? OnRest(RunPeer peer, string self, RunAction action) {
-        if (Carried(self) is not { } cocoon) return "carries_nothing";
+        var carried = Carried(self);
+        if (carried.Count == 0) return "carries_nothing";
         if (action.Wake is not { Scene.Length: > 0 } bench || world.Locate(peer.Id)?.Scene != bench.Scene) {
             return "other_scene";
         }
 
-        if (!cocoon.IsFull) {
+        var spilled = false;
+        foreach (var cocoon in carried.Where(c => !c.IsFull)) {
             var silk = cocoon.Silk * (100 - Rules.SilkSpilledByRest) / 100;
-            if (silk == cocoon.Silk) return null;
-
+            spilled |= silk != cocoon.Silk;
             cocoon.Silk = silk;
-            SilkChanged(true);
-            return null;
         }
 
-        var revived = Cocoons.First(c => c.Value == cocoon).Key;
+        var full = Cocoons.Where(c => c.Value.Carrier == self && c.Value.IsFull).Select(c => c.Key).ToList();
+        foreach (var revived in full) Revive(revived, self, bench);
+
+        if (full.Count > 0) Publish(true);
+        else if (spilled) SilkChanged(true);
+        return null;
+    }
+
+    private void Revive(string revived, string self, WakePlace bench) {
         RemoveCocoon(revived);
-        if (!Save.Characters.TryGetValue(revived, out var character)) return "no_character";
+        if (!Save.Characters.TryGetValue(revived, out var character)) return;
 
         character.Life = LifeState.Alive;
         character.Revivals++;
@@ -232,8 +259,6 @@ internal class ServerRunManager(IRunWorld world) {
         character.LostMasks += Rules.MasksLost;
         character.Wake = bench;
         TestEventLog.Log("run_revived", ("character", revived), ("by", self), ("revivals", character.Revivals));
-        Publish(true);
-        return null;
     }
 
     private string? OnWoke(ushort id, WorldCharacter character) {
@@ -279,7 +304,7 @@ internal class ServerRunManager(IRunWorld world) {
         if (self == null || !Save.Characters.TryGetValue(self, out var character)) return;
 
         NotePlace(self, leaving.Place);
-        if (Carried(self) is { } cocoon) {
+        foreach (var cocoon in Carried(self)) {
             MoveTo(cocoon, self);
             cocoon.Carrier = null;
         }
@@ -357,11 +382,14 @@ internal class ServerRunManager(IRunWorld world) {
         if (HeldBy(id) is not { } self) return;
 
         NotePlace(self, world.Locate(id));
-        if (Carried(self) is not { } cocoon) return;
+        var moved = false;
+        foreach (var cocoon in Carried(self)) {
+            var before = cocoon.Scene;
+            MoveTo(cocoon, self);
+            moved |= cocoon.Scene != before;
+        }
 
-        var before = cocoon.Scene;
-        MoveTo(cocoon, self);
-        if (cocoon.Scene != before) Publish(false);
+        if (moved) Publish(false);
     }
 
     /// <summary>The server stops: who lies down dies.</summary>
@@ -450,7 +478,7 @@ internal class ServerRunManager(IRunWorld world) {
             if (peer.Character == null || !Save.Characters.TryGetValue(peer.Character, out var c)) continue;
 
             if (c.Life != LifeState.Alive || c.Wake != null || _doomed.ContainsKey(peer.Character)) dead.Add(peer.Id);
-            if (Carried(peer.Character) != null) carriers.Add(peer.Id);
+            if (Carried(peer.Character).Count > 0) carriers.Add(peer.Id);
         }
 
         _dead = dead;
@@ -469,7 +497,7 @@ internal class ServerRunManager(IRunWorld world) {
             character.Life != LifeState.Alive) return;
 
         var place = PlaceFor(id, at);
-        if (Carried(id) is { } carried) {
+        foreach (var carried in Carried(id)) {
             carried.Scene = place.Scene;
             carried.X = place.X;
             carried.Y = place.Y;
@@ -556,7 +584,11 @@ internal class ServerRunManager(IRunWorld world) {
         return self != null && Save.Characters.ContainsKey(self) ? self : null;
     }
 
-    private CocoonState? Carried(string carrier) => Cocoons.Values.FirstOrDefault(c => c.Carrier == carrier);
+    /// <summary>What somebody carries, in the order they took it.</summary>
+    private List<CocoonState> Carried(string carrier) =>
+        Cocoons.Values.Where(c => c.Carrier == carrier).OrderBy(c => c.PickedUp).ToList();
+
+    private long _pickUps;
 
     private void RemoveCocoon(string id) {
         Save.Cocoons?.Remove(id);

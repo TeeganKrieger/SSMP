@@ -34,6 +34,9 @@ internal class CocoonState {
     /// <summary>The character that carries it, null while it lies. Never survives a restart of the server.</summary>
     [JsonIgnore]
     public string? Carrier { get; set; }
+    /// <summary>The order in which the cocoons were taken.</summary>
+    [JsonIgnore]
+    public long PickedUp { get; set; }
     [JsonIgnore]
     public bool IsFull => Silk >= Needed;
 }
@@ -58,6 +61,7 @@ internal class RunStatus {
     /// <summary>Everybody online is dead, but these characters, whose players are away, still live.</summary>
     public List<string> WaitingFor { get; set; } = [];
     public List<RunCharacter> Characters { get; set; } = [];
+    /// <summary>Those of one carrier in the order they were taken, in which they are filled too.</summary>
     public List<RunCocoon> Cocoons { get; set; } = [];
 }
 
@@ -91,15 +95,15 @@ internal class RunCocoon {
 internal enum RunActionKind : byte {
     /// <summary>The own character died: Scene, X, Y, Area of the cocoon.</summary>
     Died = 0,
-    /// <summary>Take the cocoon of Character.</summary>
+    /// <summary>Take the cocoon of Character: it was hit. One player can carry several.</summary>
     PickUp = 1,
-    /// <summary>Lay the carried cocoon down: Scene, X, Y.</summary>
+    /// <summary>Lay the cocoon taken last down: Scene, X, Y.</summary>
     PutDown = 2,
-    /// <summary>Needle hits put Amount silk into the carried cocoon; Area is where.</summary>
+    /// <summary>Needle hits put Amount silk into the carried cocoons, one after the other; Area is where.</summary>
     Fill = 3,
     /// <summary>The carrier was hit.</summary>
     Hit = 4,
-    /// <summary>The carrier rests at the bench in Wake: revives if the cocoon is full, spills otherwise.</summary>
+    /// <summary>The carrier rests at the bench in Wake: revives whose cocoon is full, the others spill.</summary>
     Rest = 5,
     /// <summary>The own character woke up again at its wake place.</summary>
     Woke = 6,

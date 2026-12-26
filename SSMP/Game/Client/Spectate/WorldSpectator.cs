@@ -141,7 +141,9 @@ internal class WorldSpectator : IWorldSpectator {
         packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.Spectate);
     }
 
-    public void Begin(Func<IReadOnlyCollection<ushort>> targets) {
+    public bool AtPlace => false;
+
+    public void Begin(Func<IReadOnlyCollection<ushort>> targets, Func<WatchPlace?>? place = null) {
         if (IsSpectating) return;
 
         // Left over from the last time if no room was loaded after it

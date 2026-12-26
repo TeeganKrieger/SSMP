@@ -223,6 +223,24 @@ a normal single-player save. That seems kind rather than harmful, as it never re
 * `HeroController.Die` sets the value to Dead at once, and `SaveManager` then stops sending. The mod must keep it at On
   while a character is Bound, and set Dead only for Fallen.
 
+### 4.9 Look of dying and reviving **[Decided 2026-12-25, after the first pictures]**
+
+Replaces what sections 4.2 and 4.3 say about looks and texts. The same in Steel Soul and for the runners of a match.
+
+* **The cocoon in the world** is the game's own cocoon (not the shadow of Hornet that hangs in it), tinted grey and
+  shiny like steel.
+* **It is taken by hitting it,** as a cocoon in a Standard world. One player can carry several.
+* **Whoever carries has a black aura** of particles; no cocoon follows them any more. As soon as one of the cocoons is full
+  the aura changes its color.
+* **Below the silk** stands a small cocoon for each carried one, in a row: see-through, filled from below as the silk
+  comes in, glowing when it is full. They fill one after the other in the order they were taken. No line of text.
+* **Dying** plays the game's own death animation, fades to black, then watching begins.
+* **A watcher sees the display of the player they watch:** health, silk, and their cocoons. The only text says who is
+  watched.
+* **The own cocoon can be watched too,** as long as it lies: it is one more choice beside the living players. So the dead
+  can tell the others where it is.
+* Giving up, and ending a run that waits, are entries of the pause menu.
+
 ## 5. Manhunt (later)
 
 Based on the manhunt videos people make in Minecraft, Hollow Knight and Silksong. Two teams: **runners** try to complete
