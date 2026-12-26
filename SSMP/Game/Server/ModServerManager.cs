@@ -110,7 +110,9 @@ internal class ModServerManager : ServerManager {
     /// written), the same as when quitting to the menu normally. Remote players receive a shutdown disconnect.
     /// </summary>
     /// <param name="isClientConnected">Function that returns whether the local client is connected (again).</param>
-    public void OnLocalClientDisconnected(Func<bool> isClientConnected) {
+    /// <param name="isRejoining">Function that returns whether the client is about to join this server again, which
+    /// takes it through the main menu.</param>
+    public void OnLocalClientDisconnected(Func<bool> isClientConnected, Func<bool> isRejoining) {
         if (!NetServer.IsStarted) {
             return;
         }
@@ -120,16 +122,19 @@ internal class ModServerManager : ServerManager {
         }
 
         Logger.Info("Local client left the session while hosting, stopping the server once at the main menu");
-        _orphanStopCoroutine = MonoBehaviourUtil.Instance.StartCoroutine(StopWhenAtMainMenu(isClientConnected));
+        _orphanStopCoroutine = MonoBehaviourUtil.Instance.StartCoroutine(
+            StopWhenAtMainMenu(isClientConnected, isRejoining)
+        );
     }
 
     /// <summary>
     /// Wait until the game is at the main menu and stop the local server, unless the local client connected again.
     /// </summary>
-    private IEnumerator StopWhenAtMainMenu(Func<bool> isClientConnected) {
+    private IEnumerator StopWhenAtMainMenu(Func<bool> isClientConnected, Func<bool> isRejoining) {
         yield return new WaitUntil(() => {
             var gameManager = global::GameManager.SilentInstance;
-            return gameManager == null || gameManager.GameState == GlobalEnums.GameState.MAIN_MENU;
+            return !isRejoining() &&
+                   (gameManager == null || gameManager.GameState == GlobalEnums.GameState.MAIN_MENU);
         });
 
         _orphanStopCoroutine = null;

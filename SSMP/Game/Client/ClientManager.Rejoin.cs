@@ -23,6 +23,9 @@ internal partial class ClientManager {
 
     private bool _rejoining;
 
+    /// <summary>Whether the way through the menu into the same server is under way: a host's server has to run on.</summary>
+    internal bool IsRejoining => _rejoining;
+
     private IEnumerator RejoinThroughMenu() {
         if (_rejoining || !_netClient.IsConnected || _lastJoin is not { } join) yield break;
 
