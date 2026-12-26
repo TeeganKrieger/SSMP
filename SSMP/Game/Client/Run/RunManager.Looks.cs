@@ -103,7 +103,7 @@ internal partial class RunManager {
 
     /// <summary>
     /// <c>/debug looks</c> opens the window. <c>indicator n</c>, <c>cocoons n</c>, <c>fill i 0..1</c>, <c>take</c>,
-    /// <c>hit</c>, <c>carry name</c>, <c>full name</c>, <c>colour carry|full name</c>, <c>mix on|off</c> and
+    /// <c>hit</c>, <c>carry name</c>, <c>full name</c>, <c>color carry|full name</c>, <c>mix on|off</c> and
     /// <c>reset</c> do the same without it.
     /// </summary>
     public void DebugLooks(string[] arguments) {
@@ -148,11 +148,11 @@ internal partial class RunManager {
                 looks.FullAura = first;
                 LooksSettings.Changed();
                 break;
-            case "colour" when first == "carry" && LooksSettings.CarryColours.Contains(second):
+            case "colour" or "color" when first == "carry" && LooksSettings.CarryColours.Contains(second):
                 looks.CarryColour = second;
                 LooksSettings.Changed();
                 break;
-            case "colour" when first == "full" && LooksSettings.FullColours.Contains(second):
+            case "colour" or "color" when first == "full" && LooksSettings.FullColours.Contains(second):
                 looks.FullColour = second;
                 LooksSettings.Changed();
                 break;
@@ -171,6 +171,6 @@ internal partial class RunManager {
         Reply(done
             ? $"Looks: {string.Join(" ", arguments)}"
             : "Looks: indicator 1-7, cocoons 0-4, fill 1-4 0..1, take, hit, carry|full <aura>, " +
-              "colour carry|full <name>, mix on|off, reset. Auras: " + string.Join(", ", LooksSettings.Auras));
+              "color carry|full <name>, mix on|off, reset. Auras: " + string.Join(", ", LooksSettings.Auras));
     }
 }

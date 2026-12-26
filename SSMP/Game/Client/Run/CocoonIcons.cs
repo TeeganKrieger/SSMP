@@ -15,7 +15,13 @@ namespace SSMP.Game.Client.Run;
 /// glowing once full. They are part of the game's display and move and hide with it.
 /// </summary>
 internal class CocoonIcons {
-    private const int Width = 48, Height = 64;
+    /// <summary>The picture is made large and with smaller copies, so that it is sharp at every size.</summary>
+    private const int Fine = 4, Width = 48 * Fine, Height = 64 * Fine;
+
+    private const float PerUnit = 100f * Fine;
+
+    /// <summary>The height of the whole shape in units of the display.</summary>
+    public const float Tall = Height / PerUnit;
 
     /// <summary>Where the first stands from the spool, how far apart they are, in units of the display.</summary>
     private static readonly Vector3 First = new(0.45f, -0.85f, 0f);
@@ -43,8 +49,8 @@ internal class CocoonIcons {
                 _root.transform.SetParent(spool.transform, false);
             }
 
-            _root.transform.localPosition = First + new Vector3(looks.OffsetX, looks.OffsetY, 0f);
-            _root.transform.localScale = Vector3.one * looks.IndicatorSize;
+            _root.transform.localPosition = First + new Vector3(looks.Rights[0], looks.Ups[0], 0f);
+            _root.transform.localScale = Vector3.one * looks.Sizes[0];
 
             while (_icons.Count < fills.Count) Add(spool);
             for (var i = 0; i < _icons.Count; i++) {
@@ -89,9 +95,9 @@ internal class CocoonIcons {
         one.transform.localPosition = new Vector3(Apart * _icons.Count, 0f, 0f);
 
         var glow = Part("Glow", Glow(), 0, Vector3.zero);
-        var back = Part("Back", Shape(), 1, new Vector3(0f, -Height / 200f, 0f));
+        var back = Part("Back", Shape(), 1, new Vector3(0f, -Tall / 2f, 0f));
         back.color = new Color(0.75f, 0.8f, 0.88f, 0.3f);
-        var fill = Part("Fill", null, 2, new Vector3(0f, -Height / 200f, 0f));
+        var fill = Part("Fill", null, 2, new Vector3(0f, -Tall / 2f, 0f));
         fill.color = new Color(0.82f, 0.87f, 0.95f, 1f);
         _icons.Add((back, fill, glow, [0]));
 
@@ -114,7 +120,9 @@ internal class CocoonIcons {
     private Sprite Cropped(int rows) {
         if (_crops.TryGetValue(rows, out var sprite) && sprite != null) return sprite;
 
-        sprite = Sprite.Create(Shape().texture, new Rect(0, 0, Width, rows), new Vector2(0.5f, 0f), 100f);
+        sprite = Sprite.Create(
+            Shape().texture, new Rect(0, 0, Width, rows), new Vector2(0.5f, 0f), PerUnit, 0, SpriteMeshType.FullRect
+        );
         _crops[rows] = sprite;
         return sprite;
     }
@@ -125,34 +133,39 @@ internal class CocoonIcons {
 
         var texture = Draw(Width, Height, (x, y) => {
             var up = y / (Height - 1f);
+            var side = Mathf.Abs(x - (Width - 1) / 2f);
             // Widest a little below the middle, the top eighth is the thread
-            if (up > 0.86f) return Mathf.Abs(x - (Width - 1) / 2f) <= 1.5f ? 1f : 0f;
+            if (up > 0.86f) return Mathf.Clamp01(1.5f * Fine - side);
 
             var middle = (up - 0.43f) / 0.43f;
             var half = Width * 0.42f * Mathf.Sqrt(Mathf.Max(0f, 1f - middle * middle)) * (1f - 0.15f * middle);
-            var inside = Mathf.Clamp01(half - Mathf.Abs(x - (Width - 1) / 2f));
+            var inside = Mathf.Clamp01(half - side);
             // The windings
-            var wound = Mathf.Repeat(y + x * 0.35f, 11f) < 1.6f ? 0.55f : 1f;
+            var wound = Mathf.Repeat(y + x * 0.35f, 11f * Fine) < 1.6f * Fine ? 0.55f : 1f;
             return inside * wound;
         });
-        _shape = Sprite.Create(texture, new Rect(0, 0, Width, Height), new Vector2(0.5f, 0f), 100f);
+        _shape = Sprite.Create(
+            texture, new Rect(0, 0, Width, Height), new Vector2(0.5f, 0f), PerUnit, 0, SpriteMeshType.FullRect
+        );
         return _shape;
     }
 
     public static Sprite Glow() {
         if (_glow != null) return _glow;
 
-        const int size = 88;
+        const int size = 176;
         var texture = Draw(size, size, (x, y) => {
             var far = new Vector2(x - (size - 1) / 2f, y - (size - 1) / 2f).magnitude / (size / 2f);
             return Mathf.Clamp01(1f - far) * 1.4f;
         });
-        _glow = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        _glow = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 200f);
         return _glow;
     }
 
     public static Texture2D Draw(int width, int height, Func<int, int, float> alpha) {
-        var texture = new Texture2D(width, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        var texture = new Texture2D(width, height, TextureFormat.RGBA32, true) {
+            wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear
+        };
         var pixels = new Color[width * height];
         for (var y = 0; y < height; y++) {
             for (var x = 0; x < width; x++) pixels[y * width + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha(x, y)));

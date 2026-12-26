@@ -20,10 +20,17 @@ internal record CarriedLook(string Name, float Fill, Color Team);
 /// pictures are the game's own or made here.
 /// </summary>
 internal class CocoonIndicators {
-    private const int RingPoints = 24;
+    /// <summary>The start place of each indicator, as measured in the game.</summary>
+    private static readonly Vector2 RingPlace = new(-0.87f, 0.2f),
+        BarPlace = new(-0.1f, -0.55f),
+        HangingPlace = new(1.2f, -0.15f),
+        MasksPlace = new(0.55f, -1.15f);
+
+    private const float AbovePlace = 3f, MasksSize = 1.8f;
 
     private readonly CocoonIcons _icons = new();
     private readonly List<Material> _materials = [];
+    private readonly List<IndicatorPatch> _patches = [];
 
     /// <summary>What is drawn now, and for which choice and number of cocoons it was made.</summary>
     private GameObject? _root;
@@ -32,6 +39,7 @@ internal class CocoonIndicators {
     private string _made = "";
     private readonly Dictionary<ushort, GameObject> _above = new();
 
+    private Material? _plain;
     private static Sprite? _white;
 
     /// <param name="shown">The cocoons of whose display this is.</param>
@@ -66,6 +74,9 @@ internal class CocoonIndicators {
         _draw.Clear();
         foreach (var material in _materials) Object.Destroy(material);
         _materials.Clear();
+        _plain = null;
+        foreach (var patch in _patches) patch.Destroy();
+        _patches.Clear();
     }
 
     private void Display(LooksSettings looks, IReadOnlyList<CarriedLook> shown) {
@@ -86,7 +97,8 @@ internal class CocoonIndicators {
             var beside = spool.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault();
             var layer = beside == null ? 0 : beside.sortingLayerID;
             var order = (beside == null ? 0 : beside.sortingOrder) + 10;
-            var offset = new Vector3(looks.OffsetX, looks.OffsetY, 0f);
+            var chosen = looks.Indicator - 1;
+            var offset = new Vector3(looks.Rights[chosen], looks.Ups[chosen], 0f);
             switch (looks.Indicator) {
                 case 2:
                     Ring(spool, shown, offset, layer, order);
@@ -116,27 +128,41 @@ internal class CocoonIndicators {
         var looks = LooksSettings.Current;
         var crest = spool.bindOrb != null ? spool.bindOrb.transform.position : spool.transform.position;
         _root!.transform.position = crest;
-        _root.transform.localPosition += offset;
-        var radius = 0.95f * looks.IndicatorSize;
+        _root.transform.localPosition += (Vector3) RingPlace + offset;
+        var scale = looks.Sizes[1];
+        var radius = 0.95f * scale;
         var part = 360f / shown.Count;
         var gap = shown.Count > 1 ? 8f : 0f;
+        // Across a line: nothing, full, full, nothing
+        (float, float)[] Across(float width) => [
+            (-width * scale / 2f - Fade, 0f), (-width * scale / 2f, 1f), (width * scale / 2f, 1f),
+            (width * scale / 2f + Fade, 0f)
+        ];
         for (var i = 0; i < shown.Count; i++) {
             var index = i;
             var from = i * part + gap / 2f;
             var sweep = part - gap;
-            var back = Line(layer, order, 0.05f);
-            Arc(back, from, sweep, radius);
-            Paint(back, new Color(0.6f, 0.68f, 0.78f, 0.3f));
-            var glow = Line(layer, order + 1, 0.2f);
-            Arc(glow, from, sweep, radius);
-            var fill = Line(layer, order + 2, 0.08f);
+            var back = Patch(layer, order);
+            back.Arc(from, sweep, radius, Across(0.025f));
+            back.Paint(new Color(0.6f, 0.68f, 0.78f, 0.3f));
+            var glow = Patch(layer, order + 1);
+            glow.Arc(
+                from, sweep, radius, (-0.12f * scale, 0f), (-0.05f * scale, 0.25f), (0f, 0.5f), (0.05f * scale, 0.25f),
+                (0.12f * scale, 0f)
+            );
+            var fill = Patch(layer, order + 2);
+            var drawn = -1f;
             _draw.Add(now => {
                 var amount = Mathf.Clamp01(now[index].Fill);
-                fill.enabled = amount > 0f;
-                Arc(fill, from, sweep * amount, radius);
-                Paint(fill, amount >= 1f ? looks.Full : new Color(0.86f, 0.91f, 1f, 1f));
-                glow.enabled = amount >= 1f;
-                Paint(glow, Glowing(looks));
+                if (!Mathf.Approximately(amount, drawn)) {
+                    drawn = amount;
+                    fill.Arc(from, sweep * amount, radius, Across(0.045f));
+                }
+
+                fill.Object.SetActive(amount > 0f);
+                fill.Paint(amount >= 1f ? looks.Full : new Color(0.86f, 0.91f, 1f, 1f));
+                glow.Object.SetActive(amount >= 1f);
+                glow.Paint(Glowing(looks));
             });
         }
     }
@@ -144,15 +170,16 @@ internal class CocoonIndicators {
     /// <summary>3: a slim steel bar under the silk, one part for each cocoon.</summary>
     private void Bar(IReadOnlyList<CarriedLook> shown, Vector3 offset, int layer, int order) {
         var looks = LooksSettings.Current;
-        _root!.transform.localPosition = new Vector3(0.3f, -0.55f, 0f) + offset;
-        _root.transform.localScale = Vector3.one * looks.IndicatorSize;
+        _root!.transform.localPosition = (Vector3) BarPlace + offset;
+        _root.transform.localScale = Vector3.one * looks.Sizes[2];
         const float width = 2f, height = 0.13f, gap = 0.05f;
         var part = width / shown.Count;
         for (var i = 0; i < shown.Count; i++) {
             var index = i;
             var left = i * part;
-            var glow = Block(layer, order, new Color(1f, 1f, 1f, 0f));
-            Set(glow, left + gap / 2f - 0.04f, 0f, part - gap + 0.08f, height + 0.12f);
+            var glow = Patch(layer, order);
+            glow.SoftBlock(part - gap - 0.04f, height * 0.5f, 0.1f);
+            glow.Object.transform.localPosition = new Vector3(left + part / 2f, 0f, 0f);
             var rim = Block(layer, order + 1, new Color(0.62f, 0.68f, 0.76f, 0.95f));
             Set(rim, left + gap / 2f, 0f, part - gap, height);
             var back = Block(layer, order + 2, new Color(0.08f, 0.09f, 0.12f, 0.9f));
@@ -163,79 +190,92 @@ internal class CocoonIndicators {
                 fill.enabled = amount > 0f;
                 Set(fill, left + gap / 2f + 0.025f, 0f, (part - gap - 0.05f) * amount, height - 0.05f);
                 fill.color = amount >= 1f ? looks.Full : new Color(0.84f, 0.89f, 0.97f, 1f);
-                glow.color = amount >= 1f ? Glowing(looks) : Color.clear;
+                glow.Object.SetActive(amount >= 1f);
+                glow.Paint(Glowing(looks));
             });
         }
     }
 
-    /// <summary>4: one bigger cocoon hanging on threads from the silk bar, swaying, with the number if several.</summary>
+    /// <summary>4: the cocoons hanging side by side on silk threads from the silk bar, swaying.</summary>
     private void Hanging(IReadOnlyList<CarriedLook> shown, Vector3 offset, int layer, int order) {
         var looks = LooksSettings.Current;
-        _root!.transform.localPosition = new Vector3(1.2f, -0.15f, 0f) + offset;
-        _root.transform.localScale = Vector3.one * looks.IndicatorSize;
-        foreach (var side in new[] { -0.08f, 0.08f }) {
-            var thread = Block(layer, order, new Color(0.8f, 0.85f, 0.93f, 0.7f));
-            thread.transform.localPosition = new Vector3(side, -0.22f, 0f);
-            thread.transform.localScale = new Vector3(0.02f, 0.46f, 1f);
+        _root!.transform.localPosition = (Vector3) HangingPlace + offset;
+        _root.transform.localScale = Vector3.one * looks.Sizes[3];
+        var size = shown.Count > 1 ? 1.1f : 1.6f;
+        const float thread = 0.45f;
+        // The middle of the whole cocoon below the point it hangs from
+        var bottom = -thread - CocoonIcons.Tall * size;
+        for (var i = 0; i < shown.Count; i++) {
+            var index = i;
+            var one = new GameObject($"Hanging{i}") { layer = _root.layer };
+            one.transform.SetParent(_root.transform, false);
+            one.transform.localPosition = new Vector3(i * 0.64f, 0f, 0f);
+
+            // To where the thread of the cocoon's own picture begins
+            var line = Patch(layer, order, one.transform);
+            var length = thread + CocoonIcons.Tall * size * 0.08f;
+            line.SoftBlock(0.012f, length, Fade);
+            line.Object.transform.localPosition = new Vector3(0f, -length / 2f, 0f);
+            line.Paint(new Color(0.84f, 0.88f, 0.95f, 0.9f));
+
+            var glow = Sprite(CocoonIcons.Glow(), layer, order + 1, Color.clear, one.transform);
+            glow.transform.localPosition = new Vector3(0f, bottom + CocoonIcons.Tall * size * 0.43f, 0f);
+            glow.transform.localScale = Vector3.one * (size * 0.95f);
+            var body = Sprite(CocoonIcons.Shape(), layer, order + 2, new Color(0.75f, 0.8f, 0.88f, 0.35f), one.transform);
+            body.transform.localPosition = new Vector3(0f, bottom, 0f);
+            body.transform.localScale = Vector3.one * size;
+            var fill = Sprite(null, layer, order + 3, Color.white, one.transform);
+            fill.transform.localPosition = body.transform.localPosition;
+            fill.transform.localScale = body.transform.localScale;
+            var rows = -1;
+            _draw.Add(now => {
+                var amount = Mathf.Clamp01(now[index].Fill);
+                var wanted = Mathf.RoundToInt(amount * 64);
+                if (wanted != rows) {
+                    rows = wanted;
+                    fill.sprite = rows > 0 ? Lower(CocoonIcons.Shape(), rows / 64f) : null;
+                }
+
+                fill.color = amount >= 1f ? looks.Full : new Color(0.84f, 0.89f, 0.97f, 1f);
+                glow.color = amount >= 1f ? Glowing(looks) : Color.clear;
+                one.transform.localRotation = Quaternion.Euler(
+                    0f, 0f, Mathf.Sin(Time.unscaledTime * 1.4f + index * 1.3f) * 4f
+                );
+            });
         }
-
-        var body = Sprite(CocoonIcons.Shape(), layer, order + 2, new Color(0.75f, 0.8f, 0.88f, 0.35f));
-        body.transform.localPosition = new Vector3(0f, -1.45f, 0f);
-        body.transform.localScale = Vector3.one * 1.6f;
-        var glow = Sprite(CocoonIcons.Glow(), layer, order + 1, Color.clear);
-        glow.transform.localPosition = new Vector3(0f, -0.95f, 0f);
-        glow.transform.localScale = Vector3.one * 1.5f;
-        var fill = Sprite(null, layer, order + 3, Color.white);
-        fill.transform.localPosition = body.transform.localPosition;
-        fill.transform.localScale = body.transform.localScale;
-        if (shown.Count > 1) Text(shown.Count.ToString(), new Vector3(0.55f, -1.2f, 0f), layer, order + 4, 4f);
-        var rows = -1;
-        _draw.Add(now => {
-            // The one that is being filled
-            var amount = Mathf.Clamp01(now.FirstOrDefault(c => c.Fill < 1f)?.Fill ?? 1f);
-            var wanted = Mathf.RoundToInt(amount * 64);
-            if (wanted != rows) {
-                rows = wanted;
-                fill.sprite = rows > 0 ? Lower(CocoonIcons.Shape(), rows / 64f) : null;
-            }
-
-            var full = now.Any(c => c.Fill >= 1f);
-            fill.color = amount >= 1f ? looks.Full : new Color(0.84f, 0.89f, 0.97f, 1f);
-            glow.color = full ? Glowing(looks) : Color.clear;
-            _root!.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.unscaledTime * 1.4f) * 5f);
-        });
     }
 
     /// <summary>7: the head of whoever is carried with the name below, filling from the bottom.</summary>
     private void Masks(IReadOnlyList<CarriedLook> shown, Vector3 offset, int layer, int order) {
         var looks = LooksSettings.Current;
-        _root!.transform.localPosition = new Vector3(0.55f, -0.95f, 0f) + offset;
-        _root.transform.localScale = Vector3.one * looks.IndicatorSize;
+        _root!.transform.localPosition = (Vector3) MasksPlace + offset;
+        _root.transform.localScale = Vector3.one * (MasksSize * looks.Sizes[6]);
         var head = Head();
+        var bounds = head.Bounds;
+        var scale = 0.7f / Mathf.Max(0.001f, Mathf.Max(bounds.width, bounds.height));
+        var material = Plain(head.Texture);
         for (var i = 0; i < shown.Count; i++) {
             var index = i;
-            var at = new Vector3(i * 1.1f, 0f, 0f);
-            var size = head.bounds.size.y > 0f ? 0.7f / head.bounds.size.y : 1f;
-            var back = Sprite(head, layer, order + 1, new Color(0.35f, 0.38f, 0.45f, 0.55f));
+            var at = new Vector3(i * 1.15f, 0f, 0f);
             var glow = Sprite(CocoonIcons.Glow(), layer, order, Color.clear);
             glow.transform.localPosition = at;
-            back.transform.localPosition = at;
-            back.transform.localScale = Vector3.one * size;
-            var fill = Sprite(null, layer, order + 2, Color.white);
-            fill.transform.localScale = back.transform.localScale;
-            Text(shown[i].Name, at + new Vector3(0f, -0.55f, 0f), layer, order + 3, 2.2f);
+            var back = Patch(layer, order + 1, material: material);
+            back.Picture(head, scale, 1f);
+            back.Paint(new Color(0.35f, 0.38f, 0.45f, 0.55f));
+            back.Object.transform.localPosition = at;
+            var fill = Patch(layer, order + 2, material: material);
+            fill.Object.transform.localPosition = at;
+            Text(shown[i].Name, at + new Vector3(0f, -0.55f, 0f), layer, order + 3, 2.5f);
             var part = -1;
             _draw.Add(now => {
                 var amount = Mathf.Clamp01(now[index].Fill);
-                var wanted = Mathf.RoundToInt(amount * 40f);
+                var wanted = Mathf.RoundToInt(amount * 64f);
                 if (wanted != part) {
                     part = wanted;
-                    fill.sprite = part > 0 ? Lower(head, part / 40f) : null;
-                    // Standing on the bottom of the whole head
-                    fill.transform.localPosition = at + new Vector3(0f, head.bounds.min.y * size, 0f);
+                    fill.Picture(head, scale, part / 64f);
                 }
 
-                fill.color = amount >= 1f ? looks.Full : now[index].Team;
+                fill.Paint(amount >= 1f ? looks.Full : now[index].Team);
                 glow.color = amount >= 1f ? Glowing(looks) : Color.clear;
             });
         }
@@ -258,7 +298,7 @@ internal class CocoonIndicators {
                     foreach (var part in new[] { "Glow", "Back", "Fill" }) {
                         var made = new GameObject($"{part}{i}");
                         made.transform.SetParent(one.transform, false);
-                        made.transform.localPosition = new Vector3(x, part == "Glow" ? 0f : -0.32f, 0f);
+                        made.transform.localPosition = new Vector3(x, part == "Glow" ? 0f : -CocoonIcons.Tall / 2f, 0f);
                         var renderer = made.AddComponent<SpriteRenderer>();
                         renderer.sortingLayerID = look.sortingLayerID;
                         renderer.sortingOrder = look.sortingOrder + (part == "Glow" ? 1 : part == "Back" ? 2 : 3);
@@ -281,8 +321,9 @@ internal class CocoonIndicators {
             }
 
             var float_ = Mathf.Sin(Time.time * 2f) * 0.07f;
-            one.transform.position = at.position + new Vector3(looks.OffsetX, 1.55f + float_ + looks.OffsetY, -0.002f);
-            one.transform.localScale = Vector3.one * (0.8f * looks.IndicatorSize);
+            one.transform.position =
+                at.position + new Vector3(looks.Rights[4], AbovePlace + float_ + looks.Ups[4], -0.002f);
+            one.transform.localScale = Vector3.one * (0.8f * looks.Sizes[4]);
         }
 
         foreach (var player in _above.Keys.Where(p => carriers.All(c => c.Player != p)).ToList()) {
@@ -306,43 +347,96 @@ internal class CocoonIndicators {
 
         var rect = whole.textureRect;
         rect.height = Mathf.Max(1f, rect.height * part);
-        made = UnityEngine.Sprite.Create(whole.texture, rect, new Vector2(0.5f, 0f), whole.pixelsPerUnit);
+        made = UnityEngine.Sprite.Create(
+            whole.texture, rect, new Vector2(0.5f, 0f), whole.pixelsPerUnit, 0, SpriteMeshType.FullRect
+        );
         Cuts[key] = made;
         return made;
     }
 
-    /// <summary>The game's picture of Hornet's head on the map; a plain mask where it cannot be cut to size.</summary>
-    private static Sprite Head() {
+    /// <summary>
+    /// The game's picture of Hornet's head: the compass mark of its map. It may be a sprite or a piece of a tk2d atlas;
+    /// either way its own points and their places in the texture are taken. A drawn mask only if there is none.
+    /// </summary>
+    private static HeadPicture Head() {
+        HeadPicture? head = null;
         try {
             var gameManager = global::GameManager.instance;
             var compass = gameManager == null || gameManager.gameMap == null ? null : gameManager.gameMap.compassIcon;
-            var picture = compass == null ? null : compass.GetComponentInChildren<SpriteRenderer>(true);
-            if (picture != null && picture.sprite != null) {
-                // Throws for a picture that is packed tightly, which cannot be filled in part
-                _ = picture.sprite.textureRect;
-                return picture.sprite;
-            }
+            if (compass != null) head = OfTk2d(compass) ?? OfSprite(compass);
         } catch (Exception e) {
             Logger.Debug($"No picture of the head: {e.Message}");
         }
 
-        return _mask ??= UnityEngine.Sprite.Create(
-            CocoonIcons.Draw(56, 64, (x, y) => {
-                // A round face with two horns
-                var face = 22f - new Vector2(x - 27.5f, (y - 22f) * 1.1f).magnitude;
-                var horn = 7f * (1f - Mathf.Clamp01((y - 30f) / 32f)) -
-                           Mathf.Abs(Mathf.Abs(x - 27.5f) - (11f + (y - 30f) * 0.25f));
-                var eye = new Vector2(Mathf.Abs(x - 27.5f) - 9f, y - 17f).magnitude < 5f;
-                return eye ? 0f : Mathf.Max(Mathf.Clamp01(face), y > 30 ? Mathf.Clamp01(horn) : 0f);
-            }), new Rect(0, 0, 56, 64), new Vector2(0.5f, 0.5f), 100f
+        head ??= _mask ??= Drawn();
+        TestEventLog.Log("looks_head", ("picture", head.Source), ("texture", head.Texture.name));
+        return head;
+    }
+
+    private static HeadPicture? OfTk2d(GameObject compass) {
+        var sprite = compass.GetComponentInChildren<tk2dSprite>(true);
+        var definition = sprite == null ? null : sprite.GetCurrentSpriteDef();
+        if (definition == null) return null;
+
+        var material = definition.materialInst != null ? definition.materialInst : definition.material;
+        if (material == null || material.mainTexture == null || definition.positions.Length == 0) return null;
+
+        return new HeadPicture(
+            $"map compass, tk2d {definition.name}", material.mainTexture,
+            definition.positions.Select(p => new Vector2(p.x, p.y)).ToArray(), definition.uvs, definition.indices
         );
     }
 
-    private static Sprite? _mask;
+    private static HeadPicture? OfSprite(GameObject compass) {
+        var renderer = compass.GetComponentInChildren<SpriteRenderer>(true);
+        var sprite = renderer == null ? null : renderer.sprite;
+        return sprite == null
+            ? null
+            : new HeadPicture(
+                $"map compass, sprite {sprite.name}", sprite.texture, sprite.vertices, sprite.uv,
+                sprite.triangles.Select(t => (int) t).ToArray()
+            );
+    }
 
-    private SpriteRenderer Sprite(Sprite? sprite, int layer, int order, Color colour) {
+    /// <summary>A tall pale face with two long horns that curve upwards, and two slanted eyes.</summary>
+    private static HeadPicture Drawn() {
+        var texture = CocoonIcons.Draw(192, 256, (x, y) => {
+            var side = Mathf.Abs(x - 95.5f);
+            var face = 56f - new Vector2(side, (y - 66f) * 0.9f).magnitude;
+            var up = Mathf.Clamp01((y - 90f) / 160f);
+            var horn = y < 90f ? 0f : 22f * (1f - up) - Mathf.Abs(side - (30f + 44f * Mathf.Sin(up * 2.2f)));
+            var eye = new Vector2((side - 24f) * 1.5f + (y - 52f) * 0.4f, y - 52f - (side - 24f) * 0.4f).magnitude;
+            return eye < 18f ? 0f : Mathf.Max(Mathf.Clamp01(face), Mathf.Clamp01(horn));
+        });
+        return new HeadPicture(
+            "drawn mask", texture,
+            [new Vector2(-0.96f, -1.28f), new Vector2(-0.96f, 1.28f), new Vector2(0.96f, 1.28f), new Vector2(0.96f, -1.28f)],
+            [Vector2.zero, Vector2.up, Vector2.one, Vector2.right], [0, 1, 2, 0, 2, 3]
+        );
+    }
+
+    private static HeadPicture? _mask;
+
+    /// <summary>The width over which an edge fades out: more than one dot of a small screen.</summary>
+    private const float Fade = 0.035f;
+
+    private Material Plain(Texture texture) {
+        var material = new Material(Shader.Find("Sprites/Default")) { mainTexture = texture };
+        _materials.Add(material);
+        return material;
+    }
+
+    private IndicatorPatch Patch(int layer, int order, Transform? parent = null, Material? material = null) {
+        var patch = new IndicatorPatch(
+            parent ?? _root!.transform, material ?? (_plain ??= Plain(Texture2D.whiteTexture)), layer, order
+        );
+        _patches.Add(patch);
+        return patch;
+    }
+
+    private SpriteRenderer Sprite(Sprite? sprite, int layer, int order, Color colour, Transform? parent = null) {
         var part = new GameObject("Part") { layer = _root!.layer };
-        part.transform.SetParent(_root.transform, false);
+        part.transform.SetParent(parent ?? _root.transform, false);
         var renderer = part.AddComponent<SpriteRenderer>();
         renderer.sprite = sprite;
         renderer.color = colour;
@@ -362,33 +456,6 @@ internal class CocoonIndicators {
     private static void Set(SpriteRenderer block, float left, float y, float width, float height) {
         block.transform.localPosition = new Vector3(left + width / 2f, y, 0f);
         block.transform.localScale = new Vector3(width, height, 1f);
-    }
-
-    private LineRenderer Line(int layer, int order, float width) {
-        var part = new GameObject("Line") { layer = _root!.layer };
-        part.transform.SetParent(_root.transform, false);
-        var line = part.AddComponent<LineRenderer>();
-        var material = new Material(Shader.Find("Sprites/Default"));
-        _materials.Add(material);
-        line.sharedMaterial = material;
-        line.useWorldSpace = false;
-        line.widthMultiplier = width * LooksSettings.Current.IndicatorSize;
-        line.sortingLayerID = layer;
-        line.sortingOrder = order;
-        return line;
-    }
-
-    private static void Arc(LineRenderer line, float from, float sweep, float radius) {
-        line.positionCount = RingPoints;
-        for (var i = 0; i < RingPoints; i++) {
-            var angle = (from + sweep * i / (RingPoints - 1)) * Mathf.Deg2Rad;
-            line.SetPosition(i, new Vector3(Mathf.Sin(angle), Mathf.Cos(angle), 0f) * radius);
-        }
-    }
-
-    private static void Paint(LineRenderer line, Color colour) {
-        line.startColor = colour;
-        line.endColor = colour;
     }
 
     /// <summary>Words in the display, in a font that the game's display has loaded; nothing without one.</summary>

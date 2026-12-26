@@ -2,6 +2,7 @@
 
 using System;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json;
 using SSMP.Util;
 using UnityEngine;
@@ -39,7 +40,12 @@ internal class LooksSettings {
     public bool MixOver;
     /// <summary>1 to 7, as listed in <see cref="Indicators"/>.</summary>
     public int Indicator = 1;
-    public float IndicatorSize = 1f, OffsetX, OffsetY;
+    /// <summary>
+    /// Size and place of each indicator, in the order of <see cref="Indicators"/>: 1 and 0 are its own start place.
+    /// </summary>
+    public float[] Sizes = Each(1f), Rights = Each(0f), Ups = Each(0f);
+
+    private static float[] Each(float value) => Enumerable.Repeat(value, Indicators.Length).ToArray();
 
     private static LooksSettings? _current;
     private static float _storeAt;
@@ -49,12 +55,14 @@ internal class LooksSettings {
 
     public static LooksSettings Current => _current ??= Load();
 
+    [JsonIgnore]
     public Color Carry => CarryColour switch {
         "steel" => new Color(0.24f, 0.28f, 0.34f),
         "own" => Own(CarryOwn),
         _ => Color.black
     };
 
+    [JsonIgnore]
     public Color Full => FullColour switch {
         // Clear and cool, far from the yellowish green of the poison tools
         "green" => new Color(0.3f, 1f, 0.62f),
@@ -69,6 +77,10 @@ internal class LooksSettings {
     private static LooksSettings Load() {
         try {
             if (File.Exists(FilePath) && FileUtil.LoadObjectFromJsonFile<LooksSettings>(FilePath) is { } read) {
+                if (read.Sizes?.Length != Indicators.Length) read.Sizes = Each(1f);
+                if (read.Rights?.Length != Indicators.Length) read.Rights = Each(0f);
+                if (read.Ups?.Length != Indicators.Length) read.Ups = Each(0f);
+                read.Indicator = System.Math.Max(1, System.Math.Min(Indicators.Length, read.Indicator));
                 return read;
             }
         } catch (Exception e) {

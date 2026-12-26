@@ -45,7 +45,20 @@ internal class LooksPanel : MonoBehaviour {
     public LooksTry Try = null!;
     public Action Take = null!;
 
-    private Vector2 _scroll;
+    private static readonly string[] Tabs = ["Aura", "Colors", "Indicator", "Cocoons"];
+
+    /// <summary>The words shown for the ids, which stay in the log and the commands.</summary>
+    private static readonly Dictionary<string, string> Words = new() {
+        ["none"] = "None", ["charge-faint"] = "Charge glow, faint", ["charge-strong"] = "Charge glow, strong",
+        ["silk-threads"] = "Silk threads, short", ["silk-long"] = "Silk threads, long", ["wisps"] = "Smoke, light",
+        ["wisps-dense"] = "Smoke, dense", ["thread"] = "Black thread", ["thread-pulse"] = "Black thread, pulsing",
+        ["thread-pooled"] = "Black thread, pooled", ["icons"] = "Small icons", ["ring"] = "Ring around the crest",
+        ["second bar"] = "Second silk bar", ["hanging"] = "Hanging cocoons", ["at the hero"] = "Above the head",
+        ["aura only"] = "Aura only", ["masks"] = "Heads with names", ["black"] = "Black", ["steel"] = "Steel",
+        ["gold"] = "Gold", ["green"] = "Green", ["own"] = "My own"
+    };
+
+    private int _tab = 3, _picked = 3;
     private bool _wasVisible;
     private readonly List<PlayerAction> _muted = [];
 
@@ -110,10 +123,10 @@ internal class LooksPanel : MonoBehaviour {
             var window = Window;
             GUI.Box(window, GUIContent.none);
             GUI.Box(window, "Looks of carried cocoons (F7 closes)");
+            // Only between two frames, so that both passes of one see the same
+            if (Event.current.type == EventType.Layout) _tab = _picked;
             GUILayout.BeginArea(new Rect(window.x + 8f, window.y + 24f, window.width - 16f, window.height - 32f));
-            _scroll = GUILayout.BeginScrollView(_scroll);
             Contents();
-            GUILayout.EndScrollView();
             GUILayout.EndArea();
             GUI.matrix = before;
         } catch (ArgumentException) {
@@ -126,45 +139,64 @@ internal class LooksPanel : MonoBehaviour {
 
     private void Contents() {
         var looks = LooksSettings.Current;
+        _picked = GUILayout.Toolbar(_picked, Tabs);
+        GUILayout.Space(8f);
         GUI.changed = false;
 
-        GUILayout.Label("Tried out on your hero: cocoons carried");
-        Try.Cocoons = GUILayout.Toolbar(Try.Cocoons, ["0", "1", "2", "3", "4"]);
-        for (var i = 0; i < Try.Cocoons; i++) Try.Fill[i] = Slider($"fill {i + 1}", Try.Fill[i], 0f, 1f);
-        GUILayout.BeginHorizontal();
-        var take = GUILayout.Button("take");
-        var hit = GUILayout.Button("hit");
-        GUILayout.EndHorizontal();
-        // The tries are not kept: only what follows is a change
-        GUI.changed = false;
+        var take = false;
+        var hit = false;
+        switch (_tab) {
+            case 0:
+                GUILayout.Label("Aura while carrying");
+                looks.CarryAura = Choice(looks.CarryAura, LooksSettings.Auras, looks.CarryColour == "black");
+                GUILayout.Label("Aura when full");
+                looks.FullAura = Choice(looks.FullAura, LooksSettings.Auras, false);
+                GUILayout.Space(8f);
+                looks.Amount = Slider("Amount", looks.Amount, 0.2f, 3f);
+                looks.Size = Slider("Size", looks.Size, 0.4f, 2.5f);
+                looks.Opacity = Slider("Strength", looks.Opacity, 0.1f, 2f);
+                looks.Speed = Slider("Speed", looks.Speed, 0.2f, 3f);
+                looks.Rim = Slider("Pale edge", looks.Rim, 0f, 3f);
+                break;
+            case 1:
+                GUILayout.Label("Color while carrying");
+                looks.CarryColour = Choice(looks.CarryColour, LooksSettings.CarryColours, false);
+                if (looks.CarryColour == "own") Rgb(looks.CarryOwn);
+                GUILayout.Space(8f);
+                GUILayout.Label("Color when full");
+                looks.FullColour = Choice(looks.FullColour, LooksSettings.FullColours, false);
+                if (looks.FullColour == "own") Rgb(looks.FullOwn);
+                GUILayout.Space(8f);
+                looks.MixOver = GUILayout.Toggle(looks.MixOver, "Change over slowly as the cocoon fills");
+                break;
+            case 2:
+                looks.Indicator = 1 + GUILayout.SelectionGrid(
+                    looks.Indicator - 1, LooksSettings.Indicators.Select(i => Words[i]).ToArray(), 1
+                );
+                GUILayout.Space(8f);
+                GUILayout.Label("Size and place of this one");
+                var chosen = looks.Indicator - 1;
+                looks.Sizes[chosen] = Slider("Size", looks.Sizes[chosen], 0.4f, 2.5f);
+                looks.Rights[chosen] = Slider("Right", looks.Rights[chosen], -4f, 8f);
+                looks.Ups[chosen] = Slider("Up", looks.Ups[chosen], -4f, 2f);
+                break;
+            default:
+                GUILayout.Label("Try it on your hero: cocoons carried");
+                Try.Cocoons = GUILayout.Toolbar(Try.Cocoons, ["0", "1", "2", "3", "4"]);
+                for (var i = 0; i < Try.Cocoons; i++) {
+                    Try.Fill[i] = Slider($"Silk in {i + 1}", Try.Fill[i], 0f, 1f);
+                }
 
-        GUILayout.Label("Aura while carrying");
-        looks.CarryAura = Choice(looks.CarryAura, LooksSettings.Auras);
-        GUILayout.Label("Colour while carrying");
-        looks.CarryColour = Choice(looks.CarryColour, LooksSettings.CarryColours);
-        if (looks.CarryColour == "own") Rgb(looks.CarryOwn);
-
-        GUILayout.Label("Aura when full");
-        looks.FullAura = Choice(looks.FullAura, LooksSettings.Auras);
-        GUILayout.Label("Colour when full");
-        looks.FullColour = Choice(looks.FullColour, LooksSettings.FullColours);
-        if (looks.FullColour == "own") Rgb(looks.FullOwn);
-        looks.MixOver = GUILayout.Toggle(looks.MixOver, "mix over as the cocoon fills");
-
-        looks.Amount = Slider("amount", looks.Amount, 0.2f, 3f);
-        looks.Size = Slider("size", looks.Size, 0.4f, 2.5f);
-        looks.Opacity = Slider("opacity", looks.Opacity, 0.1f, 2f);
-        looks.Speed = Slider("speed", looks.Speed, 0.2f, 3f);
-        looks.Rim = Slider("pale rim", looks.Rim, 0f, 3f);
-
-        GUILayout.Label("Indicator");
-        looks.Indicator = 1 + GUILayout.SelectionGrid(looks.Indicator - 1, LooksSettings.Indicators, 2);
-        looks.IndicatorSize = Slider("size", looks.IndicatorSize, 0.4f, 2.5f);
-        looks.OffsetX = Slider("right", looks.OffsetX, -4f, 8f);
-        looks.OffsetY = Slider("up", looks.OffsetY, -4f, 2f);
+                take = GUILayout.Button("Take one more");
+                hit = GUILayout.Button("Add silk, like one hit");
+                // The tries are not kept
+                GUI.changed = false;
+                break;
+        }
 
         if (GUI.changed) LooksSettings.Changed();
 
+        GUILayout.FlexibleSpace();
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Copy settings")) GUIUtility.systemCopyBuffer = looks.Describe();
         if (GUILayout.Button("Reset")) LooksSettings.Reset();
@@ -174,9 +206,11 @@ internal class LooksPanel : MonoBehaviour {
         if (hit) Try.Hit();
     }
 
-    private static string Choice(string now, string[] all) {
+    private static string Choice(string now, string[] all, bool black) {
         var index = System.Math.Max(0, Array.IndexOf(all, now));
-        return all[GUILayout.SelectionGrid(index, all, all.Length > 4 ? 2 : all.Length)];
+        var names = all.Select(id => black && id.StartsWith("wisps") ? "Black " + Words[id].ToLowerInvariant() : Words[id])
+                       .ToArray();
+        return all[GUILayout.SelectionGrid(index, names, all.Length > 4 ? 2 : all.Length)];
     }
 
     private static float Slider(string name, float value, float least, float most) {
@@ -188,8 +222,8 @@ internal class LooksPanel : MonoBehaviour {
     }
 
     private static void Rgb(float[] colour) {
-        colour[0] = Slider("red", colour[0], 0f, 1f);
-        colour[1] = Slider("green", colour[1], 0f, 1f);
-        colour[2] = Slider("blue", colour[2], 0f, 1f);
+        colour[0] = Slider("Red", colour[0], 0f, 1f);
+        colour[1] = Slider("Green", colour[1], 0f, 1f);
+        colour[2] = Slider("Blue", colour[2], 0f, 1f);
     }
 }
