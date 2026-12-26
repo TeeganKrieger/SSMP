@@ -171,10 +171,11 @@ internal partial class RunManager {
         var alive = hero != null && !hero.cState.dead;
         var watching = Spectator is { IsActive: true };
         var real = running && !Rules.CarrierCanBind && !_status!.Over;
-        var own = real && alive && !IsOut && !TakeShow.Hides && Carried is { Count: > 0 } carried && !carried.All(Filled);
-        var tried = alive && !TakeShow.Hides && Enumerable.Range(0, _try.Cocoons).Any(i => _try.Fill[i] < 1f);
+        // Until the cocoon is gone, also when it is full
+        var own = real && alive && !IsOut && !TakeShow.Hides && Carried.Count > 0;
+        var tried = alive && !TakeShow.Hides && _try.Cocoons > 0;
         var watched = real && Spectator?.Target is { } target && !TakeShow.HidesFor(target) &&
-                      CarriedBy(target).Any(c => c.Silk < c.Needed);
+                      CarriedBy(target).Count > 0;
         Infestation.Update(own, tried, watching, watched, running || _laid != null);
     }
 

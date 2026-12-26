@@ -14,7 +14,7 @@ using Logger = SSMP.Logging.Logger;
 namespace SSMP.Game.Client.Run;
 
 /// <summary>
-/// Whoever carries a cocoon that is not full is infested by the one whose cocoon it is, with what the game has for the
+/// Whoever carries a cocoon is infested by the one whose cocoon it is, with what the game has for the
 /// Cursed crest: the overgrown silk bar with room for 3 silk and the Bind that fails. The crest itself is never equipped
 /// and the game is never told so beyond the few calls that draw and run these: conversations, the corpse, saves,
 /// achievements and the map stay as they are.
@@ -106,10 +106,10 @@ internal static class Infestation {
     }
 
     /// <summary>Once a frame.</summary>
-    /// <param name="own">The own player carries a cocoon that is not full.</param>
+    /// <param name="own">The own player carries a cocoon.</param>
     /// <param name="tried">The own player only tries it out with <c>/debug looks</c>.</param>
     /// <param name="watching">The display is that of somebody who is watched.</param>
-    /// <param name="watched">That one carries a cocoon that is not full.</param>
+    /// <param name="watched">That one carries a cocoon.</param>
     /// <param name="world">A world in which somebody can become infested is played.</param>
     public static void Update(bool own, bool tried, bool watching, bool watched, bool world) {
         var on = _ready && LooksSettings.Current.InfestColour != "off";
