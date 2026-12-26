@@ -1,3 +1,13 @@
+<!--
+Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+Changes:
+2026-11-15: Godseeker data entry removed (original project's entity-sync branch)
+2026-12-20: the git commit is put into the version; added the boss rewards resource
+2026-12-23: a switch that misses an enum value is an error
+2026-12-24: fixed names for embedded resources, added the quest table
+2026-12-25: LICENSE and CHANGELOG.md are copied into the build output
+-->
 <Project Sdk="Microsoft.NET.Sdk">
 
     <!-- 
@@ -62,6 +72,11 @@
         <InternalsVisibleTo Include="SSMPServer"/>
     </ItemGroup>
 
+    <!--The license and the list of changes go along with every build (LGPL 2.1)-->
+    <ItemGroup>
+        <None Include="..\LICENSE;..\CHANGELOG.md" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="\" Visible="false"/>
+    </ItemGroup>
+
     <ItemGroup>
         <EmbeddedResource Include="Ui\Resources\Images\*.png" LogicalName="SSMP.Ui.Resources.Images.%(Filename)%(Extension)"/>
         <EmbeddedResource Include="Ui\Resources\Images\*.dat" LogicalName="SSMP.Ui.Resources.Images.%(Filename)%(Extension)"/>
@@ -89,6 +104,8 @@
             <Binaries Include="$(TargetPath)"/>
             <Binaries Include="$(TargetDir)/$(TargetName).pdb"/>
             <Binaries Include="$(TargetDir)/*.dll"/>
+            <Binaries Include="$(TargetDir)/LICENSE"/>
+            <Binaries Include="$(TargetDir)/CHANGELOG.md"/>
         </ItemGroup>
 
         <Copy SourceFiles="@(Binaries)" DestinationFolder="%(OutputDirectory.Identity)/"/>

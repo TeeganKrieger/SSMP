@@ -1,3 +1,10 @@
+<!--
+This file is part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+Changes:
+2026-12-20 to 2026-12-25: documented difficulty, teleport, worlds, saves, menus, commands, server and settings
+2026-12-25: added the section on license and origin
+-->
 # SSMP <img src="res/round_icon.svg" width="52" align="right">
 
 ## What is Silksong Multiplayer?
@@ -5,6 +12,13 @@ As the name might suggest, Silksong Multiplayer (SSMP) is a multiplayer mod for 
 The main purpose of this mod is to allow people to host games and let others join them in their adventures.
 There is a dedicated [Discord server](https://discord.gg/KbgxvDyzHP) for the mod where you can ask questions or generally talk about the mod.
 Moreover, you can leave suggestions or bug reports. The latest announcements will be posted there.
+
+## License and origin
+This is a modified version of [SSMP](https://github.com/Extremelyd1/SSMP) by Extremelyd1 and contributors, licensed
+under the [GNU Lesser General Public License, version 2.1](LICENSE) or later.
+What was changed, when, and from which version of the original is listed in [CHANGELOG.md](CHANGELOG.md) and at the top
+of the modified files. The source code of this version is at <https://github.com/TeeganKrieger/SSMP> (branch `dev`).
+The releases and the Thunderstore package mentioned below are those of the original project, not of this version.
 
 ## Install
 ### Thunderstore

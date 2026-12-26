@@ -1,5 +1,3 @@
-// Part of SSMP, from the original project's entity-sync branch. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
-
 using System.Collections.Generic;
 using GlobalEnums;
 using UnityEngine;
