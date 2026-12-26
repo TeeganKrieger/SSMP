@@ -14,6 +14,7 @@
 // 2026-12-25: Wired in spectating anywhere in the world; nothing of a watched room is sent
 // 2026-12-25: The pause menu gets what a dead player can do
 // 2026-12-25: The debug command tries out the looks of carried cocoons
+// 2026-12-26: /debug take
 
 using System;
 using System.Collections.Generic;
@@ -658,7 +659,8 @@ internal partial class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new AddonCommand(_addonManager, _netClient));
         _commandManager.RegisterCommand(
             new DebugCommand(
-                variant => _bossDeathManager.ShowDemo(variant), _worldSpectator.Debug, _runManager.DebugLooks
+                variant => _bossDeathManager.ShowDemo(variant), _worldSpectator.Debug, _runManager.DebugLooks,
+                _runManager.DebugTake
             )
         );
         _commandManager.RegisterCommand(new InviteCommand());
