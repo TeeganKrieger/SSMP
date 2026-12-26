@@ -35,8 +35,13 @@ internal static class Watching {
         return candidates[index];
     }
 
-    public static string Label(string name, int choices) =>
-        choices > 1 ? $"Watching {name}  (left / right to switch)" : $"Watching {name}";
+    public static string Label(string name, int choices) => WithHint($"Watching {name}", choices);
+
+    /// <summary>The line for a place, which is one of the choices too.</summary>
+    public static string PlaceLabel(string place, int choices) => WithHint($"Watching: {place}", choices);
+
+    private static string WithHint(string line, int choices) =>
+        choices > 1 ? $"{line}  (left / right to switch)" : line;
 
     /// <summary>
     /// Move the camera one frame towards the watched player, or right there.

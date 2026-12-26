@@ -51,6 +51,9 @@ internal class WorldSpectator : IWorldSpectator {
     /// <summary>Seconds after which a lost connection that did not lead to the menu ends the watching anyway.</summary>
     private const float NoMenuSeconds = 30f;
 
+    /// <summary>The place among the choices, after all players.</summary>
+    private const ushort PlaceChoice = ushort.MaxValue;
+
     /// <summary>Whether the local player watches right now. Much of the client keeps still then.</summary>
     public static bool IsSpectating { get; private set; }
 
@@ -66,9 +69,21 @@ internal class WorldSpectator : IWorldSpectator {
 
     private readonly SpectatorHero _hero = new();
     private readonly WatchView _view = new();
+    private readonly WatchColours _colours = new();
+    private readonly WatchHud _hud = new();
+    private readonly HudReporter _reporter;
     private readonly WatchText _text = new(230f);
 
     private Func<IReadOnlyCollection<ushort>> _targets = () => [];
+    private Func<WatchPlace?>? _place;
+
+    /// <summary>The place as of the last choosing.</summary>
+    private WatchPlace? _spot;
+
+    /// <summary>The place was chosen by hand: a player who turns up does not take over.</summary>
+    private bool _placeChosen;
+
+    /// <summary>A player's id, <see cref="PlaceChoice"/>, or null.</summary>
     private ushort? _target;
     private ushort? _preferred;
 
@@ -127,21 +142,32 @@ internal class WorldSpectator : IWorldSpectator {
         _teleportManager = teleportManager;
         _saveManager = saveManager;
         _gamemode = gamemode;
+        _reporter = new HudReporter(netClient);
     }
 
     public bool IsActive => IsSpectating;
 
-    public ushort? Target => IsSpectating ? _target : null;
+    public ushort? Target => IsSpectating && _target != PlaceChoice ? _target : null;
 
     public void RegisterPacketHandlers(PacketManager packetManager) {
         packetManager.RegisterClientUpdatePacketHandler<SpectateViewData>(ClientUpdatePacketId.Spectate, OnView);
+        packetManager.RegisterClientUpdatePacketHandler<SpectateHudViewData>(
+            ClientUpdatePacketId.SpectateHud, _hud.OnValues
+        );
+        packetManager.RegisterClientUpdatePacketHandler<SpectateHudWantedData>(
+            ClientUpdatePacketId.SpectateHudWanted, _reporter.OnWanted
+        );
+        MonoBehaviourUtil.Instance.OnUpdateEvent += _reporter.Update;
     }
 
     public void DeregisterPacketHandlers(PacketManager packetManager) {
         packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.Spectate);
+        packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SpectateHud);
+        packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SpectateHudWanted);
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= _reporter.Update;
     }
 
-    public bool AtPlace => false;
+    public bool AtPlace => IsSpectating && _target == PlaceChoice;
 
     public void Begin(Func<IReadOnlyCollection<ushort>> targets, Func<WatchPlace?>? place = null) {
         if (IsSpectating) return;
@@ -161,6 +187,9 @@ internal class WorldSpectator : IWorldSpectator {
 
         IsSpectating = true;
         _targets = targets;
+        _place = place;
+        _spot = null;
+        _placeChosen = false;
         _target = _preferred = null;
         _where = null;
         _room = "";
@@ -178,6 +207,7 @@ internal class WorldSpectator : IWorldSpectator {
         // The picture stays where it is until there is another room to show
         global::GameManager.instance.cameraCtrl.FreezeInPlace(true);
         _hero.Hold();
+        _hud.Begin();
         // The server takes the player out of their room with this
         Send();
         TestEventLog.Log("spectate_world_started", ("scene", SceneUtil.GetCurrentSceneName()));
@@ -252,8 +282,8 @@ internal class WorldSpectator : IWorldSpectator {
             ServerUpdatePacketId.Spectate,
             new SpectateData {
                 Active = IsSpectating,
-                HasTarget = _target != null,
-                Target = _target ?? 0,
+                HasTarget = Target != null,
+                Target = Target ?? 0,
                 Loaded = _room,
                 Load = _loads,
                 NeedsRoom = _needsRoom
@@ -274,6 +304,7 @@ internal class WorldSpectator : IWorldSpectator {
             var done = false;
             try {
                 _hero.Hold();
+                if (!_ending) _hud.Update(Target);
                 if (!_ending) Tick();
                 else done = ReadyToEnd();
             } catch (Exception e) {
@@ -291,6 +322,8 @@ internal class WorldSpectator : IWorldSpectator {
         // To the menu: no room is loaded any more and nothing is saved until the game is there
         var reason = _netClient.IsConnected ? "menu" : "disconnect";
         _text.Set(null);
+        _hud.Restore();
+        _colours.Restore();
         var since = Time.unscaledTime;
         while (!IsAtMenu() && (EventHooks.IsReturningToMainMenu || Time.unscaledTime - since < NoMenuSeconds)) {
             try {
@@ -329,6 +362,7 @@ internal class WorldSpectator : IWorldSpectator {
         var ended = _ended;
         _ended = null;
         _text.Set(null);
+        _colours.Restore();
         try {
             _view.Restore();
             _hero.Release();
@@ -336,6 +370,9 @@ internal class WorldSpectator : IWorldSpectator {
         } catch (Exception e) {
             Logger.Error($"Could not put everything back after spectating:\n{e}");
         }
+
+        // After the character is back: the display is drawn from it
+        _hud.Restore();
 
         // The save hooks go now. What the watched room would note on leaving it stays out until it is left
         _saveHook?.Dispose();
@@ -380,19 +417,28 @@ internal class WorldSpectator : IWorldSpectator {
         if (_room.Length > 0 && SceneUtil.GetCurrentSceneName() != _room) {
             _room = "";
             Send();
+            _colours.Restore();
         }
 
         var choices = Choose();
-        // Nobody to watch: keep still
+        // Nothing to watch: keep still
         if (_target is not { } target) {
             _text.Set(null);
             Freeze(gameManager);
             return;
         }
 
-        var name = _playerData.TryGetValue(target, out var player) ? player.Username : "?";
-        var label = Watching.Label(name, choices);
-        var where = _where != null && _where.Target == target ? _where : null;
+        string name, label;
+        SpectateViewData? where;
+        if (target == PlaceChoice) {
+            name = "place";
+            label = Watching.PlaceLabel(_spot!.Label, choices);
+            where = new SpectateViewData { Target = PlaceChoice, Scene = _spot.Scene };
+        } else {
+            name = _playerData.TryGetValue(target, out var player) ? player.Username : "?";
+            label = Watching.Label(name, choices);
+            where = _where != null && _where.Target == target ? _where : null;
+        }
 
         if (where != null && _room.Length > 0) {
             if (target == _visitOf) _stale |= where.Scene != _room || where.Visit != _visit;
@@ -446,33 +492,48 @@ internal class WorldSpectator : IWorldSpectator {
 
         _room = "";
         Send();
+        _colours.Restore();
         if (!_teleportManager.TryLoadUnseen(where.Scene, SpectatorHero.Spot)) return;
 
         _loading = where;
         _loadStart = Time.unscaledTime;
     }
 
-    /// <summary>Pick the watched player. Returns the number of choices.</summary>
+    /// <summary>Pick what is watched: a player or the place. Returns the number of choices.</summary>
     private int Choose() {
         var candidates = _targets().Where(_playerData.ContainsKey).OrderBy(id => id).ToList();
+        var players = candidates.Count;
+        _spot = _place?.Invoke();
+        if (_spot != null) candidates.Add(PlaceChoice);
         ushort? next = null;
         if (candidates.Count > 0) {
-            if (_target is null && _preferred is { } preferred && candidates.Contains(preferred)) next = preferred;
+            // The place was only watched for want of players
+            var fresh = _target is null || _target == PlaceChoice && !_placeChosen && players > 0;
+            if (fresh && _preferred is { } preferred && candidates.Contains(preferred)) next = preferred;
             // Someone in this room first
-            else if (_target is null) {
-                next = candidates.OrderByDescending(id => _playerData[id].IsInLocalScene).First();
-            } else next = Watching.Next(candidates, _target);
+            else if (fresh) {
+                next = candidates
+                    .OrderByDescending(id => _playerData.TryGetValue(id, out var p) && p.IsInLocalScene)
+                    .First();
+            } else {
+                next = Watching.Next(candidates, _target);
+                if (next == PlaceChoice && _target != PlaceChoice && candidates.Contains(_target!.Value)) {
+                    _placeChosen = true;
+                }
+            }
         }
 
         if (next == _target) return candidates.Count;
 
+        if (next != PlaceChoice) _placeChosen = false;
         _target = next;
         _awaySince = 0f;
         _snap = false;
         Send();
         TestEventLog.Log(
             "spectate_world_target", ("choices", candidates.Count),
-            ("target", next is { } id && _playerData.TryGetValue(id, out var player) ? player.Username : null)
+            ("target", next == PlaceChoice ? "place" :
+                next is { } id && _playerData.TryGetValue(id, out var player) ? player.Username : null)
         );
         return candidates.Count;
     }
@@ -482,12 +543,20 @@ internal class WorldSpectator : IWorldSpectator {
         _waiting = "";
         _text.Set(label);
 
-        var seen = PlayerTargetRegistry.GetRemotePlayerObject(target) is { activeInHierarchy: true } obj ? obj : null;
-        if (seen != null) Watching.Aim(gameManager.cameraCtrl, _view, seen.transform.position, ref _snap);
-        else Freeze(gameManager);
+        Vector3? at = null;
+        if (target == PlaceChoice) at = new Vector3(_spot!.X, _spot.Y);
+        else if (PlayerTargetRegistry.GetRemotePlayerObject(target) is { activeInHierarchy: true } seen) {
+            at = seen.transform.position;
+        }
+
+        if (at is { } spot) {
+            // The light before the darkness, which keeps its own place
+            _colours.Follow(spot);
+            Watching.Aim(gameManager.cameraCtrl, _view, spot, ref _snap);
+        } else Freeze(gameManager);
 
         if (_dark && Time.unscaledTime >= _showAt &&
-            (seen != null || Time.unscaledTime >= _showAt + ShowAnywaySeconds)) {
+            (at != null || Time.unscaledTime >= _showAt + ShowAnywaySeconds)) {
             Lighten();
         }
     }
@@ -500,11 +569,7 @@ internal class WorldSpectator : IWorldSpectator {
     /// <summary>The watched player cannot be shown: black, and why.</summary>
     private void Wait(string name, string label, string why) {
         Darken();
-        _text.Set(why switch {
-            "memory" => $"{label}\n{name} is in a memory",
-            "cutscene" or "away" => $"{label}\nWaiting for {name}",
-            _ => $"{label}\nThe room of {name} cannot be shown"
-        });
+        _text.Set(label);
         if (_waiting == why) return;
 
         _waiting = why;
@@ -536,8 +601,9 @@ internal class WorldSpectator : IWorldSpectator {
             "spectate_world_room", ("scene", wanted.Scene), ("ok", ok),
             ("milliseconds", (int) ((Time.unscaledTime - _loadStart) * 1000f))
         );
-        // The darkness and camera zones belong to the room before
+        // The darkness, camera zones and colours belong to the room before
         _view.Restore();
+        _colours.Restore();
         // The load may have faded in by itself
         _dark = false;
         Darken();
