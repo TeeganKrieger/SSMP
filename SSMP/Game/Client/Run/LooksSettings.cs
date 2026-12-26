@@ -27,12 +27,12 @@ internal class LooksSettings {
     ];
 
     public static readonly string[] CarryColours = ["black", "steel", "own"];
-    public static readonly string[] FullColours = ["gold", "green", "own"];
+    public static readonly string[] FullColours = ["white", "gold", "green", "own"];
     /// <summary>The game's cursed silk bar and Bind for a carrier whose cocoon is not full.</summary>
     public static readonly string[] InfestColours = ["black", "white", "game", "off"];
 
     /// <summary>A file of an older version is started fresh: its choices were made among other looks.</summary>
-    private const int NewestVersion = 2;
+    private const int NewestVersion = 3;
 
     /// <summary>Set the try of the Bind in the window, by who makes the Bind.</summary>
     public static Action? TryBind;
@@ -40,10 +40,10 @@ internal class LooksSettings {
     /// <summary>The version of the file; none in the first ones.</summary>
     public int FileVersion;
 
-    public string CarryAura = "tornado";
-    public string FullAura = "tornado";
+    public string CarryAura = "tornado-tight";
+    public string FullAura = "tornado-tight";
     public string CarryColour = "black";
-    public string FullColour = "gold";
+    public string FullColour = "white";
     public string InfestColour = "black";
     public float[] CarryOwn = [0.1f, 0.1f, 0.15f];
     public float[] FullOwn = [1f, 0.5f, 0.2f];
@@ -53,7 +53,7 @@ internal class LooksSettings {
     /// <summary>How much of black or white the infested parts take; the rest is the game's drawing.</summary>
     public float InfestAmount = 0.5f;
     /// <summary>The aura changes to the full one as the cocoon fills, instead of at once.</summary>
-    public bool MixOver;
+    public bool MixOver = true;
     /// <summary>1 to 7, as listed in <see cref="Indicators"/>.</summary>
     public int Indicator = 6;
     /// <summary>
@@ -83,7 +83,8 @@ internal class LooksSettings {
         // Clear and cool, far from the yellowish green of the poison tools
         "green" => new Color(0.3f, 1f, 0.62f),
         "own" => Own(FullOwn),
-        _ => new Color(1f, 0.76f, 0.2f)
+        "gold" => new Color(1f, 0.76f, 0.2f),
+        _ => new Color(0.96f, 0.97f, 1f)
     };
 
     private static Color Own(float[]? rgb) => rgb is { Length: 3 } ? new Color(rgb[0], rgb[1], rgb[2]) : Color.gray;

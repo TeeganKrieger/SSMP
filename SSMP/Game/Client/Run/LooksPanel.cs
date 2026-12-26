@@ -16,7 +16,36 @@ internal class LooksTry {
     public int Cocoons;
     public readonly float[] Fill = new float[Most];
 
+    /// <summary>Filling the first at a steady pace, with one spill in between.</summary>
+    private const float PlaySeconds = 8f;
+
+    private float _played = -1f, _set;
+
+    public void Play() {
+        Cocoons = System.Math.Max(1, Cocoons);
+        _played = 0f;
+        Fill[0] = _set = 0f;
+    }
+
+    public void Tick(float passed) {
+        if (_played < 0f) return;
+
+        // Set by hand meanwhile: the hand wins
+        if (Cocoons < 1 || !Mathf.Approximately(Fill[0], _set)) {
+            _played = -1f;
+            return;
+        }
+
+        // Up to two thirds, a third spilled, then on to full
+        _played += passed;
+        var value = _played * (4f / 3f) / PlaySeconds;
+        if (value > 0.65f) value -= 1f / 3f;
+        Fill[0] = _set = Mathf.Min(1f, value);
+        if (Fill[0] >= 1f) _played = -1f;
+    }
+
     public void Clear() {
+        _played = -1f;
         Cocoons = 0;
         Array.Clear(Fill, 0, Fill.Length);
     }
@@ -88,6 +117,7 @@ internal class LooksPanel : MonoBehaviour {
     private void LateUpdate() {
         if (!Open) return;
 
+        Try.Tick(Time.unscaledDeltaTime);
         // The game hides the cursor again and again
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
@@ -203,6 +233,7 @@ internal class LooksPanel : MonoBehaviour {
                     Try.Fill[i] = Slider($"Silk in {i + 1}", Try.Fill[i], 0f, 1f);
                 }
 
+                if (GUILayout.Button("Play filling")) Try.Play();
                 take = GUILayout.Button("Take one more");
                 hit = GUILayout.Button("Add silk, like one hit");
                 // The tries are not kept
