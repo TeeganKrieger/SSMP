@@ -664,9 +664,10 @@ internal class WorldSpectator : IWorldSpectator {
         // The darkness, camera zones and colours belong to the room before
         _view.Restore();
         _colours.Restore();
-        // The load may have faded in by itself
-        _dark = false;
-        Darken();
+        // The game may have faded in by itself: black again at once, not from where that got to
+        _dark = true;
+        _darkAt = Time.unscaledTime;
+        Watching.Fade(Color.black, 0f);
 
         if (ok) Take(wanted, needsRoom: true);
         else _failed = (wanted.Scene, wanted.Visit);
