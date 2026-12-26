@@ -2,6 +2,7 @@
 // Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Changes:
 // 2026-12-24: Added settings for the world name and the web page, including its map
+// 2026-12-25: Added gamemode, preset and rules of a new world
 
 namespace SSMPServer;
 
@@ -25,6 +26,22 @@ internal class ConsoleSettings {
     /// full synchronisation. Empty: no world, nothing is saved.
     /// </summary>
     public string World { get; set; } = "world";
+
+    /// <summary>
+    /// The gamemode of a NEW world: "standard" (or empty) or "steelsoul". An existing world keeps its own, as its preset
+    /// and rules.
+    /// </summary>
+    public string Gamemode { get; set; } = "";
+
+    /// <summary>
+    /// The preset of the rules of a new Steel Soul world: standard (or empty), forgiving, brutal or original.
+    /// </summary>
+    public string Preset { get; set; } = "";
+
+    /// <summary>
+    /// Single rules of a new world that differ from the preset, e.g. "revivals": "1".
+    /// </summary>
+    public Dictionary<string, string>? Rules { get; set; }
 
     /// <summary>
     /// Whether the web page to manage the server is on.

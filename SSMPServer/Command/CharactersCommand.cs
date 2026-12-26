@@ -3,6 +3,7 @@
 using SSMP.Api.Command;
 using SSMP.Api.Command.Server;
 using SSMP.Game.Server.World;
+using SSMP.Game.Settings;
 
 namespace SSMPServer.Command;
 
@@ -17,7 +18,7 @@ internal class CharactersCommand(WorldAdmin admin) : IServerCommand, ICommandWit
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "List, rename or delete the characters of the world.";
+    public string Description => "List, rename or delete the characters of the world, or set their difficulty.";
 
     /// <inheritdoc />
     public bool AuthorizedOnly => true;
@@ -46,13 +47,42 @@ internal class CharactersCommand(WorldAdmin admin) : IServerCommand, ICommandWit
 
                 Answer(commandSender, admin.EditCharacter(arguments[2], null, by), "Deleted.");
                 break;
+            case "difficulty" when arguments.Length is 4 or 5:
+                SetDifficulty(commandSender, arguments, by);
+                break;
             default:
                 commandSender.SendMessage(
-                    "Usage: characters [list] | characters rename <name> <new name> | characters delete <name> <name>. " +
+                    "Usage: characters [list] | characters rename <name> <new name> | characters delete <name> <name> | " +
+                    "characters difficulty <name> <preset> | characters difficulty <name> <setting> <value>. " +
                     "Names with spaces go in \"quotes\"."
                 );
                 break;
         }
+    }
+
+    private void SetDifficulty(ICommandSender commandSender, string[] arguments, string by) {
+        var found = admin.FindCharacter(arguments[2], out var character);
+        if (found != AdminResult.Ok) {
+            Answer(commandSender, found, "");
+            return;
+        }
+
+        DifficultyProfile profile;
+        if (arguments.Length == 4) {
+            if (!DifficultyProfile.TryCreateFromPreset(arguments[3], out profile)) {
+                commandSender.SendMessage($"The presets are: {string.Join(", ", DifficultyProfile.PresetNames)}.");
+                return;
+            }
+        } else {
+            profile = character!.Difficulty?.Clone() ?? new DifficultyProfile();
+            if (!profile.TrySetSetting(arguments[3], arguments[4], out var message)) {
+                commandSender.SendMessage(message);
+                return;
+            }
+        }
+
+        var result = admin.SetDifficulty(character!.Id, profile, by);
+        Answer(commandSender, result, "Set. In a boss fight it takes effect when the fight is over.");
     }
 
     private void List(ICommandSender commandSender) {
@@ -65,7 +95,8 @@ internal class CharactersCommand(WorldAdmin admin) : IServerCommand, ICommandWit
         foreach (var c in characters) {
             commandSender.SendMessage(
                 $"  {c.Name} (id {c.Id[..Math.Min(8, c.Id.Length)]}), last played by {c.LastPlayedBy} " +
-                $"{c.LastPlayed:yyyy-MM-dd HH:mm} UTC{(c.InUse ? " [playing now]" : "")}"
+                $"{c.LastPlayed:yyyy-MM-dd HH:mm} UTC, {c.Life.ToString().ToLowerInvariant()}, difficulty " +
+                $"{c.Difficulty?.Preset ?? "not chosen"}{(c.InUse ? " [playing now]" : "")}"
             );
         }
     }
@@ -79,6 +110,7 @@ internal class CharactersCommand(WorldAdmin admin) : IServerCommand, ICommandWit
             AdminResult.InUse => "It is in use: a player plays it, or a server has this world open. Nothing changed.",
             AdminResult.BadName => $"A name has 1 to {ServerWorldManager.MaxNameLength} signs.",
             AdminResult.NameTaken => "That name is taken already.",
+            AdminResult.NotAllowed => "The gamemode of this world does not allow that.",
             AdminResult.NotSaved => "Changed, but the world could NOT be written to disk. See the log.",
             _ => "That did not work, see the log."
         });
