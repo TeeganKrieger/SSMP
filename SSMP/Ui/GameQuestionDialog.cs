@@ -119,7 +119,21 @@ internal class GameQuestionDialog {
 
         // No second text of its own for the message: between the title and the answers
         if (message.Length > 0 && texts.Length == 1) {
-            var between = (texts[0].transform.position + (result.Yes.position + result.No.position) / 2f) / 2f;
+            var upper = result.Yes.position.y > result.No.position.y ? result.Yes : result.No;
+            var row = Mathf.Abs(result.Yes.position.y - result.No.position.y);
+            if (row > Mathf.Abs(result.Yes.position.x - result.No.position.x)) {
+                // Answers below each other start right under the title: make room for the message
+                var parent = result.Yes.parent;
+                if (parent == result.No.parent && parent.GetComponent<LayoutGroup>() != null) {
+                    parent.position += Vector3.down * row;
+                } else {
+                    result.Yes.position += Vector3.down * row;
+                    result.No.position += Vector3.down * row;
+                }
+            }
+
+            var between = (texts[0].transform.position + upper.position) / 2f;
+            between.x = texts[0].transform.position.x;
             var extra = Object.Instantiate(texts[0].gameObject, texts[0].transform.parent).GetComponent<Text>();
             extra.transform.position = between;
             extra.fontSize = Mathf.RoundToInt(extra.fontSize * 0.7f);
