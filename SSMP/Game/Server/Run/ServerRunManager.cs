@@ -34,6 +34,9 @@ internal interface IRunWorld {
     IReadOnlyList<RunPeer> Peers { get; }
     RunPlace? Locate(ushort id);
 
+    /// <summary>Whether a boss fight runs that this player, or the room they are in, is part of.</summary>
+    bool IsFighting(ushort id);
+
     /// <summary>The world changed. With <paramref name="now"/> it is written right away, not after the usual delay.</summary>
     void Changed(bool now);
 
@@ -57,6 +60,9 @@ internal class ServerRunManager(IRunWorld world) {
 
     /// <summary>The least time between two states that only differ in the silk of a cocoon.</summary>
     private static readonly TimeSpan SilkInterval = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>How far from a body its cocoon can be bound into it: what the server knows may be a little old.</summary>
+    private const float BindReach = 15f;
 
     /// <summary>How long somebody who left in a boss fight has to come back.</summary>
     internal TimeSpan ReturnTime = TimeSpan.FromMinutes(5);
@@ -92,7 +98,21 @@ internal class ServerRunManager(IRunWorld world) {
     /// <summary>The characters that take part.</summary>
     private IEnumerable<KeyValuePair<string, WorldCharacter>> Characters => Save.Characters.Where(c => world.Takes(c.Key));
 
-    private Dictionary<string, CocoonState> Cocoons => Save.Cocoons ?? new Dictionary<string, CocoonState>();
+    /// <summary>The cocoons by the character they belong to, each with the place of its body.</summary>
+    private Dictionary<string, CocoonState> Cocoons {
+        get {
+            var cocoons = Save.Cocoons ?? new Dictionary<string, CocoonState>();
+            // A world from before there were bodies: it lies where its cocoon is now, and stays there
+            foreach (var cocoon in cocoons.Values) {
+                if (cocoon.Body != null) continue;
+
+                cocoon.Body = new BodyPlace { Scene = cocoon.Scene, X = cocoon.X, Y = cocoon.Y };
+                world.Changed(false);
+            }
+
+            return cocoons;
+        }
+    }
 
     /// <summary>Safe to call from any thread, as <see cref="IsCarrying"/>.</summary>
     public bool IsDead(ushort id) => _dead.Contains(id);
@@ -117,7 +137,8 @@ internal class ServerRunManager(IRunWorld world) {
             Name = Save.Characters.TryGetValue(c.Key, out var inside) ? inside.Name : "",
             Scene = c.Value.Scene, X = c.Value.X, Y = c.Value.Y, Area = c.Value.Area,
             Silk = c.Value.Silk, Needed = c.Value.Needed,
-            Carrier = c.Value.Carrier == null ? null : HolderOf(c.Value.Carrier)?.Id
+            Carrier = c.Value.Carrier == null ? null : HolderOf(c.Value.Carrier)?.Id,
+            BodyScene = c.Value.Body!.Scene, BodyX = c.Value.Body.X, BodyY = c.Value.Body.Y
         }).ToList()
     };
 
@@ -134,6 +155,7 @@ internal class ServerRunManager(IRunWorld world) {
             RunActionKind.Fill => OnFill(self, action),
             RunActionKind.Hit => OnHit(self),
             RunActionKind.Rest => OnRest(peer, self, action),
+            RunActionKind.Bind => OnBind(peer, self, character, action),
             RunActionKind.Woke => OnWoke(id, character),
             RunActionKind.GiveUp => OnGiveUp(self, character),
             RunActionKind.EndRun => OnEndRun(peer),
@@ -246,7 +268,9 @@ internal class ServerRunManager(IRunWorld world) {
             cocoon.Silk = silk;
         }
 
-        var full = Cocoons.Where(c => c.Value.Carrier == self && c.Value.IsFull).Select(c => c.Key).ToList();
+        // Without that rule a full one goes back to its body
+        var full = Cocoons.Where(c => Rules.BenchRevives && c.Value.Carrier == self && c.Value.IsFull)
+                          .Select(c => c.Key).ToList();
         foreach (var revived in full) Revive(revived, self, bench);
 
         if (full.Count > 0) Publish(true);
@@ -254,7 +278,29 @@ internal class ServerRunManager(IRunWorld world) {
         return null;
     }
 
-    private void Revive(string revived, string self, WakePlace bench) {
+    private string? OnBind(RunPeer peer, string self, WorldCharacter character, RunAction action) {
+        if (!CanAct(self, character)) return "not_alive";
+        if (action.Character == null || !Cocoons.TryGetValue(action.Character, out var cocoon)) return "no_cocoon";
+        if (cocoon.Carrier != self) return "not_carried";
+        if (!cocoon.IsFull) return "not_full";
+
+        var body = cocoon.Body!;
+        var place = world.Locate(peer.Id);
+        if (body.Scene.Length == 0 || action.Scene != body.Scene || place?.Scene != body.Scene) return "other_scene";
+        // A body without a known place in its room lies at the respawn point, which only the games know
+        if (body.X != 0 || body.Y != 0) {
+            var (x, y) = (place.X - body.X, place.Y - body.Y);
+            if (x * x + y * y > BindReach * BindReach) return "too_far";
+        }
+
+        if (world.IsFighting(peer.Id)) return "boss_fight";
+
+        Revive(action.Character, self, new WakePlace { Scene = body.Scene, X = body.X, Y = body.Y });
+        Publish(true);
+        return null;
+    }
+
+    private void Revive(string revived, string self, WakePlace at) {
         RemoveCocoon(revived);
         if (!Save.Characters.TryGetValue(revived, out var character)) return;
 
@@ -262,7 +308,7 @@ internal class ServerRunManager(IRunWorld world) {
         character.Revivals++;
         // May be more than can be taken: the game of the player keeps the least masks
         character.LostMasks += Rules.MasksLost;
-        character.Wake = bench;
+        character.Wake = at;
         TestEventLog.Log("run_revived", ("character", revived), ("by", self), ("revivals", character.Revivals));
     }
 
@@ -564,6 +610,7 @@ internal class ServerRunManager(IRunWorld world) {
             character.Life = LifeState.Bound;
             (Save.Cocoons ??= new Dictionary<string, CocoonState>())[id] = new CocoonState {
                 Scene = place.Scene, X = place.X, Y = place.Y, Area = place.Area,
+                Body = new BodyPlace { Scene = place.Scene, X = place.X, Y = place.Y },
                 Needed = Rules.SilkNeeded(character.Deaths)
             };
         } else {

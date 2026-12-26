@@ -352,6 +352,8 @@ internal partial class ServerWorldManager : IRunWorld {
 
     RunPlace? IRunWorld.Locate(ushort id) => Locate?.Invoke(id);
 
+    bool IRunWorld.IsFighting(ushort id) => InBossFight?.Invoke(id) == true;
+
     void IRunWorld.Changed(bool now) {
         _changedSince ??= DateTime.UtcNow;
         if (!now) return;

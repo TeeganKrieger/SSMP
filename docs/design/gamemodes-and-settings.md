@@ -118,14 +118,17 @@ Deaths the game itself treats as non-lethal, such as those in memories, stay non
 
 ### 4.3 Reviving: filling the cocoon **[Decided]**
 
-A living player picks up the cocoon, gathers the silk it needs, and brings it to a bench.
+A living player picks up the cocoon, gathers the silk it needs, and brings it back to the body of the dead player.
 
 1. **Pick up.** One cocoon per carrier. No teleport, `/return` or fast travel while carrying.
 2. **Fill.** Every silk the carrier earns with needle hits goes into the cocoon instead of their own spool. Repeated
    enemies count. **[Decided]**
-3. **Risk.** The carrier cannot Bind until the cocoon is full, and every hit taken spills silk. **[Proposed]**
-4. **Revive.** Once full, the cocoon spills nothing more and the carrier can Bind again. Resting at any bench revives
-   the player there.
+3. **Risk.** The carrier cannot Bind until the player is back, also once the cocoon is full, and every hit taken spills
+   silk. A full cocoon spills nothing. **[Decided 2026-12-26]**
+4. **Revive. [Decided 2026-12-26]** With the full cocoon the carrier goes back to the body and binds it into it. The dead
+   player wakes there. The body stays where the player died, however far the cocoon has been carried. Not during a boss
+   fight. With the rule "Benches revive too" (off by default, Steel Soul and Manhunt each have their own) resting at any
+   bench with a full cocoon revives as well, at that bench.
 
 Silk needed, where `deaths` is how often **the player being revived** has died in this world **[Decided: grows with
 deaths; numbers proposed]**:
@@ -213,7 +216,7 @@ play.
 | A Bound player creates a second character | Refused while a character they created is Bound or Fallen. |
 | Someone picks another player's Bound character | Possible as today, but the character stays Bound. |
 | Two cocoons in one place | Picked up one after the other. |
-| A cocoon in a room that is no longer reachable | Moves to the nearest bench room of that area. |
+| A body in a room that is no longer reachable | Open. Until then only "Benches revive too" helps. |
 | Leaving for good | A player can give up their Bound character, which becomes Fallen. |
 
 **Copies.** Every player has a copy of the world, so someone could host an older one and undo a death. The mod cannot
@@ -235,6 +238,9 @@ a normal single-player save. That seems kind rather than harmful, as it never re
 ### 4.9 Look of dying and reviving **[Decided 2026-12-25, after the first pictures]**
 
 Replaces what sections 4.2 and 4.3 say about looks and texts. The same in Steel Soul and for the runners of a match.
+
+* **The body [Decided 2026-12-26]** of a dead player stays where they died. The full cocoon is brought to it and bound
+  into it, and the player wakes there.
 
 * **The cocoon in the world** is the game's own cocoon (not the shadow of Hornet that hangs in it), tinted grey and
   shiny like steel.
