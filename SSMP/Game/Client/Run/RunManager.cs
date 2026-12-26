@@ -1,6 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using GlobalEnums;
@@ -30,6 +31,9 @@ namespace SSMP.Game.Client.Run;
 /// </summary>
 internal partial class RunManager : IRunMenu {
     private const float TickSeconds = 0.2f;
+
+    /// <summary>The death animation is over before the end of the run is shown.</summary>
+    private const float OverSeconds = 4.5f;
 
     private readonly NetClient _netClient;
     private readonly Dictionary<ushort, ClientPlayerData> _playerData;
@@ -131,7 +135,7 @@ internal partial class RunManager : IRunMenu {
         HidePrompts();
         ShowTitle(null);
         Reset();
-        _status = null;
+        _status = _unheard = null;
         _mine = null;
         _loaded = false;
     }
@@ -220,12 +224,42 @@ internal partial class RunManager : IRunMenu {
         );
 
         if (before != null) {
-            Announce(before, status);
+            Hear(before);
             HoldNewCocoons(before, status);
         }
 
-        if (status.Over && before?.Over != true) OnRunOver();
+        // Joined after it was over
+        if (status.Over && before == null) OnRunOver();
         OnCocoonsChanged();
+    }
+
+    /// <summary>The state before the first change that is not announced yet.</summary>
+    private RunStatus? _unheard;
+
+    /// <summary>
+    /// The news a moment after a change: a death and the end of the run can follow each other in the same instant, and
+    /// only the outcome is to be told. The end itself waits until the death was seen.
+    /// </summary>
+    private void Hear(RunStatus before) {
+        if (_unheard != null) return;
+
+        _unheard = before;
+        MonoBehaviourUtil.Instance.StartCoroutine(Later());
+        return;
+
+        IEnumerator Later() {
+            yield return new WaitForSecondsRealtime(0.5f);
+            var old = _unheard;
+            _unheard = null;
+            // A session that ended meanwhile has nothing to tell
+            if (old == null || _status is not { } now) yield break;
+
+            Announce(old, now);
+            if (!now.Over || old.Over) yield break;
+
+            yield return new WaitForSecondsRealtime(OverSeconds);
+            if (_status?.Over == true) OnRunOver();
+        }
     }
 
     private void Announce(RunStatus before, RunStatus now) {
