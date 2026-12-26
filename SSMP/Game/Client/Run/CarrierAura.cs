@@ -38,6 +38,7 @@ internal class CarrierAura {
         public readonly List<Action<float>> Weigh = [];
         public AuraTornado? Tornado;
         public BrewAura? Brew;
+        public ProgressAura? Progress;
     }
 
     private class Aura {
@@ -112,7 +113,8 @@ internal class CarrierAura {
     }
 
     /// <summary>The auras that show the fill by themselves.</summary>
-    private static bool Grows(string name) => name is "tornado" or "tornado-tight" || BrewAura.Is(name);
+    private static bool Grows(string name) =>
+        name is "tornado" or "tornado-tight" || BrewAura.Is(name) || ProgressAura.Is(name);
 
     private static void Feed(
         Layer? layer, Color carry, bool carryGame, Color whenFull, bool fullGame, bool mix, float fill, bool full
@@ -125,6 +127,14 @@ internal class CarrierAura {
 
     /// <summary>What a whirl shows changes as it goes, without making it anew.</summary>
     private static void Turn(Layer? layer, Color carry, Color whenFull, bool mix, float fill, bool full) {
+        // These always tell by their colours how far the cocoon is
+        if (layer?.Progress is { } quiet) {
+            quiet.Carry = carry;
+            quiet.Whole = whenFull;
+            quiet.Fill = Mathf.Clamp01(fill);
+            quiet.Full = full;
+        }
+
         if (layer?.Tornado == null) return;
 
         layer.Tornado.Colour = carry;
@@ -244,6 +254,8 @@ internal class CarrierAura {
             var look = at.GetComponent<MeshRenderer>() ?? hero.GetComponent<MeshRenderer>();
             var made = name switch {
                 "brew" or "brew-dense" or "brew-poison" => BrewAura.Make(name, look),
+                "threads-loose" => Quiet<LooseThreads>(look, at),
+                "outline-fill" => Quiet<OutlineFill>(look, at),
                 "tornado" => Tornado(at, false),
                 "tornado-tight" => Tornado(at, true),
                 "charge-faint" => Animated(hero, colour, 0.28f, hero.artChargeEffect, hero.artChargedEffect),
@@ -265,13 +277,24 @@ internal class CarrierAura {
             // The whirl has a rim of its own
             var tornado = made.GetComponent<AuraTornado>();
             var brew = made.GetComponent<BrewAura>();
-            if (dark && looks.Rim > 0f && tornado == null && brew == null) AddRim(made, at, looks.Rim);
+            var quiet = made.GetComponent<ProgressAura>();
+            if (dark && looks.Rim > 0f && tornado == null && brew == null && quiet == null) {
+                AddRim(made, at, looks.Rim);
+            }
             // On top of the size that the game fitted it to; the brew's slider sizes its particles instead
-            if (brew == null) made.transform.localScale *= looks.Size;
-            var layer = new Layer { Object = made, Name = name, Tornado = tornado, Brew = brew };
+            if (brew == null && quiet == null) made.transform.localScale *= looks.Size;
+            var layer = new Layer { Object = made, Name = name, Tornado = tornado, Brew = brew, Progress = quiet };
             made.SetActive(true);
-            if (brew == null) Prepare(layer, looks);
-            else layer.Weigh.Add(weight => brew.Weight = weight);
+            if (quiet != null) {
+                quiet.Size = looks.Size;
+                quiet.Thick = looks.Thick;
+                quiet.Rim = looks.Rim;
+                layer.Weigh.Add(weight => quiet.Strength = Mathf.Clamp01(looks.Opacity * weight));
+            } else if (brew == null) {
+                Prepare(layer, looks);
+            } else {
+                layer.Weigh.Add(weight => brew.Weight = weight);
+            }
             var systems = made.GetComponentsInChildren<ParticleSystem>(true);
             foreach (var system in systems) system.Play();
             TestEventLog.Log(
@@ -489,6 +512,13 @@ internal class CarrierAura {
 
         Object.Destroy(made);
         return null;
+    }
+
+    private static GameObject Quiet<T>(Renderer look, Transform carrier) where T : ProgressAura {
+        var made = new GameObject("SSMP Aura");
+        made.SetActive(false);
+        made.AddComponent<T>().Make(look, carrier);
+        return made;
     }
 
     private static GameObject Tornado(Transform carrier, bool tight) {

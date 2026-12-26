@@ -90,7 +90,7 @@ internal class LooksPanel : MonoBehaviour {
 
     /// <summary>The words shown for the ids, which stay in the log and the commands.</summary>
     private static readonly Dictionary<string, string> Words = new() {
-        ["tornado"] = "Silk tornado", ["tornado-tight"] = "Silk tornado, tight", ["brew"] = "Flea brew", ["brew-dense"] = "Flea brew, dense",
+        ["threads-loose"] = "Loose threads", ["outline-fill"] = "Outline that fills", ["tornado"] = "Silk tornado", ["tornado-tight"] = "Silk tornado, tight", ["brew"] = "Flea brew", ["brew-dense"] = "Flea brew, dense",
         ["brew-poison"] = "Flea brew, poison", ["none"] = "None", ["charge-faint"] = "Charge glow, faint", ["charge-strong"] = "Charge glow, strong",
         ["silk-threads"] = "Silk threads, short", ["silk-long"] = "Silk threads, long", ["wisps"] = "Smoke, light",
         ["wisps-dense"] = "Smoke, dense", ["thread"] = "Black thread", ["thread-pulse"] = "Black thread, pulsing",
@@ -279,13 +279,16 @@ internal class LooksPanel : MonoBehaviour {
 
         var brew = chosen.Any(BrewAura.Is);
         var whirl = chosen.Any(a => a.StartsWith("tornado"));
+        var loose = chosen.Contains("threads-loose");
+        var quiet = chosen.Any(ProgressAura.Is);
         // What the other auras have in common: copies of effects and loose silk
-        var other = chosen.Any(a => a != "none" && !BrewAura.Is(a) && !a.StartsWith("tornado"));
+        var other = chosen.Any(a => a != "none" && !BrewAura.Is(a) && !a.StartsWith("tornado") && !ProgressAura.Is(a));
+        var moving = brew || whirl || other;
 
-        looks.Amount = Slider("Amount", looks.Amount, 0.2f, 3f);
+        if (moving) looks.Amount = Slider("Amount", looks.Amount, 0.2f, 3f);
         looks.Size = Slider(brew && !whirl && !other ? "Particle size" : "Size", looks.Size, 0.4f, 2.5f);
         looks.Opacity = Slider("Strength", looks.Opacity, 0.1f, 2f);
-        looks.Speed = Slider("Speed", looks.Speed, 0.2f, 3f);
+        if (moving) looks.Speed = Slider("Speed", looks.Speed, 0.2f, 3f);
 
         if (brew) {
             looks.BrewLength = Slider("Trail length", looks.BrewLength, 0.2f, 3f);
@@ -300,9 +303,9 @@ internal class LooksPanel : MonoBehaviour {
         }
 
         var silk = whirl || brew && looks.BrewThreads;
-        if (silk) looks.Thick = Slider("Thread", looks.Thick, 0.5f, 4f);
+        if (silk || loose) looks.Thick = Slider("Thread", looks.Thick, 0.5f, 4f);
         // The rim of the whirl, or the pale puffs around a dark copy
-        if (silk || other && looks.Carry.maxColorComponent < 0.4f) {
+        if (silk || quiet || other && looks.Carry.maxColorComponent < 0.4f) {
             looks.Rim = Slider("Pale edge", looks.Rim, 0f, 3f);
         }
     }
