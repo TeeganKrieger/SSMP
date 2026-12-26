@@ -250,6 +250,8 @@ internal partial class RunManager {
         if (!Active || !_loaded || input == null || gameManager == null || gameManager.isPaused || hero == null ||
             _phase != Phase.Playing) return;
 
+        // Up would also rest at a bench or talk there: the cocoon comes first, it is gone once it is picked up
+        if (_inReach != null) InteractManager.SetEnabledDelay(0.15f);
         if (_inReach is { } near && input.Up.WasPressed && controllable) {
             Send(new RunAction { Kind = RunActionKind.PickUp, Character = near.Character });
             TestEventLog.Log("run_pickup", ("character", near.Character), ("scene", near.Scene));
