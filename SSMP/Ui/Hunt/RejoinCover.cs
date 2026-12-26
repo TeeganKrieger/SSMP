@@ -13,7 +13,7 @@ namespace SSMP.Ui.Hunt;
 /// </summary>
 internal class RejoinCover {
     /// <summary>Whatever goes wrong with the way, the screen does not stay for longer than this.</summary>
-    private const float LimitSeconds = 240f;
+    private const float LimitSeconds = 420f;
 
     private readonly WorldScreen _screen = new() { Cover = true, GivesWay = true };
 

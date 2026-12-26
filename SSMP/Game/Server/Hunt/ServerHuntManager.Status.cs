@@ -141,7 +141,7 @@ internal partial class ServerHuntManager {
             Winner = winner,
             Goal = Rules.HuntGoal,
             Events = state.Events.ToList(),
-            Players = state.Members.Values.Where(m => m.Team != HuntTeam.None || m.Turned).Select(m => new HuntRecapPlayer {
+            Players = state.Members.Values.Where(m => m.TookPart).Select(m => new HuntRecapPlayer {
                 Name = m.Name, Team = m.Turned ? HuntTeam.Runner : m.Team, Turned = m.Turned, Stats = m.Stats
             }).ToList()
         };

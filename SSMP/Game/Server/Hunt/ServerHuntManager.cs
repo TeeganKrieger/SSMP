@@ -504,7 +504,8 @@ internal partial class ServerHuntManager {
 
     /// <summary>Who would let the match go on by coming back.</summary>
     private string WaitingFor(HuntTeam team) {
-        var names = State.Members.Values.Where(m => m.Team == team).Select(m => m.Name).ToList();
+        var names = State.Members.Values.Where(m => m.TookPart && m.Team == team).Select(m => m.Name)
+                         .ToList();
         if (names.Count == 0) return team == HuntTeam.Runner ? "No runner is online." : "No hunter is online.";
 
         var shown = string.Join(" or ", names.Take(NamesShown));

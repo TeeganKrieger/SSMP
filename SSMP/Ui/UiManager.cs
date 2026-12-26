@@ -13,7 +13,7 @@
 // 2026-12-25: The return to the menu waits for a room that loads for spectating
 // 2026-12-25: Added the Manhunt lobby and HUD; the pause menu has a "Run" entry
 // 2026-12-25: The title menu is hidden for as long as a menu of the mod lies over it
-// 2026-12-26: A cover stands over the menus while the player joins a match again
+// 2026-12-26: A cover stands over the menus while the player joins a match again, the multiplayer menu stays closed
 
 using System;
 using System.Collections;
@@ -250,7 +250,18 @@ internal class UiManager : IUiManager {
     internal bool HasRejoinArrived => _huntUi.IsOpen || _worldUi.IsOpen;
 
     /// <summary>Back to the title menu from wherever a rejoin that was given up has got to.</summary>
-    internal void ShowTitleAfterRejoin() => HandlePauseKey();
+    internal void ShowTitleAfterRejoin() {
+        CloseMenus();
+        MonoBehaviourUtil.Instance.StartCoroutine(ShowTitle());
+    }
+
+    /// <summary>
+    /// The title fades away and the multiplayer save folder is asked for, as on the way into the multiplayer menu,
+    /// which itself does not appear.
+    /// </summary>
+    internal IEnumerator PrepareRejoin() => GoToMultiplayerMenu(false);
+
+    internal bool IsEnteringWorld => _isSlotSelectionActive || _isEnteringGame;
 
     internal bool IsGoingToMultiplayerMenu => _isGoingToMultiplayerMenu;
 
@@ -570,7 +581,7 @@ internal class UiManager : IUiManager {
     /// A hosted server without a connected local client does not count.
     /// </summary>
     private bool IsInMultiplayerFlow() {
-        return _connectGroup.IsActive() ||
+        return _connectGroup.IsActive() || RejoinCover.IsUp ||
                // Not for an import: the save selection behind it shows the single-player saves
                _worldUi.IsOpen && !_worldUi.IsImport ||
                _returningFromWorldUi ||
@@ -730,6 +741,7 @@ internal class UiManager : IUiManager {
         WorldUiDebug.Ui = _worldUi;
         _huntUi = new HuntUi(_modSettings.Keybinds, LeaveSession, HideForWorldUi, ReturnFromHuntUi);
         HuntUiDebug.Ui = _huntUi;
+        _huntUi.Held = () => RejoinCover.IsUp && !_netClient.IsConnected;
         _huntUi.Attach(HuntLink.Current);
         ServerSettingsMenu.Hunt = HuntLink.Current;
         WorldUiDebug.MenuOpen = _connectGroup.IsActive;
@@ -1665,7 +1677,8 @@ internal class UiManager : IUiManager {
     /// <summary>
     /// Coroutine to transition from main menu to multiplayer connection menu.
     /// </summary>
-    private IEnumerator GoToMultiplayerMenu() {
+    /// <param name="show">Whether the menu appears, or only what joining from it needs is done.</param>
+    private IEnumerator GoToMultiplayerMenu(bool show = true) {
         _isGoingToMultiplayerMenu = true;
         try {
             var limit = Time.unscaledTime + TitleWait;
@@ -1676,7 +1689,8 @@ internal class UiManager : IUiManager {
             IH.StartUIInput();
             // A list that opened meanwhile, as after a Steam invite, stays and leads back to the menu
             if (_worldUi.IsOpen) _worldUiFromMultiplayerMenu = true;
-            else ShowMultiplayerMenu();
+            else if (show) ShowMultiplayerMenu();
+            else UseMultiplayerSaves("rejoin");
         } finally {
             _isGoingToMultiplayerMenu = false;
         }
@@ -1727,13 +1741,21 @@ internal class UiManager : IUiManager {
     /// Shows the multiplayer connection interface.
     /// </summary>
     private void ShowMultiplayerMenu() {
-        RefreshEventSystem();
+        // It is a screen like the cover and would take its place
+        if (RejoinCover.IsUp) return;
 
-        // Switch to the multiplayer save folder before any save slot selection or preview can happen
-        MultiplayerSaveLocation.RequestMultiplayer("multiplayer_menu");
+        UseMultiplayerSaves("multiplayer_menu");
 
         _connectGroup.SetActive(true);
         _connectInterface.SetMenuActive(true);
+    }
+
+    /// <summary>What a join needs, with or without the menu on show.</summary>
+    private void UseMultiplayerSaves(string reason) {
+        RefreshEventSystem();
+
+        // Switch to the multiplayer save folder before any save slot selection or preview can happen
+        MultiplayerSaveLocation.RequestMultiplayer(reason);
     }
 
     /// <summary>
@@ -1887,7 +1909,8 @@ internal class UiManager : IUiManager {
     /// title menu, which then appears underneath with "Start Game" selected: take it away again.
     /// </summary>
     private void FadeOutLateTitle(bool atTitle) {
-        if (!atTitle || _isGoingToMultiplayerMenu ||
+        // Under the cover nothing of the title can be seen or used: the way back waits for it to stand
+        if (!atTitle || _isGoingToMultiplayerMenu || RejoinCover.IsUp ||
             !_connectGroup.IsActive() && !_worldUi.IsOpen && !_huntUi.IsOpen || _worldUi.IsImport) return;
 
         var um = UM;

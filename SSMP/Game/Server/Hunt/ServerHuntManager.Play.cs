@@ -334,7 +334,7 @@ internal partial class ServerHuntManager {
 
     /// <summary>A runner is a runner as long as they are not out.</summary>
     private bool AnyRunnerLeft() =>
-        State.Members.Values.Any(m => m.Team == HuntTeam.Runner && m.Role != HuntRole.Out);
+        State.Members.Values.Any(m => m.TookPart && m.Team == HuntTeam.Runner && m.Role != HuntRole.Out);
 
     private double? TimeLimit() {
         var minutes = Rules.HuntTimeLimit == 0 && Rules.HuntLoseBy == 2 ? 120 : Rules.HuntTimeLimit;
