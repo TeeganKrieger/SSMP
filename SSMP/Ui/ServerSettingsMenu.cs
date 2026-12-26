@@ -7,6 +7,8 @@ using System.Linq;
 using GlobalEnums;
 using SSMP.Game.Settings;
 using SSMP.Game.World;
+using SSMP.Game.Client.Hunt;
+using SSMP.Ui.Hunt;
 using SSMP.Ui.World;
 using SSMP.Util;
 using UnityEngine;
@@ -32,6 +34,7 @@ internal class ServerSettingsMenu {
     private const string NoAnswer = "No answer from the server.";
     private const string RulesGroup = "World Rules";
     private const string CharactersGroup = "Characters";
+    private const string MatchGroup = "Match";
     private const string Save = "Save";
     private const string Sent = "Sent to the server.";
     private const string ChangesInStandard = "Admins can change this in a Standard world.";
@@ -59,6 +62,14 @@ internal class ServerSettingsMenu {
 
     /// <summary>The real settings, set by the client manager.</summary>
     public IServerSettingsSource? Source;
+
+    /// <summary>The Manhunt match of this game, for the host's part of the pause menu.</summary>
+    public HuntLink? Hunt;
+
+    /// <summary>Opened on the page of the match, which the other pages lead back to.</summary>
+    private bool _fromMatch;
+
+    private bool ManagesMatch => Hunt is { InMatch: true, Status.CanManage: true };
 
     /// <summary>What the open menu shows: the real one, or a made-up one for looking at it.</summary>
     private IServerSettingsSource? _open;
@@ -88,7 +99,7 @@ internal class ServerSettingsMenu {
     public ServerSettingsMenu() {
         _screen.TakenOver = () => Close("other_menu");
         _entry = new PauseMenuEntry(() => {
-            if (Source != null) Open(Source, null);
+            if (Source != null) Open(Source, ManagesMatch ? MatchGroup : null);
         });
     }
 
@@ -115,6 +126,7 @@ internal class ServerSettingsMenu {
         _open = source;
         _releasing = false;
         _group = group;
+        _fromMatch = group == MatchGroup;
         _character = null;
         source.AskCharacters();
         _drawn = "";
@@ -240,7 +252,7 @@ internal class ServerSettingsMenu {
         }
 
         _wasAllowed = allowed;
-        _entry.Update(allowed);
+        _entry.Update(allowed, ManagesMatch);
 
         if (_open == null) {
             if (_releasing) Release();
@@ -366,7 +378,8 @@ internal class ServerSettingsMenu {
     private void Draw() {
         if (_open == null) return;
 
-        var now = string.Join("|", _group, _character, _status, _open.Gamemode,
+        var now = string.Join("|", _group, _character, _status, _open.Gamemode, Hunt?.Status?.Phase,
+            ManagesMatch,
             string.Join(",", SettingCatalog.All.Select(Value)),
             _open.Rules is { } rules ? string.Join(",", RuleCatalog.All.Select(r => r.Read(rules))) : "",
             _open.Characters is { } characters
@@ -386,6 +399,8 @@ internal class ServerSettingsMenu {
 
     private Page Build(string? select) => _group switch {
         null => Groups(select),
+        MatchGroup when ManagesMatch => MatchPage(),
+        MatchGroup => Groups(null),
         RulesGroup when _open!.Rules is { } rules => RulesPage(rules),
         CharactersGroup when _character != null && Find(_character) is { } character => CharacterPage(character),
         CharactersGroup when _open!.Characters != null => CharactersPage(select),
@@ -421,12 +436,60 @@ internal class ServerSettingsMenu {
             Select = select,
             Rows = names.Select(group => new PageRow { Key = group, Title = group }).ToList(),
             Choose = row => Go(row.Key),
-            Back = () => Close("back"),
+            Back = () => {
+                if (_fromMatch && ManagesMatch) Go(MatchGroup);
+                else Close("back");
+            },
             Buttons = [
                 new PageButton { Label = Back },
                 new PageButton { Label = ResetAll, Press = AskResetAll, Enabled = SettingCatalog.All.Any(Changed) }
             ]
         };
+    }
+
+    /// <summary>What the host does with a running match.</summary>
+    private Page MatchPage() {
+        var paused = Hunt!.Status!.Phase == HuntPhase.Paused;
+        return new Page {
+            Id = "server_settings:" + MatchGroup,
+            Title = MatchGroup,
+            Kind = PageKind.Entries,
+            Rows = [
+                new PageRow {
+                    Key = paused ? "resume" : "pause",
+                    Title = paused ? HuntUiTexts.ResumeMatch : HuntUiTexts.PauseMatch,
+                    // Nothing to pause while the games still load
+                    Enabled = Hunt.Status.Phase != HuntPhase.Loading
+                },
+                new PageRow { Key = "abort", Title = HuntUiTexts.EndMatch },
+                new PageRow { Key = "settings", Title = Title }
+            ],
+            Choose = row => {
+                if (!row.Enabled) return;
+
+                switch (row.Key) {
+                    case "settings":
+                        Go(null);
+                        break;
+                    case "abort":
+                        _screen.Ask(HuntUiTexts.EndMatch, HuntUiTexts.EndQuestion, yes => {
+                            if (yes) Act(HuntActionKind.Abort);
+                        });
+                        break;
+                    default:
+                        Act(row.Key == "resume" ? HuntActionKind.Resume : HuntActionKind.Pause);
+                        break;
+                }
+            },
+            Back = () => Close("back"),
+            Buttons = [new PageButton { Label = Back }]
+        };
+
+        void Act(HuntActionKind kind) {
+            Hunt?.Send?.Invoke(new HuntAction { Kind = kind });
+            TestEventLog.Log("server_settings_menu", ("action", "match"), ("kind", kind.ToString()));
+            Close("match_action");
+        }
     }
 
     private Page RulesPage(WorldRules rules) => new() {

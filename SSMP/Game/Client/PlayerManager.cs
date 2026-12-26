@@ -10,6 +10,7 @@
 // 2026-12-21: Player objects get remote movement sounds and needolin components
 // 2026-12-23: Long player names no longer wrap onto a second line
 // 2026-12-24: Made the player object name constant visible to the rest of the mod
+// 2026-12-25: Name tags take the colour of the Manhunt team, where there is one
 
 using System;
 using System.Collections.Generic;
@@ -53,7 +54,7 @@ internal class PlayerManager : IPlayerManager {
     /// <summary>
     /// The name of the game object for the username of players.
     /// </summary>
-    private const string UsernameObjectName = "Username";
+    internal const string UsernameObjectName = "Username";
 
     /// <summary>
     /// The initial size of the pool of player container objects to be pre-instantiated.
@@ -778,6 +779,11 @@ internal class PlayerManager : IPlayerManager {
     /// <param name="textMeshObject">The TextMeshPro object representing the name.</param>
     /// <param name="team">The team that the name should be colored after.</param>
     private void ChangeNameColor(TextMeshPro textMeshObject, Team team) {
+        if (Ui.Hunt.PlayerNameTint.Of(textMeshObject.text) is { } tint) {
+            textMeshObject.color = tint;
+            return;
+        }
+
         switch (team) {
             case Team.Moss:
                 textMeshObject.color = new Color(0f / 255f, 150f / 255f, 0f / 255f);

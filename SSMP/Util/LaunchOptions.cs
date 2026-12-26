@@ -10,7 +10,8 @@ namespace SSMP.Util;
 /// Launch arguments and environment variables that automated tests (and users) can use to steer the client without
 /// UI interaction: <c>--ssmp-join-slot=&lt;1-4&gt;</c> / <c>SSMP_JOIN_SLOT</c> chooses the save slot of a joining client
 /// and the world and character of a session. For a world that a test makes: <c>--ssmp-gamemode=</c>,
-/// <c>--ssmp-preset=</c> and <c>--ssmp-rules=</c>; for a character: <c>--ssmp-difficulty=</c>.
+/// <c>--ssmp-preset=</c> and <c>--ssmp-rules=</c>; for a character: <c>--ssmp-difficulty=</c>. In a Manhunt lobby:
+/// <c>--ssmp-team=</c> and <c>--ssmp-hunt-start=</c>.
 /// </summary>
 internal static class LaunchOptions {
     private const string JoinSlotArgument = "--ssmp-join-slot=";
@@ -24,7 +25,7 @@ internal static class LaunchOptions {
     /// <summary>The character that is picked without the menus (<c>SSMP_CHARACTER</c>), or null.</summary>
     public static string? Character { get; } = Read(CharacterArgument, "SSMP_CHARACTER");
 
-    /// <summary>The gamemode of a world that is made without the menus (<c>SSMP_GAMEMODE</c>): standard or steelsoul.</summary>
+    /// <summary>The gamemode of a world that is made without the menus (<c>SSMP_GAMEMODE</c>): standard, steelsoul or manhunt.</summary>
     public static string? Gamemode { get; } = Read("--ssmp-gamemode=", "SSMP_GAMEMODE");
 
     /// <summary>The preset of its rules (<c>SSMP_PRESET</c>), such as brutal.</summary>
@@ -35,6 +36,15 @@ internal static class LaunchOptions {
 
     /// <summary>The preset of the difficulty of a character (<c>SSMP_DIFFICULTY</c>), such as easy.</summary>
     public static string? Difficulty { get; } = Read("--ssmp-difficulty=", "SSMP_DIFFICULTY");
+
+    /// <summary>The team to take in a Manhunt lobby (<c>SSMP_TEAM</c>): runner or hunter.</summary>
+    public static string? Team { get; } = Read("--ssmp-team=", "SSMP_TEAM");
+
+    /// <summary>
+    /// The host starts the match when this many players have a team (<c>SSMP_HUNT_START</c>), or null.
+    /// </summary>
+    public static int? HuntStart { get; } =
+        int.TryParse(Read("--ssmp-hunt-start=", "SSMP_HUNT_START"), out var players) && players > 0 ? players : null;
 
     private static string? Read(string argument, string variable) {
         string? value = null;

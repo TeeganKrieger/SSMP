@@ -46,12 +46,18 @@ internal partial class WorldUi {
             Id = ModePage,
             Title = T.ModeTitle,
             Kind = PageKind.Entries,
-            // Manhunt is not offered
-            Rows = [ModeRow(Gamemode.Standard), ModeRow(Gamemode.SteelSoul)],
+            Rows = [ModeRow(Gamemode.Standard), ModeRow(Gamemode.SteelSoul), ModeRow(Gamemode.Manhunt)],
             Select = draft.Mode.ToString(),
-            Help = row => row.Key == nameof(Gamemode.SteelSoul) ? T.SteelSoulHelp : T.StandardHelp,
+            Help = row => row.Key switch {
+                nameof(Gamemode.SteelSoul) => T.SteelSoulHelp,
+                nameof(Gamemode.Manhunt) => T.ManhuntHelp,
+                _ => T.StandardHelp
+            },
             Choose = row => {
-                draft.Mode = row.Key == nameof(Gamemode.SteelSoul) ? Gamemode.SteelSoul : Gamemode.Standard;
+                var mode = (Gamemode) Enum.Parse(typeof(Gamemode), row.Key);
+                // The presets of one gamemode mean nothing in another
+                if (mode != draft.Mode) draft.Preset = "standard";
+                draft.Mode = mode;
                 Log("new-world", "gamemode", ("gamemode", row.Key));
                 if (draft.Mode != Gamemode.Standard) {
                     ShowPresets();
@@ -75,13 +81,15 @@ internal partial class WorldUi {
     private void ShowPresets() {
         var draft = _draft!;
         var presets = RuleCatalog.Presets(draft.Mode);
+        // Manhunt's rules are changed in the lobby, with everybody there
+        var lobby = draft.Mode == Gamemode.Manhunt;
         _screen.Show(new Page {
             Id = PresetPage,
             Title = T.PresetTitle,
             Kind = PageKind.Entries,
             Rows = [
                 .. presets.Select(p => new PageRow { Key = p.Id, Title = p.Name }),
-                new PageRow { Key = RuleCatalog.CustomPreset, Title = T.Custom }
+                .. lobby ? [] : new[] { new PageRow { Key = RuleCatalog.CustomPreset, Title = T.Custom } }
             ],
             Select = draft.Preset,
             Help = row => presets.FirstOrDefault(p => p.Id == row.Key)?.Help ?? T.CustomHelp,
@@ -90,7 +98,8 @@ internal partial class WorldUi {
                 Log("new-world", "preset", ("preset", row.Key));
                 if (presets.FirstOrDefault(p => p.Id == row.Key) is { } preset) {
                     draft.Rules = preset.Create();
-                    ShowSettings();
+                    if (lobby) ShowSummary();
+                    else ShowSettings();
                 } else {
                     // Starts from the preset that was chosen before, or keeps the own values
                     ShowNewRules();
@@ -176,10 +185,13 @@ internal partial class WorldUi {
             Id = SummaryPage,
             Title = draft.Name,
             Rows = rows,
-            Notice = T.NoLaterChange,
+            Notice = draft.Mode == Gamemode.Manhunt ? T.ChangeInLobby : T.NoLaterChange,
             Help = row => RuleCatalog.Find(row.Key)?.Help ?? "",
             TwoLineHelp = true,
-            Back = ShowSettings,
+            Back = () => {
+                if (draft.Mode == Gamemode.Manhunt) ShowPresets();
+                else ShowSettings();
+            },
             Focus = 1,
             Buttons = [
                 new PageButton { Label = T.Back },

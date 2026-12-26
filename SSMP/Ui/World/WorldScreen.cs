@@ -30,7 +30,14 @@ internal class PageRow {
     public string HeadingNote = "";
     /// <summary>What the entry shows on a page of save slots.</summary>
     public SlotInfo? Slot;
+    /// <summary>The column of the row on a page of columns.</summary>
+    public int Column;
+    /// <summary>Not null: the colour of the title.</summary>
+    public Color? Color;
 }
+
+/// <summary>The head of a column of a page of <see cref="PageKind.Columns"/>.</summary>
+internal record PageColumn(string Heading, Color Color);
 
 internal class PageButton {
     public string Label = "";
@@ -47,7 +54,9 @@ internal enum PageKind {
     /// <summary>Only names in the middle, as the pause menu: each one opens or does something.</summary>
     Entries,
     /// <summary>As the game's save selection, but any number of them.</summary>
-    Slots
+    Slots,
+    /// <summary>Names in columns side by side, each with its heading: left and right change the column.</summary>
+    Columns
 }
 
 /// <summary>What a screen shows. Set anew with every change; the selection is kept.</summary>
@@ -61,6 +70,10 @@ internal class Page {
     /// <summary>What is going on or went well, in place of an error.</summary>
     public string Status = "";
     public string Empty = "";
+    /// <summary>Columns: their heads, from left to right.</summary>
+    public List<PageColumn> Columns = [];
+    /// <summary>Above 0: the room of the values of a list, for long names with short values.</summary>
+    public float ValueRoom;
     public List<PageRow> Rows = [];
     public List<PageButton> Buttons = [];
     /// <summary>Slots: what can be done with the selected one, below it as the game's "Clear Save".</summary>
@@ -104,6 +117,11 @@ internal class WorldScreen {
     private const float StatusY = -348f;
     private const float ButtonsY = -418f;
     private const float BottomFleurY = -497f;
+    private const float ColumnStep = 500f;
+    private const float ColumnWidth = 460f;
+    private const float ColumnRowStep = 66f;
+    private const float ColumnHeadY = 325f;
+    private const int VisibleInColumn = 7;
     private const float EntryStep = 80f;
     private const float EntryTop = 190f;
     private const int VisibleEntries = 7;
@@ -233,6 +251,12 @@ internal class WorldScreen {
 
     public bool IsOpen => _root != null;
 
+    /// <summary>Whether any screen is in front now.</summary>
+    public static bool AnyOpen => _front != null;
+
+    /// <summary>A warning sound of the game's menus.</summary>
+    public static void PlayAlarm() => PlayCancel();
+
     /// <summary>Whether one of the buttons has the focus, not a row.</summary>
     public bool OnButtons => _onButtons;
 
@@ -245,7 +269,7 @@ internal class WorldScreen {
     /// <summary>With only a name and a value, those stand closer together.</summary>
     private float RowWidth => _page.Short ? Mathf.Min(1000f, Wide) : Wide;
 
-    private float ValueWidth => Mathf.Min(680f, RowWidth * 0.45f);
+    private float ValueWidth => _page.ValueRoom > 0f ? _page.ValueRoom : Mathf.Min(680f, RowWidth * 0.45f);
 
     /// <summary>The room for the name of a row.</summary>
     private float NameWidth => RowWidth - ValueWidth - RowInset * 2f;
@@ -259,6 +283,8 @@ internal class WorldScreen {
     private int Visible => _page.Kind switch {
         PageKind.Slots => VisibleCards,
         PageKind.Entries => VisibleEntries,
+        // Each column scrolls by itself
+        PageKind.Columns => int.MaxValue,
         _ => VisibleRows
     };
 
@@ -349,6 +375,14 @@ internal class WorldScreen {
         var text = new System.Text.StringBuilder($"page={_page.Id} title={_page.Title}\n");
         for (var i = 0; i < _page.Rows.Count; i++) {
             var row = _page.Rows[i];
+            if (row.Heading.Length > 0 && (i == 0 || _page.Rows[i - 1].Heading != row.Heading)) {
+                text.Append("# ").Append(row.Heading).Append('\n');
+            }
+
+            if (_page.Kind == PageKind.Columns && (i == 0 || _page.Rows[i - 1].Column != row.Column)) {
+                text.Append("# ").Append(_page.Columns[row.Column].Heading).Append('\n');
+            }
+
             text.Append(i == _row && !_onButtons ? "> " : "  ").Append(row.Title);
             if (row.Right.Length > 0) text.Append(" = ").Append(row.Right);
             if (row.Slot is { } slot) {
@@ -813,6 +847,11 @@ internal class WorldScreen {
 
     private void DrawRows() {
         var rows = _page.Rows;
+        if (_page.Kind == PageKind.Columns) {
+            DrawColumns();
+            return;
+        }
+
         if (rows.Count == 0) {
             W.Paragraph(_pageRoot!, _page.Empty, 0f, 40f, Wide, 200f, 38, W.Plain);
             return;
@@ -877,6 +916,78 @@ internal class WorldScreen {
         var offset = (height - thumb) * _scroll / (lines - visible);
         W.Box(_pageRoot!, "Thumb", x, top - offset - thumb / 2f, 8f, thumb, W.Gold);
         KeepBar(track, top, height, false);
+    }
+
+    /// <summary>The rows of a column, as their places in the list.</summary>
+    private List<int> InColumn(int column) =>
+        Enumerable.Range(0, _page.Rows.Count).Where(i => _page.Rows[i].Column == column).ToList();
+
+    private void DrawColumns() {
+        var count = _page.Columns.Count;
+        // Narrower screens move them together
+        var step = Mathf.Min(ColumnStep, Wide / count);
+        var width = Mathf.Min(ColumnWidth, step - 40f);
+        for (var column = 0; column < count; column++) {
+            var x = (column - (count - 1) / 2f) * step;
+            var head = _page.Columns[column];
+            Label(_pageRoot!, head.Heading, x, ColumnHeadY, width, 56f, HeadingSize + 4, head.Color, _look?.TitleFont);
+            W.Box(_pageRoot!, "Rule", x, ColumnHeadY - 34f, width - 60f, 2f, head.Color);
+
+            var rows = InColumn(column);
+            var at = System.Math.Max(0, rows.IndexOf(_row));
+            var first = System.Math.Max(0, System.Math.Min(at - VisibleInColumn + 1, rows.Count - VisibleInColumn));
+            for (var i = first; i < rows.Count && i < first + VisibleInColumn; i++) {
+                DrawCell(rows[i], x, ColumnHeadY - 82f - (i - first) * ColumnRowStep, width);
+            }
+
+            // More than fit
+            if (first > 0) W.Line(_pageRoot!, "...", x, ColumnHeadY - 46f, 80f, 30f, 28, W.Faint);
+            if (first + VisibleInColumn < rows.Count) {
+                W.Line(_pageRoot!, "...", x, ColumnHeadY - 82f - VisibleInColumn * ColumnRowStep + 30f, 80f, 30f, 28,
+                    W.Faint);
+            }
+        }
+    }
+
+    private void DrawCell(int index, float x, float y, float width) {
+        var row = _page.Rows[index];
+        var selected = index == _row && !_onButtons && _modal == null;
+        var box = W.Box(_pageRoot!, "Row", x, y, width, ColumnRowStep - 8f,
+            GameLook ? Color.clear : selected ? W.ItemFocused : W.Item);
+        var text = Label(box, row.Title, 0f, 0f, width - 100f, 50f, RowSize,
+            !row.Enabled ? W.Disabled : row.Color ?? (selected ? W.Gold : W.Plain), _look?.EntryFont);
+        if (selected && GameLook) {
+            var half = text.preferredWidth / 2f + 34f;
+            _look!.Cursors(_root!.transform, "row:" + row.Key, x - half, x + half, y);
+        } else if (selected) {
+            W.Frame(box, W.Gold);
+        }
+
+        AddTarget(_targets, box, () => HoverRow(index), () => ClickRow(index));
+    }
+
+    /// <summary>Up and down stay in a column, left and right go to the next one that has rows.</summary>
+    private bool MoveInColumns(int x, int y) {
+        var column = Selected?.Column ?? 0;
+        var rows = InColumn(column);
+        var at = System.Math.Max(0, rows.IndexOf(_row));
+        if (x != 0) {
+            for (var next = column + x; next >= 0 && next < _page.Columns.Count; next += x) {
+                var there = InColumn(next);
+                if (there.Count == 0) continue;
+
+                _row = there[System.Math.Min(at, there.Count - 1)];
+                return true;
+            }
+
+            return false;
+        }
+
+        if (at + y >= 0 && at + y < rows.Count) _row = rows[at + y];
+        else if (y > 0 && _page.Buttons.Count > 0) _onButtons = true;
+        else return false;
+
+        return true;
     }
 
     private void KeepBar(RectTransform bar, float start, float length, bool across) {
@@ -1085,7 +1196,7 @@ internal class WorldScreen {
         // A row that only the buttons act on has no cursors in the game's look: its title tells
         var lit = focused || (GameLook && selected);
         Label(box, row.Title, left + titleWidth / 2f, 0f, titleWidth, 50f, RowSize,
-            !row.Enabled ? W.Disabled : lit ? W.Gold : W.Plain, _look?.EntryFont, TextAnchor.MiddleLeft);
+            !row.Enabled ? W.Disabled : row.Color ?? (lit ? W.Gold : W.Plain), _look?.EntryFont, TextAnchor.MiddleLeft);
         var value = !row.Enabled || row.Dim ? W.Disabled : row.Marked ? W.Warning : focused ? W.Gold : W.Plain;
         Label(box, row.Right, right - ValueWidth / 2f, 0f, TextWidth, 46f, ValueSize, value, _look?.EntryFont);
 
@@ -1534,6 +1645,8 @@ internal class WorldScreen {
 
                 _action = next;
             }
+        } else if (_page.Kind == PageKind.Columns) {
+            if (!MoveInColumns(x, y)) return;
         } else if (_page.Kind == PageKind.Slots) {
             if (x != 0) {
                 if (_row + x < 0 || _row + x >= rows) return;

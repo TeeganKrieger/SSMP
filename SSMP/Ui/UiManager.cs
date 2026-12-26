@@ -11,6 +11,7 @@
 // 2026-12-25: A port error is shown once; the lost-session check leaves single-player games alone
 // 2026-12-25: The world menus get the host's settings and the own difficulty, for new worlds and characters
 // 2026-12-25: The return to the menu waits for a room that loads for spectating
+// 2026-12-25: Added the Manhunt lobby and HUD, and a return to the menu that keeps the session
 
 using System;
 using System.Collections;
@@ -24,7 +25,9 @@ using SSMP.Game.Settings;
 using SSMP.Hooks;
 using SSMP.Networking.Client;
 using SSMP.Networking.Transport.Common;
+using SSMP.Game.Client.Hunt;
 using SSMP.Ui.Chat;
+using SSMP.Ui.Hunt;
 using SSMP.Ui.World;
 using SSMP.Game.World;
 using SSMP.Util;
@@ -138,6 +141,9 @@ internal class UiManager : IUiManager {
     /// </summary>
     internal static ChatBox InternalChatBox = null!;
 
+    /// <summary>Whether somebody is typing in the chat.</summary>
+    internal static bool ChatOpen => InternalChatBox is { IsOpen: true };
+
     /// <summary>
     /// Event raised when text is submitted in the chat box.
     /// Subscribers process the message for network transmission.
@@ -200,6 +206,12 @@ internal class UiManager : IUiManager {
 
     /// <summary>The menus around worlds and characters.</summary>
     private WorldUi _worldUi = null!;
+
+    /// <summary>The lobby and the HUD of Manhunt.</summary>
+    private HuntUi _huntUi = null!;
+
+    /// <summary>The game is on its way to the menu and the session goes on.</summary>
+    private bool _keepSessionAtMenu;
 
     /// <summary>The longest wait for a fade of the title menu, so that nothing hangs on one that never ends.</summary>
     private const float TitleWait = 8f;
@@ -311,6 +323,19 @@ internal class UiManager : IUiManager {
     /// <summary>The menus around worlds and characters.</summary>
     public IWorldUi Worlds => _worldUi;
 
+    /// <summary>Show the lobby and the HUD of the Manhunt world of this game, as the link says.</summary>
+    public void ShowHunt(HuntLink link) {
+        _huntUi.Attach(link);
+        ServerSettingsMenu.Hunt = link;
+    }
+
+    /// <summary>A match is over: back to the title screen, where its lobby opens, without leaving the session.</summary>
+    /// <param name="save">Whether the game saves on the way.</param>
+    public void ReturnToLobby(bool save) {
+        _keepSessionAtMenu = true;
+        ReturnToMainMenuFromGame(save);
+    }
+
     /// <summary>
     /// Public accessor for the connect interface.
     /// Used by server manager to access MmsClient for HolePunch lobby cleanup.
@@ -378,7 +403,8 @@ internal class UiManager : IUiManager {
         
         _titleGuard = new TitleMenuGuard(
             () => ServerSettingsMenu.Blocking || SceneUtil.GetCurrentSceneName() == MenuTitleSceneName &&
-                (_connectGroup.IsActive() || _worldUi.IsOpen || _returningFromWorldUi || _isGoingToMultiplayerMenu ||
+                (_connectGroup.IsActive() || _worldUi.IsOpen || _huntUi.IsOpen || _huntUi.HoldsTitle ||
+                 _returningFromWorldUi || _isGoingToMultiplayerMenu ||
                  _isLeavingMultiplayerMenu || _saveScreenImport.Blocking),
             IsInMultiplayerFlow,
             () => UM.mainMenuButtons?.gameObject.FindGameObjectInChildren(MultiplayerButtonName),
@@ -518,10 +544,14 @@ internal class UiManager : IUiManager {
     private string? OnLanguageGet(string key, string sheet) =>
         IsMultiplayerButtonKey(key, sheet) ? "Start Multiplayer"
         : IsSettingsEntryKey(key, sheet) ? PauseMenuEntry.Text
+        : IsMatchEntryKey(key, sheet) ? PauseMenuEntry.MatchText
         : null;
 
     private static bool IsSettingsEntryKey(string key, string sheet) =>
         key == PauseMenuEntry.TextKey && sheet == PauseMenuEntry.TextSheet;
+
+    private static bool IsMatchEntryKey(string key, string sheet) =>
+        key == PauseMenuEntry.MatchTextKey && sheet == PauseMenuEntry.TextSheet;
 
     /// <summary>
     /// Checks if the provided key and sheet match the multiplayer button localization.
@@ -577,7 +607,7 @@ internal class UiManager : IUiManager {
     private void OnGameManagerReturnToMainMenu() {
         LogMenuReturn("gm_return_hook");
         _quitUntil = Time.realtimeSinceStartup + ReturningToMenuSeconds;
-        if (!_netClient.IsConnected) {
+        if (!_netClient.IsConnected || _keepSessionAtMenu) {
             return;
         }
 
@@ -592,7 +622,7 @@ internal class UiManager : IUiManager {
     private void OnReturnToMainMenu() {
         LogMenuReturn("ui_return_hook");
         // The connection is needed for the last save; the game manager's return leaves after it
-        if (SessionSavesBeforeLeaving?.Invoke() == true) return;
+        if (_keepSessionAtMenu || SessionSavesBeforeLeaving?.Invoke() == true) return;
 
         RequestClientDisconnectEvent?.Invoke();
         RequestServerStopHostEvent?.Invoke();
@@ -694,6 +724,8 @@ internal class UiManager : IUiManager {
             () => _modSettings.Difficulty, HideForWorldUi, ReturnFromWorldUi
         );
         WorldUiDebug.Ui = _worldUi;
+        _huntUi = new HuntUi(_modSettings.Keybinds, LeaveSession, HideForWorldUi, ReturnFromHuntUi);
+        HuntUiDebug.Ui = _huntUi;
         WorldUiDebug.MenuOpen = _connectGroup.IsActive;
         _saveScreenImport = new SaveScreenImport(_worldUi, IsInMultiplayerFlow);
     }
@@ -727,6 +759,17 @@ internal class UiManager : IUiManager {
     private void HideForWorldUi() {
         if (_connectGroup.IsActive()) _worldUiFromMultiplayerMenu = true;
         HideMultiplayerMenu();
+    }
+
+    private void LeaveSession() {
+        RequestClientDisconnectEvent?.Invoke();
+        RequestServerStopHostEvent?.Invoke();
+    }
+
+    private void ReturnFromHuntUi() {
+        // The lobby came up when the connection stood, which hid the multiplayer menu already
+        _worldUiFromMultiplayerMenu = true;
+        ReturnFromWorldUi();
     }
 
     /// <summary>
@@ -924,7 +967,7 @@ internal class UiManager : IUiManager {
     /// </summary>
     public void OpenMultiplayerMenuForMessage() {
         // An open list stays and leads back to the menu, which then has the message
-        if (IsMultiplayerMenuOpen || _worldUi.IsOpen || _isGoingToMultiplayerMenu) return;
+        if (IsMultiplayerMenuOpen || _worldUi.IsOpen || _huntUi.IsOpen || _isGoingToMultiplayerMenu) return;
         if (global::GameManager.SilentInstance is not { GameState: GameState.MAIN_MENU } || _isEnteringGame) return;
 
         UM.StartCoroutine(GoToMultiplayerMenu());
@@ -1212,6 +1255,7 @@ internal class UiManager : IUiManager {
 
         var state = gameManager.GameState;
         if (state == GameState.MAIN_MENU) {
+            _keepSessionAtMenu = false;
             _playedSession = false;
             _offlineSince = null;
             _quitUntil = 0f;
@@ -1285,6 +1329,7 @@ internal class UiManager : IUiManager {
         InternalChatBox.Close();
         _connectInterface.OnClientDisconnect();
         _worldUi.OnDisconnected();
+        _huntUi.OnDisconnected();
         _pingInterface.SetEnabled(false);
 
         // Gone while the player still chooses a save: a slot picked now would be played offline
@@ -1818,7 +1863,7 @@ internal class UiManager : IUiManager {
         WatchTitle(atTitle);
         FadeOutLateTitle(atTitle);
         _notice.Update(global::GameManager.SilentInstance is { GameState: GameState.MAIN_MENU } &&
-                       !_connectGroup.IsActive() && !_worldUi.IsOpen);
+                       !_connectGroup.IsActive() && !_worldUi.IsOpen && !_huntUi.IsOpen);
 
         // Safety net: never draw the multiplayer menu outside the main menu scene (e.g. if a session was started
         // without going through the menu's own buttons)
@@ -1827,7 +1872,7 @@ internal class UiManager : IUiManager {
         }
 
         // Never two of them, whatever brought the second one up: the list is on top
-        if (_connectGroup.IsActive() && _worldUi.IsOpen) HideForWorldUi();
+        if (_connectGroup.IsActive() && (_worldUi.IsOpen || _huntUi.IsOpen)) HideForWorldUi();
     }
 
     /// <summary>
@@ -1835,8 +1880,8 @@ internal class UiManager : IUiManager {
     /// title menu, which then appears underneath with "Start Game" selected: take it away again.
     /// </summary>
     private void FadeOutLateTitle(bool atTitle) {
-        if (!atTitle || _isGoingToMultiplayerMenu || !_connectGroup.IsActive() && !_worldUi.IsOpen ||
-            _worldUi.IsImport) return;
+        if (!atTitle || _isGoingToMultiplayerMenu ||
+            !_connectGroup.IsActive() && !_worldUi.IsOpen && !_huntUi.IsOpen || _worldUi.IsImport) return;
 
         var um = UM;
         // An invite that was accepted on the save selection
@@ -1924,7 +1969,7 @@ internal class UiManager : IUiManager {
     private void OnTitleRequested() {
         // Something else goes to the title over our heads: nothing of ours stays open above it. Only while the title is
         // first set up, as after a kick or an invite, a menu of ours may be there before it and stays
-        if (_titleSeen && (_connectGroup.IsActive() || _worldUi.IsOpen)) {
+        if (_titleSeen && (_connectGroup.IsActive() || _worldUi.IsOpen || _huntUi.IsOpen)) {
             TestEventLog.Log("menu_closed_for_title");
             CloseMenus();
         }
@@ -1939,7 +1984,7 @@ internal class UiManager : IUiManager {
     private void HandlePauseKey() {
         // Once is enough, whoever asks
         if (_isLeavingMultiplayerMenu ||
-            !_connectGroup.IsActive() && !_worldUi.IsOpen && (_titleComing || IsTitleComplete)) return;
+            !_connectGroup.IsActive() && !_worldUi.IsOpen && !_huntUi.IsOpen && (_titleComing || IsTitleComplete)) return;
 
         CloseMenus();
         MonoBehaviourUtil.Instance.StartCoroutine(ShowTitle());
@@ -1963,7 +2008,7 @@ internal class UiManager : IUiManager {
             var limit = Time.unscaledTime + TitleWait;
             while ((_titleFades > 0 || _titleComing) && Time.unscaledTime < limit) yield return null;
 
-            if (IsTitleComplete || _connectGroup.IsActive() || _worldUi.IsOpen ||
+            if (IsTitleComplete || _connectGroup.IsActive() || _worldUi.IsOpen || _huntUi.IsOpen ||
                 SceneUtil.GetCurrentSceneName() != MenuTitleSceneName) yield break;
 
             // Hides what else is open by itself
