@@ -18,7 +18,7 @@ internal class LooksSettings {
     private const string FileName = "looks.json";
 
     public static readonly string[] Auras = [
-        "none", "charge-faint", "charge-strong", "silk-threads", "silk-long", "wisps", "wisps-dense", "thread",
+        "tornado", "tornado-tight", "none", "charge-faint", "charge-strong", "silk-threads", "silk-long", "wisps", "wisps-dense", "thread",
         "thread-pulse", "thread-pooled"
     ];
 
@@ -31,8 +31,17 @@ internal class LooksSettings {
     /// <summary>The game's cursed silk bar and Bind for a carrier whose cocoon is not full.</summary>
     public static readonly string[] InfestColours = ["black", "white", "game", "off"];
 
-    public string CarryAura = "wisps-dense";
-    public string FullAura = "wisps-dense";
+    /// <summary>A file of an older version is started fresh: its choices were made among other looks.</summary>
+    private const int NewestVersion = 2;
+
+    /// <summary>Set the try of the Bind in the window, by who makes the Bind.</summary>
+    public static Action? TryBind;
+
+    /// <summary>The version of the file; none in the first ones.</summary>
+    public int FileVersion;
+
+    public string CarryAura = "tornado";
+    public string FullAura = "tornado";
     public string CarryColour = "black";
     public string FullColour = "gold";
     public string InfestColour = "black";
@@ -79,7 +88,7 @@ internal class LooksSettings {
 
     private static LooksSettings Load() {
         try {
-            if (File.Exists(FilePath) && FileUtil.LoadObjectFromJsonFile<LooksSettings>(FilePath) is { } read) {
+            if (File.Exists(FilePath) && FileUtil.LoadObjectFromJsonFile<LooksSettings>(FilePath) is { FileVersion: >= NewestVersion } read) {
                 if (read.Sizes?.Length != Indicators.Length) read.Sizes = Each(1f);
                 if (read.Rights?.Length != Indicators.Length) read.Rights = Each(0f);
                 if (read.Ups?.Length != Indicators.Length) read.Ups = Each(0f);
@@ -111,6 +120,7 @@ internal class LooksSettings {
         if (_storeAt <= 0f || Time.unscaledTime < _storeAt) return;
 
         _storeAt = 0f;
+        Current.FileVersion = NewestVersion;
         TestEventLog.Log("looks_choice", ("values", Current.Describe()));
         try {
             File.WriteAllText(FilePath, JsonConvert.SerializeObject(Current, Formatting.Indented));

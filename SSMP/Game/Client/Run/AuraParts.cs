@@ -1,5 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
+using SSMP.Util;
 using UnityEngine;
 
 namespace SSMP.Game.Client.Run;
@@ -139,6 +140,151 @@ internal class AuraThreads : MonoBehaviour {
     }
 
     private void OnDestroy() {
+        if (_material != null) Destroy(_material);
+    }
+}
+
+/// <summary>
+/// The silk whirl (<see cref="TornadoStrands"/>) around a carrier: two meshes, one drawn just before the body and one just
+/// behind it, made anew every frame without new memory. It leans back a little when the carrier moves. When full, a soft
+/// light stands behind it.
+/// </summary>
+internal class AuraTornado : MonoBehaviour {
+    private const float Step = 0.001f;
+
+    /// <summary>How fast the lean follows the movement.</summary>
+    private const float Follow = 6f;
+
+    private const int CostFrames = 300;
+
+    public float Speed = 1f, Amount = 1f, Strength = 1f, Rim = 1f, Fill;
+    public bool Full;
+    public Color Colour = Color.black;
+
+    private static int[]? _triangles;
+
+    private TornadoStrands _strands = null!;
+    private readonly Vector3[] _points = new Vector3[TornadoStrands.Points];
+    private readonly Color32[] _nearColours = new Color32[TornadoStrands.Points];
+    private readonly Color32[] _farColours = new Color32[TornadoStrands.Points];
+    private Mesh _near = null!, _far = null!;
+    private Material? _material;
+    private SpriteRenderer _light = null!;
+    private int _count;
+    private float _turned, _climbed, _time;
+    private Vector3 _before;
+    private Vector2 _moving;
+    private bool _placed;
+    private readonly System.Diagnostics.Stopwatch _spent = new();
+    private int _frames;
+
+    public void Make(Renderer look, bool tight) {
+        _strands = new TornadoStrands(tight);
+        _triangles ??= TornadoStrands.Triangles();
+        _material = new Material(Shader.Find("Sprites/Default")) { mainTexture = Texture2D.whiteTexture };
+        var layer = look.gameObject.layer == 2 ? 0 : look.gameObject.layer;
+        _near = Half("Near", -Step);
+        _far = Half("Far", Step);
+
+        var light = new GameObject("Light") { layer = layer };
+        light.transform.SetParent(transform, false);
+        light.transform.localPosition = new Vector3(0f, 0f, 2f * Step);
+        _light = light.AddComponent<SpriteRenderer>();
+        _light.sprite = CocoonIcons.Glow();
+        _light.sortingLayerID = look.sortingLayerID;
+        _light.sortingOrder = look.sortingOrder;
+        _light.enabled = false;
+
+        Mesh Half(string name, float depth) {
+            var part = new GameObject(name) { layer = layer };
+            part.transform.SetParent(transform, false);
+            part.transform.localPosition = new Vector3(0f, 0f, depth);
+            var mesh = new Mesh();
+            mesh.MarkDynamic();
+            part.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = part.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = _material;
+            renderer.sortingLayerID = look.sortingLayerID;
+            renderer.sortingOrder = look.sortingOrder;
+            return mesh;
+        }
+    }
+
+    private void LateUpdate() {
+        // What a frame of it costs, said once
+        if (_frames < CostFrames) _spent.Start();
+        Draw();
+        if (_frames >= CostFrames) return;
+
+        _spent.Stop();
+        if (++_frames == CostFrames) {
+            TestEventLog.Log(
+                "looks_tornado_ms", ("perFrame", _spent.Elapsed.TotalMilliseconds / CostFrames), ("strands", _count)
+            );
+        }
+    }
+
+    private void Draw() {
+        var passed = Time.deltaTime;
+        var at = transform.position;
+        var size = Mathf.Max(0.01f, transform.localScale.x);
+        var moved = _placed && passed > 0f ? (Vector2) (at - _before) / passed : Vector2.zero;
+        // A jump from one place to another is no movement
+        if (moved.sqrMagnitude > 900f) moved = Vector2.zero;
+        _before = at;
+        _placed = true;
+        _moving = Vector2.Lerp(_moving, moved, 1f - Mathf.Exp(-Follow * passed));
+
+        _time += passed;
+        _turned += passed * Speed * TornadoStrands.TurnRate(Fill);
+        _climbed += passed * Speed * (1f + Fill);
+        var state = new TornadoStrands.State {
+            Turned = _turned, Climbed = _climbed, Time = _time,
+            LeanX = Mathf.Clamp(-_moving.x * 0.055f, -0.5f, 0.5f) / size,
+            LeanY = Mathf.Clamp(-_moving.y * 0.025f, -0.3f, 0.3f) / size,
+            Fill = Fill, Full = Full, Amount = Amount, Strength = Strength, Rim = Rim,
+            Red = Colour.r, Green = Colour.g, Blue = Colour.b
+        };
+        var count = _strands.Build(state);
+        var used = count * TornadoStrands.PerStrand;
+        for (var i = 0; i < used; i++) {
+            _points[i] = new Vector3(_strands.X[i], _strands.Y[i], 0f);
+            var b = i * 4;
+            _nearColours[i] = new Color32(
+                _strands.Near[b], _strands.Near[b + 1], _strands.Near[b + 2], _strands.Near[b + 3]
+            );
+            _farColours[i] = new Color32(
+                _strands.Far[b], _strands.Far[b + 1], _strands.Far[b + 2], _strands.Far[b + 3]
+            );
+        }
+
+        var changed = count != _count;
+        _count = count;
+        Upload(_near, _nearColours, used, changed);
+        Upload(_far, _farColours, used, changed);
+
+        _light.enabled = Full;
+        if (!Full) return;
+
+        var breath = 0.36f + 0.1f * Mathf.Sin(_time * 4f);
+        _light.color = new Color(Colour.r, Colour.g, Colour.b, breath * Mathf.Clamp01(Strength));
+        _light.transform.localScale = new Vector3(3.4f, 4.3f, 1f);
+    }
+
+    private void Upload(Mesh mesh, Color32[] colours, int used, bool changed) {
+        if (changed) mesh.Clear();
+        mesh.SetVertices(_points, 0, used);
+        mesh.SetColors(colours, 0, used);
+        if (!changed) return;
+
+        mesh.SetTriangles(_triangles!, 0, _count * TornadoStrands.Indices, 0, false);
+        // Wide enough for every strand, so that it need not be worked out again
+        mesh.bounds = new Bounds(Vector3.zero, new Vector3(8f, 8f, 1f));
+    }
+
+    private void OnDestroy() {
+        if (_near != null) Destroy(_near);
+        if (_far != null) Destroy(_far);
         if (_material != null) Destroy(_material);
     }
 }

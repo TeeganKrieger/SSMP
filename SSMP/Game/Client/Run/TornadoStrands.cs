@@ -1,0 +1,197 @@
+// Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
+using System;
+
+namespace SSMP.Game.Client.Run;
+
+/// <summary>
+/// The shape of the whirl of silk threads, as plain numbers: strands on spirals around a standing body, all turning the
+/// same way and climbing, each a ribbon with a solid core, a thin rim and a short soft edge. The near half of a spiral
+/// and the far half are given apart, so that the body can be drawn between them. Nothing of the game is used here, so
+/// that the shape can also be drawn outside of it. Units are those of the world, the middle of the body is at zero.
+/// </summary>
+internal sealed class TornadoStrands {
+    public const int Most = 48, Samples = 30, Across = 6;
+    public const int PerStrand = Samples * Across;
+    public const int Points = Most * PerStrand;
+    public const int Indices = (Samples - 1) * (Across - 1) * 6;
+
+    private const int Seeds = 6;
+
+    /// <summary>What the whirl is like at one moment.</summary>
+    public struct State {
+        /// <summary>How far it has turned and climbed; grown by the time passed, faster when fuller.</summary>
+        public float Turned, Climbed, Time;
+
+        /// <summary>How far the top lags behind.</summary>
+        public float LeanX, LeanY;
+
+        public float Fill, Amount, Strength, Rim;
+        public float Red, Green, Blue;
+        public bool Full;
+    }
+
+    private readonly bool _tight;
+    private readonly float[] _seeds = new float[Most * Seeds];
+    private readonly float[] _midX = new float[Samples], _midY = new float[Samples], _depth = new float[Samples];
+
+    /// <summary>The points of all strands, one after the other.</summary>
+    public readonly float[] X = new float[Points], Y = new float[Points];
+
+    /// <summary>Four bytes of colour for each point, in the near mesh and in the far one.</summary>
+    public readonly byte[] Near = new byte[Points * 4], Far = new byte[Points * 4];
+
+    public TornadoStrands(bool tight) {
+        _tight = tight;
+        var random = new Random(tight ? 23 : 7);
+        for (var i = 0; i < Most; i++) {
+            for (var k = 0; k < Seeds; k++) _seeds[i * Seeds + k] = (float) random.NextDouble();
+            // Spread evenly in height and around, by the golden ratio, so that no gap opens
+            _seeds[i * Seeds] = Part(i * 0.618034f);
+            _seeds[i * Seeds + 4] = Part(i * 0.381966f * 2.7f + 0.2f);
+        }
+    }
+
+    /// <summary>How many turns a second.</summary>
+    public static float TurnRate(float fill) => 1.5f + Clamp(fill);
+
+    /// <summary>The triangles of all strands, to be cut off after those that are shown.</summary>
+    public static int[] Triangles() {
+        var made = new int[Most * Indices];
+        var at = 0;
+        for (var strand = 0; strand < Most; strand++) {
+            for (var i = 0; i < Samples - 1; i++) {
+                for (var j = 0; j < Across - 1; j++) {
+                    var a = strand * PerStrand + i * Across + j;
+                    made[at++] = a;
+                    made[at++] = a + Across;
+                    made[at++] = a + 1;
+                    made[at++] = a + 1;
+                    made[at++] = a + Across;
+                    made[at++] = a + Across + 1;
+                }
+            }
+        }
+
+        return made;
+    }
+
+    private static float Part(float value) => value - (float) System.Math.Floor(value);
+
+    private static float Clamp(float value) => value < 0f ? 0f : value > 1f ? 1f : value;
+
+    private static float Smooth(float value) {
+        value = Clamp(value);
+        return value * value * (3f - 2f * value);
+    }
+
+    /// <summary>Make the strands of this moment. Returns how many there are.</summary>
+    public int Build(in State state) {
+        var fill = Clamp(state.Fill);
+        var usual = _tight ? 18f + 8f * fill : 10f + 4f * fill;
+        var count = (int) System.Math.Round(usual * state.Amount);
+        count = count < 3 ? 3 : count > Most ? Most : count;
+        for (var i = 0; i < count; i++) Strand(i, fill, state);
+        return count;
+    }
+
+    private void Strand(int index, float fill, in State state) {
+        var seed = index * Seeds;
+        float start = _seeds[seed], pace = _seeds[seed + 1], length = _seeds[seed + 2], wide = _seeds[seed + 3],
+            around = _seeds[seed + 4], other = _seeds[seed + 5];
+
+        // A few short ends that fly outwards
+        var loose = index % (_tight ? 8 : 4) == (_tight ? 7 : 3);
+        var turns = loose ? 0.22f + 0.18f * length : _tight ? 0.5f + 0.7f * length : 0.45f + 0.65f * length;
+        var low = Part(start + state.Climbed * (0.17f + 0.1f * pace));
+        var climb = loose ? 0.08f : turns * (_tight ? 0.17f : 0.24f);
+        // Fades in at the feet and out at the top, where it starts again
+        var alive = Smooth(low / 0.1f) * Smooth((1f - low) / 0.16f) * Clamp(state.Strength);
+        var reach = (_tight ? 0.84f + 0.34f * wide : 0.68f + 0.62f * wide) * (1.1f - 0.22f * fill);
+        // Every path is tipped its own way, so that strands cross as wound silk does and do not stack into rings
+        var tip = (other - 0.5f) * (_tight ? 1f : 0.55f);
+        var aside = (length - 0.5f) * (_tight ? 0.08f : 0.2f);
+        var angle = (around + state.Turned * (0.9f + 0.2f * other)) * 2f * (float) System.Math.PI;
+
+        for (var i = 0; i < Samples; i++) {
+            var s = i / (Samples - 1f);
+            var up = low * (1f - climb * 0.6f) + climb * s;
+            var radius = _tight
+                ? 0.26f + 0.46f * (float) System.Math.Sin(System.Math.PI * (0.06f + 0.84f * Clamp(up)))
+                : 0.26f + 0.42f * up + 0.42f * up * up * up;
+            radius *= reach;
+            var height = -1.2f + up * (_tight ? 2.65f : 3f);
+            if (loose) {
+                radius *= 1f + 0.85f * s * s;
+                height += 0.22f * s * s;
+            }
+
+            var turn = angle - (1f - s) * turns * 2f * (float) System.Math.PI;
+            float sin = (float) System.Math.Sin(turn), cos = (float) System.Math.Cos(turn);
+            var sway = 0.07f * (float) System.Math.Sin(state.Time * 1.9f + up * 2.2f);
+            _midX[i] = radius * cos + aside + (sway + state.LeanX) * Clamp(up);
+            // A round path seen a little from above, each strand tipped a little differently
+            _midY[i] = height + radius * (0.3f * sin + tip * cos) + state.LeanY * Clamp(up);
+            _depth[i] = sin;
+        }
+
+        var core = (_tight ? 0.0125f : 0.018f) * (0.75f + 0.5f * other) * (loose ? 0.7f : 1f);
+        var dark = System.Math.Max(state.Red, System.Math.Max(state.Green, state.Blue)) < 0.45f;
+        // A pale rim around dark silk, a dark one around light silk: seen on any ground
+        float rimRed = dark ? 0.8f : state.Red * 0.3f,
+            rimGreen = dark ? 0.79f : state.Green * 0.25f,
+            rimBlue = dark ? 0.92f : state.Blue * 0.2f,
+            rimAlpha = Clamp((dark ? 0.9f : 0.55f) * state.Rim);
+        var rim = state.Rim <= 0f ? 0f : dark ? 0.015f : 0.012f;
+
+        for (var i = 0; i < Samples; i++) {
+            var s = i / (Samples - 1f);
+            int before = i == 0 ? 0 : i - 1, after = i == Samples - 1 ? i : i + 1;
+            float alongX = _midX[after] - _midX[before], alongY = _midY[after] - _midY[before];
+            var size = (float) System.Math.Sqrt(alongX * alongX + alongY * alongY);
+            float sideX = size > 0f ? -alongY / size : 0f, sideY = size > 0f ? alongX / size : 1f;
+
+            // Thin at both ends and fullest towards the leading one, which shows which way it goes; a loose end thins
+            // towards where it flies
+            var taper = (float) System.Math.Sqrt(System.Math.Max(
+                0f, (float) System.Math.Sin(System.Math.PI * (loose ? 0.3f + 0.7f * s : (float) System.Math.Pow(s, 1.6)))
+            ));
+            var near = Smooth(0.5f - _depth[i] * 3f);
+            var thin = 0.35f + 0.65f * taper;
+            var shade = alive * Clamp(taper * 2.5f);
+            // A little light towards the leading end when full
+            var light = state.Full ? 0.4f * s * s * s : 0f;
+
+            var point = index * PerStrand + i * Across;
+            var coreAlpha = shade;
+            var upperAlpha = shade * (rim > 0f ? rimAlpha : 0.5f);
+            var lowerAlpha = shade * (rim > 0f ? rimAlpha * 0.25f : 0.5f);
+            var coreRed = state.Red + (1f - state.Red) * light;
+            var coreGreen = state.Green + (1f - state.Green) * light;
+            var coreBlue = state.Blue + (1f - state.Blue) * light;
+            for (var j = 0; j < Across; j++) {
+                var out_ = j < 3 ? -1f : 1f;
+                var row = j < 3 ? 2 - j : j - 3;
+                var away = (core + (row > 0 ? rim : 0f) + (row > 1 ? 0.012f : 0f)) * thin * out_;
+                X[point + j] = _midX[i] + sideX * away;
+                Y[point + j] = _midY[i] + sideY * away;
+
+                // The rim is the light that catches the upper side; the lower one has only a trace of it
+                var alpha = row == 0 ? coreAlpha : row == 1 ? (sideY * out_ > 0f ? upperAlpha : lowerAlpha) : 0f;
+                var red = row == 0 ? coreRed : rimRed;
+                var green = row == 0 ? coreGreen : rimGreen;
+                var blue = row == 0 ? coreBlue : rimBlue;
+                var at = (point + j) * 4;
+                Near[at] = (byte) (red * 255f);
+                Near[at + 1] = (byte) (green * 255f);
+                Near[at + 2] = (byte) (blue * 255f);
+                Near[at + 3] = (byte) (alpha * near * 255f);
+                // Behind: darker and fainter
+                Far[at] = (byte) (red * 158f);
+                Far[at + 1] = (byte) (green * 158f);
+                Far[at + 2] = (byte) (blue * 168f);
+                Far[at + 3] = (byte) (alpha * (1f - near) * 191f);
+            }
+        }
+    }
+}

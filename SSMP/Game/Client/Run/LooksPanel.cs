@@ -45,17 +45,18 @@ internal class LooksPanel : MonoBehaviour {
     public LooksTry Try = null!;
     public Action Take = null!;
 
-    private static readonly string[] Tabs = ["Aura", "Colors", "Indicator", "Cocoons"];
+    private static readonly string[] Tabs = ["Aura", "Colors", "Indicator", "Cocoons", "Infested"];
 
     /// <summary>The words shown for the ids, which stay in the log and the commands.</summary>
     private static readonly Dictionary<string, string> Words = new() {
-        ["none"] = "None", ["charge-faint"] = "Charge glow, faint", ["charge-strong"] = "Charge glow, strong",
+        ["tornado"] = "Silk tornado", ["tornado-tight"] = "Silk tornado, tight", ["none"] = "None", ["charge-faint"] = "Charge glow, faint", ["charge-strong"] = "Charge glow, strong",
         ["silk-threads"] = "Silk threads, short", ["silk-long"] = "Silk threads, long", ["wisps"] = "Smoke, light",
         ["wisps-dense"] = "Smoke, dense", ["thread"] = "Black thread", ["thread-pulse"] = "Black thread, pulsing",
         ["thread-pooled"] = "Black thread, pooled", ["icons"] = "Small icons", ["ring"] = "Ring around the crest",
         ["second bar"] = "Second silk bar", ["hanging"] = "Hanging cocoons", ["at the hero"] = "Above the head",
         ["aura only"] = "Aura only", ["masks"] = "Heads with names", ["black"] = "Black", ["steel"] = "Steel",
-        ["gold"] = "Gold", ["green"] = "Green", ["own"] = "My own"
+        ["gold"] = "Gold", ["green"] = "Green", ["own"] = "My own", ["white"] = "White",
+        ["game"] = "The game's own", ["off"] = "Off"
     };
 
     private int _tab = 3, _picked = 3;
@@ -64,9 +65,14 @@ internal class LooksPanel : MonoBehaviour {
 
     public bool Open { get; private set; }
 
+    private bool _opened;
+
     public void Toggle() {
         Open = !Open;
         if (Open) {
+            // The first time, so that something is seen at once
+            if (!_opened) Try.Cocoons = System.Math.Max(1, Try.Cocoons);
+            _opened = true;
             _wasVisible = Cursor.visible;
         } else {
             Cursor.visible = _wasVisible;
@@ -179,6 +185,14 @@ internal class LooksPanel : MonoBehaviour {
                 looks.Sizes[chosen] = Slider("Size", looks.Sizes[chosen], 0.4f, 2.5f);
                 looks.Rights[chosen] = Slider("Right", looks.Rights[chosen], -4f, 8f);
                 looks.Ups[chosen] = Slider("Up", looks.Ups[chosen], -4f, 2f);
+                break;
+            case 4:
+                GUILayout.Label("The silk bar and Bind of a carrier until the cocoon is full");
+                looks.InfestColour = Choice(looks.InfestColour, LooksSettings.InfestColours, false);
+                GUILayout.Space(8f);
+                GUI.enabled = LooksSettings.TryBind != null;
+                if (GUILayout.Button("Try the Bind")) LooksSettings.TryBind?.Invoke();
+                GUI.enabled = true;
                 break;
             default:
                 GUILayout.Label("Try it on your hero: cocoons carried");

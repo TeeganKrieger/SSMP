@@ -14,7 +14,7 @@ namespace SSMP.Game.Client.Run;
 
 /// <summary>
 /// The aura of whoever carries cocoons: one look while carrying and one when a cocoon is full, each chosen from the same
-/// list (<see cref="LooksSettings"/>): the glow of a charging needle art, loose silk, soft wisps, and the black thread of
+/// list (<see cref="LooksSettings"/>): a whirl of silk threads made here, the glow of a charging needle art, loose silk, soft wisps, and the black thread of
 /// the game's Act 3 enemies.
 /// </summary>
 internal class CarrierAura {
@@ -36,6 +36,7 @@ internal class CarrierAura {
         public string Name = "";
         public float Weight = -1f;
         public readonly List<Action<float>> Weigh = [];
+        public AuraTornado? Tornado;
     }
 
     private class Aura {
@@ -69,12 +70,35 @@ internal class CarrierAura {
             // The aura alone has to tell how full it is
             var mix = looks.MixOver || looks.Indicator == 6;
             var weight = full ? 1f : mix ? Mathf.Clamp01(fill) : 0f;
-            Show(ref aura.Carry, at, looks.CarryAura, looks.Carry, 1f - weight);
-            Show(ref aura.Full, at, looks.FullAura, looks.Full, weight);
+            if (looks.CarryAura == looks.FullAura && IsTornado(looks.CarryAura)) {
+                // One whirl throughout: it grows with the fill and takes the full color when full
+                Show(ref aura.Carry, at, looks.CarryAura, looks.Carry, 1f);
+                Show(ref aura.Full, at, "none", looks.Full, 0f);
+                var colour = full ? looks.Full
+                    : looks.MixOver ? Color.Lerp(looks.Carry, looks.Full, Mathf.Clamp01(fill)) : looks.Carry;
+                Turn(aura.Carry, colour, fill, full);
+            } else {
+                Show(ref aura.Carry, at, looks.CarryAura, looks.Carry, 1f - weight);
+                Show(ref aura.Full, at, looks.FullAura, looks.Full, weight);
+                Turn(aura.Carry, looks.Carry, fill, false);
+                Turn(aura.Full, looks.Full, fill, full);
+            }
+
             Pulse(aura, at, weight);
         }
 
         foreach (var player in _auras.Keys.Where(p => carriers.All(c => c.Player != p)).ToList()) Remove(player);
+    }
+
+    private static bool IsTornado(string name) => name is "tornado" or "tornado-tight";
+
+    /// <summary>What a whirl shows changes as it goes, without making it anew.</summary>
+    private static void Turn(Layer? layer, Color colour, float fill, bool full) {
+        if (layer?.Tornado == null) return;
+
+        layer.Tornado.Colour = colour;
+        layer.Tornado.Fill = Mathf.Clamp01(fill);
+        layer.Tornado.Full = full;
     }
 
     public void Clear() {
@@ -183,6 +207,8 @@ internal class CarrierAura {
             // The game's thread is black by itself
             Color? other = colour.maxColorComponent > 0.01f ? colour : null;
             var made = name switch {
+                "tornado" => Tornado(at, false),
+                "tornado-tight" => Tornado(at, true),
                 "charge-faint" => Animated(hero, colour, 0.28f, hero.artChargeEffect, hero.artChargedEffect),
                 "charge-strong" => Animated(hero, colour, 0.85f, hero.artChargeEffect, hero.artChargedEffect),
                 "silk-threads" => Threads(at, colour, false, looks.Amount),
@@ -199,10 +225,12 @@ internal class CarrierAura {
             }
 
             made.name = "SSMP Aura";
-            if (dark && looks.Rim > 0f) AddRim(made, at, looks.Rim);
+            // The whirl has a rim of its own
+            var tornado = made.GetComponent<AuraTornado>();
+            if (dark && looks.Rim > 0f && tornado == null) AddRim(made, at, looks.Rim);
             // On top of the size that the game fitted it to
             made.transform.localScale *= looks.Size;
-            var layer = new Layer { Object = made, Name = name };
+            var layer = new Layer { Object = made, Name = name, Tornado = tornado };
             made.SetActive(true);
             Prepare(layer, looks);
             var systems = made.GetComponentsInChildren<ParticleSystem>(true);
@@ -248,6 +276,15 @@ internal class CarrierAura {
             var alpha = sprite.Tint.a;
             layer.Weigh.Add(weight => {
                 if (sprite != null) sprite.Tint.a = Mathf.Clamp01(alpha * looks.Opacity * weight);
+            });
+        }
+
+        if (layer.Tornado is { } tornado) {
+            tornado.Speed = looks.Speed;
+            tornado.Amount = looks.Amount;
+            tornado.Rim = looks.Rim;
+            layer.Weigh.Add(weight => {
+                if (tornado != null) tornado.Strength = Mathf.Clamp01(looks.Opacity * weight);
             });
         }
 
@@ -412,6 +449,15 @@ internal class CarrierAura {
 
         Object.Destroy(made);
         return null;
+    }
+
+    private static GameObject Tornado(Transform carrier, bool tight) {
+        var made = new GameObject("SSMP Aura");
+        made.SetActive(false);
+        var look = carrier.GetComponent<MeshRenderer>() ??
+                   HeroController.SilentInstance.GetComponent<MeshRenderer>();
+        made.AddComponent<AuraTornado>().Make(look, tight);
+        return made;
     }
 
     private static GameObject Threads(Transform carrier, Color tint, bool longer, float amount) {
