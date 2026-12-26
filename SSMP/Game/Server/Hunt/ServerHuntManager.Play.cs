@@ -190,7 +190,7 @@ internal partial class ServerHuntManager {
 
         if (Rules.HuntLoseBy == 1) {
             member.Lives = System.Math.Max(0, member.Lives - 1);
-            if (member.Lives == 0) Out(peer.Key, member);
+            if (member.Lives == 0) Out(member);
         } else {
             State.TimeLost += Rules.HuntTimeLostPerDeath;
         }
@@ -262,7 +262,7 @@ internal partial class ServerHuntManager {
             changed = true;
             member.Role = role;
             if (role == HuntRole.Bound) member.SpawnAt = State.Clock + Rules.HuntTurnAfter;
-            if (role == HuntRole.Out) Out(key, member);
+            if (role == HuntRole.Out) Out(member);
         }
 
         CheckEnd();
@@ -273,13 +273,31 @@ internal partial class ServerHuntManager {
         Publish();
     }
 
-    /// <summary>A runner is out for good. In an infection match they become a hunter.</summary>
-    private void Out(string key, HuntMember member) {
+    /// <summary>A runner is out for good.</summary>
+    private void Out(HuntMember member) {
         member.Role = HuntRole.Out;
         member.Stats.Survived = (int) State.Clock;
-        // The last one ends the match, there is nothing left to hunt
-        if (!Infection || !AnyRunnerLeft()) return;
+    }
 
+    /// <summary>
+    /// In an infection match whoever is out becomes a hunter, but not at once: their death is seen first, and the hit
+    /// and the hunter that caused it may be told after it. The last one ends the match, there is nothing left to hunt.
+    /// </summary>
+    private void TurnRunners() {
+        if (!Infection) return;
+
+        foreach (var (key, member) in State.Members.ToList()) {
+            if (member is not { Team: HuntTeam.Runner, Role: HuntRole.Out, Turned: false } || !AnyRunnerLeft()) continue;
+            if (_deaths.TryGetValue(key, out var death) && State.Clock - death.At < LastDeathSeconds) continue;
+
+            Turn(key, member);
+            Refresh();
+            _world.Changed(true);
+            Publish();
+        }
+    }
+
+    private void Turn(string key, HuntMember member) {
         var peer = _world.Peers.FirstOrDefault(p => p.Key == key);
         if (member.Character != null && _world.Run is { } run) {
             run.Retire(member.Character);
@@ -509,12 +527,13 @@ internal partial class ServerHuntManager {
             if (!turns && !gone) continue;
 
             _away.Remove(key);
-            Out(key, member);
+            Out(member);
             Refresh();
             _world.Changed(true);
             Publish();
         }
 
+        TurnRunners();
         CheckEnd();
         if (!InMatch || _lostAt != null) return;
 
