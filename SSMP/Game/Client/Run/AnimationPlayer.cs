@@ -39,6 +39,9 @@ internal class AnimationPlayer {
 
     public int Frame { get; private set; }
 
+    /// <summary>The clip the window last started on her animator: not one she played by herself.</summary>
+    public tk2dSpriteAnimationClip? Own { get; private set; }
+
     /// <summary>The step of a running sequence, -1 without one.</summary>
     public int Step { get; private set; } = -1;
 
@@ -182,6 +185,7 @@ internal class AnimationPlayer {
         try {
             animator.Stop();
             animator.Play(entry.Clip);
+            Own = entry.Clip;
         } finally {
             animator.Stop();
             animator.AnimationEventTriggered = events;
@@ -401,7 +405,11 @@ internal class AnimationPlayer {
         // The frames were drawn past her animator: with the same clip as before it would stand still on the last one
         Guarded(() => {
             var animator = hero.GetComponent<tk2dSpriteAnimator>();
-            if (animator != null && animator.CurrentClip is { } clip) animator.PlayFromFrame(clip, 0);
+            if (animator == null || animator.CurrentClip is not { } clip) return;
+
+            // Not the shown one again, its events would reach the game now
+            if (clip == Own) clip = hero.GetComponent<HeroAnimationController>().GetClip("Idle") ?? clip;
+            animator.PlayFromFrame(clip, 0);
         });
         Guarded(hero.StartAnimationControl);
         if (hero.cState.transitioning) _owesControl = true;

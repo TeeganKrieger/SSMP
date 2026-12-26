@@ -20,7 +20,7 @@ internal class DebugCommand(
     System.Action<int> fall,
     System.Action<string> spectate,
     System.Action<string[]> looks,
-    System.Action take, System.Action cocoon, System.Action animations
+    System.Action take, System.Action cocoon, System.Action<string[]> animations
 ) : IClientCommand, ICommandWithDescription {
     /// <inheritdoc />
     public string Trigger => "/debug";
@@ -51,9 +51,9 @@ internal class DebugCommand(
             return;
         }
 
-        // /debug animations: the window with every clip of Hornet (also F8)
+        // /debug animations [play <name>|stop|sequence ...]: every clip of Hornet, without arguments the window (F8)
         if (arguments.Length > 1 && arguments[1] == "animations") {
-            animations();
+            animations(arguments.Length > 2 ? arguments[2..] : []);
             return;
         }
 

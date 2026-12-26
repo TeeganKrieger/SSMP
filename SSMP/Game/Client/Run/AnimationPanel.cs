@@ -14,7 +14,7 @@ namespace SSMP.Game.Client.Run;
 /// The window of <c>/debug animations</c> at the left edge: every clip of Hornet to play and to name, what she plays
 /// now, and a sequence of clips and effects to try an idea out.
 /// </summary>
-internal class AnimationPanel : MonoBehaviour {
+internal partial class AnimationPanel : MonoBehaviour {
     private const float Width = 390f, Height = 720f, RowHeight = 20f, ListHeight = 190f;
     private const KeyCode Key = KeyCode.F8;
     private const string SearchName = "ssmp-anim-search";
@@ -46,15 +46,20 @@ internal class AnimationPanel : MonoBehaviour {
     public void Toggle() {
         Open = !Open;
         if (Open) {
-            if (_store == null) {
-                _store = AnimationStore.Load();
-                _sequence = _store.Sequence.Select(SequenceStep.Parse).OfType<SequenceStep>().ToList();
-            }
-
+            EnsureStore();
+            // Opening always gives the whole window
+            _small = false;
             _wasVisible = Cursor.visible;
         } else {
             Close();
         }
+    }
+
+    private void EnsureStore() {
+        if (_store != null) return;
+
+        _store = AnimationStore.Load();
+        _sequence = _store.Sequence.Select(SequenceStep.Parse).OfType<SequenceStep>().ToList();
     }
 
     private void Close() {
@@ -68,7 +73,7 @@ internal class AnimationPanel : MonoBehaviour {
 
     private static float Scale => Mathf.Max(0.5f, Screen.height / Height);
 
-    private Rect Window => new(8f, 8f, _small ? 260f : Width, _small ? 320f : Height - 16f);
+    private Rect Window => new(8f, 8f, _small ? 260f : Width, _small ? 390f : Height - 16f);
 
     private void OnDestroy() {
         if (Player != null && Open) Close();
@@ -116,7 +121,7 @@ internal class AnimationPanel : MonoBehaviour {
 
         var animator = hero.GetComponent<tk2dSpriteAnimator>();
         var clip = animator == null ? null : animator.CurrentClip;
-        if (clip == null || _history.Count > 0 && _history[0].Name == clip.name) return;
+        if (clip == null || clip == Player.Own || _history.Count > 0 && _history[0].Name == clip.name) return;
 
         if (_history.Count > 0) {
             var last = _history[0];
@@ -378,13 +383,13 @@ internal class AnimationPanel : MonoBehaviour {
                                }).ToList();
         GUILayout.Label(events.Count == 0
             ? "No events."
-            : $"Events (not run here) at frame: {string.Join("; ", events.Take(8))}");
+            : $"Events (not run here) at frame: {string.Join("; ", events.Take(4))}");
     }
 
     private void Sequence() {
         var total = _sequence.Sum(s => AnimationPlayer.Length(s, Find(s.Key)));
         GUILayout.Label($"{_sequence.Count} steps, {total:0.00} s");
-        _sequenceScroll = GUILayout.BeginScrollView(_sequenceScroll, GUILayout.Height(380f));
+        _sequenceScroll = GUILayout.BeginScrollView(_sequenceScroll, GUILayout.Height(355f));
         for (var i = 0; i < _sequence.Count; i++) {
             var step = _sequence[i];
             var index = i;
@@ -424,7 +429,7 @@ internal class AnimationPanel : MonoBehaviour {
 
         var add = GUILayout.SelectionGrid(-1, [
             "+ Wait", "+ Black fade out", "+ Black fade in", "+ Cocoon breaks", "+ Shadow glows", "+ Threads fly to her"
-        ], 3);
+        ], 2);
         if (add >= 0) {
             Do(() => {
                 _sequence.Add(SequenceStep.Special(SequenceKind.Wait + add));
@@ -435,23 +440,11 @@ internal class AnimationPanel : MonoBehaviour {
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("Play all")) Do(() => Player.PlaySequence(_sequence.ToList(), Find));
         Player.LoopSequence = GUILayout.Toggle(Player.LoopSequence, "Loop", GUILayout.Width(55f));
-        if (GUILayout.Button("Copy sequence")) {
-            GUIUtility.systemCopyBuffer = string.Join("\n", _sequence.Select(s => s.ToString()));
-        }
+        if (GUILayout.Button("Copy sequence")) Do(() => GUIUtility.systemCopyBuffer = SequenceText());
 
         if (GUILayout.Button("Paste")) {
-            var lines = GUIUtility.systemCopyBuffer.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
-            var read = lines.Select(SequenceStep.Parse).OfType<SequenceStep>().ToList();
-            Do(() => {
-                if (read.Count == 0) {
-                    Player.Said = "Nothing of a sequence on the clipboard.";
-                    return;
-                }
-
-                Player.Release("changed");
-                _sequence = read;
-                Store();
-            });
+            var text = GUIUtility.systemCopyBuffer;
+            Do(() => Paste(text));
         }
 
         GUILayout.EndHorizontal();
@@ -465,6 +458,8 @@ internal class AnimationPanel : MonoBehaviour {
 
     /// <summary>What she plays in play: the current clip and the last ones, a click picks one in the list.</summary>
     private void Now(bool full) {
+        // At the top, where a long history cannot push it out
+        if (!full && GUILayout.Button("Whole window")) Do(() => _small = false);
         if (_history.Count == 0) GUILayout.Label("Nothing seen yet.");
         for (var i = 0; i < _history.Count; i++) {
             var (name, source, at, seconds) = _history[i];
@@ -481,8 +476,6 @@ internal class AnimationPanel : MonoBehaviour {
                 });
             }
         }
-
-        if (!full && GUILayout.Button("Whole window")) Do(() => _small = false);
     }
 
     private static float Slider(string name, float value, float least, float most) {

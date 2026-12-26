@@ -31,8 +31,9 @@ internal partial class RunManager {
         return Active && _phase != Phase.Playing ? "Not while dead." : null;
     }
 
-    public void DebugAnimations() {
+    public void DebugAnimations(string[] arguments) {
         if (_animations == null) Reply("Join a world first.");
-        else _animations.Toggle();
+        else if (arguments.Length == 0) _animations.Toggle();
+        else _animations.Command(arguments, Reply);
     }
 }
