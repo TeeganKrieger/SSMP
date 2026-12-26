@@ -2,6 +2,7 @@
 // Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Changes:
 // 2026-12-21: Added key and controller bindings to join a boss fight
+// 2026-12-25: Added key and controller bindings for the lifeline of a Manhunt hunter
 
 using InControl;
 
@@ -27,11 +28,22 @@ internal class Keybinds : PlayerActionSet {
     /// </summary>
     public PlayerAction JoinBossFightButton { get; }
 
+    /// <summary>A hunter of a Manhunt match looks for the runners on the map.</summary>
+    public PlayerAction HuntLifeline { get; }
+
+    /// <summary>Controller button of <see cref="HuntLifeline"/>.</summary>
+    public PlayerAction HuntLifelineButton { get; }
+
     public Keybinds() {
         JoinBossFight = CreatePlayerAction("JoinBossFight");
         JoinBossFight.AddDefaultBinding(Key.G);
         JoinBossFightButton = CreatePlayerAction("JoinBossFightButton");
         JoinBossFightButton.AddDefaultBinding(InputControlType.LeftStickButton);
+
+        HuntLifeline = CreatePlayerAction("HuntLifeline");
+        HuntLifeline.AddDefaultBinding(Key.H);
+        HuntLifelineButton = CreatePlayerAction("HuntLifelineButton");
+        HuntLifelineButton.AddDefaultBinding(InputControlType.RightStickButton);
 
         OpenChat = CreatePlayerAction("OpenChat");
         OpenChat.AddDefaultBinding(Key.Y);

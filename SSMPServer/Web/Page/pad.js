@@ -206,6 +206,7 @@
     function home() {
         if (tab === 'settings') return go(group()?.choose);
         if (tab === 'characters') return go($('character-menu').querySelector('[aria-current="true"]'));
+        if (tab === 'match') return go(matchFields()[0]) || go($('tab-match'));
         const list = lists();
         return go(list ? list.items.get(list.key)?.element : $('tab-' + tab));
     }
@@ -258,6 +259,7 @@
         else if (active() === $('logout')) atLogout(button);
         else if (tab === 'settings') inSettings(button);
         else if (tab === 'characters') inCharacters(button);
+        else if (tab === 'match') inMatch(button);
         else if (lists()) inLists(button);
         else if (button === 'a') active().click();
     }
@@ -331,6 +333,21 @@
         else if (button === 'up' || button === 'down') along(all(), button === 'up' ? -1 : 1);
         else if (entry && (button === 'left' || button === 'right')) entry.step(button === 'left' ? -1 : 1);
         else if (button === 'a' && active() === $('difficulty-save')) active().click();
+    }
+
+    // The rules from top to bottom, and the timeline below them, which up and down scroll
+    const matchFields = () => [...matchRows.values()].map(entry => entry.input).filter(input => !input.disabled);
+
+    function inMatch(button) {
+        const timeline = panel().querySelector('.timeline');
+        const all = [...matchFields(), ...(timeline ? [timeline] : [])];
+        const entry = [...matchRows.values()].find(e => e.input === active());
+        if (button === 'b') go($('tab-match'));
+        else if (button === 'up' || button === 'down') {
+            const by = button === 'up' ? -40 : 40;
+            if (active() === timeline && !(button === 'up' && timeline.scrollTop === 0)) timeline.scrollBy(0, by);
+            else if (!along(all, button === 'up' ? -1 : 1) && button === 'down') panel().querySelector('.scroll').scrollBy(0, by);
+        } else if (entry && (button === 'left' || button === 'right')) entry.step(button === 'left' ? -1 : 1);
     }
 
     function inLists(button) {

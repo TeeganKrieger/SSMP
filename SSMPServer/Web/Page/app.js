@@ -155,6 +155,9 @@ function show(state) {
     if (rows.size === 0) buildSettings(state.settings);
     for (const setting of state.settings) updateRow(setting);
     showWorldRules(state.gamemode);
+    showMatch(state.hunt);
+    $('tab-match').hidden = !state.hunt;
+    if (!state.hunt && tab === 'match') select('players');
     $('tab-characters').hidden = state.world === null;
     if (state.world === null && tab === 'characters') select('players');
     if (state.picture !== face) showFace(state.picture);
@@ -594,6 +597,129 @@ function showWorldRules(world) {
         parts.push(name, make('dd', '', rule.value));
     }
     $('world-rules').replaceChildren(...parts);
+}
+
+/* Manhunt: the phase, the teams, the rules (changeable in the lobby) and the recap of the last match */
+
+const matchRows = new Map();
+let shownMatch = '';
+let shownRecap = '';
+
+const phases = { lobby: 'In the lobby', loading: 'Starting', running: 'Running', paused: 'Paused' };
+
+function matchRow(rule) {
+    const row = make('div', 'row choice');
+    const name = make('span', 'name', rule.name);
+    name.id = 'match-' + rule.id + '-name';
+    name.title = rule.help;
+    const input = make('select');
+    input.id = 'match-' + rule.id;
+    input.setAttribute('aria-labelledby', name.id);
+    const send = () => change('/api/hunt', { id: rule.id, value: input.value }, true);
+    const step = direction => {
+        if (input.disabled) return;
+        const next = input.options[input.selectedIndex + direction];
+        if (!next) return;
+        input.value = next.value;
+        send();
+    };
+    const arrow = (direction, label) => {
+        const element = button('', () => step(direction), 'arrow', `${label}: ${rule.name}`);
+        element.tabIndex = -1;
+        element.append(ink('arrow', 20, 24));
+        return element;
+    };
+    const control = make('div', 'control');
+    control.append(arrow(-1, 'Previous'), input, arrow(1, 'Next'));
+    input.addEventListener('change', send);
+    row.addEventListener('focusin', () => {
+        for (const other of matchRows.values()) mark(other.row, other.row === row);
+    });
+    row.append(name, control);
+    return { row, input, step };
+}
+
+function fillMatchRow(entry, options, value, editable) {
+    const key = JSON.stringify(options);
+    if (entry.input.dataset.options !== key) {
+        entry.input.dataset.options = key;
+        entry.input.replaceChildren(...options.map(o => {
+            const option = make('option', '', o.label);
+            option.value = o.value;
+            option.disabled = o.value === 'custom';
+            return option;
+        }));
+    }
+    entry.input.value = value;
+    entry.input.disabled = !editable;
+    entry.row.classList.toggle('off', !editable);
+}
+
+function showMatch(hunt) {
+    const json = JSON.stringify(hunt);
+    if (json === shownMatch) return;
+    shownMatch = json;
+    if (!hunt) return;
+
+    $('match-title').textContent = phases[hunt.phase];
+    const time = hunt.clock && (hunt.limit ? `${hunt.clock} of ${hunt.limit}` : hunt.clock);
+    $('match-note').textContent = [`Goal: ${hunt.goal}`, time, hunt.note].filter(Boolean).join(' · ');
+
+    $('match-teams').replaceChildren(...hunt.teams.map(team => {
+        const column = make('div', 'team ' + team.team);
+        column.append(make('h3', '', team.name));
+        const list = make('ul');
+        for (const player of team.players) {
+            const item = make('li', '', (player.order ? player.order + '. ' : '') + player.name);
+            if (player.role) item.append(make('span', 'role', ' ' + player.role));
+            list.append(item);
+        }
+        column.append(team.players.length ? list : make('p', 'empty', 'Nobody'));
+        return column;
+    }));
+
+    $('match-rules-note').textContent = hunt.editable ? 'Changes count for the next match.' : 'Locked during the match.';
+    const presets = [...hunt.presets.map(p => ({ value: p.id, label: p.name })), { value: 'custom', label: 'Custom' }];
+    const rules = [{ id: 'preset', group: '', name: 'Preset', help: 'A set of rules.', options: presets, value: hunt.preset },
+        ...hunt.rules];
+    if (matchRows.size === 0) {
+        let group = '';
+        for (const rule of rules) {
+            if (rule.group !== group) $('match-rules').append(make('h3', '', group = rule.group));
+            const entry = matchRow(rule);
+            matchRows.set(rule.id, entry);
+            $('match-rules').append(entry.row);
+        }
+    }
+    for (const rule of rules) fillMatchRow(matchRows.get(rule.id), rule.options, rule.value, hunt.editable);
+
+    showRecap(hunt.recap);
+}
+
+function showRecap(recap) {
+    const json = JSON.stringify(recap);
+    if (json === shownRecap) return;
+    shownRecap = json;
+    if (!recap) return $('match-recap').replaceChildren();
+
+    const players = make('dl', 'recap-players');
+    for (const player of recap.players) {
+        const name = make('dt', player.team, player.name + (player.turned ? ' (turned)' : ''));
+        players.append(name, make('dd', '', player.stats.map(s => `${s.name} ${s.value}`).join(' · ')));
+    }
+    const highlights = make('ul', 'highlights');
+    highlights.append(...recap.highlights.map(text => make('li', '', text)));
+    const timeline = make('ol', 'timeline');
+    timeline.tabIndex = 0;
+    timeline.setAttribute('aria-label', 'Timeline');
+    for (const event of recap.events) {
+        const item = make('li');
+        item.append(make('span', 'at', event.at), make('span', '', event.text));
+        timeline.append(item);
+    }
+    $('match-recap').replaceChildren(make('h2', '', 'Last match'), divider(),
+        make('p', 'winner', recap.winner), make('p', 'note', `${recap.how} Length ${recap.length}.`),
+        highlights, players, make('h3', '', 'Timeline'), timeline);
 }
 
 /* Characters: names on the left, the difficulty of the chosen one in the middle. Changes are sent with "Save", not

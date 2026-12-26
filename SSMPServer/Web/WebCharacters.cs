@@ -24,7 +24,9 @@ internal sealed partial class WebApp {
 
     private Gamemode Gamemode => _server.Worlds.IsOpen ? _server.Worlds.Gamemode : Gamemode.Standard;
 
-    private SettingLock LockOf(SettingInfo info) => RuleCatalog.LockOf(Gamemode, info.Id);
+    private bool InLobby => Hunt() is { Phase: HuntPhase.Lobby };
+
+    private SettingLock LockOf(SettingInfo info, bool inLobby) => RuleCatalog.LockOf(Gamemode, info.Id, inLobby);
 
     private static string ModeName(Gamemode mode) => mode switch {
         Gamemode.SteelSoul => "Steel Soul",
@@ -41,14 +43,15 @@ internal sealed partial class WebApp {
     }
 
     /// <summary>The gamemode and every rule of the open world, null without one.</summary>
-    private object? WorldRulesOfPage() {
+    /// <param name="hunt">A match's rules have a section of their own.</param>
+    private object? WorldRulesOfPage(bool hunt) {
         if (!_server.Worlds.IsOpen) return null;
 
         var mode = Gamemode;
         var rules = _server.Worlds.Rules;
         return new {
             mode = ModeLine(mode, rules == null ? null : RuleCatalog.PresetOf(mode, rules)),
-            rules = rules == null
+            rules = rules == null || hunt
                 ? []
                 : RuleCatalog.Of(mode).Select(r => (object) new {
                     group = r.Group, name = r.Name, help = r.Help, value = r.Describe(rules)

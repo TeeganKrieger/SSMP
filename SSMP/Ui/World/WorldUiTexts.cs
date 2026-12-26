@@ -63,6 +63,8 @@ internal static class WorldUiTexts {
     public const string ModeTitle = "Choose a Gamemode";
     public const string StandardHelp = "Explore Pharloom together. Death costs what it costs in the game.";
     public const string SteelSoulHelp = "Death is for good unless the living bring you back.";
+    public const string ManhuntHelp = "Runners try to reach a goal. Hunters try to stop them.";
+    public const string ChangeInLobby = "The rules can be changed in the lobby.";
     public const string PresetTitle = "Choose the Rules";
     public const string Custom = "Custom";
     public const string CustomHelp = "Set every rule yourself.";

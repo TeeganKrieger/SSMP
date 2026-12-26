@@ -14,13 +14,15 @@ using Object = UnityEngine.Object;
 namespace SSMP.Ui;
 
 /// <summary>
-/// The "Server Settings" entry of the game's pause menu: a copy of "Options" below it. While it is not wanted, it does
-/// not exist and the pause menu is the game's own.
+/// The "Server Settings" entry of the game's pause menu: a copy of "Options" below it. During a Manhunt match it is
+/// "Match". While it is not wanted, it does not exist and the pause menu is the game's own.
 /// </summary>
 internal class PauseMenuEntry {
     public const string TextKey = "SSMP_SERVER_SETTINGS";
     public const string TextSheet = "MainMenu";
     public const string Text = "Server Settings";
+    public const string MatchTextKey = "SSMP_MATCH";
+    public const string MatchText = Hunt.HuntUiTexts.MatchEntry;
 
     private readonly Action _open;
     private Hook? _submitHook;
@@ -35,6 +37,9 @@ internal class PauseMenuEntry {
 
     private Vector2 _movedFrom;
     private bool _failed;
+
+    /// <summary>The entry reads "Match".</summary>
+    private bool _match;
 
     public PauseMenuEntry(Action open) {
         _open = open;
@@ -69,7 +74,10 @@ internal class PauseMenuEntry {
     }
 
     /// <summary>Call every frame.</summary>
-    public void Update(bool wanted) {
+    public void Update(bool wanted, bool match = false) {
+        // Made anew with the other text
+        if (match != _match) Remove();
+        _match = match;
         if (!wanted || _submitHook == null) {
             Remove();
             return;
@@ -106,14 +114,14 @@ internal class PauseMenuEntry {
 
         var localized = _entry.GetComponentsInChildren<AutoLocalizeTextUI>(true);
         foreach (var label in localized) {
-            label.textKey = TextKey;
+            label.textKey = _match ? MatchTextKey : TextKey;
             label.sheetTitle = TextSheet;
             label.OnValidate();
             label.RefreshTextFromLocalization();
         }
 
         if (localized.Length == 0) {
-            foreach (var label in _entry.GetComponentsInChildren<Text>(true)) label.text = Text;
+            foreach (var label in _entry.GetComponentsInChildren<Text>(true)) label.text = _match ? MatchText : Text;
         }
 
         foreach (var trigger in _entry.GetComponentsInChildren<EventTrigger>(true)) trigger.triggers.Clear();
