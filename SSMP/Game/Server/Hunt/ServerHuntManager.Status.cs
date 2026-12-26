@@ -124,7 +124,7 @@ internal partial class ServerHuntManager {
 
     private void EndMatch(HuntEnd end, HuntTeam winner) {
         var state = State;
-        var happened = AddEvent(HuntEventKind.Ended, "", null, end.ToString());
+        AddEvent(HuntEventKind.Ended, "", null, end.ToString());
         foreach (var member in state.Members.Values) {
             // Who is still a runner lasted the whole match
             if (member.Team == HuntTeam.Runner && member.Role != HuntRole.Out) {
@@ -162,11 +162,6 @@ internal partial class ServerHuntManager {
         _world.WriteRecap(recap);
         TestEventLog.Log("hunt_ended", ("end", end.ToString()), ("winner", winner.ToString()), ("length", recap.Length));
         _world.SidesChanged();
-        Notify(null, happened, winner switch {
-            HuntTeam.Runner => "The runners have won.",
-            HuntTeam.Hunter => "The hunters have won.",
-            _ => "The match was stopped."
-        });
         _world.Changed(true);
         Publish();
     }
