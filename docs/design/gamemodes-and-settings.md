@@ -234,12 +234,15 @@ Replaces what sections 4.2 and 4.3 say about looks and texts. The same in Steel 
   the aura changes its color.
 * **Below the silk** stands a small cocoon for each carried one, in a row: see-through, filled from below as the silk
   comes in, glowing when it is full. They fill one after the other in the order they were taken. No line of text.
-* **Dying** plays the game's own death animation, fades to black, then watching begins.
-* **A watcher sees the display of the player they watch:** health, silk, and their cocoons. The only text says who is
-  watched.
+* **Dying** plays the game's own death animation, fades to black, then watching begins. In Steel Soul and Manhunt also in
+  a boss fight; going down with its slow fall and getting up is for Standard worlds. Whether somebody gets up after a won
+  fight stays a rule, and without it the cocoon appears when the fight is over.
+* **A watcher sees the display of the player they watch:** health, silk, and their cocoons. The name of who is
+  watched stands at the top of the screen, in every kind of world.
 * **The own cocoon can be watched too,** as long as it lies: it is one more choice beside the living players. So the dead
   can tell the others where it is.
-* Giving up, and ending a run that waits, are entries of the pause menu.
+* **Giving up** is offered in the lower half of the screen, small, in the look of the other button prompts (as joining a
+  boss fight), and so is ending a run that waits (host). Both are entries of the pause menu too.
 
 ## 5. Manhunt (later)
 
