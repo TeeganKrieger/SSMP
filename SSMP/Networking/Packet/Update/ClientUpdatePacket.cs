@@ -4,6 +4,7 @@
 // 2026-12-18 to 2026-12-21: Read data for teleport, boss rewards, resets, scene effects, arenas and rooms
 // 2026-12-21: Read data for boss fight deaths and joining boss fights
 // 2026-12-23 to 2026-12-25: Read data for history, quests, settings access and picture requests
+// 2026-12-25: Added the spectate packet
 
 using SSMP.Networking.Packet.Data;
 
@@ -48,6 +49,8 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
                 return new PacketDataCollection<GenericClientData>();
             case ClientUpdatePacketId.PlayerSetting:
                 return new PacketDataCollection<ClientPlayerSettingUpdate>();
+            case ClientUpdatePacketId.Spectate:
+                return new SpectateViewData();
             case ClientUpdatePacketId.Run:
                 return new PacketDataCollection<Game.World.RunData>();
             case ClientUpdatePacketId.PictureRequest:

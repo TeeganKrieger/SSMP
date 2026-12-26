@@ -475,7 +475,8 @@ internal class RoomSync {
         var gameManager = global::GameManager.instance;
         var hero = HeroController.instance;
         return gameManager && !gameManager.IsInSceneTransition &&
-               gameManager.GameState == GlobalEnums.GameState.PLAYING && hero && !hero.controlReqlinquished &&
+               gameManager.GameState == GlobalEnums.GameState.PLAYING && hero &&
+               (!hero.controlReqlinquished || Spectate.WorldSpectator.IsSpectating) &&
                FightRunning?.Invoke() != true && !Arena.ArenaSync.ShutSides(out _, out _);
     }
 

@@ -2,6 +2,7 @@
 // Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Changes:
 // 2026-12-25: Added a fall argument that shows a way of going down and getting up
+// 2026-12-25: Added a spectate argument that watches a player anywhere in the world
 
 using SSMP.Api.Command;
 using SSMP.Api.Command.Client;
@@ -12,7 +13,7 @@ namespace SSMP.Game.Command.Client;
 /// <summary>
 /// Command for executing debug-related things.
 /// </summary>
-internal class DebugCommand(System.Action<int> fall) : IClientCommand, ICommandWithDescription {
+internal class DebugCommand(System.Action<int> fall, System.Action<string> spectate) : IClientCommand, ICommandWithDescription {
     /// <inheritdoc />
     public string Trigger => "/debug";
 
@@ -27,6 +28,12 @@ internal class DebugCommand(System.Action<int> fall) : IClientCommand, ICommandW
         // /debug fall <1-3>: show one way of going down and getting up, without any death
         if (arguments.Length > 2 && arguments[1] == "fall" && int.TryParse(arguments[2], out var variant)) {
             fall(variant);
+            return;
+        }
+
+        // /debug spectate <name> | off: watch a player anywhere, and come back
+        if (arguments.Length > 2 && arguments[1] == "spectate") {
+            spectate(string.Join(" ", arguments, 2, arguments.Length - 2));
             return;
         }
 

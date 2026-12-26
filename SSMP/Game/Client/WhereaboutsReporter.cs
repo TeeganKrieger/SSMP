@@ -52,7 +52,7 @@ internal class WhereaboutsReporter {
     public void DeregisterHooks() => EventHooks.HeroControllerUpdate -= OnHeroUpdate;
 
     private void OnHeroUpdate(HeroController hero) {
-        if (!_netClient.IsConnected || Time.unscaledTime < _nextTime) return;
+        if (!_netClient.IsConnected || Time.unscaledTime < _nextTime || Spectate.WorldSpectator.IsSpectating) return;
 
         _nextTime = Time.unscaledTime + Interval;
         var gameManager = global::GameManager.instance;

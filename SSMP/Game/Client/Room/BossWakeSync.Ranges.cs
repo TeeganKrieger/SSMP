@@ -43,7 +43,8 @@ internal partial class BossWakeSync {
         var hero = HeroController.SilentInstance;
         if (RoarStun.WhyNot(hero) is { } why) return why;
 
-        return hero!.controlReqlinquished || BossDeathManager.IsHolding ? "held" : null;
+        return hero!.controlReqlinquished || BossDeathManager.IsHolding || Spectate.WorldSpectator.IsSpectating
+            ? "held" : null;
     }
 
     /// <summary>Who stood in which range, and in which state of the boss that was seen.</summary>

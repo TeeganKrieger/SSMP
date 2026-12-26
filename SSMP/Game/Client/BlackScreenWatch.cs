@@ -89,7 +89,7 @@ internal class BlackScreenWatch {
 
     /// <summary>Whether this player plays normally right now, so that they should see the room and the HUD.</summary>
     private bool ShouldSee() {
-        if (!_netClient.IsConnected || BossDeathManager.IsHolding) return false;
+        if (!_netClient.IsConnected || BossDeathManager.IsHolding || Spectate.WorldSpectator.IsSpectating) return false;
 
         var gameManager = global::GameManager.SilentInstance;
         var hero = HeroController.SilentInstance;

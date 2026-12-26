@@ -88,7 +88,7 @@ internal class DeathWatchdog {
             yield return null;
 
             // A held respawn (boss death mode) is not a stuck one
-            if (BossDeath.BossDeathManager.IsHolding) start = Time.unscaledTime;
+            if (BossDeath.BossDeathManager.IsHolding || Spectate.WorldSpectator.IsSpectating) start = Time.unscaledTime;
 
             var scene = SceneManager.GetActiveScene().name;
             if (scene != lastScene) {

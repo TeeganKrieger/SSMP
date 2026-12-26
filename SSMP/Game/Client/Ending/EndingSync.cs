@@ -442,7 +442,9 @@ internal partial class EndingSync {
 
         var dead = hero.cState.dead;
         // In the death animation: a spectator a moment later, or gone to the bench
-        if (dead && !BossDeathManager.IsHolding || hero.cState.hazardDeath || hero.cState.hazardRespawning ||
+        // A spectator of the whole world takes no part
+        if (Spectate.WorldSpectator.IsSpectating ||
+            dead && !BossDeathManager.IsHolding || hero.cState.hazardDeath || hero.cState.hazardRespawning ||
             hero.cState.transitioning) return;
 
         _pending = null;

@@ -10,6 +10,7 @@
 // 2026-12-22 to 2026-12-23: Netsim, late-joiner map icons, history, host's rolls, late-packet fixes
 // 2026-12-24: Worlds, characters, downed state, late boss wins, shared quests, settings menu, clearer messages
 // 2026-12-24 to 2026-12-25: Web page data, taking a joiner's newer world copy, wish story steps
+// 2026-12-25: Spectators of the whole world are sent what happens in the room they watch
 
 using System;
 using System.Collections.Concurrent;
@@ -59,7 +60,7 @@ namespace SSMP.Game.Server;
 /// Class that manages the server state (similar to ClientManager). For example the current scene of
 /// each player, to prevent sending redundant traffic.
 /// </summary>
-internal abstract class ServerManager : IServerManager {
+internal abstract partial class ServerManager : IServerManager {
     #region Internal server manager variables and properties
 
     /// <summary>
@@ -586,6 +587,7 @@ internal abstract class ServerManager : IServerManager {
             ServerUpdatePacketId.PlayerLeaveScene,
             OnClientLeaveScene
         );
+        _packetManager.RegisterServerUpdatePacketHandler<SpectateData>(ServerUpdatePacketId.Spectate, OnSpectate);
         _packetManager.RegisterServerUpdatePacketHandler<PlayerUpdate>(
             ServerUpdatePacketId.PlayerUpdate,
             OnPlayerUpdate
@@ -828,6 +830,9 @@ internal abstract class ServerManager : IServerManager {
 
         Logger.Info($"Received EnterScene data from ({id}, {playerData.Username}), new scene: {newSceneName}");
 
+        // A late one from before the watching
+        if (playerData.IsSpectating) return;
+
         // The leave of the last room can arrive after this: that room needs its new scene host now
         var previousScene = playerData.CurrentScene;
         if (FullSynchronisation && previousScene != newSceneName) {
@@ -844,11 +849,13 @@ internal abstract class ServerManager : IServerManager {
         // Store it in their PlayerData object
         playerData.CurrentScene = newSceneName;
         playerData.EnterRoom(newSceneName);
+        playerData.SceneVisit++;
         playerData.Position = playerEnterScene.Position;
         playerData.Scale = playerEnterScene.Scale;
         playerData.AnimationId = playerEnterScene.AnimationClipId;
 
         OnClientEnterScene(playerData);
+        TellSpectators(id);
 
         try {
             PlayerEnterSceneEvent?.Invoke(playerData);
@@ -911,73 +918,9 @@ internal abstract class ServerManager : IServerManager {
         var sceneHostEpoch = 0u;
 
         if (FullSynchronisation) {
-            foreach (var (entityKey, entityData) in _entityData) {
-                // Check which entities are actually in the scene that the player is entering
-                if (!entityKey.Scene.Equals(playerData.CurrentScene)) {
-                    continue;
-                }
-
-                if (entityData.Spawned) {
-                    Logger.Info(
-                        $"Sending that entity '{entityKey.EntityId}' has spawned in the scene to '{playerData.Id}'"
-                    );
-
-                    if (entityData.SpawnData != null) {
-                        entitySpawnList.Add(entityData.SpawnData.Clone());
-                    }
-                }
-
-                Logger.Info($"Sending that entity '{entityKey.EntityId}' is already in scene to '{playerData.Id}'");
-
-                var entityUpdate = new EntityUpdate {
-                    Id = entityKey.EntityId
-                };
-
-                if (entityData.Position != null) {
-                    entityUpdate.UpdateTypes.Add(EntityUpdateType.Position);
-                    entityUpdate.Position = entityData.Position;
-                }
-
-                if (!entityData.Scale.IsEmpty) {
-                    entityUpdate.UpdateTypes.Add(EntityUpdateType.Scale);
-                    entityUpdate.Scale = entityData.Scale;
-                }
-
-                if (entityData.AnimationId.HasValue) {
-                    entityUpdate.UpdateTypes.Add(EntityUpdateType.Animation);
-
-                    entityUpdate.AnimationId = entityData.AnimationId.Value;
-                    entityUpdate.AnimationWrapMode = entityData.AnimationWrapMode;
-                }
-
-                var reliableEntityUpdate = new ReliableEntityUpdate {
-                    Id = entityKey.EntityId
-                };
-
-                if (entityData.IsActive.HasValue) {
-                    reliableEntityUpdate.UpdateTypes.Add(EntityUpdateType.Active);
-                    reliableEntityUpdate.IsActive = entityData.IsActive.Value;
-                }
-
-                if (entityData.GenericData.Count > 0) {
-                    reliableEntityUpdate.UpdateTypes.Add(EntityUpdateType.Data);
-
-                    foreach (var genericData in entityData.GenericData) {
-                        reliableEntityUpdate.GenericData.Add(genericData.Clone());
-                    }
-                }
-
-                if (entityData.HostFsmData.Count > 0) {
-                    reliableEntityUpdate.UpdateTypes.Add(EntityUpdateType.HostFsm);
-
-                    foreach (var pair in entityData.HostFsmData) {
-                        reliableEntityUpdate.HostFsmData[pair.Key] = pair.Value;
-                    }
-                }
-
-                entityUpdateList.Add(entityUpdate);
-                reliableEntityUpdateList.Add(reliableEntityUpdate);
-            }
+            CollectSceneEntities(
+                playerData.CurrentScene, playerData.Id, entitySpawnList, entityUpdateList, reliableEntityUpdateList
+            );
 
             var isReturningPreviousHost = playerData.LastHostedScene == playerData.CurrentScene;
             var shouldDemoteCurrentHost = alreadyPlayersInScene && isReturningPreviousHost;
@@ -1047,6 +990,8 @@ internal abstract class ServerManager : IServerManager {
             sceneHostEpoch = _sceneHostEpochs.GetOrAdd(playerData.CurrentScene, 0u);
         }
 
+        SendEnterToSpectators(playerData);
+
         NetServer.GetUpdateManagerForClient(playerData.Id)?.AddPlayerAlreadyInSceneData(
             enterSceneList,
             entitySpawnList,
@@ -1062,6 +1007,85 @@ internal abstract class ServerManager : IServerManager {
             _fightTracker.OnPlayerEnterScene(playerData);
             _bossDeathManager.OnPlayerEnterScene(playerData);
             _bossJoinManager.OnPlayerEnterScene(playerData);
+        }
+    }
+
+    /// <summary>
+    /// What a player who comes to a room is told about its entities.
+    /// </summary>
+    private void CollectSceneEntities(
+        string scene,
+        ushort receiverId,
+        List<EntitySpawn> entitySpawnList,
+        List<EntityUpdate> entityUpdateList,
+        List<ReliableEntityUpdate> reliableEntityUpdateList
+    ) {
+        foreach (var (entityKey, entityData) in _entityData) {
+            // Check which entities are actually in the scene that the player is entering
+            if (!entityKey.Scene.Equals(scene)) {
+                continue;
+            }
+
+            if (entityData.Spawned) {
+                Logger.Info(
+                    $"Sending that entity '{entityKey.EntityId}' has spawned in the scene to '{receiverId}'"
+                );
+
+                if (entityData.SpawnData != null) {
+                    entitySpawnList.Add(entityData.SpawnData.Clone());
+                }
+            }
+
+            Logger.Info($"Sending that entity '{entityKey.EntityId}' is already in scene to '{receiverId}'");
+
+            var entityUpdate = new EntityUpdate {
+                Id = entityKey.EntityId
+            };
+
+            if (entityData.Position != null) {
+                entityUpdate.UpdateTypes.Add(EntityUpdateType.Position);
+                entityUpdate.Position = entityData.Position;
+            }
+
+            if (!entityData.Scale.IsEmpty) {
+                entityUpdate.UpdateTypes.Add(EntityUpdateType.Scale);
+                entityUpdate.Scale = entityData.Scale;
+            }
+
+            if (entityData.AnimationId.HasValue) {
+                entityUpdate.UpdateTypes.Add(EntityUpdateType.Animation);
+
+                entityUpdate.AnimationId = entityData.AnimationId.Value;
+                entityUpdate.AnimationWrapMode = entityData.AnimationWrapMode;
+            }
+
+            var reliableEntityUpdate = new ReliableEntityUpdate {
+                Id = entityKey.EntityId
+            };
+
+            if (entityData.IsActive.HasValue) {
+                reliableEntityUpdate.UpdateTypes.Add(EntityUpdateType.Active);
+                reliableEntityUpdate.IsActive = entityData.IsActive.Value;
+            }
+
+            if (entityData.GenericData.Count > 0) {
+                reliableEntityUpdate.UpdateTypes.Add(EntityUpdateType.Data);
+
+                foreach (var genericData in entityData.GenericData) {
+                    reliableEntityUpdate.GenericData.Add(genericData.Clone());
+                }
+            }
+
+            if (entityData.HostFsmData.Count > 0) {
+                reliableEntityUpdate.UpdateTypes.Add(EntityUpdateType.HostFsm);
+
+                foreach (var pair in entityData.HostFsmData) {
+                    reliableEntityUpdate.HostFsmData[pair.Key] = pair.Value;
+                }
+            }
+
+            entityUpdateList.Add(entityUpdate);
+            reliableEntityUpdateList.Add(reliableEntityUpdate);
         }
     }
 
@@ -1095,6 +1119,13 @@ internal abstract class ServerManager : IServerManager {
             return;
         }
 
+        // A spectator is nowhere for the others; only a map icon can be taken away
+        if (playerData.IsSpectating) {
+            playerUpdate.UpdateTypes.Remove(PlayerUpdateType.Position);
+            playerUpdate.UpdateTypes.Remove(PlayerUpdateType.Scale);
+            playerUpdate.UpdateTypes.Remove(PlayerUpdateType.Animation);
+        }
+
         if (playerUpdate.UpdateTypes.Contains(PlayerUpdateType.Position)) {
             playerData.Position = playerUpdate.Position;
 
@@ -1103,7 +1134,7 @@ internal abstract class ServerManager : IServerManager {
                     continue;
                 }
 
-                if (!string.Equals(otherPd.CurrentScene, playerData.CurrentScene)) {
+                if (!string.Equals(otherPd.ViewedScene, playerData.CurrentScene)) {
                     continue;
                 }
 
@@ -1119,7 +1150,7 @@ internal abstract class ServerManager : IServerManager {
                     continue;
                 }
 
-                if (!string.Equals(otherPd.CurrentScene, playerData.CurrentScene)) {
+                if (!string.Equals(otherPd.ViewedScene, playerData.CurrentScene)) {
                     continue;
                 }
 
@@ -1170,7 +1201,7 @@ internal abstract class ServerManager : IServerManager {
                         continue;
                     }
 
-                    if (!string.Equals(otherPd.CurrentScene, playerData.CurrentScene)) {
+                    if (!string.Equals(otherPd.ViewedScene, playerData.CurrentScene)) {
                         continue;
                     }
 
@@ -1610,7 +1641,7 @@ internal abstract class ServerManager : IServerManager {
             );
         }
 
-        foreach (var pair in scenePlayers) {
+        foreach (var pair in scenePlayers.Concat(GetSpectatorsOf(id, sceneName))) {
             Logger.Info($"Sending leave scene packet to {pair.Key}");
             var updateManager = NetServer.GetUpdateManagerForClient(pair.Key);
             if (disconnected) {
@@ -1653,6 +1684,8 @@ internal abstract class ServerManager : IServerManager {
                 TestEventLog.Log("world_rolls_handed_on", ("to", next));
             }
         }
+
+        TellSpectators(id);
 
         // After the fight has ended and the player is gone from the room
         _lateWins.Check();
@@ -1880,7 +1913,7 @@ internal abstract class ServerManager : IServerManager {
             var otherPd = idPlayerDataPair.Value;
 
             // Skip sending skin to players not in the same scene
-            if (!string.Equals(otherPd.CurrentScene, playerData.CurrentScene)) {
+            if (!string.Equals(otherPd.ViewedScene, playerData.CurrentScene)) {
                 continue;
             }
 
@@ -2224,8 +2257,8 @@ internal abstract class ServerManager : IServerManager {
 
             var otherPd = idPlayerDataPair.Value;
 
-            // Skip sending to players not in the same scene
-            if (!string.Equals(otherPd.CurrentScene, sceneName)) {
+            // Skip sending to players who neither are in the scene nor watch it
+            if (!string.Equals(otherPd.ViewedScene, sceneName)) {
                 continue;
             }
 

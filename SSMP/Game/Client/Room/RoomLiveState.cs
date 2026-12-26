@@ -104,7 +104,8 @@ internal class RoomLiveState {
 
     private static bool IsHeroBusy() {
         var hero = HeroController.instance;
-        return !hero || hero.controlReqlinquished;
+        // A spectator's hero is nowhere near: the watched room is brought up to date at once
+        return !hero || hero.controlReqlinquished && !Spectate.WorldSpectator.IsSpectating;
     }
 
     #region Persistent items

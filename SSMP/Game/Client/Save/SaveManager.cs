@@ -10,6 +10,7 @@
 // 2026-12-24: Server-world characters: unknown values reset, gap check, save import into single player
 // 2026-12-24: Shared quest values, memory exit and early heart boss wins; enum and Bell Beast place fixes
 // 2026-12-25: Flea caravan, Ballow move and Bay delivery values kept when a world does not have them yet
+// 2026-12-25: Nothing is sent while spectating, and what the server sends then is noted
 
 using System;
 using System.Collections;
@@ -46,7 +47,7 @@ namespace SSMP.Game.Client.Save;
 /// <summary>
 /// Class that manages save data synchronisation.
 /// </summary>
-internal class SaveManager {
+internal partial class SaveManager {
     /// <summary>
     /// The save data instance that contains mappings for what to sync and their indices.
     /// </summary>
@@ -326,7 +327,7 @@ internal class SaveManager {
 
         _nextPlayerDataCheckTime = Time.unscaledTime + PlayerDataCheckInterval;
 
-        if (_joinPending) {
+        if (_joinPending || Spectate.WorldSpectator.IsSpectating) {
             return;
         }
 
@@ -956,6 +957,8 @@ internal class SaveManager {
     /// </summary>
     private void OnUpdatePersistents() {
         _room.Update();
+        // Watched rooms are not this player's to report
+        if (Spectate.WorldSpectator.IsSpectating) return;
 
         // Wait until the server told us our role in this scene, so the values that the scene loads are not compared
         // against a stale scene host flag from the previous scene
@@ -1456,7 +1459,8 @@ internal class SaveManager {
     /// only done once per second, since serialising them is too costly to do every frame.
     /// </summary>
     private void OnUpdateJsonFields() {
-        if (_lastPlayerData == null || Time.unscaledTime < _nextJsonCheckTime) {
+        if (_lastPlayerData == null || Time.unscaledTime < _nextJsonCheckTime ||
+            Spectate.WorldSpectator.IsSpectating) {
             return;
         }
 
@@ -1508,6 +1512,7 @@ internal class SaveManager {
             NoteSemiPersistentIndex(index);
         }
 
+        NoteWhileSpectating(saveUpdate);
         UpdateSaveWithData(index, value, true);
     }
 
@@ -1969,6 +1974,7 @@ internal class SaveManager {
 
     private bool CanCheckWorldGaps() =>
         _netClient.IsConnected && !_sessionEnded && !_joinPending && !_applyingOverlay && HoldsLoadedCharacter &&
+        !Spectate.WorldSpectator.IsSpectating &&
         PlayerData.instance is { } pd && SceneData.instance != null &&
         !global::GameManager.IsMemoryScene(pd.mapZone);
 
@@ -2984,6 +2990,7 @@ internal class SaveManager {
     /// </remarks>
     /// <param name="removedOnServer">The number of items the server removed from its world store.</param>
     public void ApplyRemoteSemiReset(ushort removedOnServer) {
+        NoteWhileSpectating(() => ApplyRemoteSemiReset(removedOnServer));
         ForgetSemiPersistentKnownValues();
 
         var gm = global::GameManager.SilentInstance;
