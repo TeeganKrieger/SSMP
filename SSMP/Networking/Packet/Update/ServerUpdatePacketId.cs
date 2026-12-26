@@ -154,5 +154,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// A part of the picture for the web page, as asked for.
     /// </summary>
-    PicturePart = 28
+    PicturePart = 28,
+
+    /// <summary>
+    /// Something a player did in a Steel Soul run.
+    /// </summary>
+    Run = 29
 }

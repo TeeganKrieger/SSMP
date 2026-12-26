@@ -171,4 +171,9 @@ internal enum ClientUpdatePacketId {
     /// The server wants a part of the picture for its web page.
     /// </summary>
     PictureRequest = 31,
+
+    /// <summary>
+    /// The state of a Steel Soul run.
+    /// </summary>
+    Run = 32,
 }

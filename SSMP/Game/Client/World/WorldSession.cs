@@ -79,6 +79,12 @@ internal partial class WorldSession {
     private string _characterId = "";
     private CharacterPickResult? _picked;
 
+    /// <summary>The gamemode of the world of this session, Standard without one.</summary>
+    public Gamemode Gamemode => _picked?.Gamemode ?? Gamemode.Standard;
+
+    /// <summary>The rules of the world of this session, null in a Standard world.</summary>
+    public WorldRules? Rules => _picked?.Rules;
+
     /// <summary>The version of the character that the server has, as last told.</summary>
     private long _savedAt;
 

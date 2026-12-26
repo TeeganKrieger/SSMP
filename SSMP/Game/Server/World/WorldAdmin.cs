@@ -21,6 +21,8 @@ internal enum AdminResult {
     NameTaken,
     /// <summary>Changed, but not written to disk (yet).</summary>
     NotSaved,
+    /// <summary>The gamemode or the rules of the world do not allow it.</summary>
+    NotAllowed,
     Failed
 }
 
@@ -62,6 +64,13 @@ internal class WorldAdmin(ServerWorldManager worlds) {
 
         return worlds.EditCharacter(id, newName, by);
     }
+
+    /// <summary>Change the difficulty of a character, also of one that somebody plays. Only in a Standard world.</summary>
+    /// <param name="id">The ID of the character.</param>
+    /// <param name="profile">The new difficulty.</param>
+    /// <param name="by">Who asked for it, for the log of the character.</param>
+    public AdminResult SetDifficulty(string id, Settings.DifficultyProfile profile, string by) =>
+        worlds.SetDifficulty(id, profile, by);
 
     /// <summary>
     /// Rename (or with a null name delete) a world that no server has open. A deleted world is only moved to the folder

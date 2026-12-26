@@ -13,6 +13,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SSMP.Game.Client.Save;
 using SSMP.Game.Server.Save;
+using SSMP.Game.Settings;
 using SSMP.Game.World;
 using SSMP.Logging;
 using SSMP.Util;
@@ -156,6 +157,20 @@ internal class ServerWorldManager : IDisposable {
     /// <summary>The ID of the character this player holds, null without one.</summary>
     public string? CharacterOf(ushort id) {
         lock (_gate) return _peers.TryGetValue(id, out var peer) ? peer.Character : null;
+    }
+
+    /// <summary>The gamemode of the open world, Standard without one.</summary>
+    public Gamemode Gamemode {
+        get {
+            lock (_gate) return _save?.Meta.Gamemode ?? Gamemode.Standard;
+        }
+    }
+
+    /// <summary>A copy of the rules of the open world, null without one or in a Standard world.</summary>
+    public WorldRules? Rules {
+        get {
+            lock (_gate) return _save?.Rules?.Clone();
+        }
     }
 
     public bool IsOpen {
@@ -616,6 +631,10 @@ internal class ServerWorldManager : IDisposable {
         }
     }
 
+    /// <summary>See <see cref="WorldAdmin.SetDifficulty"/>.</summary>
+    public AdminResult SetDifficulty(string id, DifficultyProfile profile, string by) =>
+        throw new NotImplementedException("Part A");
+
     private List<CharacterInfo> CharacterInfos() => _save!.Characters.Select(c => new CharacterInfo {
         Id = c.Key,
         Name = c.Value.Name,
@@ -628,6 +647,7 @@ internal class ServerWorldManager : IDisposable {
     private void SendList(Peer peer) {
         var list = new CharacterList {
             World = _save!.Meta,
+            Rules = _save.Rules,
             Characters = CharacterInfos(),
             CanEdit = MayEdit(peer)
         };

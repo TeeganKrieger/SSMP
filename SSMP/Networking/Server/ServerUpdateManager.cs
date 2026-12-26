@@ -711,6 +711,16 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     }
 
     /// <summary>
+    /// Add the state of the Steel Soul run to the current packet.
+    /// </summary>
+    public void AddRunStatus(Game.World.RunStatus status) {
+        lock (Lock) {
+            GetOrCreateCollection<Game.World.RunData>(ClientUpdatePacketId.Run).DataInstances
+                .Add(Game.World.RunData.Of(status));
+        }
+    }
+
+    /// <summary>
     /// Add data about joining a boss fight to the current packet.
     /// </summary>
     public void AddBossJoinData(BossJoinData data) {

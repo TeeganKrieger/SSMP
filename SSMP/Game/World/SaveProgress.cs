@@ -53,14 +53,21 @@ internal static class SaveProgress {
 
     /// <summary>Whether two versions of a character have the same progress.</summary>
     public static bool SameCharacter(WorldCharacter character, WorldCharacter other) =>
-        character.Name == other.Name && (character.Save == null) == (other.Save == null) &&
+        character.Name == other.Name && RunPart(character) == RunPart(other) &&
+        (character.Save == null) == (other.Save == null) &&
         (character.Save == null || Same(character.Save.ToString(), other.Save!.ToString()));
+
+    /// <summary>What a character has beside its save: difficulty and Steel Soul state.</summary>
+    private static string RunPart(WorldCharacter character) => JsonConvert.SerializeObject(new object?[] {
+        character.Difficulty, character.Life, character.Deaths, character.Revivals, character.LostMasks,
+        character.Counts, character.Wake
+    });
 
     /// <summary>All of a world that counts as progress, by its parts.</summary>
     public static Parts Of(WorldSave save) => new(
         WorldOf(save),
         save.Characters.ToDictionary(
-            c => c.Key, c => (c.Value.Name, c.Value.CreatedBy, c.Value.SavedAt, c.Value.SavedBy, c.Value.OwnSince)
+            c => c.Key, c => (c.Value.Name + RunPart(c.Value), c.Value.CreatedBy, c.Value.SavedAt, c.Value.SavedBy, c.Value.OwnSince)
         ),
         string.Join("\n", new[] { save.Meta.Name, save.Meta.HostName }.Concat(
             save.Characters.Select(c => $"{c.Key} {c.Value.LastPlayedBy}")
@@ -102,7 +109,9 @@ internal static class SaveProgress {
         return new JObject {
             ["values"] = world,
             ["bossRewards"] = JObject.FromObject(save.BossRewards),
-            ["quests"] = JObject.FromObject(save.Quests)
+            ["quests"] = JObject.FromObject(save.Quests),
+            ["cocoons"] = save.Cocoons == null ? null : JObject.FromObject(save.Cocoons),
+            ["runOver"] = save.Meta.RunOver
         };
     }
 

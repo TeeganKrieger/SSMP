@@ -41,6 +41,8 @@ internal class ServerUpdatePacket : UpdatePacket<ServerUpdatePacketId> {
                 return new PacketDataCollection<SaveUpdate>();
             case ServerUpdatePacketId.SettingChange:
                 return new PacketDataCollection<SettingChangeData>();
+            case ServerUpdatePacketId.Run:
+                return new PacketDataCollection<Game.World.RunData>();
             case ServerUpdatePacketId.PicturePart:
                 return new PicturePart();
             case ServerUpdatePacketId.Whereabouts:

@@ -14,7 +14,11 @@ namespace SSMP.Game.World;
 /// docs/design/world-bound-saves.md. Used by the game and by the standalone server.
 /// </summary>
 internal class WorldSave {
-    public const int CurrentFormat = 1;
+    /// <summary>The newest format this version reads. 2 has a gamemode with rules.</summary>
+    public const int CurrentFormat = 2;
+
+    /// <summary>What a Standard world is written with, so that older versions still open it.</summary>
+    public const int StandardFormat = 1;
 
     [JsonProperty("meta")]
     public WorldMeta Meta { get; set; } = new();
@@ -27,11 +31,26 @@ internal class WorldSave {
     [JsonProperty("bossRewards")]
     public Dictionary<string, List<string>> BossRewards { get; set; } = new();
 
-    /// <summary>The characters by their ID.</summary>
+    /// <summary>The rules, null in a Standard world.</summary>
+    [JsonProperty("rules", NullValueHandling = NullValueHandling.Ignore)]
+    public WorldRules? Rules { get; set; }
+
+    /// <summary>
+    /// All server settings by their ID (see <see cref="RuleCatalog.Store"/>). Null in a world from before they belonged
+    /// to it: it takes those the server has at that moment.
+    /// </summary>
+    [JsonProperty("settings", NullValueHandling = NullValueHandling.Ignore)]
+    public Dictionary<string, string>? Settings { get; set; }
+
+    /// <summary>The cocoons of the Bound characters, by the ID of the character.</summary>
+    [JsonProperty("cocoons", NullValueHandling = NullValueHandling.Ignore)]
+    public Dictionary<string, CocoonState>? Cocoons { get; set; }
+
     /// <summary>The state of the shared and mixed quests, by the name of the quest asset.</summary>
     [JsonProperty("quests")]
     public Dictionary<string, WorldQuest> Quests { get; set; } = new();
 
+    /// <summary>The characters by their ID.</summary>
     [JsonProperty("characters")]
     public Dictionary<string, WorldCharacter> Characters { get; set; } = new();
 
@@ -43,6 +62,24 @@ internal class WorldSave {
             LastPlayed = DateTime.UtcNow
         }
     };
+
+    /// <summary>A new world of a gamemode.</summary>
+    /// <param name="rules">Its rules, null for a Standard world.</param>
+    /// <param name="settings">Its server settings.</param>
+    public static WorldSave Create(string name, Gamemode mode, WorldRules? rules, Settings.ServerSettings settings) {
+        var save = Create(name);
+        var own = settings.GetCopy();
+        RuleCatalog.ApplyFixed(mode, own);
+        save.Settings = RuleCatalog.Store(own);
+        if (mode == Gamemode.Standard) return save;
+
+        save.Rules = rules?.Clone() ?? new WorldRules();
+        RuleCatalog.Sanitize(save.Rules);
+        save.Meta.Gamemode = mode;
+        save.Meta.Preset = RuleCatalog.PresetOf(mode, save.Rules);
+        save.Meta.FormatVersion = CurrentFormat;
+        return save;
+    }
 }
 
 /// <summary>The save that last changed a part of a world: which line of copies made it, and its counter there.</summary>
@@ -97,7 +134,22 @@ internal class WorldMeta {
     private static bool IsLine(string host) => host.Contains(".");
 
     [JsonProperty("formatVersion")]
-    public int FormatVersion { get; set; } = WorldSave.CurrentFormat;
+    public int FormatVersion { get; set; } = WorldSave.StandardFormat;
+
+    [JsonProperty("gamemode"), JsonConverter(typeof(Newtonsoft.Json.Converters.StringEnumConverter))]
+    public Gamemode Gamemode { get; set; }
+
+    /// <summary>The ID of the preset of the rules, or "custom". Null without rules.</summary>
+    [JsonProperty("preset", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Preset { get; set; }
+
+    /// <summary>The world this one was made from by "New world with these characters".</summary>
+    [JsonProperty("copiedFrom", NullValueHandling = NullValueHandling.Ignore)]
+    public string? CopiedFrom { get; set; }
+
+    /// <summary>Steel Soul: nobody is left alive.</summary>
+    [JsonProperty("runOver", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public bool RunOver { get; set; }
 
     [JsonProperty("created")]
     public DateTime Created { get; set; }
@@ -131,6 +183,34 @@ internal class WorldCharacter {
     /// </summary>
     [JsonProperty("save", NullValueHandling = NullValueHandling.Ignore)]
     public JRaw? Save { get; set; }
+
+    /// <summary>Null for a character from before it belonged to them: asked for at the next pick.</summary>
+    [JsonProperty("difficulty", NullValueHandling = NullValueHandling.Ignore)]
+    public Settings.DifficultyProfile? Difficulty { get; set; }
+
+    /// <summary>Who changed the difficulty when, and from what to what, newest last. At most 20.</summary>
+    [JsonProperty("difficultyLog", NullValueHandling = NullValueHandling.Ignore)]
+    public List<string>? DifficultyLog { get; set; }
+
+    [JsonProperty("life", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public LifeState Life { get; set; }
+
+    [JsonProperty("deaths", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public int Deaths { get; set; }
+
+    [JsonProperty("revivals", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public int Revivals { get; set; }
+
+    [JsonProperty("lostMasks", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public int LostMasks { get; set; }
+
+    /// <summary>Took part in a boss win: only then does it keep a run going (Steel Soul).</summary>
+    [JsonProperty("counts", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public bool Counts { get; set; }
+
+    /// <summary>Revived, but not awake yet.</summary>
+    [JsonProperty("wake", NullValueHandling = NullValueHandling.Ignore)]
+    public WakePlace? Wake { get; set; }
 
     /// <summary>The save that last changed this character, to put copies of the world together.</summary>
     [JsonProperty("version", NullValueHandling = NullValueHandling.Ignore)]

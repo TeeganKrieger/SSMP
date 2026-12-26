@@ -1,0 +1,151 @@
+// Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
+using System.Collections.Generic;
+using System.IO;
+using Newtonsoft.Json;
+using SSMP.Networking.Packet;
+
+namespace SSMP.Game.World;
+
+/// <summary>The life of a character in a Steel Soul world (docs/design/gamemodes-and-settings.md, 4.1).</summary>
+internal enum LifeState : byte {
+    Alive = 0,
+    /// <summary>Dead, but can be brought back.</summary>
+    Bound = 1,
+    /// <summary>Dead for good.</summary>
+    Fallen = 2
+}
+
+/// <summary>The cocoon of a Bound character. Stored in the world by the ID of that character.</summary>
+internal class CocoonState {
+    [JsonProperty("scene")]
+    public string Scene { get; set; } = "";
+    [JsonProperty("x")]
+    public float X { get; set; }
+    [JsonProperty("y")]
+    public float Y { get; set; }
+    /// <summary>The map zone of the death, as the game names it.</summary>
+    [JsonProperty("area")]
+    public string Area { get; set; } = "";
+    [JsonProperty("silk")]
+    public int Silk { get; set; }
+    [JsonProperty("needed")]
+    public int Needed { get; set; }
+    /// <summary>The character that carries it, null while it lies. Never survives a restart of the server.</summary>
+    [JsonIgnore]
+    public string? Carrier { get; set; }
+    [JsonIgnore]
+    public bool IsFull => Silk >= Needed;
+}
+
+/// <summary>The bench where a character wakes that was revived: applied by its own game, also if that is much later.</summary>
+internal class WakePlace {
+    [JsonProperty("scene")]
+    public string Scene { get; set; } = "";
+    [JsonProperty("marker")]
+    public string Marker { get; set; } = "";
+    [JsonProperty("type")]
+    public int Type { get; set; }
+    [JsonProperty("area")]
+    public int MapZone { get; set; }
+}
+
+/// <summary>S: the whole state of a run, sent to everybody with every change and to who has picked a character.</summary>
+internal class RunStatus {
+    /// <summary>Goes up with every change; an older one that arrives late is ignored.</summary>
+    public long Number { get; set; }
+    public bool Over { get; set; }
+    /// <summary>Everybody online is dead, but these characters, whose players are away, still live.</summary>
+    public List<string> WaitingFor { get; set; } = [];
+    public List<RunCharacter> Characters { get; set; } = [];
+    public List<RunCocoon> Cocoons { get; set; } = [];
+}
+
+internal class RunCharacter {
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>The player who plays it now, null if nobody does.</summary>
+    public ushort? Player { get; set; }
+    public LifeState Life { get; set; }
+    public int Deaths { get; set; }
+    public int Revivals { get; set; }
+    /// <summary>Maximum masks lost so far. The game of the player keeps at least WorldRules.LeastMasks.</summary>
+    public int LostMasks { get; set; }
+    /// <summary>Set until the player's game says that they woke there.</summary>
+    public WakePlace? Wake { get; set; }
+}
+
+internal class RunCocoon {
+    /// <summary>The character inside.</summary>
+    public string Character { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Scene { get; set; } = "";
+    public float X { get; set; }
+    public float Y { get; set; }
+    public string Area { get; set; } = "";
+    public int Silk { get; set; }
+    public int Needed { get; set; }
+    public ushort? Carrier { get; set; }
+}
+
+internal enum RunActionKind : byte {
+    /// <summary>The own character died: Scene, X, Y, Area of the cocoon.</summary>
+    Died = 0,
+    /// <summary>Take the cocoon of Character.</summary>
+    PickUp = 1,
+    /// <summary>Lay the carried cocoon down: Scene, X, Y.</summary>
+    PutDown = 2,
+    /// <summary>Needle hits put Amount silk into the carried cocoon; Area is where.</summary>
+    Fill = 3,
+    /// <summary>The carrier was hit.</summary>
+    Hit = 4,
+    /// <summary>The carrier rests at the bench in Wake: revives if the cocoon is full, spills otherwise.</summary>
+    Rest = 5,
+    /// <summary>The own character woke up again at its wake place.</summary>
+    Woke = 6,
+    /// <summary>The own Bound character gives up and becomes Fallen.</summary>
+    GiveUp = 7,
+    /// <summary>The host ends a run that waits for somebody who does not come.</summary>
+    EndRun = 8
+}
+
+/// <summary>C: something that a player did in the run. The server checks it and answers with the state.</summary>
+internal class RunAction {
+    public RunActionKind Kind { get; set; }
+    public string? Character { get; set; }
+    public string? Scene { get; set; }
+    public float X { get; set; }
+    public float Y { get; set; }
+    public string? Area { get; set; }
+    public int Amount { get; set; }
+    public WakePlace? Wake { get; set; }
+}
+
+/// <summary>A <see cref="RunStatus"/> or a <see cref="RunAction"/> on the way, as JSON: small and rare.</summary>
+internal class RunData : IPacketData {
+    private const int MaxLength = 60000;
+
+    public bool IsReliable => true;
+    public bool DropReliableDataIfNewerExists => false;
+
+    private string _json = "";
+
+    public static RunData Of(object content) => new() { _json = JsonConvert.SerializeObject(content) };
+
+    public T Read<T>() where T : class =>
+        JsonConvert.DeserializeObject<T>(_json) ?? throw new InvalidDataException("Run data is empty");
+
+    public void WriteData(IPacket packet) {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(_json);
+        if (bytes.Length > MaxLength) throw new InvalidDataException("Run data is too large");
+
+        packet.Write((ushort) bytes.Length);
+        foreach (var b in bytes) packet.Write(b);
+    }
+
+    public void ReadData(IPacket packet) {
+        var bytes = new byte[packet.ReadUShort()];
+        for (var i = 0; i < bytes.Length; i++) bytes[i] = packet.ReadByte();
+        _json = System.Text.Encoding.UTF8.GetString(bytes);
+    }
+}
