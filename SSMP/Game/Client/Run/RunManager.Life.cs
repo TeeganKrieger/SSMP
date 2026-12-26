@@ -187,9 +187,12 @@ internal partial class RunManager {
         _phase = Phase.Watching;
         PlayerData.instance.disablePause = false;
         if (Spectator != null) {
-            _blackFallback = false;
-            TestEventLog.Log("run_spectate", ("way", "spectator"), ("targets", Targets().Count));
             Spectator.Begin(Targets);
+            // It does not start if it cannot keep the character safe
+            _blackFallback = !Spectator.IsActive;
+            TestEventLog.Log(
+                "run_spectate", ("way", _blackFallback ? "black" : "spectator"), ("targets", Targets().Count)
+            );
         } else {
             _blackFallback = true;
             TestEventLog.Log("run_spectate", ("way", "black"), ("targets", Targets().Count));
