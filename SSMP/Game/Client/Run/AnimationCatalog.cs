@@ -32,7 +32,7 @@ internal class AnimationEntry {
 /// <summary>Everything there is to play, read from the game once it has a hero.</summary>
 internal static class AnimationCatalog {
     public static readonly string[] Groups = [
-        "all", "favorites", "moves", "attacks", "bind and silk", "falling, lying, getting up", "sitting",
+        "all", "favorites", "moves", "attacks", "bind and silk", "fall and rise", "sitting",
         "talking, story", "effects"
     ];
 
@@ -41,7 +41,7 @@ internal static class AnimationCatalog {
         ("attacks", ["slash", "attack", "stab", "spike", "tool", "throw", "art", "charge", "counter", "parry", "cross",
             "rush", "strike", "bomb", "reap"]),
         ("bind and silk", ["bind", "silk", "harpoon", "needolin", "soar", "thread", "heal"]),
-        ("falling, lying, getting up", ["fall", "prostrate", "kneel", "land", "wound", "stun", "hurt", "rise", "death",
+        ("fall and rise", ["fall", "prostrate", "kneel", "land", "wound", "stun", "hurt", "rise", "death",
             "collapse", "lie", "wake", "faint"]),
         ("sitting", ["sit", "bench", "rest", "seat"]),
         ("talking, story", ["talk", "pray", "harp", "needolin", "play", "sing", "look", "memory", "cutscene",
@@ -90,6 +90,8 @@ internal static class AnimationCatalog {
 
         foreach (var clip in library.clips) {
             if (clip == null || string.IsNullOrEmpty(clip.name) || clip.frames is not { Length: > 0 } ||
+                // Her own library on an effect, as on the slashes: it would only draw a second Hornet
+                effect != null && seen.Contains($"{library.name}/{clip.name}") ||
                 !seen.Add($"{(effect == null ? "" : "fx:")}{library.name}/{clip.name}")) continue;
 
             var entry = new AnimationEntry {
