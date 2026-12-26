@@ -72,7 +72,7 @@ internal class WorldSpectator : IWorldSpectator {
     private readonly WatchColours _colours = new();
     private readonly WatchHud _hud = new();
     private readonly HudReporter _reporter;
-    private readonly WatchText _text = new(230f);
+    private readonly WatchText _text = new();
 
     private Func<IReadOnlyCollection<ushort>> _targets = () => [];
     private Func<WatchPlace?>? _place;

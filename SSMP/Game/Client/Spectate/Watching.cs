@@ -67,9 +67,14 @@ internal static class Watching {
     }
 }
 
-/// <summary>The line at the bottom of a watcher's screen.</summary>
-/// <param name="height">Where it stands, from the lower edge of the screen.</param>
-internal class WatchText(float height = 150f) {
+/// <summary>
+/// The line of a watcher's screen, at the top and in the middle: under the clock and objective of a match and under a
+/// long row of masks. The bottom belongs to button prompts.
+/// </summary>
+/// <param name="height">
+/// Where it stands, from the lower edge of the screen, of the 1080 that the screen is high at every resolution.
+/// </param>
+internal class WatchText(float height = 910f) {
     private ComponentGroup? _group;
     private ITextComponent? _text;
     private string? _shown;

@@ -46,7 +46,8 @@ internal partial class HuntManager {
     private float _nextLoaded;
     private float _leaveAt;
 
-    private readonly WatchText _text = new();
+    // Below the line of a watcher, who may still be watching when the match ends
+    private readonly WatchText _text = new(855f);
     private readonly Run.CocoonMap _map = new();
     private readonly HuntAlarm _alarm = new();
     private List<HuntSighting> _sightings = [];
