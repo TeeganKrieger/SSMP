@@ -81,7 +81,7 @@ internal static class SettingCatalog {
 
     public static readonly IReadOnlyList<SettingInfo> All = [
         Choice(nameof(ServerSettings.BossDeathMode), Bosses, "If you die in a boss fight",
-            "What happens when you die while others are still fighting. If you stay down, you get back up once they win, unless the rules of the world say otherwise.",
+            "What happens when you die while others still fight. A rule of the world can say if you get up when they win.",
             "Go back to your bench", "Stay down until it's over", "Respawn and sit it out", "Watch the others fight"),
         Choice(nameof(ServerSettings.BossJoinMode), Bosses, "Join a fight in progress",
             "Players in the room can jump into a boss fight that started without them.",
