@@ -66,7 +66,7 @@ internal class WorldSpectator : IWorldSpectator {
 
     private readonly SpectatorHero _hero = new();
     private readonly WatchView _view = new();
-    private readonly WatchText _text = new();
+    private readonly WatchText _text = new(230f);
 
     private Func<IReadOnlyCollection<ushort>> _targets = () => [];
     private ushort? _target;

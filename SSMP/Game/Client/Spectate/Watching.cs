@@ -63,7 +63,8 @@ internal static class Watching {
 }
 
 /// <summary>The line at the bottom of a watcher's screen.</summary>
-internal class WatchText {
+/// <param name="height">Where it stands, from the lower edge of the screen.</param>
+internal class WatchText(float height = 150f) {
     private ComponentGroup? _group;
     private ITextComponent? _text;
     private string? _shown;
@@ -78,7 +79,7 @@ internal class WatchText {
 
                 _group = new ComponentGroup(false);
                 _text = new TextComponent(
-                    _group, new Vector2(960f, 150f), new Vector2(1000f, 40f), "", UiManager.NormalFontSize
+                    _group, new Vector2(960f, height), new Vector2(1000f, 40f), "", UiManager.NormalFontSize
                 );
             }
 

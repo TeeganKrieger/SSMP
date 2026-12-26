@@ -404,13 +404,10 @@ internal partial class RunManager {
         if (_status.Over) return "The run is over. Keep watching the world, or leave from the pause menu.";
 
         var lines = new List<string>();
-        var watched = Spectator is { IsActive: true, Target: { } id } && _playerData.TryGetValue(id, out var player)
-            ? $"Watching {player.Username}. "
-            : "";
         if (_mine?.Life == LifeState.Fallen) {
-            lines.Add($"{watched}You have fallen. You watch until the run ends.");
+            lines.Add("You have fallen. You watch until the run ends.");
         } else {
-            lines.Add($"{watched}You are dead. Somebody alive can bring you back.");
+            lines.Add("You are dead. Somebody alive can bring you back.");
             var cocoon = _status.Cocoons.FirstOrDefault(c => c.Character == _mine?.Id);
             if (cocoon != null) {
                 var carrier = cocoon.Carrier is { } by && _playerData.TryGetValue(by, out var p) ? p.Username : null;
