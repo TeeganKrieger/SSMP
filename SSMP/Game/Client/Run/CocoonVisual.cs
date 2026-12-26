@@ -88,6 +88,31 @@ internal class CocoonVisual {
         return gameManager == null || gameManager.sm == null ? null : gameManager.sm.heroCorpsePrefab;
     }
 
+    /// <summary>
+    /// The dark Hornet inside the game's cocoon on its own, where she is in a cocoon at this place; null where the game
+    /// has none. The prefab holds her as a picture of her own ("Core/Hornet").
+    /// </summary>
+    public static GameObject? Figure(Vector3 cocoon) {
+        var prefab = Prefab();
+        var source = prefab == null ? null :
+            prefab.FindGameObjectInChildren("Core")?.FindGameObjectInChildren("Hornet")?.GetComponent<SpriteRenderer>();
+        if (prefab == null || source == null) return null;
+
+        var made = new GameObject("SSMP Cocoon Figure") { layer = source.gameObject.layer };
+        var offset = source.transform.position - prefab.transform.position;
+        made.transform.position = cocoon + new Vector3(offset.x, offset.y, offset.z);
+        made.transform.rotation = source.transform.rotation;
+        made.transform.localScale = source.transform.lossyScale;
+        var picture = made.AddComponent<SpriteRenderer>();
+        picture.sprite = source.sprite;
+        picture.color = source.color;
+        picture.flipX = source.flipX;
+        picture.sharedMaterial = source.sharedMaterial;
+        picture.sortingLayerID = source.sortingLayerID;
+        picture.sortingOrder = source.sortingOrder;
+        return made;
+    }
+
     public void Place(float x, float y) {
         if (_object == null) return;
 

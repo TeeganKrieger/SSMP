@@ -69,6 +69,8 @@ internal partial class RunManager {
         if (running) {
             foreach (var carrier in _status!.Cocoons.Where(c => c.Carrier != null).Select(c => c.Carrier!.Value)
                                             .Distinct().ToList()) {
+                // Not before the threads of the cocoon are there
+                if (TakeShow.HidesFor(carrier) || carrier == OwnPlayer && TakeShow.Hides) continue;
                 if (CarrierTransform(carrier) is { } at) carriers.Add((carrier, at, LooksOf(carrier)));
             }
         }
@@ -100,9 +102,9 @@ internal partial class RunManager {
         var alive = hero != null && !hero.cState.dead;
         var watching = Spectator is { IsActive: true };
         var real = running && !Rules.CarrierCanBind && !_status!.Over;
-        var own = real && alive && !IsOut && Carried is { Count: > 0 } carried && !carried.All(Filled);
+        var own = real && alive && !IsOut && !TakeShow.Hides && Carried is { Count: > 0 } carried && !carried.All(Filled);
         var tried = alive && Enumerable.Range(0, _try.Cocoons).Any(i => _try.Fill[i] < 1f);
-        var watched = real && Spectator?.Target is { } target &&
+        var watched = real && Spectator?.Target is { } target && !TakeShow.HidesFor(target) &&
                       CarriedBy(target).Any(c => c.Silk < c.Needed);
         Infestation.Update(own, tried, watching, watched, running);
     }

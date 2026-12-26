@@ -25,11 +25,16 @@ internal static class DownShow {
         // 2: hurt, the legs give way, from the knees to the ground
         [new Step("Wound", 0.3f), new Step("Weak Fall", 0.55f), new Step("Kneel To Prostrate", 0.45f)],
         // 3: dazed, then down
-        [new Step("Weakened Stun", 0.6f), new Step("FallToProstrate", 0.6f)]
+        [new Step("Weakened Stun", 0.6f), new Step("FallToProstrate", 0.6f)],
+        // 4: the third one, quicker: for taking a cocoon
+        [new Step("Weakened Stun", 0.4f), new Step("FallToProstrate", 0.55f)]
     ];
 
     /// <summary>The fall that is used.</summary>
     public const int Used = 3;
+
+    /// <summary>The fall of a player who takes a cocoon.</summary>
+    public const int Taken = 4;
 
     /// <summary>The fall that each copy is showing; any other clip ends it.</summary>
     private static readonly ConditionalWeakTable<GameObject, object> Falling = new();

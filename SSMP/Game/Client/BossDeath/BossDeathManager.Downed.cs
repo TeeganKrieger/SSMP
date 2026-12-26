@@ -404,6 +404,20 @@ internal partial class BossDeathManager {
         );
     }
 
+    /// <summary>
+    /// Begin the slow get-up of a hero who lies, for everything that lets one get up this way; the animation control is
+    /// to be stopped.
+    /// </summary>
+    /// <returns>The seconds that it takes.</returns>
+    internal static float StartRise(HeroController hero) {
+        var animation = hero.GetComponent<HeroAnimationController>();
+        animation.PlayClipForced(RiseClip);
+        return Mathf.Max(0f, animation.GetClipDuration(RiseClip));
+    }
+
+    /// <summary>The game's own moment of not being hurt, with its blinking.</summary>
+    internal static void Blink(HeroController hero, float seconds) => InvulnerableMethod?.Invoke(hero, [seconds]);
+
     private IEnumerator GetUp(HeroController hero, string reason) {
         var gameManager = global::GameManager.instance;
         var camera = gameManager.cameraCtrl;
@@ -442,7 +456,7 @@ internal partial class BossDeathManager {
         // A scene that was entered meanwhile has its own way in
         if (!moved) {
             if (_dark) yield return PlaceCamera(camera);
-            animation.PlayClipForced(RiseClip);
+            StartRise(hero);
             Lighten(rising * 0.5f);
             yield return new WaitForSeconds(rising);
         }
