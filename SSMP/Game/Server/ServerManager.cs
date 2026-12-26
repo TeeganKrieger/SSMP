@@ -10,8 +10,11 @@
 // 2026-12-22 to 2026-12-23: Netsim, late-joiner map icons, history, host's rolls, late-packet fixes
 // 2026-12-24: Worlds, characters, downed state, late boss wins, shared quests, settings menu, clearer messages
 // 2026-12-24 to 2026-12-25: Web page data, taking a joiner's newer world copy, wish story steps
+// 2026-12-25: Gamemodes: locked settings, the dead of a Steel Soul run, no more old Steel Soul wipe
 
 using System;
+using Newtonsoft.Json;
+using System.IO;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -30,6 +33,7 @@ using SSMP.Eventing.ServerEvents;
 using SSMP.Game.Client.Entity.Component;
 using SSMP.Game.Command.Server;
 using SSMP.Game.Server.Difficulty;
+using SSMP.Game.Server.Run;
 using SSMP.Game.Server.Quest;
 using SSMP.Game.Server.Reward;
 using SSMP.Game.Server.Teleport;
@@ -126,6 +130,12 @@ internal abstract class ServerManager : IServerManager {
     /// The server settings.
     /// </summary>
     public readonly ServerSettings InternalServerSettings;
+
+    /// <summary>
+    /// The settings that are kept on disk as the server's own, if they are another object than the running ones. A world
+    /// sets the running ones while it is open; these only follow them while there is none.
+    /// </summary>
+    protected ServerSettings? DefaultSettings { get; set; }
 
     /// <summary>
     /// Lock to synchronize Start/Stop operations, ensuring cleanup completes before restart.
@@ -380,29 +390,33 @@ internal abstract class ServerManager : IServerManager {
         _roomRelay = new Room.ServerRoomRelay(
             NetServer, id => _playerData.TryGetValue(id, out var p) ? p : null, () => _playerData.Values
         );
-        _fightTracker = new ServerFightTracker(
-            ArenaManager, () => _playerData.Values, _teleportManager.IsInBossFight
-        );
+        // The dead of a Steel Soul run are no fighters
+        _fightTracker = new ServerFightTracker(ArenaManager, LivingPlayers, _teleportManager.IsInBossFight);
         // Before the death modes, which ask the tracker
         _teleportManager.BossStatusChanged += _fightTracker.OnBossStatus;
         ServerShutdownEvent += _fightTracker.Reset;
         _fightTracker.BossWon += _bossRewardManager.AnnounceWin;
         _bossDeathManager = new ServerBossDeathManager(
-            NetServer, InternalServerSettings, _fightTracker, () => _playerData.Values, ResetSceneEntities
+            NetServer, InternalServerSettings, _fightTracker, () => _playerData.Values, ResetSceneEntities,
+            Worlds.IsDead
         );
+        _bossDeathManager.FightOver += Worlds.OnFightOver;
+        _bossDeathManager.WentDown += id =>
+            Worlds.OnPlayerDown(id, _playerData.TryGetValue(id, out var p) ? p.CurrentScene : "");
+        _bossDeathManager.GotUp += Worlds.OnPlayerUp;
         _fightTracker.FirstBlowDeath += _bossDeathManager.OnFirstBlowDeath;
         _bossDeathManager.WentDown += OnPlayerDown;
         _bossDeathManager.GotUp += OnPlayerGotUp;
-        _lateWins = new ServerLateWins(() => _playerData.Values, IsDefeatStored, StoreLateWin);
+        _lateWins = new ServerLateWins(LivingPlayers, IsDefeatStored, StoreLateWin);
         _bossDeathManager.WentDown += id => _lateWins.SetDown(id, true);
         _bossDeathManager.GotUp += id => _lateWins.SetDown(id, false);
         _bossDeathManager.Decided += OnBossDecided;
         PlayerDisconnectEvent += player => _lateWins.SetDown(player.Id, false);
         ServerShutdownEvent += _lateWins.Reset;
         _bossJoinManager = new ServerBossJoinManager(
-            NetServer, InternalServerSettings, _fightTracker, () => _playerData.Values,
+            NetServer, InternalServerSettings, _fightTracker, LivingPlayers,
             _bossDeathManager.IsLockedOut, _bossDeathManager.IsOut
-        );
+        ) { IsCarrying = Worlds.IsCarrying };
         _teleportManager.BossStatusChanged += _bossDeathManager.OnBossStatus;
         _teleportManager.IsLockedOut = _bossDeathManager.IsLockedOut;
         ServerShutdownEvent += _bossDeathManager.Reset;
@@ -447,18 +461,25 @@ internal abstract class ServerManager : IServerManager {
     /// <param name="previousHostId">The ID of the previous scene host.</param>
     /// <param name="reason">The reason for the transfer, used for logging.</param>
     /// <param name="epoch">The new scene host epoch.</param>
-    /// <returns>The ID of the new scene host.</returns>
-    private ushort TransferSceneHost(
+    /// <returns>The ID of the new scene host, null if everybody there is dead.</returns>
+    private ushort? TransferSceneHost(
         string sceneName,
         List<KeyValuePair<ushort, ServerPlayerData>> scenePlayers,
         ushort previousHostId,
         string reason,
         out uint epoch
     ) {
+        var living = scenePlayers.Where(pair => !Worlds.IsDead(pair.Key)).ToList();
+        if (living.Count == 0) {
+            // Without a host until somebody who lives comes in
+            epoch = 0;
+            foreach (var pair in scenePlayers) pair.Value.IsSceneHost = false;
+            return null;
+        }
+
         epoch = GetNextSceneHostEpoch(sceneName);
         // A player who is dead in a boss fight only if nobody else is there
-        var newHostPair = scenePlayers.OrderBy(pair => _bossDeathManager.IsOut(pair.Key)).ThenBy(pair => pair.Key)
-                                      .First();
+        var newHostPair = living.OrderBy(pair => _bossDeathManager.IsOut(pair.Key)).ThenBy(pair => pair.Key).First();
 
         foreach (var pair in scenePlayers) {
             var isNewHost = pair.Key == newHostPair.Key;
@@ -634,6 +655,7 @@ internal abstract class ServerManager : IServerManager {
         _bossDeathManager.RegisterPacketHandlers(_packetManager);
         _bossJoinManager.RegisterPacketHandlers(_packetManager);
         _difficultyManager.RegisterPacketHandlers(_packetManager);
+        _packetManager.RegisterServerUpdatePacketHandler<RunData>(ServerUpdatePacketId.Run, OnRunData);
 
         if (FullSynchronisation) {
             _packetManager.RegisterServerUpdatePacketHandler<SceneEffectData>(
@@ -689,6 +711,7 @@ internal abstract class ServerManager : IServerManager {
         _bossDeathManager.DeregisterPacketHandlers(_packetManager);
         _bossJoinManager.DeregisterPacketHandlers(_packetManager);
         _difficultyManager.DeregisterPacketHandlers(_packetManager);
+        _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Run);
 
         if (FullSynchronisation) {
             _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.SceneEffect);
@@ -766,6 +789,7 @@ internal abstract class ServerManager : IServerManager {
         _lateWins.StoreAll();
 
         // While the players are still there: save and send them the last copy of the world
+        Worlds.OnStopping(_playerData.Values.ToDictionary(p => p.Id, LeavingState));
         Worlds.EndSession();
 
         _hostPresence = null;
@@ -802,6 +826,10 @@ internal abstract class ServerManager : IServerManager {
     /// Called when the server settings are updated, and need to be broadcast.
     /// </summary>
     public virtual void OnUpdateServerSettings() {
+        // Every way of changing them ends here: the world keeps its locked ones and stores the rest
+        Worlds.StoreSettings();
+        // Without a world they are the server's own, which the next new world starts with
+        if (!Worlds.IsOpen) DefaultSettings?.SetAllProperties(InternalServerSettings);
         _bossDeathManager.OnSettingsChanged();
         _questManager.OnSettingsChanged();
 
@@ -849,6 +877,7 @@ internal abstract class ServerManager : IServerManager {
         playerData.AnimationId = playerEnterScene.AnimationClipId;
 
         OnClientEnterScene(playerData);
+        Worlds.OnPlayerMoved(id);
 
         try {
             PlayerEnterSceneEvent?.Invoke(playerData);
@@ -979,13 +1008,16 @@ internal abstract class ServerManager : IServerManager {
                 reliableEntityUpdateList.Add(reliableEntityUpdate);
             }
 
-            var isReturningPreviousHost = playerData.LastHostedScene == playerData.CurrentScene;
+            // The dead never host
+            var dead = Worlds.IsDead(playerData.Id);
+            var isReturningPreviousHost = !dead && playerData.LastHostedScene == playerData.CurrentScene;
             var shouldDemoteCurrentHost = alreadyPlayersInScene && isReturningPreviousHost;
-            makeEnteringPlayerHost = !alreadyPlayersInScene || isReturningPreviousHost;
+            makeEnteringPlayerHost = !dead && (!alreadyPlayersInScene || isReturningPreviousHost);
 
             // Safety net: if the scene has players but none of them is scene host (e.g. the host left while the
             // others were still loading), the entering player takes over instead of leaving the scene without host
-            var claimOrphanedScene = alreadyPlayersInScene && !hostAlreadyInScene && !isReturningPreviousHost;
+            var claimOrphanedScene =
+                !dead && alreadyPlayersInScene && !hostAlreadyInScene && !isReturningPreviousHost;
             if (claimOrphanedScene) {
                 makeEnteringPlayerHost = true;
                 Logger.Warn(
@@ -1694,6 +1726,9 @@ internal abstract class ServerManager : IServerManager {
         var scene = playerData.CurrentScene;
         var wasSceneHost = playerData.IsSceneHost;
 
+        // Before the fights and the room forget them
+        Worlds.OnLeaving(id, LeavingState(playerData));
+
         var newHostId = HandlePlayerLeaveScene(id, true, timeout);
 
         // Now remove the client from the player data mapping
@@ -1728,16 +1763,6 @@ internal abstract class ServerManager : IServerManager {
 
         Logger.Info($"Received PlayerDeath data from ({id}, {playerData.Username})");
 
-        // TODO(own saves, D5): permadeathMode is personal now, so it is not in the global save data and this wipe never
-        // runs; the per-player data it wiped is not stored on the server any more either. A Steel Soul joiner that dies
-        // loses their own save on their own client; the server side rules need rethinking (step 8).
-        if (ServerSaveData.IsSteelSoul()) {
-            // We are running a Steel Soul save file, so we wipe the player-specific data for the player
-            ServerSaveData.PlayerSaveData.Remove(playerData.AuthKey);
-
-            Logger.Info("  Wiped player save data (Steel Soul)");
-        }
-
         _bossDeathManager.OnPlayerDeath(id, playerData.CurrentScene);
         // After the death modes: the end of a fight without doors must find the death counted there
         _fightTracker.OnPlayerDeath(id, playerData.CurrentScene);
@@ -1749,6 +1774,53 @@ internal abstract class ServerManager : IServerManager {
             playerData.CurrentScene,
             otherId => { NetServer.GetUpdateManagerForClient(otherId)?.AddPlayerDeathData(id); }
         );
+    }
+
+    /// <summary>The players who take part in fights: not the dead of a Steel Soul run.</summary>
+    private IEnumerable<ServerPlayerData> LivingPlayers() => _playerData.Values.Where(p => !Worlds.IsDead(p.Id));
+
+    /// <summary>Where a player is, as far as the server knows.</summary>
+    private RunPlace? LocatePlayer(ushort id) => _playerData.TryGetValue(id, out var p) ? PlaceOf(p) : null;
+
+    private static RunPlace? PlaceOf(ServerPlayerData player) {
+        if (string.IsNullOrEmpty(player.CurrentScene)) return null;
+
+        var area = player.Whereabouts is { } at && at.Scene == player.CurrentScene ? at.Zone : "";
+        return new RunPlace(player.CurrentScene, player.Position?.X ?? 0, player.Position?.Y ?? 0, area);
+    }
+
+    private RunLeaving LeavingState(ServerPlayerData player) {
+        var (fighting, beaten) = _bossDeathManager.FightOf(player.Id);
+        return new RunLeaving(PlaceOf(player), fighting && !beaten, beaten);
+    }
+
+    private void OnRunData(ushort id, RunData data) {
+        try {
+            Worlds.OnRunAction(id, data.Read<RunAction>());
+        } catch (Exception e) when (e is JsonException or InvalidDataException) {
+            Logger.Warn($"Could not read the run action of player {id}: {e.Message}");
+        }
+    }
+
+    /// <summary>The character of this player died in a Steel Soul run.</summary>
+    private void OnRunDeath(ushort id) {
+        if (!_playerData.TryGetValue(id, out var playerData)) return;
+
+        _bossDeathManager.OnPlayerDeath(id, playerData.CurrentScene);
+        _fightTracker.OnPlayerDeath(id, playerData.CurrentScene);
+        HandOverHostOfFallen(id, playerData);
+    }
+
+    /// <summary>A revived player plays again: a room that only had the dead in it needs a host.</summary>
+    private void OnRunWake(ushort id) {
+        if (!FullSynchronisation || !_playerData.TryGetValue(id, out var playerData)) return;
+
+        var scene = playerData.CurrentScene;
+        if (string.IsNullOrEmpty(scene) ||
+            _playerData.Values.Any(p => p.CurrentScene == scene && p.IsSceneHost)) return;
+
+        var players = _playerData.Where(p => p.Value.CurrentScene == scene).ToList();
+        TransferSceneHost(scene, players, id, "revived", out _);
     }
 
     /// <summary>A player who is down counts as dead for hosting and for the fight.</summary>
@@ -1770,12 +1842,21 @@ internal abstract class ServerManager : IServerManager {
 
         var sceneName = playerData.CurrentScene;
         var scenePlayers = GetOtherScenePlayers(id, sceneName);
-        if (scenePlayers.Count == 0) return;
+        if (scenePlayers.Count == 0) {
+            // The dead host nothing: who comes in next takes over
+            if (!Worlds.IsDead(id)) return;
+
+            playerData.IsSceneHost = false;
+            NetServer.GetUpdateManagerForClient(id)
+                     ?.SetSceneHostTransfer(sceneName, GetNextSceneHostEpoch(sceneName), demote: true);
+            return;
+        }
 
         playerData.IsSceneHost = false;
         playerData.LastHostedScene = sceneName;
 
         var newHostId = TransferSceneHost(sceneName, scenePlayers, id, "death", out var epoch);
+        if (newHostId == null) epoch = GetNextSceneHostEpoch(sceneName);
 
         Logger.Info(
             $"Player {id} ({playerData.Username}) died. Host transferred to {newHostId} in scene {sceneName} (epoch {epoch})"
@@ -2330,8 +2411,25 @@ internal abstract class ServerManager : IServerManager {
             return;
         }
 
-        InternalServerSettings.SetAllProperties(serverSettingsUpdate.ServerSettings);
+        var wanted = serverSettingsUpdate.ServerSettings.GetCopy();
+        if (KeepLocked(wanted) is { } refusal) SendMessage(id, refusal);
+        InternalServerSettings.SetAllProperties(wanted);
         OnUpdateServerSettings();
+    }
+
+    /// <summary>Give what the world has locked its present value again.</summary>
+    /// <returns>Null if nothing of the wanted settings was locked, or why something stays.</returns>
+    private string? KeepLocked(ServerSettings wanted) {
+        string? refusal = null;
+        foreach (var info in SettingCatalog.All) {
+            var present = info.Read(InternalServerSettings);
+            if (info.Read(wanted) == present || Worlds.SettingRefusal(info.Id) is not { } locked) continue;
+
+            info.Write(wanted, present);
+            refusal = locked;
+        }
+
+        return refusal;
     }
 
     /// <summary>
@@ -2353,7 +2451,7 @@ internal abstract class ServerManager : IServerManager {
         var checkedSettings = InternalServerSettings.GetCopy();
         var refusal = !playerData.IsAuthorized ? "You are not an admin."
             : info == null ? "The server does not know this setting."
-            : info.Write(checkedSettings, change.Value);
+            : Worlds.SettingRefusal(info.Id) ?? info.Write(checkedSettings, change.Value);
 
         if (refusal == null && !TryProcessCommand(
                 new SettingsMenuSender(id), $"/set {info!.Id} {info.Read(checkedSettings)}"
@@ -2674,6 +2772,7 @@ internal abstract class ServerManager : IServerManager {
                 _fightTracker.NoteDefeated(playerData.CurrentScene ?? "", pdVarName!);
                 var record = _fightTracker.RecordOf(playerData.CurrentScene ?? "");
                 var fighters = _fightTracker.Winners(playerData.CurrentScene ?? "", id, pdVarName!);
+                Worlds.OnBossWin(room.Concat(fighters).Select(p => p.Item1).Distinct().ToList());
                 QueueBossDefeatShared(pdVarName!, id, playerData.CurrentScene, recipientIds, room, record, fighters);
             }
 
@@ -2759,6 +2858,7 @@ internal abstract class ServerManager : IServerManager {
         }
 
         var fighters = _fightTracker.Winners(win.Scene, win.Reporter, win.Flag);
+        Worlds.OnBossWin(win.Room.Keys.Concat(fighters.Select(p => p.Id)).Distinct().ToList());
         _bossRewardManager.AnnounceDefeat(
             win.Flag, win.Room.Select(p => (p.Key, p.Value)).ToList(), win.Record, fighters
         );
@@ -3250,8 +3350,17 @@ internal abstract class ServerManager : IServerManager {
 
     /// <summary>Connect the world manager to the players and the network.</summary>
     private ServerWorldManager CreateWorldManager() {
-        var worlds = new ServerWorldManager(ServerSaveData, NetServer.SendWorldMessage, SendMessage);
-        worlds.Opened += id => WorldId = id;
+        var worlds = new ServerWorldManager(
+            ServerSaveData, NetServer.SendWorldMessage, SendMessage,
+            (id, status) => NetServer.GetUpdateManagerForClient(id)?.AddRunStatus(status)
+        ) { Settings = InternalServerSettings, Locate = LocatePlayer, InBossFight = IsInFight };
+        worlds.DifficultyChosen += (id, profile) => _difficultyManager.Set(id, profile);
+        worlds.RunDeath += OnRunDeath;
+        worlds.RunWake += OnRunWake;
+        worlds.Opened += id => {
+            WorldId = id;
+            OnUpdateServerSettings();
+        };
         worlds.StopRequired += Stop;
         worlds.WorldTaken += OnWorldTaken;
         PlayerConnectEvent += player => {
@@ -3266,6 +3375,12 @@ internal abstract class ServerManager : IServerManager {
         return worlds;
     }
 
+    /// <summary>Whether the player is in a boss fight right now.</summary>
+    private bool IsInFight(ushort id) =>
+        _playerData.TryGetValue(id, out var p) && p.CurrentScene.Length > 0 &&
+        (_teleportManager.IsInBossFight(p) || _bossDeathManager.FightOf(id).Fighting ||
+         _fightTracker.IsFightRunning(p.CurrentScene) && !_fightTracker.IsFallen(p.CurrentScene, id));
+
     /// <summary>The world went on with the copy of a joining player: tell everybody, the joining one too.</summary>
     private void OnWorldTaken(IReadOnlyCollection<KeyValuePair<ushort, byte[]>> values) {
         foreach (var id in _playerData.Keys) {
@@ -3275,6 +3390,8 @@ internal abstract class ServerManager : IServerManager {
 
         _bossRewardManager.SendAgain();
         _questManager.SendAgain();
+        // Its settings too
+        OnUpdateServerSettings();
     }
 
     /// <summary>Keep the values of the save host and pass them on. Nothing of it is part of the world.</summary>
@@ -3579,7 +3696,9 @@ internal abstract class ServerManager : IServerManager {
         }
 
         // Set all properties of the given instance and then call the OnUpdate method to network the changes
-        InternalServerSettings.SetAllProperties(serverSettings);
+        var wanted = serverSettings.GetCopy();
+        if (KeepLocked(wanted) is { } refusal) Logger.Warn($"Not all server settings were applied: {refusal}");
+        InternalServerSettings.SetAllProperties(wanted);
         OnUpdateServerSettings();
     }
 

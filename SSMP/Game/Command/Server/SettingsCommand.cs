@@ -4,6 +4,7 @@
 // 2026-12-18: Accept 16-bit number settings and report the value actually stored after limiting
 // 2026-12-21 to 2026-12-24: Accept boss death and boss join modes by name
 // 2026-12-24: Accept decimal number settings
+// 2026-12-25: Refuse settings that the world has locked
 
 using System;
 using System.Globalization;
@@ -92,6 +93,11 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
         }
 
         var newValueString = args[2];
+
+        if (_serverManager.Worlds.SettingRefusal(propName) is { } locked) {
+            commandSender.SendMessage(locked);
+            return;
+        }
 
         if (!settingProperty.CanWrite) {
             commandSender.SendMessage($"Could not change value of setting with name: {propName} (non-writable)");

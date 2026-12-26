@@ -27,6 +27,9 @@ internal class ServerBossJoinManager {
 
     private uint _sequence;
 
+    /// <summary>Whether a player carries a cocoon (Steel Soul): no way to skip the walk.</summary>
+    public Func<ushort, bool> IsCarrying = _ => false;
+
     public ServerBossJoinManager(
         NetServer netServer,
         ServerSettings settings,
@@ -120,6 +123,7 @@ internal class ServerBossJoinManager {
         string? reason = null;
         if (_settings.BossJoinMode == (byte) BossJoinMode.Off) reason = "joining is turned off";
         else if (!_tracker.IsFightRunning(scene)) reason = "no boss fight runs here";
+        else if (IsCarrying(player.Id)) reason = "you carry a cocoon";
         else if (_isLockedOut(player.Id, scene)) reason = "you fell in this fight";
         else if (_isOut(player.Id) || _tracker.IsFallen(scene, player.Id)) reason = "you are in the fight already";
 

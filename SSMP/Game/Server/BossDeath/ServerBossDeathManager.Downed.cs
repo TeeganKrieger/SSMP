@@ -31,7 +31,7 @@ internal partial class ServerBossDeathManager {
         Evaluate(scene);
         lock (_lock) {
             var player = _getPlayers().FirstOrDefault(p => p.Id == id);
-            if (player == null || player.CurrentScene != scene) return;
+            if (player == null || player.CurrentScene != scene || _isDead(id)) return;
 
             var fight = _fights.TryGetValue(scene, out var found) && found.Phase == BossFightPhase.Running
                 ? found
@@ -126,6 +126,7 @@ internal partial class ServerBossDeathManager {
                 // A living player of the room who is neither down nor dead nor behind shut doors can help, however far
                 var helped = _fights.TryGetValue(scene, out var fight) && (fight.Beaten || fight.Phase == BossFightPhase.Won) ||
                              _getPlayers().Any(p => p.Id != id && p.CurrentScene == scene && !_lying.ContainsKey(p.Id) &&
+                                                    !_isDead(p.Id) &&
                                                     !_fightSource.IsFallen(scene, p.Id) &&
                                                     !_fightSource.IsShutOut(scene, p.Id));
                 lying.Since = helped ? null : lying.Since ?? DateTime.UtcNow;

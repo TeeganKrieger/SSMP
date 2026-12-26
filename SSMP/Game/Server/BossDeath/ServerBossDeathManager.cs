@@ -93,6 +93,27 @@ internal partial class ServerBossDeathManager {
     private readonly Func<IEnumerable<ServerPlayerData>> _getPlayers;
     private readonly Action<string> _resetEntities;
 
+    /// <summary>Whether a player's character is dead in a Steel Soul world: no fighter, whatever their game says.</summary>
+    private readonly Func<ushort, bool> _isDead;
+
+    /// <summary>
+    /// A fight ended: the scene, whether it was won, and its members. Raised inside the lock: a listener must not wait.
+    /// </summary>
+    public event Action<string, bool, IReadOnlyCollection<ushort>>? FightOver;
+
+    /// <summary>
+    /// Whether the player is part of a running fight, standing or lying, and whether its boss is beaten already.
+    /// </summary>
+    public (bool Fighting, bool Beaten) FightOf(ushort id) {
+        lock (_lock) {
+            var fight = _fights.Values.FirstOrDefault(f =>
+                f.Phase == BossFightPhase.Running && f.Members.TryGetValue(id, out var m) &&
+                (m.Alive || f.Downed.Contains(id))
+            );
+            return fight == null ? (false, false) : (true, fight.Beaten);
+        }
+    }
+
     private readonly object _lock = new();
     private readonly Dictionary<string, Fight> _fights = new();
     private readonly HashSet<ushort> _spectators = [];
@@ -107,8 +128,10 @@ internal partial class ServerBossDeathManager {
         ServerSettings settings,
         ServerFightTracker fightSource,
         Func<IEnumerable<ServerPlayerData>> getPlayers,
-        Action<string> resetEntities
+        Action<string> resetEntities,
+        Func<ushort, bool>? isDead = null
     ) {
+        _isDead = isDead ?? (_ => false);
         _netServer = netServer;
         _settings = settings;
         _fightSource = fightSource;
@@ -371,7 +394,7 @@ internal partial class ServerBossDeathManager {
                 }
 
                 if (pair.Value == ArenaMemberState.Inside) {
-                    if (fight.Locked.Contains(pair.Key) || _spectators.Contains(pair.Key) ||
+                    if (fight.Locked.Contains(pair.Key) || _spectators.Contains(pair.Key) || _isDead(pair.Key) ||
                         member is { DeathPending: true }) {
                         continue;
                     }
@@ -449,6 +472,7 @@ internal partial class ServerBossDeathManager {
 
             TestEventLog.Log("boss_fight_over", ("scene", scene), ("result", fight.Phase.ToString()));
             Broadcast(scene, fight);
+            NoteOver(scene, fight);
 
             if (fight.Phase == BossFightPhase.Wiped) {
                 Wipe(scene, fight, players, now);
@@ -498,6 +522,7 @@ internal partial class ServerBossDeathManager {
             TestEventLog.Log("boss_fight_left_alone", ("scene", scene), ("seconds", alone));
             TestEventLog.Log("boss_fight_over", ("scene", scene), ("result", fight.Phase.ToString()));
             Broadcast(scene, fight);
+            NoteOver(scene, fight);
             Wipe(scene, fight, _getPlayers().Where(p => p.CurrentScene == scene).ToList(), DateTime.UtcNow);
         }
 
@@ -513,7 +538,8 @@ internal partial class ServerBossDeathManager {
         fight.WipedAt = now;
         // Only the dead leave by themselves; who walked out and stands outside would keep the room waiting
         fight.Leaving = [
-            ..fight.Members.Where(p => p.Value.Died && players.Any(o => o.Id == p.Key)).Select(p => p.Key)
+            ..fight.Members.Where(p => p.Value.Died && !_isDead(p.Key) && players.Any(o => o.Id == p.Key))
+                  .Select(p => p.Key)
         ];
         Task.Delay(TimeSpan.FromSeconds(ResetWaitSeconds + 0.5)).ContinueWith(_ => {
             CheckReset(scene);
@@ -546,7 +572,8 @@ internal partial class ServerBossDeathManager {
                 return;
             }
 
-            var others = _getPlayers().Where(p => p.CurrentScene == scene).ToList();
+            // The dead watch: nothing of theirs has to load again
+            var others = _getPlayers().Where(p => p.CurrentScene == scene && !_isDead(p.Id)).ToList();
             if (others.Count == 0) {
                 TestEventLog.Log("boss_reset", ("scene", scene), ("kind", "natural"));
                 return;
@@ -589,6 +616,9 @@ internal partial class ServerBossDeathManager {
             );
         }
     }
+
+    private void NoteOver(string scene, Fight fight) =>
+        FightOver?.Invoke(scene, fight.Phase == BossFightPhase.Won, fight.Members.Keys.ToList());
 
     private void Broadcast(string scene, Fight fight) {
         foreach (var player in _getPlayers()) {

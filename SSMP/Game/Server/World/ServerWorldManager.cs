@@ -12,6 +12,7 @@ using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SSMP.Game.Client.Save;
+using SSMP.Game.Server.Run;
 using SSMP.Game.Server.Save;
 using SSMP.Game.Settings;
 using SSMP.Game.World;
@@ -26,7 +27,7 @@ namespace SSMP.Game.Server.World;
 /// Everything that comes from the network is handled on an own thread, one thing after the other, so that neither the
 /// disk nor a large save holds up the network. Knows nothing of the game, the console or a settings file.
 /// </summary>
-internal class ServerWorldManager : IDisposable {
+internal partial class ServerWorldManager : IDisposable {
     /// <summary>The length limit of a character name.</summary>
     public const int MaxNameLength = 32;
 
@@ -76,6 +77,7 @@ internal class ServerWorldManager : IDisposable {
     private readonly ServerSaveData _saveData;
     private readonly Action<ushort, WorldMessage, Action?> _send;
     private readonly Action<ushort, string> _notify;
+    private readonly Action<ushort, RunStatus>? _sendRun;
 
     private readonly BlockingCollection<Action> _jobs = new();
     private readonly Thread _worker;
@@ -142,12 +144,15 @@ internal class ServerWorldManager : IDisposable {
     /// <param name="saveData">The world of the running server.</param>
     /// <param name="send">Send a message to a player; the callback is called once it has arrived.</param>
     /// <param name="notify">Show a line of text to a player.</param>
+    /// <param name="sendRun">Send the state of a Steel Soul run to a player.</param>
     public ServerWorldManager(
         ServerSaveData saveData,
         Action<ushort, WorldMessage, Action?> send,
-        Action<ushort, string> notify
+        Action<ushort, string> notify,
+        Action<ushort, RunStatus>? sendRun = null
     ) {
         _saveData = saveData;
+        _sendRun = sendRun;
         _send = send;
         _notify = notify;
         _worker = new Thread(Run) { IsBackground = true, Name = "SSMP World Thread" };
@@ -196,7 +201,16 @@ internal class ServerWorldManager : IDisposable {
     /// <summary>
     /// The folder of the world with this folder or world name, which is created if there is none.
     /// </summary>
-    public static string OpenOrCreate(WorldStore store, string name) {
+    public static string OpenOrCreate(WorldStore store, string name) => OpenOrCreate(store, name, null, out _);
+
+    /// <param name="store">The worlds.</param>
+    /// <param name="name">The folder or name of the world.</param>
+    /// <param name="create">Makes the new world from its name, null for a Standard one without settings.</param>
+    /// <param name="created">Whether there was none yet.</param>
+    public static string OpenOrCreate(
+        WorldStore store, string name, Func<string, WorldSave>? create, out bool created
+    ) {
+        created = false;
         name = name.Trim();
         var worlds = store.List();
         var found = worlds.FirstOrDefault(w => w.Folder.Equals(name, StringComparison.OrdinalIgnoreCase)) ??
@@ -208,7 +222,8 @@ internal class ServerWorldManager : IDisposable {
             throw new InvalidDataException($"The world '{name}' exists, but none of its files can be read");
         }
 
-        var folder = store.Create(WorldSave.Create(name));
+        var folder = store.Create(create?.Invoke(name) ?? WorldSave.Create(name));
+        created = true;
         TestEventLog.Log("world_created", ("folder", folder), ("name", name));
         return folder;
     }
@@ -269,6 +284,7 @@ internal class ServerWorldManager : IDisposable {
             _diskWarnedAt = DateTime.MinValue;
             _toldBackup.Clear();
             _mirror = null;
+            OpenModes(save);
 
             TestEventLog.Log(
                 "world_opened",
@@ -314,6 +330,8 @@ internal class ServerWorldManager : IDisposable {
     public void Close() {
         Flush();
         lock (_gate) {
+            // Before the players are forgotten: nobody is in a fight any more
+            ApplyHeldDifficulties(true);
             _peers.Clear();
             _pending.Clear();
             if (_save == null) return;
@@ -323,11 +341,13 @@ internal class ServerWorldManager : IDisposable {
 
             TestEventLog.Log("world_closed", ("folder", _folder), ("saved", saved));
             _save = null;
+            _run = null;
             _store = null;
             _hold?.Dispose();
             _hold = null;
             _folder = "";
             _mirror = null;
+            CloseModes();
 
             lock (_saveData.Lock) {
                 _saveData.GlobalSaveData = new Dictionary<ushort, byte[]>();
@@ -372,6 +392,9 @@ internal class ServerWorldManager : IDisposable {
         if (peer.Character == null) return;
 
         TestEventLog.Log("world_character_released", ("player", peer.Name), ("character", peer.Character));
+        _run?.OnLeft();
+        _run?.Refresh();
+        ApplyHeldDifficulties(false);
         SendListToPickers();
     });
 
@@ -390,6 +413,12 @@ internal class ServerWorldManager : IDisposable {
                 break;
             case WorldMessageKind.CopyOffer:
                 OnCopyOffer(peer, message.ReadJson());
+                break;
+            case WorldMessageKind.DifficultyEdit:
+                OnDifficultyEdit(peer, message.Read<DifficultyEdit>());
+                break;
+            case WorldMessageKind.ListRequest:
+                if (MayEdit(peer)) SendList(peer);
                 break;
             default:
                 Logger.Warn($"Unexpected world message {message.Kind} from {peer.Name}");
@@ -424,6 +453,7 @@ internal class ServerWorldManager : IDisposable {
                 }
 
                 lock (_gate) Tick();
+                RaiseEffects();
             } catch (Exception e) {
                 Logger.Error($"Error while handling the world:\n{e}");
             }
@@ -434,6 +464,9 @@ internal class ServerWorldManager : IDisposable {
 
     private void Tick() {
         if (_save == null) return;
+
+        _run?.Tick();
+        ApplyHeldDifficulties(false);
 
         var now = DateTime.UtcNow;
         if (IsDirty) {
@@ -486,6 +519,7 @@ internal class ServerWorldManager : IDisposable {
         try {
             var watch = Stopwatch.StartNew();
             CopyWorld();
+            _run?.BeforeSave();
             var content = SaveProgress.Of(_save!);
             var progress = _forceProgress || !content.Same(_savedProgress!);
             _store!.Save(_folder, _save!, progress, saved => {
@@ -620,6 +654,8 @@ internal class ServerWorldManager : IDisposable {
             if (name == null) {
                 // The backups of the world still have it
                 _save.Characters.Remove(id);
+                _heldDifficulties.Remove(id);
+                _run?.OnDeleted(id);
             } else {
                 _save.Characters[id].Name = name;
             }
@@ -631,17 +667,17 @@ internal class ServerWorldManager : IDisposable {
         }
     }
 
-    /// <summary>See <see cref="WorldAdmin.SetDifficulty"/>.</summary>
-    public AdminResult SetDifficulty(string id, DifficultyProfile profile, string by) =>
-        throw new NotImplementedException("Part A");
-
     private List<CharacterInfo> CharacterInfos() => _save!.Characters.Select(c => new CharacterInfo {
         Id = c.Key,
         Name = c.Value.Name,
         LastPlayedBy = c.Value.LastPlayedBy,
         LastPlayed = c.Value.LastPlayed,
         InUse = HolderOf(c.Key) != null,
-        Summary = c.Value.Summary
+        Summary = c.Value.Summary,
+        Difficulty = c.Value.Difficulty?.Clone(),
+        Life = c.Value.Life,
+        Deaths = c.Value.Deaths,
+        Revivals = c.Value.Revivals
     }).OrderByDescending(c => c.LastPlayed).ToList();
 
     private void SendList(Peer peer) {
@@ -685,10 +721,15 @@ internal class ServerWorldManager : IDisposable {
         }
 
         // Somebody who picks again gives the first one back
-        peer.Character = null;
+        if (peer.Character != null) {
+            _run?.OnLeaving(peer.Id, new RunLeaving(null));
+            peer.Character = null;
+            _run?.OnLeft();
+        }
 
         string id;
         WorldCharacter? character;
+        DifficultyProfile? difficulty = null;
         if (pick.Id != null) {
             id = pick.Id;
             if (!_save.Characters.TryGetValue(id, out character)) {
@@ -700,32 +741,56 @@ internal class ServerWorldManager : IDisposable {
                 Refuse(peer, CharacterPickError.InUse);
                 return;
             }
+
+            if (character.Difficulty == null && !TryTakeDifficulty(peer, pick.Difficulty, out difficulty)) return;
         } else {
             if (CleanName(pick.NewName) is not { } name) {
                 Refuse(peer, CharacterPickError.BadName);
                 return;
             }
 
+            var key = KeyOf(peer);
+            if (_run != null && !_save.Meta.RunOver && _save.Characters.Values.Any(
+                    c => c.Life != LifeState.Alive && CreatedBy(c, peer, key)
+                )) {
+                Refuse(peer, CharacterPickError.OwnCharacterDead);
+                return;
+            }
+
+            if (!TryTakeDifficulty(peer, pick.Difficulty, out difficulty)) return;
+
             id = Guid.NewGuid().ToString("N");
-            character = new WorldCharacter { Name = name, CreatedBy = peer.Name };
+            character = new WorldCharacter {
+                Name = name, CreatedBy = peer.Name, CreatorKey = key,
+                // A run that is over can only be looked at
+                Life = _run != null && _save.Meta.RunOver ? LifeState.Fallen : LifeState.Alive
+            };
             _save.Characters[id] = character;
             TestEventLog.Log("world_new_character", ("player", peer.Name), ("character", id), ("name", name));
         }
+
+        if (difficulty != null) character.Difficulty = difficulty;
 
         peer.Character = id;
         peer.UploadNumber = int.MinValue;
         character.LastPlayedBy = peer.Name;
         character.LastPlayed = DateTime.UtcNow;
+        ApplyHeldDifficulties(false);
+        _run?.Refresh();
         Save();
 
+        var own = character.Difficulty!.Clone();
+        _effects.Enqueue(() => DifficultyChosen?.Invoke(peer.Id, own));
         Send(peer, WorldMessageKind.CharacterPickResult, new CharacterPickResult {
-            Id = id, Name = character.Name, Save = character.Save?.ToString(), SaveCounter = character.SavedAt
+            Id = id, Name = character.Name, Save = character.Save?.ToString(), SaveCounter = character.SavedAt,
+            Gamemode = _save.Meta.Gamemode, Rules = _save.Rules, Difficulty = own, Run = _run?.Describe(id)
         });
         TestEventLog.Log(
             "world_character_picked",
             ("player", peer.Name), ("character", id), ("name", character.Name), ("new", character.Save == null),
-            ("savedAt", character.SavedAt)
+            ("savedAt", character.SavedAt), ("difficulty", own.Preset)
         );
+        _run?.OnPicked(id);
         SendListToPickers();
         if (NeedsMirror(peer)) SendMirror(peer, null);
     }
@@ -766,6 +831,9 @@ internal class ServerWorldManager : IDisposable {
         // What the players did meanwhile counts too
         if (IsDirty && !Save()) return "not_saved";
 
+        // What was chosen when the world was created stays
+        if (!SameModes(_save, offer)) return "fork:rules";
+
         WorldMerge.Complete(offer);
         var key = KeyOf(peer);
         // On a dedicated server nobody invited the others, so there only those who run it may bring a world
@@ -787,7 +855,11 @@ internal class ServerWorldManager : IDisposable {
         if (plan.World || plan.Characters.Count > 0) _store!.BackUp(_folder);
         if (plan.World && !TakeWorld(offer)) return "changed_meanwhile";
 
-        foreach (var id in plan.Characters) _save.Characters[id] = offer.Characters[id];
+        foreach (var id in plan.Characters) {
+            _save.Characters[id] = offer.Characters[id];
+            TakeCocoon(offer, id);
+        }
+
         foreach (var host in offer.Meta.Hosts) {
             if (!_save.Meta.Hosts.TryGetValue(host.Key, out var known) || known < host.Value) {
                 _save.Meta.Hosts[host.Key] = host.Value;
@@ -797,6 +869,7 @@ internal class ServerWorldManager : IDisposable {
         _save.Meta.SaveCounter = System.Math.Max(_save.Meta.SaveCounter, offer.Meta.SaveCounter);
         // What was taken keeps the versions it has
         CopyWorld();
+        _run?.Refresh();
         _savedProgress = SaveProgress.Of(_save);
         _forceProgress = true;
         _changedSince ??= DateTime.UtcNow;
@@ -841,6 +914,7 @@ internal class ServerWorldManager : IDisposable {
         }
 
         _save!.Meta.WorldVersion = offer.Meta.WorldVersion;
+        TakeModes(offer);
         WorldTaken?.Invoke(changed);
         return true;
     }

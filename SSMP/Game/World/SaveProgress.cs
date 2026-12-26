@@ -49,7 +49,17 @@ internal static class SaveProgress {
     }
 
     /// <summary>Whether the world part of two saves has the same progress.</summary>
-    public static bool SameWorld(WorldSave save, WorldSave other) => JToken.DeepEquals(WorldOf(save), WorldOf(other));
+    public static bool SameWorld(WorldSave save, WorldSave other) {
+        var own = WorldOf(save);
+        var theirs = WorldOf(other);
+        // A world from before the settings belonged to it says nothing about them
+        if (save.Settings == null || other.Settings == null) {
+            own.Remove("settings");
+            theirs.Remove("settings");
+        }
+
+        return JToken.DeepEquals(own, theirs);
+    }
 
     /// <summary>Whether two versions of a character have the same progress.</summary>
     public static bool SameCharacter(WorldCharacter character, WorldCharacter other) =>
@@ -60,7 +70,7 @@ internal static class SaveProgress {
     /// <summary>What a character has beside its save: difficulty and Steel Soul state.</summary>
     private static string RunPart(WorldCharacter character) => JsonConvert.SerializeObject(new object?[] {
         character.Difficulty, character.Life, character.Deaths, character.Revivals, character.LostMasks,
-        character.Counts, character.Wake
+        character.Counts, character.Wake, character.DifficultyLog, character.LeftFight != null
     });
 
     /// <summary>All of a world that counts as progress, by its parts.</summary>
@@ -110,7 +120,9 @@ internal static class SaveProgress {
             ["values"] = world,
             ["bossRewards"] = JObject.FromObject(save.BossRewards),
             ["quests"] = JObject.FromObject(save.Quests),
-            ["cocoons"] = save.Cocoons == null ? null : JObject.FromObject(save.Cocoons),
+            ["rules"] = save.Rules == null ? null : JObject.FromObject(save.Rules),
+            ["settings"] = save.Settings == null ? null : JObject.FromObject(save.Settings),
+            ["cocoons"] = save.Cocoons is not { Count: > 0 } ? null : JObject.FromObject(save.Cocoons),
             ["runOver"] = save.Meta.RunOver
         };
     }
