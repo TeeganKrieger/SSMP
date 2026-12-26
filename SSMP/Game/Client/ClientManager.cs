@@ -649,7 +649,10 @@ internal class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new JoinSlotCommand(_modSettings));
         _commandManager.RegisterCommand(new UnstickCommand());
         _returnManager = new ClientReturnManager(
-            _serverSettings, () => _saveManager.IsHostingServer, () => _teleportManager.IsInBossFight
+            _serverSettings,
+            // The host has no exception in a gamemode with rules
+            () => _saveManager.IsHostingServer && _worldSession.Gamemode == Gamemode.Standard,
+            () => _teleportManager.IsInBossFight
         ) {
             ReleaseHeldRespawn = () => _bossDeathManager.TryRelease("return_command"),
             RunForbids = () => _runManager.NoReturn()
