@@ -3,6 +3,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using SSMP.Animation;
@@ -10,6 +11,7 @@ using SSMP.Util;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.ResourceManagement.ResourceLocations;
 using UnityEngine.ResourceManagement.ResourceProviders;
 using Logger = SSMP.Logging.Logger;
 
@@ -26,6 +28,15 @@ internal static class TakeVoice {
     public const string Impact = "hornet_silk_heart_get_impact";
 
     private const string StandIn = "Hornet Yell";
+
+    /// <summary>
+    /// The bundle of the game that holds the three tables (found in the running game). Its name changes with an update
+    /// of the game, then the rooms' bundles are looked through.
+    /// </summary>
+    private const string Known = "63a92a37e0f174ffa6ad767ee20279b9";
+
+    /// <summary>Frames between two bundles of the search, so that it does not show.</summary>
+    private const int Pause = 15;
 
     private static readonly string[] Wanted = [Start, Yell, Impact];
 
@@ -73,57 +84,80 @@ internal static class TakeVoice {
 
     private static IEnumerator Search() {
         TakeLoaded();
+        var clock = Stopwatch.StartNew();
+        var bundles = new List<IResourceLocation>();
+        var known = false;
         var looked = 0;
         foreach (var room in Rooms) {
-            if (Complete) break;
+            if (Complete || known) break;
 
             var locations = Addressables.LoadResourceLocationsAsync("Scenes/" + room);
             yield return locations;
-            if (locations.Status != AsyncOperationStatus.Succeeded) {
-                Addressables.Release(locations);
-                continue;
-            }
-
-            var bundles = locations.Result.Where(l => l.HasDependencies).SelectMany(l => l.Dependencies)
-                                   .Distinct().ToList();
-            Addressables.Release(locations);
-            foreach (var location in bundles) {
-                if (Complete) break;
-
-                var handle = Addressables.LoadAssetAsync<IAssetBundleResource>(location);
-                Held.Add(handle);
-                yield return handle;
-                looked++;
-
-                var bundle = handle.Status == AsyncOperationStatus.Succeeded ? handle.Result?.GetAssetBundle() : null;
-                var keep = false;
-                if (bundle != null && !bundle.isStreamedSceneAssetBundle) {
-                    foreach (var path in bundle.GetAllAssetNames()) {
-                        var name = Path.GetFileNameWithoutExtension(path);
-                        if (!Wanted.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
-
-                        var request = bundle.LoadAssetAsync<RandomAudioClipTable>(path);
-                        yield return request;
-                        if (request.asset is not RandomAudioClipTable table) continue;
-
-                        Found[table.name] = table;
-                        keep = true;
-                        TestEventLog.Log("take_voice_bundle", ("table", table.name), ("bundle", bundle.name));
+            if (locations.Status == AsyncOperationStatus.Succeeded) {
+                foreach (var location in locations.Result.Where(l => l.HasDependencies)
+                                                  .SelectMany(l => l.Dependencies)) {
+                    if (IsKnown(location)) {
+                        known = true;
+                        yield return Load(location);
+                        looked++;
+                        break;
                     }
-                }
 
-                if (!keep) {
-                    Held.Remove(handle);
-                    Addressables.Release(handle);
+                    if (bundles.All(b => b.InternalId != location.InternalId)) bundles.Add(location);
                 }
             }
+
+            Addressables.Release(locations);
+        }
+
+        foreach (var location in bundles) {
+            if (Complete) break;
+
+            for (var frame = 0; frame < Pause; frame++) yield return null;
+
+            yield return Load(location);
+            looked++;
         }
 
         TakeLoaded();
         _search = null;
         TestEventLog.Log(
-            "take_voice_search", ("bundles", looked), ("found", string.Join(",", Found.Keys))
+            "take_voice_search", ("bundles", looked), ("known", known), ("seconds", clock.Elapsed.TotalSeconds),
+            ("found", string.Join(",", Found.Keys))
         );
+    }
+
+    private static bool IsKnown(IResourceLocation location) =>
+        location.InternalId.Contains(Known) ||
+        location.Data is AssetBundleRequestOptions options && options.BundleName.Contains(Known);
+
+    /// <summary>One bundle: kept if it holds one of the tables.</summary>
+    private static IEnumerator Load(IResourceLocation location) {
+        var handle = Addressables.LoadAssetAsync<IAssetBundleResource>(location);
+        Held.Add(handle);
+        yield return handle;
+
+        var bundle = handle.Status == AsyncOperationStatus.Succeeded ? handle.Result?.GetAssetBundle() : null;
+        var keep = false;
+        if (bundle != null && !bundle.isStreamedSceneAssetBundle) {
+            foreach (var path in bundle.GetAllAssetNames()) {
+                var name = Path.GetFileNameWithoutExtension(path);
+                if (!Wanted.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
+
+                var request = bundle.LoadAssetAsync<RandomAudioClipTable>(path);
+                yield return request;
+                if (request.asset is not RandomAudioClipTable table) continue;
+
+                Found[table.name] = table;
+                keep = true;
+                TestEventLog.Log("take_voice_bundle", ("table", table.name), ("bundle", bundle.name));
+            }
+        }
+
+        if (!keep) {
+            Held.Remove(handle);
+            Addressables.Release(handle);
+        }
     }
 
     /// <summary>The table by name, or the stand-in; which it is goes into the log.</summary>

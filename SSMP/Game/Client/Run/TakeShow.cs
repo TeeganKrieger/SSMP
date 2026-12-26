@@ -1,6 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using SSMP.Animation.Effects;
 using SSMP.Game.Client.BossDeath;
@@ -38,7 +39,7 @@ internal class TakeShow {
     /// <summary>How high she is drawn up, over how long, and the small start before.</summary>
     private const float Lift = 0.25f, LiftSeconds = 0.7f, Jolt = 0.08f, JoltSeconds = 0.25f;
 
-    /// <summary>How long she cannot be hurt after it, with the game's blinking.</summary>
+    /// <summary>How long she cannot be hurt after it, with nothing to see of it.</summary>
     private const float AfterSeconds = 1.5f;
 
     private enum Step { Pending, Glow, Threads, Black, Lying, Rising }
@@ -67,7 +68,7 @@ internal class TakeShow {
     private readonly Action<Transform> _arrived;
 
     /// <summary>What it takes to keep her unhurt; also given back by itself should everything else fail.</summary>
-    private readonly object _unhurt = new();
+    private object _unhurt = new();
 
     private Step? _step;
     private string _character = "";
@@ -242,6 +243,7 @@ internal class TakeShow {
     /// <summary>Take her over as the game's scenes do, at once and where she is, also in the air.</summary>
     private void Lock(HeroController hero) {
         _relinquished = true;
+        _unhurt = new object();
         HeroInvincibilitySource.Add(_unhurt);
         hero.RelinquishControl();
         hero.StopAnimationControl();
@@ -372,7 +374,14 @@ internal class TakeShow {
         if (!_relinquished) return;
 
         _relinquished = false;
-        Guarded(() => HeroInvincibilitySource.Remove(_unhurt));
+        // Quietly a moment longer: the game's blinking is mostly white, and looked like a glow stuck on her
+        var unhurt = _unhurt;
+        if (why is "session" or "reset" or "menu" or "disconnected") {
+            Guarded(() => HeroInvincibilitySource.Remove(unhurt));
+        } else {
+            MonoBehaviourUtil.Instance.StartCoroutine(RemoveLater(unhurt));
+        }
+
         var hero = HeroController.SilentInstance;
         if (hero == null) return;
 
@@ -390,7 +399,11 @@ internal class TakeShow {
             Guarded(hero.AcceptInput);
         }
 
-        Guarded(() => BossDeathManager.Blink(hero, AfterSeconds));
+    }
+
+    private static IEnumerator RemoveLater(object unhurt) {
+        yield return new WaitForSeconds(AfterSeconds);
+        Guarded(() => HeroInvincibilitySource.Remove(unhurt));
     }
 
     private static void Guarded(Action action) {
@@ -410,10 +423,13 @@ internal enum TakePart { All, Glow, Threads }
 /// with the room, and with its end.
 /// </summary>
 internal class TakeEffect : MonoBehaviour {
-    private const int Strands = 14, Points = 28, RimCopies = 8;
+    private const int Strands = 10, Points = 32, Rings = 3, RimCopies = 8;
 
     /// <summary>The length of a thread, in parts of its flight.</summary>
-    private const float Length = 0.8f;
+    private const float Length = 0.4f;
+
+    /// <summary>Where the threads come into her from, in degrees: the sides and below, never over her face.</summary>
+    private static readonly float[] Ways = [8f, 172f, 35f, 145f, -28f, 208f, 22f, 158f, -8f, 188f];
 
     /// <summary>How long after the arrival the others still keep the aura and the infested bar back: until the
     /// screen of who took it is black.</summary>
@@ -433,12 +449,13 @@ internal class TakeEffect : MonoBehaviour {
     private Vector3 _middle, _size;
     private float _from = 1f, _faint = 1f;
     private Vector2 _shake;
-    private float[] _tilt = [], _wide = [], _height = [], _climb = [], _round = [];
     private SpriteRenderer? _body, _white, _halo;
     private readonly List<SpriteRenderer> _rim = [];
     private LineRenderer[] _lines = [], _edges = [];
-    private Vector3[] _starts = [];
-    private float[] _launch = [], _lift = [], _angle = [];
+    private LineRenderer[] _rings = [], _ringEdges = [];
+    private Vector3[] _starts = [], _outs = [], _ins = [];
+    private float[] _launch = [];
+    private float _width;
     private float _time, _glowStart, _glowSeconds, _start, _spread, _flight, _wind, _nextTremble;
     private int _layer, _order;
     private bool _arrivedSaid, _full;
@@ -480,9 +497,9 @@ internal class TakeEffect : MonoBehaviour {
         _glowStart = full ? 0.1f : 0f;
         _glowSeconds = full ? 0.3f : 0f;
         _start = full ? 0.4f : 0f;
-        _spread = full ? 0.4f : 0.08f;
-        _flight = full ? 0.5f : 0.22f;
-        _wind = full ? 0.7f : 0.1f;
+        _spread = full ? 0.65f : 0.08f;
+        _flight = full ? 0.65f : 0.22f;
+        _wind = full ? 0.3f : 0.1f;
         if (_part == TakePart.Threads) _glowStart = _glowSeconds = _start = 0f;
         // The threads never leave
         else if (_part == TakePart.Glow) _start = 1000f;
@@ -491,6 +508,8 @@ internal class TakeEffect : MonoBehaviour {
         var look = target.GetComponent<MeshRenderer>();
         _layer = look != null ? look.sortingLayerID : 0;
         _order = look != null ? look.sortingOrder : 0;
+        // Sorted as she is, by depth: a higher order would draw over the scenery in front of her
+        var depth = target.position.z;
 
         var centre = cocoon;
         var size = new Vector2(0.8f, 1.2f);
@@ -502,7 +521,9 @@ internal class TakeEffect : MonoBehaviour {
             // Held at its top, so that it is used up from below
             _holder = new GameObject("Figure").transform;
             _holder.SetParent(transform, false);
-            _holder.position = new Vector3(centre.x, bounds.max.y, figure!.transform.position.z);
+            _holder.position = new Vector3(centre.x, bounds.max.y, depth + 0.002f);
+            var placed = figure!.transform.position;
+            figure.transform.position = new Vector3(placed.x, placed.y, depth + 0.002f);
             _figure = figure.transform;
             _figure.SetParent(_holder, true);
             // As she lay in the shell, or in her own size already
@@ -517,10 +538,10 @@ internal class TakeEffect : MonoBehaviour {
             _holder.position = top;
             _figure.position -= move;
             _middle -= move;
-            Order(_body, 3);
+            Order(_body);
             if (full) {
                 MakeRim(_body);
-                _white = Silhouette(_body, "Glow", 4);
+                _white = Silhouette(_body, "Glow", -0.0005f);
             }
         } else if (figure != null) {
             Destroy(figure);
@@ -542,50 +563,88 @@ internal class TakeEffect : MonoBehaviour {
     private void MakeThreads(Vector3 centre, Vector2 size) {
         _lineMaterial ??= new Material(Shader.Find("Sprites/Default"));
         var thick = LooksSettings.Current.Thick;
+        _width = 0.045f * thick;
         _lines = new LineRenderer[Strands];
         _edges = new LineRenderer[Strands];
         _starts = new Vector3[Strands];
+        _outs = new Vector3[Strands];
+        _ins = new Vector3[Strands];
         _launch = new float[Strands];
-        _lift = new float[Strands];
-        _angle = new float[Strands];
-        _tilt = new float[Strands];
-        _wide = new float[Strands];
-        _height = new float[Strands];
-        _climb = new float[Strands];
-        _round = new float[Strands];
         for (var i = 0; i < Strands; i++) {
-            _edges[i] = Line(0.045f * thick + 0.045f, Edge, Edge, 5);
-            _lines[i] = Line(0.045f * thick, Color.white, Pale, 6);
+            _edges[i] = Line(_width + 0.022f, Edge, Edge);
+            _lines[i] = Line(_width, Color.white, Pale);
             _starts[i] = centre + new Vector3(
-                UnityEngine.Random.Range(-0.35f, 0.35f) * size.x, UnityEngine.Random.Range(-0.35f, 0.35f) * size.y, 0f
+                UnityEngine.Random.Range(-0.3f, 0.3f) * size.x, UnityEngine.Random.Range(-0.3f, 0.3f) * size.y, 0f
             );
-            // One after another, each arc its own: mostly high, some low
+            Way(i);
             _launch[i] = _spread * i / (Strands - 1f);
-            _lift[i] = i % 4 == 3 ? -0.6f : 1.2f + 2.2f * (i * 5 % Strands) / Strands;
-            _angle[i] = i * 2.4f;
-            // No two wound alike: its own slant, width, height and way, so that they cross
-            _tilt[i] = UnityEngine.Random.Range(-0.45f, 0.45f) + (i % 5 == 2 ? (i % 2 == 0 ? 0.7f : -0.7f) : 0f);
-            _wide[i] = UnityEngine.Random.Range(0.7f, 1.2f);
-            _height[i] = -1f + 1.9f * (i * 9 % Strands) / (Strands - 1f) + UnityEngine.Random.Range(-0.12f, 0.12f);
-            _climb[i] = UnityEngine.Random.Range(-0.55f, 0.55f);
-            _round[i] = UnityEngine.Random.Range(2.2f, 4f) * Mathf.PI * (i % 3 == 0 ? -1f : 1f);
+        }
+
+        _rings = new LineRenderer[Rings];
+        _ringEdges = new LineRenderer[Rings];
+        for (var i = 0; i < Rings; i++) {
+            _ringEdges[i] = Line(_width * 0.8f + 0.018f, Edge, Edge);
+            _rings[i] = Line(_width * 0.8f, Color.white, Pale);
         }
     }
 
-    private LineRenderer Line(float width, Color head, Color tail, int order) {
+    /// <summary>
+    /// Out of the shadow up and to both sides in turn, wide, and into her from its own side. Tried again as long as
+    /// it would pass over her face.
+    /// </summary>
+    private void Way(int i) {
+        var chest = Chest();
+        var side = i % 2 == 0 ? -1f : 1f;
+        for (var attempt = 0; attempt < 60; attempt++) {
+            _outs[i] = new Vector3(
+                side * UnityEngine.Random.Range(1.6f, 3.4f), UnityEngine.Random.Range(1.6f, 3.4f), 0f
+            );
+            var way = (Ways[i % Ways.Length] + UnityEngine.Random.Range(-6f, 6f)) * Mathf.Deg2Rad;
+            _ins[i] = new Vector3(Mathf.Cos(way), Mathf.Sin(way), 0f) * UnityEngine.Random.Range(1.4f, 2.6f);
+            if (!CrossesFace(i, chest)) return;
+        }
+
+        // Low round instead
+        _outs[i] = new Vector3(side * 2f, -0.6f, 0f);
+    }
+
+    private bool CrossesFace(int i, Vector3 chest) {
+        for (var p = 0; p <= 40; p++) {
+            var from = At(i, p / 40f, chest) - chest;
+            if (Mathf.Abs(from.x) < 0.4f && from.y is > 0.35f and < 1.2f) return true;
+        }
+
+        return false;
+    }
+
+    private Vector3 Chest() {
+        var collider = _target.GetComponent<Collider2D>();
+        var chest = collider != null && collider.enabled ? (Vector3) (Vector2) collider.bounds.center : _target.position;
+        chest.y -= 0.12f;
+        // Just in front of her
+        chest.z = _target.position.z - 0.002f;
+        return chest;
+    }
+
+    /// <summary>A thread, thin and faint at its head, which goes into her.</summary>
+    private LineRenderer Line(float width, Color head, Color tail) {
         var line = new GameObject("Thread").AddComponent<LineRenderer>();
         line.transform.SetParent(transform, false);
         line.sharedMaterial = _lineMaterial;
         line.useWorldSpace = true;
         line.positionCount = Points;
         line.widthCurve = new AnimationCurve(
-            new Keyframe(0f, 0.45f), new Keyframe(0.15f, 1f), new Keyframe(0.6f, 0.75f), new Keyframe(1f, 0.1f)
+            new Keyframe(0f, 0.15f), new Keyframe(0.3f, 1f), new Keyframe(0.7f, 0.7f), new Keyframe(1f, 0.1f)
         );
         line.widthMultiplier = width;
-        line.startColor = head;
-        line.endColor = tail;
+        var colours = new Gradient();
+        colours.SetKeys(
+            [new GradientColorKey(head, 0f), new GradientColorKey(tail, 1f)],
+            [new GradientAlphaKey(0.15f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(0.85f, 1f)]
+        );
+        line.colorGradient = colours;
         line.sortingLayerID = _layer;
-        line.sortingOrder = _order + order;
+        line.sortingOrder = _order;
         line.enabled = false;
         return line;
     }
@@ -642,58 +701,56 @@ internal class TakeEffect : MonoBehaviour {
     }
 
     /// <summary>
-    /// Each thread flies in an arc to her, winds round her and pulls tight. Along its way, 0 to 1 is the flight and 1
-    /// to 2 the winding.
+    /// Each thread leaves the shadow in a wide arc and goes into her chest, its tail after its head. In the last
+    /// moment a few rings are drawn tight round her there.
     /// </summary>
     private void Draw() {
-        var collider = _target.GetComponent<Collider2D>();
-        var to = collider != null && collider.enabled ? (Vector3) (Vector2) collider.bounds.center : _target.position;
-        to.z = _target.position.z - 0.001f;
+        var chest = Chest();
         for (var i = 0; i < Strands; i++) {
-            var passed = _time - _start - _launch[i];
-            // All are tight at the same moment: the first ones wind longer
-            var winding = _wind + _spread - _launch[i];
-            var head = passed < _flight ? passed / _flight : 1f + (passed - _flight) / winding;
-            var shown = passed > 0f && head - Length < 2f;
+            var head = (_time - _start - _launch[i]) / _flight;
+            var shown = head > 0f && head - Length < 1f;
             _lines[i].enabled = _edges[i].enabled = shown;
             if (!shown) continue;
 
+            // Thinner as it is used up
+            var used = Mathf.Clamp01((head - 1f) / Length);
+            _lines[i].widthMultiplier = _width * (1f - 0.6f * used);
+            _edges[i].widthMultiplier = (_width + 0.022f) * (1f - 0.6f * used);
             for (var p = 0; p < Points; p++) {
-                var u = Mathf.Clamp(head - Length * p / (Points - 1), 0f, 2f);
-                var at = At(i, u, to);
+                var at = At(i, Mathf.Clamp01(head - Length * p / (Points - 1)), chest);
                 _lines[i].SetPosition(p, at);
-                _edges[i].SetPosition(p, at);
+                _edges[i].SetPosition(p, at + Vector3.forward * 0.0005f);
+            }
+        }
+
+        var wound = (_time - (End - _wind)) / _wind;
+        for (var i = 0; i < Rings; i++) {
+            var shown = wound > 0f && wound < 1f;
+            _rings[i].enabled = _ringEdges[i].enabled = shown;
+            if (!shown) continue;
+
+            // Level, one above the other, closing and tightening
+            var wide = Mathf.Lerp(0.5f, 0.2f, wound * wound);
+            var height = (i - 1) * Mathf.Lerp(0.26f, 0.14f, wound) - 0.05f;
+            var turn = i * 2.1f + wound * 5f;
+            var round = Mathf.Min(1f, wound * 2f) * 1.9f * Mathf.PI;
+            for (var p = 0; p < Points; p++) {
+                var angle = turn - round * p / (Points - 1);
+                var at = chest + new Vector3(Mathf.Cos(angle) * wide, height + Mathf.Sin(angle) * wide * 0.22f, 0f);
+                _rings[i].SetPosition(p, at);
+                _ringEdges[i].SetPosition(p, at + Vector3.forward * 0.0005f);
             }
         }
     }
 
-    private Vector3 At(int i, float u, Vector3 to) {
-        if (u > 1f) return to + Wound(i, u - 1f);
-
-        var end = to + Wound(i, 0f);
-        var middle = Vector3.Lerp(_starts[i], end, 0.5f) + Vector3.up * _lift[i];
-        var a = Vector3.Lerp(_starts[i], middle, u);
-        var b = Vector3.Lerp(middle, end, u);
-        return Vector3.Lerp(a, b, u);
+    /// <summary>A point of a thread's way, 0 in the shadow to 1 in her chest.</summary>
+    private Vector3 At(int i, float u, Vector3 chest) {
+        var start = new Vector3(_starts[i].x, _starts[i].y, chest.z);
+        var first = start + _outs[i];
+        var second = chest + _ins[i];
+        var v = 1f - u;
+        return v * v * v * start + 3f * v * v * u * first + 3f * v * u * u * second + u * u * u * chest;
     }
-
-    /// <summary>Where a thread is on its way round her, from where it meets her (0) to drawn tight (1).</summary>
-    private Vector3 Wound(int i, float part) {
-        var tight = part * part;
-        var turn = _angle[i] + part * _round[i];
-        var height = _height[i] + _climb[i] * part;
-        var width = Shape(height) * _wide[i] * Mathf.Lerp(1.25f, 0.55f, tight);
-        var across = Mathf.Cos(turn) * width;
-        // Seen a little from above, and slanted
-        return new Vector3(across, height + Mathf.Sin(turn) * width * 0.25f + across * _tilt[i], 0f);
-    }
-
-    /// <summary>Half the width of who is wrapped, by the height from their middle: narrow at feet and neck.</summary>
-    private static float Shape(float height) =>
-        height < -0.5f ? Mathf.Lerp(0.2f, 0.7f, (height + 1.1f) / 0.6f)
-        : height < 0.3f ? Mathf.Lerp(0.7f, 0.3f, (height + 0.5f) / 0.8f)
-        : height < 0.75f ? Mathf.Lerp(0.3f, 0.55f, (height - 0.3f) / 0.45f)
-        : Mathf.Lerp(0.55f, 0.2f, (height - 0.75f) / 0.5f);
 
     private void Arrive() {
         try {
@@ -724,34 +781,37 @@ internal class TakeEffect : MonoBehaviour {
         if (clip != null) AudioUtil.GetAudioSourceObject(gameObject).PlayOneShot(clip);
     }
 
-    private void Order(SpriteRenderer sprite, int order) {
+    private void Order(SpriteRenderer sprite) {
         sprite.sortingLayerID = _layer;
-        sprite.sortingOrder = _order + order;
+        sprite.sortingOrder = _order;
     }
 
     /// <summary>A pale edge: the shape once more, moved a little to every side, behind the dark figure.</summary>
     private void MakeRim(SpriteRenderer body) {
         for (var i = 0; i < RimCopies; i++) {
-            if (Silhouette(body, "Rim", 2) is not { } copy) return;
+            if (Silhouette(body, "Rim", 0.0005f) is not { } copy) return;
 
             var angle = i * Mathf.PI * 2f / RimCopies;
-            copy.transform.localPosition = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * 0.07f;
+            copy.transform.localPosition = new Vector3(
+                Mathf.Cos(angle) * 0.07f, Mathf.Sin(angle) * 0.07f, copy.transform.localPosition.z
+            );
             copy.color = new Color(Pale.r, Pale.g, Pale.b, 0.75f);
             _rim.Add(copy);
         }
     }
 
     /// <summary>The same picture once more, all in one colour.</summary>
-    private SpriteRenderer? Silhouette(SpriteRenderer body, string name, int order) {
+    private SpriteRenderer? Silhouette(SpriteRenderer body, string name, float depth) {
         var shader = Shader.Find("GUI/Text Shader");
         if (shader == null) return null;
 
         var made = new GameObject(name).AddComponent<SpriteRenderer>();
         made.transform.SetParent(body.transform, false);
+        made.transform.localPosition = new Vector3(0f, 0f, depth);
         made.sprite = body.sprite;
         made.flipX = body.flipX;
         made.material = new Material(shader);
-        Order(made, order);
+        Order(made);
         made.color = new Color(1f, 1f, 1f, 0f);
         return made;
     }
@@ -775,10 +835,10 @@ internal class TakeEffect : MonoBehaviour {
 
         var made = new GameObject("Light").AddComponent<SpriteRenderer>();
         made.transform.SetParent(transform, false);
-        made.transform.position = at;
+        made.transform.position = new Vector3(at.x, at.y, _target.position.z + 0.004f);
         made.sprite = _light;
         made.color = new Color(Pale.r, Pale.g, Pale.b, 0f);
-        Order(made, 1);
+        Order(made);
         return made;
     }
 

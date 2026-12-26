@@ -84,6 +84,8 @@ internal partial class RunManager {
 
     private void RegisterCocoonHooks() {
         RegisterAnimations();
+        // While connecting, before the first room is shown: loading it later would be seen
+        TakeVoice.Prepare();
         EventHooks.GameMapPositionCompassAndCorpse += OnMapShown;
         EventHooks.GameMapCloseQuickMap += OnMapClosed;
     }
@@ -444,8 +446,6 @@ internal partial class RunManager {
     private void UpdateCocoonInput() {
         // Every frame, also with no run: the debug command has none
         _takeShow?.Tick();
-        // Long before the first cocoon is taken
-        if (_netClient.IsConnected && HeroController.SilentInstance != null) TakeVoice.Prepare();
 
         var hero = HeroController.SilentInstance;
         var input = InputHandler.Instance == null ? null : InputHandler.Instance.inputActions;
