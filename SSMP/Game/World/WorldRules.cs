@@ -60,6 +60,10 @@ internal class WorldRules {
     [JsonProperty("silkLostByDrop")]
     public int SilkLostByDrop { get; set; } = 100;
 
+    /// <summary>Whether a rest with a full cocoon revives too, not only bringing it to the body.</summary>
+    [JsonProperty("benchRevives")]
+    public bool BenchRevives { get; set; }
+
     [JsonProperty("silkOnlyInArea")]
     public bool SilkOnlyInArea { get; set; }
 
@@ -99,6 +103,7 @@ internal class WorldRules {
     public int HuntCocoonsCarried { get; set; } = 1;
     public bool HuntCanDropCocoon { get; set; }
     public int HuntSilkLostByDrop { get; set; } = 100;
+    public bool HuntBenchRevives { get; set; }
     public bool HuntGetUpAfterBoss { get; set; }
     public int HuntOutRunners { get; set; }
     public int HuntTurnAfter { get; set; } = 180;
@@ -133,6 +138,7 @@ internal class WorldRules {
         rules.CocoonsCarried = HuntCocoonsCarried;
         rules.CanDropCocoon = HuntCanDropCocoon;
         rules.SilkLostByDrop = HuntSilkLostByDrop;
+        rules.BenchRevives = HuntBenchRevives;
         rules.Revivals = HuntRevivals;
         rules.SilkOnlyInArea = false;
         rules.MasksLost = 0;
@@ -222,7 +228,7 @@ internal static class RuleCatalog {
         Number(nameof(WorldRules.SilkSpilledByRest), Reviving, "Silk lost by resting (%)",
             "What a cocoon that is not full loses when its carrier rests at a bench.", 0, 100, 10),
         Switch(nameof(WorldRules.CarrierCanBind), Reviving, "Carrier can heal",
-            "Off: a cocoon that is not full yet takes over your silk. You hold no more than 3 and cannot use Bind."),
+            "Off: a cocoon takes over your silk. You hold no more than 3 and cannot use Bind until its player is back."),
         Number(nameof(WorldRules.CocoonsCarried), Reviving, "Cocoons carried at once",
             "How many one player can carry. They fill one after another.", 1, 8, 1),
         Switch(nameof(WorldRules.CanDropCocoon), Reviving, "Allow dropping cocoon",
@@ -231,6 +237,9 @@ internal static class RuleCatalog {
         Number(nameof(WorldRules.SilkLostByDrop), Reviving, "Silk lost when dropping (%)",
             "What a cocoon loses when its carrier puts it down. A full one keeps its silk.", 0, 100, 10)
             with { Applies = rules => rules.Revivals != 0 && rules.CanDropCocoon },
+        Switch(nameof(WorldRules.BenchRevives), Reviving, "Benches revive too",
+            "Off: a full cocoon has to be brought back to the body of its player. On: resting at any bench does it as well.")
+            with { Applies = rules => rules.Revivals != 0 },
         Switch(nameof(WorldRules.SilkOnlyInArea), Reviving, "Only silk from the same area",
             "Only hits in the area where the player died fill the cocoon."),
 
@@ -282,6 +291,10 @@ internal static class RuleCatalog {
         new(nameof(WorldRules.HuntSilkLostByDrop), Gamemode.Manhunt, "Runners", "Silk lost when dropping (%)",
             "What a cocoon loses when a runner puts it down. A full one keeps its silk.", 0, 100, 10, null) {
             Applies = rules => rules.ForRunners() is { Revivals: not 0, CanDropCocoon: true }
+        },
+        new(nameof(WorldRules.HuntBenchRevives), Gamemode.Manhunt, "Runners", "Benches revive too",
+            "Off: a full cocoon has to be brought back to the body of its runner. On: resting at any bench does it as well.", 0, 1, 1, null) {
+            Applies = rules => rules.ForRunners().Revivals != 0
         },
         new(nameof(WorldRules.HuntGetUpAfterBoss), Gamemode.Manhunt, "Runners", "Get up after a won boss fight",
             "A runner who falls in a boss fight gets up if the other runners win it. Only with \"Steel Soul\".", 0, 1, 1, null),

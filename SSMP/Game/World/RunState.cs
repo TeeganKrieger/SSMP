@@ -27,6 +27,12 @@ internal class CocoonState {
     /// <summary>The map zone of the death, as the game names it.</summary>
     [JsonProperty("area")]
     public string Area { get; set; } = "";
+    /// <summary>
+    /// Where the character itself lies, which the full cocoon has to be brought to. It stays there however far the cocoon
+    /// is carried. Null in a world from before there were bodies: then it is where the cocoon is.
+    /// </summary>
+    [JsonProperty("body", NullValueHandling = NullValueHandling.Ignore)]
+    public BodyPlace? Body { get; set; }
     [JsonProperty("silk")]
     public int Silk { get; set; }
     [JsonProperty("needed")]
@@ -47,7 +53,20 @@ internal class CocoonState {
     public bool IsFull => Silk >= Needed;
 }
 
-/// <summary>The bench where a character wakes that was revived: applied by its own game, also if that is much later.</summary>
+/// <summary>The place in a room where a dead character lies.</summary>
+internal class BodyPlace {
+    [JsonProperty("scene")]
+    public string Scene { get; set; } = "";
+    [JsonProperty("x")]
+    public float X { get; set; }
+    [JsonProperty("y")]
+    public float Y { get; set; }
+}
+
+/// <summary>
+/// Where a character wakes that was revived: at a bench, or where its body lay. Applied by its own game, also if that is
+/// much later.
+/// </summary>
 internal class WakePlace {
     [JsonProperty("scene")]
     public string Scene { get; set; } = "";
@@ -57,6 +76,13 @@ internal class WakePlace {
     public int Type { get; set; }
     [JsonProperty("area")]
     public int MapZone { get; set; }
+    /// <summary>Set where a body lay, which has no marker; the respawn point of the character stays as it is.</summary>
+    [JsonProperty("x", NullValueHandling = NullValueHandling.Ignore)]
+    public float? X { get; set; }
+    [JsonProperty("y", NullValueHandling = NullValueHandling.Ignore)]
+    public float? Y { get; set; }
+    [JsonIgnore]
+    public bool AtBody => X != null && Y != null;
 }
 
 /// <summary>S: the whole state of a run, sent to everybody with every change and to who has picked a character.</summary>
@@ -96,6 +122,10 @@ internal class RunCocoon {
     public int Silk { get; set; }
     public int Needed { get; set; }
     public ushort? Carrier { get; set; }
+    /// <summary>Where the character itself lies, always known.</summary>
+    public string BodyScene { get; set; } = "";
+    public float BodyX { get; set; }
+    public float BodyY { get; set; }
 }
 
 internal enum RunActionKind : byte {
@@ -109,14 +139,16 @@ internal enum RunActionKind : byte {
     Fill = 3,
     /// <summary>The carrier was hit.</summary>
     Hit = 4,
-    /// <summary>The carrier rests at the bench in Wake: revives whose cocoon is full, the others spill.</summary>
+    /// <summary>The carrier rests at the bench in Wake: the others spill, and with WorldRules.BenchRevives the full ones revive.</summary>
     Rest = 5,
     /// <summary>The own character woke up again at its wake place.</summary>
     Woke = 6,
     /// <summary>The own Bound character gives up and becomes Fallen.</summary>
     GiveUp = 7,
     /// <summary>The host ends a run that waits for somebody who does not come.</summary>
-    EndRun = 8
+    EndRun = 8,
+    /// <summary>The carrier has bound the full cocoon of Character into its body, in Scene: it wakes there.</summary>
+    Bind = 9
 }
 
 /// <summary>C: something that a player did in the run. The server checks it and answers with the state.</summary>
