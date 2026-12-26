@@ -680,9 +680,14 @@ function showMatch(hunt) {
 
     $('match-rules-note').textContent = hunt.editable ? 'Changes count for the next match.' : 'Locked during the match.';
     const presets = [...hunt.presets.map(p => ({ value: p.id, label: p.name })), { value: 'custom', label: 'Custom' }];
+    let refocus = '';
     const rules = [{ id: 'preset', group: '', name: 'Preset', help: 'A set of rules.', options: presets, value: hunt.preset },
         ...hunt.rules];
-    if (matchRows.size === 0) {
+    // Some rules only show beside certain others
+    if ([...matchRows.keys()].join() !== rules.map(r => r.id).join()) {
+        const focused = document.activeElement?.id;
+        matchRows.clear();
+        $('match-rules').replaceChildren();
         let group = '';
         for (const rule of rules) {
             if (rule.group !== group) $('match-rules').append(make('h3', '', group = rule.group));
@@ -690,8 +695,10 @@ function showMatch(hunt) {
             matchRows.set(rule.id, entry);
             $('match-rules').append(entry.row);
         }
+        if (focused?.startsWith('match-')) refocus = focused;
     }
     for (const rule of rules) fillMatchRow(matchRows.get(rule.id), rule.options, rule.value, hunt.editable);
+    if (refocus) $(refocus)?.focus();
 
     showRecap(hunt.recap);
 }

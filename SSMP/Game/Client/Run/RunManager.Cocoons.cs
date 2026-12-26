@@ -141,7 +141,7 @@ internal partial class RunManager {
         foreach (var cocoon in _status!.Cocoons.Where(c => c.Carrier != null)) _taken.Remove(cocoon.Character);
 
         NoteTaken();
-        if (carried.Count > 0 && !_hinted) {
+        if (carried.Count > 0 && !_hinted && Rules.CanDropCocoon) {
             _hinted = true;
             _hintUntil = Time.unscaledTime + HintSeconds;
         }
@@ -293,9 +293,10 @@ internal partial class RunManager {
             if (Time.unscaledTime >= _fullToldAt) {
                 _fullToldAt = Time.unscaledTime + FullToldSeconds;
                 UiManager.InternalChatBox.AddMessage(
-                    Rules.CocoonsCarried == 1
-                        ? "You already carry a cocoon. Double tap Taunt to put it down."
-                        : $"You can carry {Rules.CocoonsCarried} cocoons. Double tap Taunt to put one down."
+                    (Rules.CocoonsCarried == 1
+                        ? "You already carry a cocoon."
+                        : $"You can carry {Rules.CocoonsCarried} cocoons.") +
+                    (Rules.CanDropCocoon ? " Double tap Taunt to put one down." : " Bring its player back first.")
                 );
                 TestEventLog.Log("run_pickup_full", ("character", character), ("carried", Carried.Count));
             }
@@ -356,7 +357,7 @@ internal partial class RunManager {
         if (!Active || !_loaded || input == null || gameManager == null || gameManager.isPaused || hero == null ||
             _phase != Phase.Playing) return;
 
-        if (Carried.LastOrDefault() is not { } cocoon) {
+        if (!Rules.CanDropCocoon || Carried.LastOrDefault() is not { } cocoon) {
             _putDownTap.Reset();
             return;
         }
