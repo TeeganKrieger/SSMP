@@ -183,6 +183,8 @@ internal class JoinPrompt : MonoBehaviour {
 
             view._home = source.transform.localPosition;
             view._scale = source.transform.localScale;
+            // The game shrinks its own to nothing while it is hidden, seen in one of two games
+            if (Mathf.Abs(view._scale.x) < 0.1f || Mathf.Abs(view._scale.y) < 0.1f) view._scale = Vector3.one * 0.75f;
             icon.liveUpdate = true;
 
             copy.SetActive(false);
