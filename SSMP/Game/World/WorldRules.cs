@@ -159,7 +159,7 @@ internal static class RuleCatalog {
     ];
 
     private static readonly RulePreset[] SteelSoulPresets = [
-        new("standard", "Standard", "Two revivals per player. Each one costs a mask for good.", () => new WorldRules()),
+        new("standard", "Balanced", "Two revivals per player. Each one costs a mask for good.", () => new WorldRules()),
         new("forgiving", "Forgiving", "Any number of revivals, and a beaten boss gets everyone back up.", () => new WorldRules {
             SilkBase = 20, SilkPerDeath = 10, SilkSpilledPerHit = 1, SilkSpilledByRest = 0, CarrierCanBind = true,
             Revivals = WorldRules.NoLimit, BindPenalty = false, GetUpAfterBoss = true

@@ -85,6 +85,26 @@ internal partial class WorldSession {
     /// <summary>The rules of the world of this session, null in a Standard world.</summary>
     public WorldRules? Rules => _picked?.Rules;
 
+    /// <summary>The world and the character of the last pick.</summary>
+    public string WorldId => _worldId;
+
+    public string CharacterId => _characterId;
+
+    /// <summary>Whether the game holds a character of a world.</summary>
+    public bool HoldsCharacter => IsCharacterActive;
+
+    /// <summary>The server has given out a character; it is loaded next.</summary>
+    public event Action<CharacterPickResult>? CharacterPicked;
+
+    /// <summary>The data of the character, just before the game loads it (or just after it made a new one).</summary>
+    public event Action<PlayerData>? CharacterLoading;
+
+    /// <summary>The player leaves while still connected, before the last save.</summary>
+    public event Action? BeforeLeaving;
+
+    /// <summary>An admin changed the difficulty of the own character.</summary>
+    public event Action<DifficultyProfile>? DifficultyChanged;
+
     /// <summary>The version of the character that the server has, as last told.</summary>
     private long _savedAt;
 
@@ -298,6 +318,9 @@ internal partial class WorldSession {
                 case WorldMessageKind.Mirror:
                     OnMirror(message);
                     break;
+                case WorldMessageKind.Difficulty:
+                    DifficultyChanged?.Invoke(message.Read<DifficultyProfile>());
+                    break;
                 default:
                     Logger.Warn($"Unexpected world message {message.Kind}");
                     break;
@@ -392,6 +415,7 @@ internal partial class WorldSession {
             Logger.Warn($"Could not remember the character: {e.Message}");
         }
 
+        CharacterPicked?.Invoke(result);
 
         // A save that never reached the server is offered before anything is loaded
         if (Cache()?.Read(_worldId, _characterId) is { } pending) {
@@ -505,13 +529,16 @@ internal partial class WorldSession {
                     gameManager.profileID = Slot;
                     if (data != null) {
                         data.playerData.profileID = Slot;
+                        CharacterLoading?.Invoke(data.playerData);
                         gameManager.LoadGameFromUI(Slot, data);
                     } else {
                         // Nothing of the character before: the game keeps the scene data for a new game
                         SceneData.instance = new SceneData();
                         gameManager.sceneData = SceneData.instance;
-                        gameManager.StartNewGame();
+                        // A Steel Soul world's characters have the game's Steel Soul content from the start
+                        gameManager.StartNewGame(Gamemode == Gamemode.SteelSoul);
                         PlayerData.instance.profileID = Slot;
+                        CharacterLoading?.Invoke(PlayerData.instance);
                     }
                 },
                 entered => {
@@ -621,6 +648,7 @@ internal partial class WorldSession {
         var deadline = Time.unscaledTime + LeaveTimeout;
         _final = true;
         _finalNumber = 0;
+        BeforeLeaving?.Invoke();
 
         // As the game does before the save on the way to the menu
         gameManager.TimePasses();

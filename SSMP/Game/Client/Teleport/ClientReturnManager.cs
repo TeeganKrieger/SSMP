@@ -43,6 +43,11 @@ internal class ClientReturnManager {
     public Func<bool>? ReleaseHeldRespawn;
 
     /// <summary>
+    /// Why a Steel Soul run does not allow a return now, or null. No exception for the host.
+    /// </summary>
+    public Func<string?>? RunForbids;
+
+    /// <summary>
     /// Unscaled time at which the next return is allowed.
     /// </summary>
     private float _nextAllowed;
@@ -65,6 +70,11 @@ internal class ClientReturnManager {
         // Spectating: the game's own respawn takes the player back, never a second load here
         if (ReleaseHeldRespawn?.Invoke() == true) {
             TestEventLog.Log("player_return", ("from", from), ("reason", "stop_spectating"));
+            return;
+        }
+
+        if (!bySystem && RunForbids?.Invoke() is { } why) {
+            Refuse("steel_soul", why, from);
             return;
         }
 

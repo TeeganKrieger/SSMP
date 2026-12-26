@@ -12,6 +12,9 @@ namespace SSMP.Game.Client.Spectate;
 internal interface IWorldSpectator {
     bool IsActive { get; }
 
+    /// <summary>Who is watched right now, null for nobody (or not told).</summary>
+    ushort? Target => null;
+
     /// <summary>
     /// Start watching. The hero is dead or lying at this moment and the caller has already kept the game's own death
     /// from running; from here on the spectator owns hero, camera, sound and rooms.

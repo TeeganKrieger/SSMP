@@ -64,6 +64,20 @@ internal class JoinPrompt : MonoBehaviour {
     private float _alpha;
     private InControl.BindingSourceType _device;
 
+    private HeroActionButton _action = HeroActionButton.DREAM_NAIL;
+
+    /// <summary>A prompt of its own for another offer, null while the game's object is not there.</summary>
+    public static JoinPrompt? Create() {
+        if (_broken) return null;
+
+        try {
+            return Build(out _);
+        } catch (Exception e) {
+            Logger.Debug($"Prompt: {e}");
+            return null;
+        }
+    }
+
     /// <summary>
     /// The prompt, built on first use; null while the game's object is not there.
     /// </summary>
@@ -203,9 +217,12 @@ internal class JoinPrompt : MonoBehaviour {
     /// </summary>
     /// <param name="prompt">The word at the button ("Double tap"), empty for none.</param>
     /// <param name="text">What it is about.</param>
-    /// <param name="button">Whether the picture of the Needolin button belongs to it.</param>
+    /// <param name="button">Whether the picture of a button belongs to it.</param>
     /// <param name="small">The small form out of the way.</param>
-    public void Show(string prompt, string text, bool button, bool small) {
+    /// <param name="action">Which button.</param>
+    public void Show(
+        string prompt, string text, bool button, bool small, HeroActionButton action = HeroActionButton.DREAM_NAIL
+    ) {
         if (!_visible || _small != small) {
             var cameras = GameCameras.SilentInstance;
             TestEventLog.Log(
@@ -215,7 +232,8 @@ internal class JoinPrompt : MonoBehaviour {
         }
 
         var changed = !gameObject.activeSelf || _button != button || _promptText.text != prompt ||
-                      _actionText.text != text;
+                      _actionText.text != text || _action != action;
+        _action = action;
         _visible = true;
         _small = small;
         _button = button;
@@ -225,7 +243,7 @@ internal class JoinPrompt : MonoBehaviour {
         _icon.gameObject.SetActive(button);
         _promptText.text = prompt;
         _actionText.text = text;
-        if (button) _icon.SetAction(HeroActionButton.DREAM_NAIL);
+        if (button) _icon.SetAction(action);
         _promptText.ForceMeshUpdate();
         _actionText.ForceMeshUpdate();
     }
