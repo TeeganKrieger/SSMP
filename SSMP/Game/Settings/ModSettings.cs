@@ -6,6 +6,7 @@
 // 2026-12-19: Added entity spawn switches and a preset join slot
 // 2026-12-24: Added test-only world, character and worlds folder overrides
 // 2026-12-25: Removed the setting that let multiplayer use the single-player save folder
+// 2026-12-25: Full synchronisation is on by default, saved under a new key to drop the old default
 
 using System.Collections.Generic;
 using System.IO;
@@ -96,6 +97,11 @@ internal class ModSettings : IModSettings {
     public HashSet<string> DisabledAddons { get; set; } = [];
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Saved under its own name: older files hold the old default (off), which no menu could change. Without it a host
+    /// gets the game's save slots instead of the worlds, and enemies and the world are not synchronised.
+    /// </remarks>
+    [JsonProperty("SyncEverything")]
     // ReSharper disable once AutoPropertyCanBeMadeGetOnly.Global
     public bool FullSynchronisation {
         get;
@@ -104,7 +110,7 @@ internal class ModSettings : IModSettings {
             field = value;
             ChangedEvent?.Invoke(nameof(FullSynchronisation));
         }
-    }
+    } = true;
 
     /// <summary>
     /// The last used server settings in a hosted server.
