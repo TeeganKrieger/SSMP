@@ -1,7 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using SSMP.Animation.Effects;
 using SSMP.Game.Client.BossDeath;
@@ -16,20 +15,33 @@ using Object = UnityEngine.Object;
 namespace SSMP.Game.Client.Run;
 
 /// <summary>
-/// What taking a cocoon does to the own player: she is locked, the shadow in the broken shell glows and goes over into
-/// her in threads, she falls, and gets up out of the black as after a won boss fight. It is a state that is stepped once
-/// a frame with the game's time; whatever ends it goes through <see cref="Release"/>.
+/// What taking a cocoon does to the own player: she hangs where she is, the shadow in the broken shell glows and goes
+/// over into her in threads as with a Silk Heart, the screen goes black, and she wakes on safe ground and gets up. It
+/// is a state that is stepped once a frame with the game's time; whatever ends it goes through <see cref="Release"/>.
 /// </summary>
 internal class TakeShow {
     /// <summary>The longest it may hold her, in seconds of the running game.</summary>
-    private const float LimitSeconds = 8f;
+    private const float LimitSeconds = 12f;
 
-    private const float LandSeconds = 2f, FallBlackSeconds = 0.25f, HoldSeconds = 0.3f, LightenSeconds = 0.6f;
+    /// <summary>The glow before the first thread; in step with <see cref="TakeEffect"/>.</summary>
+    private const float GlowSeconds = 0.4f;
+
+    /// <summary>How long the threads take, should there be none to say so.</summary>
+    private const float ThreadsSeconds = 1.6f;
+
+    /// <summary>The black: going to it, in it before she is moved, in it at all, and the way back.</summary>
+    private const float BlackInSeconds = 0.05f, MoveAfter = 0.15f, BlackSeconds = 1f, LightSeconds = 1f;
+
+    /// <summary>How long she lies on in the light.</summary>
+    private const float LieSeconds = 0.6f;
+
+    /// <summary>How high she is drawn up, over how long, and the small start before.</summary>
+    private const float Lift = 0.25f, LiftSeconds = 0.7f, Jolt = 0.08f, JoltSeconds = 0.25f;
 
     /// <summary>How long she cannot be hurt after it, with the game's blinking.</summary>
     private const float AfterSeconds = 1.5f;
 
-    private enum Step { Pending, Landing, Threads, Falling, Black, Rising }
+    private enum Step { Pending, Glow, Threads, Black, Lying, Rising }
 
     /// <summary>
     /// Whether the infested bar and the aura of the own player are still to be hidden: from the hit until the screen is
@@ -64,7 +76,11 @@ internal class TakeShow {
     private string _scene = "";
     private Vector3 _figure;
     private object? _fight;
-    private IEnumerator? _fall;
+    private Vector3 _held;
+    private float _room;
+    private bool _moved;
+    private AudioSource? _yell;
+    private CameraShakeProfile? _rumble;
     private TakeEffect? _effect;
 
     public TakeShow(NetClient netClient, BossDeathManager bossDeath, Func<string?> whyNot, Action<Transform> arrived) {
@@ -177,42 +193,44 @@ internal class TakeShow {
             case Step.Pending:
                 Lock(hero);
                 break;
-            case Step.Landing:
-                if (hero.cState.onGround) {
-                    Stand(hero);
-                    Next(Step.Threads);
-                } else if (_stepTime > LandSeconds) {
-                    Release("no_landing");
-                }
-
+            case Step.Glow:
+                Hang(hero, _room >= Jolt ? Jolt * Mathf.Sin(Mathf.PI * Mathf.Clamp01(_stepTime / JoltSeconds)) : 0f);
+                if (_stepTime >= GlowSeconds) Catch(hero);
                 break;
             case Step.Threads:
-                if (_effect != null && !_effect.Arrived) return;
+                Hang(hero, Mathf.Min(Lift, _room) * Mathf.SmoothStep(0f, 1f, _stepTime / LiftSeconds));
+                DownShow.DrawHeld(
+                    hero.GetComponent<tk2dSpriteAnimator>(),
+                    hero.GetComponent<HeroAnimationController>().GetClip(DownShow.HeldClip), _stepTime
+                );
+                if (_effect != null ? !_effect.Arrived : _stepTime < ThreadsSeconds) return;
 
-                // Somebody was faster, or no answer yet: nothing of the fall before it is certain
+                // Somebody was faster, or no answer yet: nothing of the black before it is certain
                 if (!_confirmed) {
                     if (Time.unscaledTime > _answerBy) Release("no_answer");
                     return;
                 }
 
-                Fall(hero);
-                break;
-            case Step.Falling:
-                if (_fall != null && _fall.MoveNext()) return;
-
-                _dark = true;
-                Watching.Fade(Color.black, FallBlackSeconds);
-                Next(Step.Black);
+                Pull(hero);
                 break;
             case Step.Black:
-                if (_stepTime < FallBlackSeconds) return;
+                if (!_moved) {
+                    Hang(hero, Mathf.Min(Lift, _room));
+                    if (_stepTime >= MoveAfter) Place(hero);
+                    return;
+                }
 
-                Hides = false;
-                if (_stepTime < FallBlackSeconds + HoldSeconds) return;
+                Follow(hero);
+                if (_stepTime < BlackSeconds) return;
+
+                _dark = false;
+                Watching.Fade(new Color(0f, 0f, 0f, 0f), LightSeconds);
+                Next(Step.Lying);
+                break;
+            case Step.Lying:
+                if (_stepTime < LightSeconds + LieSeconds) return;
 
                 _rising = BossDeathManager.StartRise(hero);
-                _dark = false;
-                Watching.Fade(new Color(0f, 0f, 0f, 0f), LightenSeconds);
                 Next(Step.Rising);
                 break;
             case Step.Rising:
@@ -221,58 +239,109 @@ internal class TakeShow {
         }
     }
 
-    /// <summary>
-    /// Take her over as the game's scenes do. In the air she falls down first; where there is no safe ground below, she
-    /// is left alone and only sees the threads.
-    /// </summary>
+    /// <summary>Take her over as the game's scenes do, at once and where she is, also in the air.</summary>
     private void Lock(HeroController hero) {
-        var ground = hero.cState.onGround;
-        if (hero.cState.swimming ||
-            !ground && BossDeathManager.SafeStandBelow(hero, hero.transform.position, 40f) == null) {
-            // The threads go on without her
-            _effect = null;
-            Release("no_ground");
-            return;
-        }
-
         _relinquished = true;
         HeroInvincibilitySource.Add(_unhurt);
         hero.RelinquishControl();
         hero.StopAnimationControl();
         hero.CancelAttack();
         EventRegister.SendEvent(EventRegisterEvents.FsmCancel);
-        hero.AffectedByGravity(true);
-        var body = hero.GetComponent<Rigidbody2D>();
-        body.linearVelocity = Vector2.zero;
+        hero.AffectedByGravity(false);
+        hero.GetComponent<Rigidbody2D>().linearVelocity = Vector2.zero;
         if (_figure.x > hero.transform.position.x) hero.FaceRight();
         else hero.FaceLeft();
-        if (ground) {
-            Stand(hero);
-            Next(Step.Threads);
-        } else {
-            hero.GetComponent<HeroAnimationController>().PlayClipForced("Fall");
-            Next(Step.Landing);
-        }
+
+        _held = hero.transform.position;
+        _room = RoomAbove(hero);
+        _moved = false;
+        hero.GetComponent<HeroAnimationController>().PlayClipForced(hero.cState.onGround ? "Idle" : "Airborne");
+        TakeVoice.Play(TakeVoice.Start);
+        Next(Step.Glow);
     }
 
-    private static void Stand(HeroController hero) {
+    /// <summary>How far she can be drawn up without going into anything.</summary>
+    private static float RoomAbove(HeroController hero) {
+        var box = hero.GetComponent<Collider2D>();
+        if (box == null) return 0f;
+
+        var top = new Vector2(box.bounds.center.x, box.bounds.max.y);
+        return Helper.IsRayHittingNoTriggers(top, Vector2.up, Lift + 0.1f, 1 << 8, out var hit)
+            ? Mathf.Max(0f, hit.distance - 0.1f)
+            : Lift;
+    }
+
+    private void Hang(HeroController hero, float up) {
         hero.GetComponent<Rigidbody2D>().linearVelocity = Vector2.zero;
-        hero.GetComponent<HeroAnimationController>().PlayClipForced("Idle");
+        hero.transform.position = _held + new Vector3(0f, up, 0f);
     }
 
-    private void Fall(HeroController hero) {
-        var controller = hero.GetComponent<HeroAnimationController>();
-        // The others see it through the effect that goes with a fall of a downed player
+    /// <summary>The first thread leaves: she is caught, and cries out.</summary>
+    private void Catch(HeroController hero) {
+        // The others show the same held pose until she lies
         if (_netClient.IsConnected) {
             _netClient.UpdateManager.UpdatePlayerAnimation(
-                Animation.AnimationClip.DownedFall, 0, [(byte) DownShow.Taken]
+                Animation.AnimationClip.DownedFall, 0, [(byte) DownShow.Held]
             );
         }
 
-        _fall = DownShow.Fall(
-            hero.GetComponent<tk2dSpriteAnimator>(), DownShow.Taken, controller.GetClip, () => _step == Step.Falling
+        _yell = TakeVoice.Play(TakeVoice.Yell);
+        Guarded(() => {
+            _rumble = GlobalSettings.Camera.MainCameraShakeManager != null
+                ? GlobalSettings.Camera._instance.medRumble
+                : null;
+            if (_rumble != null) GlobalSettings.Camera.MainCameraShakeManager!.DoShake(_rumble, hero, false);
+        });
+        Next(Step.Threads);
+    }
+
+    /// <summary>The threads pull tight.</summary>
+    private void Pull(HeroController hero) {
+        Quiet();
+        TakeVoice.Play(TakeVoice.Impact);
+        Guarded(() => {
+            var camera = GlobalSettings.Camera.MainCameraShakeManager;
+            if (camera != null) camera.DoShake(GlobalSettings.Camera._instance.averageShake, hero, false);
+        });
+        _dark = true;
+        Watching.Fade(Color.black, BlackInSeconds);
+        Next(Step.Black);
+    }
+
+    /// <summary>Stop the yell and the rumble.</summary>
+    private void Quiet() {
+        if (_yell != null) Guarded(_yell.Stop);
+        _yell = null;
+        var rumble = _rumble;
+        _rumble = null;
+        if (rumble != null) Guarded(() => GlobalSettings.Camera.MainCameraShakeManager.CancelShake(rumble));
+    }
+
+    /// <summary>In the black: onto safe ground, lying.</summary>
+    private void Place(HeroController hero) {
+        _moved = true;
+        Hides = false;
+        var from = hero.transform.position;
+        var (at, way) = _bossDeath.SpotAfterTaking(hero);
+        hero.transform.position = at;
+        hero.GetComponent<Rigidbody2D>().linearVelocity = Vector2.zero;
+        hero.AffectedByGravity(true);
+        // Or the way down before counts as a long fall
+        hero.ResetHardLandingTimer();
+        // Or a hazard would put her back to where she was
+        if (way != "none") hero.SetHazardRespawn(at, hero.cState.facingRight);
+        hero.GetComponent<HeroAnimationController>().PlayClipForced("Prostrate");
+        TestEventLog.Log(
+            "take_place", ("way", way), ("distance", Vector2.Distance(from, at)), ("x", at.x), ("y", at.y)
         );
-        Next(Step.Falling);
+        Follow(hero);
+    }
+
+    /// <summary>The camera is there before the light is, without a sweep.</summary>
+    private static void Follow(HeroController hero) {
+        var camera = global::GameManager.instance.cameraCtrl;
+        // Not "direct": that ignores the zone
+        if (camera != null) camera.PositionToHeroInstant(false);
     }
 
     /// <summary>
@@ -283,8 +352,12 @@ internal class TakeShow {
 
         var step = _step;
         _step = null;
-        _fall = null;
+        // Or the others see her hang on while she stands still again
+        if (step == Step.Threads && why != "done" && _netClient.IsConnected) {
+            Guarded(() => _netClient.UpdateManager.UpdatePlayerAnimation(Animation.AnimationClip.Idle, 0, null));
+        }
         Hides = false;
+        Quiet();
         TestEventLog.Log("take_end", ("why", why), ("step", step.ToString()), ("seconds", _time));
 
         var done = why == "done";
@@ -301,9 +374,14 @@ internal class TakeShow {
         _relinquished = false;
         Guarded(() => HeroInvincibilitySource.Remove(_unhurt));
         var hero = HeroController.SilentInstance;
-        // Who is down, dead or watching is held by what did that
-        if (hero == null || IsOthers(hero)) return;
+        if (hero == null) return;
 
+        // Also for who goes down or dies in the air of it; a watcher is held by the watching
+        if (!WorldSpectator.IsSpectating && !hero.cState.transitioning) Guarded(() => hero.AffectedByGravity(true));
+        // Who is down, dead or watching is held by what did that
+        if (IsOthers(hero)) return;
+
+        Guarded(hero.ResetHardLandingTimer);
         Guarded(hero.StartAnimationControl);
         // Not in the middle of the way into a room
         if (hero.cState.transitioning) _owesControl = true;
@@ -337,9 +415,9 @@ internal class TakeEffect : MonoBehaviour {
     /// <summary>The length of a thread, in parts of its flight.</summary>
     private const float Length = 0.8f;
 
-    /// <summary>How long after the arrival the others still keep the aura and the infested bar back: her fall and the
-    /// black on her own screen.</summary>
-    private const float UntilBlack = 1.2f;
+    /// <summary>How long after the arrival the others still keep the aura and the infested bar back: until the
+    /// screen of who took it is black.</summary>
+    private const float UntilBlack = 0.2f;
 
     /// <summary>How long she takes to come out of the half seen state of the shell into her full strength.</summary>
     private const float EmergeSeconds = 0.1f;
@@ -399,12 +477,12 @@ internal class TakeEffect : MonoBehaviour {
         _arrive = arrive;
         _full = full;
         // The burst of the breaking shell covers the first fifth of a second
-        _glowStart = full ? 0.3f : 0f;
-        _glowSeconds = full ? 0.45f : 0f;
-        _start = full ? 0.7f : 0f;
+        _glowStart = full ? 0.1f : 0f;
+        _glowSeconds = full ? 0.3f : 0f;
+        _start = full ? 0.4f : 0f;
         _spread = full ? 0.4f : 0.08f;
         _flight = full ? 0.5f : 0.22f;
-        _wind = full ? 0.35f : 0.1f;
+        _wind = full ? 0.7f : 0.1f;
         if (_part == TakePart.Threads) _glowStart = _glowSeconds = _start = 0f;
         // The threads never leave
         else if (_part == TakePart.Glow) _start = 1000f;

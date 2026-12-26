@@ -171,6 +171,33 @@ internal partial class BossDeathManager {
             : null;
     }
 
+    /// <summary>
+    /// Where who took a cocoon lies down: on the ground below, else close by with nothing solid between, else where
+    /// they last stood, else where a hazard would put them.
+    /// </summary>
+    internal (Vector3 At, string Way) SpotAfterTaking(HeroController hero) {
+        var at = hero.transform.position;
+        if (SafeStandBelow(hero, at, 60f) is { } below && InRoom(below)) return (below, "below");
+
+        for (var step = 1; step <= 8; step++) {
+            foreach (var side in new[] { -1f, 1f }) {
+                if (Helper.IsRayHittingNoTriggers(at, new Vector2(side, 0f), step, TerrainMask, out _)) continue;
+
+                var beside = at + new Vector3(side * step, 0.5f, 0f);
+                if (SafeStandBelow(hero, beside, 20f) is { } near && InRoom(near)) return (near, "near");
+            }
+        }
+
+        if (OwnSafeSpot(hero) is { } own) return (own, "own");
+
+        return RespawnSpot(hero) is { } respawn && InRoom(respawn) ? (respawn, "respawn") : (at, "none");
+    }
+
+    private static bool InRoom(Vector3 at) {
+        var gameManager = global::GameManager.instance;
+        return gameManager == null || at.x > 0f && at.x < gameManager.sceneWidth && at.y > 0f;
+    }
+
     private Vector3? OwnSafeSpot(HeroController hero) =>
         _safeScene == SceneUtil.GetCurrentSceneName() && IsSafeStand(hero, _safeSpot) ? _safeSpot : null;
 
