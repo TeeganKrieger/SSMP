@@ -45,7 +45,6 @@ internal static class HuntBossRooms {
         new("Song_Tower_01", "defeatedLaceTower"),
         new("Clover_19", "defeatedWhiteCloverstag"),
         new("Clover_10", "defeatedCloverDancers"),
-        new("Peak_07", "pinstressDuel"),
         new("Bay_Cave_10", "defeatedBlueAngel"),
         new("Bay_Cave_11", "defeatedKelpPirateCrew"),
         new("Bay_Island_Pillars", "defeatedBayGull")
