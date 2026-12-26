@@ -148,9 +148,13 @@ internal partial class HuntManager {
                 _attackedAt = Time.unscaledTime;
             }
 
+            var alive = !self.cState.dead && _life == Life.Alive;
             _cause = ofPlayer ? "player" : hazard.ToString();
             orig(self, go, side, amount, hazard, flags, sound);
-            if (by is { } attacker && PlayerData.instance.health + PlayerData.instance.healthBlue < health &&
+            // A death fills the health again before this goes on
+            var hit = PlayerData.instance.health + PlayerData.instance.healthBlue < health ||
+                      alive && (self.cState.dead || _life != Life.Alive);
+            if (by is { } attacker && hit &&
                 _link.TeamOf(attacker) != Team) {
                 OnAction(new HuntAction { Kind = HuntActionKind.HitTaken, By = attacker });
             }
