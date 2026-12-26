@@ -138,7 +138,12 @@ internal partial class HuntManager {
 
         hero.rb2d.simulated = true;
         hero.controlReqlinquished = _wasRelinquished;
-        if (!_wasRelinquished && !PlayerData.instance.atBench && !hero.cState.dead) hero.AcceptInput();
+        if (!_wasRelinquished && !hero.cState.dead) {
+            // Whoever had control stands; joining again can leave the flag of the bench behind
+            PlayerData.instance.atBench = false;
+            hero.AcceptInput();
+        }
+
         Protect();
         TestEventLog.Log("hunt_released");
     }
@@ -404,8 +409,8 @@ internal partial class HuntManager {
         _watched = false;
         _black = true;
         Unblacken();
-        EventRegister.SendEvent(EventRegisterEvents.HealthUpdate);
         GameCameras.instance.HUDIn();
+        Run.HealthDisplay.RefreshWhenBack();
         Protect();
         TestEventLog.Log(
             "hunt_spawned", ("way", stationScene != null ? "station" : runner ? "bench" : "start"),
