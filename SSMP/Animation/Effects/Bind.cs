@@ -3,11 +3,13 @@
 // Changes:
 // 2026-12-21: Copied bind effects are neutralised so they cannot damage or use local buffs
 // 2026-12-23: Removes own-screen parts from the copied bind bell and cursed fail effect
+// 2026-12-26: The failing bind of an infested cocoon carrier is shown as the cursed one, tinted
 
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using HutongGames.PlayMaker.Actions;
+using SSMP.Game.Client.Run;
 using SSMP.Internals;
 using SSMP.Util;
 using UnityEngine;
@@ -46,6 +48,8 @@ internal class Bind : DamageAnimationEffect {
     /// <inheritdoc/>
     public override void Play(GameObject playerObject, CrestType crestType, byte[]? effectInfo) {
         var flags = new Flags(effectInfo);
+        // An infested carrier fails to bind as with the Cursed crest, whatever their crest is
+        if (flags.Infested) crestType = CrestType.Cursed;
 
         // The maggot state is cleared by the time the bind burst is sent.
         // This method keeps track of it, although at a slight possible loss of consistency
@@ -76,7 +80,7 @@ internal class Bind : DamageAnimationEffect {
                 PlayBeastBindStart(bindEffects);
                 break;
             case CrestType.Cursed:
-                PlayCursedFail(bindEffects);
+                PlayCursedFail(bindEffects, flags.Infested);
                 return;
             case CrestType.Witch:
                 PlayWitchAnimationAntic(bindEffects);
@@ -175,7 +179,7 @@ internal class Bind : DamageAnimationEffect {
     /// <summary>
     /// Starts the Cursed Crest bind animation
     /// </summary>
-    private void PlayCursedFail(GameObject bindEffects) {
+    private void PlayCursedFail(GameObject bindEffects, bool infested) {
         Logger.Debug("Playing Cursed Crest bind fail animation");
         var failAntic = bindEffects.FindGameObjectInChildren(CursedBindFailObjectName);
 
@@ -206,6 +210,7 @@ internal class Bind : DamageAnimationEffect {
 
         failAntic.SetActive(false);
         failAntic.SetActive(true);
+        InfestTint.Set(failAntic, infested);
 
         animator.Play("Bind Cursed Start");
     }
@@ -313,7 +318,8 @@ internal class Bind : DamageAnimationEffect {
             (byte) (ToolItemManager.IsToolEquipped("Dazzle Bind Upgraded") ? 1 : 0),
             (byte) (ToolItemManager.IsToolEquipped("Quickbind") ? 1 : 0),
             (byte) ((ToolItemManager.IsToolEquipped("Reserve Bind") && !ToolItemManager.GetToolByName("Reserve Bind").IsEmpty) ? 1 : 0),
-            (byte) (HeroController.instance.cState.isMaggoted ? 1 : 0)
+            (byte) (HeroController.instance.cState.isMaggoted ? 1 : 0),
+            (byte) (Infestation.Binding ? 1 : 0)
         ];
         return effectInfo;
     }
@@ -451,6 +457,7 @@ internal class Bind : DamageAnimationEffect {
         public readonly bool QuickBind;
         public readonly bool ReserveBind;
         public bool Maggoted; // Needs to be writable by BindBurst
+        public readonly bool Infested;
 
         public Flags(byte[]? info) {
             if (info == null) return;
@@ -460,6 +467,7 @@ internal class Bind : DamageAnimationEffect {
             QuickBind = info[3] == 1;
             ReserveBind = info[4] == 1;
             Maggoted = info[5] == 1;
+            Infested = info.Length > 6 && info[6] == 1;
         }
     }
 }

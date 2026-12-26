@@ -26,6 +26,7 @@ internal partial class RunManager {
     private LooksPanel? _panel;
 
     private void RegisterLooks() {
+        Infestation.Register();
         var holder = new GameObject("SSMP Looks Panel");
         Object.DontDestroyOnLoad(holder);
         _panel = holder.AddComponent<LooksPanel>();
@@ -34,6 +35,7 @@ internal partial class RunManager {
     }
 
     private void DeregisterLooks() {
+        Infestation.Deregister();
         if (_panel != null) {
             if (_panel.Open) _panel.Toggle();
             Object.Destroy(_panel.gameObject);
@@ -87,7 +89,20 @@ internal partial class RunManager {
                     .ToList()
         );
         _indicators.Update(shown, carriers);
+        UpdateInfestation(running);
         UpdateHint();
+    }
+
+    private void UpdateInfestation(bool running) {
+        var hero = HeroController.SilentInstance;
+        var alive = hero != null && !hero.cState.dead;
+        var watching = Spectator is { IsActive: true };
+        var real = running && !Rules.CarrierCanBind && !_status!.Over;
+        var own = real && alive && !IsOut && Carried is { Count: > 0 } carried && !carried.All(Filled);
+        var tried = alive && Enumerable.Range(0, _try.Cocoons).Any(i => _try.Fill[i] < 1f);
+        var watched = real && Spectator?.Target is { } target &&
+                      CarriedBy(target).Any(c => c.Silk < c.Needed);
+        Infestation.Update(own, tried, watching, watched);
     }
 
     private List<CarriedLook> LooksOf(ushort player) {
