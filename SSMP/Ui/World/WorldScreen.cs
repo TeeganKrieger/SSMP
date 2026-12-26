@@ -254,8 +254,6 @@ internal class WorldScreen {
     /// <summary>Whether any screen is in front now.</summary>
     public static bool AnyOpen => _front != null;
 
-    /// <summary>A warning sound of the game's menus.</summary>
-    public static void PlayAlarm() => PlayCancel();
 
     /// <summary>Whether one of the buttons has the focus, not a row.</summary>
     public bool OnButtons => _onButtons;

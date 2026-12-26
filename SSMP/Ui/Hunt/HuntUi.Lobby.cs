@@ -51,7 +51,6 @@ internal partial class HuntUi {
 
     private void OpenLobby() {
         _hideMenu();
-        _hud.EndBanner();
         _page = LobbyPage;
         DrawLobby();
         Log("lobby", "shown");

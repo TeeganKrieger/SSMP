@@ -13,6 +13,9 @@ namespace SSMP.Game.Client.Hunt;
 /// players' part of Manhunt meet; only used on Unity's main thread.
 /// </summary>
 internal class HuntLink {
+    /// <summary>The one of this game, filled and answered by the players' part.</summary>
+    public static readonly HuntLink Current = new();
+
     private float _receivedAt;
 
     /// <summary>The last state of the server, null outside of a Manhunt world.</summary>

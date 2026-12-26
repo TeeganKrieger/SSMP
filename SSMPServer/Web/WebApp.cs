@@ -72,6 +72,10 @@ internal sealed partial class WebApp : IDisposable {
         Auth = auth;
         Characters = () => _server.Worlds.Characters();
         SetDifficulty = (id, profile, by) => new WorldAdmin(_server.Worlds).SetDifficulty(id, profile, by);
+        Hunt = () => HuntAdmin?.AdminHuntStatus();
+        HuntChange = (action, by) => HuntAdmin == null
+            ? "This server cannot run a match."
+            : HuntAdmin.AdminHuntAction(action, by);
         _worldName = settings.World;
         if (settings.WebPageMap) {
             _map = new SketchMap(settings.WebPageMapSource);
@@ -267,6 +271,7 @@ internal sealed partial class WebApp : IDisposable {
             "/api/world" => () => EditWorld(body),
             "/api/character" => () => EditCharacter(body),
             "/api/difficulty" => () => ChangeDifficulty(body),
+            "/api/hunt" => () => ChangeHuntRule(body),
             _ => null
         };
         if (change == null) return Answer(404, "Nothing here.");
@@ -350,7 +355,10 @@ internal sealed partial class WebApp : IDisposable {
     private HttpResponse State(WebSession session) => Locked(() => {
         var settings = _server.InternalServerSettings;
         var online = _server.Players.Cast<ServerPlayerData>().OrderBy(p => p.Id).ToList();
-        var players = online.Select(Describe).ToList();
+        var hunt = Hunt();
+        // Nobody is told where anybody is while a match runs
+        var hidden = hunt is { Phase: not HuntPhase.Lobby };
+        var players = online.Select(p => Describe(p, hidden)).ToList();
         _server.Picture.Want(online);
 
         return Object(200, new {
@@ -358,23 +366,31 @@ internal sealed partial class WebApp : IDisposable {
             version = VersionInfo.Current,
             world = _server.Worlds.IsOpen ? _worldName : null,
             diskError = _server.Worlds.DiskError,
-            map = _map?.Picture,
+            map = hidden ? null : _map?.Picture,
             // The number of Hornet's picture, null as long as there is none
             picture = _server.Picture.Picture?.Version,
-            gamemode = WorldRulesOfPage(),
+            gamemode = WorldRulesOfPage(hunt != null),
+            hunt = HuntOfPage(hunt),
             settings = SettingCatalog.All.Select(s => new {
                 id = s.Id, group = s.Group, name = s.Name, help = s.Help, min = s.Min, max = s.Max, step = s.Step,
                 section = s.Section?.Name, sectionHelp = s.Section?.Help,
                 isSwitch = s.IsSwitch, choices = s.Choices, parent = s.Parent, def = s.Default,
                 value = s.Read(settings),
                 // "open", "locked" or "fixed": only an open one can be changed now
-                @lock = LockOf(s).ToString().ToLowerInvariant()
+                @lock = LockOf(s, hunt?.Phase == HuntPhase.Lobby).ToString().ToLowerInvariant()
             }),
             players
         });
     });
 
-    private object Describe(ServerPlayerData player) {
+    private object Describe(ServerPlayerData player, bool hidden) {
+        if (hidden) {
+            return new {
+                id = player.Id, name = player.Username, team = player.Team.ToString(), admin = player.IsAuthorized,
+                area = "In a match", scene = "", seconds = 0, x = (double?) null, y = (double?) null, at = "undrawn"
+            };
+        }
+
         var drawn = true;
         var place = _map?.Place(player, out drawn);
         return new {
@@ -390,7 +406,7 @@ internal sealed partial class WebApp : IDisposable {
     private HttpResponse ChangeSetting(JObject body, bool reset) {
         if (SettingCatalog.Find(Text(body, "id")) is not { } info) return Answer(400, "No such setting.");
 
-        if (LockOf(info) != SettingLock.Open) return Answer(400, LockedMessage);
+        if (LockOf(info, InLobby) != SettingLock.Open) return Answer(400, LockedMessage);
 
         var settings = _server.InternalServerSettings;
         var before = info.Read(settings);
@@ -410,8 +426,9 @@ internal sealed partial class WebApp : IDisposable {
     private HttpResponse ResetSettings() {
         var settings = _server.InternalServerSettings;
         var changed = 0;
+        var lobby = InLobby;
         foreach (var info in SettingCatalog.All) {
-            if (LockOf(info) != SettingLock.Open || info.Read(settings) == info.Default) continue;
+            if (LockOf(info, lobby) != SettingLock.Open || info.Read(settings) == info.Default) continue;
             if (info.Write(settings, info.Default) == null) changed++;
         }
 

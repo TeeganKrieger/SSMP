@@ -38,7 +38,6 @@ internal partial class HuntUi {
 
     private HuntLink? _link;
     private float _statusAt;
-    private HuntPhase? _phase;
 
     public HuntUi(Keybinds keybinds, Action leave, Action hideMenu, Action showMenu) {
         _keybinds = keybinds;
@@ -91,24 +90,19 @@ internal partial class HuntUi {
         }
 
         _statusAt = Time.unscaledTime;
-        var before = _phase;
-        _phase = status.Phase;
-        if (before is { } old && old != HuntPhase.Lobby && status.Phase == HuntPhase.Lobby && InGame &&
-            _link!.Recap is { } recap) {
-            _hud.Banner(HuntTexts.Winner(recap), HuntTexts.How(recap.End));
-        }
-
         NameColors(status);
         Automate(status);
         if (_lobby.IsOpen) DrawLobby();
     }
 
-    /// <summary>The session is over.</summary>
-    public void OnDisconnected() => Reset();
+    /// <summary>The session is over. A match that joins again finds a clean link, and its lobby with the recap.</summary>
+    public void OnDisconnected() {
+        _link?.Clear();
+        Reset();
+    }
 
     private void Reset() {
         var wasOpen = _lobby.IsOpen;
-        _phase = null;
         _lobby.Close();
         _choice.Close();
         _hud.Clear();
@@ -156,7 +150,6 @@ internal partial class HuntUi {
     }
 
     private void OnNoticed(HuntNotice notice) {
-        if (notice.Alarm) WorldScreen.PlayAlarm();
         if (string.IsNullOrEmpty(notice.Text)) return;
 
         UiManager.InternalChatBox.AddMessage(notice.Text!);

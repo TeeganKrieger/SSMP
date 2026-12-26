@@ -11,7 +11,7 @@
 // 2026-12-25: A port error is shown once; the lost-session check leaves single-player games alone
 // 2026-12-25: The world menus get the host's settings and the own difficulty, for new worlds and characters
 // 2026-12-25: The return to the menu waits for a room that loads for spectating
-// 2026-12-25: Added the Manhunt lobby and HUD, and a return to the menu that keeps the session
+// 2026-12-25: Added the Manhunt lobby and HUD
 
 using System;
 using System.Collections;
@@ -210,9 +210,6 @@ internal class UiManager : IUiManager {
     /// <summary>The lobby and the HUD of Manhunt.</summary>
     private HuntUi _huntUi = null!;
 
-    /// <summary>The game is on its way to the menu and the session goes on.</summary>
-    private bool _keepSessionAtMenu;
-
     /// <summary>The longest wait for a fade of the title menu, so that nothing hangs on one that never ends.</summary>
     private const float TitleWait = 8f;
 
@@ -322,19 +319,6 @@ internal class UiManager : IUiManager {
 
     /// <summary>The menus around worlds and characters.</summary>
     public IWorldUi Worlds => _worldUi;
-
-    /// <summary>Show the lobby and the HUD of the Manhunt world of this game, as the link says.</summary>
-    public void ShowHunt(HuntLink link) {
-        _huntUi.Attach(link);
-        ServerSettingsMenu.Hunt = link;
-    }
-
-    /// <summary>A match is over: back to the title screen, where its lobby opens, without leaving the session.</summary>
-    /// <param name="save">Whether the game saves on the way.</param>
-    public void ReturnToLobby(bool save) {
-        _keepSessionAtMenu = true;
-        ReturnToMainMenuFromGame(save);
-    }
 
     /// <summary>
     /// Public accessor for the connect interface.
@@ -607,7 +591,7 @@ internal class UiManager : IUiManager {
     private void OnGameManagerReturnToMainMenu() {
         LogMenuReturn("gm_return_hook");
         _quitUntil = Time.realtimeSinceStartup + ReturningToMenuSeconds;
-        if (!_netClient.IsConnected || _keepSessionAtMenu) {
+        if (!_netClient.IsConnected) {
             return;
         }
 
@@ -622,7 +606,7 @@ internal class UiManager : IUiManager {
     private void OnReturnToMainMenu() {
         LogMenuReturn("ui_return_hook");
         // The connection is needed for the last save; the game manager's return leaves after it
-        if (_keepSessionAtMenu || SessionSavesBeforeLeaving?.Invoke() == true) return;
+        if (SessionSavesBeforeLeaving?.Invoke() == true) return;
 
         RequestClientDisconnectEvent?.Invoke();
         RequestServerStopHostEvent?.Invoke();
@@ -726,6 +710,8 @@ internal class UiManager : IUiManager {
         WorldUiDebug.Ui = _worldUi;
         _huntUi = new HuntUi(_modSettings.Keybinds, LeaveSession, HideForWorldUi, ReturnFromHuntUi);
         HuntUiDebug.Ui = _huntUi;
+        _huntUi.Attach(HuntLink.Current);
+        ServerSettingsMenu.Hunt = HuntLink.Current;
         WorldUiDebug.MenuOpen = _connectGroup.IsActive;
         _saveScreenImport = new SaveScreenImport(_worldUi, IsInMultiplayerFlow);
     }
@@ -1255,7 +1241,6 @@ internal class UiManager : IUiManager {
 
         var state = gameManager.GameState;
         if (state == GameState.MAIN_MENU) {
-            _keepSessionAtMenu = false;
             _playedSession = false;
             _offlineSince = null;
             _quitUntil = 0f;

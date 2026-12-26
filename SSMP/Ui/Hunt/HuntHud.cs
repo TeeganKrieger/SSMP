@@ -15,10 +15,10 @@ namespace SSMP.Ui.Hunt;
 
 /// <summary>
 /// What a match writes on the screen: the clock and the objective at the top, a large line in the middle (a waiting
-/// hunter, a pause, loading, the end) and the lifeline at the bottom. It takes no input.
+/// hunter, a pause, loading) and the lifeline at the bottom. It takes no input. The result of a match is shown by the
+/// players' part.
 /// </summary>
 internal class HuntHud {
-    private const float BannerTime = 8f;
     private static readonly Color Shade = new(0f, 0f, 0f, 0.55f);
 
     private GameObject? _root;
@@ -29,26 +29,12 @@ internal class HuntHud {
     private Text? _sub;
     private Text? _foot;
 
-    private string _bannerTitle = "";
-    private string _bannerLine = "";
-    private float _bannerUntil;
-
     private string _shown = "";
 
     /// <summary>What is on show, for tools.</summary>
     public string State => _shown.Length == 0 ? "nothing" : _shown;
 
-    /// <summary>The result of a match, over whatever comes next.</summary>
-    public void Banner(string title, string line) {
-        _bannerTitle = title;
-        _bannerLine = line;
-        _bannerUntil = Time.unscaledTime + BannerTime;
-    }
-
-    public void EndBanner() => _bannerUntil = 0f;
-
     public void Clear() {
-        EndBanner();
         _shown = "";
         if (_root != null) Object.Destroy(_root);
         _root = null;
@@ -68,15 +54,10 @@ internal class HuntHud {
         bool choosing
     ) {
         var content = new Content { Clock = "", Goal = "", Main = "", Sub = "", Foot = "", Cover = Color.clear };
-        var banner = Time.unscaledTime < _bannerUntil;
         // The game's own pause menu has the screen to itself
         var gameMenu = inGame && global::GameManager.SilentInstance is { GameState: GlobalEnums.GameState.PAUSED };
 
-        if (banner) {
-            content.Main = _bannerTitle;
-            content.Sub = _bannerLine;
-            content.Cover = Shade;
-        } else if (link.InMatch && inGame) {
+        if (link.InMatch && inGame) {
             Match(ref content, status, link, resumeIn, lifelineKey, choosing);
         } else if (link.InMatch && atTitle) {
             content.Sub = T.Joining;
@@ -121,7 +102,7 @@ internal class HuntHud {
                 // Nobody to watch yet: black. Otherwise the other hunters are seen, with the time on top
                 var watching = status.Players.Any(p => p.Team == HuntTeam.Hunter && p.Role == HuntRole.Playing);
                 if (watching) {
-                    if (wait > 0) content.Sub = T.YouStart(HuntTexts.Left(wait));
+                    if (wait > 0) content.Foot = T.YouStart(HuntTexts.Left(wait));
                 } else if (!choosing) {
                     content.Main = wait > 0 ? T.YouStart(HuntTexts.Left(wait)) : "";
                     content.Cover = Color.black;
