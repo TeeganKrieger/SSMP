@@ -2970,3 +2970,8 @@ first, to see the menu as a player does.
 * `boss_room_walls` (scene host): a room was started while its doors may not close for this player, so unseen walls
   that this player passes through stand for them (`up` true, `walls`). Gone again (`up` false) when the fight is over
   (`over` true) or when the player is inside and the doors close (`over` false).
+* `hunt_boss_area` (server): a player came into or left a boss area in Manhunt. `player`, `scene`, `inside`.
+* `hunt_put_back` (a hunter's game): put out of a boss room that is shut for them. `scene`, `way`
+  (`outside_area`|`last_room`|`bench`).
+* `hunt_start_refused` (a hunter's game): their step into a battle trigger started nothing. `scene`, `key`.
+* `hunt_protected` (a runner's game): no damage for a moment. `why` (`boss_won`|`memory_left`), `scene`.

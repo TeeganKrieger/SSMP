@@ -248,6 +248,9 @@ internal partial class BossWakeSync {
         if (battle != null && typeof(BattleScene).GetField("started", Members)?.GetValue(battle) is not false) return false;
 
         var scene = CurrentScene;
+        // Manhunt: only runners start a boss
+        if (Arena.HuntFights.LocalIsHunter && Game.World.HuntBossRooms.Find(scene) != null) return false;
+
         var name = sender.name;
         // Blue Angel's catch is this player's own: her boss must not be released by another one's
         if (name == "Grab Cutscene Control") return false;

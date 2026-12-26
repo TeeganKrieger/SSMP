@@ -15,6 +15,9 @@ namespace SSMP.Game.Client.Hunt;
 internal class HuntLink {
     private float _receivedAt;
 
+    /// <summary>The link of the game that has a state from the server, for those that nothing hands it to.</summary>
+    public static HuntLink? Current { get; private set; }
+
     /// <summary>The last state of the server, null outside of a Manhunt world.</summary>
     public HuntStatus? Status { get; private set; }
 
@@ -60,6 +63,7 @@ internal class HuntLink {
     public void Receive(HuntStatus status, ushort ownId) {
         if (Status != null && status.Number < Status.Number) return;
 
+        Current = this;
         Status = status;
         OwnId = ownId;
         _receivedAt = Time.unscaledTime;

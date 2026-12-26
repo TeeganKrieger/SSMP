@@ -76,6 +76,8 @@ internal partial class RunManager {
         bossDeath.SteelGetsUp = () => _worldSession.Rules?.GetUpAfterBoss == true;
         bossDeath.SteelDied = OnDied;
         bossDeath.OutOfTheRun = () => IsOut;
+        PlayerTargetRegistry.DeadForGood = id =>
+            Active && _status?.Characters.Any(c => c.Player == id && c.Life != LifeState.Alive) == true;
     }
 
     /// <summary>Whether the game holds a character of a Steel Soul world.</summary>

@@ -95,6 +95,7 @@ internal partial class ArenaSync {
 
     public ArenaSync(NetClient netClient, EntityManager entityManager, Func<bool> othersInScene) {
         _current = this;
+        HuntFights.ActiveEntities = () => entityManager.ActiveEntities;
         _netClient = netClient;
         _entityManager = entityManager;
         _othersInScene = othersInScene;
@@ -419,6 +420,14 @@ internal partial class ArenaSync {
         }
 
         var arena = GetArena(self);
+        // Manhunt: a hunter who walks into the trigger starts nothing
+        var own = HeroController.SilentInstance;
+        if (!_startingForOther && HuntFights.LocalIsHunter && own != null &&
+            arena.Trigger?.Contains((Vector2) own.transform.position) == true) {
+            TestEventLog.Log("hunt_start_refused", ("scene", CurrentScene), ("key", arena.Key));
+            return;
+        }
+
         if (IsHost) {
             // The game only guards a double start through the trigger, which a requested start bypasses
             if (arena.Phase is ArenaPhase.Started or ArenaPhase.Completed ||

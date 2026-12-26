@@ -1058,6 +1058,12 @@ internal class BossJoinManager {
     private string? _lastBlocked = "";
 
     private void UpdateOffer() {
+        // Manhunt: no join offer, to nobody
+        if (Arena.HuntFights.InMatch) {
+            ResetOffer();
+            return;
+        }
+
         var state = State;
         var blocked = Blocked(state);
         if (state != null && blocked != _lastBlocked) {

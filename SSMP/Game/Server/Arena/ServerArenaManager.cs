@@ -32,6 +32,9 @@ internal class ServerArenaManager {
 
     private uint _sequence;
 
+    /// <summary>Manhunt: who is inside which boss area, and what that shuts for the hunters.</summary>
+    public ServerHuntArenas Hunt { get; } = new();
+
     /// <summary>
     /// Raised (with the scene name) when the membership of a scene changed. For server code such as the death modes.
     /// </summary>
@@ -153,6 +156,7 @@ internal class ServerArenaManager {
     /// A player left a scene (transition, death respawn elsewhere, disconnect).
     /// </summary>
     public void OnPlayerLeaveScene(ushort id, string scene, bool sceneEmpty) {
+        Hunt.Leave(id, scene);
         var changed = false;
         lock (_lock) {
             if (sceneEmpty) {
@@ -185,6 +189,7 @@ internal class ServerArenaManager {
         lock (_lock) {
             _states.Clear();
             _members.Clear();
+            Hunt.Reset();
         }
     }
 
@@ -195,7 +200,13 @@ internal class ServerArenaManager {
             return;
         }
 
+        // Manhunt: a hunter starts no fight and is no fighter of one
+        if (data.Kind is ArenaDataKind.StartRequest or ArenaDataKind.Membership && Hunt.IsHunter(id)) return;
+
         switch (data.Kind) {
+            case ArenaDataKind.HuntPresence:
+                Hunt.Report(id, player.CurrentScene, data.State != 0);
+                break;
             case ArenaDataKind.Battle:
             case ArenaDataKind.Gate:
             case ArenaDataKind.Broken:
