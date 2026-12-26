@@ -35,6 +35,9 @@ internal static class BindLook {
     public static void Draw(
         tk2dSpriteAnimator animator, Func<string, tk2dSpriteAnimationClip?> find, BindPhase phase, float seconds
     ) {
+        // The light stays for as long as she hangs
+        if (phase >= BindPhase.Hang) BindLight.Feed(animator.gameObject);
+
         var (name, loop) = ClipOf(phase);
         var clip = find(name);
         if (clip?.frames is not { Length: > 0 } frames) return;
@@ -47,7 +50,8 @@ internal static class BindLook {
 
     /// <summary>The sounds and effects at the start of a phase.</summary>
     /// <param name="who">The hero or the copy of another player.</param>
-    public static void Begin(GameObject who, BindPhase phase, bool own) {
+    /// <param name="bind">Which bind it is, from 1: each is stronger than the one before.</param>
+    public static void Begin(GameObject who, BindPhase phase, bool own, int bind) {
         try {
             var hero = HeroController.SilentInstance;
             if (hero == null) return;
@@ -62,16 +66,24 @@ internal static class BindLook {
                     Sound(who, "hornet_sword_5", own);
                     break;
                 case BindPhase.Hang:
-                    Sound(who, "boss_final_hit", own);
+                    // The needle has just gone in, unless she only hangs again after a bind
+                    var light = BindLight.For(who, out var stabbed);
+                    if (stabbed) {
+                        light.Strike(0);
+                        Sound(who, "boss_final_hit", own);
+                    }
+
                     break;
                 case BindPhase.Bind:
                     Voice(who, hero.attackAudioTable, own);
                     Sound(who, "boss_final_hit", own);
                     TakeEffect.BindSilk(who.transform, who.transform, "Bind Silk", 2f);
-                    // Silk between the body below her and her
-                    TakeEffect.Create(who.transform.position + Vector3.down * 0.6f, null, who.transform, false, _ => { });
+                    var around = BindLight.For(who, out _);
+                    around.Strike(bind);
+                    around.Loops(bind);
                     break;
                 case BindPhase.Burst:
+                    BindLight.For(who, out _).Burst(bind);
                     Voice(who, hero.woundHeavyAudioTable, own);
                     break;
             }
@@ -113,10 +125,10 @@ internal static class BindLook {
 
     /// <summary>Another player's phase, drawn until the next message or clip of theirs.</summary>
     public static IEnumerator Remote(
-        GameObject player, tk2dSpriteAnimator animator, BindPhase phase,
+        GameObject player, tk2dSpriteAnimator animator, BindPhase phase, int bind,
         Func<string, tk2dSpriteAnimationClip?> find, Func<bool> goOn
     ) {
-        Begin(player, phase, false);
+        Begin(player, phase, false, bind);
         for (var time = 0f; time < 30f && animator != null && goOn(); time += Time.deltaTime) {
             Draw(animator, find, phase, time);
             yield return null;

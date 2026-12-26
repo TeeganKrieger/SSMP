@@ -24,8 +24,8 @@ internal class BindShow {
     /// <summary>How long done binds are kept after a break.</summary>
     private const float KeptSeconds = 10f;
 
-    private const float RiseSeconds = 0.5f, StabSeconds = 0.06f, LandSeconds = 0.6f, BindSeconds = 1f,
-        BurstSeconds = 0.7f, FinalSeconds = 1f, AnswerSeconds = 5f, DownSeconds = 0.4f, WaitSeconds = 30f;
+    private const float RiseSeconds = 0.5f, StabSeconds = 0.06f, LandSeconds = 0.6f, BindSeconds = BindLight.LoopSeconds,
+        BurstSeconds = 0.7f, FinalSeconds = 0.8f, AnswerSeconds = 5f, DownSeconds = 0.4f, WaitSeconds = 30f;
 
     /// <summary>The heights of the game's scene: where she hangs over the body, and how far above that she jumps.</summary>
     private const float HangHeight = 0.35f, JumpHeight = 2.25f;
@@ -56,6 +56,9 @@ internal class BindShow {
     }
 
     public bool Running => _step != null;
+
+    /// <summary>She hangs on the body and the next press of Bind is waited for.</summary>
+    public bool Waiting => _step == Step.Ready;
 
     public string Character => Running ? _character : "";
 
@@ -112,10 +115,12 @@ internal class BindShow {
     /// <summary>Show a phase here and at the others.</summary>
     private void Say(HeroController hero, BindPhase phase) {
         if (_netClient.IsConnected) {
-            _netClient.UpdateManager.UpdatePlayerAnimation(Animation.AnimationClip.DownedFall, 0, [(byte) phase]);
+            _netClient.UpdateManager.UpdatePlayerAnimation(
+                Animation.AnimationClip.DownedFall, 0, [(byte) phase, (byte) (Binds - _left)]
+            );
         }
 
-        BindLook.Begin(hero.gameObject, phase, true);
+        BindLook.Begin(hero.gameObject, phase, true, Binds - _left);
     }
 
     /// <summary>Once a frame.</summary>
@@ -177,7 +182,7 @@ internal class BindShow {
                 if (_stepTime >= StabSeconds) {
                     Next(Step.Land);
                     Say(hero, BindPhase.Hang);
-                    Flash(0.7f);
+                    Veil();
                     Guarded(() => Shake(GlobalSettings.Camera._instance.averageShake));
                     Guarded(() => Rumble(GlobalSettings.Camera._instance.smallRumble));
                 }
@@ -201,6 +206,7 @@ internal class BindShow {
                     _left--;
                     Next(Step.Bind);
                     Say(hero, BindPhase.Bind);
+                    Veil();
                     Guarded(() => Shake(GlobalSettings.Camera._instance.enemyKillShake));
                     if (_left <= 0) {
                         // The answer is to be there at the burst
@@ -217,7 +223,6 @@ internal class BindShow {
                 if (_stepTime >= BindSeconds) {
                     Next(Step.Burst);
                     Say(hero, BindPhase.Burst);
-                    Flash(1f);
                     Guarded(() => Shake(GlobalSettings.Camera._instance.averageShake));
                     if (_left <= 0) {
                         _safe = true;
@@ -235,7 +240,7 @@ internal class BindShow {
                     Say(hero, BindPhase.Hang);
                 } else {
                     Next(Step.Final);
-                    Watching.Fade(new Color(1f, 1f, 1f, 0.85f), 0.15f);
+                    Watching.Fade(Color.white, 0.15f);
                     Voice(hero.deathAudioTable, hero);
                     Guarded(() => Shake(GlobalSettings.Camera._instance.bigShake));
                 }
@@ -251,7 +256,8 @@ internal class BindShow {
                 }
 
                 Quiet();
-                Watching.Fade(new Color(0f, 0f, 0f, 0f), 0.4f);
+                // Out of the white, not through black
+                Watching.Fade(new Color(1f, 1f, 1f, 0f), 0.8f);
                 Next(Step.Down);
                 break;
             case Step.Down:
@@ -271,14 +277,15 @@ internal class BindShow {
         BindLook.Draw(animator, controller.GetClip, phase, clock);
     }
 
-    private static void Flash(float strength) {
-        Watching.Fade(new Color(1f, 1f, 1f, strength * 0.6f), 0.04f);
+    /// <summary>The grey-blue veil over the whole picture at each stroke.</summary>
+    private static void Veil() {
+        Watching.Fade(new Color(0.34f, 0.5f, 0.55f, 0.35f), 0.04f);
         MonoBehaviourUtil.Instance.StartCoroutine(Clear());
     }
 
     private static System.Collections.IEnumerator Clear() {
-        yield return new WaitForSeconds(0.06f);
-        Watching.Fade(new Color(1f, 1f, 1f, 0f), 0.25f);
+        yield return new WaitForSeconds(0.12f);
+        Watching.Fade(new Color(0.34f, 0.5f, 0.55f, 0f), 0.45f);
     }
 
     private static void Voice(RandomAudioClipTable? table, HeroController hero) {
@@ -317,7 +324,10 @@ internal class BindShow {
 
         TestEventLog.Log("bind_body", ("step", "end"), ("reason", why), ("at", step.ToString()), ("sent", _sent));
         Quiet();
-        Guarded(() => Watching.Fade(new Color(0f, 0f, 0f, 0f), why is "menu" or "room" ? 0f : 0.2f));
+        // Done: the way out of the white is under way
+        if (why != "done") {
+            Guarded(() => Watching.Fade(new Color(0f, 0f, 0f, 0f), why is "menu" or "room" ? 0f : 0.2f));
+        }
         // Quietly a moment longer after it is done, with nothing to see of it
         var unhurt = _unhurt;
         if (why == "done") MonoBehaviourUtil.Instance.StartCoroutine(RemoveLater(unhurt));

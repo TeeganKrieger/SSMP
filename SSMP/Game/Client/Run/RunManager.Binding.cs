@@ -21,7 +21,8 @@ internal partial class RunManager {
     private BindShow Binder => _bindShow ??= new BindShow(_netClient, _bossDeath);
 
     private JoinPrompt? _bindPrompt;
-    private bool _promptShown;
+    private readonly BindPrompt _overBody = new();
+    private bool _promptShown, _buttonShown, _waitingShown;
     private float _bossHintAt;
 
     /// <summary>Whether a press of Bind begins or goes on with binding a body: then it is no Bind of the game's.</summary>
@@ -36,6 +37,7 @@ internal partial class RunManager {
 
         if (_bindShow is { Running: true } show) {
             ShowBindPrompt(null);
+            ShowWaitingPrompt(show.Waiting);
             // The cocoon is gone after the word of it, and its player lives: the server has done it
             if (show.Sent && show.Character.Length > 0 && _status != null &&
                 _status.Cocoons.All(c => c.Character != show.Character) &&
@@ -47,6 +49,7 @@ internal partial class RunManager {
             return;
         }
 
+        ShowWaitingPrompt(false);
         if (!usable || Take.Running || !hero!.acceptingInput || hero.controlReqlinquished || !hero.cState.onGround ||
             Target(hero) is not { } target) {
             ShowBindPrompt(null);
@@ -114,22 +117,45 @@ internal partial class RunManager {
         return cocoon.BodyScene != SceneUtil.GetCurrentSceneName() ? "body_gone" : null;
     }
 
+    /// <summary>Before it begins: the game's prompt over the body, else its button prompt.</summary>
     private void ShowBindPrompt(BodyVisual? body) {
-        var show = body != null;
-        if (show == _promptShown) return;
+        if (body == null) {
+            if (!_promptShown) return;
 
-        _promptShown = show;
+            _promptShown = false;
+            _overBody.Hide();
+            ShowButtonPrompt(false);
+            return;
+        }
+
+        _promptShown = true;
+        if (!_overBody.Show(body.transform)) ShowButtonPrompt(true);
+    }
+
+    /// <summary>While she waits for the next press: the button, small and low, not over the body.</summary>
+    private void ShowWaitingPrompt(bool show) {
+        if (show == _waitingShown) return;
+
+        _waitingShown = show;
+        ShowButtonPrompt(show);
+    }
+
+    private void ShowButtonPrompt(bool show) {
+        if (show == _buttonShown) return;
+
+        _buttonShown = show;
         if (!show) {
             if (_bindPrompt != null) _bindPrompt.Hide(false);
             return;
         }
 
         if (_bindPrompt == null) _bindPrompt = JoinPrompt.Create();
-        if (_bindPrompt != null) _bindPrompt.Show("Press", "Bind", true, true, HeroActionButton.CAST);
+        if (_bindPrompt != null) _bindPrompt.Show("", "Bind", true, true, HeroActionButton.CAST);
     }
 
     private void EndBinding(string why) {
         _bindShow?.Release(why);
         ShowBindPrompt(null);
+        ShowWaitingPrompt(false);
     }
 }

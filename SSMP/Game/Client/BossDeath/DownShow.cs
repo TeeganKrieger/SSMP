@@ -98,7 +98,9 @@ internal static class DownShow {
     }
 
     /// <summary>The fall of another player, at normal speed and without shake or fades.</summary>
-    public static void PlayRemote(GameObject player, int variant, Func<string, tk2dSpriteAnimationClip?> find) {
+    public static void PlayRemote(
+        GameObject player, int variant, Func<string, tk2dSpriteAnimationClip?> find, int bind = 0
+    ) {
         var animator = player.GetComponent<tk2dSpriteAnimator>();
         if (animator == null || variant < 1 ||
             variant > Variants.Length && variant != Held && variant is < BindLook.First or > (int) BindPhase.Burst) return;
@@ -110,7 +112,7 @@ internal static class DownShow {
         Func<bool> goOn = () =>
             player != null && player.activeInHierarchy && Falling.TryGetValue(player, out var now) && now == token;
         MonoBehaviourUtil.Instance.StartCoroutine(
-            variant >= BindLook.First ? BindLook.Remote(player, animator, (BindPhase) variant, find, goOn)
+            variant >= BindLook.First ? BindLook.Remote(player, animator, (BindPhase) variant, bind, find, goOn)
             : variant == Held ? Hang(player, animator, find(HeldClip), goOn) : Fall(animator, variant, find, goOn)
         );
     }
