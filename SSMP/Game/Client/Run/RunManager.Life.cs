@@ -7,6 +7,8 @@ using System.Linq;
 using GlobalEnums;
 using SSMP.Animation;
 using SSMP.Game.Client.BossDeath;
+using SSMP.Game.Client.BossJoin;
+using SSMP.Game.Client.Spectate;
 using SSMP.Game.Client.Hunt;
 using SSMP.Game.World;
 using SSMP.Util;
@@ -65,6 +67,7 @@ internal partial class RunManager {
         _wounded = false;
         _wakeLoaded = _woke = -1;
         _giveUpHeld = _endHeld = _giveUpArmed = _endArmed = 0f;
+        HidePrompts();
         ResetCocoonState();
     }
 
@@ -93,8 +96,14 @@ internal partial class RunManager {
         };
         _resendAt = Time.unscaledTime + ResendSeconds;
         if (_netClient.IsConnected) {
-            // As after a death of the game: the others see it, the server hands over hosting and counts the fight
-            _netClient.UpdateManager.UpdatePlayerAnimation(AnimationClip.Death, 0, [(byte) HeroController.DeathTypes.Normal]);
+            // As after a death of the game: the others see it, the server hands over hosting and counts the fight. After a
+            // fight they have seen them go down or die already
+            if (reason == BossDeathManager.DiedAtOnce) {
+                _netClient.UpdateManager.UpdatePlayerAnimation(
+                    AnimationClip.Death, 0, [(byte) HeroController.DeathTypes.Normal]
+                );
+            }
+
             _netClient.UpdateManager.SetDeath();
         }
 
@@ -189,7 +198,7 @@ internal partial class RunManager {
         _phase = Phase.Watching;
         PlayerData.instance.disablePause = false;
         if (Spectator != null) {
-            Spectator.Begin(Targets);
+            Spectator.Begin(Targets, OwnCocoonPlace);
             // It does not start if it cannot keep the character safe
             _blackFallback = !Spectator.IsActive;
             TestEventLog.Log(
@@ -208,6 +217,13 @@ internal partial class RunManager {
                            _playerData.ContainsKey(id))
                .Select(c => c.Player!.Value)
                .ToList() ?? [];
+
+    /// <summary>The own cocoon as one more thing to watch, while it lies.</summary>
+    private WatchPlace? OwnCocoonPlace() =>
+        _status is { Over: false } && _mine?.Life == LifeState.Bound &&
+        _status.Cocoons.FirstOrDefault(c => c.Character == _mine.Id) is { Carrier: null } cocoon
+            ? new WatchPlace(cocoon.Scene, cocoon.X, cocoon.Y, "Your cocoon")
+            : null;
 
     private void StopWatching() {
         _blackFallback = false;
@@ -281,6 +297,7 @@ internal partial class RunManager {
         _wounded = true;
         ApplyMasks();
         Wound();
+        HealthDisplay.RefreshWhenBack();
         Send(new RunAction { Kind = RunActionKind.Woke });
         _wokeResendAt = Time.unscaledTime + ResendSeconds;
         TestEventLog.Log("run_woke", ("health", PlayerData.instance.health), ("max", PlayerData.instance.maxHealth));
@@ -340,13 +357,38 @@ internal partial class RunManager {
         TestEventLog.Log("run_died", ("reason", "quit_while_down"), ("scene", place.Scene));
     }
 
-    /// <summary>Holding a button gives up the own character, or ends a run that waits; twice, to be sure.</summary>
+    public bool CanGiveUp => Active && _mine?.Life == LifeState.Bound && _status is { Over: false };
+
+    // A match is ended from its own menu
+    public bool CanEndRun => !Match && Active && _saveManager.IsHostingServer &&
+                             _status is { Over: false, WaitingFor.Count: > 0 };
+
+    public void GiveUp() {
+        if (!CanGiveUp) return;
+
+        TestEventLog.Log("run_give_up", ("step", "confirmed"));
+        if (Match) HuntLink.Current.Send?.Invoke(new HuntAction { Kind = HuntActionKind.GiveUp });
+        else Send(new RunAction { Kind = RunActionKind.GiveUp });
+    }
+
+    public void EndRun() {
+        if (!CanEndRun) return;
+
+        TestEventLog.Log("run_end_run", ("step", "confirmed"));
+        Send(new RunAction { Kind = RunActionKind.EndRun });
+    }
+
+    /// <summary>
+    /// While watching, holding a button gives up the own character, or ends a run that waits; twice, to be sure. Both are
+    /// offered in the look of the game's button prompts.
+    /// </summary>
     private void UpdateWatchInput() {
         var input = InputHandler.Instance == null ? null : InputHandler.Instance.inputActions;
         var gameManager = global::GameManager.SilentInstance;
         if (!Active || _phase != Phase.Watching || input == null || gameManager == null || gameManager.isPaused ||
             _status == null || _status.Over) {
             _giveUpHeld = _endHeld = 0f;
+            HidePrompts();
             return;
         }
 
@@ -357,19 +399,42 @@ internal partial class RunManager {
             if (ScreenFaderUtils.GetColour().a < 0.99f) Fade(Color.black, 0.2f);
         }
 
-        if (_mine?.Life == LifeState.Bound &&
-            Held(input.DreamNail.IsPressed, ref _giveUpHeld, ref _giveUpArmed, "give_up")) {
-            if (Match) HuntLink.Current.Send?.Invoke(new HuntAction { Kind = HuntActionKind.GiveUp });
-            else Send(new RunAction { Kind = RunActionKind.GiveUp });
-        }
+        if (CanGiveUp && Held(input.DreamNail.IsPressed, ref _giveUpHeld, ref _giveUpArmed, "give_up")) GiveUp();
+        if (CanEndRun && Held(input.Jump.IsPressed, ref _endHeld, ref _endArmed, "end_run")) EndRun();
 
-        if (CanEndRun && Held(input.Jump.IsPressed, ref _endHeld, ref _endArmed, "end_run")) {
-            Send(new RunAction { Kind = RunActionKind.EndRun });
-        }
+        // The one below the other
+        Offer(
+            ref _giveUpPrompt, CanGiveUp, HeroActionButton.DREAM_NAIL,
+            Time.unscaledTime <= _giveUpArmed ? "Hold again to give up for good" : "Give up", CanEndRun ? PromptStep : 0f
+        );
+        Offer(
+            ref _endPrompt, CanEndRun, HeroActionButton.JUMP,
+            Time.unscaledTime <= _endArmed ? "Hold again to end the run" : "End the run", 0f
+        );
     }
 
-    // A match is ended from its own menu
-    private bool CanEndRun => !Match && _saveManager.IsHostingServer && _status is { Over: false, WaitingFor.Count: > 0 };
+    /// <summary>How far one prompt stands above the other, as part of the screen's height.</summary>
+    private const float PromptStep = 0.09f;
+
+    private JoinPrompt? _giveUpPrompt, _endPrompt;
+
+    private static void Offer(ref JoinPrompt? prompt, bool wanted, HeroActionButton button, string text, float lift) {
+        if (!wanted) {
+            if (prompt != null) prompt.Hide(false);
+            return;
+        }
+
+        if (prompt == null) prompt = JoinPrompt.Create();
+        if (prompt == null) return;
+
+        prompt.Lift = lift;
+        prompt.Show("Hold", text, true, true, button);
+    }
+
+    private void HidePrompts() {
+        if (_giveUpPrompt != null) _giveUpPrompt.Hide(true);
+        if (_endPrompt != null) _endPrompt.Hide(true);
+    }
 
     /// <summary>Whether the second long press has just been done. A held button counts once.</summary>
     private static bool Held(bool pressed, ref float held, ref float armed, string what) {
@@ -391,49 +456,7 @@ internal partial class RunManager {
         }
 
         armed = 0f;
-        TestEventLog.Log("run_" + what, ("step", "confirmed"));
         return true;
-    }
-
-    /// <summary>The lines at the bottom of the screen.</summary>
-    private string? TextNow() {
-        if (_status == null) return null;
-
-        if (_phase != Phase.Watching) return CarryText();
-
-        if (_status.Over) return "The run is over. Keep watching the world, or leave from the pause menu.";
-
-        var lines = new List<string>();
-        if (_mine?.Life == LifeState.Fallen) {
-            lines.Add("You have fallen. You watch until the run ends.");
-        } else {
-            lines.Add("You are dead. Somebody alive can bring you back.");
-            var cocoon = _status.Cocoons.FirstOrDefault(c => c.Character == _mine?.Id);
-            if (cocoon != null) {
-                var carrier = cocoon.Carrier is { } by && _playerData.TryGetValue(by, out var p) ? p.Username : null;
-                var where = carrier != null ? $"{carrier} carries your cocoon"
-                    : AreaName(cocoon.Area) is { Length: > 0 } area ? $"Your cocoon lies in {area}"
-                    : "Your cocoon waits";
-                lines.Add($"{where}: {cocoon.Silk} of {cocoon.Needed} silk. Once it is full, a rest at a bench revives you.");
-            }
-
-            lines.Add(
-                Time.unscaledTime <= _giveUpArmed
-                    ? "Hold Needolin again to give up for good."
-                    : "Hold Needolin to give up."
-            );
-        }
-
-        if (_status.WaitingFor.Count > 0) {
-            lines.Add($"The run waits for {string.Join(", ", _status.WaitingFor)}.");
-            if (CanEndRun) {
-                lines.Add(
-                    Time.unscaledTime <= _endArmed ? "Hold Jump again to end the run." : "As host, hold Jump to end the run."
-                );
-            }
-        }
-
-        return string.Join("\n", lines);
     }
 
     private static void Fade(Color color, float seconds) {

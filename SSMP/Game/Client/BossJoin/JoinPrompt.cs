@@ -66,6 +66,9 @@ internal class JoinPrompt : MonoBehaviour {
 
     private HeroActionButton _action = HeroActionButton.DREAM_NAIL;
 
+    /// <summary>How much higher than usual the small form stands, as part of the screen's height.</summary>
+    public float Lift;
+
     /// <summary>A prompt of its own for another offer, null while the game's object is not there.</summary>
     public static JoinPrompt? Create() {
         if (_broken) return null;
@@ -323,7 +326,7 @@ internal class JoinPrompt : MonoBehaviour {
         if (hudCamera == null || Content() is not { } shown) return;
 
         var depth = hudCamera.WorldToViewportPoint(shown.center).z;
-        var goal = hudCamera.ViewportToWorldPoint(new Vector3(0.5f, SmallHeight, depth));
+        var goal = hudCamera.ViewportToWorldPoint(new Vector3(0.5f, SmallHeight + Lift, depth));
         var move = new Vector3(goal.x - shown.center.x, _small ? goal.y - shown.center.y : 0f, 0f);
         if (GamePromptShown()) move.y += Raise;
         transform.position += move;

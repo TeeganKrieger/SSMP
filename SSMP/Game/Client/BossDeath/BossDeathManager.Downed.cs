@@ -73,7 +73,7 @@ internal partial class BossDeathManager {
         if (!ShouldGoDown(nonLethal)) {
             if (!RunTakes(nonLethal)) return null;
 
-            MonoBehaviourUtil.Instance.StartCoroutine(DieForTheRun(hero));
+            MonoBehaviourUtil.Instance.StartCoroutine(DieForTheRun(hero, deathType));
             return Nothing();
         }
 
@@ -132,6 +132,12 @@ internal partial class BossDeathManager {
         _accepted = _refused = false;
         _heldFrame = Time.frameCount;
 
+        // Going down is for who can get up again: in Steel Soul only if the rule says so. A runner of a match with lives
+        // is shown the game's death at once, whatever happens then
+        var atOnce = !memory && (steel ? SteelGetsUp?.Invoke() != true : Arena.HuntFights.LocalIsRunner);
+        var deathAt = hero.transform.position;
+        _deathShown = false;
+
         _watchNow = _placed = false;
         _livingScene = "";
         _risenUntil = 0f;
@@ -149,7 +155,13 @@ internal partial class BossDeathManager {
         }
 
         SendDown(true);
-        if (!_refused) MonoBehaviourUtil.Instance.StartCoroutine(ShowGoingDown(hero, scene));
+        if (!_refused) {
+            // Falls only with the slow fall: the death animation plays where the blow hit
+            if (atOnce) _dropping = false;
+            MonoBehaviourUtil.Instance.StartCoroutine(
+                atOnce ? ShowDying(hero, scene, deathType, deathAt) : ShowGoingDown(hero, scene)
+            );
+        }
         TestEventLog.Log(
             "downed", ("scene", scene), ("x", hero.transform.position.x), ("y", hero.transform.position.y),
             ("memory", memory)
@@ -209,7 +221,7 @@ internal partial class BossDeathManager {
                 }
 
                 // Should the show have failed, watching starts all the same
-                if (!_watchNow && Time.unscaledTime - start > ShowLimit) {
+                if (!_watchNow && Time.unscaledTime - start > (atOnce ? ShowLimit + MostDeathSeconds : ShowLimit)) {
                     EndShow();
                     _watchNow = true;
                 }
@@ -221,6 +233,12 @@ internal partial class BossDeathManager {
                 Logger.Error($"Lying down failed:\n{e}");
                 die = "error";
             }
+        }
+
+        // The death animation is not cut off by a fight that ends during it
+        while (atOnce && !_watchNow && !_refused && !IsAtMenu() && Time.unscaledTime - start < ShowLimit + MostDeathSeconds) {
+            _heldFrame = Time.frameCount;
+            yield return null;
         }
 
         SetText(null);
@@ -359,6 +377,8 @@ internal partial class BossDeathManager {
 
     private static void Stand(HeroController hero) {
         hero.cState.dead = false;
+        // Hidden after the death animation
+        hero.GetComponent<MeshRenderer>().enabled = true;
         hero.gameObject.layer = HeroLayer;
         HeroBox.Inactive = false;
         hero.GetComponent<Rigidbody2D>().isKinematic = false;
@@ -398,6 +418,7 @@ internal partial class BossDeathManager {
         }
 
         Stand(hero);
+        _deathShown = false;
         PlayerData.instance.health = 0;
         hero.AddHealth(1);
         var animation = hero.GetComponent<HeroAnimationController>();
