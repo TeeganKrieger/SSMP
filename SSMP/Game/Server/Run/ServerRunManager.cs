@@ -294,7 +294,12 @@ internal class ServerRunManager(IRunWorld world) {
     public void OnPicked(string id) {
         // Back in time
         _due.Remove(id);
-        if (Save.Characters.TryGetValue(id, out var character)) character.LeftFight = null;
+        if (Save.Characters.TryGetValue(id, out var character)) {
+            // The server crashed while they lay there, and they are back before the next tick
+            if (character.LeftFight is { Down: true } left && !_down.ContainsKey(id)) KillWhoLay(id, left);
+            character.LeftFight = null;
+        }
+
         Publish(true);
     }
 
@@ -311,6 +316,7 @@ internal class ServerRunManager(IRunWorld world) {
 
         var spared = leaving.Beaten && Rules.GetUpAfterBoss;
         var down = _down.Remove(self) && !spared;
+        if (spared) NoteDown(self, null);
         if (_doomed.ContainsKey(self) || down) {
             // Quitting while down is a death
             Kill(self, leaving.Place, false);
@@ -334,11 +340,35 @@ internal class ServerRunManager(IRunWorld world) {
 
     /// <summary>The player lies down in a boss fight.</summary>
     public void OnDown(ushort id, string scene) {
-        if (HeldBy(id) is { } self && Save.Characters[self].Life == LifeState.Alive) _down[self] = scene;
+        if (HeldBy(id) is not { } self || Save.Characters[self].Life != LifeState.Alive) return;
+
+        _down[self] = scene;
+        NoteDown(self, PlaceFor(self, world.Locate(id)));
     }
 
+    /// <summary>
+    /// Write down that somebody lies there, or no longer does (null), for a server that ends without a word: a crash of
+    /// the host must not get them up.
+    /// </summary>
+    private void NoteDown(string self, RunPlace? place) {
+        if (!Save.Characters.TryGetValue(self, out var character)) return;
+        if (place == null && character.LeftFight is not { Down: true }) return;
+
+        character.LeftFight = place == null ? null : new LeftFight {
+            Scene = place.Scene, X = place.X, Y = place.Y, Area = place.Area, Down = true
+        };
+        world.Changed(true);
+    }
+
+    private void KillWhoLay(string id, LeftFight left) =>
+        Kill(id, left.Scene.Length == 0 ? null : new RunPlace(left.Scene, left.X, left.Y, left.Area), false);
+
     public void OnUp(ushort id) {
-        if (HeldBy(id) is { } self) _down.Remove(self);
+        if (HeldBy(id) is not { } self) return;
+
+        _down.Remove(self);
+        // Who did not get up in time to be spared is about to be counted as dead
+        if (!_doomed.ContainsKey(self)) NoteDown(self, null);
     }
 
     /// <summary>A boss was beaten with these players there.</summary>
@@ -366,7 +396,10 @@ internal class ServerRunManager(IRunWorld world) {
         var lying = _down.Where(d => d.Value == scene).Select(d => d.Key).ToList();
         foreach (var self in lying) {
             _down.Remove(self);
-            if (won && Rules.GetUpAfterBoss) continue;
+            if (won && Rules.GetUpAfterBoss) {
+                NoteDown(self, null);
+                continue;
+            }
 
             _doomed[self] = DateTime.UtcNow + DeathGrace;
         }
@@ -398,7 +431,9 @@ internal class ServerRunManager(IRunWorld world) {
             if (HeldBy(id) is not { } self) continue;
 
             NotePlace(self, leaving.Place);
-            var down = _down.Remove(self) && !(leaving.Beaten && Rules.GetUpAfterBoss);
+            var spared = leaving.Beaten && Rules.GetUpAfterBoss;
+            var down = _down.Remove(self) && !spared;
+            if (spared) NoteDown(self, null);
             if (down || _doomed.ContainsKey(self)) Kill(self, leaving.Place, false);
         }
     }
@@ -451,7 +486,11 @@ internal class ServerRunManager(IRunWorld world) {
         var now = DateTime.UtcNow;
         // Also those from before the server was restarted: the time runs while the world is played
         foreach (var (id, c) in Save.Characters) {
-            if (c.LeftFight != null && !_due.ContainsKey(id)) _due[id] = now.AddSeconds(c.LeftFight.Seconds);
+            if (c.LeftFight == null || _due.ContainsKey(id)) continue;
+            // Lies there now, and somebody looks after that
+            if (c.LeftFight.Down && (_down.ContainsKey(id) || _doomed.ContainsKey(id))) continue;
+
+            _due[id] = now.AddSeconds(c.LeftFight.Seconds);
         }
 
         foreach (var id in _due.Where(d => d.Value <= now).Select(d => d.Key).ToList()) {

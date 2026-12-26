@@ -258,6 +258,13 @@ internal class LeftFight {
     /// <summary>What is left of the time, counted only while the world is played.</summary>
     [JsonProperty("seconds")]
     public int Seconds { get; set; }
+
+    /// <summary>
+    /// They lie down in the fight, and are still in the game. Only read when the server ended without a word: then it
+    /// is a death, as leaving while down always is.
+    /// </summary>
+    [JsonProperty("down", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public bool Down { get; set; }
 }
 
 /// <summary>What the lists show of a character. Filled in by the game of its player with every save.</summary>
