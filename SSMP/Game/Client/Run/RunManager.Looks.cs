@@ -27,6 +27,7 @@ internal partial class RunManager {
 
     private void RegisterLooks() {
         Infestation.Register();
+        LooksSettings.TryBind = Infestation.TryBind;
         var holder = new GameObject("SSMP Looks Panel");
         Object.DontDestroyOnLoad(holder);
         _panel = holder.AddComponent<LooksPanel>();
@@ -35,6 +36,7 @@ internal partial class RunManager {
     }
 
     private void DeregisterLooks() {
+        LooksSettings.TryBind = null;
         Infestation.Deregister();
         if (_panel != null) {
             if (_panel.Open) _panel.Toggle();

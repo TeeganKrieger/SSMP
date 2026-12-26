@@ -33,6 +33,7 @@ internal static class Infestation {
         CursedAnimator = typeof(SilkSpool).GetField("cursedAnimator", Members);
 
     private static readonly List<Renderer> Hidden = [];
+    private static Renderer[]? _extender;
 
     private static bool _ready;
 
@@ -47,15 +48,12 @@ internal static class Infestation {
     /// <summary>Above 0 while the game is to take the Cursed crest as equipped, and while a save is summed up.</summary>
     private static int _drawing, _saving;
 
-    private static bool _free, _probing;
+    private static bool _probing;
 
     private static PlayMakerFSM? _bindFsm;
 
     /// <summary>The Bind that runs now is an infested one.</summary>
     public static bool Binding { get; private set; }
-
-    /// <summary>The hurt of a failed infested Bind is being dealt.</summary>
-    public static bool HurtingItself { get; private set; }
 
     public static void Register() {
         _ready = false;
@@ -88,7 +86,7 @@ internal static class Infestation {
     public static void Deregister() {
         Guarded(() => Update(false, false, false, false));
         DisposeHooks();
-        _ready = Binding = _free = false;
+        _ready = Binding = false;
         _bindFsm = null;
     }
 
@@ -155,13 +153,16 @@ internal static class Infestation {
             }
 
             Hidden.Clear();
+            _extender = null;
             return;
         }
 
-        var extender = spool.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Extender Tool");
-        if (extender == null) return;
+        // Looked up once for each time the bar is infested
+        _extender ??= spool.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Extender Tool")
+                          ?.GetComponentsInChildren<Renderer>(true) ?? [];
+        foreach (var renderer in _extender) {
+            if (renderer == null) continue;
 
-        foreach (var renderer in extender.GetComponentsInChildren<Renderer>()) {
             if (!renderer.enabled) continue;
 
             renderer.enabled = false;
@@ -190,7 +191,7 @@ internal static class Infestation {
             _probing = false;
         }
 
-        Binding = _free = true;
+        Binding = true;
         TintBind(fsm.Fsm);
         // The script's own way into the failing Bind from anywhere
         fsm.SendEvent("FORCE CURSED BIND");
@@ -281,14 +282,13 @@ internal static class Infestation {
             var first = self.State.Name == "Can Bind?";
             if (first) {
                 Binding = _own;
-                _free = _tried;
                 TintBind(fsm);
                 // The script leaves before it would reset this
                 if (Binding && fsm.Variables.GetFsmBool("Used Reserve Bind") is { } reserve) reserve.Value = false;
             }
 
             if (Binding && (first || self.State.Name == "Do Bind")) {
-                if (!first) TestEventLog.Log("run_infest_bind", ("way", "button"), ("free", _free));
+                if (!first) TestEventLog.Log("run_infest_bind", ("way", "button"));
                 fsm.Event(self.IsExpectedEvent);
                 self.Finish();
                 return;
@@ -299,26 +299,15 @@ internal static class Infestation {
     }
 
     private static void OnDamageSelf(Action<HeroController, int> orig, HeroController self, int amount) {
-        if (!InBind()) {
-            orig(self, amount);
-            return;
-        }
-
-        if (_free) return;
-
-        HurtingItself = true;
-        try {
-            orig(self, amount);
-        } finally {
-            HurtingItself = false;
-        }
+        // The game's takes a mask and all silk. Here it only shows why she cannot Bind: carrying is hard enough
+        if (!InBind()) orig(self, amount);
     }
 
     private static void OnTakeSilk(
         Action<HeroController, int, SilkSpool.SilkTakeSource> orig, HeroController self, int amount,
         SilkSpool.SilkTakeSource source
     ) {
-        if (_free && source == SilkSpool.SilkTakeSource.Curse && InBind()) return;
+        if (source == SilkSpool.SilkTakeSource.Curse && InBind()) return;
 
         orig(self, amount, source);
     }

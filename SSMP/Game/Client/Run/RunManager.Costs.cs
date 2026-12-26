@@ -191,15 +191,7 @@ internal partial class RunManager {
     private void OnTakeHealth(
         Action<PlayerData, int, bool, bool> orig, PlayerData self, int amount, bool hasBlueHealth, bool breakMask
     ) {
-        // The hurt of a failed Bind never takes the last mask: a press must not end a Steel Soul character
-        if (Infestation.HurtingItself) {
-            amount = System.Math.Min(amount, System.Math.Max(0, self.health + self.healthBlue - 1));
-            TestEventLog.Log("run_infest_hurt", ("amount", amount), ("health", self.health));
-        }
-
         orig(self, amount, hasBlueHealth, breakMask);
-        if (Infestation.HurtingItself) return;
-
         // A hit that kills spills nothing of its own: the death halves the cocoon
         if (amount > 0 && self.health > 0) Guarded("hit", OnCarrierHit);
     }
