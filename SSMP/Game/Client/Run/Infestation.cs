@@ -84,8 +84,9 @@ internal static class Infestation {
     }
 
     public static void Deregister() {
-        Guarded(() => Update(false, false, false, false));
+        Guarded(() => Update(false, false, false, false, false));
         DisposeHooks();
+        InfestMetal.Free();
         _ready = Binding = false;
         _bindFsm = null;
     }
@@ -109,7 +110,8 @@ internal static class Infestation {
     /// <param name="tried">The own player only tries it out with <c>/debug looks</c>.</param>
     /// <param name="watching">The display is that of somebody who is watched.</param>
     /// <param name="watched">That one carries a cocoon that is not full.</param>
-    public static void Update(bool own, bool tried, bool watching, bool watched) {
+    /// <param name="world">A world in which somebody can become infested is played.</param>
+    public static void Update(bool own, bool tried, bool watching, bool watched, bool world) {
         var on = _ready && LooksSettings.Current.InfestColour != "off";
         _own = on && !watching && (own || tried);
         _tried = !own;
@@ -138,6 +140,8 @@ internal static class Infestation {
         }
 
         var cursed = CursedParent?.GetValue(spool) as GameObject;
+        // Ahead of the first cocoon: its pictures take a while to make
+        if (on && (world || _bar)) InfestMetal.Prepare(cursed, BindFsm(hero));
         InfestTint.Set(cursed, _bar);
         HideExtender(spool);
     }
