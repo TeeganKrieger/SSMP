@@ -127,7 +127,7 @@ internal partial class RunManager {
 
     /// <summary>What is drawn anew every frame: shine, auras, indicators and the hint.</summary>
     private void UpdateLooks() {
-        if (Input.GetKeyDown(LooksKey) && _panel != null) _panel.Toggle();
+        if (Input.GetKeyDown(LooksKey) && _panel != null && !AnimationPanel.Typing) _panel.Toggle();
         LooksSettings.Store();
         foreach (var visual in _visuals.Values) visual.Shine(Time.unscaledTime);
         if (_laid is { Exists: true }) _laid.Shine(Time.unscaledTime);

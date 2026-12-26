@@ -83,6 +83,7 @@ internal partial class RunManager {
     private bool _wasControllable;
 
     private void RegisterCocoonHooks() {
+        RegisterAnimations();
         EventHooks.GameMapPositionCompassAndCorpse += OnMapShown;
         EventHooks.GameMapCloseQuickMap += OnMapClosed;
     }
@@ -91,6 +92,7 @@ internal partial class RunManager {
         EventHooks.GameMapPositionCompassAndCorpse -= OnMapShown;
         EventHooks.GameMapCloseQuickMap -= OnMapClosed;
         _takeShow?.Release("session");
+        DeregisterAnimations();
         ClearCocoons();
         _map.Clear();
     }
