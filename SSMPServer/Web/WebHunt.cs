@@ -40,7 +40,7 @@ internal sealed partial class WebApp {
             goal = HuntTexts.Goal(rules),
             preset,
             presets = RuleCatalog.Presets(Gamemode.Manhunt).Select(p => new { id = p.Id, name = p.Name }),
-            rules = RuleCatalog.Of(Gamemode.Manhunt).Select(rule => RuleOfPage(rule, rules)),
+            rules = RuleCatalog.Of(Gamemode.Manhunt, rules).Select(rule => RuleOfPage(rule, rules)),
             teams = new[] { HuntTeam.Runner, HuntTeam.None, HuntTeam.Hunter }.Select(team => new {
                 team = team.ToString().ToLowerInvariant(),
                 name = HuntTexts.Teams(team),

@@ -169,6 +169,9 @@ internal partial class BossDeathManager {
     private BossDeathData? CurrentFight =>
         _fights.TryGetValue(SceneUtil.GetCurrentSceneName(), out var fight) ? fight : null;
 
+    /// <summary>How far the boss fight of this room is, null without one.</summary>
+    internal BossFightPhase? PhaseHere => CurrentFight?.Phase;
+
     public bool IsLockedOut => Mode == BossDeathMode.RespawnOutside &&
                                 CurrentFight is { Phase: BossFightPhase.Running, LockedOut: true };
 

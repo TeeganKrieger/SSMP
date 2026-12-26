@@ -29,7 +29,7 @@ internal static class WorldPageRows {
         RuleCatalog.Presets(mode).Count == 0 ? ModeName(mode) : $"{ModeName(mode)}, {PresetName(mode, preset)}";
 
     /// <summary>All rules of a world, to read only.</summary>
-    public static List<PageRow> Rules(Gamemode mode, WorldRules rules) => RuleCatalog.Of(mode).Select(rule => new PageRow {
+    public static List<PageRow> Rules(Gamemode mode, WorldRules rules) => RuleCatalog.Of(mode, rules).Select(rule => new PageRow {
         Key = rule.Id, Title = rule.Name, Right = rule.Describe(rules), Heading = rule.Group
     }).ToList();
 

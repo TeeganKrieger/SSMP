@@ -52,6 +52,14 @@ internal class WorldRules {
     [JsonProperty("cocoonsCarried")]
     public int CocoonsCarried { get; set; } = 1;
 
+    /// <summary>Whether a carrier can put the cocoon down. Otherwise it stays with them until its player is back.</summary>
+    [JsonProperty("canDropCocoon")]
+    public bool CanDropCocoon { get; set; }
+
+    /// <summary>The percentage of its silk that a cocoon loses when it is put down before it is full.</summary>
+    [JsonProperty("silkLostByDrop")]
+    public int SilkLostByDrop { get; set; } = 100;
+
     [JsonProperty("silkOnlyInArea")]
     public bool SilkOnlyInArea { get; set; }
 
@@ -89,6 +97,8 @@ internal class WorldRules {
     public int HuntSilkBase { get; set; } = 15;
     public int HuntSilkPerDeath { get; set; } = 15;
     public int HuntCocoonsCarried { get; set; } = 1;
+    public bool HuntCanDropCocoon { get; set; }
+    public int HuntSilkLostByDrop { get; set; } = 100;
     public bool HuntGetUpAfterBoss { get; set; }
     public int HuntOutRunners { get; set; }
     public int HuntTurnAfter { get; set; } = 180;
@@ -121,6 +131,8 @@ internal class WorldRules {
         rules.SilkBase = HuntSilkBase;
         rules.SilkPerDeath = HuntSilkPerDeath;
         rules.CocoonsCarried = HuntCocoonsCarried;
+        rules.CanDropCocoon = HuntCanDropCocoon;
+        rules.SilkLostByDrop = HuntSilkLostByDrop;
         rules.Revivals = HuntRevivals;
         rules.SilkOnlyInArea = false;
         rules.MasksLost = 0;
@@ -148,6 +160,9 @@ internal sealed record RuleInfo(
 
     /// <summary>A number of seconds, shown as minutes and seconds.</summary>
     public bool IsTime { get; init; }
+
+    /// <summary>Whether it has a meaning beside these other rules. The menus leave it out where not.</summary>
+    public Func<WorldRules, bool> Applies { get; init; } = _ => true;
 
     public bool IsSwitch => Property.PropertyType == typeof(bool);
 
@@ -210,6 +225,12 @@ internal static class RuleCatalog {
             "Off: a cocoon that is not full yet takes over your silk. You hold no more than 3 and cannot use Bind."),
         Number(nameof(WorldRules.CocoonsCarried), Reviving, "Cocoons carried at once",
             "How many one player can carry. They fill one after another.", 1, 8, 1),
+        Switch(nameof(WorldRules.CanDropCocoon), Reviving, "Allow dropping cocoon",
+            "Off: whoever takes a cocoon keeps it until its player is revived. On: double tap Taunt puts it down.")
+            with { Applies = rules => rules.Revivals != 0 },
+        Number(nameof(WorldRules.SilkLostByDrop), Reviving, "Silk lost when dropping cocoon (%)",
+            "What a cocoon loses when its carrier puts it down. A full one keeps its silk.", 0, 100, 10)
+            with { Applies = rules => rules.Revivals != 0 && rules.CanDropCocoon },
         Switch(nameof(WorldRules.SilkOnlyInArea), Reviving, "Only silk from the same area",
             "Only hits in the area where the player died fill the cocoon."),
 
@@ -254,6 +275,14 @@ internal static class RuleCatalog {
             "", 0, 500, 5, null),
         new(nameof(WorldRules.HuntCocoonsCarried), Gamemode.Manhunt, "Runners", "Cocoons carried at once",
             "How many one runner can carry. They fill one after another.", 1, 8, 1, null),
+        new(nameof(WorldRules.HuntCanDropCocoon), Gamemode.Manhunt, "Runners", "Allow dropping cocoon",
+            "Off: a runner who takes a cocoon keeps it until its player is revived. On: double tap Taunt puts it down.", 0, 1, 1, null) {
+            Applies = rules => rules.ForRunners().Revivals != 0
+        },
+        new(nameof(WorldRules.HuntSilkLostByDrop), Gamemode.Manhunt, "Runners", "Silk lost when dropping cocoon (%)",
+            "What a cocoon loses when a runner puts it down. A full one keeps its silk.", 0, 100, 10, null) {
+            Applies = rules => rules.ForRunners() is { Revivals: not 0, CanDropCocoon: true }
+        },
         new(nameof(WorldRules.HuntGetUpAfterBoss), Gamemode.Manhunt, "Runners", "Get up after a won boss fight",
             "A runner who falls in a boss fight gets up if the other runners win it. Only with \"Steel Soul\".", 0, 1, 1, null),
         new(nameof(WorldRules.HuntOutRunners), Gamemode.Manhunt, "Runners", "Runners who are out",
@@ -334,6 +363,9 @@ internal static class RuleCatalog {
     };
 
     public static IEnumerable<RuleInfo> Of(Gamemode mode) => All.Where(r => r.Gamemode == mode);
+
+    /// <summary>Those that have a meaning beside the others.</summary>
+    public static IEnumerable<RuleInfo> Of(Gamemode mode, WorldRules rules) => Of(mode).Where(r => r.Applies(rules));
 
     public static RuleInfo? Find(string id) => All.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
 

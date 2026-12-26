@@ -150,9 +150,13 @@ Details, all **[Proposed]**:
 * **The carrier looks infested [Decided 2026-12-26]** until the cocoon is full: the silk bar is overgrown as by the game's
   Twisted Bud and holds 3 silk at most, and trying to Bind plays the game's animation for that. In black or white, not in
   the game's colors. With the rule "Carrier can heal" on there is none of this.
-* **Putting it down** is allowed. It stays there with its silk and someone else can take it.
+* **Whoever takes a cocoon keeps it [Decided 2026-12-26]** until its player is back or they die themselves. Otherwise it
+  would be put down to heal and taken again. The rule "Allow dropping cocoon" (off) lets a double tap of Taunt put it
+  down, and "Silk lost when dropping cocoon" (100%) is what that costs; a full cocoon loses nothing. Both show only where
+  revivals are on. Steel Soul and Manhunt have their own.
 * **The carrier dies:** both cocoons lie at that place, the first with half its silk. Each is carried by itself.
-* **The carrier disconnects:** the cocoon stays where they were, with its silk.
+* **The carrier disconnects:** the cocoon stays where they were, with its silk, and others can take it. If nobody did,
+  the carrier has it again when they come back.
 * **Other players** can protect the carrier, but only the carrier's hits fill the cocoon. Eight players should not fill
   it at once.
 * **A boss fight** can fill a cocoon, but nobody is revived before it ends.

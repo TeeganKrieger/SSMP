@@ -34,6 +34,12 @@ internal class CocoonState {
     /// <summary>The character that carries it, null while it lies. Never survives a restart of the server.</summary>
     [JsonIgnore]
     public string? Carrier { get; set; }
+    /// <summary>
+    /// The character that has taken it and did not lose it since: it carries the cocoon again when its player is back,
+    /// if nobody else took it. Otherwise leaving the game would be a way to put it down.
+    /// </summary>
+    [JsonProperty("takenBy", NullValueHandling = NullValueHandling.Ignore)]
+    public string? TakenBy { get; set; }
     /// <summary>The order in which the cocoons were taken.</summary>
     [JsonIgnore]
     public long PickedUp { get; set; }

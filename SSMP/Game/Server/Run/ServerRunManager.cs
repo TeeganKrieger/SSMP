@@ -165,13 +165,14 @@ internal class ServerRunManager(IRunWorld world) {
         if (Carried(self).Count >= Rules.CocoonsCarried) return "hands_full";
         if (world.Locate(peer.Id)?.Scene != cocoon.Scene) return "other_scene";
 
-        cocoon.Carrier = self;
+        cocoon.Carrier = cocoon.TakenBy = self;
         cocoon.PickedUp = ++_pickUps;
         Publish(true);
         return null;
     }
 
     private string? OnPutDown(RunPeer peer, string self, RunAction action) {
+        if (!Rules.CanDropCocoon) return "not_allowed";
         // The one taken last
         if (Carried(self).LastOrDefault() is not { } cocoon) return "carries_nothing";
         if (string.IsNullOrEmpty(action.Scene) || world.Locate(peer.Id)?.Scene != action.Scene) return "other_scene";
@@ -182,7 +183,10 @@ internal class ServerRunManager(IRunWorld world) {
             cocoon.Y = action.Y;
         }
 
-        cocoon.Carrier = null;
+        cocoon.Carrier = cocoon.TakenBy = null;
+        // Otherwise it would be put down to heal, and taken again
+        if (!cocoon.IsFull) cocoon.Silk -= cocoon.Silk * Rules.SilkLostByDrop / 100;
+        TestEventLog.Log("run_put_down", ("character", self), ("silk", cocoon.Silk));
         Publish(true);
         return null;
     }
@@ -299,6 +303,12 @@ internal class ServerRunManager(IRunWorld world) {
             // The server crashed while they lay there, and they are back before the next tick
             if (character.LeftFight is { Down: true } left && !_down.ContainsKey(id)) KillWhoLay(id, left);
             character.LeftFight = null;
+            if (character.Life == LifeState.Alive) {
+                foreach (var cocoon in Cocoons.Values.Where(c => c.Carrier == null && c.TakenBy == id)) {
+                    cocoon.Carrier = id;
+                    cocoon.PickedUp = ++_pickUps;
+                }
+            }
         }
 
         Publish(true);
@@ -450,7 +460,7 @@ internal class ServerRunManager(IRunWorld world) {
         _down.Remove(id);
         _doomed.Remove(id);
         _due.Remove(id);
-        foreach (var cocoon in Cocoons.Values.Where(c => c.Carrier == id)) cocoon.Carrier = null;
+        foreach (var cocoon in Cocoons.Values.Where(c => c.Carrier == id || c.TakenBy == id)) cocoon.Carrier = cocoon.TakenBy = null;
     }
 
     /// <summary>Who lives now, and tell everybody.</summary>
@@ -465,7 +475,7 @@ internal class ServerRunManager(IRunWorld world) {
         _down.Remove(id);
         _doomed.Remove(id);
         _due.Remove(id);
-        foreach (var cocoon in Cocoons.Values.Where(c => c.Carrier == id)) cocoon.Carrier = null;
+        foreach (var cocoon in Cocoons.Values.Where(c => c.Carrier == id || c.TakenBy == id)) cocoon.Carrier = cocoon.TakenBy = null;
         CheckEnd();
         Publish(false);
     }
@@ -544,6 +554,8 @@ internal class ServerRunManager(IRunWorld world) {
             carried.Silk /= 2;
             carried.Carrier = null;
         }
+
+        foreach (var taken in Cocoons.Values.Where(c => c.TakenBy == id)) taken.TakenBy = null;
 
         character.Deaths++;
         character.Wake = null;

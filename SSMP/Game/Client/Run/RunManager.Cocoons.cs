@@ -6,6 +6,7 @@ using System.Linq;
 using GlobalEnums;
 using SSMP.Game.Client.BossDeath;
 using SSMP.Game.Client.BossJoin;
+using SSMP.Game.Client.Hunt;
 using SSMP.Game.World;
 using SSMP.Hooks;
 using SSMP.Ui;
@@ -49,8 +50,20 @@ internal partial class RunManager {
     /// </summary>
     private readonly Dictionary<string, float> _forming = new();
 
-    /// <summary>How many cocoons each carrier had at the last state, to see one being taken.</summary>
-    private readonly Dictionary<ushort, int> _carrying = new();
+    /// <summary>Who carried each cocoon at the last state, to see one being taken.</summary>
+    private readonly Dictionary<string, ushort> _carrying = new();
+
+    /// <summary>
+    /// The takings seen: who, whose cocoon, and after which death of theirs. The full show is for the first of each, so
+    /// that putting a cocoon down and taking it again is no way to be safe.
+    /// </summary>
+    private readonly HashSet<(ushort Player, string Character, int Deaths)> _takings = [];
+
+    private TakeShow? _takeShow;
+
+    private TakeShow Take => _takeShow ??= new TakeShow(
+        _netClient, _bossDeath, WhyNoTake, at => _aura.Burst(at)
+    );
 
     private bool _carryingKnown;
 
@@ -77,6 +90,7 @@ internal partial class RunManager {
     private void DeregisterCocoonHooks() {
         EventHooks.GameMapPositionCompassAndCorpse -= OnMapShown;
         EventHooks.GameMapCloseQuickMap -= OnMapClosed;
+        _takeShow?.Release("session");
         ClearCocoons();
         _map.Clear();
     }
@@ -86,6 +100,7 @@ internal partial class RunManager {
         _restAt = 0f;
         _wasSitting = true;
         _putDownTap.Reset();
+        _takeShow?.Release("reset");
         _taken.Clear();
         _carrying.Clear();
         _carryingKnown = false;
@@ -141,27 +156,83 @@ internal partial class RunManager {
         foreach (var cocoon in _status!.Cocoons.Where(c => c.Carrier != null)) _taken.Remove(cocoon.Character);
 
         NoteTaken();
-        if (carried.Count > 0 && !_hinted) {
+        AnswerTake();
+        if (carried.Count > 0 && !_hinted && Rules.CanDropCocoon) {
             _hinted = true;
             _hintUntil = Time.unscaledTime + HintSeconds;
         }
     }
 
-    /// <summary>The burst of black thread at whoever has just taken a cocoon.</summary>
+    /// <summary>
+    /// The threads to whoever else has just taken a cocoon, or without one to be seen the burst of black thread. The
+    /// own player's began with the hit. A hunter sees none of it.
+    /// </summary>
     private void NoteTaken() {
         var now = _status!.Cocoons.Where(c => c.Carrier != null)
-                          .GroupBy(c => c.Carrier!.Value)
-                          .ToDictionary(g => g.Key, g => g.Count());
-        if (_carryingKnown && Active && _loaded) {
+                          .ToDictionary(c => c.Character, c => c.Carrier!.Value);
+        if (_carryingKnown && Active && _loaded && !HuntLink.Current.IsHunter) {
             foreach (var pair in now) {
-                _carrying.TryGetValue(pair.Key, out var before);
-                if (pair.Value > before && CarrierTransform(pair.Key) is { } at) _aura.Burst(at);
+                if (_carrying.TryGetValue(pair.Key, out var before) && before == pair.Value) continue;
+
+                // The own show began with the hit; only now is the taking certain
+                if (pair.Value == OwnPlayer) {
+                    _takings.Add((pair.Value, pair.Key, DeathsOf(pair.Key)));
+                    continue;
+                }
+
+                var first = _takings.Add((pair.Value, pair.Key, DeathsOf(pair.Key)));
+                if (CarrierTransform(pair.Value) is not { } at) continue;
+
+                if (_visuals.TryGetValue(pair.Key, out var visual) && visual.Exists) {
+                    Take.Show(pair.Value, visual.Position, at, first);
+                } else {
+                    _aura.Burst(at);
+                }
             }
         }
 
         _carrying.Clear();
         foreach (var pair in now) _carrying[pair.Key] = pair.Value;
         _carryingKnown = true;
+    }
+
+    private int DeathsOf(string character) =>
+        _status?.Characters.FirstOrDefault(c => c.Id == character)?.Deaths ?? 0;
+
+    /// <summary>What the server says of the cocoon whose taking is being shown.</summary>
+    private void AnswerTake() {
+        if (_takeShow is not { Running: true } show || show.Character.Length == 0) return;
+
+        var cocoon = _status!.Cocoons.FirstOrDefault(c => c.Character == show.Character);
+        if (cocoon?.Carrier is { } carrier) {
+            if (carrier == OwnPlayer) {
+                show.Confirm();
+                return;
+            }
+        } else if (show.Waiting != null && cocoon != null) {
+            // Some other change; the answer is still to come
+            return;
+        }
+
+        // Somebody was faster, or it is not hers any more. After the black there is nothing left to hold back
+        if (TakeShow.Hides) show.Release("not_hers");
+    }
+
+    private string? WhyNoTake() {
+        if (!Active) return "no_run";
+        if (_phase != Phase.Playing || _mine?.Life != LifeState.Alive) return "life";
+        if (_status == null || _status.Over) return "over";
+        return Match && HuntLink.Current.Status?.Phase != HuntPhase.Running ? "match" : null;
+    }
+
+    /// <summary><c>/debug take</c>: the taking of a cocoon next to the own player, without any.</summary>
+    public void DebugTake() {
+        var hero = HeroController.SilentInstance;
+        if (hero == null || !_netClient.IsConnected || Take.Running) return;
+
+        var at = hero.transform.position + new Vector3(hero.cState.facingRight ? 2.5f : -2.5f, 0.5f, 0f);
+        CocoonBreak.Play(at);
+        Take.Start("", at, 0f);
     }
 
     private bool TryFill(HitInstance hit) {
@@ -293,9 +364,10 @@ internal partial class RunManager {
             if (Time.unscaledTime >= _fullToldAt) {
                 _fullToldAt = Time.unscaledTime + FullToldSeconds;
                 UiManager.InternalChatBox.AddMessage(
-                    Rules.CocoonsCarried == 1
-                        ? "You already carry a cocoon. Double tap Taunt to put it down."
-                        : $"You can carry {Rules.CocoonsCarried} cocoons. Double tap Taunt to put one down."
+                    (Rules.CocoonsCarried == 1
+                        ? "You already carry a cocoon."
+                        : $"You can carry {Rules.CocoonsCarried} cocoons.") +
+                    (Rules.CanDropCocoon ? " Double tap Taunt to put one down." : " Bring its player back first.")
                 );
                 TestEventLog.Log("run_pickup_full", ("character", character), ("carried", Carried.Count));
             }
@@ -307,9 +379,15 @@ internal partial class RunManager {
         _taken[character] = Time.unscaledTime + AnswerSeconds;
         Send(new RunAction { Kind = RunActionKind.PickUp, Character = character });
         TestEventLog.Log("run_pickup", ("character", character), ("scene", cocoon.Scene));
-        CocoonBreak.Play(visual.Position);
+        var where = visual.Position;
+        CocoonBreak.Play(where);
         visual.Destroy();
         _visuals.Remove(character);
+        if (OwnPlayer is { } own) {
+            if (!_takings.Contains((own, character, DeathsOf(character)))) Take.Start(character, where, AnswerSeconds);
+            else Take.Show(null, where, hero.transform, false);
+        }
+
         return true;
     }
 
@@ -347,6 +425,9 @@ internal partial class RunManager {
 
     /// <summary>A double tap of Taunt lays the cocoon taken last down.</summary>
     private void UpdateCocoonInput() {
+        // Every frame, also with no run: the debug command has none
+        _takeShow?.Tick();
+
         var hero = HeroController.SilentInstance;
         var input = InputHandler.Instance == null ? null : InputHandler.Instance.inputActions;
         var gameManager = global::GameManager.SilentInstance;
@@ -356,7 +437,7 @@ internal partial class RunManager {
         if (!Active || !_loaded || input == null || gameManager == null || gameManager.isPaused || hero == null ||
             _phase != Phase.Playing) return;
 
-        if (Carried.LastOrDefault() is not { } cocoon) {
+        if (!Rules.CanDropCocoon || Carried.LastOrDefault() is not { } cocoon) {
             _putDownTap.Reset();
             return;
         }

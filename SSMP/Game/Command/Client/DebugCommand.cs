@@ -4,6 +4,7 @@
 // 2026-12-25: Added a fall argument that shows a way of going down and getting up
 // 2026-12-25: Added a spectate argument that watches a player anywhere in the world
 // 2026-12-25: Added a looks argument that tries out how carried cocoons look
+// 2026-12-26: /debug take
 
 using SSMP.Api.Command;
 using SSMP.Api.Command.Client;
@@ -17,7 +18,8 @@ namespace SSMP.Game.Command.Client;
 internal class DebugCommand(
     System.Action<int> fall,
     System.Action<string> spectate,
-    System.Action<string[]> looks
+    System.Action<string[]> looks,
+    System.Action take
 ) : IClientCommand, ICommandWithDescription {
     /// <inheritdoc />
     public string Trigger => "/debug";
@@ -39,6 +41,12 @@ internal class DebugCommand(
         // /debug spectate <name> | off: watch a player anywhere, and come back
         if (arguments.Length > 2 && arguments[1] == "spectate") {
             spectate(string.Join(" ", arguments, 2, arguments.Length - 2));
+            return;
+        }
+
+        // /debug take: the show of taking a cocoon, without any
+        if (arguments.Length > 1 && arguments[1] == "take") {
+            take();
             return;
         }
 

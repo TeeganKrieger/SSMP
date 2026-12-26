@@ -145,6 +145,96 @@ internal class AuraThreads : MonoBehaviour {
 }
 
 /// <summary>
+/// The pose of a carrier, read from the frame that is drawn: its height and feet from the frame's picture, and how far
+/// it leans from the name of the animation, for which the picture's box alone does not say it. Changes are smoothed.
+/// </summary>
+internal class AuraPose {
+    private const float Smoothing = 0.1f;
+
+    /// <summary>
+    /// How far the head is ahead of the feet, forwards, for animations whose name begins so; the first that fits.
+    /// These are estimates, to be set right by what is seen.
+    /// </summary>
+    private static readonly (string Begins, float Lean)[] Leans = [
+        ("Idle To Run", 0.35f), ("Idle Hurt", 0.2f), ("Run To", 0.35f), ("Run", 0.8f),
+        ("Sprint Backflip", 0f), ("Sprint Skid", 0.4f), ("Sprint To Run", 0.7f), ("Sprint", 1.1f), ("Scuttle", 1f),
+        ("Dash Down", 0.6f), ("Dash Upper", 0.3f), ("Dash Attack", 0.9f), ("Dash", 1.1f), ("Air Dash", 1.1f),
+        ("Harpoon Dash", 1.1f), ("Swim Dash", 1.1f),
+        ("Downspike Recovery", 0.2f), ("DownSpike", 0.8f), ("Downspike", 0.6f),
+        ("Wallrun", 0.2f), ("Wall Scramble", 0.2f), ("Wall Slide", -0.3f), ("Wall Cling", -0.3f), ("Walljump", 0.2f),
+        ("FallToProstrate", 0.9f), ("Fall", 0.15f), ("Weak Fall", 0.2f),
+        ("Prostrate Rise", 0.6f), ("ProstrateRise", 0.5f), ("Prostrate", 1f), ("Kneel", 0.4f), ("Abyss Kneel", 0.35f),
+        ("Sit", 0.1f), ("Bench", 0.1f), ("NeedolinSit", 0.1f),
+        ("HardLand", 0.4f), ("Super Hard Land", 0.5f), ("Slide", 0.4f), ("Weak Walk", 0.35f), ("Walk", 0.2f),
+        ("Stun", 0.2f)
+    ];
+
+    private readonly Transform _carrier;
+    private readonly tk2dSprite? _sprite;
+    private readonly tk2dSpriteAnimator? _animator;
+    private float _standing, _ground;
+    private string? _clip;
+
+    public float Bend, Feet;
+    public float Tall = 1f;
+
+    public AuraPose(Transform carrier) {
+        _carrier = carrier;
+        _sprite = carrier.GetComponent<tk2dSprite>();
+        _animator = carrier.GetComponent<tk2dSpriteAnimator>();
+    }
+
+    public void Update(float passed) {
+        if (_carrier == null || _sprite == null || _animator == null) return;
+
+        var box = _sprite.GetBounds();
+        if (_standing <= 0f) Measure(box);
+        if (_standing <= 0f) return;
+
+        var name = _animator.CurrentClip?.name ?? "";
+        var lean = 0f;
+        foreach (var (begins, value) in Leans) {
+            if (!name.StartsWith(begins, System.StringComparison.Ordinal)) continue;
+
+            lean = value;
+            break;
+        }
+
+        var scale = _carrier.lossyScale;
+        // Heroes are drawn looking left, and mirrored to look right
+        var forwards = scale.x < 0f ? 1f : -1f;
+        var tall = Mathf.Clamp(box.size.y / _standing, 0.45f, 1.15f);
+        var feet = Mathf.Clamp((box.min.y - _ground) * Mathf.Abs(scale.y), -0.5f, 1.2f);
+        var follow = _clip == null ? 1f : 1f - Mathf.Exp(-passed / Smoothing);
+        Bend = Mathf.Lerp(Bend, lean * forwards, follow);
+        Tall = Mathf.Lerp(Tall, tall, follow);
+        Feet = Mathf.Lerp(Feet, feet, follow);
+
+        if (name == _clip) return;
+
+        _clip = name;
+        TestEventLog.Log(
+            "looks_pose", ("clip", name), ("lean", lean), ("forwards", forwards), ("tall", tall), ("feet", feet),
+            ("box", box.size.y), ("standing", _standing)
+        );
+    }
+
+    /// <summary>The height and feet of the hero standing still, against which every pose is measured.</summary>
+    private void Measure(Bounds now) {
+        var idle = _animator!.GetClipByName("Idle");
+        if (idle is { frames.Length: > 0 } && idle.frames[0].spriteCollection != null) {
+            var frame = idle.frames[0];
+            var box = frame.spriteCollection.inst.spriteDefinitions[frame.spriteId].GetBounds();
+            _standing = box.size.y * Mathf.Abs(_sprite!.scale.y);
+            _ground = box.min.y * Mathf.Abs(_sprite.scale.y);
+        } else {
+            _standing = now.size.y;
+            _ground = now.min.y;
+        }
+    }
+}
+
+/// <summary>
 /// The silk whirl (<see cref="TornadoStrands"/>) around a carrier: two meshes, one drawn just before the body and one just
 /// behind it, made anew every frame without new memory. It leans back a little when the carrier moves. When full, a soft
 /// light stands behind it.
@@ -158,10 +248,17 @@ internal class AuraTornado : MonoBehaviour {
     private const int CostFrames = 300;
 
     public float Speed = 1f, Amount = 1f, Strength = 1f, Rim = 1f, Thick = 1f, Fill;
-    public bool Full;
-    public Color Colour = Color.black;
+    public bool Full, Mix;
+    public Color Colour = Color.black, FullColour = Color.white;
+
+    /// <summary>How fast the shown fill follows: silk spilled by a hit takes its threads away in half a second.</summary>
+    private const float Spill = 0.17f;
 
     private static int[]? _triangles;
+
+    private AuraPose _pose = null!;
+    private float _fill, _flash;
+    private bool _wasFull, _started;
 
     private TornadoStrands _strands = null!;
     private readonly Vector3[] _points = new Vector3[TornadoStrands.Points];
@@ -178,7 +275,8 @@ internal class AuraTornado : MonoBehaviour {
     private readonly System.Diagnostics.Stopwatch _spent = new();
     private int _frames;
 
-    public void Make(Renderer look, bool tight) {
+    public void Make(Renderer look, bool tight, Transform carrier) {
+        _pose = new AuraPose(carrier);
         _strands = new TornadoStrands(tight);
         _triangles ??= TornadoStrands.Triangles();
         _material = new Material(Shader.Find("Sprites/Default")) { mainTexture = Texture2D.whiteTexture };
@@ -235,15 +333,33 @@ internal class AuraTornado : MonoBehaviour {
         _placed = true;
         _moving = Vector2.Lerp(_moving, moved, 1f - Mathf.Exp(-Follow * passed));
 
+        if (!_started) {
+            _started = true;
+            _fill = Fill;
+            _wasFull = Full;
+        }
+
+        _fill += (Fill - _fill) * (1f - Mathf.Exp(-passed / Spill));
+        if (Full && !_wasFull) _flash = 1f;
+        _wasFull = Full;
+        _flash = Mathf.Max(0f, _flash - passed / 0.6f);
+        _pose.Update(passed);
+
         _time += passed;
-        _turned += passed * Speed * TornadoStrands.TurnRate(Fill);
-        _climbed += passed * Speed * (1f + Fill);
+        _turned += passed * Speed * TornadoStrands.TurnRate(_fill);
+        _climbed += passed * Speed * (0.6f + 1.6f * _fill);
         var state = new TornadoStrands.State {
             Turned = _turned, Climbed = _climbed, Time = _time,
-            LeanX = Mathf.Clamp(-_moving.x * 0.055f, -0.5f, 0.5f) / size,
+            // Only a little, or it would take back the forward lean of running
+            LeanX = Mathf.Clamp(-_moving.x * 0.02f, -0.2f, 0.2f) / size,
             LeanY = Mathf.Clamp(-_moving.y * 0.025f, -0.3f, 0.3f) / size,
-            Fill = Fill, Full = Full, Amount = Amount, Strength = Strength, Rim = Rim, Thick = Thick,
-            Red = Colour.r, Green = Colour.g, Blue = Colour.b
+            Fill = _fill, Full = Full, Amount = Amount, Strength = Strength, Rim = Rim, Thick = Thick,
+            Red = Colour.r, Green = Colour.g, Blue = Colour.b,
+            FullRed = FullColour.r, FullGreen = FullColour.g, FullBlue = FullColour.b,
+            // Short of full, a few threads stay as they were
+            Turn = Full ? 1f : Mix ? 0.92f * _fill : 0f,
+            Flash = _flash,
+            Bend = _pose.Bend / size, Tall = _pose.Tall, Feet = _pose.Feet / size
         };
         var count = _strands.Build(state);
         var used = count * TornadoStrands.PerStrand;
@@ -266,9 +382,14 @@ internal class AuraTornado : MonoBehaviour {
         _light.enabled = Full;
         if (!Full) return;
 
-        var breath = 0.36f + 0.1f * Mathf.Sin(_time * 4f);
-        _light.color = new Color(Colour.r, Colour.g, Colour.b, breath * Mathf.Clamp01(Strength));
-        _light.transform.localScale = new Vector3(3.4f, 4.3f, 1f);
+        var breath = 0.42f + 0.1f * Mathf.Sin(_time * 4f) + 0.5f * _flash;
+        _light.color = new Color(
+            FullColour.r, FullColour.g, FullColour.b, Mathf.Clamp01(breath) * Mathf.Clamp01(Strength)
+        );
+        _light.transform.localScale = new Vector3(3.4f, 4.3f * _pose.Tall, 1f) * (1f + 0.4f * _flash);
+        _light.transform.localPosition = new Vector3(
+            0.5f * _pose.Bend / size, _pose.Feet / size - 1.2f * (1f - _pose.Tall), 2f * Step
+        );
     }
 
     private void Upload(Mesh mesh, Color32[] colours, int used, bool changed) {

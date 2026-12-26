@@ -74,14 +74,12 @@ internal class CarrierAura {
                 // One whirl throughout: it grows with the fill and takes the full color when full
                 Show(ref aura.Carry, at, looks.CarryAura, looks.Carry, 1f);
                 Show(ref aura.Full, at, "none", looks.Full, 0f);
-                var colour = full ? looks.Full
-                    : looks.MixOver ? Color.Lerp(looks.Carry, looks.Full, Mathf.Clamp01(fill)) : looks.Carry;
-                Turn(aura.Carry, colour, fill, full);
+                Turn(aura.Carry, looks.Carry, looks.Full, looks.MixOver, fill, full);
             } else {
                 Show(ref aura.Carry, at, looks.CarryAura, looks.Carry, 1f - weight);
                 Show(ref aura.Full, at, looks.FullAura, looks.Full, weight);
-                Turn(aura.Carry, looks.Carry, fill, false);
-                Turn(aura.Full, looks.Full, fill, full);
+                Turn(aura.Carry, looks.Carry, looks.Carry, false, fill, false);
+                Turn(aura.Full, looks.Full, looks.Full, false, fill, full);
             }
 
             Pulse(aura, at, weight);
@@ -93,10 +91,12 @@ internal class CarrierAura {
     private static bool IsTornado(string name) => name is "tornado" or "tornado-tight";
 
     /// <summary>What a whirl shows changes as it goes, without making it anew.</summary>
-    private static void Turn(Layer? layer, Color colour, float fill, bool full) {
+    private static void Turn(Layer? layer, Color carry, Color whenFull, bool mix, float fill, bool full) {
         if (layer?.Tornado == null) return;
 
-        layer.Tornado.Colour = colour;
+        layer.Tornado.Colour = carry;
+        layer.Tornado.FullColour = whenFull;
+        layer.Tornado.Mix = mix;
         layer.Tornado.Fill = Mathf.Clamp01(fill);
         layer.Tornado.Full = full;
     }
@@ -457,7 +457,7 @@ internal class CarrierAura {
         made.SetActive(false);
         var look = carrier.GetComponent<MeshRenderer>() ??
                    HeroController.SilentInstance.GetComponent<MeshRenderer>();
-        made.AddComponent<AuraTornado>().Make(look, tight);
+        made.AddComponent<AuraTornado>().Make(look, tight, carrier);
         return made;
     }
 

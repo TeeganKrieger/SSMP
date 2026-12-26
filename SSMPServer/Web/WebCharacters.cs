@@ -53,7 +53,7 @@ internal sealed partial class WebApp {
             mode = ModeLine(mode, rules == null ? null : RuleCatalog.PresetOf(mode, rules)),
             rules = rules == null || hunt
                 ? []
-                : RuleCatalog.Of(mode).Select(r => (object) new {
+                : RuleCatalog.Of(mode, rules).Select(r => (object) new {
                     group = r.Group, name = r.Name, help = r.Help, value = r.Describe(rules)
                 }).ToArray()
         };

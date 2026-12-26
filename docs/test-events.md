@@ -2978,3 +2978,7 @@ first, to see the menu as a player does.
 * `hunt_area` (the game of who is in a listed boss room): where the boss area is from. `scene`, `source`
   (`table`|`battle`|`camera`|`walls`|`room`|`unknown`).
 * `hunt_area_unknown` (server, once per room): no game could tell the area, the room is not shut. `scene`.
+
+Taking a cocoon (`TakeShow`): `take_step` (`step`, `seconds`), `take_end` (`why`: `done`, or what interrupted it;
+`step`, `seconds`), `take_effect` (every game that shows the threads; `full`, `figure`: the picture of the dark Hornet,
+null where none was found; `x`, `y`). `/debug take` plays it without a cocoon.

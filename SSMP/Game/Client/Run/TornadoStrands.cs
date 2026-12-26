@@ -28,6 +28,20 @@ internal sealed class TornadoStrands {
 
         public float Fill, Amount, Strength, Rim, Thick;
         public float Red, Green, Blue;
+        public float FullRed, FullGreen, FullBlue;
+
+        /// <summary>How much of the threads has turned to the full color, one after the other.</summary>
+        public float Turn;
+
+        /// <summary>A short flash, 1 to 0, as it becomes full.</summary>
+        public float Flash;
+
+        /// <summary>
+        /// The pose of the body: how far the head is ahead of the feet, how tall it is against standing, and how far
+        /// the feet are above where they stand.
+        /// </summary>
+        public float Bend, Tall, Feet;
+
         public bool Full;
     }
 
@@ -53,7 +67,7 @@ internal sealed class TornadoStrands {
     }
 
     /// <summary>How many turns a second.</summary>
-    public static float TurnRate(float fill) => 1.5f + Clamp(fill);
+    public static float TurnRate(float fill) => 0.8f + 1.6f * Clamp(fill);
 
     /// <summary>The triangles of all strands, to be cut off after those that are shown.</summary>
     public static int[] Triangles() {
@@ -88,14 +102,15 @@ internal sealed class TornadoStrands {
     /// <summary>Make the strands of this moment. Returns how many there are.</summary>
     public int Build(in State state) {
         var fill = Clamp(state.Fill);
-        var usual = _tight ? 18f + 8f * fill : 10f + 4f * fill;
-        var count = (int) System.Math.Round(usual * state.Amount);
-        count = count < 3 ? 3 : count > Most ? Most : count;
-        for (var i = 0; i < count; i++) Strand(i, fill, state);
+        // A few threads at first, then more and more; the last of them shows by the part that is left over
+        var usual = (3.5f + (_tight ? 26.5f : 22.5f) * fill) * state.Amount;
+        usual = usual < 2f ? 2f : usual > Most ? Most : usual;
+        var count = (int) System.Math.Ceiling(usual);
+        for (var i = 0; i < count; i++) Strand(i, fill, Clamp((usual - i) / 1.2f), state);
         return count;
     }
 
-    private void Strand(int index, float fill, in State state) {
+    private void Strand(int index, float fill, float there, in State state) {
         var seed = index * Seeds;
         float start = _seeds[seed], pace = _seeds[seed + 1], length = _seeds[seed + 2], wide = _seeds[seed + 3],
             around = _seeds[seed + 4], other = _seeds[seed + 5];
@@ -106,8 +121,10 @@ internal sealed class TornadoStrands {
         var low = Part(start + state.Climbed * (0.17f + 0.1f * pace));
         var climb = loose ? 0.08f : turns * (_tight ? 0.17f : 0.24f);
         // Fades in at the feet and out at the top, where it starts again
-        var alive = Smooth(low / 0.1f) * Smooth((1f - low) / 0.16f) * Clamp(state.Strength);
-        var reach = (_tight ? 0.84f + 0.34f * wide : 0.68f + 0.62f * wide) * (1.1f - 0.22f * fill);
+        var alive = Smooth(low / 0.07f) * Smooth((1f - low) / 0.11f) * Smooth(there) * Clamp(state.Strength);
+        var reach = (_tight ? 0.84f + 0.34f * wide : 0.68f + 0.62f * wide) * (1.15f - 0.27f * fill);
+        // Wider when the body is low
+        var broad = 1f + 0.5f * System.Math.Max(0f, 1f - state.Tall);
         // Every path is tipped its own way, so that strands cross as wound silk does and do not stack into rings
         var tip = (other - 0.5f) * (_tight ? 1f : 0.55f);
         var aside = (length - 0.5f) * (_tight ? 0.08f : 0.2f);
@@ -129,18 +146,31 @@ internal sealed class TornadoStrands {
             var turn = angle - (1f - s) * turns * 2f * (float) System.Math.PI;
             float sin = (float) System.Math.Sin(turn), cos = (float) System.Math.Cos(turn);
             var sway = 0.07f * (float) System.Math.Sin(state.Time * 1.9f + up * 2.2f);
-            _midX[i] = radius * cos + aside + (sway + state.LeanX) * Clamp(up);
+            // The axis curves from the feet to the head: the hips stay over the feet, the head goes ahead
+            var along = Clamp(up);
+            var root = (float) System.Math.Sqrt(along);
+            _midX[i] = radius * broad * cos + aside + state.Bend * along * root + (sway + state.LeanX) * along;
+            // The paths stand across the axis
+            var slope = 1.5f * state.Bend * root / (2.7f * System.Math.Max(0.4f, state.Tall));
+            slope = slope < -0.6f ? -0.6f : slope > 0.6f ? 0.6f : slope;
             // A round path seen a little from above, each strand tipped a little differently
-            _midY[i] = height + radius * (0.3f * sin + tip * cos) + state.LeanY * Clamp(up);
+            var standing = height + radius * (0.3f * sin + tip * cos);
+            _midY[i] = -1.2f + state.Feet + (standing + 1.2f) * state.Tall - radius * cos * slope + state.LeanY * along;
             _depth[i] = sin;
         }
 
-        var core = (_tight ? 0.0125f : 0.018f) * state.Thick * (0.75f + 0.5f * other) * (loose ? 0.7f : 1f);
-        var dark = System.Math.Max(state.Red, System.Math.Max(state.Green, state.Blue)) < 0.45f;
+        var core = (_tight ? 0.0125f : 0.018f) * state.Thick * (0.8f + 0.4f * fill) * (0.75f + 0.5f * other) *
+                   (loose ? 0.7f : 1f);
+        // Each thread turns to the full color at its own time, so that the whole is never a muddy middle
+        var turned = Clamp((state.Turn * 1.08f - Part(index * 0.754878f + 0.13f)) / 0.08f);
+        float ownRed = state.Red + (state.FullRed - state.Red) * turned,
+            ownGreen = state.Green + (state.FullGreen - state.Green) * turned,
+            ownBlue = state.Blue + (state.FullBlue - state.Blue) * turned;
+        var dark = System.Math.Max(ownRed, System.Math.Max(ownGreen, ownBlue)) < 0.45f;
         // A pale rim around dark silk, a dark one around light silk: seen on any ground
-        float rimRed = dark ? 0.8f : state.Red * 0.3f,
-            rimGreen = dark ? 0.79f : state.Green * 0.25f,
-            rimBlue = dark ? 0.92f : state.Blue * 0.2f,
+        float rimRed = dark ? 0.8f : ownRed * 0.3f,
+            rimGreen = dark ? 0.79f : ownGreen * 0.28f,
+            rimBlue = dark ? 0.92f : ownBlue * 0.3f,
             rimAlpha = Clamp((dark ? 0.9f : 0.55f) * state.Rim);
         var rim = state.Rim <= 0f ? 0f : dark ? 0.015f : 0.012f;
 
@@ -160,15 +190,15 @@ internal sealed class TornadoStrands {
             var thin = 0.35f + 0.65f * taper;
             var shade = alive * Clamp(taper * 2.5f);
             // A little light towards the leading end when full
-            var light = state.Full ? 0.4f * s * s * s : 0f;
+            var light = System.Math.Max(state.Full ? 0.4f * s * s * s : 0f, state.Flash);
 
             var point = index * PerStrand + i * Across;
             var coreAlpha = shade;
             var upperAlpha = shade * (rim > 0f ? rimAlpha : 0.5f);
             var lowerAlpha = shade * (rim > 0f ? rimAlpha * 0.25f : 0.5f);
-            var coreRed = state.Red + (1f - state.Red) * light;
-            var coreGreen = state.Green + (1f - state.Green) * light;
-            var coreBlue = state.Blue + (1f - state.Blue) * light;
+            var coreRed = ownRed + (1f - ownRed) * light;
+            var coreGreen = ownGreen + (1f - ownGreen) * light;
+            var coreBlue = ownBlue + (1f - ownBlue) * light;
             for (var j = 0; j < Across; j++) {
                 var out_ = j < 3 ? -1f : 1f;
                 var row = j < 3 ? 2 - j : j - 3;
