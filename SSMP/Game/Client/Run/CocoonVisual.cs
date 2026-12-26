@@ -90,6 +90,15 @@ internal class CocoonVisual {
         return gameManager == null || gameManager.sm == null ? null : gameManager.sm.heroCorpsePrefab;
     }
 
+    /// <summary>
+    /// How the dark Hornet shows through a lying shell: so strong, and at most so much of her own size and of the
+    /// shell's width and height, so that nothing of her is beyond its outline.
+    /// </summary>
+    private const float LyingAlpha = 0.55f, LyingMost = 0.8f, LyingWide = 0.72f, LyingHigh = 0.76f;
+
+    /// <summary>The size of the dark Hornet in a lying cocoon, as a part of her own.</summary>
+    public static float LyingSize { get; private set; } = LyingMost;
+
     /// <summary>Where the prefab holds the dark Hornet, as a picture of her own.</summary>
     private const string FigurePath = "pivot/Core/Hornet";
 
@@ -115,8 +124,7 @@ internal class CocoonVisual {
         made.transform.localScale = source.transform.lossyScale;
         var picture = made.AddComponent<SpriteRenderer>();
         picture.sprite = source.sprite;
-        // The colour as the prefab has it: the shine of the shell is not for her
-        picture.color = Color.white;
+        picture.color = source.color;
         picture.flipX = source.flipX;
         picture.sharedMaterial = source.sharedMaterial;
         picture.sortingLayerID = source.sortingLayerID;
@@ -186,6 +194,45 @@ internal class CocoonVisual {
                 foreach (Transform look in part) look.gameObject.SetActive(look.name == "Normal");
             }
         }
+
+        ShowInside(made);
+    }
+
+    /// <summary>
+    /// The shell is all but opaque and she lies just behind it: she goes just before it, half seen through, smaller, in
+    /// its middle and turned as it is.
+    /// </summary>
+    private static void ShowInside(GameObject made) {
+        var figure = made.transform.Find(FigurePath)?.GetComponent<SpriteRenderer>();
+        var shell = made.GetComponentsInChildren<SpriteRenderer>(true)
+                        .FirstOrDefault(s => s.name == "Normal" && s.transform.parent.name == "Appearances");
+        if (figure == null || shell == null || figure.sprite == null || shell.sprite == null) return;
+
+        var inside = shell.sprite.bounds;
+        var own = figure.sprite.bounds.size;
+        var shellScale = shell.transform.lossyScale;
+        var scale = figure.transform.lossyScale;
+        LyingSize = Mathf.Min(
+            LyingMost,
+            LyingWide * inside.size.x * Mathf.Abs(shellScale.x) / Mathf.Max(0.01f, own.x * Mathf.Abs(scale.x)),
+            LyingHigh * inside.size.y * Mathf.Abs(shellScale.y) / Mathf.Max(0.01f, own.y * Mathf.Abs(scale.y))
+        );
+
+        var part = figure.transform;
+        part.localScale *= LyingSize;
+        part.rotation = shell.transform.rotation;
+        var middle = shell.transform.TransformPoint(inside.center) - part.TransformVector(figure.sprite.bounds.center);
+        // Before it by its depth alone: what hides the cocoon hides her too
+        middle.z = shell.transform.position.z - 0.0002f;
+        part.position = middle;
+        figure.sortingLayerID = shell.sortingLayerID;
+        figure.sortingOrder = shell.sortingOrder;
+        var colour = figure.color;
+        colour.a = LyingAlpha;
+        figure.color = colour;
+        TestEventLog.Log(
+            "run_cocoon_inside", ("size", LyingSize), ("shellWide", inside.size.x), ("shellHigh", inside.size.y)
+        );
     }
 
     private static void MakeHittable(GameObject made, Func<HitInstance, bool> onHit) {

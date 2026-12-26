@@ -338,6 +338,9 @@ internal class TakeEffect : MonoBehaviour {
     /// black on her own screen.</summary>
     private const float UntilBlack = 1.2f;
 
+    /// <summary>How long she takes to come out of the half seen state of the shell into her full strength.</summary>
+    private const float EmergeSeconds = 0.1f;
+
     private static readonly Color Pale = new(0.82f, 0.88f, 1f), Edge = new(0.04f, 0.04f, 0.09f);
 
     private static Material? _lineMaterial;
@@ -346,11 +349,14 @@ internal class TakeEffect : MonoBehaviour {
     private Transform _target = null!;
     private Action<Transform>? _arrive;
     private Transform? _holder, _figure;
-    private Vector3 _at;
+    private Vector3 _middle, _size;
+    private float _from = 1f, _faint = 1f;
+    private Vector2 _shake;
+    private float[] _tilt = [], _wide = [], _height = [], _climb = [], _round = [];
     private SpriteRenderer? _body, _white, _halo;
     private readonly List<SpriteRenderer> _rim = [];
     private LineRenderer[] _lines = [], _edges = [];
-    private Vector3[] _from = [];
+    private Vector3[] _starts = [];
     private float[] _launch = [], _lift = [], _angle = [];
     private float _time, _glowStart, _glowSeconds, _start, _spread, _flight, _wind, _nextTremble;
     private int _layer, _order;
@@ -412,7 +418,18 @@ internal class TakeEffect : MonoBehaviour {
             _holder.position = new Vector3(centre.x, bounds.max.y, figure!.transform.position.z);
             _figure = figure.transform;
             _figure.SetParent(_holder, true);
-            _at = _figure.localPosition;
+            // As she lay in the shell, or in her own size already
+            _faint = _body.color.a;
+            _from = _faint < 1f ? CocoonVisual.LyingSize : 1f;
+            _size = _figure.localScale / _from;
+            _middle = _holder.InverseTransformPoint(centre);
+            // Held where she will end when she has grown
+            var grown = size.y / _from;
+            var top = new Vector3(centre.x, centre.y + grown / 2f, _holder.position.z);
+            var move = top - _holder.position;
+            _holder.position = top;
+            _figure.position -= move;
+            _middle -= move;
             Order(_body, 3);
             if (full) {
                 MakeRim(_body);
@@ -440,20 +457,31 @@ internal class TakeEffect : MonoBehaviour {
         var thick = LooksSettings.Current.Thick;
         _lines = new LineRenderer[Strands];
         _edges = new LineRenderer[Strands];
-        _from = new Vector3[Strands];
+        _starts = new Vector3[Strands];
         _launch = new float[Strands];
         _lift = new float[Strands];
         _angle = new float[Strands];
+        _tilt = new float[Strands];
+        _wide = new float[Strands];
+        _height = new float[Strands];
+        _climb = new float[Strands];
+        _round = new float[Strands];
         for (var i = 0; i < Strands; i++) {
             _edges[i] = Line(0.045f * thick + 0.045f, Edge, Edge, 5);
             _lines[i] = Line(0.045f * thick, Color.white, Pale, 6);
-            _from[i] = centre + new Vector3(
+            _starts[i] = centre + new Vector3(
                 UnityEngine.Random.Range(-0.35f, 0.35f) * size.x, UnityEngine.Random.Range(-0.35f, 0.35f) * size.y, 0f
             );
             // One after another, each arc its own: mostly high, some low
             _launch[i] = _spread * i / (Strands - 1f);
             _lift[i] = i % 4 == 3 ? -0.6f : 1.2f + 2.2f * (i * 5 % Strands) / Strands;
             _angle[i] = i * 2.4f;
+            // No two wound alike: its own slant, width, height and way, so that they cross
+            _tilt[i] = UnityEngine.Random.Range(-0.45f, 0.45f) + (i % 5 == 2 ? (i % 2 == 0 ? 0.7f : -0.7f) : 0f);
+            _wide[i] = UnityEngine.Random.Range(0.7f, 1.2f);
+            _height[i] = -1f + 1.9f * (i * 9 % Strands) / (Strands - 1f) + UnityEngine.Random.Range(-0.12f, 0.12f);
+            _climb[i] = UnityEngine.Random.Range(-0.55f, 0.55f);
+            _round[i] = UnityEngine.Random.Range(2.2f, 4f) * Mathf.PI * (i % 3 == 0 ? -1f : 1f);
         }
     }
 
@@ -487,16 +515,22 @@ internal class TakeEffect : MonoBehaviour {
         var used = Mathf.Clamp01((_time - _start) / (_spread + _flight * 0.6f));
         var left = 1f - Mathf.Clamp01((used - 0.6f) / 0.4f);
 
-        if (_holder != null && _figure != null) {
+        var emerged = Mathf.SmoothStep(0f, 1f, _time / EmergeSeconds);
+        if (_holder != null && _figure != null && _body != null && _body.sprite != null) {
             _holder.localScale = new Vector3(1f - 0.45f * used, 1f - 0.85f * used, 1f);
             if (Time.deltaTime > 0f && _time >= _nextTremble) {
                 _nextTremble = _time + 0.035f;
-                var shake = UnityEngine.Random.insideUnitCircle * (0.025f + 0.03f * glow);
-                _figure.localPosition = _at + new Vector3(shake.x, shake.y, 0f);
+                _shake = UnityEngine.Random.insideUnitCircle * (0.025f + 0.03f * glow);
             }
+
+            // Grows about her middle
+            var scale = _size * Mathf.Lerp(_from, 1f, emerged);
+            _figure.localScale = scale;
+            _figure.localPosition = _middle + (Vector3) _shake -
+                                    _figure.localRotation * Vector3.Scale(_body.sprite.bounds.center, scale);
         }
 
-        if (_body != null) Alpha(_body, left);
+        if (_body != null) Alpha(_body, left * Mathf.Lerp(_faint, 1f, emerged));
         if (_white != null) Alpha(_white, glow * left);
         foreach (var rim in _rim) Alpha(rim, (0.75f + 0.25f * glow) * left);
         if (_halo != null) {
@@ -547,24 +581,32 @@ internal class TakeEffect : MonoBehaviour {
     }
 
     private Vector3 At(int i, float u, Vector3 to) {
-        var band = (i / (Strands - 1f) - 0.5f) * 1.5f;
-        var end = to + new Vector3(Mathf.Cos(_angle[i]) * 0.8f, band + Mathf.Sin(_angle[i]) * 0.3f, 0f);
-        if (u <= 1f) {
-            var middle = Vector3.Lerp(_from[i], end, 0.5f) + Vector3.up * _lift[i];
-            var a = Vector3.Lerp(_from[i], middle, u);
-            var b = Vector3.Lerp(middle, end, u);
-            return Vector3.Lerp(a, b, u);
-        }
+        if (u > 1f) return to + Wound(i, u - 1f);
 
-        var part = u - 1f;
-        var tight = part * part;
-        // Once or twice round, ever narrower
-        var turn = _angle[i] + part * Mathf.PI * (i % 2 == 0 ? 3f : 3.6f);
-        var width = Mathf.Lerp(0.8f, 0.16f, tight);
-        return to + new Vector3(
-            Mathf.Cos(turn) * width, band * (1f - 0.45f * tight) + Mathf.Sin(turn) * width * 0.38f, 0f
-        );
+        var end = to + Wound(i, 0f);
+        var middle = Vector3.Lerp(_starts[i], end, 0.5f) + Vector3.up * _lift[i];
+        var a = Vector3.Lerp(_starts[i], middle, u);
+        var b = Vector3.Lerp(middle, end, u);
+        return Vector3.Lerp(a, b, u);
     }
+
+    /// <summary>Where a thread is on its way round her, from where it meets her (0) to drawn tight (1).</summary>
+    private Vector3 Wound(int i, float part) {
+        var tight = part * part;
+        var turn = _angle[i] + part * _round[i];
+        var height = _height[i] + _climb[i] * part;
+        var width = Shape(height) * _wide[i] * Mathf.Lerp(1.25f, 0.55f, tight);
+        var across = Mathf.Cos(turn) * width;
+        // Seen a little from above, and slanted
+        return new Vector3(across, height + Mathf.Sin(turn) * width * 0.25f + across * _tilt[i], 0f);
+    }
+
+    /// <summary>Half the width of who is wrapped, by the height from their middle: narrow at feet and neck.</summary>
+    private static float Shape(float height) =>
+        height < -0.5f ? Mathf.Lerp(0.2f, 0.7f, (height + 1.1f) / 0.6f)
+        : height < 0.3f ? Mathf.Lerp(0.7f, 0.3f, (height + 0.5f) / 0.8f)
+        : height < 0.75f ? Mathf.Lerp(0.3f, 0.55f, (height - 0.3f) / 0.45f)
+        : Mathf.Lerp(0.55f, 0.2f, (height - 0.75f) / 0.5f);
 
     private void Arrive() {
         try {
