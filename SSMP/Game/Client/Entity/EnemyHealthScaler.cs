@@ -167,6 +167,12 @@ internal class EnemyHealthScaler {
             return 1f;
         }
 
+        // Manhunt: a boss is only as tough as the runners who fight it
+        if (isBoss && Arena.HuntFights.InMatch) {
+            players = System.Math.Max(1, (Arena.HuntFights.LocalIsRunner ? 1 : 0) +
+                                         _playerData.Values.Count(p => Counts(p) && !Arena.HuntFights.IsHunter(p.Id)));
+        }
+
         var cap = _serverSettings.EnemyHealthScalingMaxPlayers;
         if (cap > 0) {
             players = System.Math.Min(players, cap);
@@ -180,8 +186,14 @@ internal class EnemyHealthScaler {
     /// Count the players in the local scene, including the local player.
     /// </summary>
     private int CountPlayersInScene() {
-        return 1 + _playerData.Values.Count(p => p.IsInLocalScene);
+        return 1 + _playerData.Values.Count(Counts);
     }
+
+    /// <summary>
+    /// Whether a remote player counts: in the room and not dead in a Steel Soul run. Who watches from afar is in none.
+    /// </summary>
+    private static bool Counts(ClientPlayerData player) =>
+        player.IsInLocalScene && PlayerTargetRegistry.DeadForGood?.Invoke(player.Id) != true;
 
     /// <summary>
     /// Periodic update that registers new entities and applies factor changes.

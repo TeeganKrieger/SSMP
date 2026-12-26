@@ -13,6 +13,7 @@
 // 2026-12-25: Spectators of the whole world are sent what happens in the room they watch
 // 2026-12-25: Gamemodes: locked settings, the dead of a Steel Soul run, no more old Steel Soul wipe
 // 2026-12-25: Manhunt: teams, who is told where players are, closed boss rooms, hunters change nothing of the world
+// 2026-12-25: Manhunt: hunters in fights, boss rooms and enemy targeting; who counts for health scaling
 
 using System;
 using Newtonsoft.Json;
@@ -393,7 +394,14 @@ internal abstract partial class ServerManager : IServerManager {
             NetServer, id => _playerData.TryGetValue(id, out var p) ? p : null, () => _playerData.Values
         );
         // The dead of a Steel Soul run are no fighters
-        _fightTracker = new ServerFightTracker(ArenaManager, LivingPlayers, _teleportManager.IsInBossFight);
+        _fightTracker = new ServerFightTracker(ArenaManager, LivingPlayers, _teleportManager.IsInBossFight) {
+            Outsider = IsHunter
+        };
+        ArenaManager.Hunt.IsHunter = IsHunter;
+        ArenaManager.Hunt.FollowDelay = () => Worlds.Rules?.HuntFollowDelay ?? 5;
+        ArenaManager.Hunt.Changed += Worlds.OnHuntArenas;
+        ArenaManager.Hunt.PresenceChanged += Worlds.OnHuntPresence;
+        Worlds.Arenas = ArenaManager.Hunt;
         // Before the death modes, which ask the tracker
         _teleportManager.BossStatusChanged += _fightTracker.OnBossStatus;
         ServerShutdownEvent += _fightTracker.Reset;
@@ -409,14 +417,14 @@ internal abstract partial class ServerManager : IServerManager {
         _fightTracker.FirstBlowDeath += _bossDeathManager.OnFirstBlowDeath;
         _bossDeathManager.WentDown += OnPlayerDown;
         _bossDeathManager.GotUp += OnPlayerGotUp;
-        _lateWins = new ServerLateWins(LivingPlayers, IsDefeatStored, StoreLateWin);
+        _lateWins = new ServerLateWins(FightingPlayers, IsDefeatStored, StoreLateWin);
         _bossDeathManager.WentDown += id => _lateWins.SetDown(id, true);
         _bossDeathManager.GotUp += id => _lateWins.SetDown(id, false);
         _bossDeathManager.Decided += OnBossDecided;
         PlayerDisconnectEvent += player => _lateWins.SetDown(player.Id, false);
         ServerShutdownEvent += _lateWins.Reset;
         _bossJoinManager = new ServerBossJoinManager(
-            NetServer, InternalServerSettings, _fightTracker, LivingPlayers,
+            NetServer, InternalServerSettings, _fightTracker, FightingPlayers,
             _bossDeathManager.IsLockedOut, _bossDeathManager.IsOut
         ) { IsCarrying = Worlds.IsCarrying };
         _teleportManager.BossStatusChanged += _bossDeathManager.OnBossStatus;
@@ -1525,8 +1533,11 @@ internal abstract partial class ServerManager : IServerManager {
         if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.Data)) {
             var filteredGenericData = new List<EntityNetworkData>(entityUpdate.GenericData.Count);
 
+            // A hunter cannot hurt a boss
+            var guarded = IsHunter(id) && IsBossFought(playerData.CurrentScene);
             foreach (var updateData in entityUpdate.GenericData) {
                 updateData.SenderId = id;
+                if (guarded && updateData.Type is EntityComponentType.Health or EntityComponentType.Death) continue;
 
                 if (updateData.Type == EntityComponentType.Health &&
                     !playerData.IsSceneHost &&
@@ -1818,7 +1829,8 @@ internal abstract partial class ServerManager : IServerManager {
 
         Logger.Info($"Received PlayerDeath data from ({id}, {playerData.Username})");
 
-        _bossDeathManager.OnPlayerDeath(id, playerData.CurrentScene);
+        // A hunter respawns instead of going down in a fight
+        if (!IsHunter(id)) _bossDeathManager.OnPlayerDeath(id, playerData.CurrentScene);
         // After the death modes: the end of a fight without doors must find the death counted there
         _fightTracker.OnPlayerDeath(id, playerData.CurrentScene);
 
@@ -1865,6 +1877,16 @@ internal abstract partial class ServerManager : IServerManager {
         }
     }
 
+    /// <summary>Whether a boss fight runs in this room, or could: its boss is not beaten.</summary>
+    private bool IsBossFought(string scene) {
+        if (_fightTracker.IsFightRunning(scene)) return true;
+        if (HuntBossRooms.Find(scene) is not { Flag: { } flag } room) return false;
+
+        var world = (Hunt.IHuntWorld) Worlds;
+        if (room.Act3Flag != null && world.IsSet("blackThreadWorld")) flag = room.Act3Flag;
+        return !world.IsSet(flag);
+    }
+
     /// <summary>Whether what this player's game reports of the world is not to be taken (Manhunt).</summary>
     private bool IsHuntOutsider(ushort id) =>
         Worlds.Gamemode == Gamemode.Manhunt && Worlds.HuntTeamOf(id) != HuntTeam.Runner;
@@ -1907,7 +1929,7 @@ internal abstract partial class ServerManager : IServerManager {
     private void OnRunDeath(ushort id) {
         if (!_playerData.TryGetValue(id, out var playerData)) return;
 
-        _bossDeathManager.OnPlayerDeath(id, playerData.CurrentScene);
+        if (!IsHunter(id)) _bossDeathManager.OnPlayerDeath(id, playerData.CurrentScene);
         _fightTracker.OnPlayerDeath(id, playerData.CurrentScene);
         HandOverHostOfFallen(id, playerData);
     }

@@ -10,6 +10,7 @@
 // 2026-12-24: Worlds: joining, hosts too, picks a server character; added shared quests and settings menu link
 // 2026-12-24 to 2026-12-25: Map whereabouts, web page face pictures, arena door checks, session state flag
 // 2026-12-25: Character difficulty of worlds and the client side of Steel Soul runs
+// 2026-12-25: Manhunt matches on the players' side, joining again through the menu
 // 2026-12-25: Wired in spectating anywhere in the world; nothing of a watched room is sent
 
 using System;
@@ -28,6 +29,7 @@ using SSMP.Eventing;
 using SSMP.Fsm;
 using SSMP.Game.Client.Difficulty;
 using SSMP.Game.Client.Entity;
+using SSMP.Game.Client.Hunt;
 using SSMP.Game.Client.Save;
 using SSMP.Game.Client.World;
 using SSMP.Game.Client.Reward;
@@ -60,7 +62,7 @@ namespace SSMP.Game.Client;
 /// <summary>
 /// Class that manages the client state (similar to ServerManager).
 /// </summary>
-internal class ClientManager : IClientManager {
+internal partial class ClientManager : IClientManager {
     #region Internal client manager variables and properties
 
     /// <summary>
@@ -190,6 +192,9 @@ internal class ClientManager : IClientManager {
     /// Sends the player back to the bench (<c>/return</c>).
     /// </summary>
     private ClientReturnManager? _returnManager;
+
+    /// <summary>The players' part of a Manhunt match.</summary>
+    private readonly HuntManager _huntManager;
 
     /// <summary>The client side of a Steel Soul run.</summary>
     private readonly Run.RunManager _runManager;
@@ -394,7 +399,8 @@ internal class ClientManager : IClientManager {
         );
         // Down in a fight, dead in a Steel Soul run or watching
         Func<bool> isOut = () =>
-            _bossDeathManager.IsDown || _runManager?.IsOut == true || _worldSpectator.IsActive;
+            _bossDeathManager.IsDown || _runManager?.IsOut == true || _huntManager?.IsOut == true ||
+            _worldSpectator.IsActive;
         _arenaSync.LocalDown = isOut;
         _bossJoinManager = new BossJoinManager(
             netClient, _serverSettings, modSettings, _entityManager, _arenaSync, _teleportManager, _bossDeathManager
@@ -420,7 +426,8 @@ internal class ClientManager : IClientManager {
             netClient, _entityManager, serverSettings, () => _username ?? ""
         ) {
             InBossFight = () => _teleportManager.IsInBossFight,
-            OwnCharacter = () => _saveManager.HasSessionCharacter,
+            // Hunters get no boss rewards: what they get follows the runners
+            OwnCharacter = () => _saveManager.HasSessionCharacter && !HuntLink.Current.IsHunter,
             IsDown = isOut
         };
         _bossRewardManager.DefeatedHere += _sceneEffectSync.OnBossFell;
@@ -438,6 +445,7 @@ internal class ClientManager : IClientManager {
         );
 
         _saveManager.IsDown = isOut;
+        _saveManager.SendsNothing = () => HuntLink.Current.IsHunter;
         _questSync = new Quest.QuestSync(
             netClient, serverSettings, _saveManager, _history, isOut
         );
@@ -449,6 +457,7 @@ internal class ClientManager : IClientManager {
                     crestType: CrestTypeExt.TryFromInternal(PlayerData.instance.CurrentCrestID)
                 );
                 _runManager?.OnCharacterLoaded();
+                _huntManager?.OnCharacterLoaded();
             }
         );
 
@@ -456,6 +465,11 @@ internal class ClientManager : IClientManager {
         _runManager.Spectator = _worldSpectator;
         _worldSession.CharacterPicked += result => _difficultyManager.SetCharacterProfile(result.Difficulty, false);
         _worldSession.DifficultyChanged += profile => _difficultyManager.SetCharacterProfile(profile, true);
+
+        _huntManager = new HuntManager(
+            netClient, _playerData, _worldSession, _bossDeathManager, _runManager, _worldSpectator,
+            () => _username ?? "", () => MonoBehaviourUtil.Instance.StartCoroutine(RejoinThroughMenu())
+        );
 
         _commandManager = new ClientCommandManager();
         var eventAggregator = new EventAggregator();
@@ -500,6 +514,7 @@ internal class ClientManager : IClientManager {
         // Register handlers for events from UI
         _uiManager.RequestClientConnectEvent +=
             (address, port, username, transportType, autoConnect, fallbackAddress) => {
+                _lastJoin = (address, port, username, transportType, autoConnect, fallbackAddress);
                 _autoConnect = autoConnect;
                 Connect(address, port, username, transportType, fallbackAddress);
             };
@@ -560,6 +575,8 @@ internal class ClientManager : IClientManager {
             Entity.Action.RoarStun.RegisterHooks();
             _bossDeathManager.RegisterHooks();
             _runManager.RegisterHooks();
+            // After both: it stands before them at a death
+            _huntManager.RegisterHooks();
             _bossJoinManager.RegisterHooks();
             _enemyHealthScaler.RegisterHooks();
         }
@@ -606,6 +623,7 @@ internal class ClientManager : IClientManager {
             _bossStarterGuard.DeregisterHooks();
             _introTalkSync.DeregisterHooks();
             Entity.Action.RoarStun.DeregisterHooks();
+            _huntManager.DeregisterHooks();
             _bossDeathManager.DeregisterHooks();
             // After the death modes: it leaves a guard in the place they had for deaths
             _runManager.DeregisterHooks();
@@ -649,10 +667,13 @@ internal class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new JoinSlotCommand(_modSettings));
         _commandManager.RegisterCommand(new UnstickCommand());
         _returnManager = new ClientReturnManager(
-            _serverSettings, () => _saveManager.IsHostingServer, () => _teleportManager.IsInBossFight
+            _serverSettings,
+            // The host has no exception in a gamemode with rules
+            () => _saveManager.IsHostingServer && _worldSession.Gamemode == Game.World.Gamemode.Standard,
+            () => _teleportManager.IsInBossFight
         ) {
             ReleaseHeldRespawn = () => _bossDeathManager.TryRelease("return_command"),
-            RunForbids = () => _runManager.NoReturn()
+            RunForbids = () => HuntLink.Current.InMatch ? "Not during a match" : _runManager.NoReturn()
         };
         _commandManager.RegisterCommand(new ReturnCommand(_returnManager));
         _commandManager.RegisterCommand(new NetStatsCommand(_netStatsReporter.Report));
@@ -761,6 +782,7 @@ internal class ClientManager : IClientManager {
             _roomSync.RegisterPacketHandlers(_packetManager);
             _bossDeathManager.RegisterPacketHandlers(_packetManager);
             _runManager.RegisterPacketHandlers(_packetManager);
+            _huntManager.RegisterPacketHandlers(_packetManager);
             _bossJoinManager.RegisterPacketHandlers(_packetManager);
         }
     }
@@ -801,6 +823,7 @@ internal class ClientManager : IClientManager {
             _roomSync.DeregisterPacketHandlers(_packetManager);
             _bossDeathManager.DeregisterPacketHandlers(_packetManager);
             _runManager.DeregisterPacketHandlers(_packetManager);
+            _huntManager.DeregisterPacketHandlers(_packetManager);
             _bossJoinManager.DeregisterPacketHandlers(_packetManager);
         }
     }
@@ -914,8 +937,8 @@ internal class ClientManager : IClientManager {
         _worldSession.OnDisconnected();
         _settingsLink.OnDisconnect();
 
-        // Leave Steam Lobby in case we are connected
-        if (SteamManager.IsInLobby) {
+        // Leave Steam Lobby in case we are connected, unless we join again at once
+        if (SteamManager.IsInLobby && !_rejoining) {
             Logger.Info("Leaving Steam lobby.");
             SteamManager.LeaveLobby();
         }
@@ -955,6 +978,12 @@ internal class ClientManager : IClientManager {
     /// </summary>
     /// <param name="result">The result of the failed connection.</param>
     private void OnConnectFailed(ConnectionFailedResult result) {
+        if (_rejoining) {
+            // Tried again by the rejoin; the host's server stays
+            TestEventLog.Log("connect_failed", ("reason", result.Reason.ToString()), ("rejoin", true));
+            return;
+        }
+
         _uiManager.OnFailedConnect(result, _lastFallbackAddress);
 
         // A joined Steam lobby is of no use without the connection

@@ -40,7 +40,7 @@ internal partial class ServerFightTracker {
 
         win.At = now;
         if (_rooms.TryGetValue(scene, out var room)) win.Bosses.UnionWith(room.Bosses);
-        foreach (var player in _getPlayers().Where(p => p.CurrentScene == scene)) {
+        foreach (var player in Fighters().Where(p => p.CurrentScene == scene)) {
             if (!win.Players.ContainsKey(player.Id)) {
                 win.Players[player.Id] = player.Username;
                 TestEventLog.Log("boss_win_member", ("scene", scene), ("player", player.Username));

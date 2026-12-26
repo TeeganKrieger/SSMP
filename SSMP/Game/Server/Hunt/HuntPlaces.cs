@@ -2,7 +2,6 @@
 
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 
 namespace SSMP.Game.Server.Hunt;
 
@@ -26,22 +25,6 @@ internal static class HuntPlaces {
         ("UnlockedAqueductStation", "Bellway_Aqueduct", "AQUEDUCT")
     ];
 
-    /// <summary>Rooms with a boss, and the flag that is set once it is beaten.</summary>
-    public static readonly (string Scene, string Flag)[] BossRooms = [
-        ("Tut_03", "defeatedMossMother"), ("Bone_05", "defeatedBellBeast"), ("Bone_15", "skullKingDefeated"),
-        ("Bone_East_08", "defeatedSongGolem"), ("Ant_19", "defeatedBoneFlyerGiant"),
-        ("Dock_09", "defeatedDockForemen"), ("Belltown_Shrine", "spinnerDefeated"),
-        ("Belltown_08", "defeatedWispPyreEffigy"), ("Shellwood_22", "defeatedSeth"),
-        ("Coral_Judge_Arena", "defeatedLastJudge"), ("Coral_11", "defeatedCoralDrillerSolo"),
-        ("Coral_29", "defeatedZapCoreEnemy"), ("Coral_39", "defeatedGreyWarrior"),
-        ("Cog_Dancers", "defeatedCogworkDancers"), ("Organ_01", "defeatedPhantom"),
-        ("Song_Tower_01", "defeatedLaceTower"), ("Library_13", "defeatedTrobbio"),
-        ("Ward_02", "wardBossDefeated"), ("Hang_07", "defeatedSongChevalierBoss"),
-        ("Shadow_18", "DefeatedSwampShaman"), ("Clover_10", "defeatedCloverDancers"),
-        ("Clover_19", "defeatedWhiteCloverstag"), ("Bay_Cave_10", "defeatedBlueAngel"),
-        ("Bay_Cave_11", "defeatedKelpPirateCrew"), ("Bay_Island_Pillars", "defeatedBayGull")
-    ];
-
     private static readonly Dictionary<string, string> Zones = new() {
         ["PATH_OF_BONE"] = "The Marrow", ["GREYMOOR"] = "Greymoor", ["SHELLWOOD_THICKET"] = "Shellwood",
         ["RED_CORAL_GORGE"] = "Sands of Karak", ["CITY_OF_SONG"] = "Choral Chambers", ["THE_SLAB"] = "The Slab",
@@ -62,6 +45,4 @@ internal static class HuntPlaces {
 
         return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(zone.Replace('_', ' ').ToLowerInvariant());
     }
-
-    public static string? FlagOfBossRoom(string scene) => BossRooms.FirstOrDefault(r => r.Scene == scene).Flag;
 }

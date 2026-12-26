@@ -25,6 +25,9 @@ internal interface IHuntWorld {
     /// <summary>Whether a value of the world is set.</summary>
     bool IsSet(string playerData);
 
+    /// <summary>The boss rooms that are shut for a hunter, and among them those without a runner and the full.</summary>
+    List<string> ClosedFor(ushort id, WorldRules rules, List<string> early, List<string> full);
+
     /// <summary>The run of the runners by Steel Soul rules, null if they do not lose that way.</summary>
     ServerRunManager? Run { get; }
 

@@ -111,7 +111,9 @@ internal class BossStarterGuard {
 
         foreach (var starter in BossStarterTable.Starters) {
             if (starter.Scene == scene && Find(starter.Object, starter.RoomState) is { } fsm) {
-                TickStarter(starter, fsm, pd, isHost);
+                // Manhunt: only runners start a boss
+                if (Arena.HuntFights.LocalIsHunter) SetLocked(starter.Object, true, "hunter");
+                else TickStarter(starter, fsm, pd, isHost);
             }
         }
 

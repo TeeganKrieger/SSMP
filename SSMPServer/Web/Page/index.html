@@ -47,6 +47,7 @@
 <button type="button" role="tab" id="tab-settings" aria-controls="panel-settings"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-settings"/></svg><span>Settings</span></button>
 <button type="button" role="tab" id="tab-players" aria-controls="panel-players"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-players"/></svg><span>Players</span></button>
 <button type="button" role="tab" id="tab-world" aria-controls="panel-world"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-world"/></svg><span>World</span></button>
+<button type="button" role="tab" id="tab-match" aria-controls="panel-match" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-match"/></svg><span>Match</span></button>
 <button type="button" role="tab" id="tab-characters" aria-controls="panel-characters" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-one"/></svg><span>Characters</span></button>
 <button type="button" role="tab" id="tab-map" aria-controls="panel-map" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-map"/></svg><span>Map</span></button>
 </div>
@@ -100,6 +101,20 @@
 </div>
 </div>
 <aside id="world-details" class="details" aria-label="Details"></aside>
+</section>
+
+<section id="panel-match" class="panel full" role="tabpanel" aria-labelledby="tab-match" hidden>
+<div class="scroll">
+<h2 id="match-title"></h2>
+<svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
+<p class="note" id="match-note"></p>
+<div id="match-teams"></div>
+<h2 id="match-rules-title">Rules</h2>
+<svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
+<p class="note" id="match-rules-note"></p>
+<div id="match-rules" class="rows" role="group" aria-labelledby="match-rules-title"></div>
+<div id="match-recap"></div>
+</div>
 </section>
 
 <section id="panel-characters" class="panel" role="tabpanel" aria-labelledby="tab-characters" hidden>

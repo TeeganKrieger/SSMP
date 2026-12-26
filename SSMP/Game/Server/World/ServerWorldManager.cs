@@ -809,7 +809,8 @@ internal partial class ServerWorldManager : IDisposable {
         var runs = _run != null && ((IRunWorld) this).Takes(id);
         Send(peer, WorldMessageKind.CharacterPickResult, new CharacterPickResult {
             Id = id, Name = character.Name, Save = character.Save?.ToString(), SaveCounter = character.SavedAt,
-            Gamemode = _save.Meta.Gamemode, Rules = _save.Rules, Difficulty = own,
+            // The runners of a match play their run by the rules that hold for them
+            Gamemode = _save.Meta.Gamemode, Rules = runs && _hunt != null ? _runnerRules : _save.Rules, Difficulty = own,
             Run = runs ? _run!.Describe(id) : null
         });
         TestEventLog.Log(

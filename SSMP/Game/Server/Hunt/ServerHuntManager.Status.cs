@@ -38,9 +38,13 @@ internal partial class ServerHuntManager {
                     dead.Add(peer.Id);
                 }
 
-                if (member.Team == HuntTeam.Hunter && _world.Locate(peer.Id) is { } place &&
-                    ClosedFor(peer.Id).Contains(place.Scene)) {
-                    refused.Add(peer.Id);
+                if (member.Team == HuntTeam.Hunter && _world.Locate(peer.Id) is { } place) {
+                    var (closed, early, _) = ClosedFor(peer.Id);
+                    // A room without a defeat field is only shut while a boss is seen there, which only games know
+                    if (closed.Contains(place.Scene) &&
+                        !(early.Contains(place.Scene) && HuntBossRooms.Find(place.Scene)?.Flag == null)) {
+                        refused.Add(peer.Id);
+                    }
                 }
             }
         }
@@ -55,6 +59,7 @@ internal partial class ServerHuntManager {
         _sentAt = Now();
         _number++;
         Refresh();
+        _shut = InMatch ? Shut() : "";
         var players = Here().Where(m => m.Peer.Ready).ToList();
         var stations = players.Any(m => m.Member is { Team: HuntTeam.Hunter, Role: HuntRole.Waiting, FirstSpawn: false })
             ? Stations()
@@ -66,7 +71,7 @@ internal partial class ServerHuntManager {
             status.CanManage = peer.CanManage;
             status.Abilities = hunter ? State.Abilities.ToList() : [];
             status.Stations = hunter && member is { Role: HuntRole.Waiting, FirstSpawn: false } ? stations : null;
-            status.ClosedArenas = hunter ? ClosedFor(peer.Id) : [];
+            if (hunter) (status.ClosedArenas, status.EarlyArenas, status.FullArenas) = ClosedFor(peer.Id);
             if (!InMatch && State.Recap is { } recap &&
                 !(_recapSent.TryGetValue(peer.Id, out var had) && had == recap.Match)) {
                 status.Recap = recap;
@@ -151,8 +156,6 @@ internal partial class ServerHuntManager {
         }
 
         ResetMatch();
-        _closed.Clear();
-        _inside.Clear();
         _world.SetRun(false);
         _world.NewGame(false);
         Refresh();

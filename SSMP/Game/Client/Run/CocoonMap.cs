@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SSMP.Game.World;
 using SSMP.Util;
 using UnityEngine;
@@ -17,16 +18,20 @@ namespace SSMP.Game.Client.Run;
 internal class CocoonMap {
     private readonly List<GameObject> _marks = [];
 
-    public void Show(GameMap map, IReadOnlyCollection<RunCocoon> cocoons) {
+    public void Show(GameMap map, IReadOnlyCollection<RunCocoon> cocoons) =>
+        Show(
+            map, cocoons.Where(c => c.Carrier == null).Select(c => (c.Scene, c.X, c.Y)).ToList(),
+            map.shadeMarker == null ? null : map.shadeMarker.gameObject
+        );
+
+    /// <summary>Marks of other things that are at a place in a room.</summary>
+    public void Show(GameMap map, IReadOnlyCollection<(string Scene, float X, float Y)> places, GameObject? template) {
         Clear();
         try {
-            var template = map.shadeMarker;
             if (template == null) return;
 
             var here = SceneUtil.GetCurrentSceneName();
-            foreach (var cocoon in cocoons) {
-                if (cocoon.Carrier != null) continue;
-
+            foreach (var cocoon in places) {
                 var zone = map.GetMapZoneFromSceneName(cocoon.Scene);
                 if (zone == GlobalEnums.MapZone.NONE) continue;
 
@@ -38,10 +43,10 @@ internal class CocoonMap {
                     current ? new Vector2(cocoon.X, cocoon.Y) : new Vector2(0.5f, 0.5f), scene, sceneObject,
                     scenePosition, current ? map.currentSceneSize : Vector2.one
                 );
-                var mark = Object.Instantiate(template.gameObject, template.transform.parent);
+                var mark = Object.Instantiate(template, template.transform.parent);
                 mark.name = "SSMP Cocoon Mark";
                 // The script would hide it, and move it where the own cocoon is
-                Object.DestroyImmediate(mark.GetComponent<ShadeMarkerArrow>());
+                if (mark.GetComponent<MapMarkerArrow>() is { } arrow && arrow != null) Object.DestroyImmediate(arrow);
                 mark.transform.localPosition = new Vector3(position.x, position.y, template.transform.localPosition.z);
                 mark.SetActive(true);
                 _marks.Add(mark);

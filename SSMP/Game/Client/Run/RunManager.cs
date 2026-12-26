@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GlobalEnums;
 using SSMP.Game.Client.BossDeath;
+using SSMP.Game.Client.Hunt;
 using SSMP.Game.Client.Save;
 using SSMP.Game.Client.Spectate;
 using SSMP.Game.Client.World;
@@ -35,6 +36,9 @@ internal partial class RunManager {
     private readonly SaveManager _saveManager;
     private readonly WorldSession _worldSession;
     private readonly BossDeathManager _bossDeath;
+
+    /// <summary>The own character died, in the run of a Steel Soul world or as a runner of a match.</summary>
+    public event Action? Died;
 
     /// <summary>Watching the others, null without it: the screen then stays black.</summary>
     public IWorldSpectator? Spectator;
@@ -76,10 +80,26 @@ internal partial class RunManager {
         bossDeath.SteelGetsUp = () => _worldSession.Rules?.GetUpAfterBoss == true;
         bossDeath.SteelDied = OnDied;
         bossDeath.OutOfTheRun = () => IsOut;
+        PlayerTargetRegistry.DeadForGood = id =>
+            Active && _status?.Characters.Any(c => c.Player == id && c.Life != LifeState.Alive) == true;
     }
 
-    /// <summary>Whether the game holds a character of a Steel Soul world.</summary>
-    public bool Active => _worldSession.Gamemode == Gamemode.SteelSoul && _worldSession.HoldsCharacter;
+    /// <summary>Whether the world's character plays by Steel Soul: its world is one, or it is a runner of a match.</summary>
+    private bool Steel => _worldSession.Gamemode == Gamemode.SteelSoul ||
+                          Match && HuntLink.Current.OwnTeam == HuntTeam.Runner &&
+                          HuntRules.SteelRunners(HuntLink.Current.Rules);
+
+    private bool Match => _worldSession.Gamemode == Gamemode.Manhunt;
+
+    /// <summary>Whether the game holds such a character.</summary>
+    public bool Active => Steel && _worldSession.HoldsCharacter;
+
+    /// <summary>
+    /// What the save says of the mode. A match keeps the game's own Steel Soul off: runners and hunters would else see
+    /// different things in one world.
+    /// </summary>
+    private PermadeathModes ModeFor(LifeState? life) =>
+        Match ? PermadeathModes.Off : life == LifeState.Fallen ? PermadeathModes.Dead : PermadeathModes.On;
 
     /// <summary>Whether the own player is dead: nothing of the game is theirs to do.</summary>
     public bool IsOut => Active && (_phase is Phase.Dying or Phase.Watching or Phase.Waking ||
@@ -137,7 +157,7 @@ internal partial class RunManager {
     private void OnPicked(CharacterPickResult result) {
         _loaded = false;
         Reset();
-        if (result.Gamemode != Gamemode.SteelSoul) return;
+        if (result.Gamemode != Gamemode.SteelSoul && result.Gamemode != Gamemode.Manhunt) return;
 
         // A state that arrived before the answer is at least as new
         _mine = _status?.Characters.FirstOrDefault(c => c.Id == result.Id) ?? result.Run ??
@@ -149,9 +169,9 @@ internal partial class RunManager {
     /// places of its wish are the world's, and somebody who was revived while away wakes at that bench.
     /// </summary>
     private void OnLoading(PlayerData pd) {
-        if (_worldSession.Gamemode != Gamemode.SteelSoul) return;
+        if (!Steel) return;
 
-        pd.permadeathMode = _mine?.Life == LifeState.Fallen ? PermadeathModes.Dead : PermadeathModes.On;
+        pd.permadeathMode = ModeFor(_mine?.Life);
         ApplySpots(pd);
         if (_mine is { Life: LifeState.Alive, Wake: { } wake }) {
             ApplyWakePlace(pd, wake);
@@ -329,24 +349,22 @@ internal partial class RunManager {
     /// The game's own death would make it a lost Steel Soul save.
     /// </summary>
     private void AddGuard() {
-        EventHooks.InterceptsDeath = (hero, nonLethal, _) => {
+        EventHooks.InterceptsDeath = _guard = (hero, nonLethal, _) => {
             if (nonLethal || !_worldSession.HoldsCharacter) return null;
 
             PlayerData.instance.health = PlayerData.instance.CurrentMaxHealth;
             TestEventLog.Log("run_death_guarded");
             return Nothing();
         };
-        _guarded = true;
     }
 
     private void RemoveGuard() {
-        if (!_guarded) return;
-
-        _guarded = false;
-        EventHooks.InterceptsDeath = null;
+        // Only the own one: the death modes have put theirs in its place by now
+        if (_guard != null && EventHooks.InterceptsDeath == _guard) EventHooks.InterceptsDeath = null;
+        _guard = null;
     }
 
-    private bool _guarded;
+    private Func<HeroController, bool, HeroController.DeathTypes, System.Collections.IEnumerator?>? _guard;
 
     private static System.Collections.IEnumerator Nothing() {
         yield break;

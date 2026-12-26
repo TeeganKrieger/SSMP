@@ -254,6 +254,12 @@ internal partial class WorldUi : IWorldUi {
         CharacterList list, string? lastUsedId, string username, bool canEdit, string? notice,
         Action<CharacterPick?> onPicked, Action<CharacterEdit> onEdit
     ) {
+        // A Manhunt world has its lobby instead, and the match gives everyone their character
+        if (list.World.Gamemode == Gamemode.Manhunt) {
+            Log("characters", "manhunt");
+            return;
+        }
+
         if (!InCharacterFlow) _error = "";
         Open(CharactersPage);
         _giveUp = () => onPicked(null);

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SSMP.Game.Client.Save;
+using SSMP.Game.Server.Arena;
 using SSMP.Game.Server.Hunt;
 using SSMP.Game.Server.Run;
 using SSMP.Game.Settings;
@@ -28,6 +29,22 @@ internal partial class ServerWorldManager : IHuntWorld, IHuntAdmin {
     public Action<ushort, HuntMessage> SendHunt {
         set => _sendHunt = value;
     }
+
+    /// <summary>Who is inside which boss area, as the games report it.</summary>
+    public ServerHuntArenas? Arenas { get; set; }
+
+    /// <summary>What is shut for hunters may have changed. From any thread.</summary>
+    public void OnHuntArenas() {
+        if (InMatch) Post(() => _hunt?.UpdateArenas());
+    }
+
+    /// <summary>A player came into the boss area of a room, or left it. From any thread.</summary>
+    public void OnHuntPresence(ushort id, string scene, bool inside) {
+        if (InMatch) Post(() => _hunt?.OnPresence(id, scene, inside));
+    }
+
+    List<string> IHuntWorld.ClosedFor(ushort id, WorldRules rules, List<string> early, List<string> full) =>
+        Arenas?.ClosedFor(id, rules, ((IHuntWorld) this).IsSet, early, full) ?? [];
 
     /// <summary>The map zone of a player's room and of the map that has it.</summary>
     public Func<ushort, (string Zone, string MapZone)>? Zones { get; set; }

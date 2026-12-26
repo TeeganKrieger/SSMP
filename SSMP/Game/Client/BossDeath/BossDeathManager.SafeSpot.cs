@@ -255,6 +255,8 @@ internal partial class BossDeathManager {
         HeroController self, int amount, bool playEffects, string damageEvent, bool canDie,
         bool allowFracturedMaskBreak, bool justTakeHealth, HeroController.DeathTypes deathType
     ) {
+        if (amount > 0 && IsHuntSafe) return;
+
         var playerData = PlayerData.instance;
         if (Time.time < _risenUntil && amount > 0 && playerData != null &&
             playerData.health + playerData.healthBlue <= Mathf.Max(LastHealth, amount) &&

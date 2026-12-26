@@ -125,6 +125,11 @@ internal partial class ServerFightTracker {
     private readonly Func<IEnumerable<ServerPlayerData>> _getPlayers;
     private readonly Func<ServerPlayerData, bool> _inBossFight;
 
+    /// <summary>Who is in a room without counting for its fight: the hunters of Manhunt.</summary>
+    public Func<ushort, bool> Outsider = _ => false;
+
+    private IEnumerable<ServerPlayerData> Fighters() => _getPlayers().Where(p => !Outsider(p.Id));
+
     private readonly object _lock = new();
     private readonly Dictionary<string, Room> _rooms = new();
 
@@ -224,7 +229,7 @@ internal partial class ServerFightTracker {
                 return arenas;
             }
 
-            var players = _getPlayers().Where(p => p.CurrentScene == scene).Select(p => p.Id).ToList();
+            var players = Fighters().Where(p => p.CurrentScene == scene).Select(p => p.Id).ToList();
             if (room.Open) {
                 return players.Select(id => (
                     id, OpenArenaKey,
@@ -256,7 +261,7 @@ internal partial class ServerFightTracker {
                 return [];
             }
 
-            return _getPlayers()
+            return Fighters()
                    .Where(p => p.CurrentScene == scene && p.Id != requester && !IsDead(room, p.Id))
                    .Select(p => p.Id)
                    .Where(id => !ShutOut(room, id))
@@ -278,7 +283,7 @@ internal partial class ServerFightTracker {
         lock (_lock) {
             if (!_rooms.TryGetValue(scene, out var room)) return false;
 
-            return _getPlayers().Any(p => p.CurrentScene == scene && p.Id != except && !IsDead(room, p.Id) && (
+            return Fighters().Any(p => p.CurrentScene == scene && p.Id != except && !IsDead(room, p.Id) && (
                 room.Open
                     // Once the dead are left alone, who stands elsewhere in the room is nobody to join
                     ? room.Walled ? IsInside(room, p.Id) : room.AloneSince == null && !ShutOut(room, p.Id)
@@ -373,6 +378,11 @@ internal partial class ServerFightTracker {
         lock (_lock) {
             var room = GetRoom(scene);
             var info = GetInfo(room, id);
+            // A hunter's report only tells what their game sees of the boss, as scene host also that it died
+            if (Outsider(id)) {
+                data.Near = data.Inside = data.ShutIn = false;
+            }
+
             info.Near = data.Near;
             if (data.HasPosition) {
                 info.Grounded = data.Position;
@@ -494,6 +504,9 @@ internal partial class ServerFightTracker {
     /// starts a fight unless an arena runs, and keeps one alive. Walls only do so while somebody alive is between them.
     /// </summary>
     public void OnHit(ushort id, BossJoinData data) {
+        // A boss that hits a hunter, or walls that a hunter's game reports, start and keep no fight
+        if (Outsider(id) && !data.Walled) return;
+
         var scene = data.Scene;
         var running = _arenas.IsRunning(scene);
         var started = false;
@@ -506,7 +519,7 @@ internal partial class ServerFightTracker {
             var counts = !IsDead(room, id);
             // The boss killed them before anybody hit it: its fight has begun all the same, if somebody is left for it
             var killed = data.Fatal && !counts &&
-                         _getPlayers().Any(p => p.Id != id && p.CurrentScene == scene && !IsDead(room, p.Id));
+                         Fighters().Any(p => p.Id != id && p.CurrentScene == scene && !IsDead(room, p.Id));
             counts |= killed;
             if (!room.Open && room.Defeated.Contains(data.Boss)) counts = false;
             if (data.Walled) {
@@ -558,6 +571,8 @@ internal partial class ServerFightTracker {
     /// away): counts like a hit for the fight that runs, never starts one.
     /// </summary>
     public void OnBusy(ushort id, string scene) {
+        if (Outsider(id)) return;
+
         var back = false;
         lock (_lock) {
             if (_rooms.TryGetValue(scene, out var room) && room.Open && !IsDead(room, id)) {
@@ -576,7 +591,7 @@ internal partial class ServerFightTracker {
     /// </summary>
     public void OnActing(string scene) {
         lock (_lock) {
-            if (_rooms.TryGetValue(scene, out var room) && room.Open && _getPlayers().Any(
+            if (_rooms.TryGetValue(scene, out var room) && room.Open && Fighters().Any(
                     p => p.CurrentScene == scene && !IsDead(room, p.Id) &&
                          (room.Engaged.Contains(p.Id) || IsNear(room, p.Id))
                 )) {
@@ -623,7 +638,7 @@ internal partial class ServerFightTracker {
     public void OnBossStatus(string scene) => Update(scene, false);
 
     public void OnPlayerDeath(ushort id, string scene) {
-        if (string.IsNullOrEmpty(scene)) {
+        if (string.IsNullOrEmpty(scene) || Outsider(id)) {
             return;
         }
 
@@ -715,13 +730,14 @@ internal partial class ServerFightTracker {
         var membership = _arenas.GetMembership(scene);
         var running = _arenas.IsRunning(scene);
         lock (_lock) {
-            var players = _getPlayers().Where(p => p.CurrentScene == scene).ToList();
-            if (players.Count == 0) {
+            var present = _getPlayers().Where(p => p.CurrentScene == scene).ToList();
+            var players = present.Where(p => !Outsider(p.Id)).ToList();
+            if (present.Count == 0) {
                 changed = _rooms.TryGetValue(scene, out var empty) && empty.Announced.Item1;
                 _rooms.Remove(scene);
             } else {
                 var room = GetRoom(scene);
-                var boss = players.Any(_inBossFight);
+                var boss = present.Any(_inBossFight);
                 if (!room.Arena && !room.Finished && running && boss && membership.Any(m => m.State == ArenaMemberState.Inside)) {
                     room.Arena = true;
                     room.Won = false;

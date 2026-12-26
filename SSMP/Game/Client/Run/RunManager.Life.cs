@@ -7,6 +7,7 @@ using System.Linq;
 using GlobalEnums;
 using SSMP.Animation;
 using SSMP.Game.Client.BossDeath;
+using SSMP.Game.Client.Hunt;
 using SSMP.Game.World;
 using SSMP.Util;
 using UnityEngine;
@@ -76,7 +77,7 @@ internal partial class RunManager {
         _wounded = false;
         var pd = PlayerData.instance;
         // What the save has from here on: a Bound character with everything but its silk
-        pd.permadeathMode = PermadeathModes.On;
+        pd.permadeathMode = ModeFor(LifeState.Bound);
         pd.silk = 0;
         pd.silkParts = 0;
         pd.health = pd.CurrentMaxHealth;
@@ -98,6 +99,7 @@ internal partial class RunManager {
         }
 
         Send(_died);
+        Died?.Invoke();
         TestEventLog.Log(
             "run_died", ("reason", reason), ("scene", place.Scene), ("x", place.X), ("y", place.Y), ("area", place.Area),
             ("geo", pd.geo), ("connected", _netClient.IsConnected)
@@ -109,7 +111,7 @@ internal partial class RunManager {
         if (_mine == null) return;
 
         var pd = PlayerData.instance;
-        var mode = _mine.Life == LifeState.Fallen ? PermadeathModes.Dead : PermadeathModes.On;
+        var mode = ModeFor(_mine.Life);
         if (pd.permadeathMode != mode) {
             pd.permadeathMode = mode;
             TestEventLog.Log("run_permadeath", ("mode", mode.ToString()));
@@ -187,9 +189,12 @@ internal partial class RunManager {
         _phase = Phase.Watching;
         PlayerData.instance.disablePause = false;
         if (Spectator != null) {
-            _blackFallback = false;
-            TestEventLog.Log("run_spectate", ("way", "spectator"), ("targets", Targets().Count));
             Spectator.Begin(Targets);
+            // It does not start if it cannot keep the character safe
+            _blackFallback = !Spectator.IsActive;
+            TestEventLog.Log(
+                "run_spectate", ("way", _blackFallback ? "black" : "spectator"), ("targets", Targets().Count)
+            );
         } else {
             _blackFallback = true;
             TestEventLog.Log("run_spectate", ("way", "black"), ("targets", Targets().Count));
@@ -239,7 +244,7 @@ internal partial class RunManager {
         }
 
         var pd = PlayerData.instance;
-        pd.permadeathMode = PermadeathModes.On;
+        pd.permadeathMode = ModeFor(LifeState.Alive);
         if (_mine.Wake is { } wake) ApplyWakePlace(pd, wake);
         // The hero stays flagged as dead: the game's respawn then draws masks and HUD anew, as after a death
         _bossDeath.RiseForRespawn(hero);
@@ -354,7 +359,8 @@ internal partial class RunManager {
 
         if (_mine?.Life == LifeState.Bound &&
             Held(input.DreamNail.IsPressed, ref _giveUpHeld, ref _giveUpArmed, "give_up")) {
-            Send(new RunAction { Kind = RunActionKind.GiveUp });
+            if (Match) HuntLink.Current.Send?.Invoke(new HuntAction { Kind = HuntActionKind.GiveUp });
+            else Send(new RunAction { Kind = RunActionKind.GiveUp });
         }
 
         if (CanEndRun && Held(input.Jump.IsPressed, ref _endHeld, ref _endArmed, "end_run")) {
@@ -362,7 +368,8 @@ internal partial class RunManager {
         }
     }
 
-    private bool CanEndRun => _saveManager.IsHostingServer && _status is { Over: false, WaitingFor.Count: > 0 };
+    // A match is ended from its own menu
+    private bool CanEndRun => !Match && _saveManager.IsHostingServer && _status is { Over: false, WaitingFor.Count: > 0 };
 
     /// <summary>Whether the second long press has just been done. A held button counts once.</summary>
     private static bool Held(bool pressed, ref float held, ref float armed, string what) {

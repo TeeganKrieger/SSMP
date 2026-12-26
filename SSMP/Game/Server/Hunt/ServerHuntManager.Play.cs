@@ -43,9 +43,6 @@ internal partial class ServerHuntManager {
     private readonly Dictionary<string, int> _chase = new();
     private (string Text, int Seconds) _longestChase = ("", 0);
 
-    /// <summary>Since when a runner is in each boss room.</summary>
-    private readonly Dictionary<string, double> _runnerIn = new();
-
     /// <summary>Since when a hunter is in their room, and whether they were reported.</summary>
     private readonly Dictionary<string, (string Scene, double Since, bool Reported)> _hunterIn = new();
 
@@ -59,7 +56,7 @@ internal partial class ServerHuntManager {
         _lastRoom.Clear();
         _chase.Clear();
         _longestChase = ("", 0);
-        _runnerIn.Clear();
+        _shut = "";
         _hunterIn.Clear();
         _lifelineUntil = 0;
         _second = 0;
@@ -431,6 +428,7 @@ internal partial class ServerHuntManager {
         var happened = AddEvent(HuntEventKind.BossBeaten, names, null, flag, area);
         if (Rules.HuntNoticeBosses) Notify(HuntTeam.Hunter, happened, $"{names} beat a boss{In(area)}.");
         _world.Changed(true);
+        UpdateArenas();
     }
 
     /// <summary>A runner opened something of the world, described by <paramref name="what"/>.</summary>
@@ -479,20 +477,15 @@ internal partial class ServerHuntManager {
             foreach (var (runner, _) in runners.Where(r => _world.Locate(r.Peer.Id)?.Scene == scene)) {
                 _world.Send(runner.Id, new HuntMessage { Notice = new HuntNotice { Alarm = true } });
             }
-
-            if (Rules.HuntArenasBefore == 1 && UnbeatenBoss(scene) && !RunnerIn(scene)) {
-                Notify(HuntTeam.Runner, new HuntNotice { Text = $"A hunter is at a boss{In(BossArea(scene))}." });
-            }
         }
     }
 
-    private string BossArea(string scene) {
-        var hunter = Here().FirstOrDefault(m => _world.Locate(m.Peer.Id)?.Scene == scene).Peer;
-        return hunter == null ? "" : AreaOf(hunter.Id);
+    /// <summary>Whether the room has a boss that is known to be unbeaten.</summary>
+    private bool UnbeatenBoss(string scene) {
+        var room = HuntBossRooms.Find(scene);
+        var flag = room?.Act3Flag != null && _world.IsSet("blackThreadWorld") ? room.Act3Flag : room?.Flag;
+        return flag != null && !_world.IsSet(flag);
     }
-
-    private bool UnbeatenBoss(string scene) =>
-        HuntPlaces.FlagOfBossRoom(scene) is { } flag && !_world.IsSet(flag);
 
     private bool RunnerIn(string scene) => Playing(HuntTeam.Runner).Any(r => _world.Locate(r.Peer.Id)?.Scene == scene);
 
@@ -537,7 +530,8 @@ internal partial class ServerHuntManager {
             }
         }
 
-        if (UpdateArenas()) Publish();
+        // A boss flag or the wait after a runner went in may have changed it
+        UpdateArenas();
         ReportLoiterers();
     }
 
@@ -570,8 +564,6 @@ internal partial class ServerHuntManager {
     }
 
     private void ReportLoiterers() {
-        if (Rules.HuntArenasBefore == 2) return;
-
         foreach (var (peer, member) in Playing(HuntTeam.Hunter)) {
             var scene = _world.Locate(peer.Id)?.Scene ?? "";
             if (!_hunterIn.TryGetValue(peer.Key, out var stay) || stay.Scene != scene ||
@@ -586,58 +578,38 @@ internal partial class ServerHuntManager {
 
     #region Boss rooms
 
-    /// <summary>The boss rooms that hunters cannot enter now, and who of them is in one with a runner.</summary>
-    private readonly HashSet<string> _closed = [];
+    /// <summary>What each hunter was last told is shut, to tell of changes only.</summary>
+    private string _shut = "";
 
-    /// <summary>The hunters who are inside a boss room rightly, in the order they came.</summary>
-    private readonly Dictionary<string, List<ushort>> _inside = new();
-
-    /// <summary>Whether what is closed to anybody changed.</summary>
-    private bool UpdateArenas() {
-        if (!InMatch) return false;
-
-        var before = string.Join(",", _world.Peers.Select(p => $"{p.Id}:{string.Join("|", ClosedFor(p.Id))}"));
-        _closed.Clear();
-        foreach (var (scene, flag) in HuntPlaces.BossRooms) {
-            var unbeaten = !_world.IsSet(flag);
-            var runner = unbeaten && RunnerIn(scene);
-            if (!runner) _runnerIn.Remove(scene);
-            else if (!_runnerIn.ContainsKey(scene)) _runnerIn[scene] = State.Clock;
-
-            if (!unbeaten) {
-                _inside.Remove(scene);
-                continue;
-            }
-
-            var open = _runnerIn.TryGetValue(scene, out var since) && State.Clock - since >= Rules.HuntFollowDelay;
-            if (!open && Rules.HuntArenasBefore == 0 || Rules.HuntHuntersPerFight == 0) _closed.Add(scene);
-
-            var here = Playing(HuntTeam.Hunter).Where(h => _world.Locate(h.Peer.Id)?.Scene == scene)
-                                               .Select(h => h.Peer.Id).ToList();
-            var inside = _inside.TryGetValue(scene, out var known) ? known.Where(here.Contains).ToList() : [];
-            if (!_closed.Contains(scene)) {
-                foreach (var id in here.Except(inside)) {
-                    if (Rules.HuntHuntersPerFight < 0 || inside.Count < Rules.HuntHuntersPerFight) inside.Add(id);
-                }
-            } else {
-                inside.Clear();
-            }
-
-            _inside[scene] = inside;
-        }
-
-        return before != string.Join(",", _world.Peers.Select(p => $"{p.Id}:{string.Join("|", ClosedFor(p.Id))}"));
+    /// <summary>The boss rooms that are shut for this hunter, and why (the arenas decide, see ServerHuntArenas).</summary>
+    private (List<string> Closed, List<string> Early, List<string> Full) ClosedFor(ushort id) {
+        var early = new List<string>();
+        var full = new List<string>();
+        return (_world.ClosedFor(id, Rules, early, full), early, full);
     }
 
-    /// <summary>The boss rooms that are shut for this hunter.</summary>
-    private List<string> ClosedFor(ushort id) {
-        var rooms = _closed.ToList();
-        if (Rules.HuntHuntersPerFight > 0) {
-            rooms.AddRange(_inside.Where(r => r.Value.Count >= Rules.HuntHuntersPerFight && !r.Value.Contains(id) &&
-                                              !_closed.Contains(r.Key)).Select(r => r.Key));
+    private string Shut() => string.Join(";", Here().Where(m => m.Member.Team == HuntTeam.Hunter).Select(m => {
+        var (closed, early, _) = ClosedFor(m.Peer.Id);
+        return $"{m.Peer.Id}:{string.Join("|", closed)}/{early.Count}";
+    }));
+
+    /// <summary>Tell the hunters if what is shut for them changed. Also who is refused now.</summary>
+    public void UpdateArenas() {
+        if (!InMatch) return;
+
+        if (Shut() == _shut) Refresh();
+        else Publish();
+    }
+
+    /// <summary>A player came into the boss area of a room, or left it.</summary>
+    public void OnPresence(ushort id, string scene, bool inside) {
+        var (_, member) = Here().FirstOrDefault(m => m.Peer.Id == id);
+        if (inside && member?.Team == HuntTeam.Hunter && member.Role == HuntRole.Playing &&
+            Rules.HuntArenasBefore == 1 && UnbeatenBoss(scene) && !RunnerIn(scene)) {
+            Notify(HuntTeam.Runner, new HuntNotice { Text = $"A hunter is at a boss{In(AreaOf(id))}." });
         }
 
-        return rooms;
+        UpdateArenas();
     }
 
     #endregion
