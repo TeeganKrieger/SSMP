@@ -3096,3 +3096,12 @@ begun next to a downed player; `asked` with `masks`: it went through; `taken` or
 `refused` the Bind heals the binder; `normal` with `reason`: it is an ordinary Bind after all). `downed_revive` (server:
 `by`, `player`, `masks`, `refused`: empty if taken, else `off`, `mode`, `no_fight`, `other_scene`, `not_fighting`,
 `not_downed`, `too_far`). The revived player logs `got_up` with `reason` `revived`.
+
+## Ground that is gone later (fix/pt-gauntlets)
+
+* `spot_off_lost_floor` (the player concerned): `use` (`arrival`, `arrival_respawn`, `got_up`, `body_wake`,
+  `take_place`, `respawn_spot`), `why` (`no_ground`: nothing below the spot; `battle_floor`: only ground that belongs to
+  a battle and can be broken by it, for hazard respawn points), `x`, `y`, `toX`, `toY`: the room's nearest hazard spot
+  with lasting ground was taken instead.
+* `downed_moved` (the downed player): `scene`, `fromX`, `fromY`, `x`, `y`. The floor under the lying hero went away
+  and the body was moved.

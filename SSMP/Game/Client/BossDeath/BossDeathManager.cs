@@ -396,7 +396,11 @@ internal partial class BossDeathManager {
             PlayerTargetRegistry.MarkRemotePlayerDead(id);
         }
 
-        if (IsDown) NoteLivingSpots(fight);
+        if (IsDown) {
+            NoteLivingSpots(fight);
+            KeepLyingOnGround();
+        }
+
         ReportWave(fight);
     }
 

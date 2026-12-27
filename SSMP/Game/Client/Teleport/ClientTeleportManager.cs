@@ -1,6 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Changes:
 // 2026-12-27: a teleport never ends beyond a gate of the room
+// 2026-12-27: the hazard respawn of an arrival is never left on a floor that the battle there can break
 
 using System;
 using System.Collections.Generic;
@@ -511,7 +512,8 @@ internal class ClientTeleportManager {
             return;
         }
 
-        position = InsideRoom(position);
+        // Never above nothing: a floor may have broken away where the target stood
+        position = LastingGround.Arrival(InsideRoom(position), "arrival");
         var transform = heroController.transform;
         transform.position = new Vector3(position.x, position.y, transform.position.z);
 
@@ -668,6 +670,7 @@ internal class ClientTeleportManager {
         }
 
         try {
+            position = LastingGround.Respawn(position, "arrival_respawn");
             playerData.SetHazardRespawn(new Vector3(position.x, position.y, 0f), heroController.cState.facingRight);
         } catch (Exception e) {
             Logger.Debug($"Could not set hazard respawn after teleport: {e.Message}");

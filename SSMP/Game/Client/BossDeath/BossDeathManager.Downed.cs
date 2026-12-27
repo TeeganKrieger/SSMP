@@ -5,6 +5,7 @@ using System.Collections;
 using System.Linq;
 using System.Reflection;
 using GlobalEnums;
+using SSMP.Game.Client.Teleport;
 using SSMP.Game.Settings;
 using SSMP.Hooks;
 using SSMP.Networking.Packet.Data;
@@ -379,6 +380,7 @@ internal partial class BossDeathManager {
         var below = GroundBelow(hero);
         _dropping = below != null;
         _lyingSpot = below ?? LyingSpot(hero);
+        _lyingOnGround = LastingGround.HasGround(_lyingSpot);
         hero.GetComponent<MeshRenderer>().enabled = true;
     }
 
@@ -435,7 +437,7 @@ internal partial class BossDeathManager {
             hero.transform.position = spot.At;
             from = spot.From;
             // Or a hazard would put them back to where they were before they went down
-            hero.SetHazardRespawn(spot.At, hero.cState.facingRight);
+            hero.SetHazardRespawn(RespawnAt(spot.At, "got_up"), hero.cState.facingRight);
         }
 
         Stand(hero);
