@@ -6,6 +6,7 @@
 // 2026-12-24: A downed player who gets up is no longer treated as dead
 // 2026-12-25: Players sitting out a lost duel count as dead for targeting
 // 2026-12-25: a character dead in a Steel Soul run is no target of enemies
+// 2026-12-26: The remote players of the scene can be listed
 
 using System;
 using System.Collections.Generic;
@@ -93,6 +94,9 @@ internal static class PlayerTargetRegistry {
     /// How long a remote player is considered dead (and thus not targeted by aggro logic) after a death report.
     /// </summary>
     private const float RemoteDeathIgnoreSeconds = 5f;
+
+    /// <summary>The root objects of the remote players in the local scene.</summary>
+    public static IEnumerable<GameObject> RemotePlayers => RemotePlayerById.Values;
 
     /// <summary>
     /// Gets the registered root object of a remote player in the local scene.

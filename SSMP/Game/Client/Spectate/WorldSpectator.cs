@@ -154,6 +154,7 @@ internal class WorldSpectator : IWorldSpectator {
     private Hook? _saveHook;
     private Hook? _restorePointHook;
     private Hook? _levelStateHook;
+    private Hook? _titleHook;
 
     public WorldSpectator(
         NetClient netClient,
@@ -204,7 +205,11 @@ internal class WorldSpectator : IWorldSpectator {
         DropLevelStateHook();
         try {
             _saveManager.BeginSpectating();
+            // The opening credits play in whatever room a character first gets to, and are not the watcher's to see.
+            // With the rest of the character this is put back at the end
+            PlayerData.instance.openingCreditsPlayed = true;
             HookSaves();
+            HookTitles();
         } catch (Exception e) {
             // Better to watch nothing than to let rooms write into the character unchecked
             Logger.Error($"Could not start spectating:\n{e}");
@@ -425,6 +430,8 @@ internal class WorldSpectator : IWorldSpectator {
         _saveHook = null;
         _restorePointHook?.Dispose();
         _restorePointHook = null;
+        _titleHook?.Dispose();
+        _titleHook = null;
         SSMP.Util.SceneEvents.ActiveSceneChanged += OnRoomLeft;
 
         IsSpectating = false;
@@ -754,6 +761,20 @@ internal class WorldSpectator : IWorldSpectator {
         );
     }
 
+    /// <summary>A watched room does not greet the watcher with the name of its area.</summary>
+    private void HookTitles() {
+        try {
+            _titleHook = new Hook(
+                typeof(AreaTitleController).GetMethod(
+                    "Play", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [], null
+                ),
+                (Action<Action<AreaTitleController>, AreaTitleController>) ((_, _) => { })
+            );
+        } catch (Exception e) {
+            Logger.Warn($"Could not hold back area titles while watching: {e.Message}");
+        }
+    }
+
     private static void OnSaveGame(
         Action<global::GameManager, int, Action<bool>, bool, AutoSaveName> orig,
         global::GameManager self,
@@ -790,6 +811,8 @@ internal class WorldSpectator : IWorldSpectator {
         _saveHook = null;
         _restorePointHook?.Dispose();
         _restorePointHook = null;
+        _titleHook?.Dispose();
+        _titleHook = null;
         DropLevelStateHook();
     }
 }

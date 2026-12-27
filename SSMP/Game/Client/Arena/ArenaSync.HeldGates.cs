@@ -169,14 +169,29 @@ internal partial class ArenaSync {
         a => a.Scene != null && a.Phase is ArenaPhase.Locked or ArenaPhase.Started
     );
 
+    /// <summary>How far from a player a boss is on their screen, to the side and up or down.</summary>
+    private const float ScreenHalfWidth = 16f, ScreenHalfHeight = 10f;
+
     /// <summary>
-    /// Whether a boss of this room lives and is awake, by what this game knows: its own, or what the scene host said of
-    /// it last.
+    /// Whether a boss of this room lives, is awake and is on the screen of a player here: one that fights or is about
+    /// to. A boss without doors that was left alone waits somewhere out of sight, in one of many states. A fight that
+    /// goes on further away is known by the blows of it, not by this.
     /// </summary>
-    public bool IsBossAwake => _entityManager.ActiveEntities.Any(entity =>
+    public bool IsBossAwakeNear => _entityManager.ActiveEntities.Any(entity =>
         BossRegistry.IsLivingActiveBoss(entity, IsHost) &&
-        !(entity.StateOfFirstFsm(IsHost) is { } state && AsleepState.IsMatch(state))
+        !(entity.StateOfFirstFsm(IsHost) is { } state && AsleepState.IsMatch(state)) &&
+        IsOnAScreen((IsHost ? entity.Object.Host : entity.Object.Client).transform.position)
     );
+
+    private static bool IsOnAScreen(Vector3 at) {
+        bool Sees(Vector3 player) =>
+            Mathf.Abs(player.x - at.x) < ScreenHalfWidth && Mathf.Abs(player.y - at.y) < ScreenHalfHeight;
+
+        var hero = HeroController.SilentInstance;
+        return hero != null && Sees(hero.transform.position) || PlayerTargetRegistry.RemotePlayers.Any(
+            p => p != null && p.activeInHierarchy && !PlayerTargetRegistry.IsPlayerDead(p) && Sees(p.transform.position)
+        );
+    }
 
     private bool IsBossFighting() => _entityManager.ActiveEntities.Any(entity =>
         BossRegistry.IsLivingActiveBoss(entity, true) &&
