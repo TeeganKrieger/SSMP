@@ -5,6 +5,7 @@
 // 2026-08-01: Restored pause hooks on the current API so the world keeps running while paused in multiplayer
 // 2026-12-16: Adapted the hero death handler to the new signature of HeroController.Die
 // 2026-12-21: The pause menu state is read from the UI, so it no longer stays set after the first pause
+// 2026-12-27: Pausing stops Hornet where she is, no sliding and no jump back afterwards
 // 2026-12-22: Only the hero reaching a scene transition unpauses, not enemies or projectiles
 
 using System.Collections;
@@ -13,6 +14,7 @@ using GlobalEnums;
 using MonoMod.RuntimeDetour;
 using SSMP.Hooks;
 using SSMP.Networking.Client;
+using SSMP.Util;
 using UnityEngine;
 
 namespace SSMP.Game.Client;
@@ -21,8 +23,8 @@ namespace SSMP.Game.Client;
 /// Handles pause-related behavior while connected to a server.
 /// </summary>
 /// <remarks>
-/// Known quirk: because multiplayer pause keeps world time running, Hornet can preserve some pre-pause physics
-/// momentum instead of freezing instantly like vanilla pause. Do not fix unless it becomes gameplay-impacting.
+/// The game expects a standing clock: it keeps Hornet's speed when pausing and puts her back with it afterwards. With
+/// the world running she slid on that speed until she was unpaused and then jumped back (#466).
 /// </remarks>
 internal sealed class PauseManager {
     /// <summary>
@@ -36,6 +38,10 @@ internal sealed class PauseManager {
     /// </summary>
     private const BindingFlags InstanceMemberFlags =
         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    /// <summary>Whether the game is to put Hornet back where she was paused.</summary>
+    private static readonly FieldInfo? CapturedBody =
+        typeof(global::GameManager).GetField("pauseCapturedHeroBody", InstanceMemberFlags);
 
     /// <summary>
     /// Whether the vanilla pause menu is currently open while connected to a server. Read from the UI itself: the
@@ -248,7 +254,23 @@ internal sealed class PauseManager {
 
         if (UIManager.instance != null && UIManager.instance.uiState == UIState.PAUSED) {
             SetTimeScale(1f);
+            StopForPause(self);
         }
+    }
+
+    /// <summary>Stop her where she is: she still falls, and nothing puts her back afterwards.</summary>
+    private static void StopForPause(HeroController hero) {
+        var body = hero.rb2d;
+        if (body != null) {
+            body.linearVelocity = new Vector2(0f, Mathf.Min(body.linearVelocity.y, 0f));
+        }
+
+        var gameManager = global::GameManager.SilentInstance;
+        if (gameManager != null) {
+            CapturedBody?.SetValue(gameManager, false);
+        }
+
+        TestEventLog.Log("pause_stopped", ("x", hero.transform.position.x), ("y", hero.transform.position.y));
     }
 
     /// <summary>

@@ -451,6 +451,8 @@ from its "Rock Pool" are the scene host's: the others log `room_device_applied` 
 * `teleport_moved_inside` (teleported player): the target spot was beyond a gate of the room (the target walked out),
   the player is put at that gate's respawn spot instead. `gate`, `fromX`, `fromY`, `x`, `y`.
 
+* `pause_stopped` (a player who opens the pause menu in a session): Hornet is stopped where she is. `x`, `y`.
+
 ### `boss_status` (client)
 
 Logged when the client's "in boss fight" status changes (also re-sent when the scene changes while true).
