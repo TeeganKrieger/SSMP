@@ -140,7 +140,11 @@ internal class ServerQuestManager {
                     if (taken > 0) {
                         stored.Count += taken;
                         stored.Gifts.Add(new WorldQuest.Gift { Player = key, Amount = taken });
-                        if (stored.Count >= price) Fill(stored, sender.Username);
+                        if (stored.Count >= price) {
+                            // Read before the pool is closed: that empties the list of gifts
+                            givers.UnionWith(stored.Gifts.Select(g => g.Player));
+                            Fill(stored, sender.Username);
+                        }
                     }
                 }
             }
@@ -149,7 +153,6 @@ internal class ServerQuestManager {
             if (completedNow && stored.By == "") stored.By = sender.Username;
             // A mixed wish is turned in by each player: their own games tell of that
             newsNow = completedNow;
-            if (newsNow) givers.UnionWith(stored.Gifts.Select(g => g.Player));
             changed = before != (stored.Seen, stored.Accepted, stored.Completed, stored.EverCompleted, stored.Count,
                 stored.WorldDone);
             if (refund > 0) {

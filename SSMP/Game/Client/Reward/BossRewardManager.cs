@@ -87,6 +87,9 @@ internal class BossRewardManager {
     /// <summary>Told of each wish that is ended for this player.</summary>
     public System.Action<string> WishCredited { set => _wishes.Credited = value; }
 
+    /// <summary>A reward that this player got from the mod, by ID: no gain of their own to tell of.</summary>
+    public System.Action<string>? Granted { get; set; }
+
     /// <summary>The server's word that a boss fell in the room of this player, also one without a defeat flag.</summary>
     public event Action? DefeatedHere;
 
@@ -596,6 +599,7 @@ internal class BossRewardManager {
                 var ok = Grant(pd, id, present);
                 if (ok) {
                     _applied.Add(id);
+                    Granted?.Invoke(id);
                     var ownedFlag = OwnedFlagOf(flag, id);
                     if (BoolFields.ContainsKey(ownedFlag)) {
                         pd.SetBool(ownedFlag, true);
