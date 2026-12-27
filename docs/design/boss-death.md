@@ -7,7 +7,8 @@ server keeps no fight records.
 ## What a boss fight is
 A running arena (a `BattleScene` in Locked/Started, or a closed arena gate, as stored by the server), with a player
 inside it and a living boss reported in the scene (`BossRegistry`). Latched until the arena stops running. Gauntlets
-without a boss and Steel Soul saves behave as in Normal. In a memory (every death there is non-lethal) a spectator
+(a `BattleScene` with waves and doors, no boss) count as boss fights while they run: the client reports them as one, and
+their enemies scale by the boss health factor. Steel Soul saves behave as in Normal. In a memory (every death there is non-lethal) a spectator
 without cocoon or lost rosaries watches the same way and then wakes where the game would have woken them; Red's
 memory is left alone.
 Members: every player who has been inside while it ran.

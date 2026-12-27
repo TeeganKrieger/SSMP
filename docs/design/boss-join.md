@@ -7,7 +7,8 @@ A player in the scene of a running boss fight who is not in it is offered to joi
 `ServerFightTracker` is the one source, also for the death modes (which behave as before for arenas).
 
 * **Arena** (doors known): a running `BattleScene` or closed arena gate, a player inside, a living boss reported. Kept
-  until the arena stops running. Gauntlets have no boss, a dormant boss closes no door.
+  until the arena stops running. A dormant boss closes no door. A running gauntlet counts
+  as a fight with a boss (offered as "the gauntlet").
 * **From hits** (no arena runs): starts with the first hit between a living boss and a player, in either direction,
   also where doors may still shut, so that deaths, members and the boss reset count from then on. A hit of the player
   counts when it takes health (a poke at a boss that cannot be hurt does nothing). Everyone in the scene is a member.

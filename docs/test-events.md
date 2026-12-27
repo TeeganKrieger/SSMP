@@ -1647,7 +1647,11 @@ Keys are the hierarchy path of the BattleScene (gates: path plus FSM name). `sce
 
 - Scene host: `arena_started` (`key`), `arena_state_sent` (`key`, `phase` Locked/Started/Completed, `wave`),
   `arena_gate_sent` (`key`, `state`, `event`), `arena_start_request_applied` (`key`, `result`), `arena_host_takeover`
-  (`key`, `phase`, `wave`), `arena_recount` (`key`, `wave`, `alive`, `removed`), `arena_gate_released` (`key`), `arena_trigger_restored` (`key`).
+  (`key`, `phase`, `wave`), `arena_recount` (`key`, `wave`, `alive`, `removed`), `arena_gate_released` (`key`), `arena_trigger_restored` (`key`),
+  `arena_gauntlet_recovered` (`key`, `wave`, `enemies` killed because nothing of the waves could be hit for 25 s,
+  `count` the battle had; empty `enemies` = only the count was off).
+- `entity_parked_start_kept` (`ssmpId`, `object`, `state`, `y`): an enemy that waits for its wave far off keeps its
+  start when the scene host switches it on, so that it is not moved twice.
 * Last Judge's entrance (`Coral_Judge_Arena`, `key` = `Boss Scene/Gate L`), a door without gate events: `arena_door_held` (the room shut it, this player is outside and it stays open for him), `arena_door_shut` (he walked in), `arena_door_opened` (`why` = `won`).
 - Any: `arena_start_pending` (`key`, `role` unknown/client/expired: a start that is kept up for 30 s), `arena_reset`
   (the server forgot the scene's arenas; server: `arena_scene_reset`).
