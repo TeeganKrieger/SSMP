@@ -48,6 +48,9 @@ internal class ServerNews {
     /// <summary>Whether this reward is one that every player gets from a boss: its message says it already.</summary>
     public Func<string, bool> IsShared { get; set; } = _ => false;
 
+    /// <summary>Whether the server's settings want this kind told.</summary>
+    public Func<NewsKind, bool> IsWanted { get; set; } = _ => true;
+
     /// <summary>Note something that is told once per world; false where it was before.</summary>
     public Func<string, bool> Claim { get; set; } = _ => true;
 
@@ -103,7 +106,8 @@ internal class ServerNews {
     /// <summary>A player's game reports a gain.</summary>
     public void OnReport(ushort id, NewsData data) {
         var subject = data.Subject ?? "";
-        if (IsQuiet() || !NewsTables.IsReport(data.Kind, subject)) return;
+        // Asked first: what is switched off takes nothing from the player's rate
+        if (IsQuiet() || !IsWanted(data.Kind) || !NewsTables.IsReport(data.Kind, subject)) return;
 
         var player = _players().FirstOrDefault(p => p.Id == id);
         if (player == null || !IsSettled(id)) return;
@@ -188,6 +192,11 @@ internal class ServerNews {
     }
 
     private void Say(NewsKind kind, string subject, string players) {
+        if (!IsWanted(kind)) {
+            TestEventLog.Log("news_off", ("kind", kind.ToString()), ("subject", subject));
+            return;
+        }
+
         List<ushort> to;
         lock (_lock) {
             to = _players().Select(p => p.Id).Where(_ready.ContainsKey).ToList();

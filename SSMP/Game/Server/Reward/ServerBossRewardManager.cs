@@ -109,7 +109,9 @@ internal class ServerBossRewardManager {
         foreach (var player in _serverManager.Players.Where(p => !IsOutsider(p.Id))) {
             _netServer.GetUpdateManagerForClient(player.Id)?.AddBossReward(
                 new BossRewardData {
-                    Flag = flag, Reason = BossRewardData.ReasonDefeat, Player = names,
+                    Flag = flag, Reason = BossRewardData.ReasonDefeat,
+                    // Without names no game says who did it; what it receives it says all the same
+                    Player = _serverSettings.NotifyBosses ? names : "",
                     Present = present.Contains(player.Id), Record = record
                 }
             );
@@ -119,7 +121,7 @@ internal class ServerBossRewardManager {
 
         TestEventLog.Log(
             "boss_defeat_announced",
-            ("flag", flag), ("names", names), ("present", present.ToList()), ("record", record)
+            ("flag", flag), ("names", names), ("present", present.ToList()), ("record", record), ("said", _serverSettings.NotifyBosses)
         );
     }
 

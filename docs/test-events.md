@@ -2643,6 +2643,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 | `news_sent` | `kind`, `subject`, `players` | The server sent a line to everybody in the game (bosses go by `boss_message`). |
 | `news_shared_reward` | `subject` | A reported gain is a shared boss reward; the boss message says it, no line. |
 | `news_rate_limited` | `player`, `subject` | More than 5 reports of one player in a minute. |
+| `news_off` | `kind`, `subject` | A line the server's "Notifications" settings leave out (bosses: `boss_defeat_announced` with `said` false). |
 | `news_shown` | `text`, `icons` | A line appeared in the chat (boss lines too). |
 | `news_setting_set` | `on` | "News in the chat" was changed. |
 

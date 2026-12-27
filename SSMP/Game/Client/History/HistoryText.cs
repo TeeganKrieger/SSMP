@@ -150,6 +150,14 @@ internal static class HistoryText {
                     return ($"{players} received the {name} crest.",
                         RewardIcons.For("crest:" + subject) ?? PaneSign(InventoryPaneList.PaneTypes.Tools));
                 }
+                case NewsKind.Tool: {
+                    var tool = ToolItemManager.GetToolByName(subject);
+                    string? name = tool == null ? null : tool.GetPopupName();
+                    if (string.IsNullOrEmpty(name)) return null;
+
+                    return ($"{players} got {name}.",
+                        RewardIcons.For("tool:" + subject) ?? PaneSign(InventoryPaneList.PaneTypes.Tools));
+                }
                 case NewsKind.Upgrade: {
                     var what = subject.Split(':')[0];
                     var text = what switch {

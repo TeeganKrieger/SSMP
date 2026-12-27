@@ -534,6 +534,114 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
         }
     } = true;
 
+    /// <inheritdoc />
+    [SettingAlias("newsbosses")]
+    [ModMenuSetting("Bosses Beaten", "Say who defeated a boss. What you receive from it is always said.")]
+    public bool NotifyBosses {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(NotifyBosses));
+        }
+    } = true;
+
+    /// <inheritdoc />
+    [SettingAlias("newsgauntlets")]
+    [ModMenuSetting("Gauntlets Won", "Say who won a gauntlet.")]
+    public bool NotifyGauntlets {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(NotifyGauntlets));
+        }
+    } = true;
+
+    /// <inheritdoc />
+    [SettingAlias("newsfleas")]
+    [ModMenuSetting("Fleas Rescued", "Say who rescued a flea, and how many are saved.")]
+    public bool NotifyFleas {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(NotifyFleas));
+        }
+    } = true;
+
+    /// <inheritdoc />
+    [SettingAlias("newswishes")]
+    [ModMenuSetting("Wishes Completed", "Say who completed a wish.")]
+    public bool NotifyWishes {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(NotifyWishes));
+        }
+    } = true;
+
+    /// <inheritdoc />
+    [SettingAlias("newsstations")]
+    [ModMenuSetting("Stations Opened", "Say who opened a station or another way.")]
+    public bool NotifyStations {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(NotifyStations));
+        }
+    } = true;
+
+    /// <inheritdoc />
+    [SettingAlias("newsacts")]
+    [ModMenuSetting("New Act", "Say that a new act has begun.")]
+    public bool NotifyActs {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(NotifyActs));
+        }
+    } = true;
+
+    /// <inheritdoc />
+    [SettingAlias("newsabilities")]
+    [ModMenuSetting("Abilities and Crests", "Say who got an ability or a crest.")]
+    public bool NotifyAbilities {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(NotifyAbilities));
+        }
+    } = true;
+
+    /// <inheritdoc />
+    [SettingAlias("newsupgrades")]
+    [ModMenuSetting("Upgrades", "Say who got more masks or silk, a Silk Heart or a better needle.")]
+    public bool NotifyUpgrades {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(NotifyUpgrades));
+        }
+    } = true;
+
+    /// <inheritdoc />
+    [SettingAlias("newstools")]
+    [ModMenuSetting("Tools", "Say who got a new tool or silk skill.")]
+    public bool NotifyTools {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(NotifyTools));
+        }
+    } = true;
+
     /// <summary>
     /// What the donation quests cost the world, as a multiple of the game's price.
     /// </summary>

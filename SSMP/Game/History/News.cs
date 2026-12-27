@@ -2,6 +2,7 @@
 
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using SSMP.Game.Settings;
 using SSMP.Game.World;
 
 namespace SSMP.Game.History;
@@ -15,17 +16,18 @@ internal enum NewsKind : byte {
     Act = 4,
     Ability = 5,
     Crest = 6,
-    Upgrade = 7
+    Upgrade = 7,
+    Tool = 8
 }
 
 /// <summary>
-/// The keys the news may be about. A game reports only its own gains (abilities, crests, upgrades, its own turn-in of a
+/// The keys the news may be about. A game reports only its own gains (abilities, crests, tools, upgrades, its own turn-in of a
 /// personal wish, an act, a gauntlet);
 /// the server takes nothing that is not in these tables, the client words them. No game code: the standalone server
 /// reads them too.
 /// </summary>
 internal static class NewsTables {
-    /// <summary>The abilities by PlayerData flag; the silk skills are tools and no news.</summary>
+    /// <summary>The abilities by PlayerData flag; the silk skills are tools.</summary>
     public static readonly IReadOnlyDictionary<string, string> Abilities = new Dictionary<string, string> {
         ["hasDash"] = "Swift Step",
         ["hasBrolly"] = "the Drifter's Cloak",
@@ -97,6 +99,22 @@ internal static class NewsTables {
     /// <summary>A scene name and a map zone, for a gauntlet.</summary>
     private static readonly Regex Gauntlet = new(@"^[A-Za-z0-9_ ]{1,60}\|[A-Z_]{1,30}$");
 
+    /// <summary>A tool or silk skill by the game's name of it.</summary>
+    private static readonly Regex Tool = new(@"^[A-Za-z0-9_' .\-]{1,60}$");
+
+    /// <summary>Whether the server's settings want this told.</summary>
+    public static bool IsWanted(NewsKind kind, ServerSettings settings) => kind switch {
+        NewsKind.Wish => settings.NotifyWishes,
+        NewsKind.Flea => settings.NotifyFleas,
+        NewsKind.World => settings.NotifyStations,
+        NewsKind.Gauntlet => settings.NotifyGauntlets,
+        NewsKind.Act => settings.NotifyActs,
+        NewsKind.Ability or NewsKind.Crest => settings.NotifyAbilities,
+        NewsKind.Upgrade => settings.NotifyUpgrades,
+        NewsKind.Tool => settings.NotifyTools,
+        _ => true
+    };
+
     /// <summary>Whether a player's game may report this.</summary>
     public static bool IsReport(NewsKind kind, string subject) => kind switch {
         // The wishes of the world are told by the server, which sees them completed
@@ -105,6 +123,7 @@ internal static class NewsTables {
         NewsKind.Crest => Crests.Contains(subject),
         NewsKind.Upgrade => Upgrade.IsMatch(subject),
         NewsKind.Act => Acts.ContainsKey(subject),
+        NewsKind.Tool => Tool.IsMatch(subject),
         NewsKind.Gauntlet => Gauntlet.IsMatch(subject) && Areas.ContainsKey(subject.Substring(subject.IndexOf('|') + 1)),
         _ => false
     };
@@ -113,6 +132,7 @@ internal static class NewsTables {
     public static string? RewardId(NewsKind kind, string subject) => kind switch {
         NewsKind.Ability => "pd:" + subject,
         NewsKind.Crest => "crest:" + subject,
+        NewsKind.Tool => "tool:" + subject,
         NewsKind.Upgrade when subject.StartsWith("heart:", System.StringComparison.Ordinal) => "pdint:silkRegenMax",
         _ => null
     };

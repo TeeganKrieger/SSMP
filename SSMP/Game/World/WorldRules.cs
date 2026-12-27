@@ -426,8 +426,13 @@ internal static class RuleCatalog {
         nameof(ServerSettings.ReviveInBossFights)
     ];
 
+    /// <summary>What can be changed in every world at any time: what the chat tells.</summary>
+    private static readonly HashSet<string> AlwaysOpen = SettingCatalog.All
+        .Where(s => s.Group == SettingCatalog.Notifications).Select(s => s.Id).ToHashSet();
+
     /// <param name="inLobby">Whether it is a Manhunt world whose match has not started.</param>
     public static SettingLock LockOf(Gamemode mode, string settingId, bool inLobby = false) => mode switch {
+        _ when AlwaysOpen.Contains(settingId) => SettingLock.Open,
         Gamemode.Manhunt when FixedInManhunt.Contains(settingId) => SettingLock.Fixed,
         Gamemode.Manhunt when !inLobby => SettingLock.Locked,
         Gamemode.SteelSoul when settingId is nameof(ServerSettings.BossDeathMode)
@@ -461,6 +466,8 @@ internal static class RuleCatalog {
     public static void Restore(IReadOnlyDictionary<string, string> stored, Gamemode mode, ServerSettings into) {
         foreach (var setting in SettingCatalog.All) {
             if (stored.TryGetValue(setting.Id, out var value)) setting.Write(into, value);
+            // A world from before notifications could be chosen says everything
+            else if (AlwaysOpen.Contains(setting.Id)) setting.Write(into, setting.Default);
         }
 
         ApplyFixed(mode, into);

@@ -89,8 +89,8 @@ This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
 - **Difficulty** of your own, from "normal" to "story", without changing it for the others.
 - **History**: a page in the inventory that lists the bosses you beat together, the fleas you rescued, and what you found.
 - **News in the chat**: who beat a boss or a gauntlet, rescued a flea, completed a wish, opened a station or got a new
-  ability, crest, Silk Heart, mask, spool or needle upgrade, with a small picture. You can turn it off under Multiplayer
-  Settings.
+  ability, crest, tool, Silk Heart, mask, spool or needle upgrade, with a small picture. You can turn it off under
+  Multiplayer Settings, and the host chooses [what is told](#notifications).
 - **Map**: see where the others are (by default while they wear the Compass).
 - **Help when stuck**: `/return` takes you to your last bench, `/tp` to another player if the host allows it.
 
@@ -315,7 +315,7 @@ sets one back, "Reset all" all of them. Changes apply at once for everybody and 
 game goes on while the menu is open, and it closes if you are hit.
 
 Steel Soul worlds keep most settings as they were when the world was made; only teams, map icons, the Compass rule,
-names, skins and the version check can change. In Manhunt the settings can be changed in the lobby, not during a match,
+names, skins, the version check and the [notifications](#notifications) can change. In Manhunt the settings can be changed in the lobby, not during a match,
 and some are fixed.
 
 The names below are for `/set` and for the file of the [standalone server](#standalone-server). For `/set`, upper and lower case do not matter.
@@ -358,6 +358,22 @@ In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` ar
 | `SharedTraps` | `false` | A trap or crumbling platform one player sets off goes off for everyone in the room. New Manhunt worlds start with it on. | `sharedtraps`, `traps` |
 | `DonationPriceMultiplier` | `1` | What wishes that ask for a donation cost (0.1 to 10): `2` is twice the normal price. | `donationprice`, `donations` |
 | `EnforceVersion` | `true` | Only players with exactly the same version (number and commit) can join. | `enforceversion`, `versioncheck` |
+
+### Notifications
+What the chat tells everybody. These can be changed at any time in every gamemode; a Manhunt match stays quiet
+whatever is set. Each player can also turn all of it off for themselves ("News in the chat").
+
+| Setting | Default | Meaning | Also accepted |
+|---|---|---|---|
+| `NotifyBosses` | `true` | Who defeated a boss. What you receive from it is always said. | `newsbosses` |
+| `NotifyGauntlets` | `true` | Who won a gauntlet. | `newsgauntlets` |
+| `NotifyFleas` | `true` | Who rescued a flea, and how many are saved. | `newsfleas` |
+| `NotifyWishes` | `true` | Who completed a wish. | `newswishes` |
+| `NotifyStations` | `true` | Who opened a station or another way. | `newsstations` |
+| `NotifyActs` | `true` | That a new act has begun. | `newsacts` |
+| `NotifyAbilities` | `true` | Who got an ability or a crest. | `newsabilities` |
+| `NotifyUpgrades` | `true` | Who got more masks or silk, a Silk Heart or a better needle. | `newsupgrades` |
+| `NotifyTools` | `true` | Who got a new tool or silk skill. Upgrades of a tool and refills are not said. | `newstools` |
 
 ### Player versus player
 | Setting | Default | Meaning | Also accepted |

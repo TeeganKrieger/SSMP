@@ -71,7 +71,7 @@ internal static class WorldUiTexts {
     public const string RulesTitle = "Custom Rules";
     public const string WorldRulesTitle = "World Rules";
     public const string SettingsTitle = "Locked Settings";
-    public const string SettingsNotice = "These stay for as long as the world does.";
+    public const string SettingsNotice = "These stay for as long as the world does, except notifications.";
     public const string Next = "Next";
     public const string Continue = "Continue";
     public const string Create = "Create";

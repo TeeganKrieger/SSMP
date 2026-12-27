@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using GlobalEnums;
 using SSMP.Game.Client.Ending;
 using SSMP.Game.Client.Hunt;
@@ -50,9 +51,24 @@ internal class ChatNews {
     /// <summary>A gain of this player's own.</summary>
     public void Report(NewsKind kind, string subject) {
         if (!_netClient.IsConnected || HuntLink.Current.InMatch || !NewsTables.IsReport(kind, subject)) return;
+        if (kind == NewsKind.Tool && IsToolUpgrade(subject)) return;
 
         _netClient.UpdateManager.AddNews(new NewsData { Kind = kind, Subject = subject });
         TestEventLog.Log("news_reported", ("kind", kind.ToString()), ("subject", subject));
+    }
+
+    /// <summary>Whether a tool is the better form of one the player had: that is no new tool.</summary>
+    private static bool IsToolUpgrade(string name) {
+        if (name.EndsWith(" Upgraded", StringComparison.Ordinal)) return true;
+
+        try {
+            var tool = ToolItemManager.GetToolByName(name);
+            var replaces = typeof(ToolItem).GetField("getReplaces", BindingFlags.NonPublic | BindingFlags.Instance);
+            return tool != null && replaces?.GetValue(tool) is ToolItem old && old != null;
+        } catch (Exception e) {
+            Logger.Debug($"Could not look at tool {name}: {e.Message}");
+            return false;
+        }
     }
 
     public void OnNews(NewsData data) {
