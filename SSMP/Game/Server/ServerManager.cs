@@ -735,6 +735,7 @@ internal abstract partial class ServerManager : IServerManager {
         _bossJoinManager.DeregisterPacketHandlers(_packetManager);
         _difficultyManager.DeregisterPacketHandlers(_packetManager);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Run);
+        _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Spectate);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.SpectateHud);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Hunt);
 
