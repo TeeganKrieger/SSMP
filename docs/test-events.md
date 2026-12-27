@@ -1664,7 +1664,16 @@ Keys are the hierarchy path of the BattleScene (gates: path plus FSM name). `sce
 
 - Scene host: `arena_started` (`key`), `arena_state_sent` (`key`, `phase` Locked/Started/Completed, `wave`),
   `arena_gate_sent` (`key`, `state`, `event`), `arena_start_request_applied` (`key`, `result`), `arena_host_takeover`
-  (`key`, `phase`, `wave`), `arena_recount` (`key`, `wave`, `alive`, `removed`), `arena_gate_released` (`key`), `arena_trigger_restored` (`key`).
+  (`key`, `phase`, `wave`), `arena_recount` (`key`, `wave`, `alive`, `removed`), `arena_gate_released` (`key`), `arena_trigger_restored` (`key`),
+  `arena_gauntlet_revived` (`key`, `wave`, `enemies` switched on again after 15 s with nothing to fight),
+  `arena_gauntlet_recovered` (`key`, `wave`, `enemies` killed after 30 s as that did not help, `count` the battle had;
+  empty `enemies` = only the count was off).
+  `arena_mapper_kept` (`scene`, `how` = `on_load` (`Ant_04_mid` or `Ant_20`) a player who had not met her after the gauntlet now counts as having done so, or
+  `arrived` she came to a player who was in the room as the gauntlet ended, with `x`, `y`).
+- `promoted_marker_replayed` (`ssmpId`, `object`, `clip`, `frame`): the resumed state of a new scene host waits for a
+  marker or the end of a clip that the copy had already got past; the clip goes back to just before it.
+- `entity_parked_start_kept` (`ssmpId`, `object`, `state`, `y`): an enemy that waits for its wave far off keeps its
+  start when the scene host switches it on, so that it is not moved twice.
 * Last Judge's entrance (`Coral_Judge_Arena`, `key` = `Boss Scene/Gate L`), a door without gate events: `arena_door_held` (the room shut it, this player is outside and it stays open for him), `arena_door_shut` (he walked in), `arena_door_opened` (`why` = `won`).
 - Any: `arena_start_pending` (`key`, `role` unknown/client/expired: a start that is kept up for 30 s), `arena_reset`
   (the server forgot the scene's arenas; server: `arena_scene_reset`).

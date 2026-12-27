@@ -331,7 +331,7 @@ internal class BossJoinManager {
         Joined?.Invoke();
         TakePart();
         _arenaSync.JudgeNow();
-        UiManager.InternalChatBox.AddMessage($"Joined '{data.Text}' in the boss fight");
+        UiManager.InternalChatBox.AddMessage($"Joined '{data.Text}' in the {(_arenaSync.GauntletRuns ? "gauntlet" : "boss fight")}");
         TestEventLog.Log(
             "boss_joined", ("scene", data.Scene), ("target", data.Text),
             ("to", TestEventLog.Position(data.Scene, position.x, position.y))
@@ -1223,7 +1223,9 @@ internal class BossJoinManager {
 
     private void ShowOffer(float now, bool auto, float holdProgress, bool controllable, string why) {
         // The names stand inside a sentence, some with "the"
-        var name = _bossName == null ? "A boss fight" : char.ToUpper(_bossName[0]) + _bossName.Substring(1);
+        var gauntlet = _bossName == null && _arenaSync.GauntletRuns;
+        var name = gauntlet ? "The gauntlet" :
+            _bossName == null ? "A boss fight" : char.ToUpper(_bossName[0]) + _bossName.Substring(1);
         var button = NeedolinButtonName();
         if (holdProgress > 0f) {
             var filled = (int) (holdProgress * 20);
@@ -1234,10 +1236,12 @@ internal class BossJoinManager {
         } else if (auto && !_autoDone) {
             ShowText($"{name} has started. Joining in {Mathf.CeilToInt(AutoSeconds - (now - _offerSince))}", false);
         } else if (now - _offerSince < FullTextSeconds) {
-            var fight = _bossName == null ? "Join the boss fight" : $"Join the fight against {_bossName}";
+            var fight = gauntlet ? "Join the gauntlet" :
+                _bossName == null ? "Join the boss fight" : $"Join the fight against {_bossName}";
             ShowText($"{name} has started. Double tap {button} to join", false, fight);
         } else {
-            ShowText($"Double tap {button}: join the boss fight", true, "Join the boss fight");
+            var joins = gauntlet ? "Join the gauntlet" : "Join the boss fight";
+            ShowText($"Double tap {button}: {char.ToLower(joins[0])}{joins.Substring(1)}", true, joins);
         }
     }
 

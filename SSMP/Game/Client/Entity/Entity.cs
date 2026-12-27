@@ -9,6 +9,7 @@
 // 2026-12-20 to 2026-12-24: Limit and order action sends, rehook reloaded FSMs, fill empty object references
 // 2026-12-20 to 2026-12-23: Handle special and boss deaths; removed Godhome and Hollow Knight corpse handling
 // 2026-12-22 to 2026-12-24: Special cases for Widow, Garmond, Shakra, Blueblood, the whale and hunt targets
+// 2026-12-27: No second run of a start that parks an enemy far away; a takeover switches body and renderer on again
 
 using System;
 using System.Collections.Generic;
@@ -422,6 +423,7 @@ internal class Entity {
             }
         }
 
+        KeepParkedStart();
         Object.Host.SetActive(false);
         Object.Client.SetActive(false);
 
@@ -1899,6 +1901,39 @@ internal class Entity {
         _activateGameObjectHook = null;
     }
 
+    /// <summary>A relative move this far in a start state takes an enemy out of the room until its wave.</summary>
+    private const float ParkingDistance = 100f;
+
+    /// <summary>
+    /// Some wave enemies wait for their wave far above the room: their start moves them there by a relative move, and
+    /// their entry moves them back by the same. Switching the original off and on restarts such an FSM, which moves
+    /// them a second time, so that their entry ends out of reach. An FSM that has parked already is not restarted.
+    /// </summary>
+    private void KeepParkedStart() {
+        foreach (var fsm in _fsms.Host) {
+            if (!fsm.Fsm.Started || !fsm.Fsm.RestartOnEnable) continue;
+
+            var state = fsm.Fsm.ActiveState;
+            if (state == null || !state.Actions.OfType<Translate>().Any(MovesFar)) continue;
+
+            fsm.Fsm.RestartOnEnable = false;
+            TestEventLog.Log(
+                "entity_parked_start_kept",
+                ("ssmpId", Id), ("object", Object.Host.name), ("state", state.Name),
+                ("y", System.Math.Round(Object.Host.transform.position.y, 1))
+            );
+        }
+
+        static bool MovesFar(Translate move) {
+            if (!move.Enabled || move.everyFrame) return false;
+
+            var offset = move.vector is { IsNone: false } vector ? (Vector2) vector.Value : Vector2.zero;
+            if (move.x is { IsNone: false } x) offset.x = x.Value;
+            if (move.y is { IsNone: false } y) offset.y = y.Value;
+            return offset.magnitude >= ParkingDistance;
+        }
+    }
+
     /// <summary>
     /// Initializes the entity when the client user is a scene client. Only sets a variable to indicate the scene
     /// host has been determined.
@@ -2227,6 +2262,8 @@ internal class Entity {
                 if (!ContinueAnimation(_animator.Client, _animator.Host, currentClip)) {
                     LateUpdateAnimation(_animator.Host, clientAnimation, wrapMode);
                 }
+
+                ReplayMissedMarker(_animator.Host);
             }
         }
 
@@ -2375,7 +2412,10 @@ internal class Entity {
                                 name.EndsWith("WithEvents");
 
                 var velocity = VelocitySetupActionTypes.Contains(name);
-                if (!velocity && !PhysicsSetupActionTypes.Contains(name) ||
+                // A state that made its enemy visible or solid: the handed-over body may be from before it, and an
+                // enemy of a wave that cannot be seen or hit holds the doors for good
+                var switchesOn = action is SetCollider { active.Value: true } or SetMeshRenderer { active.Value: true };
+                if (!velocity && !switchesOn && !PhysicsSetupActionTypes.Contains(name) ||
                     ActionRegistry.IsActionContinuous(action) ||
                     action.GetType().GetField("gameObject")?.GetValue(action) is not FsmOwnerDefault target ||
                     fsm.Fsm.GetOwnerDefaultTarget(target) != Object.Host) {
@@ -2898,6 +2938,35 @@ internal class Entity {
         to.PlayFromFrame(target, frame);
         to.ClipFps = from.ClipFps;
         return true;
+    }
+
+    /// <summary>
+    /// The copy plays on while the scene host changes and can get past the marker that the resumed state waits for, or
+    /// to the end of the clip. Put on at or after it, the marker never comes and the state never ends: an enemy would
+    /// stay half appeared, without a collider. The clip goes back to just before what is waited for.
+    /// </summary>
+    private void ReplayMissedMarker(tk2dSpriteAnimator? animator) {
+        var clip = animator == null ? null : animator.CurrentClip;
+        if (clip == null || clip.wrapMode != tk2dSpriteAnimationClip.WrapMode.Once) return;
+
+        int from;
+        if (animator!.AnimationEventTriggered != null &&
+            Array.FindLastIndex(clip.frames, frame => frame.triggerEvent) is var marker and >= 0) {
+            // A marker that is still to come needs nothing
+            if (animator.Playing && animator.CurrentFrame < marker) return;
+
+            from = marker - 1;
+        } else if (animator.AnimationCompleted != null && !animator.Playing) {
+            from = clip.frames.Length - 2;
+        } else {
+            return;
+        }
+
+        animator.PlayFromFrame(clip, System.Math.Max(from, 0));
+        TestEventLog.Log(
+            "promoted_marker_replayed", ("ssmpId", Id), ("object", Object.Host.name), ("clip", clip.name),
+            ("frame", System.Math.Max(from, 0))
+        );
     }
 
     /// <summary>

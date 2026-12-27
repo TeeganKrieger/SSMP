@@ -113,6 +113,9 @@ internal class ClientTeleportManager {
     /// </summary>
     private bool _lastReportedBossFight;
 
+    /// <summary>Whether a gauntlet runs in the current scene: it counts as a boss fight.</summary>
+    public Func<bool>? GauntletRuns { get; set; }
+
     /// <summary>
     /// Whether the local player is currently in an active boss arena, as reported to the server.
     /// </summary>
@@ -791,9 +794,9 @@ internal class ClientTeleportManager {
 
         var scene = SceneManager.GetActiveScene().name;
         var inBossFight = _fullSyncFunc() && !Spectate.WorldSpectator.IsSpectating &&
-                          _entityManager.ActiveEntities.Any(e =>
+                          (GauntletRuns?.Invoke() == true || _entityManager.ActiveEntities.Any(e =>
                               BossRegistry.IsLivingActiveBoss(e, _entityManager.IsSceneHost)
-                          );
+                          ));
 
         if (inBossFight == _lastReportedBossFight && (!inBossFight || scene == _lastReportedScene)) {
             return;

@@ -326,7 +326,7 @@ internal class EnemyHealthScaler {
     /// <summary>
     /// Create a scaling record for the given entity.
     /// </summary>
-    private static ScaleRecord CreateRecord(Entity entity) {
+    private ScaleRecord CreateRecord(Entity entity) {
         var hostHealthManager = entity.Object.Host != null ? entity.Object.Host.GetComponent<HealthManager>() : null;
         var clientHealthManager = entity.Object.Client != null
             ? entity.Object.Client.GetComponent<HealthManager>()
@@ -343,7 +343,9 @@ internal class EnemyHealthScaler {
             HostHealthManager = hostHealthManager,
             ClientHealthManager = clientHealthManager,
             HasHealth = hasHealth,
-            IsBoss = BossRegistry.IsBoss(entity.Type),
+            // Enemies of a gauntlet scale as bosses do, but not those in the waves of a boss room
+            IsBoss = BossRegistry.IsBoss(entity.Type) || Arena.GauntletRooms.IsWaveEnemy(entity.Object.Host) &&
+                !_entityManager.ActiveEntities.Any(e => BossRegistry.IsBoss(e.Type)),
             Factor = 1f,
             BaseInitHpHost = hostHealthManager != null ? hostHealthManager.initHp : 0,
             BaseInitHpClient = clientHealthManager != null ? clientHealthManager.initHp : 0
