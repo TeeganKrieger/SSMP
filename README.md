@@ -365,8 +365,9 @@ any time; each player can also turn all of it off for themselves ("News in the c
 
 In **Manhunt** all of them are off unless chosen: a line that is on goes to everybody, hunters too, so it tells hunters
 what runners do. They are rules of the match: chosen when the world is made or in the lobby, locked while it runs. What
-hunters are given or do themselves is not told. Where a line is on, the hunters' notice about the same thing (which
-also names the area) is left out. The defaults below are those of the other gamemodes.
+hunters are given or do themselves is not told. The hunters' notices stay as the match sets them: a hunter who gets a
+notice about a beaten boss, an opened way, an ability, mask or needle gets no line about the same thing; runners get the
+line. The defaults below are those of the other gamemodes.
 
 | Setting | Default | Meaning | Also accepted |
 |---|---|---|---|

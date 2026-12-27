@@ -453,6 +453,8 @@ internal abstract partial class ServerManager : IServerManager {
         _bossJoinManager.IsOff = () => Worlds.InMatch;
         History.IsQuiet = () => Worlds.InMatch;
         _chatNews.IsOutsider = IsHuntOutsider;
+        _chatNews.HasNotice = (id, kind, subject) =>
+            IsHuntOutsider(id) && Worlds.MatchRules is { } rules && HuntNotices.Cover(rules, kind, subject);
         _chatNews.Match = () => Worlds.InMatch ? Worlds.HuntMatch : 0;
         _questManager.IsOutsider = IsHuntOutsider;
         _bossRewardManager.IsOutsider = IsHuntOutsider;
@@ -1920,6 +1922,9 @@ internal abstract partial class ServerManager : IServerManager {
         return !world.IsSet(flag);
     }
 
+    /// <summary>Whether the hunters of a match have a notice of a beaten boss (see Worlds.OnHuntBoss).</summary>
+    private bool HuntersNoticedBoss() => Worlds.MatchRules is { HuntNoticeBosses: true };
+
     /// <summary>Whether what this player's game reports of the world is not to be taken (Manhunt).</summary>
     private bool IsHuntOutsider(ushort id) =>
         Worlds.Gamemode == Gamemode.Manhunt && Worlds.HuntTeamOf(id) != HuntTeam.Runner;
@@ -3052,7 +3057,7 @@ internal abstract partial class ServerManager : IServerManager {
         Worlds.OnBossWin(winners);
         Worlds.OnHuntBoss(win.Flag, winners);
         _bossRewardManager.AnnounceDefeat(
-            win.Flag, win.Room.Select(p => (p.Key, p.Value)).ToList(), win.Record, fighters
+            win.Flag, win.Room.Select(p => (p.Key, p.Value)).ToList(), win.Record, fighters, HuntersNoticedBoss()
         );
     }
 
@@ -3111,7 +3116,9 @@ internal abstract partial class ServerManager : IServerManager {
                             continue;
                         }
 
-                        _bossRewardManager.AnnounceDefeat(batchFlag, batchRoom, batchRecord, batchFighters);
+                        _bossRewardManager.AnnounceDefeat(
+                            batchFlag, batchRoom, batchRecord, batchFighters, HuntersNoticedBoss()
+                        );
                         TestEventLog.Log(
                             "boss_defeat_shared",
                             ("flag", batchFlag),

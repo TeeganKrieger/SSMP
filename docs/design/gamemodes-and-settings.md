@@ -465,8 +465,9 @@ idea that everyone inside is on the same side.
 * **Notices** tell hunters what a runner did and in which area: boss beaten, bell shrine, purchase, lever, flea,
   Bellway or Ventrica ride. Each kind can be switched off.
 * **News in the chat** (the server's "Notifications" settings) are all off in a Manhunt world unless chosen; chosen in
-  the lobby, locked in the match. On, everybody gets the line, hunters too, and the notice about the same thing is left
-  out: the line names no place. Only what runners do is told; the history page still notes nothing during a match.
+  the lobby, locked in the match. On, everybody gets the line, hunters too, except where a
+  notice already tells a hunter of the same thing: the notices are rules of the match and name the area, so they stay and
+  the line is left out for that hunter. Only what runners do is told; the history page still notes nothing during a match.
 * **Lifeline:** one look at the runners' exact positions for 15 seconds. The hunters share one every 5 minutes.
 * **Otherwise hunters see no runner on the map.** Teammates always see each other.
 * **Runners** hear a warning sound when a hunter enters their room, and see how many objectives are left.

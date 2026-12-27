@@ -4,6 +4,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using SSMP.Game.Server.History;
 using SSMP.Game.Server.Save;
 using SSMP.Game.World;
 using SSMP.Game.Settings;
@@ -91,13 +92,14 @@ internal class ServerBossRewardManager {
     /// <param name="flag">The defeat flag of the boss, or <c>boss:EntityType</c> for one without a flag.</param>
     /// <param name="room">The players that were in the room at the moment of the defeat.</param>
     /// <param name="record">The journal record of the boss, or empty.</param>
+    /// <param name="noticed">Whether the hunters of a match have a notice of this win: then no line beside it.</param>
     /// <param name="fighters">
     /// Who was at the win, wherever they are now. They are named along with the room; who gets the message and what the
     /// room shows for a reward still go by the room.
     /// </param>
     public void AnnounceDefeat(
         string flag, IReadOnlyList<(ushort Id, string Name)> room, string record = "",
-        IReadOnlyList<(ushort Id, string Name)>? fighters = null
+        IReadOnlyList<(ushort Id, string Name)>? fighters = null, bool noticed = false
     ) {
         if (room.Count == 0) {
             return;
@@ -112,8 +114,10 @@ internal class ServerBossRewardManager {
 
         var names = JoinNames(named.Select(p => p.Name).ToList());
         var present = room.Select(p => p.Id).ToHashSet();
-        // Hunters of a match get nothing from it, and are told only where the match tells of bosses
-        foreach (var player in _serverManager.Players.Where(p => !IsOutsider(p.Id) || _serverSettings.NotifyBosses)) {
+        // Hunters of a match get nothing from it, and are told only where the match tells of bosses and no notice does
+        foreach (var player in _serverManager.Players.Where(
+                     p => HuntNotices.BossLineGoesTo(IsOutsider(p.Id), _serverSettings.NotifyBosses, noticed)
+                 )) {
             _netServer.GetUpdateManagerForClient(player.Id)?.AddBossReward(
                 new BossRewardData {
                     Flag = flag, Reason = BossRewardData.ReasonDefeat,
