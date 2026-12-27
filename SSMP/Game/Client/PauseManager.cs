@@ -123,6 +123,7 @@ internal sealed class PauseManager {
         );
 
         EventHooks.HeroControllerDie += HeroControllerDieHook;
+        MonoBehaviourUtil.Instance.OnUpdateEvent += HoldStill;
     }
 
     /// <summary>
@@ -142,6 +143,7 @@ internal sealed class PauseManager {
         _heroControllerDieFromHazardHook = null;
 
         EventHooks.HeroControllerDie -= HeroControllerDieHook;
+        MonoBehaviourUtil.Instance.OnUpdateEvent -= HoldStill;
 
         _activeNetClient = null;
     }
@@ -260,6 +262,15 @@ internal sealed class PauseManager {
 
     /// <summary>Stop her where she is: she still falls, and nothing puts her back afterwards.</summary>
     private static void StopForPause(HeroController hero) {
+        // A running sprint sets her speed again and again
+        if (hero.cState.isSprinting && hero.sprintFSM != null) {
+            hero.sprintFSM.SendEvent("SPRINT CANCEL");
+            // The cancel only tidies up the sprint (it is meant for a hit), control stays with it otherwise
+            hero.RegainControl();
+            hero.StartAnimationControl();
+            hero.AffectedByGravity(true);
+        }
+
         var body = hero.rb2d;
         if (body != null) {
             body.linearVelocity = new Vector2(0f, Mathf.Min(body.linearVelocity.y, 0f));
@@ -271,6 +282,24 @@ internal sealed class PauseManager {
         }
 
         TestEventLog.Log("pause_stopped", ("x", hero.transform.position.x), ("y", hero.transform.position.y));
+    }
+
+    /// <summary>
+    /// A dash or double jump that was under way sets her speed once more after the pause began, and nothing takes it
+    /// away again while input is off. So it is taken away as long as the menu is open.
+    /// </summary>
+    private void HoldStill() {
+        if (!_netClient.IsConnected || UIManager.instance == null || UIManager.instance.uiState != UIState.PAUSED) {
+            return;
+        }
+
+        // Without control something else moves her on purpose (cutscene, skill, grab)
+        var hero = HeroController.SilentInstance;
+        if (hero == null || hero.controlReqlinquished || hero.cState.transitioning || hero.rb2d == null) return;
+
+        hero.move_input = 0f;
+        var velocity = hero.rb2d.linearVelocity;
+        if (velocity.x != 0f) hero.rb2d.linearVelocity = new Vector2(0f, velocity.y);
     }
 
     /// <summary>

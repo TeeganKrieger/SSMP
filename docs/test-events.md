@@ -451,7 +451,8 @@ from its "Rock Pool" are the scene host's: the others log `room_device_applied` 
 * `teleport_moved_inside` (teleported player): the target spot was beyond a gate of the room (the target walked out),
   the player is put at that gate's respawn spot instead. `gate`, `fromX`, `fromY`, `x`, `y`.
 
-* `pause_stopped` (a player who opens the pause menu in a session): Hornet is stopped where she is. `x`, `y`.
+* `pause_stopped` (a player who opens the pause menu in a session): Hornet is stopped where she is. `x`, `y`. While the menu stays open a dash or double jump that
+  was under way gets no sideways speed back.
 
 ### `boss_status` (client)
 
