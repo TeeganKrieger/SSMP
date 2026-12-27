@@ -53,7 +53,7 @@ internal partial class ArenaSync {
     public bool HasGauntlet => _arenas.Values.Any(a => a.Scene != null && GauntletRooms.Is(a.Scene)) &&
                                !HasBossEntity();
 
-    private bool HasBossEntity() => _entityManager.ActiveEntities.Any(e => BossRegistry.IsBoss(e.Type));
+    private bool HasBossEntity() => _entityManager.ActiveEntities.Any(BossRegistry.IsFightableBoss);
 
     /// <summary>
     /// Scene host: while no enemy of the waves so far can be fought (not there, not visible, not solid or far out of
