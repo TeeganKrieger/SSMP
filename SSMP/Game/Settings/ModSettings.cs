@@ -8,6 +8,7 @@
 // 2026-12-25: Removed the setting that let multiplayer use the single-player save folder
 // 2026-12-25: Full synchronisation is on by default, saved under a new key to drop the old default
 // 2026-12-27: Added how solid other players are shown in boss fights
+// 2026-12-27: Chat news
 
 using System.Collections.Generic;
 using System.IO;
@@ -63,6 +64,9 @@ internal class ModSettings : IModSettings {
 
     /// <summary>How solid the other players are shown during a boss fight, in percent. 100 is not faded.</summary>
     public int BossFightOpacity { get; set; } = 100;
+
+    /// <summary>Whether the chat tells what the players have done.</summary>
+    public bool NewsInChat { get; set; } = true;
 
     /// <inheritdoc/>
     public int ConnectPort {

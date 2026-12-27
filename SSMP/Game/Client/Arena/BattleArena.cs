@@ -53,6 +53,11 @@ internal class BattleArena {
 
     public ArenaMemberState Member;
 
+    /// <summary>Scene host: the battle ran here, and no boss was in it.</summary>
+    public bool RanAsGauntlet;
+
+    public bool RanWithBoss;
+
     public float NextRequestTime;
 
     /// <summary>A start was wanted here and has not happened yet: keep trying until then (0: none).</summary>

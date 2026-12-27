@@ -103,6 +103,7 @@ internal static class MultiplayerMenuDebug {
         public string Address { get; set; } = "example.org";
         public int Port { get; set; } = 26960;
         public int BossFightOpacity { get; set; } = 100;
+        public bool NewsInChat { get; set; } = true;
         public bool Steam { get; set; } = true;
         public MatchmakingState Matchmaking { get; set; } = MatchmakingState.Ready;
         public bool Connecting { get; set; }

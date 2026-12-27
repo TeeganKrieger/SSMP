@@ -87,6 +87,9 @@ This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
 ### For each player
 - **Difficulty** of your own, from "normal" to "story", without changing it for the others.
 - **History**: a page in the inventory that lists the bosses you beat together, the fleas you rescued, and what you found.
+- **News in the chat**: who beat a boss or a gauntlet, rescued a flea, completed a wish, opened a station or got a new
+  ability, crest, Silk Heart, mask, spool or needle upgrade, with a small picture. You can turn it off under Multiplayer
+  Settings.
 - **Map**: see where the others are (by default while they wear the Compass).
 - **Help when stuck**: `/return` takes you to your last bench, `/tp` to another player if the host allows it.
 

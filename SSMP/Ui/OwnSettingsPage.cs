@@ -12,6 +12,7 @@ namespace SSMP.Ui;
 internal class OwnSettingsPage(Func<IMultiplayerSource> source, Action askName, Action redraw, Action back) {
     private const string NameKey = "name";
     private const string OpacityKey = "opacity";
+    private const string NewsKey = "news";
 
     private static readonly int[] Opacities = [20, 40, 60, 80, 100];
 
@@ -26,21 +27,35 @@ internal class OwnSettingsPage(Func<IMultiplayerSource> source, Action askName, 
                 new PageRow {
                     Key = OpacityKey, Title = "Others in boss fights",
                     Right = $"{source().BossFightOpacity}%", Arrows = true
+                },
+                new PageRow {
+                    Key = NewsKey, Title = "News in the chat", Right = source().NewsInChat ? "On" : "Off", Arrows = true
                 }
             ],
-            Help = row => row.Key == NameKey
-                ? "The others see this name."
-                : "How solid you see the others and their attacks during a boss fight.",
+            Help = row => row.Key switch {
+                NameKey => "The others see this name.",
+                NewsKey => "Tells in the chat what players have done.",
+                _ => "How solid you see the others and their attacks during a boss fight."
+            },
             Adjust = (row, direction) => {
                 if (row.Key == OpacityKey) Step(direction, false);
+                else if (row.Key == NewsKey) SetNews(direction > 0);
             },
             Choose = row => {
                 if (row.Key == NameKey) askName();
+                else if (row.Key == NewsKey) SetNews(!source().NewsInChat);
                 else Step(1, true);
             },
             Back = back,
             Buttons = [new PageButton { Label = "Back" }]
         };
+    }
+
+    private void SetNews(bool on) {
+        if (source().NewsInChat == on) return;
+
+        source().NewsInChat = on;
+        redraw();
     }
 
     /// <summary>The next value: a click goes round, the arrows stop at the ends.</summary>

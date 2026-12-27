@@ -5,6 +5,7 @@
 // 2026-12-21: Read data for boss fight deaths and joining boss fights
 // 2026-12-23 to 2026-12-25: Read data for history, quests, settings access and picture requests
 // 2026-12-25: Added the spectate packet
+// 2026-12-27: Chat news
 
 using SSMP.Networking.Packet.Data;
 
@@ -88,6 +89,8 @@ internal class ClientUpdatePacket : UpdatePacket<ClientUpdatePacketId> {
                 return new PacketDataCollection<BossJoinData>();
             case ClientUpdatePacketId.History:
                 return new PacketDataCollection<HistoryData>();
+            case ClientUpdatePacketId.News:
+                return new PacketDataCollection<NewsData>();
             case ClientUpdatePacketId.SceneEffect:
                 return new PacketDataCollection<SceneEffectData>();
             default:

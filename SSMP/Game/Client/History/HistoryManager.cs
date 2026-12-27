@@ -46,6 +46,9 @@ internal class HistoryManager {
     // ReSharper disable once CollectionNeverQueried.Local
     private readonly System.Collections.Generic.List<Hook> _hooks = [];
 
+    /// <summary>Something of the player's own that the others may be told of.</summary>
+    public Action<NewsKind, string>? Gained { get; set; }
+
     public HistoryManager(NetClient netClient) {
         _netClient = netClient;
 
@@ -137,7 +140,16 @@ internal class HistoryManager {
                 var time = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 foreach (var (kind, subject) in _tracker.Poll(pd, Time.unscaledTime)) {
                     _book.Add(kind, subject, time, gameManager.PlayTime);
+                    NewsKind? news = kind switch {
+                        HistoryKind.Ability => NewsKind.Ability,
+                        HistoryKind.Crest => NewsKind.Crest,
+                        HistoryKind.Upgrade => NewsKind.Upgrade,
+                        _ => null
+                    };
+                    if (news is { } what) Gained?.Invoke(what, subject);
                 }
+
+                foreach (var act in _tracker.NewActs) Gained?.Invoke(NewsKind.Act, act);
             }
 
             Attach();

@@ -7,6 +7,7 @@
 // 2026-12-21: senders for title card, arena, boss death, boss join and room data
 // 2026-12-22 to 2026-12-23: resend queue passed on, scale turns combined, map zone sent with map position
 // 2026-12-24: several chat messages per packet; senders for quest progress, refunds and setting changes
+// 2026-12-27: Chat news
 
 using System.Collections.Generic;
 using SSMP.Animation;
@@ -449,6 +450,15 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
             action.Number = ++_huntActions;
             GetOrCreateCollection<Game.World.RunData>(ServerUpdatePacketId.Hunt).DataInstances
                 .Add(Game.World.RunData.Of(action));
+        }
+    }
+
+    /// <summary>
+    /// Add a gain of the player's own that the others are told of.
+    /// </summary>
+    public void AddNews(NewsData data) {
+        lock (Lock) {
+            GetOrCreateCollection<NewsData>(ServerUpdatePacketId.News).DataInstances.Add(data);
         }
     }
 

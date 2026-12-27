@@ -15,6 +15,7 @@
 // 2026-12-25: Manhunt: teams, who is told where players are, closed boss rooms, hunters change nothing of the world
 // 2026-12-25: Manhunt: hunters in fights, boss rooms and enemy targeting; who counts for health scaling
 // 2026-12-27: Rescued fleas in the history
+// 2026-12-27: Chat news
 
 using System;
 using Newtonsoft.Json;
@@ -266,6 +267,9 @@ internal abstract partial class ServerManager : IServerManager {
     /// </summary>
     protected readonly ServerHistory History;
 
+    /// <summary>The news of the chat.</summary>
+    private readonly ServerNews _chatNews;
+
     /// <summary>
     /// Arena states and membership per scene.
     /// </summary>
@@ -385,6 +389,13 @@ internal abstract partial class ServerManager : IServerManager {
         _bossRewardManager = new ServerBossRewardManager(this, NetServer, InternalServerSettings, ServerSaveData);
         History = new ServerHistory(NetServer, () => _playerData.Values);
         _bossRewardManager.DefeatAnnounced += History.OnBossDefeated;
+        _chatNews = new ServerNews(
+            () => _playerData.Values, (id, data) => NetServer.GetUpdateManagerForClient(id)?.AddNews(data)
+        ) { Claim = History.Claim, IsShared = IsSharedReward };
+        History.Noted += _chatNews.OnNoted;
+        _questManager.Completed += _chatNews.OnWish;
+        PlayerEnterSceneEvent += player => _chatNews.OnEnterScene(player.Id);
+        PlayerDisconnectEvent += player => _chatNews.OnLeave(player.Id);
         PlayerConnectEvent += player => History.OnJoin((ServerPlayerData) player);
         PlayerDisconnectEvent += player => History.OnLeave((ServerPlayerData) player);
         PlayerEnterSceneEvent += player => History.OnEnterScene(player.Id);
@@ -433,6 +444,7 @@ internal abstract partial class ServerManager : IServerManager {
         ServerShutdownEvent += _bossDeathManager.Reset;
         _bossJoinManager.IsOff = () => Worlds.InMatch;
         History.IsQuiet = () => Worlds.InMatch;
+        _chatNews.IsQuiet = () => Worlds.InMatch;
         _questManager.IsOutsider = IsHuntOutsider;
         _bossRewardManager.IsOutsider = IsHuntOutsider;
         _teleportCommand = new TeleportCommand(this, _teleportManager);
@@ -677,6 +689,7 @@ internal abstract partial class ServerManager : IServerManager {
         _bossDeathManager.RegisterPacketHandlers(_packetManager);
         _bossJoinManager.RegisterPacketHandlers(_packetManager);
         _difficultyManager.RegisterPacketHandlers(_packetManager);
+        _packetManager.RegisterServerUpdatePacketHandler<NewsData>(ServerUpdatePacketId.News, _chatNews.OnReport);
         _packetManager.RegisterServerUpdatePacketHandler<RunData>(ServerUpdatePacketId.Run, OnRunData);
         _packetManager.RegisterServerUpdatePacketHandler<RunData>(ServerUpdatePacketId.Hunt, OnHuntData);
 
@@ -735,6 +748,7 @@ internal abstract partial class ServerManager : IServerManager {
         _bossJoinManager.DeregisterPacketHandlers(_packetManager);
         _difficultyManager.DeregisterPacketHandlers(_packetManager);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Run);
+        _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.News);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Spectate);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.SpectateHud);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.Hunt);
@@ -768,6 +782,7 @@ internal abstract partial class ServerManager : IServerManager {
             SaveDataMapping.Instance.LogClassTable("server");
 
             History.Open(GetHistoryPath());
+            _chatNews.Reset();
             RegisterCommands();
             RegisterPacketHandlers();
 
@@ -2665,6 +2680,16 @@ internal abstract partial class ServerManager : IServerManager {
         }
     }
 
+    /// <summary>Whether every player gets this reward from a boss, so that its message tells of it.</summary>
+    private bool IsSharedReward(string rewardId) {
+        lock (ServerSaveData.BossRewards) {
+            return ServerSaveData.BossRewards.Any(
+                kv => kv.Value.Contains(rewardId) &&
+                      (InternalServerSettings.ShareBossRewards || StoryItems.IsStory(kv.Key))
+            );
+        }
+    }
+
     /// <summary>
     /// Callback method for when a save update is received from a player.
     /// </summary>
@@ -2912,6 +2937,7 @@ internal abstract partial class ServerManager : IServerManager {
                                                                  p.CurrentScene == playerData.CurrentScene))
                                       .Select(p => (p.Id, p.Username))
                                       .ToList();
+                _chatNews.NoteBoss(playerData.CurrentScene ?? "");
                 _bossDeathManager.OnBossDefeated(playerData.CurrentScene ?? "", pdVarName!);
                 _fightTracker.NoteDefeated(playerData.CurrentScene ?? "", pdVarName!);
                 var record = _fightTracker.RecordOf(playerData.CurrentScene ?? "");

@@ -6,6 +6,7 @@
 // 2026-12-23 to 2026-12-24: Added IDs for history, quest state, quest refunds and settings access
 // 2026-12-25: Added the ID for picture requests of the web page
 // 2026-12-25: Added the spectate packet
+// 2026-12-27: Chat news
 
 namespace SSMP.Networking.Packet.Update;
 
@@ -196,5 +197,10 @@ internal enum ClientUpdatePacketId {
     /// <summary>
     /// Whether anybody watches the player, who then tells of their display.
     /// </summary>
-    SpectateHudWanted = 36
+    SpectateHudWanted = 36,
+
+    /// <summary>
+    /// A line of news for the chat.
+    /// </summary>
+    News = 37
 }

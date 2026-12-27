@@ -79,6 +79,9 @@ internal class ServerQuestManager {
         }
     }
 
+    /// <summary>A wish was completed: its name, who finished it, and the names of those who did it.</summary>
+    public event Action<string, ushort, IReadOnlyList<string>>? Completed;
+
     /// <summary>
     /// Merge what a player's game reports about a quest into the world.
     /// </summary>
@@ -102,6 +105,8 @@ internal class ServerQuestManager {
         var refund = 0;
         bool changed;
         bool completedNow;
+        bool newsNow;
+        var givers = new HashSet<string>();
         QuestStateData state;
         QuestRefundData? back = null;
 
@@ -113,6 +118,7 @@ internal class ServerQuestManager {
             var before = (stored.Seen, stored.Accepted, stored.Completed, stored.EverCompleted, stored.Count,
                 stored.WorldDone);
             var wasDone = stored.Completed || stored.EverCompleted;
+            var wasWorldDone = stored.WorldDone;
 
             if (quest.IsMixed) {
                 if ((change.Flags & (QuestFlags.Completed | QuestFlags.EverCompleted)) != 0) {
@@ -142,6 +148,8 @@ internal class ServerQuestManager {
 
             completedNow = !quest.IsMixed && !wasDone && (stored.Completed || stored.EverCompleted);
             if (completedNow && stored.By == "") stored.By = sender.Username;
+            newsNow = completedNow || quest.IsMixed && !wasWorldDone && stored.WorldDone;
+            if (newsNow) givers.UnionWith(stored.Gifts.Select(g => g.Player));
             changed = before != (stored.Seen, stored.Accepted, stored.Completed, stored.EverCompleted, stored.Count,
                 stored.WorldDone);
             if (refund > 0) {
@@ -175,6 +183,15 @@ internal class ServerQuestManager {
         } else {
             // Its game believes the server knows less than it does
             _netServer.GetUpdateManagerForClient(id)?.AddQuestState(state);
+        }
+
+        if (newsNow) {
+            // Who finished it first, then the others who gave towards it and are here
+            var names = new List<string> { sender.Username };
+            names.AddRange(_serverManager.Players
+                                         .Where(p => p.Id != id && givers.Contains(_characterOf(p.Id) ?? p.Username))
+                                         .Select(p => p.Username));
+            Completed?.Invoke(change.Name, id, names);
         }
 
         if (back != null) {

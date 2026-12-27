@@ -783,6 +783,7 @@ internal partial class ArenaSync {
             if (_muted) continue;
 
             if (host) Report(arena);
+            if (host) NoteGauntlet(arena);
             UpdateMember(arena);
         }
 

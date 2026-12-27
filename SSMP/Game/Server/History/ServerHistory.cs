@@ -45,6 +45,9 @@ internal class ServerHistory {
 
         public List<Stored> Entries { get; set; } = [];
 
+        /// <summary>What the chat news told that is told only once.</summary>
+        public HashSet<string> Announced { get; set; } = [];
+
         /// <summary>When each player was first on this server.</summary>
         public Dictionary<string, long> FirstSeen { get; set; } = new();
     }
@@ -66,6 +69,9 @@ internal class ServerHistory {
     /// <summary>The play time of the hosted save.</summary>
     public Func<float> PlayTime { get; set; } = () => 0f;
 
+    /// <summary>A rescued flea or an opened way was noted.</summary>
+    public event Action<HistoryEntry>? Noted;
+
     public ServerHistory(NetServer netServer, Func<IEnumerable<ServerPlayerData>> players) {
         _netServer = netServer;
         _players = players;
@@ -79,6 +85,7 @@ internal class ServerHistory {
             _listSent.Clear();
             _state = (path == null ? null : HistoryFile.Read<State>(path)) ?? new State();
             _state.Entries ??= [];
+            _state.Announced ??= [];
             _state.FirstSeen ??= new Dictionary<string, long>();
             _state.Entries.RemoveAll(e => e == null);
 
@@ -160,6 +167,16 @@ internal class ServerHistory {
         }
     }
 
+    /// <summary>Note something that is told once; false where it was noted before.</summary>
+    public bool Claim(string key) {
+        lock (_lock) {
+            if (!_state.Announced.Add(key)) return false;
+
+            Save();
+            return true;
+        }
+    }
+
     public void OnJoin(ServerPlayerData player) {
         lock (_lock) {
             if (_closed) return;
@@ -224,6 +241,7 @@ internal class ServerHistory {
 
         Save();
         Send(entry);
+        if (entry.Kind is HistoryKind.Flea or HistoryKind.World) Noted?.Invoke(entry);
         TestEventLog.Log(
             "history_server_recorded",
             ("kind", entry.Kind.ToString()), ("subject", entry.Subject), ("players", entry.Players)

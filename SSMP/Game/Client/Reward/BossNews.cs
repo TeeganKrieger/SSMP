@@ -13,7 +13,7 @@ using Logger = SSMP.Logging.Logger;
 namespace SSMP.Game.Client.Reward;
 
 /// <summary>
-/// The chat lines about bosses: who defeated one (for the players who were not there) and what this player received for
+/// The chat lines about bosses: who defeated one (for everybody, unless the news are off or a match runs) and what this player received for
 /// it, in one line where both are known together. Lines wait until the game is played, so that none is lost on a
 /// loading screen.
 /// </summary>
@@ -32,10 +32,13 @@ internal class BossNews {
         public readonly List<string> Received = [];
         public readonly Dictionary<string, Sprite> Icons = new();
         public float Due;
+        public string Record = "";
     }
 
     private readonly Dictionary<string, News> _news = new();
     private readonly Dictionary<string, float> _announced = new();
+
+    public History.ChatNews? Chat { get; set; }
 
     public void Reset() {
         _news.Clear();
@@ -43,7 +46,7 @@ internal class BossNews {
     }
 
     public void OnDefeat(string flag, string players, bool present, string record) {
-        if (present) return;
+        if (Chat is { Wanted: false }) return;
 
         // The game's own name of the boss in the player's language, else the one of the table
         var listed = BossNames.ByFlag.TryGetValue(flag, out var boss);
@@ -58,7 +61,8 @@ internal class BossNews {
         _announced[name] = now;
 
         var news = Get(flag);
-        news.Defeat = $"{players} {(boss.Won ? "won against" : "defeated")} {name}.";
+        news.Record = record;
+        news.Defeat = $"{players.Replace("<", "").Replace(">", "")} {(boss.Won ? "won against" : "defeated")} {name}.";
         news.Due = now + DefeatWait;
     }
 
@@ -105,7 +109,14 @@ internal class BossNews {
                 line = (line.Length > 0 ? line + " " : "") + $"You received {Join(names)}.";
             }
 
-            UiManager.InternalChatBox.AddMessage(line, icons);
+            if (news.Defeat.Length > 0 && BossPicture(news.Record) is { } picture) {
+                line = ChatBox.IconMarker + " " + line;
+                icons.Insert(0, picture);
+            }
+
+            var text = line;
+            if (Chat != null) Chat.Say(() => (text, icons));
+            else UiManager.InternalChatBox.AddMessage(text, icons);
             TestEventLog.Log("boss_message", ("flag", flag), ("text", line.Replace(ChatBox.IconMarker.ToString(), "")), ("icons", icons.Count));
         }
     }
@@ -120,6 +131,19 @@ internal class BossNews {
 
     private static string Join(List<string> names) =>
         names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];
+
+    /// <summary>The boss's small picture in the journal's list, else the journal's sign.</summary>
+    private static Sprite? BossPicture(string record) {
+        try {
+            var entry = record.Length == 0 ? null : EnemyJournalManager.GetAllEnemies().FirstOrDefault(e => e.name == record);
+            var icon = entry == null ? null : entry.IconSprite;
+            if (icon != null) return icon;
+        } catch (Exception e) {
+            Logger.Debug($"No journal picture for {record}: {e.Message}");
+        }
+
+        return History.HistoryText.PaneSign(InventoryPaneList.PaneTypes.Journal);
+    }
 
     internal static string? JournalName(string record) {
         if (record.Length == 0) return null;
