@@ -152,7 +152,11 @@ internal partial class RunManager : IRunMenu {
     /// <summary>The character has entered the game.</summary>
     public void OnCharacterLoaded() {
         _loaded = true;
-        if (!Active) return;
+        if (!Active) {
+            // A hunter sees a body bound with the same art as the runners
+            if (Match && Revives) ChapelArt.Prepare(true);
+            return;
+        }
 
         // The screen is still dark
         if (Revives) ChapelArt.Prepare(true);

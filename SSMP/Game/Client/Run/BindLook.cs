@@ -25,6 +25,16 @@ internal static class BindLook {
     /// <summary>The silk of the shrine is this much wider than that of her own Bind (seen beside each other).</summary>
     private const float SilkScale = 2f;
 
+    /// <summary>The copies of others on which a binding is being drawn, and when last.</summary>
+    private static readonly Dictionary<GameObject, float> Drawn = new();
+
+    /// <summary>
+    /// Whether this copy of another player is shown binding a body. Their own game may draw them as the shrine's
+    /// stand-in and hide them for it; here they are only hidden if that stand-in can be drawn.
+    /// </summary>
+    public static bool Draws(GameObject who) =>
+        Drawn.TryGetValue(who, out var at) && Time.unscaledTime - at < 0.5f;
+
     /// <summary>When another player's binding of a body was last drawn here, in unscaled time.</summary>
     public static float LastSeenAt { get; private set; } = float.NegativeInfinity;
 
@@ -152,11 +162,12 @@ internal static class BindLook {
     ) {
         // Before the start, so that its sounds and silk are made on the body
         if (atShrine) ShrinePlace.Hold(player, phase == BindPhase.Jump);
+        Drawn[player] = Time.unscaledTime;
         Begin(player, phase, false, bind);
         for (var time = 0f; time < 30f && animator != null && goOn(); time += Time.deltaTime) {
             if (atShrine) ShrinePlace.Hold(player, phase == BindPhase.Jump);
             Draw(animator, find, phase, time);
-            LastSeenAt = Time.unscaledTime;
+            LastSeenAt = Drawn[player] = Time.unscaledTime;
             yield return null;
         }
     }

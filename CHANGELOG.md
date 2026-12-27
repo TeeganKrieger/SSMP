@@ -47,6 +47,7 @@ Gamemodes
 * 2026-12-26: a full cocoon is brought back to the body and bound into it; infested silk bar while carrying
 * 2026-12-26: looks and animations for carrying, taking and binding; several fixes to Manhunt and Steel Soul
 * 2026-12-27: Manhunt: hunters see the bodies and cocoons of runners in their room, and can do nothing with them
+* 2026-12-27: who binds a body is seen by those without the shrine's art too, and by hunters like by runners
 
 Saves and worlds
 
