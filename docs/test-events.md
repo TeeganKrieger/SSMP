@@ -441,6 +441,9 @@ scene load running (e.g. flung up by an entrance that nothing catches). From the
 `/return` and `/return force` give the body back (`transition_recovered` with `reason` = `stranded`, `source` = `return`)
 and send the player to her bench (`player_return`), also where `/return` is off.
 
+`hazard_respawn_forced` (`scene`, `stillRespawning`, `health`; 2026-12-27): the hero was in a hazard death for 5 s with no
+respawn (a second death while the first respawn still ran), the respawn was run again.
+
 ### `boss_status` (client)
 
 Logged when the client's "in boss fight" status changes (also re-sent when the scene changes while true).
