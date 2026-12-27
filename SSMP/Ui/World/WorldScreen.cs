@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changed 2026-12-27: pages, questions and closing fade on the title screen.
 
 using System;
 using System.Collections.Generic;
@@ -194,6 +195,9 @@ internal class WorldScreen {
     private static WorldScreen? _front;
 
     private GameObject? _root;
+    /// <summary>All that is drawn, over the background; it fades as one.</summary>
+    private CanvasGroup? _content;
+    private bool _fadingIn;
     private RectTransform? _pageRoot;
     private RectTransform? _modalRoot;
     private Page _page = new();
@@ -334,7 +338,7 @@ internal class WorldScreen {
     public void Press() => Activate();
 
     /// <summary>Whether a press counts already, and is not one that opened what is shown.</summary>
-    public bool Listening => IsOpen && Time.unscaledTime >= _ignoreUntil && _page.Locked.Length == 0;
+    public bool Listening => IsOpen && !_fadingIn && Time.unscaledTime >= _ignoreUntil && _page.Locked.Length == 0;
 
     /// <summary>The texts of a page with the size and the room they have, for measuring.</summary>
     public IEnumerable<(string Text, int Size, float Room)> Texts(Page page) {
@@ -434,6 +438,7 @@ internal class WorldScreen {
         if (page.Busy && !(_page.Busy && !isNew)) _busySince = Time.unscaledTime;
         if (page.Locked.Length > 0) _busySince = Time.unscaledTime;
 
+        if (IsOpen && isNew) Leave();
         Open();
         _page = page;
 
@@ -476,12 +481,25 @@ internal class WorldScreen {
         if (_root == null) return;
 
         if (_front == this) _front = null;
+        var fades = Fades && _content!.alpha > 0.05f;
+        if (fades) {
+            // What is drawn stays on until it has faded out
+            _root.name = "SSMP_MenuLeaving";
+            if (_root.GetComponent<GraphicRaycaster>() is { } raycaster) Object.Destroy(raycaster);
+            _root.GetComponent<Image>().raycastTarget = false;
+            MenuFade.LeaveBehind(_root.AddComponent<CanvasGroup>());
+            _modalRoot = null;
+            _slots.Clear();
+        }
+
         CloseModal();
         ClearSlots();
         _look = null;
         _slotLook = null;
-        Object.Destroy(_root);
+        if (!fades) Object.Destroy(_root);
         _root = null;
+        _content = null;
+        _fadingIn = false;
         _pageRoot = null;
         _targets.Clear();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= Update;
@@ -499,6 +517,7 @@ internal class WorldScreen {
         return;
 
         void Answer(bool yes) {
+            Leave();
             CloseModal();
             Draw();
             answer(yes);
@@ -512,6 +531,7 @@ internal class WorldScreen {
         return;
 
         void Done() {
+            Leave();
             CloseModal();
             Draw();
             done();
@@ -533,6 +553,7 @@ internal class WorldScreen {
             Hidden = hidden,
             Limit = limit,
             Cancel = () => {
+                Leave();
                 CloseModal();
                 Draw();
                 cancelled?.Invoke();
@@ -550,6 +571,7 @@ internal class WorldScreen {
             var name = modal.Name!.Trim();
             if (name.Length == 0 && !allowEmpty) return;
 
+            Leave();
             CloseModal();
             Draw();
             done(name);
@@ -627,6 +649,14 @@ internal class WorldScreen {
             // A canvas of its own takes the clicks only with a raycaster of its own
             _root.AddComponent<GraphicRaycaster>();
         }
+        var content = new GameObject("Content").AddComponent<RectTransform>();
+        content.SetParent(rect, false);
+        content.anchorMin = Vector2.zero;
+        content.anchorMax = Vector2.one;
+        content.offsetMin = content.offsetMax = Vector2.zero;
+        _content = content.gameObject.AddComponent<CanvasGroup>();
+        _fadingIn = Fades;
+        _content.alpha = _fadingIn ? 0f : 1f;
         // The game may have made its menus anew since the last time
         _look = GameMenuLook.Load();
 
@@ -640,7 +670,62 @@ internal class WorldScreen {
         before.TakenOver?.Invoke();
     }
 
+    /// <summary>Over the game, and where what is behind is hidden, a menu switches at once.</summary>
+    private bool Fades => !Cover && MenuFade.OnTitle;
+
+    /// <summary>
+    /// What is on show is about to be replaced: it goes on to fade out by itself, and what is drawn from now on fades
+    /// in after it. Input waits for that.
+    /// </summary>
+    private void Leave() {
+        if (_root == null || _content == null || !Fades) return;
+
+        _fadingIn = true;
+        // Nothing of it has been seen yet: what still fades out is enough
+        if (_content.alpha <= 0.05f) return;
+
+        var old = new GameObject("SSMP_MenuLeaving").AddComponent<RectTransform>();
+        old.SetParent(_root.transform, false);
+        old.anchorMin = Vector2.zero;
+        old.anchorMax = Vector2.one;
+        old.offsetMin = old.offsetMax = Vector2.zero;
+        var content = _content.transform;
+        while (content.childCount > 0) content.GetChild(0).SetParent(old, false);
+
+        // Beside the screen, so that it also goes on when this one closes
+        old.SetParent(_root.transform.parent, true);
+        old.SetSiblingIndex(_root.transform.GetSiblingIndex() + 1);
+        var group = old.gameObject.AddComponent<CanvasGroup>();
+        group.alpha = _content.alpha;
+        MenuFade.LeaveBehind(group);
+        _content.alpha = 0f;
+
+        // The copies went with it, new ones are made
+        _look?.Clear();
+        _slots.Clear();
+        _targets.Clear();
+        _modalTargets.Clear();
+        _pageRoot = _modalRoot = null;
+        _bar = null;
+        _dragging = false;
+        TestEventLog.Log("menu_fade", ("from", _page.Id));
+    }
+
+    private void FadeIn() {
+        if (Fades) {
+            if (MenuFade.Leaving) return;
+
+            if (_content!.alpha <= 0f) GameMenuLook.Animate(_content.transform, true);
+            _content.alpha += Time.unscaledDeltaTime * MenuFade.Speed;
+            if (_content.alpha < 0.95f) return;
+        }
+
+        _content!.alpha = 1f;
+        _fadingIn = false;
+    }
+
     private void OpenModal(Modal modal) {
+        Leave();
         CloseModal();
         _modal = modal;
         _look?.HideCursors();
@@ -662,14 +747,14 @@ internal class WorldScreen {
         _targets.Clear();
         _bar = null;
         if (_pageRoot != null) Object.Destroy(_pageRoot.gameObject);
-        _pageRoot = W.Empty(_root.transform, "Page", 0f, 0f, PageWidth, 1080f);
+        _pageRoot = W.Empty(_content!.transform, "Page", 0f, 0f, PageWidth, 1080f);
         // Questions stay on top of a page that is redrawn under them
         _pageRoot.SetAsFirstSibling();
 
         Label(_pageRoot, _page.Title, 0f, TitleY, Wide, 70f, TitleSize, GameLook ? W.Plain : W.Gold, _look?.TitleFont);
         if (_look == null) W.Box(_pageRoot, "Rule", 0f, FleurY, 500f, 2f, W.Edge);
         // A question has the ornaments to itself
-        if (_modal == null) _look?.Fleurs(_root.transform, _page.Id, FleurY, BottomFleurY);
+        if (_modal == null) _look?.Fleurs(_content!.transform, _page.Id, FleurY, BottomFleurY);
 
         // Shown again below by whatever is selected
         if (_modal == null && _onButtons && _page.Buttons.Count == 0) _look?.HideCursors();
@@ -925,7 +1010,7 @@ internal class WorldScreen {
         var height = visible * step - (step - rowHeight);
         // Beyond the right cursor of a row
         var x = RowWidth / 2f + 62f;
-        if (GameLook && _look!.Scrollbar(_root!.transform, x, top - height / 2f, height,
+        if (GameLook && _look!.Scrollbar(_content!.transform, x, top - height / 2f, height,
                 (float) _scroll / (lines - visible)) is { } bar) {
             KeepBar(bar, top, height, false);
             return;
@@ -978,7 +1063,7 @@ internal class WorldScreen {
             !row.Enabled ? W.Disabled : row.Color ?? (selected ? W.Gold : W.Plain), _look?.EntryFont);
         if (selected && GameLook) {
             var half = text.preferredWidth / 2f + 34f;
-            _look!.Cursors(_root!.transform, "row:" + row.Key, x - half, x + half, y);
+            _look!.Cursors(_content!.transform, "row:" + row.Key, x - half, x + half, y);
         } else if (selected) {
             W.Frame(box, W.Gold);
         }
@@ -1064,7 +1149,7 @@ internal class WorldScreen {
             !row.Enabled ? W.Disabled : selected && !GameLook ? W.Gold : W.Plain, _look?.EntryFont);
         if (selected && GameLook) {
             var half = text.preferredWidth / 2f + 40f;
-            _look!.Cursors(_root!.transform, "row:" + row.Key, -half, half, y);
+            _look!.Cursors(_content!.transform, "row:" + row.Key, -half, half, y);
         }
 
         AddTarget(_targets, box, () => HoverRow(index), () => ClickRow(index));
@@ -1147,7 +1232,7 @@ internal class WorldScreen {
 
         if (!_slots.TryGetValue(row.Key, out var view) || !view.Shows(row)) {
             view?.Destroy();
-            _slots[row.Key] = view = _slotLook!.Create(_root!.transform, row, CardWidth, CardHeight);
+            _slots[row.Key] = view = _slotLook!.Create(_content!.transform, row, CardWidth, CardHeight);
         }
 
         view.Place(x, y, selected && _action < 0);
@@ -1155,7 +1240,7 @@ internal class WorldScreen {
         view.Root.SetAsFirstSibling();
 
         if (selected && _action < 0 && GameLook) {
-            _look!.Cursors(_root!.transform, "row:" + row.Key, x - CardWidth / 2f - 22f, x + CardWidth / 2f + 22f, y);
+            _look!.Cursors(_content!.transform, "row:" + row.Key, x - CardWidth / 2f - 22f, x + CardWidth / 2f + 22f, y);
         }
 
         if (!selected || _page.Busy || _page.Locked.Length > 0) return;
@@ -1207,7 +1292,7 @@ internal class WorldScreen {
         if (selected && !GameLook) W.Frame(box, focused ? W.Gold : W.Edge);
         // Kept beside the row that the buttons act on
         if (selected && GameLook && !_onButtons && _modal == null) {
-            _look!.Cursors(_root!.transform, "row:" + row.Key, -wide / 2f + 12f, wide / 2f - 12f, y);
+            _look!.Cursors(_content!.transform, "row:" + row.Key, -wide / 2f + 12f, wide / 2f - 12f, y);
         }
 
         var left = -wide / 2f + RowInset;
@@ -1333,7 +1418,7 @@ internal class WorldScreen {
             !enabled ? W.Disabled : focused ? W.Gold : W.Plain, _look!.TitleFont);
         if (focused) {
             var half = Mathf.Min(text.preferredWidth, width - 16f) / 2f + 40f;
-            _look.Cursors(_root!.transform, key, x - half, x + half, y);
+            _look.Cursors(_content!.transform, key, x - half, x + half, y);
         }
 
         return box;
@@ -1342,7 +1427,7 @@ internal class WorldScreen {
     /// <summary>A yes/no question as the game asks its own: in place of the page, without a box.</summary>
     private void DrawGameQuestion(Modal modal) {
         HidePage();
-        _modalRoot = W.Empty(_root!.transform, "Question", 0f, 0f, 1920f, 1080f);
+        _modalRoot = W.Empty(_content!.transform, "Question", 0f, 0f, 1920f, 1080f);
 
         // The widgets are No and Yes, as the other dialogs have them
         var no = modal.Grid[0][0];
@@ -1363,7 +1448,7 @@ internal class WorldScreen {
         _modalRoot.sizeDelta = new Vector2(1920f, 1080f);
         _modalRoot.localScale = Vector3.one;
         Label(_modalRoot, modal.Title, 0f, 112f, Wide, 80f, TitleSize, W.Plain, _look!.TitleFont);
-        _look.Fleurs(_root.transform, "question", 190f, BottomFleurY);
+        _look.Fleurs(_content!.transform, "question", 190f, BottomFleurY);
         var message = W.Paragraph(_modalRoot, modal.Message, 0f, 5f, Mathf.Min(1200f, Wide), 130f, 38, W.Plain);
         if (_look.EntryFont != null) message.font = _look.EntryFont;
 
@@ -1431,10 +1516,10 @@ internal class WorldScreen {
         }
 
         HidePage();
-        _modalRoot = W.Empty(_root.transform, "Modal", 0f, 0f, 1920f, 1080f);
+        _modalRoot = W.Empty(_content!.transform, "Modal", 0f, 0f, 1920f, 1080f);
         Label(_modalRoot, modal.Title, 0f, TitleY, Wide, 70f, TitleSize, GameLook ? W.Plain : W.Gold, _look?.TitleFont);
         if (_look == null) W.Box(_modalRoot, "Rule", 0f, FleurY, 500f, 2f, W.Edge);
-        _look?.Fleurs(_root.transform, "entry:" + modal.Title, FleurY, BottomFleurY);
+        _look?.Fleurs(_content!.transform, "entry:" + modal.Title, FleurY, BottomFleurY);
 
         float y;
         if (modal.Name != null) {
@@ -1503,7 +1588,10 @@ internal class WorldScreen {
     }
 
     private void Update() {
-        if (_root == null || _front != this) return;
+        if (_root == null) return;
+
+        if (_fadingIn) FadeIn();
+        if (_front != this) return;
 
         // Nothing of the menu behind may be selected, or a press would reach it
         var events = EventSystem.current;
@@ -1514,7 +1602,7 @@ internal class WorldScreen {
 
         var mouseMoved = (Input.mousePosition - _mouse).sqrMagnitude > 1f;
         _mouse = Input.mousePosition;
-        if (Time.unscaledTime < _ignoreUntil) return;
+        if (_fadingIn || Time.unscaledTime < _ignoreUntil) return;
 
         if (_page.Locked.Length > 0 && Time.unscaledTime - _busySince < LockedBackDelay) return;
 

@@ -2749,6 +2749,8 @@ it is shown when the menu opens within a minute. `multiplayer_menu_fit` (`result
 `menu_look_missing` (`part`, `scene`): a part of the game's menus that is copied was not found, a plain one is used.
 `save_slot_look` (`found`, `problem`): whether the lists of worlds and characters could be drawn as the game's save
 slots; with `found` false they are plain.
+`menu_fade` (`from`: page ID): on the title screen what was on show started to fade out and the next page, question or
+entry fades in after it. Input is ignored until it has.
 `menu_taken_over` (`page`): another menu of the mod opened and closed this one. Only one is ever open and reads input.
 `menu_closed_for_title`: something other than the mod's own way back went to the title while a menu of the mod was open;
 that menu was closed. `title_repaired` (`subtitle`): the title scene was loaded again and the game had lost its subtitle, which would have

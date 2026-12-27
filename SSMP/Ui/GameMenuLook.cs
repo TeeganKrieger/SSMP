@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changed 2026-12-27: ornaments can be unfolded and folded for the fades between menus.
 
 using System;
 using System.Linq;
@@ -116,6 +117,23 @@ internal class GameMenuLook {
         return look;
     }
 
+    private const string OrnamentName = "SSMP_MenuOrnament";
+
+    /// <summary>Unfold the ornaments and cursors under a part of a menu from their start, or fold them away.</summary>
+    public static void Animate(Transform root, bool show) {
+        foreach (var animator in root.GetComponentsInChildren<Animator>()) {
+            if (animator.name != OrnamentName) continue;
+
+            if (show) {
+                animator.gameObject.SetActive(false);
+                animator.gameObject.SetActive(true);
+            }
+
+            animator.ResetTrigger(show ? Hide : Show);
+            animator.SetTrigger(show ? Show : Hide);
+        }
+    }
+
     /// <summary>An ornament only counts if there is something to see in it.</summary>
     private static Animator? Drawn(Animator? fleur) =>
         fleur != null && fleur.GetComponentInChildren<Graphic>(true) != null ? fleur : null;
@@ -225,7 +243,7 @@ internal class GameMenuLook {
         var fresh = copy == null;
         if (copy == null) {
             var clone = Object.Instantiate(source.gameObject, parent, false);
-            clone.name = "SSMP_MenuOrnament";
+            clone.name = OrnamentName;
             copy = (RectTransform) clone.transform;
 
             var size = original.rect.size;
