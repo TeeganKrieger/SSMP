@@ -21,11 +21,17 @@ internal class FleaRoom {
     /// <summary>States in which one still waits to be rescued.</summary>
     private static readonly string[] Waiting = [
         "Idle", "Hit", "Hit L", "Hit R", "Check", "Check Heavy", "Topple Back", "Alert", "To Alert", "To Idle",
-        "Check Range", "Sleeping", "Range Check", "Check LOS", "Wriggle", "Ready To Save", "Pause", "Idle Bliz"
+        "Check Range", "Sleeping", "Range Check", "Check LOS", "Wriggle", "Ready To Save", "Pause", "Idle Bliz", "Cry",
+        "Heavy Hit"
     ];
 
     /// <summary>The child that flies off; it is switched on by whoever frees the flea.</summary>
     private const string Flight = "Flea Rescue Activation";
+
+    /// <summary>Kratt, the caravan's leader, is a flea too, strung up in one room and with a flag of his own.</summary>
+    private const string KrattScene = "Greymoor_24";
+
+    private const string KrattName = "Caravan Lech Strung Up";
 
     private string? _scene;
     private string _flag = "";
@@ -46,7 +52,7 @@ internal class FleaRoom {
         var first = scene != _scene;
         if (first) {
             _scene = scene;
-            _flag = "SavedFlea_" + scene;
+            _flag = scene == KrattScene ? "CaravanLechSaved" : "SavedFlea_" + scene;
         }
 
         // Most rooms have no flea, and no flag
@@ -68,18 +74,20 @@ internal class FleaRoom {
         foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)) {
             var name = fsm.gameObject.name;
             if (name == Flight || !name.StartsWith("Flea Rescue", StringComparison.Ordinal) &&
-                !name.StartsWith("Flea Slab Cage", StringComparison.Ordinal) &&
+                !name.StartsWith("Flea Slab Cage", StringComparison.Ordinal) && name != KrattName &&
                 !name.StartsWith("Snowflake Chunk - Flea", StringComparison.Ordinal)) continue;
 
             var states = fsm.FsmStates;
             var free = Free.FirstOrDefault(f => states.Any(s => s.Name == f));
-            if (free == null || !fsm.isActiveAndEnabled || !Waiting.Contains(fsm.ActiveStateName)) continue;
+            if (free == null || !fsm.gameObject.activeInHierarchy || !Waiting.Contains(fsm.ActiveStateName)) continue;
 
             // Freed here already: it is on its way
             if (fsm.GetComponentsInChildren<Transform>(true).Any(t => t.name == Flight && t.gameObject.activeSelf)) {
                 continue;
             }
 
+            // The snow that holds one switches its FSM off until it is struck
+            fsm.enabled = true;
             fsm.SetState(free);
             TestEventLog.Log("flea_freed_here", ("scene", scene), ("object", name), ("state", free));
         }
