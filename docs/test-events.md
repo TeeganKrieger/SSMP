@@ -1841,7 +1841,7 @@ the state it was put into (`Sequence Animation` plays it, `Map Up` shows it buil
   Mossberry) keeps its physics on the copy, so that it falls there too and each player picks up their own.
 
 * `crest_shrine_show_sent` (`CrestShrineShow`, the player at the shrine): `state`, `phase`, `binds`. The others draw
-  the binding on that player's copy (`downed_fall_shown` with `variant` 6 to 10 there).
+  the binding on that player's copy, on the body of their own shrine (`downed_fall_shown` with `variant` 6 to 10 there).
 
 * `carried_berry_left` (`CarriedBerryLeft`): the Mossberry of a carrier that is not there was put at its place, for a
   player who has not had it. Fields: `x`, `y`.

@@ -148,10 +148,13 @@ internal static class BindLook {
     /// <summary>Another player's phase, drawn until the next message or clip of theirs.</summary>
     public static IEnumerator Remote(
         GameObject player, tk2dSpriteAnimator animator, BindPhase phase, int bind,
-        Func<string, tk2dSpriteAnimationClip?> find, Func<bool> goOn
+        Func<string, tk2dSpriteAnimationClip?> find, Func<bool> goOn, bool atShrine = false
     ) {
+        // Before the start, so that its sounds and silk are made on the body
+        if (atShrine) ShrinePlace.Hold(player, phase == BindPhase.Jump);
         Begin(player, phase, false, bind);
         for (var time = 0f; time < 30f && animator != null && goOn(); time += Time.deltaTime) {
+            if (atShrine) ShrinePlace.Hold(player, phase == BindPhase.Jump);
             Draw(animator, find, phase, time);
             LastSeenAt = Time.unscaledTime;
             yield return null;

@@ -524,7 +524,7 @@ internal class RoomSync {
         _crestShrine.Update((phase, binds) => {
             if (_othersInScene()) {
                 _netClient.UpdateManager.UpdatePlayerAnimation(
-                    Animation.AnimationClip.DownedFall, 0, [(byte) phase, (byte) binds]
+                    Animation.AnimationClip.DownedFall, 0, [(byte) phase, (byte) binds, 1]
                 );
             }
         });
