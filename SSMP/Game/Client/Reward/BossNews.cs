@@ -138,12 +138,59 @@ internal class BossNews {
         try {
             var entry = record.Length == 0 ? null : EnemyJournalManager.GetAllEnemies().FirstOrDefault(e => e.name == record);
             var icon = entry == null ? null : entry.IconSprite;
-            if (icon != null) return icon;
+            if (icon != null) return Round(icon);
         } catch (Exception e) {
             Logger.Debug($"No journal picture for {record}: {e.Message}");
         }
 
         return History.HistoryText.PaneSign(InventoryPaneList.PaneTypes.Journal);
+    }
+
+    private const int RoundSize = 64;
+
+    private static readonly Dictionary<Sprite, Sprite> Rounded = new();
+
+    /// <summary>The journal's pictures are squares with a background: beside text they are cut round.</summary>
+    private static Sprite Round(Sprite square) {
+        if (Rounded.TryGetValue(square, out var made) && made != null) return made;
+
+        var target = RenderTexture.GetTemporary(RoundSize, RoundSize, 0, RenderTextureFormat.ARGB32);
+        var before = RenderTexture.active;
+        try {
+            var source = square.texture;
+            var area = square.textureRect;
+            Graphics.Blit(
+                source, target, new Vector2(area.width / source.width, area.height / source.height),
+                new Vector2(area.x / source.width, area.y / source.height)
+            );
+            RenderTexture.active = target;
+            var texture = new Texture2D(RoundSize, RoundSize, TextureFormat.ARGB32, false);
+            texture.ReadPixels(new Rect(0f, 0f, RoundSize, RoundSize), 0, 0);
+            var pixels = texture.GetPixels();
+            var middle = (RoundSize - 1) / 2f;
+            for (var y = 0; y < RoundSize; y++) {
+                for (var x = 0; x < RoundSize; x++) {
+                    var away = Mathf.Sqrt((x - middle) * (x - middle) + (y - middle) * (y - middle));
+                    // Two pixels of soft edge
+                    pixels[y * RoundSize + x].a *= Mathf.Clamp01((RoundSize / 2f - away) / 2f);
+                }
+            }
+
+            texture.SetPixels(pixels);
+            texture.Apply();
+            made = Sprite.Create(
+                texture, new Rect(0f, 0f, RoundSize, RoundSize), new Vector2(0.5f, 0.5f), RoundSize
+            );
+            Rounded[square] = made;
+            return made;
+        } catch (Exception e) {
+            // A tightly packed sprite has no rectangle of its own
+            Logger.Debug($"Could not round a boss picture: {e.Message}");
+            return square;
+        } finally {
+            RenderTexture.active = before;
+            RenderTexture.ReleaseTemporary(target);
+        }
     }
 
     internal static string? JournalName(string record) {
