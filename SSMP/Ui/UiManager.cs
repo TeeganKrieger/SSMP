@@ -15,6 +15,7 @@
 // 2026-12-25: The title menu is hidden for as long as a menu of the mod lies over it
 // 2026-12-26: A cover stands over the menus while the player joins a match again, the multiplayer menu stays closed
 // 2026-12-26: the animation window's search field counts as typing
+// 2026-12-26: the animation window moved to the test harness, its check is gone
 
 using System;
 using System.Collections;
@@ -145,8 +146,7 @@ internal class UiManager : IUiManager {
     internal static ChatBox InternalChatBox = null!;
 
     /// <summary>Whether somebody is typing in the chat.</summary>
-    internal static bool ChatOpen =>
-        InternalChatBox is { IsOpen: true } || Game.Client.Run.AnimationPanel.Typing;
+    internal static bool ChatOpen => InternalChatBox is { IsOpen: true };
 
     /// <summary>
     /// Event raised when text is submitted in the chat box.

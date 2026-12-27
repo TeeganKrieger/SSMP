@@ -17,6 +17,7 @@
 // 2026-12-26: /debug take
 // 2026-12-26: /debug animations
 // 2026-12-26: /debug bundles
+// 2026-12-26: /debug animations is gone, its window moved to the test harness
 // 2026-12-26: the own name is given to the run, for the label over the own body
 
 using System;
@@ -665,7 +666,7 @@ internal partial class ClientManager : IClientManager {
             new DebugCommand(
                 variant => _bossDeathManager.ShowDemo(variant), _worldSpectator.Debug, _runManager.DebugLooks,
                 _runManager.DebugTake, _runManager.DebugCocoon,
-                _runManager.DebugAnimations, _runManager.DebugBundles
+                _runManager.DebugBundles
             )
         );
         _commandManager.RegisterCommand(new InviteCommand());

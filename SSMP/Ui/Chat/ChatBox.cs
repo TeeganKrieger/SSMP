@@ -7,6 +7,7 @@
 // 2026-12-23: Messages can show small game icons
 // 2026-12-25: Return with the chat closed is ignored; added closing and clearing for session changes
 // 2026-12-26: no chat while the animation window's search field is typed in
+// 2026-12-26: the animation window moved to the test harness, its check is gone
 
 using System;
 using System.Collections.Generic;
@@ -261,8 +262,6 @@ internal class ChatBox : IChatBox {
     /// </summary>
     /// <returns>True if the chat can be opened, otherwise false.</returns>
     private static bool CanOpenChat() {
-        if (Game.Client.Run.AnimationPanel.Typing) return false;
-
         if (!IsGameStateValid()) return false;
         if (IsHeroCharging()) return false;
         if (IsInventoryOpen()) return false;
