@@ -21,6 +21,14 @@ namespace SSMP.Game.Client.Run;
 internal class BindShow {
     public const int Binds = 3;
 
+    /// <summary>
+    /// How long after the server was told (at the start of the last bind) the screen of who binds goes white.
+    /// </summary>
+    public const float WhiteAfterSendSeconds = BindSeconds + BurstSeconds;
+
+    /// <summary>How long it stays white at least, before it fades.</summary>
+    public const float WhiteSeconds = FinalSeconds;
+
     /// <summary>How long done binds are kept after a break.</summary>
     private const float KeptSeconds = 10f;
 

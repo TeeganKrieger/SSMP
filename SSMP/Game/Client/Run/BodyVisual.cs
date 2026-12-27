@@ -93,6 +93,16 @@ internal class BodyVisual : MonoBehaviour {
         _name.color = new Color(1f, 1f, 1f, 0.8f);
     }
 
+    public void SetName(string name) {
+        if (_name != null) _name.text = name;
+        else if (name.Length > 0) Label(name);
+    }
+
+    /// <summary>The name is shown only if nothing is against it.</summary>
+    public void ShowName(bool free, bool unlit) {
+        if (_name != null) _name.gameObject.SetActive(free && unlit);
+    }
+
     /// <summary>Go: she turns to light, rises if asked to, and is gone.</summary>
     public void Dissolve(bool rise) {
         if (Dissolving) return;
