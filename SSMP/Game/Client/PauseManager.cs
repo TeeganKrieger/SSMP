@@ -39,6 +39,10 @@ internal sealed class PauseManager {
     private const BindingFlags InstanceMemberFlags =
         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
+    /// <summary>Ends the hero's jump, dash and other movement. The parameter keeps the nail charge.</summary>
+    private static readonly MethodInfo? ResetMotion =
+        typeof(HeroController).GetMethod("ResetMotion", BindingFlags.Instance | BindingFlags.NonPublic);
+
     /// <summary>Whether the game is to put Hornet back where she was paused.</summary>
     private static readonly FieldInfo? CapturedBody =
         typeof(global::GameManager).GetField("pauseCapturedHeroBody", InstanceMemberFlags);
@@ -270,6 +274,10 @@ internal sealed class PauseManager {
             hero.StartAnimationControl();
             hero.AffectedByGravity(true);
         }
+
+        // A dash or wall sprint jump goes on by itself in the physics step, and a dash that ends turns into a sprint.
+        // The game's own reset ends all of it. Not while something else has her (skill, grab, cutscene).
+        if (!hero.controlReqlinquished) ResetMotion?.Invoke(hero, new object[] { false });
 
         var body = hero.rb2d;
         if (body != null) {
