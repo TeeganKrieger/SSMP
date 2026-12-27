@@ -106,7 +106,7 @@ internal class HistoryManager {
     /// <summary>A wish of the world was completed by somebody else.</summary>
     public void NoteSharedWish(string quest, string by) {
         var gameManager = global::GameManager.SilentInstance;
-        if (gameManager == null) return;
+        if (gameManager == null || Game.World.ActThreeSetup.EndsWish(quest, PlayerData.instance.blackThreadWorld)) return;
 
         _book.Add(HistoryKind.Wish, quest, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), gameManager.PlayTime, by);
     }
@@ -146,6 +146,11 @@ internal class HistoryManager {
             if (_netClient.IsConnected) {
                 var time = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 foreach (var (kind, subject) in _tracker.Poll(pd, Time.unscaledTime)) {
+                    // Ended by the game's Act 3 setup: nobody did that
+                    if (kind == HistoryKind.Wish && Game.World.ActThreeSetup.EndsWish(subject, pd.blackThreadWorld)) {
+                        continue;
+                    }
+
                     _book.Add(kind, subject, time, gameManager.PlayTime);
                     NewsKind? news = kind switch {
                         HistoryKind.Wish when !_credited.Contains(subject) => NewsKind.Wish,

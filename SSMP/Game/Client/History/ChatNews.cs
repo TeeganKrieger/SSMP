@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using GlobalEnums;
 using SSMP.Game.Client.Ending;
-using SSMP.Game.Client.Hunt;
 using SSMP.Game.History;
 using SSMP.Game.Settings;
 using SSMP.Networking.Client;
@@ -43,8 +42,8 @@ internal class ChatNews {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
     }
 
-    /// <summary>Whether the player wants news now: the setting, and no match, whose news would give positions away.</summary>
-    public bool Wanted => _modSettings.NewsInChat && !HuntLink.Current.InMatch;
+    /// <summary>Whether the player wants news.</summary>
+    public bool Wanted => _modSettings.NewsInChat;
 
     public void Reset() {
         _waiting.Clear();
@@ -60,7 +59,7 @@ internal class ChatNews {
 
     /// <summary>A gain of this player's own.</summary>
     public void Report(NewsKind kind, string subject) {
-        if (!_netClient.IsConnected || HuntLink.Current.InMatch || !NewsTables.IsReport(kind, subject)) return;
+        if (!_netClient.IsConnected || !NewsTables.IsReport(kind, subject)) return;
         if (kind == NewsKind.Tool && IsToolUpgrade(subject)) return;
         if (NewsTables.RewardId(kind, subject) is { } reward && _granted.Remove(reward)) {
             TestEventLog.Log("news_granted", ("kind", kind.ToString()), ("subject", subject));
@@ -94,10 +93,10 @@ internal class ChatNews {
             if (HistoryText.News(kind, subject, players) is not { } news) return null;
 
             var icons = new List<Sprite>();
-            if (news.Icon == null) return (news.Text, icons);
+            if (news.Icon == null) return (news.Text.Replace(ChatBox.IconMarker.ToString(), ""), icons);
 
             icons.Add(news.Icon);
-            return (ChatBox.IconMarker + " " + news.Text, icons);
+            return (news.Text, icons);
         });
     }
 

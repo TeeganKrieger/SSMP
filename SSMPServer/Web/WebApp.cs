@@ -372,9 +372,9 @@ internal sealed partial class WebApp : IDisposable {
             gamemode = WorldRulesOfPage(hunt != null),
             hunt = HuntOfPage(hunt),
             settings = SettingCatalog.All.Select(s => new {
-                id = s.Id, group = s.Group, name = s.Name, help = s.Help, min = s.Min, max = s.Max, step = s.Step,
+                id = s.Id, group = s.Group, name = s.Name, help = s.HelpFor(Gamemode), min = s.Min, max = s.Max, step = s.Step,
                 section = s.Section?.Name, sectionHelp = s.Section?.Help,
-                isSwitch = s.IsSwitch, choices = s.Choices, parent = s.Parent, def = s.Default,
+                isSwitch = s.IsSwitch, choices = s.Choices, parent = s.Parent, def = s.DefaultFor(Gamemode),
                 value = s.Read(settings),
                 // "open", "locked" or "fixed": only an open one can be changed now
                 @lock = LockOf(s, hunt?.Phase == HuntPhase.Lobby).ToString().ToLowerInvariant()
@@ -410,7 +410,7 @@ internal sealed partial class WebApp : IDisposable {
 
         var settings = _server.InternalServerSettings;
         var before = info.Read(settings);
-        if (info.Write(settings, reset ? info.Default : Text(body, "value")) is { } error) {
+        if (info.Write(settings, reset ? info.DefaultFor(Gamemode) : Text(body, "value")) is { } error) {
             return Answer(400, error + ".");
         }
 
@@ -428,8 +428,8 @@ internal sealed partial class WebApp : IDisposable {
         var changed = 0;
         var lobby = InLobby;
         foreach (var info in SettingCatalog.All) {
-            if (LockOf(info, lobby) != SettingLock.Open || info.Read(settings) == info.Default) continue;
-            if (info.Write(settings, info.Default) == null) changed++;
+            if (LockOf(info, lobby) != SettingLock.Open || info.Read(settings) == info.DefaultFor(Gamemode)) continue;
+            if (info.Write(settings, info.DefaultFor(Gamemode)) == null) changed++;
         }
 
         if (changed > 0) {

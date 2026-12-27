@@ -63,7 +63,7 @@ internal class ServerHistory {
     private string? _path;
     private bool _closed;
 
-    /// <summary>Whether beaten bosses and opened ways are not news for everybody now (a match).</summary>
+    /// <summary>Whether nothing goes into the history now (a match): what was done is still told as news.</summary>
     public Func<bool>? IsQuiet { get; set; }
 
     /// <summary>The play time of the hosted save.</summary>
@@ -131,7 +131,10 @@ internal class ServerHistory {
     }
 
     public void OnWorldOpened(string flag, ushort by) {
-        if (IsQuiet?.Invoke() == true) return;
+        if (IsQuiet?.Invoke() == true) {
+            Tell(HistoryKind.World, flag, _players().FirstOrDefault(p => p.Id == by));
+            return;
+        }
 
         lock (_lock) {
             if (_state.Entries.Any(e => e.Kind == HistoryKind.World && e.Subject == flag)) return;
@@ -151,7 +154,16 @@ internal class ServerHistory {
     /// from before is no news.
     /// </summary>
     public void OnFleaRescued(string flag, ushort by) {
-        if (IsQuiet?.Invoke() == true || !WorldEvents.Fleas.TryGetValue(flag, out var flea)) return;
+        if (!WorldEvents.Fleas.TryGetValue(flag, out var flea)) return;
+
+        if (IsQuiet?.Invoke() == true) {
+            var rescuer = _players().FirstOrDefault(p => p.Id == by);
+            if (rescuer != null && rescuer.CurrentScene.StartsWith(flea.Scene, StringComparison.Ordinal)) {
+                Tell(HistoryKind.Flea, flag, rescuer);
+            }
+
+            return;
+        }
 
         lock (_lock) {
             if (_state.Entries.Any(e => e.Kind == HistoryKind.Flea && e.Subject == flag)) return;
@@ -165,6 +177,11 @@ internal class ServerHistory {
                                     .ToList()
             });
         }
+    }
+
+    /// <summary>Tell of something that is not noted.</summary>
+    private void Tell(HistoryKind kind, string flag, ServerPlayerData? player) {
+        if (player != null) Noted?.Invoke(new HistoryEntry { Kind = kind, Subject = flag, Players = player.Username });
     }
 
     /// <summary>Note something that is told once; false where it was noted before.</summary>

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using SSMP.Game.Server.History;
 using SSMP.Game.Server.Save;
 using SSMP.Game.World;
 using SSMP.Game.Settings;
@@ -91,28 +92,38 @@ internal class ServerBossRewardManager {
     /// <param name="flag">The defeat flag of the boss, or <c>boss:EntityType</c> for one without a flag.</param>
     /// <param name="room">The players that were in the room at the moment of the defeat.</param>
     /// <param name="record">The journal record of the boss, or empty.</param>
+    /// <param name="noticed">Whether the hunters of a match have a notice of this win: then no line beside it.</param>
     /// <param name="fighters">
     /// Who was at the win, wherever they are now. They are named along with the room; who gets the message and what the
     /// room shows for a reward still go by the room.
     /// </param>
     public void AnnounceDefeat(
         string flag, IReadOnlyList<(ushort Id, string Name)> room, string record = "",
-        IReadOnlyList<(ushort Id, string Name)>? fighters = null
+        IReadOnlyList<(ushort Id, string Name)>? fighters = null, bool noticed = false
     ) {
         if (room.Count == 0) {
             return;
         }
 
-        var named = room.Concat((fighters ?? []).Where(f => room.All(p => p.Id != f.Id))).ToList();
+        // In a match only the runners are named, also where hunters were in the room
+        var named = room.Concat((fighters ?? []).Where(f => room.All(p => p.Id != f.Id)))
+                        .Where(p => !IsOutsider(p.Id)).ToList();
+        if (named.Count == 0) {
+            return;
+        }
+
         var names = JoinNames(named.Select(p => p.Name).ToList());
         var present = room.Select(p => p.Id).ToHashSet();
-        foreach (var player in _serverManager.Players.Where(p => !IsOutsider(p.Id))) {
+        // Hunters of a match get nothing from it, and are told only where the match tells of bosses and no notice does
+        foreach (var player in _serverManager.Players.Where(
+                     p => HuntNotices.BossLineGoesTo(IsOutsider(p.Id), _serverSettings.NotifyBosses, noticed)
+                 )) {
             _netServer.GetUpdateManagerForClient(player.Id)?.AddBossReward(
                 new BossRewardData {
                     Flag = flag, Reason = BossRewardData.ReasonDefeat,
                     // Without names no game says who did it; what it receives it says all the same
                     Player = _serverSettings.NotifyBosses ? names : "",
-                    Present = present.Contains(player.Id), Record = record
+                    Present = present.Contains(player.Id) && !IsOutsider(player.Id), Record = record
                 }
             );
         }

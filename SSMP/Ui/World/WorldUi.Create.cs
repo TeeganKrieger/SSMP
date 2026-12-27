@@ -61,6 +61,7 @@ internal partial class WorldUi {
                     draft.Preset = "standard";
                     // Chosen on the settings page, and off unless chosen there
                     if (mode == Gamemode.SteelSoul) draft.Settings.SharedTraps = false;
+                    RuleCatalog.ApplyModeDefaults(mode, draft.Settings, _hostSettings());
                 }
                 draft.Mode = mode;
                 Log("new-world", "gamemode", ("gamemode", row.Key));
@@ -149,7 +150,7 @@ internal partial class WorldUi {
             Help = row => SettingCatalog.Find(row.Key) is { } info
                 ? RuleCatalog.LockOf(draft.Mode, info.Id) == SettingLock.Fixed
                     ? $"{info.Help} {WorldPageRows.LockedHelp}"
-                    : info.Help
+                    : info.HelpFor(draft.Mode)
                 : "",
             TwoLineHelp = true,
             Adjust = (row, direction) => Step(row.Key, direction),

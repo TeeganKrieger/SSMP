@@ -426,13 +426,16 @@ internal static class RuleCatalog {
         nameof(ServerSettings.ReviveInBossFights)
     ];
 
-    /// <summary>What can be changed in every world at any time: what the chat tells.</summary>
+    /// <summary>
+    /// What can be changed in every world at any time: what the chat tells. A match has it among its rules: chosen in
+    /// the lobby, off unless chosen.
+    /// </summary>
     private static readonly HashSet<string> AlwaysOpen = SettingCatalog.All
         .Where(s => s.Group == SettingCatalog.Notifications).Select(s => s.Id).ToHashSet();
 
     /// <param name="inLobby">Whether it is a Manhunt world whose match has not started.</param>
     public static SettingLock LockOf(Gamemode mode, string settingId, bool inLobby = false) => mode switch {
-        _ when AlwaysOpen.Contains(settingId) => SettingLock.Open,
+        _ when AlwaysOpen.Contains(settingId) && (mode != Gamemode.Manhunt || inLobby) => SettingLock.Open,
         Gamemode.Manhunt when FixedInManhunt.Contains(settingId) => SettingLock.Fixed,
         Gamemode.Manhunt when !inLobby => SettingLock.Locked,
         Gamemode.SteelSoul when settingId is nameof(ServerSettings.BossDeathMode)
@@ -458,6 +461,16 @@ internal static class RuleCatalog {
         SettingCatalog.Find(nameof(ServerSettings.OnlyBroadcastMapIconWithCompass))?.Write(settings, "false");
     }
 
+    /// <summary>
+    /// The settings that have their own default in a gamemode, for a world that is being made: that default, or what
+    /// the host has where the gamemode has none of its own.
+    /// </summary>
+    public static void ApplyModeDefaults(Gamemode mode, ServerSettings into, ServerSettings host) {
+        foreach (var setting in SettingCatalog.All.Where(s => AlwaysOpen.Contains(s.Id))) {
+            setting.Write(into, mode == Gamemode.Manhunt ? setting.DefaultFor(mode) : setting.Read(host));
+        }
+    }
+
     /// <summary>All settings by their ID, as a world stores them.</summary>
     public static Dictionary<string, string> Store(ServerSettings settings) =>
         SettingCatalog.All.ToDictionary(s => s.Id, s => s.Read(settings));
@@ -466,8 +479,8 @@ internal static class RuleCatalog {
     public static void Restore(IReadOnlyDictionary<string, string> stored, Gamemode mode, ServerSettings into) {
         foreach (var setting in SettingCatalog.All) {
             if (stored.TryGetValue(setting.Id, out var value)) setting.Write(into, value);
-            // A world from before notifications could be chosen says everything
-            else if (AlwaysOpen.Contains(setting.Id)) setting.Write(into, setting.Default);
+            // A world from before notifications could be chosen has what a new one of its gamemode has
+            else if (AlwaysOpen.Contains(setting.Id)) setting.Write(into, setting.DefaultFor(mode));
         }
 
         ApplyFixed(mode, into);

@@ -38,6 +38,7 @@ Playing together
   getting downed players up during a boss fight, other players see-through in boss fights, fixes from the first long session
 * 2026-12-27: news in the chat (bosses, gauntlets, fleas, wishes, stations, acts and each player's new abilities, crests,
   tools and upgrades), with pictures; each kind can be switched off in the server settings, all of it by every player
+* 2026-12-27: the picture stands before the name it belongs to; the news also in Manhunt, off there unless chosen
 
 Gamemodes
 

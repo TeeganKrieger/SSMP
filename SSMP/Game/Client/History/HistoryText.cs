@@ -8,6 +8,7 @@ using System.Linq;
 using System.Reflection;
 using SSMP.Game.Client.Reward;
 using SSMP.Game.History;
+using SSMP.Ui.Chat;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
 
@@ -97,9 +98,13 @@ internal static class HistoryText {
         return lines;
     }
 
+    /// <summary>A name in a line of the news, with the place of its picture before it.</summary>
+    private static string M(string name) => NewsTables.Marked(name, ChatBox.IconMarker);
+
     /// <summary>
-    /// A line of the chat news and its picture: the same names and pictures as on the page. Null where the thing has no
-    /// name here.
+    /// A line of the chat news and its picture: the same names and pictures as on the page. The line has
+    /// <see cref="ChatBox.IconMarker"/> before the name that the picture belongs to. Null where the thing has no name
+    /// here.
     /// </summary>
     public static (string Text, Sprite? Icon)? News(NewsKind kind, string subject, string players) {
         players = players.Replace("<", "").Replace(">", "");
@@ -110,7 +115,7 @@ internal static class HistoryText {
                     if (!WorldEvents.Fleas.TryGetValue(subject, out var flea)) return null;
 
                     var count = FleaCount(subject);
-                    var text = $"{players} rescued a flea in {flea.Area}";
+                    var text = $"{players} rescued a {M("flea")} in {flea.Area}";
                     text += count is { } c ? $" ({c.Saved} of {c.Total})." : ".";
                     if (count is { } all && all.Saved >= all.Total) text += " That was the last flea!";
                     icon.Kind = HistoryKind.Flea;
@@ -118,28 +123,28 @@ internal static class HistoryText {
                 }
                 case NewsKind.World:
                     return WorldEvents.Opened.TryGetValue(subject, out var place)
-                        ? ($"{players} opened {place}.", PaneSign(InventoryPaneList.PaneTypes.Map))
+                        ? ($"{players} opened {M(place)}.", PaneSign(InventoryPaneList.PaneTypes.Map))
                         : null;
                 case NewsKind.Act:
                     return NewsTables.Acts.TryGetValue(subject, out var act)
-                        ? (act, PaneSign(InventoryPaneList.PaneTypes.Map))
+                        ? (M(act), PaneSign(InventoryPaneList.PaneTypes.Map))
                         : null;
                 case NewsKind.Gauntlet:
                     return NewsTables.Areas.TryGetValue(subject.Substring(subject.IndexOf('|') + 1), out var area)
-                        ? ($"{players} won a gauntlet in {area}.", PaneSign(InventoryPaneList.PaneTypes.Journal))
+                        ? ($"{players} won a {M("gauntlet")} in {area}.", PaneSign(InventoryPaneList.PaneTypes.Journal))
                         : null;
                 case NewsKind.Wish: {
                     string? name = Wish(subject)?.DisplayName;
                     if (string.IsNullOrEmpty(name)) return null;
 
                     icon.Kind = HistoryKind.Wish;
-                    return ($"{players} completed the wish \"{name}\".",
+                    return ($"{players} completed the wish {M($"\"{name}\"")}.",
                         Icon(icon) ?? PaneSign(InventoryPaneList.PaneTypes.Quests));
                 }
                 case NewsKind.Ability: {
                     if (!NewsTables.Abilities.TryGetValue(subject, out var ability)) return null;
 
-                    return ($"{players} got {ability}.",
+                    return ($"{players} got {M(ability)}.",
                         RewardIcons.For("pd:" + subject) ?? PaneSign(InventoryPaneList.PaneTypes.Inv));
                 }
                 case NewsKind.Crest: {
@@ -147,7 +152,7 @@ internal static class HistoryText {
                     string? name = crest == null ? null : crest.DisplayName;
                     if (string.IsNullOrEmpty(name)) return null;
 
-                    return ($"{players} received the {name} crest.",
+                    return ($"{players} received the {M(name)} crest.",
                         RewardIcons.For("crest:" + subject) ?? PaneSign(InventoryPaneList.PaneTypes.Tools));
                 }
                 case NewsKind.Tool: {
@@ -155,16 +160,16 @@ internal static class HistoryText {
                     string? name = tool == null ? null : tool.GetPopupName();
                     if (string.IsNullOrEmpty(name)) return null;
 
-                    return ($"{players} got {name}.",
+                    return ($"{players} got {M(name)}.",
                         RewardIcons.For("tool:" + subject) ?? PaneSign(InventoryPaneList.PaneTypes.Tools));
                 }
                 case NewsKind.Upgrade: {
                     var what = subject.Split(':')[0];
                     var text = what switch {
-                        "masks" => $"{players} completed a mask.",
-                        "spool" => $"{players} extended the silk spool.",
-                        "heart" => $"{players} received a Silk Heart.",
-                        "needle" => $"{players} upgraded the needle.",
+                        "masks" => $"{players} completed a {M("mask")}.",
+                        "spool" => $"{players} extended the {M("silk spool")}.",
+                        "heart" => $"{players} received a {M("Silk Heart")}.",
+                        "needle" => $"{players} upgraded the {M("needle")}.",
                         _ => null
                     };
                     if (text == null) return null;

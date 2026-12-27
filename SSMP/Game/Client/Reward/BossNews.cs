@@ -13,7 +13,7 @@ using Logger = SSMP.Logging.Logger;
 namespace SSMP.Game.Client.Reward;
 
 /// <summary>
-/// The chat lines about bosses: who defeated one (for everybody, unless the news are off or a match runs) and what this player received for
+/// The chat lines about bosses: who defeated one (for everybody, unless the news are off) and what this player received for
 /// it, in one line where both are known together. Lines wait until the game is played, so that none is lost on a
 /// loading screen.
 /// </summary>
@@ -63,7 +63,7 @@ internal class BossNews {
 
         var news = Get(flag);
         news.Record = record;
-        news.Defeat = $"{players.Replace("<", "").Replace(">", "")} {(boss.Won ? "won against" : "defeated")} {name}.";
+        news.Defeat = $"{players.Replace("<", "").Replace(">", "")} {(boss.Won ? "won against" : "defeated")} {Marked(name)}.";
         news.Due = now + DefeatWait;
     }
 
@@ -100,19 +100,19 @@ internal class BossNews {
                         continue;
                     }
 
-                    // Directly before the name, after its article
-                    var start = name.StartsWith("the ", StringComparison.Ordinal) ? 4
-                        : name.StartsWith("a ", StringComparison.Ordinal) ? 2 : 0;
-                    names.Add(name.Insert(start, ChatBox.IconMarker.ToString()));
+                    names.Add(Marked(name));
                     icons.Add(icon);
                 }
 
                 line = (line.Length > 0 ? line + " " : "") + $"You received {Join(names)}.";
             }
 
-            if (news.Defeat.Length > 0 && BossPicture(news.Record) is { } picture) {
-                line = ChatBox.IconMarker + " " + line;
-                icons.Insert(0, picture);
+            if (news.Defeat.Length > 0) {
+                if (BossPicture(news.Record) is { } picture) {
+                    icons.Insert(0, picture);
+                } else {
+                    line = line.Remove(line.IndexOf(ChatBox.IconMarker), 1);
+                }
             }
 
             var text = line;
@@ -129,6 +129,8 @@ internal class BossNews {
 
         return news;
     }
+
+    private static string Marked(string name) => Game.History.NewsTables.Marked(name, ChatBox.IconMarker);
 
     private static string Join(List<string> names) =>
         names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];

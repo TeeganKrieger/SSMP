@@ -80,7 +80,9 @@ internal class OptionsWorldUi : IWorldUi {
             }
         }
 
-        var settings = _modSettings.ServerSettings ?? new ServerSettings();
+        var host = _modSettings.ServerSettings ?? new ServerSettings();
+        var settings = host.GetCopy();
+        RuleCatalog.ApplyModeDefaults(mode, settings, host);
         return store.Create(WorldSave.Create(name, mode, rules, settings));
     }
 
