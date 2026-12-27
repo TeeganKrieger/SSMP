@@ -3101,7 +3101,7 @@ internal abstract partial class ServerManager : IServerManager {
 
                     foreach (var (batchFlag, batchScene, batchTo, batchRoom, batchRecord, batchFighters) in batch) {
                         // Asked only now: the word of the act may come after that of the flag
-                        if (World.ActThreeSetup.Is(batchFlag, batchScene, IsActThree())) {
+                        if (Game.World.ActThreeSetup.Is(batchFlag, batchScene, IsActThree())) {
                             TestEventLog.Log("boss_defeat_act_setup", ("from", from), ("flag", batchFlag));
                             continue;
                         }
