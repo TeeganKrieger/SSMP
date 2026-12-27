@@ -1846,6 +1846,9 @@ the state it was put into (`Sequence Animation` plays it, `Map Up` shows it buil
 * `carried_berry_left` (`CarriedBerryLeft`): the Mossberry of a carrier that is not there was put at its place, for a
   player who has not had it. Fields: `x`, `y`.
 
+* `shrine_gate_opened_late` (`ShrineGateLate`): this player came into a Bellshrine while its sequence ran for the
+  others, and its gate was opened once theirs had ended. Fields: `object`, `state`.
+
 ## What a room picks with the scene seed (`SceneSeeds`)
 
 * `scene_seed` (client): `scene`, `session`, `kept`, `fresh` (the rounds the room's numbers are derived from), once per

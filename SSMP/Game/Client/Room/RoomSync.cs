@@ -86,6 +86,7 @@ internal class RoomSync {
     private readonly FallTraps _traps;
     private readonly CrestShrineShow _crestShrine = new();
     private readonly CarriedBerryLeft _carriedBerry = new();
+    private readonly ShrineGateLate _shrineGate;
 
     /// <summary>States of room FSMs that are switched off yet, and until when they are waited for.</summary>
     private readonly List<(string[] Parts, float Until)> _later = [];
@@ -216,6 +217,9 @@ internal class RoomSync {
             () => entityManager.IsSceneRoleDetermined ? entityManager.IsSceneHost : null, othersInScene,
             message => Send(RoomDataKind.Pulse, message)
         );
+        _shrineGate = new ShrineGateLate(message => {
+            if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, message);
+        });
         _wisps = new WispSync(entityManager, message => Send(RoomDataKind.Pulse, message));
         _randomParts = new RandomPartsSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _seeds = new SceneSeeds(() => _netClient.IsConnected);
@@ -439,6 +443,7 @@ internal class RoomSync {
         _traps.Clear();
         _crestShrine.Clear();
         _carriedBerry.Clear();
+        _shrineGate.Clear();
         RoomBroken.Forget();
         _later.Clear();
         foreach (var opening in _openings) opening.Clear();
@@ -524,6 +529,7 @@ internal class RoomSync {
             }
         });
         _carriedBerry.Update();
+        _shrineGate.Update();
         ApplyLater();
         SendSwitches();
         ApplySwitches();
@@ -819,6 +825,11 @@ internal class RoomSync {
 
         if (parts[0] == SilkHeartOfferSync.PulseType) {
             _silkHearts.OnMessage();
+            return;
+        }
+
+        if (parts[0] == ShrineGateLate.PulseType) {
+            _shrineGate.OnMessage();
             return;
         }
 
