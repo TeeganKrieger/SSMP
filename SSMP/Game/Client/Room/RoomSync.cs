@@ -1,6 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // 2026-12-27: Traps and crumbling platforms shared by world setting
 
+using SSMP.Animation.Effects;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -186,6 +187,9 @@ internal class RoomSync {
         Func<string> username, Func<bool> sharedTraps
     ) {
         _sharedTraps = sharedTraps;
+        BellBeastMirror.Struck = () => {
+            if (_netClient.IsConnected && othersInScene()) Send(RoomDataKind.Pulse, BeastPulse + "|");
+        };
         FallTraps.Shared = () => TrapsShared;
         _netClient = netClient;
         _entityManager = entityManager;
@@ -631,6 +635,8 @@ internal class RoomSync {
 
     #region Devices
 
+    private const string BeastPulse = "beast";
+
     /// <summary>The pulses of traps and of platforms that give way, which the world shares only if set to.</summary>
     private static readonly HashSet<string> TrapTypes =
         ["trap", "drop", "flip", "land", "turn", FallTraps.PulseType, CrumbleTraps.PulseType];
@@ -948,6 +954,9 @@ internal class RoomSync {
                 } else how = "not_needed";
 
                 break;
+            case BeastPulse:
+                how = BellBeastMirror.React() ? "played" : "not_needed";
+                break;
             case LavaFalls.PulseType:
                 how = LavaFalls.Play(parts[1]) ? "played" : "not_needed";
                 break;
@@ -1097,6 +1106,9 @@ internal class RoomSync {
 
         if (_netClient.IsConnected && !BlueAngelGrab.Allow(self, fsmEvent)) return;
 
+        // A station's Bell Beast is struck: it reacts for everybody who has it up
+        var beastRested = _netClient.IsConnected && self.ActiveStateName == "Idle" && fsmEvent?.Name == "HIT" &&
+                          BellBeastMirror.IsBeast(self.GameObjectName);
         var lavaRound = _netClient.IsConnected && LavaFalls.IsBeforeStart(self);
         object? waiting = null;
         if (_netClient.IsConnected) {
@@ -1108,6 +1120,14 @@ internal class RoomSync {
         }
 
         orig(self, fsmEvent, eventData);
+
+        if (beastRested && self.ActiveStateName == "Hit") {
+            try {
+                Pulse(BeastPulse, self.FsmComponent);
+            } catch (Exception e) {
+                Logger.Warn($"Could not share the Bell Beast's reaction:\n{e}");
+            }
+        }
 
         if (lavaRound && LavaFalls.HasStarted(self) && _entityManager.IsSceneRoleDetermined &&
             _entityManager.IsSceneHost) {
