@@ -109,7 +109,9 @@ internal class ChatNews {
 
     private void OnUpdate() {
         if (_waiting.Count == 0 || Time.unscaledTime < _next || EndingSync.InSequence ||
-            InGameCutsceneInfo.IsInCutscene) return;
+            InGameCutsceneInfo.IsInCutscene ||
+            // The game's own screen for a new ability, crest or tool is up: the line comes after it
+            CollectableItemPickup.IsPickupPaused) return;
 
         var gameManager = global::GameManager.SilentInstance;
         if (gameManager == null || gameManager.GameState != GameState.PLAYING || gameManager.IsInSceneTransition ||
