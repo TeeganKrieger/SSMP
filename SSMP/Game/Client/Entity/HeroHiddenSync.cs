@@ -65,8 +65,8 @@ internal class HeroHiddenSync {
                 Show(pair.Key, "avatar_gone");
             } else if (Time.unscaledTime > pair.Value.Until) {
                 Show(pair.Key, "silent");
-            } else if (avatar.TryGetComponent<Run.ShrinePlace>(out _)) {
-                // Binding at a crest shrine: the copy stands in for the shrine's picture, which only its player has
+            } else if (avatar.TryGetComponent<Run.ShrinePlace>(out _) || Run.BindLook.Draws(avatar)) {
+                // Binding at a crest shrine or over a body: the copy is drawn here, and hides itself for a stand-in
                 if (pair.Value.Disabled) pair.Value.Disabled!.enabled = true;
                 pair.Value.Disabled = null;
             } else if (avatar.TryGetComponent<MeshRenderer>(out var renderer) && renderer.enabled) {
