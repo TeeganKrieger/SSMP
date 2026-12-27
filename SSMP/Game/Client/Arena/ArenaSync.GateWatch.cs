@@ -50,6 +50,29 @@ internal partial class ArenaSync {
     private static bool ShutSinceLoad(GateWatch watch) =>
         watch.Fsm != null && !watch.SeenOpen && IsInClosedState(watch.Fsm);
 
+    /// <summary>
+    /// Whether a shut gate stands between two spots, at the height of the first: from there the second cannot be walked
+    /// to. Widow's gates shut who comes later out of her fight, and as gates shut since the room loaded they count as no
+    /// doors.
+    /// </summary>
+    public bool IsBehindShutGate(Vector2 from, Vector2 to) {
+        var left = Mathf.Min(from.x, to.x);
+        var right = Mathf.Max(from.x, to.x);
+        foreach (var watch in _gateWatches) {
+            if (watch.Fsm == null || !IsInClosedState(watch.Fsm)) continue;
+
+            foreach (var collider in watch.Fsm.GetComponentsInChildren<Collider2D>()) {
+                if (!collider.enabled || collider.isTrigger) continue;
+
+                var bounds = collider.bounds;
+                if (bounds.min.x > left && bounds.max.x < right && from.y >= bounds.min.y - 1f &&
+                    from.y <= bounds.max.y + 1f) return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Seconds a gate that was shut must stand open before that is reported without an event.</summary>
     private const float OpenedSteadySeconds = 2f;
 

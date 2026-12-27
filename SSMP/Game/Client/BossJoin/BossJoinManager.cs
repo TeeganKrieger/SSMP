@@ -615,6 +615,8 @@ internal class BossJoinManager {
         var near = false;
         var bossInSight = false;
         var camera = GameCameras.SilentInstance != null ? GameCameras.SilentInstance.mainCamera : null;
+        var hero = HeroController.SilentInstance;
+        bool? beyondGate = null;
         foreach (var entity in _entityManager.ActiveEntities) {
             // Shakra's duel is no fight to join (each player is asked by their own copy of her), but its win is told
             // Only the scene host follows wins, and only once the role is known: before that the copies for a scene
@@ -649,11 +651,21 @@ internal class BossJoinManager {
 
             _seenBoss = true;
             _bossName = health != null ? NameOf(entity.Type, health) : BossNames.Of(entity.Type, null);
-            if (camera == null) continue;
+            // Seen through a shut gate is not at the boss
+            var behind = hero != null &&
+                         _arenaSync.IsBehindShutGate(hero.transform.position, boss.transform.position);
+            beyondGate = (beyondGate ?? true) && behind;
+            if (camera == null || behind) continue;
 
             var inSight = IsInSight(boss, camera);
             near |= inSight;
             bossInSight |= inSight;
+        }
+
+        // Kept while no boss is there to tell it by (Widow is away for a moment)
+        if (beyondGate is { } beyond && beyond != _beyondGate) {
+            _beyondGate = beyond;
+            TestEventLog.Log("boss_beyond_gate", ("scene", scene), ("beyond", beyond));
         }
 
         _near = near;
@@ -890,6 +902,7 @@ internal class BossJoinManager {
         foreach (var other in _states.Keys.Where(s => s != scene).ToList()) _states.Remove(other);
 
         _scene = scene;
+        _beyondGate = false;
         _scriptedDeaths.Clear();
         _wins.Clear();
         _seenBoss = _near = _bossDead = false;
@@ -988,7 +1001,7 @@ internal class BossJoinManager {
         if (between == true && !_respawned) return "inside";
         // Without doors or known bounds the offer is for who is away: somebody who stands at the fight just walks in.
         // Walls decide for themselves, a boss in sight from outside them cannot be walked up to
-        if (unbounded && between == null && _atBoss) return "close";
+        if (unbounded && between == null && _atBoss && !_beyondGate) return "close";
 
         return null;
     }
@@ -1008,7 +1021,7 @@ internal class BossJoinManager {
     /// </summary>
     private bool IsAtFight() {
         var hero = HeroController.SilentInstance;
-        return _tookPart || Time.unscaledTime < _nearUntil || hero != null && IsWhereItWasSeen(hero);
+        return _tookPart || !_beyondGate && (Time.unscaledTime < _nearUntil || hero != null && IsWhereItWasSeen(hero));
     }
 
     /// <summary>A boss or an enemy of the fight is in sight.</summary>
@@ -1054,6 +1067,9 @@ internal class BossJoinManager {
 
     private const float NearHoldSeconds = 5f;
     private float _nearUntil;
+
+    /// <summary>A shut gate stands between the hero and every boss of the room.</summary>
+    private bool _beyondGate;
 
     /// <summary>Why there was no offer at the last look (null: there was one, empty: no fight), to log changes.</summary>
     private string? _lastBlocked = "";
