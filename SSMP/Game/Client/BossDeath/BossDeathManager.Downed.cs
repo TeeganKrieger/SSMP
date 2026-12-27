@@ -380,7 +380,7 @@ internal partial class BossDeathManager {
         var below = GroundBelow(hero);
         _dropping = below != null;
         _lyingSpot = below ?? LyingSpot(hero);
-        _lyingOnGround = LastingGround.HasGround(_lyingSpot);
+        _lyingFloor = LastingGround.Floor(_lyingSpot, StandsWithin);
         hero.GetComponent<MeshRenderer>().enabled = true;
     }
 

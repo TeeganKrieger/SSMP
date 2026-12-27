@@ -3105,3 +3105,5 @@ begun next to a downed player; `asked` with `masks`: it went through; `taken` or
   with lasting ground was taken instead.
 * `downed_moved` (the downed player): `scene`, `fromX`, `fromY`, `x`, `y`. The floor under the lying hero went away
   and the body was moved.
+* `room_state_received` with `type` `floor` (who entered later): the scene host has the arena floor broken (Under_10);
+  `how` `applied`, `not_needed` or `inactive`.
