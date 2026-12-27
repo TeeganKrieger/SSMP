@@ -2,6 +2,7 @@
 // Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
 // Changes:
+// 2026-12-27: the silk and burst of the first bind show for others
 // 2026-11-28 to 2026-12-04: simplified, dead Hollow Knight 1 code and hooks removed; server told of local death
 // 2026-12-16 to 2026-12-20: Die hook signature fixed; unmapped clips logged, clip fallback, Beast rage flag
 // 2026-12-20 to 2026-12-23: thrown and FSM-driven tool effects added, tool poses, lure, one send per tool use
@@ -698,6 +699,9 @@ internal class AnimationManager {
         { AnimationClip.BindChargeGround, new Bind() },
         { AnimationClip.BindChargeGroundAlt, new Bind() },
         { AnimationClip.BindChargeGroundLand, new Bind { BindState = Bind.State.ShamanDoneFalling } },
+        // The first bind of the game is played by a cutscene with clips of its own (#465)
+        { AnimationClip.BindFirst, new Bind() },
+        { AnimationClip.BindBurstFirst, BindBurst.Instance },
         { AnimationClip.BindBurstGround, BindBurst.Instance },
         { AnimationClip.BindBurstGroundAlt, BindBurst.Instance },
         { AnimationClip.BindChargeHealBurst, BindBurst.Instance },
