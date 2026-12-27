@@ -23,7 +23,11 @@ internal partial class ArenaSync {
     /// <summary>Where the game puts her above the floor.</summary>
     private const float MapperHeight = 2.7f;
 
+    /// <summary>Her seat in the gauntlet's room, as the game puts her there for the scene host.</summary>
+    private static readonly Vector2 MapperSeat = new(193.5f, 13.6f);
+
     private float _mapperDue;
+    private float _mapperFightsSince;
     private float _mapperNextLook;
 
     /// <summary>As one of her rooms loads: the game goes by whether this player has met her after the gauntlet.</summary>
@@ -52,6 +56,8 @@ internal partial class ArenaSync {
 
         var npc = GameObject.Find(MapperBattle + "/Mapper NPC");
         var placement = npc == null ? null : npc.LocateMyFSM("Placement Control");
+        if (npc != null && placement != null) EndMapperFight(npc, placement);
+
         if (placement == null || placement.ActiveStateName != "Waiting") {
             _mapperDue = 0f;
             return;
@@ -75,5 +81,31 @@ internal partial class ArenaSync {
             "arena_mapper_kept", ("scene", CurrentScene), ("how", "arrived"),
             ("x", System.Math.Round(position.x, 1)), ("y", System.Math.Round(position.y, 1))
         );
+    }
+
+    /// <summary>
+    /// She has arrived and is still fighting: a player who is not the scene host can keep her at what is left of the
+    /// enemies, which never die for her, and she teleports about the room instead of selling her maps.
+    /// </summary>
+    private void EndMapperFight(GameObject npc, PlayMakerFSM placement) {
+        var attack = npc.LocateMyFSM("Attack Enemies");
+        if (attack == null || !attack.enabled || attack.ActiveStateName == "Idle" ||
+            placement.ActiveStateName != "Activate Rest After Delay") {
+            _mapperFightsSince = 0f;
+            return;
+        }
+
+        if (_mapperFightsSince <= 0f) _mapperFightsSince = Time.unscaledTime;
+        if (Time.unscaledTime - _mapperFightsSince < MapperArrivesSeconds) return;
+
+        _mapperFightsSince = 0f;
+        // Her own way back to rest: she can be spoken to again
+        attack.SetState("Reset");
+        attack.Fsm.RestartOnEnable = false;
+        attack.enabled = false;
+        if (npc.GetComponent<Rigidbody2D>() is { } body) body.linearVelocity = Vector2.zero;
+        if (npc.GetComponent<MeshRenderer>() is { } renderer) renderer.enabled = true;
+        npc.transform.position = new Vector3(MapperSeat.x, MapperSeat.y, npc.transform.position.z);
+        TestEventLog.Log("arena_mapper_kept", ("scene", CurrentScene), ("how", "fight_ended"));
     }
 }
