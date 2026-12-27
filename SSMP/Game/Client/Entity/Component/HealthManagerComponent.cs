@@ -9,6 +9,7 @@
 // 2026-12-23: Safety net forces or pushes boss deaths that never happen; forward hits that leave HP unchanged
 // 2026-12-23: Corpse effects and body variant synced, no husk corpses, enemy damage cannot kill a copy, heal fix
 // 2026-12-24: Endings that wait for the player are not forced at once; a late forced death keeps the win flags
+// 2026-12-27: Another player's kill of the flea carrier is noted for the history
 
 using System;
 using System.Collections.Generic;
@@ -1942,6 +1943,7 @@ internal class HealthManagerComponent : EntityComponent {
 
             if (!isControlled && damage > 0) {
                 GamePatcher.NoteRemoteEnemyHit(GameObject.Host, data.SenderId);
+                if (targetHp <= 0) Room.FleaCredit.RemoteKill(GameObject.Host);
             }
 
             if (!isControlled) {

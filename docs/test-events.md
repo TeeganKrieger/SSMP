@@ -2021,6 +2021,11 @@ Field: `platform`. Traps and platforms are never shared in memories outside a fi
 A flea's flag turned true while the local player was in its room, so the flea here was freed too. Fields: `scene`,
 `object`, `state` (the state it was freed with).
 
+### `flea_credit_held`
+
+Scene host: another player struck down the enemy that carried a flea, so the flag (`flag`) is sent a little later and
+the history names that player.
+
 ### `room_device_sent` / `room_device_applied`
 
 A device the local player set off was reported, or another player's was played. Fields: `scene`, `type` (`plate`
