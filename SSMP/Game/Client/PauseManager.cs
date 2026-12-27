@@ -260,6 +260,11 @@ internal sealed class PauseManager {
 
     /// <summary>Stop her where she is: she still falls, and nothing puts her back afterwards.</summary>
     private static void StopForPause(HeroController hero) {
+        // A running sprint sets her speed again and again
+        if (hero.cState.isSprinting && hero.sprintFSM != null) {
+            hero.sprintFSM.SendEvent("SPRINT CANCEL");
+        }
+
         var body = hero.rb2d;
         if (body != null) {
             body.linearVelocity = new Vector2(0f, Mathf.Min(body.linearVelocity.y, 0f));
