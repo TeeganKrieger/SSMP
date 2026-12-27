@@ -2023,8 +2023,8 @@ A flea's flag turned true while the local player was in its room, so the flea he
 
 ### `flea_credit_held`
 
-Scene host: another player struck down the enemy that carried a flea, so the flag (`flag`) is sent a little later and
-the history names that player.
+The enemy that carried a flea was struck down by someone else, so this game sends the flag (`flag`) a little later and
+the history names the player who struck it: the scene host when another player struck, any other player who did not.
 
 ### `room_device_sent` / `room_device_applied`
 
@@ -2467,6 +2467,8 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 ## Arena areas that are not used
 
 - `arena_found` (client) also has `trigger` (its corners), `triggerOn` and `cameras`.
+- `arena_trapdoor_floor` (client, `key`, `y`): the battle is fought on top of a trapdoor (Greymoor_20c); the shaft
+  below it counts as outside and the arena camera areas are cut off at its height.
 - `arena_area_ignored` (client): `scene`, `key`, `reason`. `off`: the trigger is switched off and lies away from the
   doors, cameras and enemies. `boss_elsewhere`: a running fight without doors whose living bosses are all away from
   the area. Without any other measure the area is unknown, so nobody counts as outside.

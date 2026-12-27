@@ -9,8 +9,8 @@ namespace SSMP.Game.Client.Room;
 
 /// <summary>
 /// The history credits the player whose game says first that a flea is saved. The one carried by an enemy is set free
-/// in every game at once, and the scene host's word arrives first. So the scene host waits with it when another player
-/// struck the carrier down.
+/// in every game at once, so every game that did not strike the carrier down itself waits with its word: the scene
+/// host when another player struck, everybody else when this player did not.
 /// </summary>
 internal static class FleaCredit {
     private const string Carrier = "Aspid Collector";
@@ -20,15 +20,27 @@ internal static class FleaCredit {
     private const float Wait = 2f;
 
     private static float _struckByOtherAt = float.NegativeInfinity;
+    private static float _struckHereAt = float.NegativeInfinity;
 
     /// <summary>Scene host: another player's hit took the last HP of an enemy.</summary>
     public static void RemoteKill(GameObject? enemy) {
-        if (enemy && enemy!.name.StartsWith(Carrier, StringComparison.Ordinal)) _struckByOtherAt = Time.unscaledTime;
+        if (IsCarrier(enemy)) _struckByOtherAt = Time.unscaledTime;
     }
 
+    /// <summary>Scene client: a hit of this player took the last HP of an enemy's copy.</summary>
+    public static void LocalKill(GameObject? copy) {
+        if (IsCarrier(copy)) _struckHereAt = Time.unscaledTime;
+    }
+
+    private static bool IsCarrier(GameObject? enemy) =>
+        enemy && enemy!.name.StartsWith(Carrier, StringComparison.Ordinal);
+
     /// <summary>Send a flag's value, a little later if the killer's game should be first with it.</summary>
-    public static void Send(string flag, Action send) {
-        if (flag != CarriedFlag || Time.unscaledTime - _struckByOtherAt > Window) {
+    public static void Send(string flag, bool isSceneHost, Action send) {
+        var wait = flag == CarriedFlag && (isSceneHost
+            ? Time.unscaledTime - _struckByOtherAt <= Window
+            : Time.unscaledTime - _struckHereAt > Window);
+        if (!wait) {
             send();
             return;
         }
