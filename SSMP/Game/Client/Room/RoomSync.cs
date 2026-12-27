@@ -85,6 +85,7 @@ internal class RoomSync {
     private readonly CentipedeRoom _centipede = new();
     private readonly FallTraps _traps;
     private readonly CrestShrineShow _crestShrine = new();
+    private readonly CarriedBerryLeft _carriedBerry = new();
 
     /// <summary>States of room FSMs that are switched off yet, and until when they are waited for.</summary>
     private readonly List<(string[] Parts, float Until)> _later = [];
@@ -437,6 +438,7 @@ internal class RoomSync {
         _centipede.Clear();
         _traps.Clear();
         _crestShrine.Clear();
+        _carriedBerry.Clear();
         RoomBroken.Forget();
         _later.Clear();
         foreach (var opening in _openings) opening.Clear();
@@ -521,6 +523,7 @@ internal class RoomSync {
                 );
             }
         });
+        _carriedBerry.Update();
         ApplyLater();
         SendSwitches();
         ApplySwitches();

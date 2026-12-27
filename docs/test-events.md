@@ -1843,6 +1843,9 @@ the state it was put into (`Sequence Animation` plays it, `Map Up` shows it buil
 * `crest_shrine_show_sent` (`CrestShrineShow`, the player at the shrine): `state`, `phase`, `binds`. The others draw
   the binding on that player's copy (`downed_fall_shown` with `variant` 6 to 10 there).
 
+* `carried_berry_left` (`CarriedBerryLeft`): the Mossberry of a carrier that is not there was put at its place, for a
+  player who has not had it. Fields: `x`, `y`.
+
 ## What a room picks with the scene seed (`SceneSeeds`)
 
 * `scene_seed` (client): `scene`, `session`, `kept`, `fresh` (the rounds the room's numbers are derived from), once per
