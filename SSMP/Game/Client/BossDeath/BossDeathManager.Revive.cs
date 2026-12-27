@@ -50,6 +50,9 @@ internal partial class BossDeathManager {
     /// <summary>The masks that the downed local player gets up with, 0 while not revived.</summary>
     private int _revivedWith;
 
+    /// <summary>The local player was revived: they are in the fight again, not somebody to offer the way into it.</summary>
+    public Action? RevivedUp;
+
     private JoinPrompt? _revivePrompt;
     private bool _revivePromptBroken;
 
