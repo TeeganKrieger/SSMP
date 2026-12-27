@@ -796,7 +796,7 @@ internal partial class SaveManager {
         if (name == BeastPlace.Field) _beastPlace.OwnSent();
 
         var update = toUseEncodeFunc.Invoke();
-        Room.FleaCredit.Send(name, () => _netClient.UpdateManager?.SetSaveUpdate(index, update));
+        Room.FleaCredit.Send(name, _entityManager.IsSceneHost, () => _netClient.UpdateManager?.SetSaveUpdate(index, update));
         // What the server is known to have, see SendWorldGaps
         if (varProps.Class == SaveDataMapping.SaveClass.World) _knownServerValues[index] = encodeFunc.Invoke();
 

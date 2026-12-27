@@ -873,6 +873,8 @@ internal class HealthManagerComponent : EntityComponent {
                 return;
             }
 
+            if (IsControlled && newHp <= 0 && _lastHp > 0) Room.FleaCredit.LocalKill(observedHealthManager.gameObject);
+
             var previousHp = _lastHp;
             _lastHp = newHp;
             NoteRaise(previousHp, newHp);

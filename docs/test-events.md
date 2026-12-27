@@ -2023,8 +2023,8 @@ A flea's flag turned true while the local player was in its room, so the flea he
 
 ### `flea_credit_held`
 
-Scene host: another player struck down the enemy that carried a flea, so the flag (`flag`) is sent a little later and
-the history names that player.
+The enemy that carried a flea was struck down by someone else, so this game sends the flag (`flag`) a little later and
+the history names the player who struck it: the scene host when another player struck, any other player who did not.
 
 ### `room_device_sent` / `room_device_applied`
 
