@@ -360,8 +360,13 @@ In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` ar
 | `EnforceVersion` | `true` | Only players with exactly the same version (number and commit) can join. | `enforceversion`, `versioncheck` |
 
 ### Notifications
-What the chat tells everybody. These can be changed at any time in every gamemode; a Manhunt match stays quiet
-whatever is set. Each player can also turn all of it off for themselves ("News in the chat").
+What the chat tells everybody, each line with a small picture before the name it belongs to. These can be changed at
+any time; each player can also turn all of it off for themselves ("News in the chat").
+
+In **Manhunt** all of them are off unless chosen: a line that is on goes to everybody, hunters too, so it tells hunters
+what runners do. They are rules of the match: chosen when the world is made or in the lobby, locked while it runs. What
+hunters are given or do themselves is not told. Where a line is on, the hunters' notice about the same thing (which
+also names the area) is left out. The defaults below are those of the other gamemodes.
 
 | Setting | Default | Meaning | Also accepted |
 |---|---|---|---|

@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SSMP.Game.Settings;
 using SSMP.Game.World;
 using SSMP.Util;
 
@@ -403,7 +404,9 @@ internal partial class ServerHuntManager {
         var area = peer == null ? null : AreaOf(peer.Id);
         var happened = AddEvent(HuntEventKind.AbilityGained, member.Name, null, id, area);
         if (Rules.HuntShareAbilities && !State.Abilities.Contains(id)) State.Abilities.Add(id);
-        if (Rules.HuntNoticeProgress) {
+        // Where the chat tells of it, the notice would say it twice
+        var inChat = id.Contains(':') ? nameof(ServerSettings.NotifyUpgrades) : nameof(ServerSettings.NotifyAbilities);
+        if (Rules.HuntNoticeProgress && !InChat(inChat)) {
             Notify(HuntTeam.Hunter, happened, $"{member.Name} gained something new{In(area)}.");
         }
 
@@ -446,6 +449,10 @@ internal partial class ServerHuntManager {
         return null;
     }
 
+    /// <summary>Whether the chat of this match tells of such a thing.</summary>
+    private bool InChat(string setting) =>
+        _world.Settings?.TryGetValue(setting, out var value) == true && value == "true";
+
     /// <summary>A boss was beaten, with these players there.</summary>
     public void OnBossBeaten(string flag, IReadOnlyCollection<ushort> players) {
         if (!InMatch) return;
@@ -457,14 +464,14 @@ internal partial class ServerHuntManager {
         var names = string.Join(", ", there.Select(m => m.Member.Name));
         var area = AreaOf(there[0].Peer.Id);
         var happened = AddEvent(HuntEventKind.BossBeaten, names, null, flag, area);
-        if (Rules.HuntNoticeBosses) Notify(HuntTeam.Hunter, happened, $"{names} beat a boss{In(area)}.");
+        if (Rules.HuntNoticeBosses && !InChat(nameof(ServerSettings.NotifyBosses))) Notify(HuntTeam.Hunter, happened, $"{names} beat a boss{In(area)}.");
         _world.Changed(true);
         UpdateArenas();
     }
 
     /// <summary>A runner opened something of the world, described by <paramref name="what"/>.</summary>
     public void OnOpened(ushort id, string what) {
-        if (!InMatch || !Rules.HuntNoticeProgress) return;
+        if (!InMatch || !Rules.HuntNoticeProgress || InChat(nameof(ServerSettings.NotifyStations))) return;
 
         var runner = Here().FirstOrDefault(m => m.Peer.Id == id && m.Member.Team == HuntTeam.Runner);
         if (runner.Member == null) return;

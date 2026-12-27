@@ -393,7 +393,9 @@ internal abstract partial class ServerManager : IServerManager {
         _chatNews = new ServerNews(
             () => _playerData.Values, (id, data) => NetServer.GetUpdateManagerForClient(id)?.AddNews(data)
         ) {
-            Claim = History.Claim, IsShared = IsSharedReward,
+            // Told once per world, in a match once per match
+            Claim = key => History.Claim(Worlds.InMatch ? $"match{Worlds.HuntMatch}:{key}" : key),
+            IsShared = IsSharedReward,
             IsWanted = kind => NewsTables.IsWanted(kind, InternalServerSettings)
         };
         History.Noted += _chatNews.OnNoted;
@@ -450,7 +452,8 @@ internal abstract partial class ServerManager : IServerManager {
         ServerShutdownEvent += _bossDeathManager.Reset;
         _bossJoinManager.IsOff = () => Worlds.InMatch;
         History.IsQuiet = () => Worlds.InMatch;
-        _chatNews.IsQuiet = () => Worlds.InMatch;
+        _chatNews.IsOutsider = IsHuntOutsider;
+        _chatNews.Match = () => Worlds.InMatch ? Worlds.HuntMatch : 0;
         _questManager.IsOutsider = IsHuntOutsider;
         _bossRewardManager.IsOutsider = IsHuntOutsider;
         _teleportCommand = new TeleportCommand(this, _teleportManager);

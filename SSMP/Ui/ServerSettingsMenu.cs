@@ -340,7 +340,9 @@ internal class ServerSettingsMenu {
 
     private bool Usable(SettingInfo info) => !Locked(info) && HasEffect(info);
 
-    private bool Changed(SettingInfo info) => !Locked(info) && Value(info) != info.Default;
+    private bool Changed(SettingInfo info) => !Locked(info) && Value(info) != Default(info);
+
+    private string Default(SettingInfo info) => info.DefaultFor(_open!.Gamemode);
 
     /// <summary>Show a new value at once and send it soon.</summary>
     private void Set(SettingInfo info, string value, float delay) {
@@ -405,7 +407,7 @@ internal class ServerSettingsMenu {
         if (!yes || _open == null) return;
 
         foreach (var info in SettingCatalog.All) {
-            if (Changed(info)) Set(info, info.Default, 0f);
+            if (Changed(info)) Set(info, Default(info), 0f);
         }
     });
 
@@ -725,7 +727,7 @@ internal class ServerSettingsMenu {
                     if (_screen.Selected is not { } row) return;
 
                     var info = SettingCatalog.Find(row.Key)!;
-                    Set(info, info.Default, 0f);
+                    Set(info, Default(info), 0f);
                     _screen.FocusRows();
                     Draw();
                 }
@@ -736,10 +738,10 @@ internal class ServerSettingsMenu {
     private string Help(SettingInfo info) =>
         Locked(info) ? LockedHelp(info) : HasEffect(info) ? DefaultHelp(info) : NeedsHelp(info);
 
-    private static string LockedHelp(SettingInfo info) => $"{info.Help} {WorldPageRows.LockedHelp}";
+    private string LockedHelp(SettingInfo info) => $"{info.HelpFor(_open!.Gamemode)} {WorldPageRows.LockedHelp}";
 
-    private static string DefaultHelp(SettingInfo info) =>
-        $"{info.Help} <color=#ffffff99>Default: {WorldPageRows.Display(info, info.Default)}.</color>";
+    private string DefaultHelp(SettingInfo info) =>
+        $"{info.HelpFor(_open!.Gamemode)} <color=#ffffff99>Default: {WorldPageRows.Display(info, Default(info))}.</color>";
 
     private static string NeedsHelp(SettingInfo info) =>
         $"{info.Help} Needs \"{SettingCatalog.Find(info.Parent!)!.Name}\".";

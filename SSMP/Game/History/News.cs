@@ -54,6 +54,14 @@ internal static class NewsTables {
         ["blackThreadWorld"] = "Act 3 has begun."
     };
 
+    /// <summary>A name with the place of its picture: directly before it, after its article, so no line breaks between.</summary>
+    public static string Marked(string name, char picture) {
+        var at = name.StartsWith("the ", System.StringComparison.Ordinal) ? 4
+            : name.StartsWith("an ", System.StringComparison.Ordinal) ? 3
+            : name.StartsWith("a ", System.StringComparison.Ordinal) ? 2 : 0;
+        return name.Insert(at, picture.ToString());
+    }
+
     /// <summary>Map zones of the game, as they stand in "won a gauntlet in ...".</summary>
     public static readonly IReadOnlyDictionary<string, string> Areas = new Dictionary<string, string> {
         ["PATH_OF_BONE"] = "the Marrow",

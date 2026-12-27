@@ -325,7 +325,7 @@ internal partial class HuntUi {
     private string Value(HuntStatus status, SettingInfo info) =>
         _pending.TryGetValue(info.Id, out var pending) ? pending.Value
         : status.Settings != null && status.Settings.TryGetValue(info.Id, out var value) ? value
-        : info.Default;
+        : info.DefaultFor(Gamemode.Manhunt);
 
     /// <summary>The server settings that a lobby can change; they are locked once the match starts.</summary>
     private Page Settings(HuntStatus status) {
@@ -343,7 +343,7 @@ internal partial class HuntUi {
             Title = T.SettingsTitle,
             Rows = rows,
             Notice = status.CanManage ? "" : T.HostChanges,
-            Help = row => SettingCatalog.Find(row.Key)?.Help ?? "",
+            Help = row => SettingCatalog.Find(row.Key)?.HelpFor(Gamemode.Manhunt) ?? "",
             TwoLineHelp = true,
             Adjust = status.CanManage ? (row, direction) => Step(row.Key, direction) : null,
             Choose = row => {

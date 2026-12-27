@@ -64,6 +64,9 @@ internal partial class ServerWorldManager : IHuntWorld, IHuntAdmin {
     /// <summary>Whether a match is being played (or paused).</summary>
     public bool InMatch => _hunt is { } hunt && hunt.Phase != HuntPhase.Lobby;
 
+    /// <summary>The number of the running or latest match of the open world.</summary>
+    public int HuntMatch => _save?.Hunt?.Match ?? 0;
+
     /// <summary>Whether what this player does in the room they are in counts for nobody (a closed boss room).</summary>
     public bool IsRefused(ushort id) => _hunt?.IsRefused(id) == true;
 

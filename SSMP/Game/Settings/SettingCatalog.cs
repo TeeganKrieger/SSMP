@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using SSMP.Game.World;
 
 namespace SSMP.Game.Settings;
 
@@ -33,6 +34,16 @@ internal sealed record SettingInfo(
 
     /// <summary>The value of a new installation, as text.</summary>
     public string Default => Read(Defaults);
+
+    /// <summary>Manhunt worlds tell nothing in the chat unless it is chosen: it tells hunters what runners do.</summary>
+    private bool OffInManhunt => Group == SettingCatalog.Notifications;
+
+    /// <summary>The value of a new world of this gamemode, as text.</summary>
+    public string DefaultFor(Gamemode mode) => mode == Gamemode.Manhunt && OffInManhunt ? "false" : Default;
+
+    /// <summary>The sentence on what it does, in a world of this gamemode.</summary>
+    public string HelpFor(Gamemode mode) =>
+        mode == Gamemode.Manhunt && OffInManhunt ? $"{Help} Tells hunters what runners do." : Help;
 
     /// <summary>The value as text: true/false, or a number with a point.</summary>
     public string Read(ServerSettings settings) {
@@ -75,12 +86,12 @@ internal static class SettingCatalog {
     private const string World = "World and server";
     private const string Pvp = "Player versus player";
 
-    /// <summary>What the chat tells everybody. Open in every world at any time.</summary>
+    /// <summary>What the chat tells everybody. Open at any time, in Manhunt in the lobby.</summary>
     public const string Notifications = "Notifications";
 
     // Before All: static fields are filled in the order they stand in
     private static readonly SettingSection InTheChat = new(
-        "In the Chat", "What everybody is told. A Manhunt match stays quiet."
+        "In the Chat", "What everybody is told. In Manhunt it tells hunters what runners do."
     );
     private static readonly SettingSection DamageModifiers = new(
         "Damage Modifiers", "How many masks a player loses when another player hits them."

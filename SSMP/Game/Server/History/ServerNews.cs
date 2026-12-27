@@ -38,12 +38,17 @@ internal class ServerNews {
 
     private readonly Dictionary<ushort, DateTime> _ready = new();
     private readonly Dictionary<ushort, List<DateTime>> _reports = new();
-    private readonly HashSet<(ushort, NewsKind, string)> _told = [];
+    private readonly HashSet<(ushort, int, NewsKind, string)> _told = [];
     private readonly Dictionary<(NewsKind, string), List<string>> _pending = new();
     private readonly Dictionary<string, DateTime> _bosses = new();
 
-    /// <summary>Whether nothing is news now (a match gives positions away).</summary>
-    public Func<bool> IsQuiet { get; set; } = () => false;
+    /// <summary>
+    /// Whether what this player does is no news: a hunter of a match, who is given what the runners got.
+    /// </summary>
+    public Func<ushort, bool> IsOutsider { get; set; } = _ => false;
+
+    /// <summary>The number of the match, 0 outside of one: in a new match the same is news again.</summary>
+    public Func<int> Match { get; set; } = () => 0;
 
     /// <summary>Whether this reward is one that every player gets from a boss: its message says it already.</summary>
     public Func<string, bool> IsShared { get; set; } = _ => false;
@@ -107,13 +112,13 @@ internal class ServerNews {
     public void OnReport(ushort id, NewsData data) {
         var subject = data.Subject ?? "";
         // Asked first: what is switched off takes nothing from the player's rate
-        if (IsQuiet() || !IsWanted(data.Kind) || !NewsTables.IsReport(data.Kind, subject)) return;
+        if (IsOutsider(id) || !IsWanted(data.Kind) || !NewsTables.IsReport(data.Kind, subject)) return;
 
         var player = _players().FirstOrDefault(p => p.Id == id);
         if (player == null || !IsSettled(id)) return;
 
         lock (_lock) {
-            if (!_told.Add((id, data.Kind, subject))) return;
+            if (!_told.Add((id, Match(), data.Kind, subject))) return;
 
             if (!_reports.TryGetValue(id, out var times)) _reports[id] = times = [];
             var now = Now();
@@ -141,7 +146,8 @@ internal class ServerNews {
 
                 if (!Claim("gauntlet:" + scene)) return;
 
-                names = _players().Where(p => p.CurrentScene == scene).Select(p => p.Username).ToList();
+                names = _players().Where(p => p.CurrentScene == scene && !IsOutsider(p.Id))
+                                  .Select(p => p.Username).ToList();
                 Say(data.Kind, subject, Join(names));
                 return;
             }
@@ -172,21 +178,19 @@ internal class ServerNews {
                 return;
             }
 
-            if (!IsQuiet()) Say(key.Kind, key.Subject, Join(names));
+            Say(key.Kind, key.Subject, Join(names));
         });
     }
 
     /// <summary>A flea or an opened way, as the history noted it.</summary>
     public void OnNoted(HistoryEntry entry) {
-        if (IsQuiet()) return;
-
         if (entry.Kind == HistoryKind.Flea) Say(NewsKind.Flea, entry.Subject, entry.Players);
         else if (entry.Kind == HistoryKind.World) Say(NewsKind.World, entry.Subject, entry.Players);
     }
 
     /// <summary>A wish of the world was completed by the players named.</summary>
     public void OnWish(string quest, ushort by, IReadOnlyList<string> names) {
-        if (IsQuiet() || !IsSettled(by) || names.Count == 0 || !Claim("wish:" + quest)) return;
+        if (!IsSettled(by) || names.Count == 0 || !Claim("wish:" + quest)) return;
 
         Say(NewsKind.Wish, quest, Join(names));
     }

@@ -103,16 +103,23 @@ internal class ServerBossRewardManager {
             return;
         }
 
-        var named = room.Concat((fighters ?? []).Where(f => room.All(p => p.Id != f.Id))).ToList();
+        // In a match only the runners are named, also where hunters were in the room
+        var named = room.Concat((fighters ?? []).Where(f => room.All(p => p.Id != f.Id)))
+                        .Where(p => !IsOutsider(p.Id)).ToList();
+        if (named.Count == 0) {
+            return;
+        }
+
         var names = JoinNames(named.Select(p => p.Name).ToList());
         var present = room.Select(p => p.Id).ToHashSet();
-        foreach (var player in _serverManager.Players.Where(p => !IsOutsider(p.Id))) {
+        // Hunters of a match get nothing from it, and are told only where the match tells of bosses
+        foreach (var player in _serverManager.Players.Where(p => !IsOutsider(p.Id) || _serverSettings.NotifyBosses)) {
             _netServer.GetUpdateManagerForClient(player.Id)?.AddBossReward(
                 new BossRewardData {
                     Flag = flag, Reason = BossRewardData.ReasonDefeat,
                     // Without names no game says who did it; what it receives it says all the same
                     Player = _serverSettings.NotifyBosses ? names : "",
-                    Present = present.Contains(player.Id), Record = record
+                    Present = present.Contains(player.Id) && !IsOutsider(player.Id), Record = record
                 }
             );
         }
