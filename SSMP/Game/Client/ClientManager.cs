@@ -2,6 +2,7 @@
 // Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
 // Changes:
+// 2026-12-27: the room sync tells who has a hidden Hornet
 // 2026-11-15 to 2026-12-04: Enabled entity and save sync; a stopped player sends its position once more
 // 2026-12-18 to 2026-12-20: Added difficulty, health scaling, teleport, /return, boss rewards and commands
 // 2026-12-19 to 2026-12-25: Session end finalizes saves on disconnect, quit and timeout; reasons are shown
@@ -18,6 +19,7 @@
 // 2026-12-26: the own name is given to the run, for the label over the own body
 // 2026-12-27: Who watches in a boss fight gets the watched player's masks and silk
 // 2026-12-27: Others can be shown see-through in boss fights; Tab changes inventory panes
+// 2026-12-27: /unstick gets the return manager
 
 using System;
 using System.Collections.Generic;
@@ -385,6 +387,9 @@ internal partial class ClientManager : IClientManager {
             netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene),
             () => _playerData.Values.Count(p => p.IsInLocalScene), () => _username ?? ""
         );
+        _roomSync.HeroHidden.OwnName = () => _username;
+        _roomSync.HeroHidden.AvatarOf =
+            name => _playerData.Values.FirstOrDefault(p => p.Username == name)?.PlayerObject;
         _roomSync.MayCloseGates = _arenaSync.MayCloseNow;
         _roomSync.MayCloseBattleDoors = _arenaSync.MayCloseBattleDoors;
         _bossStarterGuard = new BossDeath.BossStarterGuard(netClient, _entityManager, _arenaSync);
@@ -682,7 +687,6 @@ internal partial class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new MultiplayerSavesCommand());
         _commandManager.RegisterCommand(new SsmpInfoCommand(_modSettings));
         _commandManager.RegisterCommand(new JoinSlotCommand(_modSettings));
-        _commandManager.RegisterCommand(new UnstickCommand());
         _returnManager = new ClientReturnManager(
             _serverSettings,
             // The host has no exception in a gamemode with rules
@@ -693,6 +697,7 @@ internal partial class ClientManager : IClientManager {
             RunForbids = () => HuntLink.Current.InMatch ? "Not during a match" : _runManager.NoReturn()
         };
         _commandManager.RegisterCommand(new ReturnCommand(_returnManager));
+        _commandManager.RegisterCommand(new UnstickCommand(_returnManager));
         _commandManager.RegisterCommand(new NetStatsCommand(_netStatsReporter.Report));
     }
 

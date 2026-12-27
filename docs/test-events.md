@@ -436,6 +436,23 @@ The client command `/unstick` runs the same recovery on demand (harness: send `/
 hero is stuck in `EXITING_LEVEL`); it says "No stuck scene transition" and logs nothing if the game is not in a
 transition state.
 
+`hero_stranded` (`state`, the snapshot above; 2026-12-27) is logged when the hero has been entering a room for 8 s with no
+scene load running (e.g. flung up by an entrance that nothing catches). From then on the chat can be opened, `/unstick`,
+`/return` and `/return force` give the body back (`transition_recovered` with `reason` = `stranded`, `source` = `return`)
+and send the player to her bench (`player_return`), also where `/return` is off.
+
+`hazard_respawn_forced` (`scene`, `stillRespawning`, `health`; 2026-12-27): the hero was in a hazard death for 5 s with no
+respawn (a second death while the first respawn still ran), the respawn was run again.
+
+Struck parts (2026-12-27): a fused wall that is hit sends `room_device_sent` with `type` = `strike`, the others log
+`room_device_applied` `strike` (`how`); a later entrant gets `room_state_received` `struck`. The rocks a spawner drops
+from its "Rock Pool" are the scene host's: the others log `room_device_applied` `rockdrop`.
+
+* `teleport_moved_inside` (teleported player): the target spot was beyond a gate of the room (the target walked out),
+  the player is put at that gate's respawn spot instead. `gate`, `fromX`, `fromY`, `x`, `y`.
+
+* `pause_stopped` (a player who opens the pause menu in a session): Hornet is stopped where she is. `x`, `y`.
+
 ### `boss_status` (client)
 
 Logged when the client's "in boss fight" status changes (also re-sent when the scene changes while true).
@@ -2156,8 +2173,9 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `effect_replayed` with kind `death_effects` (scene client): the burst of a boss death (shake, rumble, particles) that
   an FSM action of the scene host makes while the object stays (`SimulateDeath`: Widow, First Sinner, Coral King).
   `skipped_copy_dies`: the copy of this object dies itself and has the effects from that.
-* `hero_mirror_renderer_hidden` (scene client): `renderer`. The avatar of the player whose Hornet is hidden by a boss
-  switched a renderer on again (an effect of one of its animations); it was hidden too.
+* `hero_hidden_sent` (a player whose own Hornet is hidden: grab, boss bind, cutscene): `scene`.
+* `avatar_hidden` (the others of the room): `player`, `scene`. `avatar_shown`: `player`, `reason`: `told` (their Hornet
+  is shown again), `silent` (nothing heard for 3 s), `avatar_gone`, `room_changed`.
 * `bind_bench_held` / `bind_bench_released` (player who does not bind Widow): the benches of Belltown_Shrine cannot be
   used until the binder is done. `binder`; `reason`: `binder_back`, `binder_gone` (disconnected), `binder_away`,
   `left_room`, `timeout`, `disconnect`.

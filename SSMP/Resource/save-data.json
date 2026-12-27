@@ -5612,22 +5612,20 @@
       "Merge": "session"
     },
     "crashedIntoGreymoor": {
-      "Sync": true,
+      "Sync": false,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "session"
+      "Class": "personal"
     },
     "crashingIntoGreymoor": {
-      "Sync": true,
+      "Sync": false,
       "SyncType": "Player",
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "session"
+      "Class": "personal"
     },
     "crawl03_oneWayWall": {
       "Sync": true,

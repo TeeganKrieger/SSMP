@@ -1,6 +1,9 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-27: a hazard death that never ends in a respawn is finished
 
 using System.Collections;
+using System.Reflection;
 using SSMP.Game.Client.BossDeath;
 using SSMP.Networking.Client;
 using SSMP.Util;
@@ -17,6 +20,10 @@ internal class BlackScreenWatch {
     private const float Interval = 1f;
     private const float BlackSeconds = 6f;
     private const float HudSeconds = 10f;
+    private const float HazardSeconds = 5f;
+
+    private static readonly FieldInfo? DoingHazardRespawn = typeof(HeroController).GetField(
+        "doingHazardRespawn", BindingFlags.Instance | BindingFlags.NonPublic);
     private const int MaxFixesPerScene = 2;
 
     /// <summary>Reading the frame costs time, and the fader may say black for minutes over a normal picture.</summary>
@@ -29,6 +36,7 @@ internal class BlackScreenWatch {
     private float _nextSample;
     private float _blackSince = -1f;
     private float _hudSince = -1f;
+    private float _hazardSince = -1f;
     private string _scene = "";
     private int _fixes;
     private bool _sampling;
@@ -51,6 +59,8 @@ internal class BlackScreenWatch {
     private void OnUpdate() {
         if (Time.unscaledTime < _nextTick) return;
         _nextTick = Time.unscaledTime + Interval;
+
+        CheckHazardRespawn();
 
         var scene = SceneUtil.GetCurrentSceneName();
         if (scene != _scene) {
@@ -85,6 +95,35 @@ internal class BlackScreenWatch {
         } else {
             _hudSince = -1f;
         }
+    }
+
+    /// <summary>
+    /// The game loses a second hazard death that comes while it still respawns from the first: its respawn routine
+    /// refuses to run twice, and the hero stays dead behind a black screen for good (#490). Run it again.
+    /// </summary>
+    private void CheckHazardRespawn() {
+        var gameManager = global::GameManager.SilentInstance;
+        var hero = HeroController.SilentInstance;
+        if (!_netClient.IsConnected || gameManager == null || hero == null || !hero.cState.hazardDeath ||
+            hero.cState.dead || gameManager.IsInSceneTransition || BossDeathManager.IsHolding ||
+            Spectate.WorldSpectator.IsSpectating) {
+            _hazardSince = -1f;
+            return;
+        }
+
+        // Scaled time: the respawn waits with it too
+        if (_hazardSince < 0f) _hazardSince = Time.time;
+        if (Time.time - _hazardSince < HazardSeconds) return;
+
+        _hazardSince = -1f;
+        TestEventLog.Log(
+            "hazard_respawn_forced",
+            ("scene", SceneUtil.GetCurrentSceneName()),
+            ("stillRespawning", hero.DoingHazardRespawn),
+            ("health", PlayerData.instance.health)
+        );
+        DoingHazardRespawn?.SetValue(hero, false);
+        gameManager.HazardRespawn();
     }
 
     /// <summary>Whether this player plays normally right now, so that they should see the room and the HUD.</summary>

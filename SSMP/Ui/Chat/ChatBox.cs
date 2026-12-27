@@ -8,6 +8,7 @@
 // 2026-12-25: Return with the chat closed is ignored; added closing and clearing for session changes
 // 2026-12-26: no chat while the animation window's search field is typed in
 // 2026-12-26: the animation window moved to the test harness, its check is gone
+// 2026-12-27: the chat opens for a hero stranded in a room entry, so that /unstick can be typed
 
 using System;
 using System.Collections.Generic;
@@ -202,6 +203,8 @@ internal class ChatBox : IChatBox {
     /// </summary>
     /// <param name="modSettings">The mod settings that hold the current key-binds.</param>
     private void CheckKeyBinds(ModSettings modSettings) {
+        SSMP.Game.Client.Teleport.TeleportRecovery.WatchStranded();
+
         if (!_chatBoxGroup.IsActive()) return;
 
         if (IsOpen) {
@@ -278,7 +281,8 @@ internal class ChatBox : IChatBox {
         if (gameManager == null) return false;
 
         var validGameStates = gameManager.GameState == GameState.PLAYING ||
-                              gameManager.GameState == GameState.MAIN_MENU;
+                              gameManager.GameState == GameState.MAIN_MENU ||
+                              SSMP.Game.Client.Teleport.TeleportRecovery.IsStranded();
         if (!validGameStates) return false;
 
         var uiManager = UIManager.instance;

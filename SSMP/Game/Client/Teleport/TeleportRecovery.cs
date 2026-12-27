@@ -1,4 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-27: a hero whose room entry never ends (no load running) is found and released, see IsStranded
 
 using System;
 using System.Collections.Generic;
@@ -57,6 +59,106 @@ internal static class TeleportRecovery {
                GetSceneLoad() != null ||
                gm.GameState == GameState.EXITING_LEVEL ||
                (hc != null && hc.transitionState == HeroTransitionState.EXITING_SCENE);
+    }
+
+    /// <summary>
+    /// Seconds after which a room entry that has not ended counts as one that never will. A real one takes a few.
+    /// </summary>
+    private const float StrandedSeconds = 8f;
+
+    /// <summary>
+    /// Unscaled time since which the hero has not finished entering the room, negative while all is well.
+    /// </summary>
+    private static float _unreadySince = -1f;
+
+    /// <summary>
+    /// Whether <c>hero_stranded</c> was logged for the current case.
+    /// </summary>
+    private static bool _strandedLogged;
+
+    /// <summary>
+    /// Called every frame: follows how long the hero has been in a room entry. No scene load is running then, so
+    /// nothing else in this class sees it (e.g. a hero flung up by an entrance that nothing catches).
+    /// </summary>
+    internal static void WatchStranded() {
+        var gm = global::GameManager.SilentInstance;
+        var hc = HeroController.SilentInstance;
+        if (gm == null || hc == null || gm.IsInSceneTransition ||
+            gm.GameState != GameState.ENTERING_LEVEL && !(gm.GameState == GameState.PLAYING &&
+                                                          IsEntering(hc.transitionState))) {
+            _unreadySince = -1f;
+            _strandedLogged = false;
+            return;
+        }
+
+        if (_unreadySince < 0f) {
+            _unreadySince = Time.unscaledTime;
+        } else if (!_strandedLogged && IsStranded()) {
+            _strandedLogged = true;
+            TestEventLog.Log("hero_stranded", ("state", ToDictionary(Snapshot())));
+        }
+    }
+
+    /// <summary>
+    /// Whether the hero has been entering the room for far too long.
+    /// </summary>
+    internal static bool IsStranded() => _unreadySince >= 0f && Time.unscaledTime - _unreadySince >= StrandedSeconds;
+
+    private static bool IsEntering(HeroTransitionState state) =>
+        state is HeroTransitionState.ENTERING_SCENE or HeroTransitionState.DROPPING_DOWN
+            or HeroTransitionState.WAITING_TO_ENTER_LEVEL;
+
+    /// <summary>
+    /// Give a stranded hero the body and the game state back, where she is. The caller moves her to a safe place.
+    /// </summary>
+    /// <param name="source">Who asked for it, for the log.</param>
+    /// <returns>Whether the hero was stranded.</returns>
+    internal static bool ReleaseStranded(string source) {
+        var gm = global::GameManager.SilentInstance;
+        var hc = HeroController.SilentInstance;
+        if (gm == null || hc == null || !IsStranded()) {
+            return false;
+        }
+
+        var before = Snapshot();
+        var steps = new List<string>();
+
+        void Step(string name, Action action) {
+            try {
+                action();
+                steps.Add(name);
+            } catch (Exception e) {
+                steps.Add(name + "!" + e.GetType().Name);
+                Logger.Debug($"Stranded release step {name} failed: {e.Message}");
+            }
+        }
+
+        // A scripted launch turns the body kinematic and leaves gravity to the room that catches it
+        Step("body", () => {
+            hc.rb2d.isKinematic = false;
+            hc.rb2d.linearVelocity = Vector2.zero;
+        });
+        Step("hero_transition", () => hc.transitionState = HeroTransitionState.WAITING_TO_TRANSITION);
+        Step("game_state", () => gm.SetState(GameState.PLAYING));
+        Step("hero_finish_entering", () => hc.FinishedEnteringScene(setHazardMarker: false, preventRunBob: true));
+        Step("hero_gravity", () => hc.AffectedByGravity(true));
+        Step("hero_control", () => hc.RegainControl());
+        Step("hero_idle", () => hc.SetState(ActorStates.idle));
+        Step("hero_animation", () => hc.StartAnimationControl());
+        Step("camera", () => gm.cameraCtrl.StopFreeze(true));
+        Step("fade_in", () => gm.FadeSceneIn());
+
+        _unreadySince = -1f;
+        TestEventLog.Log(
+            "transition_recovered",
+            ("reason", "stranded"),
+            ("source", source),
+            ("scene", SceneManager.GetActiveScene().name),
+            ("steps", steps),
+            ("before", ToDictionary(before)),
+            ("after", ToDictionary(Snapshot()))
+        );
+        return true;
     }
 
     /// <summary>
