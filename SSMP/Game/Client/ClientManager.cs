@@ -2,6 +2,7 @@
 // Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
 // Changes:
+// 2026-12-27: the room sync tells who has a hidden Hornet
 // 2026-11-15 to 2026-12-04: Enabled entity and save sync; a stopped player sends its position once more
 // 2026-12-18 to 2026-12-20: Added difficulty, health scaling, teleport, /return, boss rewards and commands
 // 2026-12-19 to 2026-12-25: Session end finalizes saves on disconnect, quit and timeout; reasons are shown
@@ -384,6 +385,9 @@ internal partial class ClientManager : IClientManager {
             netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene),
             () => _playerData.Values.Count(p => p.IsInLocalScene), () => _username ?? ""
         );
+        _roomSync.HeroHidden.OwnName = () => _username;
+        _roomSync.HeroHidden.AvatarOf =
+            name => _playerData.Values.FirstOrDefault(p => p.Username == name)?.PlayerObject;
         _roomSync.MayCloseGates = _arenaSync.MayCloseNow;
         _roomSync.MayCloseBattleDoors = _arenaSync.MayCloseBattleDoors;
         _bossStarterGuard = new BossDeath.BossStarterGuard(netClient, _entityManager, _arenaSync);

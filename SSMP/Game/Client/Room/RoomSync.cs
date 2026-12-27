@@ -1,6 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Changes:
-// 2026-12-27: struck fused walls and pool rocks are the same for all (StruckParts)
+// 2026-12-27: struck fused walls and pool rocks are the same for all (StruckParts), hidden heroes (HeroHiddenSync)
 
 using System;
 using System.Collections.Generic;
@@ -87,6 +87,9 @@ internal class RoomSync {
     private readonly CentipedeRoom _centipede = new();
     private readonly FallTraps _traps;
     private readonly StruckParts _struckParts;
+
+    /// <summary>Who of the room has a hidden Hornet.</summary>
+    public readonly HeroHiddenSync HeroHidden;
 
     /// <summary>States of room FSMs that are switched off yet, and until when they are waited for.</summary>
     private readonly List<(string[] Parts, float Until)> _later = [];
@@ -187,6 +190,9 @@ internal class RoomSync {
         _payGuard = new PayGuard(payment => {
             if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, "paid|" + payment);
         });
+        HeroHidden = new HeroHiddenSync(
+            () => _netClient.IsConnected && othersInScene(), message => Send(RoomDataKind.Pulse, message)
+        );
         _traps = new FallTraps((trap, argument) => Pulse(FallTraps.PulseType, trap, argument));
         _struckParts = new StruckParts(
             () => entityManager.IsSceneRoleDetermined ? entityManager.IsSceneHost : null,
@@ -443,6 +449,7 @@ internal class RoomSync {
         _centipede.Clear();
         _traps.Clear();
         _struckParts.Clear();
+        HeroHidden.Clear();
         RoomBroken.Forget();
         _later.Clear();
         foreach (var opening in _openings) opening.Clear();
@@ -493,6 +500,7 @@ internal class RoomSync {
         _movers.Update(_netClient.IsConnected && _othersInScene());
         if (!_netClient.IsConnected) return;
 
+        HeroHidden.Update();
         _additive.Update();
         _conductor.Update();
         _wakes.Update();
@@ -835,6 +843,11 @@ internal class RoomSync {
 
         if (parts[0] == "saviour") {
             _saviourRoom.OnPulse();
+            return;
+        }
+
+        if (parts[0] == HeroHiddenSync.PulseType) {
+            HeroHidden.OnTold(parts);
             return;
         }
 

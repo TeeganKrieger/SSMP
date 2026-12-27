@@ -2168,8 +2168,9 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `effect_replayed` with kind `death_effects` (scene client): the burst of a boss death (shake, rumble, particles) that
   an FSM action of the scene host makes while the object stays (`SimulateDeath`: Widow, First Sinner, Coral King).
   `skipped_copy_dies`: the copy of this object dies itself and has the effects from that.
-* `hero_mirror_renderer_hidden` (scene client): `renderer`. The avatar of the player whose Hornet is hidden by a boss
-  switched a renderer on again (an effect of one of its animations); it was hidden too.
+* `hero_hidden_sent` (a player whose own Hornet is hidden: grab, boss bind, cutscene): `scene`.
+* `avatar_hidden` (the others of the room): `player`, `scene`. `avatar_shown`: `player`, `reason`: `told` (their Hornet
+  is shown again), `silent` (nothing heard for 3 s), `avatar_gone`, `room_changed`.
 * `bind_bench_held` / `bind_bench_released` (player who does not bind Widow): the benches of Belltown_Shrine cannot be
   used until the binder is done. `binder`; `reason`: `binder_back`, `binder_gone` (disconnected), `binder_away`,
   `left_room`, `timeout`, `disconnect`.
