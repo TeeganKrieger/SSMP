@@ -87,6 +87,7 @@ internal class RoomSync {
     private readonly CentipedeRoom _centipede = new();
     private readonly FallTraps _traps;
     private readonly CrumbleTraps _crumbles = new();
+    private readonly FleaRoom _fleas = new();
 
     /// <summary>The world's setting for traps and crumbling platforms.</summary>
     private readonly Func<bool> _sharedTraps;
@@ -445,6 +446,7 @@ internal class RoomSync {
         _centipede.Clear();
         _traps.Clear();
         _crumbles.Clear();
+        _fleas.Clear();
         RoomBroken.Forget();
         _later.Clear();
         foreach (var opening in _openings) opening.Clear();
@@ -521,6 +523,7 @@ internal class RoomSync {
         _needs.Update();
         _quests.Update();
         _volumes.Update();
+        _fleas.Update();
         _centipede.Update();
         ApplyLater();
         SendSwitches();
