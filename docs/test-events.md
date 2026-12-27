@@ -2028,8 +2028,7 @@ timed pressure plate, `lever`/`oldlever` lever that saves nothing, `trap` trap p
 `land`/`turn` turning spike platform, `flip` flipping mine platform, `crumble` crumbling platform, lava
 platform, trap plate or trip wire run by an FSM, `bird` a little bird that flew off (which birds sit in a room is rolled alike for everybody in the room), `beast` a
 station's Bell Beast was struck (its picture or the own one; `played` where the own beast is up and
-reacts), `lavafall` new round of a set of falling lava pillars (sent by the
-scene host; `not_needed` where it is about there already), `timed` timed switch, `lift` ride of a lift by its cage or button), `object`
+reacts), `timed` timed switch, `lift` ride of a lift by its cage or button), `object`
 (sent), `how` (applied: `played`, `not_needed`, `riding` not turned round under the local player).
 
 ### `room_state_sent` / `room_state_received`
