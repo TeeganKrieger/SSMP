@@ -10,6 +10,7 @@
 // 2026-12-24: Server-world characters: unknown values reset, gap check, save import into single player
 // 2026-12-24: Shared quest values, memory exit and early heart boss wins; enum and Bell Beast place fixes
 // 2026-12-25: A hunter of a Manhunt match sends no world values
+// 2026-12-27: The carried flea is reported by the killer first
 // 2026-12-25: Flea caravan, Ballow move and Bay delivery values kept when a world does not have them yet
 // 2026-12-25: Nothing is sent while spectating, and what the server sends then is noted
 // 2026-12-27: Joining an older world does not take a character's rescued fleas away
@@ -794,10 +795,8 @@ internal partial class SaveManager {
 
         if (name == BeastPlace.Field) _beastPlace.OwnSent();
 
-        _netClient.UpdateManager.SetSaveUpdate(
-            index,
-            toUseEncodeFunc.Invoke()
-        );
+        var update = toUseEncodeFunc.Invoke();
+        Room.FleaCredit.Send(name, () => _netClient.UpdateManager?.SetSaveUpdate(index, update));
         // What the server is known to have, see SendWorldGaps
         if (varProps.Class == SaveDataMapping.SaveClass.World) _knownServerValues[index] = encodeFunc.Invoke();
 
