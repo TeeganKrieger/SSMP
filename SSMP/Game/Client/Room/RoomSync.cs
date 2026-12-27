@@ -1,7 +1,9 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Changes:
 // 2026-12-27: struck fused walls and pool rocks are the same for all (StruckParts), hidden heroes (HeroHiddenSync)
+// 2026-12-27: Traps and crumbling platforms shared by world setting
 
+using SSMP.Animation.Effects;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -30,7 +32,8 @@ namespace SSMP.Game.Client.Room;
 
 /// <summary>
 /// The room objects that are not saved. A device that one player sets off (timed plate, timed switch, crumbling or
-/// turning platform, trap plate) is set off for the others in the room, once per use. A player who enters asks the
+/// turning platform, trap plate) is set off for the others in the room, once per use. Traps and platforms that give
+/// way only if the world shares them. A player who enters asks the
 /// scene host once how the room is: the phase of the tickers and looping movements, the conveyors, and the room objects
 /// that listened to signals (e.g. a raised spike floor).
 /// </summary>
@@ -93,6 +96,11 @@ internal class RoomSync {
     private readonly CrestShrineShow _crestShrine = new();
     private readonly CarriedBerryLeft _carriedBerry = new();
     private readonly ShrineGateLate _shrineGate;
+    private readonly CrumbleTraps _crumbles = new();
+    private readonly FleaRoom _fleas = new();
+
+    /// <summary>The world's setting for traps and crumbling platforms.</summary>
+    private readonly Func<bool> _sharedTraps;
 
     /// <summary>States of room FSMs that are switched off yet, and until when they are waited for.</summary>
     private readonly List<(string[] Parts, float Until)> _later = [];
@@ -185,8 +193,13 @@ internal class RoomSync {
 
     public RoomSync(
         NetClient netClient, EntityManager entityManager, Func<bool> othersInScene, Func<int> others,
-        Func<string> username
+        Func<string> username, Func<bool> sharedTraps
     ) {
+        _sharedTraps = sharedTraps;
+        BellBeastMirror.Struck = () => {
+            if (_netClient.IsConnected && othersInScene()) Send(RoomDataKind.Pulse, BeastPulse + "|");
+        };
+        FallTraps.Shared = () => TrapsShared;
         _netClient = netClient;
         _entityManager = entityManager;
         _othersInScene = othersInScene;
@@ -346,6 +359,10 @@ internal class RoomSync {
         Add(typeof(Lever_tk2d), nameof(Lever_tk2d.Hit), OnOldLeverHit);
         Add(typeof(TrapPressurePlate), "OnInsideStateChanged", OnTrapPlate);
         Add(typeof(DropPlatform), "OnCollisionEnter2D", OnDropPlatform);
+        Add(typeof(MinesFlipPlatform), "OnCollisionEnter2D", OnFlipPlatform);
+        Add(typeof(FlockFlyer), "Flee", OnBirdFlee);
+        Add(typeof(FlockFlyer), "Awake", OnBirdAwake);
+        Add(typeof(FlockFlyer), "OnEnable", OnBirdEnabled);
         Add(typeof(ArmSpikePlat), nameof(ArmSpikePlat.DoLandRotate), OnLandRotate);
         Add(typeof(ArmSpikePlat), nameof(ArmSpikePlat.DoHitRotate), OnHitRotate);
         Add(typeof(TimedActivator), nameof(TimedActivator.StartActiveTimer), OnTimedActivator);
@@ -459,6 +476,8 @@ internal class RoomSync {
         _crestShrine.Clear();
         _carriedBerry.Clear();
         _shrineGate.Clear();
+        _crumbles.Clear();
+        _fleas.Clear();
         RoomBroken.Forget();
         _later.Clear();
         foreach (var opening in _openings) opening.Clear();
@@ -536,6 +555,7 @@ internal class RoomSync {
         _needs.Update();
         _quests.Update();
         _volumes.Update();
+        _fleas.Update();
         _centipede.Update();
         _crestShrine.Update((phase, binds) => {
             if (_othersInScene()) {
@@ -652,9 +672,21 @@ internal class RoomSync {
 
     #region Devices
 
+    private const string BeastPulse = "beast";
+
+    /// <summary>The pulses of traps and of platforms that give way, which the world shares only if set to.</summary>
+    private static readonly HashSet<string> TrapTypes =
+        ["trap", "drop", "flip", "land", "turn", FallTraps.PulseType, CrumbleTraps.PulseType];
+
+    /// <summary>In a fight they belong to it, whatever the setting. In a memory each player climbs alone.</summary>
+    private bool TrapsShared => FightRunning?.Invoke() == true ||
+                                _sharedTraps() && !Teleport.ClientTeleportManager.IsMemoryScene(
+                                    UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+
     /// <summary>Report that the local player set off a device.</summary>
     private void Pulse(string type, Component device, string argument = "") {
         if (_applying || !_netClient.IsConnected || !_othersInScene()) return;
+        if (TrapTypes.Contains(type) && !TrapsShared) return;
 
         var path = PathOf(device.transform);
         var key = type + path;
@@ -720,6 +752,34 @@ internal class RoomSync {
         orig(self, collision);
         if (wasStill && Get(self, "flipRoutine") != null) Pulse("drop", self);
     }
+
+    private void OnFlipPlatform(
+        Action<MinesFlipPlatform, Collision2D> orig, MinesFlipPlatform self, Collision2D collision
+    ) {
+        var wasStill = Get(self, "flipRoutine") == null;
+        orig(self, collision);
+        if (wasStill && Get(self, "flipRoutine") != null) Pulse("flip", self);
+    }
+
+    private void OnBirdFlee(Action<FlockFlyer> orig, FlockFlyer self) {
+        var sat = !BirdRoom.IsFleeing(self);
+        orig(self);
+        if (!sat || !BirdRoom.IsFleeing(self) || !BirdRoom.IsStartledHere(self)) return;
+
+        if (_applying || !_netClient.IsConnected || !_othersInScene()) return;
+
+        Send(RoomDataKind.Pulse, BirdRoom.PulseType + "|" + BirdRoom.PathOf(self));
+        TestEventLog.Log(
+            "room_device_sent", ("scene", self.gameObject.scene.name), ("type", BirdRoom.PulseType),
+            ("object", self.name)
+        );
+    }
+
+    private void OnBirdAwake(Action<FlockFlyer> orig, FlockFlyer self) =>
+        _seeds.Common(self, "bird look", () => orig(self));
+
+    private void OnBirdEnabled(Action<FlockFlyer> orig, FlockFlyer self) =>
+        _seeds.Common(self, "bird", () => orig(self));
 
     private void OnLandRotate(Action<ArmSpikePlat> orig, ArmSpikePlat self) {
         var wasStill = Get(self, "rotateRoutine") == null;
@@ -956,6 +1016,32 @@ internal class RoomSync {
                 } else how = "not_needed";
 
                 break;
+            case "flip":
+                var flipper = FindByPath<MinesFlipPlatform>(parts[1]);
+                if (flipper && flipper!.isActiveAndEnabled && Get(flipper, "flipRoutine") == null &&
+                    typeof(MinesFlipPlatform).GetMethod("Flip", Members)?.Invoke(flipper, null) is
+                        System.Collections.IEnumerator turning) {
+                    if (Get(flipper, "idleRoutine") is Coroutine idle) flipper.StopCoroutine(idle);
+                    typeof(MinesFlipPlatform).GetField("flipRoutine", Members)
+                                             ?.SetValue(flipper, flipper.StartCoroutine(turning));
+                } else how = "not_needed";
+
+                break;
+            case BirdRoom.PulseType:
+                how = BirdRoom.Play(parts[1]) ? "played" : "not_needed";
+                break;
+            case BeastPulse:
+                how = BellBeastMirror.React() ? "played" : "not_needed";
+                break;
+            case LavaFalls.PulseType:
+                how = LavaFalls.Play(parts[1]) ? "played" : "not_needed";
+                break;
+            case CrumbleTraps.PulseType when parts.Length >= 4:
+                var (played, once) = _crumbles.Play(parts[1], parts[2], parts[3]);
+                // One that does not come back is gone for a later entrant too
+                if (once) _traps.Remember(FindByPath<Transform>(parts[1]), parts[2]);
+                how = played ? "played" : "not_needed";
+                break;
             case "land":
             case "turn":
                 var arm = FindByPath<ArmSpikePlat>(parts[1]);
@@ -1098,7 +1184,47 @@ internal class RoomSync {
 
         if (_netClient.IsConnected && !BlueAngelGrab.Allow(self, fsmEvent)) return;
 
+        // A station's Bell Beast is struck: it reacts for everybody who has it up
+        var beastRested = _netClient.IsConnected && self.ActiveStateName == "Idle" && fsmEvent?.Name == "HIT" &&
+                          BellBeastMirror.IsBeast(self.GameObjectName);
+        var lavaRound = _netClient.IsConnected && LavaFalls.IsBeforeStart(self);
+        object? waiting = null;
+        if (_netClient.IsConnected) {
+            try {
+                waiting = _crumbles.Before(self);
+            } catch (Exception e) {
+                Logger.Debug($"Could not check the platform of '{fsmEvent?.Name}': {e.Message}");
+            }
+        }
+
         orig(self, fsmEvent, eventData);
+
+        if (beastRested && self.ActiveStateName == "Hit") {
+            try {
+                Pulse(BeastPulse, self.FsmComponent);
+            } catch (Exception e) {
+                Logger.Warn($"Could not share the Bell Beast's reaction:\n{e}");
+            }
+        }
+
+        if (lavaRound && LavaFalls.HasStarted(self) && _entityManager.IsSceneRoleDetermined &&
+            _entityManager.IsSceneHost) {
+            try {
+                Pulse(LavaFalls.PulseType, self.FsmComponent);
+            } catch (Exception e) {
+                Logger.Warn($"Could not share the round of the lava:\n{e}");
+            }
+        }
+
+        if (waiting == null) return;
+
+        try {
+            if (CrumbleTraps.After(self, waiting) is { } state) {
+                Pulse(CrumbleTraps.PulseType, self.FsmComponent, self.FsmComponent.FsmName + "|" + state);
+            }
+        } catch (Exception e) {
+            Logger.Warn($"Could not share a platform or trap:\n{e}");
+        }
     }
 
     /// <summary>Remember a room object that a synced entity tells what to do.</summary>
@@ -1234,7 +1360,7 @@ internal class RoomSync {
         }
 
         // What fell is gone for the entrant too
-        foreach (var message in _traps.Answers().ToArray()) {
+        foreach (var message in TrapsShared ? _traps.Answers().ToArray() : []) {
             count++;
             _answers.Enqueue(() => message);
         }

@@ -303,8 +303,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "BelltownFurnishingFairyLights": {
       "Sync": true,
@@ -312,8 +311,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "BelltownFurnishingGramaphone": {
       "Sync": true,
@@ -321,8 +319,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "BelltownFurnishingSpa": {
       "Sync": true,
@@ -330,8 +327,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "BelltownFurnishingSpaAvailable": {
       "Sync": true,
@@ -339,8 +335,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "BelltownGreetCursedConvo": {
       "Sync": true,
@@ -444,8 +439,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
       "Additive": false,
-      "Class": "world",
-      "Merge": "free"
+      "Class": "personal"
     },
     "BelltownHousePaintComplete": {
       "Sync": true,
@@ -453,8 +447,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "BelltownHousePlayingInfo": {
       "Sync": true,
@@ -470,8 +463,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Int32",
       "Additive": false,
-      "Class": "world",
-      "Merge": "max"
+      "Class": "personal"
     },
     "BelltownHouseUnlocked": {
       "Sync": true,
@@ -479,8 +471,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "BelltownRelicDealerCylinderConvo": {
       "Sync": true,
@@ -755,7 +746,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "CaravanLechSaved": {
       "Sync": true,
@@ -763,7 +755,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "CaravanLechSpaAcceptState": {
       "Sync": true,
@@ -1393,8 +1386,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "FleaGamesEnded": {
       "Sync": true,
@@ -1442,8 +1434,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "FleaQuestOffered": {
       "Sync": true,
@@ -1716,8 +1707,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "HasAbyssMap": {
       "Sync": true,
@@ -2962,7 +2952,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "MetWoodWitch": {
       "Sync": true,
@@ -3383,7 +3374,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Belltown_04": {
       "Sync": true,
@@ -3391,7 +3383,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Bone_06": {
       "Sync": true,
@@ -3399,7 +3392,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Bone_East_05": {
       "Sync": true,
@@ -3407,7 +3401,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Bone_East_10_Church": {
       "Sync": true,
@@ -3415,7 +3410,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Bone_East_17b": {
       "Sync": true,
@@ -3423,7 +3419,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Coral_24": {
       "Sync": true,
@@ -3431,7 +3428,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Coral_35": {
       "Sync": true,
@@ -3439,7 +3437,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Crawl_06": {
       "Sync": true,
@@ -3447,7 +3446,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Dock_03d": {
       "Sync": true,
@@ -3455,7 +3455,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Dock_16": {
       "Sync": true,
@@ -3463,7 +3464,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Dust_09": {
       "Sync": true,
@@ -3471,7 +3473,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Dust_12": {
       "Sync": true,
@@ -3479,7 +3482,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Greymoor_06": {
       "Sync": true,
@@ -3487,7 +3491,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Greymoor_15b": {
       "Sync": true,
@@ -3495,7 +3500,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Library_01": {
       "Sync": true,
@@ -3503,7 +3509,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Library_09": {
       "Sync": true,
@@ -3511,7 +3518,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Peak_05c": {
       "Sync": true,
@@ -3519,7 +3527,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Shadow_10": {
       "Sync": true,
@@ -3527,7 +3536,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Shadow_28": {
       "Sync": true,
@@ -3535,7 +3545,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Shellwood_03": {
       "Sync": true,
@@ -3543,7 +3554,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Slab_06": {
       "Sync": true,
@@ -3551,7 +3563,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Slab_Cell": {
       "Sync": true,
@@ -3559,7 +3572,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Song_11": {
       "Sync": true,
@@ -3567,7 +3581,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Song_14": {
       "Sync": true,
@@ -3575,7 +3590,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Under_21": {
       "Sync": true,
@@ -3583,7 +3599,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SavedFlea_Under_23": {
       "Sync": true,
@@ -3591,7 +3608,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "SeamstressAct3Convo": {
       "Sync": true,
@@ -4843,8 +4861,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "boneBottomFuneral": {
       "Sync": true,
@@ -5200,8 +5217,7 @@
       "VarType": "System.Boolean",
       "Additive": false,
       "Class": "world",
-      "Merge": "bundle",
-      "StoryBundle": true
+      "Merge": "bundle"
     },
     "churchRhinoKilled": {
       "Sync": true,
@@ -6227,8 +6243,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "enclaveAddition_PinRack": {
       "Sync": true,
@@ -6236,8 +6251,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "enclaveDonation2_Available": {
       "Sync": true,
@@ -6245,8 +6259,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "enclaveLevel": {
       "Sync": true,
@@ -6255,8 +6268,7 @@
       "VarType": "System.Int32",
       "Additive": false,
       "InitialValue": 0,
-      "Class": "world",
-      "Merge": "max"
+      "Class": "personal"
     },
     "enclaveMerchantSaved": {
       "Sync": true,
@@ -6800,8 +6812,7 @@
       "VarType": "System.Boolean",
       "Additive": false,
       "Class": "world",
-      "Merge": "bundle",
-      "StoryBundle": true
+      "Merge": "bundle"
     },
     "fixerBridgeConstructed": {
       "Sync": true,
@@ -6916,8 +6927,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "world"
     },
     "garmondBlackThreadDefeated": {
       "Sync": true,
@@ -7126,8 +7136,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "world"
     },
     "gatePilgrimNoNeedolinConvo": {
       "Sync": true,
@@ -9802,8 +9811,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "shermaInBellhart": {
       "Sync": true,
@@ -10436,7 +10444,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "thievesReturnedToShadow28": {
       "Sync": true,
@@ -10495,7 +10504,8 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "personal"
+      "Class": "world",
+      "Merge": "or"
     },
     "under07_battleCompleted": {
       "Sync": true,
@@ -11295,8 +11305,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "DeskPlacedReelbugList": {
       "Sync": false,
@@ -11729,8 +11738,7 @@
       "IgnoreSceneHost": true,
       "VarType": "System.Boolean",
       "Additive": false,
-      "Class": "world",
-      "Merge": "or"
+      "Class": "personal"
     },
     "UnlockedBaySubmersible": {
       "Sync": true,

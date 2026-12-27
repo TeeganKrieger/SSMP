@@ -2005,11 +2005,28 @@ by walking in, and of the Clover Dancers in `Clover_10`, started by the talk wit
 
 ## Room devices and room state (`RoomSync`)
 
+Traps and platforms (`trap`, `drop`, `flip`, `land`, `turn`, `fall`, `crumble`) are only shared with the world's
+setting `SharedTraps` on, or while a boss fight runs.
+
+### `memory_platform_hit_ignored`
+
+Another player's strike at a platform that is raised by striking it, in a memory, where each player climbs alone.
+Field: `platform`. Traps and platforms are never shared in memories outside a fight.
+
+### `flea_freed_here`
+
+A flea's flag turned true while the local player was in its room, so the flea here was freed too. Fields: `scene`,
+`object`, `state` (the state it was freed with).
+
 ### `room_device_sent` / `room_device_applied`
 
 A device the local player set off was reported, or another player's was played. Fields: `scene`, `type` (`plate`
 timed pressure plate, `lever`/`oldlever` lever that saves nothing, `trap` trap plate, `drop` flipping platform,
-`land`/`turn` turning spike platform, `timed` timed switch, `lift` ride of a lift by its cage or button), `object`
+`land`/`turn` turning spike platform, `flip` flipping mine platform, `crumble` crumbling platform, lava
+platform, trap plate or trip wire run by an FSM, `bird` a little bird that flew off (which birds sit in a room is rolled alike for everybody in the room), `beast` a
+station's Bell Beast was struck (its picture or the own one; `played` where the own beast is up and
+reacts), `lavafall` new round of a set of falling lava pillars (sent by the
+scene host; `not_needed` where it is about there already), `timed` timed switch, `lift` ride of a lift by its cage or button), `object`
 (sent), `how` (applied: `played`, `not_needed`, `riding` not turned round under the local player).
 
 ### `room_state_sent` / `room_state_received`

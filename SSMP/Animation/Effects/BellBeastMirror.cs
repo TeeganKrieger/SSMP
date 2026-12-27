@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-27: Every player's needle reaches the beast
 
 using System;
 using System.Collections.Generic;
@@ -13,8 +14,8 @@ namespace SSMP.Animation.Effects;
 
 /// <summary>
 /// The Bell Beast of another player. A called beast only exists in the caller's game, so that game reports what its
-/// beast looks like (shown, clip, place) and the others draw a picture of it: a sprite without colliders, prompt or
-/// FSM, so nobody else can be taken along.
+/// beast looks like (shown, clip, place) and the others draw a picture of it: a sprite without prompt or FSM, so
+/// nobody else can be taken along. It can be struck, and the beast reacts for everybody.
 /// </summary>
 internal class BellBeastMirror : AnimationEffect {
     /// <summary>
@@ -41,8 +42,38 @@ internal class BellBeastMirror : AnimationEffect {
     private static float _nextRepeat;
     private static string? _sentClip;
 
+    /// <summary>
+    /// The beast's own place for being struck while it is up.
+    /// </summary>
+    private const string HitName = "Awake Hit Response";
+
+    /// <summary>
+    /// The local player struck the picture of another player's beast.
+    /// </summary>
+    public static Action? Struck;
+
     /// <inheritdoc/>
     public override byte[]? GetEffectInfo() => null;
+
+    /// <summary>
+    /// Whether this is the beast of a station.
+    /// </summary>
+    public static bool IsBeast(string name) => name == BeastName;
+
+    /// <summary>
+    /// Another player struck it: react if the own beast is up and at rest, the clip then reaches everybody.
+    /// </summary>
+    /// <returns>Whether it reacted.</returns>
+    public static bool React() {
+        var found = GameObject.Find(BeastName);
+        var fsm = found
+            ? found.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Interaction")
+            : null;
+        if (!fsm || fsm!.ActiveStateName != "Idle" || !found!.GetComponent<MeshRenderer>().enabled) return false;
+
+        fsm.SendEvent("HIT");
+        return true;
+    }
 
     /// <summary>
     /// Report the beast of the own game if it changed.
@@ -157,8 +188,23 @@ internal class BellBeastMirror : AnimationEffect {
             picture._own = own;
             picture._animator = animator;
             picture._renderer = obj.GetComponent<MeshRenderer>();
+            picture.AddHitBox();
             All.Add(picture);
             return picture;
+        }
+
+        private void AddHitBox() {
+            var shape = _own.transform.Find(HitName);
+            if (!shape || !shape!.TryGetComponent<PolygonCollider2D>(out var own)) return;
+
+            var obj = new GameObject(HitName) { layer = shape.gameObject.layer };
+            obj.transform.SetParent(transform, false);
+            obj.transform.localPosition = shape.localPosition;
+            var collider = obj.AddComponent<PolygonCollider2D>();
+            collider.isTrigger = true;
+            collider.pathCount = own.pathCount;
+            for (var i = 0; i < own.pathCount; i++) collider.SetPath(i, own.GetPath(i));
+            obj.AddComponent<HitBox>().Owner = this;
         }
 
         public void Show(Vector2 position, bool mirrored, string clip) {
@@ -193,6 +239,20 @@ internal class BellBeastMirror : AnimationEffect {
             _renderer.enabled = !IsShown(_own) &&
                                 !All.TakeWhile(other => other != this)
                                     .Any(other => other && other._renderer.enabled);
+        }
+
+        /// <summary>
+        /// Notices the local player's needle on the picture.
+        /// </summary>
+        private class HitBox : MonoBehaviour {
+            public Picture Owner = null!;
+
+            private void OnTriggerEnter2D(Collider2D other) {
+                if (!Owner._renderer.enabled || !other.CompareTag("Nail Attack") ||
+                    RemoteAttackComponent.IsRemoteAttack(other.gameObject)) return;
+
+                Struck?.Invoke();
+            }
         }
     }
 }

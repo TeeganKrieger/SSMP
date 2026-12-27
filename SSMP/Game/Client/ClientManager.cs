@@ -21,6 +21,7 @@
 // 2026-12-27: Who watches in a boss fight gets the watched player's masks and silk
 // 2026-12-27: Others can be shown see-through in boss fights; Tab changes inventory panes
 // 2026-12-27: /unstick gets the return manager
+// 2026-12-27: Shared traps setting handed to the room sync
 
 using System;
 using System.Collections.Generic;
@@ -388,7 +389,8 @@ internal partial class ClientManager : IClientManager {
         _teleportManager.GauntletRuns = () => _arenaSync.GauntletRuns;
         _roomSync = new Room.RoomSync(
             netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene),
-            () => _playerData.Values.Count(p => p.IsInLocalScene), () => _username ?? ""
+            () => _playerData.Values.Count(p => p.IsInLocalScene), () => _username ?? "",
+            () => _serverSettings.SharedTraps
         );
         _roomSync.HeroHidden.OwnName = () => _username;
         _roomSync.HeroHidden.AvatarOf =

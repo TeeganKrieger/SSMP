@@ -76,7 +76,6 @@ PERSONAL_PATTERNS = [
     (r'^(Has[A-Za-z]*Map|HasSlabMap|HasWardMap)$', 'map', 'bought/found map'),
     (r'^Has(Melody|BoundCrestUpgrader|SlabKey|StoredMemoryState)', 'inventory', 'item/unlock held by the player'),
     (r'^(hasMarker|hasPin|hasPinBench)', 'map', 'map pin/marker the player bought or placed'),
-    (r'^SavedFlea_', 'collectible', 'flea rescue: collectible progress'),
     (r'^memoryOrbs_', 'collectible', 'memory orb collectible'),
     (r'^(Collected|collected)', 'collectible', 'collected item/key'),
     (r'^(Purchased|purchased)', 'shop', 'shop purchase of this player'),
@@ -153,9 +152,13 @@ ov('personal', 'ui', 'a creature seen once, no fight behind it: everybody sees i
 ov('personal', 'transient', 'transient state', 'BaySubEnteredFromScene')
 ov('unsure', 'mode', 'run mode / boss statue state: host wins would change the joiner\'s save mode', 'permadeathMode bossRushMode unlockedNewBossStatue unlockedBossScenes newDatTraitorLord currentBossSequence currentBossStatueCompletionKey bossStatueTargetLevel')
 
+SAVED_FLEAS = 'Bone_06 Dock_16 Bone_East_05 Bone_East_17b Ant_03 Greymoor_15b Greymoor_06 Shellwood_03 Bone_East_10_Church Coral_35 Dust_12 Dust_09 Belltown_04 Crawl_06 Slab_Cell Shadow_28 Dock_03d Under_23 Shadow_10 Song_14 Coral_24 Peak_05c Library_09 Song_11 Library_01 Under_21 Slab_06'.split()
+# Fleas are world objects and The Lost Fleas is a shared wish (quest-audit.md): every flag its counter reads
+ov('world', 'world_event', 'a flea that was rescued is rescued for everybody (shared wish)', ' '.join(f'SavedFlea_{s}' for s in SAVED_FLEAS) + ' CaravanLechSaved CaravanLechReturnedToCaravan MetTroupeHunterWild tamedGiantFlea uncagedGiantFlea')
+
 # personal that the name rules put elsewhere
 ov('personal', 'transient', 'transient/respawn state of the player', 'tempRespawnScene tempRespawnMarker tempRespawnType nonLethalRespawnScene nonLethalRespawnMarker nonLethalRespawnType hazardRespawnLocation lastMarker disablePause disableSaveQuit disableInventory isInventoryOpen disableSilkAbilities IsCurrentCrestTemp travelling nextScene IsTeleporting')
-ov('personal', 'collectible', 'collectible / reward the player picks up himself', 'broodMotherEyeCollected tookGreymoor17Spool PickedUpCrowMemento pickedUpLightningBulb MaggotCharmHits FleasCollectedTargetOrder uncagedGiantFlea tamedGiantFlea silkParts hasLavaLure HasLocketLure LinecasterToolState damagedBlue damagedPurple completedLavaChallenge CompletedWeaveSprintChallenge CompletedWeaveSprintChallengeMax completedSuperJumpSequence ConstructedMaterium ConstructedFarsight soulSnareReady QuillState cloakOdour_slabFly')
+ov('personal', 'collectible', 'collectible / reward the player picks up himself', 'broodMotherEyeCollected tookGreymoor17Spool PickedUpCrowMemento pickedUpLightningBulb MaggotCharmHits FleasCollectedTargetOrder silkParts hasLavaLure HasLocketLure LinecasterToolState damagedBlue damagedPurple completedLavaChallenge CompletedWeaveSprintChallenge CompletedWeaveSprintChallengeMax completedSuperJumpSequence ConstructedMaterium ConstructedFarsight soulSnareReady QuillState cloakOdour_slabFly')
 ov('personal', 'collectible', 'crest chapel closes after the player completed the memory (crest reward is personal)', 'chapelClosed_reaper chapelClosed_wanderer chapelClosed_beast chapelClosed_witch chapelClosed_toolmaster chapelClosed_shaman')
 ov('personal', 'npc', 'NPC story state', 'sethRevived sethLeftShellwood laceLeftDocks laceMeetCitadel leftTheGrandForum FreedCaravanSpider EnclaveStatePilgrimSmall EnclaveStateNPCShortHorned EnclaveStateNPCTall EnclaveStateNPCStandard EnclaveState_songKnightFan FisherWalkerTimer FisherWalkerDirection FisherWalkerIdleTimeLeft pilbyKilled MelodyLiftCanReturn spinnerEncounter ShakraFinalQuestAppear')
 ov('personal', 'map', 'exploration / seen flag', 'fullyEnteredVerdania greymoor_10_entered previouslyVisitedGreymoor_05 didPilgrimIntroScene AbyssBellSeenDocks AbyssBellSeenDocksRepaired SatAtBenchAfterAbyssEscape blueWhale_encountered allowVampireGnatInAltLoc VampireGnatDefeatedBeforeCaravanArrived VampireGnatCorpseOnCaravan VampireGnatCorpseInWater littleCrabsAppeared aspid_16_relic')

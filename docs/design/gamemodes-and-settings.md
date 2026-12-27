@@ -67,6 +67,7 @@ L = locked at creation, S = server setting, F = fixed by the gamemode.
 | Show everyone on the map, compass shows you | S | S | F (5.6) |
 | Show player names | S | S | F (on screen only) |
 | Allow skins, same mod version required | S | S | S |
+| Shared traps and platforms | S (off) | L (off) | S (on in a new match) |
 
 Two of these need care in Steel Soul:
 
