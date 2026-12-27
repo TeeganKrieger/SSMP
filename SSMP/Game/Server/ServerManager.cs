@@ -2885,6 +2885,13 @@ internal abstract partial class ServerManager : IServerManager {
                               ServerSaveData.GlobalSaveData.TryGetValue(packet.SaveDataIndex, out var previousValue) &&
                               SaveDataMapping.IsSharedDefeatValue(pdVarName, previousValue);
 
+            if (pdVarName == "blackThreadWorld" &&
+                EncodeUtil.DecodeSaveDataValue(pdVarName, packet.Value) is true &&
+                !(ServerSaveData.GlobalSaveData.TryGetValue(packet.SaveDataIndex, out var act) &&
+                  EncodeUtil.DecodeSaveDataValue(pdVarName, act) is true)) {
+                _actThreeBegan = DateTime.UtcNow;
+            }
+
             var rescues = pdVarName != null && WorldEvents.Fleas.ContainsKey(pdVarName) &&
                           !(ServerSaveData.GlobalSaveData.TryGetValue(packet.SaveDataIndex, out var caught) &&
                             EncodeUtil.DecodeSaveDataValue(pdVarName, caught) is true) &&
@@ -3062,6 +3069,11 @@ internal abstract partial class ServerManager : IServerManager {
     /// </summary>
     private const int BossDefeatBurstLimit = 3;
 
+    private const int ActThreeSetupSeconds = 15;
+
+    /// <summary>When the world went into Act 3 in this session.</summary>
+    private DateTime _actThreeBegan;
+
     /// <summary>
     /// Pending <c>boss_defeat_shared</c> events per sending player.
     /// </summary>
@@ -3088,6 +3100,12 @@ internal abstract partial class ServerManager : IServerManager {
                     lock (_pendingBossDefeats) {
                         batch = _pendingBossDefeats[from];
                         _pendingBossDefeats.Remove(from);
+                    }
+
+                    // The game marks bosses as gone when it sets up Act 3: nobody defeated them then
+                    if ((DateTime.UtcNow - _actThreeBegan).TotalSeconds < ActThreeSetupSeconds) {
+                        TestEventLog.Log("boss_defeat_act_setup", ("from", from), ("count", batch.Count));
+                        return;
                     }
 
                     if (batch.Count > BossDefeatBurstLimit) {

@@ -21,7 +21,7 @@ internal static class RewardIcons {
         try {
             sprite = rewardId.Substring(0, split) switch {
                 "tool" => ToolItemManager.GetToolByName(name).GetPopupIcon(),
-                "crest" => ToolItemManager.GetCrestByName(name).GetPopupIcon(),
+                "crest" => CrestPicture(ToolItemManager.GetCrestByName(name)),
                 "item" => CollectableItemManager.GetItemByName(name).GetPopupIcon(),
                 "pd" when name == "hasParry" => ToolItemManager.GetToolByName("Parry").GetPopupIcon(),
                 "pd" when name == "hasSilkBomb" => ToolItemManager.GetToolByName("Silk Bomb").GetPopupIcon(),
@@ -36,6 +36,10 @@ internal static class RewardIcons {
         TestEventLog.Log("boss_reward_icon", ("reward", rewardId), ("sprite", sprite == null ? "" : sprite.name));
         return sprite;
     }
+
+    /// <summary>The filled shape of a crest: its popup picture is thin lines, lost at the size of text.</summary>
+    private static Sprite? CrestPicture(ToolCrest crest) =>
+        crest.CrestSilhouette != null ? crest.CrestSilhouette : crest.GetPopupIcon();
 
     /// <summary>The picture of the inventory entry that shows with the ability.</summary>
     private static Sprite? InventoryNeedolin() {
