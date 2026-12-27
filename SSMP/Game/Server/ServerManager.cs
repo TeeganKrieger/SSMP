@@ -397,7 +397,9 @@ internal abstract partial class ServerManager : IServerManager {
             IsWanted = kind => NewsTables.IsWanted(kind, InternalServerSettings)
         };
         History.Noted += _chatNews.OnNoted;
-        _questManager.Completed += _chatNews.OnWish;
+        _questManager.Completed += (quest, by, names) => {
+            if (!Game.World.ActThreeSetup.EndsWish(quest, IsActThree())) _chatNews.OnWish(quest, by, names);
+        };
         PlayerEnterSceneEvent += player => _chatNews.OnEnterScene(player.Id);
         PlayerDisconnectEvent += player => _chatNews.OnLeave(player.Id);
         PlayerConnectEvent += player => History.OnJoin((ServerPlayerData) player);
