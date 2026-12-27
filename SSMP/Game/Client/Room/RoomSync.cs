@@ -84,6 +84,7 @@ internal class RoomSync {
     private readonly RoomVolumes _volumes;
     private readonly CentipedeRoom _centipede = new();
     private readonly FallTraps _traps;
+    private readonly CrestShrineShow _crestShrine = new();
 
     /// <summary>States of room FSMs that are switched off yet, and until when they are waited for.</summary>
     private readonly List<(string[] Parts, float Until)> _later = [];
@@ -435,6 +436,7 @@ internal class RoomSync {
         _volumes.Clear();
         _centipede.Clear();
         _traps.Clear();
+        _crestShrine.Clear();
         RoomBroken.Forget();
         _later.Clear();
         foreach (var opening in _openings) opening.Clear();
@@ -512,6 +514,13 @@ internal class RoomSync {
         _quests.Update();
         _volumes.Update();
         _centipede.Update();
+        _crestShrine.Update((phase, binds) => {
+            if (_othersInScene()) {
+                _netClient.UpdateManager.UpdatePlayerAnimation(
+                    Animation.AnimationClip.DownedFall, 0, [(byte) phase, (byte) binds]
+                );
+            }
+        });
         ApplyLater();
         SendSwitches();
         ApplySwitches();

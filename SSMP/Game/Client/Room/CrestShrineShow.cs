@@ -1,0 +1,61 @@
+// Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
+using System.Linq;
+using SSMP.Game.Client.Run;
+using SSMP.Util;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace SSMP.Game.Client.Room;
+
+/// <summary>
+/// The binding of a body at a crest shrine, shown to the others in the room. The shrine hides the hero and plays with a
+/// stand-in of its own, which only the player who binds has. The others draw that player as they draw somebody who binds
+/// a fallen player (<see cref="BindLook"/>): a picture with its sounds, so that their own shrine stays untouched.
+/// </summary>
+internal class CrestShrineShow {
+    private const string ShrineObject = "Crest Get Shrine";
+
+    private PlayMakerFSM? _shrine;
+    private float _lookAt;
+    private string _state = "";
+    private int _binds;
+
+    public void Clear() {
+        _shrine = null;
+        // Once, when the room has loaded
+        _lookAt = Time.unscaledTime + 1f;
+        _state = "";
+        _binds = 0;
+    }
+
+    /// <summary>Once a frame.</summary>
+    /// <param name="send">Tells the others the phase and how many binds there were.</param>
+    public void Update(System.Action<BindPhase, int> send) {
+        if (_lookAt > 0f && Time.unscaledTime >= _lookAt) {
+            _lookAt = 0f;
+            _shrine = Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)
+                            .FirstOrDefault(f => f.name == ShrineObject && f.FsmName == "Control");
+        }
+
+        if (_shrine == null || _shrine.ActiveStateName == _state) return;
+
+        _state = _shrine.ActiveStateName;
+        BindPhase? phase = _state switch {
+            "Jump Up" => BindPhase.Jump,
+            "Stab Down" => BindPhase.Stab,
+            "Stab Land" or "Rebind Ready" => BindPhase.Hang,
+            "Bind" => BindPhase.Bind,
+            "Bind Burst" or "Final Bind Burst" => BindPhase.Burst,
+            _ => null
+        };
+        if (phase is not { } shown) return;
+
+        if (shown == BindPhase.Jump) _binds = 0;
+        if (shown == BindPhase.Bind) _binds++;
+        send(shown, _binds);
+        TestEventLog.Log(
+            "crest_shrine_show_sent", ("state", _state), ("phase", shown.ToString()), ("binds", _binds)
+        );
+    }
+}

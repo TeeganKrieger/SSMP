@@ -1839,6 +1839,9 @@ the state it was put into (`Sequence Animation` plays it, `Map Up` shows it buil
 * `client_pickup_physics_kept` (client, `EntityInitializer`): `object`. Something to collect that an enemy carries (a
   Mossberry) keeps its physics on the copy, so that it falls there too and each player picks up their own.
 
+* `crest_shrine_show_sent` (`CrestShrineShow`, the player at the shrine): `state`, `phase`, `binds`. The others draw
+  the binding on that player's copy (`downed_fall_shown` with `variant` 6 to 10 there).
+
 ## What a room picks with the scene seed (`SceneSeeds`)
 
 * `scene_seed` (client): `scene`, `session`, `kept`, `fresh` (the rounds the room's numbers are derived from), once per
