@@ -110,6 +110,10 @@ Misery (Dark Mirror); Fatal Resolve (+ Pre; Pin Badge). (A Vassal Lost x2: Steel
 
 * The trophy is boss-direct, so everyone gets it (existing rule); each player turns in for the reward.
 * Some hunt bosses only appear once the quest is accepted *(test)*: covered by the "any player has it active" rule.
+* Later accepters (tested 2026-12-27): once a hunt's boss is beaten in the world it stays beaten, and whoever accepts
+  the wish afterwards finds the trophy lying there, one for each player, to take by hand (Terrible Tyrant, The Wailing
+  Mother, Savage Beastfly). In the Beastfly's arena a player without the wish who stands there with somebody who has
+  it sees the trophy too and can take it: both have the same room on purpose.
 
 ### E. Personal collection (about 39 assets) - unchanged
 
