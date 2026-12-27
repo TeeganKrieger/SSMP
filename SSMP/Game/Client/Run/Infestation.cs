@@ -42,13 +42,11 @@ internal static class Infestation {
 
     private static bool _drawn;
 
-    /// <summary>Whether the own player is infested, and whether only for a try, which costs nothing.</summary>
-    private static bool _own, _tried;
+    /// <summary>Whether the own player is infested.</summary>
+    private static bool _own;
 
     /// <summary>Above 0 while the game is to take the Cursed crest as equipped, and while a save is summed up.</summary>
     private static int _drawing, _saving;
-
-    private static bool _probing;
 
     private static PlayMakerFSM? _bindFsm;
 
@@ -84,7 +82,7 @@ internal static class Infestation {
     }
 
     public static void Deregister() {
-        Guarded(() => Update(false, false, false, false, false));
+        Guarded(() => Update(false, false, false, false));
         DisposeHooks();
         InfestMetal.Free();
         _ready = Binding = false;
@@ -107,15 +105,12 @@ internal static class Infestation {
 
     /// <summary>Once a frame.</summary>
     /// <param name="own">The own player carries a cocoon.</param>
-    /// <param name="tried">The own player only tries it out with <c>/debug looks</c>.</param>
     /// <param name="watching">The display is that of somebody who is watched.</param>
     /// <param name="watched">That one carries a cocoon.</param>
     /// <param name="world">A world in which somebody can become infested is played.</param>
-    public static void Update(bool own, bool tried, bool watching, bool watched, bool world) {
-        var on = _ready && LooksSettings.Current.InfestColour != "off";
-        _own = on && !watching && (own || tried);
-        _tried = !own;
-        _bar = on && (watching ? watched : _own);
+    public static void Update(bool own, bool watching, bool watched, bool world) {
+        _own = _ready && !watching && own;
+        _bar = _ready && (watching ? watched : _own);
 
         var hero = HeroController.SilentInstance;
         // A bind that is over
@@ -134,16 +129,14 @@ internal static class Infestation {
         if (_bar != _drawn) {
             _drawn = _bar;
             spool.DrawSpool();
-            TestEventLog.Log(
-                "run_infest", ("on", _bar), ("watching", watching), ("tried", _own && _tried), ("silk", pd?.silk)
-            );
+            TestEventLog.Log("run_infest", ("on", _bar), ("watching", watching), ("silk", pd?.silk));
         }
 
         var cursed = CursedParent?.GetValue(spool) as GameObject;
         // Ahead of the first cocoon: its pictures take a while to make
-        if (on && (world || _bar)) InfestMetal.Prepare(cursed, BindFsm(hero));
+        if (_ready && (world || _bar)) InfestMetal.Prepare(cursed, BindFsm(hero));
         InfestTint.Set(cursed, _bar, false);
-        InfestMetal.Watch(LooksSettings.Current.InfestColour);
+        InfestMetal.Watch();
         HideExtender(spool);
     }
 
@@ -180,28 +173,7 @@ internal static class Infestation {
     /// then runs as the failing one. Only that script gets this answer.
     /// </summary>
     public static bool LetsBind() =>
-        _probing || _own && FsmExecutionStack.ExecutingFsm is { Name: BindName, ActiveStateName: "Can Bind?" };
-
-    /// <summary>The failing Bind for its own sake, for <c>/debug looks</c>: it costs nothing.</summary>
-    public static void TryBind() => Guarded(() => {
-        var hero = HeroController.SilentInstance;
-        if (!_ready || hero == null || hero.cState.dead || LooksSettings.Current.InfestColour == "off" ||
-            BindFsm(hero) is not { ActiveStateName: "Idle" } fsm ||
-            fsm.FsmVariables.GetFsmBool("Bind Unbound") is { Value: true }) return;
-
-        _probing = true;
-        try {
-            if (!hero.CanBind()) return;
-        } finally {
-            _probing = false;
-        }
-
-        Binding = true;
-        TintBind(fsm.Fsm);
-        // The script's own way into the failing Bind from anywhere
-        fsm.SendEvent("FORCE CURSED BIND");
-        TestEventLog.Log("run_infest_bind", ("way", "try"), ("state", fsm.ActiveStateName));
-    });
+        _own && FsmExecutionStack.ExecutingFsm is { Name: BindName, ActiveStateName: "Can Bind?" };
 
     private static PlayMakerFSM? BindFsm(HeroController? hero) {
         if (_bindFsm == null && hero != null) {

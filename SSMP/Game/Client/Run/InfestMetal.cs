@@ -61,33 +61,11 @@ internal static class InfestMetal {
 
     private static Color32 C(byte r, byte g, byte b) => new(r, g, b, 255);
 
-    private static readonly Dictionary<string, Metal> Metals = new() {
-        // The steel of the lying cocoon: its blue gray up to its glint
-        ["steel"] = new Metal(
-            36,
-            C(14, 17, 27), C(62, 74, 98), C(117, 133, 158), C(184, 201, 224), C(247, 252, 255)
-        ),
-        ["silver"] = new Metal(
-            20,
-            C(40, 46, 62), C(112, 122, 142), C(180, 190, 205), C(232, 240, 250), C(255, 255, 255)
-        ),
-        ["dark steel"] = new Metal(
-            28,
-            C(8, 9, 14), C(28, 34, 48), C(58, 66, 82), C(110, 124, 146), C(208, 222, 242)
-        ),
-        ["bronze"] = new Metal(
-            30,
-            C(24, 12, 8), C(84, 52, 40), C(150, 98, 52), C(216, 166, 98), C(255, 236, 190)
-        ),
-        ["black"] = new Metal(
-            0,
-            C(2, 2, 5), C(10, 10, 18), C(24, 22, 32), C(52, 50, 68), C(132, 128, 156)
-        ),
-        ["white"] = new Metal(
-            0,
-            C(118, 126, 150), C(175, 182, 200), C(215, 220, 232), C(242, 244, 250), C(255, 255, 255)
-        )
-    };
+    /// <summary>Dark steel.</summary>
+    private static readonly Metal Steel = new(
+        28,
+        C(8, 9, 14), C(28, 34, 48), C(58, 66, 82), C(110, 124, 146), C(208, 222, 242)
+    );
 
     private class Piece {
         public Texture2D Source = null!;
@@ -112,21 +90,14 @@ internal static class InfestMetal {
     private static float[]? _seen;
     private static float _lookAt;
 
-    private static string _tone = "";
-    private static bool _working, _prepared;
+    private static bool _used, _working, _prepared;
     private static int _generation;
 
-    public static bool Has(string tone) => Metals.ContainsKey(tone);
+    public static Color32 ParticleColour() => InRoom(Steel, Steel.Table[190]);
 
-    public static Color32 ParticleColour(string tone) => InRoom(Metals[tone], Metals[tone].Table[190]);
-
-    /// <summary>
-    /// Once a frame: frees the pictures of a tone that is not chosen any more, and makes those for the room anew once
-    /// the colours of another room have settled.
-    /// </summary>
-    public static void Watch(string tone) {
-        if (_tone != "" && _tone != tone) Free();
-        if (_tone == "" || Time.unscaledTime < _lookAt) return;
+    /// <summary>Once a frame: makes the pictures for the room anew once the colours of another room have settled.</summary>
+    public static void Watch() {
+        if (!_used || Time.unscaledTime < _lookAt) return;
 
         _lookAt = Time.unscaledTime + 0.5f;
         var now = Grade.Read();
@@ -140,7 +111,7 @@ internal static class InfestMetal {
         Start();
     }
 
-    /// <summary>Drops everything made, when the tone changes or the session ends.</summary>
+    /// <summary>Drops everything made, when the session ends.</summary>
     public static void Free() {
         _generation++;
         foreach (var piece in Pieces.Values) {
@@ -153,26 +124,23 @@ internal static class InfestMetal {
         Ranges.Clear();
         _working = _prepared = false;
         _seen = null;
-        _tone = "";
+        _used = false;
     }
 
-    private static void Use(string tone) {
-        if (_tone == tone) return;
+    private static void Use() {
+        if (_used) return;
 
         Free();
-        _tone = tone;
+        _used = true;
         _grade = Grade.Read();
     }
 
     /// <summary>
     /// Makes what the bar, the Bind and its burst are drawn from before it is first seen, so that nothing waits at the
-    /// moment a cocoon is taken. Once per tone; false while the game's objects are not all there.
+    /// moment a cocoon is taken. Once; false while the game's objects are not all there.
     /// </summary>
     public static void Prepare(GameObject? bar, PlayMakerFSM? bind) {
-        var tone = LooksSettings.Current.InfestColour;
-        if (!Has(tone)) return;
-
-        Use(tone);
+        Use();
         if (_prepared || bar == null || bind == null) return;
 
         _prepared = true;
@@ -215,7 +183,7 @@ internal static class InfestMetal {
     public static bool TryGet(
         tk2dSpriteDefinition definition, bool world, out Texture2D texture, out Vector2[] uvs
     ) {
-        Use(LooksSettings.Current.InfestColour);
+        Use();
         var piece = Find(definition, world);
         texture = piece?.Made!;
         uvs = piece?.Uvs!;
@@ -224,7 +192,7 @@ internal static class InfestMetal {
 
     /// <summary>The recoloured sprite, null while it is not made.</summary>
     public static Sprite? Get(Sprite sprite, bool world) {
-        Use(LooksSettings.Current.InfestColour);
+        Use();
         return Find(sprite, world)?.MadeSprite;
     }
 
@@ -337,7 +305,7 @@ internal static class InfestMetal {
 
         _working = false;
         TestEventLog.Log(
-            "run_infest_metal", ("tone", _tone), ("pieces", count), ("mb", pixels * 4 / 1048576.0),
+            "run_infest_metal", ("pieces", count), ("mb", pixels * 4 / 1048576.0),
             ("ms", worked + frame.Elapsed.TotalMilliseconds), ("frames", frames)
         );
     }
@@ -387,7 +355,7 @@ internal static class InfestMetal {
         if (piece.Pixels is not { } from) return;
 
         piece.Pixels = null;
-        var metal = Metals[_tone];
+        var metal = Steel;
         int low = 0, high = 255;
         if (piece.World) {
             var histogram = new int[256];

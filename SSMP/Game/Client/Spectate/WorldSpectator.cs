@@ -10,13 +10,11 @@ using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.BossDeath;
 using SSMP.Game.Client.Save;
 using SSMP.Game.Client.Teleport;
-using SSMP.Game.World;
 using SSMP.Hooks;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Data;
 using SSMP.Networking.Packet.Update;
-using SSMP.Ui;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -78,7 +76,6 @@ internal class WorldSpectator : IWorldSpectator {
     private readonly Dictionary<ushort, ClientPlayerData> _playerData;
     private readonly ClientTeleportManager _teleportManager;
     private readonly SaveManager _saveManager;
-    private readonly Func<Gamemode> _gamemode;
 
     private readonly SpectatorHero _hero = new();
     private readonly WatchView _view = new();
@@ -148,9 +145,6 @@ internal class WorldSpectator : IWorldSpectator {
     private bool _ending;
     private Action? _ended;
 
-    /// <summary>Where the debug command started, null for any other watching.</summary>
-    private (string Scene, Vector2 Position)? _debugReturn;
-
     private Hook? _saveHook;
     private Hook? _restorePointHook;
     private Hook? _levelStateHook;
@@ -160,14 +154,12 @@ internal class WorldSpectator : IWorldSpectator {
         NetClient netClient,
         Dictionary<ushort, ClientPlayerData> playerData,
         ClientTeleportManager teleportManager,
-        SaveManager saveManager,
-        Func<Gamemode> gamemode
+        SaveManager saveManager
     ) {
         _netClient = netClient;
         _playerData = playerData;
         _teleportManager = teleportManager;
         _saveManager = saveManager;
-        _gamemode = gamemode;
         _reporter = new HudReporter(netClient);
     }
 
@@ -234,7 +226,6 @@ internal class WorldSpectator : IWorldSpectator {
         _waiting = "";
         _ending = false;
         _ended = null;
-        _debugReturn = null;
         _needsRoom = false;
         _blackWhenAlone = blackWhenAlone;
         _aloneSince = 0f;
@@ -269,56 +260,6 @@ internal class WorldSpectator : IWorldSpectator {
         Watching.Fade(veil, VeilSeconds);
         End(ended);
     }
-
-    /// <summary>
-    /// <c>/debug spectate &lt;name&gt;</c> and <c>off</c>: watch from a living hero, who comes back to where it was.
-    /// </summary>
-    public void Debug(string argument) {
-        if (argument == "off") {
-            if (!IsSpectating || _debugReturn is not { } back) {
-                Say("Not spectating by command");
-                return;
-            }
-
-            End(() => {
-                if (!_teleportManager.TryLoadAt(back.Scene, back.Position)) Say("Could not go back, use /return force");
-            });
-            return;
-        }
-
-        if (IsSpectating) {
-            Say("Already spectating, /debug spectate off ends it");
-            return;
-        }
-
-        if (!_netClient.IsConnected || _gamemode() != Gamemode.Standard) {
-            Say("Only in a Standard world");
-            return;
-        }
-
-        if (!ClientTeleportManager.CanTeleportNow(out var reason)) {
-            Say(reason);
-            return;
-        }
-
-        var player = _playerData.Values.FirstOrDefault(
-            p => string.Equals(p.Username, argument, StringComparison.OrdinalIgnoreCase)
-        );
-        if (player == null) {
-            Say($"No player '{argument}'");
-            return;
-        }
-
-        var scene = SceneUtil.GetCurrentSceneName();
-        Vector2 position = HeroController.instance.transform.position;
-        Begin(() => _playerData.Keys.ToList());
-        if (!IsSpectating) return;
-
-        _debugReturn = (scene, position);
-        _preferred = player.Id;
-    }
-
-    private static void Say(string message) => UiManager.InternalChatBox.AddMessage(message);
 
     private void OnView(SpectateViewData data) {
         if (IsSpectating) _where = data;

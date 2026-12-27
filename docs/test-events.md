@@ -2981,20 +2981,21 @@ first, to see the menu as a player does.
 
 Taking a cocoon (`TakeShow`): `take_step` (`step`, `seconds`), `take_end` (`why`: `done`, or what interrupted it;
 `step`, `seconds`), `take_effect` (every game that shows the threads; `full`, `figure`: the picture of the dark Hornet,
-null where none was found; `x`, `y`). `/debug take` plays it without a cocoon.
+null where none was found; `x`, `y`).
+
+The aura of a carrier: `run_aura` (the outline was made for `player`), `run_aura_burst` (`source`, `systems`). The
+infested bar: `run_infest` (`on`, `watching`, `silk`), `run_infest_bind` (`way`: `button`), `run_infest_metal`
+(`pieces`, `mb`, `ms`, `frames`).
 
 Bodies of the dead: `body_shown` (`character`, `scene`, `x`, `y`), `body_gone` (`character`, `revived`).
-Binding a body: `bind_body` (`step`: `start` with `character`, `debug`; `Jump`, `Stab`, `Land`, `Ready`, `Bind`, `Burst`,
+Binding a body: `bind_body` (`step`: `start` with `character`; `Jump`, `Stab`, `Land`, `Ready`, `Bind`, `Burst`,
 `Final`, `Down` with `binds_left`, `seconds`; `end` with `reason`, `at`, `sent`; `refused` with `reason`).
 `take_place` (`way`: `below`, `near`, `own`, `respawn`, `none`; `distance`, `x`, `y`), `take_voice` (`sound`, `used`:
 the table played, another than asked for is the stand-in; `whose`: `own`, `other`), `take_voice_search` (once a session;
 `bundles` looked into, `known`: the known bundle was there, `seconds`, `found` tables), `take_voice_bundle` (`table`, `bundle`).
 
-Finding the game's art (`/debug bundles`, by hand only): `bundle_catalog` (the catalogue was read once: `bundles`,
-`frames`, `seconds`), `bundle_survey` (a loaded bundle with a match: `bundle`, `file`, `scene`, `size`, `assets`,
-`depends`), `bundle_survey_done` (`loaded`, `matched`, `missing` names, `file` with every asset path), `bundle_load`
-(`file`, `already_loaded`, `scene`, `size`, `seconds`, `longest_frame_ms`, `heap_added`, `process_added`, `assets` with
-whether their textures came), `chapel_art` (once a
+The game's art: `bundle_catalog` (the catalogue was read once: `bundles`, `frames`, `seconds`,
+`longest_slice_ms`), `chapel_art` (once a
 session per asset of the binding's art: `item`, `ok`, `why` if not), `chapel_art_done` (`own_ms`: the longest our own call took, `longest_frame_ms`: of
 the frames in flight outside room changes, with whatever the game did in them), `chapel_effect` (`name`, `angle`,
-`scale`, `ms` for making the copy). `bundle_catalog` also has `longest_slice_ms`.
+`scale`, `ms` for making the copy).
