@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-27: Only as traps shared by the world
 
 using System;
 using System.Collections.Generic;
@@ -29,6 +30,9 @@ internal class FallTraps {
 
     /// <summary>The first part of an answer about one that fell before the entrant came.</summary>
     public const string StateType = "fallen";
+
+    /// <summary>Whether traps fall for everyone in the room now.</summary>
+    public static Func<bool>? Shared;
 
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
@@ -70,7 +74,8 @@ internal class FallTraps {
     /// it must not take HP from a copy of an enemy: the loss would reach the host a second time.
     /// </summary>
     public static bool IsTrapDamager(GameObject? source) {
-        if (source == null) return false;
+        // Where each game has its own traps, the host has not the same one falling
+        if (source == null || Shared?.Invoke() == false) return false;
 
         for (var t = source.transform; t != null; t = t.parent) {
             if (t.TryGetComponent<StalactiteControl>(out var stalactite)) {
@@ -215,6 +220,11 @@ internal class FallTraps {
         stalactite.StartCoroutine(fall);
         _fallen.Add((stalactite.transform, ""));
         return "played";
+    }
+
+    /// <summary>Something that went off in this room and does not wait again.</summary>
+    public void Remember(Transform? trap, string fsmName) {
+        if (trap) _fallen.Add((trap!, fsmName));
     }
 
     /// <summary>Scene host: the answers for what fell.</summary>

@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-27: Matches start with shared traps
 
 using System;
 using System.Collections.Generic;
@@ -73,6 +74,8 @@ internal class WorldSave {
     public static WorldSave Create(string name, Gamemode mode, WorldRules? rules, Settings.ServerSettings settings) {
         var save = Create(name);
         var own = settings.GetCopy();
+        // A match starts with shared traps, the lobby can switch them off
+        if (mode == Gamemode.Manhunt) own.SharedTraps = true;
         RuleCatalog.ApplyFixed(mode, own);
         save.Settings = RuleCatalog.Store(own);
         if (mode == Gamemode.Standard) return save;

@@ -342,6 +342,7 @@ In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` ar
 ### World and server
 | Setting | Default | Meaning | Also accepted |
 |---|---|---|---|
+| `SharedTraps` | `false` | A trap or crumbling platform one player sets off goes off for everyone in the room. New Manhunt worlds start with it on. | `sharedtraps`, `traps` |
 | `DonationPriceMultiplier` | `1` | What wishes that ask for a donation cost (0.1 to 10): `2` is twice the normal price. | `donationprice`, `donations` |
 | `EnforceVersion` | `true` | Only players with exactly the same version (number and commit) can join. | `enforceversion`, `versioncheck` |
 

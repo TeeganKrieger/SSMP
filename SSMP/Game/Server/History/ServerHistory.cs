@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-27: Rescued fleas
 
 using System;
 using System.Collections.Generic;
@@ -134,6 +135,27 @@ internal class ServerHistory {
             Add(new Stored {
                 Kind = HistoryKind.World, Subject = flag, Players = player.Username,
                 Present = [KeyOf(player.AuthKey)]
+            });
+        }
+    }
+
+    /// <summary>
+    /// A flea's flag became true in the world. Only from a player in its room: a flag that a joining player brings
+    /// from before is no news.
+    /// </summary>
+    public void OnFleaRescued(string flag, ushort by) {
+        if (IsQuiet?.Invoke() == true || !WorldEvents.Fleas.TryGetValue(flag, out var flea)) return;
+
+        lock (_lock) {
+            if (_state.Entries.Any(e => e.Kind == HistoryKind.Flea && e.Subject == flag)) return;
+
+            var player = _players().FirstOrDefault(p => p.Id == by);
+            if (player == null || !player.CurrentScene.StartsWith(flea.Scene, StringComparison.Ordinal)) return;
+
+            Add(new Stored {
+                Kind = HistoryKind.Flea, Subject = flag, Players = player.Username,
+                Present = _players().Where(p => p.CurrentScene == player.CurrentScene).Select(p => KeyOf(p.AuthKey))
+                                    .ToList()
             });
         }
     }

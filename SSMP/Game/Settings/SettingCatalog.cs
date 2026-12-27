@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-27: Setting for shared traps and platforms
 
 using System;
 using System.Collections.Generic;
@@ -125,6 +126,8 @@ internal static class SettingCatalog {
 
         Number(nameof(ServerSettings.DonationPriceMultiplier), World, "Cost of donations",
             "How much wishes that ask for a donation cost. 2 is twice the normal price, 0.5 is half.", 0.1, 10, 0.1),
+        Switch(nameof(ServerSettings.SharedTraps), World, "Shared traps and platforms",
+            "A trap or crumbling platform one player sets off goes off for everyone in the room."),
         Switch(nameof(ServerSettings.EnforceVersion), World, "Same mod version required",
             "Players can only join with exactly the same version of the mod as the server."),
 

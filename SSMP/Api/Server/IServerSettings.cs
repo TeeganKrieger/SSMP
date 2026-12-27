@@ -4,6 +4,7 @@
 // 2026-12-18: Added settings for teleporting and for enemy and boss health scaling by player count
 // 2026-12-20: Added settings for return, enemy aggro, shared boss rewards and version enforcement
 // 2026-12-21 to 2026-12-24: Added settings for death in boss fights (downed by default) and joining them
+// 2026-12-27: Setting for shared traps and platforms
 
 using System;
 
@@ -152,6 +153,11 @@ public interface IServerSettings {
     /// Whether all players may use <c>/return</c> to go back to their last bench. The host can always use it.
     /// </summary>
     bool AllowReturn { get; }
+
+    /// <summary>
+    /// Whether a trap or crumbling platform that one player sets off goes off for everyone in the room.
+    /// </summary>
+    bool SharedTraps { get; }
 
     /// <summary>
     /// Whether enemy health is scaled by the number of players in the scene.

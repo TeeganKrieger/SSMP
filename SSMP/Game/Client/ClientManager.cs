@@ -16,6 +16,7 @@
 // 2026-12-25: The debug command tries out the looks of carried cocoons
 // 2026-12-26: The debug command no longer gets what tried out looks; watching needs no gamemode
 // 2026-12-26: the own name is given to the run, for the label over the own body
+// 2026-12-27: Shared traps setting handed to the room sync
 
 using System;
 using System.Collections.Generic;
@@ -381,7 +382,8 @@ internal partial class ClientManager : IClientManager {
         _arenaSync = new ArenaSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
         _roomSync = new Room.RoomSync(
             netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene),
-            () => _playerData.Values.Count(p => p.IsInLocalScene), () => _username ?? ""
+            () => _playerData.Values.Count(p => p.IsInLocalScene), () => _username ?? "",
+            () => _serverSettings.SharedTraps
         );
         _roomSync.MayCloseGates = _arenaSync.MayCloseNow;
         _roomSync.MayCloseBattleDoors = _arenaSync.MayCloseBattleDoors;

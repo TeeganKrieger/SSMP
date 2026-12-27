@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-27: Lines for rescued fleas
 
 using System;
 using System.Collections.Generic;
@@ -119,6 +120,10 @@ internal static class HistoryText {
                 return WorldEvents.Opened.TryGetValue(entry.Subject, out var place)
                     ? $"{players} opened {place}."
                     : null;
+            case HistoryKind.Flea:
+                return WorldEvents.Fleas.TryGetValue(entry.Subject, out var flea)
+                    ? $"{players} rescued a flea in {flea.Area}."
+                    : null;
             case HistoryKind.Joined:
                 return $"{players} joined.";
             case HistoryKind.Left:
@@ -187,6 +192,7 @@ internal static class HistoryText {
     private static Sprite? Icon(HistoryEntry entry) {
         try {
             return entry.Kind switch {
+                HistoryKind.Flea => GlobalSettings.Gameplay.FleasCollectedCounter?.GetPopupIcon(),
                 HistoryKind.Tool => RewardIcons.For("tool:" + entry.Subject),
                 HistoryKind.Crest => RewardIcons.For("crest:" + entry.Subject),
                 HistoryKind.Item => RewardIcons.For("item:" + entry.Subject),

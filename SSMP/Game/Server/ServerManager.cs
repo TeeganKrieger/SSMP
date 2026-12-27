@@ -14,6 +14,7 @@
 // 2026-12-25: Gamemodes: locked settings, the dead of a Steel Soul run, no more old Steel Soul wipe
 // 2026-12-25: Manhunt: teams, who is told where players are, closed boss rooms, hunters change nothing of the world
 // 2026-12-25: Manhunt: hunters in fights, boss rooms and enemy targeting; who counts for health scaling
+// 2026-12-27: Rescued fleas in the history
 
 using System;
 using Newtonsoft.Json;
@@ -2854,6 +2855,11 @@ internal abstract partial class ServerManager : IServerManager {
                               ServerSaveData.GlobalSaveData.TryGetValue(packet.SaveDataIndex, out var previousValue) &&
                               SaveDataMapping.IsSharedDefeatValue(pdVarName, previousValue);
 
+            var rescues = pdVarName != null && WorldEvents.Fleas.ContainsKey(pdVarName) &&
+                          !(ServerSaveData.GlobalSaveData.TryGetValue(packet.SaveDataIndex, out var caught) &&
+                            EncodeUtil.DecodeSaveDataValue(pdVarName, caught) is true) &&
+                          EncodeUtil.DecodeSaveDataValue(pdVarName, packet.Value) is true;
+
             var opens = pdVarName != null && WorldEvents.Opened.ContainsKey(pdVarName) &&
                         !(ServerSaveData.GlobalSaveData.TryGetValue(packet.SaveDataIndex, out var shut) &&
                           EncodeUtil.DecodeSaveDataValue(pdVarName, shut) is true) &&
@@ -2863,6 +2869,8 @@ internal abstract partial class ServerManager : IServerManager {
                 ServerSaveData.GlobalSaveData[packet.SaveDataIndex] = packet.Value;
                 ServerSaveData.Touch();
             }
+
+            if (rescues) History.OnFleaRescued(pdVarName!, id);
 
             if (opens) {
                 History.OnWorldOpened(pdVarName!, id);

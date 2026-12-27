@@ -7,6 +7,7 @@
 // 2026-12-23 to 2026-12-24: Downed is the default boss death mode, saved under a new key to drop old defaults
 // 2026-12-24: Added donation price multiplier; health scaling is on by default
 // 2026-12-24: Equality now compares setting values instead of boxed references
+// 2026-12-27: Setting for shared traps and platforms
 
 using Newtonsoft.Json;
 using System;
@@ -352,6 +353,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
             ChangeEvent?.Invoke(nameof(AllowReturn));
         }
     } = true;
+
+    /// <inheritdoc />
+    [SettingAlias("sharedtraps", "traps")]
+    [ModMenuSetting("Shared Traps", "A trap or crumbling platform one player sets off goes off for everyone in the room")]
+    public bool SharedTraps {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(SharedTraps));
+        }
+    }
 
     /// <inheritdoc />
     [SettingAlias("enemyhpscaling", "hpscaling")]

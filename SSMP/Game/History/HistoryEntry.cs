@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-27: Rescued fleas
 
 namespace SSMP.Game.History;
 
@@ -14,6 +15,7 @@ internal enum HistoryKind : byte {
     Ability = 7,
     Upgrade = 8,
     Wish = 9,
+    Flea = 10,
 
     /// <summary>Only on the network: the shared entry with this ID is taken back.</summary>
     Removed = 255
