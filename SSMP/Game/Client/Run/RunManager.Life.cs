@@ -256,7 +256,7 @@ internal partial class RunManager {
         if (Spectator is not { IsActive: true }) {
             MonoBehaviourUtil.Instance.StartCoroutine(Wake(turn, false, Color.black));
         } else if (_mine?.Wake is { AtBody: true } body && SceneUtil.GetCurrentSceneName() == body.Scene) {
-            MonoBehaviourUtil.Instance.StartCoroutine(WakeBehindWhite(turn));
+            WakeBehindWhite(turn);
         } else {
             EndWatching(turn, Color.black);
         }
@@ -271,27 +271,19 @@ internal partial class RunManager {
         else Spectator!.EndBehind(veil, Then);
     }
 
-    /// <summary>The carrier's messages may come a moment after the word of the server.</summary>
+    /// <summary>A carrier whose binding was drawn this recently is still seen to bind.</summary>
     private const float SeenGrace = 0.4f;
 
     /// <summary>
-    /// The body's room is watched: the server revives as the carrier starts the last bind. The watching goes on to see
-    /// it, and the screen goes white with theirs; the waking is done behind that. Without a carrier who is seen to bind
-    /// there is nothing to wait for.
+    /// The body's room is watched: the server revives as the carrier starts the last bind. The screen goes white at
+    /// once: the room has to be loaded again, so that everybody has her back in it, and that takes about as long as the
+    /// bind. It clears as the carrier's white does; without a carrier who is seen to bind, as soon as she lies there.
     /// </summary>
-    private IEnumerator WakeBehindWhite(int turn) {
-        var asked = Time.unscaledTime;
-        var white = asked + BindShow.WhiteAfterSendSeconds;
-        bool Binding() => Time.unscaledTime - BindLook.LastSeenAt < SeenGrace || Time.unscaledTime < asked + SeenGrace;
-        while (turn == _turn && Time.unscaledTime < white && Binding()) yield return null;
-        if (turn != _turn) yield break;
-
-        var seen = Time.unscaledTime >= white;
-        TestEventLog.Log("run_wake", ("step", "white"), ("carrier_seen", seen), ("waited", Time.unscaledTime - asked));
-        // Theirs stays for this long before it fades
-        _showFrom = seen ? white + BindShow.WhiteSeconds : 0f;
-        if (Spectator is { IsActive: true }) EndWatching(turn, Color.white);
-        else MonoBehaviourUtil.Instance.StartCoroutine(Wake(turn, true, Color.black));
+    private void WakeBehindWhite(int turn) {
+        var seen = Time.unscaledTime - BindLook.LastSeenAt < SeenGrace;
+        _showFrom = seen ? Time.unscaledTime + BindShow.WhiteAfterSendSeconds + BindShow.WhiteSeconds : 0f;
+        TestEventLog.Log("run_wake", ("step", "white"), ("carrier_seen", seen));
+        EndWatching(turn, Color.white);
     }
 
     /// <summary>Not before this unscaled time is the screen cleared for who wakes behind white.</summary>
