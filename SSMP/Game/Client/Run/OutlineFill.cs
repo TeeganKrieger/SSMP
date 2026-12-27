@@ -17,14 +17,19 @@ internal class OutlineFill : ProgressAura {
     /// <summary>How long the sweep takes as it becomes full.</summary>
     private const float SweepSeconds = 0.5f;
 
-    // The look at these fills; in between it goes evenly from one to the next. How light it is, how far it reaches (in
-    // widths), and how dense one copy of each of its three layers is
+    // The look at these fills; in between it goes evenly from one to the next. Outside lies the halo in the carry color,
+    // which fades out; inside grows the light line: how light it is, how far it reaches (in widths), and how dense one copy
+    // of each of its three layers is. As one stands against the other, neither is lost where the room is as bright.
     private static readonly float[] Fills = [0f, 0.2f, 0.4f, 0.6f, 0.8f, 0.95f, 1f];
-    private static readonly float[] Shades = [0f, 0.36f, 0.6f, 0.75f, 0.86f, 0.97f, 1f];
-    private static readonly float[] Reaches = [3.4f, 2.8f, 2.3f, 2.6f, 3f, 3.5f, 3.6f];
-    private static readonly float[] Outer = [0.05f, 0.045f, 0.035f, 0.028f, 0.035f, 0.045f, 0.047f];
-    private static readonly float[] Middle = [0.085f, 0.075f, 0.07f, 0.075f, 0.085f, 0.095f, 0.098f];
-    private static readonly float[] Inner = [0.22f, 0.2f, 0.23f, 0.24f, 0.27f, 0.3f, 0.31f];
+    private static readonly float[] Halos = [1f, 0.85f, 0.6f, 0.3f, 0f, 0f, 0f];
+    private static readonly float[] Shades = [0.4f, 0.55f, 0.74f, 0.86f, 0.94f, 0.98f, 1f];
+    private static readonly float[] Reaches = [1.5f, 1.7f, 2f, 2.4f, 3f, 3.5f, 3.6f];
+    private static readonly float[] Outer = [0f, 0f, 0.008f, 0.02f, 0.035f, 0.045f, 0.047f];
+    private static readonly float[] Middle = [0f, 0.02f, 0.045f, 0.065f, 0.085f, 0.095f, 0.098f];
+    private static readonly float[] Inner = [0f, 0.15f, 0.23f, 0.26f, 0.28f, 0.3f, 0.31f];
+
+    /// <summary>How far the halo reaches, in widths.</summary>
+    private const float Halo = 3.4f;
 
     private static readonly Dictionary<Texture, Material> Materials = new();
 
@@ -105,17 +110,23 @@ internal class OutlineFill : ProgressAura {
             Ring(width * 3.2f, Faint(Whole, (0.08f + 0.05f * pulse) * strength), float.MinValue, float.MaxValue, 12);
             Ring(width * 4.6f, Faint(Whole, (0.04f + 0.025f * pulse) * strength), float.MinValue, float.MaxValue, 12);
         } else {
-            // Empty a wide black halo; with the fill it turns light and draws in, then grows again
+            // Empty a wide black halo; with the fill a light line grows inside it and the halo goes
             var bright = 1f + 0.4f * _flash;
             var colour = Color.Lerp(Shade(At(Shades, _level)), Color.white, 0.3f * _flash);
-            var reach = At(Reaches, _level);
-            // A thin cool grey edge outside the dark halo, or it is lost in a dark room. It is drawn first: the halo
-            // covers all of it but that edge
-            var dark = 1f - Mathf.Clamp01(_level / 0.4f);
-            if (dark > 0f && Carry.maxColorComponent < 0.45f) {
-                Band(reach + 0.45f, new Color(0.42f, 0.49f, 0.60f), 0.065f * dark * Rim, 12);
+            var halo = At(Halos, _level);
+            if (halo > 0f) {
+                // A thin cool grey edge outside the halo, or it is lost in a dark room. It is drawn first: the halo covers
+                // all of it but that edge
+                if (Carry.maxColorComponent < 0.45f) {
+                    Band(Halo + 0.45f, new Color(0.42f, 0.49f, 0.60f), 0.065f * halo * Rim, 12);
+                }
+
+                Band(Halo, Carry, 0.05f * halo, 12);
+                Band(Halo * 0.66f, Carry, 0.085f * halo, 12);
+                Band(Halo * 0.36f, Carry, 0.22f * halo, 8);
             }
 
+            var reach = At(Reaches, _level);
             Band(reach, colour, At(Outer, _level) * bright, 12);
             Band(reach * 0.66f, colour, At(Middle, _level) * bright, 12);
             Band(Mathf.Max(1.1f, reach * 0.36f), colour, At(Inner, _level) * bright, 8);
