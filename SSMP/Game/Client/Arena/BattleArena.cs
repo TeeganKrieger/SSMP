@@ -166,6 +166,12 @@ internal class BattleArena {
             transform.GetComponents<PlayMakerFSM>(), fsm => fsm.FsmName == "BG Control" || ArenaSync.IsGateFsm(fsm.Fsm)
         );
 
+    /// <summary>For the safety net of gauntlets: when to look next, since when nothing moved, and who was killed.</summary>
+    public float NextStuckCheck, StuckSince;
+
+    public int StuckWave = -1;
+    public readonly HashSet<HealthManager> Tried = [];
+
     /// <summary>The phase of the local BattleScene.</summary>
     public ArenaPhase Phase {
         get {

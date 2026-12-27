@@ -776,6 +776,7 @@ internal partial class ArenaSync {
             if (arena.DoorsPending) UpdateDoors(arena);
             UpdateStartWish(arena, host);
             if (host) UpdateRecount(arena);
+            if (host) TickStuckGauntlet(arena);
             if (_muted) continue;
 
             if (host) Report(arena);
