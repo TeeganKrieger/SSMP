@@ -442,6 +442,7 @@ internal partial class BossDeathManager {
         _deathShown = false;
         PlayerData.instance.health = 0;
         hero.AddHealth(reason == "revived" ? _revivedWith : 1);
+        if (reason == "revived") RevivedUp?.Invoke();
         var animation = hero.GetComponent<HeroAnimationController>();
         var rising = moved ? 0f : Mathf.Max(0f, animation.GetClipDuration(RiseClip));
         if (reason == "fight_won") {

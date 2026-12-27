@@ -215,6 +215,7 @@ internal class BossJoinManager {
         _wins = new BossWinWatch(_scriptedDeaths, fill => Send(BossJoinKind.Boss, fill));
 
         _bossDeathManager.InOpenFightRoom = () => State is { Open: true };
+        _bossDeathManager.RevivedUp = TakePart;
     }
 
     /// <summary>
