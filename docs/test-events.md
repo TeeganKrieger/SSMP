@@ -3107,3 +3107,8 @@ begun next to a downed player; `asked` with `masks`: it went through; `taken` or
   and the body was moved.
 * `room_state_received` with `type` `floor` (who entered later): the scene host has the arena floor broken (Under_10);
   `how` `applied`, `not_needed` or `inactive`.
+
+## Join offer beyond a shut gate (fix/pt-gauntlets)
+
+* `boss_beyond_gate` (each player in a boss room, on change): `scene`, `beyond`: a shut gate stands between the hero
+  and every boss, so that a boss in sight does not count and the join offer is not withheld as `close`.

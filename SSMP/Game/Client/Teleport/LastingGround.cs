@@ -36,6 +36,10 @@ internal static class LastingGround {
     public static bool IsGone(List<Collider2D> floor) =>
         floor.Count > 0 && floor.All(c => c == null || !c.enabled || !c.gameObject.activeInHierarchy);
 
+    /// <summary>Whether a floor that is gone was taken out of the room as a whole, not only its collision.</summary>
+    public static bool IsRemoved(List<Collider2D> floor) =>
+        floor.All(c => c == null || !c.gameObject.activeInHierarchy);
+
     /// <summary>
     /// Where a hero may be put: the spot itself, unless there is nothing below it any more.
     /// </summary>
