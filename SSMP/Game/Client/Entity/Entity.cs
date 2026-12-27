@@ -92,6 +92,19 @@ internal class Entity {
     public List<PlayMakerFSM> HostFsms => _fsms.Host;
 
     /// <summary>
+    /// The state of the object's first FSM: here if this game runs it, else as the scene host last said. Null without
+    /// an FSM.
+    /// </summary>
+    public string? StateOfFirstFsm(bool isSceneHost) {
+        if (Object.Host == null || Object.Host.GetComponent<PlayMakerFSM>() is not { } fsm) return null;
+        if (isSceneHost) return fsm.ActiveStateName;
+
+        var index = _fsms.Host.IndexOf(fsm);
+        var said = index >= 0 && index < _fsmSnapshots.Count ? _fsmSnapshots[index].CurrentState : null;
+        return string.IsNullOrEmpty(said) ? fsm.Fsm.StartState : said;
+    }
+
+    /// <summary>
     /// Gets the list of PlayMaker FSMs on the client game object.
     /// </summary>
     public List<PlayMakerFSM> ClientFsms => _fsms.Client;

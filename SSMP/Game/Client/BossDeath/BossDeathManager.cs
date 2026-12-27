@@ -175,6 +175,10 @@ internal partial class BossDeathManager {
     /// <summary>Whether a boss fight runs where the own player is.</summary>
     internal bool InBossFight => PhaseHere == BossFightPhase.Running || _teleportManager.IsInBossFight;
 
+    /// <summary>As <see cref="InBossFight"/>, but a boss that sleeps and nobody fights is no fight.</summary>
+    internal bool InRealFight => PhaseHere == BossFightPhase.Running || _arenaSync.IsHeroInRunningArena ||
+                                 _arenaSync.IsBossAwake;
+
     public bool IsLockedOut => Mode == BossDeathMode.RespawnOutside &&
                                 CurrentFight is { Phase: BossFightPhase.Running, LockedOut: true };
 

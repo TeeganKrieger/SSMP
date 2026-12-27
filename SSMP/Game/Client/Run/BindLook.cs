@@ -22,6 +22,9 @@ internal static class BindLook {
 
     private static readonly Dictionary<string, AudioClip> Clips = new();
 
+    /// <summary>When another player's last bind was last seen to burst, in unscaled time.</summary>
+    public static float LastBurstAt { get; private set; } = float.NegativeInfinity;
+
     private static (string Clip, bool Loop) ClipOf(BindPhase phase) => phase switch {
         BindPhase.Jump => ("Airborne", true),
         BindPhase.Stab => ("DownSpike", false),
@@ -56,6 +59,8 @@ internal static class BindLook {
     /// <param name="bind">Which bind it is, from 1: each is stronger than the one before.</param>
     public static void Begin(GameObject who, BindPhase phase, bool own, int bind) {
         try {
+            if (!own && phase == BindPhase.Burst && bind >= BindShow.Binds) LastBurstAt = Time.unscaledTime;
+
             var hero = HeroController.SilentInstance;
             if (hero == null) return;
 

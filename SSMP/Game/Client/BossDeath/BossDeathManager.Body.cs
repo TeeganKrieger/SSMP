@@ -15,22 +15,25 @@ internal partial class BossDeathManager {
     /// <summary>Time for the room's ground to be there after it was loaded.</summary>
     private const float RoomSettleSeconds = 0.3f;
 
+    private const float WhiteOutSeconds = 0.8f;
+
     /// <summary>Nothing hurts who is rising at their body, and for a moment after.</summary>
     private float _unhurtUntil;
 
     /// <summary>
-    /// Under a black screen: change to the room of the body if need be, lie where it lay and get up slowly.
+    /// Under a black or white screen: change to the room of the body if need be, lie where it lay and get up slowly.
     /// <paramref name="lies"/> is called once she lies there. If it was never called, the room or a place in it could not
-    /// be had; the screen is still black then.
+    /// be had; the screen is still covered then.
     /// </summary>
     /// <param name="scene">The room of the body.</param>
     /// <param name="body">Where the body lies, zero if only the room is known.</param>
     /// <param name="reload">The room has to be loaded even if it is the right one (it was only watched).</param>
+    /// <param name="veil">The color that covers the screen, black or white.</param>
     /// <param name="seconds">The longest wait for the room.</param>
     /// <param name="goOn">Whether this waking is still wanted.</param>
     /// <param name="lies">She lies there.</param>
     internal IEnumerator WakeAtBody(
-        string scene, Vector2 body, bool reload, float seconds, Func<bool> goOn, Action lies
+        string scene, Vector2 body, bool reload, Color veil, float seconds, Func<bool> goOn, Action lies
     ) {
         var hero = HeroController.SilentInstance;
         var gameManager = global::GameManager.instance;
@@ -50,8 +53,9 @@ internal partial class BossDeathManager {
             }
 
             while (_teleportManager.IsTeleporting || gameManager.IsInSceneTransition) yield return null;
-            Watching.Fade(Color.black, 0f);
-            yield return new WaitForSecondsRealtime(RoomSettleSeconds);
+            Watching.Fade(veil, 0f);
+            // Out of the white there is no time to lose
+            yield return new WaitForSecondsRealtime(veil == Color.black ? RoomSettleSeconds : RoomSettleSeconds / 3f);
         }
 
         hero = HeroController.SilentInstance;
@@ -87,7 +91,9 @@ internal partial class BossDeathManager {
         if (hero == null) yield break;
 
         StartRise(hero);
-        Watching.Fade(new Color(0f, 0f, 0f, 0f), rising * 0.5f);
+        Watching.Fade(
+            new Color(veil.r, veil.g, veil.b, 0f), veil == Color.black ? rising * 0.5f : WhiteOutSeconds
+        );
         yield return new WaitForSeconds(rising);
         if (hero != null && !hero.cState.dead) HandBack(hero);
     }

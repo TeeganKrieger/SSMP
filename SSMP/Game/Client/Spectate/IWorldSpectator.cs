@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace SSMP.Game.Client.Spectate;
 
@@ -40,4 +41,7 @@ internal interface IWorldSpectator {
     /// where they wake, or lets the player leave. Does nothing if not active.
     /// </summary>
     void End(Action ended);
+
+    /// <summary>As <see cref="End"/>, but under this color instead of black.</summary>
+    void EndBehind(Color veil, Action ended);
 }

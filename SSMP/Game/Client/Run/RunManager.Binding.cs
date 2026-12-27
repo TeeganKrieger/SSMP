@@ -56,7 +56,7 @@ internal partial class RunManager {
             return;
         }
 
-        if (_bossDeath.InBossFight) {
+        if (_bossDeath.InRealFight) {
             ShowBindPrompt(null);
             if (Time.unscaledTime >= _bossHintAt) {
                 _bossHintAt = Time.unscaledTime + 30f;

@@ -169,6 +169,15 @@ internal partial class ArenaSync {
         a => a.Scene != null && a.Phase is ArenaPhase.Locked or ArenaPhase.Started
     );
 
+    /// <summary>
+    /// Whether a boss of this room lives and is awake, by what this game knows: its own, or what the scene host said of
+    /// it last.
+    /// </summary>
+    public bool IsBossAwake => _entityManager.ActiveEntities.Any(entity =>
+        BossRegistry.IsLivingActiveBoss(entity, IsHost) &&
+        !(entity.StateOfFirstFsm(IsHost) is { } state && AsleepState.IsMatch(state))
+    );
+
     private bool IsBossFighting() => _entityManager.ActiveEntities.Any(entity =>
         BossRegistry.IsLivingActiveBoss(entity, true) &&
         !(entity.Object.Host.GetComponent<PlayMakerFSM>() is { } fsm && AsleepState.IsMatch(fsm.ActiveStateName ?? ""))

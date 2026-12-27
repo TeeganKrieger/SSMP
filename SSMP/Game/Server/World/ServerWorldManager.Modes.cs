@@ -36,6 +36,9 @@ internal partial class ServerWorldManager : IRunWorld {
     /// <summary>Whether a player is in a boss fight right now.</summary>
     public Func<ushort, bool>? InBossFight { get; set; }
 
+    /// <summary>Like <see cref="InBossFight"/>, but not for a sleeping boss; without it that one counts.</summary>
+    public Func<ushort, bool>? InRealFight { get; set; }
+
     /// <summary>The difficulty that counts for a player now.</summary>
     public event Action<ushort, DifficultyProfile>? DifficultyChosen;
 
@@ -352,7 +355,7 @@ internal partial class ServerWorldManager : IRunWorld {
 
     RunPlace? IRunWorld.Locate(ushort id) => Locate?.Invoke(id);
 
-    bool IRunWorld.IsFighting(ushort id) => InBossFight?.Invoke(id) == true;
+    bool IRunWorld.IsFighting(ushort id) => (InRealFight ?? InBossFight)?.Invoke(id) == true;
 
     void IRunWorld.Changed(bool now) {
         _changedSince ??= DateTime.UtcNow;

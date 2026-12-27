@@ -123,11 +123,18 @@ internal partial class BossDeathManager {
             return new SteelDeathPlace(proxy.TargetSceneName, target.x, target.y, area);
         }
 
-        var fighting = _fightArea != null || _teleportManager.IsInBossFight;
+        var fighting = _fightArea != null || InRealFight;
         Vector3? spot = null;
         var way = "death";
         if (!fighting && !hero.cState.hazardDeath && !hero.cState.swimming) {
             spot = BodyGround(hero, hero.transform.position, CocoonReach);
+        }
+
+        // On spikes, in water and the like: the safe ground she was last on, where the game would have put her back
+        var before = PlayerData.instance.hazardRespawnLocation;
+        if (spot == null && before != Vector3.zero && (!fighting || hero.cState.hazardDeath)) {
+            way = "before_hazard";
+            spot = BodyGround(hero, before, CocoonReach);
         }
 
         // The game's markers, the closest first; they often hang in the air

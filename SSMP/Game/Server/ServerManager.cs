@@ -3502,7 +3502,7 @@ internal abstract partial class ServerManager : IServerManager {
             ServerSaveData, NetServer.SendWorldMessage, SendMessage,
             (id, status) => NetServer.GetUpdateManagerForClient(id)?.AddRunStatus(status)
         ) {
-            Settings = InternalServerSettings, Locate = LocatePlayer, InBossFight = IsInFight,
+            Settings = InternalServerSettings, Locate = LocatePlayer, InBossFight = IsInFight, InRealFight = IsInRealFight,
             Zones = id => _playerData.TryGetValue(id, out var p) && p.Whereabouts is { } at && at.Scene == p.CurrentScene
                 ? (at.Zone, at.MapZone)
                 : ("", ""),
@@ -3536,6 +3536,15 @@ internal abstract partial class ServerManager : IServerManager {
     private bool IsInFight(ushort id) =>
         _playerData.TryGetValue(id, out var p) && p.CurrentScene.Length > 0 &&
         (_teleportManager.IsInBossFight(p) || _bossDeathManager.FightOf(id).Fighting ||
+         _fightTracker.IsFightRunning(p.CurrentScene) && !_fightTracker.IsFallen(p.CurrentScene, id));
+
+    /// <summary>
+    /// As <see cref="IsInFight"/> without the games' word that a boss lives in the room, which a sleeping one gives too:
+    /// for binding a body. The game of who binds looks for an awake boss itself.
+    /// </summary>
+    private bool IsInRealFight(ushort id) =>
+        _playerData.TryGetValue(id, out var p) && p.CurrentScene.Length > 0 &&
+        (_bossDeathManager.FightOf(id).Fighting ||
          _fightTracker.IsFightRunning(p.CurrentScene) && !_fightTracker.IsFallen(p.CurrentScene, id));
 
     /// <summary>The world went on with the copy of a joining player: tell everybody, the joining one too.</summary>

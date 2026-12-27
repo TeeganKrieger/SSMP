@@ -155,7 +155,7 @@ internal class BindShow {
         if (!_safe && Health < _health) return "hit";
         _health = Health;
         if (_answered) return null;
-        return _bossDeath.InBossFight ? "boss_fight" : _whyNot();
+        return _bossDeath.InRealFight ? "boss_fight" : _whyNot();
     }
 
     private void Advance(HeroController hero, bool press, bool leave) {

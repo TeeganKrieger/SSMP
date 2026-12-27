@@ -36,6 +36,9 @@ namespace SSMP.Game.Client.Spectate;
 internal class WorldSpectator : IWorldSpectator {
     private const float FadeSeconds = 0.3f;
 
+    /// <summary>How fast another color than black is laid over the screen at the end.</summary>
+    private const float VeilSeconds = 0.2f;
+
     /// <summary>Seconds after a load for the server's word about the room and for the camera to find its place.</summary>
     private const float SettleSeconds = 0.35f;
 
@@ -80,6 +83,7 @@ internal class WorldSpectator : IWorldSpectator {
     private readonly SpectatorHero _hero = new();
     private readonly WatchView _view = new();
     private readonly WatchColours _colours = new();
+    private readonly WatchMasks _masks = new();
     private readonly WatchHud _hud = new();
     private readonly HudReporter _reporter;
     private readonly WatchText _text = new();
@@ -251,6 +255,16 @@ internal class WorldSpectator : IWorldSpectator {
         _ended = ended;
     }
 
+    public void EndBehind(Color veil, Action ended) {
+        if (!IsSpectating || _ending) return;
+
+        // Counts as the black of the end: nothing else is laid over it
+        _dark = true;
+        _darkAt = Time.unscaledTime;
+        Watching.Fade(veil, VeilSeconds);
+        End(ended);
+    }
+
     /// <summary>
     /// <c>/debug spectate &lt;name&gt;</c> and <c>off</c>: watch from a living hero, who comes back to where it was.
     /// </summary>
@@ -372,6 +386,7 @@ internal class WorldSpectator : IWorldSpectator {
         }
 
         _view.Restore();
+        _masks.Restore();
         _hero.Release();
         Unhook();
         _saveManager.DropSpectating();
@@ -395,6 +410,7 @@ internal class WorldSpectator : IWorldSpectator {
         _colours.Restore();
         try {
             _view.Restore();
+            _masks.Restore();
             _hero.Release();
             _saveManager.EndSpectating();
         } catch (Exception e) {
@@ -587,6 +603,7 @@ internal class WorldSpectator : IWorldSpectator {
             _seenAt = (_room, spot);
             // The light before the darkness, which keeps its own place
             _colours.Follow(spot);
+            _masks.Follow(spot);
             Watching.Aim(gameManager.cameraCtrl, _view, spot, ref _snap);
         } else Freeze(gameManager);
 
@@ -620,6 +637,7 @@ internal class WorldSpectator : IWorldSpectator {
         // The darkness at the screen's edges has to come from the parked hero to where the camera looks
         if (_seenAt.Room == room) {
             _colours.Follow(_seenAt.Position);
+            _masks.Follow(_seenAt.Position);
             Watching.Aim(gameManager.cameraCtrl, _view, _seenAt.Position, ref _snap);
         }
 

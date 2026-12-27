@@ -253,20 +253,49 @@ internal partial class RunManager {
             "run_wake", ("step", "start"), ("scene", _mine?.Wake?.Scene), ("marker", _mine?.Wake?.Marker),
             ("body", _mine?.Wake?.AtBody)
         );
-        if (Spectator is { IsActive: true }) {
-            Spectator.End(() => {
-                if (turn == _turn) MonoBehaviourUtil.Instance.StartCoroutine(Wake(turn, true));
-            });
+        if (Spectator is not { IsActive: true }) {
+            MonoBehaviourUtil.Instance.StartCoroutine(Wake(turn, false, Color.black));
+        } else if (_mine?.Wake is { AtBody: true } body && SceneUtil.GetCurrentSceneName() == body.Scene) {
+            MonoBehaviourUtil.Instance.StartCoroutine(WakeBehindWhite(turn));
         } else {
-            MonoBehaviourUtil.Instance.StartCoroutine(Wake(turn, false));
+            EndWatching(turn, Color.black);
         }
     }
 
-    private IEnumerator Wake(int turn, bool watched) {
+    private void EndWatching(int turn, Color veil) {
+        void Then() {
+            if (turn == _turn) MonoBehaviourUtil.Instance.StartCoroutine(Wake(turn, true, veil));
+        }
+
+        if (veil == Color.black) Spectator!.End(Then);
+        else Spectator!.EndBehind(veil, Then);
+    }
+
+    /// <summary>How far into the burst of the last bind the screen goes white, so as to be white with the carrier's.</summary>
+    private const float BurstLead = 0.45f;
+
+    /// <summary>
+    /// The body's room is watched: the word of the server comes while the carrier still binds. The watching goes on
+    /// until their last bind bursts, and the screen goes white with theirs.
+    /// </summary>
+    private IEnumerator WakeBehindWhite(int turn) {
+        var asked = Time.unscaledTime;
+        bool Burst() => BindLook.LastBurstAt > asked - 1f;
+        while (turn == _turn && !Burst() && Time.unscaledTime < asked + BindLight.LoopSeconds + 1.5f) yield return null;
+        if (turn == _turn && Burst()) yield return new WaitForSecondsRealtime(BurstLead);
+        if (turn != _turn) yield break;
+
+        TestEventLog.Log("run_wake", ("step", "white"), ("burst", Burst()), ("waited", Time.unscaledTime - asked));
+        if (Spectator is { IsActive: true }) EndWatching(turn, Color.white);
+        else MonoBehaviourUtil.Instance.StartCoroutine(Wake(turn, true, Color.black));
+    }
+
+    private IEnumerator Wake(int turn, bool watched, Color veil) {
         _blackFallback = false;
-        Fade(Color.black, 0.3f);
+        var black = veil == Color.black;
+        Fade(veil, black ? 0.3f : 0f);
         var gameManager = global::GameManager.instance;
-        yield return new WaitForSecondsRealtime(0.4f);
+        if (black) yield return new WaitForSecondsRealtime(0.4f);
         while (turn == _turn && (gameManager.IsInSceneTransition || gameManager.isPaused)) yield return null;
         var hero = HeroController.SilentInstance;
         if (turn != _turn || hero == null || _mine == null) {
@@ -280,11 +309,12 @@ internal partial class RunManager {
         if (_mine.Wake is { AtBody: true } body) {
             var lay = false;
             yield return _bossDeath.WakeAtBody(
-                body.Scene, new Vector2(body.X!.Value, body.Y!.Value), watched, WakeSeconds, () => turn == _turn,
+                body.Scene, new Vector2(body.X!.Value, body.Y!.Value), watched, veil, WakeSeconds, () => turn == _turn,
                 () => {
                     lay = true;
                     GameCameras.instance.HUDIn();
-                    Woken();
+                    // Saved all the same, but without the game's sign for it: she is being looked at
+                    Woken(true);
                 }
             );
             if (turn != _turn) yield break;
@@ -334,16 +364,17 @@ internal partial class RunManager {
     }
 
     /// <summary>At the wake place: tell the server, and take the half of the masks.</summary>
-    private void Woken() {
+    private void Woken(bool quietly = false) {
         _woke = _mine!.Revivals;
         _wounded = true;
+        _quietWound = quietly;
         ApplyMasks();
         Wound();
         HealthDisplay.RefreshWhenBack();
         Send(new RunAction { Kind = RunActionKind.Woke });
         _wokeResendAt = Time.unscaledTime + ResendSeconds;
         TestEventLog.Log("run_woke", ("health", PlayerData.instance.health), ("max", PlayerData.instance.maxHealth));
-        Save();
+        Save(quietly);
     }
 
     private void ResendWoke() {
@@ -366,7 +397,7 @@ internal partial class RunManager {
 
         _wounded = false;
         TestEventLog.Log("run_wound", ("health", PlayerData.instance.health));
-        Save();
+        Save(_quietWound);
     }
 
     private static void Wound() {
@@ -381,9 +412,26 @@ internal partial class RunManager {
         EventRegister.SendEvent(EventRegisterEvents.HealthUpdate);
     }
 
-    private static void Save() {
+    /// <summary>The game's count of the saves that show its sign: it only appears for the first.</summary>
+    private static readonly System.Reflection.FieldInfo? SaveSignCount = typeof(global::GameManager).GetField(
+        "saveIconShowCounter", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+    );
+
+    private bool _quietWound;
+
+    private static void Save(bool quietly = false) {
         try {
-            global::GameManager.instance.SaveGame(_ => { });
+            var gameManager = global::GameManager.instance;
+            if (!quietly || SaveSignCount?.GetValue(gameManager) is not int count) {
+                gameManager.SaveGame(_ => { });
+                return;
+            }
+
+            // One more that is said to show it already, until the save is done
+            SaveSignCount.SetValue(gameManager, count + 1);
+            gameManager.SaveGame(
+                _ => SaveSignCount.SetValue(gameManager, (int) SaveSignCount.GetValue(gameManager) - 1)
+            );
         } catch (Exception e) {
             Logger.Warn($"Could not save during the run: {e.Message}");
         }
