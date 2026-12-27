@@ -444,6 +444,10 @@ and send the player to her bench (`player_return`), also where `/return` is off.
 `hazard_respawn_forced` (`scene`, `stillRespawning`, `health`; 2026-12-27): the hero was in a hazard death for 5 s with no
 respawn (a second death while the first respawn still ran), the respawn was run again.
 
+Struck parts (2026-12-27): a fused wall that is hit sends `room_device_sent` with `type` = `strike`, the others log
+`room_device_applied` `strike` (`how`); a later entrant gets `room_state_received` `struck`. The rocks a spawner drops
+from its "Rock Pool" are the scene host's: the others log `room_device_applied` `rockdrop`.
+
 ### `boss_status` (client)
 
 Logged when the client's "in boss fight" status changes (also re-sent when the scene changes while true).

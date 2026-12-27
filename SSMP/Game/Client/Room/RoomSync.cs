@@ -1,4 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-27: struck fused walls and pool rocks are the same for all (StruckParts)
 
 using System;
 using System.Collections.Generic;
@@ -84,6 +86,7 @@ internal class RoomSync {
     private readonly RoomVolumes _volumes;
     private readonly CentipedeRoom _centipede = new();
     private readonly FallTraps _traps;
+    private readonly StruckParts _struckParts;
 
     /// <summary>States of room FSMs that are switched off yet, and until when they are waited for.</summary>
     private readonly List<(string[] Parts, float Until)> _later = [];
@@ -185,6 +188,10 @@ internal class RoomSync {
             if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, "paid|" + payment);
         });
         _traps = new FallTraps((trap, argument) => Pulse(FallTraps.PulseType, trap, argument));
+        _struckParts = new StruckParts(
+            () => entityManager.IsSceneRoleDetermined ? entityManager.IsSceneHost : null,
+            () => _netClient.IsConnected && othersInScene(), message => Send(RoomDataKind.Pulse, message)
+        );
         _follow = new FollowSync(entityManager);
         _silkHair = new SilkHairSync(entityManager);
         _cameraZones = new CameraZones(othersInScene);
@@ -435,6 +442,7 @@ internal class RoomSync {
         _volumes.Clear();
         _centipede.Clear();
         _traps.Clear();
+        _struckParts.Clear();
         RoomBroken.Forget();
         _later.Clear();
         foreach (var opening in _openings) opening.Clear();
@@ -893,6 +901,12 @@ internal class RoomSync {
                 } else how = "not_needed";
 
                 break;
+            case StruckParts.StrikeType:
+                how = _struckParts.Strike(parts[1]);
+                break;
+            case StruckParts.RockType:
+                how = _struckParts.Drop(parts[1], parts[2]);
+                break;
             case FallTraps.PulseType when parts.Length >= 4:
                 how = _traps.Fall(parts[1], parts[2], parts[3]);
                 break;
@@ -1042,6 +1056,8 @@ internal class RoomSync {
             }
         }
 
+        if (_netClient.IsConnected && !_struckParts.OnEvent(self, fsmEvent, sender)) return;
+
         if (!_wakes.Allow(self, fsmEvent)) return;
 
         if (_netClient.IsConnected && !BlueAngelGrab.Allow(self, fsmEvent)) return;
@@ -1183,6 +1199,11 @@ internal class RoomSync {
 
         // What fell is gone for the entrant too
         foreach (var message in _traps.Answers().ToArray()) {
+            count++;
+            _answers.Enqueue(() => message);
+        }
+
+        foreach (var message in _struckParts.Answers()) {
             count++;
             _answers.Enqueue(() => message);
         }
@@ -1406,6 +1427,9 @@ internal class RoomSync {
                 how = _looks.Apply(parts);
                 if (how == "") return;
 
+                break;
+            case StruckParts.StruckType:
+                how = _struckParts.Remove(parts[1]);
                 break;
             case FallTraps.StateType:
                 how = _traps.Remove(parts[1], parts[2]);
