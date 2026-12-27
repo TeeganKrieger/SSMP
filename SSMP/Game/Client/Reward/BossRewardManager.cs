@@ -81,6 +81,9 @@ internal class BossRewardManager {
 
     private readonly BossNews _news = new();
 
+    /// <summary>Where the boss lines are said, in turn with the other news.</summary>
+    public History.ChatNews ChatNews { set => _news.Chat = value; }
+
     /// <summary>The server's word that a boss fell in the room of this player, also one without a defeat flag.</summary>
     public event Action? DefeatedHere;
 

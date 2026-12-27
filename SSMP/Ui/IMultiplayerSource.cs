@@ -17,6 +17,9 @@ internal interface IMultiplayerSource {
     /// <summary>How solid the other players are shown in boss fights, in percent.</summary>
     int BossFightOpacity { get; set; }
 
+    /// <summary>Whether the chat tells what the players have done.</summary>
+    bool NewsInChat { get; set; }
+
     bool Steam { get; }
     MatchmakingState Matchmaking { get; }
     /// <summary>An attempt to join is on its way.</summary>

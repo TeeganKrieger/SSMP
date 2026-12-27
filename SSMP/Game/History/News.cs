@@ -1,0 +1,115 @@
+// Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+
+namespace SSMP.Game.History;
+
+/// <summary>What a line of news in the chat is about. Sent over the network.</summary>
+internal enum NewsKind : byte {
+    Wish = 0,
+    Flea = 1,
+    World = 2,
+    Gauntlet = 3,
+    Act = 4,
+    Ability = 5,
+    Crest = 6,
+    Upgrade = 7
+}
+
+/// <summary>
+/// The keys the news may be about. A game reports only its own gains (abilities, crests, upgrades, an act, a gauntlet);
+/// the server takes nothing that is not in these tables, the client words them. No game code: the standalone server
+/// reads them too.
+/// </summary>
+internal static class NewsTables {
+    /// <summary>The abilities by PlayerData flag; the silk skills are tools and no news.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Abilities = new Dictionary<string, string> {
+        ["hasDash"] = "Swift Step",
+        ["hasBrolly"] = "the Drifter's Cloak",
+        ["hasWalljump"] = "Cling Grip",
+        ["hasDoubleJump"] = "the Faydown Cloak",
+        ["hasHarpoonDash"] = "Clawline",
+        ["hasChargeSlash"] = "Needle Strike",
+        ["hasSuperJump"] = "Silk Soar",
+        ["hasNeedolin"] = "the Needolin",
+        ["hasNeedolinMemoryPowerup"] = "the Elegy of the Deep",
+        ["HasMelodyArchitect"] = "the Architect's Melody",
+        ["HasMelodyConductor"] = "the Conductor's Melody",
+        ["HasMelodyLibrarian"] = "the Vaultkeeper's Melody"
+    };
+
+    /// <summary>The crests a player can come to have, by the game's name of them.</summary>
+    public static readonly HashSet<string> Crests = [
+        "Hunter_v2", "Hunter_v3", "Reaper", "Wanderer", "Warrior", "Witch", "Toolmaster", "Spell", "Cursed",
+        "Seafarer", "Seafarer_v2"
+    ];
+
+    public static readonly IReadOnlyDictionary<string, string> Acts = new Dictionary<string, string> {
+        ["act2Started"] = "Act 2 has begun.",
+        ["blackThreadWorld"] = "Act 3 has begun."
+    };
+
+    /// <summary>Map zones of the game, as they stand in "won a gauntlet in ...".</summary>
+    public static readonly IReadOnlyDictionary<string, string> Areas = new Dictionary<string, string> {
+        ["PATH_OF_BONE"] = "the Marrow",
+        ["GREYMOOR"] = "Greymoor",
+        ["SHELLWOOD_THICKET"] = "Shellwood",
+        ["RED_CORAL_GORGE"] = "the Sands of Karak",
+        ["CITY_OF_SONG"] = "the Citadel",
+        ["THE_SLAB"] = "the Slab",
+        ["DUSTPENS"] = "Sinner's Road",
+        ["BELLTOWN"] = "Bellhart",
+        ["HUNTERS_NEST"] = "Hunter's March",
+        ["BONETOWN"] = "Bone Bottom",
+        ["MOSS_CAVE"] = "the Moss Grotto",
+        ["DOCKS"] = "the Deep Docks",
+        ["WILDS"] = "the Far Fields",
+        ["WEAVER_SHRINE"] = "a Weaver shrine",
+        ["BONECHURCH"] = "the Chapel",
+        ["MOSSTOWN"] = "the Mosslands",
+        ["LIBRARY"] = "the Whispering Vaults",
+        ["CLOVER"] = "Verdania",
+        ["UNDERSTORE"] = "the Underworks",
+        ["COG_CORE"] = "the Cogwork Core",
+        ["PEAK"] = "Mount Fay",
+        ["DUST_MAZE"] = "the Mist",
+        ["WARD"] = "the Whiteward",
+        ["HANG"] = "the High Halls",
+        ["ARBORIUM"] = "the Memorium",
+        ["CRADLE"] = "the Cradle",
+        ["JUDGE_STEPS"] = "the Blasted Steps",
+        ["CRAWLSPACE"] = "the Wormways",
+        ["WISP"] = "the Wisp Thicket",
+        ["SWAMP"] = "Bilewater",
+        ["ABYSS"] = "the Abyss",
+        ["AQUEDUCT"] = "the Putrified Ducts",
+        ["SURFACE"] = "the Surface",
+        ["FRONT_GATE"] = "the Grand Gate",
+        ["CORAL_CAVERNS"] = "the Sands of Karak",
+        ["PHARLOOM_BAY"] = "Pharloom Bay"
+    };
+
+    private static readonly Regex Upgrade = new(@"^(masks|spool|heart|needle):\d{1,3}:\d{1,3}$");
+
+    /// <summary>A scene name and a map zone, for a gauntlet.</summary>
+    private static readonly Regex Gauntlet = new(@"^[A-Za-z0-9_ ]{1,60}\|[A-Z_]{1,30}$");
+
+    /// <summary>Whether a player's game may report this.</summary>
+    public static bool IsReport(NewsKind kind, string subject) => kind switch {
+        NewsKind.Ability => Abilities.ContainsKey(subject),
+        NewsKind.Crest => Crests.Contains(subject),
+        NewsKind.Upgrade => Upgrade.IsMatch(subject),
+        NewsKind.Act => Acts.ContainsKey(subject),
+        NewsKind.Gauntlet => Gauntlet.IsMatch(subject) && Areas.ContainsKey(subject.Substring(subject.IndexOf('|') + 1)),
+        _ => false
+    };
+
+    /// <summary>The ID under which a shared boss reward gives the same thing, null where none does.</summary>
+    public static string? RewardId(NewsKind kind, string subject) => kind switch {
+        NewsKind.Ability => "pd:" + subject,
+        NewsKind.Crest => "crest:" + subject,
+        NewsKind.Upgrade when subject.StartsWith("heart:", System.StringComparison.Ordinal) => "pdint:silkRegenMax",
+        _ => null
+    };
+}

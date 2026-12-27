@@ -2635,6 +2635,17 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
   y 10.5 for both. With no hit dealt, `boss_fight_running` (`source` walls) is logged once her fight is on with somebody
   in the cave. `boss_defeat_announced` for `defeatedBlueAngel` has `record` `Blueblood Angel`.
 
+## News in the chat
+
+| Event | Fields | When |
+| --- | --- | --- |
+| `news_reported` | `kind`, `subject` | The player's game told the server of a gain of its own. |
+| `news_sent` | `kind`, `subject`, `players` | The server sent a line to everybody in the game (bosses go by `boss_message`). |
+| `news_shared_reward` | `subject` | A reported gain is a shared boss reward; the boss message says it, no line. |
+| `news_rate_limited` | `player`, `subject` | More than 5 reports of one player in a minute. |
+| `news_shown` | `text`, `icons` | A line appeared in the chat (boss lines too). |
+| `news_setting_set` | `on` | "News in the chat" was changed. |
+
 ## One use of a tool, one copy (branch fix/s48-rod)
 
 * `tool_use_counted` (client, thrower): `tool`. The tool FSM took the ammo of a use that was already sent at the

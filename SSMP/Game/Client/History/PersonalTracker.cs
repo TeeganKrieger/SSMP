@@ -21,21 +21,11 @@ internal class PersonalTracker {
 
     private const float WishInterval = 2f;
 
-    /// <summary>The abilities by PlayerData flag; the silk skills are tools and come with those.</summary>
-    public static readonly IReadOnlyDictionary<string, string> Abilities = new Dictionary<string, string> {
-        ["hasDash"] = "Swift Step",
-        ["hasBrolly"] = "the Drifter's Cloak",
-        ["hasWalljump"] = "Cling Grip",
-        ["hasDoubleJump"] = "the Faydown Cloak",
-        ["hasHarpoonDash"] = "Clawline",
-        ["hasChargeSlash"] = "Needle Strike",
-        ["hasSuperJump"] = "Silk Soar",
-        ["hasNeedolin"] = "the Needolin",
-        ["hasNeedolinMemoryPowerup"] = "the Elegy of the Deep",
-        ["HasMelodyArchitect"] = "the Architect's Melody",
-        ["HasMelodyConductor"] = "the Conductor's Melody",
-        ["HasMelodyLibrarian"] = "the Vaultkeeper's Melody"
-    };
+    /// <summary>The abilities by PlayerData flag.</summary>
+    public static IReadOnlyDictionary<string, string> Abilities => NewsTables.Abilities;
+
+    /// <summary>The acts that began since the last <see cref="Poll"/>.</summary>
+    public List<string> NewActs { get; } = [];
 
     private readonly HashSet<string> _seen = [];
     private readonly Dictionary<string, int> _numbers = new();
@@ -55,6 +45,11 @@ internal class PersonalTracker {
     public List<(HistoryKind Kind, string Subject)> Poll(PlayerData pd, float now) {
         var found = new List<(HistoryKind, string)>();
         var first = _numbers.Count == 0;
+
+        NewActs.Clear();
+        foreach (var flag in NewsTables.Acts.Keys) {
+            if (pd.GetBool(flag) && _seen.Add("act:" + flag) && !first) NewActs.Add(flag);
+        }
 
         foreach (var flag in Abilities.Keys) {
             if (pd.GetBool(flag) && _seen.Add("ability:" + flag) && !first) found.Add((HistoryKind.Ability, flag));

@@ -6,6 +6,7 @@
 // 2026-12-24: Chat messages are read as a collection so several in one packet all arrive
 // 2026-12-24 to 2026-12-25: Reads setting change, quest, whereabouts and picture part packets
 // 2026-12-25: Added the spectate packet
+// 2026-12-27: Chat news
 
 using SSMP.Networking.Packet.Data;
 
@@ -46,6 +47,8 @@ internal class ServerUpdatePacket : UpdatePacket<ServerUpdatePacketId> {
                 return new SpectateData();
             case ServerUpdatePacketId.SpectateHud:
                 return new SpectateHudData();
+            case ServerUpdatePacketId.News:
+                return new PacketDataCollection<NewsData>();
             case ServerUpdatePacketId.Run:
             case ServerUpdatePacketId.Hunt:
                 return new PacketDataCollection<Game.World.RunData>();

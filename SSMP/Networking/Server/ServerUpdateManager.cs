@@ -9,6 +9,7 @@
 // 2026-12-22 to 2026-12-23: Network simulator and resend queue for bad links; scale updates combined
 // 2026-12-23: Map zone and late-joiner map state, scene name on join data, shared history entries
 // 2026-12-24 to 2026-12-25: Quest state and refund, settings access and web page picture messages
+// 2026-12-27: Chat news
 
 using System;
 using System.Collections.Generic;
@@ -793,6 +794,15 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
                     Present = data.Present, Record = data.Record
                 }
             );
+        }
+    }
+
+    /// <summary>
+    /// Add a line of news for the chat.
+    /// </summary>
+    public void AddNews(NewsData data) {
+        lock (Lock) {
+            GetOrCreateCollection<NewsData>(ClientUpdatePacketId.News).DataInstances.Add(data);
         }
     }
 

@@ -5,6 +5,7 @@
 // 2026-12-21: Added IDs for scene effects, arenas, boss deaths, boss joining and room devices
 // 2026-12-24 to 2026-12-25: Added IDs for quests, setting changes, map position and picture parts
 // 2026-12-25: Added the spectate packet
+// 2026-12-27: Chat news
 
 namespace SSMP.Networking.Packet.Update;
 
@@ -175,5 +176,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// The display of a player who is watched.
     /// </summary>
-    SpectateHud = 32
+    SpectateHud = 32,
+
+    /// <summary>
+    /// A gain of the player's own that the others are told of.
+    /// </summary>
+    News = 33
 }

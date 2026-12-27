@@ -90,6 +90,27 @@ internal partial class ArenaSync {
     public bool HasGauntlet => _arenas.Values.Any(a => a.Scene != null && GauntletRooms.Is(a.Scene)) &&
                                !HasBossEntity();
 
+    /// <summary>A gauntlet was won here, with the zone of the map it is in.</summary>
+    public event Action<string>? GauntletWon;
+
+    /// <summary>Scene host: tell of a gauntlet whose end came after it was seen running.</summary>
+    private void NoteGauntlet(BattleArena arena) {
+        var phase = arena.Phase;
+        if (phase is ArenaPhase.Locked or ArenaPhase.Started) {
+            if (!GauntletRooms.Is(arena.Scene)) return;
+
+            arena.RanAsGauntlet = true;
+            // Also dead at the end, so looked at while it runs
+            arena.RanWithBoss |= HasBossEntity();
+        } else if (phase == ArenaPhase.Completed && arena.RanAsGauntlet) {
+            arena.RanAsGauntlet = false;
+            var gameManager = global::GameManager.SilentInstance;
+            if (!arena.RanWithBoss && gameManager != null) {
+                GauntletWon?.Invoke(CurrentScene + "|" + gameManager.GetCurrentMapZone());
+            }
+        }
+    }
+
     private bool HasBossEntity() => _entityManager.ActiveEntities.Any(BossRegistry.IsFightableBoss);
 
     /// <summary>

@@ -1,5 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
-// 2026-12-27: Lines for rescued fleas
+// 2026-12-27: Lines for rescued fleas; the news of the chat
 
 using System;
 using System.Collections.Generic;
@@ -95,6 +95,105 @@ internal static class HistoryText {
         }
 
         return lines;
+    }
+
+    /// <summary>
+    /// A line of the chat news and its picture: the same names and pictures as on the page. Null where the thing has no
+    /// name here.
+    /// </summary>
+    public static (string Text, Sprite? Icon)? News(NewsKind kind, string subject, string players) {
+        players = players.Replace("<", "").Replace(">", "");
+        var icon = new HistoryEntry { Subject = subject };
+        try {
+            switch (kind) {
+                case NewsKind.Flea: {
+                    if (!WorldEvents.Fleas.TryGetValue(subject, out var flea)) return null;
+
+                    var count = FleaCount(subject);
+                    var text = $"{players} rescued a flea in {flea.Area}";
+                    text += count is { } c ? $" ({c.Saved} of {c.Total})." : ".";
+                    if (count is { } all && all.Saved >= all.Total) text += " That was the last flea!";
+                    icon.Kind = HistoryKind.Flea;
+                    return (text, Icon(icon) ?? PaneSign(InventoryPaneList.PaneTypes.Inv));
+                }
+                case NewsKind.World:
+                    return WorldEvents.Opened.TryGetValue(subject, out var place)
+                        ? ($"{players} opened {place}.", PaneSign(InventoryPaneList.PaneTypes.Map))
+                        : null;
+                case NewsKind.Act:
+                    return NewsTables.Acts.TryGetValue(subject, out var act)
+                        ? (act, PaneSign(InventoryPaneList.PaneTypes.Map))
+                        : null;
+                case NewsKind.Gauntlet:
+                    return NewsTables.Areas.TryGetValue(subject.Substring(subject.IndexOf('|') + 1), out var area)
+                        ? ($"{players} won a gauntlet in {area}.", PaneSign(InventoryPaneList.PaneTypes.Journal))
+                        : null;
+                case NewsKind.Wish: {
+                    string? name = Wish(subject)?.DisplayName;
+                    if (string.IsNullOrEmpty(name)) return null;
+
+                    icon.Kind = HistoryKind.Wish;
+                    return ($"{players} completed the wish \"{name}\".",
+                        Icon(icon) ?? PaneSign(InventoryPaneList.PaneTypes.Quests));
+                }
+                case NewsKind.Ability: {
+                    if (!NewsTables.Abilities.TryGetValue(subject, out var ability)) return null;
+
+                    return ($"{players} got {ability}.",
+                        RewardIcons.For("pd:" + subject) ?? PaneSign(InventoryPaneList.PaneTypes.Inv));
+                }
+                case NewsKind.Crest: {
+                    var crest = ToolItemManager.GetCrestByName(subject);
+                    string? name = crest == null ? null : crest.DisplayName;
+                    if (string.IsNullOrEmpty(name)) return null;
+
+                    return ($"{players} received the {name} crest.",
+                        RewardIcons.For("crest:" + subject) ?? PaneSign(InventoryPaneList.PaneTypes.Tools));
+                }
+                case NewsKind.Upgrade: {
+                    var what = subject.Split(':')[0];
+                    var text = what switch {
+                        "masks" => $"{players} completed a mask.",
+                        "spool" => $"{players} extended the silk spool.",
+                        "heart" => $"{players} received a Silk Heart.",
+                        "needle" => $"{players} upgraded the needle.",
+                        _ => null
+                    };
+                    if (text == null) return null;
+
+                    icon.Kind = HistoryKind.Upgrade;
+                    return (text, Icon(icon) ?? PaneSign(InventoryPaneList.PaneTypes.Tools));
+                }
+                default:
+                    return null;
+            }
+        } catch (Exception e) {
+            Logger.Debug($"News {kind} {subject} left out: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The fleas saved and all there are, by the game's own counter, with the one of this flag counted as saved. Null
+    /// where the game does not tell.
+    /// </summary>
+    private static (int Saved, int Total)? FleaCount(string flag) {
+        var counter = GlobalSettings.Gameplay.FleasCollectedCounter;
+        var counts = counter?.GetType().GetMethod("GetCounts", BindingFlags.NonPublic | BindingFlags.Instance);
+        if (counts == null || PlayerData.instance == null) return null;
+
+        var values = new object[] { 0, 0 };
+        counts.Invoke(counter, values);
+        var saved = (int) values[0] + (PlayerData.instance.GetBool(flag) ? 0 : 1);
+        var total = (int) values[1];
+        return total > 0 ? (System.Math.Min(saved, total), total) : null;
+    }
+
+    /// <summary>The white sign of one of the inventory's panes.</summary>
+    public static Sprite? PaneSign(InventoryPaneList.PaneTypes type) {
+        var list = InventoryPaneList._instance;
+        var pane = list == null ? null : list.GetPane(type);
+        return pane == null ? null : pane.ListIcon;
     }
 
     private static string Day(DateTime day, DateTime today) {

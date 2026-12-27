@@ -22,6 +22,7 @@
 // 2026-12-27: Others can be shown see-through in boss fights; Tab changes inventory panes
 // 2026-12-27: /unstick gets the return manager
 // 2026-12-27: Shared traps setting handed to the room sync
+// 2026-12-27: Chat news
 
 using System;
 using System.Collections.Generic;
@@ -216,6 +217,9 @@ internal partial class ClientManager : IClientManager {
 
     /// <summary>The History page of the inventory.</summary>
     private readonly History.HistoryManager _history;
+
+    /// <summary>The news in the chat.</summary>
+    private readonly History.ChatNews _chatNews;
 
     /// <summary>The quests that belong to the world.</summary>
     private readonly Quest.QuestSync _questSync;
@@ -445,9 +449,13 @@ internal partial class ClientManager : IClientManager {
         Entity.Action.RoarStun.IsAway = () => _teleportManager.IsTeleporting || BossDeath.BossDeathManager.IsHolding ||
                                               Spectate.WorldSpectator.IsSpectating || _runManager?.IsOut == true;
         _history = new History.HistoryManager(netClient);
+        _chatNews = new History.ChatNews(netClient, modSettings);
+        _history.Gained = _chatNews.Report;
+        _arenaSync.GauntletWon += subject => _chatNews.Report(Game.History.NewsKind.Gauntlet, subject);
         _bossRewardManager = new BossRewardManager(
             netClient, _entityManager, serverSettings, () => _username ?? ""
         ) {
+            ChatNews = _chatNews,
             InBossFight = () => _teleportManager.IsInBossFight,
             // Hunters get no boss rewards: what they get follows the runners
             OwnCharacter = () => _saveManager.HasSessionCharacter && !HuntLink.Current.IsHunter,
@@ -641,6 +649,7 @@ internal partial class ClientManager : IClientManager {
             _saveManager.DeregisterHooks();
             _bossRewardManager.DeregisterHooks();
             _history.Disconnect();
+            _chatNews.Reset();
             _questSync.DeregisterHooks();
             _arenaSync.DeregisterHooks();
             _roomSync.DeregisterHooks();
@@ -800,6 +809,7 @@ internal partial class ClientManager : IClientManager {
                 ClientUpdatePacketId.BossReward,
                 _bossRewardManager.OnBossReward
             );
+            _packetManager.RegisterClientUpdatePacketHandler<NewsData>(ClientUpdatePacketId.News, _chatNews.OnNews);
             _packetManager.RegisterClientUpdatePacketHandler<HistoryData>(
                 ClientUpdatePacketId.History,
                 _history.OnHistory
@@ -845,6 +855,7 @@ internal partial class ClientManager : IClientManager {
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.SemiReset);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.BossReward);
             _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.History);
+            _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.News);
             _questSync.DeregisterPacketHandlers(_packetManager);
             _arenaSync.DeregisterPacketHandlers(_packetManager);
             _roomSync.DeregisterPacketHandlers(_packetManager);

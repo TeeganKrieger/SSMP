@@ -36,6 +36,8 @@ Playing together
 * 2026-12-24 to 2026-12-25: downed instead of dead in boss fights, shared quests and donations
 * 2026-12-27: gauntlets work like boss fights, shared fleas, setting for shared traps and crumbling platforms, setting for
   getting downed players up during a boss fight, other players see-through in boss fights, fixes from the first long session
+* 2026-12-27: news in the chat (bosses, gauntlets, fleas, wishes, stations, acts and each player's new abilities, crests and
+  upgrades), with pictures; can be turned off
 
 Gamemodes
 

@@ -10,6 +10,7 @@
 // 2026-12-25: Removed the export button; a character is imported on the save selection instead
 // 2026-12-25: The difficulty belongs to the character now and is not offered here
 // 2026-12-27: Holds the setting for how solid others are shown in boss fights
+// 2026-12-27: Chat news
 
 using System;
 using System.Collections;
@@ -258,6 +259,15 @@ internal class ConnectInterface : IMultiplayerSource {
             _modSettings.BossFightOpacity = value;
             _modSettings.Save();
             TestEventLog.Log("others_opacity_set", ("percent", value));
+        }
+    }
+
+    public bool NewsInChat {
+        get => _modSettings.NewsInChat;
+        set {
+            _modSettings.NewsInChat = value;
+            _modSettings.Save();
+            TestEventLog.Log("news_setting_set", ("on", value));
         }
     }
 
