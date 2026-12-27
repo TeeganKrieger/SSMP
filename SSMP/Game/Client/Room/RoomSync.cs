@@ -90,6 +90,9 @@ internal class RoomSync {
 
     /// <summary>Who of the room has a hidden Hornet.</summary>
     public readonly HeroHiddenSync HeroHidden;
+    private readonly CrestShrineShow _crestShrine = new();
+    private readonly CarriedBerryLeft _carriedBerry = new();
+    private readonly ShrineGateLate _shrineGate;
 
     /// <summary>States of room FSMs that are switched off yet, and until when they are waited for.</summary>
     private readonly List<(string[] Parts, float Until)> _later = [];
@@ -227,6 +230,9 @@ internal class RoomSync {
             () => entityManager.IsSceneRoleDetermined ? entityManager.IsSceneHost : null, othersInScene,
             message => Send(RoomDataKind.Pulse, message)
         );
+        _shrineGate = new ShrineGateLate(message => {
+            if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, message);
+        });
         _wisps = new WispSync(entityManager, message => Send(RoomDataKind.Pulse, message));
         _randomParts = new RandomPartsSync(entityManager, othersInScene, message => Send(RoomDataKind.Pulse, message));
         _seeds = new SceneSeeds(() => _netClient.IsConnected);
@@ -450,6 +456,9 @@ internal class RoomSync {
         _traps.Clear();
         _struckParts.Clear();
         HeroHidden.Clear();
+        _crestShrine.Clear();
+        _carriedBerry.Clear();
+        _shrineGate.Clear();
         RoomBroken.Forget();
         _later.Clear();
         foreach (var opening in _openings) opening.Clear();
@@ -528,6 +537,15 @@ internal class RoomSync {
         _quests.Update();
         _volumes.Update();
         _centipede.Update();
+        _crestShrine.Update((phase, binds) => {
+            if (_othersInScene()) {
+                _netClient.UpdateManager.UpdatePlayerAnimation(
+                    Animation.AnimationClip.DownedFall, 0, [(byte) phase, (byte) binds, 1]
+                );
+            }
+        });
+        _carriedBerry.Update();
+        _shrineGate.Update();
         ApplyLater();
         SendSwitches();
         ApplySwitches();
@@ -823,6 +841,11 @@ internal class RoomSync {
 
         if (parts[0] == SilkHeartOfferSync.PulseType) {
             _silkHearts.OnMessage();
+            return;
+        }
+
+        if (parts[0] == ShrineGateLate.PulseType) {
+            _shrineGate.OnMessage();
             return;
         }
 

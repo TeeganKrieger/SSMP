@@ -1839,12 +1839,35 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 ### `room_state_applied`
 
 A received world value was shown on an object of the current room. Fields: `scene`, `kind` (`item` persistent bool,
-`item_int` persistent int of a script, `flag` PlayerData bool), `object`, `how`: `live` (with animation and sound),
-`loaded` (silently, as when the room loads: within 3 s of entering or with the join overlay), `fsm_restart` (FSM object,
-its first states ran again), `hero_near` (sliding platform not moved under or into the hero; it already saves the new place),
+`item_int` persistent int of a script, `flag` PlayerData bool), `object`, `how`: `live` (with animation and sound), `opening` (the outer door of the Halfway House: a picture
+of it slides up),
+`loaded` (silently, as when the room loads: within 3 s of entering or with the join overlay); for an FSM object:
+`fsm_live` (its own break or unlock plays from the start, as for who did it: breakable wall, blast wall, collapsing
+floor, moss vines, jail door, pay machine of a bench), `fsm_done` (put into the state it takes when it finds itself
+activated), `fsm_setting_up` (its variable was set before its check), `fsm_restart` (no such state known: its first
+states ran again), `hero_near` (sliding platform not moved under or into the hero; it already saves the new place),
 `hero_left` (that platform moved now that the hero is away), `riding` (lift the local player stands on), `waiting` (lock or
 toll held back until the local player has finished talking or paying), `failed`. `item` also covers moss cocoons and
 black thread cores (things with hit points): `live` they die as from a hit, with drops for this player too.
+`item_int` with `how=live` is also a step of a shrine (`StateChangeSequence`) run as for who set it off; `flag` with
+`how=loaded` also a gate that is gone once its flag is set, for a player who has just come in.
+`kind=flag_fsm` is an FSM of the room brought to a world flag; for a Bellway station another player bought, `how` is
+the state it was put into (`Sequence Animation` plays it, `Map Up` shows it built).
+
+* `client_pickup_physics_kept` (client, `EntityInitializer`): `object`. Something to collect that an enemy carries (a
+  Mossberry) keeps its physics on the copy, so that it falls there too and each player picks up their own.
+
+* `crest_shrine_show_sent` (`CrestShrineShow`, the player at the shrine): `state`, `phase`, `binds`. The others draw
+  the binding on that player's copy, on the body of their own shrine (`downed_fall_shown` with `variant` 6 to 10 there).
+
+* `carried_berry_left` (`CarriedBerryLeft`): the Mossberry of a carrier that is not there was put at its place, for a
+  player who has not had it. Fields: `x`, `y`.
+
+* `shrine_gate_opened_late` (`ShrineGateLate`): this player came into a Bellshrine while its sequence ran for the
+  others, and its gate was opened once theirs had ended. Fields: `object`, `state`.
+
+* `door_opening_sound` (`RoomLiveState`, with the outer door of the Halfway House): `found`, whether the sound of the
+  inner door could be had.
 
 ## What a room picks with the scene seed (`SceneSeeds`)
 

@@ -9,6 +9,7 @@
 // 2026-12-21: A second init pass fills empty object references; the original's parent is remembered
 // 2026-12-22: Placeholder objects are followed to the real boss scene
 // 2026-12-23: Added a check for whether a state name is an init state
+// 2026-12-27: A pickup that an enemy carries keeps its own physics on a client, each player's is their own
 
 using System;
 using System.Collections.Generic;
@@ -260,12 +261,26 @@ internal static class EntityInitializer {
             return;
         }
 
+        if (IsCarriedPickup(rigidbody)) {
+            TestEventLog.Log("client_pickup_physics_kept", ("object", rigidbody.name));
+            return;
+        }
+
         if (!OriginalBodyTypes.TryGetValue(rigidbody, out _)) {
             OriginalBodyTypes.Add(rigidbody, new StrongBox<RigidbodyType2D>(rigidbody.bodyType));
         }
 
         rigidbody.bodyType = RigidbodyType2D.Kinematic;
     }
+
+    /// <summary>
+    /// Something to collect that the enemy carries and lets fall (the Mossberry of the berry carriers). Its place is
+    /// not sent, and every player picks up their own: kinematic, it flew off with its throw and never came down.
+    /// </summary>
+    private static bool IsCarriedPickup(Rigidbody2D rigidbody) =>
+        rigidbody.GetComponent<CollectableItemPickup>() != null ||
+        rigidbody.GetComponent<FlingSelf>() != null &&
+        rigidbody.GetComponents<PlayMakerFSM>().Any(f => f.FsmStates.Any(s => s.Name == "Collect"));
 
     /// <summary>
     /// Makes a client body kinematic again that something made dynamic (a replayed FSM action, a script of the enemy).

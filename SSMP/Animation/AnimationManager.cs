@@ -13,6 +13,7 @@
 // 2026-12-25: fall animation of a downed player played on other players and stopped by any new clip
 // 2026-12-26: the failing Bind (Cursed crest, infested carrier) is shown to other players
 // 2026-12-26: which bind of a body another player is at is passed on, for its light
+// 2026-12-27: a bind at a crest shrine is drawn on the shrine's body
 
 using System.Collections.Generic;
 using System.Linq;
@@ -1225,7 +1226,9 @@ internal class AnimationManager {
             if (effectInfo is { Length: > 0 }) {
                 DownShow.PlayRemote(
                     playerObject, effectInfo[0], name => FindPlayerClip(playerObject, name, crestType, beastRage),
-                    effectInfo.Length > 1 ? effectInfo[1] : 0
+                    effectInfo.Length > 1 ? effectInfo[1] : 0,
+                    // A third byte: the bind of a crest shrine, drawn on the shrine's body
+                    effectInfo.Length > 2
                 );
             }
 
