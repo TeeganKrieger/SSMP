@@ -17,6 +17,7 @@
 // 2026-12-26: /debug take
 // 2026-12-26: /debug animations
 // 2026-12-26: /debug bundles
+// 2026-12-26: The debug command no longer gets what tried out looks; watching needs no gamemode
 // 2026-12-26: the own name is given to the run, for the label over the own body
 
 using System;
@@ -401,7 +402,7 @@ internal partial class ClientManager : IClientManager {
             () => _returnManager?.Execute(true, true)
         );
         _worldSpectator = new Spectate.WorldSpectator(
-            netClient, _playerData, _teleportManager, _saveManager, () => _worldSession!.Gamemode
+            netClient, _playerData, _teleportManager, _saveManager
         );
         // Down in a fight, dead in a Steel Soul run or watching
         Func<bool> isOut = () =>
@@ -663,9 +664,7 @@ internal partial class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new AddonCommand(_addonManager, _netClient));
         _commandManager.RegisterCommand(
             new DebugCommand(
-                variant => _bossDeathManager.ShowDemo(variant), _worldSpectator.Debug, _runManager.DebugLooks,
-                _runManager.DebugTake, _runManager.DebugCocoon,
-                _runManager.DebugAnimations, _runManager.DebugBundles
+                variant => _bossDeathManager.ShowDemo(variant), _runManager.DebugAnimations
             )
         );
         _commandManager.RegisterCommand(new InviteCommand());

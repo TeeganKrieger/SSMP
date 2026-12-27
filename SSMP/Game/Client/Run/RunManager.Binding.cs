@@ -72,24 +72,17 @@ internal partial class RunManager {
 
         ShowBindPrompt(null);
         var character = target.Character;
-        TestEventLog.Log("bind_body", ("step", "start"), ("character", character), ("debug", character.Length == 0));
-        if (character.Length == 0) {
-            Binder.Start("", target.Body.Spot, () => _bindShow!.Confirm(), () => null, TriedBound);
-        } else {
-            var scene = SceneUtil.GetCurrentSceneName();
-            Binder.Start(
-                character, target.Body.Spot,
-                () => Send(new RunAction { Kind = RunActionKind.Bind, Character = character, Scene = scene }),
-                () => WhyNoBind(character), _ => { }
-            );
-        }
+        TestEventLog.Log("bind_body", ("step", "start"), ("character", character));
+        var scene = SceneUtil.GetCurrentSceneName();
+        Binder.Start(
+            character, target.Body.Spot,
+            () => Send(new RunAction { Kind = RunActionKind.Bind, Character = character, Scene = scene }),
+            () => WhyNoBind(character)
+        );
     }
 
-    /// <summary>The body within reach whose full cocoon the own player carries; of a try, an empty name.</summary>
+    /// <summary>The body within reach whose full cocoon the own player carries.</summary>
     private (string Character, BodyVisual Body)? Target(HeroController hero) {
-        if (_triedBody != null && _try is { Real: true, Cocoons: > 0 } && _try.Fill[0] >= 1f &&
-            Reaches(hero, _triedBody)) return ("", _triedBody);
-
         if (!Active || !_loaded || _phase != Phase.Playing) return null;
 
         foreach (var cocoon in Carried) {

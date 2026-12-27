@@ -335,7 +335,7 @@ internal partial class RunManager : IRunMenu {
         try {
             UpdateCocoonInput();
             UpdateWatchInput();
-            // Every frame: what is seen moves and fades smoothly. The aura can be tried out without a run
+            // Every frame: what is seen moves and fades smoothly. Also ends what is shown when the run is over
             UpdateLooks();
             if (Time.unscaledTime < _nextTick) return;
 

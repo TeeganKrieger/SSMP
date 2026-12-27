@@ -11,8 +11,14 @@ namespace SSMP.Game.Client.Run;
 /// grows stronger. Full it is a wide glow that breathes slowly, after one sweep from the feet to the tips.
 /// </summary>
 [DefaultExecutionOrder(1001)]
-internal class OutlineFill : ProgressAura {
+internal class OutlineFill : MonoBehaviour {
     private const float Width = 0.045f;
+
+    /// <summary>The step in depth behind her.</summary>
+    private const float Step = 0.001f;
+
+    /// <summary>The colour of an empty cocoon and that of a full one.</summary>
+    private static readonly Color Carry = Color.black, Whole = new(0.96f, 0.97f, 1f);
 
     /// <summary>How long the sweep takes as it becomes full.</summary>
     private const float SweepSeconds = 0.5f;
@@ -40,6 +46,13 @@ internal class OutlineFill : ProgressAura {
     private readonly Vector3[] _corner = new Vector3[8];
     private readonly Vector2[] _cornerUv = new Vector2[8];
 
+    /// <summary>How full the cocoon is, from 0 to 1, and whether it is full.</summary>
+    public float Fill;
+
+    public bool Full;
+
+    private Transform _carrier = null!;
+    private Renderer _look = null!;
     private Mesh _mesh = null!;
     private MeshRenderer _renderer = null!;
     private Transform _shape = null!;
@@ -47,31 +60,37 @@ internal class OutlineFill : ProgressAura {
     private float _level, _flash, _fill, _time, _sweep = 2f;
     private bool _started, _wasFull;
 
-    public override void Make(Renderer look, Transform carrier) {
-        base.Make(look, carrier);
+    public void Make(Renderer look, Transform carrier) {
+        _look = look;
+        _carrier = carrier;
         _sprite = carrier.GetComponent<tk2dSprite>();
         _mesh = new Mesh();
         _mesh.MarkDynamic();
-        var part = Part("Shape", Step, _mesh, Flat(Texture2D.whiteTexture));
+        var part = new GameObject("Shape") { layer = look.gameObject.layer == 2 ? 0 : look.gameObject.layer };
+        part.transform.SetParent(transform, false);
+        part.AddComponent<MeshFilter>().sharedMesh = _mesh;
+        _renderer = part.AddComponent<MeshRenderer>();
+        _renderer.sharedMaterial = Flat(Texture2D.whiteTexture);
+        _renderer.sortingLayerID = look.sortingLayerID;
+        _renderer.sortingOrder = look.sortingOrder;
         _shape = part.transform;
-        _renderer = part.GetComponent<MeshRenderer>();
     }
 
     private void LateUpdate() {
-        if (Carrier == null || _sprite == null) return;
+        if (_carrier == null || _sprite == null) return;
 
         var passed = Time.deltaTime;
         var definition = _sprite.CurrentSprite;
         var material = definition == null ? null
             : definition.materialInst != null ? definition.materialInst : definition.material;
-        _renderer.enabled = Look.enabled && material != null && material.mainTexture != null;
+        _renderer.enabled = _look.enabled && material != null && material.mainTexture != null;
         if (!_renderer.enabled) return;
 
         _renderer.sharedMaterial = Flat(material!.mainTexture!);
         // Where she is drawn, a little behind her
-        _shape.position = Carrier.position + new Vector3(0f, 0f, Step);
-        _shape.rotation = Carrier.rotation;
-        _shape.localScale = Carrier.lossyScale;
+        _shape.position = _carrier.position + new Vector3(0f, 0f, Step);
+        _shape.rotation = _carrier.rotation;
+        _shape.localScale = _carrier.lossyScale;
 
         var fill = Full ? 1f : Mathf.Clamp01(Fill);
         if (!_started) {
@@ -94,10 +113,9 @@ internal class OutlineFill : ProgressAura {
 
     private void Build(tk2dSpriteDefinition definition) {
         var scale = _sprite!.scale;
-        var size = Mathf.Max(0.01f, Mathf.Abs(Carrier.lossyScale.y));
+        var size = Mathf.Max(0.01f, Mathf.Abs(_carrier.lossyScale.y));
         var pulse = Full ? 0.5f + 0.5f * Mathf.Sin(_time * 3f) : 0f;
-        var width = Width * Size * (1f + 0.25f * pulse) / size;
-        var strength = Mathf.Clamp01(Strength);
+        var width = Width * (1f + 0.25f * pulse) / size;
 
         _points.Clear();
         _uvs.Clear();
@@ -105,10 +123,10 @@ internal class OutlineFill : ProgressAura {
         _triangles.Clear();
 
         if (Full) {
-            Ring(width, Faint(Whole, 0.45f * strength), float.MinValue, float.MaxValue, 8);
-            Ring(width * 2f, Faint(Whole, (0.14f + 0.06f * pulse) * strength), float.MinValue, float.MaxValue, 12);
-            Ring(width * 3.2f, Faint(Whole, (0.08f + 0.05f * pulse) * strength), float.MinValue, float.MaxValue, 12);
-            Ring(width * 4.6f, Faint(Whole, (0.04f + 0.025f * pulse) * strength), float.MinValue, float.MaxValue, 12);
+            Ring(width, Faint(Whole, 0.45f), float.MinValue, float.MaxValue, 8);
+            Ring(width * 2f, Faint(Whole, 0.14f + 0.06f * pulse), float.MinValue, float.MaxValue, 12);
+            Ring(width * 3.2f, Faint(Whole, 0.08f + 0.05f * pulse), float.MinValue, float.MaxValue, 12);
+            Ring(width * 4.6f, Faint(Whole, 0.04f + 0.025f * pulse), float.MinValue, float.MaxValue, 12);
         } else {
             // Empty a wide black halo; with the fill a light line grows inside it and the halo goes
             var bright = 1f + 0.4f * _flash;
@@ -117,9 +135,7 @@ internal class OutlineFill : ProgressAura {
             if (halo > 0f) {
                 // A thin cool grey edge outside the halo, or it is lost in a dark room. It is drawn first: the halo covers
                 // all of it but that edge
-                if (Carry.maxColorComponent < 0.45f) {
-                    Band(Halo + 0.45f, new Color(0.42f, 0.49f, 0.60f), 0.065f * halo * Rim, 12);
-                }
+                Band(Halo + 0.45f, new Color(0.42f, 0.49f, 0.60f), 0.065f * halo, 12);
 
                 Band(Halo, Carry, 0.05f * halo, 12);
                 Band(Halo * 0.66f, Carry, 0.085f * halo, 12);
@@ -132,14 +148,14 @@ internal class OutlineFill : ProgressAura {
             Band(Mathf.Max(1.1f, reach * 0.36f), colour, At(Inner, _level) * bright, 8);
 
             void Band(float away, Color shade, float alpha, int ways) =>
-                Ring(width * away, Faint(shade, alpha * strength), float.MinValue, float.MaxValue, ways);
+                Ring(width * away, Faint(shade, alpha), float.MinValue, float.MaxValue, ways);
         }
 
         // Becoming full: one short bright sweep from the feet to the tips
         if (_sweep < 1f) {
             var box = _sprite.GetBounds();
             var at = box.min.y + box.size.y * 1.1f * _sweep;
-            Ring(width * 2.8f, Faint(Color.white, 0.6f * strength), at - 0.2f, at + 0.2f, 8);
+            Ring(width * 2.8f, Faint(Color.white, 0.6f), at - 0.2f, at + 0.2f, 8);
         }
 
         _mesh.Clear();

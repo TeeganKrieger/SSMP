@@ -73,7 +73,7 @@ internal class TakeShow {
 
     private Step? _step;
     private string _character = "";
-    private bool _debug, _confirmed, _relinquished, _dark, _owesControl;
+    private bool _confirmed, _relinquished, _dark, _owesControl;
     private float _time, _stepTime, _answerBy, _rising;
     private string _scene = "";
     private Vector3 _figure;
@@ -106,15 +106,14 @@ internal class TakeShow {
     /// </summary>
     /// <param name="character">Whose cocoon.</param>
     /// <param name="figure">Where the cocoon lay.</param>
-    /// <param name="answerSeconds">How long the server has to say that it is hers; 0 with nobody to ask.</param>
+    /// <param name="answerSeconds">How long the server has to say that it is hers.</param>
     /// <param name="shadow">The dark Hornet out of it, null without one.</param>
     public void Start(string character, Vector3 figure, GameObject? shadow, float answerSeconds) {
         if (Running) Release("another");
 
         _character = character;
         _figure = figure;
-        _debug = answerSeconds <= 0f;
-        _confirmed = _debug;
+        _confirmed = false;
         _answerBy = Time.unscaledTime + answerSeconds;
         _time = _stepTime = 0f;
         _scene = SceneUtil.GetCurrentSceneName();
@@ -178,7 +177,7 @@ internal class TakeShow {
         if (hero.cState.dead || hero.cState.hazardDeath) return "death";
         if (IsOthers(hero)) return "down";
         if (!Equals(_fight, _bossDeath.PhaseHere)) return "boss_fight";
-        return _debug ? null : _whyNot();
+        return _whyNot();
     }
 
     /// <summary>Whether something else holds her now, which her control is left to.</summary>

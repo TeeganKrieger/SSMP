@@ -230,22 +230,7 @@ internal partial class RunManager {
         return Match && HuntLink.Current.Status?.Phase != HuntPhase.Running ? "match" : null;
     }
 
-    /// <summary><c>/debug take</c>: the taking of a cocoon next to the own player, without any.</summary>
-    public void DebugTake() {
-        var hero = HeroController.SilentInstance;
-        if (hero == null || !_netClient.IsConnected || Take.Running) return;
-
-        var at = hero.transform.position + new Vector3(hero.cState.facingRight ? 2.5f : -2.5f, 0.5f, 0f);
-        CocoonBreak.Play(at);
-        Take.Start("", at, CocoonVisual.Figure(at), 0f);
-    }
-
     private bool TryFill(HitInstance hit) {
-        if (_try is { Real: true } && _try.Fill[0] < 1f && !RemoteAttackComponent.IsRemoteAttack(hit.Source)) {
-            _try.Hit();
-            return true;
-        }
-
         if (!Active || RemoteAttackComponent.IsRemoteAttack(hit.Source)) return false;
 
         var carried = Carried;

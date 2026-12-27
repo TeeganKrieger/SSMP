@@ -235,24 +235,20 @@ a normal single-player save. That seems kind rather than harmful, as it never re
 * `HeroController.Die` sets the value to Dead at once, and `SaveManager` then stops sending. The mod must keep it at On
   while a character is Bound, and set Dead only for Fallen.
 
-### 4.9 Look of dying and reviving **[Decided 2026-12-25, after the first pictures]**
+### 4.9 Look of dying and reviving **[Final, approved 2026-12-26]**
 
 Replaces what sections 4.2 and 4.3 say about looks and texts. The same in Steel Soul and for the runners of a match.
 
-* **The body [Decided 2026-12-26]** of a dead player stays where they died. The full cocoon is brought to it and bound
-  into it, and the player wakes there.
+The body of a dead player stays where they died, with the game's own cocoon over it, tinted like steel; whoever hits
+the cocoon takes it, and one player can carry several. The carrier has an outline around them, black while empty,
+growing white as their fullest cocoon fills, with one sweep and a slow breathing when it is full. Their silk bar is
+infested as with the Cursed crest, and the bar and the Bind that fails are in dark steel. Nothing else shows the
+cocoons. The full cocoon is brought to the body and bound into it in three binds, and the dead player wakes there.
 
-* **The cocoon in the world** is the game's own cocoon (not the shadow of Hornet that hangs in it), tinted grey and
-  shiny like steel.
-* **It is taken by hitting it,** as a cocoon in a Standard world. One player can carry several.
-* **Whoever carries has a black aura** of particles; no cocoon follows them any more. As soon as one of the cocoons is full
-  the aura changes its color.
-* **Below the silk** stands a small cocoon for each carried one, in a row: see-through, filled from below as the silk
-  comes in, glowing when it is full. They fill one after the other in the order they were taken. No line of text.
 * **Dying** plays the game's own death animation, fades to black, then watching begins; also in a boss fight, where the
   cocoon appears once the fight is over. **Exception:** if the rule lets players get up after a won fight, a death in a
   boss fight is going down (Steel Soul and Manhunt), with the slow fall and getting up of a Standard world.
-* **A watcher sees the display of the player they watch:** health, silk, and their cocoons. The name of who is
+* **A watcher sees the display of the player they watch:** health, silk, and the infested bar. The name of who is
   watched stands at the top of the screen, in every kind of world.
 * **The own cocoon can be watched too,** as long as it lies: it is one more choice beside the living players. So the dead
   can tell the others where it is.

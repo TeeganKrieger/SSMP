@@ -53,7 +53,6 @@ internal class BindShow {
     private CameraShakeProfile? _rumble;
     private Func<string?> _whyNot = () => null;
     private Action _send = () => { };
-    private Action<bool> _done = _ => { };
 
     /// <summary>Binds that were done on a body before it was broken off, and until when they count.</summary>
     private readonly Dictionary<string, (int Left, float Until)> _kept = new();
@@ -79,15 +78,13 @@ internal class BindShow {
     /// <param name="body">Where the character lies, as a position of the hero.</param>
     /// <param name="send">Says to the server that the body is bound.</param>
     /// <param name="whyNot">Why it may not go on, null while it may.</param>
-    /// <param name="done">Called at its end, with whether the body was bound.</param>
-    public void Start(string character, Vector3 body, Action send, Func<string?> whyNot, Action<bool> done) {
+    public void Start(string character, Vector3 body, Action send, Func<string?> whyNot) {
         var hero = HeroController.SilentInstance;
         if (hero == null || Running) return;
 
         _character = character;
         _send = send;
         _whyNot = whyNot;
-        _done = done;
         _left = _kept.TryGetValue(character, out var kept) && Time.unscaledTime < kept.Until ? kept.Left : Binds;
         _sent = _answered = _safe = false;
         _time = 0f;
@@ -361,8 +358,6 @@ internal class BindShow {
                 Guarded(hero.AcceptInput);
             }
         }
-
-        Guarded(() => _done(bound));
     }
 
     private static System.Collections.IEnumerator RemoveLater(object unhurt) {

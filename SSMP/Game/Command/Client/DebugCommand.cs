@@ -7,6 +7,7 @@
 // 2026-12-26: /debug take
 // 2026-12-26: /debug animations
 // 2026-12-26: /debug bundles
+// 2026-12-26: Removed the spectate, looks, take, cocoon and bundles arguments again
 
 using SSMP.Api.Command;
 using SSMP.Api.Command.Client;
@@ -19,9 +20,7 @@ namespace SSMP.Game.Command.Client;
 /// </summary>
 internal class DebugCommand(
     System.Action<int> fall,
-    System.Action<string> spectate,
-    System.Action<string[]> looks,
-    System.Action take, System.Action cocoon, System.Action<string[]> animations, System.Action<string[]> bundles
+    System.Action<string[]> animations
 ) : IClientCommand, ICommandWithDescription {
     /// <inheritdoc />
     public string Trigger => "/debug";
@@ -40,39 +39,9 @@ internal class DebugCommand(
             return;
         }
 
-        // /debug spectate <name> | off: watch a player anywhere, and come back
-        if (arguments.Length > 2 && arguments[1] == "spectate") {
-            spectate(string.Join(" ", arguments, 2, arguments.Length - 2));
-            return;
-        }
-
-        // /debug cocoon: a cocoon to break, without a dead player
-        if (arguments.Length > 1 && arguments[1] is "cocoon" or "body") {
-            cocoon();
-            return;
-        }
-
         // /debug animations [play <name>|stop|sequence ...]: every clip of Hornet, without arguments the window (F8)
         if (arguments.Length > 1 && arguments[1] == "animations") {
             animations(arguments.Length > 2 ? arguments[2..] : []);
-            return;
-        }
-
-        // /debug bundles [load <file> [asset]]: where the game's art lies, and what loading it costs
-        if (arguments.Length > 1 && arguments[1] == "bundles") {
-            bundles(arguments.Length > 2 ? arguments[2..] : []);
-            return;
-        }
-
-        // /debug take: the show of taking a cocoon, without any
-        if (arguments.Length > 1 && arguments[1] == "take") {
-            take();
-            return;
-        }
-
-        // /debug looks [...]: the window and commands that try out how carried cocoons look
-        if (arguments.Length > 1 && arguments[1] == "looks") {
-            looks(arguments.Length > 2 ? arguments[2..] : []);
             return;
         }
 

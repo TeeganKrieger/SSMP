@@ -6,9 +6,8 @@ using UnityEngine;
 namespace SSMP.Game.Client.Run;
 
 /// <summary>
-/// Draws the game's cursed vines from their recoloured pictures (<see cref="InfestMetal"/>), as
-/// <see cref="LooksSettings.InfestColour"/> says. Runs after the game's animators, which set the own picture back with
-/// each new frame.
+/// Draws the game's cursed vines from their recoloured pictures (<see cref="InfestMetal"/>). Runs after the game's
+/// animators, which set the own picture back with each new frame.
 /// </summary>
 [DefaultExecutionOrder(32000)]
 internal class InfestTint : MonoBehaviour {
@@ -48,8 +47,7 @@ internal class InfestTint : MonoBehaviour {
     private void OnDisable() => Restore();
 
     private void Apply() {
-        var tone = On ? LooksSettings.Current.InfestColour : null;
-        if (tone == null || !InfestMetal.Has(tone)) {
+        if (!On) {
             Restore();
             return;
         }
@@ -63,7 +61,7 @@ internal class InfestTint : MonoBehaviour {
 
                     var main = particles.main;
                     if (!_particles.ContainsKey(particles)) _particles[particles] = main.startColor;
-                    main.startColor = (Color) InfestMetal.ParticleColour(tone);
+                    main.startColor = (Color) InfestMetal.ParticleColour();
                     break;
                 case SpriteRenderer sprite:
                     Draw(sprite);

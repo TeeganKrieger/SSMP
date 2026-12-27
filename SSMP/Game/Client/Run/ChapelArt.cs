@@ -10,6 +10,7 @@ using SSMP.Util;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.ResourceManagement.ResourceLocations;
 using UnityEngine.ResourceManagement.ResourceProviders;
 using UnityEngine.U2D;
 using Logger = SSMP.Logging.Logger;
@@ -42,7 +43,7 @@ internal static class ChapelArt {
 
     private const string Sounds = "herosfxstatic_assets_all";
 
-    /// <summary>The names of the bundle files, found with <c>/debug bundles</c> in the running game.</summary>
+    /// <summary>The names of the bundle files, as found in the running game.</summary>
     private static readonly Item[] Items = [
         new(Atlas, typeof(SpriteAtlas), "beast_slash.spriteatlas"),
         new(BindSlash, typeof(RuntimeAnimatorController), "animations_assets_silkshared", "beast_slash.spriteatlas"),
@@ -67,7 +68,7 @@ internal static class ChapelArt {
     private static bool _begun, _now;
 
     /// <summary>Load it, once a session.</summary>
-    /// <param name="now">Do not wait for a dark screen, as for a try by command.</param>
+    /// <param name="now">Do not wait for a dark screen.</param>
     public static void Prepare(bool now = false) {
         _now |= now;
         if (_begun) return;
@@ -108,7 +109,7 @@ internal static class ChapelArt {
     private static Object? Find(string name) => Found.TryGetValue(name, out var found) && found != null ? found : null;
 
     private static IEnumerator Load(int session) {
-        Dictionary<string, BundleCatalog.Entry> entries = null!;
+        Dictionary<string, IResourceLocation> entries = null!;
         yield return BundleCatalog.Read(read => entries = read);
 
         // What this takes of a frame itself; the frames in flight also hold whatever else the game loads
@@ -134,13 +135,13 @@ internal static class ChapelArt {
             foreach (var file in item.Needs.Append(item.Bundle)) {
                 if (session != _session) yield break;
 
-                if (!entries.TryGetValue(BundleCatalog.FileOf(file), out var entry)) {
+                if (!entries.TryGetValue(BundleCatalog.FileOf(file), out var location)) {
                     why = $"no_bundle:{file}";
                     continue;
                 }
 
                 clock.Start();
-                if (!Held.ContainsKey(file)) Held[file] = Addressables.LoadAssetAsync<IAssetBundleResource>(entry.Location);
+                if (!Held.ContainsKey(file)) Held[file] = Addressables.LoadAssetAsync<IAssetBundleResource>(location);
                 Took();
                 var handle = Held[file];
                 while (handle.IsValid() && !handle.IsDone) {
