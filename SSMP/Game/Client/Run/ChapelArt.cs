@@ -3,6 +3,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using SSMP.Game.Client.Skin;
 using SSMP.Util;
@@ -29,6 +30,13 @@ internal static class ChapelArt {
     private const string BindSlash = "Silk_death_hornet_slashes0004";
     private const string FinalHit = "Boss Death FinalHit";
     private const string Atlas = "Beast_Slash";
+    private const string Wisp = "wispy_silk_particle";
+
+    /// <summary>
+    /// In the shrine the beams of the final hit stand: from the strikes of its lower half to those of its upper one, as
+    /// read out of the running room. The prefab's own lie on their side.
+    /// </summary>
+    private static readonly Vector2 StrikesUp = new(-0.44f, 9f);
 
     private record Item(string Asset, Type Type, string Bundle, params string[] Needs);
 
@@ -40,6 +48,7 @@ internal static class ChapelArt {
         new(BindSlash, typeof(RuntimeAnimatorController), "animations_assets_silkshared", "beast_slash.spriteatlas"),
         new(FinalHit, typeof(GameObject), "sharedeffects_assets_all", "textures_assets_", "textures_assets_shared",
             "herostatic_assets_all", "materials_assets_silkshared", "animations_assets_silkshared"),
+        new(Wisp, typeof(Texture2D), "textures_assets_"),
         new(Jump, typeof(AudioClip), Sounds),
         new(Sword, typeof(AudioClip), Sounds),
         new(Loop, typeof(AudioClip), Sounds),
@@ -81,14 +90,39 @@ internal static class ChapelArt {
 
     public static AudioClip? Sound(string name) => Find(name) as AudioClip;
 
+    private static Sprite? _wisp;
+
+    /// <summary>A wisp of the game's silk, for the mist around the column.</summary>
+    public static Sprite? Mist() {
+        if (Find(Wisp) is not Texture2D texture) return null;
+
+        if (_wisp == null || _wisp.texture != texture) {
+            _wisp = Sprite.Create(
+                texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), texture.width
+            );
+        }
+
+        return _wisp;
+    }
+
     private static Object? Find(string name) => Found.TryGetValue(name, out var found) && found != null ? found : null;
 
     private static IEnumerator Load(int session) {
         Dictionary<string, BundleCatalog.Entry> entries = null!;
         yield return BundleCatalog.Read(read => entries = read);
 
+        // What this takes of a frame itself; the frames in flight also hold whatever else the game loads
+        var clock = new Stopwatch();
+        var ownLongest = 0d;
+        void Took() {
+            ownLongest = System.Math.Max(ownLongest, clock.Elapsed.TotalMilliseconds);
+            clock.Reset();
+        }
+
         var longest = 0f;
         foreach (var item in Items) {
+            // One a frame
+            yield return null;
             // The shrine's own two bundles are not held by the game elsewhere, and loading the collection's picture
             // costs a frame: while a room changes, when nothing of it is seen
             while (item.Type == typeof(tk2dSpriteAnimation) && !_now && !RoomChanging) {
@@ -105,11 +139,13 @@ internal static class ChapelArt {
                     continue;
                 }
 
+                clock.Start();
                 if (!Held.ContainsKey(file)) Held[file] = Addressables.LoadAssetAsync<IAssetBundleResource>(entry.Location);
+                Took();
                 var handle = Held[file];
                 while (handle.IsValid() && !handle.IsDone) {
                     yield return null;
-                    longest = Mathf.Max(longest, Time.unscaledDeltaTime);
+                    if (!RoomChanging) longest = Mathf.Max(longest, Time.unscaledDeltaTime);
                 }
 
                 if (session != _session) yield break;
@@ -119,11 +155,13 @@ internal static class ChapelArt {
                 }
             }
 
+            clock.Start();
             var bundle = Held.TryGetValue(item.Bundle, out var own) && own.IsValid() &&
                          own.Status == AsyncOperationStatus.Succeeded ? own.Result?.GetAssetBundle() : null;
             var path = bundle == null ? null : bundle.GetAllAssetNames().FirstOrDefault(p => string.Equals(
                 System.IO.Path.GetFileNameWithoutExtension(p), item.Asset, StringComparison.OrdinalIgnoreCase
             ));
+            Took();
             Object? made = null;
             if (bundle != null && path != null) {
                 // A library is a component of a prefab of its name
@@ -148,7 +186,10 @@ internal static class ChapelArt {
             TestEventLog.Log("chapel_art", ("item", item.Asset), ("ok", made != null), ("why", why));
         }
 
-        TestEventLog.Log("chapel_art_done", ("longest_frame_ms", System.Math.Round(longest * 1000f, 1)));
+        TestEventLog.Log(
+            "chapel_art_done", ("own_ms", System.Math.Round(ownLongest, 1)),
+            ("longest_frame_ms", System.Math.Round(longest * 1000f, 1))
+        );
     }
 
     private static bool RoomChanging => global::GameManager.SilentInstance is { IsInSceneTransition: true };
@@ -164,7 +205,7 @@ internal static class ChapelArt {
 
     /// <summary>The art of a stroke of the needle. False if there is none to show.</summary>
     /// <param name="who">She, hanging: the places are those of the game's scene, seen from there.</param>
-    public static bool Stroke(GameObject who, bool stab, int strength) {
+    public static bool Stroke(GameObject who, bool stab) {
         var shown = false;
         try {
             if (stab && Find(Library) is tk2dSpriteAnimation library &&
@@ -182,7 +223,7 @@ internal static class ChapelArt {
             }
 
             if (Find(FinalHit) is GameObject last) {
-                Copy(who, last, new Vector3(-0.05f, -0.85f, -0.002f), 1f + 0.1f * strength);
+                Copy(who, last, new Vector3(-0.05f, -0.85f, -0.002f));
                 shown = true;
             }
         } catch (Exception e) {
@@ -217,7 +258,8 @@ internal static class ChapelArt {
     }
 
     /// <summary>A copy of an effect of the game that only draws: no script of it ever wakes.</summary>
-    private static void Copy(GameObject who, GameObject prefab, Vector3 offset, float scale) {
+    private static void Copy(GameObject who, GameObject prefab, Vector3 offset) {
+        var clock = Stopwatch.StartNew();
         var holder = new GameObject("SSMP Bind Effect Holder");
         holder.SetActive(false);
         try {
@@ -233,14 +275,42 @@ internal static class ChapelArt {
                 if (part is Collider2D or Rigidbody2D or AudioSource or Camera) Object.DestroyImmediate(part);
             }
 
-            made.transform.position = who.transform.position + offset;
-            made.transform.localScale *= scale;
-            made.transform.SetParent(null, true);
+            // Turned and sized on an object around it, so that its own animation does not undo it
+            var (angle, size) = AsInShrine(made.transform);
+            var pivot = new GameObject("SSMP Bind Effect");
+            pivot.transform.position = who.transform.position + offset;
+            made.transform.SetParent(pivot.transform, false);
+            made.transform.localPosition = Vector3.zero;
+            pivot.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+            pivot.transform.localScale = new Vector3(size, size, 1f);
             made.SetActive(true);
-            Object.Destroy(made, 2f);
+            Object.Destroy(pivot, 2f);
+            TestEventLog.Log(
+                "chapel_effect", ("name", prefab.name), ("angle", System.Math.Round(angle, 1)),
+                ("scale", System.Math.Round(size, 2)), ("ms", System.Math.Round(clock.Elapsed.TotalMilliseconds, 1))
+            );
         } finally {
             Object.Destroy(holder);
         }
+    }
+
+    /// <summary>How the prefab has to be turned and sized for its strikes to stand as in the shrine.</summary>
+    private static (float Angle, float Scale) AsInShrine(Transform made) {
+        var up = Middle(made, "Strike L");
+        var down = Middle(made, "Strike R");
+        if (up is not { } a || down is not { } b || (a - b).magnitude < 1f) return (-90f, 1f);
+
+        return (Vector2.SignedAngle(a - b, StrikesUp), StrikesUp.magnitude / (a - b).magnitude);
+    }
+
+    /// <summary>The middle of the parts of a group of the prefab, seen from its root.</summary>
+    private static Vector2? Middle(Transform made, string group) {
+        var parts = made.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == group);
+        if (parts == null || parts.childCount == 0) return null;
+
+        var sum = Vector3.zero;
+        foreach (Transform part in parts) sum += made.InverseTransformPoint(part.position);
+        return Vector2.Scale(sum / parts.childCount, made.localScale);
     }
 
     private static bool Draws(MonoBehaviour part) =>

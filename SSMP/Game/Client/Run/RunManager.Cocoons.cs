@@ -86,6 +86,8 @@ internal partial class RunManager {
         RegisterAnimations();
         // While connecting, before the first room is shown: loading it later would be seen
         TakeVoice.Prepare();
+        // Read ahead, so that the art of binding can be loaded as soon as a world is entered
+        MonoBehaviourUtil.Instance.StartCoroutine(BundleCatalog.Read(_ => { }));
         EventHooks.GameMapPositionCompassAndCorpse += OnMapShown;
         EventHooks.GameMapCloseQuickMap += OnMapClosed;
     }
@@ -386,6 +388,8 @@ internal partial class RunManager {
             return false;
         }
 
+        // The last resort: a body may have to be bound in this room
+        ChapelArt.Prepare(true);
         _takeBlocked = Time.unscaledTime + TakeSeconds;
         _taken[character] = Time.unscaledTime + AnswerSeconds;
         Send(new RunAction { Kind = RunActionKind.PickUp, Character = character });

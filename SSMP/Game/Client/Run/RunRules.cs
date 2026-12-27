@@ -71,14 +71,16 @@ internal static class RunRules {
     }
 
     /// <summary>A line of news about one character, or null if the change is none that everybody is told.</summary>
-    public static string? News(RunCharacter before, RunCharacter now, string deathArea, string revivalArea) {
+    public static string? News(
+        RunCharacter before, RunCharacter now, string name, string deathArea, string revivalArea
+    ) {
         if (before.Life == now.Life) return null;
 
         var where = deathArea.Length > 0 ? $" in {deathArea}" : "";
         return now.Life switch {
-            LifeState.Bound => $"{now.Name} died{where}. They can still be brought back.",
-            LifeState.Fallen => $"{now.Name} has fallen{where} for good.",
-            _ => revivalArea.Length > 0 ? $"{now.Name} was revived in {revivalArea}." : $"{now.Name} was revived."
+            LifeState.Bound => $"{name} died{where}. They can still be brought back.",
+            LifeState.Fallen => $"{name} has fallen{where} for good.",
+            _ => revivalArea.Length > 0 ? $"{name} was revived in {revivalArea}." : $"{name} was revived."
         };
     }
 }

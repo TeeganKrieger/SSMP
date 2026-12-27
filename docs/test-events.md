@@ -2998,4 +2998,6 @@ Finding the game's art (`/debug bundles`, by hand only): `bundle_catalog` (the c
 `depends`), `bundle_survey_done` (`loaded`, `matched`, `missing` names, `file` with every asset path), `bundle_load`
 (`file`, `already_loaded`, `scene`, `size`, `seconds`, `longest_frame_ms`, `heap_added`, `process_added`, `assets` with
 whether their textures came), `chapel_art` (once a
-session per asset of the binding's art: `item`, `ok`, `why` if not), `chapel_art_done` (`longest_frame_ms` while loading).
+session per asset of the binding's art: `item`, `ok`, `why` if not), `chapel_art_done` (`own_ms`: the longest our own call took, `longest_frame_ms`: of
+the frames in flight outside room changes, with whatever the game did in them), `chapel_effect` (`name`, `angle`,
+`scale`, `ms` for making the copy). `bundle_catalog` also has `longest_slice_ms`.
