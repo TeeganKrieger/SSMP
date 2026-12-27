@@ -191,6 +191,12 @@ internal class RoomLiveState {
                 // The ride itself, not a jump to the other stop
                 RideTo(lift, value, false);
                 how = "live";
+            } else if (!IsQuiet(overlay) && item.gameObject.activeInHierarchy &&
+                       item.TryGetComponent<StateChangeSequence>(out var sequence)) {
+                // Steps of a shrine, as who sets it off sees them. Told as a saved value it would jump to its end
+                // without them, since its flag of being done arrives first: the gate then stays shut
+                sequence.SetState(value);
+                how = "live";
             } else if (item.TryGetComponent<HitSlidePlatform>(out var platform) && IsHeroNear(platform, value)) {
                 HoldBack(platform, item, value);
                 how = "hero_near";
@@ -523,6 +529,7 @@ internal class RoomLiveState {
 
         ApplyFlagFsms(name, overlay);
         ApplyMemoryOrbs(name);
+        if (quiet) OpenFlagGates(name);
 
         foreach (var device in _devices) {
             if (!device || !device.gameObject.activeInHierarchy) continue;
@@ -605,6 +612,22 @@ internal class RoomLiveState {
                 Logger.Warn($"Could not show the flag '{name}' on '{fsm.name}':\n{e}");
                 Log("flag_fsm", fsm.name, "failed");
             }
+        }
+    }
+
+    /// <summary>
+    /// Gates that are gone once their flag is set, which they only look at when they appear. Only for a player who has
+    /// just come in: one who watches it happen gets the gate's own opening from the room.
+    /// </summary>
+    private static void OpenFlagGates(string name) {
+        foreach (var gone in Object.FindObjectsByType<DeactivateIfPlayerdataTrue>(
+                     FindObjectsInactive.Exclude, FindObjectsSortMode.None
+                 )) {
+            if (gone.boolName != name || !gone.GetComponent<Gate>()) continue;
+
+            var target = gone.objectToDeactivate ? gone.objectToDeactivate : gone.gameObject;
+            target.SetActive(false);
+            Log("flag", gone.name, "loaded");
         }
     }
 

@@ -1831,6 +1831,8 @@ states ran again), `hero_near` (sliding platform not moved under or into the her
 `hero_left` (that platform moved now that the hero is away), `riding` (lift the local player stands on), `waiting` (lock or
 toll held back until the local player has finished talking or paying), `failed`. `item` also covers moss cocoons and
 black thread cores (things with hit points): `live` they die as from a hit, with drops for this player too.
+`item_int` with `how=live` is also a step of a shrine (`StateChangeSequence`) run as for who set it off; `flag` with
+`how=loaded` also a gate that is gone once its flag is set, for a player who has just come in.
 
 ## What a room picks with the scene seed (`SceneSeeds`)
 
