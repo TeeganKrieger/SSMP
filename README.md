@@ -6,6 +6,7 @@ Changes:
 2026-12-25: added the section on license and origin
 2026-12-25: renamed to SSMP-Resynced, described the features, checked and corrected commands, settings and installation
 2026-12-26: described the gamemodes, corrected what they changed
+2026-12-27: what hunters see of bodies and cocoons
 -->
 # SSMP-Resynced <img src="res/round_icon.svg" width="52" align="right">
 
@@ -181,6 +182,8 @@ things up or pull levers, and benches do not heal them.
 - Boss rooms are closed to hunters until a runner is inside. At most 2 hunters fight in one, and bosses do not aim at
   them.
 - On the map you see your own team.
+- A hunter in the room sees a runner's body, cocoon and carrying, but can do nothing with them and gets no sign of them
+  on the map.
 - Hunters are told when a boss is beaten, when a runner travels, and about progress such as new abilities.
 - Every 5 minutes a hunter can look for the runners (`H` or the right stick button). The hunters see them for 15
   seconds, and the runners are told.

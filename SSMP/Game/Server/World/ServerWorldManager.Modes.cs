@@ -33,6 +33,9 @@ internal partial class ServerWorldManager : IRunWorld {
     /// <summary>Where a player is.</summary>
     public Func<ushort, RunPlace?>? Locate { get; set; }
 
+    /// <summary>The room a player looks at: that of who they watch, else their own.</summary>
+    public Func<ushort, string?>? Viewed { get; set; }
+
     /// <summary>Whether a player is in a boss fight right now.</summary>
     public Func<ushort, bool>? InBossFight { get; set; }
 
@@ -352,6 +355,17 @@ internal partial class ServerWorldManager : IRunWorld {
     ).Select(
         p => new RunPeer(p.Id, p.Character, p.IsHost, p.IsAdmin?.Invoke() == true, p.Ready)
     ).ToList();
+
+    IReadOnlyList<(ushort Id, string Scene)> IRunWorld.Onlookers => _hunt == null
+        ? []
+        : _peers.Values.Where(
+            p => p.Ready && _save!.Hunt!.Members.TryGetValue(KeyOf(p), out var member) && member.Team == HuntTeam.Hunter
+        ).Select(
+            p => (p.Id, _hunt.Phase is HuntPhase.Running or HuntPhase.Paused
+                // Who watches somebody sees that room
+                ? (Viewed == null ? Locate?.Invoke(p.Id)?.Scene : Viewed(p.Id)) ?? ""
+                : "")
+        ).ToList();
 
     RunPlace? IRunWorld.Locate(ushort id) => Locate?.Invoke(id);
 

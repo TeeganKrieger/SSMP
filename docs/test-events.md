@@ -3082,6 +3082,8 @@ infested bar: `run_infest` (`on`, `watching`, `silk`), `run_infest_bind` (`way`:
 (`pieces`, `mb`, `ms`, `frames`).
 
 Bodies of the dead: `body_shown` (`character`, `scene`, `x`, `y`), `body_gone` (`character`, `revived`).
+`run_sights` (hunters of a match, whenever their view of a room changes; `scene`, `cocoons` as
+`character:scene:bodyScene:carrier`, empty parts for what is not in that room).
 Binding a body: `bind_body` (`step`: `start` with `character`; `Jump`, `Stab`, `Land`, `Ready`, `Bind`, `Burst`,
 `Final`, `Down` with `binds_left`, `seconds`; `end` with `reason`, `at`, `sent`; `refused` with `reason`).
 `take_place` (`way`: `below`, `near`, `own`, `respawn`, `none`; `distance`, `x`, `y`), `take_voice` (`sound`, `used`:

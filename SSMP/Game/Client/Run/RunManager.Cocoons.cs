@@ -301,23 +301,29 @@ internal partial class RunManager {
 
     private void UpdateVisuals() {
         var gameManager = global::GameManager.SilentInstance;
-        if (gameManager == null || gameManager.IsInSceneTransition || _status == null) return;
+        if (gameManager == null || gameManager.IsInSceneTransition || Seen is not { } status) return;
 
         foreach (var id in _taken.Where(t => Time.unscaledTime > t.Value).Select(t => t.Key).ToList()) {
             _taken.Remove(id);
         }
 
         var scene = SceneUtil.GetCurrentSceneName();
-        UpdateBodies(scene);
+        // A view of another room is on its way out or in: nothing here has ended
+        if (status.Onlooking && status.Scene != scene) return;
+
+        UpdateBodies(status, scene);
         var wanted = new HashSet<string>();
-        foreach (var cocoon in _status.Cocoons) {
+        foreach (var cocoon in status.Cocoons) {
             if (cocoon.Carrier != null || cocoon.Scene != scene || _taken.ContainsKey(cocoon.Character) ||
                 Forming(cocoon.Character)) continue;
 
             wanted.Add(cocoon.Character);
             if (!_visuals.TryGetValue(cocoon.Character, out var visual) || !visual.Exists) {
                 var character = cocoon.Character;
-                if (CocoonVisual.Create(hit => OnCocoonHit(character, hit)) is not { } made) continue;
+                // A hunter's needle meets nothing
+                if (CocoonVisual.Create(status.Onlooking ? null : hit => OnCocoonHit(character, hit)) is not { } made) {
+                    continue;
+                }
 
                 _visuals[character] = visual = made;
                 TestEventLog.Log(
@@ -332,7 +338,7 @@ internal partial class RunManager {
 
         foreach (var id in _visuals.Keys.Where(id => !wanted.Contains(id)).ToList()) {
             // Taken by somebody else: seen to break here too
-            if (_visuals[id].Exists && _status.Cocoons.Any(c => c.Character == id && c.Carrier != null)) {
+            if (_visuals[id].Exists && status.Cocoons.Any(c => c.Character == id && c.Carrier != null)) {
                 CocoonBreak.Play(_visuals[id].Position);
             }
 

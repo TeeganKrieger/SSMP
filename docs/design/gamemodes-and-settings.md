@@ -364,6 +364,12 @@ hunted. How many revivals each runner gets is a rule. Hunters cannot pick the co
 **[Proposed]**: one revival, 15 silk. With one runner left there is nobody to revive them, so their death ends the
 match.
 
+**What hunters see of it. [Decided 2026-12-27]** In the room they are in, or the room of the hunter they watch, hunters
+see bodies, lying cocoons and the outline of a carrier. They only look: they cannot hit, take, fill or bind a cocoon,
+their needle meets nothing of it, and there is no prompt, message, name over the body or outline of their own. Nothing
+of it is on their map. The server tells a hunter only what is in that room, so no place of another room reaches their
+game. Still hidden from them: the threads of a cocoon being taken (its breaking is seen).
+
 #### Infection **[Decided: supported]**
 
 A rule, "Runners who are out", with two values:

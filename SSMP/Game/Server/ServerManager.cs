@@ -16,6 +16,7 @@
 // 2026-12-25: Manhunt: hunters in fights, boss rooms and enemy targeting; who counts for health scaling
 // 2026-12-27: Rescued fleas in the history
 // 2026-12-27: Chat news
+// 2026-12-27: Manhunt: the run is told the room a hunter looks at
 
 using System;
 using Newtonsoft.Json;
@@ -3537,7 +3538,8 @@ internal abstract partial class ServerManager : IServerManager {
             ServerSaveData, NetServer.SendWorldMessage, SendMessage,
             (id, status) => NetServer.GetUpdateManagerForClient(id)?.AddRunStatus(status)
         ) {
-            Settings = InternalServerSettings, Locate = LocatePlayer, InBossFight = IsInFight, InRealFight = IsInRealFight,
+            Settings = InternalServerSettings, Locate = LocatePlayer,
+            Viewed = id => _playerData.TryGetValue(id, out var viewer) ? viewer.ViewedScene : null, InBossFight = IsInFight, InRealFight = IsInRealFight,
             Zones = id => _playerData.TryGetValue(id, out var p) && p.Whereabouts is { } at && at.Scene == p.CurrentScene
                 ? (at.Zone, at.MapZone)
                 : ("", ""),

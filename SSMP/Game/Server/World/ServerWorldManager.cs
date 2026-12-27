@@ -478,6 +478,8 @@ internal partial class ServerWorldManager : IDisposable {
         // The waits of a run stand while a match is paused
         if (_hunt?.Phase != HuntPhase.Paused) _run?.Tick();
         _hunt?.Tick();
+        // Hunters change rooms without the run hearing of it
+        _run?.Look();
         ApplyHeldDifficulties(false);
 
         var now = DateTime.UtcNow;
@@ -819,6 +821,7 @@ internal partial class ServerWorldManager : IDisposable {
             ("savedAt", character.SavedAt), ("difficulty", own.Preset)
         );
         if (runs) _run!.OnPicked(id);
+        _run?.ForgetLook(peer.Id);
         _hunt?.SyncRunners();
         _hunt?.Publish();
         SendListToPickers();

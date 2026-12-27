@@ -35,6 +35,15 @@ internal partial class RunManager {
             }
         }
 
+        if (Looking) {
+            foreach (var group in _sights!.Cocoons.Where(c => c.Carrier != null).GroupBy(c => c.Carrier!.Value)) {
+                if (CarrierTransform(group.Key) is not { } at) continue;
+
+                var fills = group.Select(c => c.Needed <= 0 ? 1f : (float) c.Silk / c.Needed).ToList();
+                carriers.Add((group.Key, at, fills.Max(), fills.Any(f => f >= 1f)));
+            }
+        }
+
         _aura.Update(carriers);
         UpdateInfestation(running);
         UpdateHint();

@@ -44,9 +44,10 @@ internal class CocoonVisual {
 
     /// <summary>
     /// A new one, hidden until it is placed; null where the game has no cocoon to copy. A hit calls
-    /// <paramref name="onHit"/>, which says whether it took the cocoon.
+    /// <paramref name="onHit"/>, which says whether it took the cocoon. Without one it is only to be seen: nothing
+    /// meets it.
     /// </summary>
-    public static CocoonVisual? Create(Func<HitInstance, bool> onHit) {
+    public static CocoonVisual? Create(Func<HitInstance, bool>? onHit) {
         try {
             var prefab = Prefab();
             if (prefab == null) return null;
@@ -59,7 +60,12 @@ internal class CocoonVisual {
                 made.name = "SSMP Cocoon";
                 Strip(made);
                 Arrange(made);
-                MakeHittable(made, onHit);
+                if (onHit != null) {
+                    MakeHittable(made, onHit);
+                } else {
+                    foreach (var collider in made.GetComponentsInChildren<Collider2D>(true)) collider.enabled = false;
+                }
+
                 if (!_logged) {
                     _logged = true;
                     Describe(made);

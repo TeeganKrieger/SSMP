@@ -138,7 +138,7 @@ internal partial class RunManager : IRunMenu {
         HidePrompts();
         ShowTitle(null);
         Reset();
-        _status = _unheard = null;
+        _status = _unheard = _sights = null;
         _mine = null;
         _loaded = false;
     }
@@ -213,6 +213,11 @@ internal partial class RunManager : IRunMenu {
             status = data.Read<RunStatus>();
         } catch (Exception e) {
             Logger.Error($"Could not read the state of the run:\n{e}");
+            return;
+        }
+
+        if (status.Onlooking) {
+            OnSights(status);
             return;
         }
 
@@ -346,7 +351,8 @@ internal partial class RunManager : IRunMenu {
             }
 
             if (!Active || !_loaded) {
-                ClearCocoons();
+                if (Looking) UpdateVisuals();
+                else ClearCocoons();
                 return;
             }
 

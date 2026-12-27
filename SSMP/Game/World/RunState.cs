@@ -89,6 +89,12 @@ internal class WakePlace {
 internal class RunStatus {
     /// <summary>Goes up with every change; an older one that arrives late is ignored.</summary>
     public long Number { get; set; }
+    /// <summary>
+    /// What a hunter of a match can see in <see cref="Scene"/>, and no more: they look on and take no part.
+    /// </summary>
+    public bool Onlooking { get; set; }
+    /// <summary>The room this is the view of, only with <see cref="Onlooking"/>.</summary>
+    public string Scene { get; set; } = "";
     public bool Over { get; set; }
     /// <summary>Everybody online is dead, but these characters, whose players are away, still live.</summary>
     public List<string> WaitingFor { get; set; } = [];
