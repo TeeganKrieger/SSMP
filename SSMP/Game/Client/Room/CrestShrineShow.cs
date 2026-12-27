@@ -19,6 +19,7 @@ internal class CrestShrineShow {
     private float _lookAt;
     private string _state = "";
     private int _binds;
+    private float _sayAgain;
 
     public void Clear() {
         _shrine = null;
@@ -39,7 +40,17 @@ internal class CrestShrineShow {
             }
         }
 
-        if (_shrine == null || _shrine.ActiveStateName == _state) return;
+        if (_shrine == null) return;
+
+        if (_shrine.ActiveStateName == _state) {
+            // Waiting for a press: said again for who comes in meanwhile. A repeated hang has no new sound
+            if (_state is "Can Bind" or "Rebind Ready" && Time.unscaledTime >= _sayAgain) {
+                _sayAgain = Time.unscaledTime + 2f;
+                send(BindPhase.Hang, _binds);
+            }
+
+            return;
+        }
 
         _state = _shrine.ActiveStateName;
         BindPhase? phase = _state switch {
