@@ -83,7 +83,6 @@ internal partial class RunManager {
     private bool _wasControllable;
 
     private void RegisterCocoonHooks() {
-        RegisterAnimations();
         // While connecting, before the first room is shown: loading it later would be seen
         TakeVoice.Prepare();
         // Read ahead, so that the art of binding can be loaded as soon as a world is entered
@@ -99,7 +98,6 @@ internal partial class RunManager {
         EndBinding("session");
         TakeVoice.Unload();
         ChapelArt.Unload();
-        DeregisterAnimations();
         ClearCocoons();
         _map.Clear();
     }

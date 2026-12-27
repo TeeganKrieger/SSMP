@@ -2990,9 +2990,6 @@ Binding a body: `bind_body` (`step`: `start` with `character`, `debug`; `Jump`, 
 the table played, another than asked for is the stand-in; `whose`: `own`, `other`), `take_voice_search` (once a session;
 `bundles` looked into, `known`: the known bundle was there, `seconds`, `found` tables), `take_voice_bundle` (`table`, `bundle`).
 
-The animation window (F8, `/debug animations [play <name>|stop|sequence ...]`): `anim_play` (`clip`), `anim_sequence` (`steps`), `anim_end` (`why`,
-when she was held).
-
 Finding the game's art (`/debug bundles`, by hand only): `bundle_catalog` (the catalogue was read once: `bundles`,
 `frames`, `seconds`), `bundle_survey` (a loaded bundle with a match: `bundle`, `file`, `scene`, `size`, `assets`,
 `depends`), `bundle_survey_done` (`loaded`, `matched`, `missing` names, `file` with every asset path), `bundle_load`

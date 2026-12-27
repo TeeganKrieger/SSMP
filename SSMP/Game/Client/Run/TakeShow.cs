@@ -417,6 +417,7 @@ internal class TakeShow {
 }
 
 /// <summary>What of a <see cref="TakeEffect"/> is shown: all, or for trying it out one half.</summary>
+// Create and its parts are also called by the animation window of the test harness, by reflection
 internal enum TakePart { All, Glow, Threads }
 
 /// <summary>
