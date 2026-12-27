@@ -34,6 +34,8 @@ Playing together
 * 2026-12-20: enemy target choice, `/return`, shared boss rewards, same version required to join
 * 2026-12-21 to 2026-12-23: joining boss fights, death in boss fights, history of bosses and items
 * 2026-12-24 to 2026-12-25: downed instead of dead in boss fights, shared quests and donations
+* 2026-12-27: gauntlets work like boss fights, shared fleas, setting for shared traps and crumbling platforms, setting for
+  getting downed players up during a boss fight, other players see-through in boss fights, fixes from the first long session
 
 Gamemodes
 

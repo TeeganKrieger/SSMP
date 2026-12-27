@@ -32,8 +32,8 @@ Inside the game and in file names the mod is still called SSMP.
 
 ## Status
 SSMP-Resynced is in development and has no release yet; it has to be [built from source](#install).
-It was tested with version 1.1.33502 of the game, mostly with scripted tests of two or three players on one computer.
-Longer sessions of several people over the internet are still to come, so expect problems and keep a copy of your saves.
+It was tested with version 1.1.33502 of the game, mostly with scripted tests of two or three players on one computer, and in a first longer session of three people.
+Expect problems, and keep a copy of your saves.
 
 Known limits:
 - The [gamemodes](#gamemodes) Steel Soul and Manhunt are new and [little tested](#little-tested).
@@ -57,6 +57,7 @@ Known limits:
 | Main story and acts | Maps |
 | Wishes that change the world, donations | Wishes to collect or hunt something |
 | Abilities and items that a boss gives directly | Difficulty |
+| Rescued fleas | Crumbling platforms and traps, unless the world [shares them](#world-and-server) |
 
 - **Late joiners** get the story, the boss rewards and the items that characters of the story hand out. What lies around in the world they
   have to pick up themselves.
@@ -71,17 +72,21 @@ This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
   Leaving the game while you are down counts as a death. Duels that nobody dies in keep the game's own rules.
 - **Join a running fight**: if you are in the room of a fight that started without you, you are asked to join. Double tap the button of the
   Needolin, or hold `G` or the left stick.
+- **Gauntlets count too**: rooms that lock you in with waves of enemies work the same way, with the health of bosses.
+- **Get a friend up** (off by default): with the setting [`ReviveInBossFights`](#bosses), a Bind next to a downed player heals
+  them instead of you.
+- **Less clutter**: show the other players see-through during boss fights, only on your own screen.
 - **Rewards for all**: Needolin, Cross Stitch, Rune Rage, Silk Hearts and other things that a boss gives directly go to
   every player, even to those who were not there.
 - **Shared scenes**: endings and other scenes of the story are seen together by those who are there.
 
 ### Enemies and more players
-- **Health** grows with the number of players in the room: 75 % for bosses and 50 % for other enemies per extra player.
+- **Health** grows with the number of players in the room: 75 % for bosses and gauntlets and 50 % for other enemies per extra player.
 - **Targets**: enemies go after whoever hit them last, otherwise after the closest player.
 
 ### For each player
 - **Difficulty** of your own, from "normal" to "story", without changing it for the others.
-- **History**: a page in the inventory that lists the bosses you beat together, and what you found.
+- **History**: a page in the inventory that lists the bosses you beat together, the fleas you rescued, and what you found.
 - **Map**: see where the others are (by default while they wear the Compass).
 - **Help when stuck**: `/return` takes you to your last bench, `/tp` to another player if the host allows it.
 
