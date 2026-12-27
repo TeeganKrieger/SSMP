@@ -331,7 +331,7 @@ internal class TakeShow {
         // Or the way down before counts as a long fall
         hero.ResetHardLandingTimer();
         // Or a hazard would put her back to where she was
-        if (way != "none") hero.SetHazardRespawn(at, hero.cState.facingRight);
+        if (way != "none") hero.SetHazardRespawn(BossDeathManager.RespawnAt(at, "take_place"), hero.cState.facingRight);
         hero.GetComponent<HeroAnimationController>().PlayClipForced("Prostrate");
         TestEventLog.Log(
             "take_place", ("way", way), ("distance", Vector2.Distance(from, at)), ("x", at.x), ("y", at.y)

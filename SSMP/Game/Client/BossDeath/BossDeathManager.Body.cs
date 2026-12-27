@@ -73,7 +73,7 @@ internal partial class BossDeathManager {
         _dropping = false;
         hero.transform.position = at;
         hero.GetComponent<HeroAnimationController>().PlayClipForced("Prostrate");
-        hero.SetHazardRespawn(at, hero.cState.facingRight);
+        hero.SetHazardRespawn(RespawnAt(at, "body_wake"), hero.cState.facingRight);
         // Up again as far as the game goes: what is left is only the lying to be seen
         Stand(hero);
         var animation = hero.GetComponent<HeroAnimationController>();

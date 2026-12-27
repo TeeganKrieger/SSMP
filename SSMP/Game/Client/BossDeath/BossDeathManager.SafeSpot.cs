@@ -5,6 +5,7 @@ using System.Collections;
 using System.Linq;
 using System.Reflection;
 using GlobalEnums;
+using SSMP.Game.Client.Teleport;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
 using UnityEngine;
@@ -53,6 +54,14 @@ internal partial class BossDeathManager {
 
     /// <summary>Units searched along the floor for a safe place away from a way out.</summary>
     private const int InwardSteps = 16;
+
+    private const float GroundLookSeconds = 0.25f;
+
+    /// <summary>How far below a broken floor other ground is still the same place.</summary>
+    private const float GroundReach = 20f;
+
+    private bool _lyingOnGround;
+    private float _nextGroundLook;
 
     private string _risenScene = "";
     private float _risenUntil;
@@ -202,10 +211,42 @@ internal partial class BossDeathManager {
             at = entrance.respawnMarker.transform.position;
         }
 
+        // Its floor may have broken away
+        at = LastingGround.Arrival(at, "respawn_spot");
+
         var ground = hero.FindGroundPoint(at, true);
         var spot = new Vector3(ground.x, ground.y, hero.transform.position.z);
         // The entrance's marker can be right at its door
         return AtExit(hero, spot) ? SafeStandBelow(hero, spot + Vector3.up, StandsWithin + 1f) ?? spot : spot;
+    }
+
+    /// <summary>The place for a hazard respawn at where somebody gets up: not on ground that may be gone later.</summary>
+    internal static Vector3 RespawnAt(Vector3 at, string use) {
+        var spot = LastingGround.Respawn(at, use);
+        return new Vector3(spot.x, spot.y, at.z);
+    }
+
+    /// <summary>
+    /// The floor under a lying hero can break away (Under_10): the body has no weight and would hang over nothing. It
+    /// is moved to where one can still lie, and be reached to be revived.
+    /// </summary>
+    private void KeepLyingOnGround() {
+        var hero = HeroController.SilentInstance;
+        if (!_placed || !_lyingOnGround || Time.unscaledTime < _nextGroundLook || hero == null ||
+            SceneUtil.GetCurrentSceneName() != _downScene) return;
+
+        _nextGroundLook = Time.unscaledTime + GroundLookSeconds;
+        if (LastingGround.HasGround(_lyingSpot, StandsWithin)) return;
+
+        var from = _lyingSpot;
+        _lyingSpot = SafeStandBelow(hero, from, GroundReach) ?? LyingSpot(hero);
+        // With nowhere to go it stays, and is not asked again
+        _lyingOnGround = LastingGround.HasGround(_lyingSpot, StandsWithin);
+        hero.transform.position = _lyingSpot;
+        TestEventLog.Log(
+            "downed_moved", ("scene", _downScene), ("fromX", from.x), ("fromY", from.y), ("x", _lyingSpot.x),
+            ("y", _lyingSpot.y)
+        );
     }
 
     /// <summary>Where to lie: here if this is safe ground, else where the hero last stood, else beside a living one.</summary>

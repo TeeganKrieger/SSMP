@@ -3097,8 +3097,11 @@ begun next to a downed player; `asked` with `masks`: it went through; `taken` or
 `by`, `player`, `masks`, `refused`: empty if taken, else `off`, `mode`, `no_fight`, `other_scene`, `not_fighting`,
 `not_downed`, `too_far`). The revived player logs `got_up` with `reason` `revived`.
 
-## Arrivals on a floor that can break (fix/pt-gauntlets)
+## Ground that is gone later (fix/pt-gauntlets)
 
-* `teleport_respawn_off_battle_floor` (the arriving player): `x`, `y`, `toX`, `toY`. The arrival spot (join, teleport)
-  stands on ground that belongs to a battle only (Under_10's floor, which the battle breaks); the hazard respawn point
-  was set to the room's nearest hazard spot with other ground instead.
+* `spot_off_lost_floor` (the player concerned): `use` (`arrival`, `arrival_respawn`, `got_up`, `body_wake`,
+  `take_place`, `respawn_spot`), `why` (`no_ground`: nothing below the spot; `battle_floor`: only ground that belongs to
+  a battle and can be broken by it, for hazard respawn points), `x`, `y`, `toX`, `toY`: the room's nearest hazard spot
+  with lasting ground was taken instead.
+* `downed_moved` (the downed player): `scene`, `fromX`, `fromY`, `x`, `y`. The floor under the lying hero went away
+  and the body was moved.
