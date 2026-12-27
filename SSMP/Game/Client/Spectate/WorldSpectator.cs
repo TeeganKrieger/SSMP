@@ -37,7 +37,7 @@ internal class WorldSpectator : IWorldSpectator {
     private const float FadeSeconds = 0.3f;
 
     /// <summary>How fast another color than black is laid over the screen at the end.</summary>
-    private const float VeilSeconds = 0.2f;
+    private const float VeilSeconds = 0.15f;
 
     /// <summary>Seconds after a load for the server's word about the room and for the camera to find its place.</summary>
     private const float SettleSeconds = 0.35f;

@@ -271,24 +271,31 @@ internal partial class RunManager {
         else Spectator!.EndBehind(veil, Then);
     }
 
-    /// <summary>How far into the burst of the last bind the screen goes white, so as to be white with the carrier's.</summary>
-    private const float BurstLead = 0.45f;
+    /// <summary>The carrier's messages may come a moment after the word of the server.</summary>
+    private const float SeenGrace = 0.4f;
 
     /// <summary>
-    /// The body's room is watched: the word of the server comes while the carrier still binds. The watching goes on
-    /// until their last bind bursts, and the screen goes white with theirs.
+    /// The body's room is watched: the server revives as the carrier starts the last bind. The watching goes on to see
+    /// it, and the screen goes white with theirs; the waking is done behind that. Without a carrier who is seen to bind
+    /// there is nothing to wait for.
     /// </summary>
     private IEnumerator WakeBehindWhite(int turn) {
         var asked = Time.unscaledTime;
-        bool Burst() => BindLook.LastBurstAt > asked - 1f;
-        while (turn == _turn && !Burst() && Time.unscaledTime < asked + BindLight.LoopSeconds + 1.5f) yield return null;
-        if (turn == _turn && Burst()) yield return new WaitForSecondsRealtime(BurstLead);
+        var white = asked + BindShow.WhiteAfterSendSeconds;
+        bool Binding() => Time.unscaledTime - BindLook.LastSeenAt < SeenGrace || Time.unscaledTime < asked + SeenGrace;
+        while (turn == _turn && Time.unscaledTime < white && Binding()) yield return null;
         if (turn != _turn) yield break;
 
-        TestEventLog.Log("run_wake", ("step", "white"), ("burst", Burst()), ("waited", Time.unscaledTime - asked));
+        var seen = Time.unscaledTime >= white;
+        TestEventLog.Log("run_wake", ("step", "white"), ("carrier_seen", seen), ("waited", Time.unscaledTime - asked));
+        // Theirs stays for this long before it fades
+        _showFrom = seen ? white + BindShow.WhiteSeconds : 0f;
         if (Spectator is { IsActive: true }) EndWatching(turn, Color.white);
         else MonoBehaviourUtil.Instance.StartCoroutine(Wake(turn, true, Color.black));
     }
+
+    /// <summary>Not before this unscaled time is the screen cleared for who wakes behind white.</summary>
+    private float _showFrom;
 
     private IEnumerator Wake(int turn, bool watched, Color veil) {
         _blackFallback = false;
@@ -309,7 +316,7 @@ internal partial class RunManager {
         if (_mine.Wake is { AtBody: true } body) {
             var lay = false;
             yield return _bossDeath.WakeAtBody(
-                body.Scene, new Vector2(body.X!.Value, body.Y!.Value), watched, veil, WakeSeconds, () => turn == _turn,
+                body.Scene, new Vector2(body.X!.Value, body.Y!.Value), watched, veil, veil == Color.white ? _showFrom : 0f, WakeSeconds, () => turn == _turn,
                 () => {
                     lay = true;
                     GameCameras.instance.HUDIn();
