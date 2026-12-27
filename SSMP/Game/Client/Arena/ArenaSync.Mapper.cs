@@ -27,7 +27,7 @@ internal partial class ArenaSync {
     private static readonly Vector2 MapperSeat = new(193.5f, 13.6f);
 
     private float _mapperDue;
-    private float _mapperFightsSince;
+    private float _mapperStraysSince;
     private float _mapperNextLook;
 
     /// <summary>As one of her rooms loads: the game goes by whether this player has met her after the gauntlet.</summary>
@@ -56,7 +56,7 @@ internal partial class ArenaSync {
 
         var npc = GameObject.Find(MapperBattle + "/Mapper NPC");
         var placement = npc == null ? null : npc.LocateMyFSM("Placement Control");
-        if (npc != null && placement != null) EndMapperFight(npc, placement);
+        if (npc != null && placement != null) SettleMapper(npc, placement);
 
         if (placement == null || placement.ActiveStateName != "Waiting") {
             _mapperDue = 0f;
@@ -84,28 +84,33 @@ internal partial class ArenaSync {
     }
 
     /// <summary>
-    /// She has arrived and is still fighting: a player who is not the scene host can keep her at what is left of the
-    /// enemies, which never die for her, and she teleports about the room instead of selling her maps.
+    /// She has arrived but is not at rest in her seat. A player who is not the scene host can keep her at what is left
+    /// of the enemies, which never die for her, so she teleports about the room, or she never comes down from where
+    /// she waits above it.
     /// </summary>
-    private void EndMapperFight(GameObject npc, PlayMakerFSM placement) {
+    private void SettleMapper(GameObject npc, PlayMakerFSM placement) {
         var attack = npc.LocateMyFSM("Attack Enemies");
-        if (attack == null || !attack.enabled || attack.ActiveStateName == "Idle" ||
-            placement.ActiveStateName != "Activate Rest After Delay") {
-            _mapperFightsSince = 0f;
+        var fights = attack != null && attack.enabled && attack.ActiveStateName != "Idle";
+        if (placement.ActiveStateName != "Activate Rest After Delay" ||
+            !fights && Vector2.Distance(npc.transform.position, MapperSeat) < 1f) {
+            _mapperStraysSince = 0f;
             return;
         }
 
-        if (_mapperFightsSince <= 0f) _mapperFightsSince = Time.unscaledTime;
-        if (Time.unscaledTime - _mapperFightsSince < MapperArrivesSeconds) return;
+        if (_mapperStraysSince <= 0f) _mapperStraysSince = Time.unscaledTime;
+        if (Time.unscaledTime - _mapperStraysSince < MapperArrivesSeconds) return;
 
-        _mapperFightsSince = 0f;
-        // Her own way back to rest: she can be spoken to again
-        attack.SetState("Reset");
-        attack.Fsm.RestartOnEnable = false;
-        attack.enabled = false;
+        _mapperStraysSince = 0f;
+        if (attack != null) {
+            // Her own way back to rest: she can be spoken to again
+            if (fights) attack.SetState("Reset");
+            attack.Fsm.RestartOnEnable = false;
+            attack.enabled = false;
+        }
+
         if (npc.GetComponent<Rigidbody2D>() is { } body) body.linearVelocity = Vector2.zero;
         if (npc.GetComponent<MeshRenderer>() is { } renderer) renderer.enabled = true;
         npc.transform.position = new Vector3(MapperSeat.x, MapperSeat.y, npc.transform.position.z);
-        TestEventLog.Log("arena_mapper_kept", ("scene", CurrentScene), ("how", "fight_ended"));
+        TestEventLog.Log("arena_mapper_kept", ("scene", CurrentScene), ("how", "settled"), ("fought", fights));
     }
 }

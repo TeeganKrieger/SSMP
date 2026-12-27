@@ -1671,7 +1671,8 @@ Keys are the hierarchy path of the BattleScene (gates: path plus FSM name). `sce
   empty `enemies` = only the count was off).
   `arena_mapper_kept` (`scene`, `how` = `on_load` (`Ant_04_mid` or `Ant_20`) a player who had not met her after the gauntlet now counts as having done so, or
   `arrived` she came to a player who was in the room as the gauntlet ended, with `x`, `y`, or
-  `fight_ended` she had arrived for a player who is not the scene host and still fought, and was sent to rest).
+  `settled` she had arrived but still fought or had not come down, as happens to a player who is not the scene
+  host, and was put to rest in her seat; `fought`).
 - `promoted_marker_replayed` (`ssmpId`, `object`, `clip`, `frame`): the resumed state of a new scene host waits for a
   marker or the end of a clip that the copy had already got past; the clip goes back to just before it.
 - `entity_parked_move_skipped` (`scene`, `object`, `y`): a far move of an enemy that already waits for its wave far
