@@ -716,7 +716,7 @@ internal class WorldScreen {
             if (MenuFade.Leaving) return;
 
             if (_content!.alpha <= 0f) GameMenuLook.Animate(_content.transform, true);
-            _content.alpha += Time.unscaledDeltaTime * MenuFade.Speed;
+            _content.alpha += MenuFade.Step;
             if (_content.alpha < 0.95f) return;
         }
 

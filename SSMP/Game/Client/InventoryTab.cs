@@ -75,7 +75,7 @@ internal class InventoryTab : MonoBehaviour {
         }
 
         var open = _control != null && _control.ActiveStateName != "Closed";
-        var resting = _control != null && Resting(list!, _control);
+        var resting = _control != null && Resting(_control);
         var wasResting = _wasResting;
         _wasResting = resting;
         if (direction == 0 || !open) return;
@@ -101,8 +101,11 @@ internal class InventoryTab : MonoBehaviour {
     }
 
     /// <summary>Open with nothing in the way: no zoomed map or marker menu, no message, no chat.</summary>
-    private static bool Resting(InventoryPaneList list, PlayMakerFSM control) =>
-        control.ActiveStateName == "Opened" && list.CanSwitchPanes && !list.CloseBlocked &&
+    // The variables of the FSM, not the list's properties: those only find them once something was written, and
+    // answer "may not close" until then
+    private static bool Resting(PlayMakerFSM control) =>
+        control.ActiveStateName == "Opened" && control.FsmVariables.FindFsmBool("Allow Pane Swapping")?.Value != false &&
+        control.FsmVariables.FindFsmBool("Do Not Close")?.Value != true &&
         !InventoryPaneInput.IsInputBlocked && !CheatManager.IsOpen && !UiManager.ChatOpen;
 
     private void Unmute() {

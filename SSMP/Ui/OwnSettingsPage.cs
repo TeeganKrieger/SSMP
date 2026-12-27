@@ -24,7 +24,7 @@ internal class OwnSettingsPage(Func<IMultiplayerSource> source, Action askName, 
             Rows = [
                 new PageRow { Key = NameKey, Title = "Your name", Right = name.Length > 0 ? name : "Not set" },
                 new PageRow {
-                    Key = OpacityKey, Title = "Other players in boss fights",
+                    Key = OpacityKey, Title = "Others in boss fights",
                     Right = $"{source().BossFightOpacity}%", Arrows = true
                 }
             ],
