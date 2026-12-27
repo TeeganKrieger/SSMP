@@ -16,6 +16,7 @@
 // 2026-12-26: A cover stands over the menus while the player joins a match again, the multiplayer menu stays closed
 // 2026-12-26: the animation window's search field counts as typing
 // 2026-12-26: the animation window moved to the test harness, its check is gone
+// 2026-12-27: Menus of the mod fade on the title screen; the title and the save screen wait for them
 
 using System;
 using System.Collections;
@@ -1774,6 +1775,7 @@ internal class UiManager : IUiManager {
     private IEnumerator GoToSaveMenu() {
         HideMultiplayerMenu();
         yield return UM.HideCurrentMenu();
+        while (MenuFade.Leaving) yield return null;
 
         // The slots must be read from the multiplayer save folder. If the swap is still pending, wait without showing
         // anything selectable, and give up if it does not happen.
@@ -2042,7 +2044,8 @@ internal class UiManager : IUiManager {
         _isLeavingMultiplayerMenu = true;
         try {
             var limit = Time.unscaledTime + TitleWait;
-            while ((_titleFades > 0 || _titleComing) && Time.unscaledTime < limit) yield return null;
+            // Ours fades out first, as between the game's own menus
+            while ((_titleFades > 0 || _titleComing || MenuFade.Leaving) && Time.unscaledTime < limit) yield return null;
 
             if (IsTitleComplete || _connectGroup.IsActive() || _worldUi.IsOpen || _huntUi.IsOpen ||
                 SceneUtil.GetCurrentSceneName() != MenuTitleSceneName) yield break;

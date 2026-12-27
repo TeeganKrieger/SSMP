@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changed 2026-12-27: left and right leave the page, as on the game's panes.
 
 using System;
 using System.Collections.Generic;
@@ -83,6 +84,7 @@ internal class HistoryPane : InventoryPane {
             // The inventory button closes, the other inventory buttons go to their pane
             input.paneControl = InventoryPaneList.PaneTypes.Inv;
             input.allowVerticalSelection = true;
+            input.allowHorizontalSelection = true;
             input.allowRepeat = true;
             input.allowRightStickSpeed = true;
 
@@ -103,6 +105,8 @@ internal class HistoryPane : InventoryPane {
             pane.OnPaneStart += pane.Open;
             pane.OnInputUp += () => pane.Scroll(-1);
             pane.OnInputDown += () => pane.Scroll(1);
+            pane.OnInputLeft += () => pane.Leave(list, -1);
+            pane.OnInputRight += () => pane.Leave(list, 1);
             return pane;
         } catch {
             Object.Destroy(gameObject);
@@ -207,6 +211,28 @@ internal class HistoryPane : InventoryPane {
         Guard(() => {
             _lines = Lines();
             Render();
+        });
+    }
+
+    /// <summary>
+    /// Left and right go to the neighbouring pane. On the game's panes that is a press past the last item, which this
+    /// page has none of; on a keyboard it is otherwise only the two bracket keys.
+    /// </summary>
+    private void Leave(InventoryPaneList list, int direction) {
+        Guard(() => {
+            var actions = ManagerSingleton<InputHandler>.Instance.inputActions;
+            // A held key repeats: only a press of its own goes on to the next pane
+            var pressed = direction < 0
+                ? actions.Left.WasPressed || actions.RsLeft.WasPressed
+                : actions.Right.WasPressed || actions.RsRight.WasPressed;
+            if (!pressed || !IsPaneActive) return;
+
+            // The inventory ignores this unless it is open and at rest
+            var control = PlayMakerFSM.FindFsmOnGameObject(list.gameObject, "Inventory Control");
+            if (control == null) return;
+
+            TestEventLog.Log("history_pane_leave", ("direction", direction), ("state", control.ActiveStateName));
+            control.SendEvent(direction < 0 ? "MOVE PANE L" : "MOVE PANE R");
         });
     }
 

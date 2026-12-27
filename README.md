@@ -316,6 +316,7 @@ In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` ar
 |---|---|---|---|
 | `BossDeathMode` | `Downed` | What happens when you die in a boss fight while others are still fighting. `Downed`: you stay down and get up if they win. `Normal`: back to your bench. `RespawnOutside`: back to your bench, and you sit the fight out. `Spectate`: you watch until it is over. | `bossdeath`, `deathmode` |
 | `BossJoinMode` | `Ask` | Joining a boss fight that is already running: `Off`, `Ask` or `Auto`. | `bossjoin`, `joinboss` |
+| `ReviveInBossFights` | `false` | Standard worlds with `BossDeathMode` `Downed`: a Bind next to a downed player heals them instead of you and gets them up. | `revive`, `bossrevive` |
 | `ShareBossRewards` | `true` | Abilities and items that a boss gives directly go to every player. | `bossrewards`, `sharerewards` |
 
 ### Enemies

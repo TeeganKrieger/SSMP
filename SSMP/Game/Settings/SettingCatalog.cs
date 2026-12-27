@@ -88,6 +88,9 @@ internal static class SettingCatalog {
             "Off", "Ask them first", "Bring everyone in"),
         Switch(nameof(ServerSettings.ShareBossRewards), Bosses, "Everyone gets boss rewards",
             "When a boss gives an ability or an item, every player gets it, even those who weren't there."),
+        Switch(nameof(ServerSettings.ReviveInBossFights), Bosses, "Revive in boss fights",
+            "Bind next to a downed friend during a boss fight: the healing goes to them and they get up. " +
+            "Needs \"Stay down until it's over\"."),
 
         Switch(nameof(ServerSettings.EnemyHealthScaling), Enemies, "Tougher with more players",
             "Enemies and bosses get extra health for every extra player in the room."),

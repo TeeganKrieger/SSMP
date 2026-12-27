@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changed 2026-12-27: the display is shared with watching in a boss fight.
 
 using System;
 using System.Collections;
@@ -160,8 +161,11 @@ internal class WorldSpectator : IWorldSpectator {
         _playerData = playerData;
         _teleportManager = teleportManager;
         _saveManager = saveManager;
-        _reporter = new HudReporter(netClient);
+        _reporter = new HudReporter(netClient, _hud);
     }
+
+    /// <summary>The display of the watched player, also used by who watches in a boss fight.</summary>
+    public WatchHud Display => _hud;
 
     public bool IsActive => IsSpectating;
 

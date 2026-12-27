@@ -4,6 +4,7 @@
 // 2026-12-18: Added settings for teleporting and for enemy and boss health scaling by player count
 // 2026-12-20: Added settings for return, enemy aggro, shared boss rewards and version enforcement
 // 2026-12-21 to 2026-12-24: Added settings for death in boss fights (downed by default) and joining them
+// 2026-12-27: Added the setting for reviving downed players
 
 using System;
 
@@ -208,6 +209,9 @@ public interface IServerSettings {
     /// See docs/design/boss-rewards.md.
     /// </summary>
     bool ShareBossRewards { get; }
+
+    /// <summary>Whether a Bind next to a downed player in a boss fight gets them up.</summary>
+    bool ReviveInBossFights { get; }
 
     /// <summary>
     /// Whether players that run a different SSMP version (assembly version plus git commit) than the server are

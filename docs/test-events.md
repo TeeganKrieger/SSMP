@@ -2549,6 +2549,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 | `history_bulk_skipped` | `count` | More than 6 new things at once: taken for a restored save, not noted. |
 | `history_pane_attached` | `panes` | The pane was added to the inventory (6). |
 | `history_pane_opened` | `lines` | The pane was opened; headings count as lines. |
+| `history_pane_leave` | `direction` (-1 left, 1 right), `state` | Left or right was pressed on the History page; the inventory changes pane if `state` is Opened. |
 | `history_pane_failed` | `error` or `stage`, `message` | The page failed and is switched off; the inventory goes on without it. |
 | `history_inv_pane_clamped` | `from`, `to` | The inventory noted pane 5 as the open one; the save keeps a pane of the game. |
 | `history_file_damaged` / `history_file_write_failed` | `path`, `error` | A history file could not be read (starts empty) or written. |
@@ -2738,6 +2739,10 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 ## World and character menus
 
+`watch_display` (server: `player`, `target`, 0 for none): a player watching in a boss fight gets this player's masks
+and silk. `watch_display_save` (client: `health`, `silk`): a save while watching, taken with the own values.
+`watch_display_kept` (`maxHealth`, `silkMax`): the own maximum changed while watching and stays.
+
 `menu_text_entry` (client): a text of the multiplayer menu is being entered (`field`: `Your Name`, `Server Address`,
 `Port`, `Lobby Code`).
 
@@ -2748,6 +2753,8 @@ it is shown when the menu opens within a minute. `multiplayer_menu_fit` (`result
 `menu_look_missing` (`part`, `scene`): a part of the game's menus that is copied was not found, a plain one is used.
 `save_slot_look` (`found`, `problem`): whether the lists of worlds and characters could be drawn as the game's save
 slots; with `found` false they are plain.
+`menu_fade` (`from`: page ID): on the title screen what was on show started to fade out and the next page, question or
+entry fades in after it. Input is ignored until it has.
 `menu_taken_over` (`page`): another menu of the mod opened and closed this one. Only one is ever open and reads input.
 `menu_closed_for_title`: something other than the mod's own way back went to the title while a menu of the mod was open;
 that menu was closed. `title_repaired` (`subtitle`): the title scene was loaded again and the game had lost its subtitle, which would have
@@ -2999,3 +3006,17 @@ The game's art: `bundle_catalog` (the catalogue was read once: `bundles`, `frame
 session per asset of the binding's art: `item`, `ok`, `why` if not), `chapel_art_done` (`own_ms`: the longest our own call took, `longest_frame_ms`: of
 the frames in flight outside room changes, with whatever the game did in them), `chapel_effect` (`name`, `angle`,
 `scale`, `ms` for making the copy).
+
+`others_opacity` (client: `faded` true, `percent`: the other players and their attacks start to fade for a boss fight;
+`faded` false, `sprites`: all are solid again and that many sprites were given their own alpha back),
+`others_opacity_set` (`percent`: the setting was changed), `others_opacity_failed` (`error`).
+
+`inventory_tab` (`direction` 1 next, -1 previous; `sent`: false while something in the inventory has the input; `state`
+of "Inventory Control"; `via` `key` or `call`): Tab in the open inventory. A test without a keyboard calls
+`SSMP.Game.Client.InventoryTab.Request(1)`. `inventory_tab_failed` (`error`).
+
+Reviving in boss fights (setting `ReviveInBossFights`): `revive_bind` (client: `step` `start` with `player`: a Bind was
+begun next to a downed player; `asked` with `masks`: it went through; `taken` or `refused`: the server's answer, after
+`refused` the Bind heals the binder; `normal` with `reason`: it is an ordinary Bind after all). `downed_revive` (server:
+`by`, `player`, `masks`, `refused`: empty if taken, else `off`, `mode`, `no_fight`, `other_scene`, `not_fighting`,
+`not_downed`, `too_far`). The revived player logs `got_up` with `reason` `revived`.

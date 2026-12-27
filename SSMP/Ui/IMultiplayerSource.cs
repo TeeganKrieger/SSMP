@@ -14,6 +14,8 @@ internal interface IMultiplayerSource {
     string Name { get; set; }
     string Address { get; set; }
     int Port { get; set; }
+    /// <summary>How solid the other players are shown in boss fights, in percent.</summary>
+    int BossFightOpacity { get; set; }
 
     bool Steam { get; }
     MatchmakingState Matchmaking { get; }

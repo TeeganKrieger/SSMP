@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changed 2026-12-27: also shown to who watches in a boss fight, with the own values put back for every save.
 
 using System;
 using System.Collections.Generic;
@@ -6,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using SSMP.Game.Client.Run;
 using SSMP.Networking.Packet.Data;
+using MonoMod.RuntimeDetour;
 using SSMP.Util;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
@@ -22,6 +24,9 @@ internal class WatchHud {
     /// <summary>Seconds after a change for masks that were busy to be told again.</summary>
     private const float AgainSeconds = 1f;
 
+    /// <summary>Seconds after which a save that never says it is written is given up on.</summary>
+    private const float SaveSeconds = 5f;
+
     private static readonly FieldInfo? RegenBlocked = typeof(HeroController).GetField(
         "isSilkRegenBlocked", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
     );
@@ -37,15 +42,40 @@ internal class WatchHud {
     private bool _written;
 
     private ushort? _shown;
+
+    /// <summary>
+    /// Watching in a boss fight: the game goes on saving, so every save gets the own values, and what the game adds to
+    /// the own maximum meanwhile is kept. A watcher of the world has saving held instead and is put back as a whole.
+    /// </summary>
+    private bool _saving;
+
+    private HudValues? _last;
+    private Hook? _saveHook;
+    private Hook? _restorePointHook;
+
+    /// <summary>Saves under way; until they are written the own values stay.</summary>
+    private int _saves;
+
+    private float _savesUntil;
     private float _againAt;
     private float _nextSlide;
+
+    /// <summary>Whether the display is, or may be, that of somebody else.</summary>
+    public bool Watching => _own != null;
 
     public void OnValues(SpectateHudViewData data) {
         if (_own != null) _latest = data;
     }
 
-    public void Begin() {
+    /// <param name="saving">The game goes on saving while this lasts.</param>
+    public void Begin(bool saving = false) {
+        if (_own != null) return;
+
         var pd = PlayerData.instance;
+        _saving = saving;
+        _saves = 0;
+        _last = null;
+        if (saving) Guarded(HookSaves);
         _own = (pd, HudReporter.Read(pd), pd.UnlockSilkFinalCutscene);
         _latest = null;
         _written = false;
@@ -60,8 +90,14 @@ internal class WatchHud {
         if (_own == null) return;
 
         HoldSilkRegen(true);
+        if (_saves > 0 && Time.unscaledTime < _savesUntil) return;
+
+        // A save that never reported: the watched values go back all the same
+        if (_saves > 0 && _last is { } held) Put(PlayerData.instance, held, false);
+        _saves = 0;
         if (target == null || _latest == null || _latest.Target != target) {
-            Slide(false);
+            // In a boss fight the display stays until the values arrive, or it would slide out on every switch
+            if (!_saving) Slide(false);
             return;
         }
 
@@ -79,7 +115,13 @@ internal class WatchHud {
 
     /// <summary>The own values and the own display again.</summary>
     public void Restore() {
-        if (_own is not { } own) return;
+        _saveHook?.Dispose();
+        _restorePointHook?.Dispose();
+        _saveHook = _restorePointHook = null;
+        if (_own == null) return;
+
+        Guarded(Absorb);
+        var own = _own.Value;
 
         _own = null;
         _latest = null;
@@ -98,6 +140,12 @@ internal class WatchHud {
     /// <param name="all">Draw everything, also what seems not to have changed.</param>
     private void Write(HudValues values, bool final, bool all) {
         var pd = PlayerData.instance;
+        if (_saving) {
+            Absorb();
+            // The crest stays: the lying hero is seen, and a crest changes more than the display
+            values = values with { Crest = "" };
+        }
+
         var crest = values.Crest.Length > 0 && pd.CurrentCrestID != values.Crest;
         var max = pd.maxHealth != values.MaxHealth;
         var health = values.Health - pd.health;
@@ -108,14 +156,8 @@ internal class WatchHud {
         var mended = pd.IsSilkSpoolBroken && !values.SpoolBroken;
 
         if (crest) pd.CurrentCrestID = values.Crest;
-        pd.maxHealth = values.MaxHealth;
-        pd.health = values.Health;
-        pd.healthBlue = values.Blue;
-        pd.silkMax = values.SilkMax;
-        pd.IsSilkSpoolBroken = values.SpoolBroken;
-        pd.UnlockSilkFinalCutscene = final;
-        pd.silk = values.Silk;
-        pd.silkParts = values.SilkParts;
+        Put(pd, values, final);
+        _last = values;
 
         if (all || crest || max) {
             HealthDisplay.Refresh();
@@ -140,6 +182,81 @@ internal class WatchHud {
         } else if (silk) {
             cameras.silkSpool.RefreshSilk();
         }
+    }
+
+    private static void Put(PlayerData pd, HudValues values, bool final) {
+        pd.maxHealth = values.MaxHealth;
+        pd.health = values.Health;
+        pd.healthBlue = values.Blue;
+        pd.silkMax = values.SilkMax;
+        pd.IsSilkSpoolBroken = values.SpoolBroken;
+        pd.UnlockSilkFinalCutscene = final;
+        pd.silk = values.Silk;
+        pd.silkParts = values.SilkParts;
+    }
+
+    /// <summary>A mask or spool piece that came while the values of somebody else were written stays the own one.</summary>
+    private void Absorb() {
+        if (!_saving || _saves > 0 || _own is not { } own || _last is not { } last) return;
+
+        var pd = PlayerData.instance;
+        if (!ReferenceEquals(pd, own.Data)) return;
+
+        var health = pd.maxHealth - last.MaxHealth;
+        var silk = pd.silkMax - last.SilkMax;
+        if (health == 0 && silk == 0) return;
+
+        var values = own.Values with {
+            MaxHealth = (ushort) Mathf.Max(0, own.Values.MaxHealth + health),
+            SilkMax = (ushort) Mathf.Max(0, own.Values.SilkMax + silk)
+        };
+        _own = (own.Data, values, own.Final);
+        _last = last with { MaxHealth = (ushort) pd.maxHealth, SilkMax = (ushort) pd.silkMax };
+        TestEventLog.Log("watch_display_kept", ("maxHealth", health), ("silkMax", silk));
+    }
+
+    private void HookSaves() {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var type = typeof(global::GameManager);
+        _saveHook = new Hook(
+            type.GetMethod("SaveGame", flags, null, [
+                typeof(int), typeof(Action<bool>), typeof(bool), typeof(AutoSaveName)
+            ], null),
+            (Action<Action<global::GameManager, int, Action<bool>, bool, AutoSaveName>, global::GameManager, int,
+                Action<bool>, bool, AutoSaveName>) ((orig, self, slot, done, auto, name) =>
+                WithOwn(written => orig(self, slot, written, auto, name), done))
+        );
+        _restorePointHook = new Hook(
+            type.GetMethod("CreateRestorePoint", flags, null, [
+                typeof(int), typeof(AutoSaveName), typeof(Action<bool>)
+            ], null),
+            (Action<Action<global::GameManager, int, AutoSaveName, Action<bool>>, global::GameManager, int,
+                AutoSaveName, Action<bool>>) ((orig, self, slot, name, done) =>
+                WithOwn(written => orig(self, slot, name, written), done))
+        );
+    }
+
+    /// <summary>
+    /// Run a save with the own values in the player data. The game reads the data on another thread later, so they stay
+    /// until it says that the save is written. Nothing is drawn anew: the display keeps what it shows.
+    /// </summary>
+    private void WithOwn(Action<Action<bool>> save, Action<bool>? done) {
+        if (_own is not { } own || !ReferenceEquals(PlayerData.instance, own.Data) || _last == null) {
+            save(ok => done?.Invoke(ok));
+            return;
+        }
+
+        Guarded(Absorb);
+        own = _own.Value;
+        Put(own.Data, own.Values, own.Final);
+        _saves++;
+        _savesUntil = Time.unscaledTime + SaveSeconds;
+        TestEventLog.Log("watch_display_save", ("health", own.Data.health), ("silk", own.Data.silk));
+        save(ok => {
+            // The watched values again, for what reads them before the next look
+            if (_saves > 0 && --_saves == 0 && _own != null && _last is { } shown) Put(own.Data, shown, false);
+            done?.Invoke(ok);
+        });
     }
 
     private void Slide(bool shown) {

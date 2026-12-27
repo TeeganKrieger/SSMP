@@ -16,6 +16,8 @@
 // 2026-12-25: The debug command tries out the looks of carried cocoons
 // 2026-12-26: The debug command no longer gets what tried out looks; watching needs no gamemode
 // 2026-12-26: the own name is given to the run, for the label over the own body
+// 2026-12-27: Who watches in a boss fight gets the watched player's masks and silk
+// 2026-12-27: Others can be shown see-through in boss fights; Tab changes inventory panes
 
 using System;
 using System.Collections.Generic;
@@ -401,11 +403,18 @@ internal partial class ClientManager : IClientManager {
         _worldSpectator = new Spectate.WorldSpectator(
             netClient, _playerData, _teleportManager, _saveManager
         );
+        _bossDeathManager.Display = _worldSpectator.Display;
         // Down in a fight, dead in a Steel Soul run or watching
         Func<bool> isOut = () =>
             _bossDeathManager.IsDown || _runManager?.IsOut == true || _huntManager?.IsOut == true ||
             _worldSpectator.IsActive;
         _arenaSync.LocalDown = isOut;
+        InventoryTab.Create();
+        OtherPlayersFade.Create(
+            _playerData, () => _modSettings.BossFightOpacity, () => netClient.IsConnected && _bossDeathManager.InRealFight,
+            () => _bossDeathManager.IsDown || _worldSpectator.IsActive,
+            id => _bossDeathManager.MustBeSeen(id) || _worldSpectator.Target == id
+        );
         _bossJoinManager = new BossJoinManager(
             netClient, _serverSettings, modSettings, _entityManager, _arenaSync, _teleportManager, _bossDeathManager
         );

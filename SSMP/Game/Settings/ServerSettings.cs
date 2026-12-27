@@ -7,6 +7,7 @@
 // 2026-12-23 to 2026-12-24: Downed is the default boss death mode, saved under a new key to drop old defaults
 // 2026-12-24: Added donation price multiplier; health scaling is on by default
 // 2026-12-24: Equality now compares setting values instead of boxed references
+// 2026-12-27: Added the setting for reviving downed players in boss fights
 
 using Newtonsoft.Json;
 using System;
@@ -483,6 +484,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
             ChangeEvent?.Invoke(nameof(ShareBossRewards));
         }
     } = true;
+
+    /// <inheritdoc />
+    [SettingAlias("revive", "bossrevive")]
+    [ModMenuSetting("Revive in Boss Fights", "A Bind next to a downed player heals them instead and gets them up")]
+    public bool ReviveInBossFights {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(ReviveInBossFights));
+        }
+    }
 
     /// <inheritdoc />
     [SettingAlias("enforceversion", "versioncheck")]

@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changed 2026-12-27: nothing is told while the display shows somebody else in a boss fight either.
 
 using System;
 using SSMP.Networking.Client;
@@ -10,7 +11,7 @@ using UnityEngine;
 namespace SSMP.Game.Client.Spectate;
 
 /// <summary>Tells those who watch the local player what the own display shows, only while the server asks.</summary>
-internal class HudReporter(NetClient netClient) {
+internal class HudReporter(NetClient netClient, WatchHud display) {
     /// <summary>Seconds between two looks at the values.</summary>
     private const float LookSeconds = 0.1f;
 
@@ -34,7 +35,7 @@ internal class HudReporter(NetClient netClient) {
         }
 
         // While watching, the values are those of somebody else
-        if (WorldSpectator.IsSpectating || Time.unscaledTime < _next) return;
+        if (WorldSpectator.IsSpectating || display.Watching || Time.unscaledTime < _next) return;
 
         _next = Time.unscaledTime + LookSeconds;
         if (HeroController.SilentInstance == null || PlayerData.instance is not { } pd ||

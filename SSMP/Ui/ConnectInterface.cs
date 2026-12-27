@@ -9,6 +9,7 @@
 // 2026-12-24: Matchmaking state, connect timeout and name handling are now plain properties; messages reworded
 // 2026-12-25: Removed the export button; a character is imported on the save selection instead
 // 2026-12-25: The difficulty belongs to the character now and is not offered here
+// 2026-12-27: Holds the setting for how solid others are shown in boss fights
 
 using System;
 using System.Collections;
@@ -249,6 +250,15 @@ internal class ConnectInterface : IMultiplayerSource {
     public string Name {
         get => _usernameInput.GetInput();
         set => _usernameInput.Save(value);
+    }
+
+    public int BossFightOpacity {
+        get => _modSettings.BossFightOpacity;
+        set {
+            _modSettings.BossFightOpacity = value;
+            _modSettings.Save();
+            TestEventLog.Log("others_opacity_set", ("percent", value));
+        }
     }
 
     public string Address {

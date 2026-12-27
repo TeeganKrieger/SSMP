@@ -27,7 +27,14 @@ internal enum BossDeathKind : byte {
     /// Whether an enemy of a running wave lives in the sender's scene, sent while somebody lies there (scene host to
     /// server).
     /// </summary>
-    Wave = 6
+    Wave = 6,
+    /// <summary>
+    /// A Bind next to a downed player is through: get <see cref="BossDeathData.Target"/> up (client to server). Or:
+    /// somebody got the receiver up with <see cref="BossDeathData.Health"/> masks (server to client).
+    /// </summary>
+    Revive = 7,
+    /// <summary>Whether the receiver's revive was taken, see <see cref="BossDeathData.Spectating"/>.</summary>
+    ReviveAnswer = 8
 }
 
 /// <summary>
@@ -82,6 +89,14 @@ internal class BossDeathData : IPacketData {
 
     public uint Sequence { get; set; }
 
+    /// <summary>Kind Revive and ReviveAnswer: who is to get up.</summary>
+    public ushort Target { get; set; }
+
+    /// <summary>Kind Revive and ReviveAnswer: the masks of the Bind.</summary>
+    public byte Health { get; set; }
+
+    private bool IsRevive => Kind is BossDeathKind.Revive or BossDeathKind.ReviveAnswer;
+
     /// <inheritdoc />
     public void WriteData(IPacket packet) {
         packet.Write((byte) Kind);
@@ -96,6 +111,10 @@ internal class BossDeathData : IPacketData {
         packet.Write(Down);
         WriteIds(packet, Downed);
         packet.Write(Sequence);
+        if (!IsRevive) return;
+
+        packet.Write(Target);
+        packet.Write(Health);
     }
 
     /// <inheritdoc />
@@ -112,6 +131,10 @@ internal class BossDeathData : IPacketData {
         Down = packet.ReadBool();
         Downed = ReadIds(packet);
         Sequence = packet.ReadUInt();
+        if (!IsRevive) return;
+
+        Target = packet.ReadUShort();
+        Health = packet.ReadByte();
     }
 
     private static void WriteIds(IPacket packet, List<ushort> ids) {
