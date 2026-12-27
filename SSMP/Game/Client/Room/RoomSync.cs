@@ -341,6 +341,9 @@ internal class RoomSync {
         Add(typeof(TrapPressurePlate), "OnInsideStateChanged", OnTrapPlate);
         Add(typeof(DropPlatform), "OnCollisionEnter2D", OnDropPlatform);
         Add(typeof(MinesFlipPlatform), "OnCollisionEnter2D", OnFlipPlatform);
+        Add(typeof(FlockFlyer), "Flee", OnBirdFlee);
+        Add(typeof(FlockFlyer), "Awake", OnBirdAwake);
+        Add(typeof(FlockFlyer), "OnEnable", OnBirdEnabled);
         Add(typeof(ArmSpikePlat), nameof(ArmSpikePlat.DoLandRotate), OnLandRotate);
         Add(typeof(ArmSpikePlat), nameof(ArmSpikePlat.DoHitRotate), OnHitRotate);
         Add(typeof(TimedActivator), nameof(TimedActivator.StartActiveTimer), OnTimedActivator);
@@ -724,6 +727,26 @@ internal class RoomSync {
         if (wasStill && Get(self, "flipRoutine") != null) Pulse("flip", self);
     }
 
+    private void OnBirdFlee(Action<FlockFlyer> orig, FlockFlyer self) {
+        var sat = !BirdRoom.IsFleeing(self);
+        orig(self);
+        if (!sat || !BirdRoom.IsFleeing(self) || !BirdRoom.IsStartledHere(self)) return;
+
+        if (_applying || !_netClient.IsConnected || !_othersInScene()) return;
+
+        Send(RoomDataKind.Pulse, BirdRoom.PulseType + "|" + BirdRoom.PathOf(self));
+        TestEventLog.Log(
+            "room_device_sent", ("scene", self.gameObject.scene.name), ("type", BirdRoom.PulseType),
+            ("object", self.name)
+        );
+    }
+
+    private void OnBirdAwake(Action<FlockFlyer> orig, FlockFlyer self) =>
+        _seeds.Common(self, "bird look", () => orig(self));
+
+    private void OnBirdEnabled(Action<FlockFlyer> orig, FlockFlyer self) =>
+        _seeds.Common(self, "bird", () => orig(self));
+
     private void OnLandRotate(Action<ArmSpikePlat> orig, ArmSpikePlat self) {
         var wasStill = Get(self, "rotateRoutine") == null;
         orig(self);
@@ -953,6 +976,9 @@ internal class RoomSync {
                                              ?.SetValue(flipper, flipper.StartCoroutine(turning));
                 } else how = "not_needed";
 
+                break;
+            case BirdRoom.PulseType:
+                how = BirdRoom.Play(parts[1]) ? "played" : "not_needed";
                 break;
             case BeastPulse:
                 how = BellBeastMirror.React() ? "played" : "not_needed";
