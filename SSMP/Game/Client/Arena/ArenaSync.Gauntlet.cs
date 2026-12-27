@@ -199,8 +199,18 @@ internal partial class ArenaSync {
                     inside.xMax + GauntletReach, inside.yMax + GauntletReach
                 ).Contains(position)
                 : Vector2.Distance(position, origin) < GauntletUnknownReach;
-            return there && health.GetComponentsInChildren<Collider2D>().Any(c => c.enabled) &&
+            return there && IsSolid(health) &&
                    (watch.Moved || health.GetComponentsInChildren<Renderer>().Any(r => r.enabled));
         });
+    }
+
+    /// <summary>
+    /// Whether the enemy can be hit: by its own colliders, as those below it are mostly ranges it watches with, which
+    /// stay on. Only one without any of its own is judged by those below.
+    /// </summary>
+    private static bool IsSolid(HealthManager health) {
+        var own = health.GetComponents<Collider2D>();
+        if (own.Length == 0) own = health.GetComponentsInChildren<Collider2D>();
+        return own.Any(c => c.enabled);
     }
 }
