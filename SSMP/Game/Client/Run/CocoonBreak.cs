@@ -33,7 +33,7 @@ internal static class CocoonBreak {
             Object.Destroy(anchor, LastingSeconds);
 
             var shown = new List<string>();
-            foreach (var action in HitActions(prefab)) {
+            foreach (var action in QuietHitActions(prefab)) {
                 try {
                     Show(action, prefab, anchor.transform, shown);
                 } catch (Exception e) {
@@ -48,6 +48,18 @@ internal static class CocoonBreak {
             TestEventLog.Log("run_cocoon_break", ("x", at.x), ("y", at.y), ("shown", string.Join(",", shown)));
         } catch (Exception e) {
             Logger.Warn($"Could not show the breaking of a cocoon: {e.Message}");
+        }
+    }
+
+    // A prefab's scripts are not set up, and reading their actions writes some hundred "Fsm not initialized" errors.
+    // What is read is right as it is (setting them up could change what is shown), so only the log is held still.
+    private static List<FsmStateAction> QuietHitActions(GameObject prefab) {
+        var logged = Debug.unityLogger.logEnabled;
+        Debug.unityLogger.logEnabled = false;
+        try {
+            return HitActions(prefab);
+        } finally {
+            Debug.unityLogger.logEnabled = logged;
         }
     }
 
