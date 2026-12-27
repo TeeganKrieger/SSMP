@@ -1,4 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-27: a hero stranded in a room entry is released first, so that the return works
 
 using System;
 using GlobalEnums;
@@ -89,6 +91,11 @@ internal class ClientReturnManager {
         if (heroController == null || gameManager == null || playerData == null) {
             Refuse("not_in_game", "You are not in a game", from);
             return;
+        }
+
+        // Stuck in a room entry that never ends: let go of her first, every check below would refuse
+        if (TeleportRecovery.ReleaseStranded("return")) {
+            force = true;
         }
 
         var state = heroController.cState;

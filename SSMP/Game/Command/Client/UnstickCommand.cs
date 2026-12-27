@@ -1,4 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-27: also frees a hero stranded in a room entry, by sending her to her bench
 
 using SSMP.Api.Command;
 using SSMP.Api.Command.Client;
@@ -21,8 +23,20 @@ internal class UnstickCommand : IClientCommand, ICommandWithDescription {
     /// <inheritdoc />
     public string Description => "Recover from a scene transition that never finishes.";
 
+    private readonly ClientReturnManager _returnManager;
+
+    public UnstickCommand(ClientReturnManager returnManager) {
+        _returnManager = returnManager;
+    }
+
     /// <inheritdoc />
     public void Execute(string[] arguments) {
+        // Where a stranded hero hangs is no place to leave her: she goes to her bench, allowed or not
+        if (TeleportRecovery.IsStranded()) {
+            _returnManager.Execute(force: true, bySystem: true);
+            return;
+        }
+
         UiManager.InternalChatBox.AddMessage(
             TeleportRecovery.Recover("command", "command")
                 ? "Scene transition reset"

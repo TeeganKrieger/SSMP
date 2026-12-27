@@ -436,6 +436,11 @@ The client command `/unstick` runs the same recovery on demand (harness: send `/
 hero is stuck in `EXITING_LEVEL`); it says "No stuck scene transition" and logs nothing if the game is not in a
 transition state.
 
+`hero_stranded` (`state`, the snapshot above; 2026-12-27) is logged when the hero has been entering a room for 8 s with no
+scene load running (e.g. flung up by an entrance that nothing catches). From then on the chat can be opened, `/unstick`,
+`/return` and `/return force` give the body back (`transition_recovered` with `reason` = `stranded`, `source` = `return`)
+and send the player to her bench (`player_return`), also where `/return` is off.
+
 ### `boss_status` (client)
 
 Logged when the client's "in boss fight" status changes (also re-sent when the scene changes while true).

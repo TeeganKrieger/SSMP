@@ -16,6 +16,7 @@
 // 2026-12-25: The debug command tries out the looks of carried cocoons
 // 2026-12-26: The debug command no longer gets what tried out looks; watching needs no gamemode
 // 2026-12-26: the own name is given to the run, for the label over the own body
+// 2026-12-27: /unstick gets the return manager
 
 using System;
 using System.Collections.Generic;
@@ -673,7 +674,6 @@ internal partial class ClientManager : IClientManager {
         _commandManager.RegisterCommand(new MultiplayerSavesCommand());
         _commandManager.RegisterCommand(new SsmpInfoCommand(_modSettings));
         _commandManager.RegisterCommand(new JoinSlotCommand(_modSettings));
-        _commandManager.RegisterCommand(new UnstickCommand());
         _returnManager = new ClientReturnManager(
             _serverSettings,
             // The host has no exception in a gamemode with rules
@@ -684,6 +684,7 @@ internal partial class ClientManager : IClientManager {
             RunForbids = () => HuntLink.Current.InMatch ? "Not during a match" : _runManager.NoReturn()
         };
         _commandManager.RegisterCommand(new ReturnCommand(_returnManager));
+        _commandManager.RegisterCommand(new UnstickCommand(_returnManager));
         _commandManager.RegisterCommand(new NetStatsCommand(_netStatsReporter.Report));
     }
 
