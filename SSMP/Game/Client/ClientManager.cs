@@ -17,6 +17,7 @@
 // 2026-12-26: /debug take
 // 2026-12-26: /debug animations
 // 2026-12-26: /debug bundles
+// 2026-12-26: the own name is given to the run, for the label over the own body
 
 using System;
 using System.Collections.Generic;
@@ -468,6 +469,7 @@ internal partial class ClientManager : IClientManager {
 
         _runManager = new Run.RunManager(netClient, _playerData, _saveManager, _worldSession, _bossDeathManager);
         _runManager.Spectator = _worldSpectator;
+        _runManager.OwnName = () => _username ?? "";
         _worldSession.CharacterPicked += result => _difficultyManager.SetCharacterProfile(result.Difficulty, false);
         _worldSession.DifficultyChanged += profile => _difficultyManager.SetCharacterProfile(profile, true);
 

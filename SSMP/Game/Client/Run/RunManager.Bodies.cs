@@ -1,10 +1,12 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using SSMP.Game.World;
 using SSMP.Util;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace SSMP.Game.Client.Run;
 
@@ -13,8 +15,11 @@ namespace SSMP.Game.Client.Run;
 /// until the revived player is there again.
 /// </summary>
 internal partial class RunManager {
-    /// <summary>The longest a body waits for its revived player to appear.</summary>
-    private const float ArriveSeconds = 10f;
+    /// <summary>
+    /// The longest a body stays for a connected player who is alive again but not yet seen: until the white of who
+    /// bound it begins to fade.
+    /// </summary>
+    private const float ArriveSeconds = BindShow.WhiteAfterSendSeconds + BindShow.WhiteSeconds;
 
     /// <summary>How high a cocoon hangs over the body under it, and the least under a low ceiling.</summary>
     private const float HangHigh = 1.8f, HangLow = 0.7f;
@@ -40,12 +45,16 @@ internal partial class RunManager {
             _boundBy[cocoon.Character] = cocoon.Carrier;
             var spot = new Vector2(cocoon.BodyX, cocoon.BodyY);
             if (_bodies.TryGetValue(cocoon.Character, out var body) && body != null && !body.Dissolving) {
+                body.SetName(NameOf(cocoon.Character, cocoon.Name));
+                // Not under the names of who binds it
+                body.ShowName(_bindShow is not { Running: true } show || show.Character != cocoon.Character,
+                    !BindLight.Near(body.Spot));
                 if (Vector2.Distance(body.Spot, spot) < 0.1f) continue;
 
                 Object.Destroy(body.gameObject);
             }
 
-            if (BodyVisual.Create(cocoon.Name, CrestOf(cocoon.Character), spot) is not { } made) continue;
+            if (BodyVisual.Create(NameOf(cocoon.Character, cocoon.Name), CrestOf(cocoon.Character), spot) is not { } made) continue;
 
             _bodies[cocoon.Character] = made;
             TestEventLog.Log(
@@ -63,29 +72,45 @@ internal partial class RunManager {
             var character = _status.Characters.FirstOrDefault(c => c.Id == id);
             var revived = character is { Life: LifeState.Alive };
             if (revived) {
+                body.ShowName(false, false);
+                var online = character!.Player != null;
                 if (!_arriving.TryGetValue(id, out var until)) {
-                    _arriving[id] = until = Time.unscaledTime + ArriveSeconds;
-                    // The light of the cocoon leaves who carried it and goes into the body
-                    if (_boundBy.TryGetValue(id, out var carrier) && carrier is { } from &&
+                    _arriving[id] = until = Time.unscaledTime + (online ? ArriveSeconds : BoundSeconds);
+                    // Nobody will rise here: the light of the cocoon leaves who carried it and goes into the body
+                    if (!online && _boundBy.TryGetValue(id, out var carrier) && carrier is { } from &&
                         CarrierTransform(from) is { } at) {
                         Take.Show(null, at.position, null, body.transform, true);
                     }
                 }
 
-                // Until they are there to be seen
-                var seen = character!.Player is not { } player ||
-                           character.Wake == null && CarrierTransform(player) != null;
-                if (Time.unscaledTime < until && (Time.unscaledTime < until - ArriveSeconds + BoundSeconds || !seen)) {
-                    continue;
-                }
+                // The real one takes its place as soon as they lie there
+                var there = online && (character.Wake == null || CarrierTransform(character.Player!.Value) != null);
+                if (!there && Time.unscaledTime < until) continue;
+
+                if (online) Object.Destroy(body.gameObject);
+                else body.Dissolve(false);
+            } else {
+                body.Dissolve(false);
             }
 
-            body.Dissolve(false);
             _arriving.Remove(id);
             _bodies.Remove(id);
             TestEventLog.Log("body_gone", ("character", id), ("revived", revived));
         }
     }
+
+    /// <summary>The name over somebody who is connected, else that of the character.</summary>
+    private string NameOf(string character, string characterName) {
+        var player = _status?.Characters.FirstOrDefault(c => c.Id == character)?.Player;
+        if (player is not { } id) return characterName;
+
+        if (id == OwnPlayer) return OwnName() is { Length: > 0 } own ? own : characterName;
+
+        return _playerData.TryGetValue(id, out var data) ? data.Username : characterName;
+    }
+
+    /// <summary>The name of the own player, as the others see it.</summary>
+    public Func<string> OwnName = () => "";
 
     private string CrestOf(string character) {
         var player = _status?.Characters.FirstOrDefault(c => c.Id == character)?.Player;

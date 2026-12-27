@@ -59,6 +59,15 @@ internal class BindLight : MonoBehaviour {
         return light;
     }
 
+    /// <summary>Whether somebody is being bound at a place.</summary>
+    public static bool Near(Vector3 place) {
+        foreach (var light in Lights.Values) {
+            if (light != null && Vector2.Distance(light.transform.position, place) < 2f) return true;
+        }
+
+        return false;
+    }
+
     /// <summary>She is still hanging.</summary>
     public static void Feed(GameObject who) {
         if (Lights.TryGetValue(who, out var light) && light != null) light._fed = Time.time;
@@ -140,6 +149,8 @@ internal class BindLight : MonoBehaviour {
 
     /// <summary>The end of a bind.</summary>
     public void Burst(int strength) {
+        // Also for who came in only now
+        if (strength >= BindShow.Binds) _great = true;
         Splinters(10 + 8 * strength, 16f + 2f * strength, 0.5f);
         Flare(5f + 2.5f * strength, 0.8f);
     }

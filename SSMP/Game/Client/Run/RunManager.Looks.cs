@@ -209,7 +209,7 @@ internal partial class RunManager {
             : Color.white;
         return WithPending(CarriedBy(player), player == OwnPlayer ? _filling + _fill : 0)
                .Select(c => new CarriedLook(
-                   c.Cocoon.Name, c.Cocoon.Needed <= 0 ? 1f : (float) c.Silk / c.Cocoon.Needed, team
+                   NameOf(c.Cocoon.Character, c.Cocoon.Name), c.Cocoon.Needed <= 0 ? 1f : (float) c.Silk / c.Cocoon.Needed, team
                ))
                .ToList();
     }
