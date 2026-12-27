@@ -263,6 +263,10 @@ internal sealed class PauseManager {
         // A running sprint sets her speed again and again
         if (hero.cState.isSprinting && hero.sprintFSM != null) {
             hero.sprintFSM.SendEvent("SPRINT CANCEL");
+            // The cancel only tidies up the sprint (it is meant for a hit), control stays with it otherwise
+            hero.RegainControl();
+            hero.StartAnimationControl();
+            hero.AffectedByGravity(true);
         }
 
         var body = hero.rb2d;
