@@ -39,6 +39,8 @@ Playing together
 * 2026-12-27: news in the chat (bosses, gauntlets, fleas, wishes, stations, acts and each player's new abilities, crests,
   tools and upgrades), with pictures; each kind can be switched off in the server settings, all of it by every player
 * 2026-12-27: the picture stands before the name it belongs to; the news also in Manhunt, off there unless chosen
+* 2026-12-27: the quests of players in the room just left no longer count for the next room (they could bring up a
+  quest's arena and its boss for a player without the quest)
 
 Gamemodes
 

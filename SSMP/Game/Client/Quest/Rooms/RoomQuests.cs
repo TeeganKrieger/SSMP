@@ -26,7 +26,10 @@ namespace SSMP.Game.Client.Quest.Rooms;
 /// actions of room FSMs that neither talk nor start, count or end a quest. When another player's quests arrive, at the
 /// next quiet moment: activators are evaluated again (also those that switched their own object off), loaders that loaded nothing load their scene late (see
 /// <see cref="Room.AdditiveSceneSync.OnQuestsRaised"/>), and an FSM that ended for want of the quest starts over. The
-/// quests of a player who leaves stay counted until the room is left, so nothing that is there is taken away.
+/// quests of a player who leaves stay counted until the room is left, so nothing that is there is taken away. They do
+/// not count for the next room, which tests its loaders while the one left behind is still the active one
+/// (<see cref="FromRoomBehind"/>). Somebody who stands there with a quest is heard of once the room is entered, and
+/// what is loaded for them comes from the server (<see cref="Room.AdditiveSceneSync"/>).
 /// </remarks>
 internal class RoomQuests {
     /// <summary>Whether the object is the original of a synced enemy whose scene host is somebody else.</summary>
@@ -62,6 +65,9 @@ internal class RoomQuests {
     /// <summary>The active quests of the other players of the room, as far as they have told them.</summary>
     private readonly HashSet<string> _others = [];
 
+    /// <summary>The room that <see cref="_others"/> was heard in.</summary>
+    private string _heardIn = "";
+
     private readonly HashSet<string> _logged = [];
 
     /// <summary>Quests of others that the room has not been asked about yet.</summary>
@@ -96,6 +102,23 @@ internal class RoomQuests {
     }
 
     /// <summary>What a test says about the own player, also while a gate of the room is being answered.</summary>
+    /// <summary>
+    /// Whether what was heard is of a room that is being left: a change of rooms is under way and the next one is not
+    /// yet the active one. Whatever tests a quest then belongs to the next room.
+    /// </summary>
+    internal static bool FromRoomBehind(string heardIn, string activeRoom, bool changingRooms) =>
+        changingRooms && heardIn == activeRoom;
+
+    /// <summary>Whether another player of the room that is being asked has the quest active.</summary>
+    private bool Others(string name) {
+        if (!_others.Contains(name)) return false;
+
+        var gameManager = global::GameManager.instance;
+        return !FromRoomBehind(
+            _heardIn, SceneUtil.GetCurrentSceneName(), gameManager && gameManager.IsInSceneTransition
+        );
+    }
+
     public static T OwnOnly<T>(Func<T> read) {
         var before = _ownOnly;
         _ownOnly = true;
@@ -187,6 +210,7 @@ internal class RoomQuests {
 
         var added = parts[2].Split(';').Where(n => n.Length > 0 && _others.Add(n)).ToList();
         if (added.Count > 0) {
+            _heardIn = SceneUtil.GetCurrentSceneName();
             TestEventLog.Log(
                 "room_quests_received", ("scene", SceneUtil.GetCurrentSceneName()), ("added", string.Join(";", added))
             );
@@ -324,11 +348,11 @@ internal class RoomQuests {
         if (_logged.Add("gate|" + name)) {
             TestEventLog.Log(
                 "room_quest_gate", ("scene", SceneUtil.GetCurrentSceneName()), ("quest", name), ("own", own),
-                ("others", _others.Contains(name))
+                ("others", Others(name))
             );
         }
 
-        if (!test.CheckAccepted && !test.CheckCompleted || !_others.Contains(name)) return own;
+        if (!test.CheckAccepted && !test.CheckCompleted || !Others(name)) return own;
 
         // As for somebody who has it accepted and unfinished; the rest of the test stays the own player's
         var rest = test;
@@ -352,7 +376,7 @@ internal class RoomQuests {
             (Action<Action<T, FullQuestBase>, T, FullQuestBase>) ((orig, self, quest) => {
                 var name = quest.name;
                 var without = !quest.IsAccepted || quest.IsCompleted;
-                if (!without || !_others.Contains(name) || !IsRoomGate(self.Fsm)) {
+                if (!without || !Others(name) || !IsRoomGate(self.Fsm)) {
                     // Before the answer moves the FSM on
                     if (without) Refused(self, name, noEvent(self));
                     orig(self, quest);

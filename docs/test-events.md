@@ -2949,7 +2949,8 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
   room on meeting them (`ask`, they answer with theirs) and when the own list changes.
 * `room_quests_received`: `scene`, `added`. Active quests of others that were not known in this room yet; activators
   that ask for one of them are evaluated again.
-* `room_quest_gate`: `scene`, `quest`, `own` (the game's own answer), `others` (somebody else has it active). Every
+* `room_quest_gate`: `scene`, `quest`, `own` (the game's own answer), `others` (somebody else of this room has it
+  active; what was heard in a room that is being left does not count for the next one). Every
   quest a gate of the room asks for, once per room: the live list of what hangs on a quest.
 * `room_quest_for_others`: `scene`, `quest`, and `own`, `room` (activator or loader) or `object`, `fsm`, `state` (FSM).
   A gate was answered as for a player with the quest active because another player of the room has it.
