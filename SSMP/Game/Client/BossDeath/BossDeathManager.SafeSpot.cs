@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using GlobalEnums;
@@ -60,7 +61,9 @@ internal partial class BossDeathManager {
     /// <summary>How far below a broken floor other ground is still the same place.</summary>
     private const float GroundReach = 20f;
 
-    private bool _lyingOnGround;
+    /// <summary>What the lying hero lies on.</summary>
+    private List<Collider2D> _lyingFloor = [];
+
     private float _nextGroundLook;
 
     private string _risenScene = "";
@@ -232,16 +235,17 @@ internal partial class BossDeathManager {
     /// </summary>
     private void KeepLyingOnGround() {
         var hero = HeroController.SilentInstance;
-        if (!_placed || !_lyingOnGround || Time.unscaledTime < _nextGroundLook || hero == null ||
+        if (!_placed || Time.unscaledTime < _nextGroundLook || hero == null ||
             SceneUtil.GetCurrentSceneName() != _downScene) return;
 
         _nextGroundLook = Time.unscaledTime + GroundLookSeconds;
-        if (LastingGround.HasGround(_lyingSpot, StandsWithin)) return;
+        // Not for ground that only moves (lava platforms): that is left as it is
+        if (!LastingGround.IsGone(_lyingFloor)) return;
 
         var from = _lyingSpot;
         _lyingSpot = SafeStandBelow(hero, from, GroundReach) ?? LyingSpot(hero);
         // With nowhere to go it stays, and is not asked again
-        _lyingOnGround = LastingGround.HasGround(_lyingSpot, StandsWithin);
+        _lyingFloor = LastingGround.Floor(_lyingSpot, StandsWithin);
         hero.transform.position = _lyingSpot;
         TestEventLog.Log(
             "downed_moved", ("scene", _downScene), ("fromX", from.x), ("fromY", from.y), ("x", _lyingSpot.x),

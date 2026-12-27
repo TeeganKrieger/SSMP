@@ -2,6 +2,7 @@
 // Changes:
 // 2026-12-27: struck fused walls and pool rocks are the same for all (StruckParts), hidden heroes (HeroHiddenSync)
 // 2026-12-27: Traps and crumbling platforms shared by world setting
+// 2026-12-27: who enters later has an arena floor broken too (BrokenFloor)
 
 using SSMP.Animation.Effects;
 using System;
@@ -1314,6 +1315,8 @@ internal class RoomSync {
             State("M", flipped.transform, Number(scale.x), Number(scale.y));
         }
 
+        foreach (var floor in BrokenFloor.Broken()) State(BrokenFloor.Type, floor, "1");
+
         foreach (var fsm in _watched) {
             if (!fsm || !fsm.gameObject.activeInHierarchy || string.IsNullOrEmpty(fsm.ActiveStateName)) continue;
 
@@ -1604,6 +1607,16 @@ internal class RoomSync {
                 }
 
                 break;
+            case BrokenFloor.Type:
+                how = BrokenFloor.Apply(FindByPath<Transform>(parts[1]));
+                if (how == "") return;
+
+                if (how == "later") {
+                    _later.Add((parts, Time.unscaledTime + LaterSeconds));
+                    return;
+                }
+
+                break;
             default:
                 return;
         }
@@ -1666,7 +1679,9 @@ internal class RoomSync {
         _nextLater = Time.unscaledTime + 0.2f;
         for (var i = _later.Count - 1; i >= 0; i--) {
             var (parts, until) = _later[i];
-            var how = ApplyFsm(parts);
+            var how = parts[0] == BrokenFloor.Type
+                ? BrokenFloor.Apply(FindByPath<Transform>(parts[1]))
+                : ApplyFsm(parts);
             if (how == "later" && Time.unscaledTime < until) continue;
 
             _later.RemoveAt(i);
