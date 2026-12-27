@@ -73,7 +73,7 @@ internal class MultiplayerMenu {
     public MultiplayerMenu(IMultiplayerSource source, TitleNotice notice) {
         _source = source;
         _notice = notice;
-        _settings = new OwnSettingsPage(() => _source, () => AskName(null), () => Go(PageOf.Main));
+        _settings = new OwnSettingsPage(() => _source, () => AskName(null), () => Draw(), () => Go(PageOf.Main));
         MonoBehaviourUtil.Instance.OnUpdateEvent += Update;
     }
 

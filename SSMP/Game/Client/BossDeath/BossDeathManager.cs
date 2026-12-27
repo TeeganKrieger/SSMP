@@ -120,6 +120,10 @@ internal partial class BossDeathManager {
 
     private ushort? _displayOf;
 
+    /// <summary>Whether a player must be seen well: watched while down, or lying down in this fight.</summary>
+    internal bool MustBeSeen(ushort id) =>
+        IsDown && _displayOf == id || CurrentFight?.Downed.Contains(id) == true;
+
     /// <summary>What a spectator hears.</summary>
     private readonly WatchSound _watchSound = new();
 

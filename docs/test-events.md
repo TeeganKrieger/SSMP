@@ -3006,3 +3006,7 @@ The game's art: `bundle_catalog` (the catalogue was read once: `bundles`, `frame
 session per asset of the binding's art: `item`, `ok`, `why` if not), `chapel_art_done` (`own_ms`: the longest our own call took, `longest_frame_ms`: of
 the frames in flight outside room changes, with whatever the game did in them), `chapel_effect` (`name`, `angle`,
 `scale`, `ms` for making the copy).
+
+`others_opacity` (client: `faded` true, `percent`: the other players and their attacks start to fade for a boss fight;
+`faded` false, `sprites`: all are solid again and that many sprites were given their own alpha back),
+`others_opacity_set` (`percent`: the setting was changed), `others_opacity_failed` (`error`).
