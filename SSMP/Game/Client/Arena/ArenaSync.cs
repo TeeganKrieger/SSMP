@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
 using MonoMod.RuntimeDetour;
 using SSMP.Game.Client.Entity;
 using SSMP.Networking.Client;
@@ -160,6 +161,7 @@ internal partial class ArenaSync {
         AddHook(typeof(BattleScene), nameof(BattleScene.StartBattle), OnStartBattle);
         AddHook(typeof(BattleScene), nameof(BattleScene.LockInBattle), OnLockInBattle);
         AddHook(typeof(BattleScene), nameof(BattleScene.WaveEnd), OnWaveEnd);
+        AddHook(typeof(Translate), nameof(Translate.OnEnter), OnTranslate);
         try {
             _hooks.Add(new Hook(
                 typeof(BatchKillEvent).GetMethod("OnReceivedEvent", BindingFlags.Instance | BindingFlags.NonPublic),

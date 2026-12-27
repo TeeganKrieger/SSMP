@@ -1,7 +1,9 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using HutongGames.PlayMaker.Actions;
 using SSMP.Game.Client.Entity;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
@@ -43,6 +45,41 @@ internal partial class ArenaSync {
 
     /// <summary>The same from the battle object, where the arena's area is not known.</summary>
     private const float GauntletUnknownReach = 150f;
+
+    /// <summary>A relative move this far takes an enemy out of the room until its wave.</summary>
+    private const float ParkingDistance = 100f;
+
+    /// <summary>Further than this from the origin an object is in no room: it is parked.</summary>
+    private const float ParkedBeyond = 600f;
+
+    /// <summary>
+    /// Some wave enemies wait for their wave far above the room: their start moves them there by a relative move, and
+    /// their entry moves them back by the same. Switching such an enemy off and on (the room and this mod both do)
+    /// restarts its FSM, which would move it a second time and let its entry end out of reach, so that the battle
+    /// never goes on. A far move that takes an already parked object further away is left out.
+    /// </summary>
+    private static void OnTranslate(Action<Translate> orig, Translate self) {
+        if (!self.everyFrame && !self.lateUpdate && !self.fixedUpdate && self.Fsm != null &&
+            self.Fsm.GetOwnerDefaultTarget(self.gameObject) is { } target) {
+            var offset = self.vector is { IsNone: false } vector ? vector.Value : Vector3.zero;
+            if (self.x is { IsNone: false } x) offset.x = x.Value;
+            if (self.y is { IsNone: false } y) offset.y = y.Value;
+            offset.z = 0f;
+
+            var position = (Vector2) target.transform.position;
+            if (offset.magnitude >= ParkingDistance && position.magnitude >= ParkedBeyond &&
+                (position + (Vector2) offset).magnitude > position.magnitude) {
+                TestEventLog.Log(
+                    "entity_parked_move_skipped", ("scene", CurrentScene), ("object", target.name),
+                    ("y", System.Math.Round(position.y, 1))
+                );
+                self.Finish();
+                return;
+            }
+        }
+
+        orig(self);
+    }
 
     /// <summary>Whether a gauntlet of the current scene runs. A room with a boss is a boss room, not a gauntlet.</summary>
     public bool GauntletRuns => _arenas.Values.Any(a =>
