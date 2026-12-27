@@ -239,6 +239,7 @@ internal partial class ArenaSync {
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode) {
         _dirty = true;
+        if (_netClient.IsConnected) KeepMapper(scene.name);
     }
 
     private void OnArenaData(ArenaData data) {
@@ -792,6 +793,7 @@ internal partial class ArenaSync {
         if (!_muted) UpdateGateMember();
         TickEmptyArena();
         TickBeatenDoors();
+        TickMapper();
         RefreshTargetFights();
     }
 
