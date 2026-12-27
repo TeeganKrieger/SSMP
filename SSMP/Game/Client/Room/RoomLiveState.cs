@@ -114,7 +114,48 @@ internal class RoomLiveState {
         picture.transform.SetPositionAndRotation(door.transform.position, door.transform.rotation);
         picture.transform.localScale = door.transform.lossyScale;
         MonoBehaviourUtil.Instance.StartCoroutine(SlideUp(picture, door.bounds.size.y));
+        PlayDoorSound(door.transform.position);
         return true;
+    }
+
+    /// <summary>The sound of the inner side of that door, quieter with distance.</summary>
+    private const string DoorSound = "gg_rush_entrance_door_close";
+
+    private static AudioClip? _doorSound;
+
+    private static void PlayDoorSound(Vector3 at) {
+        if (_doorSound == null) _doorSound = FindDoorSound();
+        TestEventLog.Log("door_opening_sound", ("found", _doorSound != null));
+        if (_doorSound == null) return;
+
+        // Its own object: the sound is longer than the picture of the door
+        var source = new GameObject("SSMP Door Sound");
+        source.transform.position = at;
+        Animation.RemoteSound.Play(source, _doorSound, volume: 0.6f);
+        Object.Destroy(source, _doorSound.length + 0.5f);
+    }
+
+    /// <summary>
+    /// The clip belongs to the inner room. Where it is not in memory it is taken from a bundle the game has loaded;
+    /// nothing else is loaded for it.
+    /// </summary>
+    private static AudioClip? FindDoorSound() {
+        foreach (var clip in Resources.FindObjectsOfTypeAll<AudioClip>()) {
+            if (clip.name == DoorSound) return clip;
+        }
+
+        foreach (var bundle in AssetBundle.GetAllLoadedAssetBundles()) {
+            if (bundle.isStreamedSceneAssetBundle) continue;
+
+            var path = bundle.GetAllAssetNames().FirstOrDefault(
+                p => string.Equals(
+                    System.IO.Path.GetFileNameWithoutExtension(p), DoorSound, StringComparison.OrdinalIgnoreCase
+                )
+            );
+            if (path != null) return bundle.LoadAsset<AudioClip>(path);
+        }
+
+        return null;
     }
 
     private static System.Collections.IEnumerator SlideUp(SpriteRenderer picture, float height) {
