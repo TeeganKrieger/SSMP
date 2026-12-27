@@ -4,7 +4,6 @@ using System.Linq;
 using SSMP.Game.Client.Run;
 using SSMP.Util;
 using UnityEngine;
-using Object = UnityEngine.Object;
 
 namespace SSMP.Game.Client.Room;
 
@@ -23,8 +22,7 @@ internal class CrestShrineShow {
 
     public void Clear() {
         _shrine = null;
-        // Once, when the room has loaded
-        _lookAt = Time.unscaledTime + 1f;
+        _lookAt = 0f;
         _state = "";
         _binds = 0;
     }
@@ -32,10 +30,13 @@ internal class CrestShrineShow {
     /// <summary>Once a frame.</summary>
     /// <param name="send">Tells the others the phase and how many binds there were.</param>
     public void Update(System.Action<BindPhase, int> send) {
-        if (_lookAt > 0f && Time.unscaledTime >= _lookAt) {
-            _lookAt = 0f;
-            _shrine = Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)
-                            .FirstOrDefault(f => f.name == ShrineObject && f.FsmName == "Control");
+        // By name, once a second: cheap, and the shrine may be switched on after the room has loaded
+        if (_shrine == null && Time.unscaledTime >= _lookAt) {
+            _lookAt = Time.unscaledTime + 1f;
+            var found = GameObject.Find(ShrineObject);
+            if (found != null) {
+                _shrine = found.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+            }
         }
 
         if (_shrine == null || _shrine.ActiveStateName == _state) return;
