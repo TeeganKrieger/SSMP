@@ -7,6 +7,7 @@
 // 2026-12-23: Added the map zone of the map position
 // 2026-12-24: Added whereabouts, last map place and current room for the web page
 // 2026-12-25: Added watching a player anywhere in the world
+// 2026-12-27: Added whose display is seen from a boss fight
 
 using System;
 using SSMP.Api.Server;
@@ -80,6 +81,9 @@ internal class ServerPlayerData : IServerPlayer {
 
     /// <summary>The player that a spectator watches.</summary>
     public ushort? SpectateTarget { get; set; }
+
+    /// <summary>Whose display a player sees who watches them in a boss fight, without spectating the world.</summary>
+    public ushort? DisplayTarget { get; set; }
 
     /// <summary>The room that a spectator has loaded, empty while there is none.</summary>
     public string WatchedScene { get; set; } = "";

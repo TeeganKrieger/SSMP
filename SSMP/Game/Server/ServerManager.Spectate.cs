@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changed 2026-12-27: who watches in a boss fight gets the watched player's display too.
 
 using System.Collections.Generic;
 using System.Linq;
@@ -17,6 +18,8 @@ internal abstract partial class ServerManager {
     private void OnSpectate(ushort id, SpectateData data) {
         if (!_playerData.TryGetValue(id, out var playerData)) return;
 
+        // Not active with a target: only the display, for who watches in a boss fight
+        WatchDisplay(playerData, !data.Active && data.HasTarget && data.Target != id ? data.Target : null);
         if (!data.Active) {
             if (!playerData.IsSpectating) return;
 
@@ -55,6 +58,22 @@ internal abstract partial class ServerManager {
         playerData.WatchedScene = loaded;
         if (newLoad && loaded.Length > 0 && data.NeedsRoom) SendWatchedRoom(playerData);
     }
+
+    private void WatchDisplay(ServerPlayerData watcher, ushort? target) {
+        if (target is { } asked && !SeesOnMap(watcher.Id, asked)) target = null;
+        if (watcher.DisplayTarget == target) return;
+
+        watcher.DisplayTarget = target;
+        TestEventLog.Log("watch_display", ("player", watcher.Username), ("target", target ?? 0));
+        if (target is { } watched && _playerData.TryGetValue(watched, out var other) && other.Hud is { } hud) {
+            SendHud(watcher.Id, watched, hud);
+        }
+
+        UpdateHudWanted();
+    }
+
+    private static bool Watches(ServerPlayerData watcher, ushort id) =>
+        watcher.IsSpectating && watcher.SpectateTarget == id || watcher.DisplayTarget == id;
 
     /// <summary>The player leaves their room as on a way out of it.</summary>
     private void StartSpectating(ServerPlayerData playerData) {
@@ -100,7 +119,7 @@ internal abstract partial class ServerManager {
     /// </summary>
     private void UpdateHudWanted() {
         foreach (var (id, playerData) in _playerData) {
-            var wanted = _playerData.Values.Any(p => p.IsSpectating && p.SpectateTarget == id);
+            var wanted = _playerData.Values.Any(p => Watches(p, id));
             if (wanted == playerData.IsHudWanted) continue;
 
             playerData.IsHudWanted = wanted;
@@ -117,7 +136,7 @@ internal abstract partial class ServerManager {
 
         playerData.Hud = data.Values;
         foreach (var (key, spectator) in _playerData) {
-            if (spectator.IsSpectating && spectator.SpectateTarget == id) SendHud(key, id, data.Values);
+            if (Watches(spectator, id)) SendHud(key, id, data.Values);
         }
     }
 

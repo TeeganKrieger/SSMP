@@ -2739,6 +2739,10 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 ## World and character menus
 
+`watch_display` (server: `player`, `target`, 0 for none): a player watching in a boss fight gets this player's masks
+and silk. `watch_display_save` (client: `health`, `silk`): a save while watching, taken with the own values.
+`watch_display_kept` (`maxHealth`, `silkMax`): the own maximum changed while watching and stays.
+
 `menu_text_entry` (client): a text of the multiplayer menu is being entered (`field`: `Your Name`, `Server Address`,
 `Port`, `Lobby Code`).
 

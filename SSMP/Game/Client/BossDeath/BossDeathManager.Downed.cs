@@ -183,7 +183,10 @@ internal partial class BossDeathManager {
             if (_undoDeath == null) break;
             // A quit keeps the death that is in the player data
             if (IsAtMenu()) break;
-            if (EventHooks.IsReturningToMainMenu) continue;
+            if (EventHooks.IsReturningToMainMenu) {
+                EndDisplay();
+                continue;
+            }
 
             try {
                 _fights.TryGetValue(scene, out var fight);
@@ -242,6 +245,7 @@ internal partial class BossDeathManager {
         }
 
         SetText(null);
+        EndDisplay();
         // Without the rule for it, a fight that ends leaves their cocoon
         var place = _steelDown;
         if (steel && getUp != null &&
@@ -329,6 +333,7 @@ internal partial class BossDeathManager {
 
         try {
             EndShow();
+            EndDisplay();
             var undo = _undoDeath;
             _undoDeath = null;
             undo?.Invoke();

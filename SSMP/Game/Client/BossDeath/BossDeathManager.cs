@@ -115,6 +115,11 @@ internal partial class BossDeathManager {
     /// <summary>What a spectator sees.</summary>
     private readonly WatchView _watchView = new();
 
+    /// <summary>The display that shows the watched player's masks and silk; set by the client manager.</summary>
+    public WatchHud? Display;
+
+    private ushort? _displayOf;
+
     /// <summary>What a spectator hears.</summary>
     private readonly WatchSound _watchSound = new();
 
@@ -223,6 +228,7 @@ internal partial class BossDeathManager {
         EventHooks.SparesDeath.Remove(SparesPinstressDeath);
         Room.DuelLossSync.Running.Remove("Peak_07");
         _watchSound.DeregisterHooks();
+        EndDisplay();
         DeregisterHuntHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
 
@@ -603,6 +609,7 @@ internal partial class BossDeathManager {
             "spectate_ended", ("scene", scene), ("reason", reason), ("seconds", Time.unscaledTime - start)
         );
         SetText(null);
+        EndDisplay();
 
         // Not over a cutscene that the spectator was taken into (the ending)
         if (!EventHooks.IsReturningToMainMenu && !SceneUtil.IsNonGameplayScene(SceneUtil.GetCurrentSceneName())) {
@@ -724,6 +731,45 @@ internal partial class BossDeathManager {
         Watching.Aim(
             gameManager.cameraCtrl, _watchView, PlayerTargetRegistry.GetRemotePlayerObject(id)!.transform.position,
             ref _snapCamera
+        );
+        ShowDisplayOf(id);
+    }
+
+    /// <summary>The masks and silk of the watched player, as who watches the world sees them.</summary>
+    private void ShowDisplayOf(ushort id) {
+        if (Display is not { } display) return;
+
+        if (_displayOf != id) {
+            display.Begin(true);
+            _displayOf = id;
+            SendDisplayTarget();
+        }
+
+        display.Update(id);
+    }
+
+    /// <summary>The own masks and silk again. To be called before anything puts the living values back.</summary>
+    private void EndDisplay() {
+        if (_displayOf == null) return;
+
+        _displayOf = null;
+        SendDisplayTarget();
+        Display?.Restore();
+        try {
+            var cameras = GameCameras.SilentInstance;
+            // It slid out if the watched player's values had not arrived
+            if (cameras != null && !cameras.IsHudVisible && PlayerData.instance.bindCutscenePlayed) cameras.HUDIn();
+        } catch (Exception e) {
+            Logger.Warn($"Could not show the HUD: {e.Message}");
+        }
+    }
+
+    private void SendDisplayTarget() {
+        if (!_netClient.IsConnected) return;
+
+        _netClient.UpdateManager.SetPacketData(
+            ServerUpdatePacketId.Spectate,
+            new SpectateData { HasTarget = _displayOf != null, Target = _displayOf ?? 0 }
         );
     }
 
