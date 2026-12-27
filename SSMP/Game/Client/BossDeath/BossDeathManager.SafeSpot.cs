@@ -58,6 +58,11 @@ internal partial class BossDeathManager {
 
     private const float GroundLookSeconds = 0.25f;
 
+    /// <summary>A broken platform that is not back after this long is taken to be gone.</summary>
+    private const float ReformSeconds = 12f;
+
+    private float? _floorGoneSince;
+
     /// <summary>How far below a broken floor other ground is still the same place.</summary>
     private const float GroundReach = 20f;
 
@@ -239,8 +244,17 @@ internal partial class BossDeathManager {
             SceneUtil.GetCurrentSceneName() != _downScene) return;
 
         _nextGroundLook = Time.unscaledTime + GroundLookSeconds;
-        // Not for ground that only moves (lava platforms): that is left as it is
-        if (!LastingGround.IsGone(_lyingFloor)) return;
+        // Not for ground that moves, and not at once for ground that is only switched off: the Fourth Chorus breaks
+        // platforms that are back within seconds
+        if (!LastingGround.IsGone(_lyingFloor)) {
+            _floorGoneSince = null;
+            return;
+        }
+
+        _floorGoneSince ??= Time.unscaledTime;
+        if (!LastingGround.IsRemoved(_lyingFloor) && Time.unscaledTime - _floorGoneSince < ReformSeconds) return;
+
+        _floorGoneSince = null;
 
         var from = _lyingSpot;
         _lyingSpot = SafeStandBelow(hero, from, GroundReach) ?? LyingSpot(hero);
