@@ -95,6 +95,43 @@ internal class RoomLiveState {
         _lockTalk.Clear();
     }
 
+    /// <summary>
+    /// The door of the Halfway House has no animation on its outer side, where it is only switched off. A picture of it
+    /// slides up and fades in its place; the door itself is switched off at once as always.
+    /// </summary>
+    private static bool ShowDoorOpening(PersistentBoolItem item) {
+        if (item.name != "Grey Door" || !item.gameObject.activeInHierarchy ||
+            !item.TryGetComponent<SpriteRenderer>(out var door) || door.sprite == null) return false;
+
+        var picture = new GameObject("SSMP Door Picture").AddComponent<SpriteRenderer>();
+        picture.sprite = door.sprite;
+        picture.sharedMaterial = door.sharedMaterial;
+        picture.color = door.color;
+        picture.flipX = door.flipX;
+        picture.sortingLayerID = door.sortingLayerID;
+        picture.sortingOrder = door.sortingOrder;
+        picture.gameObject.layer = door.gameObject.layer;
+        picture.transform.SetPositionAndRotation(door.transform.position, door.transform.rotation);
+        picture.transform.localScale = door.transform.lossyScale;
+        MonoBehaviourUtil.Instance.StartCoroutine(SlideUp(picture, door.bounds.size.y));
+        return true;
+    }
+
+    private static System.Collections.IEnumerator SlideUp(SpriteRenderer picture, float height) {
+        const float seconds = 1.2f;
+        var from = picture != null ? picture.transform.position : default;
+        var color = picture != null ? picture.color : default;
+        // A change of room takes the picture with it
+        for (var time = 0f; time < seconds && picture != null; time += Time.deltaTime) {
+            var part = time / seconds;
+            picture.transform.position = from + new Vector3(0f, height * part * part, 0f);
+            picture.color = new Color(color.r, color.g, color.b, color.a * (1f - part * part));
+            yield return null;
+        }
+
+        if (picture != null) UnityEngine.Object.Destroy(picture.gameObject);
+    }
+
     private bool IsQuiet(bool overlay) => overlay || Time.unscaledTime - _sceneLoadedAt < QuietSeconds;
 
     /// <summary>Show what had to wait.</summary>
@@ -157,6 +194,7 @@ internal class RoomLiveState {
             if (!IsQuiet(overlay) && item.gameObject.activeInHierarchy && PlayActivation(item)) {
                 how = "live";
             } else {
+                if (!IsQuiet(overlay) && ShowDoorOpening(item)) how = "opening";
                 Raise(item, true);
                 // A breakable with silk only tells the item about the silk
                 var silk = Find<Breakable>(b => ReferenceEquals(Get(b, "silkDropsPersistent"), item));

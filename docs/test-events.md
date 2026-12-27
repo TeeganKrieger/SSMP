@@ -1822,7 +1822,8 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 ### `room_state_applied`
 
 A received world value was shown on an object of the current room. Fields: `scene`, `kind` (`item` persistent bool,
-`item_int` persistent int of a script, `flag` PlayerData bool), `object`, `how`: `live` (with animation and sound),
+`item_int` persistent int of a script, `flag` PlayerData bool), `object`, `how`: `live` (with animation and sound), `opening` (the outer door of the Halfway House: a picture
+of it slides up),
 `loaded` (silently, as when the room loads: within 3 s of entering or with the join overlay); for an FSM object:
 `fsm_live` (its own break or unlock plays from the start, as for who did it: breakable wall, blast wall, collapsing
 floor, moss vines, jail door, pay machine of a bench), `fsm_done` (put into the state it takes when it finds itself
