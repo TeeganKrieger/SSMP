@@ -2,6 +2,7 @@
 
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using SSMP.Game.World;
 
 namespace SSMP.Game.History;
 
@@ -18,7 +19,8 @@ internal enum NewsKind : byte {
 }
 
 /// <summary>
-/// The keys the news may be about. A game reports only its own gains (abilities, crests, upgrades, an act, a gauntlet);
+/// The keys the news may be about. A game reports only its own gains (abilities, crests, upgrades, its own turn-in of a
+/// personal wish, an act, a gauntlet);
 /// the server takes nothing that is not in these tables, the client words them. No game code: the standalone server
 /// reads them too.
 /// </summary>
@@ -97,6 +99,8 @@ internal static class NewsTables {
 
     /// <summary>Whether a player's game may report this.</summary>
     public static bool IsReport(NewsKind kind, string subject) => kind switch {
+        // The wishes of the world are told by the server, which sees them completed
+        NewsKind.Wish => QuestTable.ByName.TryGetValue(subject, out var quest) && !quest.IsShared,
         NewsKind.Ability => Abilities.ContainsKey(subject),
         NewsKind.Crest => Crests.Contains(subject),
         NewsKind.Upgrade => Upgrade.IsMatch(subject),

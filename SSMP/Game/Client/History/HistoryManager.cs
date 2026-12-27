@@ -49,6 +49,12 @@ internal class HistoryManager {
     /// <summary>Something of the player's own that the others may be told of.</summary>
     public Action<NewsKind, string>? Gained { get; set; }
 
+    /// <summary>Wishes that the mod ended for this player: no turn-in of their own.</summary>
+    private readonly System.Collections.Generic.HashSet<string> _credited = [];
+
+    /// <summary>The mod ends this wish for the player.</summary>
+    public void NoteCredited(string quest) => _credited.Add(quest);
+
     public HistoryManager(NetClient netClient) {
         _netClient = netClient;
 
@@ -75,6 +81,7 @@ internal class HistoryManager {
 
     /// <summary>A session starts.</summary>
     public void Connect() {
+        _credited.Clear();
         _tracker.Reset();
         _book.ClearShared();
     }
@@ -141,6 +148,7 @@ internal class HistoryManager {
                 foreach (var (kind, subject) in _tracker.Poll(pd, Time.unscaledTime)) {
                     _book.Add(kind, subject, time, gameManager.PlayTime);
                     NewsKind? news = kind switch {
+                        HistoryKind.Wish when !_credited.Contains(subject) => NewsKind.Wish,
                         HistoryKind.Ability => NewsKind.Ability,
                         HistoryKind.Crest => NewsKind.Crest,
                         HistoryKind.Upgrade => NewsKind.Upgrade,

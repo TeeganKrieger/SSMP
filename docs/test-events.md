@@ -2639,7 +2639,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 
 | Event | Fields | When |
 | --- | --- | --- |
-| `news_reported` | `kind`, `subject` | The player's game told the server of a gain of its own. |
+| `news_reported` | `kind`, `subject` | The player's game told the server of a gain of its own (`Wish`: its own turn-in of a personal or mixed wish). |
 | `news_sent` | `kind`, `subject`, `players` | The server sent a line to everybody in the game (bosses go by `boss_message`). |
 | `news_shared_reward` | `subject` | A reported gain is a shared boss reward; the boss message says it, no line. |
 | `news_rate_limited` | `player`, `subject` | More than 5 reports of one player in a minute. |

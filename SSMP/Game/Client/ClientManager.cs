@@ -456,6 +456,7 @@ internal partial class ClientManager : IClientManager {
             netClient, _entityManager, serverSettings, () => _username ?? ""
         ) {
             ChatNews = _chatNews,
+            WishCredited = _history.NoteCredited,
             InBossFight = () => _teleportManager.IsInBossFight,
             // Hunters get no boss rewards: what they get follows the runners
             OwnCharacter = () => _saveManager.HasSessionCharacter && !HuntLink.Current.IsHunter,

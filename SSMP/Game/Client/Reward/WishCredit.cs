@@ -79,6 +79,8 @@ internal class WishCredit {
 
     private float _next;
 
+    /// <summary>A wish is about to be ended for this player.</summary>
+    public Action<string>? Credited { get; set; }
 
     /// <summary>Called a few times a second while the game is played in a session.</summary>
     public void Update(PlayerData pd) {
@@ -102,6 +104,7 @@ internal class WishCredit {
             if (!wish.Items) {
                 // Forced, as the boss's script does it, but without the banner: it covers the screen until a button is
                 // pressed, while this player goes on playing somewhere else
+                Credited?.Invoke(wish.Quest);
                 quest.TryEndQuest(null, false, true, false);
                 UiManager.InternalChatBox.AddMessage($"Wish granted: {quest.GetPopupName()}");
                 TestEventLog.Log("wish_credited", ("quest", wish.Quest), ("scene", scene));
