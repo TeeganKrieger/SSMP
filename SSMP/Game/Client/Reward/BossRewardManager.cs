@@ -84,6 +84,9 @@ internal class BossRewardManager {
     /// <summary>Where the boss lines are said, in turn with the other news.</summary>
     public History.ChatNews ChatNews { set => _news.Chat = value; }
 
+    /// <summary>Told of each wish that is ended for this player.</summary>
+    public System.Action<string> WishCredited { set => _wishes.Credited = value; }
+
     /// <summary>The server's word that a boss fell in the room of this player, also one without a defeat flag.</summary>
     public event Action? DefeatedHere;
 

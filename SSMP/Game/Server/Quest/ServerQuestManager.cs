@@ -118,7 +118,6 @@ internal class ServerQuestManager {
             var before = (stored.Seen, stored.Accepted, stored.Completed, stored.EverCompleted, stored.Count,
                 stored.WorldDone);
             var wasDone = stored.Completed || stored.EverCompleted;
-            var wasWorldDone = stored.WorldDone;
 
             if (quest.IsMixed) {
                 if ((change.Flags & (QuestFlags.Completed | QuestFlags.EverCompleted)) != 0) {
@@ -148,7 +147,8 @@ internal class ServerQuestManager {
 
             completedNow = !quest.IsMixed && !wasDone && (stored.Completed || stored.EverCompleted);
             if (completedNow && stored.By == "") stored.By = sender.Username;
-            newsNow = completedNow || quest.IsMixed && !wasWorldDone && stored.WorldDone;
+            // A mixed wish is turned in by each player: their own games tell of that
+            newsNow = completedNow;
             if (newsNow) givers.UnionWith(stored.Gifts.Select(g => g.Player));
             changed = before != (stored.Seen, stored.Accepted, stored.Completed, stored.EverCompleted, stored.Count,
                 stored.WorldDone);
