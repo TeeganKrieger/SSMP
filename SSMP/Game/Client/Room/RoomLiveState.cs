@@ -528,6 +528,7 @@ internal class RoomLiveState {
         var quiet = IsQuiet(overlay);
 
         ApplyFlagFsms(name, overlay);
+        ApplyBellwayMachine(name, overlay, quiet);
         ApplyMemoryOrbs(name);
         if (quiet) OpenFlagGates(name);
 
@@ -610,6 +611,40 @@ internal class RoomLiveState {
                 Log("flag_fsm", fsm.name, row.Event ?? "fsm_restart");
             } catch (Exception e) {
                 Logger.Warn($"Could not show the flag '{name}' on '{fsm.name}':\n{e}");
+                Log("flag_fsm", fsm.name, "failed");
+            }
+        }
+    }
+
+    /// <summary>
+    /// A station that another player bought. The machine plays as for them from where the payment is done, which also
+    /// opens the floor and tells the beast that it may be called; a player who has just come in gets it as built.
+    /// </summary>
+    private void ApplyBellwayMachine(string name, bool overlay, bool quiet) {
+        if (PaidHere?.Invoke(PayGuard.FlagKey(name)) == true) return;
+
+        foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(
+                     FindObjectsInactive.Exclude, FindObjectsSortMode.None
+                 )) {
+            // One that waits: not the one the local player is just paying at
+            if (fsm.FsmName != "Unlock Behaviour" || fsm.ActiveStateName != "Inert" ||
+                fsm.FsmVariables.FindFsmString("Pickup PlayerData Bool")?.Value != name) continue;
+
+            if (IsHeroBusy()) {
+                _waitingFlags.Add((name, overlay));
+                return;
+            }
+
+            try {
+                var state = quiet ? "Map Up" : "Sequence Animation";
+                if (fsm.FsmStates.All(s => s.Name != state)) continue;
+
+                // Its prompt is switched off by the states of the payment, which are left out
+                if (fsm.TryGetComponent<InteractableBase>(out var prompt)) prompt.Deactivate(false);
+                fsm.SetState(state);
+                Log("flag_fsm", fsm.name, state);
+            } catch (Exception e) {
+                Logger.Warn($"Could not show the station '{name}' on '{fsm.name}':\n{e}");
                 Log("flag_fsm", fsm.name, "failed");
             }
         }

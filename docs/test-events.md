@@ -1833,6 +1833,8 @@ toll held back until the local player has finished talking or paying), `failed`.
 black thread cores (things with hit points): `live` they die as from a hit, with drops for this player too.
 `item_int` with `how=live` is also a step of a shrine (`StateChangeSequence`) run as for who set it off; `flag` with
 `how=loaded` also a gate that is gone once its flag is set, for a player who has just come in.
+`kind=flag_fsm` is an FSM of the room brought to a world flag; for a Bellway station another player bought, `how` is
+the state it was put into (`Sequence Animation` plays it, `Map Up` shows it built).
 
 ## What a room picks with the scene seed (`SceneSeeds`)
 
