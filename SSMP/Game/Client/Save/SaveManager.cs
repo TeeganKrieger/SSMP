@@ -12,6 +12,7 @@
 // 2026-12-25: A hunter of a Manhunt match sends no world values
 // 2026-12-25: Flea caravan, Ballow move and Bay delivery values kept when a world does not have them yet
 // 2026-12-25: Nothing is sent while spectating, and what the server sends then is noted
+// 2026-12-27: Joining an older world does not take a character's rescued fleas away
 
 using System;
 using System.Collections;
@@ -1850,8 +1851,14 @@ internal partial class SaveManager {
         // World since the story steps of the shared wishes, see StorySteps
         "BallowMovedToDivingBell", "BelltownCouriersOpenedBay",
         // The flea caravan is where the wish that moves it was done
-        "CaravanTroupeLocation"
+        "CaravanTroupeLocation",
+        // Fleas, world since 2026-12-27: each character of an older world has its own, and the world gets all of them
+        "CaravanLechSaved", "CaravanLechReturnedToCaravan", "MetTroupeHunterWild", "tamedGiantFlea", "uncagedGiantFlea"
     ];
+
+    /// <summary>Whether a missing world value of this name is unknown, not to be taken away.</summary>
+    private static bool IsSharedSince(string name) =>
+        SharedSinceQuests.Contains(name) || name.StartsWith("SavedFlea_", StringComparison.Ordinal);
 
     private static void ResetUnknownWorldValues(
         PlayerData pd, SceneData? sceneData, IReadOnlyDictionary<ushort, byte[]> world
@@ -1859,7 +1866,7 @@ internal partial class SaveManager {
         var newGame = new PlayerData();
 
         foreach (var (name, index) in SaveDataMapping.PlayerDataIndices) {
-            if (name == null || world.ContainsKey(index) || SharedSinceQuests.Contains(name) || !IsSyncedWorld(index) ||
+            if (name == null || world.ContainsKey(index) || IsSharedSince(name) || !IsSyncedWorld(index) ||
                 !PlayerDataFields.TryGetValue(name, out var field)) {
                 continue;
             }
@@ -2159,7 +2166,7 @@ internal partial class SaveManager {
                 // A town or house that is further along than the world's is never taken back: the gap check raises the
                 // world's
                 if (ahead && SaveDataMapping.PlayerDataIndices.TryGetValue(index, out var shared) && shared != null &&
-                    SharedSinceQuests.Contains(shared) &&
+                    IsSharedSince(shared) &&
                     SaveDataMapping.Instance.PlayerDataVarProperties.TryGetValue(shared, out var sharedProps) &&
                     sharedProps.Merge != "free") {
                     continue;

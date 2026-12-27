@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-27: A new Steel Soul world starts with shared traps off
 
 using System;
 using System.Collections.Generic;
@@ -56,7 +57,11 @@ internal partial class WorldUi {
             Choose = row => {
                 var mode = (Gamemode) Enum.Parse(typeof(Gamemode), row.Key);
                 // The presets of one gamemode mean nothing in another
-                if (mode != draft.Mode) draft.Preset = "standard";
+                if (mode != draft.Mode) {
+                    draft.Preset = "standard";
+                    // Chosen on the settings page, and off unless chosen there
+                    if (mode == Gamemode.SteelSoul) draft.Settings.SharedTraps = false;
+                }
                 draft.Mode = mode;
                 Log("new-world", "gamemode", ("gamemode", row.Key));
                 if (draft.Mode != Gamemode.Standard) {
