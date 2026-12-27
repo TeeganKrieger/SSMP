@@ -3010,3 +3010,7 @@ the frames in flight outside room changes, with whatever the game did in them), 
 `others_opacity` (client: `faded` true, `percent`: the other players and their attacks start to fade for a boss fight;
 `faded` false, `sprites`: all are solid again and that many sprites were given their own alpha back),
 `others_opacity_set` (`percent`: the setting was changed), `others_opacity_failed` (`error`).
+
+`inventory_tab` (`direction` 1 next, -1 previous; `sent`: false while something in the inventory has the input; `state`
+of "Inventory Control"; `via` `key` or `call`): Tab in the open inventory. A test without a keyboard calls
+`SSMP.Game.Client.InventoryTab.Request(1)`. `inventory_tab_failed` (`error`).
