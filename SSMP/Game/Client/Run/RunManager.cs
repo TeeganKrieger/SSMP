@@ -109,6 +109,9 @@ internal partial class RunManager : IRunMenu {
 
     private WorldRules Rules => _worldSession.Rules ?? new WorldRules();
 
+    /// <summary>Whether players can be brought back in this world.</summary>
+    private bool Revives => Rules.Revivals != 0 || Match && Rules.HuntRevivals != 0;
+
     public void RegisterHooks() {
         if (_registered) return;
 
@@ -150,6 +153,9 @@ internal partial class RunManager : IRunMenu {
     public void OnCharacterLoaded() {
         _loaded = true;
         if (!Active) return;
+
+        // The screen is still dark
+        if (Revives) ChapelArt.Prepare(true);
 
         TestEventLog.Log(
             "run_character", ("character", _mine?.Id), ("life", _mine?.Life.ToString()), ("deaths", _mine?.Deaths),
@@ -271,11 +277,29 @@ internal partial class RunManager : IRunMenu {
             var cocoon = now.Cocoons.FirstOrDefault(c => c.Character == character.Id) ??
                          before.Cocoons.FirstOrDefault(c => c.Character == character.Id);
             var revival = character.Wake is { } wake ? AreaName(((MapZone) wake.MapZone).ToString()) : "";
-            if (RunRules.News(old, character, AreaName(cocoon?.Area), revival) is not { } line) continue;
+            var name = NameOf(character.Id, character.Name);
+            if (RunRules.News(old, character, name, AreaName(cocoon?.Area), revival) is not { } line) continue;
 
-            UiManager.InternalChatBox.AddMessage(line);
-            TestEventLog.Log("run_message", ("text", line));
+            // Who was brought back at their body: not before the white of it is over
+            if (character is { Life: LifeState.Alive, Wake.AtBody: true }) {
+                MonoBehaviourUtil.Instance.StartCoroutine(Told(line, AfterWhiteSeconds));
+            } else {
+                Tell(line);
+            }
         }
+    }
+
+    /// <summary>From the word of a revival until the white of binding is gone.</summary>
+    private const float AfterWhiteSeconds = BindShow.WhiteAfterSendSeconds + BindShow.WhiteSeconds + 0.8f;
+
+    private static IEnumerator Told(string line, float seconds) {
+        yield return new WaitForSecondsRealtime(seconds);
+        Tell(line);
+    }
+
+    private static void Tell(string line) {
+        UiManager.InternalChatBox.AddMessage(line);
+        TestEventLog.Log("run_message", ("text", line));
     }
 
     /// <summary>The name the map shows for a zone, as the game names it.</summary>
@@ -331,7 +355,7 @@ internal partial class RunManager : IRunMenu {
             UpdateWound();
             UpdateMasks();
             // The art of binding a body, ahead of time where players can be brought back
-            if (Rules.Revivals != 0 || Match && Rules.HuntRevivals != 0) ChapelArt.Prepare();
+            if (Revives) ChapelArt.Prepare();
             UpdateCocoons();
         } catch (Exception e) {
             _nextTick = Time.unscaledTime + 5f;

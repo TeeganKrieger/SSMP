@@ -42,6 +42,7 @@ internal static class BundleCatalog {
             var clock = Stopwatch.StartNew();
             var total = Stopwatch.StartNew();
             var frames = 0;
+            var slice = 0L;
             try {
                 foreach (var locator in Addressables.ResourceLocators.ToList()) {
                     foreach (var key in locator.Keys.ToList()) {
@@ -54,6 +55,7 @@ internal static class BundleCatalog {
                         if (clock.ElapsedMilliseconds < FrameMilliseconds) continue;
 
                         frames++;
+                        slice = System.Math.Max(slice, clock.ElapsedMilliseconds);
                         yield return null;
                         clock.Restart();
                     }
@@ -64,7 +66,8 @@ internal static class BundleCatalog {
 
             _entries = entries;
             Util.TestEventLog.Log(
-                "bundle_catalog", ("bundles", entries.Count), ("frames", frames), ("seconds", total.Elapsed.TotalSeconds)
+                "bundle_catalog", ("bundles", entries.Count), ("frames", frames), ("seconds", total.Elapsed.TotalSeconds),
+                ("longest_slice_ms", slice)
             );
         }
 

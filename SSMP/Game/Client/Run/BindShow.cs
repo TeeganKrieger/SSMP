@@ -189,8 +189,9 @@ internal class BindShow {
                 phase = BindPhase.Stab;
                 if (_stepTime >= StabSeconds) {
                     Next(Step.Land);
-                    Say(hero, BindPhase.Hang);
+                    // With the beams, not after them
                     Veil();
+                    Say(hero, BindPhase.Hang);
                     Guarded(() => Shake(GlobalSettings.Camera._instance.averageShake));
                     Guarded(() => Rumble(GlobalSettings.Camera._instance.smallRumble));
                 }
@@ -213,8 +214,8 @@ internal class BindShow {
                 if (press) {
                     _left--;
                     Next(Step.Bind);
-                    Say(hero, BindPhase.Bind);
                     Veil();
+                    Say(hero, BindPhase.Bind);
                     Guarded(() => Shake(GlobalSettings.Camera._instance.enemyKillShake));
                     if (_left <= 0) {
                         // The answer is to be there at the burst
@@ -288,7 +289,7 @@ internal class BindShow {
 
     /// <summary>The grey-blue veil over the whole picture at each stroke.</summary>
     private static void Veil() {
-        Watching.Fade(new Color(0.34f, 0.5f, 0.55f, 0.35f), 0.04f);
+        Watching.Fade(new Color(0.34f, 0.5f, 0.55f, 0.35f), 0f);
         MonoBehaviourUtil.Instance.StartCoroutine(Clear());
     }
 

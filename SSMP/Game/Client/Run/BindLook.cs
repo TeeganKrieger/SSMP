@@ -22,6 +22,9 @@ internal static class BindLook {
 
     private static readonly Dictionary<string, AudioClip> Clips = new();
 
+    /// <summary>The silk of the shrine is this much wider than that of her own Bind (seen beside each other).</summary>
+    private const float SilkScale = 2f;
+
     /// <summary>When another player's binding of a body was last drawn here, in unscaled time.</summary>
     public static float LastSeenAt { get; private set; } = float.NegativeInfinity;
 
@@ -82,7 +85,7 @@ internal static class BindLook {
                     // The needle has just gone in, unless she only hangs again after a bind
                     var light = BindLight.For(who, out var stabbed);
                     if (stabbed) {
-                        if (!ChapelArt.Stroke(who, true, 0)) light.Strike(0);
+                        if (!ChapelArt.Stroke(who, true)) light.Strike(0);
                         Sound(who, ChapelArt.Hit, own);
                     }
 
@@ -94,12 +97,13 @@ internal static class BindLook {
                     Sound(who, ChapelArt.Hit, own);
                     var around = BindLight.For(who, out _);
                     around.Voice(false);
-                    if (!ChapelArt.Stroke(who, false, bind)) around.Strike(bind);
+                    if (!ChapelArt.Stroke(who, false)) around.Strike(bind);
                     // Drawn loops only where the game's silk is not to be had
-                    around.Loops(bind, !TakeEffect.BindSilk(who.transform, who.transform, "Bind Silk", 2f));
+                    around.Loops(bind, !TakeEffect.BindSilk(who.transform, who.transform, "Bind Silk", 2f, SilkScale));
                     break;
                 case BindPhase.Burst:
-                    BindLight.For(who, out _).Burst(bind, !ChapelArt.Flash(who));
+                    ChapelArt.Flash(who);
+                    BindLight.For(who, out _).Burst(bind);
                     Voice(who, hero.woundHeavyAudioTable, own);
                     break;
             }

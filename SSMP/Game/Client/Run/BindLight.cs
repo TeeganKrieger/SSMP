@@ -26,7 +26,7 @@ internal class BindLight : MonoBehaviour {
 
     private static readonly Dictionary<GameObject, BindLight> Lights = new();
     private static Sprite? _glow;
-    private static Material? _soft;
+    private static Material? _soft, _adding;
 
     /// <summary>A transient part: drawn by its age until its life is over.</summary>
     private class Part {
@@ -43,6 +43,7 @@ internal class BindLight : MonoBehaviour {
     private float _fed, _alpha = 1f, _thick;
     private bool _great;
     private AudioSource? _voice;
+    private float _mistAt;
 
     /// <summary>The light around somebody, made if there is none.</summary>
     /// <param name="made">Whether it was made now: the needle has just gone in.</param>
@@ -150,13 +151,13 @@ internal class BindLight : MonoBehaviour {
     }
 
     /// <summary>The end of a bind.</summary>
-    public void Burst(int strength, bool drawn) {
+    public void Burst(int strength) {
         // Also for who came in only now
         if (strength >= BindShow.Binds) _great = true;
-        if (!drawn) return;
-
         Splinters(10 + 8 * strength, 16f + 2f * strength, 0.5f);
-        Flare(5f + 2.5f * strength, 0.8f);
+        // A hard core and a wide light over what is around, both growing from bind to bind
+        Flare(4f + 2f * strength, 0.6f, 1f);
+        Flare(14f + 8f * strength, 0.9f, 0.35f + 0.15f * strength);
     }
 
     /// <summary>Her voice over the dead while she hangs, the game's loop; it ends with the light.</summary>
@@ -210,11 +211,17 @@ internal class BindLight : MonoBehaviour {
         }
     }
 
-    private void Flare(float size, float life) {
+    private void Flare(float size, float life, float strength = 1f) {
         var flare = Glow("Flare", new Vector3(0f, 0.2f, -0.002f));
+        // Light that is added lights what lies behind it
+        if (_adding == null && Shader.Find("Legacy Shaders/Particles/Additive (Soft)") is { } shader) {
+            _adding = new Material(shader);
+        }
+
+        if (_adding != null) flare.sharedMaterial = _adding;
         Add(flare.gameObject, life, (age, fade) => {
             flare.transform.localScale = Vector3.one * size * (0.5f + 0.5f * Mathf.Sqrt(age));
-            flare.color = new Color(1f, 1f, 1f, fade * (1f - age) * (1f - age));
+            flare.color = new Color(1f, 1f, 1f, strength * fade * (1f - age) * (1f - age));
         });
     }
 
@@ -262,7 +269,29 @@ internal class BindLight : MonoBehaviour {
         }
 
         Stand();
+        if (_great && !hungry) Mist();
         if (_voice != null) _voice.volume = Loudness();
+    }
+
+    /// <summary>Wisps of silk that drift up around the great column.</summary>
+    private void Mist() {
+        if (Time.time < _mistAt || ChapelArt.Mist() is not { } wisp) return;
+
+        _mistAt = Time.time + 0.12f;
+        var made = new GameObject("Mist").AddComponent<SpriteRenderer>();
+        made.transform.SetParent(transform, false);
+        made.sprite = wisp;
+        made.sortingLayerID = _layer;
+        made.sortingOrder = _order;
+        var from = new Vector3(UnityEngine.Random.Range(-1.3f, 1.3f), UnityEngine.Random.Range(-0.5f, 6f), -0.001f);
+        var size = UnityEngine.Random.Range(1.6f, 3f);
+        var turn = UnityEngine.Random.Range(0f, 360f);
+        Add(made.gameObject, 1.1f, (age, fade) => {
+            made.transform.localPosition = from + Vector3.up * age * 1.8f;
+            made.transform.localScale = Vector3.one * size * (0.7f + 0.5f * age);
+            made.transform.localRotation = Quaternion.Euler(0f, 0f, turn + 30f * age);
+            made.color = new Color(1f, 1f, 1f, 0.5f * fade * Mathf.Sin(age * Mathf.PI));
+        });
     }
 
     private void OnDestroy() {
