@@ -2262,6 +2262,8 @@ internal class Entity {
                 if (!ContinueAnimation(_animator.Client, _animator.Host, currentClip)) {
                     LateUpdateAnimation(_animator.Host, clientAnimation, wrapMode);
                 }
+
+                ReplayMissedMarker(_animator.Host);
             }
         }
 
@@ -2936,6 +2938,35 @@ internal class Entity {
         to.PlayFromFrame(target, frame);
         to.ClipFps = from.ClipFps;
         return true;
+    }
+
+    /// <summary>
+    /// The copy plays on while the scene host changes and can get past the marker that the resumed state waits for, or
+    /// to the end of the clip. Put on at or after it, the marker never comes and the state never ends: an enemy would
+    /// stay half appeared, without a collider. The clip goes back to just before what is waited for.
+    /// </summary>
+    private void ReplayMissedMarker(tk2dSpriteAnimator? animator) {
+        var clip = animator == null ? null : animator.CurrentClip;
+        if (clip == null || clip.wrapMode != tk2dSpriteAnimationClip.WrapMode.Once) return;
+
+        int from;
+        if (animator!.AnimationEventTriggered != null &&
+            Array.FindLastIndex(clip.frames, frame => frame.triggerEvent) is var marker and >= 0) {
+            // A marker that is still to come needs nothing
+            if (animator.Playing && animator.CurrentFrame < marker) return;
+
+            from = marker - 1;
+        } else if (animator.AnimationCompleted != null && !animator.Playing) {
+            from = clip.frames.Length - 2;
+        } else {
+            return;
+        }
+
+        animator.PlayFromFrame(clip, System.Math.Max(from, 0));
+        TestEventLog.Log(
+            "promoted_marker_replayed", ("ssmpId", Id), ("object", Object.Host.name), ("clip", clip.name),
+            ("frame", System.Math.Max(from, 0))
+        );
     }
 
     /// <summary>
