@@ -96,7 +96,9 @@ internal static class WorldPageRows {
     /// Values without effect, as damage values without PvP, are left out.
     /// </summary>
     public static List<PageRow> LockedSettings(Gamemode mode, ServerSettings settings) => SettingCatalog.All
-        .Where(info => RuleCatalog.LockOf(mode, info.Id) != SettingLock.Open)
+        // Notifications are open in every world, and are still chosen along with the rest
+        .Where(info => RuleCatalog.LockOf(mode, info.Id) != SettingLock.Open ||
+                       info.Group == SettingCatalog.Notifications)
         .Where(info => info.Parent == null || SettingCatalog.Find(info.Parent) is not { } parent ||
                        parent.Read(settings) != "false")
         .Select(info => {

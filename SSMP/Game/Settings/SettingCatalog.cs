@@ -75,7 +75,13 @@ internal static class SettingCatalog {
     private const string World = "World and server";
     private const string Pvp = "Player versus player";
 
+    /// <summary>What the chat tells everybody. Open in every world at any time.</summary>
+    public const string Notifications = "Notifications";
+
     // Before All: static fields are filled in the order they stand in
+    private static readonly SettingSection InTheChat = new(
+        "In the Chat", "What everybody is told. A Manhunt match stays quiet."
+    );
     private static readonly SettingSection DamageModifiers = new(
         "Damage Modifiers", "How many masks a player loses when another player hits them."
     );
@@ -135,6 +141,24 @@ internal static class SettingCatalog {
             "A trap or crumbling platform one player sets off goes off for everyone in the room."),
         Switch(nameof(ServerSettings.EnforceVersion), World, "Same mod version required",
             "Players can only join with exactly the same version of the mod as the server."),
+        Switch(nameof(ServerSettings.NotifyBosses), Notifications, "Bosses Beaten",
+            "Say who defeated a boss. What you receive from it is always said.") with { Section = InTheChat },
+        Switch(nameof(ServerSettings.NotifyGauntlets), Notifications, "Gauntlets Won",
+            "Say who won a gauntlet.") with { Section = InTheChat },
+        Switch(nameof(ServerSettings.NotifyFleas), Notifications, "Fleas Rescued",
+            "Say who rescued a flea, and how many are saved.") with { Section = InTheChat },
+        Switch(nameof(ServerSettings.NotifyWishes), Notifications, "Wishes Completed",
+            "Say who completed a wish.") with { Section = InTheChat },
+        Switch(nameof(ServerSettings.NotifyStations), Notifications, "Stations Opened",
+            "Say who opened a station or another way.") with { Section = InTheChat },
+        Switch(nameof(ServerSettings.NotifyActs), Notifications, "New Act",
+            "Say that a new act has begun.") with { Section = InTheChat },
+        Switch(nameof(ServerSettings.NotifyAbilities), Notifications, "Abilities and Crests",
+            "Say who got an ability or a crest.") with { Section = InTheChat },
+        Switch(nameof(ServerSettings.NotifyUpgrades), Notifications, "Upgrades",
+            "Say who got more masks or silk, a Silk Heart or a better needle.") with { Section = InTheChat },
+        Switch(nameof(ServerSettings.NotifyTools), Notifications, "Tools",
+            "Say who got a new tool or silk skill.") with { Section = InTheChat },
 
         Switch(nameof(ServerSettings.IsPvpEnabled), Pvp, "Players can hurt each other",
             "Your attacks hurt other players, and theirs hurt you."),

@@ -152,6 +152,7 @@ internal class HistoryManager {
                         HistoryKind.Ability => NewsKind.Ability,
                         HistoryKind.Crest => NewsKind.Crest,
                         HistoryKind.Upgrade => NewsKind.Upgrade,
+                        HistoryKind.Tool => NewsKind.Tool,
                         _ => null
                     };
                     if (news is { } what) Gained?.Invoke(what, subject);

@@ -392,7 +392,10 @@ internal abstract partial class ServerManager : IServerManager {
         _bossRewardManager.DefeatAnnounced += History.OnBossDefeated;
         _chatNews = new ServerNews(
             () => _playerData.Values, (id, data) => NetServer.GetUpdateManagerForClient(id)?.AddNews(data)
-        ) { Claim = History.Claim, IsShared = IsSharedReward };
+        ) {
+            Claim = History.Claim, IsShared = IsSharedReward,
+            IsWanted = kind => NewsTables.IsWanted(kind, InternalServerSettings)
+        };
         History.Noted += _chatNews.OnNoted;
         _questManager.Completed += _chatNews.OnWish;
         PlayerEnterSceneEvent += player => _chatNews.OnEnterScene(player.Id);

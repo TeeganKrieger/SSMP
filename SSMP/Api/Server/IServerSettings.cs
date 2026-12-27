@@ -222,6 +222,33 @@ public interface IServerSettings {
     /// <summary>The masks that a player who is revived in a boss fight gets up with.</summary>
     byte ReviveMasks { get; }
 
+    /// <summary>Notification "Bosses Beaten": say who defeated a boss. What you receive from it is always said.</summary>
+    bool NotifyBosses { get; }
+
+    /// <summary>Notification "Gauntlets Won": say who won a gauntlet.</summary>
+    bool NotifyGauntlets { get; }
+
+    /// <summary>Notification "Fleas Rescued": say who rescued a flea, and how many are saved.</summary>
+    bool NotifyFleas { get; }
+
+    /// <summary>Notification "Wishes Completed": say who completed a wish.</summary>
+    bool NotifyWishes { get; }
+
+    /// <summary>Notification "Stations Opened": say who opened a station or another way.</summary>
+    bool NotifyStations { get; }
+
+    /// <summary>Notification "New Act": say that a new act has begun.</summary>
+    bool NotifyActs { get; }
+
+    /// <summary>Notification "Abilities and Crests": say who got an ability or a crest.</summary>
+    bool NotifyAbilities { get; }
+
+    /// <summary>Notification "Upgrades": say who got more masks or silk, a Silk Heart or a better needle.</summary>
+    bool NotifyUpgrades { get; }
+
+    /// <summary>Notification "Tools": say who got a new tool or silk skill.</summary>
+    bool NotifyTools { get; }
+
     /// <summary>
     /// Whether players that run a different SSMP version (assembly version plus git commit) than the server are
     /// refused when they join. Default on.

@@ -46,7 +46,8 @@ internal class BossNews {
     }
 
     public void OnDefeat(string flag, string players, bool present, string record) {
-        if (Chat is { Wanted: false }) return;
+        // No names: the server's settings keep bosses out of the chat. What was received is still said
+        if (players.Length == 0 || Chat is { Wanted: false }) return;
 
         // The game's own name of the boss in the player's language, else the one of the table
         var listed = BossNames.ByFlag.TryGetValue(flag, out var boss);
