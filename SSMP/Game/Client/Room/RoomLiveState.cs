@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HutongGames.PlayMaker;
+using HutongGames.PlayMaker.Actions;
 using SSMP.Util;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -29,6 +30,20 @@ internal class RoomLiveState {
     private const float RideDistance = 8f;
 
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    /// <summary>
+    /// Where an FSM's own break or unlock begins, as the player who did it saw it (FSM name, state): breakable wall,
+    /// blast wall and wind rock, collapsing floor, moss vines, jail door, pay machine of a bench or station. The first
+    /// state the FSM has counts.
+    /// </summary>
+    private static readonly (string Fsm, string State)[] LiveStarts = [
+        ("breakable_wall_v2", "PD Bool?"),
+        ("Control", "Set PD 2"),
+        ("Control", "Antic Type"),
+        ("Control", "PD Bool"),
+        ("Control", "Break"),
+        ("Unlock Behaviour", "Retract Animation")
+    ];
 
     private float _sceneLoadedAt;
 
@@ -148,7 +163,7 @@ internal class RoomLiveState {
                 if (silk && !silk!.IsBroken) silk.SetAlreadyBroken();
             }
 
-            if (how != "live" && RestartFsm(item)) how = "fsm_restart";
+            if (how != "live") how = ShowOnFsm(item, !IsQuiet(overlay)) ?? how;
         } catch (Exception e) {
             Logger.Warn($"Could not show the activation of '{item.name}':\n{e}");
             how = "failed";
@@ -408,23 +423,74 @@ internal class RoomLiveState {
     }
 
     /// <summary>
-    /// An object that only an FSM drives reads 'Activated' in its first states: run them again.
+    /// An object that only an FSM drives reads 'Activated' in its first states. They are not run again: they look up
+    /// parts of the object that they then move out of it (the cover behind a breakable wall, its camera lock), which a
+    /// second run no longer finds. The FSM goes on from where it is: to the start of its own break or unlock while the
+    /// player watches, else to the state it takes when it finds itself activated.
     /// </summary>
-    private static bool RestartFsm(PersistentBoolItem item) {
+    /// <returns>What was done, null if there is no such FSM to bring up to date now.</returns>
+    private static string? ShowOnFsm(PersistentBoolItem item, bool watched) {
         var fsm = FSMUtility.FindFSMWithPersistentBool(item.GetComponents<PlayMakerFSM>());
         // An FSM that did not start yet reads the value by itself
-        if (!fsm || !fsm.isActiveAndEnabled || string.IsNullOrEmpty(fsm.ActiveStateName)) return false;
+        if (!fsm || !fsm.isActiveAndEnabled || string.IsNullOrEmpty(fsm.ActiveStateName)) return null;
 
         // Not while the local player talks to or pays at something
-        var hero = HeroController.instance;
-        if (!hero || hero.controlReqlinquished) return false;
+        if (IsHeroBusy()) return null;
 
         var activated = fsm.FsmVariables.FindFsmBool("Activated");
-        if (activated == null) return false;
+        if (activated == null) return null;
+
+        var done = DoneState(fsm, out var checking);
+        // Still setting up: it comes to its check by itself
+        var settingUp = fsm.ActiveStateName == fsm.Fsm.StartState && checking != fsm.Fsm.StartState;
+
+        if (watched && !settingUp && item.gameObject.activeInHierarchy) {
+            foreach (var (name, state) in LiveStarts) {
+                if (name != fsm.FsmName || fsm.FsmStates.All(s => s.Name != state)) continue;
+
+                // Flung shards are currency: they belong to the player who broke it
+                foreach (var variable in fsm.FsmVariables.IntVariables) {
+                    if (variable.Name.StartsWith("Shards Fling", StringComparison.Ordinal)) variable.Value = 0;
+                }
+
+                fsm.SetState(state);
+                return "fsm_live";
+            }
+        }
 
         activated.Value = true;
-        fsm.SetState(fsm.Fsm.StartState);
-        return true;
+        if (settingUp) return "fsm_setting_up";
+
+        if (done == null) {
+            fsm.SetState(fsm.Fsm.StartState);
+            return "fsm_restart";
+        }
+
+        fsm.SetState(done);
+        return "fsm_done";
+    }
+
+    /// <summary>
+    /// The state an FSM takes when it finds itself already activated: where its check of 'Activated' leads, else what
+    /// it does on an event of that name.
+    /// </summary>
+    private static string? DoneState(PlayMakerFSM fsm, out string? checking) {
+        foreach (var state in fsm.FsmStates) {
+            foreach (var test in state.Actions.OfType<BoolTest>()) {
+                if (test.boolVariable?.Name != "Activated" || test.isTrue == null) continue;
+
+                var target = state.Transitions.FirstOrDefault(t => t.EventName == test.isTrue.Name)?.ToState;
+                if (string.IsNullOrEmpty(target)) continue;
+
+                checking = state.Name;
+                return target;
+            }
+        }
+
+        checking = null;
+        return fsm.FsmStates.SelectMany(s => s.Transitions)
+                  .Concat(fsm.FsmGlobalTransitions)
+                  .FirstOrDefault(t => t.EventName is "ACTIVATED" or "ACTIVATE")?.ToState;
     }
 
     private static bool HasStarted<T>(PersistentItem<T> item) where T : IEquatable<T> =>

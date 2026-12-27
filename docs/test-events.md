@@ -1823,8 +1823,11 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 
 A received world value was shown on an object of the current room. Fields: `scene`, `kind` (`item` persistent bool,
 `item_int` persistent int of a script, `flag` PlayerData bool), `object`, `how`: `live` (with animation and sound),
-`loaded` (silently, as when the room loads: within 3 s of entering or with the join overlay), `fsm_restart` (FSM object,
-its first states ran again), `hero_near` (sliding platform not moved under or into the hero; it already saves the new place),
+`loaded` (silently, as when the room loads: within 3 s of entering or with the join overlay); for an FSM object:
+`fsm_live` (its own break or unlock plays from the start, as for who did it: breakable wall, blast wall, collapsing
+floor, moss vines, jail door, pay machine of a bench), `fsm_done` (put into the state it takes when it finds itself
+activated), `fsm_setting_up` (its variable was set before its check), `fsm_restart` (no such state known: its first
+states ran again), `hero_near` (sliding platform not moved under or into the hero; it already saves the new place),
 `hero_left` (that platform moved now that the hero is away), `riding` (lift the local player stands on), `waiting` (lock or
 toll held back until the local player has finished talking or paying), `failed`. `item` also covers moss cocoons and
 black thread cores (things with hit points): `live` they die as from a hit, with drops for this player too.
