@@ -3,6 +3,7 @@
 // Changes:
 // 2026-12-19: Made quitting robust: releases time controls, logs the quit and catches shutdown errors
 // 2026-12-21: Starts the stalled clock watch and the FSM loop diagnostics
+// 2026-12-27: Starts the throttle of the hero search on the title screen
 
 using BepInEx;
 using SSMP.Hooks;
@@ -50,6 +51,7 @@ public partial class SSMPPlugin : BaseUnityPlugin {
         // Add the MonoBehaviourUtil to the game object associated with this plugin
         gameObject.AddComponent<MonoBehaviourUtil>();
         TimeControlGuard.InstallStallWatch();
+        HeroSearchThrottle.Initialize();
         Fsm.FsmLoopDiagnostics.Initialize();
 
         _gameManager = new Game.GameManager();
