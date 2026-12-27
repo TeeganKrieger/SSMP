@@ -54,6 +54,8 @@ internal partial class ServerBossDeathManager {
         /// <summary>The death was reported, the arena membership does not say so yet.</summary>
         public bool DeathPending;
         public DateTime? OutsideSince;
+        /// <summary>Got up by a revive, their game has not said so yet.</summary>
+        public DateTime? RevivedAt;
     }
 
     private class Fight {
@@ -306,6 +308,11 @@ internal partial class ServerBossDeathManager {
             return;
         }
 
+        if (data.Kind == BossDeathKind.Revive) {
+            Revive(id, data.Scene, data.Target, data.Health);
+            return;
+        }
+
         if (data.Kind == BossDeathKind.Wave) {
             OnWaveReport(id, data.Scene, data.Spectating);
             return;
@@ -335,6 +342,7 @@ internal partial class ServerBossDeathManager {
     private void Die(Fight fight, ushort id, Member member) {
         member.Alive = false;
         member.Died = true;
+        member.RevivedAt = null;
         if (Mode == BossDeathMode.RespawnOutside) {
             fight.Locked.Add(id);
         }
@@ -408,7 +416,8 @@ internal partial class ServerBossDeathManager {
                     member.Alive = true;
                     member.Died = false;
                     member.OutsideSince = null;
-                } else if (pair.Value == ArenaMemberState.Dead && known && member!.Alive) {
+                    member.RevivedAt = null;
+                } else if (pair.Value == ArenaMemberState.Dead && known && member!.Alive && !IsRising(member)) {
                     Die(fight, pair.Key, member);
                     changed = true;
                 }

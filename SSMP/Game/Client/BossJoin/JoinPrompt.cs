@@ -72,6 +72,12 @@ internal class JoinPrompt : MonoBehaviour {
     /// <summary>Also shown while the game's display is away, as it can be while watching.</summary>
     public bool WithoutHud;
 
+    /// <summary>A thing in the world that the small form stands over, instead of low on the screen.</summary>
+    public Transform? Over;
+
+    /// <summary>How far above <see cref="Over"/>, in units of the world.</summary>
+    private const float OverHeight = 2.3f;
+
     /// <summary>A prompt of its own for another offer, null while the game's object is not there.</summary>
     public static JoinPrompt? Create() {
         if (_broken) return null;
@@ -333,7 +339,12 @@ internal class JoinPrompt : MonoBehaviour {
         var depth = hudCamera.WorldToViewportPoint(shown.center).z;
         var goal = hudCamera.ViewportToWorldPoint(new Vector3(0.5f, SmallHeight + Lift, depth));
         var move = new Vector3(goal.x - shown.center.x, _small ? goal.y - shown.center.y : 0f, 0f);
-        if (GamePromptShown()) move.y += Raise;
+        var cameras = GameCameras.SilentInstance;
+        if (_small && Over != null && cameras != null && cameras.mainCamera != null) {
+            var seen = cameras.mainCamera.WorldToViewportPoint(Over.position + Vector3.up * OverHeight);
+            move = hudCamera.ViewportToWorldPoint(new Vector3(seen.x, seen.y, depth)) - shown.center;
+            move.z = 0f;
+        } else if (GamePromptShown()) move.y += Raise;
         transform.position += move;
 
         if (_backboard == null) return;

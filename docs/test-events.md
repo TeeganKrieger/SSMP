@@ -3014,3 +3014,9 @@ the frames in flight outside room changes, with whatever the game did in them), 
 `inventory_tab` (`direction` 1 next, -1 previous; `sent`: false while something in the inventory has the input; `state`
 of "Inventory Control"; `via` `key` or `call`): Tab in the open inventory. A test without a keyboard calls
 `SSMP.Game.Client.InventoryTab.Request(1)`. `inventory_tab_failed` (`error`).
+
+Reviving in boss fights (setting `ReviveInBossFights`): `revive_bind` (client: `step` `start` with `player`: a Bind was
+begun next to a downed player; `asked` with `masks`: it went through; `taken` or `refused`: the server's answer, after
+`refused` the Bind heals the binder; `normal` with `reason`: it is an ordinary Bind after all). `downed_revive` (server:
+`by`, `player`, `masks`, `refused`: empty if taken, else `off`, `mode`, `no_fight`, `other_scene`, `not_fighting`,
+`not_downed`, `too_far`). The revived player logs `got_up` with `reason` `revived`.

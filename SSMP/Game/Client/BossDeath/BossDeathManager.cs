@@ -198,6 +198,7 @@ internal partial class BossDeathManager {
         Room.DuelLossSync.Running["Peak_07"] = () => CurrentFight is { Phase: BossFightPhase.Running };
         _watchSound.RegisterHooks();
         RegisterHuntHooks();
+        RegisterReviveHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         try {
@@ -227,6 +228,7 @@ internal partial class BossDeathManager {
     /// A running hold notices the disconnect itself and releases.
     /// </summary>
     public void DeregisterHooks() {
+        DeregisterReviveHooks();
         EventHooks.HeroControllerDie -= OnDie;
         EventHooks.InterceptsDeath = null;
         EventHooks.SparesDeath.Remove(SparesPinstressDeath);
@@ -272,6 +274,11 @@ internal partial class BossDeathManager {
     }
 
     private void OnData(BossDeathData data) {
+        if (data.Kind is BossDeathKind.Revive or BossDeathKind.ReviveAnswer) {
+            OnReviveData(data);
+            return;
+        }
+
         if (data.Kind == BossDeathKind.Refused) {
             if (data.Scene == _downScene) _refused = true;
             return;
@@ -328,6 +335,7 @@ internal partial class BossDeathManager {
 
     private void OnUpdate() {
         UpdateHunt();
+        UpdateRevivePrompt();
         // Every frame in a match: who has just come into the room is not to flash up
         if (HuntLink.Current.InMatch) UpdateHidden();
         if (Time.unscaledTime < _nextTick) return;
@@ -336,6 +344,7 @@ internal partial class BossDeathManager {
         try {
             UpdateShow();
             UpdateDowned();
+            UpdateReviveFsm();
             UpdatePrompts();
             UpdateLateWin();
             UpdateHidden();

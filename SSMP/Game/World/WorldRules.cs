@@ -422,21 +422,28 @@ internal static class RuleCatalog {
     /// <summary>What a match decides. In the lobby everything else is open, during a match it is locked.</summary>
     private static readonly HashSet<string> FixedInManhunt = [
         nameof(ServerSettings.BossDeathMode), nameof(ServerSettings.IsPvpEnabled), nameof(ServerSettings.TeamsEnabled),
-        nameof(ServerSettings.AlwaysShowMapIcons), nameof(ServerSettings.OnlyBroadcastMapIconWithCompass)
+        nameof(ServerSettings.AlwaysShowMapIcons), nameof(ServerSettings.OnlyBroadcastMapIconWithCompass),
+        nameof(ServerSettings.ReviveInBossFights)
     ];
 
     /// <param name="inLobby">Whether it is a Manhunt world whose match has not started.</param>
     public static SettingLock LockOf(Gamemode mode, string settingId, bool inLobby = false) => mode switch {
         Gamemode.Manhunt when FixedInManhunt.Contains(settingId) => SettingLock.Fixed,
         Gamemode.Manhunt when !inLobby => SettingLock.Locked,
-        Gamemode.SteelSoul when settingId == nameof(ServerSettings.BossDeathMode) => SettingLock.Fixed,
+        Gamemode.SteelSoul when settingId is nameof(ServerSettings.BossDeathMode)
+            or nameof(ServerSettings.ReviveInBossFights) => SettingLock.Fixed,
         Gamemode.SteelSoul when !OpenInSteelSoul.Contains(settingId) => SettingLock.Locked,
         _ => SettingLock.Open
     };
 
     /// <summary>Give the settings that the gamemode decides their value.</summary>
     public static void ApplyFixed(Gamemode mode, ServerSettings settings) {
-        if (mode is Gamemode.SteelSoul or Gamemode.Manhunt) settings.BossDeathMode = (byte) BossDeathMode.Downed;
+        if (mode is Gamemode.SteelSoul or Gamemode.Manhunt) {
+            settings.BossDeathMode = (byte) BossDeathMode.Downed;
+            // Their own way of bringing somebody back, or none
+            settings.ReviveInBossFights = false;
+        }
+
         if (mode != Gamemode.Manhunt) return;
 
         settings.IsPvpEnabled = true;

@@ -130,6 +130,7 @@ internal partial class BossDeathManager {
         _downScene = scene;
         _releaseRequest = null;
         _accepted = _refused = false;
+        _revivedWith = 0;
         _heldFrame = Time.frameCount;
 
         // Going down is for who can get up again: in Steel Soul only if the rule says so. A runner of a match with lives
@@ -200,6 +201,7 @@ internal partial class BossDeathManager {
                         else die = "disconnect";
                     }
                 }
+                else if (_revivedWith > 0) getUp = "revived";
                 else if (_refused) die = "refused";
                 else if (Mode != BossDeathMode.Downed) getUp = "mode_changed";
                 else if (!_accepted) {
@@ -255,7 +257,7 @@ internal partial class BossDeathManager {
         }
 
         // Up again: the camera comes back to the hero under a short black
-        if (getUp is "fight_won" or "fight_over" && SceneUtil.GetCurrentSceneName() == _downScene &&
+        if (getUp is "fight_won" or "fight_over" or "revived" && SceneUtil.GetCurrentSceneName() == _downScene &&
             !gameManager.IsInSceneTransition && !EventHooks.IsReturningToMainMenu) {
             _show++;
             TestEventLog.Log("downed_show", ("step", "black_before_rise"));
@@ -439,7 +441,7 @@ internal partial class BossDeathManager {
         Stand(hero);
         _deathShown = false;
         PlayerData.instance.health = 0;
-        hero.AddHealth(1);
+        hero.AddHealth(reason == "revived" ? _revivedWith : 1);
         var animation = hero.GetComponent<HeroAnimationController>();
         var rising = moved ? 0f : Mathf.Max(0f, animation.GetClipDuration(RiseClip));
         if (reason == "fight_won") {
