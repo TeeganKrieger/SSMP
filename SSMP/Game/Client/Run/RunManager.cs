@@ -330,6 +330,8 @@ internal partial class RunManager : IRunMenu {
             UpdateRest();
             UpdateWound();
             UpdateMasks();
+            // The art of binding a body, ahead of time where players can be brought back
+            if (Rules.Revivals != 0 || Match && Rules.HuntRevivals != 0) ChapelArt.Prepare();
             UpdateCocoons();
         } catch (Exception e) {
             _nextTick = Time.unscaledTime + 5f;

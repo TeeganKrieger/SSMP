@@ -282,7 +282,8 @@ internal class BindShow {
 
         hero.GetComponent<Rigidbody2D>().linearVelocity = Vector2.zero;
         hero.transform.position = at;
-        BindLook.Draw(animator, controller.GetClip, phase, clock);
+        // Down from the body she is herself again
+        BindLook.Draw(animator, controller.GetClip, phase, clock, _step != Step.Down);
     }
 
     /// <summary>The grey-blue veil over the whole picture at each stroke.</summary>

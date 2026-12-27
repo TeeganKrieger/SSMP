@@ -95,6 +95,7 @@ internal partial class RunManager {
             return;
         }
 
+        ChapelArt.Prepare(true);
         _laid?.Destroy();
         _try.Clear();
         _laid = CocoonVisual.Create(OnLaidHit);

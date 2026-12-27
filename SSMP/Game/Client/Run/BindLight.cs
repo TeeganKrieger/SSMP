@@ -42,6 +42,7 @@ internal class BindLight : MonoBehaviour {
     private int _layer, _order;
     private float _fed, _alpha = 1f, _thick;
     private bool _great;
+    private AudioSource? _voice;
 
     /// <summary>The light around somebody, made if there is none.</summary>
     /// <param name="made">Whether it was made now: the needle has just gone in.</param>
@@ -110,7 +111,11 @@ internal class BindLight : MonoBehaviour {
     }
 
     /// <summary>Loops of silk that start wide around her and close in.</summary>
-    public void Loops(int strength) {
+    public void Loops(int strength, bool drawn) {
+        // The last one: the column goes up thick and stays
+        if (strength >= BindShow.Binds) _great = true;
+        if (!drawn) return;
+
         var count = 1 + Mathf.Clamp(strength, 1, 3);
         for (var i = 0; i < count; i++) {
             var loop = Line("Loop", transform, LoopPoints);
@@ -142,17 +147,48 @@ internal class BindLight : MonoBehaviour {
                 Colour(loop, fade * Mathf.Clamp01(age * 8f));
             });
         }
-
-        // The last one: the column goes up thick and stays
-        if (strength >= BindShow.Binds) _great = true;
     }
 
     /// <summary>The end of a bind.</summary>
-    public void Burst(int strength) {
+    public void Burst(int strength, bool drawn) {
         // Also for who came in only now
         if (strength >= BindShow.Binds) _great = true;
+        if (!drawn) return;
+
         Splinters(10 + 8 * strength, 16f + 2f * strength, 0.5f);
         Flare(5f + 2.5f * strength, 0.8f);
+    }
+
+    /// <summary>Her voice over the dead while she hangs, the game's loop; it ends with the light.</summary>
+    public void Voice(bool on) {
+        if (!on) {
+            if (_voice != null) _voice.Stop();
+            return;
+        }
+
+        var clip = ChapelArt.Sound(ChapelArt.Loop);
+        if (clip == null) return;
+
+        if (_voice == null) {
+            _voice = gameObject.AddComponent<AudioSource>();
+            var hero = HeroController.SilentInstance;
+            var charge = hero == null || hero.audioCtrl == null ? null : hero.audioCtrl.nailArtCharge;
+            if (charge != null) _voice.outputAudioMixerGroup = charge.outputAudioMixerGroup;
+            _voice.loop = true;
+            _voice.spatialBlend = 0f;
+            _voice.clip = clip;
+            _voice.volume = Loudness();
+        }
+
+        if (!_voice.isPlaying) _voice.Play();
+    }
+
+    /// <summary>Less the farther somebody else is, and going with the light.</summary>
+    private float Loudness() {
+        var hero = HeroController.SilentInstance;
+        if (hero == null || _who == hero.gameObject) return _alpha;
+
+        return _alpha * Mathf.Clamp01(1f - Vector2.Distance(hero.transform.position, transform.position) / 30f);
     }
 
     private void Splinters(int count, float speed, float life) {
@@ -226,6 +262,7 @@ internal class BindLight : MonoBehaviour {
         }
 
         Stand();
+        if (_voice != null) _voice.volume = Loudness();
     }
 
     private void OnDestroy() {

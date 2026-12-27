@@ -2997,4 +2997,5 @@ Finding the game's art (`/debug bundles`, by hand only): `bundle_catalog` (the c
 `frames`, `seconds`), `bundle_survey` (a loaded bundle with a match: `bundle`, `file`, `scene`, `size`, `assets`,
 `depends`), `bundle_survey_done` (`loaded`, `matched`, `missing` names, `file` with every asset path), `bundle_load`
 (`file`, `already_loaded`, `scene`, `size`, `seconds`, `longest_frame_ms`, `heap_added`, `process_added`, `assets` with
-whether their textures came), `chapel_art` (once a session when bundles are filled in: `found`).
+whether their textures came), `chapel_art` (once a
+session per asset of the binding's art: `item`, `ok`, `why` if not), `chapel_art_done` (`longest_frame_ms` while loading).

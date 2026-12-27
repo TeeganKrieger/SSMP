@@ -36,16 +36,23 @@ internal static class BindLook {
 
     /// <summary>Draw the frame of a phase at a time in it.</summary>
     public static void Draw(
-        tk2dSpriteAnimator animator, Func<string, tk2dSpriteAnimationClip?> find, BindPhase phase, float seconds
+        tk2dSpriteAnimator animator, Func<string, tk2dSpriteAnimationClip?> find, BindPhase phase, float seconds,
+        bool standIn = true
     ) {
         // The light stays for as long as she hangs
         if (phase >= BindPhase.Hang) BindLight.Feed(animator.gameObject);
 
         var (name, loop) = ClipOf(phase);
-        // The game's own stand-in of the scene, where it is to be had
-        var clip = ChapelArt.Clip(phase switch {
-            BindPhase.Jump => "Stab Antic", BindPhase.Stab => "Stab", BindPhase.Hang => "Stab Land", _ => ""
-        }) ?? find(name);
+        // The game's own stand-in of the shrine in her place, where it is to be had
+        if (standIn && ChapelArt.StandIn(
+                animator.gameObject,
+                phase switch { BindPhase.Jump => "Stab Antic", BindPhase.Stab => "Stab", _ => "Stab Land" }
+            )) {
+            animator.Stop();
+            return;
+        }
+
+        var clip = find(name);
         if (clip?.frames is not { Length: > 0 } frames) return;
 
         var frame = phase == BindPhase.Hang ? frames.Length - 1 : (int) (seconds * clip.fps);
@@ -75,22 +82,24 @@ internal static class BindLook {
                     // The needle has just gone in, unless she only hangs again after a bind
                     var light = BindLight.For(who, out var stabbed);
                     if (stabbed) {
-                        if (!ChapelArt.Stroke(who, true)) light.Strike(0);
+                        if (!ChapelArt.Stroke(who, true, 0)) light.Strike(0);
                         Sound(who, ChapelArt.Hit, own);
                     }
+
+                    light.Voice(true);
 
                     break;
                 case BindPhase.Bind:
                     Voice(who, hero.attackAudioTable, own);
                     Sound(who, ChapelArt.Hit, own);
-                    TakeEffect.BindSilk(who.transform, who.transform, "Bind Silk", 2f);
                     var around = BindLight.For(who, out _);
-                    if (!ChapelArt.Stroke(who, false)) around.Strike(bind);
-                    around.Loops(bind);
+                    around.Voice(false);
+                    if (!ChapelArt.Stroke(who, false, bind)) around.Strike(bind);
+                    // Drawn loops only where the game's silk is not to be had
+                    around.Loops(bind, !TakeEffect.BindSilk(who.transform, who.transform, "Bind Silk", 2f));
                     break;
                 case BindPhase.Burst:
-                    BindLight.For(who, out _).Burst(bind);
-                    if (bind >= BindShow.Binds) ChapelArt.Finish(who);
+                    BindLight.For(who, out _).Burst(bind, !ChapelArt.Flash(who));
                     Voice(who, hero.woundHeavyAudioTable, own);
                     break;
             }

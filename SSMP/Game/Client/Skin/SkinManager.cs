@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-26: remembers which skin each player wears
+
 using System.Collections.Generic;
 using SSMP.Hooks;
 using UnityEngine;
@@ -18,6 +23,12 @@ internal class SkinManager {
     /// The fallback skin to use.
     /// </summary>
     private PlayerSkin? _defaultPlayerSkin;
+
+    /// <summary>Which skin each player was last given.</summary>
+    private static readonly Dictionary<GameObject, byte> SkinsWorn = new();
+
+    /// <summary>Whether somebody looks as the game draws them.</summary>
+    public static bool HasDefaultSkin(GameObject player) => !SkinsWorn.TryGetValue(player, out var id) || id == 0;
 
     public SkinManager() {
         _playerSkins = new Dictionary<byte, PlayerSkin>();
@@ -86,6 +97,7 @@ internal class SkinManager {
     /// <param name="playerObject">The GameObject representing the player to update.</param>
     /// <param name="skinId">The ID of the skin to apply.</param>
     public void UpdatePlayerSkin(GameObject playerObject, byte skinId) {
+        SkinsWorn[playerObject] = skinId;
         if (playerObject == null) {
             return;
         }
