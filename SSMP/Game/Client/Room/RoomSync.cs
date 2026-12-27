@@ -948,6 +948,9 @@ internal class RoomSync {
                 } else how = "not_needed";
 
                 break;
+            case LavaFalls.PulseType:
+                how = LavaFalls.Play(parts[1]) ? "played" : "not_needed";
+                break;
             case CrumbleTraps.PulseType when parts.Length >= 4:
                 var (played, once) = _crumbles.Play(parts[1], parts[2], parts[3]);
                 // One that does not come back is gone for a later entrant too
@@ -1094,6 +1097,7 @@ internal class RoomSync {
 
         if (_netClient.IsConnected && !BlueAngelGrab.Allow(self, fsmEvent)) return;
 
+        var lavaRound = _netClient.IsConnected && LavaFalls.IsBeforeStart(self);
         object? waiting = null;
         if (_netClient.IsConnected) {
             try {
@@ -1104,6 +1108,15 @@ internal class RoomSync {
         }
 
         orig(self, fsmEvent, eventData);
+
+        if (lavaRound && LavaFalls.HasStarted(self) && _entityManager.IsSceneRoleDetermined &&
+            _entityManager.IsSceneHost) {
+            try {
+                Pulse(LavaFalls.PulseType, self.FsmComponent);
+            } catch (Exception e) {
+                Logger.Warn($"Could not share the round of the lava:\n{e}");
+            }
+        }
 
         if (waiting == null) return;
 

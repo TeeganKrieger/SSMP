@@ -1974,7 +1974,8 @@ A flea's flag turned true while the local player was in its room, so the flea he
 A device the local player set off was reported, or another player's was played. Fields: `scene`, `type` (`plate`
 timed pressure plate, `lever`/`oldlever` lever that saves nothing, `trap` trap plate, `drop` flipping platform,
 `land`/`turn` turning spike platform, `flip` flipping mine platform, `crumble` crumbling platform, lava
-platform, trap plate or trip wire run by an FSM, `timed` timed switch, `lift` ride of a lift by its cage or button), `object`
+platform, trap plate or trip wire run by an FSM, `lavafall` new round of a set of falling lava pillars (sent by the
+scene host; `not_needed` where it is about there already), `timed` timed switch, `lift` ride of a lift by its cage or button), `object`
 (sent), `how` (applied: `played`, `not_needed`, `riding` not turned round under the local player).
 
 ### `room_state_sent` / `room_state_received`
