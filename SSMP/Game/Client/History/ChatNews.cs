@@ -34,6 +34,9 @@ internal class ChatNews {
     private readonly Queue<Func<(string Text, List<Sprite> Icons)?>> _waiting = new();
     private float _next;
 
+    /// <summary>Rewards that the mod gave this player and that are not yet seen in the save.</summary>
+    private readonly HashSet<string> _granted = [];
+
     public ChatNews(NetClient netClient, ModSettings modSettings) {
         _netClient = netClient;
         _modSettings = modSettings;
@@ -45,13 +48,24 @@ internal class ChatNews {
 
     public void Reset() {
         _waiting.Clear();
+        _granted.Clear();
         _next = 0f;
     }
+
+    /// <summary>
+    /// The mod gave this player a reward (of a boss they were not at, or one they missed): the chat says "You received"
+    /// to them, and it is nothing they did that others would be told of.
+    /// </summary>
+    public void NoteGranted(string rewardId) => _granted.Add(rewardId);
 
     /// <summary>A gain of this player's own.</summary>
     public void Report(NewsKind kind, string subject) {
         if (!_netClient.IsConnected || HuntLink.Current.InMatch || !NewsTables.IsReport(kind, subject)) return;
         if (kind == NewsKind.Tool && IsToolUpgrade(subject)) return;
+        if (NewsTables.RewardId(kind, subject) is { } reward && _granted.Remove(reward)) {
+            TestEventLog.Log("news_granted", ("kind", kind.ToString()), ("subject", subject));
+            return;
+        }
 
         _netClient.UpdateManager.AddNews(new NewsData { Kind = kind, Subject = subject });
         TestEventLog.Log("news_reported", ("kind", kind.ToString()), ("subject", subject));

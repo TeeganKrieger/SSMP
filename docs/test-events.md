@@ -2644,6 +2644,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 | `news_shared_reward` | `subject` | A reported gain is a shared boss reward; the boss message says it, no line. |
 | `news_rate_limited` | `player`, `subject` | More than 5 reports of one player in a minute. |
 | `boss_defeat_act_setup` | `from`, `flag` | A defeat flag that the game's Act 3 setup set (world in Act 3, sender not in that boss's room): no boss line, not in the history. |
+| `news_granted` | `kind`, `subject` | A gain that the mod gave the player (a boss reward): not reported. |
 | `news_off` | `kind`, `subject` | A line the server's "Notifications" settings leave out (bosses: `boss_defeat_announced` with `said` false). |
 | `news_shown` | `text`, `icons` | A line appeared in the chat (boss lines too). |
 | `news_setting_set` | `on` | "News in the chat" was changed. |
