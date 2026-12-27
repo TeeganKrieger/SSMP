@@ -2549,6 +2549,7 @@ Files are in SSMP's config folder under `history/` (never among the game's save 
 | `history_bulk_skipped` | `count` | More than 6 new things at once: taken for a restored save, not noted. |
 | `history_pane_attached` | `panes` | The pane was added to the inventory (6). |
 | `history_pane_opened` | `lines` | The pane was opened; headings count as lines. |
+| `history_pane_leave` | `direction` (-1 left, 1 right), `state` | Left or right was pressed on the History page; the inventory changes pane if `state` is Opened. |
 | `history_pane_failed` | `error` or `stage`, `message` | The page failed and is switched off; the inventory goes on without it. |
 | `history_inv_pane_clamped` | `from`, `to` | The inventory noted pane 5 as the open one; the save keeps a pane of the game. |
 | `history_file_damaged` / `history_file_write_failed` | `path`, `error` | A history file could not be read (starts empty) or written. |
