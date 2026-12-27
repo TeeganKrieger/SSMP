@@ -1959,6 +1959,11 @@ by walking in, and of the Clover Dancers in `Clover_10`, started by the talk wit
 Traps and platforms (`trap`, `drop`, `flip`, `land`, `turn`, `fall`, `crumble`) are only shared with the world's
 setting `SharedTraps` on, or while a boss fight runs.
 
+### `memory_platform_hit_ignored`
+
+Another player's strike at a platform that is raised by striking it, in a memory, where each player climbs alone.
+Field: `platform`. Traps and platforms are never shared in memories outside a fight.
+
 ### `flea_freed_here`
 
 A flea's flag turned true while the local player was in its room, so the flea here was freed too. Fields: `scene`,

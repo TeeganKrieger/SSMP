@@ -635,8 +635,10 @@ internal class RoomSync {
     private static readonly HashSet<string> TrapTypes =
         ["trap", "drop", "flip", "land", "turn", FallTraps.PulseType, CrumbleTraps.PulseType];
 
-    /// <summary>In a fight they belong to it, whatever the setting.</summary>
-    private bool TrapsShared => _sharedTraps() || FightRunning?.Invoke() == true;
+    /// <summary>In a fight they belong to it, whatever the setting. In a memory each player climbs alone.</summary>
+    private bool TrapsShared => FightRunning?.Invoke() == true ||
+                                _sharedTraps() && !Teleport.ClientTeleportManager.IsMemoryScene(
+                                    UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
 
     /// <summary>Report that the local player set off a device.</summary>
     private void Pulse(string type, Component device, string argument = "") {

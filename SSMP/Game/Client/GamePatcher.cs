@@ -8,6 +8,7 @@
 // 2026-12-22: Touch pickups ignore other players, fixed local recoil filter, added hero death and speed hooks
 // 2026-12-23: Count Father of the Flame hits once, guard one-shot sounds, watch stuck invulnerability and tools
 // 2026-12-24: Parry and invulnerability watch registers its own hooks; added guard for a hero left hidden
+// 2026-12-27: Another player's strikes do not move the platforms of a memory
 
 using System;
 using System.Collections.Generic;
@@ -222,6 +223,7 @@ internal partial class GamePatcher {
         AddHook(typeof(BouncePod), nameof(BouncePod.Hit), IgnoreRemoteHit<BouncePod>);
         AddHook(typeof(BounceBalloon), nameof(BounceBalloon.Hit), IgnoreRemoteHit<BounceBalloon>);
         AddHook(typeof(ReceivedDamageProxy), nameof(ReceivedDamageProxy.Hit), IgnoreRemotePyreHit);
+        AddHook(typeof(HitResponse), nameof(HitResponse.Hit), IgnoreRemoteMemoryPlatformHit);
         AddHook(
             typeof(NailSlashTerrainThunk),
             nameof(NailSlashTerrainThunk.OnCollisionEnter2D),
@@ -1025,6 +1027,25 @@ internal partial class GamePatcher {
     ) {
         if (RemoteAttackComponent.IsRemoteAttack(damageInstance.Source) && Room.PyreSync.IsPart(self.transform)) {
             TestEventLog.Log("pyre_remote_hit_ignored", ("part", self.name));
+            return IHitResponder.Response.None;
+        }
+
+        return orig(self, damageInstance);
+    }
+
+    /// <summary>
+    /// The platforms of a memory are struck to raise them. Each player climbs alone there: a remote player's strike
+    /// would pull the platform from under the others, who are elsewhere on the way up.
+    /// </summary>
+    private IHitResponder.HitResponse IgnoreRemoteMemoryPlatformHit(
+        Func<HitResponse, HitInstance, IHitResponder.HitResponse> orig,
+        HitResponse self,
+        HitInstance damageInstance
+    ) {
+        if (RemoteAttackComponent.IsRemoteAttack(damageInstance.Source) &&
+            Teleport.ClientTeleportManager.IsMemoryScene(self.gameObject.scene.name) &&
+            self.GetComponentInParent<CrankPlat>()) {
+            TestEventLog.Log("memory_platform_hit_ignored", ("platform", self.transform.parent?.name ?? self.name));
             return IHitResponder.Response.None;
         }
 
