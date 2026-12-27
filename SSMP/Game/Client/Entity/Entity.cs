@@ -1907,14 +1907,21 @@ internal class Entity {
     /// <summary>
     /// Some wave enemies wait for their wave far above the room: their start moves them there by a relative move, and
     /// their entry moves them back by the same. Switching the original off and on restarts such an FSM, which moves
-    /// them a second time, so that their entry ends out of reach. An FSM that has parked already is not restarted.
+    /// them a second time, so that their entry ends out of reach. An FSM that is still parked is not restarted. One
+    /// that the room had switched off before it was registered has lost its state and has to start again: it is put
+    /// back to where it was before the first move.
     /// </summary>
     private void KeepParkedStart() {
         foreach (var fsm in _fsms.Host) {
             if (!fsm.Fsm.Started || !fsm.Fsm.RestartOnEnable) continue;
 
             var state = fsm.Fsm.ActiveState;
-            if (state == null || !state.Actions.OfType<Translate>().Any(MovesFar)) continue;
+            if (state == null) {
+                UnparkStopped(fsm);
+                continue;
+            }
+
+            if (!state.Actions.OfType<Translate>().Any(move => FarOffset(move) != Vector3.zero)) continue;
 
             fsm.Fsm.RestartOnEnable = false;
             TestEventLog.Log(
@@ -1923,15 +1930,47 @@ internal class Entity {
                 ("y", System.Math.Round(Object.Host.transform.position.y, 1))
             );
         }
+    }
 
-        static bool MovesFar(Translate move) {
-            if (!move.Enabled || move.everyFrame) return false;
+    /// <summary>
+    /// Undoes the parking move of a stopped FSM, if the object stands outside of the room and the move is what took it
+    /// there. The restart of the FSM then moves it once again.
+    /// </summary>
+    private void UnparkStopped(PlayMakerFSM fsm) {
+        var transform = Object.Host.transform;
+        foreach (var fsmState in fsm.FsmStates) {
+            foreach (var move in fsmState.Actions.OfType<Translate>()) {
+                var offset = FarOffset(move);
+                if (offset == Vector3.zero) continue;
 
-            var offset = move.vector is { IsNone: false } vector ? (Vector2) vector.Value : Vector2.zero;
-            if (move.x is { IsNone: false } x) offset.x = x.Value;
-            if (move.y is { IsNone: false } y) offset.y = y.Value;
-            return offset.magnitude >= ParkingDistance;
+                var world = move.space == Space.Self ? transform.TransformDirection(offset) : offset;
+                if (InRoom(transform.position) || !InRoom(transform.position - world)) continue;
+
+                transform.position -= world;
+                TestEventLog.Log(
+                    "entity_parked_start_undone",
+                    ("ssmpId", Id), ("object", Object.Host.name), ("state", fsmState.Name),
+                    ("y", System.Math.Round(transform.position.y, 1))
+                );
+                return;
+            }
         }
+
+        static bool InRoom(Vector3 position) {
+            var game = global::GameManager.instance;
+            return position.x > -ParkingDistance / 2 && position.x < game.sceneWidth + ParkingDistance / 2 &&
+                   position.y > -ParkingDistance / 2 && position.y < game.sceneHeight + ParkingDistance / 2;
+        }
+    }
+
+    /// <summary>The offset of a single relative move that takes an object far away, otherwise zero.</summary>
+    private static Vector3 FarOffset(Translate move) {
+        if (!move.Enabled || move.everyFrame) return Vector3.zero;
+
+        var offset = move.vector is { IsNone: false } vector ? vector.Value : Vector3.zero;
+        if (move.x is { IsNone: false } x) offset.x = x.Value;
+        if (move.y is { IsNone: false } y) offset.y = y.Value;
+        return ((Vector2) offset).magnitude >= ParkingDistance ? new Vector3(offset.x, offset.y) : Vector3.zero;
     }
 
     /// <summary>
