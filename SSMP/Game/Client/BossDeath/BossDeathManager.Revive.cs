@@ -16,10 +16,10 @@ using Logger = SSMP.Logging.Logger;
 namespace SSMP.Game.Client.BossDeath;
 
 /// <summary>
-/// Reviving in a boss fight: the hero's own Bind, begun next to a downed player, gives its healing to them and gets
-/// them up. The script of the Bind is left as it is, with its price, its time and its breaking off; only at its
-/// heal it is told to skip that, as it does itself for a Bind that may not heal, and the server is asked to get the
-/// other one up. A Bind that is refused heals after all.
+/// Reviving in a boss fight: the hero's own Bind, begun next to a downed player, gets them up instead of healing
+/// (with the masks of the setting ReviveMasks). The script of the Bind is left as it is, with its price, its time and
+/// its breaking off; only at its heal it is told to skip that, as it does itself for a Bind that may not heal, and the
+/// server is asked to get the other one up. A Bind that is refused heals after all.
 /// </summary>
 internal partial class BossDeathManager {
     /// <summary>Reach beside and above the body, about that of the prompt over a body in Steel Soul.</summary>

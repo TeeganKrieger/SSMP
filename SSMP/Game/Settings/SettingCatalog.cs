@@ -90,8 +90,10 @@ internal static class SettingCatalog {
         Switch(nameof(ServerSettings.ShareBossRewards), Bosses, "Everyone gets boss rewards",
             "When a boss gives an ability or an item, every player gets it, even those who weren't there."),
         Switch(nameof(ServerSettings.ReviveInBossFights), Bosses, "Revive in boss fights",
-            "Bind next to a downed friend during a boss fight: the healing goes to them and they get up. " +
+            "Bind next to a downed friend during a boss fight: they get up, and you don't heal. " +
             "Needs \"Stay down until it's over\"."),
+        Number(nameof(ServerSettings.ReviveMasks), Bosses, "Masks after a revive",
+            "How many masks a revived player gets up with.", 1, 10, 1, nameof(ServerSettings.ReviveInBossFights)),
 
         Switch(nameof(ServerSettings.EnemyHealthScaling), Enemies, "Tougher with more players",
             "Enemies and bosses get extra health for every extra player in the room."),

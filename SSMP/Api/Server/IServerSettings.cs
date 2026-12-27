@@ -219,6 +219,9 @@ public interface IServerSettings {
     /// <summary>Whether a Bind next to a downed player in a boss fight gets them up.</summary>
     bool ReviveInBossFights { get; }
 
+    /// <summary>The masks that a player who is revived in a boss fight gets up with.</summary>
+    byte ReviveMasks { get; }
+
     /// <summary>
     /// Whether players that run a different SSMP version (assembly version plus git commit) than the server are
     /// refused when they join. Default on.

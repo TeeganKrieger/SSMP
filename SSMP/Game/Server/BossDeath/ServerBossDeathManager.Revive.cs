@@ -30,7 +30,8 @@ internal partial class ServerBossDeathManager {
     /// </summary>
     private void Revive(ushort id, string scene, ushort targetId, byte health) {
         string? why;
-        var masks = (byte) System.Math.Clamp((int) health, 1, 20);
+        // A rule of the world, whatever the Bind would have healed
+        var masks = System.Math.Max((byte) 1, _settings.ReviveMasks);
         lock (_lock) {
             var players = _getPlayers().ToList();
             var player = players.FirstOrDefault(p => p.Id == id);

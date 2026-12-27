@@ -511,6 +511,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
     }
 
     /// <inheritdoc />
+    [SettingAlias("revivemasks", "revivehealth")]
+    [ModMenuSetting("Revive Masks", "Masks that a player who is revived in a boss fight gets up with")]
+    public byte ReviveMasks {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(ReviveMasks));
+        }
+    } = 1;
+
+    /// <inheritdoc />
     [SettingAlias("enforceversion", "versioncheck")]
     [ModMenuSetting("Enforce Version", "Refuse players that run a different SSMP version than the server")]
     public bool EnforceVersion {
