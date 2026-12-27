@@ -1648,8 +1648,9 @@ Keys are the hierarchy path of the BattleScene (gates: path plus FSM name). `sce
 - Scene host: `arena_started` (`key`), `arena_state_sent` (`key`, `phase` Locked/Started/Completed, `wave`),
   `arena_gate_sent` (`key`, `state`, `event`), `arena_start_request_applied` (`key`, `result`), `arena_host_takeover`
   (`key`, `phase`, `wave`), `arena_recount` (`key`, `wave`, `alive`, `removed`), `arena_gate_released` (`key`), `arena_trigger_restored` (`key`),
-  `arena_gauntlet_recovered` (`key`, `wave`, `enemies` killed because nothing of the waves could be hit for 25 s,
-  `count` the battle had; empty `enemies` = only the count was off).
+  `arena_gauntlet_revived` (`key`, `wave`, `enemies` switched on again after 15 s with nothing to fight),
+  `arena_gauntlet_recovered` (`key`, `wave`, `enemies` killed after 30 s as that did not help, `count` the battle had;
+  empty `enemies` = only the count was off).
   `arena_mapper_kept` (`scene`, `how` = `on_load` the room keeps Shakra for a player who had not met her there, or
   `arrived` she came to a player who was in the room as the gauntlet ended, with `x`, `y`).
 - `entity_parked_start_kept` (`ssmpId`, `object`, `state`, `y`): an enemy that waits for its wave far off keeps its

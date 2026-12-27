@@ -14,8 +14,29 @@ namespace SSMP.Game.Client.Arena;
 /// fight and does not go on.
 /// </summary>
 internal partial class ArenaSync {
-    /// <summary>Longer than an enemy hides in a fight or a wave takes to come.</summary>
-    private const float GauntletStuckSeconds = 25f;
+    /// <summary>
+    /// After this long with nothing to fight, the enemies that are left get what a takeover gives them, once.
+    /// </summary>
+    private const float GauntletReviveSeconds = 15f;
+
+    /// <summary>After this long, if that did not help, they are killed.</summary>
+    private const float GauntletKillSeconds = 30f;
+
+    /// <summary>Who was hit this recently is being fought and is left alone.</summary>
+    private const float GauntletHitSeconds = 15f;
+
+    /// <summary>An enemy that gets this far in a second moves as in a fight.</summary>
+    private const float GauntletMoves = 0.5f;
+
+    /// <summary>What the safety net knows of one enemy of a gauntlet.</summary>
+    internal sealed class EnemyWatch {
+        public int Hp;
+        public float HitAt = float.NegativeInfinity;
+        public Vector2 Position;
+        public bool Moved;
+        public bool Revived;
+        public int Wave = -1;
+    }
 
     /// <summary>How far outside the arena an enemy still counts as one that can be reached.</summary>
     private const float GauntletReach = 25f;
@@ -35,8 +56,10 @@ internal partial class ArenaSync {
     private bool HasBossEntity() => _entityManager.ActiveEntities.Any(e => BossRegistry.IsBoss(e.Type));
 
     /// <summary>
-    /// Scene host: while no enemy of the waves so far can be hit (not there, not visible, not solid or far out of the
-    /// room) and the battle does not go on, the leftovers are killed and the waves counted again.
+    /// Scene host: while no enemy of the waves so far can be fought (not there, not visible, not solid or far out of
+    /// the room) and the battle does not go on, first switch them on again and only then kill them. A part of the battle
+    /// without enemies, which the room plays itself, does not count, and neither does time in which this player cannot
+    /// act (talks, cutscenes).
     /// </summary>
     private void TickStuckGauntlet(BattleArena arena) {
         var now = Time.time;
@@ -45,24 +68,41 @@ internal partial class ArenaSync {
         arena.NextStuckCheck = now + 1f;
         var scene = arena.Scene;
         if (arena.Phase != ArenaPhase.Started || arena.RecountAt > 0f || !scene.isActiveAndEnabled ||
-            !GauntletRooms.Is(scene) || arena.StuckWave != scene.currentWave ||
-            HasBossEntity() || CanFight(arena)) {
-            arena.StuckWave = scene.currentWave;
-            arena.StuckSince = now;
+            !GauntletRooms.Is(scene) || HasBossEntity()) {
+            arena.StuckFor = 0f;
             return;
         }
 
+        Watch(arena, now);
+        var left = WaveEnemies(scene).Where(h => !IsDead(h)).ToList();
+        // Nothing living: only a count that is behind, where the current wave had enemies that are gone now
+        var miscounted = left.Count == 0 && scene.currentEnemies > scene.enemiesToNext &&
+                         arena.Watched.Values.Any(w => w.Wave == scene.currentWave);
+        if (arena.StuckWave != scene.currentWave || left.Count == 0 && !miscounted || CanFight(arena, now)) {
+            arena.StuckWave = scene.currentWave;
+            arena.StuckFor = 0f;
+            return;
+        }
+
+        var hero = HeroController.SilentInstance;
+        if (hero == null || !hero.acceptingInput) return;
+
+        arena.StuckFor += 1f;
         var next = scene.currentWave + 1 < scene.waves.Count ? scene.waves[scene.currentWave + 1] : null;
-        if (now - arena.StuckSince < GauntletStuckSeconds + (next != null ? next.startDelay : 0f)) return;
+        var extra = next != null ? next.startDelay : 0f;
+        // Enemies that were never switched on may wait for a part that the room plays: they get twice the time
+        var patience = left.Count > 0 && left.All(h => !h.gameObject.activeInHierarchy) ? 2f : 1f;
 
-        arena.StuckSince = now;
-        var left = new List<string>();
-        foreach (var health in WaveEnemies(scene).ToList()) {
-            if (IsDead(health)) continue;
+        if (arena.StuckFor >= GauntletReviveSeconds * patience + extra) {
+            Revive(arena, left);
+        }
 
-            left.Add(health.name);
+        if (arena.StuckFor < GauntletKillSeconds * patience + extra) return;
+
+        arena.StuckFor = 0f;
+        foreach (var health in left) {
             // A second round for one that did not die: it is taken out of its wave
-            if (arena.Tried.Add(health) && health.gameObject.activeInHierarchy) {
+            if (arena.Killed.Add(health) && health.gameObject.activeInHierarchy) {
                 health.Die(null, AttackTypes.Generic, true);
             } else {
                 Remove(health.transform);
@@ -71,11 +111,66 @@ internal partial class ArenaSync {
 
         TestEventLog.Log(
             "arena_gauntlet_recovered", ("scene", CurrentScene), ("key", arena.Key), ("wave", scene.currentWave),
-            ("enemies", string.Join(",", left)), ("count", scene.currentEnemies)
+            ("enemies", string.Join(",", left.Select(h => h.name))), ("count", scene.currentEnemies)
         );
         // Counts again once the deaths are through, which also moves on a battle that only miscounted
         arena.RecountAt = Time.unscaledTime + TakeoverCheckDelay;
     }
+
+    /// <summary>Once for each enemy: shown, solid, its FSMs on and told of the battle again.</summary>
+    private void Revive(BattleArena arena, List<HealthManager> enemies) {
+        var revived = new List<string>();
+        foreach (var health in enemies) {
+            if (!arena.Watched.TryGetValue(health, out var watch) || watch.Revived) continue;
+
+            watch.Revived = true;
+            var enemy = health.gameObject;
+            if (!enemy.activeSelf) Entity.Entity.ActivateObject(enemy, true);
+            if (enemy.GetComponent<MeshRenderer>() is { } renderer) renderer.enabled = true;
+            foreach (var collider in enemy.GetComponents<Collider2D>()) collider.enabled = true;
+            foreach (var fsm in enemy.GetComponents<PlayMakerFSM>()) fsm.enabled = true;
+            if (enemy.GetComponent<PlayMakerFSM>() != null) FSMUtility.SendEventToGameObject(enemy, "BATTLE START");
+            revived.Add(health.name);
+        }
+
+        if (revived.Count == 0) return;
+
+        TestEventLog.Log(
+            "arena_gauntlet_revived", ("scene", CurrentScene), ("key", arena.Key), ("wave", arena.Scene.currentWave),
+            ("enemies", string.Join(",", revived))
+        );
+    }
+
+    /// <summary>Note who was hit and who moved since the last look.</summary>
+    private void Watch(BattleArena arena, float now) {
+        foreach (var health in Enemies(arena)) {
+            var position = (Vector2) health.transform.position;
+            if (!arena.Watched.TryGetValue(health, out var watch)) {
+                arena.Watched[health] = watch = new EnemyWatch { Hp = health.hp, Position = position };
+            }
+
+            if (health.hp < watch.Hp) watch.HitAt = now;
+            watch.Moved = Vector2.Distance(position, watch.Position) > GauntletMoves;
+            watch.Hp = health.hp;
+            watch.Position = position;
+        }
+
+        for (var i = 0; i <= arena.Scene.currentWave && i < arena.Scene.waves.Count; i++) {
+            foreach (Transform child in arena.Scene.waves[i].transform) {
+                if (child.GetComponent<HealthManager>() is { } health && arena.Watched.TryGetValue(health, out var w)) {
+                    w.Wave = i;
+                }
+            }
+        }
+    }
+
+    /// <summary>The enemies of the waves so far, and any other in the scene: some leave their wave as they fight, and
+    /// summoned ones were never in it.</summary>
+    private IEnumerable<HealthManager> Enemies(BattleArena arena) =>
+        WaveEnemies(arena.Scene).Concat(_entityManager.ActiveEntities
+            .Select(e => e.Object.Host == null ? null : e.Object.Host.GetComponent<HealthManager>())
+            .Where(h => h != null))
+            .Distinct();
 
     /// <summary>The enemies of the waves that have come, as far as they are still in their wave.</summary>
     private static IEnumerable<HealthManager> WaveEnemies(BattleScene scene) =>
@@ -85,12 +180,17 @@ internal partial class ArenaSync {
              .Select(child => child.GetComponent<HealthManager>())
              .Where(health => health != null);
 
-    /// <summary>Whether there is anything to fight: an enemy of the waves, or any other that stands in the arena.</summary>
-    private bool CanFight(BattleArena arena) {
+    /// <summary>
+    /// Whether there is anything to fight: an enemy that was just hit, or one in reach that is solid and can be seen or
+    /// moves about.
+    /// </summary>
+    private bool CanFight(BattleArena arena, float now) {
         var origin = (Vector2) arena.Scene.transform.position;
 
-        bool Reachable(HealthManager health) {
-            if (IsDead(health) || !health.gameObject.activeInHierarchy) return false;
+        return Enemies(arena).Any(health => {
+            if (IsDead(health) || !arena.Watched.TryGetValue(health, out var watch)) return false;
+            if (now - watch.HitAt < GauntletHitSeconds) return true;
+            if (!health.gameObject.activeInHierarchy) return false;
 
             var position = (Vector2) health.transform.position;
             var there = arena.Inside is { } inside
@@ -100,11 +200,7 @@ internal partial class ArenaSync {
                 ).Contains(position)
                 : Vector2.Distance(position, origin) < GauntletUnknownReach;
             return there && health.GetComponentsInChildren<Collider2D>().Any(c => c.enabled) &&
-                   health.GetComponentsInChildren<Renderer>().Any(r => r.enabled);
-        }
-
-        // Some leave their wave as they fight, and summoned ones were never in it
-        return WaveEnemies(arena.Scene).Any(Reachable) || _entityManager.ActiveEntities.Any(e =>
-            e.Object.Host != null && e.Object.Host.GetComponent<HealthManager>() is { } health && Reachable(health));
+                   (watch.Moved || health.GetComponentsInChildren<Renderer>().Any(r => r.enabled));
+        });
     }
 }
