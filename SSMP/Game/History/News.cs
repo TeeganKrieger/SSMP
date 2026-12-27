@@ -41,7 +41,8 @@ internal static class NewsTables {
 
     /// <summary>The crests a player can come to have, by the game's name of them.</summary>
     public static readonly HashSet<string> Crests = [
-        "Hunter_v2", "Hunter_v3", "Reaper", "Wanderer", "Warrior", "Witch", "Toolmaster", "Spell", "Cursed"
+        "Hunter_v2", "Hunter_v3", "Reaper", "Wanderer", "Warrior", "Witch", "Toolmaster", "Spell", "Cursed",
+        "Seafarer", "Seafarer_v2"
     ];
 
     public static readonly IReadOnlyDictionary<string, string> Acts = new Dictionary<string, string> {
