@@ -5,6 +5,7 @@ Changes:
 2026-12-20 to 2026-12-25: documented difficulty, teleport, worlds, saves, menus, commands, server and settings
 2026-12-25: added the section on license and origin
 2026-12-25: renamed to SSMP-Resynced, described the features, checked and corrected commands, settings and installation
+2026-12-26: described the gamemodes, corrected what they changed
 -->
 # SSMP-Resynced <img src="res/round_icon.svg" width="52" align="right">
 
@@ -20,6 +21,7 @@ Inside the game and in file names the mod is still called SSMP.
 
 - [Status](#status)
 - [Features](#features)
+- [Gamemodes](#gamemodes)
 - [Install](#install)
 - [Playing](#playing)
 - [Commands](#commands)
@@ -34,7 +36,7 @@ It was tested with version 1.1.33502 of the game, mostly with scripted tests of 
 Longer sessions of several people over the internet are still to come, so expect problems and keep a copy of your saves.
 
 Known limits:
-- There is no Steel Soul in multiplayer.
+- The [gamemodes](#gamemodes) Steel Soul and Manhunt are new and [little tested](#little-tested).
 - [Skins](#skins) are not finished.
 - A character cannot be brought from single player into a multiplayer world. The other way [works](#single-player).
 
@@ -62,6 +64,8 @@ Known limits:
 - **Resting** at a bench brings the enemies back for everybody.
 
 ### Boss fights for groups
+This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
+
 - **Down instead of dead**: if you run out of health while others are still fighting, you go down and watch them. If they
   win, you get up with 1 health and lose nothing. If everybody goes down, the fight is lost and all of you die as usual.
   Leaving the game while you are down counts as a death. Duels that nobody dies in keep the game's own rules.
@@ -87,6 +91,103 @@ Known limits:
 - **Standalone server** for Windows, Linux and Mac that keeps worlds without a running game, with a
   [web page](#managing-the-server-in-a-browser) to manage it.
 
+## Gamemodes
+You choose the gamemode when you make a new world: "Host a Game", "New World", then the gamemode and its rules. It stays
+with the world. In Steel Soul and Manhunt many [server settings](#settings) are fixed or locked too; you see them
+before the world is created.
+
+### Standard
+The game as you know it, together. Dying costs what it costs in the game. In boss fights the
+[group rules](#boss-fights-for-groups) apply.
+
+### Steel Soul
+Death is for good, unless the living bring you back. The rules cannot be changed after the world is created.
+
+**How to start**: make a new world, choose "Steel Soul", then a preset or "Custom". Then everybody makes a character and
+picks a difficulty, which cannot be changed later.
+
+**When you die** you leave behind your body, where you fell, and a cocoon above it. You watch the others. You can also
+watch your own cocoon and body. You keep your items. A boss fight works differently from Standard: with others still
+fighting you go down and watch, and **by default it is a death even if they win**.
+
+**How to bring someone back**
+1. Hit the cocoon with your needle. You now carry it. By default you can carry one, and you cannot put it down.
+2. Fight. Every needle hit that would give you silk fills the cocoon instead. By default it needs 30 silk after the
+   first death, 60 after the second, and so on. Getting hit spills 3. Resting at a bench spills half of a cocoon that
+   is not full.
+3. While you carry it, your silk bar is overgrown: it holds only 3 silk and Bind fails, also when the cocoon is full.
+   This ends when the player is back. You cannot use Bellways, Ventrica or `/return` while you carry.
+4. The outline around you shows the fill, from black (empty) to white (full).
+5. Carry the full cocoon **back to the body**. A bench is not enough. Stand by the body and press Bind (or up).
+6. Press Bind three times. Jump lets go. A hit breaks it off. It does not work during a boss fight.
+
+The player wakes where the body lay, with half their masks and no silk.
+
+**What it costs**: in the default preset "Balanced" each player can be revived twice. Each revival takes one mask from
+that player for good, but never below 3 masks. After the second revival their Bind heals one mask less. The next death
+is final.
+
+**Worth knowing**
+- If the carrier dies, the cocoon falls there and loses half its silk. The bodies stay where they are.
+- If the carrier leaves the game, the cocoon stays behind. They get it back when they return.
+- Quitting while you are down in a boss fight is a death. If you leave a boss fight in any other way, you have 5 minutes
+  to come back.
+- A dead character cannot be replaced by a new one.
+- The run is over when nobody is left alive. Players who are away and alive keep it going; once somebody has beaten a
+  boss, only those who have beaten one count. While watching, the host can end such a waiting run, and you can give up
+  your own character for good. A run that is over can only be looked at.
+
+**Presets**
+| Preset | What is different |
+|---|---|
+| Balanced | The rules above. |
+| Forgiving | Less silk (20, then 10 more each time), little silk lost, you can still Bind while carrying, any number of revivals, no weaker Bind, and a beaten boss gets everybody up. |
+| Brutal | 45 silk, then 45 more each time. A hit spills 6, a rest empties the cocoon. One revival. Only "normal" difficulty. |
+| Original | No revivals: one death and you are out. |
+
+With "Custom" you can also let benches revive, allow putting a cocoon down (double tap Taunt), only count silk from
+the area of the death, carry several cocoons, and more. Every rule has a help text.
+
+### Manhunt
+Runners play through the game and try to reach a goal. Hunters try to stop them.
+
+**Lobby and start**: make a new world, choose "Manhunt" and a preset. Everybody joins and lands in the lobby. There you
+pick teams, and the host can change the rules and settings. The host starts the match. It needs at least one runner and
+one hunter. **Everybody starts a new game** in an emptied world (a backup of the world is kept).
+
+**The goal**: by default the runners have to reach the Citadel (end of act 1). "Finish act 2" and "Finish act 3" can be
+chosen instead.
+
+**Runners** use the rules of Steel Soul: a runner who dies can be revived by another runner, once, in the way described
+above, with less silk (15, then 15 more each time). It costs no masks. They get double rosaries and shell shards.
+By default the hunters win when no runner is alive.
+With only one runner, the first death ends the match.
+
+**Hunters** start 90 seconds later. After a death they are back after 90 seconds, at the start of the game or at an
+open Bellway station away from the runners. They start with 4 masks, gain the runners' movement abilities, and more
+masks as the runners gain them. Their silk refills slowly. They can use doors and benches, but not talk, shop, pick
+things up or pull levers, and benches do not heal them.
+
+**Fairness**
+- A hit from another player takes at most 1 mask.
+- Boss rooms are closed to hunters until a runner is inside. At most 2 hunters fight in one, and bosses do not aim at
+  them.
+- On the map you see your own team.
+- Hunters are told when a boss is beaten, when a runner travels, and about progress such as new abilities.
+- Every 5 minutes a hunter can look for the runners (`H` or the right stick button). The hunters see them for 15
+  seconds, and the runners are told.
+
+The host can pause. A match also pauses when a team has nobody online, and that team loses after 5 minutes. A match can
+be saved: quit, open the world again, and go on. At the end there is a recap with highlights and a timeline; it is also
+kept in the world's folder `recaps`.
+
+Other presets: "One by one" (the hunters start one after another), "Infection" (no revivals, a runner who dies becomes
+a hunter) and "Against the clock" (runners always come back, each death costs seven minutes of two hours).
+
+### Little tested
+The gamemodes are new. They were mostly tested with scripts and several copies of the game on one computer. In
+particular not tried: a real session over Steam, deaths in lava or pits, and a Manhunt over a whole act.
+
 ## Install
 There is no download yet. The releases and the Thunderstore package of the original project are a different mod.
 
@@ -108,8 +209,11 @@ give the same files to everybody.
 ## Playing
 Choose "Start Multiplayer" in the main menu. Under "Multiplayer Settings" you set your name and your own difficulty.
 
-- **Host a Game**: choose how the others find you, then one of your worlds or "New World", then a character.
+- **Host a Game**: choose how the others find you, then one of your worlds or "New World" (with its
+  [gamemode](#gamemodes)), then a character.
 - **Join a Game**: choose how you find the host, then one of the characters of that world or "New Character".
+
+In a Manhunt world there is a lobby instead of the list of characters.
 
 A character that somebody is playing cannot be chosen. The host can rename and delete characters and worlds in these lists.
 
@@ -135,13 +239,18 @@ The host's copy is played and yours is kept.
 The chat key and the keys that you hold to join a fight can be changed in `modsettings.json`, in the folder `ssmp` in the game's save folder. The worlds are there too.
 
 ### Difficulty
-Your difficulty is only for you. Set it under "Multiplayer Settings" or in the chat:
+Your difficulty is only for you. Set your own under "Multiplayer Settings". In a world it belongs to your character and
+is chosen when you first play it. In Standard worlds the host and admins can change it later; in Steel Soul it cannot be
+changed, and in Manhunt the match rules set it.
+
+In the chat:
 - `/difficulty`: Show yours.
-- `/difficulty <normal|easy|assist|story>`: Use a preset.
-- `/difficulty set <setting> <value>`: Change one value: `damagetaken`, `maxhit`, `damagedealt`, `hazardprotection` or `invuln`.
-  `/difficulty presets` explains them.
-- `/difficulty reset`: Back to normal.
 - `/difficulty <player name>`: Show the one of another player.
+- `/difficulty presets`: Explain the presets and values.
+
+Only on a server without a world can you also use `/difficulty <normal|easy|assist|story>`,
+`/difficulty set <setting> <value>` (`damagetaken`, `maxhit`, `damagedealt`, `hazardprotection` or `invuln`) and
+`/difficulty reset`.
 
 ### Single player
 To go on alone with a multiplayer character, choose "Start Game" and select an empty save slot: below it is
@@ -193,6 +302,10 @@ The host and admins can change these in the game: pause and choose "Server Setti
 default; a value that differs from the default is colored. Left and right change a value (hold to go faster), "Reset"
 sets one back, "Reset all" all of them. Changes apply at once for everybody and are saved. Unlike in single player, the
 game goes on while the menu is open, and it closes if you are hit.
+
+Steel Soul worlds keep most settings as they were when the world was made; only teams, map icons, the Compass rule,
+names, skins and the version check can change. In Manhunt the settings can be changed in the lobby, not during a match,
+and some are fixed.
 
 The names below are for `/set` and for the file of the [standalone server](#standalone-server). For `/set`, upper and lower case do not matter.
 In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` are numbers from 0 in the order
@@ -289,7 +402,9 @@ A "world" is one playthrough: what has happened in the game (levers, walls, boss
 2. To play another world, stop the server (`exit`), open `consolesettings.json`, change `"World"` to the name you want and start it again.
    A name that does not exist yet creates a new world. An empty name (`""`) means nothing is saved at all.
 3. `"Port"` in the same file is the port that is used if you give none on the command line.
-4. `"FullSynchronisation"` only matters without a world (empty name). With a world it is always on.
+4. `"Gamemode"` (`standard` or `steelsoul`), `"Preset"` and `"Rules"` count for a new world only. A Manhunt world
+   cannot be created here.
+5. `"FullSynchronisation"` only matters without a world (empty name). With a world it is always on.
 
 ### Joining
 In the game, open the multiplayer menu, choose "Join a Game" and "Address and Port" and enter the address of the server's machine and the port.
@@ -385,7 +500,8 @@ SSMP-Resynced is a modified version of [SSMP](https://github.com/Extremelyd1/SSM
 under the [GNU Lesser General Public License, version 2.1](LICENSE) or later.
 It also contains the original project's `entity-sync` branch, on which the synchronization of enemies is based.
 What was changed, when, and from which version of the original is listed in [CHANGELOG.md](CHANGELOG.md) and at the top
-of the modified files. The source code of this version is at <https://github.com/TeeganKrieger/SSMP> (branch `dev`).
+of the modified files. The source code of this version is at <https://github.com/TeeganKrieger/SSMP>; the version a
+build shows ends in the commit it was made from.
 The licenses of the libraries that go along with it are in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
 
 To support the original project, see its [Patreon](https://www.patreon.com/Extremelyd1) and

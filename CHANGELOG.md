@@ -2,8 +2,8 @@
 
 This is a modified version of [SSMP (Silksong Multiplayer)](https://github.com/Extremelyd1/SSMP) by Extremelyd1 and
 contributors, licensed under the GNU Lesser General Public License, version 2.1 or later (see `LICENSE`).
-The source code of this version is at <https://github.com/TeeganKrieger/SSMP> (branch `dev`). The version a build shows
-ends in the commit it was made from (`+<commit>`).
+The source code of this version is at <https://github.com/TeeganKrieger/SSMP>. The version a build shows ends in the
+commit it was made from (`+<commit>`); that commit is the source of the build, whatever branch it is on.
 
 ## Starting point
 
@@ -34,6 +34,14 @@ Playing together
 * 2026-12-20: enemy target choice, `/return`, shared boss rewards, same version required to join
 * 2026-12-21 to 2026-12-23: joining boss fights, death in boss fights, history of bosses and items
 * 2026-12-24 to 2026-12-25: downed instead of dead in boss fights, shared quests and donations
+
+Gamemodes
+
+* 2026-12-25: gamemode and rules chosen for each world, with locked server settings and difficulty
+* 2026-12-25: Steel Soul: cocoons, carrying and reviving, watching the others, end of a run
+* 2026-12-25: Manhunt: lobby, runners and hunters, match with goals, pause and recap
+* 2026-12-26: a full cocoon is brought back to the body and bound into it; infested silk bar while carrying
+* 2026-12-26: looks and animations for carrying, taking and binding; several fixes to Manhunt and Steel Soul
 
 Saves and worlds
 
