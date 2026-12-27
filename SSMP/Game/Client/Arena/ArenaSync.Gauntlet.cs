@@ -39,7 +39,7 @@ internal partial class ArenaSync {
     }
 
     /// <summary>How far outside the arena an enemy still counts as one that can be reached.</summary>
-    private const float GauntletReach = 25f;
+    private const float GauntletReach = 10f;
 
     /// <summary>The same from the battle object, where the arena's area is not known.</summary>
     private const float GauntletUnknownReach = 150f;
@@ -53,7 +53,7 @@ internal partial class ArenaSync {
     public bool HasGauntlet => _arenas.Values.Any(a => a.Scene != null && GauntletRooms.Is(a.Scene)) &&
                                !HasBossEntity();
 
-    private bool HasBossEntity() => _entityManager.ActiveEntities.Any(e => BossRegistry.IsBoss(e.Type));
+    private bool HasBossEntity() => _entityManager.ActiveEntities.Any(BossRegistry.IsFightableBoss);
 
     /// <summary>
     /// Scene host: while no enemy of the waves so far can be fought (not there, not visible, not solid or far out of
@@ -199,8 +199,18 @@ internal partial class ArenaSync {
                     inside.xMax + GauntletReach, inside.yMax + GauntletReach
                 ).Contains(position)
                 : Vector2.Distance(position, origin) < GauntletUnknownReach;
-            return there && health.GetComponentsInChildren<Collider2D>().Any(c => c.enabled) &&
+            return there && IsSolid(health) &&
                    (watch.Moved || health.GetComponentsInChildren<Renderer>().Any(r => r.enabled));
         });
+    }
+
+    /// <summary>
+    /// Whether the enemy can be hit: by its own colliders, as those below it are mostly ranges it watches with, which
+    /// stay on. Only one without any of its own is judged by those below.
+    /// </summary>
+    private static bool IsSolid(HealthManager health) {
+        var own = health.GetComponents<Collider2D>();
+        if (own.Length == 0) own = health.GetComponentsInChildren<Collider2D>();
+        return own.Any(c => c.enabled);
     }
 }

@@ -108,6 +108,14 @@ internal static class BossRegistry {
         return BossTypes.Contains(type);
     }
 
+    /// <summary>
+    /// Whether the entity is a boss that can be fought here. Some types are also met as helpers without any health
+    /// (Shakra in the gauntlet of Hunter's March).
+    /// </summary>
+    public static bool IsFightableBoss(Entity entity) =>
+        IsBoss(entity.Type) && (LivesWithoutHealth(entity.Type) || entity.Object.Host != null &&
+            entity.Object.Host.GetComponentInChildren<HealthManager>(true) != null);
+
     /// <summary>Whether a boss leaves the space between its arena's doors as part of its fight.</summary>
     public static bool FightsBeyondGates(EntityType type) =>
         type is EntityType.BellEater or EntityType.FourthChorus or EntityType.GreatConchflies
