@@ -93,14 +93,6 @@ internal class BattleArena {
 
         if (Gates.Count == 0) Gates.AddRange(fallback);
 
-        var cameras = new List<Rect>();
-        if (scene.camLocks != null) {
-            foreach (var area in scene.camLocks.GetComponentsInChildren<CameraLockArea>(true)) {
-                var footprint = ArenaBounds.Footprint(area.GetComponent<Collider2D>());
-                if (footprint != null) cameras.Add(footprint.Value);
-            }
-        }
-
         var enemies = new List<Vector2>();
         if (scene.waves != null) {
             foreach (var wave in scene.waves) {
@@ -109,6 +101,21 @@ internal class BattleArena {
                 foreach (var health in wave.GetComponentsInChildren<HealthManager>(true)) {
                     enemies.Add(health.transform.position);
                 }
+            }
+        }
+
+        var sum = Vector2.zero;
+        foreach (var enemy in enemies) sum += enemy;
+
+        var floor = TrapdoorFloor(scene, enemies.Count > 0 ? sum.y / enemies.Count : null);
+
+        var cameras = new List<Rect>();
+        if (scene.camLocks != null) {
+            foreach (var area in scene.camLocks.GetComponentsInChildren<CameraLockArea>(true)) {
+                if (floor != null) CutBelow(area.GetComponent<Collider2D>() as BoxCollider2D, floor.Value);
+
+                var footprint = ArenaBounds.Footprint(area.GetComponent<Collider2D>());
+                if (footprint != null) cameras.Add(footprint.Value);
             }
         }
 
@@ -130,10 +137,13 @@ internal class BattleArena {
         var outer = new List<Rect>(cameras);
         if (Trigger != null) outer.Add(Trigger.Value);
 
-        var sum = Vector2.zero;
-        foreach (var enemy in enemies) sum += enemy;
-
         Inside = ArenaBounds.Compute(outer, Gates, enemies.Count > 0 ? sum / enemies.Count : Trigger?.center);
+        // Below the trapdoor is the way in, not the arena
+        if (floor != null && Inside is { } above && above.yMin < floor.Value && above.yMax > floor.Value) {
+            above.yMin = floor.Value;
+            Inside = above;
+            TestEventLog.Log("arena_trapdoor_floor", ("key", key), ("y", floor.Value));
+        }
 
         if (!TriggerDropped || cameras.Count > 0 || Inside is not { } doors) return;
 
@@ -145,6 +155,34 @@ internal class BattleArena {
         } else {
             Inside = null;
         }
+    }
+
+    /// <summary>
+    /// The height of a trapdoor that the battle is fought on top of: a floor that is struck open from below and that
+    /// is no gate of the battle. The camera areas of such a battle reach into the shaft under it.
+    /// </summary>
+    private static float? TrapdoorFloor(BattleScene scene, float? enemyHeight) {
+        if (enemyHeight == null) return null;
+
+        float? floor = null;
+        foreach (var trapdoor in scene.GetComponentsInChildren<Trapdoor>(true)) {
+            var y = trapdoor.transform.position.y;
+            if (y < enemyHeight && (floor == null || y > floor)) floor = y;
+        }
+
+        return floor;
+    }
+
+    /// <summary>Cut a camera area off at the floor, so that who waits below keeps their own camera.</summary>
+    private static void CutBelow(BoxCollider2D? box, float floor) {
+        if (box == null) return;
+
+        var bottom = box.transform.InverseTransformPoint(new Vector3(box.transform.position.x, floor)).y;
+        var top = box.offset.y + box.size.y / 2f;
+        if (bottom <= box.offset.y - box.size.y / 2f || bottom >= top) return;
+
+        box.offset = new Vector2(box.offset.x, (top + bottom) / 2f);
+        box.size = new Vector2(box.size.x, top - bottom);
     }
 
     /// <summary>Whether there is an area but no door and no camera that bounds it: it may be anywhere.</summary>
