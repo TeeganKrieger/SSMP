@@ -473,13 +473,11 @@ internal class RoomLiveState {
     /// player watches, else to the state it takes when it finds itself activated.
     /// </summary>
     /// <returns>What was done, null if there is no such FSM to bring up to date now.</returns>
+    /// <remarks>Not while the local player talks or pays: <see cref="ApplyBool"/> holds such an item back until then.</remarks>
     private static string? ShowOnFsm(PersistentBoolItem item, bool watched) {
         var fsm = FSMUtility.FindFSMWithPersistentBool(item.GetComponents<PlayMakerFSM>());
         // An FSM that did not start yet reads the value by itself
         if (!fsm || !fsm.isActiveAndEnabled || string.IsNullOrEmpty(fsm.ActiveStateName)) return null;
-
-        // Not while the local player talks to or pays at something
-        if (IsHeroBusy()) return null;
 
         var activated = fsm.FsmVariables.FindFsmBool("Activated");
         if (activated == null) return null;
