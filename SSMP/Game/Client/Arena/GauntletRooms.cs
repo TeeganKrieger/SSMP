@@ -35,5 +35,7 @@ internal static class GauntletRooms {
     }
 
     private static bool HasDoor(GameObject? root) =>
-        root != null && root.GetComponentsInChildren<PlayMakerFSM>(true).Any(f => f.FsmName == GateFsm);
+        root != null && root.GetComponentsInChildren<PlayMakerFSM>(true)
+                            // Some doors are something else than the usual gates, like the steam vents of the Underworks
+                            .Any(f => f.FsmName == GateFsm || ArenaSync.IsGateFsm(f.Fsm));
 }
