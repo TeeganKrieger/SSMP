@@ -197,7 +197,7 @@ internal class RoomSync {
     ) {
         _sharedTraps = sharedTraps;
         BellBeastMirror.Struck = () => {
-            if (_netClient.IsConnected && othersInScene()) Send(RoomDataKind.Pulse, BeastPulse + "|");
+            if (_netClient.IsConnected && othersInScene()) Send(RoomDataKind.Pulse, BeastPulse + "||");
         };
         FallTraps.Shared = () => TrapsShared;
         _netClient = netClient;
@@ -373,6 +373,7 @@ internal class RoomSync {
         Add(typeof(LoopMovementTrack), "Update", OnTrackUpdate);
         Add(typeof(EventRegister), nameof(EventRegister.ReceiveEvent), OnReceiveEvent);
         Add(typeof(PmFsm), "ProcessEvent", OnProcessEvent);
+        Add(typeof(PmFsm), "SwitchState", OnSwitchState);
 
         _payGuard.RegisterHooks();
         _traps.RegisterHooks();
@@ -768,7 +769,7 @@ internal class RoomSync {
 
         if (_applying || !_netClient.IsConnected || !_othersInScene()) return;
 
-        Send(RoomDataKind.Pulse, BirdRoom.PulseType + "|" + BirdRoom.PathOf(self));
+        Send(RoomDataKind.Pulse, BirdRoom.PulseType + "|" + BirdRoom.PathOf(self) + "|");
         TestEventLog.Log(
             "room_device_sent", ("scene", self.gameObject.scene.name), ("type", BirdRoom.PulseType),
             ("object", self.name)
@@ -1033,9 +1034,6 @@ internal class RoomSync {
             case BeastPulse:
                 how = BellBeastMirror.React() ? "played" : "not_needed";
                 break;
-            case LavaFalls.PulseType:
-                how = LavaFalls.Play(parts[1]) ? "played" : "not_needed";
-                break;
             case CrumbleTraps.PulseType when parts.Length >= 4:
                 var (played, once) = _crumbles.Play(parts[1], parts[2], parts[3]);
                 // One that does not come back is gone for a later entrant too
@@ -1155,6 +1153,36 @@ internal class RoomSync {
         orig(self);
     }
 
+    private void OnSwitchState(Action<PmFsm, FsmState> orig, PmFsm self, FsmState toState) {
+        var from = self.ActiveStateName;
+        if (_netClient.IsConnected && toState != null) {
+            try {
+                var (state, once) = _crumbles.OnSwitch(self, toState);
+                if (state != null) {
+                    // Also with nobody else here: who comes later is told that it is gone
+                    if (once && !_applying) _traps.Remember(self.FsmComponent.transform, self.FsmComponent.FsmName);
+                    Pulse(CrumbleTraps.PulseType, self.FsmComponent, self.FsmComponent.FsmName + "|" + state);
+                }
+            } catch (Exception e) {
+                Logger.Warn($"Could not share a platform or trap:\n{e}");
+            }
+        }
+
+        orig(self, toState!);
+
+        if (!_netClient.IsConnected || toState == null) return;
+
+        try {
+            // A station's Bell Beast is struck: it reacts for everybody who has it up
+            if (from == "Idle" && toState.Name == "Hit" && BellBeastMirror.IsBeast(self.GameObjectName)) {
+                Pulse(BeastPulse, self.FsmComponent);
+
+            }
+        } catch (Exception e) {
+            Logger.Warn($"Could not share the Bell Beast's reaction:\n{e}");
+        }
+    }
+
     private void OnProcessEvent(Action<PmFsm, FsmEvent, FsmEventData> orig, PmFsm self, FsmEvent fsmEvent,
         FsmEventData eventData) {
         // Cheap checks first, every event of every FSM comes through here
@@ -1184,47 +1212,7 @@ internal class RoomSync {
 
         if (_netClient.IsConnected && !BlueAngelGrab.Allow(self, fsmEvent)) return;
 
-        // A station's Bell Beast is struck: it reacts for everybody who has it up
-        var beastRested = _netClient.IsConnected && self.ActiveStateName == "Idle" && fsmEvent?.Name == "HIT" &&
-                          BellBeastMirror.IsBeast(self.GameObjectName);
-        var lavaRound = _netClient.IsConnected && LavaFalls.IsBeforeStart(self);
-        object? waiting = null;
-        if (_netClient.IsConnected) {
-            try {
-                waiting = _crumbles.Before(self);
-            } catch (Exception e) {
-                Logger.Debug($"Could not check the platform of '{fsmEvent?.Name}': {e.Message}");
-            }
-        }
-
         orig(self, fsmEvent, eventData);
-
-        if (beastRested && self.ActiveStateName == "Hit") {
-            try {
-                Pulse(BeastPulse, self.FsmComponent);
-            } catch (Exception e) {
-                Logger.Warn($"Could not share the Bell Beast's reaction:\n{e}");
-            }
-        }
-
-        if (lavaRound && LavaFalls.HasStarted(self) && _entityManager.IsSceneRoleDetermined &&
-            _entityManager.IsSceneHost) {
-            try {
-                Pulse(LavaFalls.PulseType, self.FsmComponent);
-            } catch (Exception e) {
-                Logger.Warn($"Could not share the round of the lava:\n{e}");
-            }
-        }
-
-        if (waiting == null) return;
-
-        try {
-            if (CrumbleTraps.After(self, waiting) is { } state) {
-                Pulse(CrumbleTraps.PulseType, self.FsmComponent, self.FsmComponent.FsmName + "|" + state);
-            }
-        } catch (Exception e) {
-            Logger.Warn($"Could not share a platform or trap:\n{e}");
-        }
     }
 
     /// <summary>Remember a room object that a synced entity tells what to do.</summary>

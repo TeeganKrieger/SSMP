@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HutongGames.PlayMaker;
 using SSMP.Game.Client.Entity;
 using UnityEngine;
 using PmFsm = HutongGames.PlayMaker.Fsm;
@@ -48,32 +49,31 @@ internal class CrumbleTraps {
 
     public void Clear() => _kinds.Clear();
 
-    /// <returns>The kind and state before the event, or null if this FSM is not waiting to be set off.</returns>
-    public object? Before(PmFsm fsm) {
+    /// <summary>A state is about to change. Every change is looked at, however its event came.</summary>
+    /// <returns>
+    /// The state to tell the others, or null if it is not going off by the local player, and whether it does not wait
+    /// again.
+    /// </returns>
+    public (string? State, bool Once) OnSwitch(PmFsm fsm, FsmState to) {
         if (!_kinds.TryGetValue(fsm, out var kind)) {
-            // States are there once the FSM has run, which it has when it gets an event
+            // States are there once the FSM has run, which it has when it changes its state
             var states = fsm.States;
-            if (states == null || states.Length == 0) return null;
+            if (states == null || states.Length == 0) return (null, false);
 
             kind = Kinds.FirstOrDefault(k => k.Marks.All(m => states.Any(s => s.Name == m)));
             if (kind != null && !IsRoomObject(fsm.FsmComponent)) kind = null;
             _kinds[fsm] = kind;
         }
 
-        return kind != null && Array.IndexOf(kind.Resting, fsm.ActiveStateName) >= 0 ? kind : null;
-    }
-
-    /// <returns>The state to tell the others, or null if it did not go off by the local player.</returns>
-    public static string? After(PmFsm fsm, object before) {
-        var kind = (Kind) before;
-        var now = fsm.ActiveStateName;
-        if (Array.IndexOf(kind.Resting, now) >= 0 || Other.Contains(now)) return null;
+        if (kind == null || Array.IndexOf(kind.Resting, fsm.ActiveStateName) < 0 ||
+            Array.IndexOf(kind.Resting, to.Name) >= 0 || Other.Contains(to.Name)) return (null, false);
 
         var component = fsm.FsmComponent;
         var hero = HeroController.instance;
-        if (!component || !hero || !IsNear(component, hero.transform.position)) return null;
+        if (!component || !hero || !IsNear(component, hero.transform.position)) return (null, false);
 
-        return kind.Fire.Contains(now) ? now : kind.Fire[0];
+        var state = kind.Fire.Contains(to.Name) ? to.Name : kind.Fire[0];
+        return (state, !CanRest(component, kind, state));
     }
 
     /// <summary>Another player set it off.</summary>
