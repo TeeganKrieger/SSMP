@@ -448,6 +448,9 @@ Struck parts (2026-12-27): a fused wall that is hit sends `room_device_sent` wit
 `room_device_applied` `strike` (`how`); a later entrant gets `room_state_received` `struck`. The rocks a spawner drops
 from its "Rock Pool" are the scene host's: the others log `room_device_applied` `rockdrop`.
 
+* `teleport_moved_inside` (teleported player): the target spot was beyond a gate of the room (the target walked out),
+  the player is put at that gate's respawn spot instead. `gate`, `fromX`, `fromY`, `x`, `y`.
+
 ### `boss_status` (client)
 
 Logged when the client's "in boss fight" status changes (also re-sent when the scene changes while true).

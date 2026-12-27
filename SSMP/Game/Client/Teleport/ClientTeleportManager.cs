@@ -1,4 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-27: a teleport never ends beyond a gate of the room
 
 using System;
 using System.Collections.Generic;
@@ -506,6 +508,7 @@ internal class ClientTeleportManager {
             return;
         }
 
+        position = InsideRoom(position);
         var transform = heroController.transform;
         transform.position = new Vector3(position.x, position.y, transform.position.z);
 
@@ -521,6 +524,37 @@ internal class ClientTeleportManager {
             // Positioning the camera is not essential, the camera will follow the hero by itself
             Logger.Debug($"Could not snap camera to hero after teleport: {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// A player who walks out of a room is told to be beyond its gate, where nobody would see whoever is put there
+    /// (#488). Such a spot is swapped for the gate's own respawn spot.
+    /// </summary>
+    private static Vector2 InsideRoom(Vector2 position) {
+        foreach (var gate in TransitionPoint.TransitionPoints) {
+            if (!gate || gate.gameObject.scene != SceneManager.GetActiveScene() ||
+                !gate.TryGetComponent<Collider2D>(out var collider)) continue;
+
+            var bounds = collider.bounds;
+            var level = position.y > bounds.min.y - 1f && position.y < bounds.max.y + 1f;
+            var across = position.x > bounds.min.x - 1f && position.x < bounds.max.x + 1f;
+            var name = gate.name;
+            var beyond =
+                name.StartsWith("left", StringComparison.Ordinal) && level && position.x < bounds.max.x ||
+                name.StartsWith("right", StringComparison.Ordinal) && level && position.x > bounds.min.x ||
+                name.StartsWith("top", StringComparison.Ordinal) && across && position.y > bounds.min.y ||
+                name.StartsWith("bot", StringComparison.Ordinal) && across && position.y < bounds.max.y;
+            if (!beyond || !gate.respawnMarker) continue;
+
+            Vector2 inside = gate.respawnMarker.transform.position;
+            TestEventLog.Log(
+                "teleport_moved_inside", ("gate", name), ("fromX", position.x), ("fromY", position.y),
+                ("x", inside.x), ("y", inside.y)
+            );
+            return inside;
+        }
+
+        return position;
     }
 
     /// <summary>
