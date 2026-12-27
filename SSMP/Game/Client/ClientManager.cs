@@ -12,6 +12,7 @@
 // 2026-12-25: Character difficulty of worlds and the client side of Steel Soul runs
 // 2026-12-25: Manhunt matches on the players' side, joining again through the menu
 // 2026-12-25: Wired in spectating anywhere in the world; nothing of a watched room is sent
+// 2026-12-27: Gauntlets count as boss fights for the status report
 // 2026-12-25: The pause menu gets what a dead player can do
 // 2026-12-25: The debug command tries out the looks of carried cocoons
 // 2026-12-26: The debug command no longer gets what tried out looks; watching needs no gamemode
@@ -379,6 +380,8 @@ internal partial class ClientManager : IClientManager {
         PlayerEnterSceneEvent += _ => _sceneEffectSync.OnPlayerEnterScene();
         _blackScreenWatch = new BlackScreenWatch(netClient);
         _arenaSync = new ArenaSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
+        // Gauntlets count as boss fights
+        _teleportManager.GauntletRuns = () => _arenaSync.GauntletRuns;
         _roomSync = new Room.RoomSync(
             netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene),
             () => _playerData.Values.Count(p => p.IsInLocalScene), () => _username ?? ""

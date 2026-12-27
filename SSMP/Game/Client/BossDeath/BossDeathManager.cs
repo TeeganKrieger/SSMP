@@ -449,7 +449,9 @@ internal partial class BossDeathManager {
             _reloadRoom = null;
         } else if (_teleportManager.TryReloadScene()) {
             _reloadRoom = null;
-            UiManager.InternalChatBox.AddMessage("The boss fight was lost, the room resets");
+            UiManager.InternalChatBox.AddMessage(
+                $"The {(_arenaSync.HasGauntlet ? "gauntlet" : "boss fight")} was lost, the room resets"
+            );
             TestEventLog.Log("boss_reset_reload", ("ok", true), ("scene", SceneUtil.GetCurrentSceneName()));
         } else if (_reloadLateAt > 0f && Time.unscaledTime > _reloadLateAt) {
             _reloadLateAt = 0f;

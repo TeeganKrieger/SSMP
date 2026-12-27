@@ -343,7 +343,8 @@ internal class EnemyHealthScaler {
             HostHealthManager = hostHealthManager,
             ClientHealthManager = clientHealthManager,
             HasHealth = hasHealth,
-            IsBoss = BossRegistry.IsBoss(entity.Type),
+            // Enemies of a gauntlet scale as bosses do
+            IsBoss = BossRegistry.IsBoss(entity.Type) || Arena.GauntletRooms.IsWaveEnemy(entity.Object.Host),
             Factor = 1f,
             BaseInitHpHost = hostHealthManager != null ? hostHealthManager.initHp : 0,
             BaseInitHpClient = clientHealthManager != null ? clientHealthManager.initHp : 0
