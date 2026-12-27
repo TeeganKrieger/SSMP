@@ -166,6 +166,10 @@ internal class BattleArena {
 
         float? floor = null;
         foreach (var trapdoor in scene.GetComponentsInChildren<Trapdoor>(true)) {
+            // Only a floor of the battle itself: what hangs under its gates or extra doors is a ceiling hatch or a
+            // way out (CrowCourt's bridge above the arena)
+            if (trapdoor.transform.parent != scene.transform) continue;
+
             var y = trapdoor.transform.position.y;
             if (y < enemyHeight && (floor == null || y > floor)) floor = y;
         }
