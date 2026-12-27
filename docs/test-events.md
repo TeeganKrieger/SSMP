@@ -1651,7 +1651,7 @@ Keys are the hierarchy path of the BattleScene (gates: path plus FSM name). `sce
   `arena_gauntlet_revived` (`key`, `wave`, `enemies` switched on again after 15 s with nothing to fight),
   `arena_gauntlet_recovered` (`key`, `wave`, `enemies` killed after 30 s as that did not help, `count` the battle had;
   empty `enemies` = only the count was off).
-  `arena_mapper_kept` (`scene`, `how` = `on_load` the room keeps Shakra for a player who had not met her there, or
+  `arena_mapper_kept` (`scene`, `how` = `on_load` (`Ant_04_mid` or `Ant_20`) a player who had not met her after the gauntlet now counts as having done so, or
   `arrived` she came to a player who was in the room as the gauntlet ended, with `x`, `y`).
 - `promoted_marker_replayed` (`ssmpId`, `object`, `clip`, `frame`): the resumed state of a new scene host waits for a
   marker or the end of a clip that the copy had already got past; the clip goes back to just before it.

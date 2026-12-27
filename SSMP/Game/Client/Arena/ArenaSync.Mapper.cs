@@ -12,6 +12,9 @@ namespace SSMP.Game.Client.Arena;
 /// </summary>
 internal partial class ArenaSync {
     private const string MapperRoom = "Ant_04_mid";
+
+    /// <summary>Her other seat in Hunter's March, which is hers until she was met after the gauntlet.</summary>
+    private const string MapperOtherRoom = "Ant_20";
     private const string MapperBattle = "Black Thread States Thread Only Variant/Normal World/Battle Scene";
 
     /// <summary>Time for her last move of the fight, after which the game itself shows her to the scene host.</summary>
@@ -23,10 +26,10 @@ internal partial class ArenaSync {
     private float _mapperDue;
     private float _mapperNextLook;
 
-    /// <summary>As the room loads: the game puts her away unless this player has met her here.</summary>
+    /// <summary>As one of her rooms loads: the game goes by whether this player has met her after the gauntlet.</summary>
     private static void KeepMapper(string scene) {
         var data = PlayerData.instance;
-        if (scene != MapperRoom || data == null || !data.GetBool("ant04_battleCompleted") ||
+        if (scene is not (MapperRoom or MapperOtherRoom) || data == null || !data.GetBool("ant04_battleCompleted") ||
             data.GetBool("mapperMetInAnt04")) {
             return;
         }
