@@ -1,6 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Changes:
 // 2026-12-27: a teleport never ends beyond a gate of the room
+// 2026-12-27: the hazard respawn of an arrival is never left on a floor that the battle there can break
 
 using System;
 using System.Collections.Generic;
@@ -668,10 +669,45 @@ internal class ClientTeleportManager {
         }
 
         try {
+            position = LastingRespawn(position);
             playerData.SetHazardRespawn(new Vector3(position.x, position.y, 0f), heroController.cState.facingRight);
         } catch (Exception e) {
             Logger.Debug($"Could not set hazard respawn after teleport: {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// A floor that belongs to a battle can be broken by it (Under_10), and a hazard respawn there then falls for ever.
+    /// An arrival on such a floor respawns at the room's nearest own hazard spot with other ground under it instead.
+    /// </summary>
+    private static Vector2 LastingRespawn(Vector2 position) {
+        if (!OnBattleGround(position, out var found) || !found) return position;
+
+        var markers = UnityEngine.Object.FindObjectsByType<HazardRespawnMarker>(FindObjectsSortMode.None)
+                                 .Select(m => (Vector2) m.transform.position)
+                                 .OrderBy(p => Vector2.Distance(p, position));
+        foreach (var marker in markers) {
+            // Ground that is not only the battle's
+            if (OnBattleGround(marker, out var ground) || !ground) continue;
+
+            TestEventLog.Log(
+                "teleport_respawn_off_battle_floor", ("x", position.x), ("y", position.y), ("toX", marker.x),
+                ("toY", marker.y)
+            );
+            return marker;
+        }
+
+        return position;
+    }
+
+    /// <summary>Whether all the ground right below a spot is part of a battle.</summary>
+    private static bool OnBattleGround(Vector2 position, out bool ground) {
+        var hits = Physics2D.BoxCastAll(
+            position, new Vector2(0.5f, 0.1f), 0f, Vector2.down, 4f, LayerMask.GetMask("Terrain")
+        ).Where(h => !h.collider.isTrigger).ToList();
+
+        ground = hits.Count > 0;
+        return ground && hits.All(h => h.collider.GetComponentInParent<BattleScene>() != null);
     }
 
     /// <summary>
