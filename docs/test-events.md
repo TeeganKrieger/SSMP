@@ -1836,6 +1836,9 @@ black thread cores (things with hit points): `live` they die as from a hit, with
 `kind=flag_fsm` is an FSM of the room brought to a world flag; for a Bellway station another player bought, `how` is
 the state it was put into (`Sequence Animation` plays it, `Map Up` shows it built).
 
+* `client_pickup_physics_kept` (client, `EntityInitializer`): `object`. Something to collect that an enemy carries (a
+  Mossberry) keeps its physics on the copy, so that it falls there too and each player picks up their own.
+
 ## What a room picks with the scene seed (`SceneSeeds`)
 
 * `scene_seed` (client): `scene`, `session`, `kept`, `fresh` (the rounds the room's numbers are derived from), once per
