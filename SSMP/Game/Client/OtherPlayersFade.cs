@@ -91,7 +91,8 @@ internal class OtherPlayersFade : MonoBehaviour {
             TestEventLog.Log("others_opacity", ("faded", true), ("percent", percent));
         }
 
-        var step = Time.unscaledDeltaTime / FadeSeconds;
+        // A frame that hangs must not do the whole fade at once
+        var step = Mathf.Min(Time.unscaledDeltaTime, 1f / 30f) / FadeSeconds;
         var solid = wanted >= 1f;
 
         // Attacks apart from their player cannot be told apart, so none is faded while one of them is watched

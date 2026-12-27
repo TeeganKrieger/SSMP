@@ -32,6 +32,12 @@ internal static class MenuFade {
     }
 
     /// <summary>
+    /// How much the alpha changes in this frame. A frame that hangs, as the one that builds the cards of the worlds,
+    /// must not do the whole fade at once.
+    /// </summary>
+    public static float Step => Mathf.Min(Time.unscaledDeltaTime, 1f / 30f) * Speed;
+
+    /// <summary>
     /// Fade this out and destroy it. It takes no input any more: neither the mouse nor tools find its entries.
     /// </summary>
     public static void LeaveBehind(CanvasGroup group) {
@@ -54,7 +60,7 @@ internal static class MenuFade {
         for (var i = Gone.Count - 1; i >= 0; i--) {
             var group = Gone[i];
             if (group != null) {
-                group.alpha -= Time.unscaledDeltaTime * Speed;
+                group.alpha -= Step;
                 if (title && group.alpha > 0.05f) continue;
 
                 Object.Destroy(group.gameObject);
