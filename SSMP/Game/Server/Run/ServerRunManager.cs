@@ -42,6 +42,12 @@ internal interface IRunWorld {
 
     void Send(ushort id, RunStatus status);
 
+    /// <summary>
+    /// Who sees cocoons and bodies without taking part, the hunters of a match, and the room each looks at; empty where
+    /// there is nothing to be seen by them.
+    /// </summary>
+    IReadOnlyList<(ushort Id, string Scene)> Onlookers { get; }
+
     /// <summary>The character of this player died: the fights and the scene hosts have to hear of it.</summary>
     void Died(ushort id);
 
@@ -754,5 +760,64 @@ internal class ServerRunManager(IRunWorld world) {
         _number++;
         var status = Status();
         foreach (var peer in world.Peers.Where(p => p.Ready)) world.Send(peer.Id, status);
+        Look();
     }
+
+    #region Onlookers
+
+    /// <summary>What each onlooker was told last, and whom they have seen something of in that room.</summary>
+    private readonly Dictionary<ushort, (string Scene, HashSet<string> Seen, string Told)> _looks = new();
+
+    /// <summary>Tell an onlooker again, also if nothing has changed.</summary>
+    public void ForgetLook(ushort id) => _looks.Remove(id);
+
+    /// <summary>
+    /// Tell every onlooker whose view of their room has changed. Nothing of another room is in it: a changed game could
+    /// read a place out of it.
+    /// </summary>
+    public void Look() {
+        var onlookers = world.Onlookers;
+        foreach (var gone in _looks.Keys.Where(id => onlookers.All(o => o.Id != id)).ToList()) _looks.Remove(gone);
+        if (onlookers.Count == 0) return;
+
+        var all = Status();
+        foreach (var (id, scene) in onlookers) {
+            var known = _looks.TryGetValue(id, out var before);
+            var seen = known && before.Scene == scene ? before.Seen : [];
+            var cocoons = scene.Length == 0
+                ? []
+                : all.Cocoons.Select(c => Sight(c, scene)).Where(c => c != null).Select(c => c!).ToList();
+            seen.UnionWith(cocoons.Select(c => c.Character));
+            var view = new RunStatus {
+                Onlooking = true, Scene = scene, Cocoons = cocoons,
+                // Also whose cocoon is gone, to see whether they got up
+                Characters = all.Characters.Where(c => seen.Contains(c.Id)).Select(c => new RunCharacter {
+                    Id = c.Id, Player = c.Player, Life = c.Life, Wake = c.Wake == null ? null : new WakePlace()
+                }).ToList()
+            };
+            var told = JsonConvert.SerializeObject(view);
+            if (known && before.Told == told) continue;
+
+            _looks[id] = (scene, seen, told);
+            view.Number = ++_number;
+            world.Send(id, view);
+        }
+    }
+
+    /// <summary>The part of a cocoon that is in this room: itself, its body or whoever carries it.</summary>
+    private RunCocoon? Sight(RunCocoon cocoon, string scene) {
+        var lies = cocoon.Carrier == null && cocoon.Scene == scene;
+        var body = cocoon.BodyScene == scene;
+        var carried = cocoon.Carrier is { } carrier && world.Locate(carrier)?.Scene == scene;
+        if (!lies && !body && !carried) return null;
+
+        return new RunCocoon {
+            Character = cocoon.Character,
+            Scene = lies ? scene : "", X = lies ? cocoon.X : 0, Y = lies ? cocoon.Y : 0,
+            Silk = carried ? cocoon.Silk : 0, Needed = cocoon.Needed, Carrier = carried ? cocoon.Carrier : null,
+            BodyScene = body ? scene : "", BodyX = body ? cocoon.BodyX : 0, BodyY = body ? cocoon.BodyY : 0
+        };
+    }
+
+    #endregion
 }

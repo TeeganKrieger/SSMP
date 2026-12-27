@@ -44,6 +44,7 @@ Gamemodes
 * 2026-12-25: Manhunt: lobby, runners and hunters, match with goals, pause and recap
 * 2026-12-26: a full cocoon is brought back to the body and bound into it; infested silk bar while carrying
 * 2026-12-26: looks and animations for carrying, taking and binding; several fixes to Manhunt and Steel Soul
+* 2026-12-27: Manhunt: hunters see the bodies and cocoons of runners in their room, and can do nothing with them
 
 Saves and worlds
 

@@ -35,9 +35,9 @@ internal partial class RunManager {
     /// <summary>Who carried the cocoon of each body that lies here.</summary>
     private readonly Dictionary<string, ushort?> _boundBy = new();
 
-    private void UpdateBodies(string scene) {
+    private void UpdateBodies(RunStatus status, string scene) {
         var wanted = new HashSet<string>();
-        foreach (var cocoon in _status!.Cocoons) {
+        foreach (var cocoon in status.Cocoons) {
             if (cocoon.BodyScene != scene || Forming(cocoon.Character)) continue;
 
             wanted.Add(cocoon.Character);
@@ -45,16 +45,19 @@ internal partial class RunManager {
             _boundBy[cocoon.Character] = cocoon.Carrier;
             var spot = new Vector2(cocoon.BodyX, cocoon.BodyY);
             if (_bodies.TryGetValue(cocoon.Character, out var body) && body != null && !body.Dissolving) {
-                body.SetName(NameOf(cocoon.Character, cocoon.Name));
+                // A hunter gets no word of whose it is
+                if (!status.Onlooking) body.SetName(NameOf(cocoon.Character, cocoon.Name));
                 // Not under the names of who binds it
-                body.ShowName(_bindShow is not { Running: true } show || show.Character != cocoon.Character,
+                body.ShowName(!status.Onlooking &&
+                    (_bindShow is not { Running: true } show || show.Character != cocoon.Character),
                     !BindLight.Near(body.Spot));
                 if (Vector2.Distance(body.Spot, spot) < 0.1f) continue;
 
                 Object.Destroy(body.gameObject);
             }
 
-            if (BodyVisual.Create(NameOf(cocoon.Character, cocoon.Name), CrestOf(cocoon.Character), spot) is not { } made) continue;
+            var label = status.Onlooking ? "" : NameOf(cocoon.Character, cocoon.Name);
+            if (BodyVisual.Create(label, CrestOf(cocoon.Character), spot) is not { } made) continue;
 
             _bodies[cocoon.Character] = made;
             TestEventLog.Log(
@@ -69,7 +72,7 @@ internal partial class RunManager {
                 continue;
             }
 
-            var character = _status.Characters.FirstOrDefault(c => c.Id == id);
+            var character = status.Characters.FirstOrDefault(c => c.Id == id);
             var revived = character is { Life: LifeState.Alive };
             if (revived) {
                 body.ShowName(false, false);
@@ -77,7 +80,7 @@ internal partial class RunManager {
                 if (!_arriving.TryGetValue(id, out var until)) {
                     _arriving[id] = until = Time.unscaledTime + (online ? ArriveSeconds : BoundSeconds);
                     // Nobody will rise here: the light of the cocoon leaves who carried it and goes into the body
-                    if (!online && _boundBy.TryGetValue(id, out var carrier) && carrier is { } from &&
+                    if (!online && !status.Onlooking && _boundBy.TryGetValue(id, out var carrier) && carrier is { } from &&
                         CarrierTransform(from) is { } at) {
                         Take.Show(null, at.position, null, body.transform, true);
                     }
@@ -101,7 +104,7 @@ internal partial class RunManager {
 
     /// <summary>The name over somebody who is connected, else that of the character.</summary>
     private string NameOf(string character, string characterName) {
-        var player = _status?.Characters.FirstOrDefault(c => c.Id == character)?.Player;
+        var player = Seen?.Characters.FirstOrDefault(c => c.Id == character)?.Player;
         if (player is not { } id) return characterName;
 
         if (id == OwnPlayer) return OwnName() is { Length: > 0 } own ? own : characterName;
@@ -113,7 +116,7 @@ internal partial class RunManager {
     public Func<string> OwnName = () => "";
 
     private string CrestOf(string character) {
-        var player = _status?.Characters.FirstOrDefault(c => c.Id == character)?.Player;
+        var player = Seen?.Characters.FirstOrDefault(c => c.Id == character)?.Player;
         return player is { } id && _playerData.TryGetValue(id, out var data) ? data.CrestType.ToString() : "";
     }
 
