@@ -39,7 +39,7 @@ internal partial class ArenaSync {
     }
 
     /// <summary>How far outside the arena an enemy still counts as one that can be reached.</summary>
-    private const float GauntletReach = 25f;
+    private const float GauntletReach = 10f;
 
     /// <summary>The same from the battle object, where the arena's area is not known.</summary>
     private const float GauntletUnknownReach = 150f;
