@@ -37,6 +37,8 @@ internal class HuntShow {
     private const float QuietLineSeconds = 3f;
 
     private GameObject? _root;
+    private Canvas? _canvas;
+    private bool _under;
     private Image? _black;
     private Text? _top;
     private Text? _sub;
@@ -123,7 +125,7 @@ internal class HuntShow {
             }
 
             _alpha = Mathf.MoveTowards(_alpha, _target, Time.unscaledDeltaTime / _seconds);
-            // The game's own pause menu has the screen to itself
+            // Under the game's own pause menu the black stays, without the words
             var menu = game != null && game.GameState == GameState.PAUSED;
             Draw(menu, top, sub, number, bottom, topColor);
         } catch (Exception e) {
@@ -362,7 +364,8 @@ internal class HuntShow {
     #region Drawing
 
     private void Draw(bool menu, string top, string sub, string number, string bottom, Color topColor) {
-        if (_alpha <= 0f && top.Length + sub.Length + number.Length + bottom.Length == 0 || menu) {
+        if (menu) top = sub = number = bottom = "";
+        if (_alpha <= 0f && top.Length + sub.Length + number.Length + bottom.Length == 0) {
             if (_root != null) _root.SetActive(false);
             return;
         }
@@ -371,6 +374,7 @@ internal class HuntShow {
         if (_root == null) return;
 
         _root.SetActive(true);
+        Under(menu);
         _black!.color = new Color(0f, 0f, 0f, _alpha);
         // Over the game the end's words stand as they are; the words of the black fade with it
         var words = _endAt >= 0f ? 1f - _alpha : _target > 0f ? 1f : _alpha;
@@ -382,12 +386,38 @@ internal class HuntShow {
         _bottom!.text = bottom;
     }
 
+    /// <summary>
+    /// The game's menus are drawn by a camera, which an overlay always covers. For its pause menu the show is drawn
+    /// by that camera too, just below it.
+    /// </summary>
+    private void Under(bool menu) {
+        if (menu == _under) return;
+
+        var theirs = menu ? global::UIManager.instance?.UICanvas : null;
+        if (menu && (theirs == null || theirs.worldCamera == null)) return;
+
+        _under = menu;
+        if (theirs != null) {
+            _canvas!.renderMode = RenderMode.ScreenSpaceCamera;
+            _canvas.worldCamera = theirs.worldCamera;
+            _canvas.planeDistance = theirs.planeDistance;
+            _canvas.sortingLayerID = theirs.sortingLayerID;
+            _canvas.sortingOrder = theirs.sortingOrder - 1;
+        } else {
+            _canvas!.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = Order;
+        }
+
+        TestEventLog.Log("hunt_show", ("what", "under_menu"), ("under", menu), ("alpha", _alpha));
+    }
+
     private void Build() {
         _root = new GameObject("SSMP_HuntShow");
         Object.DontDestroyOnLoad(_root);
-        var canvas = _root.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = Order;
+        _canvas = _root.AddComponent<Canvas>();
+        _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        _canvas.sortingOrder = Order;
+        _under = false;
         var scaler = _root.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
