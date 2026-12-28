@@ -11,6 +11,7 @@
 // 2026-12-25: The difficulty belongs to the character now and is not offered here
 // 2026-12-27: Holds the setting for how solid others are shown in boss fights
 // 2026-12-27: Chat news
+// 2026-12-27: Tells that joining over Steam can take a while
 
 using System;
 using System.Collections;
@@ -715,7 +716,7 @@ internal class ConnectInterface : IMultiplayerSource {
     /// <param name="lobbyId">The Steam ID of the joined lobby.</param>
     private void OnLobbyJoined(CSteamID lobbyId) {
         Logger.Info($"Joined lobby: {lobbyId}");
-        ShowStatus("Joined lobby! Connecting to host...");
+        ShowStatus("Joined lobby! Connecting to host... This can take up to 30 seconds.");
 
         var hostId = SteamManager.GetLobbyOwner(lobbyId);
 

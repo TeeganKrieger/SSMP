@@ -5,6 +5,7 @@
 // 2026-12-20: Report a version mismatch rejection with the server's version
 // 2026-12-22 to 2026-12-23: Reassemble fragments safely and hold early reliable data until handlers are ready
 // 2026-12-23: A connection attempt that gets no answer fails after 20 seconds
+// 2026-12-27: Steam gets 30 seconds to set a connection up
 // 2026-12-24: Added sending and receiving of world and character messages
 
 using System;
@@ -205,6 +206,7 @@ internal class NetClient : INetClient {
 
                         UpdateManager.Transport = _transport;
                         UpdateManager.Reset();
+                        UpdateManager.IsSettingUp = true;
                         UpdateManager.StartUpdates();
                         _chunkSender.Start();
                         EnterPreAuthChunkMode();
@@ -213,7 +215,11 @@ internal class NetClient : INetClient {
                         UpdateManager.TimeoutEvent += OnConnectTimedOut;
 
                         _connectionManager.StartConnection(username, authKey, addonData);
-                        GiveUpUnanswered();
+                        GiveUpUnanswered(
+                            _transport is IReliableTransport
+                                ? ClientUpdateManager.SteamSetupTimeout + AnswerTimeoutMillis
+                                : AnswerTimeoutMillis
+                        );
                     }
                 } catch (TlsTimeoutException) {
                     Logger.Info("DTLS connection timed out");
@@ -402,6 +408,7 @@ internal class NetClient : INetClient {
             // De-register the "connect failed" and register the actual timeout handler if we time out
             UpdateManager.TimeoutEvent -= OnConnectTimedOut;
             UpdateManager.TimeoutEvent += OnUpdateTimedOut;
+            UpdateManager.IsSettingUp = false;
 
             lock (_connectionLock) {
                 ConnectionStatus = ClientConnectionStatus.Connected;
@@ -502,9 +509,9 @@ internal class NetClient : INetClient {
     /// A server that sends but never answers the handshake keeps the connection from timing out: give up after a
     /// while, so that nobody waits on the join screen for good.
     /// </summary>
-    private void GiveUpUnanswered() {
+    private void GiveUpUnanswered(int millis) {
         var attempt = ++_attempt;
-        Task.Delay(AnswerTimeoutMillis).ContinueWith(_ => {
+        Task.Delay(millis).ContinueWith(_ => {
             lock (_connectionLock) {
                 if (attempt != _attempt || ConnectionStatus != ClientConnectionStatus.Connecting) return;
             }

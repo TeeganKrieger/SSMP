@@ -6,6 +6,7 @@
 // 2026-12-22: Optional network simulator, fragments with headers, sequence numbers on all transports
 // 2026-12-22 to 2026-12-23: Queue lost data for resend and apply receive ordering to drop old or repeated data
 // 2026-12-23: Numbering can continue or restart when a connection is replaced
+// 2026-12-27: More time without data while a connection over Steam is being set up
 
 using System;
 using System.Collections.Generic;
@@ -32,6 +33,23 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     /// The time in milliseconds to disconnect after not receiving any updates.
     /// </summary>
     private const int ConnectionTimeout = 5000;
+
+    /// <summary>
+    /// The same while a connection over Steam is being set up. Steam looks for a way between the two players when the
+    /// first packet is sent, and only relays when it finds no direct one: that takes 4 seconds at best and often more
+    /// than 5. Until then nothing arrives, on either end.
+    /// </summary>
+    public const int SteamSetupTimeout = 30000;
+
+    /// <summary>
+    /// Whether the connection is still being set up: before the server has let the player in.
+    /// </summary>
+    public bool IsSettingUp { get; set; }
+
+    private int TimeoutMillis =>
+        IsSettingUp && _transportSender is (IReliableTransport or IReliableTransportClient)
+            ? SteamSetupTimeout
+            : ConnectionTimeout;
 
     /// <summary>
     /// The MTU (maximum transfer unit) to use to send packets with. If the length of a packet exceeds this, we break
@@ -95,6 +113,22 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
     /// Used to check for connection timeouts.
     /// </summary>
     private DateTime _lastReceiveTime;
+
+    /// <summary>When the last packet was handled, not only received.</summary>
+    private DateTime _lastPacketTime = DateTime.UtcNow;
+
+    /// <summary>
+    /// Whether the remote end started to count anew after a pause. Without a pause, packets numbered low are only late:
+    /// Steam delivers what it held back during the set-up in a burst and out of order.
+    /// </summary>
+    public bool StartedAnew { get; private set; }
+
+    /// <summary>To call with the number of each packet before it is handled.</summary>
+    public void NoteSequence(ushort sequence) {
+        if (IsFromNewStart(sequence) && (DateTime.UtcNow - _lastPacketTime).TotalMilliseconds > 1000) {
+            StartedAnew = true;
+        }
+    }
 
     /// <summary>
     /// Cached capability: whether the transport requires application-level sequencing.
@@ -320,7 +354,7 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
         where TIncoming : UpdatePacket<TOtherPacketId>
         where TOtherPacketId : Enum {
         // Reset the connection timeout timer
-        _lastReceiveTime = DateTime.UtcNow;
+        _lastReceiveTime = _lastPacketTime = DateTime.UtcNow;
 
         // Before anything reads the data: drop what arrived before or is out of date
         packet.ApplyOrder(_receiveOrder);
@@ -574,7 +608,7 @@ internal abstract class UpdateManager<TOutgoing, TPacketId>
 
                 // Check for connection timeout
                 // We use DateTime.UtcNow which is consistent with _lastReceiveTime
-                if ((DateTime.UtcNow - _lastReceiveTime).TotalMilliseconds > ConnectionTimeout) {
+                if ((DateTime.UtcNow - _lastReceiveTime).TotalMilliseconds > TimeoutMillis) {
                     TimeoutEvent?.Invoke();
                     // We don't break immediately, we might want to let the user decide via the event (e.g. disconnect)
                     // usually the event handler will call Disconnect() which stops updates.

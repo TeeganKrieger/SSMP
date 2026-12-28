@@ -1,5 +1,11 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-27: An old connection of a player that ends does not close their new one
+
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -177,7 +183,9 @@ internal sealed class SteamEncryptedTransportServer : IEncryptedTransportServer 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void DisconnectClientInternal(SteamEncryptedTransportClient steamClient) {
         var steamId = new CSteamID(steamClient.SteamId);
-        if (!_clients.TryRemove(steamId, out _)) return;
+        // Only this connection: the player may have a newer one by now, which is not to be cut off
+        var entry = new KeyValuePair<CSteamID, SteamEncryptedTransportClient>(steamId, steamClient);
+        if (!((ICollection<KeyValuePair<CSteamID, SteamEncryptedTransportClient>>) _clients).Remove(entry)) return;
 
         if (_steamInitialized && SteamManager.IsInitialized) {
             SteamNetworking.CloseP2PSessionWithUser(steamId);

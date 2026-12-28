@@ -7,6 +7,7 @@
 // 2026-12-22 to 2026-12-23: Keep packets that arrive before a client is registered and handle them afterwards
 // 2026-12-23: A client that restarts its handshake on a live connection replaces the old one
 // 2026-12-24: Added world messages and a client-registered event; plainer unknown-client error text
+// 2026-12-27: Steam gets more time to set a connection up; late packets are not taken for a new attempt
 
 using System;
 using System.Collections.Concurrent;
@@ -384,6 +385,8 @@ internal class NetServer : INetServer {
         netServerClient.ConnectionManager.StartAcceptingConnection();
 
         netServerClient.UpdateManager.TimeoutEvent += () => HandleClientTimeout(netServerClient);
+        // Its answers may not reach the player yet, nor more than the first packets arrive here
+        netServerClient.UpdateManager.IsSettingUp = true;
         netServerClient.UpdateManager.StartUpdates();
 
         // Only add to _clientsById dictionary
@@ -443,6 +446,7 @@ internal class NetServer : INetServer {
                 continue;
             }
 
+            client.UpdateManager.NoteSequence(serverUpdatePacket.Sequence);
             if (IsConnectingAnew(client, serverUpdatePacket)) {
                 client = ReplaceClient(client);
                 id = client.Id;
@@ -472,6 +476,8 @@ internal class NetServer : INetServer {
 
             if (packetData.Remove(ServerUpdatePacketId.SliceAck, out var sliceAckData)) {
                 client.ChunkSender.ProcessReceivedData((SliceAckData) sliceAckData);
+                // The player got something from here, so the way is open in both directions
+                client.UpdateManager.IsSettingUp = false;
             }
 
             if (client.IsRegistered) {
@@ -490,10 +496,11 @@ internal class NetServer : INetServer {
     /// <summary>
     /// Whether a registered client starts its handshake again. Over Steam a player who comes back before the old
     /// connection timed out arrives on it, its chunks count as received already and the player waits on the join
-    /// screen for an answer that never comes. A repeat in a live connection is numbered ahead, not anew.
+    /// screen for an answer that never comes. A repeat in a live connection is numbered ahead, not anew. The same goes
+    /// for one whose attempt was given up before it was let in.
     /// </summary>
     private static bool IsConnectingAnew(NetServerClient client, ServerUpdatePacket packet) =>
-        client.IsRegistered && client.TransportClient is IReliableTransportClient &&
+        client.UpdateManager.StartedAnew && client.TransportClient is IReliableTransportClient &&
         client.UpdateManager.IsFromNewStart(packet.Sequence) &&
         packet.GetPacketData().TryGetValue(ServerUpdatePacketId.Slice, out var data) &&
         data is SliceData { ChunkId: 0, SliceId: 0 };
@@ -504,7 +511,7 @@ internal class NetServer : INetServer {
     /// </summary>
     private NetServerClient ReplaceClient(NetServerClient old) {
         TestEventLog.Log("net_client_restarted", ("id", old.Id));
-        ClientTimeoutEvent?.Invoke(old.Id);
+        if (old.IsRegistered) ClientTimeoutEvent?.Invoke(old.Id);
         old.Dispose();
         _clientsById.TryRemove(old.Id, out _);
 
