@@ -117,10 +117,17 @@ internal class PinstressDuel {
     /// </summary>
     private static void Draw(PlayMakerFSM npc) {
         var state = npc.ActiveStateName;
+        var resting = Array.IndexOf(RestingStates, state) >= 0;
+        var standing = Array.IndexOf(StandingStates, state) >= 0;
+
+        // A hit that wakes her would push this player's copy of her body only: the scene host's has not moved, so
+        // nothing puts it back, and her prompt is then out of reach of where the others see her
+        if (npc.transform.parent.TryGetComponent<Recoil>(out var recoil)) recoil.enabled = !resting && !standing;
+
         var sitting = npc.transform.parent.Find("Sit Sprite");
         bool shown;
-        if (Array.IndexOf(RestingStates, state) >= 0) shown = false;
-        else if (Array.IndexOf(StandingStates, state) >= 0) shown = sitting == null || !sitting.gameObject.activeSelf;
+        if (resting) shown = false;
+        else if (standing) shown = sitting == null || !sitting.gameObject.activeSelf;
         else return;
 
         if (npc.transform.parent.TryGetComponent<MeshRenderer>(out var renderer)) renderer.enabled = shown;
