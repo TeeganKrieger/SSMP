@@ -112,8 +112,8 @@ internal class ReviveLookRunner : MonoBehaviour {
         new("", "", false, "", null),
         new("Harpoon Antic", "Harpoon Throw", false, "Harpoon Catch", null),
         new("Needolin Start", "Needolin Play", true, "Needolin Play High", "Needolin End"),
-        new("Abyss Kneel", "Abyss Kneel Idle", true, "Abyss Kneel Idle", "Abyss Kneel to Stand"),
-        new("Taunt", "Taunt Idle", true, "Challenge Strong", "ChallengeStrongToIdle"),
+        new("Kneeling", "Kneeling", false, "Kneeling", null),
+        new("Challenge Strong", "Challenge Strong", false, "Challenge Strong", "ChallengeStrongToIdle"),
         new("Weaver Pray Prepare", "Weaver Pray", true, "Weaver Pray End", null)
     ];
 
@@ -242,11 +242,20 @@ internal class ReviveLookRunner : MonoBehaviour {
         if (_variant == 0 || _body == null) return;
 
         try {
-            var light = BindLight.For(_body.gameObject, out _);
-            light.Burst(_variant == 4 ? 3 : 2);
-            if (_variant == 4) Ring(HeroController.SilentInstance.transform.position, 6f);
+            Burst(_lies + new Vector3(0f, -0.6f, -0.003f));
         } catch (Exception e) {
             Logger.Warn($"Could not show the burst on the body: {e.Message}");
+        }
+    }
+
+    /// <summary>A soft burst at the body: two rings and sparks, small enough that both stay to be seen.</summary>
+    private void Burst(Vector3 at) {
+        Ring(at, 1.7f);
+        Ring(at, 0.9f);
+        for (var i = 0; i < 14; i++) {
+            var angle = i * Mathf.PI * 2f / 14f;
+            var out_ = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle) * 0.8f, 0f);
+            Mote(at, at + out_ * UnityEngine.Random.Range(1.2f, 2f), 0.4f, 0.3f, 0f);
         }
     }
 
@@ -321,7 +330,7 @@ internal class ReviveLookRunner : MonoBehaviour {
     private void Show(HeroController hero, float t) {
         var her = hero.transform.position;
         var way = _lies.x > her.x ? 1f : -1f;
-        var hand = her + new Vector3(way * 0.45f, 0.05f, -0.002f);
+        var hand = her + new Vector3(way * 0.55f, -0.15f, -0.002f);
         var body = _lies + new Vector3(0f, -0.75f, -0.002f);
         var rise = Mathf.Clamp01(t / _heal);
         var after = _healed ? Mathf.Clamp01((t - _healAt) / Mathf.Max(0.1f, _whole - _healAt)) : 0f;
@@ -330,55 +339,76 @@ internal class ReviveLookRunner : MonoBehaviour {
 
         switch (_variant) {
             case 1: {
-                if (_threads.Count == 0) _threads.Add(Line(2, 0.05f));
-                var reach = Mathf.Clamp01((t - 0.12f) / 0.2f);
-                var sag = _healed ? 0f : 0.35f * (1f - rise) + 0.08f;
+                if (_threads.Count == 0) _threads.Add(Line(2, 0.09f));
+                var reach = Mathf.Clamp01((t - 0.12f) / 0.25f);
+                // Slack it arcs up over her, and draws tight as the heal comes
+                var sag = _healed ? 0f : -(0.9f * (1f - rise * rise) + 0.08f);
                 Thread(_threads[0], hand, Vector3.Lerp(hand, body, reach), sag, t);
                 _threads[0].startColor = _threads[0].endColor = Fade(Silk, reach * (1f - after));
                 if (!_healed && reach >= 1f && t >= _next) {
-                    _next = t + Mathf.Lerp(0.28f, 0.1f, rise);
-                    Mote(hand, body, 0.45f, 0.45f, -sag);
+                    _next = t + Mathf.Lerp(0.26f, 0.09f, rise);
+                    Mote(hand, body, 0.45f, 0.55f, -sag);
                 }
 
                 break;
             }
             case 2: {
                 if (!_healed && t >= _next) {
-                    _next = t + 0.09f;
-                    var bend = UnityEngine.Random.Range(0.3f, 1.3f);
-                    Mote(her + new Vector3(way * 0.3f, -0.1f), body + (Vector3) (UnityEngine.Random.insideUnitCircle * 0.4f),
-                        0.6f, UnityEngine.Random.Range(0.18f, 0.32f), bend);
+                    _next = t + 0.045f;
+                    var bend = UnityEngine.Random.Range(0.4f, 1.5f);
+                    Mote(her + new Vector3(way * 0.35f, 0.35f), body + (Vector3) (UnityEngine.Random.insideUnitCircle * 0.5f),
+                        0.6f, UnityEngine.Random.Range(0.25f, 0.55f), bend);
                 }
 
-                glow = rise * (0.35f + 0.25f * Mathf.Sin(t * 14f));
+                if (!_healed && t >= _beat * 0.36f + 0.2f) {
+                    _beat++;
+                    Ring(her + new Vector3(0f, 0f, 0.003f), 1.5f);
+                }
+
+                glow = rise * (0.6f + 0.35f * Mathf.Sin(t * 14f));
                 break;
             }
             case 3: {
-                if (!_healed && t >= _next) {
-                    _next = t + 0.36f;
-                    _beat++;
-                    TakeEffect.BindSilk(_stage!.transform, _body!, "Bind Silk Loop", 0.4f);
-                    foreach (var renderer in _stage.GetComponentsInChildren<MeshRenderer>(true)) renderer.enabled = true;
-                    BindLight.For(_body!.gameObject, out _).Loops(Mathf.Min(_beat, 2), true);
+                // Loop upon loop around the body, drawn tighter until the heal opens them
+                if (!_healed && t >= _next && _threads.Count < 9) {
+                    _next = t + _heal / 10f;
+                    _threads.Add(Line(40, 0.055f));
                 }
 
-                BindLight.Feed(_body!.gameObject);
+                for (var i = 0; i < _threads.Count; i++) {
+                    var line = _threads[i];
+                    var wide = Mathf.Lerp(1.35f, 0.95f, rise) + 0.08f * (i % 3) + after * 1.6f;
+                    var high = 0.22f + 0.05f * (i % 4) + after;
+                    var tilt = ((i * 47) % 50 - 25) * Mathf.Deg2Rad;
+                    var turn = t * (i % 2 == 0 ? 7f : -6f) + i * 2.1f;
+                    for (var k = 0; k < line.positionCount; k++) {
+                        var angle = turn + k / (line.positionCount - 1f) * 5.4f;
+                        var x = Mathf.Cos(angle) * wide;
+                        var y = Mathf.Sin(angle) * high;
+                        line.SetPosition(k, body + new Vector3(
+                            x * Mathf.Cos(tilt) - y * Mathf.Sin(tilt),
+                            x * Mathf.Sin(tilt) + y * Mathf.Cos(tilt) + 0.15f, -0.003f
+                        ));
+                    }
+
+                    line.startColor = Fade(Silk, 0.15f * (1f - after));
+                    line.endColor = Fade(Silk, 0.95f * (1f - after));
+                }
+
                 break;
             }
             case 4: {
                 float[] beats = [0.2f, 0.55f, 0.9f];
                 if (!_healed && _beat < beats.Length && t >= beats[_beat] * _heal) {
                     _beat++;
-                    var flash = HeroObjects.Show(_stage!, "Silk Specials", "Taunt Rings Flash", 0.5f);
-                    if (flash != null) flash.transform.position = her;
-                    Ring(her, Mathf.Abs(body.x - her.x) + 1f);
+                    Ring(her, Mathf.Abs(body.x - her.x) + 0.8f);
                     _jolt = t;
                 }
 
                 var since = t - _jolt - 0.12f;
-                if (_jolt >= 0f && since is >= 0f and < 0.18f) {
-                    lift = 0.22f * Mathf.Sin(since / 0.18f * Mathf.PI);
-                    glow = 0.9f;
+                if (_jolt >= 0f && since is >= 0f and < 0.2f) {
+                    lift = 0.35f * Mathf.Sin(since / 0.2f * Mathf.PI);
+                    glow = 0.95f;
                 }
 
                 break;
@@ -387,7 +417,7 @@ internal class ReviveLookRunner : MonoBehaviour {
                 var up = Mathf.SmoothStep(0f, 1f, (t - 0.15f * _heal) / (0.6f * _heal));
                 lift = 1.7f * up * (1f - Mathf.SmoothStep(0f, 1f, after * 1.25f)) + 0.07f * up * (1f - after) * Mathf.Sin(t * 7f);
                 if (_threads.Count == 0) {
-                    for (var i = 0; i < 4; i++) _threads.Add(Line(2, 0.03f));
+                    for (var i = 0; i < 4; i++) _threads.Add(Line(2, 0.06f));
                 }
 
                 for (var i = 0; i < _threads.Count; i++) {
@@ -469,7 +499,7 @@ internal class ReviveLookRunner : MonoBehaviour {
     private void Mote(Vector3 from, Vector3 to, float life, float size, float bend) =>
         _motes.Add((Dot(Color.clear, size), Time.time - _start, life, from, to, size, bend));
 
-    private void Ring(Vector3 at, float reach) => _rings.Add((Line(40, 0.09f), Time.time - _start, at, reach));
+    private void Ring(Vector3 at, float reach) => _rings.Add((Line(40, 0.14f), Time.time - _start, at, reach));
 
     private SpriteRenderer Dot(Color colour, float size) {
         if (_dot == null) {
