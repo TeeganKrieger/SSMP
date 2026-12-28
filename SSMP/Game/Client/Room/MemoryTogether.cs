@@ -1,0 +1,217 @@
+// Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
+using System;
+using System.Linq;
+using SSMP.Game.Client.Reward;
+using SSMP.Game.Client.Teleport;
+using SSMP.Util;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace SSMP.Game.Client.Room;
+
+/// <summary>
+/// A bind that leads into a memory (Widow and the First Sinner). The game takes only the player who binds. Everybody
+/// who is in the room when she starts goes into the memory with her, and the cutscene at the end of the memory starts
+/// for all of them when one of them reaches it, so they also come out together. Who comes later or is elsewhere gets the
+/// reward the way the boss reward sharing gives it.
+/// </summary>
+internal class MemoryTogether {
+    public const string PulseType = "together";
+
+    /// <summary>The thing at the end of a memory that is used to finish it.</summary>
+    private const string Orb = "Memory Control/memory_orb_inspect";
+
+    private const float Interval = 0.2f;
+    private const float RepeatSeconds = 2f;
+
+    /// <summary>Longest wait for a player who can not be moved yet, for example one who reads a message.</summary>
+    private const float FollowSeconds = 90f;
+
+    private record Bind(string Scene, string Path, string Fsm, string[] Started, string Leaving, string Memory);
+
+    private static readonly Bind[] Binds = [
+        new(
+            "Belltown_Shrine", "Black Thread States Thread Only Variant/Normal World/Boss Scene/Spinner Boss",
+            "Control", ["Bind", "Bind Burst", "Rebind Ready", "Final Bind Burst"], "To Memory Scene", "Memory_Needolin"
+        ),
+        new(
+            "Slab_10b", "Boss Scene/Shrine First Weaver NPC", "Inspection",
+            ["Bind Start", "Rune Bomb FX", "Blow Start", "Bind", "Bind Burst", "Fade Pause", "Fade To Black"],
+            "To First Sinner Memory", "Memory_First_Sinner"
+        )
+    ];
+
+    private readonly Func<bool> _othersInScene;
+    private readonly Action<string> _send;
+
+    private float _nextTick;
+    private float _nextSend;
+
+    /// <summary>The bind that the own FSM runs, and whether the others were told.</summary>
+    private bool _toldStart;
+
+    /// <summary>Another player's bind that this player was there for.</summary>
+    private Bind? _held;
+
+    /// <summary>The memory to go to now, and until when to try.</summary>
+    private Bind? _due;
+    private float _dueUntil;
+
+    /// <summary>The memory that players are in together, and whether this player arrived in it.</summary>
+    private string? _party;
+    private bool _arrived;
+    private float _partyUntil;
+
+    private bool _ownOrb;
+    private bool _otherOrb;
+
+    public MemoryTogether(Func<bool> othersInScene, Action<string> send) {
+        _othersInScene = othersInScene;
+        _send = send;
+    }
+
+    public void Reset() {
+        _toldStart = false;
+        _held = _due = null;
+        _party = null;
+        _arrived = _ownOrb = _otherOrb = false;
+    }
+
+    public void Update() {
+        if (Time.unscaledTime < _nextTick) return;
+
+        _nextTick = Time.unscaledTime + Interval;
+        var scene = SceneManager.GetActiveScene().name;
+
+        // Leaving the room of the bind without going along ends it
+        if (_held != null && _due == null && scene != _held.Scene) _held = null;
+
+        TellOwnBind(scene);
+        Follow(scene);
+        Memory(scene);
+    }
+
+    private void TellOwnBind(string scene) {
+        var bind = Binds.FirstOrDefault(b => b.Scene == scene);
+        var state = bind == null ? null : State(bind.Path, bind.Fsm);
+        var leaving = state != null && state == bind!.Leaving;
+        if (state == null || !leaving && !bind!.Started.Contains(state)) {
+            _toldStart = false;
+            return;
+        }
+
+        // Once, when she starts: who comes in later is not part of it
+        if (!_toldStart) {
+            _toldStart = true;
+            _send($"{PulseType}|start|{bind!.Scene}");
+            TestEventLog.Log("together_bind_started", ("scene", scene), ("state", state));
+        }
+
+        if (!leaving || _party == bind!.Memory) return;
+
+        _send($"{PulseType}|go|{bind.Scene}");
+        StartParty(bind.Memory);
+        TestEventLog.Log("together_bind_leaving", ("scene", scene), ("memory", bind.Memory));
+    }
+
+    public void OnPulse(string[] parts) {
+        if (parts.Length < 2) return;
+
+        var scene = SceneManager.GetActiveScene().name;
+        if (parts[1] == "orb") {
+            if (_party == scene && !_ownOrb) _otherOrb = true;
+            return;
+        }
+
+        if (parts.Length < 3 || parts[2] != scene || Binds.FirstOrDefault(b => b.Scene == scene) is not { } bind) return;
+
+        if (parts[1] == "start") {
+            _held = bind;
+            TestEventLog.Log("together_held", ("scene", scene));
+        } else if (parts[1] == "go" && _held == bind && _due == null) {
+            _due = bind;
+            _dueUntil = Time.unscaledTime + FollowSeconds;
+        }
+    }
+
+    /// <summary>Whether this player still has to go after the player who bound.</summary>
+    public static bool IsFollowing { get; private set; }
+
+    private void Follow(string scene) {
+        IsFollowing = _due != null;
+        if (_due is not { } bind) return;
+
+        if (scene != bind.Scene || Time.unscaledTime > _dueUntil) {
+            TestEventLog.Log("together_not_followed", ("scene", scene), ("memory", bind.Memory));
+            _held = _due = null;
+            IsFollowing = false;
+            return;
+        }
+
+        if (!ClientTeleportManager.CanTeleportNow(out _)) return;
+
+        _held = _due = null;
+        IsFollowing = false;
+        // The benches of the shrine are blocked for who waits for the binder
+        BindSequence.Release("together");
+        StartParty(bind.Memory);
+        TestEventLog.Log("together_followed", ("scene", scene), ("memory", bind.Memory));
+        global::GameManager.instance.BeginSceneTransition(
+            new global::GameManager.SceneLoadInfo {
+                SceneName = bind.Memory,
+                EntryGateName = "door_wakeOnGround",
+                HeroLeaveDirection = GlobalEnums.GatePosition.unknown,
+                EntryDelay = 0f,
+                PreventCameraFadeOut = false,
+                WaitForSceneTransitionCameraFade = true,
+                Visualization = global::GameManager.SceneLoadVisualizations.Default
+            }
+        );
+    }
+
+    private void StartParty(string memory) {
+        _party = memory;
+        _arrived = _ownOrb = _otherOrb = false;
+        _partyUntil = Time.unscaledTime + FollowSeconds;
+    }
+
+    private void Memory(string scene) {
+        if (_party == null) return;
+
+        if (scene != _party) {
+            // On the way in, or out again
+            if (_arrived || Time.unscaledTime > _partyUntil) _party = null;
+            return;
+        }
+
+        _arrived = true;
+        var orb = GameObject.Find(Orb);
+        var fsm = orb == null ? null : orb.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+        if (fsm == null) return;
+
+        if (fsm.ActiveStateName != "Idle") {
+            _ownOrb = true;
+            _otherOrb = false;
+            // Again and again, for who is still on the way
+            if (Time.unscaledTime < _nextSend || !_othersInScene()) return;
+
+            _nextSend = Time.unscaledTime + RepeatSeconds;
+            _send($"{PulseType}|orb");
+            return;
+        }
+
+        if (!_otherOrb || _ownOrb || !ClientTeleportManager.CanTeleportNow(out _, true)) return;
+
+        _otherOrb = false;
+        _ownOrb = true;
+        TestEventLog.Log("together_memory_end", ("scene", scene));
+        fsm.SendEvent("INTERACT");
+    }
+
+    private static string? State(string path, string name) {
+        var found = GameObject.Find(path);
+        var fsm = found == null ? null : found.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == name);
+        return fsm == null ? null : fsm.ActiveStateName;
+    }
+}

@@ -171,6 +171,9 @@ internal static class BindSequence {
 
         ReopenAfterReload(scene.handle);
 
+        // Who goes into the memory with the binder comes back to a room that the game loads
+        if (Room.MemoryTogether.IsFollowing) return;
+
         // The original boss is only on for the player who runs it, who is the one that binds
         if (!_stale || GameObject.Find(Boss) != null) return;
 

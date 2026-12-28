@@ -92,6 +92,13 @@ way (playing, on the ground, no menu, message, cutscene, memory, spectating or b
 the 10 s the binder's own screen needs, and it closes by itself after 60 s. The screen's prefab is only loaded with
 rooms that give an ability; a player who never was in one gets the chat line and the screen waits (not saved).
 
+## Everybody in the room goes into the memory
+
+Widow's bind and the First Sinner's bind end in a memory that the game gives to the binder only. `MemoryTogether.cs`:
+who is in the room when the bind starts loads the memory when the binder leaves for it, and the cutscene at the end of
+the memory starts for all of them when one reaches it, so they come out together with the ability. Who comes later or
+is elsewhere gets it by the sharing above. If the binder's game ends during the bind, the others stay in the room.
+
 ## Bench and body while another player binds
 
 * `BindSequence.cs`: on the players who do not bind, the benches of Belltown_Shrine are blocked from the death until the

@@ -2253,6 +2253,11 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `hero_hidden_sent` (a player whose own Hornet is hidden: grab, boss bind, cutscene): `scene`.
 * `avatar_hidden` (the others of the room): `player`, `scene`. `avatar_shown`: `player`, `reason`: `told` (their Hornet
   is shown again), `silent` (nothing heard for 3 s), `avatar_gone`, `room_changed`.
+* `together_bind_started` (player who binds Widow or the First Sinner): `scene`, `state`. `together_held` (another
+  player who is in the room then): `scene`. `together_bind_leaving` (binder): `scene`, `memory`.
+  `together_followed` (the others): `scene`, `memory`; they load the memory too. `together_not_followed`: they left
+  the room first or could not be moved in time. `together_memory_end` (in the memory): `scene`; another player used
+  the thing that ends it, so it starts for this player too.
 * `bind_bench_held` / `bind_bench_released` (player who does not bind Widow): the benches of Belltown_Shrine cannot be
   used until the binder is done. `binder`; `reason`: `binder_back`, `binder_gone` (disconnected), `binder_away`,
   `left_room`, `timeout`, `disconnect`.
