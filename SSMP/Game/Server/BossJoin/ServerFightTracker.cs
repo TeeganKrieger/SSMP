@@ -25,7 +25,7 @@ namespace SSMP.Game.Server.BossJoin;
 /// </summary>
 internal partial class ServerFightTracker {
     /// <summary>The arena key of a fight without doors.</summary>
-    private const string OpenArenaKey = "open";
+    internal const string OpenArenaKey = "open";
 
     /// <summary>
     /// A fight without doors ends when nobody has seen a living boss and no hit was dealt for this long. A boss that

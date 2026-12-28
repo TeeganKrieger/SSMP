@@ -23,7 +23,7 @@ namespace SSMP.Game.Server.BossDeath;
 /// </summary>
 internal partial class ServerBossDeathManager {
     /// <summary>A living member who is outside the arena bounds for this long counts as gone.</summary>
-    private const double OutsideSeconds = 8;
+    internal static double OutsideSeconds = 8;
 
     /// <summary>A wiped scene is reset even if a member has not left it by then.</summary>
     private const double ResetWaitSeconds = 30;
@@ -54,6 +54,8 @@ internal partial class ServerBossDeathManager {
         /// <summary>The death was reported, the arena membership does not say so yet.</summary>
         public bool DeathPending;
         public DateTime? OutsideSince;
+        /// <summary>Out because their game ended the arena while no boss lived: they neither fell nor left.</summary>
+        public bool ArenaEnded;
         /// <summary>Got up by a revive, their game has not said so yet.</summary>
         public DateTime? RevivedAt;
     }
@@ -416,6 +418,7 @@ internal partial class ServerBossDeathManager {
                     member.Alive = true;
                     member.Died = false;
                     member.OutsideSince = null;
+                    member.ArenaEnded = false;
                     member.RevivedAt = null;
                 } else if (pair.Value == ArenaMemberState.Dead && known && member!.Alive && !IsRising(member)) {
                     Die(fight, pair.Key, member);
@@ -442,7 +445,13 @@ internal partial class ServerBossDeathManager {
                         member.OutsideSince = now;
                         Task.Delay(TimeSpan.FromSeconds(OutsideSeconds + 0.5)).ContinueWith(_ => Evaluate(scene));
                     } else if ((now - member.OutsideSince.Value).TotalSeconds >= OutsideSeconds) {
+                        // No report at all from somebody who is still here: their game has ended the arena, often
+                        // before anything here says that the boss is beaten. While a boss lives they stay a fighter;
+                        // the news that none does brings this up again
+                        if (!reported && _fightSource.HasBoss(scene)) continue;
+
                         member.Alive = false;
+                        member.ArenaEnded = !reported;
                         changed = true;
                     }
                 }
@@ -460,9 +469,14 @@ internal partial class ServerBossDeathManager {
 
             var bossEnds = climb || !running || HeartRooms.Contains(scene) && !_fightSource.HasBoss(scene);
             var nobody = fight.Members.Values.All(m => !m.Alive);
+            // The arena is over for who was left of the fight and no boss lives: nobody lost. So it is when its
+            // doors open and none lives, also before anything else says that the boss is beaten
+            var arenaOver = (nobody && fight.Members.Values.Any(m => m.ArenaEnded) ||
+                             !running && !climb && fight.Arenas.Any(a => a != ServerFightTracker.OpenArenaKey)) &&
+                            !_fightSource.HasBoss(scene);
             if (completed && !bossToCome || bossEnds && _fightSource.IsBossDefeated(scene) ||
                 // The last one left or fell after the boss: the fight was won, not lost
-                nobody && fight.Beaten) {
+                nobody && fight.Beaten || arenaOver) {
                 fight.Phase = BossFightPhase.Won;
             } else if (nobody) {
                 fight.Phase = BossFightPhase.Wiped;
