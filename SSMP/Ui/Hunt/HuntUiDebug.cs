@@ -47,6 +47,21 @@ internal static class HuntUiDebug {
         return "hidden";
     }
 
+    /// <summary>
+    /// The journal record and picture found for each boss of the table, to check the pictures of the recap.
+    /// </summary>
+    public static string Bosses() => string.Join("\n", SSMP.Game.Client.Reward.BossNames.ByFlag.Keys.Select(flag => {
+        var record = RecapIcons.RecordOf(flag);
+        var picture = record == null ? null : record.IconSprite;
+        return $"{flag}: {(record == null ? "-" : record.name)} {(picture == null ? "no picture" : "ok")}";
+    }));
+
+    /// <summary>
+    /// Loaded pictures of the game by their names (separated by <c>;</c>) side by side over everything, to choose
+    /// icons from. Without names: away with them.
+    /// </summary>
+    public static string Gallery(string names) => RecapGallery.Show(names);
+
     /// <summary>The page and the HUD as text.</summary>
     public static string State() => Ui?.Describe() ?? "no ui";
 

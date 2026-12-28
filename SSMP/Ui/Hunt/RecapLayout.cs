@@ -26,6 +26,11 @@ internal class RecapItem {
     public int Level;
     /// <summary>The places of its events in the recap, in the order of time.</summary>
     public List<int> Events = [];
+    /// <summary>
+    /// The number on a bundle. A hunter's return is not counted beside other things, or a death and the spawn after it
+    /// would read as two deaths.
+    /// </summary>
+    public int Count;
 }
 
 internal class RecapLane {
@@ -47,7 +52,7 @@ internal class RecapLayout {
     /// <summary>The least room between two ticks.</summary>
     private const float TickRoom = 110f;
 
-    public const int LabelRows = 2;
+    public const int LabelRows = 1;
 
     public int Length;
     public float Width;
@@ -180,7 +185,11 @@ internal class RecapLayout {
             }
 
             open.Events.Add(index);
+            if (mark != RecapMark.Spawn) open.Count++;
         }
+
+        // Spawns alone
+        foreach (var item in lane.Items.Where(i => i.Count == 0)) item.Count = item.Events.Count;
     }
 
     private void AddLines(HuntRecap recap, List<int> order, Func<string, float> labelWidth) {

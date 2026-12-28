@@ -33,6 +33,13 @@ internal static class RecapMock {
         var list = new List<HuntEvent> { new() { At = 0, Kind = HuntEventKind.Started } };
         var spans = runners.Concat(hunters).Distinct().ToDictionary(n => n, _ => new List<int>());
         var area = () => Areas[random.Next(Areas.Length)];
+        string[] bosses = [
+            "defeatedMossMother", "defeatedBellBeast", "defeatedLace1", "defeatedBoneFlyerGiant", "defeatedLastJudge",
+            "spinnerDefeated", "defeatedSongGolem"
+        ];
+        string[] abilities = [
+            "hasDash", "hasWalljump", "hasHarpoonDash", "hasNeedolin", "hasDoubleJump", "hasSuperJump", "hasBrolly"
+        ];
 
         foreach (var runner in runners) spans[runner].AddRange([0, -1]);
         for (var i = 0; i < hunters.Length; i++) {
@@ -58,14 +65,16 @@ internal static class RecapMock {
                 case 0:
                     list.Add(new HuntEvent {
                         At = at, Kind = HuntEventKind.BossBeaten,
-                        Who = runners.Length > 1 ? $"{runners[0]}, {runners[^1]}" : runners[0],
-                        What = "defeatedBellBeast", Area = area()
+                        Who = runners.Length > 1 && !(infection && at >= length * 3 / 4 - 30)
+                            ? $"{runners[0]}, {runners[^1]}"
+                            : runners[0],
+                        What = bosses[i / 5 % bosses.Length], Area = area()
                     });
                     break;
                 case 1:
                     list.Add(new HuntEvent {
                         At = at, Kind = HuntEventKind.AbilityGained, Who = runner,
-                        What = i % 2 == 0 ? "hasDash" : "hasWalljump", Area = area()
+                        What = abilities[i / 5 % abilities.Length], Area = area()
                     });
                     break;
                 case 2:
@@ -111,7 +120,11 @@ internal static class RecapMock {
         var recap = new HuntRecap {
             Match = 1, Length = length, End = HuntEnd.GoalReached, Winner = HuntTeam.Runner,
             Events = list.OrderBy(e => e.At).ToList(),
-            Highlights = [$"Longest chase: {runners[0]} by {hunters[0]}, 3:12", $"Most kills: {hunters[0]}, 2"]
+            Highlights = [
+                $"First blood: {hunters[0]} killed {runners[0]} after 3:30",
+                $"Longest chase: {runners[0]} by {hunters[0]}, 3:12", $"Most kills: {hunters[0]}, 2",
+                $"Lasted longest: {runners[0]}, {HuntTexts.Time(length)}"
+            ]
         };
         foreach (var name in spans.Keys) {
             var runs = runners.Contains(name);

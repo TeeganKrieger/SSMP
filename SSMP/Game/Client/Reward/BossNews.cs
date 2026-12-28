@@ -153,7 +153,7 @@ internal class BossNews {
     private static readonly Dictionary<Sprite, Sprite> Rounded = new();
 
     /// <summary>The journal's pictures are squares with a background: beside text they are cut round.</summary>
-    private static Sprite Round(Sprite square) {
+    internal static Sprite Round(Sprite square) {
         if (Rounded.TryGetValue(square, out var made) && made != null) return made;
 
         var target = RenderTexture.GetTemporary(RoundSize, RoundSize, 0, RenderTextureFormat.ARGB32);

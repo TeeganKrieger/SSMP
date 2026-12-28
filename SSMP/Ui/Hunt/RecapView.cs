@@ -17,13 +17,17 @@ namespace SSMP.Ui.Hunt;
 /// </summary>
 internal class RecapView : IPageBlock {
     private const float LineStep = 64f;
-    private const float VerdictHeight = 46f;
+    private const float VerdictHeight = 44f;
     private const float LabelRow = 24f;
-    private const float AxisHeight = 26f;
-    private const float SentenceHeight = 54f;
+    private const float LabelGap = 8f;
+    private const float AxisHeight = 24f;
+    private const float SentenceHeight = 46f;
     /// <summary>The lanes take no more than this together, so that the block fits on the page.</summary>
-    private const float LanesRoom = 330f;
-    private const float MostLane = 48f;
+    private const float LanesRoom = 300f;
+    /// <summary>From <see cref="Crowd"/> players on the lanes are lower, so that the highlights stay in view.</summary>
+    private const float CrowdRoom = 236f;
+    private const int Crowd = 6;
+    private const float MostLane = 50f;
     private const float NameRoom = 230f;
     private const float Inset = 30f;
     private const float LabelLetter = 11f;
@@ -53,17 +57,21 @@ internal class RecapView : IPageBlock {
         (_row, _item) = _layout.Valid(0, 0);
     }
 
-    private float LaneHeight => Mathf.Min(MostLane, LanesRoom / System.Math.Max(1, _recap.Players.Count));
+    private float LaneHeight => Mathf.Min(
+        MostLane, (_recap.Players.Count >= Crowd ? CrowdRoom : LanesRoom) / System.Math.Max(1, _recap.Players.Count)
+    );
 
-    private float IconSize => Mathf.Min(30f, LaneHeight - 4f);
+    private float IconSize => IconFor(LaneHeight);
 
-    private float Height => VerdictHeight + LabelRow * RecapLayout.LabelRows + AxisHeight +
+    private static float IconFor(float lane) => Mathf.Min(40f, lane - 2f);
+
+    private float Height => VerdictHeight + LabelGap + LabelRow * RecapLayout.LabelRows + AxisHeight +
                             LaneHeight * _recap.Players.Count + SentenceHeight;
 
     public int Lines => Mathf.CeilToInt(Height / LineStep);
 
     private RecapLayout Build(float width, float lane) =>
-        RecapLayout.Build(_recap, width, Mathf.Min(30f, lane - 4f) + 2f, label => label.Length * LabelLetter);
+        RecapLayout.Build(_recap, width, IconFor(lane) + 2f, label => label.Length * LabelLetter);
 
     public void Draw(RectTransform box, bool focused, Font? font, Action<RectTransform, Func<bool>> target) {
         var width = box.sizeDelta.x;
@@ -79,10 +87,11 @@ internal class RecapView : IPageBlock {
         var left = -width / 2f + Inset + NameRoom;
 
         Text(box, HuntTexts.Verdict(_recap), 0f, top - VerdictHeight / 2f, width, 40f, 34, W.Gold, font);
-        var labels = top - VerdictHeight;
-        var axis = labels - LabelRow * RecapLayout.LabelRows - AxisHeight / 2f;
-        var lanes = axis - AxisHeight / 2f;
+        var labels = top - VerdictHeight - LabelGap;
+        var lanes = labels - LabelRow * RecapLayout.LabelRows;
         var bottom = lanes - lane * _layout.Lanes.Count;
+        // Below the lanes, so that no line of an act runs through a time
+        var axis = bottom - AxisHeight / 2f;
 
         foreach (var tick in _layout.Ticks) {
             var x = left + tick.X;
@@ -126,13 +135,13 @@ internal class RecapView : IPageBlock {
                 var item = items[i];
                 var at = row;
                 var index = i;
-                var y = row < 0 ? axis : lanes - lane * (row + 0.5f);
+                var y = lanes - lane * (row + 0.5f);
                 var selected = row == _row && i == _item;
                 RectTransform mark;
                 if (row < 0) {
                     // A line is pointed at by its label
                     var high = labels - LabelRow * item.Level - LabelRow / 2f;
-                    mark = W.Empty(box, "Item", left + item.X, item.Label.Length > 0 ? high : axis,
+                    mark = W.Empty(box, "Item", left + item.X, item.Label.Length > 0 ? high : lanes,
                         System.Math.Max(24f, item.Label.Length * LabelLetter), LabelRow);
                 } else {
                     mark = Icon(box, item, left + item.X, y, icon, selected, font);
@@ -147,7 +156,7 @@ internal class RecapView : IPageBlock {
             }
         }
 
-        var sentence = Text(box, Selected(), 0f, bottom - SentenceHeight / 2f - 2f, width - Inset * 2f, 44f, 32,
+        var sentence = Text(box, Selected(), 0f, bottom - AxisHeight - SentenceHeight / 2f, width - Inset * 2f, 44f, 32,
             focused ? W.Gold : W.Plain, font);
         sentence.name = "Sentence";
     }
@@ -157,20 +166,26 @@ internal class RecapView : IPageBlock {
         var back = Picture(box, "Item", x, y, size, RecapIcons.Disc, selected ? W.Gold : Dark);
         if (selected) Picture(back, "Inner", 0f, 0f, size - 6f, RecapIcons.Disc, Dark);
 
-        var shown = item.Mark == RecapMark.Ability ? Ability(item) : null;
-        Picture(back, "Mark", 0f, 0f, size * 0.74f, shown ?? RecapIcons.Of(item.Mark), W.Plain);
-        if (item.Events.Count < 2) return back;
+        var game = RecapIcons.Game(item.Mark, First(item));
+        // The game's pictures have room around them in their rectangles, the drawn shapes too
+        var share = game == null ? 0.74f : item.Mark == RecapMark.Boss ? 0.94f : 0.82f;
+        Picture(back, "Mark", 0f, 0f, size * share, game != null ? game : RecapIcons.Of(item.Mark), W.Plain);
+        if (item.Count < 2) return back;
 
         var count = Picture(back, "Count", size * 0.3f, -size * 0.22f, size * 0.62f, RecapIcons.Disc, W.Gold);
-        Text(count, item.Events.Count.ToString(), 0f, 0f, size, size * 0.62f, Mathf.RoundToInt(size * 0.48f), Dark,
+        Text(count, item.Count.ToString(), 0f, 0f, size, size * 0.62f, Mathf.RoundToInt(size * 0.48f), Dark,
             font);
         return back;
     }
 
-    private Sprite? Ability(RecapItem item) {
-        var field = item.Events.Select(i => _recap.Events[i])
-            .FirstOrDefault(e => e.Kind == HuntEventKind.AbilityGained)?.What;
-        return field == null ? null : RecapIcons.Ability(field);
+    /// <summary>The first event of a bundle that is of the kind its icon shows, for the picture.</summary>
+    private HuntEvent? First(RecapItem item) {
+        var kind = item.Mark switch {
+            RecapMark.Boss => HuntEventKind.BossBeaten,
+            RecapMark.Ability => HuntEventKind.AbilityGained,
+            _ => (HuntEventKind?) null
+        };
+        return kind == null ? null : item.Events.Select(i => _recap.Events[i]).FirstOrDefault(e => e.Kind == kind);
     }
 
     private static RectTransform Picture(Transform parent, string name, float x, float y, float size, Sprite sprite,
@@ -211,7 +226,7 @@ internal class RecapView : IPageBlock {
     public string Describe() {
         var lanes = _layout.Lanes.Select((l, i) =>
             $"    {l.Name} [{l.Team}{(l.Turned ? ", turned" : "")}] bars={l.Bars.Count} items=" +
-            string.Join(" ", l.Items.Select(t => t.Events.Count > 1 ? $"{t.Mark}x{t.Events.Count}" : t.Mark.ToString())) +
+            string.Join(" ", l.Items.Select(t => t.Count > 1 ? $"{t.Mark}x{t.Count}" : t.Mark.ToString())) +
             (i == _row ? " <" : ""));
         return $"    {HuntTexts.Verdict(_recap)}\n    lines={string.Join(" ", _layout.Lines.Select(l => l.Label))}\n" +
                string.Join("\n", lanes) + $"\n    selected={Selected()}";

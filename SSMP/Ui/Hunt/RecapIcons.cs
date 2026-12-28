@@ -2,32 +2,99 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SSMP.Game.Client.Reward;
+using SSMP.Game.World;
 using UnityEngine;
+using Logger = SSMP.Logging.Logger;
 
 namespace SSMP.Ui.Hunt;
 
 /// <summary>
-/// The icons of the timeline. The game's own where the title screen has one (abilities), else a simple shape drawn
-/// here.
+/// The icons of the timeline: the game's own pictures where one is loaded at the title screen (the journal's of a boss,
+/// Hornet's broken mask for a death, the inventory's of abilities), else a simple shape drawn here.
 /// </summary>
 internal static class RecapIcons {
     private const int Pixels = 64;
     private const int Samples = 4;
 
     private static readonly Dictionary<RecapMark, Sprite> Shapes = new();
-    private static readonly Dictionary<string, Sprite?> Abilities = new();
+    /// <summary>Loaded pictures of the game by name; null where one was not there when looked for.</summary>
+    private static readonly Dictionary<string, Sprite?> Named = new();
+    private static readonly Dictionary<string, Sprite?> Bosses = new();
     private static Sprite? _disc;
+
+    private const string DeathPicture = "Hornet_T_fractured_mask";
+    private const string RevivalPicture = "Inv_0030_inv_health_backboard_mask_full";
+    private const string Outer = "Inv_0029_spell_core_outer_icons_0000_1_";
+
+    private static readonly Dictionary<string, string> AbilityPictures = new() {
+        ["hasDash"] = "Inv_0015_dash-cloak",
+        ["hasWalljump"] = Outer + "wall_jump",
+        ["hasHarpoonDash"] = Outer + "harpoon_dash",
+        ["hasSuperJump"] = Outer + "super_jump",
+        ["hasDoubleJump"] = "Hornet_Double_Jump_Prompt",
+        ["hasNeedolin"] = "Needolin_Prompt"
+    };
+
+    /// <summary>The journal's names of bosses whose own name is another.</summary>
+    private static readonly Dictionary<string, string> Records = new() {
+        ["defeatedBellBeast"] = "Bone Beast",
+        ["defeatedMossMother"] = "Mossbone Mother",
+        ["defeatedBoneFlyerGiant"] = "Bone Flyer Giant",
+        ["defeatedBoneFlyerGiantGolemScene"] = "Bone Flyer Giant",
+        ["skullKingDefeated"] = "Skull King",
+        ["skullKingDefeatedBlackThreaded"] = "Skull King",
+        ["spinnerDefeated"] = "Spinner Boss"
+    };
 
     public static Sprite Disc => _disc != null ? _disc : _disc = Shape((x, y) => x * x + y * y < 0.96f);
 
-    /// <summary>
-    /// The game's picture of an ability, null if it has none at hand. Looked for once: the page is drawn anew often.
-    /// </summary>
-    public static Sprite? Ability(string field) {
-        if (Abilities.TryGetValue(field, out var kept)) return kept;
+    /// <summary>The game's picture for an event shown with this mark, null if it has none at hand.</summary>
+    public static Sprite? Game(RecapMark mark, HuntEvent? e) => mark switch {
+        RecapMark.Death => Picture(DeathPicture),
+        RecapMark.Revival => Picture(RevivalPicture),
+        RecapMark.Ability when e?.What is { } field && AbilityPictures.TryGetValue(field, out var name) =>
+            Picture(name),
+        RecapMark.Boss when e?.What is { } flag => Boss(flag),
+        _ => null
+    };
 
-        return Abilities[field] = RewardIcons.For("pd:" + field);
+    /// <summary>A loaded picture of the game by its name. Looked for once: the search goes through all of them.</summary>
+    public static Sprite? Picture(string name) {
+        if (Named.TryGetValue(name, out var kept) && (kept != null || ReferenceEquals(kept, null))) return kept;
+
+        return Named[name] = UnityEngine.Resources.FindObjectsOfTypeAll<Sprite>().FirstOrDefault(s => s.name == name);
+    }
+
+    /// <summary>The boss's small picture in the journal's list, cut round.</summary>
+    private static Sprite? Boss(string flag) {
+        if (Bosses.TryGetValue(flag, out var kept) && (kept != null || ReferenceEquals(kept, null))) return kept;
+
+        Sprite? made = null;
+        try {
+            var icon = RecordOf(flag)?.IconSprite;
+            if (icon != null) made = BossNews.Round(icon);
+        } catch (Exception e) {
+            Logger.Debug($"No journal picture for {flag}: {e.Message}");
+        }
+
+        return Bosses[flag] = made;
+    }
+
+    /// <summary>The boss of a defeat flag in the game's journal.</summary>
+    public static EnemyJournalRecord? RecordOf(string flag) {
+        var all = EnemyJournalManager.GetAllEnemies();
+        if (Records.TryGetValue(flag, out var record)) return all.FirstOrDefault(e => e.name == record);
+        if (!BossNames.ByFlag.TryGetValue(flag, out var boss) || boss.Name.Length == 0) return null;
+
+        var names = new[] { Bare(boss.Name), Bare(boss.Shown()) };
+        return all.FirstOrDefault(e => names.Contains(e.name, StringComparer.OrdinalIgnoreCase)) ??
+               all.FirstOrDefault(e => !e.DisplayName.IsEmpty &&
+                                       names.Contains(Bare(e.DisplayName), StringComparer.OrdinalIgnoreCase));
+
+        static string Bare(string name) =>
+            name.StartsWith("the ", StringComparison.OrdinalIgnoreCase) ? name.Substring(4) : name;
     }
 
     public static Sprite Of(RecapMark mark) {
