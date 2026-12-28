@@ -3,6 +3,7 @@
 // Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
 // Changes:
 // 2026-12-27: the room sync tells who has a hidden Hornet
+// 2026-12-27: no chat lines for the ways out and in of a Manhunt match
 // 2026-11-15 to 2026-12-04: Enabled entity and save sync; a stopped player sends its position once more
 // 2026-12-18 to 2026-12-20: Added difficulty, health scaling, teleport, /return, boss rewards and commands
 // 2026-12-19 to 2026-12-25: Session end finalizes saves on disconnect, quit and timeout; reasons are shown
@@ -1276,7 +1277,7 @@ internal partial class ClientManager : IClientManager {
         _playerData[playerConnect.Id] = playerData;
         _mapManager.Resend();
 
-        UiManager.InternalChatBox.AddMessage($"Player '{playerConnect.Username}' connected to the server");
+        SayJoined(playerConnect.Username);
 
         try {
             PlayerConnectEvent?.Invoke(playerData);
@@ -1316,11 +1317,7 @@ internal partial class ClientManager : IClientManager {
         // Clear the player from the player data mapping
         _playerData.Remove(id);
 
-        UiManager.InternalChatBox.AddMessage(
-            playerDisconnect.TimedOut
-                ? $"Player '{username}' timed out"
-                : $"Player '{username}' disconnected from the server"
-        );
+        SayLeft(username, playerDisconnect.TimedOut);
 
         try {
             PlayerDisconnectEvent?.Invoke(playerData!);

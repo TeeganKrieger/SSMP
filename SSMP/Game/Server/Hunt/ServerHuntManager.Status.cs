@@ -52,6 +52,7 @@ internal partial class ServerHuntManager {
         _teams = teams;
         _notPlaying = dead;
         _refused = refused;
+        NoteSpans();
     }
 
     /// <summary>Tell everybody how the match stands.</summary>
@@ -146,6 +147,7 @@ internal partial class ServerHuntManager {
                 RunnerStats = m.RunnerStats
             }).ToList()
         };
+        FinishRecap(recap);
         recap.Highlights = Highlights(recap);
         state.Recap = recap;
         state.Phase = HuntPhase.Lobby;

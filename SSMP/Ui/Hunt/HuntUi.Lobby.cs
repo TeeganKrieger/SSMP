@@ -43,6 +43,7 @@ internal partial class HuntUi {
     private void ResetLobby() {
         _page = LobbyPage;
         _recapSeen = null;
+        _recapView = null;
         _leaving = false;
         _pending.Clear();
         _automatedTeam = null;
@@ -64,6 +65,7 @@ internal partial class HuntUi {
         _recapSeen = recap.Match;
         _page = RecapPage;
         DrawLobby();
+        Log("recap", "timeline");
     }
 
     /// <summary>Draw whatever page is open anew, with what the server says now.</summary>
@@ -364,10 +366,16 @@ internal partial class HuntUi {
 
     #endregion
 
+    /// <summary>The timeline of the recap on show, kept for its selection.</summary>
+    private RecapView? _recapView;
+
+    /// <summary>A direction on the page on show, for tools.</summary>
+    public void Direct(int x, int y) => (_choice.IsOpen ? _choice : _lobby).Direct(x, y);
+
     private Page Recap(HuntRecap recap) {
-        var rows = new List<PageRow> {
-            new() { Key = "result", Title = HuntTexts.How(recap.End), Right = HuntTexts.Time(recap.Length) }
-        };
+        if (_recapView?.Match != recap.Match) _recapView = new RecapView(recap, Area);
+
+        var rows = new List<PageRow> { new() { Key = "timeline", Block = _recapView } };
         rows.AddRange(recap.Highlights.Select((h, i) => new PageRow {
             Key = "highlight:" + i, Title = h, Heading = T.Highlights
         }));
@@ -388,17 +396,13 @@ internal partial class HuntUi {
             }));
         }
 
-        rows.AddRange(recap.Events.Select((e, i) => new PageRow {
-            Key = "event:" + i, Title = HuntTexts.Sentence(e, Area), Right = HuntTexts.Time(e.At), Heading = T.Timeline
-        }));
-
         return new Page {
             Id = RecapPage,
-            Title = HuntTexts.Winner(recap),
+            Title = HuntTexts.Title(recap, _link?.Own?.Name),
             Rows = rows,
             ValueRoom = 420f,
             TwoLineHelp = true,
-            Help = row => row.Cells == null ? row.Title : HuntTexts.Legend,
+            Help = row => row.Block != null ? RecapView.HelpText : row.Cells == null ? row.Title : HuntTexts.Legend,
             Back = () => Go(LobbyPage),
             Buttons = [new PageButton { Label = T.ToLobby }]
         };

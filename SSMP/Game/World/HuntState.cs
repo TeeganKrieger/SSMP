@@ -159,6 +159,9 @@ internal class HuntRecapPlayer {
     /// <summary>Only of who turned: their time as a runner. <see cref="Stats"/> is what came after.</summary>
     [JsonProperty("runnerStats", NullValueHandling = NullValueHandling.Ignore)]
     public HuntStats? RunnerStats { get; set; }
+    /// <summary>When they were in the game, as <see cref="HuntState.Spans"/>. Null in recaps from before.</summary>
+    [JsonProperty("spans", NullValueHandling = NullValueHandling.Ignore)]
+    public List<int>? Spans { get; set; }
 
     [JsonIgnore]
     public HuntStats AsRunner => RunnerStats ?? Stats;
@@ -190,6 +193,14 @@ internal class HuntState {
     public List<string> Order { get; set; } = [];
     [JsonProperty("events")]
     public List<HuntEvent> Events { get; set; } = [];
+    /// <summary>
+    /// When each member was in the game in the match <see cref="SpanMatch"/>, for the timeline of the recap: pairs of
+    /// clock seconds, the end of an open one is -1. By the keys of <see cref="Members"/>.
+    /// </summary>
+    [JsonProperty("spans")]
+    public Dictionary<string, List<int>> Spans { get; set; } = new();
+    [JsonProperty("spanMatch")]
+    public int SpanMatch { get; set; }
     [JsonProperty("abilities")]
     public List<string> Abilities { get; set; } = [];
     /// <summary>Who was chased the longest and by whom, and for how long.</summary>
