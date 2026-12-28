@@ -304,7 +304,7 @@ internal class ReviveRaise : MonoBehaviour {
                 var moved = (rope.At[k] - rope.Was[k]) * 0.92f;
                 rope.Was[k] = rope.At[k];
                 var wave = Mathf.Sin(t * rope.Pace * 2f + rope.Phase - k * 0.55f);
-                var push = new Vector3(wave * (2.2f + 1.5f * loose), free ? 0.6f : -0.8f, 0f);
+                var push = new Vector3(wave * (2.2f + 1.5f * loose), 0.55f, 0f);
                 rope.At[k] += moved + push * (step * step);
             }
 
@@ -324,6 +324,11 @@ internal class ReviveRaise : MonoBehaviour {
             }
 
             if (!free) rope.At[0] = on;
+            // Or what is slack of it folds into teeth
+            for (var k = 1; k < Points - 1; k++) {
+                rope.At[k] = Vector3.Lerp(rope.At[k], (rope.At[k - 1] + rope.At[k + 1]) * 0.5f, 0.3f);
+            }
+
             rope.Line.SetPositions(rope.At);
             rope.Line.startColor = Fade(Silk, shown * (0.85f - 0.25f * loose));
             rope.Line.endColor = Fade(Silk, 0f);
