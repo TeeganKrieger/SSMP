@@ -1,0 +1,391 @@
+// Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
+// DEBUG ONLY, branch look/revive-variants: the "lift" look for reviving. Loose threads raise who lies there, she turns
+// upright in the air, is set down on her feet in a weakened pose and stands up. Every game draws it for itself: who
+// binds tells the others when it starts, heals or breaks off, in the effect info of the message of a fall.
+
+using System;
+using System.Collections.Generic;
+using SSMP.Game.Client.Run;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+
+namespace SSMP.Game.Client.BossDeath;
+
+/// <summary>One raising of one body, on the own hero or on the copy of another player.</summary>
+[DefaultExecutionOrder(32001)]
+internal class ReviveRaise : MonoBehaviour {
+    /// <summary>The variant of a fall's message that means this. Games without it ignore it.</summary>
+    public const byte Code = 200;
+
+    public const byte Start = 0, Heal = 1, Abort = 2;
+
+    /// <summary>The pose she comes down in and the way up from it, to be compared in a game.</summary>
+    public static readonly (string Pose, string? Stand)[] Poses = [
+        ("Weakened Stun", "Weak Rise To Idle"),
+        ("Weakened Stun", "Weakened StunEnd"),
+        ("ProstrateRiseToKneel NoLoop", "GetUpToIdle"),
+        ("Idle Hurt", null)
+    ];
+
+    /// <summary>The clip by which she turns upright, and how much of it is used.</summary>
+    private const string TurnClip = "Prostrate Rise Slow";
+
+    private const float TurnPart = 0.45f;
+
+    private const float RaiseAfter = 0.15f, RaiseSeconds = 0.85f, MostLift = 1.5f, HeadRoom = 1.2f;
+    private const float LowerSeconds = 0.45f, SinkSeconds = 0.35f, HoldSeconds = 0.45f, LooseSeconds = 0.9f;
+
+    /// <summary>With no word of a heal for this long, it has broken off.</summary>
+    private const float MostWait = 4f;
+
+    private const int Threads = 5, Points = 14;
+    private const int TerrainMask = 1 << 8;
+
+    private static readonly Color Silk = new(0.93f, 0.96f, 1f);
+
+    /// <summary>The raisings that run, by body.</summary>
+    private static readonly Dictionary<GameObject, ReviveRaise> Running = new();
+
+    private static Material? _material;
+
+    private class Rope {
+        public readonly Vector3[] At = new Vector3[Points];
+        public readonly Vector3[] Was = new Vector3[Points];
+        public LineRenderer Line = null!;
+        public Vector3 On;
+        public Vector3 Top;
+        public float Length, Phase, Pace;
+    }
+
+    private readonly Rope[] _ropes = new Rope[Threads];
+    private readonly SpriteRenderer[] _motes = new SpriteRenderer[14];
+    private readonly LineRenderer[] _rings = new LineRenderer[2];
+    private SpriteRenderer _glow = null!;
+
+    private GameObject _body = null!;
+    private GameObject? _reviver;
+    private tk2dSprite _sprite = null!;
+    private string _scene = "";
+    private (tk2dSpriteCollectionData Collection, int Id) _was;
+    private int _pose;
+    private float _start, _endAt = -1f, _liftAtEnd, _lift, _most, _floor;
+    private bool _healed, _letGo;
+    private Vector3 _burstAt;
+
+    /// <summary>Only for the own hero: she is moved, and this is called once she stands or lies again.</summary>
+    private Action<bool>? _own;
+
+    /// <summary>Begin over a body. <paramref name="own"/> is given for the own hero, and told whether she got up.</summary>
+    public static void Begin(GameObject body, GameObject? reviver, int pose, Action<bool>? own) {
+        try {
+            if (Running.TryGetValue(body, out var old) && old != null) return;
+
+            var sprite = body.GetComponent<tk2dSprite>();
+            var look = body.GetComponent<MeshRenderer>();
+            if (sprite == null || look == null) return;
+
+            var holder = new GameObject("SSMP Revive Raise");
+            var made = holder.AddComponent<ReviveRaise>();
+            made._body = body;
+            made._reviver = reviver;
+            made._sprite = sprite;
+            made._scene = SceneUtil.GetCurrentSceneName();
+            made._was = (sprite.Collection, sprite.spriteId);
+            made._pose = Mathf.Clamp(pose, 0, Poses.Length - 1);
+            made._own = own;
+            made.Make(look.sortingLayerID, look.sortingOrder);
+            Running[body] = made;
+            if (own == null) DownShow.StopRemote(body);
+            TestEventLog.Log(
+                "revive_raise", ("step", "start"), ("own", own != null), ("pose", Poses[made._pose].Pose),
+                ("lift", made._most), ("missing", Missing(made._pose))
+            );
+        } catch (Exception e) {
+            Logger.Warn($"Could not begin to raise a body: {e}");
+            own?.Invoke(false);
+        }
+    }
+
+    /// <summary>The heal came, or the Bind broke off.</summary>
+    public static void End(GameObject body, bool healed) {
+        if (!Running.TryGetValue(body, out var raise) || raise == null || raise._endAt >= 0f) return;
+
+        raise._healed = healed;
+        raise._endAt = Time.time - raise._start;
+        raise._liftAtEnd = raise._lift;
+        TestEventLog.Log("revive_raise", ("step", healed ? "heal" : "abort"), ("t", raise._endAt));
+        if (!healed) return;
+
+        raise._burstAt = body.transform.position + new Vector3(0f, -0.6f, -0.003f);
+    }
+
+    public static string Missing(int pose) {
+        var (rest, stand) = Poses[pose];
+        var missing = "";
+        foreach (var name in new[] { TurnClip, rest, stand }) {
+            if (name != null && Clip(name) == null) missing += name + ";";
+        }
+
+        return missing;
+    }
+
+    private static tk2dSpriteAnimationClip? Clip(string name) {
+        var hero = HeroController.SilentInstance;
+        if (hero == null) return null;
+
+        return hero.GetComponent<HeroAnimationController>().GetClip(name) ??
+               hero.GetComponent<tk2dSpriteAnimator>().GetClipByName(name);
+    }
+
+    private static float Seconds(tk2dSpriteAnimationClip? clip) =>
+        clip?.frames is { Length: > 0 } && clip.fps > 0f ? clip.frames.Length / clip.fps : 0f;
+
+    private void Make(int layer, int order) {
+        _start = Time.time;
+        var at = _body.transform.position;
+        _floor = at.y;
+        _most = Helper.IsRayHittingNoTriggers(at, Vector2.up, MostLift + HeadRoom, TerrainMask, out var hit)
+            ? Mathf.Clamp(hit.distance - HeadRoom, 0f, MostLift)
+            : MostLift;
+
+        _material ??= new Material(Shader.Find("Sprites/Default"));
+        for (var i = 0; i < Threads; i++) {
+            var rope = _ropes[i] = new Rope {
+                // Head, shoulders, waist and feet of who lies there
+                On = new Vector3((i - 2) * 0.32f, -0.55f - 0.12f * (i % 2), -0.002f),
+                Length = 2.6f + 0.45f * (i * 3 % Threads) / (Threads - 1f) * 2f,
+                Phase = i * 2.39f,
+                Pace = 1.6f + 0.37f * (i % 3)
+            };
+            rope.Line = Line(Points, i % 2 == 0 ? 0.06f : 0.04f, layer, order + 1);
+            rope.Line.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.7f, 0.8f), new Keyframe(1f, 0.2f));
+            rope.Top = at + rope.On + new Vector3(rope.On.x * 0.8f, rope.Length, 0f);
+            for (var k = 0; k < Points; k++) {
+                rope.At[k] = rope.Was[k] = Vector3.Lerp(at + rope.On, rope.Top, k / (Points - 1f));
+            }
+        }
+
+        for (var i = 0; i < _rings.Length; i++) _rings[i] = Line(40, 0.14f, layer, order + 1);
+        for (var i = 0; i < _motes.Length; i++) _motes[i] = Dot(layer, order + 1);
+        _glow = Dot(layer, order - 1);
+    }
+
+    private LineRenderer Line(int points, float width, int layer, int order) {
+        var made = new GameObject("Thread");
+        made.transform.SetParent(transform, false);
+        var line = made.AddComponent<LineRenderer>();
+        line.sharedMaterial = _material;
+        line.useWorldSpace = true;
+        line.positionCount = points;
+        line.widthMultiplier = width;
+        line.startColor = line.endColor = Color.clear;
+        line.sortingLayerID = layer;
+        line.sortingOrder = order;
+        return line;
+    }
+
+    private SpriteRenderer Dot(int layer, int order) {
+        var made = new GameObject("Dot");
+        made.transform.SetParent(transform, false);
+        var renderer = made.AddComponent<SpriteRenderer>();
+        renderer.sprite = ReviveLookRunner.DotSprite();
+        renderer.color = Color.clear;
+        renderer.sortingLayerID = layer;
+        renderer.sortingOrder = order;
+        return renderer;
+    }
+
+    private void LateUpdate() {
+        try {
+            if (_body == null || !_body.activeInHierarchy || SceneUtil.GetCurrentSceneName() != _scene ||
+                _own != null && HeroController.SilentInstance is not { cState.dead: false }) {
+                Finish(false);
+                return;
+            }
+
+            var t = Time.time - _start;
+            if (_endAt < 0f && (t > MostWait || _reviver != null && !_reviver.activeInHierarchy)) End(_body, false);
+
+            var since = _endAt < 0f ? -1f : t - _endAt;
+            var up = Mathf.SmoothStep(0f, 1f, (t - RaiseAfter) / RaiseSeconds);
+            var down = since < 0f ? 0f : Mathf.SmoothStep(0f, 1f, since / (_healed ? LowerSeconds : SinkSeconds));
+            _lift = since < 0f ? _most * up + 0.05f * up * Mathf.Sin(t * 3f) : _liftAtEnd * (1f - down);
+            if (_own != null) Move(_lift);
+            if (!_letGo) Pose(t, since);
+            Sway(t, since);
+            Light(t, since, up);
+
+            if (since < 0f) return;
+
+            var (_, stand) = Poses[_pose];
+            var standFor = stand == null ? 0f : Mathf.Min(Seconds(Clip(stand)), Seconds(Clip(TurnClip)));
+            var over = _healed ? LowerSeconds + HoldSeconds + standFor : SinkSeconds;
+            if (since >= over && !_letGo) LetGo(_healed);
+            if (since >= over + LooseSeconds) Destroy(gameObject);
+        } catch (Exception e) {
+            Logger.Warn($"Raising a body failed: {e}");
+            Finish(false);
+        }
+    }
+
+    private void Move(float lift) {
+        var hero = HeroController.SilentInstance;
+        if (hero == null) return;
+
+        var body = hero.GetComponent<Rigidbody2D>();
+        body.linearVelocity = Vector2.zero;
+        var at = hero.transform.position;
+        at.y = _floor + lift;
+        hero.transform.position = at;
+    }
+
+    private void Pose(float t, float since) {
+        var (rest, stand) = Poses[_pose];
+        if (since >= 0f && !_healed) {
+            // Back to lying
+            var lying = Clip("Prostrate");
+            if (lying?.frames is { Length: > 0 }) Draw(lying.frames[0]);
+            return;
+        }
+
+        if (since >= LowerSeconds + HoldSeconds && stand != null && Clip(stand) is { frames.Length: > 0 } way) {
+            var seconds = Mathf.Min(Seconds(way), Seconds(Clip(TurnClip)));
+            var part = seconds <= 0f ? 1f : (since - LowerSeconds - HoldSeconds) / seconds;
+            Draw(way.frames[Mathf.Clamp((int) (part * way.frames.Length), 0, way.frames.Length - 1)]);
+            return;
+        }
+
+        if (t < RaiseAfter) return;
+
+        // Turning upright on the way up, then the weakened pose
+        var turned = since >= 0f ? 1f : (t - RaiseAfter) / RaiseSeconds;
+        if (turned < 0.7f && Clip(TurnClip) is { frames.Length: > 0 } turn) {
+            var index = (int) (turned / 0.7f * TurnPart * turn.frames.Length);
+            Draw(turn.frames[Mathf.Clamp(index, 0, turn.frames.Length - 1)]);
+        } else if (Clip(rest) is { frames.Length: > 0 } pose) {
+            var index = Mathf.Max(0, (int) ((t - RaiseAfter - 0.7f * RaiseSeconds) * pose.fps));
+            var loops = pose.wrapMode is tk2dSpriteAnimationClip.WrapMode.Loop
+                or tk2dSpriteAnimationClip.WrapMode.LoopSection;
+            Draw(pose.frames[loops ? index % pose.frames.Length : Mathf.Min(index, pose.frames.Length - 1)]);
+        }
+    }
+
+    private void Draw(tk2dSpriteAnimationFrame frame) {
+        var animator = _body.GetComponent<tk2dSpriteAnimator>();
+        if (animator != null && animator.Playing) animator.Stop();
+        _sprite.SetSprite(frame.spriteCollection, frame.spriteId);
+    }
+
+    /// <summary>
+    /// The threads as ropes of points: a little longer than the way they span, so that they hang in curves, pushed by
+    /// a slow sway of their own and trailing behind the body. Let go, their lower ends are free.
+    /// </summary>
+    private void Sway(float t, float since) {
+        var step = Mathf.Min(Time.deltaTime, 0.033f);
+        if (step <= 0f) return;
+
+        var down = _body.transform.position;
+        // Loosening from the heal on
+        var loose = since < 0f ? 0f : Mathf.Clamp01(since / (LowerSeconds + 0.2f));
+        var gone = since < 0f ? 0f : Mathf.Clamp01((since - (_healed ? LowerSeconds : SinkSeconds)) / LooseSeconds);
+        var shown = Mathf.Clamp01(t / 0.3f) * (1f - gone);
+        for (var i = 0; i < Threads; i++) {
+            var rope = _ropes[i];
+            var free = since >= (_healed ? LowerSeconds : SinkSeconds);
+            var on = down + rope.On;
+            var drift = new Vector3(Mathf.Sin(t * rope.Pace + rope.Phase) * (0.18f + 0.35f * loose), 0f, 0f);
+            var top = on + new Vector3(rope.On.x * 0.8f, rope.Length * (0.93f - 0.2f * loose), 0f) + drift;
+            // The far end follows late
+            rope.Top = Vector3.Lerp(rope.Top, top, 1f - Mathf.Exp(-4f * step));
+            var link = rope.Length / (Points - 1);
+            for (var k = 0; k < Points; k++) {
+                var moved = (rope.At[k] - rope.Was[k]) * 0.92f;
+                rope.Was[k] = rope.At[k];
+                var wave = Mathf.Sin(t * rope.Pace * 2f + rope.Phase - k * 0.55f);
+                var push = new Vector3(wave * (2.2f + 1.5f * loose), free ? 0.6f : -0.8f, 0f);
+                rope.At[k] += moved + push * (step * step);
+            }
+
+            for (var pass = 0; pass < 4; pass++) {
+                if (!free) rope.At[0] = on;
+                rope.At[Points - 1] = rope.Top;
+                for (var k = 0; k < Points - 1; k++) {
+                    var apart = rope.At[k + 1] - rope.At[k];
+                    var far = apart.magnitude;
+                    // Silk pulls, it does not push
+                    if (far <= link || far < 0.0001f) continue;
+
+                    var back = apart * ((far - link) / far * 0.5f);
+                    rope.At[k] += back;
+                    rope.At[k + 1] -= back;
+                }
+            }
+
+            if (!free) rope.At[0] = on;
+            rope.Line.SetPositions(rope.At);
+            rope.Line.startColor = Fade(Silk, shown * (0.85f - 0.25f * loose));
+            rope.Line.endColor = Fade(Silk, 0f);
+        }
+    }
+
+    /// <summary>A soft glow about her, and at the heal a burst where she is at that moment.</summary>
+    private void Light(float t, float since, float up) {
+        var about = _body.transform.position + new Vector3(0f, -0.55f, 0.004f);
+        _glow.transform.position = about;
+        _glow.transform.localScale = Vector3.one * (2.6f + up);
+        _glow.color = Fade(Silk, up * 0.35f * (since < 0f ? 1f : 1f - Mathf.Clamp01(since / LowerSeconds)));
+
+        if (!_healed || since < 0f) return;
+
+        var age = since / 0.4f;
+        for (var i = 0; i < _rings.Length; i++) {
+            var line = _rings[i];
+            var radius = Mathf.Lerp(0.3f, i == 0 ? 1.7f : 0.9f, 1f - (1f - age) * (1f - age));
+            for (var p = 0; p < line.positionCount; p++) {
+                var angle = p * Mathf.PI * 2f / (line.positionCount - 1);
+                line.SetPosition(p, _burstAt + new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius * 0.8f, 0f));
+            }
+
+            line.startColor = line.endColor = Fade(Silk, age >= 1f ? 0f : 0.8f * (1f - age));
+        }
+
+        for (var i = 0; i < _motes.Length; i++) {
+            var angle = i * Mathf.PI * 2f / _motes.Length;
+            var reach = (1.2f + 0.8f * (i * 5 % 7) / 6f) * Mathf.Clamp01(age);
+            _motes[i].transform.position = _burstAt + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle) * 0.8f, 0f) * reach;
+            _motes[i].transform.localScale = Vector3.one * 0.3f;
+            _motes[i].color = Fade(Silk, age >= 1f ? 0f : Mathf.Sin(age * Mathf.PI) * 0.95f);
+        }
+    }
+
+    private static Color Fade(Color colour, float alpha) {
+        colour.a = Mathf.Clamp01(alpha);
+        return colour;
+    }
+
+    /// <summary>She is on the ground again, standing or lying: she is her own from here on.</summary>
+    private void LetGo(bool up) {
+        _letGo = true;
+        // A copy that lies again goes on as it was, one that stood up gets its clips from its own game
+        if (!up && _sprite != null && _was.Collection != null) _sprite.SetSprite(_was.Collection, _was.Id);
+        var own = _own;
+        _own = null;
+        TestEventLog.Log("revive_raise", ("step", "down"), ("up", up), ("t", Time.time - _start));
+        own?.Invoke(up);
+    }
+
+    private void Finish(bool up) {
+        if (!_letGo) {
+            if (_own != null && HeroController.SilentInstance != null) Move(0f);
+            LetGo(up);
+        }
+
+        Destroy(gameObject);
+    }
+
+    private void OnDestroy() {
+        if (_body != null && Running.TryGetValue(_body, out var now) && now == this) Running.Remove(_body);
+    }
+}

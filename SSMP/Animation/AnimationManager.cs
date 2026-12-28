@@ -10,6 +10,7 @@
 // 2026-12-21 to 2026-12-23: held poses and more clips sent, unlisted clips sent by name, failing effects caught
 // 2026-12-23: Bell Beast, Cogfly copies, movement sounds and hidden ride travellers shown to other players
 // 2026-12-25: Manhunt teams decide who can hurt whom
+// 2026-12-28: DEBUG ONLY, a step of a lifting look for reviving in the message of a fall
 // 2026-12-25: fall animation of a downed player played on other players and stopped by any new clip
 // 2026-12-26: the failing Bind (Cursed crest, infested carrier) is shown to other players
 // 2026-12-26: which bind of a body another player is at is passed on, for its light
@@ -1223,6 +1224,12 @@ internal class AnimationManager {
         }
 
         if (animationClip == AnimationClip.DownedFall) {
+            // Debug look for reviving: a step of the lift, not a fall of the sender
+            if (effectInfo is { Length: > 1 } && effectInfo[0] == Game.Client.BossDeath.ReviveRaise.Code) {
+                Game.Client.BossDeath.BossDeathManager.OnRaise(playerObject, effectInfo);
+                return;
+            }
+
             if (effectInfo is { Length: > 0 }) {
                 DownShow.PlayRemote(
                     playerObject, effectInfo[0], name => FindPlayerClip(playerObject, name, crestType, beastRage),
