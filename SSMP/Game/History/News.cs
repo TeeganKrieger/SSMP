@@ -17,7 +17,10 @@ internal enum NewsKind : byte {
     Ability = 5,
     Crest = 6,
     Upgrade = 7,
-    Tool = 8
+    Tool = 8,
+
+    /// <summary>A bell shrine was rung: no line, its toll is heard.</summary>
+    Bell = 9
 }
 
 /// <summary>
@@ -27,6 +30,16 @@ internal enum NewsKind : byte {
 /// reads them too.
 /// </summary>
 internal static class NewsTables {
+    /// <summary>The bell shrines by their room: the PlayerData flag of each.</summary>
+    public static readonly IReadOnlyDictionary<string, string> BellShrines = new Dictionary<string, string> {
+        ["Bellshrine"] = "bellShrineBoneForest",
+        ["Bellshrine_02"] = "bellShrineGreymoor",
+        ["Bellshrine_03"] = "bellShrineShellwood",
+        ["Bellshrine_05"] = "bellShrineWilds",
+        ["Bellshrine_Enclave"] = "bellShrineEnclave",
+        ["Belltown_Shrine"] = "bellShrineBellhart"
+    };
+
     /// <summary>The abilities by PlayerData flag; the silk skills are tools.</summary>
     public static readonly IReadOnlyDictionary<string, string> Abilities = new Dictionary<string, string> {
         ["hasDash"] = "Swift Step",

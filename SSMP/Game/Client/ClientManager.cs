@@ -2,6 +2,7 @@
 // Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
 // Changes:
+// 2026-12-27: the toll of a bell shrine is heard everywhere
 // 2026-12-27: the room sync tells who has a hidden Hornet
 // 2026-11-15 to 2026-12-04: Enabled entity and save sync; a stopped player sends its position once more
 // 2026-12-18 to 2026-12-20: Added difficulty, health scaling, teleport, /return, boss rewards and commands
@@ -221,6 +222,9 @@ internal partial class ClientManager : IClientManager {
 
     /// <summary>The news in the chat.</summary>
     private readonly History.ChatNews _chatNews;
+
+    /// <summary>The toll of a bell shrine.</summary>
+    private readonly World.BellToll _bellToll;
 
     /// <summary>The quests that belong to the world.</summary>
     private readonly Quest.QuestSync _questSync;
@@ -453,6 +457,8 @@ internal partial class ClientManager : IClientManager {
         _history = new History.HistoryManager(netClient);
         _chatNews = new History.ChatNews(netClient, modSettings);
         _history.Gained = _chatNews.Report;
+        _bellToll = new World.BellToll(netClient);
+        _chatNews.Rung = _bellToll.OnRung;
         _arenaSync.GauntletWon += subject => _chatNews.Report(Game.History.NewsKind.Gauntlet, subject);
         _bossRewardManager = new BossRewardManager(
             netClient, _entityManager, serverSettings, () => _username ?? ""
@@ -603,6 +609,7 @@ internal partial class ClientManager : IClientManager {
             _saveManager.RegisterHooks();
             _bossRewardManager.RegisterHooks();
             _history.Connect();
+            _bellToll.RegisterHooks();
             _questSync.RegisterHooks();
             _arenaSync.RegisterHooks();
             _roomSync.RegisterHooks();
@@ -654,6 +661,7 @@ internal partial class ClientManager : IClientManager {
             _bossRewardManager.DeregisterHooks();
             _history.Disconnect();
             _chatNews.Reset();
+            _bellToll.DeregisterHooks();
             _questSync.DeregisterHooks();
             _arenaSync.DeregisterHooks();
             _roomSync.DeregisterHooks();

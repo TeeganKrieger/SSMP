@@ -2,6 +2,7 @@
 // Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
 // Changes:
+// 2026-12-27: the toll of a bell shrine is passed on to everybody
 // 2026-08-01: Scene host epochs and returning host, healing from non-hosts ignored
 // 2026-11-15 to 2026-11-19: Save data sync enabled with value validation; player lookup helper
 // 2026-12-18 to 2026-12-19: Difficulty, /tp, /worlddata, net stats, host handover fixes, duplicate name handling
@@ -271,6 +272,9 @@ internal abstract partial class ServerManager : IServerManager {
     /// <summary>The news of the chat.</summary>
     private readonly ServerNews _chatNews;
 
+    /// <summary>Passes on the toll of a bell shrine.</summary>
+    private readonly ServerBells _bells;
+
     /// <summary>
     /// Arena states and membership per scene.
     /// </summary>
@@ -447,6 +451,17 @@ internal abstract partial class ServerManager : IServerManager {
             NetServer, InternalServerSettings, _fightTracker, FightingPlayers,
             _bossDeathManager.IsLockedOut, _bossDeathManager.IsOut
         ) { IsCarrying = Worlds.IsCarrying };
+        _bells = new ServerBells(
+            () => _playerData.Values, (id, data) => NetServer.GetUpdateManagerForClient(id)?.AddNews(data)
+        ) {
+            Claim = key => History.Claim(Worlds.InMatch ? $"match{Worlds.HuntMatch}:{key}" : key),
+            IsOutsider = IsHuntOutsider,
+            IsRung = IsStoredTrue,
+            // Far off it gives a runner's progress away: to hunters only as far as the match tells of that
+            MayHear = (player, scene) => player.CurrentScene == scene || Worlds.MatchRules is not { } rules ||
+                                         rules.HuntNoticeProgress || Worlds.HuntTeamOf(player.Id) != HuntTeam.Hunter
+        };
+        _chatNews.Rung = _bells.OnRing;
         _teleportManager.BossStatusChanged += _bossDeathManager.OnBossStatus;
         _teleportManager.IsLockedOut = _bossDeathManager.IsLockedOut;
         ServerShutdownEvent += _bossDeathManager.Reset;
@@ -794,6 +809,7 @@ internal abstract partial class ServerManager : IServerManager {
 
             History.Open(GetHistoryPath());
             _chatNews.Reset();
+            _bells.Reset();
             RegisterCommands();
             RegisterPacketHandlers();
 
@@ -1926,6 +1942,12 @@ internal abstract partial class ServerManager : IServerManager {
     private bool HuntersNoticedBoss() => Worlds.MatchRules is { HuntNoticeBosses: true };
 
     /// <summary>Whether what this player's game reports of the world is not to be taken (Manhunt).</summary>
+    /// <summary>Whether the world has this PlayerData flag set.</summary>
+    private bool IsStoredTrue(string pdName) =>
+        SaveDataMapping.Instance.PlayerDataIndices.TryGetValue(pdName, out var index) &&
+        ServerSaveData.GlobalSaveData.TryGetValue(index, out var value) &&
+        EncodeUtil.DecodeSaveDataValue(pdName, value) is true;
+
     private bool IsHuntOutsider(ushort id) =>
         Worlds.Gamemode == Gamemode.Manhunt && Worlds.HuntTeamOf(id) != HuntTeam.Runner;
 
@@ -2904,6 +2926,11 @@ internal abstract partial class ServerManager : IServerManager {
                         !(ServerSaveData.GlobalSaveData.TryGetValue(packet.SaveDataIndex, out var shut) &&
                           EncodeUtil.DecodeSaveDataValue(pdVarName, shut) is true) &&
                         EncodeUtil.DecodeSaveDataValue(pdVarName, packet.Value) is true;
+
+            if (pdVarName != null && NewsTables.BellShrines.Values.Contains(pdVarName) && !IsStoredTrue(pdVarName) &&
+                EncodeUtil.DecodeSaveDataValue(pdVarName, packet.Value) is true) {
+                _bells.NoteSet(pdVarName);
+            }
 
             lock (ServerSaveData.Lock) {
                 ServerSaveData.GlobalSaveData[packet.SaveDataIndex] = packet.Value;
