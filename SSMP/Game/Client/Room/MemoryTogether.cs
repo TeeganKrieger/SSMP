@@ -22,6 +22,10 @@ internal class MemoryTogether {
     /// <summary>The thing at the end of a memory that is used to finish it.</summary>
     private const string Orb = "Memory Control/memory_orb_inspect";
 
+    /// <summary>Where the hero stands who uses the thing, from its middle.</summary>
+    private const float OrbBeside = 1f;
+    private const float OrbAbove = 1.3f;
+
     private const float Interval = 0.2f;
     private const float RepeatSeconds = 2f;
 
@@ -97,7 +101,10 @@ internal class MemoryTogether {
         var state = bind == null ? null : State(bind.Path, bind.Fsm);
         var leaving = state != null && state == bind!.Leaving;
         if (state == null || !leaving && !bind!.Started.Contains(state)) {
-            _toldStart = false;
+            // Between these states others come too (the fade, the message): the same bind. It is over, or not begun,
+            // when there is nothing to bind or it waits
+            if (state == null || state.StartsWith("Idle", StringComparison.Ordinal)) _toldStart = false;
+
             return;
         }
 
@@ -206,7 +213,24 @@ internal class MemoryTogether {
         _otherOrb = false;
         _ownOrb = true;
         TestEventLog.Log("together_memory_end", ("scene", scene));
+        StandAt(orb!.transform.position);
         fsm.SendEvent("INTERACT");
+    }
+
+    /// <summary>
+    /// The cutscene that follows is at the thing and the camera stays by the hero: she is put where the game has her
+    /// when she uses it.
+    /// </summary>
+    private static void StandAt(Vector3 thing) {
+        var hero = HeroController.instance;
+        var position = new Vector2(thing.x - OrbBeside, thing.y + OrbAbove);
+        hero.transform.position = new Vector3(position.x, position.y, hero.transform.position.z);
+        if (hero.rb2d != null) {
+            hero.rb2d.linearVelocity = Vector2.zero;
+            hero.rb2d.position = position;
+        }
+
+        global::GameManager.instance.cameraCtrl.PositionToHeroInstant(true);
     }
 
     private static string? State(string path, string name) {
