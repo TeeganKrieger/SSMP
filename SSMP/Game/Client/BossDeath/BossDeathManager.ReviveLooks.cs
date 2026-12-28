@@ -1,8 +1,9 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
 // DEBUG ONLY, branch look/revive-variants: other looks for reviving, to be judged from recordings. Not for release.
-// Nothing happens until the test harness calls LookUse (reflect/call type=BossDeathManager). No setting, no packet:
-// only the game of who binds draws it, over the game's own Bind, whose time and script stay as they are.
+// Nothing happens until the test harness calls LookUse (reflect/call type=BossDeathManager). No setting. The looks are
+// drawn by the game of who binds only, over the game's own Bind, whose time and script stay as they are; the lift is
+// drawn by every game (ReviveRaise).
 
 using System;
 using System.Collections.Generic;
@@ -18,6 +19,8 @@ namespace SSMP.Game.Client.BossDeath;
 
 internal partial class BossDeathManager {
     private static ReviveLookRunner? _look;
+
+    internal static int RestPose => _restPose;
 
     /// <summary>Choose a look, 0 for the game's own Bind (which is then only timed). Call on who binds.</summary>
     public static string LookUse(int variant) {
@@ -35,6 +38,7 @@ internal partial class BossDeathManager {
         if (!_look.Hook(hero)) return "no Bind script on the hero";
 
         _look.Variant = variant;
+        _look.Send = (step, body) => _reviver?.SendRaise(step, body);
         _look.Others = () => _reviver?._playerData.Keys.ToList() ?? [];
         var missing = _look.Missing(variant);
         return $"{variant} {ReviveLookRunner.Names[variant]}" + (missing.Length > 0 ? $", missing clips: {missing}" : "");
@@ -57,9 +61,111 @@ internal partial class BossDeathManager {
         return "rising";
     }
 
+    private static int _restPose;
+    private bool _lies, _raising, _raised;
+
+    /// <summary>The pose that the lift sets her down in (see ReviveRaise.Poses). Call on who binds.</summary>
+    public static string LookRest(int pose) {
+        if (pose < 0 || pose >= ReviveRaise.Poses.Length) return "no such pose";
+
+        _restPose = pose;
+        var (rest, stand) = ReviveRaise.Poses[pose];
+        var missing = ReviveRaise.Missing(pose);
+        return $"{pose} {rest}, then {stand ?? "idle"}" + (missing.Length > 0 ? $", missing clips: {missing}" : "");
+    }
+
+    /// <summary>Tell the other games of a step of the lift over a body.</summary>
+    private void SendRaise(byte step, Vector3 body) {
+        if (!_netClient.IsConnected) return;
+
+        var info = new byte[11];
+        info[0] = ReviveRaise.Code;
+        info[1] = step;
+        info[2] = (byte) _restPose;
+        BitConverter.GetBytes(body.x).CopyTo(info, 3);
+        BitConverter.GetBytes(body.y).CopyTo(info, 7);
+        _netClient.UpdateManager.UpdatePlayerAnimation(Animation.AnimationClip.DownedFall, 0, info);
+    }
+
+    /// <summary>
+    /// A step of another player's lift. The body is the player nearest to the place that was named: the own hero who
+    /// lies there for this look, or the copy of a third player.
+    /// </summary>
+    internal static void OnRaise(GameObject sender, byte[] info) {
+        if (info.Length < 11 || _reviver is not { } self) return;
+
+        var at = new Vector2(BitConverter.ToSingle(info, 3), BitConverter.ToSingle(info, 7));
+        var hero = HeroController.SilentInstance;
+        GameObject? body = null;
+        var nearest = 2.5f;
+        var own = false;
+        if (hero != null && self._demo && (self._lies || self._raising)) {
+            var away = Vector2.Distance(hero.transform.position, at);
+            // Raised already, she is above the place that was named
+            if (self._raising) away = Mathf.Abs(hero.transform.position.x - at.x);
+            if (away < nearest) {
+                nearest = away;
+                body = hero.gameObject;
+                own = true;
+            }
+        }
+
+        foreach (var id in self._playerData.Keys) {
+            if (PlayerTargetRegistry.GetRemotePlayerObject(id) is not { activeInHierarchy: true } other ||
+                other == sender) continue;
+
+            var away = info[1] == ReviveRaise.Start
+                ? Vector2.Distance(other.transform.position, at)
+                : Mathf.Abs(other.transform.position.x - at.x);
+            if (away >= nearest) continue;
+
+            nearest = away;
+            body = other;
+            own = false;
+        }
+
+        if (body == null) return;
+
+        if (info[1] != ReviveRaise.Start) {
+            ReviveRaise.End(body, info[1] == ReviveRaise.Heal);
+        } else if (!own) {
+            ReviveRaise.Begin(body, sender, info[2], null);
+        } else if (!self._raising) {
+            self.BeginOwnRaise(hero!, sender, info[2]);
+        }
+    }
+
+    private void BeginOwnRaise(HeroController hero, GameObject reviver, int pose) {
+        _raising = true;
+        _lies = false;
+        var body = hero.GetComponent<Rigidbody2D>();
+        var kinematic = body.isKinematic;
+        hero.AffectedByGravity(false);
+        body.isKinematic = true;
+        // Nothing hurts her from here until a moment after she stands
+        _unhurtUntil = Time.time + 8f;
+        ReviveRaise.Begin(hero.gameObject, reviver, pose, up => {
+            _raising = false;
+            // The game was left meanwhile
+            if (hero == null || body == null) return;
+
+            body.isKinematic = kinematic;
+            hero.AffectedByGravity(true);
+            _unhurtUntil = Time.time + ProtectedSeconds;
+            if (up) {
+                _raised = true;
+                HandBack(hero);
+            } else if (!hero.cState.dead) {
+                _lies = true;
+                hero.GetComponent<HeroAnimationController>().PlayClipForced("Prostrate");
+            }
+        });
+    }
+
     private System.Collections.IEnumerator LieDemo(HeroController hero) {
         _demo = true;
         _lookRise = false;
+        _lies = _raised = false;
         var scene = SceneUtil.GetCurrentSceneName();
         var animation = hero.GetComponent<HeroAnimationController>();
         bool GoOn() => hero != null && SceneUtil.GetCurrentSceneName() == scene && !hero.cState.dead;
@@ -70,8 +176,17 @@ internal partial class BossDeathManager {
         var fall = FallDown(hero, DownShow.Used, GoOn);
         while (fall.MoveNext()) yield return fall.Current;
         if (GoOn()) animation.PlayClipForced("Prostrate");
-        // Not for ever, should the call be lost
-        for (var time = 0f; time < 120f && GoOn() && !_lookRise; time += Time.deltaTime) yield return null;
+        _lies = true;
+        // Not for ever, should the call be lost. Raised by the lift, she gets up by it
+        for (var time = 0f; time < 120f && GoOn() && (_raising || !_raised && !_lookRise); time += Time.deltaTime) {
+            yield return null;
+        }
+
+        _lies = false;
+        if (_raised) {
+            _demo = false;
+            yield break;
+        }
 
         if (GoOn()) {
             animation.PlayClipForced(RiseClip);
@@ -126,21 +241,19 @@ internal class ReviveLookRunner : MonoBehaviour {
 
     public int Variant;
     public Func<List<ushort>> Others = () => [];
+    public Action<byte, Vector3>? Send;
 
     private PlayMakerFSM? _bind;
-    private bool _running, _healed, _holding;
+    private bool _running, _healed;
     private int _variant, _beat;
     private float _start, _healAt, _whole, _heal, _next;
     private string _crest = "";
 
     private Transform? _body;
     private Vector3 _lies;
-    private tk2dSprite? _bodySprite;
-    private (tk2dSpriteCollectionData? Collection, int Id) _bodyWas;
 
     private GameObject? _stage;
     private Material? _material;
-    private static Sprite? _dot;
     private int _layer, _order;
     private readonly List<Renderer> _hidden = [];
     private readonly List<(SpriteRenderer Dot, float Born, float Life, Vector3 From, Vector3 To, float Size, float Bend)> _motes = [];
@@ -220,13 +333,12 @@ internal class ReviveLookRunner : MonoBehaviour {
             if (_body.position.x > hero.transform.position.x) hero.FaceRight();
             else hero.FaceLeft();
             _lies = _body.position;
-            _bodySprite = _body.GetComponent<tk2dSprite>();
-            _bodyWas = _bodySprite == null ? (null, 0) : (_bodySprite.Collection, _bodySprite.spriteId);
             var look = hero.GetComponent<MeshRenderer>();
             _layer = look.sortingLayerID;
             _order = look.sortingOrder;
             _stage = new GameObject("SSMP Revive Stage");
             _glow = Dot(Color.clear, 1f);
+            if (_variant == 5) Raise(ReviveRaise.Start, hero);
             if (_variant == 2) NeedolinThread(hero);
         } catch (Exception e) {
             Logger.Warn($"Could not start the revive look: {e}");
@@ -242,10 +354,20 @@ internal class ReviveLookRunner : MonoBehaviour {
         if (_variant == 0 || _body == null) return;
 
         try {
-            Burst(_lies + new Vector3(0f, -0.6f, -0.003f));
+            if (_variant == 5) Raise(ReviveRaise.Heal, HeroController.SilentInstance);
+            else Burst(_lies + new Vector3(0f, -0.6f, -0.003f));
         } catch (Exception e) {
             Logger.Warn($"Could not show the burst on the body: {e.Message}");
         }
+    }
+
+    /// <summary>A step of the lift: drawn here over the copy of who lies there, and told to the others.</summary>
+    private void Raise(byte step, HeroController? hero) {
+        if (_body == null) return;
+
+        if (step == ReviveRaise.Start) ReviveRaise.Begin(_body.gameObject, hero?.gameObject, BossDeathManager.RestPose, null);
+        else ReviveRaise.End(_body.gameObject, step == ReviveRaise.Heal);
+        Send?.Invoke(step, _lies);
     }
 
     /// <summary>A soft burst at the body: two rings and sparks, small enough that both stay to be seen.</summary>
@@ -413,32 +535,9 @@ internal class ReviveLookRunner : MonoBehaviour {
 
                 break;
             }
-            case 5: {
-                var up = Mathf.SmoothStep(0f, 1f, (t - 0.15f * _heal) / (0.6f * _heal));
-                lift = 1.7f * up * (1f - Mathf.SmoothStep(0f, 1f, after * 1.25f)) + 0.07f * up * (1f - after) * Mathf.Sin(t * 7f);
-                if (_threads.Count == 0) {
-                    for (var i = 0; i < 4; i++) _threads.Add(Line(2, 0.06f));
-                }
-
-                for (var i = 0; i < _threads.Count; i++) {
-                    var x = (i - 1.5f) * 0.3f;
-                    var at = _lies + new Vector3(x, lift - 0.3f, -0.002f);
-                    Thread(_threads[i], at, at + new Vector3(x * 1.8f, 9f, 0f), 0f, t);
-                    _threads[i].startColor = Fade(Silk, up * (1f - after));
-                    _threads[i].endColor = Fade(Silk, 0f);
-                }
-
-                var held = Clip(DownShow.HeldClip);
-                if (_bodySprite != null && held?.frames is { Length: > 0 } && up > 0f && after < 0.85f) {
-                    var frame = held.frames[Mathf.Min(DownShow.HeldFrame(t * held.fps), held.frames.Length - 1)];
-                    _bodySprite.SetSprite(frame.spriteCollection, frame.spriteId);
-                    _holding = true;
-                } else {
-                    PutBack();
-                }
-
+            case 5:
+                glow = 0f;
                 break;
-            }
         }
 
         if (lift != 0f) {
@@ -501,7 +600,9 @@ internal class ReviveLookRunner : MonoBehaviour {
 
     private void Ring(Vector3 at, float reach) => _rings.Add((Line(40, 0.14f), Time.time - _start, at, reach));
 
-    private SpriteRenderer Dot(Color colour, float size) {
+    private static Sprite? _dot;
+
+    public static Sprite DotSprite() {
         if (_dot == null) {
             var texture = new Texture2D(64, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             for (var y = 0; y < 64; y++) {
@@ -516,11 +617,16 @@ internal class ReviveLookRunner : MonoBehaviour {
             _dot = Sprite.Create(texture, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 64f);
         }
 
+        return _dot;
+    }
+
+    private SpriteRenderer Dot(Color colour, float size) {
+
         var made = new GameObject("Dot");
         made.transform.SetParent(_stage!.transform, false);
         made.transform.localScale = Vector3.one * size;
         var renderer = made.AddComponent<SpriteRenderer>();
-        renderer.sprite = _dot;
+        renderer.sprite = DotSprite();
         renderer.color = colour;
         renderer.sortingLayerID = _layer;
         renderer.sortingOrder = _order + 1;
@@ -557,20 +663,10 @@ internal class ReviveLookRunner : MonoBehaviour {
         return colour;
     }
 
-    /// <summary>The body as it lay, once after it was held; not over its getting up, should that run already.</summary>
-    private void PutBack() {
-        if (!_holding) return;
-
-        _holding = false;
-        if (_body == null || _bodySprite == null || _bodyWas.Collection == null) return;
-        if (_body.GetComponent<tk2dSpriteAnimator>() is { Playing: true, CurrentClip.name: "Prostrate Rise Slow" }) return;
-
-        _bodySprite.SetSprite(_bodyWas.Collection, _bodyWas.Id);
-    }
-
     private void End() {
+        // Broken off before the heal
+        if (_running && !_healed && _variant == 5) Raise(ReviveRaise.Abort, HeroController.SilentInstance);
         _running = false;
-        PutBack();
         ReviveLookRestore.Undo();
         foreach (var renderer in _hidden) {
             if (renderer != null) renderer.enabled = true;
