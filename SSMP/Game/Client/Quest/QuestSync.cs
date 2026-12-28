@@ -137,6 +137,7 @@ internal partial class QuestSync {
                 typeof(global::GameManager).GetMethod("TimePasses", any)!,
                 (Action<Action<global::GameManager>, global::GameManager>) OnTimePasses
             ));
+            UnheldWish.RegisterHooks(_hooks);
         } catch (Exception e) {
             Logger.Error($"Could not hook the quests:\n{e}");
         }

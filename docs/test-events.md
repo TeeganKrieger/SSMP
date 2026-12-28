@@ -2526,6 +2526,7 @@ Such a boss is never killed by force (no `boss_special_death_forced`).
 - `shared_room_held` has a field `wait`: seconds the room waits for the others' answer (longer on a slow connection).
 
 * `wish_credited` (any player): an accepted wish was ended because its boss is beaten and the game's own script only ran for another player: `quest`, `scene`.
+* `unheld_wish_passed` (any player): the script of a room or a body came to the end of a wish this player never accepted and would have waited for its banner; the wish is left alone and the script goes on: `quest`, `object`, `state`.
 * `final_parry_prompt_hidden` (any player whose reminder was asked for by the scene host): `reason`: `pressed`, `over` (parried by anyone, failed, or a new scene host), `timeout`, `cannot_parry` (dead or spectating), `left` (room or session left).
 * `cores_credited` (any player): the own journal had fewer black thread cores than the world has broken (without
   their own room), and got the rest, without popup: `added`, `count` (in the journal now), `scene`.
