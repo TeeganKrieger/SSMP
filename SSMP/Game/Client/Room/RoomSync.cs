@@ -4,6 +4,7 @@
 // 2026-12-27: Traps and crumbling platforms shared by world setting
 // 2026-12-27: who enters later has an arena floor broken too (BrokenFloor)
 // 2026-12-27: the scene host's lift stop counts (LiftSync), contact triggers passed by others (ContactChildren)
+// 2026-12-27: all in the room go into the memory of a bind together (MemoryTogether)
 
 using SSMP.Animation.Effects;
 using System;
@@ -82,6 +83,7 @@ internal class RoomSync {
     private readonly StartSignalSync _starts;
     private readonly BossWakeSync _wakes;
     private readonly SharedRoomOpening[] _openings;
+    private readonly MemoryTogether _together;
     private readonly OceanRiseSync _ocean;
     private readonly GateBlockers _gateBlockers = new();
     private readonly KitchenGongSync _kitchenGong;
@@ -292,6 +294,9 @@ internal class RoomSync {
         _saviourRoom = new SaviourRoomSync(
             () => entityManager.IsSceneRoleDetermined && entityManager.IsSceneHost, othersInScene,
             message => Send(RoomDataKind.Pulse, message)
+        );
+        _together = new MemoryTogether(
+            () => _netClient.IsConnected && _othersInScene(), message => Send(RoomDataKind.Pulse, message)
         );
         _wakes = new BossWakeSync(
             entityManager, () => _netClient.IsConnected, othersInScene,
@@ -537,8 +542,12 @@ internal class RoomSync {
     private void OnUpdate() {
         _payGuard.Update();
         _movers.Update(_netClient.IsConnected && _othersInScene());
-        if (!_netClient.IsConnected) return;
+        if (!_netClient.IsConnected) {
+            _together.Reset();
+            return;
+        }
 
+        _together.Update();
         HeroHidden.Update();
         _additive.Update();
         _conductor.Update();
@@ -853,6 +862,11 @@ internal class RoomSync {
     private void ApplyPulse(string[] parts) {
         if (parts[0] == "wake") {
             _wakes.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == MemoryTogether.PulseType) {
+            _together.OnPulse(parts);
             return;
         }
 
