@@ -23,7 +23,7 @@
 // 2026-12-27: /unstick gets the return manager
 // 2026-12-27: Shared traps setting handed to the room sync
 // 2026-12-27: Chat news
-// - 2026-12-27: the boss starter guard learns whether a boss fight runs (Widow's talk).
+// 2026-12-27: The boss starter guard learns whether a boss fight runs
 
 using System;
 using System.Collections.Generic;
