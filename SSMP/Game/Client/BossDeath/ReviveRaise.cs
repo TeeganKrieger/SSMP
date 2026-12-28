@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using SSMP.Game.Client.Run;
 using SSMP.Util;
+using TMPro;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
 
@@ -21,13 +22,8 @@ internal class ReviveRaise : MonoBehaviour {
 
     public const byte Start = 0, Heal = 1, Abort = 2;
 
-    /// <summary>The pose she comes down in and the way up from it, to be compared in a game.</summary>
-    public static readonly (string Pose, string? Stand)[] Poses = [
-        ("Weakened Stun", "Weak Rise To Idle"),
-        ("Weakened Stun", "Weakened StunEnd"),
-        ("ProstrateRiseToKneel NoLoop", "GetUpToIdle"),
-        ("Idle Hurt", null)
-    ];
+    /// <summary>The weakened pose that she comes down in, and the way up from it.</summary>
+    private const string RestClip = "Weakened Stun", StandClip = "Weak Rise To Idle";
 
     /// <summary>The clip by which she turns upright, and how much of it is used.</summary>
     private const string TurnClip = "Prostrate Rise Slow";
@@ -40,10 +36,13 @@ internal class ReviveRaise : MonoBehaviour {
     /// <summary>With no word of a heal for this long, it has broken off.</summary>
     private const float MostWait = 4f;
 
-    private const int Threads = 5, Points = 14;
+    private const int Threads = 5, Points = 24;
     private const int TerrainMask = 1 << 8;
 
     private static readonly Color Silk = new(0.93f, 0.96f, 1f);
+
+    /// <summary>The thread itself is brighter than what glows and bursts.</summary>
+    private static readonly Color Bright = Color.white;
 
     /// <summary>The raisings that run, by body.</summary>
     private static readonly Dictionary<GameObject, ReviveRaise> Running = new();
@@ -69,16 +68,22 @@ internal class ReviveRaise : MonoBehaviour {
     private tk2dSprite _sprite = null!;
     private string _scene = "";
     private (tk2dSpriteCollectionData Collection, int Id) _was;
-    private int _pose;
     private float _start, _endAt = -1f, _liftAtEnd, _lift, _most, _floor;
     private bool _healed, _letGo;
     private Vector3 _burstAt;
+    private int _layer, _order;
+
+    /// <summary>The names that are drawn over the threads, and where they were drawn before.</summary>
+    private readonly List<(Renderer Name, int Layer, int Order)> _names = [];
+
+    /// <summary>The silk of the Bind of who binds, hidden in the games of the others as in their own.</summary>
+    private readonly List<Renderer> _hidden = [];
 
     /// <summary>Only for the own hero: she is moved, and this is called once she stands or lies again.</summary>
     private Action<bool>? _own;
 
     /// <summary>Begin over a body. <paramref name="own"/> is given for the own hero, and told whether she got up.</summary>
-    public static void Begin(GameObject body, GameObject? reviver, int pose, Action<bool>? own) {
+    public static void Begin(GameObject body, GameObject? reviver, Action<bool>? own) {
         try {
             if (Running.TryGetValue(body, out var old) && old != null) return;
 
@@ -93,14 +98,13 @@ internal class ReviveRaise : MonoBehaviour {
             made._sprite = sprite;
             made._scene = SceneUtil.GetCurrentSceneName();
             made._was = (sprite.Collection, sprite.spriteId);
-            made._pose = Mathf.Clamp(pose, 0, Poses.Length - 1);
             made._own = own;
             made.Make(look.sortingLayerID, look.sortingOrder);
             Running[body] = made;
             if (own == null) DownShow.StopRemote(body);
             TestEventLog.Log(
-                "revive_raise", ("step", "start"), ("own", own != null), ("pose", Poses[made._pose].Pose),
-                ("lift", made._most), ("missing", Missing(made._pose))
+                "revive_raise", ("step", "start"), ("own", own != null), ("lift", made._most),
+                ("missing", Missing()), ("names", made._names.Count)
             );
         } catch (Exception e) {
             Logger.Warn($"Could not begin to raise a body: {e}");
@@ -121,11 +125,10 @@ internal class ReviveRaise : MonoBehaviour {
         raise._burstAt = body.transform.position + new Vector3(0f, -0.6f, -0.003f);
     }
 
-    public static string Missing(int pose) {
-        var (rest, stand) = Poses[pose];
+    private static string Missing() {
         var missing = "";
-        foreach (var name in new[] { TurnClip, rest, stand }) {
-            if (name != null && Clip(name) == null) missing += name + ";";
+        foreach (var name in new[] { TurnClip, RestClip, StandClip }) {
+            if (Clip(name) == null) missing += name + ";";
         }
 
         return missing;
@@ -155,11 +158,12 @@ internal class ReviveRaise : MonoBehaviour {
             var rope = _ropes[i] = new Rope {
                 // Head, shoulders, waist and feet of who lies there
                 On = new Vector3((i - 2) * 0.32f, -0.55f - 0.12f * (i % 2), -0.002f),
-                Length = 2.6f + 0.45f * (i * 3 % Threads) / (Threads - 1f) * 2f,
+                // From well above the name
+                Length = 4.5f + 0.8f * (i * 3 % Threads) / (Threads - 1f) * 2f,
                 Phase = i * 2.39f,
-                Pace = 1.6f + 0.37f * (i % 3)
+                Pace = 0.9f + 0.22f * (i % 3)
             };
-            rope.Line = Line(Points, i % 2 == 0 ? 0.06f : 0.04f, layer, order + 1);
+            rope.Line = Line(Points, i % 2 == 0 ? 0.09f : 0.06f, layer, order + 1);
             rope.Line.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.7f, 0.8f), new Keyframe(1f, 0.2f));
             rope.Top = at + rope.On + new Vector3(rope.On.x * 0.8f, rope.Length, 0f);
             for (var k = 0; k < Points; k++) {
@@ -167,9 +171,57 @@ internal class ReviveRaise : MonoBehaviour {
             }
         }
 
+        _layer = layer;
+        _order = order;
+        NamesOnTop();
         for (var i = 0; i < _rings.Length; i++) _rings[i] = Line(40, 0.14f, layer, order + 1);
         for (var i = 0; i < _motes.Length; i++) _motes[i] = Dot(layer, order + 1);
         _glow = Dot(layer, order - 1);
+    }
+
+    /// <summary>The threads cross the names of the players: those stay in front, for as long as this lasts.</summary>
+    private void NamesOnTop() {
+        foreach (var text in FindObjectsByType<TextMeshPro>(FindObjectsSortMode.None)) {
+            if (text.gameObject.name != PlayerManager.UsernameObjectName ||
+                !text.TryGetComponent<MeshRenderer>(out var name)) continue;
+
+            _names.Add((name, name.sortingLayerID, name.sortingOrder));
+            name.sortingLayerID = _layer;
+            name.sortingOrder = _order + 3;
+        }
+    }
+
+    /// <summary>
+    /// The game of who binds hides the silk of that Bind (ReviveLookRunner); here the same is done on their copy.
+    /// </summary>
+    private void HideSilk() {
+        var hero = HeroController.SilentInstance;
+        // After a Bind that broke off, what shows that is to be seen
+        if (_endAt >= 0f && !_healed) {
+            ShowSilk();
+            return;
+        }
+
+        if (_reviver == null || hero != null && _reviver == hero.gameObject) return;
+
+        var effects = _reviver.FindGameObjectInChildren("Bind Effects");
+        if (effects == null) return;
+
+        foreach (var renderer in effects.GetComponentsInChildren<Renderer>(false)) {
+            if (!renderer.enabled) continue;
+
+            renderer.enabled = false;
+            _hidden.Add(renderer);
+        }
+    }
+
+    private void ShowSilk() {
+        foreach (var renderer in _hidden) {
+            // The silk of the Bind's start is switched on by its next start, and off at its end
+            if (renderer != null && renderer.gameObject.name != "Bind Silk") renderer.enabled = true;
+        }
+
+        _hidden.Clear();
     }
 
     private LineRenderer Line(int points, float width, int layer, int order) {
@@ -215,12 +267,12 @@ internal class ReviveRaise : MonoBehaviour {
             if (_own != null) Move(_lift);
             if (!_letGo) Pose(t, since);
             Sway(t, since);
+            HideSilk();
             Light(t, since, up);
 
             if (since < 0f) return;
 
-            var (_, stand) = Poses[_pose];
-            var standFor = stand == null ? 0f : Mathf.Min(Seconds(Clip(stand)), Seconds(Clip(TurnClip)));
+            var standFor = Mathf.Min(Seconds(Clip(StandClip)), Seconds(Clip(TurnClip)));
             var over = _healed ? LowerSeconds + HoldSeconds + standFor : SinkSeconds;
             if (since >= over && !_letGo) LetGo(_healed);
             if (since >= over + LooseSeconds) Destroy(gameObject);
@@ -242,7 +294,6 @@ internal class ReviveRaise : MonoBehaviour {
     }
 
     private void Pose(float t, float since) {
-        var (rest, stand) = Poses[_pose];
         if (since >= 0f && !_healed) {
             // Back to lying
             var lying = Clip("Prostrate");
@@ -250,7 +301,7 @@ internal class ReviveRaise : MonoBehaviour {
             return;
         }
 
-        if (since >= LowerSeconds + HoldSeconds && stand != null && Clip(stand) is { frames.Length: > 0 } way) {
+        if (since >= LowerSeconds + HoldSeconds && Clip(StandClip) is { frames.Length: > 0 } way) {
             var seconds = Mathf.Min(Seconds(way), Seconds(Clip(TurnClip)));
             var part = seconds <= 0f ? 1f : (since - LowerSeconds - HoldSeconds) / seconds;
             Draw(way.frames[Mathf.Clamp((int) (part * way.frames.Length), 0, way.frames.Length - 1)]);
@@ -264,7 +315,7 @@ internal class ReviveRaise : MonoBehaviour {
         if (turned < 0.7f && Clip(TurnClip) is { frames.Length: > 0 } turn) {
             var index = (int) (turned / 0.7f * TurnPart * turn.frames.Length);
             Draw(turn.frames[Mathf.Clamp(index, 0, turn.frames.Length - 1)]);
-        } else if (Clip(rest) is { frames.Length: > 0 } pose) {
+        } else if (Clip(RestClip) is { frames.Length: > 0 } pose) {
             var index = Mathf.Max(0, (int) ((t - RaiseAfter - 0.7f * RaiseSeconds) * pose.fps));
             var loops = pose.wrapMode is tk2dSpriteAnimationClip.WrapMode.Loop
                 or tk2dSpriteAnimationClip.WrapMode.LoopSection;
@@ -295,20 +346,20 @@ internal class ReviveRaise : MonoBehaviour {
             var rope = _ropes[i];
             var free = since >= (_healed ? LowerSeconds : SinkSeconds);
             var on = down + rope.On;
-            var drift = new Vector3(Mathf.Sin(t * rope.Pace + rope.Phase) * (0.18f + 0.35f * loose), 0f, 0f);
-            var top = on + new Vector3(rope.On.x * 0.8f, rope.Length * (0.93f - 0.2f * loose), 0f) + drift;
+            var drift = new Vector3(Mathf.Sin(t * rope.Pace + rope.Phase) * (0.6f + 0.35f * loose), 0f, 0f);
+            var top = on + new Vector3(rope.On.x * 0.8f, rope.Length * (0.91f - 0.2f * loose), 0f) + drift;
             // The far end follows late
-            rope.Top = Vector3.Lerp(rope.Top, top, 1f - Mathf.Exp(-4f * step));
+            rope.Top = Vector3.Lerp(rope.Top, top, 1f - Mathf.Exp(-2.5f * step));
             var link = rope.Length / (Points - 1);
             for (var k = 0; k < Points; k++) {
                 var moved = (rope.At[k] - rope.Was[k]) * 0.92f;
                 rope.Was[k] = rope.At[k];
-                var wave = Mathf.Sin(t * rope.Pace * 2f + rope.Phase - k * 0.55f);
-                var push = new Vector3(wave * (2.2f + 1.5f * loose), 0.55f, 0f);
+                var wave = Mathf.Sin(t * rope.Pace * 1.6f + rope.Phase - k * 0.25f);
+                var push = new Vector3(wave * (7f + 2f * loose), 0.55f, 0f);
                 rope.At[k] += moved + push * (step * step);
             }
 
-            for (var pass = 0; pass < 4; pass++) {
+            for (var pass = 0; pass < 8; pass++) {
                 if (!free) rope.At[0] = on;
                 rope.At[Points - 1] = rope.Top;
                 for (var k = 0; k < Points - 1; k++) {
@@ -330,8 +381,8 @@ internal class ReviveRaise : MonoBehaviour {
             }
 
             rope.Line.SetPositions(rope.At);
-            rope.Line.startColor = Fade(Silk, shown * (0.85f - 0.25f * loose));
-            rope.Line.endColor = Fade(Silk, 0f);
+            rope.Line.startColor = Fade(Bright, shown * (1f - 0.3f * loose));
+            rope.Line.endColor = Fade(Bright, 0f);
         }
     }
 
@@ -391,6 +442,14 @@ internal class ReviveRaise : MonoBehaviour {
     }
 
     private void OnDestroy() {
+        ShowSilk();
+        foreach (var (name, layer, order) in _names) {
+            if (name == null) continue;
+
+            name.sortingLayerID = layer;
+            name.sortingOrder = order;
+        }
+
         if (_body != null && Running.TryGetValue(_body, out var now) && now == this) Running.Remove(_body);
     }
 }

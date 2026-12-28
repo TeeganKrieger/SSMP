@@ -20,8 +20,6 @@ namespace SSMP.Game.Client.BossDeath;
 internal partial class BossDeathManager {
     private static ReviveLookRunner? _look;
 
-    internal static int RestPose => _restPose;
-
     /// <summary>Choose a look, 0 for the game's own Bind (which is then only timed). Call on who binds.</summary>
     public static string LookUse(int variant) {
         var hero = HeroController.SilentInstance;
@@ -61,29 +59,17 @@ internal partial class BossDeathManager {
         return "rising";
     }
 
-    private static int _restPose;
     private bool _lies, _raising, _raised;
-
-    /// <summary>The pose that the lift sets her down in (see ReviveRaise.Poses). Call on who binds.</summary>
-    public static string LookRest(int pose) {
-        if (pose < 0 || pose >= ReviveRaise.Poses.Length) return "no such pose";
-
-        _restPose = pose;
-        var (rest, stand) = ReviveRaise.Poses[pose];
-        var missing = ReviveRaise.Missing(pose);
-        return $"{pose} {rest}, then {stand ?? "idle"}" + (missing.Length > 0 ? $", missing clips: {missing}" : "");
-    }
 
     /// <summary>Tell the other games of a step of the lift over a body.</summary>
     private void SendRaise(byte step, Vector3 body) {
         if (!_netClient.IsConnected) return;
 
-        var info = new byte[11];
+        var info = new byte[10];
         info[0] = ReviveRaise.Code;
         info[1] = step;
-        info[2] = (byte) _restPose;
-        BitConverter.GetBytes(body.x).CopyTo(info, 3);
-        BitConverter.GetBytes(body.y).CopyTo(info, 7);
+        BitConverter.GetBytes(body.x).CopyTo(info, 2);
+        BitConverter.GetBytes(body.y).CopyTo(info, 6);
         _netClient.UpdateManager.UpdatePlayerAnimation(Animation.AnimationClip.DownedFall, 0, info);
     }
 
@@ -92,9 +78,9 @@ internal partial class BossDeathManager {
     /// lies there for this look, or the copy of a third player.
     /// </summary>
     internal static void OnRaise(GameObject sender, byte[] info) {
-        if (info.Length < 11 || _reviver is not { } self) return;
+        if (info.Length < 10 || _reviver is not { } self) return;
 
-        var at = new Vector2(BitConverter.ToSingle(info, 3), BitConverter.ToSingle(info, 7));
+        var at = new Vector2(BitConverter.ToSingle(info, 2), BitConverter.ToSingle(info, 6));
         var hero = HeroController.SilentInstance;
         GameObject? body = null;
         var nearest = 2.5f;
@@ -129,13 +115,13 @@ internal partial class BossDeathManager {
         if (info[1] != ReviveRaise.Start) {
             ReviveRaise.End(body, info[1] == ReviveRaise.Heal);
         } else if (!own) {
-            ReviveRaise.Begin(body, sender, info[2], null);
+            ReviveRaise.Begin(body, sender, null);
         } else if (!self._raising) {
-            self.BeginOwnRaise(hero!, sender, info[2]);
+            self.BeginOwnRaise(hero!, sender);
         }
     }
 
-    private void BeginOwnRaise(HeroController hero, GameObject reviver, int pose) {
+    private void BeginOwnRaise(HeroController hero, GameObject reviver) {
         _raising = true;
         _lies = false;
         var body = hero.GetComponent<Rigidbody2D>();
@@ -144,7 +130,7 @@ internal partial class BossDeathManager {
         body.isKinematic = true;
         // Nothing hurts her from here until a moment after she stands
         _unhurtUntil = Time.time + 8f;
-        ReviveRaise.Begin(hero.gameObject, reviver, pose, up => {
+        ReviveRaise.Begin(hero.gameObject, reviver, up => {
             _raising = false;
             // The game was left meanwhile
             if (hero == null || body == null) return;
@@ -365,7 +351,7 @@ internal class ReviveLookRunner : MonoBehaviour {
     private void Raise(byte step, HeroController? hero) {
         if (_body == null) return;
 
-        if (step == ReviveRaise.Start) ReviveRaise.Begin(_body.gameObject, hero?.gameObject, BossDeathManager.RestPose, null);
+        if (step == ReviveRaise.Start) ReviveRaise.Begin(_body.gameObject, hero?.gameObject, null);
         else ReviveRaise.End(_body.gameObject, step == ReviveRaise.Heal);
         Send?.Invoke(step, _lies);
     }
