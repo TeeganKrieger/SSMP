@@ -29,50 +29,47 @@ internal static class HuntTicks {
     private static AudioClip? _count;
     private static AudioClip? _final;
     private static AudioSource? _source;
-    private static bool _loading;
+    /// <summary>Loaded once: what cannot be loaded is not tried again every frame.</summary>
+    private static bool _tried;
 
     /// <summary>Load the bells ahead of the first countdown, so that nothing hitches in it.</summary>
     public static void Prepare() {
-        if (_loading || _count != null && _final != null) return;
+        if (_tried) return;
 
-        _loading = true;
+        _tried = true;
         MonoBehaviourUtil.Instance.StartCoroutine(Load());
     }
 
     private static IEnumerator Load() {
-        try {
-            Dictionary<string, IResourceLocation> entries = null!;
-            yield return BundleCatalog.Read(read => entries = read);
-            if (!entries.TryGetValue(Bundle, out var location)) {
-                TestEventLog.Log("hunt_ticks", ("ok", false), ("why", "no_bundle"));
-                yield break;
-            }
-
-            // Held from then on
-            if (!_bundle.IsValid()) _bundle = Addressables.LoadAssetAsync<IAssetBundleResource>(location);
-            while (!_bundle.IsDone) yield return null;
-
-            var bundle = _bundle.Status == AsyncOperationStatus.Succeeded ? _bundle.Result?.GetAssetBundle() : null;
-            foreach (var name in new[] { Count, Final }) {
-                var path = bundle?.GetAllAssetNames().FirstOrDefault(p => string.Equals(
-                    System.IO.Path.GetFileNameWithoutExtension(p), name, StringComparison.OrdinalIgnoreCase
-                ));
-                if (path == null) continue;
-
-                var request = bundle!.LoadAssetAsync<AudioClip>(path);
-                yield return request;
-                var clip = request.asset as AudioClip;
-                if (clip == null) continue;
-
-                clip.LoadAudioData();
-                if (name == Count) _count = clip;
-                else _final = clip;
-            }
-
-            TestEventLog.Log("hunt_ticks", ("ok", _count != null && _final != null), ("why", null));
-        } finally {
-            _loading = false;
+        Dictionary<string, IResourceLocation> entries = null!;
+        yield return BundleCatalog.Read(read => entries = read);
+        if (!entries.TryGetValue(Bundle, out var location)) {
+            TestEventLog.Log("hunt_ticks", ("ok", false), ("why", "no_bundle"));
+            yield break;
         }
+
+        // Held from then on
+        _bundle = Addressables.LoadAssetAsync<IAssetBundleResource>(location);
+        while (!_bundle.IsDone) yield return null;
+
+        var bundle = _bundle.Status == AsyncOperationStatus.Succeeded ? _bundle.Result?.GetAssetBundle() : null;
+        foreach (var name in new[] { Count, Final }) {
+            var path = bundle?.GetAllAssetNames().FirstOrDefault(p => string.Equals(
+                System.IO.Path.GetFileNameWithoutExtension(p), name, StringComparison.OrdinalIgnoreCase
+            ));
+            if (path == null) continue;
+
+            var request = bundle!.LoadAssetAsync<AudioClip>(path);
+            yield return request;
+            var clip = request.asset as AudioClip;
+            if (clip == null) continue;
+
+            clip.LoadAudioData();
+            if (name == Count) _count = clip;
+            else _final = clip;
+        }
+
+        TestEventLog.Log("hunt_ticks", ("ok", _count != null && _final != null), ("why", null));
     }
 
     /// <summary>The sound of a number of a countdown from 5: each a little higher than the one before.</summary>
