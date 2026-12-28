@@ -6,6 +6,7 @@
 // 2026-12-19: Child IDs from spawns, ID collision probing, rounded positions, entity type resolved per object
 // 2026-12-20: Late-loaded host entities get the current health epoch; flock flyer IDs ignore position
 // 2026-12-21: Scene change handler moved to SceneEvents, which runs every handler
+// 2026-12-28: Stable IDs use the positions a room was loaded with, not where its scripts have moved things since
 
 using System;
 using System.Collections.Generic;
@@ -326,7 +327,8 @@ internal class EntityProcessor {
                 continue;
             }
 
-            var position = current.localPosition;
+            // As the room was loaded: its scripts may already have moved the object, and not for every player alike
+            var position = AuthoredPositions.Of(current);
             AddInt(Quantise(position.x));
             AddInt(Quantise(position.y));
             AddInt(Quantise(position.z));

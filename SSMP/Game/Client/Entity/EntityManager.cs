@@ -9,6 +9,7 @@
 // 2026-12-24: no doubled living enemies, spawns stay in room, reaction sounds, quest rooms, deaths kept
 // 2026-12-25: client grab's list of switched off hero damage is cleared on scene change
 // 2026-12-27: a next room with a longer name of this one is no longer taken for an add-on scene
+// 2026-12-28: The positions of a loaded room are recorded before its scripts run, for the stable entity IDs
 
 using System;
 using System.Collections.Generic;
@@ -142,6 +143,8 @@ internal partial class EntityManager {
     public Dictionary<ushort, Entity>.ValueCollection ActiveEntities => _entities.Values;
 
     public EntityManager(NetClient netClient) {
+        // Before the hooks of RegisterHooks, which register the entities of a loaded scene
+        AuthoredPositions.Install();
         _netClient = netClient;
         _entities = new Dictionary<ushort, Entity>();
         _pendingEntityUpdates = new Dictionary<ushort, EntityUpdate>();
