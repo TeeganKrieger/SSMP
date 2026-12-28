@@ -20,7 +20,7 @@ internal partial class ServerHuntManager {
     private const double LastDeathSeconds = 6;
 
     /// <summary>How long before their time a hunter may have their station promised.</summary>
-    private const double PrepareSeconds = 6;
+    private const double PrepareSeconds = 8;
 
     /// <summary>A hunter who stays this long in a boss room without a runner is reported.</summary>
     private const double LoiterSeconds = 30;

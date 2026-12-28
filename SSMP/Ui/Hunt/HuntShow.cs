@@ -59,6 +59,8 @@ internal class HuntShow {
     private float _lateLiftAt;
     private bool _spawn;
     private int _spawnsShown;
+    /// <summary>When the countdown of the own spawn ends, in this game's own time.</summary>
+    private float _spawnAt;
 
     private int _lastNumber = -1;
     private HuntPhase _phase;
@@ -115,7 +117,7 @@ internal class HuntShow {
 
             if (_endAt >= 0f) {
                 top = sub = number = bottom = "";
-                End(ref top, ref sub, ref topColor, coverAsks, lobbyOpen);
+                End(ref top, ref sub, ref bottom, ref topColor, coverAsks, lobbyOpen);
             }
 
             if (_target > 0f && _alpha <= 0f) _blackSince = Time.unscaledTime;
@@ -251,12 +253,18 @@ internal class HuntShow {
             _spawn = true;
             Black(0.5f);
             if (link.SpawnCountdown is { } time && time > 0.0 && time <= 5.0 && IsBlack) {
-                var n = (int) System.Math.Ceiling(time);
-                number = n.ToString();
-                Tick(n);
+                // Counted by this game's own time: a new word of the match's clock does not hurry or drop a number
+                var at = Time.unscaledTime + (float) time;
+                if (_spawnAt <= 0f || Mathf.Abs(at - _spawnAt) > 1f) _spawnAt = at;
+                var n = (int) System.Math.Ceiling(_spawnAt - Time.unscaledTime);
+                if (n > 0) {
+                    number = n.ToString();
+                    Tick(n);
+                }
             }
         } else if (_spawn) {
             _spawn = false;
+            _spawnAt = 0f;
             _seconds = 0.5f;
             _lastNumber = -1;
         }
@@ -309,7 +317,9 @@ internal class HuntShow {
         TestEventLog.Log("hunt_show", ("what", "end"), ("quiet", _quiet), ("team", team.ToString()));
     }
 
-    private void End(ref string top, ref string sub, ref Color topColor, bool coverAsks, bool lobbyOpen) {
+    private void End(
+        ref string top, ref string sub, ref string bottom, ref Color topColor, bool coverAsks, bool lobbyOpen
+    ) {
         var time = Time.unscaledTime - _endAt;
         var fadeAt = _quiet ? 0f : FadeAt;
         Slow(time);
@@ -332,7 +342,10 @@ internal class HuntShow {
         if (time >= fadeAt) Black(_quiet ? 0.5f : FadeSeconds);
         else _target = _alpha;
 
-        if (_quiet || _decision == null || time < ResultAt || IsBlack) return;
+        // The way to the recap takes a while: a match ended early says so on the black that something goes on
+        if (_quiet && IsBlack && time >= QuietLineSeconds) bottom = T.LoadingLine;
+        // The result stays on the black until the recap is there
+        if (_quiet || _decision == null || time < ResultAt) return;
 
         var won = _decision.Winner == _endTeam;
         top = _endTeam == HuntTeam.None
@@ -385,8 +398,8 @@ internal class HuntShow {
         _root.SetActive(true);
         Under(menu);
         _black!.color = new Color(0f, 0f, 0f, _alpha);
-        // Over the game the end's words stand as they are; the words of the black fade with it
-        var words = _endAt >= 0f ? 1f - _alpha : _target > 0f ? 1f : _alpha;
+        // The end's words stand, over the game and over the black; the other words of the black fade with it
+        var words = _endAt >= 0f || _target > 0f ? 1f : _alpha;
         _top!.text = top;
         _top.color = new Color(topColor.r, topColor.g, topColor.b, words);
         _sub!.text = sub;
@@ -407,6 +420,11 @@ internal class HuntShow {
 
         _under = menu;
         if (theirs != null) {
+            // Their camera draws only what is on the menus' layer
+            foreach (var part in _root!.GetComponentsInChildren<Transform>(true)) {
+                part.gameObject.layer = theirs.gameObject.layer;
+            }
+
             _canvas!.renderMode = RenderMode.ScreenSpaceCamera;
             _canvas.worldCamera = theirs.worldCamera;
             _canvas.planeDistance = theirs.planeDistance;
