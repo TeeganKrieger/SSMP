@@ -98,7 +98,9 @@ Widow's bind and the First Sinner's bind end in a memory that the game gives to 
 who is in the room when the bind starts loads the memory when the binder leaves for it, and the cutscene at the end of
 the memory starts for all of them when one reaches it, so they come out together with the ability. The others are put
 beside the thing that ends it: the cutscene is there, and the camera stays with the hero. Who comes later or is
-elsewhere gets it by the sharing above. If the binder's game ends during the bind, the others stay in the room.
+elsewhere gets it by the sharing above. If the binder's game ends during the bind, the others stay in the room. At
+the First Sinner a player whose own bind prompt is open binds along, so the game itself takes them in. A player who has
+the reward already stays in the room when somebody who came late binds.
 
 ## Bench and body while another player binds
 
