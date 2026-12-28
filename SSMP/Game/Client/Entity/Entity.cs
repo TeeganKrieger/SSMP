@@ -1413,7 +1413,7 @@ internal class Entity {
         if (_isControlled) {
             if (hostObjectActive) {
                 if (!_isSceneHostDetermined) {
-                    _originalIsActive = true;
+                    _originalIsActive = Room.ContactChildren.OwnActive(Object.Host) ?? true;
                 } else if (Time.unscaledTime >= _nextWokenLog) {
                     _nextWokenLog = Time.unscaledTime + 5f;
                     TestEventLog.Log(
