@@ -8,6 +8,7 @@
 // 2026-12-21 to 2026-12-22: safe handler hookup, black thread sync, unstored spawns, inactive enemy find on host
 // 2026-12-24: no doubled living enemies, spawns stay in room, reaction sounds, quest rooms, deaths kept
 // 2026-12-25: client grab's list of switched off hero damage is cleared on scene change
+// 2026-12-27: a next room with a longer name of this one is no longer taken for an add-on scene
 
 using System;
 using System.Collections.Generic;
@@ -533,8 +534,9 @@ internal partial class EntityManager {
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode) {
         var activeScene = SceneManager.GetActiveScene().name;
 
-        // Boss/boss-defeated scenes share a name prefix with the base scene; skip unrelated additively-loaded scenes.
-        if (!scene.name.StartsWith(activeScene) || scene.name.Equals(activeScene)) return;
+        // Only the add-on scenes of this room (e.g. "_boss"), by the game's own list of suffixes. A name prefix is
+        // not enough: the next room can be "Shellwood_01b", loaded while "Shellwood_01" is still the active scene
+        if (scene.name == activeScene || global::GameManager.GetBaseSceneName(scene.name) != activeScene) return;
 
         Logger.Info($"Additional scene loaded ({scene.name}), looking for entities");
         FindEntitiesInScene(scene, lateLoad: true);
