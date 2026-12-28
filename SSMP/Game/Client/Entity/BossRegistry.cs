@@ -69,6 +69,12 @@ internal static class BossRegistry {
     ];
 
     /// <summary>
+    /// Synced with the care of a boss, but fought like any enemy: they shut nobody in, and the game gives them neither
+    /// a title card nor a defeat flag (docs/design/entity-coverage.md, "Which fights are boss fights").
+    /// </summary>
+    private static readonly HashSet<EntityType> MiniBosses = [EntityType.GargantGloom];
+
+    /// <summary>
     /// What bosses throw, by the start of the object's name: the prefabs their scripts spawn (from scene dumps, the
     /// Moorwing sickle from a test run). No effects, and nothing of a boss that only fights behind doors is needed.
     /// </summary>
@@ -109,11 +115,16 @@ internal static class BossRegistry {
     }
 
     /// <summary>
+    /// Whether a fight with the type is a boss fight: going down, watching, joining, health by the boss factor.
+    /// </summary>
+    public static bool IsFoughtAsBoss(EntityType type) => IsBoss(type) && !MiniBosses.Contains(type);
+
+    /// <summary>
     /// Whether the entity is a boss that can be fought here. Some types are also met as helpers without any health
     /// (Shakra in the gauntlet of Hunter's March).
     /// </summary>
     public static bool IsFightableBoss(Entity entity) =>
-        IsBoss(entity.Type) && (LivesWithoutHealth(entity.Type) || entity.Object.Host != null &&
+        IsFoughtAsBoss(entity.Type) && (LivesWithoutHealth(entity.Type) || entity.Object.Host != null &&
             entity.Object.Host.GetComponentInChildren<HealthManager>(true) != null);
 
     /// <summary>Whether a boss leaves the space between its arena's doors as part of its fight.</summary>
@@ -135,7 +146,7 @@ internal static class BossRegistry {
     /// <param name="isSceneHost">Whether the local player is the scene host.</param>
     /// <returns>True if the entity is a living, active boss.</returns>
     public static bool IsLivingActiveBoss(Entity entity, bool isSceneHost) {
-        if (!IsBoss(entity.Type)) {
+        if (!IsFoughtAsBoss(entity.Type)) {
             return false;
         }
 

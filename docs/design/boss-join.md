@@ -48,7 +48,7 @@ handover after the first hit) is an arena fight, every other one a fight without
 
 Seen as arena fights in test logs: Trobbio (Library_13), Crawfather, Phantom, Forebrothers, Clover Dancers,
 Broodmother, Cogwork Dancers, Great Conchflies, Bell Beast, Karmelita's memory, Summoned Saviour. Seen running without
-doors: Second Sentinel, Lace 2, The Unravelled, Seth, First Sinner, Nyleth, Last Judge, Watcher, Gargant Gloom, Widow,
+doors: Second Sentinel, Lace 2, The Unravelled, Seth, First Sinner, Nyleth, Last Judge, Watcher, Widow,
 Moorwing, Skull Tyrant, Sister Splinter, Lugoli, Plasmified Zango, Grand Mother Silk, Raging Conchfly. A boss not named
 here follows its room's class by the same rule.
 

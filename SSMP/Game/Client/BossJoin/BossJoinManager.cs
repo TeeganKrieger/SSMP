@@ -130,19 +130,13 @@ internal class BossJoinManager {
 
     /// <summary>
     /// Bosses without a title card: the states of their "Control" in which they are not fighting yet (or not any more).
-    /// Going from one of these to any other state means awake. The Gargant Gloom only patrols after it woke.
+    /// Going from one of these to any other state means awake.
     /// </summary>
     private static readonly Dictionary<EntityType, HashSet<string>> CalmStates = new() {
         // Bell Beast has a title card too; this holds where that one was not this game's own to show
         { EntityType.BellBeast, ["Init", "Dormant"] },
         // No title card: "START" is what takes her out of "Dormant"
         { EntityType.LostLace, ["Init", "Dormant"] },
-        {
-            EntityType.GargantGloom, [
-                "Init", "Spawn Gloomflies", "Check Start Pos", "Start L", "Start R", "Dormant", "Idle", "Patrol Run",
-                "Stop Run", "Turn To Patrol", "Turn 1", "Turn 2", "Turn 3", "Turn 4", "Turn End", "Death"
-            ]
-        },
         { EntityType.GrandMotherSilk, ["Init", "Dormant", "Ready"] }
     };
 
@@ -475,7 +469,7 @@ internal class BossJoinManager {
         if (hero == null || !first && Time.unscaledTime < _nextBusy) return;
 
         foreach (var entity in _entityManager.ActiveEntities) {
-            if (BossRegistry.IsBoss(entity.Type)) continue;
+            if (BossRegistry.IsFoughtAsBoss(entity.Type)) continue;
 
             var enemy = _entityManager.IsSceneHost ? entity.Object.Host : entity.Object.Client;
             if (enemy == null || !enemy.activeInHierarchy ||
@@ -492,7 +486,7 @@ internal class BossJoinManager {
     }
 
     private GameObject? BossObject(Entity.Entity entity) =>
-        !BossRegistry.IsBoss(entity.Type) ? null :
+        !BossRegistry.IsFoughtAsBoss(entity.Type) ? null :
         _entityManager.IsSceneHost ? entity.Object.Host : entity.Object.Client;
 
     /// <summary>
@@ -618,12 +612,15 @@ internal class BossJoinManager {
         var hero = HeroController.SilentInstance;
         bool? beyondGate = null;
         foreach (var entity in _entityManager.ActiveEntities) {
-            // Shakra's duel is no fight to join (each player is asked by their own copy of her), but its win is told
+            // Shakra's duel is no fight to join (each player is asked by their own copy of her), but its win is told.
+            // So is a mini boss's
             // Only the scene host follows wins, and only once the role is known: before that the copies for a scene
             // client are looked at, which never die and would hold up the win of the real boss for good
             var follows = _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
-            if (entity.Type == EntityType.MapperSparNPC && follows &&
-                entity.Object.Host.GetComponent<HealthManager>() is { } duel) {
+            var told = entity.Type == EntityType.MapperSparNPC ||
+                       BossRegistry.IsBoss(entity.Type) && !BossRegistry.IsFoughtAsBoss(entity.Type);
+            if (told && follows &&
+                entity.Object.Host.GetComponent<HealthManager>() is { isDead: false, hp: > 0 } duel) {
                 _wins.Watch(entity.Type, duel);
             }
 
@@ -763,14 +760,14 @@ internal class BossJoinManager {
         // head has the health, the golem that swings has none
         _livingBodies.Clear();
         foreach (var entity in _entityManager.ActiveEntities) {
-            if (BossRegistry.IsBoss(entity.Type) && entity.Object.Host != null &&
+            if (BossRegistry.IsFoughtAsBoss(entity.Type) && entity.Object.Host != null &&
                 entity.Object.Host.GetComponent<HealthManager>() is { } health && IsAlive(entity, health)) {
                 _livingBodies.Add(entity.Type);
             }
         }
 
         foreach (var entity in _entityManager.ActiveEntities) {
-            if (!BossRegistry.IsBoss(entity.Type)) continue;
+            if (!BossRegistry.IsFoughtAsBoss(entity.Type)) continue;
 
             var body = entity.Object.Host;
             if (body == null || !body.activeInHierarchy) continue;

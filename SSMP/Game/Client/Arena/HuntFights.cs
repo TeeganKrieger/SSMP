@@ -43,7 +43,7 @@ internal static class HuntFights {
 
         var transform = gameObject.transform;
         foreach (var entity in ActiveEntities()) {
-            if (!BossRegistry.IsBoss(entity.Type)) continue;
+            if (!BossRegistry.IsFoughtAsBoss(entity.Type)) continue;
 
             if (entity.Object.Host != null && transform.IsChildOf(entity.Object.Host.transform) ||
                 entity.Object.Client != null && transform.IsChildOf(entity.Object.Client.transform)) return true;
@@ -55,7 +55,7 @@ internal static class HuntFights {
     /// <summary>Whether a boss is to be seen in the room.</summary>
     public static bool AnyBossHere() =>
         ActiveEntities?.Invoke().Any(
-            e => BossRegistry.IsBoss(e.Type) && (e.Object.Host != null && e.Object.Host.activeInHierarchy ||
+            e => BossRegistry.IsFoughtAsBoss(e.Type) && (e.Object.Host != null && e.Object.Host.activeInHierarchy ||
                                                  e.Object.Client != null && e.Object.Client.activeInHierarchy)
         ) == true;
 

@@ -60,6 +60,31 @@ inactive (`Slab Prisoner Set (1)`), FSMs `Control` and `Chain In Place`; the ent
 longer `... Fly` name wins over the plain one. The census build predates these entries (`registryType` empty), so no rule
 had to change.
 
+## Which fights are boss fights
+
+Decided 2026-12-28: a mini boss is not treated like a boss unless it locks you in the room.
+
+* A boss with a title card or a defeat flag is a boss, whether or not its room shuts (Moorwing, Lugoli, Seth, Skull
+  Tyrant).
+* A mini boss or elite is none. Where its battle has waves and doors of its own it counts as a gauntlet
+  (`GauntletRooms`), which gives going down, joining and the boss health factor without a registry entry.
+* `BossRegistry.IsBoss` also decides how carefully an entity is synced. A type that has neither title nor flag and locks
+  nothing stays in it and is listed in `MiniBosses`, so that `IsFoughtAsBoss` is false. Only the Gargant Gloom is.
+
+| Fight | Room shuts | Counts |
+| --- | --- | --- |
+| Skarrgard guard (Ant_02) | yes, one battle gate | as a gauntlet |
+| Skarrgard guard (Bone_East_25) | no door that closes (one that only opens, not tried) | no |
+| Rock Rollers (Bone_01, Bone_06, Bone_07) | no (Bone_01 has a battle of waves without doors) | no |
+| Jailers (Bone_East_04c, Greymoor_05) | no | no |
+| Rosary pilgrims (Bonegrave, Shellgrave) | no | no |
+| Church Rhino, Roof Crab | no | no |
+| Dice pilgrim (Coral_33) | a dice game, no fight | no |
+| Gargant Gloom (Abyss_02b) | no | no (was a boss) |
+
+Coral bridge guards, zap guard, Moss Evolver and roosting crowman: no room writes their flags in the scene dumps, so
+their rooms are not known. None of them is in the registry, so only a battle with doors would make one count.
+
 ## Follow ups (need a live scene)
 
 - Late activation rescan for scene objects that are active only after the black thread world state switches (the 2
