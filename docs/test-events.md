@@ -1864,7 +1864,8 @@ black thread cores (things with hit points): `live` they die as from a hit, with
 `item_int` with `how=live` is also a step of a shrine (`StateChangeSequence`) run as for who set it off; `flag` with
 `how=loaded` also a gate that is gone once its flag is set, for a player who has just come in.
 `kind=flag_fsm` is an FSM of the room brought to a world flag; for a Bellway station another player bought, `how` is
-the state it was put into (`Sequence Animation` plays it, `Map Up` shows it built).
+the state it was put into (`Sequence Animation` plays it, `Map Up` shows it built), and `beast_told` when the Bell
+Beast was told that it may be called.
 
 * `client_pickup_physics_kept` (client, `EntityInitializer`): `object`. Something to collect that an enemy carries (a
   Mossberry) keeps its physics on the copy, so that it falls there too and each player picks up their own.
@@ -2032,9 +2033,16 @@ A device the local player set off was reported, or another player's was played. 
 timed pressure plate, `lever`/`oldlever` lever that saves nothing, `trap` trap plate, `drop` flipping platform,
 `land`/`turn` turning spike platform, `flip` flipping mine platform, `crumble` crumbling platform, lava
 platform, trap plate or trip wire run by an FSM, `bird` a little bird that flew off (which birds sit in a room is rolled alike for everybody in the room), `beast` a
+`contact` a trigger was passed that switches enemies or gates of the room on, run by the scene host alone, `liftat`
+where the scene host's lift arrived, see `room_lift_follow`, `beast` a
 station's Bell Beast was struck (its picture or the own one; `played` where the own beast is up and
 reacts), `timed` timed switch, `lift` ride of a lift by its cage or button), `object`
 (sent), `how` (applied: `played`, `not_needed`, `riding` not turned round under the local player).
+
+### `room_lift_follow`
+
+A player who is not the scene host took over where its lift arrived. Fields: `scene`, `object`, `stop`, `how`
+(`played` rode there, `not_needed` there already, `after_ride` waits for the own ride to end).
 
 ### `room_state_sent` / `room_state_received`
 
