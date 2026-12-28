@@ -3107,6 +3107,8 @@ first, to see the menu as a player does.
   player at Tormented Trobbio's last words);
   the parts of its script that act on the hero were left out (`object`, `actions`), and the event of a left out talk
   was sent (`state`, `event`).
+  A talk of another player with a boss that is talked to itself (Second Sentinel) is a `boss_wake_asked` with
+  `fsmEvent` `talk:INTERACT`: the scene host's boss hears it and its player is left out wherever they stand.
 * `boss_starter_asked` (a player other than the scene host who started a fight at its shrine) / `boss_starter_joined`
   (the scene host's shrine runs the intro too, `from`, `to`).
 * `view_answered` (scene host): another player's view decided what the game asks the camera (at most one per kind in

@@ -131,6 +131,7 @@ internal partial class BossWakeSync {
             if (a.Invincible?.Value == false) Note(a, a.target, null, Vulnerable, null);
         });
         HookEntryRanges();
+        HookBossTalks();
         Entity.Action.RoarStun.Ended += OnRoarEnded;
         ArenaSync.BossDying += OnBossDying;
     }
@@ -336,6 +337,8 @@ internal partial class BossWakeSync {
             return "set";
         }
 
+        var talk = pending.Event.StartsWith(TalkMark, StringComparison.Ordinal);
+        var name = talk ? pending.Event.Substring(TalkMark.Length) : pending.Event;
         foreach (var fsm in host.GetComponents<PlayMakerFSM>()) {
             if (!fsm.isActiveAndEnabled || pending.Fsm.Length > 0 && fsm.FsmName != pending.Fsm) continue;
 
@@ -350,21 +353,25 @@ internal partial class BossWakeSync {
             }
 
             // Only what the state waits for: a global transition (death, stun) is never set off from outside
-            if (fsm.FsmGlobalTransitions.Any(t => t.EventName == pending.Event)) continue;
+            if (fsm.FsmGlobalTransitions.Any(t => t.EventName == name)) continue;
 
             var state = fsm.FsmStates.FirstOrDefault(s => s.Name == fsm.ActiveStateName);
-            var next = state?.Transitions.FirstOrDefault(t => t.EventName == pending.Event)?.ToState;
+            var next = state?.Transitions.FirstOrDefault(t => t.EventName == name)?.ToState;
             if (next == null) continue;
 
+            // Another player talked: the words were theirs to start, this one is left out wherever they stand
+            if (talk) {
+                if (!SkipTalk(fsm)) return "takes_hero";
+            }
             // A first meeting with a scene would hold this player, who may be elsewhere: it starts when they walk in
-            if (StateThatTakesHero(fsm, next) != null && (HostPresent(host) || !SkipTalk(fsm))) {
+            else if (StateThatTakesHero(fsm, next) != null && (HostPresent(host) || !SkipTalk(fsm))) {
                 if (!MeetsHostAnywhere.Contains((CurrentScene, host.name))) return "takes_hero";
                 if (HostBusy() != null) return "host_busy";
             }
 
             _applied[(pending.Id, pending.Event)] = Time.unscaledTime;
             ArenaSync.RemoteWakeAt = Time.unscaledTime;
-            fsm.SendEvent(pending.Event);
+            fsm.SendEvent(name);
             return "sent";
         }
 

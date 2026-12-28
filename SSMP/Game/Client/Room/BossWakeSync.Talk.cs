@@ -4,6 +4,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HutongGames.PlayMaker;
+using MonoMod.RuntimeDetour;
+using SSMP.Game.Client.Entity;
+using Logger = SSMP.Logging.Logger;
 using SSMP.Util;
 using UnityEngine;
 
@@ -43,6 +46,53 @@ internal partial class BossWakeSync {
     ];
 
     private const float BodySearchSeconds = 0.5f;
+
+    /// <summary>In a wake: the event is that of a talk with the boss itself.</summary>
+    private const string TalkMark = "talk:";
+
+    /// <summary>
+    /// A boss that is talked to itself (the Second Sentinel) hears it in the script of the original only: on the copy
+    /// of anybody else nothing would answer.
+    /// </summary>
+    private void HookBossTalks() {
+        try {
+            var method = typeof(PlayMakerNPC).GetMethod("OnStartDialogue", Members);
+            _hooks.Add(new Hook(method, (Action<Action<PlayMakerNPC>, PlayMakerNPC>) ((orig, self) => {
+                PlayMakerFSM? copy = null;
+                try {
+                    copy = AskTalk(self);
+                } catch (Exception e) {
+                    Logger.Debug($"Could not check a talk with '{self.name}': {e.Message}");
+                }
+
+                orig(self);
+                // The game switches on the script it tells, which a copy must not run
+                if (copy != null) copy.enabled = false;
+            })));
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook the talks with bosses: {e.Message}");
+        }
+    }
+
+    /// <summary>Ask the scene host if the talk is one with this player's copy of a boss.</summary>
+    /// <returns>The copy's script that the talk would tell.</returns>
+    private PlayMakerFSM? AskTalk(PlayMakerNPC npc) {
+        if (!_connected() || !_entityManager.IsSceneRoleDetermined || _entityManager.IsSceneHost) return null;
+
+        var target = npc.CustomEventTarget
+            ? npc.CustomEventTarget
+            : typeof(PlayMakerNPC).GetField("dialogueFsm", Members)?.GetValue(npc) as PlayMakerFSM;
+        var name = typeof(PlayMakerNPC).GetField("interactEvent", Members)?.GetValue(npc) as string;
+        if (!target || string.IsNullOrEmpty(name)) return null;
+
+        if (EntityOf(target!.gameObject) is not { } boss || boss.Object.Client != target.gameObject ||
+            !BossRegistry.IsBoss(boss.Type)) {
+            return null;
+        }
+
+        Ask(boss.Id, target.FsmName, TalkMark + name, 0f);
+        return target.enabled ? null : target;
+    }
 
     private PlayMakerFSM? _talkingBody;
     private float _nextBodySearch;
