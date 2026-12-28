@@ -14,8 +14,7 @@ namespace SSMP.Hooks;
 /// <summary>
 /// The game's <see cref="HeroController.SilentInstance"/> searches all objects on every call while there is no hero.
 /// Connected on the title screen, several per-frame updates ask for the hero, and each search takes milliseconds (the
-/// menu pages ran at 20 fps). On the title screen one search per frame is enough: a hero that appears registers
-/// itself when it wakes.
+/// menu pages ran at 20 fps). On the title screen one search per frame is enough until the game loads a hero.
 /// </summary>
 internal static class HeroSearchThrottle {
     private static Hook? _hook;
@@ -39,7 +38,12 @@ internal static class HeroSearchThrottle {
     }
 
     private static HeroController? OnSilentInstance(Func<HeroController?> orig) {
-        if (HeroController.UnsafeInstance != null || SceneManager.GetActiveScene().name != "Menu_Title") {
+        // From the moment the game loads the hero nothing is held back: the parts of the hero wake before the hero has
+        // registered itself, still in the title scene, and many keep what they are given here for good. A down attack
+        // that got null never bounces.
+        var gm = GameManager.UnsafeInstance;
+        if (HeroController.UnsafeInstance != null || gm == null || gm.heroPrefabHandle.IsValid() ||
+            SceneManager.GetActiveScene().name != "Menu_Title") {
             return orig();
         }
 
