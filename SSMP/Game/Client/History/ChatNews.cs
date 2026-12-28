@@ -84,7 +84,15 @@ internal class ChatNews {
         }
     }
 
+    /// <summary>A bell shrine was rung, see <see cref="World.BellToll"/>: heard whether news are wanted or not.</summary>
+    public Action<string>? Rung;
+
     public void OnNews(NewsData data) {
+        if (data.Kind == NewsKind.Bell) {
+            Rung?.Invoke(data.Subject);
+            return;
+        }
+
         if (!Wanted) return;
 
         // Worded when it is shown: by then the world has what it is about

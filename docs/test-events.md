@@ -3164,3 +3164,11 @@ begun next to a downed player; `asked` with `masks`: it went through; `taken` or
 
 * `boss_beyond_gate` (each player in a boss room, on change): `scene`, `beyond`: a shut gate stands between the hero
   and every boss, so that a boss in sight does not count and the join offer is not withheld as `close`.
+
+## Bell shrines (the toll for everybody)
+
+- `bell_loaded` `{ok, bundle, looked}`: the clip of the last toll was loaded ahead, from which bundle, after how many.
+- `bell_rung` `{flag}`: the bell of this player's room rang its last toll; told to the server.
+- `bell_sent` `{flag, player, to}` (server): the first ring of a shrine passed on to `to` players.
+- `bell_played` `{flag, how}`: `far` (another room: quieter, low-pass, echo and reverb) or `room` (the own bell did not ring).
+- `bell_skipped` `{flag, why}`: `rang_here` (the own bell rang, not twice) or `no_clip`.
