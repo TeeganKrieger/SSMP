@@ -612,7 +612,7 @@ internal partial class ArenaSync {
         if (!_gates.TryGetValue(key, out var gate) || gate.Fsm != fsm) {
             _gates[key] = gate = new Gate {
                 Fsm = fsm, Key = key,
-                Footprint = ArenaBounds.Footprint(fsm.GetComponent<Collider2D>()),
+                Footprint = ArenaBounds.DoorFootprint(fsm.gameObject),
                 Pending = _received.ContainsKey((ArenaDataKind.Gate, key))
             };
         }

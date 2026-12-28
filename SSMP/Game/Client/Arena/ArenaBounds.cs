@@ -77,6 +77,18 @@ internal static class ArenaBounds {
         );
     }
 
+    /// <summary>The area of an arena's door, else null if it has no box or polygon.</summary>
+    public static Rect? DoorFootprint(GameObject gate) {
+        var own = Footprint(gate.GetComponent<Collider2D>());
+        // The door of the Second Sentinel has a flat box of its own that lies along the floor; its child wall is what
+        // shuts it. Read as a floor, the fight is taken to be above it and everybody on the ground to have left
+        if (own is not { } flat || flat.width <= flat.height) return own;
+
+        var child = gate.transform.Find("Wall Collider");
+        var wall = child == null ? null : Footprint(child.GetComponent<Collider2D>());
+        return wall is { } upright && upright.height > upright.width ? upright : own;
+    }
+
     /// <summary>
     /// The world area of a box or polygon collider, also while it is disabled or inactive (its bounds are empty then).
     /// </summary>
