@@ -1,4 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-27: a bought station is called for too when shown built, and waits for a machine at its prompt
 
 using System;
 using System.Collections;
@@ -76,6 +78,9 @@ internal class RoomLiveState {
     /// <summary>Locks that wait, like <see cref="_waiting"/>.</summary>
     private readonly List<(string Name, bool Overlay)> _waitingFlags = [];
 
+    /// <summary>Stations whose machine stood at its prompt when they were bought.</summary>
+    private readonly HashSet<string> _stationsAtPrompt = [];
+
     /// <summary>The devices of the room, collected when first needed.</summary>
     private Component[]? _devices;
     private int _deviceScenes;
@@ -90,6 +95,7 @@ internal class RoomLiveState {
         _waitingPlatforms.Clear();
         _waiting.Clear();
         _waitingFlags.Clear();
+        _stationsAtPrompt.Clear();
         _sceneLoadedAt = Time.unscaledTime;
         _devices = null;
         _lockTalk.Clear();
@@ -703,9 +709,20 @@ internal class RoomLiveState {
         foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(
                      FindObjectsInactive.Exclude, FindObjectsSortMode.None
                  )) {
-            // One that waits: not the one the local player is just paying at
-            if (fsm.FsmName != "Unlock Behaviour" || fsm.ActiveStateName != "Inert" ||
+            if (fsm.FsmName != "Unlock Behaviour" ||
                 fsm.FsmVariables.FindFsmString("Pickup PlayerData Bool")?.Value != name) continue;
+
+            var current = fsm.ActiveStateName;
+            // At its question, which the payment guard closes: it is looked at again once the hero is free
+            if (current is "Prompt" or "End Interaction") {
+                _stationsAtPrompt.Add(name);
+                _waitingFlags.Add((name, overlay));
+                return;
+            }
+
+            // Built already: after the question the machine finds the value set and builds itself, without the rise
+            var built = current == "Map Up";
+            if (!built && current != "Inert") continue;
 
             if (IsHeroBusy()) {
                 _waitingFlags.Add((name, overlay));
@@ -713,13 +730,23 @@ internal class RoomLiveState {
             }
 
             try {
-                var state = quiet ? "Map Up" : "Sequence Animation";
-                if (fsm.FsmStates.All(s => s.Name != state)) continue;
+                var show = _stationsAtPrompt.Remove(name) && !quiet;
+                if (!built || show) {
+                    var state = quiet ? "Map Up" : "Sequence Animation";
+                    if (fsm.FsmStates.All(s => s.Name != state)) continue;
 
-                // Its prompt is switched off by the states of the payment, which are left out
-                if (fsm.TryGetComponent<InteractableBase>(out var prompt)) prompt.Deactivate(false);
-                fsm.SetState(state);
-                Log("flag_fsm", fsm.name, state);
+                    // Its prompt is switched off by the states of the payment, which are left out
+                    if (fsm.TryGetComponent<InteractableBase>(out var prompt)) prompt.Deactivate(false);
+                    fsm.SetState(state);
+                    Log("flag_fsm", fsm.name, state);
+                    built = state == "Map Up";
+                }
+
+                // "Map Up" leads nowhere: the beast waits for this and would not come until the room is entered again
+                if (built && fsm.FsmStates.Any(s => s.Name == "Allow Bellbeast Call")) {
+                    EventRegister.SendEvent("BELLWAY UNLOCKED");
+                    Log("flag_fsm", fsm.name, "beast_told");
+                }
             } catch (Exception e) {
                 Logger.Warn($"Could not show the station '{name}' on '{fsm.name}':\n{e}");
                 Log("flag_fsm", fsm.name, "failed");
