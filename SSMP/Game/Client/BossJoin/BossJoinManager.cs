@@ -619,7 +619,8 @@ internal class BossJoinManager {
             var follows = _entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost;
             var told = entity.Type == EntityType.MapperSparNPC ||
                        BossRegistry.IsBoss(entity.Type) && !BossRegistry.IsFoughtAsBoss(entity.Type);
-            if (told && follows &&
+            // The object of a beaten one may be gone already
+            if (told && follows && entity.Object.Host != null &&
                 entity.Object.Host.GetComponent<HealthManager>() is { isDead: false, hp: > 0 } duel) {
                 _wins.Watch(entity.Type, duel);
             }
