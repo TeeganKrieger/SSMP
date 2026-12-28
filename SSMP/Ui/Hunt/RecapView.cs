@@ -18,19 +18,19 @@ namespace SSMP.Ui.Hunt;
 internal class RecapView : IPageBlock {
     private const float LineStep = 64f;
     private const float VerdictHeight = 44f;
-    private const float LabelRow = 24f;
+    private const float LabelRow = 28f;
     private const float LabelGap = 8f;
-    private const float AxisHeight = 24f;
+    private const float AxisHeight = 28f;
     private const float SentenceHeight = 46f;
     /// <summary>The lanes take no more than this together, so that the block fits on the page.</summary>
     private const float LanesRoom = 300f;
     /// <summary>From <see cref="Crowd"/> players on the lanes are lower, so that the highlights stay in view.</summary>
-    private const float CrowdRoom = 236f;
+    private const float CrowdRoom = 228f;
     private const int Crowd = 6;
     private const float MostLane = 50f;
     private const float NameRoom = 230f;
     private const float Inset = 30f;
-    private const float LabelLetter = 11f;
+    private const float LabelLetter = 13f;
 
     private static readonly Color Track = new(1f, 1f, 1f, 0.1f);
     private static readonly Color Grid = new(1f, 1f, 1f, 0.13f);
@@ -63,7 +63,7 @@ internal class RecapView : IPageBlock {
 
     private float IconSize => IconFor(LaneHeight);
 
-    private static float IconFor(float lane) => Mathf.Min(40f, lane - 2f);
+    private static float IconFor(float lane) => Mathf.Min(40f, lane - 1f);
 
     private float Height => VerdictHeight + LabelGap + LabelRow * RecapLayout.LabelRows + AxisHeight +
                             LaneHeight * _recap.Players.Count + SentenceHeight;
@@ -96,7 +96,7 @@ internal class RecapView : IPageBlock {
         foreach (var tick in _layout.Ticks) {
             var x = left + tick.X;
             W.Box(box, "Tick", x, (lanes + bottom) / 2f, 2f, lanes - bottom, Grid);
-            Text(box, HuntTexts.Time(tick.At), x, axis, 90f, AxisHeight, 20, W.Faint, font);
+            Text(box, HuntTexts.Time(tick.At), x, axis, 100f, AxisHeight, 24, W.Faint, font);
         }
 
         for (var i = 0; i < _layout.Lanes.Count; i++) {
@@ -125,7 +125,7 @@ internal class RecapView : IPageBlock {
 
             var wide = line.Label.Length * LabelLetter;
             var at = Mathf.Clamp(x, left + wide / 2f, left + plot - wide / 2f);
-            Text(box, line.Label, at, high - LabelRow / 2f, wide + 20f, LabelRow, 21, color, font);
+            Text(box, line.Label, at, high - LabelRow / 2f, wide + 20f, LabelRow, 26, color, font);
         }
 
         // Icons last, so that they lie over every line
