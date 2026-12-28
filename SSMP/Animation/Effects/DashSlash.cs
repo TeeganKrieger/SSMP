@@ -2,6 +2,7 @@
 // Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Changes:
 // 2026-12-20: Pick the dash stab config by crest instead of fixed indices and handle a missing config
+// 2026-12-27: The copied dash stab is made under an inactive parent, so that its attack script never subscribes
 
 using SSMP.Internals;
 using SSMP.Networking.Packet;
@@ -88,6 +89,7 @@ internal class DashSlash : SlashBase {
 
             var slashParent = new GameObject("Dash Slash Parent");
             slashParent.transform.SetParent(playerAttacks.transform);
+            slashParent.SetActive(false);
             slashParent.transform.localPosition = Vector3.zero;
             slashParent.transform.localScale = Vector3.one;
 
@@ -99,12 +101,22 @@ internal class DashSlash : SlashBase {
             var anim = slashObj.GetComponent<tk2dSpriteAnimator>();
             var scale = dashStab.scale;
 
-            // Remove the event subscribers of DamageEnemies components, because it will call a method relating to
-            // the local HeroController, which does not exist for this artificial slash
-            foreach (var damageEnemies in slashObj.GetComponents<DamageEnemies>()) {
-                damageEnemies.EndedDamage -= dashStab.OnEndedDamage;
+            var imbuedAnim = dashStab.imbuedSlashAnim;
+            if (imbuedAnim) {
+                // Hidden by the attack's Awake, which never runs on this copy
+                var imbuedMesh = imbuedAnim.GetComponent<MeshRenderer>();
+                if (imbuedMesh) imbuedMesh.enabled = false;
             }
+
+            var clashTink = slashObj.transform.Find("Clash Tink");
+            if (clashTink && clashTink.GetComponent<PolygonCollider2D>() is { } clashPoly && clashPoly) {
+                clashPoly.enabled = false;
+            }
+
+            // Before the copy wakes up: the attack script subscribes to the damager for the own hero, whom a copy has
+            // not got
             Object.DestroyImmediate(dashStab);
+            slashParent.SetActive(true);
 
             // Play frame 0 of animator
             anim.PlayFromFrame(0);
