@@ -83,8 +83,14 @@ internal class HuntShow {
     /// <summary>Whether the show is black: the menus under it need not be hidden by anything else.</summary>
     public bool IsBlack => _alpha >= 0.99f;
 
-    /// <summary>The session is over. The end of a match goes on: it leads through a join of its own.</summary>
-    public void OnDisconnected() {
+    /// <summary>The session is over. The end of a match goes on only while it leads through a join of its own.</summary>
+    /// <param name="rejoining">The match's own way back is up; anything else ended the session.</param>
+    public void OnDisconnected(bool rejoining) {
+        if (!rejoining && _endAt >= 0f) {
+            _endAt = -1f;
+            TestEventLog.Log("hunt_show", ("what", "end_dropped"));
+        }
+
         _fresh = true;
         _inMatch = false;
         _start = _late = _spawn = false;

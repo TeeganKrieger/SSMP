@@ -49,7 +49,7 @@ internal partial class HuntManager {
     private const double CountdownSeconds = 5;
 
     /// <summary>Seconds before the first number in which the way to the spawn starts: asking, then going black.</summary>
-    private const double LeadSeconds = 1.5;
+    private const double LeadSeconds = 2.5;
 
     /// <summary>A request to load ahead that the server has not agreed to within this long counts as refused.</summary>
     private const float AgreeSeconds = 2f;

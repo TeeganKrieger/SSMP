@@ -3189,7 +3189,8 @@ begun next to a downed player; `asked` with `masks`: it went through; `taken` or
   defeat flag of a goal by a kill). Each game logs `hunt_decided` with `winner` as it shields its hero.
 * `hunt_show` (a game): what the show does. `what`: `curtain` (black for the start), `number` (`number` of a
   countdown), `start` (`team`; the curtain lifts), `late` (`team`; joined a running match), `end` (`quiet`, `team`),
-  `speed_back` (`timeScale`; the slow motion is undone), `recap` (the black gives way to it), `under_menu` (`under`,
+  `speed_back` (`timeScale`; the slow motion is undone), `recap` (the black gives way to it), `end_dropped` (the
+  session ended otherwise than by the match's own way back: nothing stays over the title), `under_menu` (`under`,
   `alpha`; the black goes below the game's pause menu, or back over everything).
 * `hunt_ticks` (a game): whether the bells of the countdowns were loaded. `ok`, `why`.
 * `hunt_tick` (a game): a countdown sound. `number` (0: the end), `clip`, `pitch`.
