@@ -378,8 +378,7 @@ internal partial class HuntUi {
         var rows = new List<PageRow> { new() { Key = "timeline", Block = _recapView } };
         // Two to a line, so that they are seen under the timeline without scrolling
         rows.AddRange(Enumerable.Range(0, (recap.Highlights.Count + 1) / 2).Select(i => new PageRow {
-            Key = "highlight:" + i, Title = recap.Highlights[i * 2], Heading = T.Highlights,
-            Right = i * 2 + 1 < recap.Highlights.Count ? recap.Highlights[i * 2 + 1] : ""
+            Key = "highlight:" + i, Heading = T.Highlights, Block = new RecapHighlights(recap.Highlights, i * 2)
         }));
         foreach (var team in HuntTexts.Sides) {
             var members = HuntTexts.Members(recap, team);
@@ -402,12 +401,8 @@ internal partial class HuntUi {
             Id = RecapPage,
             Title = HuntTexts.Title(recap, _link?.Own?.Name),
             Rows = rows,
-            // Half of a line each for two highlights side by side
-            ValueRoom = 740f,
             TwoLineHelp = true,
-            Help = row => row.Block != null ? RecapView.HelpText
-                : row.Cells != null ? HuntTexts.Legend
-                : row.Right.Length == 0 ? row.Title : $"{row.Title}\n{row.Right}",
+            Help = row => row.Block == _recapView ? RecapView.HelpText : row.Cells != null ? HuntTexts.Legend : "",
             Back = () => Go(LobbyPage),
             Buttons = [new PageButton { Label = T.ToLobby }]
         };

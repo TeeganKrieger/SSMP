@@ -1,6 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SSMP.Game.World;
 using SSMP.Ui.World;
@@ -9,6 +10,51 @@ using UnityEngine.UI;
 using W = SSMP.Ui.World.WorldWidgets;
 
 namespace SSMP.Ui.Hunt;
+
+/// <summary>
+/// Two highlights of a recap side by side. All of a recap are written in one size, the largest at which each of them
+/// fits its half.
+/// </summary>
+internal class RecapHighlights : IPageBlock {
+    private const int Size = 36;
+    private const float Inset = 70f;
+    private const float Between = 40f;
+
+    private readonly IReadOnlyList<string> _all;
+    private readonly int _first;
+
+    public RecapHighlights(IReadOnlyList<string> all, int first) {
+        _all = all;
+        _first = first;
+    }
+
+    public int Lines => 1;
+
+    public void Draw(RectTransform box, bool focused, Font? font, Action<RectTransform, Func<bool>> target) {
+        var width = box.sizeDelta.x;
+        var half = (width - Inset * 2f - Between) / 2f;
+        var size = Size;
+        foreach (var highlight in _all) {
+            var measure = W.Line(box, "", 0f, 0f, half, 50f, Size, Color.clear);
+            if (font != null) measure.font = font;
+            measure.text = highlight;
+            var wide = measure.preferredWidth;
+            if (wide > half) size = System.Math.Min(size, Mathf.FloorToInt(Size * half / wide));
+            measure.gameObject.SetActive(false);
+            UnityEngine.Object.Destroy(measure.gameObject);
+        }
+
+        for (var i = 0; i < 2 && _first + i < _all.Count; i++) {
+            var x = -width / 2f + Inset + half / 2f + i * (half + Between);
+            WorldScreen.Label(box, _all[_first + i], x, 0f, half, 50f, size, focused ? W.Gold : W.Plain, font,
+                TextAnchor.MiddleLeft);
+        }
+    }
+
+    public bool Move(int x, int y) => false;
+
+    public string Describe() => "    " + string.Join(" | ", _all.Skip(_first).Take(2));
+}
 
 /// <summary>
 /// The timeline of a recap: who was in the game when and what they did, along the time of the match. One event is
@@ -36,6 +82,8 @@ internal class RecapView : IPageBlock {
     private static readonly Color Grid = new(1f, 1f, 1f, 0.13f);
     private static readonly Color Act = new(1f, 0.85f, 0.6f, 0.6f);
     private static readonly Color Dark = new(0.05f, 0.05f, 0.06f, 0.92f);
+    /// <summary>Behind a death: the grey of the broken mask is lost on a dark disc.</summary>
+    private static readonly Color Blood = new(0.45f, 0.08f, 0.08f, 0.96f);
 
     public const string HelpText = "Left and right: the events. Up and down: the players.";
 
@@ -128,6 +176,12 @@ internal class RecapView : IPageBlock {
             Text(box, line.Label, at, high - LabelRow / 2f, wide + 20f, LabelRow, 26, color, font);
         }
 
+        // What two players took part in, such as a kill, is ringed on both lanes
+        var chosen = _layout.Row(_row);
+        var picked = _row >= 0 && _item < chosen.Count
+            ? chosen[_item].Events[System.Math.Max(0, System.Math.Min(_event, chosen[_item].Events.Count - 1))]
+            : -1;
+
         // Icons last, so that they lie over every line
         for (var row = -1; row < _layout.Lanes.Count; row++) {
             var items = _layout.Row(row);
@@ -136,7 +190,7 @@ internal class RecapView : IPageBlock {
                 var at = row;
                 var index = i;
                 var y = lanes - lane * (row + 0.5f);
-                var selected = row == _row && i == _item;
+                var selected = row == _row && i == _item || row >= 0 && item.Events.Contains(picked);
                 RectTransform mark;
                 if (row < 0) {
                     // A line is pointed at by its label
@@ -163,8 +217,11 @@ internal class RecapView : IPageBlock {
 
     private RectTransform Icon(Transform box, RecapItem item, float x, float y, float size, bool selected,
         Font? font) {
-        var back = Picture(box, "Item", x, y, size, RecapIcons.Disc, selected ? W.Gold : Dark);
-        if (selected) Picture(back, "Inner", 0f, 0f, size - 6f, RecapIcons.Disc, Dark);
+        var fill = item.Mark == RecapMark.Death ? Blood : Dark;
+        // The selected one is larger and ringed, to be found on a small screen too
+        if (selected) size += 6f;
+        var back = Picture(box, "Item", x, y, size, RecapIcons.Disc, selected ? W.Gold : fill);
+        if (selected) Picture(back, "Inner", 0f, 0f, size - 8f, RecapIcons.Disc, fill);
 
         var game = RecapIcons.Game(item.Mark, First(item));
         // The game's pictures have room around them in their rectangles, the drawn shapes too
