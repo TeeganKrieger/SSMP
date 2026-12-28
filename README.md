@@ -7,6 +7,7 @@ Changes:
 2026-12-25: renamed to SSMP-Resynced, described the features, checked and corrected commands, settings and installation
 2026-12-26: described the gamemodes, corrected what they changed
 2026-12-27: what hunters see of bodies and cocoons
+2026-12-27: /door and /flags for admins
 -->
 # SSMP-Resynced <img src="res/round_icon.svg" width="52" align="right">
 
@@ -290,6 +291,12 @@ Type these in the chat. Aliases are in brackets.
 - `/set <setting> [value]`: Show or change a [setting](#settings).
 - `/tp <player> <target>`: Teleport one player to another.
 - `/announce <message>`: Send a message to everybody.
+- `/door list [page]`, `/door open|close <number|name|all>` (`/doors`): The arena gates, doors and spikes of the room you
+  are in, and force them open or shut for everybody there, when the group is stuck. It is not saved: the room is as
+  before when it is loaded again. With `--save`, doors that the world remembers keep it (arena gates have nothing to
+  remember). Only in the game.
+- `/flags [filter] [page]`: The saved values that your room uses, each with whether it belongs to the world or to the
+  player, and the `/worlddata` command that changes it. The full list is also written to the log. Only in the game.
 - `/kick <auth key|name|IP address>`: Kick a player.
 - `/ban <auth key|name>`, `/unban <auth key|name|all>`: Ban a player, or take it back.
 - `/banip <auth key|name|IP address|Steam ID>`, `/unbanip <auth key|name|IP address|Steam ID|all>`: The same for the address or Steam account.

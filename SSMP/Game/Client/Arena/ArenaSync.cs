@@ -223,6 +223,7 @@ internal partial class ArenaSync {
         ClearBeatenDoors();
         _finalParry.Clear();
         _gateWatches.Clear();
+        _forced.Clear();
         _brokenApplied.Clear();
         _sceneLoadedAt = Time.unscaledTime;
         _dirty = true;
@@ -1051,6 +1052,11 @@ internal partial class ArenaSync {
                 gate.Pending = false;
                 gate.WaitLogged = false;
                 TestEventLog.Log("arena_beaten_gate_kept_open", ("scene", CurrentScene), ("key", gate.Key));
+                continue;
+            }
+
+            if (close && ForcedOpen(gate)) {
+                gate.Pending = false;
                 continue;
             }
 

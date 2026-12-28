@@ -14,6 +14,7 @@
 // 2026-12-25: Flea caravan, Ballow move and Bay delivery values kept when a world does not have them yet
 // 2026-12-25: Nothing is sent while spectating, and what the server sends then is noted
 // 2026-12-27: Joining an older world does not take a character's rescued fleas away
+// 2026-12-27: /door and /flags for admins
 
 using System;
 using System.Collections;
@@ -994,6 +995,18 @@ internal partial class SaveManager {
                 Logger.Debug($"Could not check persistent item {persistentFsmData.PersistentItemKey}: {e.Message}");
             }
         }
+    }
+
+    /// <summary>
+    /// Leave an item out until the room is loaded again: neither the game nor the server is to store what it shows now
+    /// (a door forced by /door).
+    /// </summary>
+    public void StopSaving(PersistentBoolItem item) {
+        typeof(PersistentItem<bool>).GetField("dontSave", BindingFlags.Instance | BindingFlags.NonPublic)
+                                    ?.SetValue(item, true);
+        _persistentFsmData.RemoveAll(
+            data => !data.IsInt && data.Owner is Component owner && owner && owner.gameObject == item.gameObject
+        );
     }
 
     /// <summary>

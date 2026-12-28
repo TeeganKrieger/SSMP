@@ -118,6 +118,9 @@ internal class SceneEffectSync {
     private int _sentCount;
     private int _shownCount;
 
+    /// <summary>The server asks for /door or /flags.</summary>
+    public event Action<SceneEffectData>? RoomAdminAsked;
+
     public SceneEffectSync(NetClient netClient, EntityManager entityManager) {
         _netClient = netClient;
         _entityManager = entityManager;
@@ -669,6 +672,11 @@ internal class SceneEffectSync {
     /// </summary>
     private void OnSceneEffect(SceneEffectData data) {
         if (string.IsNullOrEmpty(data.Key)) {
+            return;
+        }
+
+        if (data.Kind == SceneEffectData.KindRoomAdmin) {
+            RoomAdminAsked?.Invoke(data);
             return;
         }
 

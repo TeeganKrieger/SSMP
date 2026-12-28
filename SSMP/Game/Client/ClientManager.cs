@@ -24,6 +24,7 @@
 // 2026-12-27: Shared traps setting handed to the room sync
 // 2026-12-27: Chat news
 // 2026-12-27: The boss starter guard learns whether a boss fight runs
+// 2026-12-27: /door and /flags for admins
 
 using System;
 using System.Collections.Generic;
@@ -390,6 +391,7 @@ internal partial class ClientManager : IClientManager {
         PlayerEnterSceneEvent += _ => _sceneEffectSync.OnPlayerEnterScene();
         _blackScreenWatch = new BlackScreenWatch(netClient);
         _arenaSync = new ArenaSync(netClient, _entityManager, () => _playerData.Values.Any(p => p.IsInLocalScene));
+        _sceneEffectSync.RoomAdminAsked += new Room.RoomAdminTools(_arenaSync, _entityManager, _saveManager).OnRequest;
         // Gauntlets count as boss fights
         _teleportManager.GauntletRuns = () => _arenaSync.GauntletRuns;
         _roomSync = new Room.RoomSync(

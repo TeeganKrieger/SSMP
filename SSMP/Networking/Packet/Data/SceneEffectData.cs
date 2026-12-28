@@ -36,6 +36,12 @@ internal class SceneEffectData : IPacketData {
     /// </summary>
     public const byte KindDarkness = 4;
 
+    /// <summary>
+    /// Kind value for /door and /flags: the server asks a player's game to act on its room. The key is a
+    /// <see cref="SSMP.Game.World.RoomAdminRequest"/>, the flag says whether to answer in the chat.
+    /// </summary>
+    public const byte KindRoomAdmin = 5;
+
     /// <inheritdoc />
     public bool IsReliable => true;
 

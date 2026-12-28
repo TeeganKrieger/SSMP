@@ -995,6 +995,18 @@ player's arena completion is now accepted as progress (see above), so the arena 
 
 `flag`, `from` (reporting player ID), `scene`, `to` (IDs that newly got the flag; empty if all had it).
 
+## `/door` (alias `/doors`) and `/flags` — server commands, authorized only
+
+`/door list [page]`, `/door open|close <number|name|all> [--save]`, `/flags [filter] [page]`. Only for a player in a
+room. The server sends a `SceneEffect` of kind `RoomAdmin` (`list`, `flags`: to the sender; `open`, `close`: to
+everybody in the room, the others also get a chat line). Each game acts on its own room; the scene host's gate and
+entity sync carry on from there. Numbers are by path in the room, the same in every game. Without `--save` the
+persistent items on a forced door are left alone (`dontSave`, not sent) until the room is loaded again. A forced-open
+gate is not shut again by the mod in that visit.
+
+Client events: `admin_doors` (`scene`, `doors`), `admin_door` (`scene`, `shut`, `save`, `doors`), `admin_flags`
+(`scene`, `filter`, `lines`).
+
 ## `/worlddata` (alias `/wd`) — server command, authorized only (new)
 
 Reads and changes the world state stored by the server, for tests. IDs with spaces must be quoted.

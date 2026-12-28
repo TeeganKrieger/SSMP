@@ -135,6 +135,7 @@ internal partial class ArenaSync {
             // Shut it here too, unless this player stands outside or in it (then later). Never once nothing fights: the
             // room may have opened it already
             if (_fighting && Time.unscaledTime >= nextTry && gate.Fsm.isActiveAndEnabled && !IsShut(gate.Fsm.gameObject) &&
+                !ForcedOpen(gate) &&
                 (gate.Footprint == null || MayClose(gate, gate.Footprint.Value))) {
                 _heldGates[key] = Time.unscaledTime + GateVerifySeconds;
                 _applyingGate = gate;

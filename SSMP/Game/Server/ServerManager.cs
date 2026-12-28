@@ -17,6 +17,7 @@
 // 2026-12-27: Rescued fleas in the history
 // 2026-12-27: Chat news
 // 2026-12-27: Manhunt: the run is told the room a hunter looks at
+// 2026-12-27: /door and /flags for admins
 
 using System;
 using Newtonsoft.Json;
@@ -248,6 +249,8 @@ internal abstract partial class ServerManager : IServerManager {
     /// </summary>
     private readonly IServerCommand _netSimCommand;
 
+    private readonly IServerCommand _doorCommand, _flagsCommand;
+
     /// <summary>
     /// The server-side manager for teleporting players.
     /// </summary>
@@ -461,11 +464,29 @@ internal abstract partial class ServerManager : IServerManager {
         _teleportCommand = new TeleportCommand(this, _teleportManager);
         _worldDataCommand = new WorldDataCommand(this);
         _netSimCommand = new NetSimCommand();
+        var roomAdmin = new RoomAdminLink(
+            RoomOfAdmin,
+            (id, effect) => NetServer.GetUpdateManagerForClient(id)?.AddSceneEffect(effect),
+            (id, line) => NetServer.GetUpdateManagerForClient(id)?.AddChatMessage(line)
+        );
+        _doorCommand = new DoorCommand(roomAdmin);
+        _flagsCommand = new FlagsCommand(roomAdmin);
         NetworkSimulator.Changed += message => {
             foreach (var playerData in _playerData.Values) {
                 NetServer.GetUpdateManagerForClient(playerData.Id)?.AddChatMessage(message);
             }
         };
+    }
+
+    /// <summary>The room of a player for /door and /flags, null while they are in none.</summary>
+    private (string Name, string Scene, IReadOnlyList<ushort> Players)? RoomOfAdmin(ushort id) {
+        if (!FullSynchronisation || !_playerData.TryGetValue(id, out var player) ||
+            string.IsNullOrEmpty(player.CurrentScene)) return null;
+
+        return (
+            player.Username, player.CurrentScene,
+            _playerData.Values.Where(p => p.CurrentScene == player.CurrentScene).Select(p => p.Id).ToList()
+        );
     }
 
     /// <summary>
@@ -613,6 +634,8 @@ internal abstract partial class ServerManager : IServerManager {
         CommandManager.RegisterCommand(_teleportCommand);
         CommandManager.RegisterCommand(_worldDataCommand);
         CommandManager.RegisterCommand(_netSimCommand);
+        CommandManager.RegisterCommand(_doorCommand);
+        CommandManager.RegisterCommand(_flagsCommand);
     }
 
     /// <summary>
@@ -632,6 +655,8 @@ internal abstract partial class ServerManager : IServerManager {
         CommandManager.DeregisterCommand(_teleportCommand);
         CommandManager.DeregisterCommand(_worldDataCommand);
         CommandManager.DeregisterCommand(_netSimCommand);
+        CommandManager.DeregisterCommand(_doorCommand);
+        CommandManager.DeregisterCommand(_flagsCommand);
     }
 
     /// <summary>
