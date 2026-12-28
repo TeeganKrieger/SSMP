@@ -195,7 +195,7 @@ internal partial class BossDeathManager {
         EventHooks.HeroControllerDie += OnDie;
         EventHooks.InterceptsDeath = OnDeathBegins;
         EventHooks.SparesDeath.Add(SparesPinstressDeath);
-        Room.DuelLossSync.Running["Peak_07"] = () => CurrentFight is { Phase: BossFightPhase.Running };
+        Room.DuelLossSync.Running["Peak_07"] = PinstressDuelRuns;
         _watchSound.RegisterHooks();
         RegisterHuntHooks();
         RegisterReviveHooks();
@@ -309,13 +309,21 @@ internal partial class BossDeathManager {
     }
 
     /// <summary>
+    /// The server's fight begins with the first hit; the duel is on from the accepting of it, which its talk record
+    /// tells: a player can be beaten before anybody has hit her.
+    /// </summary>
+    private bool PinstressDuelRuns() =>
+        CurrentFight is { Phase: BossFightPhase.Running } || CurrentFight is not { Phase: BossFightPhase.Won } &&
+        _arenaSync.IsFightStarted(BossStarterTable.PinstressDuelKey);
+
+    /// <summary>
     /// The duel with Pinstress does not kill in the game. For the scene host her script says where to wake up; this
     /// does the same for everybody else in the room, and keeps a hit of anything else from costing the rosaries.
     /// </summary>
     private bool SparesPinstressDeath() {
         try {
             if (!_netClient.IsConnected || SceneUtil.GetCurrentSceneName() != "Peak_07" ||
-                CurrentFight is not { Phase: BossFightPhase.Running } || !PinstressDuel.SetNonLethalRespawn()) {
+                !PinstressDuelRuns() || !PinstressDuel.SetNonLethalRespawn()) {
                 return false;
             }
 

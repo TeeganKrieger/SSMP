@@ -159,6 +159,9 @@ internal static class BossStarterTable {
         string[] Dead
     );
 
+    /// <summary>The <see cref="TalkIntro.Key"/> of the duel with Pinstress.</summary>
+    public const string PinstressDuelKey = "Peak_07/Pinstress Boss/NPC";
+
     public static readonly TalkIntro[] TalkIntros = [
         new(
             "Bay_Treasure_Island", "Bay Pirate Boss", "Final Intro NPC", "Control",
@@ -204,7 +207,8 @@ internal static class BossStarterTable {
                 "To Talk", "Wake To Talk", "Enable Talk", "Check Quest", "Battle Meet", "Remeet", "Offer", "Decline",
                 "Accept"
             ],
-            [],
+            // Waits for her to get up, which a copy of her body never does: it plays the scene host's animations only
+            ["Accept"],
             "Battle Start", "START BATTLE", [], [], [],
             Repeat: new Repeatable("BATTLE CANCELLED", ["Sit Sprite", "Sleep Sprite"])
         )
