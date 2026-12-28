@@ -67,6 +67,7 @@ internal class HuntShow {
     private float _endAt = -1f;
     private int _endMatch = -1;
     private bool _quiet;
+    private bool _sounded;
     private HuntDecision? _decision;
     private HuntTeam _endTeam;
     private int _goal;
@@ -166,6 +167,8 @@ internal class HuntShow {
             return;
         }
 
+        // Found in the background while the match runs, also for who only watches
+        HuntStings.Prepare();
         if (team == HuntTeam.None) return;
 
         HuntTicks.Prepare();
@@ -298,6 +301,7 @@ internal class HuntShow {
         _endAt = Time.unscaledTime;
         _quiet = decision == null || decision.End is HuntEnd.Aborted or HuntEnd.TeamGone;
         _decision = decision;
+        _sounded = false;
         _endTeam = team;
         _goal = status.Rules.HuntGoal;
         _start = _late = _spawn = false;
@@ -336,6 +340,11 @@ internal class HuntShow {
             : won ? T.Victory : T.Defeat;
         sub = T.Reason(_decision, _goal);
         topColor = _endTeam == HuntTeam.None ? HuntUi.ColorOf(_decision.Winner) : won ? W.Gold : W.Plain;
+        if (_sounded) return;
+
+        // With the large text; who watches without a side hears the sound of the winners
+        _sounded = true;
+        HuntStings.Play(_endTeam == HuntTeam.None || won);
     }
 
     private void Slow(float time) {

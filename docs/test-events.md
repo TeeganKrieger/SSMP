@@ -3143,6 +3143,9 @@ begun next to a downed player; `asked` with `masks`: it went through; `taken` or
   `alpha`; the black goes below the game's pause menu, or back over everything).
 * `hunt_ticks` (a game): whether the bells of the countdowns were loaded. `ok`, `why`.
 * `hunt_tick` (a game): a countdown sound. `number` (0: the end), `clip`, `pitch`.
+* `hunt_sting_loaded` (a game): a sound of the end was found. `clip`, `bundle`, `seconds`.
+* `hunt_stings` (a game): the search for them ended. `found` (of 4), `looked` (bundles).
+* `hunt_sting` (a game): VICTORY or DEFEAT sounded. `victory`, `clip`.
 * `hunt_preparing` (a hunter's game): black, on the way to the room of the spawn. `station`, `left` (seconds).
 * `hunt_ready` (a hunter's game): in that room, waiting for the time. `scene`.
 * `hunt_station_refused` (a hunter's game): the chosen station closed meanwhile, the choice opens again. `station`.

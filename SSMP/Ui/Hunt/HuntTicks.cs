@@ -79,6 +79,17 @@ internal static class HuntTicks {
     /// <summary>The sound of the end of a countdown.</summary>
     public static void Go() => Play(_final, 1f, 0);
 
+    /// <summary>Make a source follow the player's sound volume: by the group of the menus' sounds.</summary>
+    internal static void FollowVolume(AudioSource source) {
+        var menu = global::UIManager.instance?.uiAudioPlayer;
+        var group = menu != null && menu.audioSource != null ? menu.audioSource.outputAudioMixerGroup : null;
+        source.outputAudioMixerGroup = group;
+        var settings = global::GameManager.SilentInstance?.gameSettings;
+        source.volume = group != null || settings == null
+            ? 1f
+            : Mathf.Clamp01(settings.masterVolume / 10f * (settings.soundVolume / 10f));
+    }
+
     private static void Play(AudioClip? clip, float pitch, int number) {
         try {
             var menu = global::UIManager.instance?.uiAudioPlayer;
@@ -91,13 +102,7 @@ internal static class HuntTicks {
                 _source.ignoreListenerPause = true;
             }
 
-            // The group of the menus' sounds follows the player's sound volume
-            var group = menu != null && menu.audioSource != null ? menu.audioSource.outputAudioMixerGroup : null;
-            _source.outputAudioMixerGroup = group;
-            var settings = global::GameManager.SilentInstance?.gameSettings;
-            _source.volume = group != null || settings == null
-                ? 1f
-                : Mathf.Clamp01(settings.masterVolume / 10f * (settings.soundVolume / 10f));
+            FollowVolume(_source);
             var played = clip != null ? clip : menu != null ? menu.slider : null;
             if (played == null) return;
 
