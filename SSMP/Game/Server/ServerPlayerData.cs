@@ -8,6 +8,7 @@
 // 2026-12-24: Added whereabouts, last map place and current room for the web page
 // 2026-12-25: Added watching a player anywhere in the world
 // 2026-12-27: Added whose display is seen from a boss fight
+// 2026-12-27: The name of a player can change while connected
 
 using System;
 using SSMP.Api.Server;
@@ -34,7 +35,7 @@ internal class ServerPlayerData : IServerPlayer {
     public bool IsAuthorized => _authorizedList.Contains(AuthKey);
 
     /// <inheritdoc />
-    public string Username { get; }
+    public string Username { get; set; }
 
     /// <inheritdoc />
     public string CurrentScene { get; set; }

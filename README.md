@@ -76,7 +76,7 @@ This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
   Needolin, or hold `G` or the left stick.
 - **Gauntlets count too**: rooms that lock you in with waves of enemies work the same way, with the health of bosses.
 - **Get a friend up** (off by default): with the setting [`ReviveInBossFights`](#bosses), a Bind next to a downed player gets
-  them up with 1 mask instead of healing you.
+  them up with 2 masks instead of healing you.
 - **Less clutter**: show the other players see-through during boss fights, only on your own screen.
 - **Rewards for all**: Needolin, Cross Stitch, Rune Rage, Silk Hearts and other things that a boss gives directly go to
   every player, even to those who were not there.
@@ -98,6 +98,7 @@ This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
 ### Hosting
 - **Menus in the style of the game** for hosting, joining, worlds and characters, for controller, keyboard and mouse.
 - **Server settings** in the pause menu, for the host and admins, while the game goes on.
+- **Your settings** in the pause menu, for everybody, while the game goes on: see [Your own settings](#your-own-settings).
 - **Standalone server** for Windows, Linux and Mac that keeps worlds without a running game, with a
   [web page](#managing-the-server-in-a-browser) to manage it.
 
@@ -232,6 +233,17 @@ A character that somebody is playing cannot be chosen. The host can rename and d
 If you join a world of which you have a newer copy, for example because you played on with somebody else, you are told so.
 The host's copy is played and yours is kept.
 
+### Your own settings
+While you play, pause and choose "Your Settings". The host and admins find it in "Server Settings", as a button next to
+"Reset all", and in a Manhunt match it is also a line of "Match". It has what "Multiplayer Settings" has in the main menu:
+
+- **Your name**: the others see the new name at once. Not while a Manhunt match runs or during an ending, and not a name
+  that somebody else has.
+- **Others in boss fights**: how solid you see the other players and their attacks during a boss fight. It counts at once.
+- **News in the chat**: on or off.
+
+All three are kept for the next time.
+
 ### Ways to connect
 - **Steam Friends**: needs no open ports. Your friends join through their friends list or an invite, which you send in
   the Steam overlay or with `/invite`. You choose whether friends, everybody or only invited players can join.
@@ -335,7 +347,7 @@ In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` ar
 | `BossDeathMode` | `Downed` | What happens when you die in a boss fight while others are still fighting. `Downed`: you stay down and get up if they win. `Normal`: back to your bench. `RespawnOutside`: back to your bench, and you sit the fight out. `Spectate`: you watch until it is over. | `bossdeath`, `deathmode` |
 | `BossJoinMode` | `Ask` | Joining a boss fight that is already running: `Off`, `Ask` or `Auto`. | `bossjoin`, `joinboss` |
 | `ReviveInBossFights` | `false` | Standard worlds with `BossDeathMode` `Downed`: a Bind next to a downed player gets them up instead of healing you. | `revive`, `bossrevive` |
-| `ReviveMasks` | `1` | How many masks a player revived like that gets up with. | `revivemasks`, `revivehealth` |
+| `ReviveMasks` | `2` | How many masks a player revived like that gets up with. | `revivemasks`, `revivehealth` |
 | `ShareBossRewards` | `true` | Abilities and items that a boss gives directly go to every player. | `bossrewards`, `sharerewards` |
 
 ### Enemies

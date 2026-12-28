@@ -18,6 +18,7 @@
 // 2026-12-27: Chat news
 // 2026-12-27: Manhunt: the run is told the room a hunter looks at
 // 2026-12-27: /door and /flags for admins
+// 2026-12-27: A connected player can ask for another name, which the server checks and tells everybody
 
 using System;
 using Newtonsoft.Json;
@@ -2053,6 +2054,55 @@ internal abstract partial class ServerManager : IServerManager {
         NetServer.GetUpdateManagerForClient(id)?.SetSceneHostTransfer(sceneName, epoch, demote: true);
     }
 
+    /// <summary>Whether a player may be called this: up to <see cref="MaxUsernameLength"/> letters and digits.</summary>
+    private static bool IsValidUsername(string name) =>
+        name.Length <= MaxUsernameLength && name.All(char.IsLetterOrDigit);
+
+    /// <summary>
+    /// A player asks for another name while connected. The answer goes to them, a new name to everybody.
+    /// </summary>
+    private void ChangePlayerName(ushort id, string name) {
+        if (!TryGetPlayerData(id, "name change", out var player)) return;
+
+        var old = player.Username;
+        var refusal = "";
+        if (name != old) {
+            if (name.Length == 0 || !IsValidUsername(name)) {
+                refusal = "Use up to 20 letters and digits.";
+            } else if (_playerData.Values.Any(other =>
+                           other.Id != id && other.Username.Equals(name, StringComparison.OrdinalIgnoreCase))) {
+                refusal = "Somebody else has this name.";
+            } else if (Worlds.InMatch) {
+                // A match counts its players by name
+                refusal = "Names cannot be changed during a match.";
+            }
+        }
+
+        var update = NetServer.GetUpdateManagerForClient(id);
+        if (refusal.Length > 0 || name == old) {
+            update?.AddPlayerSettingUpdateData(name: old, nameRefusal: refusal);
+            if (refusal.Length > 0) {
+                TestEventLog.Log("rename_refused", ("player", old), ("name", name), ("reason", refusal));
+            }
+
+            return;
+        }
+
+        player.Username = name;
+        Worlds.OnPlayerRenamed(id, name);
+        Logger.Info($"Player {id} changed their name from '{old}' to '{name}'");
+        TestEventLog.Log("player_renamed", ("id", id), ("from", old), ("to", name));
+
+        update?.AddPlayerSettingUpdateData(name: name);
+        foreach (var other in _playerData.Keys) {
+            if (other != id) {
+                NetServer.GetUpdateManagerForClient(other)?.AddOtherPlayerSettingUpdateData(id, name: name);
+            }
+        }
+
+        BroadcastMessage($"{old} is now called {name}.");
+    }
+
     /// <summary>
     /// Try to update the team for the player with the given ID.
     /// </summary>
@@ -2257,22 +2307,12 @@ internal abstract partial class ServerManager : IServerManager {
         }
 
         // Check whether the username is valid
-        if (clientInfo.Username.Length > MaxUsernameLength) {
-            Logger.Debug("  Client has username that is too long, rejected connection");
+        if (!IsValidUsername(clientInfo.Username)) {
+            Logger.Debug("  Client has a username that is too long or has invalid characters, rejected connection");
 
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
             serverInfo.ConnectionRejectedMessage = "This username cannot be used. Use up to 20 letters and digits.";
             return;
-        }
-
-        foreach (var character in clientInfo.Username) {
-            if (!char.IsLetterOrDigit(character)) {
-                Logger.Debug("  Client has invalid characters in username, rejected connection");
-
-                serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-                serverInfo.ConnectionRejectedMessage = "This username cannot be used. Use up to 20 letters and digits.";
-                return;
-            }
         }
 
         // If this is the same player reconnecting, clear the old session before we evaluate username collisions
@@ -2679,6 +2719,10 @@ internal abstract partial class ServerManager : IServerManager {
     /// <param name="id">The ID of the player.</param>
     /// <param name="playerSettingUpdate">The <see cref="ServerPlayerSettingUpdate"/> packet data.</param>
     private void OnPlayerSettingUpdate(ushort id, ServerPlayerSettingUpdate playerSettingUpdate) {
+        if (playerSettingUpdate.UpdateTypes.Contains(PlayerSettingUpdateType.Name)) {
+            ChangePlayerName(id, playerSettingUpdate.Name);
+        }
+
         if (playerSettingUpdate.UpdateTypes.Contains(PlayerSettingUpdateType.Team)) {
             if (TryUpdatePlayerTeam(id, playerSettingUpdate.Team, out var reason)) {
                 SendMessage(id, $"Team changed to '{playerSettingUpdate.Team}'");

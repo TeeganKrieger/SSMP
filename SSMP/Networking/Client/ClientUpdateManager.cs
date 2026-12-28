@@ -8,6 +8,7 @@
 // 2026-12-22 to 2026-12-23: resend queue passed on, scale turns combined, map zone sent with map position
 // 2026-12-24: several chat messages per packet; senders for quest progress, refunds and setting changes
 // 2026-12-27: Chat news
+// 2026-12-27: Sends a new name of the own player
 
 using System.Collections.Generic;
 using SSMP.Animation;
@@ -595,8 +596,8 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
     /// <param name="skinId">The ID of the skin that the player would like to switch to, or null, if the skin does not
     /// need to be updated.</param>
     /// <param name="crestType">The type of crest that the player has switched to.</param>
-    public void AddPlayerSettingUpdate(Team? team = null, byte? skinId = null, CrestType? crestType = null) {
-        if (!team.HasValue && !skinId.HasValue && !crestType.HasValue) {
+    public void AddPlayerSettingUpdate(Team? team = null, byte? skinId = null, CrestType? crestType = null, string? name = null) {
+        if (!team.HasValue && !skinId.HasValue && !crestType.HasValue && name == null) {
             return;
         }
 
@@ -624,6 +625,11 @@ internal class ClientUpdateManager : UpdateManager<ServerUpdatePacket, ServerUpd
             if (crestType.HasValue) {
                 playerSettingUpdate.UpdateTypes.Add(PlayerSettingUpdateType.Crest);
                 playerSettingUpdate.CrestType = crestType.Value;
+            }
+
+            if (name != null) {
+                playerSettingUpdate.UpdateTypes.Add(PlayerSettingUpdateType.Name);
+                playerSettingUpdate.Name = name;
             }
         }
     }

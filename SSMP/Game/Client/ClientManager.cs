@@ -25,6 +25,7 @@
 // 2026-12-27: Chat news
 // 2026-12-27: The boss starter guard learns whether a boss fight runs
 // 2026-12-27: /door and /flags for admins
+// 2026-12-27: The own settings can be changed while connected, and a player can take another name
 
 using System;
 using System.Collections.Generic;
@@ -100,6 +101,9 @@ internal partial class ClientManager : IClientManager {
 
     /// <summary>The client's side of the server settings menu.</summary>
     private readonly ServerSettingsLink _settingsLink;
+
+    /// <summary>The player's own settings while connected.</summary>
+    private OwnSettingsLink _ownSettings = null!;
 
     /// <summary>
     /// The loaded mod settings.
@@ -528,6 +532,8 @@ internal partial class ClientManager : IClientManager {
         _playerManager.Initialize();
         _animationManager.Initialize(_serverSettings);
         _uiManager.ServerSettingsMenu.Source = _settingsLink;
+        _ownSettings = new OwnSettingsLink(_modSettings, _netClient, () => _username, () => _endingSync.TakesPart);
+        _uiManager.ServerSettingsMenu.Own = _ownSettings;
         _uiManager.ServerSettingsMenu.Run = (object) _runManager as Run.IRunMenu;
         _mapManager.Initialize();
         _whereaboutsReporter.Initialize();
@@ -1873,11 +1879,51 @@ internal partial class ClientManager : IClientManager {
         TestEventLog.Log("player_death", ("id", data.Id), ("player", username));
     }
 
+    /// <summary>The server's answer to a new name of the own player.</summary>
+    private void OnOwnName(string name, string refusal) {
+        _ownSettings.Answered(refusal);
+        if (refusal.Length > 0 || name == _username) return;
+
+        _username = name;
+        _modSettings.Username = name;
+        _modSettings.Save();
+        // A rejoin uses the new name as well
+        if (_lastJoin is { } join) {
+            join.Username = name;
+            _lastJoin = join;
+        }
+
+        _worldSession.Rename(name);
+        if (HeroController.instance && HeroController.instance.gameObject) {
+            _playerManager.SetName(HeroController.instance.gameObject, name);
+        }
+
+        TestEventLog.Log("name_changed", ("player", name));
+    }
+
+    /// <summary>Another player has a new name.</summary>
+    private void OnOtherName(ushort id, string name) {
+        if (!_playerData.TryGetValue(id, out var playerData)) return;
+
+        TestEventLog.Log("player_name_changed", ("id", id), ("from", playerData.Username), ("to", name));
+        playerData.Username = name;
+        PlayerTargetRegistry.RenameRemotePlayer(id, name);
+        if (playerData.PlayerContainer != null) _playerManager.SetName(playerData.PlayerContainer, name);
+    }
+
     /// <summary>
     /// Callback method for when a player setting update is received.
     /// </summary>
     /// <param name="settingUpdate">The <see cref="ClientPlayerSettingUpdate"/> packet data.</param>
     private void OnPlayerSettingUpdate(ClientPlayerSettingUpdate settingUpdate) {
+        if (settingUpdate.UpdateTypes.Contains(PlayerSettingUpdateType.Name)) {
+            if (settingUpdate.Self) {
+                OnOwnName(settingUpdate.Name, settingUpdate.NameRefusal);
+            } else {
+                OnOtherName(settingUpdate.Id, settingUpdate.Name);
+            }
+        }
+
         if (settingUpdate.UpdateTypes.Contains(PlayerSettingUpdateType.Team)) {
             if (settingUpdate.Self) {
                 _playerManager.OnPlayerTeamUpdate(true, settingUpdate.Team);

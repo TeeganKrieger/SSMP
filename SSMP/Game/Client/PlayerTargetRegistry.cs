@@ -6,6 +6,7 @@
 // 2026-12-24: A downed player who gets up is no longer treated as dead
 // 2026-12-25: Players sitting out a lost duel count as dead for targeting
 // 2026-12-25: a character dead in a Steel Soul run is no target of enemies
+// 2026-12-27: A registered remote player can be renamed
 // 2026-12-26: The remote players of the scene can be listed
 
 using System;
@@ -45,6 +46,13 @@ internal static class PlayerTargetRegistry {
         }
 
         PlayerCollidersCache[playerObject] = playerObject.GetComponentsInChildren<Collider2D>(true);
+    }
+
+    /// <summary>A remote player has a new name.</summary>
+    public static void RenameRemotePlayer(ushort playerId, string username) {
+        if (RemotePlayerById.TryGetValue(playerId, out var playerObject)) {
+            RemotePlayerInfo[playerObject] = (playerId, username);
+        }
     }
 
     /// <summary>

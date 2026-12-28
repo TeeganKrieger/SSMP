@@ -11,6 +11,7 @@
 // 2026-12-23: Long player names no longer wrap onto a second line
 // 2026-12-24: Made the player object name constant visible to the rest of the mod
 // 2026-12-25: Name tags take the colour of the Manhunt team, where there is one
+// 2026-12-27: A name tag can get a new name
 
 using System;
 using System.Collections.Generic;
@@ -604,6 +605,14 @@ internal class PlayerManager : IPlayerManager {
         // 'selfTransform' again as a fix
         if (playerContainer.name.StartsWith("Hero_Hornet")) {
             nameObject.GetComponent<KeepWorldScalePositive>().selfTransform = nameObject.transform;
+        }
+    }
+
+    /// <summary>Put a new name on the name tag of a player, which stays as it is otherwise.</summary>
+    public void SetName(GameObject playerContainer, string name) {
+        var nameObject = playerContainer.FindGameObjectInChildren(UsernameObjectName);
+        if (nameObject != null && nameObject.GetComponent<TextMeshPro>() is { } text && text) {
+            text.text = name.ToUpper();
         }
     }
 

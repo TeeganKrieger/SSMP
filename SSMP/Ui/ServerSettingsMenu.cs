@@ -9,6 +9,7 @@ using SSMP.Game.Settings;
 using SSMP.Game.World;
 using SSMP.Game.Client.Hunt;
 using SSMP.Game.Client.Run;
+using SSMP.Game.Server;
 using SSMP.Ui.Hunt;
 using SSMP.Ui.World;
 using SSMP.Util;
@@ -25,7 +26,8 @@ namespace SSMP.Ui;
 /// with their difficulty. What was set when the world was created is greyed. In multiplayer the game goes on behind it, so it watches for
 /// everything that must close it. While it is open, and after it until the buttons are let go, the pause menu behind
 /// gets no input and the game cannot be unpaused by a press that was meant for this menu.
-/// The pages "Match" and "Run", with entries of their own, are here as well, as they need the same care.
+/// The pages "Match" and "Run", with entries of their own, are here as well, as they need the same care, and the page of
+/// the player's own settings.
 /// </summary>
 internal class ServerSettingsMenu {
     private const string Title = "Server Settings";
@@ -38,6 +40,8 @@ internal class ServerSettingsMenu {
     private const string CharactersGroup = "Characters";
     private const string MatchGroup = "Match";
     private const string RunGroup = "Run";
+    private const string OwnGroup = PauseMenuEntry.OwnText;
+    private const string NameTitle = "Your Name";
     private const string GiveUpEntry = "Give Up";
     private const string GiveUpQuestion = "Nobody can bring you back after that.";
     private const string EndRunEntry = "End the Run";
@@ -76,6 +80,15 @@ internal class ServerSettingsMenu {
     /// <summary>What a dead player of this game can do, set by the client manager.</summary>
     public IRunMenu? Run;
 
+    /// <summary>The player's own settings, set by the client manager.</summary>
+    public ISessionSettingsSource? Own;
+
+    /// <summary>The page of the player's own settings, the rows of the title menu's page.</summary>
+    private readonly OwnSettingsPage _ownPage;
+
+    /// <summary>Where "Back" leads from that page.</summary>
+    private Action _ownBack = () => { };
+
     /// <summary>Opened on the page of the match, which the other pages lead back to.</summary>
     private bool _fromMatch;
 
@@ -91,7 +104,7 @@ internal class ServerSettingsMenu {
     private bool HasRunPage => Hunt is not { InMatch: true } && (CanGiveUp || CanEndRun);
 
     /// <summary>The pages that are for everybody, not only for admins.</summary>
-    private bool OnOwnPage => _group is MatchGroup or RunGroup;
+    private bool OnOwnPage => _group is MatchGroup or RunGroup or OwnGroup;
 
     /// <summary>What the open menu shows: the real one, or a made-up one for looking at it.</summary>
     private IServerSettingsSource? _open;
@@ -119,12 +132,14 @@ internal class ServerSettingsMenu {
     private float _pauseAlpha;
 
     public ServerSettingsMenu() {
+        _ownPage = new OwnSettingsPage(() => Own!, AskOwnName, Draw, () => _ownBack());
         _screen.TakenOver = () => Close("other_menu");
         _entry = new PauseMenuEntry(kind => {
             if (Source != null) {
                 Open(Source, kind switch {
                     PauseMenuEntry.Kind.Match => MatchGroup,
                     PauseMenuEntry.Kind.Run => RunGroup,
+                    PauseMenuEntry.Kind.Own => OwnGroup,
                     _ => null
                 });
             }
@@ -155,6 +170,9 @@ internal class ServerSettingsMenu {
         _releasing = false;
         _group = group;
         _fromMatch = group == MatchGroup;
+        // Opened from its own entry, "Back" closes
+        _ownBack = () => Close("back");
+        Own?.ClearNameStatus();
         _character = null;
         if (source.Allowed) source.AskCharacters();
         _drawn = "";
@@ -288,6 +306,7 @@ internal class ServerSettingsMenu {
             entries.Add(PauseMenuEntry.Kind.Match);
         } else {
             if (allowed) entries.Add(PauseMenuEntry.Kind.Settings);
+            else if (Own != null && source is { Connected: true }) entries.Add(PauseMenuEntry.Kind.Own);
             if (HasRunPage && source is { Connected: true }) entries.Add(PauseMenuEntry.Kind.Run);
         }
 
@@ -426,7 +445,8 @@ internal class ServerSettingsMenu {
             _open.Characters is { } characters
                 ? string.Join(",", characters.Select(c => $"{c.Id}:{c.Name}:{c.Life}:{Difficulty(c.Difficulty)}"))
                 : "none",
-            Difficulty(_difficulty?.Profile));
+            Difficulty(_difficulty?.Profile),
+            Own?.Name, Own?.BossFightOpacity, Own?.NewsInChat, Own?.NameStatus);
         if (now == _drawn) return;
 
         _drawn = now;
@@ -442,6 +462,7 @@ internal class ServerSettingsMenu {
         null => Groups(select),
         MatchGroup => MatchPage(),
         RunGroup => RunPage(),
+        OwnGroup => OwnPage(),
         RulesGroup when _open!.Rules is { } rules => RulesPage(rules),
         CharactersGroup when _character != null && Find(_character) is { } character => CharacterPage(character),
         CharactersGroup when _open!.Characters != null => CharactersPage(select),
@@ -483,7 +504,9 @@ internal class ServerSettingsMenu {
             },
             Buttons = [
                 new PageButton { Label = Back },
-                new PageButton { Label = ResetAll, Press = AskResetAll, Enabled = SettingCatalog.All.Any(Changed) }
+                new PageButton { Label = ResetAll, Press = AskResetAll, Enabled = SettingCatalog.All.Any(Changed) },
+                // A button, so that it is seen without scrolling the groups
+                new PageButton { Label = OwnGroup, Press = () => GoToOwn(null), Enabled = Own != null }
             ]
         };
     }
@@ -503,6 +526,7 @@ internal class ServerSettingsMenu {
         }
 
         if (CanGiveUp) rows.Add(new PageRow { Key = "giveup", Title = GiveUpEntry });
+        if (Own != null) rows.Add(new PageRow { Key = "own", Title = OwnGroup });
         if (_open!.Allowed) rows.Add(new PageRow { Key = "settings", Title = Title });
         return new Page {
             Id = "server_settings:" + MatchGroup,
@@ -515,6 +539,9 @@ internal class ServerSettingsMenu {
                 switch (row.Key) {
                     case "settings":
                         Go(null);
+                        break;
+                    case "own":
+                        GoToOwn(MatchGroup);
                         break;
                     case "giveup":
                         AskGiveUp();
@@ -539,6 +566,30 @@ internal class ServerSettingsMenu {
             Close("match_action");
         }
     }
+
+    /// <summary>The page of the player's own settings, from the groups or the match page.</summary>
+    private void GoToOwn(string? from) {
+        _ownBack = () => Go(from);
+        Own?.ClearNameStatus();
+        Go(OwnGroup);
+    }
+
+    private Page OwnPage() {
+        var page = _ownPage.Build();
+        page.Id = "server_settings:own";
+        page.Title = OwnGroup;
+        page.Error = Own!.NameStatus;
+        return page;
+    }
+
+    private void AskOwnName() => _screen.AskName(
+        NameTitle, Own!.Name, name => {
+            if (_open == null) return;
+
+            Own!.Name = name;
+            Draw();
+        }, null, (_, letter) => char.IsLetterOrDigit(letter), ServerManager.MaxUsernameLength
+    );
 
     /// <summary>What a dead player can do in a Steel Soul world, and the host with a run that waits.</summary>
     private Page RunPage() {

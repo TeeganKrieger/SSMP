@@ -6,10 +6,11 @@ using SSMP.Ui.World;
 namespace SSMP.Ui;
 
 /// <summary>
-/// The page of the multiplayer menu for what is the player's own: the name, and how solid the others are shown in boss
-/// fights. The difficulty belongs to each character and is chosen when one is made.
+/// The page for what is the player's own: the name, how solid the others are shown in boss fights and the news in the
+/// chat. It is in the multiplayer menu and, while playing, in the pause menu. The difficulty belongs to each character
+/// and is chosen when one is made.
 /// </summary>
-internal class OwnSettingsPage(Func<IMultiplayerSource> source, Action askName, Action redraw, Action back) {
+internal class OwnSettingsPage(Func<IOwnSettingsSource> source, Action askName, Action redraw, Action back) {
     private const string NameKey = "name";
     private const string OpacityKey = "opacity";
     private const string NewsKey = "news";
