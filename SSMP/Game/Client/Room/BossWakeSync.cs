@@ -282,7 +282,7 @@ internal partial class BossWakeSync {
             _toSend.RemoveAt(i);
             _send($"wake|{pending.Id.ToString(Invariant)}|{pending.Fsm}|{pending.Event}");
             TestEventLog.Log(
-                "boss_wake_asked", ("scene", CurrentScene), ("ssmpId", pending.Id), ("event", pending.Event)
+                "boss_wake_asked", ("scene", CurrentScene), ("ssmpId", pending.Id), ("fsmEvent", pending.Event)
             );
         }
 
@@ -293,7 +293,7 @@ internal partial class BossWakeSync {
 
             _toApply.RemoveAt(i);
             TestEventLog.Log(
-                "boss_wake_applied", ("scene", CurrentScene), ("ssmpId", pending.Id), ("event", pending.Event),
+                "boss_wake_applied", ("scene", CurrentScene), ("ssmpId", pending.Id), ("fsmEvent", pending.Event),
                 ("how", how)
             );
         }
@@ -313,7 +313,7 @@ internal partial class BossWakeSync {
 
             _cleanup.RemoveAt(i);
             EventRegister.SendEvent(eventName);
-            TestEventLog.Log("boss_wake_cleanup", ("scene", CurrentScene), ("event", eventName));
+            TestEventLog.Log("boss_wake_cleanup", ("scene", CurrentScene), ("fsmEvent", eventName));
         }
     }
 
@@ -383,7 +383,7 @@ internal partial class BossWakeSync {
 
             foreach (var gate in gates.GetComponentsInChildren<PlayMakerFSM>()) gate.SendEvent(eventName);
             TestEventLog.Log(
-                "boss_wake_cleanup", ("scene", CurrentScene), ("event", eventName), ("object", gates.name)
+                "boss_wake_cleanup", ("scene", CurrentScene), ("fsmEvent", eventName), ("object", gates.name)
             );
         }
 

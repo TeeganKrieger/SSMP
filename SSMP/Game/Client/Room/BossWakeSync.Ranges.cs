@@ -185,7 +185,7 @@ internal partial class BossWakeSync {
                     if (_skippedRanges.Add((boss.Id, state.Name, eventName))) {
                         TestEventLog.Log(
                             "boss_range_skipped", ("scene", CurrentScene), ("ssmpId", boss.Id),
-                            ("state", state.Name), ("event", eventName), ("takesHeroIn", takes)
+                            ("state", state.Name), ("fsmEvent", eventName), ("takesHeroIn", takes)
                         );
                     }
 
@@ -198,7 +198,7 @@ internal partial class BossWakeSync {
                 _applied[(boss.Id, eventName)] = Time.unscaledTime;
                 TestEventLog.Log(
                     "boss_range_wake", ("scene", CurrentScene), ("ssmpId", boss.Id), ("type", boss.Type.ToString()),
-                    ("state", state.Name), ("event", eventName), ("range", range.name)
+                    ("state", state.Name), ("fsmEvent", eventName), ("range", range.name)
                 );
                 fsm.SendEvent(eventName);
                 return;

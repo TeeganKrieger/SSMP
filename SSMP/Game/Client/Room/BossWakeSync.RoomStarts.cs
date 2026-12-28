@@ -81,7 +81,7 @@ internal partial class BossWakeSync {
         var colliders = range.GetComponents<Collider2D>();
         if (!OtherPlayers().Any(p => Touches(colliders, p))) return;
 
-        TestEventLog.Log("boss_room_started", ("scene", scene), ("state", current), ("event", start.Event));
+        TestEventLog.Log("boss_room_started", ("scene", scene), ("state", current), ("fsmEvent", start.Event));
         ArenaSync.RemoteWakeAt = Time.unscaledTime;
         if (start.Fighting != null) {
             StartWithoutHero(_room, start.Fighting, start.Event);

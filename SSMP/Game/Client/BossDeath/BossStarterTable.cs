@@ -49,6 +49,31 @@ internal static class BossStarterTable {
     );
 
     /// <summary>
+    /// A room whose boss is called out by a talk that every game has of its own, on an NPC that is no part of the boss.
+    /// Once the fight runs, the room of everybody else goes past the talk, see <see cref="BossStarterGuard"/>.
+    /// </summary>
+    /// <param name="Object">The room object with the FSM that runs the intro.</param>
+    /// <param name="Before">Its states before the NPC leaves, once it has looked up its objects.</param>
+    /// <param name="Leave">The state in which the NPC leaves, which goes on to the fight.</param>
+    /// <param name="Npc">The child that talks, with <paramref name="NpcFsm"/>.</param>
+    /// <param name="Quiet">The states of the NPC in which it holds no player.</param>
+    /// <param name="Prompt">The child that offers to challenge instead of listening.</param>
+    /// <param name="Sounds">Children whose sound belongs to the wait.</param>
+    /// <param name="StopEvent">The register event that ends the music of the wait.</param>
+    internal record RoomTalk(
+        string Scene,
+        string Object,
+        string[] Before,
+        string Leave,
+        string Npc,
+        string NpcFsm,
+        string[] Quiet,
+        string Prompt,
+        string[] Sounds,
+        string StopEvent
+    );
+
+    /// <summary>
     /// A talk on a child of a synced boss that ends with the NPC telling its boss to fight, see
     /// <see cref="IntroTalkSync"/>. The talk runs for whoever set it off; only the boss of the scene host fights.
     /// </summary>
@@ -171,6 +196,16 @@ internal static class BossStarterTable {
             // Not "Needolin Lock" before it: the others join at "Intro Flare" and would be 3.5 s ahead
             ["Intro Flare", "Judge Leap", "Lept", "End Needolin Scene", "Start Fall", "Start Refight"],
             [("Out of Range", "Intro Flare"), ("In Range", "Intro Flare"), ("Encountered", "Start Refight")]
+        )
+    ];
+
+    public static readonly RoomTalk[] RoomTalks = [
+        // Widow
+        new(
+            "Belltown_Shrine", "Boss Scene",
+            ["Unencountered", "Encountered", "Speak Pause", "Speak Ready", "Spinner Look"], "Spinner Tele Out",
+            "Speak Region", "Dialogue", ["Init", "Idle", "End"], "Challenge Region",
+            ["Audio Loop Strum", "Audio Loop Voice"], "TENSION STOP"
         )
     ];
 

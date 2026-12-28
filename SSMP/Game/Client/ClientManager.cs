@@ -23,6 +23,7 @@
 // 2026-12-27: /unstick gets the return manager
 // 2026-12-27: Shared traps setting handed to the room sync
 // 2026-12-27: Chat news
+// - 2026-12-27: the boss starter guard learns whether a boss fight runs (Widow's talk).
 
 using System;
 using System.Collections.Generic;
@@ -436,6 +437,7 @@ internal partial class ClientManager : IClientManager {
         _bossJoinManager.Joined += _sceneEffectSync.OnFightJoined;
         _roomSync.FightRunning = () => _bossJoinManager.IsFightRunning;
         _bossJoinManager.Joined += _introTalkSync.OnFightJoined;
+        _bossStarterGuard.FightRunning = () => _bossJoinManager.IsFightRunning;
         _endingSync = new Ending.EndingSync(netClient, _playerData, () => _username ?? "");
         _roomSync.EndingMessage = _endingSync.OnMessage;
         _bossDeathManager.KeepSpectating = _endingSync.KeepsSpectators;

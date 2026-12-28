@@ -33,6 +33,16 @@ internal class AdditiveSceneSync {
     /// <summary>How far loaders that exclude each other are followed.</summary>
     private const int MaxDepth = 3;
 
+    /// <summary>
+    /// Extra scenes that show a first visit, with the own value that says it was seen. Who has it is not made to watch
+    /// again because another player of the room sees it for the first time.
+    /// </summary>
+    private static readonly (string Scene, string Loader, string Seen)[] FirstVisits = [
+        ("Belltown", "Cutscene Loader", "SeenBelltownCutscene"),
+        ("Bellway_City", "Cutscene Loader", "visitedCitadel"),
+        ("Song_02", "Cutscene Loader", "visitedCitadel")
+    ];
+
     private int _depth;
     private readonly FollowedTests _tests = new();
 
@@ -291,6 +301,13 @@ internal class AdditiveSceneSync {
         // The world is the same for everybody: only what is the player's own may be overruled
         if (WorldDifference(self, claimed == main, out var field)) {
             Log(self, claimed, "world_differs", field);
+            _tests.Unfollow(room, path);
+            return result;
+        }
+
+        var seen = FirstVisits.FirstOrDefault(v => v.Scene == room && v.Loader == self.name).Seen;
+        if (seen != null && PlayerData.instance.GetBool(seen)) {
+            Log(self, claimed, "seen_already", seen);
             _tests.Unfollow(room, path);
             return result;
         }
