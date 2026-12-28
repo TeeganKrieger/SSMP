@@ -2177,8 +2177,8 @@ Father of the Flame (Belltown_08), whose lantern arms and core count hits in FSM
   than the scene host's and leaves the host's.
 * `entity_heal_flushed` (scene host): `ssmpId`, `from`, `to`. A heal that had not been sent yet was sent before another player's HP update was applied on it.
 * `entity_hp_refilled` (scene client): `ssmpId`, `from`, `to`. A beaten enemy went back to its normal HP; not sent as a hit.
-* `ending_rise_restored` (follower): `y`, `speed`, `gravity`, `body`. The own hero had lost the speed of the rise.
-* `ending_rise_ended` (follower): `leaderAtTop`, `y`. The rise was ended before the own hero was at the top.
+* `ending_rise_restored` (leader or follower): `y`, `speed`, `gravity`, `body`. The own hero had lost the speed of the rise.
+* `ending_rise_ended` (leader after the longest rise, or follower): `leaderAtTop`, `y`. The rise was ended before the own hero was at the top.
 * `ending_state_added` (follower): `state`. A step of the Lost Lace ending that is over at once for the leader was run here too.
 * `shakra_leftover` (scene client): `phase`. Their copy of Shakra's talk was still in the duel that is over and was put on.
 * `shakra_prompt_off` (every player): `state` (of their copy's talk). The duel runs and the talk prompt on Shakra was still on; it was switched off.

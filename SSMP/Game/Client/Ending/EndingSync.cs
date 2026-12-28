@@ -788,6 +788,8 @@ internal partial class EndingSync {
         _participants.Clear();
         _participants.Add(_leader);
         _wayBackSpot = _entrance;
+        _risingSince = _leaderCrashed = 0f;
+        _riseRestored = false;
         var alone = !OthersInScene;
         if (!alone) {
             var position = hero.transform.position;
@@ -814,6 +816,8 @@ internal partial class EndingSync {
             return;
         }
 
+        LeadRise(state, hero);
+
         // The sign of life: for the followers, and for who came in since, so that they can not take her
         var heard = OthersTakePart || !_committed && OthersInScene;
         if (!heard || state == _sentState && Time.unscaledTime - _sent < Heartbeat) return;
@@ -821,6 +825,19 @@ internal partial class EndingSync {
         _sentState = state;
         _sent = Time.unscaledTime;
         Send("state", Number(++_sequenceNumber), state);
+    }
+
+    /// <summary>A leader's hero can lose the speed of the rise too, and the ending would never be reached.</summary>
+    private void LeadRise(string state, HeroController? hero) {
+        if (state != "Rising" || hero == null) return;
+
+        if (_risingSince <= 0f) _risingSince = Time.unscaledTime;
+        else if (Time.unscaledTime - _risingSince > MaxRise) {
+            TestEventLog.Log("ending_rise_ended", ("leaderAtTop", false), ("y", hero.transform.position.y));
+            _sequence!.SetState("Crash");
+        } else {
+            KeepRising(hero);
+        }
     }
 
     private void Follow() {
