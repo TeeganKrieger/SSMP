@@ -17,7 +17,8 @@ namespace SSMP.Game.Client.BossDeath;
 /// Keeps the objects of <see cref="BossStarterTable"/> in step between players. Whoever starts the fight, the scene
 /// host's starter has to run its intro too, as only its boss runs: another player's start is told to it. Nobody may
 /// start once the fight started or the boss is defeated, and the players who did not start it get the rebuilt room.
-/// A player who is stuck in an intro anyway gets control back.
+/// The game gives the player who started control back at the end of the boss's roar; for one whose boss does not run
+/// the roar is let through, and a player who is stuck in an intro anyway gets control back.
 /// </summary>
 internal class BossStarterGuard {
     private const float Interval = 0.25f;
@@ -59,10 +60,13 @@ internal class BossStarterGuard {
     }
 
     public void RegisterHooks() {
+        Entity.Action.RoarStun.HeldForRoar = () => _ownIntro;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
     }
 
     public void DeregisterHooks() {
+        Entity.Action.RoarStun.HeldForRoar = null;
+        _ownIntro = false;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         foreach (var name in _objects.Keys.ToArray()) {
             SetLocked(name, false, "disconnected");
@@ -90,7 +94,8 @@ internal class BossStarterGuard {
             _introAsked = -1f;
             _introRequests.Clear();
             _starterRequests.Clear();
-            _starterAsked = _landingSince = -1f;
+            _starterAsked = _landingSince = _heldSince = -1f;
+            _ownIntro = false;
             _challenges.Clear();
             _challengeScans = 0;
             _sceneSince = Time.unscaledTime;
@@ -413,6 +418,7 @@ internal class BossStarterGuard {
             JoinStarter(starter, fsm, state, key, started || defeated);
         } else if (_entityManager.IsSceneRoleDetermined) {
             TellStarter(starter, fsm, state, key, inIntro && !started && !defeated);
+            TickOwnIntro(starter, state);
         }
 
         // Only once the FSM has looked up its objects
@@ -439,6 +445,42 @@ internal class BossStarterGuard {
     /// <summary>How long it may wait before it is told that it happened.</summary>
     private const float LandingSeconds = 3f;
 
+    /// <summary>This player, not the scene host, started the fight and is still held by it.</summary>
+    private bool _ownIntro;
+
+    /// <summary>Since when they are held after the intro of the starter ended, or -1.</summary>
+    private float _heldSince = -1f;
+
+    /// <summary>How long the roar of the boss may take after that.</summary>
+    private const float RoarSeconds = 12f;
+
+    /// <summary>
+    /// The player who started is let go by the roar of the boss. If it never reaches them they would stand there for
+    /// the whole fight and after it.
+    /// </summary>
+    private void TickOwnIntro(BossStarterTable.Starter starter, string state) {
+        if (!_ownIntro || starter.IntroStates.Contains(state) && state != "Set Respawn") {
+            _heldSince = -1f;
+            return;
+        }
+
+        var hero = HeroController.SilentInstance;
+        if (hero == null || !hero.controlReqlinquished || hero.cState.dead) {
+            _ownIntro = false;
+            return;
+        }
+
+        if (_heldSince < 0f) _heldSince = Time.unscaledTime;
+        if (Time.unscaledTime - _heldSince < RoarSeconds) return;
+
+        _ownIntro = false;
+        hero.StartAnimationControl();
+        hero.RegainControl();
+        PlayerData.instance.isInvincible = false;
+        GameCameras.instance.HUDIn();
+        TestEventLog.Log("boss_starter_released", ("scene", starter.Scene), ("object", starter.Object));
+    }
+
     /// <summary>A player other than the scene host is in the intro: tell the one whose boss runs.</summary>
     private void TellStarter(
         BossStarterTable.Starter starter, PlayMakerFSM fsm, string state, string key, bool starting
@@ -461,6 +503,7 @@ internal class BossStarterGuard {
         if (_starterAsked >= 0f && Time.unscaledTime - _starterAsked < IntroRequestSeconds) return;
 
         _starterAsked = Time.unscaledTime;
+        _ownIntro = true;
         _netClient.UpdateManager.AddRoomData(
             new RoomData { Kind = RoomDataKind.Pulse, Scene = _scene, Payload = "talk|starter|" + key }
         );

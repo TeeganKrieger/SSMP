@@ -1848,6 +1848,8 @@ sent to the server (`source`). `cancelled`: given up or refused (`reason`).
 * `boss_starter_lock`: `object`, `locked`, `reason` (`fight_started`|`defeated`|`has_reward`|`open`|`disconnected`).
 * `boss_starter_started` (scene host): `scene`, `object`. The fight record was sent.
 * `boss_starter_room` (a player who did not start the fight): `scene`, `objects` (room objects switched).
+* `boss_starter_released` (a player other than the scene host who started the fight at a shrine): the boss's roar did
+  not let them go, so control was given back: `scene`, `object`.
 * `boss_starter_stuck_released`: `scene`, `object`, `state`. The intro held the player for 20 s; control given back.
 
 ### Scene effects (music, roar hold)
@@ -2258,7 +2260,8 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `together_bind_started` (player who binds Widow or the First Sinner): `scene`, `state`. `together_held` (another
   player who is in the room then): `scene`. `together_bind_leaving` (binder): `scene`, `memory`.
   `together_followed` (the others): `scene`, `memory`; they load the memory too. `together_not_followed`: they left
-  the room first or could not be moved in time. `together_memory_end` (in the memory): `scene`; another player used
+  the room first or could not be moved in time. `together_bound_along`: they had their own bind prompt open and bind
+  too instead: `scene`, `memory`. `together_memory_end` (in the memory): `scene`; another player used
   the thing that ends it, so it starts for this player too.
 * `bind_bench_held` / `bind_bench_released` (player who does not bind Widow): the benches of Belltown_Shrine cannot be
   used until the binder is done. `binder`; `reason`: `binder_back`, `binder_gone` (disconnected), `binder_away`,

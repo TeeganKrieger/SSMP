@@ -122,6 +122,12 @@ internal static class RoarStun {
     }
 
     /// <summary>
+    /// Whether the hero is held until this roar anyway: she started the fight at its shrine, and only the end of the
+    /// boss's roar lets her go again.
+    /// </summary>
+    public static Func<bool>? HeldForRoar;
+
+    /// <summary>
     /// Hold the local hero for a roar from the given position, if they are in range and free to be held.
     /// </summary>
     public static void Start(Vector3 source, bool burst, bool noRecoil) {
@@ -140,7 +146,7 @@ internal static class RoarStun {
         } else if (reason == null && hero!.cState.swimming) {
             // The hero would not get back into the water's own states
             reason = "swimming";
-        } else if (reason == null && hero!.controlReqlinquished) {
+        } else if (reason == null && hero!.controlReqlinquished && HeldForRoar?.Invoke() != true) {
             reason = "hero_busy";
         }
 

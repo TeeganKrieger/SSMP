@@ -14,7 +14,8 @@ namespace SSMP.Game.Client.Room;
 /// A bind that leads into a memory (Widow and the First Sinner). The game takes only the player who binds. Everybody
 /// who is in the room when she starts goes into the memory with her, and the cutscene at the end of the memory starts
 /// for all of them when one of them reaches it, so they also come out together. Who comes later or is elsewhere gets the
-/// reward the way the boss reward sharing gives it.
+/// reward the way the boss reward sharing gives it. Who has her own bind prompt open then, binds along. Who has the
+/// reward already stays.
 /// </summary>
 internal class MemoryTogether {
     public const string PulseType = "together";
@@ -32,17 +33,25 @@ internal class MemoryTogether {
     /// <summary>Longest wait for a player who can not be moved yet, for example one who reads a message.</summary>
     private const float FollowSeconds = 90f;
 
-    private record Bind(string Scene, string Path, string Fsm, string[] Started, string Leaving, string Memory);
+    /// <summary>
+    /// <c>Reward</c> is what the memory gives. <c>Prompt</c> is the state in which the own FSM waits for the bind of a
+    /// player who does not run the boss's death herself, or null where only the binder is asked.
+    /// </summary>
+    private record Bind(
+        string Scene, string Path, string Fsm, string[] Started, string Leaving, string Memory, string Reward,
+        string? Prompt = null
+    );
 
     private static readonly Bind[] Binds = [
         new(
             "Belltown_Shrine", "Black Thread States Thread Only Variant/Normal World/Boss Scene/Spinner Boss",
-            "Control", ["Bind", "Bind Burst", "Rebind Ready", "Final Bind Burst"], "To Memory Scene", "Memory_Needolin"
+            "Control", ["Bind", "Bind Burst", "Rebind Ready", "Final Bind Burst"], "To Memory Scene", "Memory_Needolin",
+            "hasNeedolin"
         ),
         new(
             "Slab_10b", "Boss Scene/Shrine First Weaver NPC", "Inspection",
             ["Bind Start", "Rune Bomb FX", "Blow Start", "Bind", "Bind Burst", "Fade Pause", "Fade To Black"],
-            "To First Sinner Memory", "Memory_First_Sinner"
+            "To First Sinner Memory", "Memory_First_Sinner", "hasSilkBomb", "Bind Prompt"
         )
     ];
 
@@ -134,6 +143,9 @@ internal class MemoryTogether {
         if (parts.Length < 3 || parts[2] != scene || Binds.FirstOrDefault(b => b.Scene == scene) is not { } bind) return;
 
         if (parts[1] == "start") {
+            // Who has it saw the memory, and is not taken into it again by a player who comes to it late
+            if (PlayerData.instance?.GetBool(bind.Reward) == true) return;
+
             _held = bind;
             TestEventLog.Log("together_held", ("scene", scene));
         } else if (parts[1] == "go" && _held == bind && _due == null) {
@@ -156,6 +168,8 @@ internal class MemoryTogether {
             return;
         }
 
+        if (BindFromPrompt(bind)) return;
+
         if (!ClientTeleportManager.CanTeleportNow(out _)) return;
 
         _held = _due = null;
@@ -175,6 +189,24 @@ internal class MemoryTogether {
                 Visualization = global::GameManager.SceneLoadVisualizations.Default
             }
         );
+    }
+
+    /// <summary>
+    /// A player who talks to the same NPC has her hero held by the prompt and can not be moved. She binds too, so the
+    /// game itself takes her into the memory. The others are not told of this bind.
+    /// </summary>
+    private bool BindFromPrompt(Bind bind) {
+        if (bind.Prompt == null || Fsm(bind.Path, bind.Fsm) is not { } fsm || fsm.ActiveStateName != bind.Prompt) {
+            return false;
+        }
+
+        _held = _due = null;
+        IsFollowing = false;
+        _toldStart = true;
+        StartParty(bind.Memory);
+        TestEventLog.Log("together_bound_along", ("scene", bind.Scene), ("memory", bind.Memory));
+        fsm.SendEvent("BIND");
+        return true;
     }
 
     private void StartParty(string memory) {
@@ -234,8 +266,12 @@ internal class MemoryTogether {
     }
 
     private static string? State(string path, string name) {
-        var found = GameObject.Find(path);
-        var fsm = found == null ? null : found.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == name);
+        var fsm = Fsm(path, name);
         return fsm == null ? null : fsm.ActiveStateName;
+    }
+
+    private static PlayMakerFSM? Fsm(string path, string name) {
+        var found = GameObject.Find(path);
+        return found == null ? null : found.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == name);
     }
 }
