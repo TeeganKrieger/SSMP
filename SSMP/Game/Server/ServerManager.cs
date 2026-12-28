@@ -20,6 +20,7 @@
 // 2026-12-27: Manhunt: the run is told the room a hunter looks at
 // 2026-12-27: /door and /flags for admins
 // 2026-12-27: A connected player can ask for another name, which the server checks and tells everybody
+// 2026-12-27: Manhunt: a boss kill reaches the goal, a waiting hunter is in no boss area
 
 using System;
 using Newtonsoft.Json;
@@ -429,6 +430,7 @@ internal abstract partial class ServerManager : IServerManager {
         ArenaManager.Hunt.FollowDelay = () => Worlds.Rules?.HuntFollowDelay ?? 5;
         ArenaManager.Hunt.Changed += Worlds.OnHuntArenas;
         ArenaManager.Hunt.PresenceChanged += Worlds.OnHuntPresence;
+        ArenaManager.Hunt.IsAbsent = id => Worlds.HuntTeamOf(id) == HuntTeam.Hunter && Worlds.IsDead(id);
         Worlds.Arenas = ArenaManager.Hunt;
         // Before the death modes, which ask the tracker
         _teleportManager.BossStatusChanged += _fightTracker.OnBossStatus;
@@ -3118,7 +3120,10 @@ internal abstract partial class ServerManager : IServerManager {
     private readonly ServerLateWins _lateWins;
 
     private void OnBossDecided(ushort id, string scene) {
-        if (LateWins.FlagOf(scene) is { } flag) _fightTracker.NoteDefeated(scene, flag);
+        if (LateWins.FlagOf(scene) is { } flag) {
+            _fightTracker.NoteDefeated(scene, flag);
+            Worlds.OnHuntBossFelled(flag, _playerData.Values.Where(p => p.CurrentScene == scene).Select(p => p.Id).ToList());
+        }
 
         if (!FullSynchronisation || LateWins.NeedsSharedRewards(scene) && !InternalServerSettings.ShareBossRewards) {
             return;

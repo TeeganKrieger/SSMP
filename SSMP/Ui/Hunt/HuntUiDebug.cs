@@ -23,7 +23,7 @@ internal static class HuntUiDebug {
 
     /// <summary>
     /// Show a made-up match: <c>lobby</c>, <c>guest</c> (not the host), <c>recap</c>, <c>loading</c>, <c>running</c>,
-    /// <c>waiting</c>, <c>choice</c> or <c>paused</c>. The lobby and recap need the title screen, the rest a game.
+    /// <c>waiting</c>, <c>choice</c> or <c>paused</c>; <c>recap4</c> and <c>recap8</c> are longer matches. The lobby and recap need the title screen, the rest a game.
     /// </summary>
     public static string Show(string screen) {
         if (Ui == null) return "no ui";
@@ -47,6 +47,21 @@ internal static class HuntUiDebug {
         return "hidden";
     }
 
+    /// <summary>
+    /// The journal record and picture found for each boss of the table, to check the pictures of the recap.
+    /// </summary>
+    public static string Bosses() => string.Join("\n", SSMP.Game.Client.Reward.BossNames.ByFlag.Keys.Select(flag => {
+        var record = RecapIcons.RecordOf(flag);
+        var picture = record == null ? null : record.IconSprite;
+        return $"{flag}: {(record == null ? "-" : record.name)} {(picture == null ? "no picture" : "ok")}";
+    }));
+
+    /// <summary>
+    /// Loaded pictures of the game by their names (separated by <c>;</c>) side by side over everything, to choose
+    /// icons from. Without names: away with them.
+    /// </summary>
+    public static string Gallery(string names) => RecapGallery.Show(names);
+
     /// <summary>The page and the HUD as text.</summary>
     public static string State() => Ui?.Describe() ?? "no ui";
 
@@ -56,9 +71,10 @@ internal static class HuntUiDebug {
         return State();
     }
 
-    /// <summary>Press <c>left</c>, <c>right</c>, <c>confirm</c>, <c>back</c>, or <c>button</c> with its number.</summary>
+    /// <summary>Press <c>left</c>, <c>right</c>, <c>confirm</c>, <c>back</c>, <c>up</c>, <c>down</c>, or <c>button</c> with its number.</summary>
     public static string Press(string key) {
-        Ui?.Press(key);
+        if (key is "up" or "down") Ui?.Direct(0, key == "up" ? -1 : 1);
+        else Ui?.Press(key);
         return State();
     }
 
@@ -91,7 +107,7 @@ internal static class HuntUiDebug {
     }
 
     private static HuntStatus Make(string screen) {
-        var lobby = screen is "lobby" or "guest" or "recap";
+        var lobby = screen is "lobby" or "guest" || screen.StartsWith("recap", StringComparison.Ordinal);
         var status = new HuntStatus {
             Number = 1,
             Phase = screen switch {
@@ -114,7 +130,10 @@ internal static class HuntUiDebug {
         };
         if (lobby) {
             status.Settings = SSMP.Game.World.RuleCatalog.Store(new Game.Settings.ServerSettings());
-            if (screen == "recap") status.Recap = Recap();
+            if (screen.StartsWith("recap", StringComparison.Ordinal)) {
+                // The own player of the made-up lobby takes part, so that the title says how it went for them
+                status.Recap = RecapMock.Of(screen);
+            }
             return status;
         }
 
@@ -132,33 +151,5 @@ internal static class HuntUiDebug {
         }
 
         return status;
-    }
-
-    private static HuntRecap Recap() {
-        var events = new List<HuntEvent> {
-            new() { At = 0, Kind = HuntEventKind.Started },
-            new() { At = 90, Kind = HuntEventKind.HunterSpawned, Who = "Sam" },
-            new() { At = 200, Kind = HuntEventKind.BossBeaten, Who = "Jax", What = "defeatedBellBeast" },
-            new() { At = 300, Kind = HuntEventKind.AbilityGained, Who = "Jax", What = "hasDash" }
-        };
-        for (var i = 0; i < 20; i++) {
-            events.Add(new HuntEvent {
-                At = 400 + i * 30, Kind = HuntEventKind.Kill, Who = "Jax", By = "Sam", Area = "MOSS_CAVE"
-            });
-        }
-
-        return new HuntRecap {
-            Match = 1, Length = 1114, End = HuntEnd.RunnersDead, Winner = HuntTeam.Hunter, Events = events,
-            Highlights = ["Longest chase: Jax by Sam, 3:12", "First blood: Sam"],
-            Players = [
-                new HuntRecapPlayer {
-                    Name = "Jax", Team = HuntTeam.Runner,
-                    Stats = new HuntStats { Survived = 1114, Deaths = 2, Bosses = 1, Abilities = 1, Rooms = 40 }
-                },
-                new HuntRecapPlayer {
-                    Name = "Sam", Team = HuntTeam.Hunter, Stats = new HuntStats { Kills = 2, Deaths = 3 }
-                }
-            ]
-        };
     }
 }

@@ -39,6 +39,19 @@ internal enum HuntEventKind : byte {
     Lifeline, Left, Ended
 }
 
+/// <summary>
+/// The match is decided: nothing takes it back. It ends some seconds later, after every game has shown it.
+/// </summary>
+internal class HuntDecision {
+    [JsonProperty("end")]
+    public HuntEnd End { get; set; }
+    [JsonProperty("winner")]
+    public HuntTeam Winner { get; set; }
+    /// <summary>Of a goal reached by a kill: the boss's defeat flag.</summary>
+    [JsonProperty("what", NullValueHandling = NullValueHandling.Ignore)]
+    public string? What { get; set; }
+}
+
 /// <summary>One line of the match, for the notices and the recap.</summary>
 internal class HuntEvent {
     [JsonProperty("at")]
@@ -159,6 +172,9 @@ internal class HuntRecapPlayer {
     /// <summary>Only of who turned: their time as a runner. <see cref="Stats"/> is what came after.</summary>
     [JsonProperty("runnerStats", NullValueHandling = NullValueHandling.Ignore)]
     public HuntStats? RunnerStats { get; set; }
+    /// <summary>When they were in the game, as <see cref="HuntState.Spans"/>. Null in recaps from before.</summary>
+    [JsonProperty("spans", NullValueHandling = NullValueHandling.Ignore)]
+    public List<int>? Spans { get; set; }
 
     [JsonIgnore]
     public HuntStats AsRunner => RunnerStats ?? Stats;
@@ -190,6 +206,14 @@ internal class HuntState {
     public List<string> Order { get; set; } = [];
     [JsonProperty("events")]
     public List<HuntEvent> Events { get; set; } = [];
+    /// <summary>
+    /// When each member was in the game in the match <see cref="SpanMatch"/>, for the timeline of the recap: pairs of
+    /// clock seconds, the end of an open one is -1. By the keys of <see cref="Members"/>.
+    /// </summary>
+    [JsonProperty("spans")]
+    public Dictionary<string, List<int>> Spans { get; set; } = new();
+    [JsonProperty("spanMatch")]
+    public int SpanMatch { get; set; }
     [JsonProperty("abilities")]
     public List<string> Abilities { get; set; } = [];
     /// <summary>Who was chased the longest and by whom, and for how long.</summary>
@@ -197,6 +221,9 @@ internal class HuntState {
     public string Chase { get; set; } = "";
     [JsonProperty("chaseSeconds")]
     public int ChaseSeconds { get; set; }
+    /// <summary>Set from the moment the match is decided until it has ended.</summary>
+    [JsonProperty("decided", NullValueHandling = NullValueHandling.Ignore)]
+    public HuntDecision? Decided { get; set; }
     [JsonProperty("recap", NullValueHandling = NullValueHandling.Ignore)]
     public HuntRecap? Recap { get; set; }
 }
@@ -238,6 +265,14 @@ internal class HuntStatus {
     public List<string> FullArenas { get; set; } = [];
     /// <summary>In the lobby: the last match. Sent only with a changed <see cref="Match"/> or to who just came.</summary>
     public HuntRecap? Recap { get; set; }
+    /// <summary>While loading: seconds until everybody starts together, null before that is known.</summary>
+    public double? StartIn { get; set; }
+    public HuntDecision? Decided { get; set; }
+    /// <summary>
+    /// To a waiting hunter: the station that the server has agreed to for the next spawn, "" for the start, null if
+    /// none (<see cref="HuntActionKind.Prepare"/>).
+    /// </summary>
+    public string? Prepared { get; set; }
 }
 
 internal class HuntPlayer {
@@ -295,7 +330,12 @@ internal enum HuntActionKind : byte {
     /// <summary>The own hunter was hit by the player By; counted for the recap.</summary>
     HitTaken = 14,
     /// <summary>A Bound runner gives up.</summary>
-    GiveUp = 15
+    GiveUp = 15,
+    /// <summary>
+    /// A hunter whose time is near is about to spawn at the station Id, or at the start if null: once agreed to, the
+    /// station is not refused at the spawn.
+    /// </summary>
+    Prepare = 16
 }
 
 /// <summary>C: something that a player did in the lobby or the match. The server checks it.</summary>

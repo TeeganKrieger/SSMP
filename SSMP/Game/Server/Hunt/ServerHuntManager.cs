@@ -72,6 +72,15 @@ internal partial class ServerHuntManager {
     /// <summary>How long the loading of the runners is waited for.</summary>
     private const double LoadingSeconds = 90;
 
+    /// <summary>The hunters' games are waited for this long after those of the runners are there.</summary>
+    private const double HunterLoadingSeconds = 15;
+
+    /// <summary>The countdown to the shared start.</summary>
+    private const double StartSeconds = 7;
+
+    /// <summary>From the decision of a match to its end: the games show it, a late "who did it" still counts.</summary>
+    private const double DecidedSeconds = 5;
+
     /// <summary>The countdown after a pause.</summary>
     private const double ResumeSeconds = 5;
 
@@ -98,6 +107,9 @@ internal partial class ServerHuntManager {
     private double _second;
 
     private DateTime _loadingUntil;
+    private DateTime? _runnersLoadedAt;
+    private DateTime? _startAt;
+    private DateTime _decidedEndAt;
     private DateTime? _resumeAt;
     private string _pauseReason = "";
     /// <summary>Somebody paused on purpose: no team loses by being away.</summary>
@@ -108,7 +120,7 @@ internal partial class ServerHuntManager {
     private DateTime? _goneSince;
     private HuntTeam _gone;
 
-    /// <summary>The runners whose game has loaded and stands ready.</summary>
+    /// <summary>The players whose game has loaded and stands ready.</summary>
     private readonly HashSet<string> _loaded = [];
 
     /// <summary>When a runner who is away counts as out (infection).</summary>
@@ -143,6 +155,14 @@ internal partial class ServerHuntManager {
     public void Opened() {
         _last = Now();
         if (!InMatch) return;
+
+        // What was decided stays decided
+        if (State.Decided is { } decided) {
+            _world.SetRun(SteelSoul);
+            ResetMatch();
+            EndMatch(decided.End, decided.Winner);
+            return;
+        }
 
         State.Phase = HuntPhase.Paused;
         _world.SetRun(SteelSoul);
@@ -282,6 +302,7 @@ internal partial class ServerHuntManager {
             HuntActionKind.Ending => OnEnding(member, action),
             HuntActionKind.HitTaken => OnHitTaken(member, action),
             HuntActionKind.GiveUp => OnGiveUp(peer, member),
+            HuntActionKind.Prepare => OnPrepare(peer, member, action),
             _ => "unknown"
         };
 
@@ -431,6 +452,7 @@ internal partial class ServerHuntManager {
         state.Chase = "";
         state.ChaseSeconds = 0;
         state.Recap = null;
+        state.Decided = null;
         ResetMatch();
 
         foreach (var member in state.Members.Values) {
@@ -466,6 +488,7 @@ internal partial class ServerHuntManager {
     /// <summary>Forget what only holds while a match runs.</summary>
     private void ResetMatch() {
         _resumeAt = null;
+        _runnersLoadedAt = _startAt = null;
         _pausedByManager = false;
         _pauseReason = "";
         _goneSince = null;
@@ -479,6 +502,7 @@ internal partial class ServerHuntManager {
     private string? OnPause(HuntPeer peer) {
         if (!peer.CanManage) return "not_allowed";
         if (!InMatch) return "no_match";
+        if (State.Decided != null) return "decided";
 
         _pausedByManager = true;
         _goneSince = null;
@@ -489,7 +513,7 @@ internal partial class ServerHuntManager {
     private void Pause(string reason) {
         if (State.Phase != HuntPhase.Paused) AddEvent(HuntEventKind.Paused, "");
         State.Phase = HuntPhase.Paused;
-        _resumeAt = null;
+        _resumeAt = _startAt = null;
         _pauseReason = reason;
     }
 
@@ -529,6 +553,7 @@ internal partial class ServerHuntManager {
     private string? OnAbort(HuntPeer peer) {
         if (!peer.CanManage) return "not_allowed";
         if (!InMatch) return "no_match";
+        if (State.Decided != null) return "decided";
 
         EndMatch(HuntEnd.Aborted, HuntTeam.None);
         return null;
@@ -537,13 +562,29 @@ internal partial class ServerHuntManager {
     private string? OnLoaded(HuntPeer peer, HuntMember member) {
         if (!InMatch) return "no_match";
         if (member.Character == null || peer.Character != member.Character) return "not_picked";
-        if (member.Team != HuntTeam.Runner) return null;
-
-        _loaded.Add(peer.Key);
-        SyncRunners();
+        var news = _loaded.Add(peer.Key);
+        if (member.Team == HuntTeam.Runner) SyncRunners();
         if (!InMatch) return null;
-        if (State.Phase == HuntPhase.Loading && RunnersLoaded()) State.Phase = HuntPhase.Running;
-        return Stored();
+
+        TryStart(Now());
+        return news || member.Team == HuntTeam.Runner ? Stored() : null;
+    }
+
+    /// <summary>
+    /// Say when everybody starts, once the runners are there and the hunters are or have had their time. Whatever
+    /// happens, not later than the limit of the loading.
+    /// </summary>
+    private void TryStart(DateTime now) {
+        if (State.Phase != HuntPhase.Loading || _startAt != null || State.Decided != null) return;
+        if (now < _loadingUntil && !RunnersLoaded()) return;
+
+        _runnersLoadedAt ??= now;
+        var all = Here().All(m => _loaded.Contains(m.Peer.Key));
+        if (!all && now < _loadingUntil && now < _runnersLoadedAt.Value.AddSeconds(HunterLoadingSeconds)) return;
+
+        _startAt = now.AddSeconds(StartSeconds);
+        TestEventLog.Log("hunt_start_countdown", ("all", all), ("seconds", StartSeconds));
+        Publish();
     }
 
     private bool RunnersLoaded() => _world.Peers.All(
@@ -557,10 +598,21 @@ internal partial class ServerHuntManager {
         _last = now;
         if (!InMatch) return;
 
+        // Nothing but the end happens to a match that is decided
+        if (State.Decided is { } decided) {
+            if (now >= _decidedEndAt) EndMatch(decided.End, decided.Winner);
+            else if ((now - _sentAt).TotalSeconds >= StatusSeconds) Publish();
+            return;
+        }
+
         if (CheckGone(now)) return;
 
-        if (State.Phase == HuntPhase.Loading && (now >= _loadingUntil || RunnersLoaded())) {
+        TryStart(now);
+        if (State.Phase == HuntPhase.Loading && now >= _startAt) {
+            _startAt = null;
             State.Phase = HuntPhase.Running;
+            // The clock starts now, not with the tick before
+            passed = 0;
             Stored();
         }
 
@@ -576,9 +628,9 @@ internal partial class ServerHuntManager {
         if (State.Phase == HuntPhase.Running) {
             State.Clock += passed;
             SyncRunners();
-            if (!InMatch) return;
+            if (!InMatch || State.Decided != null) return;
             TickPlay(passed);
-            if (!InMatch) return;
+            if (!InMatch || State.Decided != null) return;
         }
 
         if ((now - _savedAt).TotalSeconds >= ClockSaveSeconds) {

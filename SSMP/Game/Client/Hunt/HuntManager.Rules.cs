@@ -132,6 +132,9 @@ internal partial class HuntManager {
         HeroController self, GameObject go, CollisionSide side, int amount, HazardType hazard,
         DamagePropertyFlags flags, bool sound
     ) {
+        // Decided: nobody can die or be hurt any more
+        if (Active && _link.IsDecided) return;
+
         if (Active && go != null) {
             var by = PlayerOf(go);
             var ofPlayer = by != null || RemoteAttackComponent.IsRemoteAttack(go);

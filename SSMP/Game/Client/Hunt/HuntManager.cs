@@ -28,8 +28,14 @@ internal partial class HuntManager {
     private const float TickSeconds = 0.2f;
     private const float LoadedSeconds = 3f;
 
-    /// <summary>How long the result is shown before the way back to the lobby.</summary>
-    private const float ResultSeconds = 8f;
+    /// <summary>From the decision to the way back to the lobby: the show is black by then (<c>HuntShow</c>).</summary>
+    private const float ResultSeconds = 5f;
+
+    /// <summary>Without a result the screen only fades first.</summary>
+    private const float QuietSeconds = 0.6f;
+
+    /// <summary>When the match was decided, 0 while it is open.</summary>
+    private float _decidedAt;
 
     private readonly HuntLink _link = HuntLink.Current;
     private readonly NetClient _netClient;
@@ -143,7 +149,7 @@ internal partial class HuntManager {
     }
 
     private void ResetCharacter() {
-        _leaveAt = 0f;
+        _leaveAt = _decidedAt = 0f;
         ResetLife();
         ResetRuleState();
         _text.Set(null);
@@ -171,6 +177,11 @@ internal partial class HuntManager {
         );
         var before = (_link.Status?.Phase, _link.Own?.Role, _link.OwnTeam);
         _link.Receive(status, own?.Id ?? _link.OwnId);
+        if (status.Phase == HuntPhase.Loading) _decidedAt = 0f;
+        if (status.Decided != null && _decidedAt <= 0f) {
+            _decidedAt = Time.unscaledTime;
+            OnDecided();
+        }
         var after = ((HuntPhase?) status.Phase, own?.Role, own?.Team ?? HuntTeam.None);
         if (before != after) {
             TestEventLog.Log(
@@ -201,8 +212,9 @@ internal partial class HuntManager {
     private void OnAction(HuntAction action) {
         if (!_netClient.IsConnected) return;
 
-        // The station that a hunter chose is where this game puts them once the server has said yes
-        if (action.Kind == HuntActionKind.Spawn) NoteSpawn(action.Id);
+        // The station that a hunter chose is where this game puts them once the server has said yes. One chosen ahead
+        // of the time is only kept: it is asked for when the time is near
+        if (action.Kind == HuntActionKind.Spawn && !NoteSpawn(action.Id)) return;
         _netClient.UpdateManager.AddHuntAction(action);
         TestEventLog.Log("hunt_action", ("kind", action.Kind.ToString()), ("id", action.Id), ("amount", action.Amount));
     }
@@ -247,14 +259,17 @@ internal partial class HuntManager {
         }
 
         if (_leaveAt <= 0f) {
-            var end = status.Phase == HuntPhase.Lobby ? _link.Recap : null;
-            var wait = end == null || end.End == HuntEnd.Aborted ? 3f : ResultSeconds;
-            _leaveAt = Time.unscaledTime + wait;
-            var line = status.Phase != HuntPhase.Lobby ? "You are a hunter now."
+            var over = status.Phase == HuntPhase.Lobby;
+            var end = over ? _link.Recap : null;
+            _leaveAt = !over ? Time.unscaledTime + 3f
+                : _decidedAt > 0f ? _decidedAt + ResultSeconds
+                : Time.unscaledTime + QuietSeconds;
+            var line = !over ? "You are a hunter now."
                 : end?.Winner == HuntTeam.Runner ? "The runners have won."
                 : end?.Winner == HuntTeam.Hunter ? "The hunters have won."
                 : "The match is over.";
-            _text.Set(line);
+            // The end has its own show; who turned has no other word of it
+            if (!over) _text.Set(line);
             UiManager.InternalChatBox.AddMessage(line);
             TestEventLog.Log("hunt_leaving", ("reason", status.Phase == HuntPhase.Lobby ? "end" : "new_character"));
         }

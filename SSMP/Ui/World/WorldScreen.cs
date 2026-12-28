@@ -1,5 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // Changed 2026-12-27: pages, questions and closing fade on the title screen.
+// Changed 2026-12-27: a row of a list can be a block that draws itself over several lines.
 
 using System;
 using System.Collections.Generic;
@@ -44,6 +45,26 @@ internal class PageRow {
     public string[]? Cells;
     /// <summary>The cells are the heads of the table.</summary>
     public bool Head;
+    /// <summary>Of a list: the row is this, drawn by itself over several lines.</summary>
+    public IPageBlock? Block;
+}
+
+/// <summary>A part of a list that draws itself, such as a timeline.</summary>
+internal interface IPageBlock {
+    /// <summary>How many lines of the list it takes.</summary>
+    int Lines { get; }
+
+    /// <summary>
+    /// Draw into a box of that many lines. <c>target</c> makes something that the mouse can point at: its action
+    /// selects it and says whether that changed anything.
+    /// </summary>
+    void Draw(RectTransform box, bool focused, Font? font, Action<RectTransform, Func<bool>> target);
+
+    /// <summary>A direction while the row is selected: false leaves it to the page.</summary>
+    bool Move(int x, int y);
+
+    /// <summary>What it shows as text, for tools.</summary>
+    string Describe();
 }
 
 /// <summary>The head of a column of a page of <see cref="PageKind.Columns"/>.</summary>
@@ -344,6 +365,9 @@ internal class WorldScreen {
     /// <summary>As the back button of the menus: closes a question, else leaves the page.</summary>
     public void Back() => GoBack();
 
+    /// <summary>As a direction of the keys, for tools.</summary>
+    public void Direct(int x, int y) => Move(x, y);
+
     /// <summary>As the confirm button on what is selected.</summary>
     public void Press() => Activate();
 
@@ -420,6 +444,7 @@ internal class WorldScreen {
             if (!row.Enabled) text.Append(" (off)");
             if (row.Dim) text.Append(" (refused)");
             text.Append('\n');
+            if (row.Block != null) text.Append(row.Block.Describe()).Append('\n');
         }
 
         for (var i = 0; i < _page.Buttons.Count; i++) {
@@ -945,20 +970,27 @@ internal class WorldScreen {
     private bool Headed(int row) => _page.Kind == PageKind.List && _page.Rows[row].Heading.Length > 0 &&
                                     (row == 0 || _page.Rows[row - 1].Heading != _page.Rows[row].Heading);
 
-    /// <summary>The line of the list that a row stands on; headings take lines too.</summary>
+    /// <summary>How many lines a row takes: only a block of a list takes more than one.</summary>
+    private int HeightOf(int row) =>
+        _page.Kind == PageKind.List && _page.Rows[row].Block is { } block ? block.Lines : 1;
+
+    /// <summary>The line of the list that a row starts on; headings take lines too.</summary>
     private int LineOf(int row) {
-        var line = row;
+        var line = 0;
         for (var i = 0; i <= row; i++) {
             if (Headed(i)) line++;
+            if (i < row) line += HeightOf(i);
         }
 
         return line;
     }
 
+    private int LastLineOf(int row) => LineOf(row) + HeightOf(row) - 1;
+
     /// <summary>The first line that has to be in view with a row: its heading, if it has one.</summary>
     private int FirstLineOf(int row) => LineOf(row) - (Headed(row) ? 1 : 0);
 
-    private int LineCount => _page.Rows.Count == 0 ? 0 : LineOf(_page.Rows.Count - 1) + 1;
+    private int LineCount => _page.Rows.Count == 0 ? 0 : LastLineOf(_page.Rows.Count - 1) + 1;
 
     private void DrawRows() {
         var rows = _page.Rows;
@@ -992,11 +1024,16 @@ internal class WorldScreen {
         };
 
         var lines = LineCount;
-        _scroll = System.Math.Max(System.Math.Min(_scroll, FirstLineOf(_row)), LineOf(_row) - visible + 1);
+        _scroll = System.Math.Max(System.Math.Min(_scroll, FirstLineOf(_row)), LastLineOf(_row) - visible + 1);
         _scroll = System.Math.Max(0, System.Math.Min(_scroll, lines - visible));
+        // A block is shown whole or not at all, without a gap where it was
+        for (var index = 0; index < _row; index++) {
+            var first = LineOf(index);
+            if (first < _scroll && first + HeightOf(index) > _scroll) _scroll = first + HeightOf(index);
+        }
 
         var line = 0;
-        for (var index = 0; index < rows.Count && line < _scroll + visible; index++, line++) {
+        for (var index = 0; index < rows.Count && line < _scroll + visible; line += HeightOf(index), index++) {
             if (Headed(index)) {
                 if (line >= _scroll) {
                     DrawHeading(_pageRoot!, rows[index].Heading, rows[index].HeadingNote,
@@ -1006,7 +1043,7 @@ internal class WorldScreen {
                 line++;
             }
 
-            if (line < _scroll || line >= _scroll + visible) continue;
+            if (line < _scroll || line + HeightOf(index) > _scroll + visible) continue;
 
             var y = top - rowHeight / 2f - (line - _scroll) * step - gap;
             switch (_page.Kind) {
@@ -1019,7 +1056,8 @@ internal class WorldScreen {
 
                     break;
                 default:
-                    DrawRow(index, y);
+                    if (rows[index].Block is { } block) DrawBlock(index, block, y + rowHeight / 2f);
+                    else DrawRow(index, y);
                     break;
             }
         }
@@ -1298,6 +1336,29 @@ internal class WorldScreen {
     private void ClearSlots() {
         foreach (var view in _slots.Values) view.Destroy();
         _slots.Clear();
+    }
+
+    private void DrawBlock(int index, IPageBlock block, float top) {
+        var height = block.Lines * RowStep - (RowStep - RowHeight);
+        var box = W.Box(_pageRoot!, "Block", 0f, top - height / 2f, RowWidth, height, Color.clear);
+        var focused = index == _row && !_onButtons && _modal == null;
+        // The block shows its selection itself
+        if (focused) _look?.HideCursors();
+        // Before the row among the targets, so that they get the pointer
+        block.Draw(box, focused, _look?.EntryFont, (rect, select) => {
+            void Point() {
+                // The pointer rests on it: only a change draws the page anew
+                if (!select() && _row == index && !_onButtons) return;
+
+                _row = index;
+                _onButtons = false;
+                PlaySelect();
+                Draw();
+            }
+
+            AddTarget(_targets, rect, Point, Point);
+        });
+        AddTarget(_targets, box, () => { }, () => Select(_page.Rows[index].Key));
     }
 
     private void DrawRow(int index, float y) {
@@ -1707,6 +1768,12 @@ internal class WorldScreen {
     }
 
     private void Move(int x, int y) {
+        if (_modal == null && !_onButtons && Selected?.Block is { } block && block.Move(x, y)) {
+            PlaySelect();
+            Draw();
+            return;
+        }
+
         if (_modal is { } modal) {
             if (GameQuestion) {
                 // Towards Yes or towards No, as they are arranged

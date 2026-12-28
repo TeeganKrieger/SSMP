@@ -55,6 +55,7 @@ internal partial class ClientManager {
             );
             // The key that leaves the cover must not pause the game under it on the way out
             if (PlayerData.instance != null) PlayerData.instance.disablePause = true;
+            ExpectOthersBack();
             // Nothing of the match's character is saved or sent from here on
             _worldSession.Abandon();
             Disconnect();

@@ -52,6 +52,7 @@ internal partial class ServerHuntManager {
         _teams = teams;
         _notPlaying = dead;
         _refused = refused;
+        NoteSpans();
     }
 
     /// <summary>Tell everybody how the match stands.</summary>
@@ -69,6 +70,7 @@ internal partial class ServerHuntManager {
             var hunter = InMatch && member.Team == HuntTeam.Hunter;
             var status = Common(players, peer.Id);
             status.CanManage = peer.CanManage;
+            status.Prepared = hunter && _prepared.TryGetValue(peer.Key, out var promised) ? promised : null;
             status.Abilities = hunter ? State.Abilities.ToList() : [];
             status.Stations = hunter && member is { Role: HuntRole.Waiting, FirstSpawn: false } ? stations : null;
             if (hunter) (status.ClosedArenas, status.EarlyArenas, status.FullArenas) = ClosedFor(peer.Id);
@@ -100,6 +102,10 @@ internal partial class ServerHuntManager {
             Rules = Rules.Clone(),
             Settings = InMatch ? null : _world.Settings,
             Clock = State.Clock,
+            StartIn = State.Phase == HuntPhase.Loading && _startAt is { } start
+                ? System.Math.Max(0, (start - Now()).TotalSeconds)
+                : null,
+            Decided = State.Decided,
             ResumeIn = _resumeAt is { } at ? System.Math.Max(0, (at - Now()).TotalSeconds) : null,
             PauseReason = State.Phase == HuntPhase.Paused ? _pauseReason : null,
             ResumeByHand = State.Phase == HuntPhase.Paused && _pausedByManager,
@@ -146,8 +152,10 @@ internal partial class ServerHuntManager {
                 RunnerStats = m.RunnerStats
             }).ToList()
         };
+        FinishRecap(recap);
         recap.Highlights = Highlights(recap);
         state.Recap = recap;
+        state.Decided = null;
         state.Phase = HuntPhase.Lobby;
 
         // The next match starts with the teams of this one

@@ -59,6 +59,31 @@ internal static class HuntTexts {
         _ => ""
     };
 
+    /// <summary>The line under the title of a recap: who won, why and after how long.</summary>
+    public static string Verdict(HuntRecap recap) {
+        var why = recap.End switch {
+            HuntEnd.GoalReached => "the goal was reached",
+            HuntEnd.RunnersDead => "all runners fell",
+            HuntEnd.TimeUp => "the time is up",
+            HuntEnd.TeamGone => "a team was gone for too long",
+            HuntEnd.Aborted => "the match was ended early",
+            _ => ""
+        };
+        return string.Join(" - ", new[] { Winner(recap), why, Time(recap.Length) }.Where(p => p.Length > 0));
+    }
+
+    /// <summary>
+    /// "VICTORY" or "DEFEAT" for the player of this name, a turned runner being a hunter. Who had no part in the match,
+    /// or a match without a winner, reads who won.
+    /// </summary>
+    public static string Title(HuntRecap recap, string? name) {
+        var own = recap.Players.FirstOrDefault(p => p.Name == name);
+        if (recap.Winner == HuntTeam.None || own == null || own.Team == HuntTeam.None) return Winner(recap);
+
+        var side = own.Turned ? HuntTeam.Hunter : own.Team;
+        return side == recap.Winner ? "VICTORY" : "DEFEAT";
+    }
+
     private static readonly Dictionary<string, string> Abilities = new() {
         ["hasDash"] = "Swift Step",
         ["hasBrolly"] = "Drifter's Cloak",
@@ -96,9 +121,8 @@ internal static class HuntTexts {
             HuntEventKind.Turned => $"{who} became a hunter",
             HuntEventKind.BossBeaten => $"{who} beat {Boss(e.What)}",
             HuntEventKind.AbilityGained => $"{who} got {Ability(e.What)}",
-            HuntEventKind.ActReached => int.TryParse(e.What, out var act)
-                ? $"{who} reached act {act}"
-                : $"{who} reached a new act",
+            HuntEventKind.ActReached => (int.TryParse(e.What, out var act) ? $"Act {act} completed" : "Goal reached") +
+                                        (who.Length == 0 ? "" : $" by {who}"),
             HuntEventKind.Paused => "Paused",
             HuntEventKind.Resumed => "Resumed",
             HuntEventKind.Lifeline => "The hunters looked for the runners",

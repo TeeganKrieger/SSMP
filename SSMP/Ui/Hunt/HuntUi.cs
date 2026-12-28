@@ -35,6 +35,7 @@ internal partial class HuntUi {
     private readonly WorldScreen _choice = new() { Dim = true };
 
     private readonly HuntHud _hud = new();
+    private readonly HuntShow _show = new();
 
     private HuntLink? _link;
     private float _statusAt;
@@ -52,6 +53,9 @@ internal partial class HuntUi {
 
     /// <summary>Whether neither lobby nor recap may open now, whatever the link says.</summary>
     public Func<bool>? Held;
+
+    /// <summary>Whether the screen of a way back is up, and whether it asks or tells something.</summary>
+    public Func<(bool Up, bool Asks)>? Cover;
 
     /// <summary>Whether the lobby or recap is on show.</summary>
     public bool IsOpen => _lobby.IsOpen;
@@ -102,6 +106,7 @@ internal partial class HuntUi {
     public void OnDisconnected() {
         _link?.Clear();
         Reset();
+        _show.OnDisconnected();
     }
 
     private void Reset() {
@@ -117,12 +122,15 @@ internal partial class HuntUi {
 
     private void Update() {
         var status = _link?.Status;
+        var cover = Cover?.Invoke() ?? (false, false);
+        _show.Update(_link, cover.Up, cover.Asks, _lobby.IsOpen);
         if (status == null) return;
 
         // The lobby stands wherever nobody is in the game: at the title screen
         if (status.Phase == HuntPhase.Lobby && AtTitle) {
             if (!_lobby.IsOpen && !WorldScreen.AnyOpen && !_leaving && Held?.Invoke() != true) OpenLobby();
-        } else if (_lobby.IsOpen) {
+        } else if (_lobby.IsOpen && (status.Phase != HuntPhase.Loading || _show.IsBlack)) {
+            // The start fades to black over the lobby
             _lobby.Close();
             Log("lobby", "closed");
         }
@@ -130,7 +138,7 @@ internal partial class HuntUi {
         if (_lobby.IsOpen) FollowRecap();
 
         UpdateChoice(status);
-        _hud.Update(status, _link!, InGame, AtTitle, ResumeIn(status), LifelineKey(), _choice.IsOpen);
+        _hud.Update(status, _link!, InGame, ResumeIn(status), LifelineKey(), _choice.IsOpen);
         ReadLifeline(status);
     }
 
@@ -189,7 +197,7 @@ internal partial class HuntUi {
 
     /// <summary>The page on show and the HUD as text, for tools.</summary>
     public string Describe() =>
-        $"{(_choice.IsOpen ? _choice : _lobby).Describe()}\nhud={_hud.State}";
+        $"{(_choice.IsOpen ? _choice : _lobby).Describe()}\nhud={_hud.State}\nshow={_show.State}";
 
     public void Select(string key) => (_choice.IsOpen ? _choice : _lobby).Select(key);
 
