@@ -207,7 +207,8 @@ internal static class BossStarterTable {
                 "To Talk", "Wake To Talk", "Enable Talk", "Check Quest", "Battle Meet", "Remeet", "Offer", "Decline",
                 "Accept"
             ],
-            [],
+            // Waits for her to get up, which a copy of her body never does: it plays the scene host's animations only
+            ["Accept"],
             "Battle Start", "START BATTLE", [], [], [],
             Repeat: new Repeatable("BATTLE CANCELLED", ["Sit Sprite", "Sleep Sprite"])
         )
