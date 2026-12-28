@@ -416,6 +416,9 @@ internal class BossStarterGuard {
         var defeated = pd.GetBool(starter.DefeatFlag);
         if (isHost) {
             JoinStarter(starter, fsm, state, key, started || defeated);
+            // The state of this tick is gone after joining: an "Idle" from before would switch the prompt on again,
+            // which then lies over the NPC that comes after the fight
+            state = fsm.ActiveStateName;
         } else if (_entityManager.IsSceneRoleDetermined) {
             TellStarter(starter, fsm, state, key, inIntro && !started && !defeated);
             TickOwnIntro(starter, state);
