@@ -216,6 +216,12 @@ internal static class BossStarterTable {
             // Not "Needolin Lock" before it: the others join at "Intro Flare" and would be 3.5 s ahead
             ["Intro Flare", "Judge Leap", "Lept", "End Needolin Scene", "Start Fall", "Start Refight"],
             [("Out of Range", "Intro Flare"), ("In Range", "Intro Flare"), ("Encountered", "Start Refight")]
+        ),
+        // Phantom: the organ plays and the gates shut where somebody walks in
+        new(
+            "Organ_01", "Boss Scene", "Start Battle",
+            ["Enter", "Organ Hit", "Organ Note", "BG Fog", "FG Antic", "FG Column", "Start Battle"],
+            [("Init", "Enter")]
         )
     ];
 

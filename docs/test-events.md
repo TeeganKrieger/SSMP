@@ -1690,6 +1690,8 @@ Keys are the hierarchy path of the BattleScene (gates: path plus FSM name). `sce
 - `entity_parked_move_skipped` (`scene`, `object`, `y`): a far move of an enemy that already waits for its wave far
   outside the room was left out, so it is not parked twice.
 * Last Judge's entrance (`Coral_Judge_Arena`, `key` = `Boss Scene/Gate L`), a door without gate events: `arena_door_held` (the room shut it, this player is outside and it stays open for him), `arena_door_shut` (he walked in), `arena_door_opened` (`why` = `won`).
+* Room intros (Last Judge, Phantom): `boss_intro_asked` (client, walked in or played first), `boss_intro_joined` (`from`, `to`: this
+  room's script was moved into the intro), `boss_intro_skipped` (the joined intro did not finish by itself).
 - Any: `arena_start_pending` (`key`, `role` unknown/client/expired: a start that is kept up for 30 s), `arena_reset`
   (the server forgot the scene's arenas; server: `arena_scene_reset`).
 - Others: `arena_start_requested` (`key`), `arena_state_applied` (`key`, `phase`, `wave`, `from` local phase, `host`),
