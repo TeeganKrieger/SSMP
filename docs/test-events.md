@@ -3110,7 +3110,7 @@ of "Inventory Control"; `via` `key` or `call`): Tab in the open inventory. A tes
 
 Reviving in boss fights (setting `ReviveInBossFights`): `revive_bind` (client: `step` `start` with `player`: a Bind was
 begun next to a downed player; `asked` with `masks`: it went through; `taken` or `refused`: the server's answer, after
-`refused` the Bind heals the binder; `normal` with `reason`: it is an ordinary Bind after all). `downed_revive` (server:
+`refused` the Bind heals the binder; `normal` with `reason`: it is an ordinary Bind after all; `too_far` with `player`: the Bind began 3 to 5 units beside a downed player, who is told to stand closer). `downed_revive` (server:
 `by`, `player`, `masks` (setting `ReviveMasks`, whatever the Bind heals), `refused`: empty if taken, else `off`, `mode`, `no_fight`, `other_scene`, `not_fighting`,
 `not_downed`, `too_far`). The revived player logs `got_up` with `reason` `revived`.
 

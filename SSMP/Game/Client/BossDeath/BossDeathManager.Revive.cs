@@ -1,6 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using GlobalEnums;
@@ -22,8 +23,11 @@ namespace SSMP.Game.Client.BossDeath;
 /// server is asked to get the other one up. A Bind that is refused heals after all.
 /// </summary>
 internal partial class BossDeathManager {
-    /// <summary>Reach beside and above the body, about that of the prompt over a body in Steel Soul.</summary>
-    private const float ReviveBeside = 1.8f, ReviveAbove = 1.5f;
+    /// <summary>Reach beside and above the body, of the Bind and of the prompt over the body alike.</summary>
+    private const float ReviveBeside = 3f, ReviveAbove = 1.5f;
+
+    /// <summary>Who binds this far beside a body, out of reach, is told to stand closer, for this long.</summary>
+    private const float ReviveNearly = 5f, CloserSeconds = 3f;
 
     /// <summary>What a Bind that gives masks in no direct way counts as (Beast crest).</summary>
     private const int PlainBindMasks = 3;
@@ -53,6 +57,9 @@ internal partial class BossDeathManager {
     /// <summary>The local player was revived: they are in the fight again, not somebody to offer the way into it.</summary>
     public Action? RevivedUp;
 
+    /// <summary>The downed player that the last Bind was just too far from, while that is said.</summary>
+    private (ushort Id, string Name, Transform Body, float Until)? _closer;
+
     private JoinPrompt? _revivePrompt;
     private bool _revivePromptBroken;
 
@@ -77,6 +84,7 @@ internal partial class BossDeathManager {
         _witchCap = null;
         _reviving = null;
         _reviveAsked = null;
+        _closer = null;
         HideRevivePrompt();
     }
 
@@ -97,8 +105,11 @@ internal partial class BossDeathManager {
         _hookedBind = _bindScript;
     }
 
-    /// <summary>The nearest downed player within reach, while the own player could get them up.</summary>
-    private (ushort Id, string Name, Transform Body)? ReviveTarget(HeroController hero) {
+    /// <summary>
+    /// The nearest downed player within reach, while the own player could get them up. One that another player is
+    /// binding over already comes last.
+    /// </summary>
+    private (ushort Id, string Name, Transform Body)? ReviveTarget(HeroController hero, float beside = ReviveBeside) {
         if (!ReviveOn || IsDown || hero.cState.dead || hero.cState.isMaggoted || WorldSpectator.IsSpectating ||
             PlayerData.instance.IsAnyCursed) {
             return null;
@@ -108,15 +119,19 @@ internal partial class BossDeathManager {
         if (fight is not { Phase: BossFightPhase.Running }) return null;
 
         (ushort, string, Transform)? best = null;
+        var bestTaken = true;
         var nearest = float.MaxValue;
         foreach (var id in fight.Downed) {
             if (!_playerData.TryGetValue(id, out var player) ||
                 PlayerTargetRegistry.GetRemotePlayerObject(id) is not { activeInHierarchy: true } body) continue;
 
             var from = hero.transform.position - body.transform.position;
-            if (Mathf.Abs(from.x) > ReviveBeside || Mathf.Abs(from.y) > ReviveAbove ||
-                from.sqrMagnitude >= nearest) continue;
+            if (Mathf.Abs(from.x) > beside || Mathf.Abs(from.y) > ReviveAbove) continue;
 
+            var taken = IsBeingRevived(id, fight.Downed);
+            if (best != null && (taken != bestTaken ? taken : from.sqrMagnitude >= nearest)) continue;
+
+            bestTaken = taken;
             nearest = from.sqrMagnitude;
             best = (id, player.Username, body.transform);
         }
@@ -124,13 +139,54 @@ internal partial class BossDeathManager {
         return best;
     }
 
+    /// <summary>
+    /// Whether another player is binding over this body: as seen here, by their animation and by this being the body
+    /// nearest to them.
+    /// </summary>
+    private bool IsBeingRevived(ushort bodyId, ICollection<ushort> downed) {
+        foreach (var other in _playerData.Keys) {
+            if (downed.Contains(other) ||
+                PlayerTargetRegistry.GetRemotePlayerObject(other) is not { activeInHierarchy: true } player ||
+                player.GetComponent<tk2dSpriteAnimator>() is not { Playing: true, CurrentClip.name: { } clip } ||
+                !clip.StartsWith("BindCharge", StringComparison.Ordinal) &&
+                !clip.StartsWith("Rage Bind", StringComparison.Ordinal)) continue;
+
+            ushort? over = null;
+            var nearest = float.MaxValue;
+            foreach (var id in downed) {
+                if (PlayerTargetRegistry.GetRemotePlayerObject(id) is not { activeInHierarchy: true } body) continue;
+
+                var from = player.transform.position - body.transform.position;
+                if (Mathf.Abs(from.x) > ReviveBeside || Mathf.Abs(from.y) > ReviveAbove ||
+                    from.sqrMagnitude >= nearest) continue;
+
+                nearest = from.sqrMagnitude;
+                over = id;
+            }
+
+            if (over == bodyId) return true;
+        }
+
+        return false;
+    }
+
     private void OnBindStarts() {
         try {
             _reviving = null;
             _reviveDecided = false;
             _reviveMasks = 0;
+            _closer = null;
             var hero = HeroController.SilentInstance;
-            if (hero == null || ReviveTarget(hero) is not { } target) return;
+            if (hero == null) return;
+
+            if (ReviveTarget(hero) is not { } target) {
+                if (ReviveTarget(hero, ReviveNearly) is { } near) {
+                    _closer = (near.Id, near.Name, near.Body, Time.unscaledTime + CloserSeconds);
+                    TestEventLog.Log("revive_bind", ("step", "too_far"), ("player", near.Name));
+                }
+
+                return;
+            }
 
             _reviving = target.Id;
             TestEventLog.Log("revive_bind", ("step", "start"), ("player", target.Name));
@@ -198,7 +254,10 @@ internal partial class BossDeathManager {
         hero.BindCompleted();
     }
 
-    /// <summary>"Revive NAME" with the button over the body, while there is silk for a Bind.</summary>
+    /// <summary>
+    /// "Revive NAME" with the button over the body, while there is silk for a Bind; after a Bind that was just too far
+    /// away, that one has to stand closer.
+    /// </summary>
     private void UpdateRevivePrompt() {
         try {
             var hero = HeroController.SilentInstance;
@@ -211,8 +270,17 @@ internal partial class BossDeathManager {
             // A Bind that is over or was broken off
             if (_bindScript.ActiveStateName == "Idle") _reviving = null;
 
-            if (_reviving != null || hero.cState.focusing || ReviveTarget(hero) is not { } target ||
-                PlayerData.instance.silk < (_bindScript.FsmVariables.FindFsmInt("Silk Cost")?.Value ?? 9)) {
+            // No longer to be said once it is over, or they are up
+            if (_closer is { } old && (Time.unscaledTime > old.Until || old.Body == null ||
+                                       CurrentFight?.Downed.Contains(old.Id) != true)) {
+                _closer = null;
+            }
+
+            var target = _reviving != null || hero.cState.focusing ||
+                         PlayerData.instance.silk < (_bindScript.FsmVariables.FindFsmInt("Silk Cost")?.Value ?? 9)
+                ? null
+                : ReviveTarget(hero);
+            if (target == null && _closer == null) {
                 HideRevivePrompt();
                 return;
             }
@@ -224,8 +292,14 @@ internal partial class BossDeathManager {
 
             if (_revivePrompt == null) return;
 
-            _revivePrompt.Over = target.Body;
-            _revivePrompt.Show("", $"Revive {target.Name}", true, true, HeroActionButton.CAST);
+            if (target is { } body) {
+                _closer = null;
+                _revivePrompt.Over = body.Body;
+                _revivePrompt.Show("", $"Revive {body.Name}", true, true, HeroActionButton.CAST);
+            } else if (_closer is { } far) {
+                _revivePrompt.Over = far.Body;
+                _revivePrompt.Show("", $"Stand closer to revive {far.Name}", false, true);
+            }
         } catch (Exception e) {
             _revivePromptBroken = true;
             HideRevivePrompt();
