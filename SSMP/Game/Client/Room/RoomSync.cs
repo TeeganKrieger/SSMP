@@ -3,6 +3,7 @@
 // 2026-12-27: struck fused walls and pool rocks are the same for all (StruckParts), hidden heroes (HeroHiddenSync)
 // 2026-12-27: Traps and crumbling platforms shared by world setting
 // 2026-12-27: who enters later has an arena floor broken too (BrokenFloor)
+// 2026-12-27: the scene host's lift stop counts (LiftSync), contact triggers passed by others (ContactChildren)
 
 using SSMP.Animation.Effects;
 using System;
@@ -153,6 +154,7 @@ internal class RoomSync {
     private readonly MelodyPlate _melodyPlate;
     private bool _mazeCounted;
     private readonly SharedChoices _choices;
+    private readonly LiftSync _lifts;
 
     private float _enteredAt;
 
@@ -252,6 +254,10 @@ internal class RoomSync {
         _seeds = new SceneSeeds(() => _netClient.IsConnected);
         _melodyPlate = new MelodyPlate(() => _netClient.IsConnected);
         _maze = new MazeSync(() => _netClient.IsConnected, _seeds.Common);
+        _lifts = new LiftSync(
+            () => _netClient.IsConnected && entityManager.IsSceneRoleDetermined && entityManager.IsSceneHost,
+            (lift, stop) => Pulse(LiftSync.PulseType, lift, stop)
+        );
         _choices = new SharedChoices(
             () => _netClient.IsConnected && entityManager.IsSceneRoleDetermined && entityManager.IsSceneHost,
             () => _netClient.IsConnected && entityManager.IsSceneRoleDetermined && !entityManager.IsSceneHost,
@@ -368,6 +374,8 @@ internal class RoomSync {
         Add(typeof(ArmSpikePlat), nameof(ArmSpikePlat.DoHitRotate), OnHitRotate);
         Add(typeof(TimedActivator), nameof(TimedActivator.StartActiveTimer), OnTimedActivator);
         Add(typeof(LiftControl), nameof(LiftControl.MoveToNextStop), OnLiftRide);
+        Add(typeof(LiftControl), nameof(LiftControl.MoveToStop), OnLiftMove);
+        Add(typeof(ActivateChildrenOnContact), "OnTriggerEnter2D", OnContactChildren);
         Add(typeof(TimedTicker), "Tick", OnTick);
         Add(typeof(TickedPendulum), "StartTick", OnPendulumStart);
         Add(typeof(TickedPendulum), "PlaySound", OnPendulumSwing);
@@ -466,6 +474,7 @@ internal class RoomSync {
         _scriptSounds.Clear();
         _cogworkGates.Clear();
         _choices.Clear();
+        _lifts.Clear();
         _cameraZones.Clear();
         _looks.Clear();
         _needs.Clear();
@@ -551,6 +560,7 @@ internal class RoomSync {
         _bossScript.Update();
         _cogworkGates.Update();
         _choices.Update();
+        _lifts.Update();
         _cameraZones.Update();
         _grade.Update();
         _saviourRoom.Update();
@@ -816,6 +826,30 @@ internal class RoomSync {
         }
     }
 
+    private void OnLiftMove(Action<LiftControl, int, bool> orig, LiftControl self, int stop, bool isControllingCamera) {
+        orig(self, stop, isControllingCamera);
+        _lifts.OnMove(self);
+    }
+
+    /// <summary>
+    /// The local hero passed a trigger that holds entities, which only the scene host's trigger can bring to all.
+    /// </summary>
+    private void OnContactChildren(
+        Action<ActivateChildrenOnContact, Collider2D> orig, ActivateChildrenOnContact self, Collider2D collision
+    ) {
+        orig(self, collision);
+
+        var hero = HeroController.instance;
+        if (!hero || !collision || collision.GetComponentInParent<HeroController>() != hero ||
+            !_entityManager.IsSceneRoleDetermined || _entityManager.IsSceneHost ||
+            Get(self, "activated") is not true ||
+            !_entityManager.ActiveEntities.Any(e => e.Object.Host && e.Object.Host.transform.parent == self.transform)) {
+            return;
+        }
+
+        Pulse("contact", self);
+    }
+
     private void ApplyPulse(string[] parts) {
         if (parts[0] == "wake") {
             _wakes.OnPulse(parts);
@@ -956,6 +990,22 @@ internal class RoomSync {
         if (parts[0] == "start") {
             if (_entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost) {
                 _starts.Apply(int.Parse(parts[1], Invariant));
+            }
+
+            return;
+        }
+
+        if (parts[0] == LiftSync.PulseType) {
+            _lifts.OnPulse(parts);
+            return;
+        }
+
+        if (parts[0] == "contact") {
+            if (_entityManager.IsSceneRoleDetermined && _entityManager.IsSceneHost) {
+                TestEventLog.Log(
+                    "room_device_applied", ("scene", CurrentScene), ("type", parts[0]),
+                    ("how", ContactChildren.Play(FindByPath<ActivateChildrenOnContact>(parts[1])))
+                );
             }
 
             return;

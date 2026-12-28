@@ -10,6 +10,7 @@
 // 2026-12-20 to 2026-12-23: Handle special and boss deaths; removed Godhome and Hollow Knight corpse handling
 // 2026-12-22 to 2026-12-24: Special cases for Widow, Garmond, Shakra, Blueblood, the whale and hunt targets
 // 2026-12-27: No second run of a start that parks an enemy far away; a takeover switches body and renderer on again
+// 2026-12-27: A child of a contact trigger is off as the room has it, not on as while the trigger wakes
 
 using System;
 using System.Collections.Generic;
@@ -329,9 +330,11 @@ internal class Entity {
             : Object.Host.transform.lossyScale;
 
         // Store whether the host object was active and set it not active until we know if we are scene host
-        _originalIsActive = Object.Host.activeSelf;
+        // A contact trigger has its children on for a frame while it wakes (the gate spikes of Sister Splinter)
+        var roomActive = Room.ContactChildren.OwnActive(Object.Host);
+        _originalIsActive = roomActive ?? Object.Host.activeSelf;
 
-        _lastIsActive = _hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy;
+        _lastIsActive = roomActive != false && (_hasParent ? Object.Host.activeSelf : Object.Host.activeInHierarchy);
 
         // Add a position interpolation component to the enemy so we can smooth out position updates
         if (!_hasParent) {
