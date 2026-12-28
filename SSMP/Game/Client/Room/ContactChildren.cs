@@ -1,5 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
@@ -11,19 +12,22 @@ namespace SSMP.Game.Client.Room;
 /// children are entities, so only what the scene host's trigger switches on is seen.
 /// </summary>
 internal static class ContactChildren {
+    private const string GateSpike = "Splinter Queen Gate Spike";
+
     /// <summary>
-    /// The trigger switches all children on while it wakes and off again a frame later. Whether this child is on as the
-    /// room has it, or null if no trigger holds it that way now.
+    /// A trigger may switch all children on while it wakes and off again a frame later. Whether this child of one that
+    /// was not passed yet is on as the room has it, or null to take it as it stands.
     /// </summary>
     public static bool? OwnActive(GameObject child) {
         var parent = child.transform.parent;
         var trigger = parent ? parent.GetComponent<ActivateChildrenOnContact>() : null;
         if (!trigger || RoomLiveState.Get(trigger!, "activated") is true) return null;
 
-        return RoomLiveState.Get(trigger!, "children") is Dictionary<Transform, bool> children &&
-               children.TryGetValue(child.transform, out var active)
-            ? active
-            : null;
+        if (RoomLiveState.Get(trigger!, "children") is Dictionary<Transform, bool> children &&
+            children.TryGetValue(child.transform, out var active)) return active;
+
+        // Found on when the entity is set up, though off in the room's data: these only ever come up by contact
+        return child.name.StartsWith(GateSpike, StringComparison.Ordinal) ? false : null;
     }
 
     /// <summary>
