@@ -180,7 +180,7 @@ internal class RoomAdminTools {
 
             yield return new Door(
                 PathOf(fsm.transform), fsm.name, "script door", fsm.gameObject,
-                () => fsm.ActiveStateName?.IndexOf("open", StringComparison.OrdinalIgnoreCase) < 0,
+                () => WaitsShut(fsm),
                 shut => fsm.SendEvent(shut ? "CLOSE" : "OPEN")
             );
         }
@@ -199,6 +199,21 @@ internal class RoomAdminTools {
                 shut => ForceSpikes(trigger, children, shut)
             );
         }
+    }
+
+    /// <summary>
+    /// Whether a door of a script is still shut. Its states are named after what they do, so it is shut while the state
+    /// it is in waits for OPEN; one that can be opened from every state tells by the name alone.
+    /// </summary>
+    private static bool WaitsShut(PlayMakerFSM fsm) {
+        var name = fsm.ActiveStateName ?? "";
+        if (fsm.Fsm.GlobalTransitions.Any(t => t.EventName == "OPEN")) {
+            return name.IndexOf("open", StringComparison.OrdinalIgnoreCase) < 0;
+        }
+
+        return fsm.Fsm.GetState(name)?.Transitions.Any(t => t.EventName == "OPEN") == true ||
+               name.IndexOf("close", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               name.IndexOf("shut", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
     private static bool IsDoorName(string name) =>
