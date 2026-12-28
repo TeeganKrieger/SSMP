@@ -85,6 +85,9 @@ internal partial class BossDeathManager {
         _reviving = null;
         _reviveAsked = null;
         _closer = null;
+        _lifting = null;
+        ReviveLookRunner.Stop();
+        ReviveRaise.CancelAll();
         HideRevivePrompt();
     }
 
@@ -190,6 +193,7 @@ internal partial class BossDeathManager {
 
             _reviving = target.Id;
             TestEventLog.Log("revive_bind", ("step", "start"), ("player", target.Name));
+            BeginReviveShow(hero, target.Id, target.Body);
         } catch (Exception e) {
             Logger.Error($"Could not look for a player to revive:\n{e}");
         }
@@ -208,6 +212,7 @@ internal partial class BossDeathManager {
                 // Somebody else got them up, or the fight is over: an ordinary Bind then
                 if (CurrentFight is not { Phase: BossFightPhase.Running } fight || !fight.Downed.Contains(target)) {
                     _reviving = null;
+                    _lifting = null;
                     TestEventLog.Log("revive_bind", ("step", "normal"), ("reason", "not_downed"));
                     return;
                 }
@@ -221,6 +226,9 @@ internal partial class BossDeathManager {
             if (variables.FindFsmInt("Bind Amount").Value > 1) return;
 
             var masks = _reviveMasks > 0 ? _reviveMasks : PlainBindMasks;
+            ReviveLookRunner.Heal();
+            // Asked: what comes now is the server's word, not the Bind's
+            if (_lifting is { } lifting) _lifting = lifting with { Asked = true };
             _reviving = null;
             _reviveAsked = (_reviveMasks, Time.unscaledTime + ReviveAnswerSeconds);
             _netClient.UpdateManager.AddBossDeathData(
@@ -246,6 +254,8 @@ internal partial class BossDeathManager {
 
         _reviveAsked = null;
         TestEventLog.Log("revive_bind", ("step", data.Spectating ? "taken" : "refused"));
+        if (data.Spectating) _lifting = null;
+        else BreakReviveShow();
         var hero = HeroController.SilentInstance;
         if (data.Spectating || Time.unscaledTime > asked.Until || hero == null || hero.cState.dead || IsDown) return;
 
@@ -260,6 +270,7 @@ internal partial class BossDeathManager {
     /// </summary>
     private void UpdateRevivePrompt() {
         try {
+            UpdateReviveShow();
             var hero = HeroController.SilentInstance;
             var gameManager = global::GameManager.SilentInstance;
             if (hero == null || gameManager == null || gameManager.isPaused || _bindScript == null) {

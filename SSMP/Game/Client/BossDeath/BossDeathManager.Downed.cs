@@ -132,6 +132,7 @@ internal partial class BossDeathManager {
         _releaseRequest = null;
         _accepted = _refused = false;
         _revivedWith = 0;
+        _raising = _lifted = false;
         _heldFrame = Time.frameCount;
 
         // Going down is for who can get up again: in Steel Soul only if the rule says so. A runner of a match with lives
@@ -202,7 +203,8 @@ internal partial class BossDeathManager {
                         else die = "disconnect";
                     }
                 }
-                else if (_revivedWith > 0) getUp = "revived";
+                // Lifted, she is let out of the threads first
+                else if (_revivedWith > 0) getUp = _raising ? null : "revived";
                 else if (_refused) die = "refused";
                 else if (Mode != BossDeathMode.Downed) getUp = "mode_changed";
                 else if (!_accepted) {
@@ -232,8 +234,13 @@ internal partial class BossDeathManager {
                     _watchNow = true;
                 }
 
-                if (die == null && getUp == null && here && _watchNow) {
-                    Watch(scene, gameManager, ref target, ref targetSeen);
+                if (die == null && getUp == null && here) {
+                    if (_raising && HeroController.SilentInstance is { } lifted) {
+                        WatchSelf(gameManager, lifted);
+                        targetSeen = Time.unscaledTime;
+                    } else if (_watchNow) {
+                        Watch(scene, gameManager, ref target, ref targetSeen);
+                    }
                 }
             } catch (Exception e) {
                 Logger.Error($"Lying down failed:\n{e}");
@@ -247,6 +254,8 @@ internal partial class BossDeathManager {
             yield return null;
         }
 
+        // Ended another way while she hung in the threads
+        if (_raising && HeroController.SilentInstance is { } held) ReviveRaise.Cancel(held.gameObject);
         SetText(null);
         EndDisplay();
         // Without the rule for it, a fight that ends leaves their cocoon
@@ -258,7 +267,9 @@ internal partial class BossDeathManager {
         }
 
         // Up again: the camera comes back to the hero under a short black
-        if (getUp is "fight_won" or "fight_over" or "revived" && SceneUtil.GetCurrentSceneName() == _downScene &&
+        // Who was lifted has seen it all: no black, and no second way up
+        var stands = getUp == "revived" && _lifted;
+        if (!stands && getUp is "fight_won" or "fight_over" or "revived" && SceneUtil.GetCurrentSceneName() == _downScene &&
             !gameManager.IsInSceneTransition && !EventHooks.IsReturningToMainMenu) {
             _show++;
             TestEventLog.Log("downed_show", ("step", "black_before_rise"));
@@ -318,7 +329,7 @@ internal partial class BossDeathManager {
             Lighten();
             Die(body, nonLethal, deathType, die);
         } else {
-            yield return GetUp(body, getUp!);
+            yield return GetUp(body, getUp!, stands);
         }
     }
 
@@ -335,6 +346,7 @@ internal partial class BossDeathManager {
         if (_steelDown != null && SteelGetsUp?.Invoke() != true) return;
 
         try {
+            ReviveRaise.CancelAll();
             EndShow();
             EndDisplay();
             var undo = _undoDeath;
@@ -428,7 +440,7 @@ internal partial class BossDeathManager {
     /// <summary>The game's own moment of not being hurt, with its blinking.</summary>
     internal static void Blink(HeroController hero, float seconds) => InvulnerableMethod?.Invoke(hero, [seconds]);
 
-    private IEnumerator GetUp(HeroController hero, string reason) {
+    private IEnumerator GetUp(HeroController hero, string reason, bool stands) {
         var gameManager = global::GameManager.instance;
         var camera = gameManager.cameraCtrl;
         var moved = SceneUtil.GetCurrentSceneName() != _downScene;
@@ -447,7 +459,7 @@ internal partial class BossDeathManager {
         hero.AddHealth(reason == "revived" ? _revivedWith : 1);
         if (reason == "revived") RevivedUp?.Invoke();
         var animation = hero.GetComponent<HeroAnimationController>();
-        var rising = moved ? 0f : Mathf.Max(0f, animation.GetClipDuration(RiseClip));
+        var rising = moved || stands ? 0f : Mathf.Max(0f, animation.GetClipDuration(RiseClip));
         if (reason == "fight_won") {
             _sparedScene = SceneUtil.GetCurrentSceneName();
             _sparedUntil = Time.time + rising + SparedSeconds;
@@ -466,8 +478,8 @@ internal partial class BossDeathManager {
 
         // A scene that was entered meanwhile has its own way in
         if (!moved) {
-            if (_dark) yield return PlaceCamera(camera);
-            StartRise(hero);
+            if (_dark || stands) yield return PlaceCamera(camera);
+            if (!stands) StartRise(hero);
             Lighten(rising * 0.5f);
             yield return new WaitForSeconds(rising);
         }

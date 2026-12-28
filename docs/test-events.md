@@ -3168,6 +3168,9 @@ begun next to a downed player; `asked` with `masks`: it went through; `taken` or
 `refused` the Bind heals the binder; `normal` with `reason`: it is an ordinary Bind after all; `too_far` with `player`: the Bind began 3 to 5 units beside a downed player, who is told to stand closer). `downed_revive` (server:
 `by`, `player`, `masks` (setting `ReviveMasks`, whatever the Bind heals), `refused`: empty if taken, else `off`, `mode`, `no_fight`, `other_scene`, `not_fighting`,
 `not_downed`, `too_far`). The revived player logs `got_up` with `reason` `revived`.
+`revive_raise` (every game that draws the lift): `step` `start` with `own` (it is the own hero), `lift` (how high, units)
+and `missing` (clips not found); `heal` or `abort` with `t` (seconds after the start); `down` with `up` (she stands, or
+lies again).
 
 ## Ground that is gone later (fix/pt-gauntlets)
 

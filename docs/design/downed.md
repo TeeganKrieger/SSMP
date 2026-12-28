@@ -62,9 +62,30 @@ Everyone is inside when the boss is dead, so the safety net for shut doors must 
 has a reward to take that the game keeps them shut for (Bell Beast's Silk Heart). It must not hold up the getting up:
 that follows the boss's death, not the doors.
 
-## Later
+## Revive by Bind
 
-A way to revive a downed player during the fight (Steel Soul idea of the owner) is not part of this.
+With the setting `ReviveInBossFights`, the Bind of another next to a downed player gets them up during the fight
+(`BossDeathManager.Revive`, `ServerBossDeathManager.Revive`). The Bind keeps its price, its time and its breaking off;
+the server decides, and the revived player gets up with `ReviveMasks` masks, protected for a moment. After a won fight
+nothing of this applies: everybody gets up the usual way. Steel Soul's binding of a cocoon is something else.
+
+### The look
+
+`ReviveLooks.InUse` (`Game/Client/BossDeath/ReviveLooks.cs`) is the look of everybody; there is no setting. To switch,
+change that one value and build.
+
+| Value | The one who binds | The one who is revived |
+|---|---|---|
+| `Standard` | the game's own Bind | the slow get-up under a short black |
+| `Thread`, `Song`, `Weave`, `Rally` | other poses and silk, seen by themself only (`ReviveLookRunner`) | the slow get-up under a short black |
+| `Lift` (in use) | kneeling in prayer, their Bind's silk hidden | lifted in loose threads, set down weakened, stands up (`ReviveRaise`) |
+
+The lift is drawn by every game for itself. Who binds says when it begins and when it breaks off (effect info of the
+`DownedFall` animation: 200, step, id of the body; it may get lost, then the plain get-up is seen or the lift ends by
+itself after 4 s). Whether the body was got up comes from the server's state of the fight. The revived player's own game
+moves their hero, shows it to them instead of whom they watched, and gets them up once they stand.
+
+The tools that the looks were tried out and recorded with are in the tag `archive/revive-looks-dec28`.
 
 ## Late wins
 

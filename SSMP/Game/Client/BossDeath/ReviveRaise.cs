@@ -1,8 +1,9 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
-// DEBUG ONLY, branch look/revive-variants: the "lift" look for reviving. Loose threads raise who lies there, she hangs
-// in them as when a silk heart is taken, is set down on her feet, sinks into a weakened pose and stands up. Every game draws it for itself: who
-// binds tells the others when it starts, heals or breaks off, in the effect info of the message of a fall.
+// The "lift" look for reviving (docs/design/downed.md). Loose threads raise who lies there, she hangs in them as when
+// a silk heart is taken, is set down on her feet, sinks into a weakened pose and stands up. Every game draws it for
+// itself: who binds tells the others when it begins and when it breaks off, in the effect info of the message of a
+// fall; whether she was got up is known from what the server says of the fight.
 
 using System;
 using System.Collections.Generic;
@@ -17,10 +18,10 @@ namespace SSMP.Game.Client.BossDeath;
 /// <summary>One raising of one body, on the own hero or on the copy of another player.</summary>
 [DefaultExecutionOrder(32001)]
 internal class ReviveRaise : MonoBehaviour {
-    /// <summary>The variant of a fall's message that means this. Games without it ignore it.</summary>
+    /// <summary>The variant of a fall's message that means this.</summary>
     public const byte Code = 200;
 
-    public const byte Start = 0, Heal = 1, Abort = 2;
+    public const byte Start = 0, Abort = 1;
 
     /// <summary>The weakened pose that she comes down in, and the way up from it.</summary>
     private const string RestClip = "Weakened Stun", StandClip = "Weak Rise To Idle";
@@ -39,6 +40,8 @@ internal class ReviveRaise : MonoBehaviour {
     private const int SettleFrames = 3;
 
     private const float RaiseAfter = 0.15f, RaiseSeconds = 0.85f, MostLift = 1.5f, HeadRoom = 1.2f;
+    private const float SilkSeconds = 0.5f;
+
     private const float LowerSeconds = 0.45f, SinkSeconds = 0.35f, HoldSeconds = 0.6f, LooseSeconds = 0.9f;
 
     /// <summary>With no word of a heal for this long, it has broken off.</summary>
@@ -62,15 +65,16 @@ internal class ReviveRaise : MonoBehaviour {
     /// (on her back in the air, the head forward) and as she kneels.
     /// </summary>
     private static readonly Vector2[] Lying = [
-        new(-0.64f, -0.55f), new(-0.32f, -0.67f), new(0f, -0.55f), new(0.32f, -0.67f), new(0.64f, -0.55f)
+        new(-0.75f, -0.9f), new(-0.4f, -0.95f), new(0f, -0.9f), new(0.4f, -0.95f), new(0.75f, -0.9f)
     ];
 
+    /// <summary>Head, chest, hip, legs and the tip of the cloak.</summary>
     private static readonly Vector2[] Hanging = [
-        new(-0.8f, 0.8f), new(-0.4f, 0.45f), new(0f, 0.25f), new(0.35f, 0.35f), new(0.1f, -0.2f)
+        new(-0.9f, 0.85f), new(-0.35f, 0.35f), new(0.1f, 0.15f), new(0.2f, -0.55f), new(0.6f, 0.4f)
     ];
 
     private static readonly Vector2[] Kneeling = [
-        new(-0.5f, 0.1f), new(-0.3f, -0.35f), new(0f, -0.4f), new(0.3f, -0.45f), new(0.5f, -0.6f)
+        new(-0.5f, 0.1f), new(-0.3f, -0.45f), new(0f, -0.6f), new(0.3f, -0.55f), new(0.5f, -0.7f)
     ];
 
     private class Rope {
@@ -79,6 +83,9 @@ internal class ReviveRaise : MonoBehaviour {
         public LineRenderer Line = null!;
         public Vector3 Top;
         public float Length, Phase, Pace;
+
+        /// <summary>Where it held her in the last frame.</summary>
+        public Vector3 Held;
     }
 
     private readonly Rope[] _ropes = new Rope[Threads];
@@ -87,13 +94,12 @@ internal class ReviveRaise : MonoBehaviour {
     private SpriteRenderer _glow = null!;
 
     private GameObject _body = null!;
-    private GameObject? _reviver;
+    /// <summary>Who binds over her: more than one may.</summary>
+    private readonly HashSet<GameObject> _revivers = [];
     private tk2dSprite _sprite = null!;
     private string _scene = "";
-    private (tk2dSpriteCollectionData Collection, int Id) _was;
-    private float _start, _endAt = -1f, _liftAtEnd, _lift, _most, _floor;
+    private float _start, _waitUntil, _endAt = -1f, _liftAtEnd, _lift, _most, _floor;
     private bool _healed, _letGo;
-    private Vector3 _burstAt;
     private int _layer, _order;
 
     /// <summary>The names that are drawn over the threads, and where they were drawn before.</summary>
@@ -102,50 +108,79 @@ internal class ReviveRaise : MonoBehaviour {
     /// <summary>The silk of the Bind of who binds, hidden in the games of the others as in their own.</summary>
     private readonly List<Renderer> _hidden = [];
 
+    /// <summary>Null while it is open; true once she is got up, false once that will not be.</summary>
+    private Func<bool?> _fate = () => null;
+
     /// <summary>Only for the own hero: she is moved, and this is called once she stands or lies again.</summary>
     private Action<bool>? _own;
 
-    /// <summary>Begin over a body. <paramref name="own"/> is given for the own hero, and told whether she got up.</summary>
-    public static void Begin(GameObject body, GameObject? reviver, Action<bool>? own) {
+    /// <summary>
+    /// A Bind over a body has begun. <paramref name="own"/> is given for the own hero, and told whether she got up.
+    /// </summary>
+    public static bool Begin(GameObject body, GameObject reviver, Func<bool?> fate, Action<bool>? own) {
         try {
-            if (Running.TryGetValue(body, out var old) && old != null) return;
+            if (Running.TryGetValue(body, out var old) && old != null) {
+                if (old._endAt < 0f) {
+                    old._revivers.Add(reviver);
+                    old._waitUntil = Time.time + MostWait;
+                    return false;
+                }
+
+                // Still sinking or standing up; only once she is let go can another lift begin
+                if (!old._letGo) return false;
+            }
 
             var sprite = body.GetComponent<tk2dSprite>();
             var look = body.GetComponent<MeshRenderer>();
-            if (sprite == null || look == null) return;
+            if (sprite == null || look == null) return false;
 
             var holder = new GameObject("SSMP Revive Raise");
             var made = holder.AddComponent<ReviveRaise>();
             made._body = body;
-            made._reviver = reviver;
+            made._revivers.Add(reviver);
+            made._fate = fate;
             made._sprite = sprite;
             made._scene = SceneUtil.GetCurrentSceneName();
-            made._was = (sprite.Collection, sprite.spriteId);
             made._own = own;
             made.Make(look.sortingLayerID, look.sortingOrder);
             Running[body] = made;
             if (own == null) DownShow.StopRemote(body);
             TestEventLog.Log(
-                "revive_raise", ("step", "start"), ("own", own != null), ("lift", made._most),
-                ("missing", Missing()), ("names", made._names.Count)
+                "revive_raise", ("step", "start"), ("own", own != null), ("lift", made._most), ("missing", Missing())
             );
+            return true;
         } catch (Exception e) {
             Logger.Warn($"Could not begin to raise a body: {e}");
-            own?.Invoke(false);
+            return false;
         }
     }
 
-    /// <summary>The heal came, or the Bind broke off.</summary>
-    public static void End(GameObject body, bool healed) {
-        if (!Running.TryGetValue(body, out var raise) || raise == null || raise._endAt >= 0f) return;
+    /// <summary>A Bind over a body has broken off: with none left, she sinks back.</summary>
+    public static void Break(GameObject body, GameObject reviver) {
+        if (!Running.TryGetValue(body, out var raise) || raise == null) return;
 
-        raise._healed = healed;
-        raise._endAt = Time.time - raise._start;
-        raise._liftAtEnd = raise._lift;
-        TestEventLog.Log("revive_raise", ("step", healed ? "heal" : "abort"), ("t", raise._endAt));
-        if (!healed) return;
+        raise._revivers.Remove(reviver);
+        if (raise._revivers.Count == 0) raise.Ends(false);
+    }
 
-        raise._burstAt = body.transform.position + new Vector3(0f, raise._lift > 0.2f ? 0.25f : -0.55f, -0.003f);
+    /// <summary>End it at once, as she lay.</summary>
+    public static void Cancel(GameObject body) {
+        if (Running.TryGetValue(body, out var raise) && raise != null) raise.Finish();
+    }
+
+    public static void CancelAll() {
+        foreach (var raise in new List<ReviveRaise>(Running.Values)) {
+            if (raise != null) raise.Finish();
+        }
+    }
+
+    private void Ends(bool healed) {
+        if (_endAt >= 0f) return;
+
+        _healed = healed;
+        _endAt = Time.time - _start;
+        _liftAtEnd = _lift;
+        TestEventLog.Log("revive_raise", ("step", healed ? "heal" : "abort"), ("t", _endAt));
     }
 
     private static string Missing() {
@@ -170,6 +205,7 @@ internal class ReviveRaise : MonoBehaviour {
 
     private void Make(int layer, int order) {
         _start = Time.time;
+        _waitUntil = _start + MostWait;
         var at = _body.transform.position;
         _floor = at.y;
         _most = Helper.IsRayHittingNoTriggers(at, Vector2.up, MostLift + HeadRoom, TerrainMask, out var hit)
@@ -187,6 +223,7 @@ internal class ReviveRaise : MonoBehaviour {
             rope.Line = Line(Points, i % 2 == 0 ? 0.09f : 0.06f, layer, order + 1);
             rope.Line.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.7f, 0.8f), new Keyframe(1f, 0.2f));
             var on = On(i, 0f, -1f);
+            rope.Held = at + on;
             rope.Top = at + on + new Vector3(on.x * 0.8f, rope.Length, 0f);
             for (var k = 0; k < Points; k++) {
                 rope.At[k] = rope.Was[k] = Vector3.Lerp(at + on, rope.Top, k / (Points - 1f));
@@ -218,22 +255,24 @@ internal class ReviveRaise : MonoBehaviour {
     /// </summary>
     private void HideSilk() {
         var hero = HeroController.SilentInstance;
-        // After a Bind that broke off, what shows that is to be seen
-        if (_endAt >= 0f && !_healed) {
+        // After a Bind that broke off, what shows that is to be seen; after the heal, once that Bind is over
+        if (_endAt >= 0f && (!_healed || Time.time - _start - _endAt > SilkSeconds)) {
             ShowSilk();
             return;
         }
 
-        if (_reviver == null || hero != null && _reviver == hero.gameObject) return;
+        foreach (var reviver in _revivers) {
+            if (reviver == null || hero != null && reviver == hero.gameObject) continue;
 
-        var effects = _reviver.FindGameObjectInChildren("Bind Effects");
-        if (effects == null) return;
+            var effects = reviver.FindGameObjectInChildren("Bind Effects");
+            if (effects == null) continue;
 
-        foreach (var renderer in effects.GetComponentsInChildren<Renderer>(false)) {
-            if (!renderer.enabled) continue;
+            foreach (var renderer in effects.GetComponentsInChildren<Renderer>(false)) {
+                if (!renderer.enabled) continue;
 
-            renderer.enabled = false;
-            _hidden.Add(renderer);
+                renderer.enabled = false;
+                _hidden.Add(renderer);
+            }
         }
     }
 
@@ -285,14 +324,17 @@ internal class ReviveRaise : MonoBehaviour {
 
     private void LateUpdate() {
         try {
-            if (_body == null || !_body.activeInHierarchy || SceneUtil.GetCurrentSceneName() != _scene ||
-                _own != null && HeroController.SilentInstance is not { cState.dead: false }) {
-                Finish(false);
+            if (_body == null || !_body.activeInHierarchy || SceneUtil.GetCurrentSceneName() != _scene) {
+                Finish();
                 return;
             }
 
             var t = Time.time - _start;
-            if (_endAt < 0f && (t > MostWait || _reviver != null && !_reviver.activeInHierarchy)) End(_body, false);
+            if (_endAt < 0f) {
+                _revivers.RemoveWhere(r => r == null || !r.activeInHierarchy);
+                if (_fate() is { } word) Ends(word);
+                else if (Time.time > _waitUntil || _revivers.Count == 0) Ends(false);
+            }
 
             var since = _endAt < 0f ? -1f : t - _endAt;
             var up = Mathf.SmoothStep(0f, 1f, (t - RaiseAfter) / RaiseSeconds);
@@ -312,7 +354,7 @@ internal class ReviveRaise : MonoBehaviour {
             if (since >= over + LooseSeconds) Destroy(gameObject);
         } catch (Exception e) {
             Logger.Warn($"Raising a body failed: {e}");
-            Finish(false);
+            Finish();
         }
     }
 
@@ -404,11 +446,17 @@ internal class ReviveRaise : MonoBehaviour {
             // The far end follows late
             rope.Top = Vector3.Lerp(rope.Top, top, 1f - Mathf.Exp(-2.5f * step));
             var link = rope.Length / (Points - 1);
+            // What it holds takes the lower end of it along, more the nearer: or it would hook under her as she rises
+            var moved_ = free ? Vector3.zero : on - rope.Held;
+            rope.Held = on;
             for (var k = 0; k < Points; k++) {
+                var along = 1f - k / (Points - 1f);
+                rope.At[k] += moved_ * along;
+                rope.Was[k] += moved_ * along;
                 var moved = (rope.At[k] - rope.Was[k]) * 0.92f;
                 rope.Was[k] = rope.At[k];
                 var wave = Mathf.Sin(t * rope.Pace * 1.6f + rope.Phase - k * 0.25f);
-                var push = new Vector3(wave * (7f + 2f * loose), 0.55f, 0f);
+                var push = new Vector3(wave * (7f + 2f * loose) * Mathf.Min(1f, k / 8f), 0.55f, 0f);
                 rope.At[k] += moved + push * (step * step);
             }
 
@@ -450,12 +498,14 @@ internal class ReviveRaise : MonoBehaviour {
         if (!_healed || since < 0f) return;
 
         var age = since / 0.4f;
+        var centre = _body.transform.position +
+                     new Vector3(0f, Mathf.Lerp(-0.55f, 0.25f, Mathf.Clamp01(_lift)), -0.003f);
         for (var i = 0; i < _rings.Length; i++) {
             var line = _rings[i];
             var radius = Mathf.Lerp(0.3f, i == 0 ? 1.7f : 0.9f, 1f - (1f - age) * (1f - age));
             for (var p = 0; p < line.positionCount; p++) {
                 var angle = p * Mathf.PI * 2f / (line.positionCount - 1);
-                line.SetPosition(p, _burstAt + new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius * 0.8f, 0f));
+                line.SetPosition(p, centre + new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius * 0.8f, 0f));
             }
 
             line.startColor = line.endColor = Fade(Silk, age >= 1f ? 0f : 0.8f * (1f - age));
@@ -464,7 +514,7 @@ internal class ReviveRaise : MonoBehaviour {
         for (var i = 0; i < _motes.Length; i++) {
             var angle = i * Mathf.PI * 2f / _motes.Length;
             var reach = (1.2f + 0.8f * (i * 5 % 7) / 6f) * Mathf.Clamp01(age);
-            _motes[i].transform.position = _burstAt + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle) * 0.8f, 0f) * reach;
+            _motes[i].transform.position = centre + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle) * 0.8f, 0f) * reach;
             _motes[i].transform.localScale = Vector3.one * 0.3f;
             _motes[i].color = Fade(Silk, age >= 1f ? 0f : Mathf.Sin(age * Mathf.PI) * 0.95f);
         }
@@ -478,18 +528,21 @@ internal class ReviveRaise : MonoBehaviour {
     /// <summary>She is on the ground again, standing or lying: she is her own from here on.</summary>
     private void LetGo(bool up) {
         _letGo = true;
-        // A copy that lies again goes on as it was, one that stood up gets its clips from its own game
-        if (!up && _sprite != null && _was.Collection != null) _sprite.SetSprite(_was.Collection, _was.Id);
+        // Who lies again is shown lying; who stood up gets their clips from their own game
+        if (!up && _body != null && _body.GetComponent<tk2dSpriteAnimator>() is not { Playing: true } &&
+            Clip("Prostrate") is { frames.Length: > 0 } lying) {
+            _sprite.SetSprite(lying.frames[0].spriteCollection, lying.frames[0].spriteId);
+        }
         var own = _own;
         _own = null;
         TestEventLog.Log("revive_raise", ("step", "down"), ("up", up), ("t", Time.time - _start));
         own?.Invoke(up);
     }
 
-    private void Finish(bool up) {
+    private void Finish() {
         if (!_letGo) {
             if (_own != null && HeroController.SilentInstance != null) Move(0f);
-            LetGo(up);
+            LetGo(false);
         }
 
         Destroy(gameObject);

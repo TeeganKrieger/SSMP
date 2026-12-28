@@ -76,7 +76,7 @@ This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
   Needolin, or hold `G` or the left stick.
 - **Gauntlets count too**: rooms that lock you in with waves of enemies work the same way, with the health of bosses.
 - **Get a friend up** (off by default): with the setting [`ReviveInBossFights`](#bosses), a Bind next to a downed player gets
-  them up with 2 masks instead of healing you.
+  them up with 2 masks instead of healing you. Loose silk lifts them, sets them down on their knees, and they stand up.
 - **Less clutter**: show the other players see-through during boss fights, only on your own screen.
 - **Rewards for all**: Needolin, Cross Stitch, Rune Rage, Silk Hearts and other things that a boss gives directly go to
   every player, even to those who were not there.
