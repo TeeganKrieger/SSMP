@@ -48,6 +48,9 @@ internal partial class HuntManager {
     /// <summary>A spawn whose place is known this long before is loaded ahead, with a countdown.</summary>
     private const double CountdownSeconds = 5;
 
+    /// <summary>Seconds before the first number in which the way to the spawn starts: asking, then going black.</summary>
+    private const double LeadSeconds = 1.5;
+
     /// <summary>A request to load ahead that the server has not agreed to within this long counts as refused.</summary>
     private const float AgreeSeconds = 2f;
 
@@ -402,7 +405,8 @@ internal partial class HuntManager {
         }
 
         var known = own.FirstSpawn || _chosen || status.Stations is not { Count: > 0 };
-        if (status.Phase != HuntPhase.Running || !known || left > CountdownSeconds || left <= 0.5) return false;
+        if (status.Phase != HuntPhase.Running || !known || left > CountdownSeconds + LeadSeconds ||
+            left <= 0.5) return false;
 
         if (status.Prepared == (_station ?? "")) {
             Prepare(left);
