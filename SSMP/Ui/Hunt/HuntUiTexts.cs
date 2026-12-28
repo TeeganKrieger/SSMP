@@ -1,5 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
+using SSMP.Game.World;
+
 namespace SSMP.Ui.Hunt;
 
 /// <summary>Every text of the menus and the HUD of Manhunt; what the web page says too is in <see cref="HuntTexts"/>.
@@ -55,8 +57,15 @@ internal static class HuntUiTexts {
     public const string ChoiceTitle = "Where to start?";
     public const string GameStart = "Start of the game";
 
-    public const string Loading = "Waiting for the runners...";
-    public const string Joining = "Loading the match...";
+    public const string LoadingLine = "Loading...";
+    public const string WaitingOthers = "Waiting for the other players...";
+    public const string RunnerTeam = "RUNNER";
+    public const string HunterTeam = "HUNTER";
+    public const string HunterGoal = "Stop the runners.";
+    public const string Victory = "VICTORY";
+    public const string Defeat = "DEFEAT";
+    public const string RunnersWin = "THE RUNNERS WIN";
+    public const string HuntersWin = "THE HUNTERS WIN";
     public const string Paused = "Paused";
     public const string ResumeHint = "Resume in the pause menu.";
     public const string Out = "You are out.";
@@ -72,6 +81,17 @@ internal static class HuntUiTexts {
     public static string StartQuestion(bool random, int players, int runners, int hunters) =>
         (random ? $"{players} players, random teams." : $"{Count(runners, "runner")}, {Count(hunters, "hunter")}.") +
         " Everyone starts a new game.";
+
+    /// <summary>Why the match ended, for a goal of the game number <paramref name="goal"/>.</summary>
+    public static string Reason(HuntDecision decision, int goal) => decision.End switch {
+        HuntEnd.RunnersDead => "The last runner has fallen.",
+        HuntEnd.TimeUp => "Time is up.",
+        _ => decision.What switch {
+            "defeatedLastJudge" => "The Last Judge was beaten.",
+            "defeatedPhantom" => "Phantom was beaten.",
+            _ => goal == 0 ? "The Citadel was reached." : $"Act {goal + 1} was completed."
+        }
+    };
 
     public static string YouStart(string time) => $"You start in {time}";
 

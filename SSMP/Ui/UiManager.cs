@@ -17,6 +17,7 @@
 // 2026-12-26: the animation window's search field counts as typing
 // 2026-12-26: the animation window moved to the test harness, its check is gone
 // 2026-12-27: Menus of the mod fade on the title screen; the title and the save screen wait for them
+// 2026-12-27: Manhunt: the show of a match knows of the cover of a way back
 
 using System;
 using System.Collections;
@@ -745,6 +746,7 @@ internal class UiManager : IUiManager {
         _huntUi = new HuntUi(_modSettings.Keybinds, LeaveSession, HideForWorldUi, ReturnFromHuntUi);
         HuntUiDebug.Ui = _huntUi;
         _huntUi.Held = () => RejoinCover.IsUp && (!_netClient.IsConnected || RejoinCover.LeaveAsked);
+        _huntUi.Cover = () => (RejoinCover.IsUp, RejoinCover.Asking || RejoinCover.IsMessage);
         _huntUi.Attach(HuntLink.Current);
         ServerSettingsMenu.Hunt = HuntLink.Current;
         WorldUiDebug.MenuOpen = _connectGroup.IsActive;

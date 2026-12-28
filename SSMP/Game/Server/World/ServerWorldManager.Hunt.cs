@@ -84,6 +84,11 @@ internal partial class ServerWorldManager : IHuntWorld, IHuntAdmin {
         if (InMatch) Post(() => _hunt?.OnBossBeaten(flag, players));
     }
 
+    /// <summary>A boss is past losing with these players there, its flag still to come.</summary>
+    public void OnHuntBossFelled(string flag, IReadOnlyCollection<ushort> players) {
+        if (InMatch) Post(() => _hunt?.OnBossFelled(flag, players));
+    }
+
     /// <summary>A player opened something of the world, described by <paramref name="what"/>.</summary>
     public void OnHuntOpened(ushort id, string what) {
         if (InMatch) Post(() => _hunt?.OnOpened(id, what));

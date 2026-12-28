@@ -16,15 +16,15 @@ internal partial class HuntUi {
     private const string ChoicePage = "hunt-station";
     private const string StartKey = "start";
 
-    /// <summary>The time of the spawn that was chosen for already.</summary>
-    private double? _chosenFor;
+    /// <summary>The choice opens this long before the time, so that the chosen room can be loaded ahead.</summary>
+    private const double ChoiceAhead = 15;
 
     private string _choiceDrawn = "";
     private int? _automatedTeam;
     private int? _automatedStart;
 
     private void ResetChoice() {
-        _chosenFor = null;
+        if (_link != null) _link.ChosenFor = null;
         _choiceDrawn = "";
     }
 
@@ -34,7 +34,7 @@ internal partial class HuntUi {
         // Not over the game's pause menu, which would get no input behind it
         global::GameManager.SilentInstance.GameState == GlobalEnums.GameState.PLAYING &&
         _link!.Own is { Team: HuntTeam.Hunter, Role: HuntRole.Waiting, FirstSpawn: false } own &&
-        _link.Clock >= own.SpawnAt && _chosenFor != own.SpawnAt;
+        _link.Clock >= own.SpawnAt - ChoiceAhead && _link.ChosenFor != own.SpawnAt && !_link.IsDecided;
 
     private void UpdateChoice(HuntStatus status) {
         if (!Chooses(status)) {
@@ -62,7 +62,7 @@ internal partial class HuntUi {
                 new PageRow { Key = StartKey, Title = T.GameStart }
             ],
             Choose = row => {
-                _chosenFor = _link?.Own?.SpawnAt;
+                if (_link != null) _link.ChosenFor = _link.Own?.SpawnAt;
                 _choice.Close();
                 _choiceDrawn = "";
                 Send(new HuntAction { Kind = HuntActionKind.Spawn, Id = row.Key == StartKey ? null : row.Key });

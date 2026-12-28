@@ -3129,3 +3129,19 @@ begun next to a downed player; `asked` with `masks`: it went through; `taken` or
 
 * `boss_beyond_gate` (each player in a boss room, on change): `scene`, `beyond`: a shut gate stands between the hero
   and every boss, so that a boss in sight does not count and the join offer is not withheld as `close`.
+
+## Manhunt presentation (start, spawn, end)
+
+* `hunt_start_countdown` (server): the shared start is set. `all` (every game had reported itself loaded), `seconds`.
+* `hunt_prepare` (server): a waiting hunter's station is promised for the next spawn. `player`, `station` (null: the
+  start).
+* `hunt_decided` (server): the match has a winner, it ends some seconds later. `end`, `winner`, `what` (the boss's
+  defeat flag of a goal by a kill). Each game logs `hunt_decided` with `winner` as it shields its hero.
+* `hunt_show` (a game): what the show does. `what`: `curtain` (black for the start), `number` (`number` of a
+  countdown), `start` (`team`; the curtain lifts), `late` (`team`; joined a running match), `end` (`quiet`, `team`),
+  `speed_back` (`timeScale`; the slow motion is undone), `recap` (the black gives way to it).
+* `hunt_ticks` (a game): whether the bells of the countdowns were loaded. `ok`, `why`.
+* `hunt_tick` (a game): a countdown sound. `number` (0: the end), `clip`, `pitch`.
+* `hunt_preparing` (a hunter's game): black, on the way to the room of the spawn. `station`, `left` (seconds).
+* `hunt_ready` (a hunter's game): in that room, waiting for the time. `scene`.
+* `hunt_station_refused` (a hunter's game): the chosen station closed meanwhile, the choice opens again. `station`.

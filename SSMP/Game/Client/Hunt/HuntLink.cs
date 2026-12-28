@@ -45,7 +45,28 @@ internal class HuntLink {
 
     /// <summary>The clock of the match now.</summary>
     public double Clock => Status == null ? 0
-        : Status.Clock + (Status.Phase == HuntPhase.Running ? Time.unscaledTime - _receivedAt : 0);
+        : Status.Clock + (Status is { Phase: HuntPhase.Running, Decided: null } ? Time.unscaledTime - _receivedAt : 0);
+
+    /// <summary>Seconds until the shared start, null if it is not known.</summary>
+    public double? StartLeft => Status?.StartIn - (Time.unscaledTime - _receivedAt);
+
+    /// <summary>Seconds until a pause ends, null without a countdown.</summary>
+    public double? ResumeLeft => Status?.ResumeIn - (Time.unscaledTime - _receivedAt);
+
+    /// <summary>The match is decided: nobody can be hurt any more.</summary>
+    public bool IsDecided => Status?.Decided != null;
+
+    /// <summary>The own hunter is on the way to their spawn: the screen is black.</summary>
+    public bool SpawnVeil { get; set; }
+
+    /// <summary>Seconds to the own spawn, while there is a countdown to show.</summary>
+    public double? SpawnCountdown { get; set; }
+
+    /// <summary>How many spawns with a countdown have come to their end.</summary>
+    public int SpawnsShown { get; set; }
+
+    /// <summary>The time of the spawn that the own hunter has chosen a station for already.</summary>
+    public double? ChosenFor { get; set; }
 
     public HuntTeam TeamOf(ushort id) =>
         InMatch ? Status!.Players.FirstOrDefault(p => p.Id == id)?.Team ?? HuntTeam.None : HuntTeam.None;
@@ -83,6 +104,8 @@ internal class HuntLink {
 
         Status = null;
         Recap = null;
+        SpawnVeil = false;
+        SpawnCountdown = ChosenFor = null;
         Changed?.Invoke();
     }
 }

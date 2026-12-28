@@ -50,17 +50,15 @@ internal class HuntHud {
     }
 
     public void Update(
-        HuntStatus status, HuntLink link, bool inGame, bool atTitle, double? resumeIn, string lifelineKey,
-        bool choosing
+        HuntStatus status, HuntLink link, bool inGame, double? resumeIn, string lifelineKey, bool choosing
     ) {
+        // At the title, while loading and at the end the show has the screen (HuntShow)
         var content = new Content { Clock = "", Goal = "", Main = "", Sub = "", Foot = "", Cover = Color.clear };
         // The game's own pause menu has the screen to itself
         var gameMenu = inGame && global::GameManager.SilentInstance is { GameState: GlobalEnums.GameState.PAUSED };
 
         if (link.InMatch && inGame) {
             Match(ref content, status, link, resumeIn, lifelineKey, choosing);
-        } else if (link.InMatch && atTitle) {
-            content.Sub = T.Joining;
         }
 
         if (gameMenu) {
@@ -83,11 +81,7 @@ internal class HuntHud {
             content.Goal = HuntTexts.Goal(status.Rules);
         }
 
-        if (status.Phase == HuntPhase.Loading) {
-            content.Main = T.Loading;
-            content.Cover = Shade;
-            return;
-        }
+        if (status.Phase == HuntPhase.Loading || status.Decided != null) return;
 
         if (status.Phase == HuntPhase.Paused) {
             content.Main = resumeIn is { } left ? T.GoingOn((int) System.Math.Ceiling(left)) : T.Paused;
@@ -104,6 +98,8 @@ internal class HuntHud {
                 var wait = own.SpawnAt - clock;
                 // Nobody to watch yet: black. Otherwise the other hunters are seen, with the time on top
                 var watching = status.Players.Any(p => p.Team == HuntTeam.Hunter && p.Role == HuntRole.Playing);
+                if (link.SpawnVeil) break;
+
                 if (watching) {
                     if (wait > 0) content.Foot = T.YouStart(HuntTexts.Left(wait));
                 } else if (!choosing) {

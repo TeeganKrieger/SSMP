@@ -35,6 +35,9 @@ internal class ServerHuntArenas {
     /// <summary>Who is a hunter. Set by the server; everybody else counts as a runner.</summary>
     public Func<ushort, bool> IsHunter = _ => false;
 
+    /// <summary>Whether a player is out of the game for now.</summary>
+    public Func<ushort, bool> IsAbsent = _ => false;
+
     /// <summary>A player came into the boss area of a scene (true) or left it (false).</summary>
     public event Action<ushort, string, bool>? PresenceChanged;
 
@@ -45,6 +48,9 @@ internal class ServerHuntArenas {
     public Func<int> FollowDelay = () => 5;
 
     public void Report(ushort id, string scene, bool inside) {
+        // A hunter who waits to spawn is not there; their game says it again once they are
+        if (inside && IsAbsent(id)) return;
+
         lock (_lock) {
             if (!_inside.TryGetValue(scene, out var list)) _inside[scene] = list = [];
 

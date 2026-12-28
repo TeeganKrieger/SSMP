@@ -14,10 +14,13 @@ internal partial class ServerHuntManager {
     private const double SameDeathSeconds = 5;
 
     /// <summary>
-    /// The match goes on for this long after the last runner is out: their death is seen to its end, and who did it may
-    /// be told after the run has noted the death.
+    /// A runner who is out turns after this long: their death is seen to its end, and who did it may be told after the
+    /// run has noted the death.
     /// </summary>
     private const double LastDeathSeconds = 6;
+
+    /// <summary>How long before their time a hunter may have their station promised.</summary>
+    private const double PrepareSeconds = 6;
 
     /// <summary>A hunter who stays this long in a boss room without a runner is reported.</summary>
     private const double LoiterSeconds = 30;
@@ -50,8 +53,11 @@ internal partial class ServerHuntManager {
 
     private double _lifelineUntil;
 
-    /// <summary>When the match ends because no runner is left.</summary>
-    private DateTime? _lostAt;
+    /// <summary>The station that each waiting hunter has been promised: "" for the start.</summary>
+    private readonly Dictionary<string, string> _prepared = new();
+
+    /// <summary>The kills that reach the goal of act 1: the Last Judge, and Phantom on the other way up.</summary>
+    private static readonly HashSet<string> Act1Bosses = ["defeatedLastJudge", "defeatedPhantom"];
 
     private void ResetPlay() {
         _deaths.Clear();
@@ -62,7 +68,7 @@ internal partial class ServerHuntManager {
         _shut = "";
         _hunterIn.Clear();
         _lifelineUntil = 0;
-        _lostAt = null;
+        _prepared.Clear();
         _second = 0;
     }
 
@@ -73,6 +79,8 @@ internal partial class ServerHuntManager {
         member.Role = HuntRole.Waiting;
         member.SpawnAt = State.Clock + seconds;
         member.FirstSpawn = false;
+        var key = State.Members.FirstOrDefault(m => m.Value == member).Key;
+        if (key != null) _prepared.Remove(key);
     }
 
     /// <summary>The members who are connected, with their keys.</summary>
@@ -112,21 +120,40 @@ internal partial class ServerHuntManager {
         return name.Length == 0 ? "" : $" in {name}";
     }
 
+    /// <summary>A hunter asks for their station some seconds ahead, to load it before their time.</summary>
+    private string? OnPrepare(HuntPeer peer, HuntMember member, HuntAction action) {
+        if (State.Phase != HuntPhase.Running || State.Decided != null) return "not_running";
+        if (member.Team != HuntTeam.Hunter || member.Role != HuntRole.Waiting) return "not_waiting";
+        if (peer.Character != member.Character) return "not_picked";
+        if (State.Clock < member.SpawnAt - PrepareSeconds) return "too_early";
+        if (action.Id != null && (member.FirstSpawn || Stations().All(s => s.Id != action.Id))) return "no_station";
+
+        _prepared[peer.Key] = action.Id ?? "";
+        TestEventLog.Log("hunt_prepare", ("player", peer.Id), ("station", action.Id));
+        return Stored();
+    }
+
     private string? OnSpawn(HuntPeer peer, HuntMember member, HuntAction action) {
-        if (State.Phase != HuntPhase.Running) return "not_running";
+        if (State.Phase != HuntPhase.Running || State.Decided != null) return "not_running";
         if (member.Team != HuntTeam.Hunter || member.Role != HuntRole.Waiting) return "not_waiting";
         if (peer.Character != member.Character) return "not_picked";
         // The clocks of the games run a little ahead or behind
         if (State.Clock < member.SpawnAt - 0.5) return "too_early";
 
-        if (action.Id != null && (member.FirstSpawn || Stations().All(s => s.Id != action.Id))) return "no_station";
+        // A station that was promised stays theirs, also with a runner on the way there by now
+        var prepared = _prepared.TryGetValue(peer.Key, out var promised) && promised == (action.Id ?? "");
+        if (!prepared && action.Id != null &&
+            (member.FirstSpawn || Stations().All(s => s.Id != action.Id))) return "no_station";
 
+        _prepared.Remove(peer.Key);
         member.Role = HuntRole.Playing;
         member.FirstSpawn = false;
         var happened = AddEvent(HuntEventKind.HunterSpawned, member.Name);
         Refresh();
         _world.Woke(peer.Id);
         Notify(null, happened, $"{member.Name} is on the hunt.");
+        // Who was loading there is in the room already, and brings no news of a move
+        if (prepared && _world.Locate(peer.Id)?.Scene is { Length: > 0 } scene) Warn(member, scene);
         return Stored();
     }
 
@@ -150,11 +177,13 @@ internal partial class ServerHuntManager {
 
     private string? OnDied(HuntPeer peer, HuntMember member, HuntAction action) {
         if (!InMatch) return "no_match";
+        // After the decision only who did it is still news
+        if (State.Decided != null && !_deaths.ContainsKey(peer.Key)) return "decided";
 
         var killer = Here().FirstOrDefault(m => m.Peer.Id == action.By && m.Member.Team != member.Team).Member;
         var area = string.IsNullOrEmpty(action.Area) ? AreaOf(peer.Id) : action.Area;
         if (member.Team == HuntTeam.Hunter) {
-            if (member.Role != HuntRole.Playing) return "not_alive";
+            if (member.Role != HuntRole.Playing || State.Decided != null) return "not_alive";
 
             var happened = Died(member, killer, action.What, area);
             Wait(member, RespawnTime());
@@ -173,6 +202,8 @@ internal partial class ServerHuntManager {
             Credit(death.Event, killer, action.What);
             return Stored();
         }
+
+        if (State.Decided != null) return "decided";
 
         if (member.Role is HuntRole.Out or HuntRole.Bound) return "not_alive";
 
@@ -225,7 +256,7 @@ internal partial class ServerHuntManager {
     /// run has noted.
     /// </summary>
     public void SyncRunners() {
-        if (!InMatch) return;
+        if (!InMatch || State.Decided != null) return;
 
         var changed = false;
         foreach (var (key, member) in State.Members.ToList()) {
@@ -266,7 +297,7 @@ internal partial class ServerHuntManager {
         }
 
         CheckEnd();
-        if (!changed || !InMatch) return;
+        if (!changed || !InMatch || State.Decided != null) return;
 
         Refresh();
         _world.Changed(true);
@@ -348,19 +379,30 @@ internal partial class ServerHuntManager {
         if (!InMatch) return;
 
         if (SteelSoul && Save.Meta.RunOver || Rules.HuntLoseBy != 2 && !AnyRunnerLeft()) {
-            _lostAt ??= Now().AddSeconds(LastDeathSeconds);
-            if (Now() >= _lostAt) EndMatch(HuntEnd.RunnersDead, HuntTeam.Hunter);
-            return;
-        }
-
-        _lostAt = null;
-        if (TimeLimit() is { } limit && State.Clock >= limit) {
-            EndMatch(HuntEnd.TimeUp, HuntTeam.Hunter);
+            Decide(HuntEnd.RunnersDead, HuntTeam.Hunter);
+        } else if (TimeLimit() is { } limit && State.Clock >= limit) {
+            Decide(HuntEnd.TimeUp, HuntTeam.Hunter);
         }
     }
 
+    /// <summary>
+    /// The match has a winner: everybody is told at once, and it ends a little later. The first decision counts.
+    /// </summary>
+    private void Decide(HuntEnd end, HuntTeam winner, string? what = null) {
+        if (!InMatch || State.Decided != null) return;
+
+        State.Decided = new HuntDecision { End = end, Winner = winner, What = what };
+        State.Phase = HuntPhase.Running;
+        _resumeAt = _startAt = null;
+        _prepared.Clear();
+        _decidedEndAt = Now().AddSeconds(DecidedSeconds);
+        TestEventLog.Log("hunt_decided", ("end", end.ToString()), ("winner", winner.ToString()), ("what", what));
+        Refresh();
+        Stored();
+    }
+
     private string? OnLifeline(HuntMember member) {
-        if (State.Phase != HuntPhase.Running) return "not_running";
+        if (State.Phase != HuntPhase.Running || State.Decided != null) return "not_running";
         if (member.Team != HuntTeam.Hunter) return "not_a_hunter";
         if (Rules.HuntLifelineEvery == 0) return "off";
         if (State.Clock < State.NextLifeline) return "too_early";
@@ -411,7 +453,7 @@ internal partial class ServerHuntManager {
     }
 
     private string? OnEnding(HuntMember member, HuntAction action) {
-        if (State.Phase != HuntPhase.Running) return "not_running";
+        if (State.Phase != HuntPhase.Running || State.Decided != null) return "not_running";
         if (member.Team != HuntTeam.Runner || member.Role != HuntRole.Playing) return "not_a_runner";
 
         var act2 = Rules.HuntGoal == 1 && (action.Amount & 7) != 0 && _world.IsSet("act2Started");
@@ -422,9 +464,18 @@ internal partial class ServerHuntManager {
         return null;
     }
 
-    private void GoalReached() {
+    private void GoalReached(string? boss = null) {
         AddEvent(HuntEventKind.ActReached, "", null, (Rules.HuntGoal + 1).ToString());
-        EndMatch(HuntEnd.GoalReached, HuntTeam.Runner);
+        Decide(HuntEnd.GoalReached, HuntTeam.Runner, boss);
+    }
+
+    /// <summary>
+    /// A boss is past losing, its flag still to come: for the goal this is the kill, and the slow motion belongs to it.
+    /// </summary>
+    public void OnBossFelled(string flag, IReadOnlyCollection<ushort> players) {
+        if (State.Phase != HuntPhase.Running || Rules.HuntGoal != 0 || !Act1Bosses.Contains(flag)) return;
+
+        OnBossBeaten(flag, players);
     }
 
     private string? OnHitTaken(HuntMember member, HuntAction action) {
@@ -448,7 +499,7 @@ internal partial class ServerHuntManager {
 
     /// <summary>A boss was beaten, with these players there.</summary>
     public void OnBossBeaten(string flag, IReadOnlyCollection<ushort> players) {
-        if (!InMatch) return;
+        if (!InMatch || State.Decided != null) return;
 
         var there = Here().Where(m => m.Member.Team == HuntTeam.Runner && players.Contains(m.Peer.Id)).ToList();
         if (there.Count == 0) return;
@@ -460,6 +511,7 @@ internal partial class ServerHuntManager {
         if (Rules.HuntNoticeBosses) Notify(HuntTeam.Hunter, happened, $"{names} beat a boss{In(area)}.");
         _world.Changed(true);
         UpdateArenas();
+        if (Rules.HuntGoal == 0 && Act1Bosses.Contains(flag)) GoalReached(flag);
     }
 
     /// <summary>A runner opened something of the world, described by <paramref name="what"/>.</summary>
@@ -531,6 +583,9 @@ internal partial class ServerHuntManager {
 
             _away.Remove(key);
             Out(member);
+            CheckEnd();
+            if (!InMatch || State.Decided != null) return;
+
             Refresh();
             _world.Changed(true);
             Publish();
@@ -538,7 +593,7 @@ internal partial class ServerHuntManager {
 
         TurnRunners();
         CheckEnd();
-        if (!InMatch || _lostAt != null) return;
+        if (!InMatch || State.Decided != null) return;
 
         if (Rules.HuntGoal == 0 && _world.IsSet("act2Started")) {
             GoalReached();
