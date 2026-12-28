@@ -39,6 +39,9 @@ internal class IntroTalkSync {
     /// <summary>How long a boss fights without the end of a talk before the fight counts as started.</summary>
     private const float UnaskedSeconds = 4f;
 
+    /// <summary>A repeatable fight whose boss has waited this long again is over.</summary>
+    private const float WaitsAgainSeconds = 5f;
+
     /// <summary>The roar at the start of a fight, after which the host's camera locks of the intro go.</summary>
     private const float RoarSeconds = 4f;
 
@@ -104,6 +107,8 @@ internal class IntroTalkSync {
         /// <summary>Scene host: the boss was seen waiting for the talk, and since when it no longer does.</summary>
         public bool BossWaited;
         public float BossLeftAt = -1f;
+        /// <summary>Scene host: since when the boss of a running repeatable fight waits for the talk again.</summary>
+        public float WaitsSince = -1f;
         /// <summary>The NPC FSM that was switched off.</summary>
         public PlayMakerFSM? Off;
         /// <summary>When this player asked the scene host to start, or -1.</summary>
@@ -362,6 +367,7 @@ internal class IntroTalkSync {
             state.Done = false;
             state.BossWaited = false;
             state.BossLeftAt = -1f;
+            state.WaitsSince = -1f;
             state.Off = null;
             state.Sent = null;
             state.Asked = -1f;
@@ -375,6 +381,14 @@ internal class IntroTalkSync {
         var npc = NpcFsm(intro, boss);
         var npcState = npc != null && npc.isActiveAndEnabled ? npc.ActiveStateName : "";
         var started = _arenaSync.IsFightStarted(intro.Key);
+        if (intro.Repeat is { } repeat) {
+            if (IsHost && started && EndUnwon(intro, boss, state)) started = false;
+            // Before the talk counts as ended again: this player would ask for the fight without having said yes
+            if (!started && state.Done && npc != null && npcState == intro.Started) {
+                npc.SendEvent(repeat.Cancel);
+                npcState = npc.ActiveStateName;
+            }
+        }
         var endedNow = npc != null && state.Ended == npc;
         var ended = endedNow || npc != null && npcState == intro.Started;
         if (!ended) state.LateReleased = false;
@@ -449,6 +463,37 @@ internal class IntroTalkSync {
     }
 
     /// <summary>
+    /// Scene host: end the record of a repeatable fight whose boss lives and waits for the talk again (lost, left, or
+    /// the room was loaded anew), so that it can be accepted once more.
+    /// </summary>
+    private bool EndUnwon(BossStarterTable.TalkIntro intro, Entity.Entity boss, State state) {
+        var host = boss.Object.Host;
+        var fsm = host == null || !host.activeInHierarchy
+            ? null
+            : host.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Control");
+        var life = host == null ? null : host.GetComponent<HealthManager>();
+        if (fsm == null || !fsm.isActiveAndEnabled || life == null || life.isDead || !Waits(fsm, intro.Event)) {
+            state.WaitsSince = -1f;
+            return false;
+        }
+
+        if (state.WaitsSince < 0f) state.WaitsSince = Time.unscaledTime;
+        if (Time.unscaledTime - state.WaitsSince < WaitsAgainSeconds) return false;
+
+        state.WaitsSince = -1f;
+        state.BossWaited = false;
+        state.BossLeftAt = -1f;
+        _arenaSync.SendFightOver(intro.Key);
+        TestEventLog.Log("intro_talk_fight_over", ("scene", intro.Scene), ("boss", intro.Boss));
+        return true;
+    }
+
+    /// <summary>Whether a script stands in a state that the given event takes it out of.</summary>
+    private static bool Waits(PlayMakerFSM fsm, string name) =>
+        fsm.FsmStates.FirstOrDefault(s => s.Name == fsm.ActiveStateName)?.Transitions.Any(t => t.EventName == name) ==
+        true;
+
+    /// <summary>
     /// Scene host: the boss has left the state in which it waits for the talk, and the end of no talk was seen. Given
     /// some seconds, so that a talk that just ends is counted as such.
     /// </summary>
@@ -477,7 +522,11 @@ internal class IntroTalkSync {
     private void Open(BossStarterTable.TalkIntro intro, Entity.Entity boss, State state, PlayMakerFSM npc) {
         state.Done = true;
         var npcState = npc.isActiveAndEnabled ? npc.ActiveStateName : "";
-        if (npcState != intro.Started) {
+        if (intro.Repeat is { } repeat) {
+            Follow(intro, repeat, boss, npc, npcState);
+            // Not the end of a talk of this player
+            state.Ended = null;
+        } else if (npcState != intro.Started) {
             // The scene host's switch of the NPC may be here before the word of the fight, in the middle of a talk
             var dialogue = npc.GetComponent<PlayMakerNPC>();
             var held = dialogue != null && dialogue.IsRunningDialogue &&
@@ -491,6 +540,43 @@ internal class IntroTalkSync {
         Switch(boss, intro.On, true);
         Switch(boss, intro.Off, false);
         state.LocksOff = Time.unscaledTime + RoarSeconds;
+    }
+
+    /// <summary>
+    /// The talk NPC of a repeatable fight stays on: it shows the boss after the fight, so it goes where the talk of
+    /// the accepting player is and waits there for the end.
+    /// </summary>
+    private void Follow(
+        BossStarterTable.TalkIntro intro, BossStarterTable.Repeatable repeat, Entity.Entity boss, PlayMakerFSM npc,
+        string npcState
+    ) {
+        var local = Local(boss);
+        // Beaten: the script of this player's NPC is left to hear of the end
+        if (local != null && local.GetComponent<HealthManager>() is { } life && (life.isDead || life.hp <= 0)) return;
+
+        foreach (var name in repeat.Props) {
+            var prop = local == null ? null : local.transform.Find(name);
+            if (prop != null) prop.gameObject.SetActive(false);
+        }
+
+        if (local != null && local.TryGetComponent<MeshRenderer>(out var renderer)) renderer.enabled = true;
+        if (npcState == intro.Started || !npc.isActiveAndEnabled) return;
+
+        // The talk of this player may be open: closed, and the player given back
+        var dialogue = npc.GetComponent<PlayMakerNPC>();
+        var talking = intro.Talking.Contains(npcState) ||
+                      dialogue != null && dialogue.IsRunningDialogue && InteractManager.BlockingInteractable == dialogue;
+        var choosing = npc.FsmStates.FirstOrDefault(s => s.Name == npcState)?.Actions
+                          .Any(a => a.GetType().Name.StartsWith("DialogueYesNo", StringComparison.Ordinal)) == true;
+        if (talking) Close(npc.gameObject);
+        if (choosing) DialogueYesNoBox.ForceClose();
+        // Its start state tells the copy of the boss, whose script does not run here (or already fights)
+        npc.SetState(intro.Started);
+        if (talking) Release();
+
+        TestEventLog.Log(
+            "intro_talk_closed", ("scene", intro.Scene), ("npc", intro.Npc), ("from", npcState), ("talking", talking)
+        );
     }
 
     /// <summary>

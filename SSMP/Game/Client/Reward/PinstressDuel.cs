@@ -32,6 +32,18 @@ internal class PinstressDuel {
         "Sitting Awake", "Back to Sleep"
     ];
 
+    /// <summary>States of her talk script that show her lying or sitting: a child of the boss draws her.</summary>
+    private static readonly string[] RestingStates = [
+        "Set Snow Sleep", "Snow Sleep", "Hit", "Heavy Check", "Wake 1", "Slump Down", "Set Sitting", "Sitting Asleep",
+        "Sitting Awake", "Sitting Awake 2", "Back to Sleep", "Wake To Idle", "Start Sit Awake", "Sing", "Sing End",
+        "Startle"
+    ];
+
+    /// <summary>States of her talk script that the boss's own body is drawn in.</summary>
+    private static readonly string[] StandingStates = [
+        "Wake 2", "Wake 3", "Meet Ready", "Check Quest", "Battle Meet", "Remeet", "Offer", "Decline", "Accept"
+    ];
+
     /// <summary>Seconds the boss has to be seen standing before her fall counts: a late copy arrives fallen.</summary>
     private const float SeenSeconds = 3f;
 
@@ -72,9 +84,6 @@ internal class PinstressDuel {
             _exempted.Clear();
         }
 
-        var quest = QuestManager.GetQuest(Quest);
-        if (quest == null || quest.IsCompleted) return;
-
         // Her body does not take the interaction of the other players away
         var npcs = new List<PlayMakerFSM>();
         foreach (var fsm in Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)) {
@@ -83,7 +92,11 @@ internal class PinstressDuel {
 
             npcs.Add(fsm);
             if (_exempted.Add(fsm)) BossDeathTracker.AddExempt(fsm.transform);
+            Draw(fsm);
         }
+
+        var quest = QuestManager.GetQuest(Quest);
+        if (quest == null || quest.IsCompleted) return;
 
         var now = Time.unscaledTime;
         WatchDuel(pd, now);
@@ -96,6 +109,21 @@ internal class PinstressDuel {
             npc.SetState(EndedState);
             TestEventLog.Log("pinstress_talk_opened", ("object", npc.transform.parent.name), ("from", state));
         }
+    }
+
+    /// <summary>
+    /// Whether her body is drawn is the scene host's to send, but her talk script runs for each player and moves her
+    /// with their own distance: where the two disagree she would be invisible, or there twice.
+    /// </summary>
+    private static void Draw(PlayMakerFSM npc) {
+        var state = npc.ActiveStateName;
+        var sitting = npc.transform.parent.Find("Sit Sprite");
+        bool shown;
+        if (Array.IndexOf(RestingStates, state) >= 0) shown = false;
+        else if (Array.IndexOf(StandingStates, state) >= 0) shown = sitting == null || !sitting.gameObject.activeSelf;
+        else return;
+
+        if (npc.transform.parent.TryGetComponent<MeshRenderer>(out var renderer)) renderer.enabled = shown;
     }
 
     /// <summary>

@@ -99,7 +99,8 @@ internal static class BossStarterTable {
         string[] Off,
         string[] OffAfterRoar,
         Arrival? Arrive = null,
-        Duel? Duel = null
+        Duel? Duel = null,
+        Repeatable? Repeat = null
     ) {
         /// <summary>The name of the fight's record on the server.</summary>
         public string Key => $"{Scene}/{Boss}/{Npc}";
@@ -122,6 +123,14 @@ internal static class BossStarterTable {
     /// </summary>
     /// <param name="Unmet">The state of the boss that has heard neither.</param>
     internal record Again(string State, string Bool, string Event, string Unmet, float X);
+
+    /// <summary>
+    /// A fight that ends without a winner leaves its boss waiting for the talk again, and the game's own script keeps
+    /// the talk NPC of each player where it stands: once the boss has waited a while, the record of the fight ends.
+    /// </summary>
+    /// <param name="Cancel">What the talk NPC hears if it still waits for the end of that fight.</param>
+    /// <param name="Props">Children of the boss that show it while it rests, off once it fights.</param>
+    internal record Repeatable(string Cancel, string[] Props);
 
     /// <summary>A fight that can be lost or walked away from, after which the boss can be asked again.</summary>
     /// <param name="LostState">The boss's state once it has beaten the player; the game leaves it there.</param>
@@ -187,6 +196,17 @@ internal static class BossStarterTable {
                     ["Death", "Keep Bouncing?", "Bounce", "Set PD"]
                 )
             )
+        ),
+        // Pinstress: accepted by a yes in her talk, which sends START BATTLE to the copy of the boss next to it
+        new(
+            "Peak_07", "Pinstress Boss", "NPC", "NPC Control",
+            [
+                "To Talk", "Wake To Talk", "Enable Talk", "Check Quest", "Battle Meet", "Remeet", "Offer", "Decline",
+                "Accept"
+            ],
+            [],
+            "Battle Start", "START BATTLE", [], [], [],
+            Repeat: new Repeatable("BATTLE CANCELLED", ["Sit Sprite", "Sleep Sprite"])
         )
     ];
 

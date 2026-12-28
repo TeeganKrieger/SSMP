@@ -114,6 +114,11 @@ the reward already stays in the room when somebody who came late binds.
 
 ## Pinstress
 
+Any player of the room can accept the duel (`BossStarterTable.TalkIntros`): the scene host's boss starts, and the
+talk of the others goes where the accepter's is. A duel that ends without a winner ends its record once she sleeps
+again, so it can be accepted once more. Each game keeps her drawn as its own talk script stands her, sits her or lays
+her down.
+
 Only the accepter's talk script hears that the duel ended; for the others she stays in `Snow Sleep`
 (`PinstressDuel.cs`). Who saw her stand and fall in Peak_07 has her talk script put into `Set Battle Ended` 8 s later,
 and again on coming back while their quest is open (kept in memory only, not across a restart of the game). Talking to

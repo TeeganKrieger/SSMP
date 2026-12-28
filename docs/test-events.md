@@ -1945,7 +1945,8 @@ Ranges of the boss's own FSM (`Trigger2dEvent` of the active state), tested by t
 
 ## Talks that start a fight (`IntroTalkSync`)
 
-The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`, Garmond's `Citadel Library NPC`).
+The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`, Garmond's `Citadel Library NPC`,
+Pinstress's `NPC`).
 `scene` on all.
 
 * `intro_talk_asked` (client): `npc`. Its talk ended; the scene host was asked to start the fight.
@@ -1953,7 +1954,9 @@ The NPCs of `BossStarterTable.TalkIntros` (Captain Blueblood's `Final Intro NPC`
 * `intro_talk_refused` (scene host): `reason` (`boss_not_waiting` for 10 s).
 * `intro_talk_unanswered` (client): `npc`. No fight 12 s after asking; the talk can be set off again.
 * `intro_talk_unstuck` (client): `npc`, `from`. The turn of the boss did not finish on the copy; the talk was ended.
-* `intro_talk_closed`: `npc`, `from` (FSM state), `talking`. The fight runs; this player's NPC was ended and switched off.
+* `intro_talk_closed`: `npc`, `from` (FSM state), `talking`. The fight runs; this player's NPC was ended and switched off
+  (a repeatable fight: put where the accepter's is, and left on).
+* `intro_talk_fight_over` (scene host): `boss`. A repeatable fight ended without a winner, it can be accepted again.
 * `intro_talk_box_closed`: `npc`, `why` (`hurt`, `time`). The safety net closed a box left open in a running fight.
 * `intro_talk_lost`: `npc`, `sceneHost`. The scene host changed during a talk with an NPC on an enemy, so its copy went away; the box was closed and control given back.
 * `intro_talk_range_restored`: `npc`, `range`. The range that starts the talk was still off after a lost talk and is on again.
