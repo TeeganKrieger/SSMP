@@ -103,6 +103,12 @@ internal class BossStarterGuard {
 
         TickChallenges(scene, isHost);
 
+        foreach (var talk in BossStarterTable.RoomTalks) {
+            if (talk.Scene == scene && FightRunning() && Find(talk.Object, talk.Leave) is { } fsm) {
+                LeaveTalk(talk, fsm);
+            }
+        }
+
         foreach (var intro in BossStarterTable.RoomIntros) {
             if (intro.Scene == scene && Find(intro.Object, intro.FightState) is { } fsm) {
                 TickRoomIntro(intro, fsm, isHost);
@@ -126,6 +132,58 @@ internal class BossStarterGuard {
             }
         }
     }
+
+    #region Room talks
+
+    /// <summary>Whether a boss fight runs in this room.</summary>
+    public System.Func<bool> FightRunning = () => false;
+
+    /// <summary>
+    /// Another player talked to or challenged the NPC, and the fight runs: this player's room goes on as if their talk
+    /// had ended, and a talk they are in is closed.
+    /// </summary>
+    private static void LeaveTalk(BossStarterTable.RoomTalk talk, PlayMakerFSM fsm) {
+        var state = fsm.ActiveStateName;
+        if (!fsm.isActiveAndEnabled || !talk.Before.Contains(state)) return;
+
+        var challenging = false;
+        var prompt = fsm.transform.Find(talk.Prompt);
+        if (prompt != null && prompt.gameObject.activeSelf) {
+            foreach (var region in prompt.GetComponents<PlayMakerFSM>()) {
+                challenging |= region.ActiveStateName is not ("" or "Init" or "Idle" or "In Region" or "Exit");
+                // The prompt of a player who stands in the region goes away
+                if (region.ActiveStateName == "In Region") region.SendEvent("EXIT");
+            }
+
+            prompt.gameObject.SetActive(false);
+        }
+
+        var talking = false;
+        var npc = fsm.transform.Find(talk.Npc);
+        if (npc != null && npc.gameObject.activeSelf) {
+            talking = npc.GetComponents<PlayMakerFSM>().Any(
+                f => f.FsmName == talk.NpcFsm && f.ActiveStateName != "" && !talk.Quiet.Contains(f.ActiveStateName)
+            );
+            if (talking) IntroTalkSync.Close(npc.gameObject);
+            npc.gameObject.SetActive(false);
+        }
+
+        if (talking || challenging) IntroTalkSync.Release();
+
+        foreach (var name in talk.Sounds) {
+            var sound = fsm.transform.Find(name);
+            if (sound != null && sound.GetComponent<AudioSource>() is { } source) source.Stop();
+        }
+
+        EventRegister.SendEvent(talk.StopEvent);
+        fsm.SetState(talk.Leave);
+        TestEventLog.Log(
+            "boss_room_talk_left", ("scene", talk.Scene), ("from", state), ("talking", talking),
+            ("challenging", challenging)
+        );
+    }
+
+    #endregion
 
     #region Room intros
 

@@ -1905,8 +1905,8 @@ the state it was put into (`Sequence Animation` plays it, `Map Up` shows it buil
 A room FSM that sends an event straight to a synced boss (e.g. `BATTLE START` of Bell Beast, Sister Splinter, Widow).
 `scene` on all.
 
-* `boss_wake_asked` (client): `ssmpId`, `event`. The own room told the own copy; the scene host was asked.
-* `boss_wake_applied` (scene host): `ssmpId`, `event`, `how`: `sent`, `not_waiting` (no state of the boss waits for it,
+* `boss_wake_asked` (client): `ssmpId`, `fsmEvent`. The own room told the own copy; the scene host was asked.
+* `boss_wake_applied` (scene host): `ssmpId`, `fsmEvent`, `how`: `sent`, `not_waiting` (no state of the boss waits for it,
   after 5 s), `harmed` (lost HP or dead: a fight runs or ran), `takes_hero` (a first meeting whose scene would hold the
   scene host, who may be elsewhere), `host_busy` (Lace 1 and the Trobbios, whose first meeting the scene host gets where
   they stand: after 5 s still dead, in a menu, on a bench, held or away), `already`, `no_boss`.
@@ -1914,16 +1914,16 @@ A room FSM that sends an event straight to a synced boss (e.g. `BATTLE START` of
   start the fight any more.
 * `boss_wake_released`: `reason` (`roar_over`, `timeout`), `seconds`. The room held the player who started the fight and the
   boss of the scene host gives control back only there: given back here.
-* `boss_wake_cleanup`: `event`. The register event about gates or spikes of the room's end, played for that player.
+* `boss_wake_cleanup`: `fsmEvent`. The register event about gates or spikes of the room's end, played for that player.
   With `object` it is a door that the end of the room opens by telling it.
 * `boss_wake_room_ended`: `object`. The boss died and the room this player started still waited to hear it, so it
   was told (`BATTLE END`). Not expected while the boss's own message arrives.
 
 Ranges of the boss's own FSM (`Trigger2dEvent` of the active state), tested by the scene host for the other players:
 
-* `boss_range_wake` (scene host): `ssmpId`, `type`, `state`, `event`, `range`. Another player touched the range; the
+* `boss_range_wake` (scene host): `ssmpId`, `type`, `state`, `fsmEvent`, `range`. Another player touched the range; the
   event was sent to the boss.
-* `boss_range_skipped` (scene host, once per boss and state): `ssmpId`, `state`, `event`, `takesHeroIn`. The event was
+* `boss_range_skipped` (scene host, once per boss and state): `ssmpId`, `state`, `fsmEvent`, `takesHeroIn`. The event was
   not sent, because that state takes the control of the hero or talks to them.
 * `boss_meet_waits` (scene host, once per boss and reason): `ssmpId`, `why`. Another player stands in the range of a
   Trobbio and the scene host can not be given the meeting yet; asked again while they stand there.
@@ -2052,6 +2052,7 @@ circle), `object` (path), `how` (`applied`, `waiting` until the hero is away, `s
 Extra scenes of a room that depend on a player's own progress. `followed`: `scene`, `loaded`, `loader`, `how`
 (`instead_of_nothing` / `instead_of_<scene>` decided while loading, `late` loaded after entering,
 `world_differs` not followed because a world value differs, with `field`,
+`seen_already` not followed: a first visit that this player has seen, with the value in `field`,
 `kept_own` something
 else is loaded here and stays). `loaded`: `scene`, `loaded`, `loader`, `own` (what the own test gave, empty for
 nothing). `orphan_unloaded`: `loaded` (the room was left while it loaded).
@@ -3064,7 +3065,9 @@ first, to see the menu as a player does.
 * `arena_helper_added` (scene host): an enemy that appeared during a fight behind doors is a fighter of it from now
   on. `object`.
 * `boss_room_started` (scene host): another player stood in the start range of a room that runs its fight itself
-  (The Unravelled, the Forebrothers, Savage Beastfly), so the scene host's room was started. `scene`, `state`, `event`.
+  (The Unravelled, the Forebrothers, Savage Beastfly), so the scene host's room was started. `scene`, `state`, `fsmEvent`.
+* `boss_room_talk_left`: the fight runs, so this player's room went past the talk that calls the boss out (Widow).
+  `scene`, `from` (the room's state), `talking` (a talk was closed), `challenging` (their own challenge was cut off).
 * `boss_room_walls` (scene host): a room was started while its doors may not close for this player, so unseen walls
   that this player passes through stand for them (`up` true, `walls`). Gone again (`up` false) when the fight is over
   (`over` true) or when the player is inside and the doors close (`over` false).
