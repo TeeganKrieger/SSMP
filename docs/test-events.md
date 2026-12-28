@@ -3205,3 +3205,8 @@ begun next to a downed player; `asked` with `masks`: it went through; `taken` or
 * `hunt_preparing` (a hunter's game): black, on the way to the room of the spawn. `station`, `left` (seconds).
 * `hunt_ready` (a hunter's game): in that room, waiting for the time. `scene`.
 * `hunt_station_refused` (a hunter's game): the chosen station closed meanwhile, the choice opens again. `station`.
+
+### `authored_positions`
+
+Fields: `scene`, `objects`, `ms`. The positions of a loaded room's objects were recorded before its scripts ran
+(the stable entity IDs are made from them). `ms` is the time that took in the frame the room loaded in.

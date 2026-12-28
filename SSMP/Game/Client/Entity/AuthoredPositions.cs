@@ -1,6 +1,8 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
 using System.Collections.Generic;
+using System.Diagnostics;
+using SSMP.Util;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -39,6 +41,7 @@ internal static class AuthoredPositions {
             : transform.localPosition;
 
     private static void Record(Scene scene) {
+        var watch = Stopwatch.StartNew();
         var positions = new Dictionary<int, Vector3>();
         foreach (var root in scene.GetRootGameObjects()) {
             foreach (var transform in root.GetComponentsInChildren<Transform>(true)) {
@@ -47,5 +50,10 @@ internal static class AuthoredPositions {
         }
 
         Scenes[scene.handle] = positions;
+        // Runs in the frame the room loads in: watched so that it never grows into a stutter
+        TestEventLog.Log(
+            "authored_positions",
+            ("scene", scene.name), ("objects", positions.Count), ("ms", System.Math.Round(watch.Elapsed.TotalMilliseconds, 1))
+        );
     }
 }
