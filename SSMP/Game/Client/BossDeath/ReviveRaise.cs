@@ -8,7 +8,7 @@ using System;
 using System.Collections.Generic;
 using SSMP.Game.Client.Run;
 using SSMP.Util;
-using TMPro;
+using TMProOld;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
 
