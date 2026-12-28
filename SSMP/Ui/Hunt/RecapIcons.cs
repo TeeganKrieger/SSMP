@@ -34,7 +34,16 @@ internal static class RecapIcons {
         ["hasHarpoonDash"] = Outer + "harpoon_dash",
         ["hasSuperJump"] = Outer + "super_jump",
         ["hasDoubleJump"] = "Hornet_Double_Jump_Prompt",
-        ["hasNeedolin"] = "Needolin_Prompt"
+        ["hasNeedolin"] = "Needolin_Prompt",
+        ["hasBrolly"] = "prompt_hornet_umbrella"
+    };
+
+    /// <summary>Loaded pictures for bosses that the journal's list has none for under their flag.</summary>
+    private static readonly Dictionary<string, string> Sprites = new() {
+        ["defeatedBayGull"] = "Bay-_0002_gull-boss",
+        ["defeatedCoralDrillers"] = "Coral Conch Driller Giant",
+        ["defeatedCoralDrillerSolo"] = "Coral Conch Driller Giant",
+        ["boss:GarmondAndZaza"] = "Garmond_Zaza"
     };
 
     /// <summary>The journal's names of bosses whose own name is another.</summary>
@@ -74,6 +83,7 @@ internal static class RecapIcons {
         Sprite? made = null;
         try {
             var icon = RecordOf(flag)?.IconSprite;
+            if (icon == null && Sprites.TryGetValue(flag, out var loaded)) icon = Picture(loaded);
             if (icon != null) made = BossNews.Round(icon);
         } catch (Exception e) {
             Logger.Debug($"No journal picture for {flag}: {e.Message}");
