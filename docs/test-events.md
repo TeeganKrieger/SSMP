@@ -3014,6 +3014,8 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 * `downed_spool_redrawn`: `broken`, `silk`. The living values are back after being down and the silk spool was drawn
   again; `broken` if it showed the broken spool.
 * Server: `downed_accepted`, `downed_refused`, `downed_got_up`, `downed_hopeless` (nobody could help for 60 s).
+* Server: `downed_safety_up` (`scene`, `player`, `won`): who still lay 10 s in a room in which no fight runs any more
+  was told to get up.
 * Client `boss_shut_in` (`scene`, `shut`): a fight's doors are shut on this player, or no longer.
 * Client `downed_show` (`step` = `fall` with `variant`, `black`, `watch` with `faded` and `seconds`, `black_before_rise`),
   `downed_fall_shown` (`variant`, `player`: another player's fall), `downed_demo` (`variant`, `seconds`),

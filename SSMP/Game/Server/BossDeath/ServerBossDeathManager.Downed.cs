@@ -107,9 +107,17 @@ internal partial class ServerBossDeathManager {
     /// </summary>
     internal static double HopelessSeconds = 60;
 
+    /// <summary>
+    /// The safety net: who still lies this long in a room in which no fight runs any more gets up, whatever was lost
+    /// or forgotten on the way there.
+    /// </summary>
+    internal static double NoFightSeconds = 10;
+
     private sealed class Lying {
         public string Scene = "";
         public DateTime? Since;
+        /// <summary>Since when no fight runs that they lie in, null while one does.</summary>
+        public DateTime? NoFightSince;
     }
 
     private readonly Dictionary<ushort, Lying> _lying = new();
@@ -119,9 +127,13 @@ internal partial class ServerBossDeathManager {
         var lying = _lying[id] = new Lying { Scene = scene };
         Check();
 
-        void Check() => Task.Delay(TimeSpan.FromSeconds(HopelessSeconds / 6)).ContinueWith(_ => {
+        void Check() => Task.Delay(
+            TimeSpan.FromSeconds(System.Math.Min(HopelessSeconds / 6, NoFightSeconds / 4))
+        ).ContinueWith(_ => {
             lock (_lock) {
                 if (!_lying.TryGetValue(id, out var current) || current != lying) return;
+
+                if (GetUpWithoutFight(id, lying)) return;
 
                 // A living player of the room who is neither down nor dead nor behind shut doors can help, however far
                 var helped = _fights.TryGetValue(scene, out var fight) && (fight.Beaten || fight.Phase == BossFightPhase.Won) ||
@@ -141,6 +153,46 @@ internal partial class ServerBossDeathManager {
                 Refuse(id, scene);
             }
         });
+    }
+
+    /// <summary>
+    /// Get a downed player up in whose room no fight runs any more. Never after a wipe: that is a death. Called inside
+    /// the lock.
+    /// </summary>
+    /// <returns>Whether they were told to get up.</returns>
+    private bool GetUpWithoutFight(ushort id, Lying lying) {
+        var scene = lying.Scene;
+        _fights.TryGetValue(scene, out var fight);
+        var over = fight == null || fight.Phase != BossFightPhase.Wiped && (
+            fight.Phase != BossFightPhase.Running || !fight.Downed.Contains(id) ||
+            // Between two chambers of the climb no arena runs
+            scene != ClimbScene && !_fightSource.IsRunning(scene)
+        );
+        lying.NoFightSince = over ? lying.NoFightSince ?? DateTime.UtcNow : null;
+        if (lying.NoFightSince is not { } since || (DateTime.UtcNow - since).TotalSeconds < NoFightSeconds) {
+            return false;
+        }
+
+        var player = _getPlayers().FirstOrDefault(p => p.Id == id && p.CurrentScene == scene);
+        if (player == null) return false;
+
+        var won = fight != null && (fight.Beaten || fight.Phase == BossFightPhase.Won);
+        _lying.Remove(id);
+        TestEventLog.Log("downed_safety_up", ("scene", scene), ("player", player.Username), ("won", won));
+
+        // A record that still says running is over too
+        if (fight is { Phase: BossFightPhase.Running } && fight.Downed.Contains(id)) {
+            fight.Phase = won ? BossFightPhase.Won : BossFightPhase.Ended;
+            TestEventLog.Log("boss_fight_over", ("scene", scene), ("result", fight.Phase.ToString()));
+            Broadcast(scene, fight);
+            NoteOver(scene, fight);
+            return true;
+        }
+
+        fight?.Downed.Remove(id);
+        // Their game gets up on hearing that the fight is over
+        Send(player, scene, new Fight { Phase = won ? BossFightPhase.Won : BossFightPhase.Ended });
+        return true;
     }
 
     private void Refuse(ushort id, string scene) {
