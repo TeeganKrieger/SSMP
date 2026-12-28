@@ -106,7 +106,8 @@ internal partial class HuntUi {
     public void OnDisconnected() {
         _link?.Clear();
         Reset();
-        _show.OnDisconnected();
+        // Left through the menu or lost: the end of the show must not stay over the title
+        _show.OnDisconnected(Cover?.Invoke().Up ?? false);
     }
 
     private void Reset() {
