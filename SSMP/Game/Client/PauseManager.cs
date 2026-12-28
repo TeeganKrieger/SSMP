@@ -7,6 +7,7 @@
 // 2026-12-21: The pause menu state is read from the UI, so it no longer stays set after the first pause
 // 2026-12-27: Pausing stops Hornet where she is, no sliding and no jump back afterwards
 // 2026-12-22: Only the hero reaching a scene transition unpauses, not enemies or projectiles
+// 2026-12-28: The world keeps running through hit freezes and other time effects while the menu is open
 
 using System.Collections;
 using System.Reflection;
@@ -25,6 +26,12 @@ namespace SSMP.Game.Client;
 /// <remarks>
 /// The game expects a standing clock: it keeps Hornet's speed when pausing and puts her back with it afterwards. With
 /// the world running she slid on that speed until she was unpaused and then jumped back (#466).
+/// <para>
+/// The clock is started again through <see cref="TimeManager"/>, never through <c>Time.timeScale</c>. The game works
+/// that out from the value of <see cref="TimeManager"/> and its running time effects whenever one of them changes (hit
+/// freeze, parry, boss stagger, death). Writing only <c>Time.timeScale</c> left the game's own value at the pause's 0,
+/// so the first such effect behind the menu stopped the world until it was closed.
+/// </para>
 /// </remarks>
 internal sealed class PauseManager {
     /// <summary>
@@ -341,10 +348,11 @@ internal sealed class PauseManager {
     }
 
     /// <summary>
-    /// Sets Unity time scale using the same lower-bound behavior as <c>GameManager.SetTimeScale</c>.
+    /// Sets the game's time scale using the same lower-bound behavior as <c>GameManager.SetTimeScale</c>. Running time
+    /// effects of the game stay on top of it and end by themselves.
     /// </summary>
     /// <param name="timeScale">The requested time scale.</param>
     public static void SetTimeScale(float timeScale) {
-        Time.timeScale = timeScale > MinPositiveTimeScale ? timeScale : 0f;
+        TimeManager.TimeScale = timeScale > MinPositiveTimeScale ? timeScale : 0f;
     }
 }
