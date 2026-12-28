@@ -246,6 +246,9 @@ internal partial class WorldSession {
 
     #endregion
 
+    /// <summary>The own player has another name from now on.</summary>
+    public void Rename(string username) => _username = username;
+
     #region Picking
 
     /// <summary>The server accepted the connection (full synchronisation): the character is picked next.</summary>

@@ -1,3 +1,7 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-27: Carries a new name of a player
 using System.Collections.Generic;
 using SSMP.Game;
 using SSMP.Internals;
@@ -34,6 +38,16 @@ internal class ClientPlayerSettingUpdate : GenericClientData {
     /// </summary>
     public CrestType CrestType { get; set; }
 
+    /// <summary>
+    /// The name of the player. For the own player it is the name they have now, also after a refusal.
+    /// </summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>
+    /// Only for the own player: why the name was not taken, or empty if it was.
+    /// </summary>
+    public string NameRefusal { get; set; } = "";
+
     public ClientPlayerSettingUpdate() {
         UpdateTypes = new HashSet<PlayerSettingUpdateType>();
     }
@@ -59,6 +73,13 @@ internal class ClientPlayerSettingUpdate : GenericClientData {
         if (UpdateTypes.Contains(PlayerSettingUpdateType.Crest)) {
             packet.Write((byte) CrestType);
         }
+
+        if (UpdateTypes.Contains(PlayerSettingUpdateType.Name)) {
+            packet.Write(Name);
+            if (Self) {
+                packet.Write(NameRefusal);
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -81,6 +102,13 @@ internal class ClientPlayerSettingUpdate : GenericClientData {
 
         if (UpdateTypes.Contains(PlayerSettingUpdateType.Crest)) {
             CrestType = (CrestType) packet.ReadByte();
+        }
+
+        if (UpdateTypes.Contains(PlayerSettingUpdateType.Name)) {
+            Name = packet.ReadString();
+            if (Self) {
+                NameRefusal = packet.ReadString();
+            }
         }
     }
 }
@@ -116,6 +144,11 @@ internal class ServerPlayerSettingUpdate : IPacketData {
     /// </summary>
     public CrestType CrestType { get; set; }
 
+    /// <summary>
+    /// The name the player wants to have from now on.
+    /// </summary>
+    public string Name { get; set; } = "";
+
     public ServerPlayerSettingUpdate() {
         UpdateTypes = new HashSet<PlayerSettingUpdateType>();
     }
@@ -135,6 +168,10 @@ internal class ServerPlayerSettingUpdate : IPacketData {
         if (UpdateTypes.Contains(PlayerSettingUpdateType.Crest)) {
             packet.Write((byte) CrestType);
         }
+
+        if (UpdateTypes.Contains(PlayerSettingUpdateType.Name)) {
+            packet.Write(Name);
+        }
     }
 
     /// <inheritdoc />
@@ -152,6 +189,10 @@ internal class ServerPlayerSettingUpdate : IPacketData {
         if (UpdateTypes.Contains(PlayerSettingUpdateType.Crest)) {
             CrestType = (CrestType) packet.ReadByte();
         }
+
+        if (UpdateTypes.Contains(PlayerSettingUpdateType.Name)) {
+            Name = packet.ReadString();
+        }
     }
 }
 
@@ -161,5 +202,6 @@ internal class ServerPlayerSettingUpdate : IPacketData {
 internal enum PlayerSettingUpdateType {
     Team = 0,
     Skin = 1,
-    Crest = 2
+    Crest = 2,
+    Name = 3
 }

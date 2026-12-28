@@ -175,6 +175,15 @@ internal partial class ServerHuntManager {
         Publish();
     }
 
+    /// <summary>A player has another name, which the server only allows between matches.</summary>
+    public void OnRenamed(string key, string name) {
+        if (!State.Members.TryGetValue(key, out var member)) return;
+
+        member.Name = name;
+        _world.Changed(false);
+        Publish();
+    }
+
     /// <summary>A player joins a match that runs.</summary>
     private void Join(HuntPeer peer, HuntMember member) {
         // Who was not there at the start becomes a hunter, whatever they chose in an earlier lobby, and so does a runner

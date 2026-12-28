@@ -372,6 +372,22 @@ internal partial class ServerWorldManager : IDisposable {
             _peers[id] = new Peer { Id = id, Name = name, Key = authKey, IsHost = isHost, IsAdmin = isAdmin };
         });
 
+    /// <summary>A connected player has another name from now on.</summary>
+    public void OnPlayerRenamed(ushort id, string name) => Post(() => {
+        if (!_peers.TryGetValue(id, out var peer)) return;
+
+        peer.Name = name;
+        if (_save == null || !peer.Ready) return;
+
+        if (peer.IsHost) _save.Meta.HostName = name;
+        if (peer.Character != null && _save.Characters.TryGetValue(peer.Character, out var character)) {
+            character.LastPlayedBy = name;
+        }
+
+        _hunt?.OnRenamed(KeyOf(peer), name);
+        _changedSince ??= DateTime.UtcNow;
+    });
+
     /// <summary>The player has everything of the login: the choice of a character starts.</summary>
     public void OnPlayerReady(ushort id) => Post(() => {
         if (_save == null || !_peers.TryGetValue(id, out var peer)) return;

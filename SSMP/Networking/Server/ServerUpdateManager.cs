@@ -10,6 +10,7 @@
 // 2026-12-23: Map zone and late-joiner map state, scene name on join data, shared history entries
 // 2026-12-24 to 2026-12-25: Quest state and refund, settings access and web page picture messages
 // 2026-12-27: Chat news
+// 2026-12-27: Sends a new name of a player and the answer to who asked for it
 
 using System;
 using System.Collections.Generic;
@@ -560,8 +561,10 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
     /// </param>
     /// <param name="skinId">An optional byte for the ID of the skin, if the player's skin changed, or null if no skin
     /// ID was supplied.</param>
-    public void AddPlayerSettingUpdateData(Team? team = null, byte? skinId = null) {
-        if (!team.HasValue && !skinId.HasValue) {
+    public void AddPlayerSettingUpdateData(
+        Team? team = null, byte? skinId = null, string? name = null, string nameRefusal = ""
+    ) {
+        if (!team.HasValue && !skinId.HasValue && name == null) {
             return;
         }
 
@@ -581,6 +584,12 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
                 playerSettingUpdate.UpdateTypes.Add(PlayerSettingUpdateType.Skin);
                 playerSettingUpdate.SkinId = skinId.Value;
             }
+
+            if (name != null) {
+                playerSettingUpdate.UpdateTypes.Add(PlayerSettingUpdateType.Name);
+                playerSettingUpdate.Name = name;
+                playerSettingUpdate.NameRefusal = nameRefusal;
+            }
         }
     }
 
@@ -597,9 +606,10 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
         ushort id,
         Team? team = null,
         byte? skinId = null,
-        CrestType? crestType = null
+        CrestType? crestType = null,
+        string? name = null
     ) {
-        if (!team.HasValue && !skinId.HasValue && !crestType.HasValue) {
+        if (!team.HasValue && !skinId.HasValue && !crestType.HasValue && name == null) {
             return;
         }
 
@@ -623,6 +633,11 @@ internal class ServerUpdateManager : UpdateManager<ClientUpdatePacket, ClientUpd
             if (crestType.HasValue) {
                 playerSettingUpdate.UpdateTypes.Add(PlayerSettingUpdateType.Crest);
                 playerSettingUpdate.CrestType = crestType.Value;
+            }
+
+            if (name != null) {
+                playerSettingUpdate.UpdateTypes.Add(PlayerSettingUpdateType.Name);
+                playerSettingUpdate.Name = name;
             }
         }
     }

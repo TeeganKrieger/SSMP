@@ -3018,6 +3018,18 @@ Launch options that stand in for the menus: `--ssmp-world=NAME` (`SSMP_WORLD`), 
 * Server `boss_fight_beaten` (`scene`, `by` = `boss_dead`, `finisher` or the defeat flag): from here on the fight can only be won;
   whatever ends it (last living player leaves, quits, is lost or dies) gives `boss_fight_over` result `Won`, no `boss_wipe`.
 
+## Own settings while connected (pause menu)
+
+The page is the group `Your Settings` of the server settings menu (`server_settings_menu` with `page`). Its rows are
+`name`, `opacity` and `news`. The pause entry is `SSMP_OwnSettingsEntry` for players who are not admins.
+
+| Event | Fields | Meaning |
+|---|---|---|
+| `player_renamed` (server) | `id`, `from`, `to` | A connected player has a new name. |
+| `rename_refused` (server) | `player`, `name`, `reason` | A new name was not taken. |
+| `name_changed` (client) | `player` | The own name changed. |
+| `player_name_changed` (client) | `id`, `from`, `to` | Another player's name changed. |
+
 ## Server settings menu (pause menu, host and admins)
 
 | Event | Fields | When |

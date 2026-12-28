@@ -9,16 +9,9 @@ namespace SSMP.Ui;
 /// What the multiplayer menu shows and does: the real thing (<see cref="ConnectInterface"/>), or a made-up one for
 /// looking at the pages.
 /// </summary>
-internal interface IMultiplayerSource {
-    /// <summary>What was typed last. Kept for the next start.</summary>
-    string Name { get; set; }
+internal interface IMultiplayerSource : IOwnSettingsSource {
     string Address { get; set; }
     int Port { get; set; }
-    /// <summary>How solid the other players are shown in boss fights, in percent.</summary>
-    int BossFightOpacity { get; set; }
-
-    /// <summary>Whether the chat tells what the players have done.</summary>
-    bool NewsInChat { get; set; }
 
     bool Steam { get; }
     MatchmakingState Matchmaking { get; }

@@ -15,9 +15,9 @@ using Object = UnityEngine.Object;
 namespace SSMP.Ui;
 
 /// <summary>
-/// The entries of the mod in the game's pause menu, copies of "Options" below it: "Server Settings", during a Manhunt
-/// match "Match" instead, and "Run" for a dead player. What is not wanted does not exist, and without any the pause menu
-/// is the game's own.
+/// The entries of the mod in the game's pause menu, copies of "Options" below it: "Server Settings" for admins and
+/// "Your Settings" for everybody else, during a Manhunt match "Match" instead for who has something to do there, and
+/// "Run" for a dead player. What is not wanted does not exist, and without any the pause menu is the game's own.
 /// </summary>
 internal class PauseMenuEntry {
     public const string TextKey = "SSMP_SERVER_SETTINGS";
@@ -27,12 +27,15 @@ internal class PauseMenuEntry {
     public const string MatchText = Hunt.HuntUiTexts.MatchEntry;
     public const string RunTextKey = "SSMP_RUN";
     public const string RunText = "Run";
+    public const string OwnTextKey = "SSMP_OWN_SETTINGS";
+    public const string OwnText = "Your Settings";
 
-    /// <summary>The entries there can be, in the order they stand in.</summary>
+    /// <summary>The entries there can be.</summary>
     public enum Kind {
         Settings,
         Match,
-        Run
+        Run,
+        Own
     }
 
     private readonly Action<Kind> _open;
@@ -137,11 +140,16 @@ internal class PauseMenuEntry {
         var after = optionsItem.GetSiblingIndex();
         foreach (var kind in wanted) {
             var entry = Object.Instantiate(optionsItem.gameObject, list);
-            entry.name = kind == Kind.Run ? "SSMP_RunEntry" : "SSMP_ServerSettingsEntry";
+            entry.name = kind switch {
+                Kind.Run => "SSMP_RunEntry",
+                Kind.Own => "SSMP_OwnSettingsEntry",
+                _ => "SSMP_ServerSettingsEntry"
+            };
             entry.transform.SetSiblingIndex(++after);
             var (key, text) = kind switch {
                 Kind.Match => (MatchTextKey, MatchText),
                 Kind.Run => (RunTextKey, RunText),
+                Kind.Own => (OwnTextKey, OwnText),
                 _ => (TextKey, Text)
             };
 

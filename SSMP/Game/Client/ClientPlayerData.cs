@@ -1,3 +1,7 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-27: The name of a player can change while connected
 using SSMP.Api.Client;
 using SSMP.Internals;
 using UnityEngine;
@@ -10,7 +14,7 @@ internal class ClientPlayerData : IClientPlayer {
     public required ushort Id { get; init; }
 
     /// <inheritdoc />
-    public required string Username { get; init; }
+    public required string Username { get; set; }
 
     /// <inheritdoc />
     public bool IsInLocalScene { get; set; }

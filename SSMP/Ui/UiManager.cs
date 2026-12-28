@@ -17,6 +17,7 @@
 // 2026-12-26: the animation window's search field counts as typing
 // 2026-12-26: the animation window moved to the test harness, its check is gone
 // 2026-12-27: Menus of the mod fade on the title screen; the title and the save screen wait for them
+// 2026-12-27: Text of the pause menu entry for the own settings
 
 using System;
 using System.Collections;
@@ -560,6 +561,7 @@ internal class UiManager : IUiManager {
         : IsSettingsEntryKey(key, sheet) ? PauseMenuEntry.Text
         : IsMatchEntryKey(key, sheet) ? PauseMenuEntry.MatchText
         : IsRunEntryKey(key, sheet) ? PauseMenuEntry.RunText
+        : IsOwnEntryKey(key, sheet) ? PauseMenuEntry.OwnText
         : null;
 
     private static bool IsSettingsEntryKey(string key, string sheet) =>
@@ -570,6 +572,9 @@ internal class UiManager : IUiManager {
 
     private static bool IsRunEntryKey(string key, string sheet) =>
         key == PauseMenuEntry.RunTextKey && sheet == PauseMenuEntry.TextSheet;
+
+    private static bool IsOwnEntryKey(string key, string sheet) =>
+        key == PauseMenuEntry.OwnTextKey && sheet == PauseMenuEntry.TextSheet;
 
     /// <summary>
     /// Checks if the provided key and sheet match the multiplayer button localization.
