@@ -1,7 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 
-// DEBUG ONLY, branch look/revive-variants: the "lift" look for reviving. Loose threads raise who lies there, she turns
-// upright in the air, is set down on her feet in a weakened pose and stands up. Every game draws it for itself: who
+// DEBUG ONLY, branch look/revive-variants: the "lift" look for reviving. Loose threads raise who lies there, she hangs
+// in them as when a silk heart is taken, is set down on her feet, sinks into a weakened pose and stands up. Every game draws it for itself: who
 // binds tells the others when it starts, heals or breaks off, in the effect info of the message of a fall.
 
 using System;
@@ -25,13 +25,21 @@ internal class ReviveRaise : MonoBehaviour {
     /// <summary>The weakened pose that she comes down in, and the way up from it.</summary>
     private const string RestClip = "Weakened Stun", StandClip = "Weak Rise To Idle";
 
-    /// <summary>The clip by which she turns upright, and how much of it is used.</summary>
+    /// <summary>The clip by which she stirs before the threads take her, and how much of it is used.</summary>
     private const string TurnClip = "Prostrate Rise Slow";
 
-    private const float TurnPart = 0.45f;
+    private const float TurnPart = 0.25f;
+
+    /// <summary>
+    /// Shortly before her feet touch, the first frames of the clip in the threads are shown backwards, in which she
+    /// comes upright: from lying in the air to the pose on the ground in one turn.
+    /// </summary>
+    private const float SettleSeconds = 0.12f;
+
+    private const int SettleFrames = 3;
 
     private const float RaiseAfter = 0.15f, RaiseSeconds = 0.85f, MostLift = 1.5f, HeadRoom = 1.2f;
-    private const float LowerSeconds = 0.45f, SinkSeconds = 0.35f, HoldSeconds = 0.45f, LooseSeconds = 0.9f;
+    private const float LowerSeconds = 0.45f, SinkSeconds = 0.35f, HoldSeconds = 0.6f, LooseSeconds = 0.9f;
 
     /// <summary>With no word of a heal for this long, it has broken off.</summary>
     private const float MostWait = 4f;
@@ -49,11 +57,26 @@ internal class ReviveRaise : MonoBehaviour {
 
     private static Material? _material;
 
+    /// <summary>
+    /// Where the threads hold her, from her position, for one who faces left: as she lies, as she hangs in the threads
+    /// (on her back in the air, the head forward) and as she kneels.
+    /// </summary>
+    private static readonly Vector2[] Lying = [
+        new(-0.64f, -0.55f), new(-0.32f, -0.67f), new(0f, -0.55f), new(0.32f, -0.67f), new(0.64f, -0.55f)
+    ];
+
+    private static readonly Vector2[] Hanging = [
+        new(-0.8f, 0.8f), new(-0.4f, 0.45f), new(0f, 0.25f), new(0.35f, 0.35f), new(0.1f, -0.2f)
+    ];
+
+    private static readonly Vector2[] Kneeling = [
+        new(-0.5f, 0.1f), new(-0.3f, -0.35f), new(0f, -0.4f), new(0.3f, -0.45f), new(0.5f, -0.6f)
+    ];
+
     private class Rope {
         public readonly Vector3[] At = new Vector3[Points];
         public readonly Vector3[] Was = new Vector3[Points];
         public LineRenderer Line = null!;
-        public Vector3 On;
         public Vector3 Top;
         public float Length, Phase, Pace;
     }
@@ -122,12 +145,12 @@ internal class ReviveRaise : MonoBehaviour {
         TestEventLog.Log("revive_raise", ("step", healed ? "heal" : "abort"), ("t", raise._endAt));
         if (!healed) return;
 
-        raise._burstAt = body.transform.position + new Vector3(0f, -0.6f, -0.003f);
+        raise._burstAt = body.transform.position + new Vector3(0f, raise._lift > 0.2f ? 0.25f : -0.55f, -0.003f);
     }
 
     private static string Missing() {
         var missing = "";
-        foreach (var name in new[] { TurnClip, RestClip, StandClip }) {
+        foreach (var name in new[] { TurnClip, DownShow.HeldClip, RestClip, StandClip }) {
             if (Clip(name) == null) missing += name + ";";
         }
 
@@ -156,8 +179,6 @@ internal class ReviveRaise : MonoBehaviour {
         _material ??= new Material(Shader.Find("Sprites/Default"));
         for (var i = 0; i < Threads; i++) {
             var rope = _ropes[i] = new Rope {
-                // Head, shoulders, waist and feet of who lies there
-                On = new Vector3((i - 2) * 0.32f, -0.55f - 0.12f * (i % 2), -0.002f),
                 // From well above the name
                 Length = 4.5f + 0.8f * (i * 3 % Threads) / (Threads - 1f) * 2f,
                 Phase = i * 2.39f,
@@ -165,9 +186,10 @@ internal class ReviveRaise : MonoBehaviour {
             };
             rope.Line = Line(Points, i % 2 == 0 ? 0.09f : 0.06f, layer, order + 1);
             rope.Line.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.7f, 0.8f), new Keyframe(1f, 0.2f));
-            rope.Top = at + rope.On + new Vector3(rope.On.x * 0.8f, rope.Length, 0f);
+            var on = On(i, 0f, -1f);
+            rope.Top = at + on + new Vector3(on.x * 0.8f, rope.Length, 0f);
             for (var k = 0; k < Points; k++) {
-                rope.At[k] = rope.Was[k] = Vector3.Lerp(at + rope.On, rope.Top, k / (Points - 1f));
+                rope.At[k] = rope.Was[k] = Vector3.Lerp(at + on, rope.Top, k / (Points - 1f));
             }
         }
 
@@ -222,6 +244,18 @@ internal class ReviveRaise : MonoBehaviour {
         }
 
         _hidden.Clear();
+    }
+
+    /// <summary>The place of a thread on the body as it is at a time, mirrored with the way she faces.</summary>
+    private Vector3 On(int i, float t, float since) {
+        var on = Vector2.Lerp(Lying[i], Hanging[i], Mathf.SmoothStep(0f, 1f, (t - RaiseAfter) / 0.3f));
+        if (since >= 0f && _healed) {
+            on = Vector2.Lerp(on, Kneeling[i], Mathf.SmoothStep(0f, 1f, (since - LowerSeconds + SettleSeconds) / 0.3f));
+        } else if (since >= 0f) {
+            on = Vector2.Lerp(on, Lying[i], Mathf.SmoothStep(0f, 1f, since / SinkSeconds));
+        }
+
+        return new Vector3(on.x * Mathf.Sign(_body.transform.lossyScale.x), on.y, -0.002f);
     }
 
     private LineRenderer Line(int points, float width, int layer, int order) {
@@ -308,19 +342,37 @@ internal class ReviveRaise : MonoBehaviour {
             return;
         }
 
-        if (t < RaiseAfter) return;
+        if (since >= LowerSeconds) {
+            // Her feet are on the ground
+            if (Clip(RestClip) is { frames.Length: > 0 } rest) {
+                var index = Mathf.Max(0, (int) ((since - LowerSeconds) * rest.fps));
+                var loops = rest.wrapMode is tk2dSpriteAnimationClip.WrapMode.Loop
+                    or tk2dSpriteAnimationClip.WrapMode.LoopSection;
+                Draw(rest.frames[loops ? index % rest.frames.Length : Mathf.Min(index, rest.frames.Length - 1)]);
+            }
 
-        // Turning upright on the way up, then the weakened pose
-        var turned = since >= 0f ? 1f : (t - RaiseAfter) / RaiseSeconds;
-        if (turned < 0.7f && Clip(TurnClip) is { frames.Length: > 0 } turn) {
-            var index = (int) (turned / 0.7f * TurnPart * turn.frames.Length);
-            Draw(turn.frames[Mathf.Clamp(index, 0, turn.frames.Length - 1)]);
-        } else if (Clip(RestClip) is { frames.Length: > 0 } pose) {
-            var index = Mathf.Max(0, (int) ((t - RaiseAfter - 0.7f * RaiseSeconds) * pose.fps));
-            var loops = pose.wrapMode is tk2dSpriteAnimationClip.WrapMode.Loop
-                or tk2dSpriteAnimationClip.WrapMode.LoopSection;
-            Draw(pose.frames[loops ? index % pose.frames.Length : Mathf.Min(index, pose.frames.Length - 1)]);
+            return;
         }
+
+        if (t < RaiseAfter) {
+            // She stirs, before the threads take her
+            if (Clip(TurnClip) is { frames.Length: > 0 } turn) {
+                var index = (int) (t / RaiseAfter * TurnPart * turn.frames.Length);
+                Draw(turn.frames[Mathf.Clamp(index, 0, turn.frames.Length - 1)]);
+            }
+
+            return;
+        }
+
+        if (Clip(DownShow.HeldClip) is not { frames.Length: > 0 } held) return;
+
+        var frame = DownShow.HeldFrame((t - RaiseAfter) * held.fps);
+        var settling = since - (LowerSeconds - SettleSeconds);
+        if (since >= 0f && settling >= 0f) {
+            frame = SettleFrames - 1 - (int) (settling / SettleSeconds * SettleFrames);
+        }
+
+        Draw(held.frames[Mathf.Clamp(frame, 0, held.frames.Length - 1)]);
     }
 
     private void Draw(tk2dSpriteAnimationFrame frame) {
@@ -345,9 +397,10 @@ internal class ReviveRaise : MonoBehaviour {
         for (var i = 0; i < Threads; i++) {
             var rope = _ropes[i];
             var free = since >= (_healed ? LowerSeconds : SinkSeconds);
-            var on = down + rope.On;
+            var from = On(i, t, since);
+            var on = down + from;
             var drift = new Vector3(Mathf.Sin(t * rope.Pace + rope.Phase) * (0.6f + 0.35f * loose), 0f, 0f);
-            var top = on + new Vector3(rope.On.x * 0.8f, rope.Length * (0.91f - 0.2f * loose), 0f) + drift;
+            var top = on + new Vector3(from.x * 0.8f, rope.Length * (0.91f - 0.2f * loose), 0f) + drift;
             // The far end follows late
             rope.Top = Vector3.Lerp(rope.Top, top, 1f - Mathf.Exp(-2.5f * step));
             var link = rope.Length / (Points - 1);
@@ -388,7 +441,8 @@ internal class ReviveRaise : MonoBehaviour {
 
     /// <summary>A soft glow about her, and at the heal a burst where she is at that moment.</summary>
     private void Light(float t, float since, float up) {
-        var about = _body.transform.position + new Vector3(0f, -0.55f, 0.004f);
+        var high = since < 0f ? up : up * (1f - Mathf.Clamp01(since / LowerSeconds));
+        var about = _body.transform.position + new Vector3(0f, Mathf.Lerp(-0.55f, 0.25f, high), 0.004f);
         _glow.transform.position = about;
         _glow.transform.localScale = Vector3.one * (2.6f + up);
         _glow.color = Fade(Silk, up * 0.35f * (since < 0f ? 1f : 1f - Mathf.Clamp01(since / LowerSeconds)));
