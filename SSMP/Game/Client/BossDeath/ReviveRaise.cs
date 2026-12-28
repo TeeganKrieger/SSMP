@@ -44,6 +44,9 @@ internal class ReviveRaise : MonoBehaviour {
 
     private const float LowerSeconds = 0.45f, SinkSeconds = 0.35f, HoldSeconds = 0.6f, LooseSeconds = 0.9f;
 
+    /// <summary>The part of the sinking during which she keeps the hanging pose.</summary>
+    private const float SinkHeld = 0.8f;
+
     /// <summary>With no word of a heal for this long, it has broken off.</summary>
     private const float MostWait = 4f;
 
@@ -370,8 +373,8 @@ internal class ReviveRaise : MonoBehaviour {
     }
 
     private void Pose(float t, float since) {
-        if (since >= 0f && !_healed) {
-            // Back to lying
+        if (since >= SinkSeconds * SinkHeld && !_healed) {
+            // Back to lying, only just above the ground: the lying pose looks wrong up in the air
             var lying = Clip("Prostrate");
             if (lying?.frames is { Length: > 0 }) Draw(lying.frames[0]);
             return;
