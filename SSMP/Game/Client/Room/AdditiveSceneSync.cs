@@ -121,6 +121,7 @@ internal class AdditiveSceneSync {
     public void RegisterHooks() {
         Add("TryTestLoad", OnTryTestLoad);
         Add("OnWasLoaded", OnWasLoaded);
+        HookCutsceneTitle();
         SSMP.Util.SceneEvents.SceneLoaded += OnSceneLoaded;
         _tests.RegisterHooks();
     }
@@ -133,6 +134,36 @@ internal class AdditiveSceneSync {
         _claims.Clear();
         OnRoomChanged("");
         _orphans.Clear();
+    }
+
+    /// <summary>
+    /// The script of a cutscene scene waits for the name of the area to have been shown. The game shows none for the
+    /// area the player is in already, and the script would hold the player for good: who has been there before without
+    /// having seen the cutscene, and now loads it, by the own test or by following.
+    /// </summary>
+    private void HookCutsceneTitle() {
+        try {
+            var area = typeof(AreaTitleController).GetField("currentAreaData", Members)!;
+            var identifier = area.FieldType.GetField("Identifier", Members)!;
+            _hooks.Add(new Hook(
+                typeof(AreaTitleController).GetMethod("Finish", Members),
+                (Action<Action<AreaTitleController>, AreaTitleController>) ((orig, self) => {
+                    var data = PlayerData.instance;
+                    var scene = self.gameObject.scene.name;
+                    if (data != null && scene.EndsWith("_cutscene", StringComparison.Ordinal) &&
+                        identifier.GetValue(area.GetValue(self)) is string name && name.Length > 0 &&
+                        data.currentArea == name) {
+                        // The title sets it again
+                        data.currentArea = "";
+                        TestEventLog.Log("cutscene_title_shown_again", ("scene", scene), ("area", name));
+                    }
+
+                    orig(self);
+                })
+            ));
+        } catch (Exception e) {
+            Logger.Warn($"Could not hook the area title of cutscenes: {e.Message}");
+        }
     }
 
     private void Add(string name, Delegate detour) {

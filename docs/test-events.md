@@ -2253,6 +2253,8 @@ The player who takes Lace leads, the others of Abyss_Cocoon follow. Ranks of the
 * `hero_hidden_sent` (a player whose own Hornet is hidden: grab, boss bind, cutscene): `scene`.
 * `avatar_hidden` (the others of the room): `player`, `scene`. `avatar_shown`: `player`, `reason`: `told` (their Hornet
   is shown again), `silent` (nothing heard for 3 s), `avatar_gone`, `room_changed`.
+* `cutscene_title_shown_again`: `scene`, `area`. A cutscene scene loads while the player counts as being in its area
+  already; that is forgotten, so the area's name comes and the cutscene script, which waits for it, goes on.
 * `together_bind_started` (player who binds Widow or the First Sinner): `scene`, `state`. `together_held` (another
   player who is in the room then): `scene`. `together_bind_leaving` (binder): `scene`, `memory`.
   `together_followed` (the others): `scene`, `memory`; they load the memory too. `together_not_followed`: they left
