@@ -173,6 +173,34 @@ internal class RoomAdminTools {
             );
         }
 
+        // Doors that are paid for and close again by themselves once nobody is at them
+        foreach (var fsm in InRoom<PlayMakerFSM>()) {
+            if (!IsDoorName(fsm.name) || !HasState(fsm, "Dish Toll") || !HasState(fsm, "Open") ||
+                !taken.Add(fsm.gameObject)) continue;
+
+            yield return new Door(
+                PathOf(fsm.transform), fsm.name, "toll door", fsm.gameObject,
+                () => fsm.ActiveStateName is not ("Sequence Animation" or "Open"),
+                shut => ForceTollDoor(fsm, shut)
+            );
+        }
+
+        // Walls that only break, as at the end of some arenas
+        foreach (var fsm in InRoom<PlayMakerFSM>()) {
+            if (!IsDoorName(fsm.name) || !Listens(fsm.Fsm, "BREAK") || Listens(fsm.Fsm, "OPEN") ||
+                !taken.Add(fsm.gameObject)) continue;
+
+            yield return new Door(
+                PathOf(fsm.transform), fsm.name, "script door, open only", fsm.gameObject,
+                () => fsm.Fsm.GetState(fsm.ActiveStateName)?.Transitions.Any(t => t.EventName == "BREAK") == true,
+                shut => {
+                    if (shut) throw new NotSupportedException("It cannot be shut again");
+
+                    fsm.SendEvent("BREAK");
+                }
+            );
+        }
+
         // Doors that only a script drives
         foreach (var fsm in InRoom<PlayMakerFSM>()) {
             if (!IsDoorName(fsm.name) || fsm.GetComponent<TransitionPoint>() || !Listens(fsm.Fsm, "OPEN") ||
@@ -214,6 +242,22 @@ internal class RoomAdminTools {
         return fsm.Fsm.GetState(name)?.Transitions.Any(t => t.EventName == "OPEN") == true ||
                name.IndexOf("close", StringComparison.OrdinalIgnoreCase) >= 0 ||
                name.IndexOf("shut", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    private static bool HasState(PlayMakerFSM fsm, string name) => fsm.Fsm.States.Any(s => s.Name == name);
+
+    /// <summary>Its open state closes it as soon as nobody is at it: not while it is forced open.</summary>
+    private static void ForceTollDoor(PlayMakerFSM fsm, bool shut) {
+        var open = fsm.Fsm.GetState("Open");
+        foreach (var action in open.Actions) {
+            if (action.GetType().Name == "CheckTrackTriggerCount") action.Enabled = shut;
+        }
+
+        if (shut) {
+            fsm.SendEvent("CLOSE");
+        } else if (fsm.ActiveStateName is not ("Sequence Animation" or "Open")) {
+            fsm.SetState("Sequence Animation");
+        }
     }
 
     private static bool IsDoorName(string name) =>
