@@ -261,7 +261,14 @@ internal class HuntShow {
             if (link.SpawnCountdown is { } time && time > 0.0 && time <= 5.0 && IsBlack) {
                 // Counted by this game's own time: a new word of the match's clock does not hurry or drop a number
                 var at = Time.unscaledTime + (float) time;
-                if (_spawnAt <= 0f || Mathf.Abs(at - _spawnAt) > 1f) _spawnAt = at;
+                if (_spawnAt <= 0f) {
+                    // The room still loading may make the first number late: it stays its whole second anyway
+                    var whole = (float) System.Math.Ceiling(time);
+                    _spawnAt = whole - time < 0.5f ? Time.unscaledTime + whole : at;
+                } else if (Mathf.Abs(at - _spawnAt) > 1f) {
+                    _spawnAt = at;
+                }
+
                 var n = (int) System.Math.Ceiling(_spawnAt - Time.unscaledTime);
                 if (n > 0) {
                     number = n.ToString();
