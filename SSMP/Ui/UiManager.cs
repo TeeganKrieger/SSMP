@@ -551,7 +551,7 @@ internal class UiManager : IUiManager {
     /// </summary>
     private bool? OnLanguageHas(string key, string sheet) =>
         IsMultiplayerButtonKey(key, sheet) || IsSettingsEntryKey(key, sheet) || IsMatchEntryKey(key, sheet) ||
-        IsRunEntryKey(key, sheet) ? true : null;
+        IsRunEntryKey(key, sheet) || IsOwnEntryKey(key, sheet) ? true : null;
 
     /// <summary>
     /// Provides localized text for custom UI elements.
