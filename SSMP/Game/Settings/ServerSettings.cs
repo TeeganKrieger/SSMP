@@ -9,6 +9,7 @@
 // 2026-12-24: Equality now compares setting values instead of boxed references
 // 2026-12-27: Added the setting for reviving downed players in boss fights
 // 2026-12-27: Setting for shared traps and platforms
+// 2026-12-27: A revived player gets up with 2 masks by default
 
 using Newtonsoft.Json;
 using System;
@@ -520,7 +521,7 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
             field = value;
             ChangeEvent?.Invoke(nameof(ReviveMasks));
         }
-    } = 1;
+    } = 2;
 
     /// <inheritdoc />
     [SettingAlias("enforceversion", "versioncheck")]

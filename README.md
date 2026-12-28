@@ -75,7 +75,7 @@ This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
   Needolin, or hold `G` or the left stick.
 - **Gauntlets count too**: rooms that lock you in with waves of enemies work the same way, with the health of bosses.
 - **Get a friend up** (off by default): with the setting [`ReviveInBossFights`](#bosses), a Bind next to a downed player gets
-  them up with 1 mask instead of healing you.
+  them up with 2 masks instead of healing you.
 - **Less clutter**: show the other players see-through during boss fights, only on your own screen.
 - **Rewards for all**: Needolin, Cross Stitch, Rune Rage, Silk Hearts and other things that a boss gives directly go to
   every player, even to those who were not there.
@@ -328,7 +328,7 @@ In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` ar
 | `BossDeathMode` | `Downed` | What happens when you die in a boss fight while others are still fighting. `Downed`: you stay down and get up if they win. `Normal`: back to your bench. `RespawnOutside`: back to your bench, and you sit the fight out. `Spectate`: you watch until it is over. | `bossdeath`, `deathmode` |
 | `BossJoinMode` | `Ask` | Joining a boss fight that is already running: `Off`, `Ask` or `Auto`. | `bossjoin`, `joinboss` |
 | `ReviveInBossFights` | `false` | Standard worlds with `BossDeathMode` `Downed`: a Bind next to a downed player gets them up instead of healing you. | `revive`, `bossrevive` |
-| `ReviveMasks` | `1` | How many masks a player revived like that gets up with. | `revivemasks`, `revivehealth` |
+| `ReviveMasks` | `2` | How many masks a player revived like that gets up with. | `revivemasks`, `revivehealth` |
 | `ShareBossRewards` | `true` | Abilities and items that a boss gives directly go to every player. | `bossrewards`, `sharerewards` |
 
 ### Enemies
