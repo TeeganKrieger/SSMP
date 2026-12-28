@@ -1,0 +1,557 @@
+// Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+
+// DEBUG ONLY, branch look/revive-variants: other looks for reviving, to be judged from recordings. Not for release.
+// Nothing happens until the test harness calls LookUse (reflect/call type=BossDeathManager). No setting, no packet:
+// only the game of who binds draws it, over the game's own Bind, whose time and script stay as they are.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SSMP.Animation.Effects;
+using SSMP.Game.Client.Run;
+using SSMP.Util;
+using UnityEngine;
+using Logger = SSMP.Logging.Logger;
+using Object = UnityEngine.Object;
+
+namespace SSMP.Game.Client.BossDeath;
+
+internal partial class BossDeathManager {
+    private static ReviveLookRunner? _look;
+
+    /// <summary>Choose a look, 0 for the game's own Bind (which is then only timed). Call on who binds.</summary>
+    public static string LookUse(int variant) {
+        var hero = HeroController.SilentInstance;
+        if (hero == null || _reviver == null) return "not in a session";
+        if (variant < 0 || variant >= ReviveLookRunner.Names.Length) return "no such variant";
+
+        if (_look == null) {
+            var holder = new GameObject("SSMP Revive Look");
+            Object.DontDestroyOnLoad(holder);
+            holder.AddComponent<ReviveLookRestore>();
+            _look = holder.AddComponent<ReviveLookRunner>();
+        }
+
+        if (!_look.Hook(hero)) return "no Bind script on the hero";
+
+        _look.Variant = variant;
+        _look.Others = () => _reviver?._playerData.Keys.ToList() ?? [];
+        var missing = _look.Missing(variant);
+        return $"{variant} {ReviveLookRunner.Names[variant]}" + (missing.Length > 0 ? $", missing clips: {missing}" : "");
+    }
+
+    /// <summary>Fall and stay lying, as somebody who is downed, without any death. Call on who is to be revived.</summary>
+    public static string LookLie() {
+        var hero = HeroController.SilentInstance;
+        if (hero == null || _reviver == null || hero.cState.dead || _reviver._demo) return "not now";
+
+        MonoBehaviourUtil.Instance.StartCoroutine(_reviver.LieDemo(hero));
+        return "lying";
+    }
+
+    private static bool _lookRise;
+
+    /// <summary>Get up as a revived player does.</summary>
+    public static string LookRise() {
+        _lookRise = true;
+        return "rising";
+    }
+
+    private System.Collections.IEnumerator LieDemo(HeroController hero) {
+        _demo = true;
+        _lookRise = false;
+        var scene = SceneUtil.GetCurrentSceneName();
+        var animation = hero.GetComponent<HeroAnimationController>();
+        bool GoOn() => hero != null && SceneUtil.GetCurrentSceneName() == scene && !hero.cState.dead;
+        hero.RelinquishControl();
+        hero.StopAnimationControl();
+        hero.GetComponent<Rigidbody2D>().linearVelocity = Vector2.zero;
+
+        var fall = FallDown(hero, DownShow.Used, GoOn);
+        while (fall.MoveNext()) yield return fall.Current;
+        if (GoOn()) animation.PlayClipForced("Prostrate");
+        // Not for ever, should the call be lost
+        for (var time = 0f; time < 120f && GoOn() && !_lookRise; time += Time.deltaTime) yield return null;
+
+        if (GoOn()) {
+            animation.PlayClipForced(RiseClip);
+            yield return new WaitForSeconds(Mathf.Max(0f, animation.GetClipDuration(RiseClip)));
+        }
+
+        if (hero != null && !hero.cState.dead) {
+            hero.StartAnimationControl();
+            hero.RegainControl();
+        }
+
+        _demo = false;
+    }
+}
+
+/// <summary>Takes back what was moved in the last frame, before anything else moves it.</summary>
+[DefaultExecutionOrder(-32000)]
+internal class ReviveLookRestore : MonoBehaviour {
+    public static Transform? Moved;
+    public static Vector3 By;
+
+    private void Update() => Undo();
+
+    public static void Undo() {
+        if (Moved != null) Moved.position -= By;
+        Moved = null;
+    }
+}
+
+[DefaultExecutionOrder(32000)]
+internal class ReviveLookRunner : MonoBehaviour {
+    public static readonly string[] Names = ["standard", "thread", "song", "weave", "rally", "lift"];
+
+    /// <summary>What she does: into it, holding it until the heal, at the heal, and back out at the end.</summary>
+    private record Poses(string Intro, string Hold, bool Loops, string Release, string? Outro);
+
+    private static readonly Poses[] All = [
+        new("", "", false, "", null),
+        new("Harpoon Antic", "Harpoon Throw", false, "Harpoon Catch", null),
+        new("Needolin Start", "Needolin Play", true, "Needolin Play High", "Needolin End"),
+        new("Abyss Kneel", "Abyss Kneel Idle", true, "Abyss Kneel Idle", "Abyss Kneel to Stand"),
+        new("Taunt", "Taunt Idle", true, "Challenge Strong", "ChallengeStrongToIdle"),
+        new("Weaver Pray Prepare", "Weaver Pray", true, "Weaver Pray End", null)
+    ];
+
+    /// <summary>The whole Bind and the time to its heal, per crest, as last measured.</summary>
+    private static readonly Dictionary<string, (float Whole, float Heal)> Times = new();
+
+    private const float GuessWhole = 1.5f, GuessHeal = 1.15f;
+
+    private static readonly Color Silk = new(0.93f, 0.96f, 1f);
+
+    public int Variant;
+    public Func<List<ushort>> Others = () => [];
+
+    private PlayMakerFSM? _bind;
+    private bool _running, _healed, _holding;
+    private int _variant, _beat;
+    private float _start, _healAt, _whole, _heal, _next;
+    private string _crest = "";
+
+    private Transform? _body;
+    private Vector3 _lies;
+    private tk2dSprite? _bodySprite;
+    private (tk2dSpriteCollectionData? Collection, int Id) _bodyWas;
+
+    private GameObject? _stage;
+    private Material? _material;
+    private static Sprite? _dot;
+    private int _layer, _order;
+    private readonly List<Renderer> _hidden = [];
+    private readonly List<(SpriteRenderer Dot, float Born, float Life, Vector3 From, Vector3 To, float Size, float Bend)> _motes = [];
+    private readonly List<(LineRenderer Line, float Born, Vector3 At, float Reach)> _rings = [];
+    private readonly List<LineRenderer> _threads = [];
+    private SpriteRenderer? _glow;
+    private float _jolt = -1f;
+
+    public bool Hook(HeroController hero) {
+        var bind = hero.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == "Bind");
+        if (bind == null) return false;
+        if (bind == _bind) return true;
+
+        _bind = bind;
+        bind.InsertMethod("Bind Start", 0, () => Started(bind));
+        bind.InsertMethod("Heal", 0, () => Healed(bind));
+        return true;
+    }
+
+    public string Missing(int variant) {
+        if (variant == 0) return "";
+
+        var p = All[variant];
+        return string.Join(", ", new[] { p.Intro, p.Hold, p.Release, p.Outro }
+            .Where(n => n != null && Clip(n) == null).Distinct());
+    }
+
+    private static tk2dSpriteAnimationClip? Clip(string name) {
+        var hero = HeroController.SilentInstance;
+        if (hero == null) return null;
+
+        return hero.GetComponent<HeroAnimationController>().GetClip(name) ??
+               hero.GetComponent<tk2dSpriteAnimator>().GetClipByName(name);
+    }
+
+    private static float Seconds(tk2dSpriteAnimationClip? clip) =>
+        clip?.frames is { Length: > 0 } && clip.fps > 0f ? clip.frames.Length / clip.fps : 0f;
+
+    private void Started(PlayMakerFSM bind) {
+        if (bind != _bind) return;
+
+        try {
+            if (_running) End();
+            var hero = HeroController.SilentInstance;
+            if (hero == null) return;
+
+            _running = true;
+            _healed = false;
+            _variant = Variant;
+            _beat = 0;
+            _start = Time.time;
+            _next = 0f;
+            _jolt = -1f;
+            _crest = PlayerData.instance.CurrentCrestID ?? "";
+            var known = Times.TryGetValue(_crest, out var times);
+            (_whole, _heal) = known ? times : (GuessWhole, GuessHeal);
+            _healAt = _heal;
+
+            _body = null;
+            var nearest = 8f;
+            foreach (var id in Others()) {
+                if (PlayerTargetRegistry.GetRemotePlayerObject(id) is not { activeInHierarchy: true } other) continue;
+
+                var away = Vector2.Distance(other.transform.position, hero.transform.position);
+                if (away >= nearest) continue;
+
+                nearest = away;
+                _body = other.transform;
+            }
+
+            TestEventLog.Log(
+                "revive_look", ("step", "start"), ("variant", _variant), ("name", Names[_variant]), ("crest", _crest),
+                ("whole", _whole), ("heal", _heal), ("measured", known), ("body", _body != null)
+            );
+            if (_variant == 0 || _body == null) return;
+
+            if (_body.position.x > hero.transform.position.x) hero.FaceRight();
+            else hero.FaceLeft();
+            _lies = _body.position;
+            _bodySprite = _body.GetComponent<tk2dSprite>();
+            _bodyWas = _bodySprite == null ? (null, 0) : (_bodySprite.Collection, _bodySprite.spriteId);
+            var look = hero.GetComponent<MeshRenderer>();
+            _layer = look.sortingLayerID;
+            _order = look.sortingOrder;
+            _stage = new GameObject("SSMP Revive Stage");
+            _glow = Dot(Color.clear, 1f);
+            if (_variant == 2) NeedolinThread(hero);
+        } catch (Exception e) {
+            Logger.Warn($"Could not start the revive look: {e}");
+        }
+    }
+
+    private void Healed(PlayMakerFSM bind) {
+        if (bind != _bind || !_running || _healed) return;
+
+        _healed = true;
+        _healAt = Time.time - _start;
+        TestEventLog.Log("revive_look", ("step", "heal"), ("variant", _variant), ("t", _healAt));
+        if (_variant == 0 || _body == null) return;
+
+        try {
+            var light = BindLight.For(_body.gameObject, out _);
+            light.Burst(_variant == 4 ? 3 : 2);
+            if (_variant == 4) Ring(HeroController.SilentInstance.transform.position, 6f);
+        } catch (Exception e) {
+            Logger.Warn($"Could not show the burst on the body: {e.Message}");
+        }
+    }
+
+    private void LateUpdate() {
+        if (!_running) return;
+
+        var hero = HeroController.SilentInstance;
+        var t = Time.time - _start;
+        // The script is back at rest: over, or broken off
+        if (hero == null || _bind == null || t > 6f || t > 0.2f && _bind.ActiveStateName == "Idle") {
+            if (hero != null && _healed) {
+                Times[_crest] = (t, _healAt);
+            }
+
+            TestEventLog.Log("revive_look", ("step", "end"), ("variant", _variant), ("t", t), ("healed", _healed));
+            End();
+            return;
+        }
+
+        if (_variant == 0 || _body == null) return;
+
+        try {
+            Hide(hero);
+            Pose(hero, t);
+            Show(hero, t);
+            Run(t);
+        } catch (Exception e) {
+            Logger.Warn($"The revive look failed: {e}");
+            End();
+        }
+    }
+
+    /// <summary>Her clips at their own speed; only when there is too little time are they quickened.</summary>
+    private void Pose(HeroController hero, float t) {
+        var poses = All[_variant];
+        var intro = Clip(poses.Intro);
+        var hold = Clip(poses.Hold);
+        var release = Clip(poses.Release);
+        var outro = poses.Outro == null ? null : Clip(poses.Outro);
+        var introFor = Mathf.Min(Seconds(intro), _heal * 0.7f);
+        var tail = Mathf.Max(0.05f, _whole - _heal);
+        var ending = Seconds(release) * 0.6f + Seconds(outro);
+        var outroFor = ending <= tail ? Seconds(outro) : tail * Seconds(outro) / ending;
+
+        if (t < introFor) Draw(hero, intro, t / introFor, false);
+        else if (!_healed && t < _whole - outroFor) Draw(hero, hold, (t - introFor) / Mathf.Max(0.01f, Seconds(hold)), poses.Loops);
+        else if (outro != null && t >= _whole - outroFor) Draw(hero, outro, (t - (_whole - outroFor)) / outroFor, false);
+        else Draw(hero, release, (t - _healAt) / Mathf.Max(0.01f, Mathf.Min(Seconds(release), tail - outroFor)), false);
+    }
+
+    private static void Draw(HeroController hero, tk2dSpriteAnimationClip? clip, float part, bool loops) {
+        if (clip?.frames is not { Length: > 0 } frames) return;
+
+        var index = Mathf.Max(0, (int) (part * frames.Length));
+        var frame = frames[loops ? index % frames.Length : Mathf.Min(index, frames.Length - 1)];
+        // Not stopped: the Bind's script waits for the ends of its own clips
+        hero.GetComponent<tk2dSprite>().SetSprite(frame.spriteCollection, frame.spriteId);
+    }
+
+    private void Hide(HeroController hero) {
+        var effects = hero.gameObject.FindGameObjectInChildren("Bind Effects");
+        if (effects == null) return;
+
+        foreach (var renderer in effects.GetComponentsInChildren<Renderer>(false)) {
+            if (!renderer.enabled) continue;
+
+            renderer.enabled = false;
+            _hidden.Add(renderer);
+        }
+    }
+
+    private void Show(HeroController hero, float t) {
+        var her = hero.transform.position;
+        var way = _lies.x > her.x ? 1f : -1f;
+        var hand = her + new Vector3(way * 0.45f, 0.05f, -0.002f);
+        var body = _lies + new Vector3(0f, -0.75f, -0.002f);
+        var rise = Mathf.Clamp01(t / _heal);
+        var after = _healed ? Mathf.Clamp01((t - _healAt) / Mathf.Max(0.1f, _whole - _healAt)) : 0f;
+        var lift = 0f;
+        var glow = rise * 0.45f;
+
+        switch (_variant) {
+            case 1: {
+                if (_threads.Count == 0) _threads.Add(Line(2, 0.05f));
+                var reach = Mathf.Clamp01((t - 0.12f) / 0.2f);
+                var sag = _healed ? 0f : 0.35f * (1f - rise) + 0.08f;
+                Thread(_threads[0], hand, Vector3.Lerp(hand, body, reach), sag, t);
+                _threads[0].startColor = _threads[0].endColor = Fade(Silk, reach * (1f - after));
+                if (!_healed && reach >= 1f && t >= _next) {
+                    _next = t + Mathf.Lerp(0.28f, 0.1f, rise);
+                    Mote(hand, body, 0.45f, 0.45f, -sag);
+                }
+
+                break;
+            }
+            case 2: {
+                if (!_healed && t >= _next) {
+                    _next = t + 0.09f;
+                    var bend = UnityEngine.Random.Range(0.3f, 1.3f);
+                    Mote(her + new Vector3(way * 0.3f, -0.1f), body + (Vector3) (UnityEngine.Random.insideUnitCircle * 0.4f),
+                        0.6f, UnityEngine.Random.Range(0.18f, 0.32f), bend);
+                }
+
+                glow = rise * (0.35f + 0.25f * Mathf.Sin(t * 14f));
+                break;
+            }
+            case 3: {
+                if (!_healed && t >= _next) {
+                    _next = t + 0.36f;
+                    _beat++;
+                    TakeEffect.BindSilk(_stage!.transform, _body!, "Bind Silk Loop", 0.4f);
+                    foreach (var renderer in _stage.GetComponentsInChildren<MeshRenderer>(true)) renderer.enabled = true;
+                    BindLight.For(_body!.gameObject, out _).Loops(Mathf.Min(_beat, 2), true);
+                }
+
+                BindLight.Feed(_body!.gameObject);
+                break;
+            }
+            case 4: {
+                float[] beats = [0.2f, 0.55f, 0.9f];
+                if (!_healed && _beat < beats.Length && t >= beats[_beat] * _heal) {
+                    _beat++;
+                    var flash = HeroObjects.Show(_stage!, "Silk Specials", "Taunt Rings Flash", 0.5f);
+                    if (flash != null) flash.transform.position = her;
+                    Ring(her, Mathf.Abs(body.x - her.x) + 1f);
+                    _jolt = t;
+                }
+
+                var since = t - _jolt - 0.12f;
+                if (_jolt >= 0f && since is >= 0f and < 0.18f) {
+                    lift = 0.22f * Mathf.Sin(since / 0.18f * Mathf.PI);
+                    glow = 0.9f;
+                }
+
+                break;
+            }
+            case 5: {
+                var up = Mathf.SmoothStep(0f, 1f, (t - 0.15f * _heal) / (0.6f * _heal));
+                lift = 1.7f * up * (1f - Mathf.SmoothStep(0f, 1f, after * 1.25f)) + 0.07f * up * (1f - after) * Mathf.Sin(t * 7f);
+                if (_threads.Count == 0) {
+                    for (var i = 0; i < 4; i++) _threads.Add(Line(2, 0.03f));
+                }
+
+                for (var i = 0; i < _threads.Count; i++) {
+                    var x = (i - 1.5f) * 0.3f;
+                    var at = _lies + new Vector3(x, lift - 0.3f, -0.002f);
+                    Thread(_threads[i], at, at + new Vector3(x * 1.8f, 9f, 0f), 0f, t);
+                    _threads[i].startColor = Fade(Silk, up * (1f - after));
+                    _threads[i].endColor = Fade(Silk, 0f);
+                }
+
+                var held = Clip(DownShow.HeldClip);
+                if (_bodySprite != null && held?.frames is { Length: > 0 } && up > 0f && after < 0.85f) {
+                    var frame = held.frames[Mathf.Min(DownShow.HeldFrame(t * held.fps), held.frames.Length - 1)];
+                    _bodySprite.SetSprite(frame.spriteCollection, frame.spriteId);
+                    _holding = true;
+                } else {
+                    PutBack();
+                }
+
+                break;
+            }
+        }
+
+        if (lift != 0f) {
+            ReviveLookRestore.Moved = _body;
+            ReviveLookRestore.By = new Vector3(0f, lift, 0f);
+            _body!.position += ReviveLookRestore.By;
+        }
+
+        _glow!.transform.position = body + new Vector3(0f, lift + 0.2f, 0.004f);
+        _glow.transform.localScale = Vector3.one * (2.6f + 1.4f * rise);
+        _glow.color = Fade(Silk, glow * (1f - after));
+    }
+
+    private void Run(float t) {
+        for (var i = _motes.Count - 1; i >= 0; i--) {
+            var (dot, born, life, from, to, size, bend) = _motes[i];
+            var age = (t - born) / life;
+            if (age >= 1f) {
+                Destroy(dot.gameObject);
+                _motes.RemoveAt(i);
+                continue;
+            }
+
+            dot.transform.position = Vector3.Lerp(from, to, age) + new Vector3(0f, bend * Mathf.Sin(age * Mathf.PI), 0f);
+            dot.transform.localScale = Vector3.one * size;
+            dot.color = Fade(Silk, Mathf.Sin(age * Mathf.PI) * 0.95f);
+        }
+
+        for (var i = _rings.Count - 1; i >= 0; i--) {
+            var (line, born, at, reach) = _rings[i];
+            var age = (t - born) / 0.35f;
+            if (age >= 1f) {
+                Destroy(line.gameObject);
+                _rings.RemoveAt(i);
+                continue;
+            }
+
+            var radius = Mathf.Lerp(0.3f, reach, 1f - (1f - age) * (1f - age));
+            for (var p = 0; p < line.positionCount; p++) {
+                var angle = p * Mathf.PI * 2f / (line.positionCount - 1);
+                line.SetPosition(p, at + new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius * 0.8f, -0.003f));
+            }
+
+            line.startColor = line.endColor = Fade(Silk, 0.8f * (1f - age));
+        }
+    }
+
+    private void NeedolinThread(HeroController hero) {
+        var source = hero.transform.Find("Effects/Needolin Thread");
+        if (source == null) return;
+
+        var made = RemoteCopy.Create(source.gameObject, _stage!.transform);
+        made.transform.position = source.position;
+        var fade = made.GetComponent<TeamCherry.NestedFadeGroup.NestedFadeGroupBase>();
+        if (fade != null) fade.AlphaSelf = 1f;
+    }
+
+    private void Mote(Vector3 from, Vector3 to, float life, float size, float bend) =>
+        _motes.Add((Dot(Color.clear, size), Time.time - _start, life, from, to, size, bend));
+
+    private void Ring(Vector3 at, float reach) => _rings.Add((Line(40, 0.09f), Time.time - _start, at, reach));
+
+    private SpriteRenderer Dot(Color colour, float size) {
+        if (_dot == null) {
+            var texture = new Texture2D(64, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (var y = 0; y < 64; y++) {
+                for (var x = 0; x < 64; x++) {
+                    var far = new Vector2(x - 31.5f, y - 31.5f).magnitude / 32f;
+                    var alpha = Mathf.Clamp01(1f - far);
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha * alpha));
+                }
+            }
+
+            texture.Apply();
+            _dot = Sprite.Create(texture, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 64f);
+        }
+
+        var made = new GameObject("Dot");
+        made.transform.SetParent(_stage!.transform, false);
+        made.transform.localScale = Vector3.one * size;
+        var renderer = made.AddComponent<SpriteRenderer>();
+        renderer.sprite = _dot;
+        renderer.color = colour;
+        renderer.sortingLayerID = _layer;
+        renderer.sortingOrder = _order + 1;
+        return renderer;
+    }
+
+    private LineRenderer Line(int points, float width) {
+        _material ??= new Material(Shader.Find("Sprites/Default"));
+        var made = new GameObject("Thread");
+        made.transform.SetParent(_stage!.transform, false);
+        var line = made.AddComponent<LineRenderer>();
+        line.sharedMaterial = _material;
+        line.useWorldSpace = true;
+        line.positionCount = points == 2 ? 16 : points;
+        line.widthMultiplier = width;
+        line.startColor = line.endColor = Color.clear;
+        line.sortingLayerID = _layer;
+        line.sortingOrder = _order + 1;
+        return line;
+    }
+
+    private static void Thread(LineRenderer line, Vector3 from, Vector3 to, float sag, float t) {
+        var count = line.positionCount;
+        for (var i = 0; i < count; i++) {
+            var part = i / (count - 1f);
+            var hang = Mathf.Sin(part * Mathf.PI);
+            line.SetPosition(i, Vector3.Lerp(from, to, part) +
+                                new Vector3(0f, hang * (-sag + 0.04f * Mathf.Sin(t * 22f + part * 9f)), 0f));
+        }
+    }
+
+    private static Color Fade(Color colour, float alpha) {
+        colour.a = Mathf.Clamp01(alpha);
+        return colour;
+    }
+
+    /// <summary>The body as it lay, once after it was held; not over its getting up, should that run already.</summary>
+    private void PutBack() {
+        if (!_holding) return;
+
+        _holding = false;
+        if (_body == null || _bodySprite == null || _bodyWas.Collection == null) return;
+        if (_body.GetComponent<tk2dSpriteAnimator>() is { Playing: true, CurrentClip.name: "Prostrate Rise Slow" }) return;
+
+        _bodySprite.SetSprite(_bodyWas.Collection, _bodyWas.Id);
+    }
+
+    private void End() {
+        _running = false;
+        PutBack();
+        ReviveLookRestore.Undo();
+        foreach (var renderer in _hidden) {
+            if (renderer != null) renderer.enabled = true;
+        }
+
+        _hidden.Clear();
+        _motes.Clear();
+        _rings.Clear();
+        _threads.Clear();
+        if (_stage != null) Destroy(_stage);
+        _stage = null;
+        _body = null;
+    }
+}
