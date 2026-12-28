@@ -234,8 +234,8 @@ If you join a world of which you have a newer copy, for example because you play
 The host's copy is played and yours is kept.
 
 ### Your own settings
-While you play, pause and choose "Your Settings". The host and admins find it in "Server Settings", as a button next to
-"Reset all", and in a Manhunt match it is also a line of "Match". It has what "Multiplayer Settings" has in the main menu:
+While you play, pause and choose "Your Settings". The host and admins find it in "Server Settings", as the first line, and in
+a Manhunt match it is also a line of "Match". It has what "Multiplayer Settings" has in the main menu:
 
 - **Your name**: the others see the new name at once. Not while a Manhunt match runs or during an ending, and not a name
   that somebody else has.

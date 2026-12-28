@@ -29,6 +29,11 @@ internal class PageRow {
     public string Heading = "";
     /// <summary>A short line beside the heading.</summary>
     public string HeadingNote = "";
+    /// <summary>
+    /// Entries: a line and a gap set this one apart from those below it. Such a page shows all of its entries, closer
+    /// together if they are many.
+    /// </summary>
+    public bool SetApart;
     /// <summary>What the entry shows on a page of save slots.</summary>
     public SlotInfo? Slot;
     /// <summary>The column of the row on a page of columns.</summary>
@@ -130,6 +135,9 @@ internal class WorldScreen {
     private const float EntryStep = 80f;
     private const float EntryTop = 190f;
     private const int VisibleEntries = 7;
+    /// <summary>With an entry set apart: from the first entry to the last at most, above the messages.</summary>
+    private const float EntrySpan = 530f;
+    private const float ApartGap = 28f;
     private const float ShortTop = 200f;
     /// <summary>The slots are cards side by side, four at once as in the game and nearly as large.</summary>
     private const int MostCards = 4;
@@ -296,7 +304,9 @@ internal class WorldScreen {
     /// <summary>A question is drawn as the game draws its own, in place of the page.</summary>
     private bool GameQuestion => GameLook && _modal is { Name: null };
 
-    private int Visible => _page.Kind switch {
+    private bool ShowsAllEntries => _page.Kind == PageKind.Entries && _page.Rows.Exists(r => r.SetApart);
+
+    private int Visible => ShowsAllEntries ? int.MaxValue : _page.Kind switch {
         PageKind.Slots => VisibleCards,
         PageKind.Entries => VisibleEntries,
         // Each column scrolls by itself
@@ -970,6 +980,11 @@ internal class WorldScreen {
         var visible = Visible;
         var rowHeight = _page.Kind == PageKind.List ? RowHeight : EntryStep;
         var step = _page.Kind == PageKind.List ? RowStep : rowHeight;
+        if (ShowsAllEntries && rows.Count > 1) {
+            step = System.Math.Min(step, (EntrySpan - ApartGap) / (rows.Count - 1));
+        }
+
+        var gap = 0f;
         var top = _page.Kind switch {
             // Seven entries start higher, so that they end above the messages
             PageKind.Entries => EntryTop + EntryStep / 2f + (System.Math.Min(rows.Count, visible) > 6 ? 40f : 0f),
@@ -993,10 +1008,15 @@ internal class WorldScreen {
 
             if (line < _scroll || line >= _scroll + visible) continue;
 
-            var y = top - rowHeight / 2f - (line - _scroll) * step;
+            var y = top - rowHeight / 2f - (line - _scroll) * step - gap;
             switch (_page.Kind) {
                 case PageKind.Entries:
-                    DrawEntry(index, y);
+                    DrawEntry(index, y, step - 8f);
+                    if (rows[index].SetApart) {
+                        W.Box(_pageRoot!, "Rule", 0f, y - (step + ApartGap) / 2f, 240f, 2f, W.Edge);
+                        gap += ApartGap;
+                    }
+
                     break;
                 default:
                     DrawRow(index, y);
@@ -1140,10 +1160,10 @@ internal class WorldScreen {
         Draw();
     }
 
-    private void DrawEntry(int index, float y) {
+    private void DrawEntry(int index, float y, float height) {
         var row = _page.Rows[index];
         var selected = index == _row && !_onButtons && _modal == null;
-        var box = W.Box(_pageRoot!, "Row", 0f, y, 640f, EntryStep - 8f,
+        var box = W.Box(_pageRoot!, "Row", 0f, y, 640f, height,
             GameLook ? Color.clear : selected ? W.ItemFocused : W.Item);
         var text = Label(box, row.Title, 0f, 0f, EntryWidth, 60f, EntrySize,
             !row.Enabled ? W.Disabled : selected && !GameLook ? W.Gold : W.Plain, _look?.EntryFont);

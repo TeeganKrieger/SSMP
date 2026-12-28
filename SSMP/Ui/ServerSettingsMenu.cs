@@ -490,23 +490,27 @@ internal class ServerSettingsMenu {
         var names = SettingCatalog.All.Select(s => s.Group).Distinct().ToList();
         if (_open!.Rules != null) names.Add(RulesGroup);
         if (_open.Characters != null) names.Add(CharactersGroup);
+        var rows = names.Select(group => new PageRow { Key = group, Title = group }).ToList();
+        // The player's own come first, apart from those of the server
+        if (Own != null) rows.Insert(0, new PageRow { Key = OwnGroup, Title = OwnGroup, SetApart = true });
         return new Page {
             Id = "server_settings",
             Title = Title,
             Kind = PageKind.Entries,
             Error = _status,
             Select = select,
-            Rows = names.Select(group => new PageRow { Key = group, Title = group }).ToList(),
-            Choose = row => Go(row.Key),
+            Rows = rows,
+            Choose = row => {
+                if (row.Key == OwnGroup) GoToOwn(null);
+                else Go(row.Key);
+            },
             Back = () => {
                 if (_fromMatch && ManagesMatch) Go(MatchGroup);
                 else Close("back");
             },
             Buttons = [
                 new PageButton { Label = Back },
-                new PageButton { Label = ResetAll, Press = AskResetAll, Enabled = SettingCatalog.All.Any(Changed) },
-                // A button, so that it is seen without scrolling the groups
-                new PageButton { Label = OwnGroup, Press = () => GoToOwn(null), Enabled = Own != null }
+                new PageButton { Label = ResetAll, Press = AskResetAll, Enabled = SettingCatalog.All.Any(Changed) }
             ]
         };
     }
