@@ -159,6 +159,9 @@ internal static class BossStarterTable {
         string[] Dead
     );
 
+    /// <summary>The <see cref="TalkIntro.Key"/> of the duel with Pinstress.</summary>
+    public const string PinstressDuelKey = "Peak_07/Pinstress Boss/NPC";
+
     public static readonly TalkIntro[] TalkIntros = [
         new(
             "Bay_Treasure_Island", "Bay Pirate Boss", "Final Intro NPC", "Control",
