@@ -41,6 +41,14 @@ Playing together
 * 2026-12-27: the picture stands before the name it belongs to; the news also in Manhunt, off there unless chosen
 * 2026-12-27: the quests of players in the room just left no longer count for the next room (they could bring up a
   quest's arena and its boss for a player without the quest)
+* 2026-12-28: a friend revived in a boss fight is lifted by silk threads, gets up with 2 masks by default, and can be
+  reached from a little further away, with a hint when just too far
+* 2026-12-28: everybody in the room goes into the memory after Widow and First Sinner together; the bell of a shrine is
+  heard by all, as from afar in other rooms; own settings (name, others in boss fights, news) in the pause menu; `/door`
+  and `/flags` for admins; Steam joins get 30 seconds instead of 5
+* 2026-12-28: a boss already awake is seen by who comes in late (Skull Tyrant); First Sinner, Pinstress, Phantom and
+  Second Sentinel can be started by any player; a hit with the pause menu open no longer stops the game; a won fight
+  always gets the downed players up; mini bosses count as boss fights only if they shut the players in
 
 Gamemodes
 
@@ -51,6 +59,8 @@ Gamemodes
 * 2026-12-26: looks and animations for carrying, taking and binding; several fixes to Manhunt and Steel Soul
 * 2026-12-27: Manhunt: hunters see the bodies and cocoons of runners in their room, and can do nothing with them
 * 2026-12-27: who binds a body is seen by those without the shrine's art too, and by hunters like by runners
+* 2026-12-28: Manhunt: countdown at the start and before a hunter spawns, slow motion with Victory or Defeat at the end,
+  recap with a timeline
 
 Saves and worlds
 
