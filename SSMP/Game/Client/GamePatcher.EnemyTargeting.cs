@@ -8,6 +8,7 @@
 // 2026-12-23: Shots already bound to a homing target are not retargeted
 // 2026-12-25: Players sitting out a lost duel are skipped; arenas limit targets to players inside
 // 2026-12-25: Added hooks for checks where the game asks the camera what is in view
+// 2026-12-29: A target picked before it went down is dropped
 
 using System;
 using System.Collections.Generic;
@@ -158,6 +159,8 @@ internal partial class GamePatcher {
                        target != null && target.activeInHierarchy
             ? target
             : null;
+        // Picked before they went down
+        if (approved != null && PlayerTargetRegistry.IsPlayerDead(approved)) approved = null;
         if (PlayerTargetRegistry.AnySittingOut?.Invoke() == true) approved = SkipSittingOut(requester, approved);
         return Arena.ArenaSync.TargetInArena(requester, approved, standIn);
     }

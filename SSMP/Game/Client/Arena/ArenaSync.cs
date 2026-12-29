@@ -539,12 +539,24 @@ internal partial class ArenaSync {
     /// the waves, and an enemy removed here must not move the battle on.
     /// </summary>
     private void OnWaveEnd(Action<BattleScene> orig, BattleScene self) {
-        if (!_netClient.IsConnected || IsHost) {
+        if (!_netClient.IsConnected) {
             orig(self);
             return;
         }
 
         var arena = GetArena(self);
+        if (IsHost) {
+            // Just taken over: the count is the one of a client, and a death now would end the wave with enemies left.
+            // The recount that is due counts anew and ends it if it is over
+            if (arena.RecountAt > 0f && self.started) {
+                TestEventLog.Log("arena_wave_end_deferred", ("scene", CurrentScene), ("key", arena.Key));
+                return;
+            }
+
+            orig(self);
+            return;
+        }
+
         // No role yet: count again should this player turn out to be the scene host
         if (!_entityManager.IsSceneRoleDetermined) arena.RecountAt = Time.unscaledTime + TakeoverCheckDelay;
         TestEventLog.Log("arena_wave_end_blocked", ("scene", CurrentScene), ("key", arena.Key));
@@ -688,11 +700,22 @@ internal partial class ArenaSync {
             ("scene", CurrentScene), ("key", arena.Key),
             ("gatesObject", scene.gates != null ? scene.gates.name : null), ("gates", arena.Gates.Count),
             ("inside", Corners(arena.Inside)), ("trigger", Corners(arena.FoundTrigger)),
-            ("triggerOn", arena.TriggerWasEnabled), ("cameras", arena.Cameras)
+            ("triggerOn", arena.TriggerWasEnabled), ("cameras", arena.Cameras),
+            ("unknownDoors", arena.Gates.Count == 0 ? DescribeParts(scene.gates) : null)
         );
         if (arena.TriggerDropped) LogTriggerIgnored(arena, "off");
         return arena;
     }
+
+    /// <summary>The objects in the gates object of an arena without a known door, with their colliders.</summary>
+    private static string? DescribeParts(GameObject? gates) => gates == null
+        ? null
+        : string.Join("; ", gates.GetComponentsInChildren<Collider2D>(true).Take(12).Select(c => {
+            var area = ArenaBounds.Footprint(c);
+            return $"{c.transform.parent?.name}/{c.name}" +
+                   (area is { } r ? $" {r.xMin:0.#},{r.yMin:0.#},{r.xMax:0.#},{r.yMax:0.#}" : "") +
+                   (c.isTrigger ? " trigger" : "");
+        }));
 
     private static float[]? Corners(Rect? rect) =>
         rect is { } area ? [area.xMin, area.yMin, area.xMax, area.yMax] : null;
