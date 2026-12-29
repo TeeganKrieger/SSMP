@@ -266,6 +266,8 @@ internal class CatchUpApplier {
                     pd.heartPieces = 0;
                     HeroController.instance.AddToMaxHealth(1);
                     HeroController.instance.MaxHealthInstant();
+                    // The HUD only shows a new mask once this is sent
+                    EventRegister.SendEvent("MAX HP UP");
                 }
 
                 return (true, "+Mask Shard");
