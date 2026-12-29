@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-29: The test for the offer of a wish lies with the quests
 
 using System;
 using System.Collections.Generic;
@@ -223,16 +224,8 @@ internal class ServerNews {
         Say(NewsKind.Wish, quest, Join(names));
     }
 
-    /// <summary>
-    /// The offer of a wish is a quest of its own with the wish's title, which ends along with the wish: told as well,
-    /// the same line would stand in the chat twice.
-    /// </summary>
-    private static bool IsOfferStage(string quest) =>
-        quest.EndsWith(" Pre", StringComparison.Ordinal) && QuestTable.ByName.TryGetValue(quest, out var offer) &&
-        QuestTable.ByName.Any(q => q.Key != quest && q.Value.Title == offer.Title);
-
     private void Say(NewsKind kind, string subject, string players) {
-        if (kind == NewsKind.Wish && IsOfferStage(subject)) return;
+        if (kind == NewsKind.Wish && QuestTable.IsOfferStage(subject)) return;
 
         if (!IsWanted(kind)) {
             TestEventLog.Log("news_off", ("kind", kind.ToString()), ("subject", subject));

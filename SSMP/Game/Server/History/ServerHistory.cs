@@ -1,5 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // 2026-12-27: Rescued fleas
+// 2026-12-29: Bell shrines rung
 
 using System;
 using System.Collections.Generic;
@@ -65,6 +66,9 @@ internal class ServerHistory {
 
     /// <summary>Whether nothing goes into the history now (a match): what was done is still told as news.</summary>
     public Func<bool>? IsQuiet { get; set; }
+
+    /// <summary>Whether this player is no part of the world: a hunter of a match.</summary>
+    public Func<ushort, bool> IsOutsider { get; set; } = _ => false;
 
     /// <summary>The play time of the hosted save.</summary>
     public Func<float> PlayTime { get; set; } = () => 0f;
@@ -145,6 +149,37 @@ internal class ServerHistory {
             Add(new Stored {
                 Kind = HistoryKind.World, Subject = flag, Players = player.Username,
                 Present = [KeyOf(player.AuthKey)]
+            });
+        }
+    }
+
+    /// <summary>
+    /// A bell shrine's flag became true in the world. As with the fleas only from a player in the shrine, so that a
+    /// flag from before makes no entry. Names all who are in the room, the one who rang first.
+    /// </summary>
+    public void OnBellRung(string flag, ushort by) {
+        var scene = NewsTables.BellShrines.FirstOrDefault(s => s.Value == flag).Key;
+        var player = _players().FirstOrDefault(p => p.Id == by);
+        if (scene == null || player == null || player.CurrentScene != scene || IsOutsider(by)) return;
+
+        var there = _players().Where(p => p.CurrentScene == scene && !IsOutsider(p.Id))
+                              .OrderBy(p => p.Id == by ? 0 : 1).ThenBy(p => p.Id).ToList();
+        var names = there.Select(p => p.Username).ToList();
+        var all = names.Count == 1
+            ? names[0]
+            : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];
+
+        if (IsQuiet?.Invoke() == true) {
+            Noted?.Invoke(new HistoryEntry { Kind = HistoryKind.World, Subject = flag, Players = all });
+            return;
+        }
+
+        lock (_lock) {
+            if (_state.Entries.Any(e => e.Kind == HistoryKind.World && e.Subject == flag)) return;
+
+            Add(new Stored {
+                Kind = HistoryKind.World, Subject = flag, Players = all,
+                Present = there.Select(p => KeyOf(p.AuthKey)).ToList()
             });
         }
     }

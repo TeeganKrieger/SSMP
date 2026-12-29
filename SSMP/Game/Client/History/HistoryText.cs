@@ -1,5 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // 2026-12-27: Lines for rescued fleas; the news of the chat
+// 2026-12-29: Lines for rung bell shrines; no line for the offer of a wish
 
 using System;
 using System.Collections.Generic;
@@ -121,6 +122,9 @@ internal static class HistoryText {
                     icon.Kind = HistoryKind.Flea;
                     return (text, Icon(icon) ?? PaneSign(InventoryPaneList.PaneTypes.Inv));
                 }
+                case NewsKind.World when NewsTables.BellPlaces.TryGetValue(subject, out var shrine):
+                    return ($"{players} rang the {M("bell shrine")} in {shrine}.",
+                        PaneSign(InventoryPaneList.PaneTypes.Map));
                 case NewsKind.World:
                     return WorldEvents.Opened.TryGetValue(subject, out var place)
                         ? ($"{players} opened {M(place)}.", PaneSign(InventoryPaneList.PaneTypes.Map))
@@ -228,6 +232,8 @@ internal static class HistoryText {
             }
             case HistoryKind.World when entry.Subject == World.Act3Personal.ActFlag:
                 return players.Length == 0 ? "Act 3 began." : $"{players} brought on Act 3.";
+            case HistoryKind.World when NewsTables.BellPlaces.TryGetValue(entry.Subject, out var shrine):
+                return $"{players} rang the bell shrine in {shrine}.";
             case HistoryKind.World:
                 return WorldEvents.Opened.TryGetValue(entry.Subject, out var place)
                     ? $"{players} opened {place}."
@@ -273,6 +279,9 @@ internal static class HistoryText {
                     "kit" => "Your crafting kit got better.",
                     _ => null
                 };
+            // Books written before have the offer of a wish beside the wish
+            case HistoryKind.Wish when Game.World.QuestTable.IsOfferStage(entry.Subject):
+                return null;
             case HistoryKind.Wish: {
                 var wish = Wish(entry.Subject);
                 if (wish == null) return null;
