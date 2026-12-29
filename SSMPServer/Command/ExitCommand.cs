@@ -1,6 +1,7 @@
 using SSMP.Api.Command.Server;
 using SSMP.Game.Server;
 using SSMP.Api.Command;
+using SSMP.Util;
 
 namespace SSMPServer.Command;
 
@@ -15,7 +16,7 @@ internal class ExitCommand : IServerCommand, ICommandWithDescription {
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "Shut down the server (console only).";
+    public string Description => Texts.Get("commands.exit.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => true;
@@ -38,12 +39,12 @@ internal class ExitCommand : IServerCommand, ICommandWithDescription {
         if (commandSender.Type == CommandSenderType.Console) {
             _serverManager.Stop();
 
-            commandSender.SendMessage("Exiting server...");
+            commandSender.SendMessage(Texts.Get("commands.exit.exiting"));
             Environment.Exit(5);
 
             return;
         }
 
-        commandSender.SendMessage("This command can only be execute as the console");
+        commandSender.SendMessage(Texts.Get("commands.exit.console_only"));
     }
 }

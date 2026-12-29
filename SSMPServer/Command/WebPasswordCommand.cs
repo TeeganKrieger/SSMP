@@ -3,6 +3,7 @@
 using SSMP.Api.Command;
 using SSMP.Api.Command.Server;
 using SSMPServer.Web;
+using SSMP.Util;
 
 namespace SSMPServer.Command;
 
@@ -19,7 +20,7 @@ internal class WebPasswordCommand(WebAuth auth, Action<string> console) : IServe
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "Make a new password for the web page, or set your own (console only).";
+    public string Description => Texts.Get("commands.web_password.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => true;
@@ -27,15 +28,14 @@ internal class WebPasswordCommand(WebAuth auth, Action<string> console) : IServe
     /// <inheritdoc />
     public void Execute(ICommandSender commandSender, string[] arguments) {
         if (commandSender.Type != CommandSenderType.Console) {
-            commandSender.SendMessage("The password can only be set on the server's console.");
+            commandSender.SendMessage(Texts.Get("commands.web_password.console_only"));
             return;
         }
 
         var own = arguments.Length == 2 ? arguments[1] : null;
         if (arguments.Length > 2 || own is { Length: < WebAuth.MinPasswordLength or > WebAuth.MaxPasswordLength }) {
             commandSender.SendMessage(
-                $"Usage: webpassword [password of {WebAuth.MinPasswordLength} or more signs]. " +
-                "Without one, a password is made for you."
+                Texts.Get("commands.web_password.usage", ("fewest", WebAuth.MinPasswordLength))
             );
             return;
         }
@@ -43,7 +43,7 @@ internal class WebPasswordCommand(WebAuth auth, Action<string> console) : IServe
         var password = own ?? WebAuth.Generate();
         if (!auth.SetPassword(password)) return;
 
-        if (own == null) console($"New web page password (shown only now, note it down): {password}");
-        commandSender.SendMessage("The web page password is changed; everybody has to log in again.");
+        if (own == null) console(Texts.Get("commands.web_password.new", ("password", password)));
+        commandSender.SendMessage(Texts.Get("commands.web_password.changed"));
     }
 }

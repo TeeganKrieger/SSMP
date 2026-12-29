@@ -4,6 +4,7 @@ using SSMP.Api.Command;
 using SSMP.Api.Command.Server;
 using SSMP.Game.Server.World;
 using SSMP.Game.World;
+using SSMP.Util;
 
 namespace SSMPServer.Command;
 
@@ -19,7 +20,7 @@ internal class WorldsCommand(Func<WorldStore?> store, ServerWorldManager worlds)
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "List, rename or delete the saved worlds.";
+    public string Description => Texts.Get("commands.worlds.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => true;
@@ -27,7 +28,7 @@ internal class WorldsCommand(Func<WorldStore?> store, ServerWorldManager worlds)
     /// <inheritdoc />
     public void Execute(ICommandSender commandSender, string[] arguments) {
         if (store() is not { } worldStore) {
-            commandSender.SendMessage("This server plays no world (see \"World\" in consolesettings.json)");
+            commandSender.SendMessage(Texts.Get("commands.worlds.no_world"));
             return;
         }
 
@@ -39,31 +40,35 @@ internal class WorldsCommand(Func<WorldStore?> store, ServerWorldManager worlds)
 
         var open = worlds.Folder;
         foreach (var world in worldStore.List()) {
-            commandSender.SendMessage(
-                $"{(world.Folder == open ? "* " : "  ")}{world.Meta.Name} (folder '{world.Folder}'): {Mode(world.Meta)}, " +
-                $"act {world.Meta.Act}, " +
-                $"last played {world.Meta.LastPlayed:yyyy-MM-dd HH:mm} UTC, characters: " +
-                (world.Characters.Count == 0 ? "none" : string.Join(", ", world.Characters.Select(c => c.Name))) +
-                (world.FromBackup ? " [damaged, loaded from a backup]" : "")
-            );
+            var characters = world.Characters.Count == 0
+                ? Texts.Get("commands.worlds.no_characters")
+                : string.Join(", ", world.Characters.Select(c => c.Name));
+            var row = Texts.Get("commands.worlds.row", ("name", world.Meta.Name), ("folder", world.Folder), ("mode", Mode(world.Meta)), ("act", world.Meta.Act), ("played", $"{world.Meta.LastPlayed:yyyy-MM-dd HH:mm}"), ("characters", characters));
+            if (world.FromBackup) row = Texts.Get("commands.worlds.from_backup_row", ("row", row));
+            commandSender.SendMessage((world.Folder == open ? "* " : "  ") + row);
         }
 
         foreach (var folder in worldStore.Unreadable()) {
-            commandSender.SendMessage($"  folder '{folder}': CANNOT BE READ");
+            commandSender.SendMessage(Texts.Get("commands.worlds.unreadable_row", ("folder", folder)));
         }
 
-        if (worlds.DiskError is { } error) commandSender.SendMessage($"WARNING: the world is not being saved: {error}");
+        if (worlds.DiskError is { } error) commandSender.SendMessage(Texts.Get("commands.worlds.not_saved", ("error", error)));
     }
 
     private static string Mode(WorldMeta meta) => meta.Gamemode == Gamemode.Standard
-        ? "Standard"
-        : $"{(meta.Gamemode == Gamemode.SteelSoul ? "Steel Soul" : meta.Gamemode.ToString())}, preset {meta.Preset}" +
-          (meta.RunOver ? ", run over" : "");
+        ? Texts.Get("commands.worlds.standard")
+        : ModeAndPreset(meta);
+
+    private static string ModeAndPreset(WorldMeta meta) {
+        var mode = meta.Gamemode == Gamemode.SteelSoul ? Texts.Get("commands.worlds.steel_soul") : meta.Gamemode.ToString();
+        var line = Texts.Get("commands.worlds.mode_and_preset", ("mode", mode), ("preset", meta.Preset));
+        return meta.RunOver ? Texts.Get("commands.worlds.run_over_row", ("row", line)) : line;
+    }
 
     /// <summary>Only who sits at the server may change worlds.</summary>
     private void Edit(ICommandSender commandSender, string action, string[] arguments) {
         if (commandSender is IPlayerCommandSender) {
-            commandSender.SendMessage("Worlds can only be renamed or deleted on the server's console.");
+            commandSender.SendMessage(Texts.Get("commands.worlds.console_only"));
             return;
         }
 
@@ -71,30 +76,28 @@ internal class WorldsCommand(Func<WorldStore?> store, ServerWorldManager worlds)
         switch (action) {
             case "rename" when arguments.Length == 4:
                 CharactersCommand.Answer(
-                    commandSender, admin.EditWorld(arguments[2], arguments[3], "console"), "Renamed."
+                    commandSender, admin.EditWorld(arguments[2], arguments[3], "console"), Texts.Get("commands.worlds.renamed")
                 );
                 break;
             case "delete" when arguments.Length == 3:
                 commandSender.SendMessage(
-                    $"This removes the world. To confirm, give the name twice: " +
-                    $"worlds delete \"{arguments[2]}\" \"{arguments[2]}\""
+                    Texts.Get("commands.worlds.confirm_delete", ("name", arguments[2]))
                 );
                 break;
             case "delete" when arguments.Length == 4:
                 if (arguments[2] != arguments[3]) {
-                    commandSender.SendMessage("The two names are not the same, nothing was deleted.");
+                    commandSender.SendMessage(Texts.Get("commands.worlds.names_differ"));
                     break;
                 }
 
                 CharactersCommand.Answer(
                     commandSender, admin.EditWorld(arguments[2], null, "console"),
-                    "Deleted. It was moved to the folder of deleted worlds inside \"worlds\"."
+                    Texts.Get("commands.worlds.deleted")
                 );
                 break;
             default:
                 commandSender.SendMessage(
-                    "Usage: worlds [list] | worlds rename <name> <new name> | worlds delete <name> <name>. " +
-                    "Names with spaces go in \"quotes\"."
+                    Texts.Get("commands.worlds.usage")
                 );
                 break;
         }

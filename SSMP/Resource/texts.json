@@ -1731,6 +1731,66 @@
       "clear_pre_list_of_whitelist": "Clear pre-list of whitelist",
       "invalid_usage_clear_prelist_to": "Invalid usage: '{trigger} clear prelist' to clear pre-list",
       "invalid_usage_arguments": "Invalid usage: {trigger} <on|off|add|remove|prelist|clear> [arguments]"
+    },
+    "characters": {
+      "description": "List, rename or delete the characters of the world, or set their difficulty.",
+      "renamed": "Renamed.",
+      "confirm_delete": "This deletes the character for good. To confirm, give the name twice: characters delete \"{name}\" \"{name}\"",
+      "names_differ": "The two names are not the same, nothing was deleted.",
+      "deleted": "Deleted.",
+      "usage": "Usage: characters [list] | characters rename <name> <new name> | characters delete <name> <name> | characters difficulty <name> <preset> | characters difficulty <name> <setting> <value>. Names with spaces go in \"quotes\".",
+      "presets": "The presets are: {presets}.",
+      "set": "Set. In a boss fight it takes effect when the fight is over.",
+      "none": "The world has no characters yet.",
+      "no_world": "This server plays no world (see \"World\" in consolesettings.json).",
+      "not_found": "Nothing has this name. The list command shows what there is.",
+      "several": "Several have this name: use the id (characters) or folder (worlds) of the list.",
+      "in_use": "It is in use: a player plays it, or a server has this world open. Nothing changed.",
+      "name_length": "A name has 1 to {longest} signs.",
+      "name_taken": "That name is taken already.",
+      "not_in_gamemode": "The gamemode of this world does not allow that.",
+      "not_written": "Changed, but the world could NOT be written to disk. See the log.",
+      "failed": "That did not work, see the log.",
+      "not_chosen": "not chosen",
+      "row": "  {name} (id {id}), last played by {player} {played} UTC, {life}, difficulty {difficulty}",
+      "row_playing": "{row} [playing now]"
+    },
+    "exit": {
+      "description": "Shut down the server (console only).",
+      "exiting": "Exiting server...",
+      "console_only": "This command can only be execute as the console"
+    },
+    "save_world": {
+      "description": "Write the world to disk now.",
+      "saved": "World saved",
+      "not_saved": "The world was NOT saved: {error}",
+      "no_world_open": "no world is open"
+    },
+    "web_password": {
+      "description": "Make a new password for the web page, or set your own (console only).",
+      "console_only": "The password can only be set on the server's console.",
+      "usage": "Usage: webpassword [password of {fewest} or more signs]. Without one, a password is made for you.",
+      "new": "New web page password (shown only now, note it down): {password}",
+      "changed": "The web page password is changed; everybody has to log in again."
+    },
+    "worlds": {
+      "description": "List, rename or delete the saved worlds.",
+      "no_world": "This server plays no world (see \"World\" in consolesettings.json)",
+      "not_saved": "WARNING: the world is not being saved: {error}",
+      "standard": "Standard",
+      "console_only": "Worlds can only be renamed or deleted on the server's console.",
+      "renamed": "Renamed.",
+      "confirm_delete": "This removes the world. To confirm, give the name twice: worlds delete \"{name}\" \"{name}\"",
+      "names_differ": "The two names are not the same, nothing was deleted.",
+      "deleted": "Deleted. It was moved to the folder of deleted worlds inside \"worlds\".",
+      "usage": "Usage: worlds [list] | worlds rename <name> <new name> | worlds delete <name> <name>. Names with spaces go in \"quotes\".",
+      "no_characters": "none",
+      "row": "{name} (folder '{folder}'): {mode}, act {act}, last played {played} UTC, characters: {characters}",
+      "from_backup_row": "{row} [damaged, loaded from a backup]",
+      "unreadable_row": "  folder '{folder}': CANNOT BE READ",
+      "steel_soul": "Steel Soul",
+      "mode_and_preset": "{mode}, preset {preset}",
+      "run_over_row": "{row}, run over"
     }
   },
   "chat_news": {
