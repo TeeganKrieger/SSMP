@@ -16,7 +16,7 @@ internal enum CatchUpMode : byte { Off = 0, Abilities = 1, Everything = 2 }
 /// <para>
 /// A grant is a text: <c>pd:bool</c>, <c>int:field:value</c> (raise to), <c>tool:name</c>, <c>skill:name</c> (the tool
 /// only if it is a silk skill), <c>crest:name</c>, <c>item:name</c> and, for single pieces,
-/// <c>shard|spool|kit|pouch:source</c>. A source is <c>scene|room|object</c>, <c>shop|bool</c> or <c>wish|name</c>;
+/// <c>shard|spool|kit|pouch:source</c>. A source is <c>scene|room|object</c>, <c>shop|bool</c>, <c>wish|name</c> or <c>count|field|value</c>;
 /// an empty source is a piece from nowhere (the /give command).
 /// </para>
 /// </summary>
@@ -60,6 +60,7 @@ internal static class CatchUp {
     private const string PieceScene = "scene|";
     private const string PieceShop = "shop|";
     private const string PieceWish = "wish|";
+    private const string PieceCount = "count|";
 
     private const string MaskObject = "Heart Piece";
     private const string SpoolObject = "Silk Spool";
@@ -91,9 +92,13 @@ internal static class CatchUp {
             PieceShop + "PurchasedArchitectToolKit", PieceWish + "Crow Feathers"
         ],
         ["pouch"] = [
-            PieceShop + "PurchasedPilgrimsRestToolPouch", PieceShop + "PurchasedBelltownToolPouch",
+            PieceShop + "PurchasedPilgrimsRestToolPouch",
             // Bugs of Pharloom
-            PieceWish + "Journal"
+            PieceWish + "Journal",
+            // Loddie's first pin game
+            PieceCount + "pinGalleriesCompleted|1",
+            // The Fleamaster, at the first meeting in Fleatopia
+            PieceScene + "Aqueduct_05|Caravan Troupe Leader Fleatopia NPC"
         ]
     };
 
@@ -106,7 +111,8 @@ internal static class CatchUp {
     /// </summary>
     public static bool TakeSource(
         string source, string room, Func<string, string, bool> isPicked, Action<string, string> markPicked,
-        Func<string, bool> isBought, Action<string> markBought, Func<string, bool> isWishDone, Action<string> finishWish
+        Func<string, bool> isBought, Action<string> markBought, Func<string, bool> isWishDone, Action<string> finishWish,
+        Func<string, int> count, Action<string, int> setCount
     ) {
         // A piece from nowhere (the command)
         if (source.Length == 0) return true;
@@ -124,6 +130,11 @@ internal static class CatchUp {
             if (isWishDone(parts[1])) return false;
 
             finishWish(parts[1]);
+        } else if (source.StartsWith(PieceCount, StringComparison.Ordinal) && parts.Length == 3) {
+            var value = int.Parse(parts[2]);
+            if (count(parts[1]) >= value) return false;
+
+            setCount(parts[1], value);
         } else {
             throw new ArgumentException($"Unknown source '{source}'");
         }
@@ -218,6 +229,8 @@ internal static class CatchUp {
             foreach (var source in sources) {
                 var done = source.StartsWith(PieceScene, StringComparison.Ordinal) ? picked.Contains(source)
                     : source.StartsWith(PieceShop, StringComparison.Ordinal) ? IsTrue(pd[source.Substring(PieceShop.Length)])
+                    : source.StartsWith(PieceCount, StringComparison.Ordinal) ? source.Split('|') is var parts &&
+                        Number(pd[parts[1]]) >= int.Parse(parts[2])
                     : wishes.Contains(source.Substring(PieceWish.Length));
                 if (done) has.Add(kind + ":" + source);
             }

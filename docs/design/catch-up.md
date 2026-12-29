@@ -32,7 +32,7 @@ All fields below are class `personal` in `docs/design/save-field-classes.json`.
 | Mask shards (all 20) | 14 `Heart Piece` objects; shop bools `PurchasedBonebottomHeartPiece`, `MerchantEnclaveShellFragment`; wishes Beastfly Hunt, Ant Trapper, Destroy Thread Cores, Sprintmaster Race | places and rewards: the pages below; flags: `save-item-classes.csv`, field list, quest names with their titles in `quests.json` | source marked done, one shard, at most 10 masks |
 | Spool fragments (all 18) | 13 `Silk Spool` objects, 4 shop bools; the 18th is the shared wish Save Sherma | decomp `PlayerDataFixer.FixSilkSpools`; the count agrees with the pages | source marked done, one fragment, at most 18 silk |
 | Crafting Kit upgrades (all 4) | shop bools `PurchasedForgeToolKit`, `purchasedGrindleToolKit`, `PurchasedArchitectToolKit`; wish Crow Feathers (Crawbug Clearing) | pages below; field list; `quests.json` | source marked done, +1, max 4 |
-| Tool Pouch upgrades | shop bools `PurchasedPilgrimsRestToolPouch`, `PurchasedBelltownToolPouch`; wish Journal (Bugs of Pharloom) | pages below; field list; `quests.json` | source marked done, +1, max 4 |
+| Tool Pouch upgrades | shop bool `PurchasedPilgrimsRestToolPouch`; wish Journal (Bugs of Pharloom); Loddie: `pinGalleriesCompleted` at least 1; Fleamaster: scene item `Aqueduct_05` / `Caravan Troupe Leader Fleatopia NPC` | pages below; field list; `quests.json`; the last two read from the running game (29 Dec) | source marked done, +1, max 4 |
 
 The four mask shard wishes and the two other wishes named here belong to each player (`quests.json` groups D and E),
 so the world hands their rewards to nobody else: they are given here, once.
@@ -42,10 +42,8 @@ rewards for this player.
 
 ## Left out
 
-- Two Tool Pouch upgrades that the pages name but whose mark in the save is not proven: Loddie's pin game (the field
-  list has `pinGalleriesCompleted` and several `PinGallery*` values, but nothing shows which of them means the pouch
-  was handed over) and the Fleamaster's reward for many rescued fleas (no field found). If Bellhart's shop entry is not
-  one of the four, the cap of 4 keeps a player from having more.
+- `PurchasedBelltownToolPouch`: Bellhart's shop sells no Tool Pouch (its stock, read in the running game, has a Shard
+  Pouch), and the decompiled code reads the field nowhere.
 - `PurchasedBelltownShellFragment`: a field of the game, but none of the pages names a mask shard in Bellhart's shop and
   the 20 are complete without it.
 - Rosaries, shell shards, consumables, Craftmetal, Pale Oil, Memory Lockets (and the slots opened with them), relics,
