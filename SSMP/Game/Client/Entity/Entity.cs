@@ -14,6 +14,7 @@
 // 2026-12-29: A demoted copy takes hit, collider and layer state; loose attack parts are found and switched off
 // 2026-12-29: A change of the scene host keeps the colours of the sprites
 // 2026-12-29: A hidden arena enemy waits for the fight again after the registration
+// 2026-12-29: Late entrants get reassigned script variables and sprite colours with the room state
 
 using System;
 using System.Collections.Generic;
@@ -959,6 +960,11 @@ internal class Entity {
         if (!_localFsm && _switchActions.Count > 0) {
             _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(
                 _netClient, Id, Object, BossRegistry.IsBoss(Type), _clientParts);
+        }
+
+        if (!_localFsm && ScriptStateComponent.IsNeeded(_fsms.Host, Object.Host)) {
+            _components[EntityComponentType.ScriptState] = new ScriptStateComponent(
+                _netClient, Id, Object, _fsms.Host, _fsms.Client, _clientParts);
         }
 
         // Bosses and NPC-like enemies with a talk before their fight. Entities that run their own scripts need none
@@ -3191,6 +3197,11 @@ internal class Entity {
             }
 
             if (_components.TryGetValue(data.Type, out var component)) {
+                // The variables that are set from it may still be empty on the copy
+                if (data.Type == EntityComponentType.ScriptState && _fsms.Client != null) {
+                    foreach (var fsm in _fsms.Client) FillClientObjectVariables(fsm);
+                }
+
                 var wasOff = IsOriginalOff();
                 component.Update(data, alreadyInSceneUpdate);
                 SwitchOffWokenOriginal(wasOff, data.Type.ToString());
