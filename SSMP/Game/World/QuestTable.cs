@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-29: Which quest is only the offer of a wish
 
 using System;
 using System.Collections.Generic;
@@ -11,6 +12,14 @@ namespace SSMP.Game.World;
 /// What the mod knows about each quest (Resource/quests.json), by the name of the quest asset.
 /// </summary>
 internal static class QuestTable {
+    /// <summary>
+    /// The offer of a wish is a quest of its own with the wish's title, which ends along with the wish: told or listed
+    /// as well, the same line would stand twice.
+    /// </summary>
+    public static bool IsOfferStage(string quest) =>
+        quest.EndsWith(" Pre", System.StringComparison.Ordinal) && ByName.TryGetValue(quest, out var offer) &&
+        System.Linq.Enumerable.Any(ByName, q => q.Key != quest && q.Value.Title == offer.Title);
+
     /// <summary>A reward of a quest comes as a boss reward with this before the quest name as its flag.</summary>
     public const string RewardFlagPrefix = "quest:";
 

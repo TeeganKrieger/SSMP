@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-29: Where the bell shrines are
 
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -38,6 +39,16 @@ internal static class NewsTables {
         ["Bellshrine_05"] = "bellShrineWilds",
         ["Bellshrine_Enclave"] = "bellShrineEnclave",
         ["Belltown_Shrine"] = "bellShrineBellhart"
+    };
+
+    /// <summary>Where the bell shrines are, by flag: each completes "... rang the bell shrine in ...".</summary>
+    public static readonly IReadOnlyDictionary<string, string> BellPlaces = new Dictionary<string, string> {
+        ["bellShrineBoneForest"] = "the Marrow",
+        ["bellShrineGreymoor"] = "Greymoor",
+        ["bellShrineShellwood"] = "Shellwood",
+        ["bellShrineWilds"] = "the Deep Docks",
+        ["bellShrineEnclave"] = "the Songclave",
+        ["bellShrineBellhart"] = "Bellhart"
     };
 
     /// <summary>The abilities by PlayerData flag; the silk skills are tools.</summary>

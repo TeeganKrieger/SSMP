@@ -21,6 +21,7 @@
 // 2026-12-27: /door and /flags for admins
 // 2026-12-27: A connected player can ask for another name, which the server checks and tells everybody
 // 2026-12-27: Manhunt: a boss kill reaches the goal, a waiting hunter is in no boss area
+// 2026-12-29: A rung bell shrine goes into the history
 
 using System;
 using Newtonsoft.Json;
@@ -474,8 +475,13 @@ internal abstract partial class ServerManager : IServerManager {
         _bossJoinManager.IsOff = () => Worlds.InMatch;
         History.IsQuiet = () => Worlds.InMatch;
         _chatNews.IsOutsider = IsHuntOutsider;
+        History.IsOutsider = IsHuntOutsider;
+        // No notice of a match tells of a bell shrine: its line reaches hunters only where they are told of progress
         _chatNews.HasNotice = (id, kind, subject) =>
-            IsHuntOutsider(id) && Worlds.MatchRules is { } rules && HuntNotices.Cover(rules, kind, subject);
+            IsHuntOutsider(id) && Worlds.MatchRules is { } rules &&
+            (kind == NewsKind.World && NewsTables.BellPlaces.ContainsKey(subject)
+                ? !rules.HuntNoticeProgress
+                : HuntNotices.Cover(rules, kind, subject));
         _chatNews.Match = () => Worlds.InMatch ? Worlds.HuntMatch : 0;
         _questManager.IsOutsider = IsHuntOutsider;
         _bossRewardManager.IsOutsider = IsHuntOutsider;
@@ -2998,10 +3004,9 @@ internal abstract partial class ServerManager : IServerManager {
                           EncodeUtil.DecodeSaveDataValue(pdVarName, shut) is true) &&
                         EncodeUtil.DecodeSaveDataValue(pdVarName, packet.Value) is true;
 
-            if (pdVarName != null && NewsTables.BellShrines.Values.Contains(pdVarName) && !IsStoredTrue(pdVarName) &&
-                EncodeUtil.DecodeSaveDataValue(pdVarName, packet.Value) is true) {
-                _bells.NoteSet(pdVarName);
-            }
+            var rings = pdVarName != null && NewsTables.BellShrines.Values.Contains(pdVarName) &&
+                        !IsStoredTrue(pdVarName) && EncodeUtil.DecodeSaveDataValue(pdVarName, packet.Value) is true;
+            if (rings) _bells.NoteSet(pdVarName!);
 
             lock (ServerSaveData.Lock) {
                 ServerSaveData.GlobalSaveData[packet.SaveDataIndex] = packet.Value;
@@ -3009,6 +3014,7 @@ internal abstract partial class ServerManager : IServerManager {
             }
 
             if (rescues) History.OnFleaRescued(pdVarName!, id);
+            if (rings) History.OnBellRung(pdVarName!, id);
 
             if (opens) {
                 History.OnWorldOpened(pdVarName!, id);
