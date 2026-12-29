@@ -250,7 +250,9 @@ internal class CatchUpApplier {
                 wish.IsAccepted = true;
                 wish.SetCompleted();
                 pd.QuestCompletionData.SetData(name, wish);
-            }
+            },
+            field => pd.GetInt(field),
+            (field, value) => pd.SetInt(field, value)
         );
         if (!taken) return (false, "");
 
