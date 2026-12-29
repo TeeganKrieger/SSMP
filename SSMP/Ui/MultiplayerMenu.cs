@@ -21,21 +21,21 @@ internal class MultiplayerMenu {
         Main, Host, HostSteam, HostLobby, HostAddress, Join, JoinLobby, JoinPublic, JoinAddress, Settings
     }
 
-    private const string Hidden = "Hidden";
-    private const string NotSet = "Not set";
-    private const string Back = "Back";
-    private const string Host = "Host";
-    private const string Connect = "Connect";
-    private const string Connecting = "Connecting...";
-    private const string WhoCanJoin = "Who can join";
-    private const string NameTitle = "Your Name";
-    private const string AddressTitle = "Server Address";
-    private const string PortTitle = "Port";
-    private const string CodeTitle = "Lobby Code";
-    private const string NameMissing = "You must enter a name.";
-    private const string Checking = "Checking the matchmaking server...";
-    private const string Unavailable = "The matchmaking server cannot be reached right now.";
-    private const string Outdated = "Please update to the latest version in order to use matchmaking!";
+    private static string Hidden => Texts.Get("main_menu.name_hidden");
+    private static string NotSet => Texts.Get("main_menu.name_not_set");
+    private static string Back => Texts.Get("main_menu.buttons.back");
+    private static string Host => Texts.Get("host_game.button_host");
+    private static string Connect => Texts.Get("join_game.button_connect");
+    private static string Connecting => Texts.Get("join_game.connecting");
+    private static string WhoCanJoin => Texts.Get("host_game.who_can_join");
+    private static string NameTitle => Texts.Get("host_game.name_title");
+    private static string AddressTitle => Texts.Get("enter.address_title");
+    private static string PortTitle => Texts.Get("enter.port_title");
+    private static string CodeTitle => Texts.Get("host_game.code_row");
+    private static string NameMissing => Texts.Get("enter.name_missing");
+    private static string Checking => Texts.Get("matchmaking.checking");
+    private static string Unavailable => Texts.Get("matchmaking.unavailable");
+    private static string Outdated => Texts.Get("matchmaking.outdated");
 
     private const int DefaultPort = 26960;
     private const int CodeLimit = 12;
@@ -240,12 +240,12 @@ internal class MultiplayerMenu {
     private Page Build() => _page switch {
         PageOf.Host => HostPage(),
         PageOf.HostSteam => VisibilityPage(
-            "Host with Steam", "steam", true,
+            Texts.Get("host_game.steam_title"), "steam", true,
             [LobbyVisibility.FriendsOnly, LobbyVisibility.Public, LobbyVisibility.Private],
             () => _steamVisibility, value => _steamVisibility = value, _source.HostSteam
         ),
         PageOf.HostLobby => VisibilityPage(
-            "Host with a Lobby Code", "code", _source.Matchmaking == MatchmakingState.Ready,
+            Texts.Get("host_game.code_title"), "code", _source.Matchmaking == MatchmakingState.Ready,
             [LobbyVisibility.Private, LobbyVisibility.Public],
             () => _lobbyVisibility, value => _lobbyVisibility = value, _source.HostLobby
         ),
@@ -272,9 +272,9 @@ internal class MultiplayerMenu {
     };
 
     private Page MainPage() => Entries(
-        "Multiplayer",
+        Texts.Get("main_menu.title"),
         [
-            Entry("host", "Host a Game"), Entry("join", "Join a Game"), Entry("settings", "Multiplayer Settings")
+            Entry("host", Texts.Get("main_menu.host")), Entry("join", Texts.Get("main_menu.join")), Entry("settings", Texts.Get("main_menu.settings"))
         ],
         key => {
             switch (key) {
@@ -291,35 +291,35 @@ internal class MultiplayerMenu {
         },
         () => _source.Leave(),
         key => key switch {
-            "host" => "Open one of your worlds for others.",
-            "join" => "Play in the world of somebody else.",
-            _ => _source.Name.Length > 0 ? $"Your name. You play as {_source.Name}." : "Your name."
+            "host" => Texts.Get("main_menu.host_help"),
+            "join" => Texts.Get("main_menu.join_help"),
+            _ => _source.Name.Length > 0 ? Texts.Get("main_menu.settings_help_named", ("player", _source.Name)) : Texts.Get("main_menu.settings_help")
         }
     );
 
     private Page HostPage() {
         var rows = new List<PageRow>();
-        if (_source.Steam) rows.Add(Entry("steam", "Steam Friends"));
+        if (_source.Steam) rows.Add(Entry("steam", Texts.Get("host_game.steam")));
         rows.Add(Entry("code", CodeTitle));
-        rows.Add(Entry("address", "Address and Port"));
-        return Entries("Host a Game", rows, key => Go(key switch {
+        rows.Add(Entry("address", Texts.Get("host_game.address_row")));
+        return Entries(Texts.Get("host_game.title"), rows, key => Go(key switch {
             "steam" => PageOf.HostSteam,
             "code" => PageOf.HostLobby,
             _ => PageOf.HostAddress
         }), () => Go(PageOf.Main), key => key switch {
-            "steam" => "Your friends join you through Steam. The easiest way.",
-            "code" => "You get a code that others enter to join. No Steam needed.",
-            _ => "Others connect to your address. The port must be open in your router."
+            "steam" => Texts.Get("host_game.steam_help"),
+            "code" => Texts.Get("host_game.code_row_help"),
+            _ => Texts.Get("host_game.address_row_help")
         });
     }
 
     private Page JoinPage() {
         var rows = new List<PageRow>();
-        if (_source.Steam) rows.Add(Entry("steam", "Steam Friends"));
+        if (_source.Steam) rows.Add(Entry("steam", Texts.Get("join_game.steam")));
         rows.Add(Entry("code", CodeTitle));
-        rows.Add(Entry("public", "Public Lobbies"));
-        rows.Add(Entry("address", "Address and Port"));
-        return Entries("Join a Game", rows, key => {
+        rows.Add(Entry("public", Texts.Get("join_game.lobbies")));
+        rows.Add(Entry("address", Texts.Get("join_game.address_row")));
+        return Entries(Texts.Get("join_game.title"), rows, key => {
             switch (key) {
                 case "steam":
                     _source.OpenSteamFriends();
@@ -335,10 +335,10 @@ internal class MultiplayerMenu {
                     break;
             }
         }, () => Go(PageOf.Main), key => key switch {
-            "steam" => "Opens your Steam friends. Right-click a friend and choose Join Game.",
-            "code" => "Enter the code that the host gave you.",
-            "public" => "Games that anyone can join.",
-            _ => "Connect to a server by its address."
+            "steam" => Texts.Get("join_game.steam_help"),
+            "code" => Texts.Get("join_game.code_help"),
+            "public" => Texts.Get("join_game.lobbies_help"),
+            _ => Texts.Get("join_game.address_row_help")
         });
     }
 
@@ -352,10 +352,10 @@ internal class MultiplayerMenu {
             OneClick = true,
             Rows = [new PageRow { Key = "who", Title = WhoCanJoin, Right = Name(get()), Arrows = true }],
             Help = _ => (kind, get()) switch {
-                (_, LobbyVisibility.Public) => "Anyone can join. The game is in the list of public lobbies.",
-                (_, LobbyVisibility.FriendsOnly) => "Your Steam friends can join.",
-                ("steam", _) => "Only players that you invite can join.",
-                _ => "Only players with your code can join."
+                (_, LobbyVisibility.Public) => Texts.Get("host_game.public_help"),
+                (_, LobbyVisibility.FriendsOnly) => Texts.Get("host_game.friends_help"),
+                ("steam", _) => Texts.Get("host_game.invite_help"),
+                _ => Texts.Get("host_game.code_help")
             },
             Adjust = (_, direction) => Step(direction),
             Choose = _ => Step(1),
@@ -375,18 +375,18 @@ internal class MultiplayerMenu {
         }
 
         static string Name(LobbyVisibility visibility) => visibility switch {
-            LobbyVisibility.Public => "Public",
-            LobbyVisibility.FriendsOnly => "Friends only",
-            _ => "Private"
+            LobbyVisibility.Public => Texts.Get("host_game.public"),
+            LobbyVisibility.FriendsOnly => Texts.Get("host_game.friends_only"),
+            _ => Texts.Get("host_game.private")
         };
     }
 
     private Page HostAddressPage() => new() {
-        Title = "Host by Address and Port",
+        Title = Texts.Get("host_game.address_title"),
         Short = true,
         OneClick = true,
         Rows = [PortRow()],
-        Help = _ => "Others need your address and this port.",
+        Help = _ => Texts.Get("host_game.address_help"),
         Choose = _ => AskPort(),
         Back = () => Go(PageOf.Host),
         Focus = 1,
@@ -400,11 +400,11 @@ internal class MultiplayerMenu {
 
     private Page JoinLobbyPage() {
         return new Page {
-            Title = "Join with a Lobby Code",
+            Title = Texts.Get("join_game.code_title"),
             Short = true,
             OneClick = true,
             Rows = [new PageRow { Key = "code", Title = CodeTitle, Right = _code.Length > 0 ? _code : NotSet }],
-            Help = _ => "The host sees the code in the chat.",
+            Help = _ => Texts.Get("join_game.code_title_help"),
             Choose = _ => AskCode(),
             Back = () => Go(PageOf.Join),
             Focus = _code.Length > 0 ? 1 : null,
@@ -430,12 +430,12 @@ internal class MultiplayerMenu {
         var rows = (lobbies ?? []).Select((lobby, i) => new PageRow {
             Key = $"{lobby.LobbyType}:{lobby.ConnectionData}:{lobby.LobbyCode}:{i}",
             Title = Spaced(lobby.Name),
-            Right = lobby.LobbyType == PublicLobbyType.Steam ? "Steam" : lobby.LobbyCode
+            Right = lobby.LobbyType == PublicLobbyType.Steam ? Texts.Get("join_game.steam_heading") : lobby.LobbyCode
         }).ToList();
         return new Page {
-            Title = "Public Lobbies",
+            Title = Texts.Get("join_game.lobbies_title"),
             OneClick = true,
-            Empty = lobbies == null ? "" : "There are no public lobbies right now.",
+            Empty = lobbies == null ? "" : Texts.Get("join_game.no_lobbies"),
             Rows = rows,
             Choose = row => {
                 if (_source.Connecting) return;
@@ -448,7 +448,7 @@ internal class MultiplayerMenu {
             Back = () => Go(PageOf.Join),
             Buttons = [
                 new PageButton { Label = Back },
-                new PageButton { Label = "Refresh", Press = _source.FetchLobbies }
+                new PageButton { Label = Texts.Get("main_menu.buttons.refresh"), Press = _source.FetchLobbies }
             ]
         };
     }
@@ -459,7 +459,7 @@ internal class MultiplayerMenu {
 
     private Page JoinAddressPage() {
         return new Page {
-            Title = "Join by Address and Port",
+            Title = Texts.Get("join_game.address_title"),
             Short = true,
             OneClick = true,
             Rows = [
@@ -467,7 +467,7 @@ internal class MultiplayerMenu {
                 new PageRow { Key = "address", Title = AddressTitle, Right = _source.Address.Length > 0 ? Hidden : NotSet },
                 PortRow()
             ],
-            Help = row => row.Key == "address" ? "The address that the host gave you." : "The port of the server.",
+            Help = row => row.Key == "address" ? Texts.Get("join_game.address_help") : Texts.Get("join_game.port_help"),
             Choose = row => {
                 if (row.Key == "port") AskPort();
                 else AskAddress();
@@ -536,7 +536,7 @@ internal class MultiplayerMenu {
         PortTitle, Port.ToString(), 5, (_, letter) => letter is >= '0' and <= '9',
         text => {
             if (int.TryParse(text, out var port) && port is > 0 and <= 65535) _source.Port = port;
-            else Say($"Port {text} is not a valid port (1-65535).", true);
+            else Say(Texts.Get("enter.bad_port", ("port", text)), true);
         }
     );
 

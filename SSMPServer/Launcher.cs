@@ -32,6 +32,7 @@ public class Launcher {
         var consoleLogger = new ConsoleLogger(consoleInputManager);
         Logger.AddLogger(consoleLogger);
         Logger.AddLogger(new RollingFileLogger());
+        Texts.Reload();
 
         var hasPortArg = false;
         var port = -1;

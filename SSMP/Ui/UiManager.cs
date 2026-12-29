@@ -558,7 +558,7 @@ internal class UiManager : IUiManager {
     /// Provides localized text for custom UI elements.
     /// </summary>
     private string? OnLanguageGet(string key, string sheet) =>
-        IsMultiplayerButtonKey(key, sheet) ? "Start Multiplayer"
+        IsMultiplayerButtonKey(key, sheet) ? Texts.Get("main_menu.title_button")
         : IsSettingsEntryKey(key, sheet) ? PauseMenuEntry.Text
         : IsMatchEntryKey(key, sheet) ? PauseMenuEntry.MatchText
         : IsRunEntryKey(key, sheet) ? PauseMenuEntry.RunText
@@ -912,7 +912,7 @@ internal class UiManager : IUiManager {
                 } catch (Exception e) {
                     Logger.Error($"Could not start hosting:\n{e}");
                     TestEventLog.Log("host_failed", ("stage", "start"), ("port", port), ("message", e.Message));
-                    FailHosting($"Could not start hosting: {e.Message}");
+                    FailHosting(Texts.Get("errors.hosting.failed", ("reason", e.Message)));
                 }
             });
         });
@@ -931,7 +931,7 @@ internal class UiManager : IUiManager {
     }
 
     private static string? ProbePort(int port) {
-        if (port is < 1 or > IPEndPoint.MaxPort) return $"Port {port} is not a valid port (1-65535).";
+        if (port is < 1 or > IPEndPoint.MaxPort) return Texts.Get("errors.hosting.bad_port", ("port", port));
 
         try {
             using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
@@ -939,8 +939,8 @@ internal class UiManager : IUiManager {
             return null;
         } catch (SocketException e) {
             return e.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied
-                ? $"Port {port} is already in use.\nChoose another port or close the other server."
-                : $"Could not open port {port}: {e.Message}";
+                ? Texts.Get("errors.hosting.port_in_use", ("port", port))
+                : Texts.Get("errors.hosting.port_failed", ("port", port), ("reason", e.Message));
         }
     }
 
@@ -1042,7 +1042,9 @@ internal class UiManager : IUiManager {
             RefuseWithoutMultiplayerSaves(
                 action,
                 transportType,
-                $"Return to the main menu to {(action == "host" ? "host" : "join")} multiplayer.",
+                action == "host"
+                ? Texts.Get("errors.menu.host_from_main_menu")
+                : Texts.Get("errors.menu.join_from_main_menu"),
                 "not_at_main_menu"
             );
             return;
@@ -1079,7 +1081,7 @@ internal class UiManager : IUiManager {
             RefuseWithoutMultiplayerSaves(
                 action,
                 transportType,
-                "Could not switch to the multiplayer save folder, please try again from the main menu.",
+                Texts.Get("errors.menu.save_folder"),
                 MultiplayerSaveLocation.IsAtMainMenu ? "timeout" : "not_at_main_menu"
             );
             yield break;
@@ -1320,7 +1322,7 @@ internal class UiManager : IUiManager {
         _offlineSince = null;
         Logger.Warn("Playing without a connection, returning to the main menu");
         TestEventLog.Log("session_lost", ("action", "return_to_menu"));
-        ReturnToMainMenuFromGame(true, "The connection to the server is gone. Your progress is saved.");
+        ReturnToMainMenuFromGame(true, Texts.Get("errors.menu.connection_lost"));
     }
 
     /// <summary>

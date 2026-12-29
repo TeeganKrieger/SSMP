@@ -7,6 +7,7 @@ Changes:
 2026-12-23: a switch that misses an enum value is an error
 2026-12-24: fixed names for embedded resources, added the quest table
 2026-12-25: the license files and CHANGELOG.md are copied into the build output
+2026-12-29: added the texts that players read
 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
@@ -87,6 +88,7 @@ Changes:
         <EmbeddedResource Include="Resource\music-data.json" LogicalName="SSMP.Resource.music-data.json"/>
         <EmbeddedResource Include="Resource\boss-rewards.json" LogicalName="SSMP.Resource.boss-rewards.json"/>
         <EmbeddedResource Include="Resource\quests.json" LogicalName="SSMP.Resource.quests.json"/>
+        <EmbeddedResource Include="Resource\texts.json" LogicalName="SSMP.Resource.texts.json"/>
     </ItemGroup>
 
     <ItemGroup>

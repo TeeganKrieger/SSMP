@@ -27,6 +27,8 @@ public partial class SSMPPlugin : BaseUnityPlugin {
     /// </summary>
     public SSMPPlugin() {
         Logging.Logger.AddLogger(new BepInExLogger());
+        // Here, so that an own texts.json is read and complained about at the start
+        Texts.Reload();
 
         EventHooks.Initialize();
         CustomHooks.Initialize();

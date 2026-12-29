@@ -43,65 +43,63 @@ internal class ConnectInterface : IMultiplayerSource {
     /// <summary>
     /// Error message when joining a matchmaking lobby fails.
     /// </summary>
-    private const string ErrorLobbyJoinFailed = "Lobby not found, offline, or join failed";
+    private static string ErrorLobbyJoinFailed => Texts.Get("errors.connect.lobby_not_found");
 
     /// <summary>
     /// Error message when Steam is not available.
     /// </summary>
-    private const string ErrorSteamUnavailable = "Steam is not available.";
+    private static string ErrorSteamUnavailable => Texts.Get("errors.connect.no_steam");
 
     /// <summary>
     /// Status message for successful connection.
     /// </summary>
-    private const string MsgConnected = "Successfully connected";
+    private static string MsgConnected => Texts.Get("connecting.connected");
 
     /// <summary>
     /// Error message for addon mismatch.
     /// </summary>
-    private const string ErrorInvalidAddons = "Failed to connect:\nInvalid addons";
+    private static string ErrorInvalidAddons => Texts.Get("errors.connect.invalid_addons");
 
     /// <summary>
     /// Error message for internal exceptions (Socket/IO).
     /// </summary>
-    private const string ErrorInternal = "Failed to connect:\nInternal error";
+    private static string ErrorInternal => Texts.Get("errors.connect.internal");
 
     /// <summary>
     /// Error message for connection timeout.
     /// </summary>
-    private const string ErrorTimeout = "Failed to connect:\nConnection timed out";
+    private static string ErrorTimeout => Texts.Get("errors.connect.timeout");
 
     /// <summary>
     /// Error message shown when the address cannot be resolved or reached.
     /// </summary>
-    private const string ErrorUnreachable = "Failed to connect:\nCheck the address and port";
+    private static string ErrorUnreachable => Texts.Get("errors.connect.unreachable");
 
     /// <summary>
     /// Fallback error message for unknown failures.
     /// </summary>
-    private const string ErrorUnknown = "Failed to connect:\nUnknown reason";
+    private static string ErrorUnknown => Texts.Get("errors.connect.unknown");
 
     /// <summary>
     /// Warning shown when matchmaking HTTP traffic and UDP discovery use different network paths.
     /// </summary>
-    private const string ErrorSplitTunnelDetected =
-        "Failed to connect:\nMatchmaking detected split-tunneling or interfering network software. " +
-        "Ensure MMS and gameplay traffic use the same network path.";
+    private static string ErrorSplitTunnelDetected => Texts.Get("errors.connect.split_tunneling");
 
-    private const string ErrorCreateLobby = "The lobby could not be created.\nThe matchmaking server does not answer.";
+    private static string ErrorCreateLobby => Texts.Get("errors.connect.lobby_create_failed");
 
-    private const string ErrorFetchLobbies = "The lobbies could not be loaded.\nThe matchmaking server does not answer.";
+    private static string ErrorFetchLobbies => Texts.Get("errors.connect.lobby_list_failed");
 
-    private const string ErrorCreateSteamLobby = "Failed to create the Steam lobby";
+    private static string ErrorCreateSteamLobby => Texts.Get("errors.connect.steam_lobby_failed");
 
-    private const string ErrorSteamLobby = "Invalid Steam lobby ID.";
+    private static string ErrorSteamLobby => Texts.Get("errors.connect.bad_lobby_id");
 
-    private const string ErrorConnectionData = "Invalid connection data";
+    private static string ErrorConnectionData => Texts.Get("errors.connect.bad_connection_data");
 
-    private const string ErrorNoUsername = "Failed to connect:\nYou must enter a username";
+    private static string ErrorNoUsername => Texts.Get("errors.connect.no_username");
 
-    private const string ErrorLongUsername = "Failed to connect:\nUsername is too long";
+    private static string ErrorLongUsername => Texts.Get("errors.connect.long_username");
 
-    private const string MsgSteamFriends = "Opened Steam Friends. Right-click friend to Join Game.";
+    private static string MsgSteamFriends => Texts.Get("connecting.steam_friends_opened");
 
     /// <summary>All of them, to check that they fit.</summary>
     internal static readonly string[] Messages = [
@@ -325,7 +323,7 @@ internal class ConnectInterface : IMultiplayerSource {
     public void HostLobby(LobbyVisibility visibility) {
         if (Matchmaking == MatchmakingState.Outdated || !ValidateUsername(out var username)) return;
 
-        ShowStatus("Creating lobby...");
+        ShowStatus(Texts.Get("connecting.creating_lobby"));
         Logger.Info($"Host lobby requested: ({visibility}) - HolePunch transport");
         MonoBehaviourUtil.Instance.StartCoroutine(
             CreateLobbyWithConfigCoroutine(visibility, PublicLobbyType.Matchmaking, username)
@@ -368,13 +366,13 @@ internal class ConnectInterface : IMultiplayerSource {
 
         Port = port;
         _connecting = true;
-        ShowStatus("Connecting...");
+        ShowStatus(Texts.Get("connecting.connecting"));
         Logger.Debug($"Connecting to {address}:{port} as {username}");
         ConnectButtonPressed?.Invoke(address, port, username, TransportType.Udp, null);
     }
 
     public void FetchLobbies() {
-        ShowStatus("Loading the lobbies...");
+        ShowStatus(Texts.Get("connecting.loading_lobbies"));
         MonoBehaviourUtil.Instance.StartCoroutine(FetchLobbiesCoroutine());
     }
 
@@ -388,7 +386,7 @@ internal class ConnectInterface : IMultiplayerSource {
     /// Coroutine to join a lobby, handling both Matchmaking and Steam types.
     /// </summary>
     private IEnumerator JoinLobbyCoroutine(string lobbyId, string username) {
-        ShowStatus("Joining lobby...");
+        ShowStatus(Texts.Get("connecting.joining_lobby"));
 
         // Create hole-punch socket for non-Steam lobbies
         var holePunchSocket = CreateHolePunchSocket(_modSettings.MmsSettings.LocalBindIp);
@@ -547,14 +545,14 @@ internal class ConnectInterface : IMultiplayerSource {
         // For private lobbies, show invite code in ChatBox so it's easily shareable
         if (visibility == LobbyVisibility.Private) {
             UiManager.InternalChatBox.AddMessage(
-                $"<color=yellow>[Private Lobby]</color> Invite code: <color=lime>{lobbyId}</color>"
+                Texts.Get("connecting.private_lobby_chat", ("lobbyId", lobbyId))
             );
-            ShowStatus("Private lobby created!");
+            ShowStatus(Texts.Get("connecting.private_lobby_created"));
         } else {
             UiManager.InternalChatBox.AddMessage(
-                $"<color=yellow>[Public Lobby]</color> Lobby name: <color=lime>{lobbyName}</color>, invite code: <color=lime>{lobbyId}</color>"
+                Texts.Get("connecting.public_lobby_chat", ("lobbyName", lobbyName), ("lobbyId", lobbyId))
             );
-            ShowStatus($"Lobby: {lobbyId}");
+            ShowStatus(Texts.Get("connecting.lobby_id", ("lobbyId", lobbyId)));
         }
 
         // Back on the title meanwhile: nothing may start under it any more
@@ -602,7 +600,9 @@ internal class ConnectInterface : IMultiplayerSource {
         }
 
         _lobbies = found;
-        if (found.Count > 0) ShowStatus($"Found {found.Count} {(found.Count == 1 ? "lobby" : "lobbies")}.");
+        if (found.Count > 0) ShowStatus(found.Count == 1
+            ? Texts.Get("connecting.found_one_lobby", ("count", found.Count))
+            : Texts.Get("connecting.found_lobbies", ("count", found.Count)));
         else _menu.Clear();
     }
 
@@ -619,7 +619,7 @@ internal class ConnectInterface : IMultiplayerSource {
             return;
         }
 
-        ShowStatus("Creating Steam lobby...");
+        ShowStatus(Texts.Get("connecting.creating_steam_lobby"));
         Logger.Info($"Steam lobby requested: ({visibility})");
 
         // Convert visibility to Steam lobby type
@@ -654,7 +654,7 @@ internal class ConnectInterface : IMultiplayerSource {
             _pendingHostedSteamLobbyId = steamLobbyId.m_SteamID.ToString();
             _pendingHostedSteamLobbyIsPublic = isPublic;
 
-            ShowStatus("Steam lobby created. Starting host...");
+            ShowStatus(Texts.Get("connecting.steam_lobby_starting"));
             StartHostButtonPressed?.Invoke("0.0.0.0", 0, username, TransportType.Steam, null);
         }
 
@@ -681,12 +681,12 @@ internal class ConnectInterface : IMultiplayerSource {
             yield return new WaitUntil(() => task.IsCompleted);
 
             if (!task.IsCompletedSuccessfully || task.Result == null) {
-                ShowStatus("Steam lobby created (browser listing failed)");
+                ShowStatus(Texts.Get("connecting.steam_lobby_no_listing"));
             } else {
-                ShowStatus("Steam lobby created!");
+                ShowStatus(Texts.Get("connecting.steam_lobby_created"));
             }
         } else {
-            ShowStatus("Steam lobby created!");
+            ShowStatus(Texts.Get("connecting.steam_lobby_created"));
         }
 
         SteamManager.SetLobbyReady(true);
@@ -699,12 +699,12 @@ internal class ConnectInterface : IMultiplayerSource {
     /// <param name="lobbyIds">Array of Steam lobby IDs found in the search.</param>
     private void OnLobbyListReceived(CSteamID[] lobbyIds) {
         if (lobbyIds.Length == 0) {
-            ShowStatus("No lobbies found.");
+            ShowStatus(Texts.Get("connecting.no_lobbies_found"));
             return;
         }
 
         Logger.Info($"Found {lobbyIds.Length} lobbies. Auto-joining first one.");
-        ShowStatus($"Found {lobbyIds.Length} lobbies. Joining first...");
+        ShowStatus(Texts.Get("connecting.lobbies_found_joining", ("count", lobbyIds.Length)));
 
         SteamManager.JoinLobby(lobbyIds[0]);
     }
@@ -716,7 +716,7 @@ internal class ConnectInterface : IMultiplayerSource {
     /// <param name="lobbyId">The Steam ID of the joined lobby.</param>
     private void OnLobbyJoined(CSteamID lobbyId) {
         Logger.Info($"Joined lobby: {lobbyId}");
-        ShowStatus("Joined lobby! Connecting to host... This can take up to 30 seconds.");
+        ShowStatus(Texts.Get("connecting.joined_lobby"));
 
         var hostId = SteamManager.GetLobbyOwner(lobbyId);
 
@@ -745,7 +745,7 @@ internal class ConnectInterface : IMultiplayerSource {
             return;
         }
 
-        ShowStatus("Joining Steam lobby...");
+        ShowStatus(Texts.Get("connecting.joining_steam_lobby"));
         SteamManager.JoinLobby(new CSteamID(steamLobbyId));
     }
 
@@ -813,7 +813,7 @@ internal class ConnectInterface : IMultiplayerSource {
         // If we have a fallback connection to try, we do so now
         if (!string.IsNullOrEmpty(fallbackAddress) &&
             TryParseConnectionData(fallbackAddress, out var address, out var port)) {
-            ShowStatus("LAN failed, retrying Public...");
+            ShowStatus(Texts.Get("connecting.retry_public"));
             Logger.Info($"ConnectInterface: LAN connection failed, retrying Public at {address}:{port}");
 
             // Trigger the fallback connection using the current username input
@@ -832,7 +832,7 @@ internal class ConnectInterface : IMultiplayerSource {
                     $"ConnectInterface: Connection timed out. Retrying full join flow for lobby {lobbyIdToRetry} once."
                 );
                 _connecting = true;
-                ShowStatus("Connection timed out. Retrying...");
+                ShowStatus(Texts.Get("connecting.retry_timeout"));
                 MonoBehaviourUtil.Instance.StartCoroutine(JoinLobbyCoroutine(lobbyIdToRetry, username));
                 return;
             }
@@ -861,10 +861,10 @@ internal class ConnectInterface : IMultiplayerSource {
             ConnectionFailedReason.IOException => ErrorInternal,
             ConnectionFailedReason.TimedOut => ErrorTimeout,
             ConnectionFailedReason.InvalidVersion =>
-                $"Version mismatch:\nserver runs SSMP {((ConnectionVersionMismatchResult) result).ServerVersion},\nyou run {VersionInfo.Current}",
-            ConnectionFailedReason.UsernameTaken => "Username already in use by another connected player.\nChoose a different username.",
+                Texts.Get("errors.connect.version_mismatch", ("serverVersion", ((ConnectionVersionMismatchResult) result).ServerVersion), ("yourVersion", VersionInfo.Current)),
+            ConnectionFailedReason.UsernameTaken => Texts.Get("errors.connect.username_taken"),
             ConnectionFailedReason.Other =>
-                $"Failed to connect:\n{((ConnectionFailedMessageResult) result).Message}",
+                Texts.Get("errors.connect.other", ("reason", ((ConnectionFailedMessageResult) result).Message)),
             _ => ErrorUnknown
         };
     }
@@ -945,7 +945,7 @@ internal class ConnectInterface : IMultiplayerSource {
         // Prefer LAN if available, using public as the fallback relay
         if (!preferLanFastPath || string.IsNullOrEmpty(lanConnectionData) ||
             !TryParseConnectionData(lanConnectionData, out var lanIp, out var lanPort)) {
-            return new ConnectionInfo(publicIp, publicPort, null, $"Connecting to {publicIp}:{publicPort}...");
+            return new ConnectionInfo(publicIp, publicPort, null, Texts.Get("connecting.connecting_to", ("publicIp", publicIp), ("publicPort", publicPort)));
         }
 
         // If the LAN endpoint resolves to one of this machine's own IPv4 addresses,
@@ -954,8 +954,8 @@ internal class ConnectInterface : IMultiplayerSource {
         // network setups handle that path inconsistently.
         // The public endpoint is still kept as the fallback if the local attempt fails.
         return NetworkingUtil.IsLocalInterfaceIpv4(lanIp)
-            ? new ConnectionInfo("127.0.0.1", lanPort, $"{publicIp}:{publicPort}", $"Connecting locally on 127.0.0.1:{lanPort}...")
-            : new ConnectionInfo(lanIp, lanPort, $"{publicIp}:{publicPort}", $"Connecting to LAN {lanIp}:{lanPort}...");
+            ? new ConnectionInfo("127.0.0.1", lanPort, $"{publicIp}:{publicPort}", Texts.Get("connecting.connecting_local", ("lanPort", lanPort)))
+            : new ConnectionInfo(lanIp, lanPort, $"{publicIp}:{publicPort}", Texts.Get("connecting.connecting_lan", ("lanIp", lanIp), ("lanPort", lanPort)));
     }
 
     /// <summary>
