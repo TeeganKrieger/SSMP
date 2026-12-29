@@ -245,7 +245,7 @@ a Manhunt match it is also a line of "Match". It has what "Multiplayer Settings"
 
 - **Player Name**: the others see the new name at once. Not while a Manhunt match runs or during an ending, and not a name
   that somebody else has.
-- **Player Opacity in Boss Fights**: how solid you see the other players, their attacks and the effects of their hits during a boss fight.
+- **Player Opacity**: how solid you see the other players, their attacks and the effects of their hits during a boss fight.
   It counts at once.
 - **Chat Notifications**: on or off.
 

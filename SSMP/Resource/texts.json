@@ -270,7 +270,7 @@
     "sections": {
       "in_the_chat": {
         "name": "Chat Notifications",
-        "help": "Choose which events are announced in chat. In Manhunt, these reveal what runners are doing to hunters."
+        "help": "In Manhunt, these reveal runner progress to hunters."
       },
       "damage_modifiers": {
         "name": "Damage Values",
@@ -575,7 +575,7 @@
     "title": "Multiplayer Settings",
     "name_row": "Player Name",
     "name_not_set": "Not Set",
-    "opacity_row": "Player Opacity in Boss Fights",
+    "opacity_row": "Player Opacity",
     "news_row": "Chat Notifications",
     "name_help": "The name other players see.",
     "news_help": "Shows a message in chat when players reach a milestone, such as defeating a boss.",
@@ -812,7 +812,7 @@
         "help": "How long a dead runner can wait to be revived before becoming a hunter. Only applies to \"Become Hunters\"."
       },
       "HuntRespawnPerTurned": {
-        "name": "Added Hunter Respawn per Turned Runner",
+        "name": "Respawn Delay per Turned Runner",
         "help": "Extra respawn time for all hunters each time a runner becomes a hunter."
       },
       "HuntCurrencyPercent": {
