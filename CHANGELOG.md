@@ -60,6 +60,7 @@ Playing together
 * 2026-12-29: each extra player adds 20 % less health to enemies and bosses than the one before (a setting); no player cap
 * 2026-12-29: every text players read is in `SSMP/Resource/texts.json`; a `texts.json` beside the mod or the server replaces
   single texts (docs/texts.md)
+* 2026-12-29: menus, settings and messages reworded throughout; some settings have new names (the names for `/set` stay)
 
 Gamemodes
 

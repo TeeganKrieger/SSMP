@@ -1,105 +1,105 @@
 {
   "main_menu": {
-    "title_button": "Start Multiplayer",
+    "title_button": "Multiplayer",
     "title": "Multiplayer",
     "host": "Host a Game",
-    "host_help": "Open one of your worlds for others.",
+    "host_help": "Start a session in one of your worlds and let others join.",
     "join": "Join a Game",
-    "join_help": "Play in the world of somebody else.",
+    "join_help": "Join another player's world.",
     "settings": "Multiplayer Settings",
-    "settings_help_named": "Your name. You play as {player}.",
-    "settings_help": "Your name.",
+    "settings_help_named": "Change your player name and personal options. Playing as {player}.",
+    "settings_help": "Change your player name and personal options.",
     "buttons": {
       "back": "Back",
       "refresh": "Refresh"
     },
     "name_hidden": "Hidden",
-    "name_not_set": "Not set"
+    "name_not_set": "Not Set"
   },
   "host_game": {
     "title": "Host a Game",
     "steam": "Steam Friends",
-    "steam_help": "Your friends join you through Steam. The easiest way.",
-    "name_title": "Your Name",
-    "who_can_join": "Who can join",
-    "public_help": "Anyone can join. The game is in the list of public lobbies.",
-    "friends_help": "Your Steam friends can join.",
-    "invite_help": "Only players that you invite can join.",
-    "code_help": "Only players with your code can join.",
+    "steam_help": "Host through Steam so friends can join easily. Recommended.",
+    "name_title": "Player Name",
+    "who_can_join": "Who Can Join",
+    "public_help": "Anyone can join. Your game appears in the public lobby list.",
+    "friends_help": "Only your Steam friends can join.",
+    "invite_help": "Only players you invite can join.",
+    "code_help": "Only players with your lobby code can join.",
     "public": "Public",
-    "friends_only": "Friends only",
+    "friends_only": "Friends Only",
     "private": "Private",
-    "steam_title": "Host with Steam",
-    "code_title": "Host with a Lobby Code",
+    "steam_title": "Host Through Steam",
+    "code_title": "Host With a Lobby Code",
     "code_row": "Lobby Code",
-    "code_row_help": "You get a code that others enter to join. No Steam needed.",
-    "address_row": "Address and Port",
-    "address_row_help": "Others connect to your address. The port must be open in your router.",
-    "address_title": "Host by Address and Port",
-    "address_help": "Others need your address and this port.",
+    "code_row_help": "Get a code to share with other players. Steam isn't required.",
+    "address_row": "Direct Connection",
+    "address_row_help": "Players connect to your IP address. Requires port forwarding on your router.",
+    "address_title": "Host a Direct Connection",
+    "address_help": "Share your IP address and this port with other players.",
     "button_host": "Host"
   },
   "join_game": {
     "title": "Join a Game",
     "steam": "Steam Friends",
-    "steam_help": "Opens your Steam friends. Right-click a friend and choose Join Game.",
-    "code_help": "Enter the code that the host gave you.",
+    "steam_help": "Open your Steam friends list, then right-click a friend and select Join Game.",
+    "code_help": "Enter the lobby code from the host.",
     "lobbies": "Public Lobbies",
-    "lobbies_help": "Games that anyone can join.",
-    "address_row": "Address and Port",
-    "address_row_help": "Connect to a server by its address.",
-    "code_title": "Join with a Lobby Code",
-    "code_title_help": "The host sees the code in the chat.",
+    "lobbies_help": "Browse games that anyone can join.",
+    "address_row": "Direct Connection",
+    "address_row_help": "Connect using a server's IP address and port.",
+    "code_title": "Join With a Lobby Code",
+    "code_title_help": "The host can find the code in their chat.",
     "steam_heading": "Steam",
     "lobbies_title": "Public Lobbies",
-    "no_lobbies": "There are no public lobbies right now.",
-    "address_title": "Join by Address and Port",
-    "address_help": "The address that the host gave you.",
-    "port_help": "The port of the server.",
+    "no_lobbies": "No public lobbies found. Try again later or host your own game.",
+    "address_title": "Join by Direct Connection",
+    "address_help": "Enter the IP address of the host or server.",
+    "port_help": "Enter the port of the host or server.",
     "button_connect": "Connect",
     "connecting": "Connecting..."
   },
   "enter": {
     "address_title": "Server Address",
     "port_title": "Port",
-    "bad_port": "Port {port} is not a valid port (1-65535).",
-    "name_missing": "You must enter a name."
+    "bad_port": "{port} isn't a valid port. Enter a number from 1 to 65535.",
+    "name_missing": "Enter a player name."
   },
   "matchmaking": {
-    "checking": "Checking the matchmaking server...",
-    "unavailable": "The matchmaking server cannot be reached right now.",
-    "outdated": "Please update to the latest version in order to use matchmaking!"
+    "checking": "Contacting the matchmaking server...",
+    "unavailable": "Can't reach the matchmaking server. Try again later.",
+    "outdated": "Your version of the mod is out of date. Update it to use matchmaking."
   },
   "connecting": {
     "creating_lobby": "Creating lobby...",
-    "private_lobby_chat": "<color=yellow>[Private Lobby]</color> Invite code: <color=lime>{lobbyId}</color>",
-    "private_lobby_created": "Private lobby created!",
-    "public_lobby_chat": "<color=yellow>[Public Lobby]</color> Lobby name: <color=lime>{lobbyName}</color>, invite code: <color=lime>{lobbyId}</color>",
+    "private_lobby_chat": "<color=yellow>[Private Lobby]</color> Lobby code: <color=lime>{lobbyId}</color>",
+    "private_lobby_created": "Private lobby created.",
+    "public_lobby_chat": "<color=yellow>[Public Lobby]</color> Name: <color=lime>{lobbyName}</color>, lobby code: <color=lime>{lobbyId}</color>",
     "lobby_id": "Lobby: {lobbyId}",
     "connecting": "Connecting...",
-    "loading_lobbies": "Loading the lobbies...",
+    "loading_lobbies": "Searching for lobbies...",
     "found_one_lobby": "Found {count} lobby.",
     "found_lobbies": "Found {count} lobbies.",
     "no_lobbies_found": "No lobbies found.",
     "joining_lobby": "Joining lobby...",
     "joining_steam_lobby": "Joining Steam lobby...",
     "creating_steam_lobby": "Creating Steam lobby...",
-    "steam_lobby_starting": "Steam lobby created. Starting host...",
-    "steam_lobby_no_listing": "Steam lobby created (browser listing failed)",
-    "steam_lobby_created": "Steam lobby created!",
-    "lobbies_found_joining": "Found {count} lobbies. Joining first...",
-    "joined_lobby": "Joined lobby! Connecting to host... This can take up to 30 seconds.",
-    "retry_public": "LAN failed, retrying Public...",
+    "steam_lobby_starting": "Steam lobby created. Starting your game...",
+    "steam_lobby_no_listing": "Steam lobby created, but it couldn't be added to the public list.",
+    "steam_lobby_created": "Steam lobby created.",
+    "lobbies_found_joining": "Found {count} lobbies. Joining the first one...",
+    "joined_lobby": "Lobby joined. Connecting to the host... This can take up to 30 seconds.",
+    "retry_public": "Local connection failed. Trying over the internet...",
     "retry_timeout": "Connection timed out. Retrying...",
     "connecting_to": "Connecting to {publicIp}:{publicPort}...",
-    "connecting_local": "Connecting locally on 127.0.0.1:{lanPort}...",
-    "connecting_lan": "Connecting to LAN {lanIp}:{lanPort}...",
-    "connected": "Successfully connected",
-    "steam_friends_opened": "Opened Steam Friends. Right-click friend to Join Game."
+    "connecting_local": "Connecting to this computer (127.0.0.1:{lanPort})...",
+    "connecting_lan": "Connecting over your local network ({lanIp}:{lanPort})...",
+    "connected": "Connected.",
+    "steam_friends_opened": "Steam friends list opened. Right-click a friend and select Join Game."
   },
   "pause_menu": {
     "server_settings": "Server Settings",
-    "own_settings": "Your Settings",
+    "own_settings": "Player Settings",
     "run": "Run"
   },
   "buttons": {
@@ -123,53 +123,53 @@
     "off": "Off"
   },
   "worlds": {
-    "title": "Choose a World",
+    "title": "Select World",
     "new": "New World",
-    "new_help": "Starts a new game. Everyone who joins plays in this world.",
-    "new_name_title": "Name of the new world",
-    "rename_title": "New name of the world",
-    "from_backup": "Loaded from a backup: this world could not be read and may be missing your latest progress.",
-    "delete_title": "Delete world?",
-    "delete_question": "\"{name}\" and all its characters will be removed from this computer.",
-    "own": "Your own world",
-    "own_copy": "Your own copy",
-    "copy_from": "Copy from {host}'s server",
+    "new_help": "Start a new game that you and other players share.",
+    "new_name_title": "World Name",
+    "rename_title": "Rename World",
+    "from_backup": "This world was damaged and has been restored from a backup. Recent progress may be missing.",
+    "delete_title": "Delete World?",
+    "delete_question": "\"{name}\" and all of its characters will be deleted from this computer.",
+    "own": "Your world",
+    "own_copy": "Your copy",
+    "copy_from": "Copy of {host}'s world",
     "copy_from_other": "Copy from another server",
     "newest": "Newest",
-    "older": "Older copy",
-    "older_title": "Older copy",
-    "older_question": "You played a newer copy of this world {date}. Open the older one?",
+    "older": "Older Copy",
+    "older_title": "Open Older Copy?",
+    "older_question": "You played a newer copy of this world {date}. Open this older copy anyway?",
     "help": "Act {act}. {origin}. Last played {lastPlayed}. {characters}",
-    "help_no_characters": "No characters yet.",
+    "help_no_characters": "No characters.",
     "help_one_character": "1 character.",
     "help_characters": "{count} characters.",
-    "store_failed": "That did not work. The game's log says why."
+    "store_failed": "Something went wrong. Check the game's log."
   },
   "characters": {
-    "title": "Choose a Character",
+    "title": "Select Character",
     "new": "New Character",
-    "new_help": "Starts from the beginning, in this world.",
-    "new_name_title": "Name of the new character",
-    "rename_title": "New name of the character",
-    "in_use": "In use",
+    "new_help": "Start from the beginning in this world.",
+    "new_name_title": "Character Name",
+    "rename_title": "Rename Character",
+    "in_use": "In Use",
     "not_played": "Not played yet",
-    "delete_title": "Delete character?",
-    "delete_question": "\"{name}\" and everything this character has will be removed from the world.",
+    "delete_title": "Delete Character?",
+    "delete_question": "\"{name}\" and all of their progress will be deleted from this world.",
     "take_over_title": "Continue?",
-    "take_over_question": "Last played by {player}. Continue?",
-    "error_in_use": "Someone else is using that character.",
-    "error_unknown": "That character does not exist any more.",
-    "error_bad_name": "That name cannot be used.",
-    "error_no_world": "The world is not ready. Go back and try again.",
-    "error_no_difficulty": "That character needs a difficulty first.",
-    "error_difficulty": "This world does not allow that difficulty.",
-    "error_own_dead": "Your character here is dead. You cannot make a new one.",
-    "fallen": "Dead for good",
+    "take_over_question": "Last played by {player}. Use this character?",
+    "error_in_use": "Another player is using this character.",
+    "error_unknown": "This character no longer exists.",
+    "error_bad_name": "This name can't be used.",
+    "error_no_world": "The world isn't ready yet. Go back and try again.",
+    "error_no_difficulty": "Choose a difficulty for this character first.",
+    "error_difficulty": "This difficulty isn't allowed in this world.",
+    "error_own_dead": "Your character in this world is dead, so you can't create a new one.",
+    "fallen": "Dead for Good",
     "bound": "Dead",
-    "fallen_title": "Dead for good",
-    "bound_title": "Dead",
-    "fallen_question": "{name} cannot play again. Watch the others?",
-    "bound_question": "{name} is dead for now. Watch until revived?",
+    "fallen_title": "Permanently Dead",
+    "bound_title": "Awaiting Revival",
+    "fallen_question": "{name} can't be revived. Spectate the other players?",
+    "bound_question": "{name} can still be revived. Spectate until then?",
     "play_hours": "{hours}h {minutes}m",
     "play_minutes": "{minutes}m",
     "help_difficulty": "Difficulty: {difficulty}",
@@ -178,57 +178,57 @@
     "help_last_played_by": "Last played {date} by {player}",
     "card_stats": "Health {health}\nSilk {silk}",
     "card_rosaries": "\nRosaries {money}",
-    "name_title": "Your Name",
-    "changes_in_standard": "Admins can change this in a Standard world.",
-    "only_shown": "Set for good when the character was made.",
-    "no_difficulty": "None yet. Asked for when it is picked next.",
-    "none_in_world": "This world has no characters yet.",
-    "not_set": "Not set"
+    "name_title": "Player Name",
+    "changes_in_standard": "Admins can change this in Standard worlds.",
+    "only_shown": "Chosen at creation. Can't be changed.",
+    "no_difficulty": "Not set. You'll choose one when you next play.",
+    "none_in_world": "This world has no characters.",
+    "not_set": "Not Set"
   },
   "new_world": {
-    "gamemode_title": "Choose a Gamemode",
-    "standard_help": "Explore Pharloom together. Death costs what it costs in the game.",
-    "steel_soul_help": "Death is for good unless the living bring you back.",
-    "manhunt_help": "Runners try to reach a goal. Hunters try to stop them.",
-    "change_in_lobby": "The rules can be changed in the lobby.",
-    "preset_title": "Choose the Rules",
+    "gamemode_title": "Select Game Mode",
+    "standard_help": "Explore Pharloom together. Death works as it does in the original game.",
+    "steel_soul_help": "Death is permanent unless another player revives you.",
+    "manhunt_help": "Runners race to a goal while hunters try to stop them.",
+    "change_in_lobby": "You can change the rules in the lobby.",
+    "preset_title": "Select Rules",
     "custom": "Custom",
-    "custom_help": "Set every rule yourself.",
+    "custom_help": "Choose every rule yourself.",
     "rules_title": "Custom Rules",
     "world_rules_title": "World Rules",
     "settings_title": "Locked Settings",
-    "settings_notice": "These stay for as long as the world does, except notifications.",
+    "settings_notice": "These settings can't be changed later, except for notifications.",
     "rules": "Rules",
-    "gamemode": "Gamemode",
-    "preset": "Rules",
+    "gamemode": "Game Mode",
+    "preset": "Preset",
     "world_group": "World",
-    "no_later_change": "The rules cannot be changed later.",
-    "run_over": "Run over",
-    "run_over_notice": "The run is over. This world can only be looked at.",
-    "difficulty_title": "Difficulty",
-    "difficulty_fixed": "This cannot be changed later.",
+    "no_later_change": "These rules can't be changed later.",
+    "run_over": "Run Over",
+    "run_over_notice": "This run is over. You can view the world but not play in it.",
+    "difficulty_title": "Select Difficulty",
+    "difficulty_fixed": "This can't be changed later.",
     "difficulty_admin": "Only an admin can change this later.",
     "default_name": "{player}'s world",
-    "default_name_unnamed": "New world"
+    "default_name_unnamed": "New World"
   },
   "import": {
     "button": "Import from\nMultiplayer",
-    "files_left": "No import from Multiplayer: files of an old save are still in this slot.",
-    "world_title": "Import: choose a World",
-    "character_title": "Import: choose a Character",
-    "empty": "You have no multiplayer worlds yet.",
-    "no_characters": "This world has no characters yet.",
-    "question_title": "Import?",
-    "notice": "Copies a character with its world into the empty slot {slot}. The multiplayer character stays as it is.",
-    "question": "Copy \"{name}\" into the empty slot {slot}?",
+    "files_left": "Can't import from Multiplayer. This slot still contains files from an old save.",
+    "world_title": "Import: Select World",
+    "character_title": "Import: Select Character",
+    "empty": "You don't have any multiplayer worlds.",
+    "no_characters": "This world has no characters.",
+    "question_title": "Import Character?",
+    "notice": "Copies a character and its world to empty slot {slot}. Your multiplayer save won't change.",
+    "question": "Copy \"{name}\" to empty slot {slot}?",
     "importing": "Importing...",
-    "failed_title": "Not imported",
-    "only_save_selection": "This only works on the save selection, while not connected to a server.",
-    "slot_taken": "Slot {slot} is not empty any more. Nothing was changed.",
-    "failed": "The import did not work, nothing was saved. The game's log says why.",
-    "world_unreadable": "This world cannot be read.",
-    "character_unsaved": "This character has not been saved yet.",
-    "character_unreadable": "This character cannot be read."
+    "failed_title": "Import Failed",
+    "only_save_selection": "You can only import from the save selection screen while disconnected from multiplayer.",
+    "slot_taken": "Slot {slot} is no longer empty. Nothing was changed.",
+    "failed": "Import failed and nothing was saved. Check the game's log for details.",
+    "world_unreadable": "Can't read this world's save.",
+    "character_unsaved": "This character has no saved progress yet.",
+    "character_unreadable": "Can't read this character's save."
   },
   "dates": {
     "today_in_sentence": "today at {time}",
@@ -238,215 +238,215 @@
     "on_date": "on {date}"
   },
   "session": {
-    "worlds_unopenable": "Your worlds cannot be opened. The game's log says why.",
-    "worlds_unsupported": "Multiplayer worlds do not work on this system.",
-    "older_save_version": "The server you are connecting to has an older version of a save file you have. Your newer save will be preserved.",
+    "worlds_unopenable": "Your worlds can't be loaded. Check the game's log for details.",
+    "worlds_unsupported": "Multiplayer worlds aren't supported on this system.",
+    "older_save_version": "This server has an older version of your save. Your newer save will be kept.",
     "world_in_use": "This world is already open in another game or server on this computer.",
-    "world_unopenable": "This world cannot be opened. The game's log says why.",
-    "no_characters_sent": "The server did not send the characters. Try again.",
-    "no_answer": "The server did not answer. Try again.",
-    "progress_not_stored": "The server could not save your last progress. It is kept on this computer. Try again later.",
-    "newer_progress_loaded": "The server has newer progress for this character than this computer. The server's is loaded.",
-    "progress_refused": "The server did not accept your progress. It is kept on this computer.",
-    "character_not_loaded": "Their character is not loaded yet, try again",
-    "character_load_failed": "Your character could not be loaded. Try again.",
-    "character_unreadable": "This character cannot be read.",
-    "act_three": "This world is in Act 3. Your wishes, items and tools changed as they do at its start.",
-    "damaged_loaded_backup": "The world file was damaged, so an older version was loaded. Recent progress may be missing.",
-    "saved_again": "The world is saved again.",
-    "not_saved": "Warning: the world is not being saved! Tell whoever runs the server.",
-    "room_differs": "This room is different in the host's world. If you are stuck here, stand up and use /return force",
-    "not_saved_server": "Warning: the world is not being saved! Check the server's disk space; its log says why."
+    "world_unopenable": "This world can't be loaded. Check the game's log for details.",
+    "no_characters_sent": "The server didn't send the character list. Try again.",
+    "no_answer": "The server didn't respond. Try again.",
+    "progress_not_stored": "The server couldn't save your latest progress. A copy is kept on this computer. Try again later.",
+    "newer_progress_loaded": "The server had newer progress for this character, so that version was loaded.",
+    "progress_refused": "The server rejected your progress. A copy is kept on this computer.",
+    "character_not_loaded": "That player's character is still loading. Try again in a moment.",
+    "character_load_failed": "Your character couldn't be loaded. Try again.",
+    "character_unreadable": "This character's save file can't be read.",
+    "act_three": "This world has reached Act 3. Your wishes, items, and tools have been updated to match.",
+    "damaged_loaded_backup": "The world file was damaged, so a backup was loaded. Recent progress may be missing.",
+    "saved_again": "The world is saving normally again.",
+    "not_saved": "Warning: The world isn't being saved! Let the server owner know.",
+    "room_differs": "This room doesn't match the host's world. If you get stuck, stand up and use /return force.",
+    "not_saved_server": "Warning: The world isn't being saved! Check the server's disk space and log."
   },
   "server_settings": {
     "groups": {
       "bosses": "Bosses",
       "enemies": "Enemies",
       "players": "Players",
-      "world": "World and server",
+      "world": "World and Server",
       "notifications": "Notifications",
-      "pvp": "Player versus player"
+      "pvp": "Player vs. Player"
     },
     "sections": {
       "in_the_chat": {
-        "name": "In the Chat",
-        "help": "What everybody is told. In Manhunt it tells hunters what runners do."
+        "name": "Chat Notifications",
+        "help": "Choose which events are announced in chat. In Manhunt, these reveal what runners are doing to hunters."
       },
       "damage_modifiers": {
-        "name": "Damage Modifiers",
-        "help": "How many masks a player loses when another player hits them."
+        "name": "Damage Values",
+        "help": "How many masks each attack takes from another player."
       }
     },
     "settings": {
       "BossDeathMode": {
-        "name": "If you die in a boss fight",
-        "help": "What happens when you die while others still fight. A rule of the world can say if you get up when they win.",
+        "name": "When You Die in a Boss Fight",
+        "help": "What happens if you die while others keep fighting. World rules decide whether you get up when they win.",
         "choices": {
-          "0": "Go back to your bench",
-          "1": "Stay down until it's over",
-          "2": "Respawn and sit it out",
-          "3": "Watch the others fight"
+          "0": "Respawn at Bench",
+          "1": "Stay Down",
+          "2": "Respawn Outside",
+          "3": "Spectate"
         }
       },
       "BossJoinMode": {
-        "name": "Join a fight in progress",
-        "help": "Players in the room can jump into a boss fight that started without them.",
+        "name": "Join Ongoing Boss Fights",
+        "help": "Lets players in the room join a boss fight that started without them.",
         "choices": {
           "0": "Off",
-          "1": "Ask them first",
-          "2": "Bring everyone in"
+          "1": "Ask First",
+          "2": "Join Automatically"
         }
       },
       "ShareBossRewards": {
-        "name": "Everyone gets boss rewards",
-        "help": "When a boss gives an ability or an item, every player gets it, even those who weren't there."
+        "name": "Shared Boss Rewards",
+        "help": "Abilities and items from bosses go to every player, even those who weren't in the fight."
       },
       "CatchUpMode": {
-        "name": "Catch-up for players",
-        "help": "Players who join get what more than half of the other characters already have.",
+        "name": "Catch-Up Rewards",
+        "help": "Players who join receive whatever more than half of the other characters already have.",
         "choices": {
           "0": "Off",
-          "1": "Abilities only",
+          "1": "Abilities Only",
           "2": "Everything"
         }
       },
       "CatchUpWho": {
-        "name": "Who gets the catch-up",
-        "help": "All players, every time they join, or only a new character when it starts.",
+        "name": "Catch-Up Applies To",
+        "help": "Choose whether everyone can catch up each time they join, or only characters who are new to the world.",
         "choices": {
-          "0": "All players",
-          "1": "New characters only"
+          "0": "All Players",
+          "1": "New Characters Only"
         }
       },
       "ReviveInBossFights": {
-        "name": "Revive in boss fights",
-        "help": "Bind next to a downed friend during a boss fight: they get up, and you don't heal. Needs \"Stay down until it's over\"."
+        "name": "Revive in Boss Fights",
+        "help": "Use Bind next to a downed player to revive them instead of healing. Requires \"When You Die in a Boss Fight: Stay Down\"."
       },
       "ReviveMasks": {
-        "name": "Masks after a revive",
-        "help": "How many masks a player gets up with after a friend revived them."
+        "name": "Health After Revival",
+        "help": "How many masks a player has after being revived."
       },
       "GoDownEverywhere": {
-        "name": "Go down everywhere",
-        "help": "You go down outside boss fights too: a friend revives you with a Bind, or you give up."
+        "name": "Downed Outside Boss Fights",
+        "help": "When you die outside a boss fight, you're downed instead. Another player can revive you with Bind, or you can give up."
       },
       "EnemyHealthScaling": {
-        "name": "Tougher with more players",
-        "help": "Enemies and bosses get extra health for every extra player in the room."
+        "name": "Health Scaling",
+        "help": "Enemies and bosses gain health for each additional player in the room."
       },
       "BossHealthScalingPercent": {
-        "name": "Extra boss health (%)",
-        "help": "Health a boss gains for the first extra player. At 100, it has twice the health against two players."
+        "name": "Boss Health per Player (%)",
+        "help": "Health bosses gain for the second player in the room. At 100, two players face a boss with double health."
       },
       "EnemyHealthScalingPercent": {
-        "name": "Extra enemy health (%)",
-        "help": "Health a regular enemy gains for the first extra player. At 100, it has twice the health against two players."
+        "name": "Enemy Health per Player (%)",
+        "help": "Health regular enemies gain for the second player in the room. At 100, two players face enemies with double health."
       },
       "HealthScalingFalloffPercent": {
-        "name": "Falloff per player (%)",
-        "help": "Each extra player adds this much less health than the one before. At 0, everyone adds the same."
+        "name": "Health Scaling Falloff (%)",
+        "help": "Each additional player adds this much less health than the previous one. At 0, every player adds the same amount."
       },
       "EnemyHealthScalingMaxPlayers": {
-        "name": "Stop at this many players",
-        "help": "Enemies and bosses don't get any tougher beyond this many players. 0 means there is no limit."
+        "name": "Health Scaling Player Limit",
+        "help": "Players beyond this number don't add any more health. Set to 0 for no limit."
       },
       "EnemyHealthScaleDown": {
-        "name": "Easier when someone leaves",
-        "help": "Enemies and bosses lose the extra health again when a player leaves the room."
+        "name": "Lower Health as Players Leave",
+        "help": "Enemies and bosses lose the added health when a player leaves the room."
       },
       "EnemyAggroMode": {
-        "name": "Who enemies go after",
-        "help": "How enemies and bosses pick a target when there are several players.",
+        "name": "Enemy Targeting",
+        "help": "How enemies and bosses choose which player to attack.",
         "choices": {
-          "0": "Last attacker, then closest",
-          "1": "Closest player",
-          "2": "Last attacker",
-          "3": "Same as the original game"
+          "0": "Last Attacker, Then Closest",
+          "1": "Closest Player",
+          "2": "Last Attacker",
+          "3": "Original Game"
         }
       },
       "AggroLastHitSeconds": {
-        "name": "Seconds they chase an attacker",
-        "help": "How long they go after whoever hit them. Only matters for \"Last attacker, then closest\"."
+        "name": "Target Lock Time (Seconds)",
+        "help": "How long enemies chase the player who last hit them. Only applies to \"Last Attacker, Then Closest\"."
       },
       "DisplayNames": {
-        "name": "Show player names",
-        "help": "Every player's name floats above their head."
+        "name": "Show Player Names",
+        "help": "Shows each player's name above their head."
       },
       "AllowSkins": {
-        "name": "Allow skins",
-        "help": "Players can change how they look. Skins aren't finished yet, so they may not work properly."
+        "name": "Allow Skins",
+        "help": "Lets players change their appearance. Skins are still in development and may not display correctly."
       },
       "AlwaysShowMapIcons": {
-        "name": "Show everyone on the map",
-        "help": "You can always see on your map where the other players are."
+        "name": "Show All Players on Map",
+        "help": "Always shows every player's location on the map."
       },
       "OnlyBroadcastMapIconWithCompass": {
-        "name": "Compass shows you to others",
-        "help": "Others see you on their map while you wear the Compass. If \"Show everyone on the map\" is off too, nobody is shown."
+        "name": "Compass Shares Location",
+        "help": "Players wearing the Compass appear on everyone's map. If \"Show All Players on Map\" is also off, no one is shown."
       },
       "AllowTeleport": {
-        "name": "Teleport to other players",
-        "help": "Everyone can use /tp in the chat to jump to another player. In a Standard world admins always can."
+        "name": "Allow Teleporting",
+        "help": "Lets players use /tp in chat to teleport to each other. Admins can always do this in Standard worlds."
       },
       "AllowReturn": {
-        "name": "Return to the bench",
-        "help": "Everyone can use /return in the chat to get back to their last bench. In a Standard world the host always can."
+        "name": "Allow Returning to Bench",
+        "help": "Lets players use /return in chat to go back to their last bench. The host can always do this in Standard worlds."
       },
       "DonationPriceMultiplier": {
-        "name": "Cost of donations",
-        "help": "How much wishes that ask for a donation cost. 2 is twice the normal price, 0.5 is half."
+        "name": "Donation Cost Multiplier",
+        "help": "Scales the cost of wishes that ask for donations. 2 is double the normal cost, and 0.5 is half."
       },
       "SharedTraps": {
-        "name": "Shared traps and platforms",
-        "help": "A trap or crumbling platform one player sets off goes off for everyone in the room."
+        "name": "Shared Traps and Platforms",
+        "help": "When a player triggers a trap or crumbling platform, it triggers for everyone in the room."
       },
       "EnforceVersion": {
-        "name": "Same mod version required",
-        "help": "Players can only join with exactly the same version of the mod as the server."
+        "name": "Require Matching Mod Version",
+        "help": "Players can only join if their mod version matches the server's exactly."
       },
       "NotifyBosses": {
-        "name": "Bosses Beaten",
-        "help": "Say who defeated a boss. What you receive from it is always said."
+        "name": "Boss Defeats",
+        "help": "Announces who defeated a boss. You're always told about rewards you receive."
       },
       "NotifyGauntlets": {
-        "name": "Gauntlets Won",
-        "help": "Say who won a gauntlet."
+        "name": "Gauntlet Victories",
+        "help": "Announces who won a gauntlet."
       },
       "NotifyFleas": {
-        "name": "Fleas Rescued",
-        "help": "Say who rescued a flea, and how many are saved."
+        "name": "Flea Rescues",
+        "help": "Announces who rescued a flea and how many have been saved."
       },
       "NotifyWishes": {
-        "name": "Wishes Completed",
-        "help": "Say who completed a wish."
+        "name": "Completed Wishes",
+        "help": "Announces who completed a wish."
       },
       "NotifyStations": {
-        "name": "Stations Opened",
-        "help": "Say who opened a station or another way."
+        "name": "Unlocked Stations",
+        "help": "Announces who opened a station or another travel route."
       },
       "NotifyActs": {
-        "name": "New Act",
-        "help": "Say that a new act has begun."
+        "name": "New Acts",
+        "help": "Announces when a new act begins."
       },
       "NotifyAbilities": {
         "name": "Abilities and Crests",
-        "help": "Say who got an ability or a crest."
+        "help": "Announces who gained an ability or a crest."
       },
       "NotifyUpgrades": {
-        "name": "Upgrades",
-        "help": "Say who got more masks or silk, a Silk Heart or a better needle."
+        "name": "Character Upgrades",
+        "help": "Announces who gained more masks or silk, a Silk Heart, or a needle upgrade."
       },
       "NotifyTools": {
-        "name": "Tools",
-        "help": "Say who got a new tool or silk skill."
+        "name": "Tools and Silk Skills",
+        "help": "Announces who gained a tool or silk skill."
       },
       "IsPvpEnabled": {
-        "name": "Players can hurt each other",
-        "help": "Your attacks hurt other players, and theirs hurt you."
+        "name": "Player vs. Player (PvP)",
+        "help": "Lets players damage each other."
       },
       "TeamsEnabled": {
-        "name": "Allow teams",
-        "help": "Players can pick a team with /team in the chat. Teammates can't hurt each other."
+        "name": "Allow Teams",
+        "help": "Lets players choose a team with /team in chat. Teammates can't damage each other."
       },
       "NeedleDamage": {
         "name": "Needle",
@@ -525,11 +525,11 @@
         "help": "Masks a player loses when hit by a cloud of poisoned Flea Brew."
       }
     },
-    "tells_hunters": "{help} Tells hunters what runners do.",
+    "tells_hunters": "{help} Reveals runner activity to hunters.",
     "values": {
-      "true_or_false": "Must be true or false",
-      "number_range": "Must be a number from {min} to {max}",
-      "whole_number": "Must be a whole number"
+      "true_or_false": "Must be true or false.",
+      "number_range": "Must be a number from {min} to {max}.",
+      "whole_number": "Must be a whole number."
     },
     "pages": {
       "characters": "Characters",
@@ -537,55 +537,55 @@
       "run": "Run"
     },
     "title": "Server Settings",
-    "reset_question": "Reset all server settings?",
+    "reset_question": "Reset all server settings to default?",
     "reset": "Reset",
-    "reset_all": "Reset all",
-    "no_answer": "No answer from the server.",
+    "reset_all": "Reset All",
+    "no_answer": "The server didn't respond.",
     "save": "Save",
-    "sent": "Sent to the server.",
-    "no_longer_admin": "You are no longer a server admin.",
+    "sent": "Changes sent to the server.",
+    "no_longer_admin": "You're no longer an admin on this server.",
     "default": "Default: {value}.",
-    "set_at_creation": "Set when the world was created.",
+    "set_at_creation": "Chosen when the world was created. Can't be changed.",
     "answers": {
-      "not_allowed": "You are not allowed to change the server settings.",
-      "not_admin": "You are not an admin.",
-      "unknown": "The server does not know this setting.",
-      "cannot_change": "The server cannot change settings.",
-      "set_at_creation": "This was set when the world was created and cannot be changed.",
-      "gamemode_decides": "The gamemode of this world decides this setting."
+      "not_allowed": "You don't have permission to change server settings.",
+      "not_admin": "Only admins can do this.",
+      "unknown": "The server doesn't recognize this setting.",
+      "cannot_change": "Settings can't be changed on this server.",
+      "set_at_creation": "This was chosen when the world was created and can't be changed.",
+      "gamemode_decides": "This setting is controlled by the world's game mode."
     },
     "changed": {
-      "pvp_on": "PvP is now enabled",
-      "pvp_off": "PvP is now disabled",
-      "icons_on": "Map icons are now always visible",
-      "icons_off": "Map icons are now not always visible",
-      "compass_on": "Map icons are now only broadcast when wearing the Wayward Compass charm",
-      "compass_off": "Map icons are not broadcast when wearing the Wayward Compass charm",
-      "names_on": "Names are now displayed",
-      "names_off": "Names are no longer displayed",
-      "teams_on": "Teams are now enabled",
-      "teams_off": "Teams are no longer enabled",
-      "skins_on": "Skins are now enabled",
-      "skins_off": "Skins are no longer enabled",
+      "pvp_on": "PvP is now on.",
+      "pvp_off": "PvP is now off.",
+      "icons_on": "All players are now shown on the map.",
+      "icons_off": "Players are no longer always shown on the map.",
+      "compass_on": "Players wearing the Compass are now shown on everyone's map.",
+      "compass_off": "Wearing the Compass no longer shows players on everyone's map.",
+      "names_on": "Player names are now shown.",
+      "names_off": "Player names are now hidden.",
+      "teams_on": "Teams are now on.",
+      "teams_off": "Teams are now off.",
+      "skins_on": "Skins are now on.",
+      "skins_off": "Skins are now off.",
       "choice": "{setting}: {choice}"
     },
-    "needs": "{help} Needs \"{setting}\"."
+    "needs": "{help} Requires \"{setting}\"."
   },
   "own_settings": {
     "title": "Multiplayer Settings",
-    "name_row": "Your name",
-    "name_not_set": "Not set",
-    "opacity_row": "Others in boss fights",
-    "news_row": "News in the chat",
-    "name_help": "The others see this name.",
-    "news_help": "Tells in the chat what players have done.",
-    "opacity_help": "How solid you see the others and their attacks during a boss fight.",
-    "name_during_ending": "Names cannot be changed during an ending.",
-    "no_answer": "The server did not answer."
+    "name_row": "Player Name",
+    "name_not_set": "Not Set",
+    "opacity_row": "Player Opacity in Boss Fights",
+    "news_row": "Chat Notifications",
+    "name_help": "The name other players see.",
+    "news_help": "Shows a message in chat when players reach a milestone, such as defeating a boss.",
+    "opacity_help": "How visible other players and their attacks are during boss fights.",
+    "name_during_ending": "You can't change your name during an ending.",
+    "no_answer": "The server didn't respond."
   },
   "difficulty": {
     "preset_row": "Preset",
-    "preset_help": "How hard the game is for this character.",
+    "preset_help": "Overall difficulty for this character.",
     "presets": {
       "normal": "Normal",
       "easy": "Easy",
@@ -594,28 +594,28 @@
       "custom": "Custom"
     },
     "damage_taken": {
-      "name": "Damage taken",
-      "help": "How much damage each hit does."
+      "name": "Damage Taken",
+      "help": "How much damage you take from each hit."
     },
     "max_hit": {
-      "name": "Max damage per hit",
-      "help": "The most masks that one hit can take."
+      "name": "Max Damage per Hit",
+      "help": "The most masks you can lose from a single hit."
     },
     "damage_dealt": {
-      "name": "Damage dealt",
-      "help": "How much damage is done to enemies."
+      "name": "Damage Dealt",
+      "help": "How much damage you deal to enemies."
     },
     "hazard_protection": {
-      "name": "Hazard protection",
-      "help": "Spikes, thorns and the like do no damage."
+      "name": "Hazard Protection",
+      "help": "Prevents damage from spikes, thorns, and other hazards."
     },
     "invulnerability": {
-      "name": "Invulnerability time",
-      "help": "How long nothing can hit after a hit."
+      "name": "Invincibility Time",
+      "help": "How long you can't be hurt after taking a hit."
     },
-    "no_limit": "No limit",
-    "one_mask": "1 mask",
-    "masks": "{masks} masks"
+    "no_limit": "No Limit",
+    "one_mask": "1 Mask",
+    "masks": "{masks} Masks"
   },
   "gamemodes": {
     "standard": "Standard",
@@ -627,83 +627,83 @@
     "values": {
       "on": "On",
       "off": "Off",
-      "no_limit": "No limit",
-      "true_or_false": "Must be true or false",
-      "whole_number_range": "Must be a whole number from {min} to {max}",
-      "too_easy": "This world does not allow anything easier than {difficulty}."
+      "no_limit": "No Limit",
+      "true_or_false": "Must be true or false.",
+      "whole_number_range": "Must be a whole number from {min} to {max}.",
+      "too_easy": "This world requires a difficulty of {difficulty} or higher."
     },
     "groups": {
-      "reviving": "Reviving",
-      "what_a_revival_costs": "What a revival costs",
-      "fights_and_difficulty": "Fights and difficulty",
+      "reviving": "Revival",
+      "what_a_revival_costs": "Revival Penalties",
+      "fights_and_difficulty": "Combat and Difficulty",
       "match": "Match",
       "teams": "Teams",
       "runners": "Runners",
       "hunters": "Hunters",
-      "boss_rooms": "Boss rooms",
-      "notices": "Notices",
-      "fair_play": "Fair play"
+      "boss_rooms": "Boss Arenas",
+      "notices": "Announcements",
+      "fair_play": "Balance"
     },
     "rules": {
       "SilkBase": {
-        "name": "Silk for a revival",
-        "help": "Silk that somebody has to put into a cocoon after a player's first death. One needle hit gives one."
+        "name": "Silk Needed to Revive",
+        "help": "Silk needed to fill a player's cocoon after their first death. Each needle hit adds one."
       },
       "SilkPerDeath": {
-        "name": "More silk per further death",
-        "help": "Added for every time that player has died before."
+        "name": "Added Silk per Death",
+        "help": "Extra silk needed for each time that player has already died."
       },
       "SilkSpilledPerHit": {
-        "name": "Silk lost when hit",
-        "help": "What the cocoon loses when the one who carries it is hit."
+        "name": "Silk Lost When Hit",
+        "help": "Silk a cocoon loses each time its carrier is hit."
       },
       "SilkSpilledByRest": {
-        "name": "Silk lost by resting (%)",
-        "help": "What a cocoon that is not full loses when its carrier rests at a bench."
+        "name": "Silk Lost When Resting (%)",
+        "help": "Silk an unfilled cocoon loses when its carrier rests at a bench."
       },
       "CarrierCanBind": {
-        "name": "Carrier can heal",
-        "help": "Off: a cocoon takes over your silk. You hold no more than 3 and cannot use Bind until its player is back."
+        "name": "Carriers Can Heal",
+        "help": "When off, the cocoon takes your silk. You can hold up to 3 silk and can't use Bind until that player is revived."
       },
       "CocoonsCarried": {
-        "name": "Cocoons carried at once",
-        "help": "How many one player can carry. They fill one after another."
+        "name": "Max Cocoons Carried",
+        "help": "How many cocoons one player can carry. They fill one at a time."
       },
       "CanDropCocoon": {
-        "name": "Allow dropping cocoon",
-        "help": "Off: whoever takes a cocoon keeps it until its player is revived. On: double tap Taunt puts it down."
+        "name": "Allow Dropping Cocoons",
+        "help": "Lets carriers double-tap Taunt to put a cocoon down. When off, they keep it until that player is revived."
       },
       "SilkLostByDrop": {
-        "name": "Silk lost when dropping (%)",
-        "help": "What a cocoon loses when its carrier puts it down. A full one keeps its silk."
+        "name": "Silk Lost When Dropped (%)",
+        "help": "Silk a cocoon loses when its carrier puts it down. Full cocoons don't lose any."
       },
       "BenchRevives": {
-        "name": "Benches revive too",
-        "help": "Off: a full cocoon has to be brought back to the body of its player. On: resting at any bench does it as well."
+        "name": "Revive at Benches",
+        "help": "Resting at any bench with a full cocoon revives its player. When off, you must return it to their body."
       },
       "SilkOnlyInArea": {
-        "name": "Only silk from the same area",
-        "help": "Only hits in the area where the player died fill the cocoon."
+        "name": "Silk From Same Area Only",
+        "help": "Cocoons only fill from hits in the area where the player died."
       },
       "Revivals": {
-        "name": "Revivals per player",
-        "help": "After that, a death is final. 0 is the original Steel Soul."
+        "name": "Revivals per Player",
+        "help": "After using all revivals, a player's next death is permanent. Set to 0 for original Steel Soul rules."
       },
       "MasksLost": {
-        "name": "Masks lost per revival",
-        "help": "Lost for good. Nobody ever drops below {masks} masks."
+        "name": "Masks Lost per Revival",
+        "help": "Permanently lowers max health with each revival, down to a minimum of {masks} masks."
       },
       "BindPenalty": {
-        "name": "Weaker healing from the second revival",
-        "help": "Bind heals one mask less for a player who was revived twice or more."
+        "name": "Weaker Healing After Second Revival",
+        "help": "Bind heals one less mask for players who have been revived at least twice."
       },
       "GetUpAfterBoss": {
-        "name": "Get up after a won boss fight",
-        "help": "On: whoever went down gets up with 1 health when the boss is beaten. Off: it was a death, and they have to be revived."
+        "name": "Get Up After Boss Victory",
+        "help": "Downed players get up with 1 mask when the boss is defeated. When off, they die and must be revived."
       },
       "EasiestDifficulty": {
-        "name": "Easiest difficulty allowed",
-        "help": "Characters cannot be created with an easier difficulty than this.",
+        "name": "Minimum Difficulty",
+        "help": "The easiest difficulty players can choose for a new character.",
         "choices": {
           "0": "Any",
           "1": "Assist",
@@ -713,113 +713,113 @@
       },
       "HuntGoal": {
         "name": "Goal",
-        "help": "What the runners have to do.",
+        "help": "What runners must do to win.",
         "choices": {
-          "0": "Reach the Citadel (act 1)",
-          "1": "Finish act 2",
-          "2": "Finish act 3"
+          "0": "Reach the Citadel (Act 1)",
+          "1": "Complete Act 2",
+          "2": "Complete Act 3"
         }
       },
       "HuntLoseBy": {
-        "name": "Runners lose by",
-        "help": "Steel Soul: when no runner is alive. Lives: when none has a life left. Clock: only when the time is up.",
+        "name": "Runners Lose When",
+        "help": "All dead: no runner is left alive. Out of lives: every runner has used all their lives. Out of time: the timer ends.",
         "choices": {
-          "0": "Steel Soul",
-          "1": "Lives",
-          "2": "Clock"
+          "0": "All Dead",
+          "1": "Out of Lives",
+          "2": "Out of Time"
         }
       },
       "HuntTimeLimit": {
-        "name": "Time limit (minutes)",
-        "help": "The hunters win when it is over. 0 is no limit; with \"Clock\" that means 120."
+        "name": "Time Limit (Minutes)",
+        "help": "Hunters win when time runs out. If off, \"Out of Time\" uses 120 minutes."
       },
       "HuntTimeLostPerDeath": {
-        "name": "Time lost per runner death",
-        "help": "Taken from what is left. Only with \"Clock\"."
+        "name": "Time Lost per Runner Death",
+        "help": "Removed from the timer each time a runner dies. Only applies to \"Out of Time\"."
       },
       "HuntTeamPick": {
-        "name": "How teams are picked",
-        "help": "Whether players choose, only the host does, or the start draws them.",
+        "name": "Team Selection",
+        "help": "Choose whether players pick their own team, the host assigns teams, or teams are random.",
         "choices": {
-          "0": "Players choose",
-          "1": "Host decides",
+          "0": "Players Choose",
+          "1": "Host Assigns",
           "2": "Random"
         }
       },
       "HuntRandomRunners": {
-        "name": "Runners, for random teams"
+        "name": "Number of Random Runners"
       },
       "HuntFirstHunter": {
-        "name": "First hunter after",
-        "help": "The head start of the runners."
+        "name": "Runner Head Start",
+        "help": "How long runners have before the first hunter spawns."
       },
       "HuntNextHunters": {
-        "name": "Next hunters after",
-        "help": "0: all hunters start together. Otherwise one after another with this much time between them."
+        "name": "Delay Between Hunters",
+        "help": "Time between each hunter's spawn. Set to 0 to spawn all hunters at once."
       },
       "HuntOrder": {
-        "name": "Order of the hunters",
+        "name": "Hunter Spawn Order",
         "choices": {
           "0": "Random",
-          "1": "Host decides"
+          "1": "Host Decides"
         }
       },
       "HuntLives": {
-        "name": "Lives per runner",
-        "help": "Only with \"Lives\"."
+        "name": "Lives per Runner",
+        "help": "How many lives each runner has. Only applies to \"Out of Lives\"."
       },
       "HuntRevivals": {
-        "name": "Revivals per runner",
-        "help": "How often the others can bring a runner back. Only with \"Steel Soul\"."
+        "name": "Revivals per Runner",
+        "help": "How many times each runner can be revived. Only applies to \"All Dead\"."
       },
       "HuntSilkBase": {
-        "name": "Silk for a revival",
-        "help": "Silk that a runner has to put into the cocoon."
+        "name": "Silk Needed to Revive",
+        "help": "Silk needed to fill a runner's cocoon."
       },
       "HuntSilkPerDeath": {
-        "name": "More silk per further death"
+        "name": "Added Silk per Death"
       },
       "HuntCocoonsCarried": {
-        "name": "Cocoons carried at once",
-        "help": "How many one runner can carry. They fill one after another."
+        "name": "Max Cocoons Carried",
+        "help": "How many cocoons one runner can carry. They fill one at a time."
       },
       "HuntCanDropCocoon": {
-        "name": "Allow dropping cocoon",
-        "help": "Off: a runner who takes a cocoon keeps it until its player is revived. On: double tap Taunt puts it down."
+        "name": "Allow Dropping Cocoons",
+        "help": "Lets runners double-tap Taunt to put a cocoon down. When off, they keep it until that runner is revived."
       },
       "HuntSilkLostByDrop": {
-        "name": "Silk lost when dropping (%)",
-        "help": "What a cocoon loses when a runner puts it down. A full one keeps its silk."
+        "name": "Silk Lost When Dropped (%)",
+        "help": "Silk a cocoon loses when a runner puts it down. Full cocoons don't lose any."
       },
       "HuntBenchRevives": {
-        "name": "Benches revive too",
-        "help": "Off: a full cocoon has to be brought back to the body of its runner. On: resting at any bench does it as well."
+        "name": "Revive at Benches",
+        "help": "Resting at any bench with a full cocoon revives its runner. When off, it must be returned to their body."
       },
       "HuntGetUpAfterBoss": {
-        "name": "Get up after a won boss fight",
-        "help": "A runner who falls in a boss fight gets up if the other runners win it. Only with \"Steel Soul\"."
+        "name": "Get Up After Boss Victory",
+        "help": "Downed runners get up if the other runners defeat the boss. Only applies to \"All Dead\"."
       },
       "HuntOutRunners": {
-        "name": "Runners who are out",
-        "help": "They watch the rest, or become hunters.",
+        "name": "Eliminated Runners",
+        "help": "Choose whether runners who are out spectate or join the hunters.",
         "choices": {
           "0": "Spectate",
-          "1": "Infection"
+          "1": "Become Hunters"
         }
       },
       "HuntTurnAfter": {
-        "name": "Infection: time to be revived",
-        "help": "A runner who is not revived by then becomes a hunter."
+        "name": "Time to Revive Before Turning",
+        "help": "How long a dead runner can wait to be revived before becoming a hunter. Only applies to \"Become Hunters\"."
       },
       "HuntRespawnPerTurned": {
-        "name": "Infection: longer respawn per turned runner",
-        "help": "Added to the respawn time of all hunters."
+        "name": "Added Hunter Respawn per Turned Runner",
+        "help": "Extra respawn time for all hunters each time a runner becomes a hunter."
       },
       "HuntCurrencyPercent": {
-        "name": "Runners' rosaries and shards (%)"
+        "name": "Runner Rosary and Shard Gain (%)"
       },
       "HuntRunnerDifficulty": {
-        "name": "Difficulty of the runners",
+        "name": "Runner Difficulty",
         "choices": {
           "0": "Normal",
           "1": "Easy",
@@ -828,17 +828,17 @@
         }
       },
       "HuntRespawnTime": {
-        "name": "Hunter respawn time"
+        "name": "Hunter Respawn Time"
       },
       "HuntHunterMasks": {
-        "name": "Hunter starting masks"
+        "name": "Hunter Starting Masks"
       },
       "HuntShareAbilities": {
-        "name": "Hunters gain the runners' abilities",
-        "help": "Every ability a runner gains goes to all hunters."
+        "name": "Hunters Gain Runner Abilities",
+        "help": "All hunters receive each ability a runner gains."
       },
       "HuntHunterDifficulty": {
-        "name": "Difficulty of the hunters",
+        "name": "Hunter Difficulty",
         "choices": {
           "0": "Normal",
           "1": "Easy",
@@ -847,95 +847,95 @@
         }
       },
       "HuntFriendlyFire": {
-        "name": "Hunters can hurt each other"
+        "name": "Hunter Friendly Fire"
       },
       "HuntEnemiesIgnoreHunters": {
-        "name": "Enemies ignore hunters"
+        "name": "Enemies Ignore Hunters"
       },
       "HuntHuntersPerFight": {
-        "name": "Hunters in one boss fight",
-        "help": "How many may be inside at once."
+        "name": "Max Hunters per Boss Fight",
+        "help": "How many hunters can be in a boss arena at once."
       },
       "HuntArenasBefore": {
-        "name": "Boss rooms before a runner arrives",
-        "help": "Closed: hunters cannot go in. Report: the runners are told. Open: no limit.",
+        "name": "Boss Arenas Before Runners Arrive",
+        "help": "Closed: hunters can't enter. Warn Runners: hunters can enter, but runners are told. Open: no restrictions.",
         "choices": {
           "0": "Closed",
-          "1": "Report",
+          "1": "Warn Runners",
           "2": "Open"
         }
       },
       "HuntFollowDelay": {
-        "name": "Hunters may follow into an arena after"
+        "name": "Hunter Arena Entry Delay"
       },
       "HuntBossesAimAtHunters": {
-        "name": "Bosses aim at hunters"
+        "name": "Bosses Target Hunters"
       },
       "HuntNoticeBosses": {
-        "name": "Notices of beaten bosses"
+        "name": "Announce Boss Defeats"
       },
       "HuntNoticeTravel": {
-        "name": "Notices of travel",
-        "help": "Bellway and Ventrica rides, with the area."
+        "name": "Announce Fast Travel",
+        "help": "Announces Bellway and Ventrica trips, including the area."
       },
       "HuntNoticeProgress": {
-        "name": "Notices of progress",
-        "help": "Abilities, purchases, levers, bell shrines and fleas."
+        "name": "Announce Runner Progress",
+        "help": "Announces abilities, purchases, levers, bell shrines, and fleas."
       },
       "HuntLifelineEvery": {
-        "name": "Hunters can look for the runners every",
-        "help": "The map shows where they are. 0 is never."
+        "name": "Runner Reveal Cooldown",
+        "help": "How often hunters can reveal the runners on the map. Set to 0 to turn this off."
       },
       "HuntLifelineLasts": {
-        "name": "How long they see them"
+        "name": "Runner Reveal Duration"
       },
       "HuntBenchesHeal": {
-        "name": "Benches heal",
+        "name": "Bench Healing",
         "choices": {
           "0": "Everyone",
-          "1": "Runners",
-          "2": "Nobody"
+          "1": "Runners Only",
+          "2": "No One"
         }
       },
       "HuntMostDamage": {
-        "name": "Most masks one hit between players takes"
+        "name": "Max Damage per Hit Between Players"
       }
     },
     "presets": {
       "steel_soul": {
         "standard": {
           "name": "Balanced",
-          "help": "Two revivals per player. Each one costs a mask for good."
+          "help": "Each player can be revived twice, permanently losing a mask each time."
         },
         "forgiving": {
           "name": "Forgiving",
-          "help": "Any number of revivals, and a beaten boss gets everyone back up."
+          "help": "Unlimited revivals, and downed players get up when a boss is defeated."
         },
         "brutal": {
           "name": "Brutal",
-          "help": "One revival per player, for a lot of silk. No easy difficulties."
+          "help": "One revival per player, at a high silk cost. Easier difficulties aren't allowed."
         },
         "original": {
           "name": "Original",
-          "help": "One death and you are out, as in the original game."
+          "help": "No revivals. Death is permanent, as in the original game."
         }
       },
       "manhunt": {
         "standard": {
           "name": "Classic",
-          "help": "Each runner can be revived once. The hunters win when no runner is alive."
+          "help": "Each runner can be revived once. Hunters win when every runner is dead."
         },
         "staggered": {
-          "name": "One by one",
-          "help": "As Classic, but the hunters start one after another."
+          "name": "Staggered",
+          "help": "Same as Classic, but hunters spawn one at a time."
         },
         "infection": {
           "name": "Infection",
-          "help": "No revivals: a runner who dies becomes a hunter."
+          "help": "No revivals. Runners who die become hunters."
         },
         "clock": {
-          "name": "Against the clock",
-          "help": "Runners always come back, but every death costs them seven minutes of two hours."
+          "name": "Against the Clock",
+          "help": "Runners always respawn, but have two hours and lose seven minutes per death."
         }
       }
     }
@@ -945,9 +945,9 @@
       "lobby_title": "Manhunt",
       "join": "Join",
       "you": " (you)",
-      "press_to_move": "Press to change the team.",
-      "wait_for_host": "Waiting for the host to start.",
-      "random_teams": "Teams are drawn at the start.",
+      "press_to_move": "Select a player to change their team.",
+      "wait_for_host": "Waiting for the host to start the match...",
+      "random_teams": "Teams will be assigned randomly when the match starts.",
       "leave": "Leave",
       "rules": "Rules",
       "settings": "Settings",
@@ -955,59 +955,59 @@
       "start": "Start",
       "back": "Back",
       "to_lobby": "Lobby",
-      "start_title": "Start the match?",
-      "leave_title": "Leave?",
-      "leave_host": "This closes the lobby for everyone.",
-      "leave_guest": "You can join again.",
-      "earlier": "Start earlier",
-      "later": "Start later",
+      "start_title": "Start Match?",
+      "leave_title": "Leave Lobby?",
+      "leave_host": "This will close the lobby for everyone.",
+      "leave_guest": "You can rejoin later.",
+      "earlier": "Spawn Earlier",
+      "later": "Spawn Later",
       "preset": "Preset",
       "preset_heading": "Rules",
       "rules_title": "Match Rules",
       "settings_title": "Settings",
       "host_changes": "Only the host can change these.",
-      "custom_rules": "Own rules.",
+      "custom_rules": "Custom rules.",
       "rule_line": "{preset}. Goal: {goal}.",
-      "start_random": "{players} players, random teams. Everyone starts a new game.",
-      "start_teams": "{runners}, {hunters}. Everyone starts a new game.",
+      "start_random": "{players} players with random teams. Everyone will start a new game.",
+      "start_teams": "{runners} vs. {hunters}. Everyone will start a new game.",
       "one_runner": "1 runner",
       "runners": "{count} runners",
       "one_hunter": "1 hunter",
       "hunters": "{count} hunters"
     },
     "joining": {
-      "back_to_lobby": "Back to the lobby...",
-      "turned_title": "You are a hunter now.",
+      "back_to_lobby": "Returning to the lobby...",
+      "turned_title": "You're now a hunter!",
       "turned_line": "Preparing your new character...",
       "okay": "OK",
-      "host_gone": "The host is gone.",
-      "host_gone_line": "Could not join the match again. Join once the host is back.",
-      "join_failed": "Could not join the match again.",
-      "join_failed_line": "Join the server once more.",
-      "no_answer": "The host does not answer. Trying again",
-      "retrying": "Trying again",
-      "leave_joined": "Leave the session?",
-      "leave_hosted": "Leave and close your server?"
+      "host_gone": "Host Disconnected",
+      "host_gone_line": "Couldn't rejoin the match. Try again when the host is back online.",
+      "join_failed": "Couldn't Rejoin Match",
+      "join_failed_line": "Try joining the server again.",
+      "no_answer": "The host isn't responding. Reconnecting",
+      "retrying": "Reconnecting",
+      "leave_joined": "Leave this session?",
+      "leave_hosted": "Leave and close your server for everyone?"
     },
     "recap": {
       "highlights": "Highlights",
       "players": "Players",
       "timeline": "Timeline",
       "was_turned": " (turned)",
-      "runners_won": "The runners have won",
-      "hunters_won": "The hunters have won",
-      "no_winner": "No winner",
-      "how_goal": "The goal was reached.",
-      "why_goal": "the goal was reached",
-      "how_runners": "No runner is left.",
-      "why_runners": "all runners fell",
-      "how_time": "The time is up.",
-      "why_time": "the time is up",
-      "how_team_gone": "A team was gone for too long.",
-      "why_team_gone": "a team was gone for too long",
+      "runners_won": "Runners Win",
+      "hunters_won": "Hunters Win",
+      "no_winner": "No Winner",
+      "how_goal": "The runners reached their goal.",
+      "why_goal": "goal reached",
+      "how_runners": "Every runner was eliminated.",
+      "why_runners": "all runners eliminated",
+      "how_time": "Time ran out.",
+      "why_time": "time ran out",
+      "how_team_gone": "A team was disconnected for too long.",
+      "why_team_gone": "a team was disconnected for too long",
       "how_aborted": "The match was ended early.",
-      "why_aborted": "the match was ended early",
-      "legend": "Near: time beside the other team. Chase: longest chase.",
+      "why_aborted": "match ended early",
+      "legend": "Near: time spent near the other team. Chase: longest chase.",
       "columns": {
         "alive": "Alive",
         "deaths": "Deaths",
@@ -1020,49 +1020,49 @@
         "kills": "Kills",
         "hits": "Hits"
       },
-      "events_help": "Left and right: the events. Up and down: the players.",
+      "events_help": "Left/Right: browse events. Up/Down: browse players.",
       "event_number": "{number} of {count}:  ",
       "act_label": "Act {act}",
       "goal_label": "Goal",
-      "pause_label": "Pause"
+      "pause_label": "Paused"
     },
     "match": {
-      "choice_title": "Where to start?",
-      "game_start": "Start of the game",
+      "choice_title": "Choose a Spawn Point",
+      "game_start": "Start of Game",
       "loading_line": "Loading...",
-      "waiting_others": "Waiting for the other players...",
+      "waiting_others": "Waiting for other players...",
       "runner_team": "RUNNER",
       "hunter_team": "HUNTER",
-      "hunter_goal": "Stop the runners.",
+      "hunter_goal": "Stop the runners!",
       "victory": "VICTORY",
       "defeat": "DEFEAT",
-      "runners_win": "THE RUNNERS WIN",
-      "hunters_win": "THE HUNTERS WIN",
+      "runners_win": "RUNNERS WIN",
+      "hunters_win": "HUNTERS WIN",
       "paused": "Paused",
-      "resume_hint": "Resume in the pause menu.",
-      "out": "You are out.",
+      "resume_hint": "Resume the match from the pause menu.",
+      "out": "You've been eliminated.",
       "match_entry": "Match",
       "pause_match": "Pause Match",
       "resume_match": "Resume Match",
       "end_match": "End Match",
-      "end_question": "End the match without a winner?",
+      "end_question": "End the match with no winner?",
       "reason_runners_dead": "The last runner has fallen.",
-      "reason_time_up": "Time is up.",
+      "reason_time_up": "Time ran out.",
       "reason_last_judge": "The Last Judge was beaten.",
       "reason_phantom": "Phantom was beaten.",
       "reason_citadel": "The Citadel was reached.",
       "reason_act": "Act {act} was completed.",
-      "you_start": "You start in {time}",
-      "going_on": "Going on in {seconds}",
-      "lifeline": "{key}: find the runners",
-      "lifeline_in": "Lifeline in {time}",
-      "one_life": "1 life left",
-      "lives": "{lives} lives left"
+      "you_start": "You spawn in {time}",
+      "going_on": "Resuming in {seconds}",
+      "lifeline": "{key}: Reveal the runners",
+      "lifeline_in": "Reveal ready in {time}",
+      "one_life": "1 life remaining",
+      "lives": "{lives} lives remaining"
     },
     "teams": {
       "runner": "Runner",
       "hunter": "Hunter",
-      "undecided": "Undecided",
+      "undecided": "No Team",
       "runners": "Runners",
       "hunters": "Hunters"
     },
@@ -1079,85 +1079,85 @@
     "timeline": {
       "new_ability": "a new ability",
       "a_boss": "a boss",
-      "started": "The match started",
-      "hunter_started": "{who} started hunting",
+      "started": "Match started",
+      "hunter_started": "{who} joined the hunt",
       "was_killed": "{who} was killed",
       "killed_by": "{by} killed {who}",
       "died": "{who} died",
       "was_revived": "{who} was revived",
       "revived_by": "{by} revived {who}",
       "turned": "{who} became a hunter",
-      "boss_beaten": "{who} beat {boss}",
-      "ability": "{who} got {ability}",
+      "boss_beaten": "{who} defeated {boss}",
+      "ability": "{who} gained {ability}",
       "act": "Act {act} completed",
-      "act_by": "Act {act} completed by {who}",
+      "act_by": "{who} completed Act {act}",
       "goal": "Goal reached",
-      "goal_by": "Goal reached by {who}",
+      "goal_by": "{who} reached the goal",
       "paused": "Paused",
       "resumed": "Resumed",
-      "lifeline": "The hunters looked for the runners",
+      "lifeline": "Runners revealed to the hunters",
       "left": "{who} left",
-      "ended": "The match ended",
+      "ended": "Match ended",
       "in_area": "{event} ({area})"
     },
     "leaving": {
-      "turned": "You are a hunter now.",
-      "runners_won": "The runners have won.",
-      "hunters_won": "The hunters have won.",
+      "turned": "You're now a hunter!",
+      "runners_won": "The runners win!",
+      "hunters_won": "The hunters win!",
       "over": "The match is over."
     },
     "answers": {
-      "saved": "The match was saved. The host can go on with it.",
-      "only_players": "Only a player of the match can do that.",
-      "choose_player": "Choose a player.",
-      "match_runs": "A match runs.",
-      "no_match": "No match runs.",
-      "not_paused": "The match is not paused.",
-      "team_missing": "A team has nobody online.",
-      "player_offline": "This player is not online.",
-      "unknown_choice": "Unknown choice.",
-      "locked": "This cannot be changed.",
-      "already_runs": "The match runs already.",
-      "too_few": "A match needs at least two players.",
-      "no_runner": "Somebody has to be a runner.",
-      "no_hunter": "Somebody has to be a hunter.",
+      "saved": "Match saved. The host can resume it later.",
+      "only_players": "Only players in the match can do this.",
+      "choose_player": "Select a player.",
+      "match_runs": "A match is in progress.",
+      "no_match": "No match is in progress.",
+      "not_paused": "The match isn't paused.",
+      "team_missing": "Each team needs at least one player online.",
+      "player_offline": "This player is offline.",
+      "unknown_choice": "That isn't a valid option.",
+      "locked": "This can't be changed.",
+      "already_runs": "The match has already started.",
+      "too_few": "At least two players are needed to start a match.",
+      "no_runner": "At least one player must be a runner.",
+      "no_hunter": "At least one player must be a hunter.",
       "no_manhunt_world": "No Manhunt world is open."
     },
     "notices": {
       "paused_by": "{player} paused the match.",
-      "on_the_hunt": "{player} is on the hunt.",
+      "on_the_hunt": "{player} has joined the hunt!",
       "died": "{player} died.",
       "killed_by": "{by} killed {player}.",
       "revived": "{player} was revived.",
-      "now_hunter": "{player} is a hunter now.",
-      "looking": "{player} is looking for the runners.",
-      "seen": "The hunters can see where you are.",
-      "gained": "{player} gained something new.",
-      "gained_in": "{player} gained something new in {area}.",
-      "beat_boss": "{players} beat a boss.",
-      "beat_boss_in": "{players} beat a boss in {area}.",
+      "now_hunter": "{player} is now a hunter!",
+      "looking": "{player} revealed the runners!",
+      "seen": "The hunters can see your location!",
+      "gained": "{player} gained an upgrade.",
+      "gained_in": "{player} gained an upgrade in {area}.",
+      "beat_boss": "{players} defeated a boss.",
+      "beat_boss_in": "{players} defeated a boss in {area}.",
       "opened": "{player} opened {what}.",
       "opened_in": "{player} opened {what} in {area}.",
       "bellway": "{player} rode the Bellway.",
       "bellway_in": "{player} rode the Bellway in {area}.",
-      "waits_at_boss": "A hunter waits at a boss.",
-      "waits_at_boss_in": "A hunter waits at a boss in {area}.",
-      "at_boss": "A hunter is at a boss.",
-      "at_boss_in": "A hunter is at a boss in {area}."
+      "waits_at_boss": "A hunter is waiting in a boss arena.",
+      "waits_at_boss_in": "A hunter is waiting in a boss arena in {area}.",
+      "at_boss": "A hunter has entered a boss arena.",
+      "at_boss_in": "A hunter has entered a boss arena in {area}."
     },
     "highlights": {
       "first_blood": "First blood: {by} killed {player} after {time}",
       "longest_chase": "Longest chase: {chase}, {time}",
       "most_kills": "Most kills: {player}, {kills}",
-      "lasted_longest": "Lasted longest: {player}, {time}",
+      "lasted_longest": "Survived longest: {player}, {time}",
       "chase": "{runner} by {hunters}",
       "and": " and "
     },
     "waiting": {
-      "no_runner": "No runner is online.",
-      "no_hunter": "No hunter is online.",
+      "no_runner": "Waiting for a runner to connect.",
+      "no_hunter": "Waiting for a hunter to connect.",
       "for": "Waiting for {players}.",
-      "for_or_others": "Waiting for {players} or others.",
+      "for_or_others": "Waiting for {players}, or others.",
       "or": " or "
     }
   },
@@ -1196,145 +1196,145 @@
   },
   "match_menu": {
     "give_up": "Give Up",
-    "give_up_question": "Nobody can bring you back after that.",
+    "give_up_question": "No one will be able to revive you.",
     "end_run": "End the Run",
-    "end_run_question": "The run is over for everybody."
+    "end_run_question": "This ends the run for everyone."
   },
   "downed": {
-    "cannot_rejoin": "You fell in this fight and cannot rejoin it",
-    "player_down_in": "{player} is down in {area}",
-    "player_down": "{player} is down",
+    "cannot_rejoin": "You died in this fight and can't rejoin it.",
+    "player_down_in": "{player} is down in {area}!",
+    "player_down": "{player} is down!",
     "hold": "Hold",
-    "give_up": "Give up",
-    "no_runner_yet": "No runner is here yet.",
-    "enough_hunters": "Enough hunters are in there.",
-    "room_shut": "This boss room is shut for you now",
+    "give_up": "Give Up",
+    "no_runner_yet": "Hunters can't enter until a runner arrives.",
+    "enough_hunters": "This boss arena already has the maximum number of hunters.",
+    "room_shut": "You can't enter this boss arena right now.",
     "revive": "Revive {player}",
-    "stand_closer": "Stand closer to revive {player}",
-    "duel_lost": "You lost the duel. It goes on while somebody still fights: watch, or leave the room.",
-    "fight_dropped": "The fight with {name} could not go on. It is over, {name} can be asked again.",
-    "gauntlet_lost": "The gauntlet was lost, the room resets",
-    "fight_lost": "The boss fight was lost, the room resets",
-    "switch_hint": "{line}  (left / right to switch)",
-    "watching_place": "Watching: {place}",
-    "watching": "Watching {name}"
+    "stand_closer": "Move closer to revive {player}",
+    "duel_lost": "You lost the duel, but others are still fighting. You can spectate or leave the room.",
+    "fight_dropped": "The fight with {name} was interrupted. Talk to {name} to try again.",
+    "gauntlet_lost": "Gauntlet failed. Resetting the room.",
+    "fight_lost": "Boss fight lost. Resetting the room.",
+    "switch_hint": "{line}  (Left/Right to switch)",
+    "watching_place": "Spectating: {place}",
+    "watching": "Spectating {name}"
   },
   "join_fight": {
-    "nobody_alive": "Nobody else is alive in the fight, you can walk in",
-    "cannot_join": "Cannot join the fight: {reason}",
+    "nobody_alive": "No one is left alive in the fight. You can walk in.",
+    "cannot_join": "Can't join the fight: {reason}",
     "joining_bar": "Joining  [{bar}{string}]",
     "joining": "Joining...",
-    "joining_later": "Joining when you can. {why}",
-    "joined_gauntlet": "Joined '{player}' in the gauntlet",
-    "joined_fight": "Joined '{player}' in the boss fight",
+    "joining_later": "Waiting to join. {why}",
+    "joined_gauntlet": "Joined {player} in the gauntlet.",
+    "joined_fight": "Joined {player} in the boss fight.",
     "the_gauntlet": "The gauntlet",
     "a_boss_fight": "A boss fight",
-    "started_auto": "{name} has started. Joining in {seconds}",
-    "join_gauntlet": "Join the gauntlet",
-    "join_fight": "Join the boss fight",
-    "join_against": "Join the fight against {boss}",
-    "started_double_tap": "{name} has started. Double tap {button} to join",
-    "double_tap_gauntlet": "Double tap {button}: join the gauntlet",
-    "double_tap_fight": "Double tap {button}: join the boss fight",
-    "left_room": "you left the room",
-    "double_tap": "Double tap",
+    "started_auto": "{name} has started! Joining in {seconds}",
+    "join_gauntlet": "Join gauntlet",
+    "join_fight": "Join boss fight",
+    "join_against": "Join fight against {boss}",
+    "started_double_tap": "{name} has started! Double-tap {button} to join",
+    "double_tap_gauntlet": "Double-tap {button} to join the gauntlet",
+    "double_tap_fight": "Double-tap {button} to join the boss fight",
+    "left_room": "You left the room.",
+    "double_tap": "Double-tap",
     "refusals": {
-      "not_in_room": "you are not in that room",
-      "turned_off": "joining is turned off",
-      "no_fight": "no boss fight runs here",
-      "carrying": "you carry a cocoon",
-      "fell": "you fell in this fight",
-      "already_in": "you are in the fight already",
-      "nobody_alive": "nobody else is alive in the fight, you can walk in",
-      "nobody_at_boss": "nobody is at the boss right now, try again"
+      "not_in_room": "You're not in that room.",
+      "turned_off": "Joining is turned off.",
+      "no_fight": "There's no boss fight here.",
+      "carrying": "You're carrying a cocoon.",
+      "fell": "You already died in this fight.",
+      "already_in": "You're already in this fight.",
+      "nobody_alive": "No one is left alive in it. You can walk in.",
+      "nobody_at_boss": "No one is near the boss right now. Try again."
     }
   },
   "cocoons": {
-    "not_in_boss_fight": "Not during a boss fight.",
+    "not_in_boss_fight": "You can't do this during a boss fight.",
     "bind_prompt": "Bind",
     "bind_marker": "Bind",
-    "double_tap": "Double tap",
-    "put_down": "Put the cocoon down",
-    "no_travel": "You cannot travel while you carry a cocoon.",
-    "dead_cannot_return": "The dead cannot return",
-    "carrier_cannot_return": "You cannot return while you carry a cocoon",
+    "double_tap": "Double-tap",
+    "put_down": "Put down cocoon",
+    "no_travel": "You can't fast travel while carrying a cocoon.",
+    "dead_cannot_return": "You can't return to a bench while dead.",
+    "carrier_cannot_return": "You can't return to a bench while carrying a cocoon.",
     "run_over_chat": "The run is over.",
-    "run_over_title": "The run is over",
-    "your_cocoon": "Your cocoon",
-    "your_body": "Your body",
-    "hold_give_up": "Hold again to give up for good",
+    "run_over_title": "Run Over",
+    "your_cocoon": "Your Cocoon",
+    "your_body": "Your Body",
+    "hold_give_up": "Hold again to give up permanently",
     "give_up": "Give up",
     "hold_end_run": "Hold again to end the run",
     "end_run": "End the run",
     "hold": "Hold",
-    "full_one_drop": "You already carry a cocoon. Double tap Taunt to put one down.",
-    "full_one_return": "You already carry a cocoon. Bring its player back first.",
-    "full_drop": "You can carry {count} cocoons. Double tap Taunt to put one down.",
-    "full_return": "You can carry {count} cocoons. Bring its player back first.",
-    "news_died": "{name} died. They can still be brought back.",
-    "news_died_in": "{name} died in {area}. They can still be brought back.",
-    "news_fallen": "{name} has fallen for good.",
-    "news_fallen_in": "{name} has fallen in {area} for good.",
+    "full_one_drop": "You're already carrying a cocoon. Double-tap Taunt to put it down.",
+    "full_one_return": "You're already carrying a cocoon. Revive that player first.",
+    "full_drop": "You can only carry {count} cocoons. Double-tap Taunt to put one down.",
+    "full_return": "You can only carry {count} cocoons. Revive one of those players first.",
+    "news_died": "{name} died, but can still be revived.",
+    "news_died_in": "{name} died in {area}, but can still be revived.",
+    "news_fallen": "{name} has died permanently.",
+    "news_fallen_in": "{name} has died permanently in {area}.",
     "news_revived": "{name} was revived.",
     "news_revived_in": "{name} was revived in {area}."
   },
   "prompts": {
-    "parry_now": "Parry now with the Quick Cast button!"
+    "parry_now": "Press Quick Cast to parry!"
   },
   "teleport": {
-    "already": "A teleport is already in progress",
-    "into_memory": "Cannot teleport into a memory",
-    "done": "Teleported to '{player}'",
-    "going": "Teleporting to '{player}'...",
-    "not_in_game": "Not in game",
-    "spectating": "Cannot teleport while spectating",
-    "dead": "Cannot teleport while dead or respawning",
-    "transition": "Cannot teleport during a scene transition",
-    "busy": "Cannot teleport right now (paused, cutscene or loading)",
-    "bench": "Cannot teleport while sitting at a bench",
-    "no_control": "Cannot teleport right now (cutscene, dialogue or other interaction)",
-    "recoiling": "Cannot teleport while recoiling from a hit, try again",
-    "memory": "Cannot teleport out of a memory, leave it first",
-    "scene_timeout": "Timed out while changing scene",
-    "cannot": "Cannot teleport: {reason}",
-    "no_transition": "Game did not start the scene transition",
+    "already": "A teleport is already in progress.",
+    "into_memory": "You can't teleport into a memory.",
+    "done": "Teleported to {player}.",
+    "going": "Teleporting to {player}...",
+    "not_in_game": "You're not in a game.",
+    "spectating": "You're spectating.",
+    "dead": "You're dead or respawning.",
+    "transition": "You're moving between rooms.",
+    "busy": "The game is paused, loading, or in a cutscene.",
+    "bench": "You're sitting at a bench.",
+    "no_control": "You're in a cutscene, conversation, or other interaction.",
+    "recoiling": "You were just hit. Try again.",
+    "memory": "You're in a memory. Leave it first.",
+    "scene_timeout": "Loading the room took too long.",
+    "cannot": "Can't teleport: {reason}",
+    "no_transition": "The game couldn't load the room.",
     "failed": "Teleport failed: {reason}",
     "server": {
-      "self": "Cannot teleport to yourself",
-      "during_match": "Teleporting is off during a match",
-      "disabled_in_world": "Teleporting is disabled in this world",
-      "carries_cocoon": "'{player}' carries a cocoon",
-      "dead": "The dead cannot teleport or be teleported to",
-      "not_in_scene": "'{player}' is not in a scene (loading or in a menu)",
-      "you_fell": "You fell in this boss fight, you can join again when it is over",
-      "target_in_fight": "'{player}' is in a boss fight, you cannot teleport into it",
-      "you_in_memory": "'{player}' is in a memory, teleporting out of memories is not supported",
-      "target_in_memory": "'{player}' is in a memory, teleporting into memories is not supported"
+      "self": "You can't teleport to yourself.",
+      "during_match": "Teleporting is off during a match.",
+      "disabled_in_world": "Teleporting is turned off in this world.",
+      "carries_cocoon": "{player} is carrying a cocoon.",
+      "dead": "One of you is dead.",
+      "not_in_scene": "{player} is loading or in a menu.",
+      "you_fell": "You died in this boss fight. Wait until it's over.",
+      "target_in_fight": "{player} is in a boss fight.",
+      "you_in_memory": "{player} is in a memory. They must leave it first.",
+      "target_in_memory": "{player} is in a memory."
     }
   },
   "return": {
-    "not_in_game": "You are not in a game",
-    "memory": "Cannot return out of a memory, leave it first",
-    "busy": "Cannot return right now (loading or in a menu)",
-    "at_bench": "You are already at a bench",
-    "returning": "Returning to your last bench ({room})",
-    "disabled": "/return is disabled on this server",
-    "respawning": "You are already respawning. If it never finishes use /return force",
-    "transition": "Cannot return during a scene transition (try /unstick if it never ends)",
-    "wait": "Please wait {seconds}s before using /return again",
-    "boss_fight": "Cannot return during a boss fight. If you are stuck in the arena use /return force",
-    "busy_stuck": "Cannot return right now (cutscene, dialogue or paused). If you are stuck use /return force"
+    "not_in_game": "You're not in a game.",
+    "memory": "You can't return to a bench from a memory. Leave it first.",
+    "busy": "You can't return to a bench while loading or in a menu.",
+    "at_bench": "You're already at a bench.",
+    "returning": "Returning to your last bench ({room})...",
+    "disabled": "/return is turned off on this server.",
+    "respawning": "You're already respawning. If you're stuck, use /return force.",
+    "transition": "You can't return to a bench while moving between rooms. If you're stuck, use /unstick.",
+    "wait": "Wait {seconds}s before using /return again.",
+    "boss_fight": "You can't return to a bench during a boss fight. If you're stuck, use /return force.",
+    "busy_stuck": "You can't return to a bench during a cutscene or conversation, or while paused. If you're stuck, use /return force."
   },
   "quests": {
-    "given": "{title}: {count} of {price} given",
-    "pool": "{given} of {full} given",
-    "you_give": "You give {amount} now",
-    "nothing_to_give": "You have nothing to give",
-    "completed": "{quest} was completed.",
-    "completed_by": "{quest} was completed by {player}.",
+    "given": "{title}: {count} of {price} donated",
+    "pool": "{given} of {full} donated",
+    "you_give": "You will donate {amount}",
+    "nothing_to_give": "You have nothing to donate",
+    "completed": "{quest} completed.",
+    "completed_by": "{player} completed {quest}.",
     "nothing_taken": "{sentence} Nothing was taken from you.",
-    "shards_returned": "{amount} shell shards of your donation were returned",
-    "rosaries_returned": "{amount} rosaries of your donation were returned",
+    "shards_returned": "{amount} donated shell shards were returned to you.",
+    "rosaries_returned": "{amount} donated rosaries were returned to you.",
     "wish_granted": "Wish granted: {wish}"
   },
   "ending": {
@@ -1343,9 +1343,9 @@
   },
   "rewards": {
     "received": "You received {items}.",
-    "three_things": "{first}, {second} and {third}",
-    "and_more": "{first}, {second} and {count} more",
-    "caught_up": "You caught up with the others: {items}"
+    "three_things": "{first}, {second}, and {third}",
+    "and_more": "{first}, {second}, and {count} more",
+    "caught_up": "Catch-up rewards received: {items}"
   },
   "items": {
     "silk_heart": "a Silk Heart",
@@ -1443,13 +1443,13 @@
     "word_silk_spool": "silk spool",
     "word_silk_heart": "Silk Heart",
     "word_needle": "needle",
-    "renamed": "{old} is now called {name}.",
-    "difficulty_set": "{by} set the difficulty of {character} to {preset}.",
-    "connected": "Player '{name}' connected to the server",
-    "timed_out": "Player '{name}' timed out",
-    "disconnected": "Player '{name}' disconnected from the server",
-    "difficulty_of_character": "The difficulty of your character is now: {preset}",
-    "difficulty_now": "Your difficulty is now: {preset}"
+    "renamed": "{old} changed their name to {name}.",
+    "difficulty_set": "{by} changed {character}'s difficulty to {preset}.",
+    "connected": "{name} joined the game.",
+    "timed_out": "{name} lost connection.",
+    "disconnected": "{name} left the game.",
+    "difficulty_of_character": "Your character's difficulty is now {preset}.",
+    "difficulty_now": "Your difficulty is now {preset}."
   },
   "news": {
     "bell_places": {
@@ -1544,7 +1544,7 @@
     "today": "Today",
     "yesterday": "Yesterday",
     "defeated": "{players} defeated {boss}.",
-    "won_against": "{players} won against {boss}.",
+    "won_against": "{players} won the duel against {boss}.",
     "act_three": "Act 3 began.",
     "act_three_by": "{players} brought on Act 3.",
     "bell": "{players} rang the bell shrine in {shrine}.",
@@ -1564,406 +1564,406 @@
     "your_wish": "You completed the wish \"{wish}\".",
     "received": "You received {thing}.",
     "title": "History",
-    "nothing_yet": "Nothing has happened yet. Your deeds, and those of your friends, will be written here."
+    "nothing_yet": "Nothing here yet. Milestones reached by you and other players will appear here."
   },
   "commands": {
     "give": {
-      "gave_you": "{by} gave you {items}",
-      "nothing_new": "Nothing new for them",
-      "given": "Given",
+      "gave_you": "{by} gave you {items}.",
+      "nothing_new": "They already have everything",
+      "given": "Done",
       "given_items": "Given: {items}",
-      "not_possible": "{answer}. Not possible: {items}",
-      "description": "Give a player an ability or item, or what most others have (catchup).",
+      "not_possible": "{answer}. Couldn't give: {items}",
+      "description": "Give a player an ability or item, or everything most other characters have (catchup).",
       "usage_or_list_filter": "Usage: {trigger} <player> <item|catchup> or {trigger} list [filter]",
-      "there_is_no_online_player": "There is no online player named '{player}'",
+      "there_is_no_online_player": "No player named \"{player}\" is online.",
       "an_admin": "An admin",
       "the_server": "The server",
-      "unknown_item_see_list": "Unknown item '{wanted}', see {trigger} list {wanted}",
-      "and_more_add_a_filter": "and {count} more, add a filter",
-      "also_tool_crest_item_by": "Also: tool:<name>, crest:<name>, item:<name> by the game's names, and catchup",
-      "not_loaded": "Their character is not loaded yet, try again",
+      "unknown_item_see_list": "Unknown item \"{wanted}\". Try {trigger} list {wanted}",
+      "and_more_add_a_filter": "...and {count} more. Add a filter to narrow the list.",
+      "also_tool_crest_item_by": "You can also use tool:<name>, crest:<name>, or item:<name> with the game's internal names, or catchup.",
+      "not_loaded": "That player's character is still loading. Try again in a moment.",
       "field_value": "PlayerData {field} = {value}",
-      "no_field": "There is no PlayerData field '{field}'",
-      "did_not_work": "It did not work: {error}",
-      "cannot_set": "Cannot set {field} ({type}) to '{text}'",
-      "set_for_you": "{by} set {field} to {value} for your character",
+      "no_field": "PlayerData has no field named \"{field}\".",
+      "did_not_work": "Something went wrong: {error}",
+      "cannot_set": "Can't set {field} ({type}) to \"{text}\".",
+      "set_for_you": "{by} set {field} to {value} on your character.",
       "field_set": "Set PlayerData {field} to {value} (was {previous})"
     },
     "name": {
-      "rule": "Use up to 20 letters and digits.",
-      "taken": "Somebody else has this name.",
-      "during_match": "Names cannot be changed during a match."
+      "rule": "Names can have up to 20 letters and numbers.",
+      "taken": "That name is already taken.",
+      "during_match": "You can't change names during a match."
     },
     "team": {
-      "no_player": "Could not find player",
+      "no_player": "Player not found.",
       "off": "Teams are turned off on this server.",
-      "already": "You are already in that team.",
-      "description": "Change the team that the player is on.",
-      "console_cannot_change_teams": "Console cannot change teams.",
+      "already": "You're already on that team.",
+      "description": "Change your team.",
+      "console_cannot_change_teams": "The console can't join a team.",
       "usage": "Usage: {trigger} <None|Moss|Hive|Grimm|Lifeblood>",
-      "unknown_team_name": "Unknown team name: '{teamName}'",
-      "team_changed_to": "Team changed to '{team}'"
+      "unknown_team_name": "Unknown team: \"{teamName}\"",
+      "team_changed_to": "You joined team {team}."
     },
     "skin": {
-      "no_player": "Could not find player",
+      "no_player": "Player not found.",
       "off": "Skins are turned off on this server.",
-      "already": "You are already using that skin.",
-      "description": "Change the currently used skin ID for the player.",
-      "console_cannot_change_skins": "Console cannot change skins.",
+      "already": "You're already using that skin.",
+      "description": "Change your skin.",
+      "console_cannot_change_skins": "The console can't use skins.",
       "usage": "Usage: {trigger} <skin ID>",
-      "unknown_skin_id_please_provide": "Unknown skin ID '{skinIdArg}', please provide a value between 0-255",
-      "skin_id_changed_to": "Skin ID changed to '{skinId}'"
+      "unknown_skin_id_please_provide": "Unknown skin ID \"{skinIdArg}\". Enter a number from 0 to 255.",
+      "skin_id_changed_to": "Skin changed to {skinId}."
     },
     "catch_up": {
-      "no_character": "That player has not picked a character of a world yet",
-      "not_in_mode": "There is no catch-up in Steel Soul and Manhunt",
-      "nothing": "There is nothing that most of the other characters have",
-      "left_before": "The player left before their game answered"
+      "no_character": "That player hasn't chosen a character yet.",
+      "not_in_mode": "Catch-up isn't available in Steel Soul or Manhunt.",
+      "nothing": "There's nothing to catch up on yet.",
+      "left_before": "The player left before receiving their items."
     },
     "addon": {
-      "description": "Enable, disable, or list client addons.",
-      "no_addons_loaded": "No addons loaded.",
-      "loaded_addons": "Loaded addons: ",
+      "description": "Turn client add-ons on or off, or list them.",
+      "no_addons_loaded": "No add-ons loaded.",
+      "loaded_addons": "Loaded add-ons: ",
       "disabled": " (disabled)",
-      "cannot_toggle_addons_while_connecting": "Cannot toggle addons while connecting or connected to a server.",
-      "successfully_enabled": "Successfully enabled '{addonName}'",
-      "could_not_enable_addon": "Could not enable addon '{addonName}'",
-      "successfully_disabled": "Successfully disabled '{addonName}'",
-      "could_not_disable_addon": "Could not disable addon '{addonName}'",
+      "cannot_toggle_addons_while_connecting": "You can't turn add-ons on or off while connected to a server.",
+      "successfully_enabled": "Add-on \"{addonName}\" turned on.",
+      "could_not_enable_addon": "Couldn't turn on add-on \"{addonName}\".",
+      "successfully_disabled": "Add-on \"{addonName}\" turned off.",
+      "could_not_disable_addon": "Couldn't turn off add-on \"{addonName}\".",
       "usage_addon_s": "Usage: {trigger} <enable|disable|list> [addon(s)]"
     },
     "difficulty_own": {
-      "description": "View or change your own difficulty (assist) profile.",
+      "description": "View or change your difficulty.",
       "usage_set": "Usage: {trigger} set <setting> <value>",
-      "unknown_preset_presets_viewing_other": "Unknown preset '{preset}'. Presets: {presets}. Viewing other players' profiles requires being connected.",
-      "the_difficulty_belongs_to_your": "The difficulty belongs to your character and cannot be changed here.",
+      "unknown_preset_presets_viewing_other": "Unknown preset \"{preset}\". Available presets: {presets}. To view another player's difficulty, connect to a server first.",
+      "the_difficulty_belongs_to_your": "This difficulty is tied to your character and can't be changed here.",
       "your_difficulty": "Your difficulty: {profile}",
       "presets": "Presets: {presets}",
       "usage_reset_set": "Usage: {trigger} <preset> | reset | set <setting> <value> | <player>"
     },
     "enemy_health": {
-      "description": "Show the enemy health scaling state of the current scene."
+      "description": "Show how enemy health is scaled in this room."
     },
     "invite": {
-      "description": "Open Steam's invite dialog to invite friends to your lobby.",
-      "steam_is_not_available": "Steam is not available.",
-      "you_must_be_hosting_a": "You must be hosting a Steam lobby to invite players.",
-      "opening_steam_invite_dialog": "Opening Steam invite dialog..."
+      "description": "Invite Steam friends to your lobby.",
+      "steam_is_not_available": "Steam isn't available.",
+      "you_must_be_hosting_a": "You need to host a Steam lobby to invite players.",
+      "opening_steam_invite_dialog": "Opening Steam invites..."
     },
     "join_slot": {
-      "description": "Set the save slot (1-4) used when joining a server, or 'ask' to show the slot screen.",
+      "description": "Choose which save slot (1-4) to use when joining a server, or \"ask\" to choose each time.",
       "usage": "Usage: {trigger} <1-4|ask>",
-      "join_slot_ask_the_slot": "Join slot: ask (the slot screen is shown after connecting)",
+      "join_slot_ask_the_slot": "Join slot: ask (choose a slot each time you connect)",
       "join_slot": "Join slot: {effective} ({source})"
     },
     "multiplayer_saves": {
-      "description": "Show the multiplayer save folder or import single-player saves into it.",
+      "description": "Show the multiplayer save folder, or import single-player saves into it.",
       "usage_import": "Usage: {trigger} [import]",
       "active_save_folder": "Active save folder ({active}): {activePath}",
       "ssmp_instance_slot_settings": "SSMP instance slot: {slot} (settings: {settingsFileName})",
-      "imported": "Imported saves: {copied} file(s) copied, {skipped} already present",
-      "imported_with_errors": "Imported saves: {copied} file(s) copied, {skipped} already present, with errors (see log)",
+      "imported": "Import complete: {copied} file(s) copied, {skipped} already there.",
+      "imported_with_errors": "Import finished with errors: {copied} file(s) copied, {skipped} already there. Check the log for details.",
       "folder": "Multiplayer save folder: {path}",
       "unsupported": "unsupported platform",
       "unknown": "unknown"
     },
     "return": {
-      "description": "Go back to your last bench when stuck (/return force skips the safety checks)."
+      "description": "Return to your last bench if you're stuck. \"/return force\" skips the safety checks."
     },
     "ssmp_info": {
-      "description": "Show the SSMP instance slot, settings file and save folder of this game.",
+      "description": "Show this game's SSMP instance slot, settings file, and save folder.",
       "ssmp_instance_slot": "SSMP instance slot: {slot} ({source})",
       "settings_file": "Settings file: {settingsFile}",
-      "username": "Username: {username}"
+      "username": "Player name: {username}"
     },
     "unstick": {
-      "description": "Recover from a scene transition that never finishes.",
-      "scene_transition_reset": "Scene transition reset",
-      "no_stuck_scene_transition": "No stuck scene transition"
+      "description": "Fix a room transition that never finishes.",
+      "scene_transition_reset": "Room transition reset.",
+      "no_stuck_scene_transition": "You're not stuck in a room transition."
     },
     "announce": {
-      "description": "Broadcast a chat message to all connected players.",
-      "invalid_usage": "Invalid usage: {trigger} <message>"
+      "description": "Send a message to every player.",
+      "invalid_usage": "Usage: {trigger} <message>"
     },
     "authorize": {
-      "description": "Authorize or de-authorize the online player with the given username or auth key.",
-      "auth_key_has_been_authorized": "Auth key has been authorized",
-      "auth_key_has_been_deauthorized": "Auth key has been deauthorized",
-      "could_not_find_player_with": "Could not find player with name '{identifier}'",
-      "auth_key_of_player_has": "Auth key of player '{player}' has been authorized",
-      "auth_key_of_player_has_2": "Auth key of player '{player}' has been de-authorized",
-      "invalid_usage": "Invalid usage: <{trigger}|{alias}> <auth key|username>"
+      "description": "Make a player an admin, or remove them, by name or auth key.",
+      "auth_key_has_been_authorized": "That auth key now has admin rights.",
+      "auth_key_has_been_deauthorized": "That auth key no longer has admin rights.",
+      "could_not_find_player_with": "No player named \"{identifier}\" found.",
+      "auth_key_of_player_has": "{player} is now an admin.",
+      "auth_key_of_player_has_2": "{player} is no longer an admin.",
+      "invalid_usage": "Usage: <{trigger}|{alias}> <auth key|username>"
     },
     "ban": {
-      "description": "Ban players by auth key or username. IP bans will ban the player's IP address (UDP clients) or Steam ID (Steam clients).",
-      "could_not_find_player_or": "Could not find player or valid AuthKey matching '{identifier}'",
-      "auth_key_has_been_banned": "Auth key '{identifier}' has been banned.",
-      "ip_address": "IP Address",
+      "description": "Ban a player by name or auth key. IP bans block their IP address, or their Steam ID if they joined through Steam.",
+      "could_not_find_player_or": "No player or auth key matching \"{identifier}\" found.",
+      "auth_key_has_been_banned": "Banned auth key {identifier}.",
+      "ip_address": "IP address",
       "identifier": "Identifier",
-      "is_already_banned": "{kind} '{identifier}' is already banned.",
-      "has_been_banned": "{kind} '{identifier}' has been banned",
-      "player_is_already_banned_authkey": "Player '{player}' is already banned (AuthKey).",
-      "player_has_been_banned_authkey": "Player '{player}' has been banned (AuthKey).",
-      "identifier_is_not_banned": "Identifier '{identifier}' is not banned.",
-      "identifier_has_been_unbanned": "Identifier '{identifier}' has been unbanned.",
-      "auth_key_is_not_banned": "Auth key '{authKey}' is not banned.",
-      "auth_key_has_been_unbanned": "Auth key '{authKey}' has been unbanned.",
-      "cleared_all_ip_addresses_from": "Cleared all IP addresses from ban list",
-      "cleared_all_auth_keys_from": "Cleared all auth keys from ban list"
+      "is_already_banned": "{kind} {identifier} is already banned.",
+      "has_been_banned": "{kind} {identifier} has been banned.",
+      "player_is_already_banned_authkey": "{player} is already banned.",
+      "player_has_been_banned_authkey": "Banned {player}.",
+      "identifier_is_not_banned": "{identifier} isn't banned.",
+      "identifier_has_been_unbanned": "Unbanned {identifier}.",
+      "auth_key_is_not_banned": "Auth key {authKey} isn't banned.",
+      "auth_key_has_been_unbanned": "Unbanned auth key {authKey}.",
+      "cleared_all_ip_addresses_from": "Removed all IP addresses from the ban list.",
+      "cleared_all_auth_keys_from": "Removed all auth keys from the ban list."
     },
     "difficulty_of_others": {
-      "description": "View the difficulty (assist) profile of players.",
-      "no_players_are_online": "No players are online",
-      "could_not_find_online_player": "Could not find online player '{player}'.",
-      "difficulty_of": "Difficulty of '{player}': {profile}"
+      "description": "View other players' difficulty.",
+      "no_players_are_online": "No players are online.",
+      "could_not_find_online_player": "No player named \"{player}\" is online.",
+      "difficulty_of": "{player}'s difficulty: {profile}"
     },
     "help": {
-      "description": "Show the list of available commands.",
+      "description": "List all available commands.",
       "no_commands_available": "No commands available.",
       "available_commands": "&6Available commands &8(&f{count}&8)&r:"
     },
     "kick": {
-      "description": "Kick the player with the given authentication key, username or IP address.",
-      "invalid_usage": "Invalid usage: {trigger} <auth key|username|ip address>",
-      "could_not_find_player_with": "Could not find player with given auth key",
-      "player_with_auth_key_has": "Player with auth key has been kicked",
-      "player_with_ip_has_been": "Player with IP '{identifier}' has been kicked",
-      "player_has_been_kicked": "Player '{player}' has been kicked",
-      "could_not_find_player_with_2": "Could not find player with name, auth key or IP address '{identifier}'"
+      "description": "Kick a player by name, auth key, or IP address.",
+      "invalid_usage": "Usage: {trigger} <auth key|username|ip address>",
+      "could_not_find_player_with": "No player with that auth key found.",
+      "player_with_auth_key_has": "Kicked the player with that auth key.",
+      "player_with_ip_has_been": "Kicked the player with IP address {identifier}.",
+      "player_has_been_kicked": "Kicked {player}.",
+      "could_not_find_player_with_2": "No player with the name, auth key, or IP address \"{identifier}\" found."
     },
     "list": {
-      "description": "List the names of the currently connected players.",
+      "description": "List all online players.",
       "online_players": "Online players ({count}): {playerNames}"
     },
     "manager": {
-      "you_are_not_authorized_to": "You are not authorized to execute this command"
+      "you_are_not_authorized_to": "You don't have permission to use this command."
     },
     "settings": {
-      "description": "Read or write a setting with the given name and optional value.",
+      "description": "View or change a server setting.",
       "usage_value": "Usage: {trigger} <name> [value]",
-      "could_not_find_setting_with": "Could not find setting with name: {settingName}",
-      "setting_currently_has_value": "Setting '{propName}' currently has value: {currentValue}",
-      "could_not_change_value_of": "Could not change value of setting with name: {propName} (non-writable)",
-      "please_provide_a_boolean_value": "Please provide a boolean value (true/false) for this setting",
-      "please_provide_normal_downed_respawnoutside": "Please provide Normal, Downed, RespawnOutside or Spectate",
-      "please_provide_off_ask_or": "Please provide Off, Ask or Auto",
-      "please_provide_a_byte_value": "Please provide a byte value (>= 0 and <= 255) for this setting",
-      "please_provide_a_whole_number": "Please provide a whole number value (>= 0 and <= 65535) for this setting",
-      "please_provide_a_number_e": "Please provide a number (e.g. 1.5) for this setting",
-      "could_not_change_value_of_2": "Could not change value of setting with name: {propName} (unhandled type)",
-      "setting_already_has_value": "Setting '{propName}' already has value: {newValueObject}",
-      "changed_setting_to": "Changed setting '{propName}' to: {newValueObject}"
+      "could_not_find_setting_with": "No setting named \"{settingName}\" found.",
+      "setting_currently_has_value": "{propName} is currently set to {currentValue}.",
+      "could_not_change_value_of": "{propName} can't be changed.",
+      "please_provide_a_boolean_value": "Enter true or false.",
+      "please_provide_normal_downed_respawnoutside": "Enter Normal (respawn at bench), Downed (stay down), RespawnOutside, or Spectate.",
+      "please_provide_off_ask_or": "Enter Off, Ask (ask first), or Auto (join automatically).",
+      "please_provide_a_byte_value": "Enter a whole number from 0 to 255.",
+      "please_provide_a_whole_number": "Enter a whole number from 0 to 65535.",
+      "please_provide_a_number_e": "Enter a number, such as 1.5.",
+      "could_not_change_value_of_2": "{propName} can't be changed with this command.",
+      "setting_already_has_value": "{propName} is already set to {newValueObject}.",
+      "changed_setting_to": "{propName} is now set to {newValueObject}."
     },
     "teleport": {
       "description": "Teleport to another player.",
       "usage_or": "Usage: {trigger} <target> or {trigger} <player> <target>",
-      "you_are_not_authorized_to": "You are not authorized to teleport other players",
-      "cannot_teleport_there_is_no": "Cannot teleport: there is no online player named '{player}'",
-      "only_players_can_teleport_themselves": "Only players can teleport themselves, use: {trigger} <player> <target>",
-      "teleporting_is_disabled_on_this": "Teleporting is disabled on this server",
-      "cannot_teleport_there_is_no_2": "Cannot teleport: there is no online player named '{player}'",
-      "cannot_teleport": "Cannot teleport: {reason}",
-      "teleporting_to": "Teleporting '{player}' to '{target}'"
+      "you_are_not_authorized_to": "You don't have permission to teleport other players.",
+      "cannot_teleport_there_is_no": "Can't teleport: no player named \"{player}\" is online.",
+      "only_players_can_teleport_themselves": "The console can't teleport itself. Use {trigger} <player> <target>",
+      "teleporting_is_disabled_on_this": "Teleporting is turned off on this server.",
+      "cannot_teleport_there_is_no_2": "Can't teleport: no player named \"{player}\" is online.",
+      "cannot_teleport": "Can't teleport: {reason}",
+      "teleporting_to": "Teleporting {player} to {target}..."
     },
     "white_list": {
-      "description": "Manage the whitelist: on/off, add/remove names or auth keys, list prelisted names, and clear entries.",
-      "whitelist_was_already_enabled": "Whitelist was already enabled",
-      "whitelist_has_been_enabled": "Whitelist has been enabled",
-      "whitelist_was_already_disabled": "Whitelist was already disabled",
-      "whitelist_has_been_disabled": "Whitelist has been disabled",
-      "invalid_usage": "Invalid usage: {trigger} <add|remove> <auth key|username>",
-      "auth_key_has_been_added": "Auth key has been added to whitelist",
-      "auth_key_has_been_removed": "Auth key has been removed from whitelist",
-      "added_player_name_to_pre": "Added player name '{identifier}' to pre-list. The next player that logs in with that name will be whitelisted.",
-      "removed_player_name_from_pre": "Removed player name '{identifier}' from pre-list. The next player that logs in with that name will no longer be whitelisted.",
-      "auth_key_of_player_has": "Auth key of player '{player}' has been added to whitelist",
-      "auth_key_of_player_has_2": "Auth key of player '{player}' has been removed from whitelist",
-      "pre_listed_player_names": "Pre-listed player names: {names}",
-      "cleared_whitelist": "Cleared whitelist",
-      "clear_pre_list_of_whitelist": "Clear pre-list of whitelist",
-      "invalid_usage_clear_prelist_to": "Invalid usage: '{trigger} clear prelist' to clear pre-list",
-      "invalid_usage_arguments": "Invalid usage: {trigger} <on|off|add|remove|prelist|clear> [arguments]"
+      "description": "Manage the whitelist: turn it on or off, add or remove players, view pre-approved names, or clear it.",
+      "whitelist_was_already_enabled": "The whitelist is already on.",
+      "whitelist_has_been_enabled": "The whitelist is now on.",
+      "whitelist_was_already_disabled": "The whitelist is already off.",
+      "whitelist_has_been_disabled": "The whitelist is now off.",
+      "invalid_usage": "Usage: {trigger} <add|remove> <auth key|username>",
+      "auth_key_has_been_added": "Added that auth key to the whitelist.",
+      "auth_key_has_been_removed": "Removed that auth key from the whitelist.",
+      "added_player_name_to_pre": "Pre-approved \"{identifier}\". The next player to join with that name will be added to the whitelist.",
+      "removed_player_name_from_pre": "\"{identifier}\" is no longer pre-approved for the whitelist.",
+      "auth_key_of_player_has": "Added {player} to the whitelist.",
+      "auth_key_of_player_has_2": "Removed {player} from the whitelist.",
+      "pre_listed_player_names": "Pre-approved names: {names}",
+      "cleared_whitelist": "Whitelist cleared.",
+      "clear_pre_list_of_whitelist": "Pre-approved names cleared.",
+      "invalid_usage_clear_prelist_to": "To clear pre-approved names, use {trigger} clear prelist",
+      "invalid_usage_arguments": "Usage: {trigger} <on|off|add|remove|prelist|clear> [arguments]"
     },
     "characters": {
-      "description": "List, rename or delete the characters of the world, or set their difficulty.",
-      "renamed": "Renamed.",
-      "confirm_delete": "This deletes the character for good. To confirm, give the name twice: characters delete \"{name}\" \"{name}\"",
-      "names_differ": "The two names are not the same, nothing was deleted.",
-      "deleted": "Deleted.",
-      "usage": "Usage: characters [list] | characters rename <name> <new name> | characters delete <name> <name> | characters difficulty <name> <preset> | characters difficulty <name> <setting> <value>. Names with spaces go in \"quotes\".",
-      "presets": "The presets are: {presets}.",
-      "set": "Set. In a boss fight it takes effect when the fight is over.",
-      "none": "The world has no characters yet.",
-      "no_world": "This server plays no world (see \"World\" in consolesettings.json).",
-      "not_found": "Nothing has this name. The list command shows what there is.",
-      "several": "Several have this name: use the id (characters) or folder (worlds) of the list.",
-      "in_use": "It is in use: a player plays it, or a server has this world open. Nothing changed.",
-      "name_length": "A name has 1 to {longest} signs.",
-      "name_taken": "That name is taken already.",
-      "not_in_gamemode": "The gamemode of this world does not allow that.",
-      "not_written": "Changed, but the world could NOT be written to disk. See the log.",
-      "failed": "That did not work, see the log.",
-      "not_chosen": "not chosen",
+      "description": "List, rename, or delete characters in this world, or set their difficulty.",
+      "renamed": "Character renamed.",
+      "confirm_delete": "This permanently deletes the character. To confirm, enter the name twice: characters delete \"{name}\" \"{name}\"",
+      "names_differ": "The names don't match. Nothing was deleted.",
+      "deleted": "Character deleted.",
+      "usage": "Usage: characters [list] | characters rename <name> <new name> | characters delete <name> <name> | characters difficulty <name> <preset> | characters difficulty <name> <setting> <value>. Put names with spaces in \"quotes\".",
+      "presets": "Available presets: {presets}.",
+      "set": "Difficulty changed. If a boss fight is in progress, it applies afterward.",
+      "none": "This world has no characters.",
+      "no_world": "No world is loaded on this server. Set \"World\" in consolesettings.json.",
+      "not_found": "No match found for that name. Use the list command to see your options.",
+      "several": "More than one match found. Use the ID (characters) or folder name (worlds) from the list instead.",
+      "in_use": "This is currently in use by a player or another server. Nothing was changed.",
+      "name_length": "Names must be 1 to {longest} characters long.",
+      "name_taken": "That name is already taken.",
+      "not_in_gamemode": "This world's game mode doesn't allow that.",
+      "not_written": "Changed, but the world couldn't be saved to disk! Check the log for details.",
+      "failed": "Something went wrong. Check the log for details.",
+      "not_chosen": "not set",
       "row": "  {name} (id {id}), last played by {player} {played} UTC, {life}, difficulty {difficulty}",
-      "row_playing": "{row} [playing now]"
+      "row_playing": "{row} [online]"
     },
     "exit": {
       "description": "Shut down the server (console only).",
-      "exiting": "Exiting server...",
-      "console_only": "This command can only be execute as the console"
+      "exiting": "Shutting down the server...",
+      "console_only": "This command can only be used from the server console."
     },
     "save_world": {
-      "description": "Write the world to disk now.",
-      "saved": "World saved",
-      "not_saved": "The world was NOT saved: {error}",
+      "description": "Save the world now.",
+      "saved": "World saved.",
+      "not_saved": "The world couldn't be saved: {error}",
       "no_world_open": "no world is open"
     },
     "web_password": {
-      "description": "Make a new password for the web page, or set your own (console only).",
-      "console_only": "The password can only be set on the server's console.",
-      "usage": "Usage: webpassword [password of {fewest} or more signs]. Without one, a password is made for you.",
-      "new": "New web page password (shown only now, note it down): {password}",
-      "changed": "The web page password is changed; everybody has to log in again."
+      "description": "Generate a new password for the web page, or set your own (console only).",
+      "console_only": "The password can only be changed from the server console.",
+      "usage": "Usage: webpassword [password with at least {fewest} characters]. Leave it blank to generate one.",
+      "new": "New web page password: {password} (write it down, it won't be shown again)",
+      "changed": "Web page password changed. Everyone must log in again."
     },
     "worlds": {
-      "description": "List, rename or delete the saved worlds.",
-      "no_world": "This server plays no world (see \"World\" in consolesettings.json)",
-      "not_saved": "WARNING: the world is not being saved: {error}",
+      "description": "List, rename, or delete saved worlds.",
+      "no_world": "No world is loaded on this server. Set \"World\" in consolesettings.json.",
+      "not_saved": "WARNING: The world isn't being saved: {error}",
       "standard": "Standard",
-      "console_only": "Worlds can only be renamed or deleted on the server's console.",
-      "renamed": "Renamed.",
-      "confirm_delete": "This removes the world. To confirm, give the name twice: worlds delete \"{name}\" \"{name}\"",
-      "names_differ": "The two names are not the same, nothing was deleted.",
-      "deleted": "Deleted. It was moved to the folder of deleted worlds inside \"worlds\".",
-      "usage": "Usage: worlds [list] | worlds rename <name> <new name> | worlds delete <name> <name>. Names with spaces go in \"quotes\".",
+      "console_only": "Worlds can only be renamed or deleted from the server console.",
+      "renamed": "World renamed.",
+      "confirm_delete": "This deletes the world. To confirm, enter the name twice: worlds delete \"{name}\" \"{name}\"",
+      "names_differ": "The names don't match. Nothing was deleted.",
+      "deleted": "World deleted. A copy was moved to the deleted worlds folder inside \"worlds\".",
+      "usage": "Usage: worlds [list] | worlds rename <name> <new name> | worlds delete <name> <name>. Put names with spaces in \"quotes\".",
       "no_characters": "none",
       "row": "{name} (folder '{folder}'): {mode}, act {act}, last played {played} UTC, characters: {characters}",
-      "from_backup_row": "{row} [damaged, loaded from a backup]",
+      "from_backup_row": "{row} [damaged, restored from backup]",
       "unreadable_row": "  folder '{folder}': CANNOT BE READ",
       "steel_soul": "Steel Soul",
       "mode_and_preset": "{mode}, preset {preset}",
       "run_over_row": "{row}, run over"
     },
     "difficulty_values": {
-      "damage_taken": "damage taken in % (10-400, or 0.1x-4x; rounded down, min 1 mask)",
-      "max_hit": "max masks of damage per hit (0-10, 0 = no cap)",
-      "damage_dealt": "damage dealt to enemies in % (10-1000, or 0.1x-10x)",
-      "hazard_protection": "hazards respawn without damage (true/false)",
-      "invulnerability": "invulnerability time after a hit in % (50-1000, or 0.5x-10x)",
-      "set_to": "{name} set to {value}",
-      "clamped": " (requested {requested}, clamped to the allowed range)",
-      "whole_number": "Please provide a whole number between 0 and 10",
-      "no_cap": "no cap",
+      "damage_taken": "damage taken (%): 10-400, or 0.1x-4x. Rounded down, minimum 1 mask",
+      "max_hit": "max masks lost per hit: 0-10, where 0 is no limit",
+      "damage_dealt": "damage dealt to enemies (%): 10-1000, or 0.1x-10x",
+      "hazard_protection": "no damage from hazards: true or false",
+      "invulnerability": "invincibility time after a hit (%): 50-1000, or 0.5x-10x",
+      "set_to": "{name} is now set to {value}",
+      "clamped": " (you entered {requested}, which is outside the allowed range)",
+      "whole_number": "Enter a whole number from 0 to 10.",
+      "no_cap": "no limit",
       "masks": "{masks} mask(s)",
-      "percentage": "Please provide a percentage such as 50 or 50%, or a multiplier such as 0.5x",
-      "boolean": "Please provide a boolean value (true/false)"
+      "percentage": "Enter a percentage, such as 50 or 50%, or a multiplier, such as 0.5x.",
+      "boolean": "Enter true or false."
     }
   },
   "errors": {
     "connect": {
-      "lobby_not_found": "Lobby not found, offline, or join failed",
-      "no_steam": "Steam is not available.",
-      "invalid_addons": "Failed to connect:\nInvalid addons",
-      "internal": "Failed to connect:\nInternal error",
-      "timeout": "Failed to connect:\nConnection timed out",
-      "unreachable": "Failed to connect:\nCheck the address and port",
-      "unknown": "Failed to connect:\nUnknown reason",
-      "split_tunneling": "Failed to connect:\nMatchmaking detected split-tunneling or interfering network software. Ensure MMS and gameplay traffic use the same network path.",
-      "lobby_create_failed": "The lobby could not be created.\nThe matchmaking server does not answer.",
-      "lobby_list_failed": "The lobbies could not be loaded.\nThe matchmaking server does not answer.",
-      "steam_lobby_failed": "Failed to create the Steam lobby",
-      "bad_lobby_id": "Invalid Steam lobby ID.",
-      "bad_connection_data": "Invalid connection data",
-      "no_username": "Failed to connect:\nYou must enter a username",
-      "long_username": "Failed to connect:\nUsername is too long",
-      "version_mismatch": "Version mismatch:\nserver runs SSMP {serverVersion},\nyou run {yourVersion}",
-      "username_taken": "Username already in use by another connected player.\nChoose a different username.",
-      "other": "Failed to connect:\n{reason}"
+      "lobby_not_found": "Couldn't join the lobby. It may be closed or offline.",
+      "no_steam": "Steam isn't available. Make sure it's running.",
+      "invalid_addons": "Couldn't connect:\nYour add-ons don't match the server's",
+      "internal": "Couldn't connect:\nInternal error",
+      "timeout": "Couldn't connect:\nThe connection timed out",
+      "unreachable": "Couldn't connect:\nCheck the address and port",
+      "unknown": "Couldn't connect:\nUnknown error",
+      "split_tunneling": "Couldn't connect:\nA VPN or network tool may be interfering. Turn off split tunneling and try again.",
+      "lobby_create_failed": "Couldn't create the lobby.\nThe matchmaking server isn't responding.",
+      "lobby_list_failed": "Couldn't load the lobby list.\nThe matchmaking server isn't responding.",
+      "steam_lobby_failed": "Couldn't create the Steam lobby.",
+      "bad_lobby_id": "That Steam lobby ID isn't valid.",
+      "bad_connection_data": "The connection details aren't valid.",
+      "no_username": "Couldn't connect:\nEnter a player name",
+      "long_username": "Couldn't connect:\nYour player name is too long",
+      "version_mismatch": "Mod versions don't match.\nServer: SSMP {serverVersion}\nYou: SSMP {yourVersion}",
+      "username_taken": "Another player is already using that name.\nChoose a different one.",
+      "other": "Couldn't connect:\n{reason}"
     },
     "hosting": {
-      "failed": "Could not start hosting: {reason}",
-      "bad_port": "Port {port} is not a valid port (1-65535).",
+      "failed": "Couldn't host the game: {reason}",
+      "bad_port": "{port} isn't a valid port. Enter a number from 1 to 65535.",
       "port_in_use": "Port {port} is already in use.\nChoose another port or close the other server.",
-      "port_failed": "Could not open port {port}: {reason}"
+      "port_failed": "Couldn't open port {port}: {reason}"
     },
     "menu": {
       "host_from_main_menu": "Return to the main menu to host multiplayer.",
       "join_from_main_menu": "Return to the main menu to join multiplayer.",
-      "save_folder": "Could not switch to the multiplayer save folder, please try again from the main menu.",
-      "connection_lost": "The connection to the server is gone. Your progress is saved."
+      "save_folder": "Couldn't open the multiplayer save folder. Try again from the main menu.",
+      "connection_lost": "Connection to the server lost. Your progress has been saved."
     },
     "session": {
-      "not_during_match": "Not during a match",
-      "own_server_failed": "Could not start hosting: the game could not join its own server ({reason}).",
-      "name_in_use": "Could not connect: the username '{name}' is already in use",
-      "name_in_use_by_player": "Could not connect: the username '{name}' is already in use by another connected player",
-      "addons_required": "Server requires the following addons:",
-      "addons_incompatible": "Incompatible client addons:",
+      "not_during_match": "You can't do this during a match.",
+      "own_server_failed": "Couldn't host the game: your game couldn't connect to its own server ({reason}).",
+      "name_in_use": "Couldn't connect: the name \"{name}\" is already in use.",
+      "name_in_use_by_player": "Couldn't connect: another player is already using the name \"{name}\".",
+      "addons_required": "This server requires these add-ons:",
+      "addons_incompatible": "These add-ons aren't compatible:",
       "banned": "You are banned from this server.",
       "kicked": "You were kicked from the server.",
-      "server_closed": "The server was closed. You are disconnected.",
-      "save_copied": "Disconnected from the server (save data copied, please reconnect)",
-      "disconnected": "You are disconnected from the server",
-      "timed_out": "You are disconnected from the server (server timed out)",
-      "version_mismatch": "Could not connect: version mismatch. Server runs SSMP {server}, you run SSMP {you}",
+      "server_closed": "The server has closed.",
+      "save_copied": "Disconnected so your save could be copied. Please reconnect.",
+      "disconnected": "Disconnected from the server.",
+      "timed_out": "Connection lost: the server stopped responding.",
+      "version_mismatch": "Couldn't connect: mod versions don't match. The server uses SSMP {server}, and you have SSMP {you}.",
       "addon_disabled": "{addon} (disabled)",
       "addon_installed": "{addon} (installed)",
       "addon_missing": "{addon} (missing)",
-      "could_not_connect": "Could not connect: {detail}",
+      "could_not_connect": "Couldn't connect: {detail}",
       "retrying": "{again} ({attempt} of {attempts})..."
     },
     "server": {
       "banned": "You are banned from this server.",
-      "not_allowed": "You are not on this server's list of allowed players.",
-      "no_version": "unknown (no version sent)",
-      "version_mismatch": "Version mismatch: server runs SSMP {server}, you run {client}",
-      "bad_username": "This username cannot be used. Use up to 20 letters and digits.",
-      "username_in_use": "Username already in use",
-      "problem": "The server ran into a problem. Try again."
+      "not_allowed": "You're not on this server's whitelist.",
+      "no_version": "unknown",
+      "version_mismatch": "Mod versions don't match. The server uses SSMP {server}, and you have {client}.",
+      "bad_username": "That name can't be used. Names can have up to 20 letters and numbers.",
+      "username_in_use": "That name is already in use.",
+      "problem": "Something went wrong on the server. Try again."
     }
   },
   "web": {
-    "this_server_cannot_run_a": "This server cannot run a match.",
-    "this_name_is_not_known": "This name is not known to the server (see \"WebPageHostNames\" in the README).",
-    "nothing_here": "Nothing here.",
+    "this_server_cannot_run_a": "This server can't run matches.",
+    "this_name_is_not_known": "This web address isn't recognized by the server. See \"WebPageHostNames\" in the README.",
+    "nothing_here": "Page not found.",
     "please_log_in": "Please log in.",
-    "there_is_no_picture_yet": "There is no picture yet.",
-    "refused_the_request_did_not": "Refused: the request did not come from this page.",
-    "json_expected": "JSON expected.",
-    "that_is_no_valid_request": "That is no valid request.",
-    "please_reload_the_page_and": "Please reload the page and try again.",
+    "there_is_no_picture_yet": "No picture available yet.",
+    "refused_the_request_did_not": "Request blocked because it didn't come from this page.",
+    "json_expected": "Invalid request: JSON expected.",
+    "that_is_no_valid_request": "Invalid request.",
+    "please_reload_the_page_and": "Reload the page and try again.",
     "logged_out": "Logged out.",
-    "the_server_is_busy_try": "The server is busy, try again.",
-    "welcome": "Welcome.",
-    "wrong_password": "Wrong password.",
-    "too_many_attempts_please_wait": "Too many attempts. Please wait a few minutes.",
+    "the_server_is_busy_try": "The server is busy. Try again.",
+    "welcome": "Welcome!",
+    "wrong_password": "Incorrect password. Try again.",
+    "too_many_attempts_please_wait": "Too many attempts. Wait a few minutes, then try again.",
     "in_a_match": "In a match",
-    "no_such_setting": "No such setting.",
+    "no_such_setting": "Setting not found.",
     "saved": "Saved.",
-    "all_settings_are_back_to": "All settings are back to normal.",
-    "all_settings_that_can_change": "All settings that can change are back to normal.",
-    "that_player_has_left": "That player has left.",
+    "all_settings_are_back_to": "All settings were reset to default.",
+    "all_settings_that_can_change": "All unlocked settings were reset to default.",
+    "that_player_has_left": "That player has already left.",
     "was_kicked": "{name} was kicked.",
     "was_banned": "{name} was banned.",
     "is_now_an_admin": "{name} is now an admin.",
     "is_no_longer_an_admin": "{name} is no longer an admin.",
-    "no_such_action": "No such action.",
+    "no_such_action": "Action not found.",
     "the_game_server_isn_t": "The game server isn't running.",
-    "no_such_world": "No such world.",
-    "no_such_character": "No such character.",
-    "that_s_not_the_same": "That's not the same name, so nothing was deleted.",
-    "ready_to_start_in_the": "Ready to start in the game.",
-    "this_is_no_manhunt_world": "This is no Manhunt world.",
-    "the_rules_are_locked_until": "The rules are locked until the match is over.",
-    "no_such_preset": "No such preset.",
-    "no_such_rule": "No such rule.",
-    "set_when_the_world_was": "Set when the world was created.",
-    "only_a_standard_world_allows": "Only a Standard world allows this.",
-    "those_values_are_not_possible": "Those values are not possible.",
-    "changed_but_the_world_could": "Changed, but the world could NOT be written to disk. See the log.",
-    "this_server_plays_no_world": "This server plays no world.",
-    "this_world_does_not_allow": "This world does not allow that.",
-    "that_did_not_work_see": "That did not work, see the log.",
+    "no_such_world": "World not found.",
+    "no_such_character": "Character not found.",
+    "that_s_not_the_same": "The names don't match. Nothing was deleted.",
+    "ready_to_start_in_the": "Ready to start from the game.",
+    "this_is_no_manhunt_world": "This isn't a Manhunt world.",
+    "the_rules_are_locked_until": "Rules are locked until the match ends.",
+    "no_such_preset": "Preset not found.",
+    "no_such_rule": "Rule not found.",
+    "set_when_the_world_was": "Chosen when the world was created. Can't be changed.",
+    "only_a_standard_world_allows": "This is only allowed in Standard worlds.",
+    "those_values_are_not_possible": "Those values aren't valid.",
+    "changed_but_the_world_could": "Changed, but the world couldn't be saved to disk! Check the log for details.",
+    "this_server_plays_no_world": "No world is loaded on this server.",
+    "this_world_does_not_allow": "This isn't allowed in this world.",
+    "that_did_not_work_see": "Something went wrong. Check the log for details.",
     "world_deleted": "World deleted.",
     "world_renamed": "World renamed.",
     "character_deleted": "Character deleted.",
@@ -1972,21 +1972,21 @@
   "web_page": {
     "login": {
       "title": "SSMP Server",
-      "no_script": "This page needs JavaScript.",
+      "no_script": "This page requires JavaScript.",
       "password": "Password",
-      "enter": "Enter",
-      "lost": "The server showed the password in its window when it first started. Lost it? Type {command} there to get a new one.",
-      "log_in_again": "Please log in again.",
-      "did_not_work": "That did not work.",
-      "no_answer": "The server isn't answering.",
+      "enter": "Log In",
+      "lost": "The password was shown in the server window when it first started. If you've lost it, type {command} there to get a new one.",
+      "log_in_again": "Your session has ended. Please log in again.",
+      "did_not_work": "Something went wrong. Try again.",
+      "no_answer": "The server isn't responding.",
       "hint_select": "Select",
-      "hint_leave_field": "Leave the field",
-      "hint_type": "Use a keyboard to type here."
+      "hint_leave_field": "Exit field",
+      "hint_type": "Use a keyboard to enter text."
     },
     "header": {
       "sections": "Sections",
-      "previous": "Previous section",
-      "next": "Next section",
+      "previous": "Previous Section",
+      "next": "Next Section",
       "settings": "Settings",
       "players": "Players",
       "world": "World",
@@ -1995,19 +1995,19 @@
       "map": "Map"
     },
     "footer": {
-      "log_out": "Log out",
-      "one_no_world": "1 player online · no world · SSMP Server {version}",
-      "one_world": "1 player online · world {world} · SSMP Server {version}",
-      "many_no_world": "{count} players online · no world · SSMP Server {version}",
-      "many_world": "{count} players online · world {world} · SSMP Server {version}",
-      "not_saved": "The world is NOT being saved right now: {error}"
+      "log_out": "Log Out",
+      "one_no_world": "1 player online · No world · SSMP Server {version}",
+      "one_world": "1 player online · World: {world} · SSMP Server {version}",
+      "many_no_world": "{count} players online · No world · SSMP Server {version}",
+      "many_world": "{count} players online · World: {world} · SSMP Server {version}",
+      "not_saved": "The world isn't being saved: {error}"
     },
     "settings": {
-      "groups": "Groups of settings",
-      "saved_note": "Changes work right away and are saved.",
-      "reset_all": "Reset all",
-      "reset_all_ask": "Set everything back to normal? This changes right away for everyone playing.",
-      "reset_all_ask_world": "Set everything back to normal? This changes right away for everyone playing. What was set with the world stays.",
+      "groups": "Setting categories",
+      "saved_note": "Changes are saved and applied immediately.",
+      "reset_all": "Reset All",
+      "reset_all_ask": "Reset all settings to default? This affects everyone playing right away.",
+      "reset_all_ask_world": "Reset all settings to default? This affects everyone playing right away. Settings locked to this world won't change.",
       "details": "Details",
       "on": "On",
       "off": "Off",
@@ -2017,163 +2017,163 @@
       "help_with_default": "{help} Default: {value}.",
       "previous": "Previous: {name}",
       "next": "Next: {name}",
-      "less": "Less: {name}",
-      "more": "More: {name}",
+      "less": "Decrease: {name}",
+      "more": "Increase: {name}",
       "reset": "Reset {name}",
-      "back_to_default": "Back to the default: {value}",
-      "set_at_creation": "Set when the world was created.",
-      "needs": "Turn on \"{name}\" to use this."
+      "back_to_default": "Reset to default: {value}",
+      "set_at_creation": "Chosen when the world was created. Can't be changed.",
+      "needs": "Requires \"{name}\"."
     },
     "players": {
       "online": "Online",
       "details": "Details",
-      "nobody": "Nobody is online right now.",
+      "nobody": "No players online.",
       "admin": "Admin",
       "player": "Player",
-      "no_room": "Not in the game yet",
+      "no_room": "Not in game yet",
       "team": "Team {team}",
       "team_moss": "Moss",
       "team_hive": "Hive",
       "team_grimm": "Grimm",
       "team_lifeblood": "Lifeblood",
       "room": "Room: {room}",
-      "is_admin": "Is an admin on this server.",
-      "make_admin": "Make admin",
-      "remove_admin": "Remove admin",
+      "is_admin": "This player is an admin on this server.",
+      "make_admin": "Make Admin",
+      "remove_admin": "Remove Admin",
       "kick": "Kick",
       "ban": "Ban",
-      "make_admin_label": "Make admin {name}",
-      "remove_admin_label": "Remove admin {name}",
+      "make_admin_label": "Make {name} an admin",
+      "remove_admin_label": "Remove {name} as admin",
       "kick_label": "Kick {name}",
       "ban_label": "Ban {name}",
-      "kick_ask": "Kick {name} from the server? They can join again right away.",
-      "ban_ask": "Ban {name}? They can't come back until you type \"{command}\" in the server's window."
+      "kick_ask": "Kick {name}? They can rejoin right away.",
+      "ban_ask": "Ban {name}? They can't rejoin unless you type \"{command}\" in the server window."
     },
     "world": {
-      "no_world": "This server isn't running a world. You can set one with \"World\" in consolesettings.json.",
-      "set_at_creation": "Set when the world was created.",
+      "no_world": "No world is loaded on this server. Set \"World\" in consolesettings.json.",
+      "set_at_creation": "Chosen when the world was created. Can't be changed.",
       "characters": "Characters",
-      "characters_note": "Everyone's characters in the world you're playing.",
+      "characters_note": "All characters in the current world.",
       "worlds": "Worlds",
-      "worlds_note": "You can't rename or delete the world you're playing. Deleted worlds go to the folder {folder}.",
+      "worlds_note": "The current world can't be renamed or deleted. Deleted worlds are moved to the folder {folder}.",
       "details": "Details",
       "dead": "Dead",
-      "dead_for_good": "Dead for good",
-      "playing_now": "Playing now",
+      "dead_for_good": "Permanently dead",
+      "playing_now": "Online",
       "character": "Character",
       "hours_and_complete": "{hours} hours · {percent}% complete",
       "hours_complete_line": "{hours} hours, {percent}% complete",
       "last_played_by": "Last played by {name}, {date}",
-      "last_played_by_nobody": "Last played by nobody, {date}",
+      "last_played_by_nobody": "Last played {date}",
       "difficulty": "Difficulty: {preset}",
       "rename": "Rename",
       "delete": "Delete",
       "rename_label": "Rename {name}",
       "delete_label": "Delete {name}",
-      "rename_character": "Rename character",
-      "rename_world": "Rename world",
-      "rename_ask": "What should {name} be called?",
-      "new_name": "New name",
-      "delete_character": "Delete character",
-      "delete_world": "Delete world",
-      "type_the_name": "To make sure, type the name: {name}",
-      "delete_character_ask": "The character is gone for good. There is no way to get it back.",
-      "delete_world_ask": "The world goes to the folder of deleted worlds. You can move it back by hand.",
-      "run_over": "{mode}. The run is over.",
+      "rename_character": "Rename Character",
+      "rename_world": "Rename World",
+      "rename_ask": "Enter a new name for {name}.",
+      "new_name": "New Name",
+      "delete_character": "Delete Character",
+      "delete_world": "Delete World",
+      "type_the_name": "To confirm, enter the name: {name}",
+      "delete_character_ask": "This character will be permanently deleted. This can't be undone.",
+      "delete_world_ask": "This world will be moved to the deleted worlds folder. You can restore it manually.",
+      "run_over": "{mode}. This run is over.",
       "act_and_last_played": "Act {act}, last played {date}",
       "with_characters": "Characters: {names}",
       "no_characters_here": "No characters",
       "folder": "Folder: {folder}",
-      "damaged_note": "The save was damaged, so this is from a backup.",
-      "damaged": "Damaged: from a backup",
-      "being_played": "Being played",
+      "damaged_note": "This world was damaged and has been restored from a backup.",
+      "damaged": "Restored from backup",
+      "being_played": "Currently playing",
       "in_use": "In use",
       "world": "World",
       "line": "Act {act} · {date}",
       "line_with_mode": "{mode} · Act {act} · {date}",
       "unreadable": "Can't be read",
-      "unreadable_note": "The save of this world can't be read.",
-      "no_characters": "Nobody has made a character in this world yet.",
-      "no_worlds": "There are no worlds yet."
+      "unreadable_note": "This world's save file can't be read.",
+      "no_characters": "This world has no characters.",
+      "no_worlds": "No worlds found."
     },
     "match": {
       "rules": "Rules",
-      "phase_lobby": "In the lobby",
+      "phase_lobby": "In Lobby",
       "phase_loading": "Starting",
-      "phase_running": "Running",
+      "phase_running": "In Progress",
       "phase_paused": "Paused",
       "clock_of_limit": "{clock} of {limit}",
       "goal": "Goal: {goal}",
-      "nobody": "Nobody",
+      "nobody": "No one",
       "role_playing": "playing",
       "role_waiting": "waiting",
-      "role_bound": "bound",
-      "role_out": "out",
-      "editable": "Changes count for the next match.",
-      "locked": "Locked during the match.",
+      "role_bound": "awaiting revival",
+      "role_out": "eliminated",
+      "editable": "Changes apply to the next match.",
+      "locked": "Locked until the match ends.",
       "custom": "Custom",
       "preset": "Preset",
-      "preset_help": "A set of rules.",
+      "preset_help": "A ready-made set of rules.",
       "previous": "Previous: {name}",
       "next": "Next: {name}",
       "turned": "{name} (turned)",
       "timeline": "Timeline",
-      "last_match": "Last match",
-      "how_and_length": "{how} Length {length}."
+      "last_match": "Last Match",
+      "how_and_length": "{how} Match length: {length}."
     },
     "characters": {
       "menu": "Characters",
-      "nobody": "Nobody has made a character in this world yet.",
+      "nobody": "This world has no characters.",
       "difficulty": "Difficulty",
       "save": "Save",
       "details": "Details",
       "preset": "Preset",
-      "preset_help": "How hard the game is for this character.",
+      "preset_help": "Overall difficulty for this character.",
       "custom": "Custom",
       "previous": "Previous: {name}",
       "next": "Next: {name}",
-      "admins_can_change": "Admins can change the difficulty in a Standard world.",
-      "set_for_good": "Set for good when the character was made.",
+      "admins_can_change": "Admins can change difficulty in Standard worlds.",
+      "set_for_good": "Chosen when the character was created. Can't be changed.",
       "dead": "Dead",
-      "dead_for_good": "Dead for good",
+      "dead_for_good": "Permanently dead",
       "last_played_by": "Last played by {name}, {date}",
-      "last_played_by_nobody": "Last played by nobody, {date}",
-      "no_difficulty": "No difficulty yet. Asked for when it is picked next.",
-      "in_boss_fight": "In a boss fight a change counts after the fight."
+      "last_played_by_nobody": "Last played {date}",
+      "no_difficulty": "Not set. The player will choose a difficulty the next time they play this character.",
+      "in_boss_fight": "Changes made during a boss fight apply when it ends."
     },
     "map": {
       "label": "Map",
-      "keys": "Arrow keys move the map, plus and minus zoom, 0 shows all players.",
+      "keys": "Use the arrow keys to move the map, + and - to zoom, and 0 to show all players.",
       "view": "View",
-      "players_on_map": "Players on the map",
-      "zoom_out": "Zoom out",
-      "zoom_in": "Zoom in",
-      "all_players": "All players",
-      "show_all": "Show all players",
+      "players_on_map": "Players on Map",
+      "zoom_out": "Zoom Out",
+      "zoom_in": "Zoom In",
+      "all_players": "All Players",
+      "show_all": "Show All Players",
       "credit": "Sketch map from {site}, artwork by Team Cherry",
-      "failed": "The map cannot be loaded from {site} right now. The list still says where everybody is.",
-      "try_again": "Try again",
-      "was_here": "{name} was here last",
+      "failed": "Couldn't load the map from {site}. You can still see everyone's location in the list.",
+      "try_again": "Try Again",
+      "was_here": "{name} was last seen here",
       "pin": "{name}, {area}",
       "just_arrived": "{area}, just arrived",
       "for_minutes": "{area}, for {minutes} min",
       "for_hours": "{area}, for {hours} h {minutes} min",
-      "no_room": "Not in the game yet",
-      "not_drawn": "This place is not on the map",
-      "last_place": "Not on the map; shown where they were last",
-      "unknown_place": "Exact place not known",
-      "stop_following": "Stop following",
+      "no_room": "Not in game yet",
+      "not_drawn": "This location isn't on the map",
+      "last_place": "Not on the map. Showing their last known location",
+      "unknown_place": "Exact location unknown",
+      "stop_following": "Stop Following",
       "follow": "Follow",
       "room": "Room: {room}",
       "players": "Players",
-      "nobody": "Nobody is online."
+      "nobody": "No players online."
     },
     "controller": {
-      "move_map": "Move the map",
+      "move_map": "Move Map",
       "zoom": "Zoom",
-      "next_player": "Next player",
-      "all_players": "All players",
-      "try_again": "Try again",
+      "next_player": "Next Player",
+      "all_players": "All Players",
+      "try_again": "Try Again",
       "change": "Change",
       "reset": "Reset",
       "back": "Back",

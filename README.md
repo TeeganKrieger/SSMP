@@ -5,7 +5,7 @@ Changes:
 2026-12-20 to 2026-12-25: documented difficulty, teleport, worlds, saves, menus, commands, server and settings
 2026-12-25: added the section on license and origin
 2026-12-25: renamed to SSMP-Resynced, described the features, checked and corrected commands, settings and installation
-2026-12-26: described the gamemodes, corrected what they changed
+2026-12-26: described the game modes, corrected what they changed
 2026-12-27: what hunters see of bodies and cocoons
 2026-12-27: /door and /flags for admins
 -->
@@ -23,7 +23,7 @@ Inside the game and in file names the mod is still called SSMP.
 
 - [Status](#status)
 - [Features](#features)
-- [Gamemodes](#gamemodes)
+- [Game modes](#game-modes)
 - [Install](#install)
 - [Playing](#playing)
 - [Commands](#commands)
@@ -38,7 +38,7 @@ It was tested with version 1.1.33502 of the game, mostly with scripted tests of 
 Expect problems, and keep a copy of your saves.
 
 Known limits:
-- The [gamemodes](#gamemodes) Steel Soul and Manhunt are new and [little tested](#little-tested).
+- The [game modes](#game-modes) Steel Soul and Manhunt are new and [little tested](#little-tested).
 - [Skins](#skins) are not finished.
 - A character cannot be brought from single player into a multiplayer world. The other way [works](#single-player).
 
@@ -69,17 +69,17 @@ Known limits:
 - **Resting** at a bench brings the enemies back for everybody.
 
 ### Boss fights for groups
-This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
+This is how it works in Standard; see [Game modes](#game-modes) for the others.
 
 - **Down instead of dead**: if you run out of health while others are still fighting, you go down and watch them. If they
   win, you get up with 1 health and lose nothing. If everybody goes down, the fight is lost and all of you die as usual.
   Leaving the game while you are down counts as a death. Duels that nobody dies in keep the game's own rules.
-- **Join a running fight**: if you are in the room of a fight that started without you, you are asked to join. Double tap the button of the
+- **Join a running fight**: if you are in the room of a fight that started without you, you are asked to join. Double-tap the button of the
   Needolin, or hold `G` or the left stick.
 - **Gauntlets count too**: rooms that lock you in with waves of enemies work the same way, with the health of bosses.
 - **Get a friend up** (off by default): with the setting [`ReviveInBossFights`](#bosses), a Bind next to a downed player gets
   them up with 2 masks instead of healing you. Loose silk lifts them, sets them down on their knees, and they stand up.
-- **Go down everywhere** (off by default): with the setting [`GoDownEverywhere`](#bosses) you also go down outside boss
+- **Downed outside boss fights** (off by default): with the setting [`GoDownEverywhere`](#bosses) you also go down outside boss
   fights, as long as another player is up. A friend gets you up with a Bind, or you hold the button on the screen to
   give up and wake at your bench.
 - **Less clutter**: show the other players and the effects of their hits see-through during boss fights, only on your own screen.
@@ -95,7 +95,7 @@ This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
 ### For each player
 - **Difficulty** of your own, from "normal" to "story", without changing it for the others.
 - **History**: a page in the inventory that lists the bosses you beat together, the bell shrines you rang, the fleas you rescued, and what you found.
-- **News in the chat**: who beat a boss or a gauntlet, rescued a flea, completed a wish, opened a station or got a new
+- **Chat notifications**: who beat a boss or a gauntlet, rescued a flea, completed a wish, opened a station or got a new
   ability, crest, tool, Silk Heart, mask, spool or needle upgrade, with a small picture. You can turn it off under
   Multiplayer Settings, and the host chooses [what is told](#notifications).
 - **Map**: see where the others are (by default while they wear the Compass).
@@ -104,12 +104,12 @@ This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
 ### Hosting
 - **Menus in the style of the game** for hosting, joining, worlds and characters, for controller, keyboard and mouse.
 - **Server settings** in the pause menu, for the host and admins, while the game goes on.
-- **Your settings** in the pause menu, for everybody, while the game goes on: see [Your own settings](#your-own-settings).
+- **Player settings** in the pause menu, for everybody, while the game goes on: see [Player settings](#player-settings).
 - **Standalone server** for Windows, Linux and Mac that keeps worlds without a running game, with a
   [web page](#managing-the-server-in-a-browser) to manage it.
 
-## Gamemodes
-You choose the gamemode when you make a new world: "Host a Game", "New World", then the gamemode and its rules. It stays
+## Game modes
+You choose the game mode when you make a new world: "Host a Game", "New World", then the game mode and its rules. It stays
 with the world. In Steel Soul and Manhunt many [server settings](#settings) are fixed or locked too; you see them
 before the world is created.
 
@@ -162,7 +162,7 @@ is final.
 | Brutal | 45 silk, then 45 more each time. A hit spills 6, a rest empties the cocoon. One revival. Only "normal" difficulty. |
 | Original | No revivals: one death and you are out. |
 
-With "Custom" you can also let benches revive, allow putting a cocoon down (double tap Taunt), only count silk from
+With "Custom" you can also let benches revive, allow putting a cocoon down (double-tap Taunt), only count silk from
 the area of the death, carry several cocoons, and more. Every rule has a help text.
 
 ### Manhunt
@@ -172,7 +172,7 @@ Runners play through the game and try to reach a goal. Hunters try to stop them.
 pick teams, and the host can change the rules and settings. The host starts the match. It needs at least one runner and
 one hunter. **Everybody starts a new game** in an emptied world (a backup of the world is kept).
 
-**The goal**: by default the runners have to reach the Citadel (end of act 1). "Finish act 2" and "Finish act 3" can be
+**The goal**: by default the runners have to reach the Citadel (end of act 1). "Complete Act 2" and "Complete Act 3" can be
 chosen instead.
 
 **Runners** use the rules of Steel Soul: a runner who dies can be revived by another runner, once, in the way described
@@ -187,24 +187,24 @@ things up or pull levers, and benches do not heal them.
 
 **Fairness**
 - A hit from another player takes at most 1 mask.
-- Boss rooms are closed to hunters until a runner is inside. At most 2 hunters fight in one, and bosses do not aim at
+- Boss arenas are closed to hunters until a runner is inside. At most 2 hunters fight in one, and bosses do not aim at
   them.
 - On the map you see your own team.
 - A hunter in the room sees a runner's body, cocoon and carrying, but can do nothing with them and gets no sign of them
   on the map.
 - Hunters are told when a boss is beaten, when a runner travels, and about progress such as new abilities.
-- Every 5 minutes a hunter can look for the runners (`H` or the right stick button). The hunters see them for 15
+- Every 5 minutes a hunter can reveal the runners (`H` or the right stick button). The hunters see them for 15
   seconds, and the runners are told.
 
 The host can pause. A match also pauses when a team has nobody online, and that team loses after 5 minutes. A match can
 be saved: quit, open the world again, and go on. At the end there is a recap with highlights and a timeline; it is also
 kept in the world's folder `recaps`.
 
-Other presets: "One by one" (the hunters start one after another), "Infection" (no revivals, a runner who dies becomes
-a hunter) and "Against the clock" (runners always come back, each death costs seven minutes of two hours).
+Other presets: "Staggered" (the hunters start one after another), "Infection" (no revivals, a runner who dies becomes
+a hunter) and "Against the Clock" (runners always come back, each death costs seven minutes of two hours).
 
 ### Little tested
-The gamemodes are new. They were mostly tested with scripts and several copies of the game on one computer. In
+The game modes are new. They were mostly tested with scripts and several copies of the game on one computer. In
 particular not tried: a real session over Steam, deaths in lava or pits, and a Manhunt over a whole act.
 
 ## Install
@@ -226,10 +226,10 @@ The version contains the commit it was built from. The simplest way to have the 
 give the same files to everybody.
 
 ## Playing
-Choose "Start Multiplayer" in the main menu. Under "Multiplayer Settings" you set your name and your own difficulty.
+Choose "Multiplayer" in the main menu. Under "Multiplayer Settings" you set your name and your own difficulty.
 
 - **Host a Game**: choose how the others find you, then one of your worlds or "New World" (with its
-  [gamemode](#gamemodes)), then a character.
+  [game mode](#game-modes)), then a character.
 - **Join a Game**: choose how you find the host, then one of the characters of that world or "New Character".
 
 In a Manhunt world there is a lobby instead of the list of characters.
@@ -239,15 +239,15 @@ A character that somebody is playing cannot be chosen. The host can rename and d
 If you join a world of which you have a newer copy, for example because you played on with somebody else, you are told so.
 The host's copy is played and yours is kept.
 
-### Your own settings
-While you play, pause and choose "Your Settings". The host and admins find it in "Server Settings", as the first line, and in
+### Player settings
+While you play, pause and choose "Player Settings". The host and admins find it in "Server Settings", as the first line, and in
 a Manhunt match it is also a line of "Match". It has what "Multiplayer Settings" has in the main menu:
 
-- **Your name**: the others see the new name at once. Not while a Manhunt match runs or during an ending, and not a name
+- **Player Name**: the others see the new name at once. Not while a Manhunt match runs or during an ending, and not a name
   that somebody else has.
-- **Others in boss fights**: how solid you see the other players, their attacks and the effects of their hits during a boss fight.
+- **Player Opacity in Boss Fights**: how solid you see the other players, their attacks and the effects of their hits during a boss fight.
   It counts at once.
-- **News in the chat**: on or off.
+- **Chat Notifications**: on or off.
 
 All three are kept for the next time.
 
@@ -257,14 +257,14 @@ All three are kept for the next time.
 - **Lobby Code**: works without Steam. You get a code in the chat that the others enter. The game can also be put in the
   list under "Public Lobbies". In most cases no port has to be opened, as the matchmaking service connects the players directly.
   The service (`mms.ssmp.gg`) is run by the original project, so public lobbies may be games of the original mod, which you cannot join.
-- **Address and Port**: for the same network, a [standalone server](#standalone-server) or an open port. The port is UDP `26960`
+- **Direct Connection**: for the same network, a [standalone server](#standalone-server) or an open port. The port is UDP `26960`
   unless you change it; over the internet it has to be forwarded to the host's computer.
 
 ### Keys
 | Action | Default |
 |---|---|
 | Open the chat | `Y` |
-| Join a running boss fight | Double tap the button of the Needolin, or hold `G` or the left stick |
+| Join a running boss fight | Double-tap the button of the Needolin, or hold `G` or the left stick |
 | While you watch: next player | Left and right |
 
 The chat key and the keys that you hold to join a fight can be changed in `modsettings.json`, in the folder `ssmp` in the game's save folder. The worlds are there too.
@@ -339,7 +339,7 @@ The auth key is made on each player's computer and tells the server who they are
 ## Settings
 The host and admins can change these in the game: pause and choose "Server Settings". Each row shows its help text and
 default; a value that differs from the default is colored. Left and right change a value (hold to go faster), "Reset"
-sets one back, "Reset all" all of them. Changes apply at once for everybody and are saved. Unlike in single player, the
+sets one back, "Reset All" all of them. Changes apply at once for everybody and are saved. Unlike in single player, the
 game goes on while the menu is open, and it closes if you are hit.
 
 Steel Soul worlds keep most settings as they were when the world was made; only teams, map icons, the Compass rule,
@@ -387,7 +387,7 @@ In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` ar
 | `AllowTeleport` | `false` | Everybody may use `/tp`. Admins always can. | `teleport`, `tp` |
 | `AllowReturn` | `true` | Everybody may use `/return`. The host always can. | `return`, `allowreturn` |
 
-### World and server
+### World and Server
 | Setting | Default | Meaning | Also accepted |
 |---|---|---|---|
 | `SharedTraps` | `false` | A trap or crumbling platform one player sets off goes off for everyone in the room. New Manhunt worlds start with it on. | `sharedtraps`, `traps` |
@@ -396,13 +396,13 @@ In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` ar
 
 ### Notifications
 What the chat tells everybody, each line with a small picture before the name it belongs to. These can be changed at
-any time; each player can also turn all of it off for themselves ("News in the chat").
+any time; each player can also turn all of it off for themselves ("Chat Notifications").
 
 In **Manhunt** all of them are off unless chosen: a line that is on goes to everybody, hunters too, so it tells hunters
 what runners do. They are rules of the match: chosen when the world is made or in the lobby, locked while it runs. What
 hunters are given or do themselves is not told. The hunters' notices stay as the match sets them: a hunter who gets a
 notice about a beaten boss, an opened way, an ability, mask or needle gets no line about the same thing; runners get the
-line. The defaults below are those of the other gamemodes.
+line. The defaults below are those of the other game modes.
 
 | Setting | Default | Meaning | Also accepted |
 |---|---|---|---|
@@ -416,7 +416,7 @@ line. The defaults below are those of the other gamemodes.
 | `NotifyUpgrades` | `true` | Who got more masks or silk, a Silk Heart or a better needle. | `newsupgrades` |
 | `NotifyTools` | `true` | Who got a new tool or silk skill. Upgrades of a tool and refills are not said. | `newstools` |
 
-### Player versus player
+### Player vs. Player
 | Setting | Default | Meaning | Also accepted |
 |---|---|---|---|
 | `IsPvpEnabled` | `false` | Players can hurt each other. | `pvp` |
@@ -478,7 +478,7 @@ A "world" is one playthrough: what has happened in the game (levers, walls, boss
 5. `"FullSynchronisation"` only matters without a world (empty name). With a world it is always on.
 
 ### Joining
-In the game, open the multiplayer menu, choose "Join a Game" and "Address and Port" and enter the address of the server's machine and the port.
+In the game, open the multiplayer menu, choose "Join a Game" and "Direct Connection" and enter the address of the server's machine and the port.
 Then pick one of your characters from the server's list or make a new one.
 For players outside your own network, the UDP port has to be open and forwarded to that machine.
 

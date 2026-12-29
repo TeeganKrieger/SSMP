@@ -9,7 +9,7 @@ news, commands, errors, the web page), and each key says where the text is.
 A line looks like this. Change only what is right of the colon, between the quotes.
 
 ```json
-"new_help": "Starts a new game. Everyone who joins plays in this world.",
+"new_help": "Start a new game that you and other players share.",
 ```
 
 - A quote inside a text is written `\"`, a new line `\n`.

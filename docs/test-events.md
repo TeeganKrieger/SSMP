@@ -1324,7 +1324,7 @@ enters the game with its own save. The server's save is no longer applied.
 
 Harness: set `--ssmp-join-slot=<1-4>` (launch argument) or the environment variable `SSMP_JOIN_SLOT`. Then no slot
 screen is shown after the connect: an existing slot is continued, an empty slot starts a new game (like pressing the
-slot button). Works with the multiplayer menu join (Join a Game -> Address and Port -> Connect) without extra clicks. Invalid values are
+slot button). Works with the multiplayer menu join (Join a Game -> Direct Connection -> Connect) without extra clicks. Invalid values are
 ignored with a warning. Without the option the slot screen is shown (the host path through the slot screen is unchanged).
 
 #### `join_slot_selected` (client, new)
@@ -3092,7 +3092,7 @@ first, to see the menu as a player does.
 | `Open(source, group)` | `source`: `live` (the server's settings, needs the right), `fake` (made-up, reach no server), `refuse` (made-up, every change refused). `group`: `""` for the list of groups, or `Bosses`, `Enemies`, `Players`, `World and server`, `Player versus player`. |
 | `Select(id)` | Select a setting (ID as in `/set`, e.g. `BossHealthScalingPercent`) or a group by name, opening its page. |
 | `Set(id, value)` | Change a setting as the menu does (`true`/`false` or a number). |
-| `AskResetAll()` | Show the question of "Reset all". |
+| `AskResetAll()` | Show the question of "Reset All". |
 | `Measure()` | Check that all names, choice, help and heading texts fit (menu open): `checked=.. smaller=.. \| help=.. smallerHelp=.. \| headings: ..`. Nothing is ever cut off. |
 | `State()` | `page=.. row=.. value=.. buttons=.. asking=.. status=..` or `closed`. |
 | `Close()` | Close the menu. |
