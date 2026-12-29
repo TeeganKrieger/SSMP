@@ -8,6 +8,7 @@ using GlobalSettings;
 using SSMP.Animation;
 using SSMP.Game.Client.Run;
 using SSMP.Game.History;
+using SSMP.Game.Server.History;
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
 using SSMP.Util;
@@ -23,17 +24,29 @@ using Object = UnityEngine.Object;
 namespace SSMP.Game.Client.World;
 
 /// <summary>
-/// The toll of a bell shrine for everybody. In the shrine's room the game's own bell rings; where it did not, it is
-/// played at the bell. Everywhere else it sounds from far away: quieter, dull and with an echo.
+/// The tolls of a bell shrine for everybody: three small rings and the last one. In the shrine's room the game's own bell
+/// rings; where it did not, it is played at the bell. Everywhere else they sound from far away: quieter, dull and with an
+/// echo.
 /// </summary>
 internal class BellToll {
     private const string Clip = "bellshrine_bell_ring_final";
 
-    /// <summary>The bundle that should hold the clip; if not, the other bundles of sounds are looked through.</summary>
+    /// <summary>The clips by ring number: the last ring (0), then the three small ones as the bell plays them.</summary>
+    private static readonly string[] Clips = [
+        Clip, "bellshrine_bell_ring_note_3", "bellshrine_bell_ring_note_2", "bellshrine_bell_ring_note_3"
+    ];
+
+    /// <summary>The bundle that should hold the clips; if not, the other bundles of sounds are looked through.</summary>
     private const string LikelyBundle = "sfxstatic_assets_areabellshrine";
 
     /// <summary>What the shrine's bell sends when its last toll sounds.</summary>
     private const string RingEvent = "BELL RING FINAL";
+
+    /// <summary>What the bell sends for each ring before the last, just before it counts it.</summary>
+    private const string SmallRingEvent = "BELL RING SMALL";
+
+    private const string RingFsm = "Sound Effects";
+    private const string RingCount = "Rings";
 
     private const string BellObject = "Physics Bell";
 
@@ -47,8 +60,8 @@ internal class BellToll {
     private readonly Dictionary<string, float> _heard = new();
 
     private GameObject? _register;
-    private AsyncOperationHandle<IAssetBundleResource> _bundle;
-    private AudioClip? _clip;
+    private readonly List<AsyncOperationHandle<IAssetBundleResource>> _bundles = [];
+    private readonly Dictionary<string, AudioClip> _clips = new(StringComparer.OrdinalIgnoreCase);
     private bool _tried;
 
     public BellToll(NetClient netClient) => _netClient = netClient;
@@ -58,6 +71,7 @@ internal class BellToll {
             _register = new GameObject("SSMP Bell Toll");
             Object.DontDestroyOnLoad(_register);
             EventRegister.GetRegisterGuaranteed(_register, RingEvent).ReceivedEvent += OnOwnRing;
+            EventRegister.GetRegisterGuaranteed(_register, SmallRingEvent).ReceivedEvent += OnOwnSmallRing;
         }
 
         // Loaded ahead, so that the first ring is not late
@@ -73,58 +87,79 @@ internal class BellToll {
         _heard.Clear();
     }
 
-    /// <summary>The bell of the room this player is in rang.</summary>
-    private void OnOwnRing() {
+    /// <summary>The bell of the room this player is in rang for the last time.</summary>
+    private void OnOwnRing() => Report(0);
+
+    /// <summary>The bell of the room this player is in rang one of its small rings.</summary>
+    private void OnOwnSmallRing() {
+        // The bell's script counts after it has told of the ring, so whoever came in late numbers it right too
+        var bell = GameObject.Find(BellObject);
+        var count = bell == null
+            ? null
+            : bell.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == RingFsm)?.FsmVariables
+                  .FindFsmInt(RingCount);
+        if (count == null) {
+            TestEventLog.Log("bell_skipped", ("flag", SceneUtil.GetCurrentSceneName()), ("why", "no_count"));
+            return;
+        }
+
+        if (count.Value < ServerBells.SmallRings) Report(count.Value + 1);
+    }
+
+    private void Report(int ring) {
         if (!_netClient.IsConnected || !NewsTables.BellShrines.TryGetValue(SceneUtil.GetCurrentSceneName(), out var flag)) {
             return;
         }
 
-        _heard[flag] = Time.unscaledTime;
-        _netClient.UpdateManager.AddNews(new NewsData { Kind = NewsKind.Bell, Subject = flag });
-        TestEventLog.Log("bell_rung", ("flag", flag));
+        var subject = ServerBells.Subject(flag, ring);
+        _heard[subject] = Time.unscaledTime;
+        _netClient.UpdateManager.AddNews(new NewsData { Kind = NewsKind.Bell, Subject = subject });
+        TestEventLog.Log("bell_rung", ("flag", flag), ("ring", ring));
     }
 
     /// <summary>The server says that a shrine was rung.</summary>
-    public void OnRung(string flag) {
+    public void OnRung(string subject) {
         // Nothing on the title screen or in the menus before the game
-        if (_register == null || !InGame()) return;
+        if (_register == null || !InGame() || !ServerBells.TryParse(subject, out var flag, out var ring)) return;
 
         var scene = NewsTables.BellShrines.FirstOrDefault(s => s.Value == flag).Key;
         if (scene == null) return;
 
-        if (SceneUtil.GetCurrentSceneName() == scene) MonoBehaviourUtil.Instance.StartCoroutine(InRoom(flag, scene));
-        else PlayFar(flag);
+        if (SceneUtil.GetCurrentSceneName() == scene) {
+            MonoBehaviourUtil.Instance.StartCoroutine(InRoom(flag, ring, scene));
+        } else PlayFar(flag, ring);
     }
 
     private static bool InGame() =>
         HeroController.SilentInstance != null && global::GameManager.SilentInstance is { } game && game.IsGameplayScene();
 
-    private IEnumerator InRoom(string flag, string scene) {
+    private IEnumerator InRoom(string flag, int ring, string scene) {
         var asked = Time.unscaledTime;
         yield return new WaitForSecondsRealtime(RoomGrace);
 
         // Rung here by itself, just before the word came or since
-        if (_heard.TryGetValue(flag, out var at) && at > asked - RoomGrace * 2f) {
-            TestEventLog.Log("bell_skipped", ("flag", flag), ("why", "rang_here"));
+        if (_heard.TryGetValue(ServerBells.Subject(flag, ring), out var at) && at > asked - RoomGrace * 2f) {
+            TestEventLog.Log("bell_skipped", ("flag", flag), ("ring", ring), ("why", "rang_here"));
             yield break;
         }
 
-        if (!InGame() || SceneUtil.GetCurrentSceneName() != scene || _clip == null) yield break;
+        if (!InGame() || SceneUtil.GetCurrentSceneName() != scene) yield break;
+        if (!_clips.TryGetValue(Clips[ring], out var clip)) yield break;
 
         try {
             var bell = GameObject.Find(BellObject);
             var at3 = bell != null ? bell.transform.position : HeroController.instance.transform.position;
-            new AudioEvent { Clip = _clip, PitchMin = 1f, PitchMax = 1f, Volume = 1f }
+            new AudioEvent { Clip = clip, PitchMin = 1f, PitchMax = 1f, Volume = 1f }
                 .SpawnAndPlayOneShot(Audio.DefaultAudioSourcePrefab, at3);
-            TestEventLog.Log("bell_played", ("flag", flag), ("how", "room"));
+            TestEventLog.Log("bell_played", ("flag", flag), ("ring", ring), ("how", "room"));
         } catch (Exception e) {
             Logger.Warn($"Could not ring the bell of the room: {e.Message}");
         }
     }
 
-    private void PlayFar(string flag) {
-        if (_clip == null) {
-            TestEventLog.Log("bell_skipped", ("flag", flag), ("why", "no_clip"));
+    private void PlayFar(string flag, int ring) {
+        if (!_clips.TryGetValue(Clips[ring], out var clip)) {
+            TestEventLog.Log("bell_skipped", ("flag", flag), ("ring", ring), ("why", "no_clip"));
             return;
         }
 
@@ -133,7 +168,7 @@ internal class BellToll {
             var holder = new GameObject("SSMP Far Bell");
             Object.DontDestroyOnLoad(holder);
             var source = RemoteSound.AddSource(holder);
-            source.clip = _clip;
+            source.clip = clip;
             source.volume = FarVolume;
 
             holder.AddComponent<AudioLowPassFilter>().cutoffFrequency = FarCutoff;
@@ -146,8 +181,8 @@ internal class BellToll {
 
             source.Play();
             // With some time for the echo to die away
-            Object.Destroy(holder, _clip.length + 3f);
-            TestEventLog.Log("bell_played", ("flag", flag), ("how", "far"));
+            Object.Destroy(holder, clip.length + 3f);
+            TestEventLog.Log("bell_played", ("flag", flag), ("ring", ring), ("how", "far"));
         } catch (Exception e) {
             Logger.Warn($"Could not ring a far bell: {e.Message}");
         }
@@ -162,31 +197,44 @@ internal class BellToll {
                            .ThenByDescending(k => k.Contains("bell") || k.Contains("shrine"))
                            .ToList();
         var looked = 0;
+        var from = new List<string>();
+        var wanted = Clips.Distinct().ToList();
         foreach (var name in names) {
             var handle = Addressables.LoadAssetAsync<IAssetBundleResource>(entries[name]);
             while (!handle.IsDone) yield return null;
 
             looked++;
             var bundle = handle.Status == AsyncOperationStatus.Succeeded ? handle.Result?.GetAssetBundle() : null;
-            var path = bundle?.GetAllAssetNames().FirstOrDefault(p => string.Equals(
-                System.IO.Path.GetFileNameWithoutExtension(p), Clip, StringComparison.OrdinalIgnoreCase
-            ));
-            if (path != null) {
+            var paths = bundle?.GetAllAssetNames() ?? [];
+            var used = false;
+            foreach (var clipName in wanted.ToList()) {
+                var path = paths.FirstOrDefault(p => string.Equals(
+                    System.IO.Path.GetFileNameWithoutExtension(p), clipName, StringComparison.OrdinalIgnoreCase
+                ));
+                if (path == null) continue;
+
                 var request = bundle!.LoadAssetAsync<AudioClip>(path);
                 yield return request;
-                _clip = request.asset as AudioClip;
-                if (_clip != null) {
-                    // Held from then on
-                    _bundle = handle;
-                    _clip.LoadAudioData();
-                    TestEventLog.Log("bell_loaded", ("ok", true), ("bundle", name), ("looked", looked));
-                    yield break;
-                }
+                if (request.asset is not AudioClip clip) continue;
+
+                clip.LoadAudioData();
+                _clips[clipName] = clip;
+                wanted.Remove(clipName);
+                used = true;
             }
 
-            Addressables.Release(handle);
+            // Held from then on
+            if (used) {
+                _bundles.Add(handle);
+                from.Add(name);
+            } else Addressables.Release(handle);
+
+            if (wanted.Count == 0) break;
         }
 
-        TestEventLog.Log("bell_loaded", ("ok", false), ("bundle", null), ("looked", looked));
+        TestEventLog.Log(
+            "bell_loaded", ("ok", wanted.Count == 0), ("bundle", string.Join(",", from)), ("looked", looked),
+            ("missing", string.Join(",", wanted))
+        );
     }
 }

@@ -5,6 +5,9 @@
 // 2026-12-27: who enters later has an arena floor broken too (BrokenFloor)
 // 2026-12-27: the scene host's lift stop counts (LiftSync), contact triggers passed by others (ContactChildren)
 // 2026-12-27: all in the room go into the memory of a bind together (MemoryTogether)
+// 2026-12-29: log lines for struck levers and for the scripts of lifts and toll machines (ScriptStateLog)
+// 2026-12-29: one payment brings up an Understore toll bench for all (TollBenches), the lever lift of Under_01 moves
+// for all aboard (UnderstoreLift)
 
 using SSMP.Animation.Effects;
 using System;
@@ -157,6 +160,9 @@ internal class RoomSync {
     private bool _mazeCounted;
     private readonly SharedChoices _choices;
     private readonly LiftSync _lifts;
+    private readonly ScriptStateLog _scriptStates = new();
+    private readonly TollBenches _tollBenches = new();
+    private readonly UnderstoreLift _understoreLift;
 
     private float _enteredAt;
 
@@ -208,7 +214,12 @@ internal class RoomSync {
         _netClient = netClient;
         _entityManager = entityManager;
         _othersInScene = othersInScene;
+        _understoreLift = new UnderstoreLift(message => {
+            if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, message);
+        });
         _payGuard = new PayGuard(payment => {
+            // Also with nobody else here: who comes later is told
+            if (TollBenches.TryPath(payment.Split('|')[0], out var bench)) _tollBenches.Paid(bench);
             if (_netClient.IsConnected && _othersInScene()) Send(RoomDataKind.Pulse, "paid|" + payment);
         });
         HeroHidden = new HeroHiddenSync(
@@ -480,6 +491,9 @@ internal class RoomSync {
         _cogworkGates.Clear();
         _choices.Clear();
         _lifts.Clear();
+        _scriptStates.Clear();
+        _tollBenches.Clear();
+        _understoreLift.Clear();
         _cameraZones.Clear();
         _looks.Clear();
         _needs.Clear();
@@ -570,6 +584,8 @@ internal class RoomSync {
         _cogworkGates.Update();
         _choices.Update();
         _lifts.Update();
+        _tollBenches.Update();
+        _understoreLift.Update();
         _cameraZones.Update();
         _grade.Update();
         _saviourRoom.Update();
@@ -744,6 +760,8 @@ internal class RoomSync {
             Pulse("lever", self);
         }
 
+        LogLever(self, result);
+
         return result;
     }
 
@@ -757,7 +775,16 @@ internal class RoomSync {
             Pulse("oldlever", self);
         }
 
+        LogLever(self, result);
+
         return result;
+    }
+
+    /// <summary>A lever was struck and took the hit, whether or not the others are told of it.</summary>
+    private void LogLever(Component lever, IHitResponder.HitResponse result) {
+        if (_applying || result.Equals((IHitResponder.HitResponse) IHitResponder.Response.None)) return;
+
+        TestEventLog.Log("room_lever_hit", ("scene", CurrentScene), ("object", PathOf(lever.transform)));
     }
 
     private void OnTrapPlate(Action<TrapPressurePlate, bool> orig, TrapPressurePlate self, bool isInside) {
@@ -998,6 +1025,7 @@ internal class RoomSync {
 
         if (parts[0] == "paid") {
             _payGuard.OnRemotePayment(parts[1], int.Parse(parts[2], Invariant));
+            if (TollBenches.TryPath(parts[1], out var bench)) _tollBenches.Paid(bench);
             return;
         }
 
@@ -1006,6 +1034,11 @@ internal class RoomSync {
                 _starts.Apply(int.Parse(parts[1], Invariant));
             }
 
+            return;
+        }
+
+        if (parts[0] == UnderstoreLift.Type) {
+            _understoreLift.OnStep(parts[1], int.Parse(parts[2], Invariant));
             return;
         }
 
@@ -1238,6 +1271,13 @@ internal class RoomSync {
         if (!_netClient.IsConnected || toState == null) return;
 
         try {
+            _scriptStates.OnState(self.FsmComponent, from, toState.Name);
+            _understoreLift.OnState(self.FsmComponent, from, toState.Name);
+        } catch (Exception e) {
+            Logger.Warn($"Could not log a script's step:\n{e}");
+        }
+
+        try {
             // A station's Bell Beast is struck: it reacts for everybody who has it up
             if (from == "Idle" && toState.Name == "Hit" && BellBeastMirror.IsBeast(self.GameObjectName)) {
                 Pulse(BeastPulse, self.FsmComponent);
@@ -1421,6 +1461,11 @@ internal class RoomSync {
         }
 
         foreach (var message in _struckParts.Answers()) {
+            count++;
+            _answers.Enqueue(() => message);
+        }
+
+        foreach (var message in _tollBenches.Answers().Concat(_understoreLift.Answers()).ToArray()) {
             count++;
             _answers.Enqueue(() => message);
         }
@@ -1644,6 +1689,12 @@ internal class RoomSync {
                 how = _looks.Apply(parts);
                 if (how == "") return;
 
+                break;
+            case TollBenches.StateType:
+                how = _tollBenches.Paid(parts[1]);
+                break;
+            case UnderstoreLift.Type when parts.Length >= 3:
+                how = _understoreLift.OnStep(parts[1], int.Parse(parts[2], Invariant));
                 break;
             case StruckParts.StruckType:
                 how = _struckParts.Remove(parts[1]);
