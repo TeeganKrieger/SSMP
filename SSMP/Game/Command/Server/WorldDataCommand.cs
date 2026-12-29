@@ -16,6 +16,7 @@ namespace SSMP.Game.Command.Server;
 /// <c>/worlddata get pd &lt;name&gt; [player]</c> and <c>/worlddata set pd &lt;name&gt; &lt;value&gt; [player]</c>
 /// for PlayerData (bool, int, float, string); per player variables (e.g. <c>defeated*</c>) need the player.
 /// <c>/worlddata reset entities &lt;scene|all&gt;</c> clears the stored entity state (hp etc.) of a scene.
+/// A player's own variables need the player too: they are read and written in that player's game, not stored.
 /// Changes are stored and sent to the clients. IDs with spaces must be quoted.
 /// </para>
 /// </summary>
@@ -58,6 +59,11 @@ internal class WorldDataCommand : IServerCommand, ICommandWithDescription {
                 return;
             }
 
+            if (ServerManager.IsPersonalValue(args[3], player != null)) {
+                _serverManager.AskPersonalValue(args[3], null, player, by, commandSender.SendMessage);
+                return;
+            }
+
             _serverManager.TryGetPlayerDataWorldData(args[3], player, out var message);
             commandSender.SendMessage(message);
             return;
@@ -65,6 +71,11 @@ internal class WorldDataCommand : IServerCommand, ICommandWithDescription {
 
         if (args.Length >= 2 && args[1] == "set" && args.Length >= 5 && args[2] == "pd") {
             if (!TryGetOptionalPlayer(commandSender, args, 5, out var player)) {
+                return;
+            }
+
+            if (ServerManager.IsPersonalValue(args[3], player != null)) {
+                _serverManager.AskPersonalValue(args[3], args[4], player, by, commandSender.SendMessage);
                 return;
             }
 

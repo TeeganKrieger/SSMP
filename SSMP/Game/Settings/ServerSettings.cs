@@ -10,6 +10,7 @@
 // 2026-12-27: Added the setting for reviving downed players in boss fights
 // 2026-12-27: Setting for shared traps and platforms
 // 2026-12-27: A revived player gets up with 2 masks by default
+// 2026-12-29: Setting for the catch-up of players
 
 using Newtonsoft.Json;
 using System;
@@ -498,6 +499,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
             ChangeEvent?.Invoke(nameof(ShareBossRewards));
         }
     } = true;
+
+    /// <summary>What a player gets who is behind the others: 0 off, 1 abilities, 2 everything.</summary>
+    [SettingAlias("catchup")]
+    [ModMenuSetting("Catch-up", "What players get that most others already have: 0 off, 1 abilities, 2 everything")]
+    public byte CatchUpMode {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(CatchUpMode));
+        }
+    } = 2;
 
     /// <inheritdoc />
     [SettingAlias("revive", "bossrevive")]

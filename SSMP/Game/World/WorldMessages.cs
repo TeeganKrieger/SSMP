@@ -39,7 +39,11 @@ internal enum WorldMessageKind : byte {
     /// <summary>C: <see cref="DifficultyEdit"/>, only from admins and the host, only in a Standard world.</summary>
     DifficultyEdit = 10,
     /// <summary>C: an empty object: an admin asks for the characters while playing. The answer is <see cref="CharacterList"/>.</summary>
-    ListRequest = 11
+    ListRequest = 11,
+    /// <summary>S: <see cref="World.PersonalRequest"/>, an admin command for the receiver's character.</summary>
+    PersonalRequest = 12,
+    /// <summary>C: <see cref="World.PersonalAnswer"/> to a <see cref="PersonalRequest"/>.</summary>
+    PersonalAnswer = 13
 }
 
 /// <summary>A character in the list a player picks from.</summary>
@@ -94,6 +98,8 @@ internal class CharacterPickResult {
     public DifficultyProfile Difficulty { get; set; } = new();
     /// <summary>The state of the character in the run (Steel Soul).</summary>
     public RunCharacter? Run { get; set; }
+    /// <summary>What the character gets after loading to catch up with the others, null for nothing (see CatchUp).</summary>
+    public List<string>? CatchUp { get; set; }
     /// <summary>The game's own save JSON, null for a character that starts a new game.</summary>
     public string? Save { get; set; }
     // A null Save is also the hook for a new character: its client grants it what a newcomer to the world gets (the

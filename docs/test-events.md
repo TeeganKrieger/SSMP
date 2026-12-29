@@ -1026,6 +1026,16 @@ Example: `/worlddata set Bone_04 "Bone Lever" false`, `/worlddata set pd defeate
 `action` (`get`/`set`), `kind` (`persistent`/`playerData`), `scene`, `id`, `value`, `previous` (set only), `syncType`,
 `player` (PlayerData per player), `by`, `ok`, `message`.
 
+A player's own variables (abilities, maps, keys, ...) need the player: `/wd get pd hasDash Ben`,
+`/wd set pd hasDash true Ben`. That player's game reads or writes it and answers, the host's game too; the server
+stores nothing (docs/design/catch-up.md). Events: `world_data` (server, with the game's answer), `personal_set`
+(client).
+
+## `/give` and the catch-up
+
+`/give <player> <item|catchup>`, `/give list [filter]` (admins). Events: `give_command`, `catchup_command` (server),
+`catchup_applied` (client: asked, given, names, failed, by).
+
 ## Teleport and memory scenes (new)
 
 Memory scenes (`Memory_*`) are entered and left through the game's own memory sequences; a plain scene load out of
@@ -1391,7 +1401,7 @@ player (not only the scene), `world: true`.
 * The server rejects a save update for a personal key (an old or modified client): `save_update_relayed` with
   `outcome: "rejected_personal"`; nothing is stored or relayed. `ServerSaveData.PlayerSaveData` is no longer written
   (the `SyncType.Player` branch and `ShareDefeatFlag` are gone; `defeated*` are world flags, see `boss_defeat_shared`).
-  `/copysave` finds no stored data any more and is obsolete. `/worlddata` refuses personal PlayerData variables.
+  `/copysave` finds no stored data any more and is obsolete. `/worlddata` does not store personal PlayerData variables.
 * The host does not read or write `<config>/user<slot>.modsav` any more (decision D6, no import).
 * Steel Soul (decision D5): `permadeathMode`, `bossRushMode` and the boss statue fields are personal. The server side
   wipe of per-player data on death (`ServerSaveData.IsSteelSoul`) can no longer trigger and has a TODO (step 8).
