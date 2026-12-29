@@ -238,7 +238,7 @@ internal partial class WorldUi : IWorldUi {
         : T.OwnCopy;
 
     private string ProposeWorld(List<WorldEntry> worlds) {
-        var name = _username().Length > 0 ? $"{_username()}'s world" : "New world";
+        var name = _username().Length > 0 ? Texts.Get("new_world.default_name", ("player", _username())) : Texts.Get("new_world.default_name_unnamed");
         return Unused(name, worlds.Select(w => w.Meta.Name));
     }
 

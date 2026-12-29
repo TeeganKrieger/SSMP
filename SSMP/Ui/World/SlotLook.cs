@@ -236,8 +236,8 @@ internal class SlotLook {
             TextAnchor.LowerRight);
         if (!plain || info.Stats is not { } stats) return;
 
-        var values = $"Health {stats.Health}\nSilk {stats.Silk}" +
-                     (stats.Rosaries is { } money ? $"\nRosaries {money}" : "");
+        var values = Util.Texts.Get("characters.card_stats", ("health", stats.Health), ("silk", stats.Silk)) +
+                     (stats.Rosaries is { } money ? Util.Texts.Get("characters.card_rosaries", ("money", money)) : "");
         Own(root, values, height * 0.225f, room, height * 0.34f, 30, W.Plain, TextAnchor.UpperLeft);
     }
 

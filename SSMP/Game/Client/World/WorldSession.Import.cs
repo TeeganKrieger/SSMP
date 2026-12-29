@@ -18,7 +18,7 @@ namespace SSMP.Game.Client.World;
 /// worlds are read where they are; the game's save folder is not switched for it.
 /// </summary>
 internal partial class WorldSession : ISlotImport {
-    private const string ImportNotNow = "This only works on the save selection, while not connected to a server.";
+    private static string ImportNotNow => Texts.Get("import.only_save_selection");
 
     /// <inheritdoc />
     public WorldStore? OpenStore() {
@@ -75,10 +75,10 @@ internal partial class WorldSession : ISlotImport {
             error = WriteImport(choice, slot);
         } catch (SlotUsedException e) {
             Logger.Warn($"Nothing imported: {e.Message}");
-            error = $"Slot {slot} is not empty any more. Nothing was changed.";
+            error = Texts.Get("import.slot_taken", ("slot", slot));
         } catch (Exception e) {
             Logger.Error($"The import failed:\n{e}");
-            error = "The import did not work, nothing was saved. The game's log says why.";
+            error = Texts.Get("import.failed");
         }
 
         TestEventLog.Log("slot_import", ("slot", slot), ("error", error));
@@ -89,13 +89,13 @@ internal partial class WorldSession : ISlotImport {
         if (!CanImport || Places(slot) is not { } places) return ImportNotNow;
 
         var save = Store()?.Load(choice.WorldFolder, out _);
-        if (save == null) return "This world cannot be read.";
+        if (save == null) return Texts.Get("import.world_unreadable");
         if (!save.Characters.TryGetValue(choice.CharacterId, out var character) || character.Save == null) {
-            return "This character has not been saved yet.";
+            return Texts.Get("import.character_unsaved");
         }
 
         var data = SaveDataUtility.DeserializeSaveData<SaveGameData>(character.Save.ToString());
-        if (data?.playerData == null || data.sceneData == null) return "This character cannot be read.";
+        if (data?.playerData == null || data.sceneData == null) return Texts.Get("import.character_unreadable");
 
         var world = EncodeUtil.ConvertToServerSaveData(save.World, out _);
         SaveManager.LayWorldOver(data.playerData, data.sceneData, world);

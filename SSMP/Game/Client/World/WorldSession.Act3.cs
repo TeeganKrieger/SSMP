@@ -44,7 +44,7 @@ internal partial class WorldSession {
         }
 
         UiManager.InternalChatBox.AddMessage(
-            "This world is in Act 3. Your wishes, items and tools changed as they do at its start."
+            Texts.Get("session.act_three")
         );
     }
 }

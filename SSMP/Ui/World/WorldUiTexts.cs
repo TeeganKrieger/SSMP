@@ -8,136 +8,137 @@ using SSMP.Game.Settings;
 using SSMP.Game.World;
 using TeamCherry.Localization;
 using CharacterInfo = SSMP.Game.World.CharacterInfo;
+using SSMP.Util;
 
 namespace SSMP.Ui.World;
 
 /// <summary>Every text of the world and character menus.</summary>
 internal static class WorldUiTexts {
-    public const string Back = "Back";
-    public const string Yes = "Yes";
-    public const string No = "No";
-    public const string Ok = "OK";
-    public const string Cancel = "Cancel";
-    public const string Rename = "Rename";
-    public const string Delete = "Delete";
-    public const string Space = "Space";
-    public const string Erase = "Erase";
-    public const string Shift = "Aa";
-    public const string Wait = "Please wait...";
-    public const string Hidden = "Hidden";
+    public static string Back => Texts.Get("buttons.back");
+    public static string Yes => Texts.Get("buttons.yes");
+    public static string No => Texts.Get("buttons.no");
+    public static string Ok => Texts.Get("buttons.ok");
+    public static string Cancel => Texts.Get("buttons.cancel");
+    public static string Rename => Texts.Get("buttons.rename");
+    public static string Delete => Texts.Get("buttons.delete");
+    public static string Space => Texts.Get("buttons.space");
+    public static string Erase => Texts.Get("buttons.erase");
+    public static string Shift => Texts.Get("buttons.shift");
+    public static string Wait => Texts.Get("buttons.wait");
+    public static string Hidden => Texts.Get("buttons.hidden");
 
-    public const string WorldsTitle = "Choose a World";
-    public const string NewWorld = "New World";
-    public const string NewWorldHelp = "Starts a new game. Everyone who joins plays in this world.";
-    public const string NewWorldTitle = "Name of the new world";
-    public const string RenameWorldTitle = "New name of the world";
-    public const string FromBackupNotice =
-        "Loaded from a backup: this world could not be read and may be missing your latest progress.";
-    public const string DeleteWorldTitle = "Delete world?";
-    public const string OwnWorld = "Your own world";
-    public const string OwnCopy = "Your own copy";
-    public const string NewestCopy = "Newest";
-    public const string OlderCopy = "Older copy";
-    public const string OlderCopyTitle = "Older copy";
+    public static string WorldsTitle => Texts.Get("worlds.title");
+    public static string NewWorld => Texts.Get("worlds.new");
+    public static string NewWorldHelp => Texts.Get("worlds.new_help");
+    public static string NewWorldTitle => Texts.Get("worlds.new_name_title");
+    public static string RenameWorldTitle => Texts.Get("worlds.rename_title");
+    public static string FromBackupNotice => Texts.Get("worlds.from_backup");
+    public static string DeleteWorldTitle => Texts.Get("worlds.delete_title");
+    public static string OwnWorld => Texts.Get("worlds.own");
+    public static string OwnCopy => Texts.Get("worlds.own_copy");
+    public static string NewestCopy => Texts.Get("worlds.newest");
+    public static string OlderCopy => Texts.Get("worlds.older");
+    public static string OlderCopyTitle => Texts.Get("worlds.older_title");
 
-    public const string StoreFailed = "That did not work. The game's log says why.";
+    public static string StoreFailed => Texts.Get("worlds.store_failed");
 
-    public const string CharactersTitle = "Choose a Character";
-    public const string NewCharacter = "New Character";
-    public const string NewCharacterHelp = "Starts from the beginning, in this world.";
-    public const string NewCharacterTitle = "Name of the new character";
-    public const string RenameCharacterTitle = "New name of the character";
-    public const string InUse = "In use";
-    public const string NotPlayed = "Not played yet";
-    public const string DeleteCharacterTitle = "Delete character?";
-    public const string TakeOverTitle = "Continue?";
-    public const string ErrorInUse = "Someone else is using that character.";
-    public const string ErrorUnknown = "That character does not exist any more.";
-    public const string ErrorBadName = "That name cannot be used.";
-    public const string ErrorNoWorld = "The world is not ready. Go back and try again.";
+    public static string CharactersTitle => Texts.Get("characters.title");
+    public static string NewCharacter => Texts.Get("characters.new");
+    public static string NewCharacterHelp => Texts.Get("characters.new_help");
+    public static string NewCharacterTitle => Texts.Get("characters.new_name_title");
+    public static string RenameCharacterTitle => Texts.Get("characters.rename_title");
+    public static string InUse => Texts.Get("characters.in_use");
+    public static string NotPlayed => Texts.Get("characters.not_played");
+    public static string DeleteCharacterTitle => Texts.Get("characters.delete_title");
+    public static string TakeOverTitle => Texts.Get("characters.take_over_title");
+    public static string ErrorInUse => Texts.Get("characters.error_in_use");
+    public static string ErrorUnknown => Texts.Get("characters.error_unknown");
+    public static string ErrorBadName => Texts.Get("characters.error_bad_name");
+    public static string ErrorNoWorld => Texts.Get("characters.error_no_world");
 
-    public const string ErrorNoDifficulty = "That character needs a difficulty first.";
-    public const string ErrorDifficulty = "This world does not allow that difficulty.";
-    public const string ErrorOwnDead = "Your character here is dead. You cannot make a new one.";
+    public static string ErrorNoDifficulty => Texts.Get("characters.error_no_difficulty");
+    public static string ErrorDifficulty => Texts.Get("characters.error_difficulty");
+    public static string ErrorOwnDead => Texts.Get("characters.error_own_dead");
 
-    public const string ModeTitle = "Choose a Gamemode";
-    public const string StandardHelp = "Explore Pharloom together. Death costs what it costs in the game.";
-    public const string SteelSoulHelp = "Death is for good unless the living bring you back.";
-    public const string ManhuntHelp = "Runners try to reach a goal. Hunters try to stop them.";
-    public const string ChangeInLobby = "The rules can be changed in the lobby.";
-    public const string PresetTitle = "Choose the Rules";
-    public const string Custom = "Custom";
-    public const string CustomHelp = "Set every rule yourself.";
-    public const string RulesTitle = "Custom Rules";
-    public const string WorldRulesTitle = "World Rules";
-    public const string SettingsTitle = "Locked Settings";
-    public const string SettingsNotice = "These stay for as long as the world does, except notifications.";
-    public const string Next = "Next";
-    public const string Continue = "Continue";
-    public const string Create = "Create";
-    public const string CreateWorld = "Create World";
-    public const string Rules = "Rules";
-    public const string Gamemode = "Gamemode";
-    public const string Preset = "Rules";
-    public const string WorldGroup = "World";
-    public const string NoLaterChange = "The rules cannot be changed later.";
-    public const string RunOver = "Run over";
-    public const string RunOverNotice = "The run is over. This world can only be looked at.";
+    public static string ModeTitle => Texts.Get("new_world.gamemode_title");
+    public static string StandardHelp => Texts.Get("new_world.standard_help");
+    public static string SteelSoulHelp => Texts.Get("new_world.steel_soul_help");
+    public static string ManhuntHelp => Texts.Get("new_world.manhunt_help");
+    public static string ChangeInLobby => Texts.Get("new_world.change_in_lobby");
+    public static string PresetTitle => Texts.Get("new_world.preset_title");
+    public static string Custom => Texts.Get("new_world.custom");
+    public static string CustomHelp => Texts.Get("new_world.custom_help");
+    public static string RulesTitle => Texts.Get("new_world.rules_title");
+    public static string WorldRulesTitle => Texts.Get("new_world.world_rules_title");
+    public static string SettingsTitle => Texts.Get("new_world.settings_title");
+    public static string SettingsNotice => Texts.Get("new_world.settings_notice");
+    public static string Next => Texts.Get("buttons.next");
+    public static string Continue => Texts.Get("buttons.continue");
+    public static string Create => Texts.Get("buttons.create");
+    public static string CreateWorld => Texts.Get("buttons.create_world");
+    public static string Rules => Texts.Get("new_world.rules");
+    public static string Gamemode => Texts.Get("new_world.gamemode");
+    public static string Preset => Texts.Get("new_world.preset");
+    public static string WorldGroup => Texts.Get("new_world.world_group");
+    public static string NoLaterChange => Texts.Get("new_world.no_later_change");
+    public static string RunOver => Texts.Get("new_world.run_over");
+    public static string RunOverNotice => Texts.Get("new_world.run_over_notice");
 
-    public const string DifficultyTitle = "Difficulty";
-    public const string DifficultyFixed = "This cannot be changed later.";
-    public const string DifficultyAdmin = "Only an admin can change this later.";
+    public static string DifficultyTitle => Texts.Get("new_world.difficulty_title");
+    public static string DifficultyFixed => Texts.Get("new_world.difficulty_fixed");
+    public static string DifficultyAdmin => Texts.Get("new_world.difficulty_admin");
 
-    public const string Fallen = "Dead for good";
-    public const string Bound = "Dead";
-    public const string FallenTitle = "Dead for good";
-    public const string BoundTitle = "Dead";
+    public static string Fallen => Texts.Get("characters.fallen");
+    public static string Bound => Texts.Get("characters.bound");
+    public static string FallenTitle => Texts.Get("characters.fallen_title");
+    public static string BoundTitle => Texts.Get("characters.bound_title");
 
-    public const string Import = "Import from\nMultiplayer";
-    public const string ImportFilesLeft =
-        "No import from Multiplayer: files of an old save are still in this slot.";
-    public const string ImportWorldTitle = "Import: choose a World";
-    public const string ImportCharacterTitle = "Import: choose a Character";
-    public const string ImportEmpty = "You have no multiplayer worlds yet.";
-    public const string ImportNoCharacters = "This world has no characters yet.";
-    public const string ImportQuestionTitle = "Import?";
-    public const string Importing = "Importing...";
-    public const string ImportFailedTitle = "Not imported";
+    public static string Import => Texts.Get("import.button");
+    public static string ImportFilesLeft => Texts.Get("import.files_left");
+    public static string ImportWorldTitle => Texts.Get("import.world_title");
+    public static string ImportCharacterTitle => Texts.Get("import.character_title");
+    public static string ImportEmpty => Texts.Get("import.empty");
+    public static string ImportNoCharacters => Texts.Get("import.no_characters");
+    public static string ImportQuestionTitle => Texts.Get("import.question_title");
+    public static string Importing => Texts.Get("import.importing");
+    public static string ImportFailedTitle => Texts.Get("import.failed_title");
 
-    public static string FallenQuestion(string name) => $"{name} cannot play again. Watch the others?";
+    public static string FallenQuestion(string name) => Texts.Get("characters.fallen_question", ("name", name));
 
-    public static string BoundQuestion(string name) => $"{name} is dead for now. Watch until revived?";
+    public static string BoundQuestion(string name) => Texts.Get("characters.bound_question", ("name", name));
 
     public static string CopyFrom(string host) =>
-        host.Length > 0 ? $"Copy from {host}'s server" : "Copy from another server";
+        host.Length > 0 ? Texts.Get("worlds.copy_from", ("host", host)) : Texts.Get("worlds.copy_from_other");
 
     public static string WorldDeleteQuestion(string name) =>
-        $"\"{name}\" and all its characters will be removed from this computer.";
+        Texts.Get("worlds.delete_question", ("name", name));
 
     public static string OlderCopyQuestion(DateTime newerPlayed) =>
-        $"You played a newer copy of this world {Day(newerPlayed)}. Open the older one?";
+        Texts.Get("worlds.older_question", ("date", Day(newerPlayed)));
 
     public static string CharacterDeleteQuestion(string name) =>
-        $"\"{name}\" and everything this character has will be removed from the world.";
+        Texts.Get("characters.delete_question", ("name", name));
 
-    public static string TakeOverQuestion(string player) => $"Last played by {player}. Continue?";
+    public static string TakeOverQuestion(string player) => Texts.Get("characters.take_over_question", ("player", player));
 
     public static string ImportNotice(int slot) =>
-        $"Copies a character with its world into the empty slot {slot}. The multiplayer character stays as it is.";
+        Texts.Get("import.notice", ("slot", slot));
 
-    public static string ImportQuestion(string name, int slot) => $"Copy \"{name}\" into the empty slot {slot}?";
+    public static string ImportQuestion(string name, int slot) => Texts.Get("import.question", ("name", name), ("slot", slot));
 
-    public static string WorldHelp(int act, string origin, DateTime lastPlayed, int characters) =>
-        $"Act {act}. {origin}. Last played {When(lastPlayed)}. " + characters switch {
-            0 => "No characters yet.",
-            1 => "1 character.",
-            _ => $"{characters} characters."
+    public static string WorldHelp(int act, string origin, DateTime lastPlayed, int characters) {
+        var count = characters switch {
+            0 => Texts.Get("worlds.help_no_characters"),
+            1 => Texts.Get("worlds.help_one_character"),
+            _ => Texts.Get("worlds.help_characters", ("count", characters))
         };
+        return Texts.Get("worlds.help", ("act", act), ("origin", origin), ("lastPlayed", When(lastPlayed)), ("characters", count));
+    }
 
     public static string CharacterLine(CharacterSummary summary) {
         var minutes = (int) (summary.PlayTime / 60f);
         var parts = new List<string>();
-        parts.Add(minutes >= 60 ? $"{minutes / 60}h {minutes % 60:00}m" : $"{minutes}m");
+        parts.Add(minutes >= 60 ? Texts.Get("characters.play_hours", ("hours", minutes / 60), ("minutes", $"{minutes % 60:00}")) : Texts.Get("characters.play_minutes", ("minutes", minutes)));
         if (summary.Completion > 0f) {
             parts.Add(summary.Completion.ToString("0.#", CultureInfo.InvariantCulture) + "%");
         }
@@ -151,7 +152,7 @@ internal static class WorldUiTexts {
         var parts = new List<string>();
         if (character.Life == LifeState.Fallen) parts.Add(Fallen);
         else if (character.Life == LifeState.Bound) parts.Add(Bound);
-        if (character.Difficulty is { } difficulty) parts.Add($"Difficulty: {DifficultyRows.Name(difficulty)}");
+        if (character.Difficulty is { } difficulty) parts.Add(Texts.Get("characters.help_difficulty", ("difficulty", DifficultyRows.Name(difficulty))));
         var played = CharacterHelp(character.LastPlayedBy, character.LastPlayed);
         if (played.Length > 0) parts.Add(played);
         return string.Join(". ", parts);
@@ -168,9 +169,9 @@ internal static class WorldUiTexts {
 
     public static string CharacterHelp(string lastPlayedBy, DateTime lastPlayed) =>
         lastPlayedBy.Length == 0 && lastPlayed == default ? ""
-        : lastPlayedBy.Length == 0 ? $"Last played {When(lastPlayed)}"
-        : lastPlayed == default ? $"Last played by {lastPlayedBy}"
-        : $"Last played {When(lastPlayed)} by {lastPlayedBy}";
+        : lastPlayedBy.Length == 0 ? Texts.Get("characters.help_last_played", ("date", When(lastPlayed)))
+        : lastPlayed == default ? Texts.Get("characters.help_last_player", ("player", lastPlayedBy))
+        : Texts.Get("characters.help_last_played_by", ("date", When(lastPlayed)), ("player", lastPlayedBy));
 
     /// <summary>
     /// The game's own name of a map zone such as <c>MOSS_CAVE</c>, in the game's language; its ID made readable where
@@ -189,18 +190,20 @@ internal static class WorldUiTexts {
         var days = (DateTime.Now.Date - local.Date).Days;
         var time = local.ToString("HH:mm", CultureInfo.InvariantCulture);
         return days switch {
-            0 => $"today at {time}",
-            1 => $"yesterday at {time}",
-            _ => $"on {local.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}"
+            0 => Texts.Get("dates.today_in_sentence", ("time", time)),
+            1 => Texts.Get("dates.yesterday_in_sentence", ("time", time)),
+            _ => On(local.ToString("d MMM yyyy", CultureInfo.InvariantCulture))
         };
     }
+
+    private static string On(string date) => Texts.Get("dates.on_date", ("date", date));
 
     private static string When(DateTime utc) {
         var local = Local(utc);
         var days = (DateTime.Now.Date - local.Date).Days;
         var time = local.ToString("HH:mm", CultureInfo.InvariantCulture);
-        if (days == 0) return $"today {time}";
-        if (days == 1) return $"yesterday {time}";
+        if (days == 0) return Texts.Get("dates.today", ("time", time));
+        if (days == 1) return Texts.Get("dates.yesterday", ("time", time));
         return local.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
     }
 }
