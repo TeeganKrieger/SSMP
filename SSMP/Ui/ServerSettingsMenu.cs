@@ -811,7 +811,7 @@ internal class ServerSettingsMenu {
     private static string DefaultNote(string value) => Texts.Get("server_settings.default", ("value", value));
 
     private static string NeedsHelp(SettingInfo info) =>
-        $"{info.Help} Needs \"{SettingCatalog.Find(info.Parent!)!.Name}\".";
+        Texts.Get("server_settings.needs", ("help", info.Help), ("setting", SettingCatalog.Find(info.Parent!)!.Name));
 
     #endregion
 

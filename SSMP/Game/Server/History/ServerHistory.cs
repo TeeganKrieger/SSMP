@@ -165,9 +165,7 @@ internal class ServerHistory {
         var there = _players().Where(p => p.CurrentScene == scene && !IsOutsider(p.Id))
                               .OrderBy(p => p.Id == by ? 0 : 1).ThenBy(p => p.Id).ToList();
         var names = there.Select(p => p.Username).ToList();
-        var all = names.Count == 1
-            ? names[0]
-            : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];
+        var all = Texts.JoinNames(names);
 
         if (IsQuiet?.Invoke() == true) {
             Noted?.Invoke(new HistoryEntry { Kind = HistoryKind.World, Subject = flag, Players = all });

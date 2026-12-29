@@ -620,7 +620,7 @@ internal partial class ServerWorldManager : IDisposable {
 
     private void NotifyDiskError(Peer peer) =>
         _notify(peer.Id, peer.IsHost || peer.IsAdmin?.Invoke() == true
-            ? "Warning: the world is not being saved! Check the server's disk space; its log says why."
+            ? Texts.Get("session.not_saved_server")
             : Texts.Get("session.not_saved"));
 
     /// <summary>Take the world of the running server into the file.</summary>

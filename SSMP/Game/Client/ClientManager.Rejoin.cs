@@ -97,7 +97,7 @@ internal partial class ClientManager {
                 TestEventLog.Log("hunt_rejoin", ("step", "join"), ("attempt", attempt));
                 if (attempt > 1) {
                     var again = join.Auto ? HuntUiTexts.Retrying : HuntUiTexts.NoAnswer;
-                    cover.Say($"{again} ({attempt} of {RejoinAttempts})...");
+                    cover.Say(Texts.Get("errors.session.retrying", ("again", again), ("attempt", attempt), ("attempts", RejoinAttempts)));
                 }
                 _autoConnect = join.Auto;
                 Connect(join.Address, join.Port, join.Username, join.Transport, join.Fallback);

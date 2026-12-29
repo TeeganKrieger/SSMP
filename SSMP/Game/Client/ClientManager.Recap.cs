@@ -29,12 +29,12 @@ internal partial class ClientManager {
             return;
         }
 
-        UiManager.InternalChatBox.AddMessage($"Player '{username}' connected to the server");
+        UiManager.InternalChatBox.AddMessage(Texts.Get("chat_news.connected", ("name", username)));
     }
 
     private void SayLeft(string username, bool timedOut) {
         if (timedOut) {
-            UiManager.InternalChatBox.AddMessage($"Player '{username}' timed out");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("chat_news.timed_out", ("name", username)));
         } else if (InHuntWorld) {
             _rejoinLines.Left(username, Time.unscaledTime);
             if (_watchingLeft) return;
@@ -42,7 +42,7 @@ internal partial class ClientManager {
             _watchingLeft = true;
             MonoBehaviourUtil.Instance.OnUpdateEvent += SayWhoStayedAway;
         } else {
-            UiManager.InternalChatBox.AddMessage($"Player '{username}' disconnected from the server");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("chat_news.disconnected", ("name", username)));
         }
     }
 
@@ -50,7 +50,7 @@ internal partial class ClientManager {
         // Of a session that is over there is nothing to say
         if (!_netClient.IsConnected) _rejoinLines.Forget();
         foreach (var name in _rejoinLines.Due(Time.unscaledTime)) {
-            UiManager.InternalChatBox.AddMessage($"Player '{name}' disconnected from the server");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("chat_news.disconnected", ("name", name)));
         }
     }
 }

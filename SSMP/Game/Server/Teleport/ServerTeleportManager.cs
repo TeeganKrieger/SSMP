@@ -144,28 +144,28 @@ internal class ServerTeleportManager {
         reason = null;
 
         if (player.Id == target.Id) {
-            reason = "Cannot teleport to yourself";
+            reason = Texts.Get("teleport.server.self");
         } else if (_serverManager.Worlds?.InMatch == true) {
-            reason = "Teleporting is off during a match";
+            reason = Texts.Get("teleport.server.during_match");
         } else if (IsSteelSoul && !_serverSettings.AllowTeleport) {
-            reason = "Teleporting is disabled in this world";
+            reason = Texts.Get("teleport.server.disabled_in_world");
         } else if (_serverManager.Worlds?.IsCarrying(player.Id) == true) {
-            reason = $"'{player.Username}' carries a cocoon";
+            reason = Texts.Get("teleport.server.carries_cocoon", ("player", player.Username));
         } else if (_serverManager.Worlds?.IsDead(player.Id) == true ||
                    _serverManager.Worlds?.IsDead(target.Id) == true) {
-            reason = "The dead cannot teleport or be teleported to";
+            reason = Texts.Get("teleport.server.dead");
         } else if (string.IsNullOrEmpty(player.CurrentScene)) {
-            reason = $"'{player.Username}' is not in a scene (loading or in a menu)";
+            reason = Texts.Get("teleport.server.not_in_scene", ("player", player.Username));
         } else if (string.IsNullOrEmpty(target.CurrentScene) || target.Position == null) {
-            reason = $"'{target.Username}' is not in a scene (loading or in a menu)";
+            reason = Texts.Get("teleport.server.not_in_scene", ("player", target.Username));
         } else if (IsLockedOut?.Invoke(player.Id, target.CurrentScene) == true) {
-            reason = "You fell in this boss fight, you can join again when it is over";
+            reason = Texts.Get("teleport.server.you_fell");
         } else if (player.CurrentScene != target.CurrentScene && IsInBossFight(target)) {
-            reason = $"'{target.Username}' is in a boss fight, joining boss fights is not supported";
+            reason = Texts.Get("teleport.server.target_in_fight", ("player", target.Username));
         } else if (player.CurrentScene != target.CurrentScene && IsMemoryScene(player.CurrentScene)) {
-            reason = $"'{player.Username}' is in a memory, teleporting out of memories is not supported";
+            reason = Texts.Get("teleport.server.you_in_memory", ("player", player.Username));
         } else if (player.CurrentScene != target.CurrentScene && IsMemoryScene(target.CurrentScene)) {
-            reason = $"'{target.Username}' is in a memory, teleporting into memories is not supported";
+            reason = Texts.Get("teleport.server.target_in_memory", ("player", target.Username));
         }
 
         if (reason != null) {

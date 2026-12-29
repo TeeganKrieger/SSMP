@@ -242,7 +242,5 @@ internal class ServerNews {
         TestEventLog.Log("news_sent", ("kind", kind.ToString()), ("subject", subject), ("players", players));
     }
 
-    private static string Join(IReadOnlyList<string> names) => names.Count == 1
-        ? names[0]
-        : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];
+    private static string Join(IReadOnlyList<string> names) => Texts.JoinNames(names);
 }

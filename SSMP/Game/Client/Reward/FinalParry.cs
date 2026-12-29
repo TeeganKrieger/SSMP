@@ -93,7 +93,7 @@ internal class FinalParry {
         _openUntil = Time.unscaledTime + PromptSeconds;
         // The game's own reminder, as the scene host gets it
         EventRegister.SendEvent("PARRY REMINDER");
-        UiManager.InternalChatBox.AddMessage("Parry now with the Quick Cast button!");
+        UiManager.InternalChatBox.AddMessage(Texts.Get("prompts.parry_now"));
         TestEventLog.Log("final_parry_prompt");
     }
 

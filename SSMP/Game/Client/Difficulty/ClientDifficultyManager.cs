@@ -227,7 +227,7 @@ internal class ClientDifficultyManager {
         );
 
         if (announce) {
-            UiManager.InternalChatBox.AddMessage($"The difficulty of your character is now: {_profile.Preset}");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("chat_news.difficulty_of_character", ("preset", _profile.Preset)));
         }
     }
 
@@ -248,7 +248,7 @@ internal class ClientDifficultyManager {
         );
 
         if (announce) {
-            UiManager.InternalChatBox.AddMessage($"Your difficulty is now: {_profile.Preset}");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("chat_news.difficulty_now", ("preset", _profile.Preset)));
         }
 
         if (_netClient.IsConnected) {

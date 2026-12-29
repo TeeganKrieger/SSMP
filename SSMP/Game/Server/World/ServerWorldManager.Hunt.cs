@@ -99,7 +99,7 @@ internal partial class ServerWorldManager : IHuntWorld, IHuntAdmin {
     }
 
     public string? AdminHuntAction(HuntAction action, string by) {
-        string? refusal = "No Manhunt world is open.";
+        string? refusal = Texts.Get("manhunt.answers.no_manhunt_world");
         InHunt(hunt => refusal = hunt.Manage(action, by));
         return refusal;
     }

@@ -81,7 +81,7 @@ internal class ClientReturnManager {
         }
 
         if (!bySystem && !_isHost() && !_serverSettings.AllowReturn) {
-            Refuse(Texts.Get("return.disabled"), "/return is disabled on this server", from);
+            Refuse("disabled", Texts.Get("return.disabled"), from);
             return;
         }
 
@@ -112,13 +112,13 @@ internal class ClientReturnManager {
 
         if ((dead || gameManager.RespawningHero) && !force) {
             // The game is already respawning the hero
-            Refuse(Texts.Get("return.respawning"), "You are already respawning. If it never finishes use /return force", from);
+            Refuse("respawning", Texts.Get("return.respawning"), from);
             return;
         }
 
         var scene = SceneManager.GetActiveScene().name;
         if (gameManager.IsInSceneTransition || heroController.transitionState != HeroTransitionState.WAITING_TO_TRANSITION) {
-            Refuse(Texts.Get("return.transition"), "Cannot return during a scene transition (try /unstick if it never ends)", from);
+            Refuse("transition", Texts.Get("return.transition"), from);
             return;
         }
 
@@ -141,7 +141,7 @@ internal class ClientReturnManager {
             if (_inBossFight()) {
                 Refuse(
                     "boss_fight",
-                    "Cannot return during a boss fight. If you are stuck in the arena use /return force",
+                    Texts.Get("return.boss_fight"),
                     from
                 );
                 return;
@@ -151,7 +151,7 @@ internal class ClientReturnManager {
                 heroController.controlReqlinquished || state.isInCutsceneMovement) {
                 Refuse(
                     "busy",
-                    "Cannot return right now (cutscene, dialogue or paused). If you are stuck use /return force",
+                    Texts.Get("return.busy_stuck"),
                     from
                 );
                 return;

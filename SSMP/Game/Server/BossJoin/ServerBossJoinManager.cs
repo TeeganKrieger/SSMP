@@ -86,7 +86,7 @@ internal class ServerBossJoinManager {
         if (player == null || string.IsNullOrEmpty(player.CurrentScene) || player.CurrentScene != data.Scene) {
             // Sent for a scene the player has left meanwhile
             if (player != null && data.Kind == BossJoinKind.Request) {
-                Refuse(player, data.Scene, "you are not in that room");
+                Refuse(player, data.Scene, Texts.Get("join_fight.refusals.not_in_room"));
             }
 
             return;
@@ -124,11 +124,11 @@ internal class ServerBossJoinManager {
         var scene = player.CurrentScene;
 
         string? reason = null;
-        if (_settings.BossJoinMode == (byte) BossJoinMode.Off || IsOff?.Invoke() == true) reason = "joining is turned off";
-        else if (!_tracker.IsFightRunning(scene)) reason = "no boss fight runs here";
-        else if (IsCarrying(player.Id)) reason = "you carry a cocoon";
-        else if (_isLockedOut(player.Id, scene)) reason = "you fell in this fight";
-        else if (_isOut(player.Id) || _tracker.IsFallen(scene, player.Id)) reason = "you are in the fight already";
+        if (_settings.BossJoinMode == (byte) BossJoinMode.Off || IsOff?.Invoke() == true) reason = Texts.Get("join_fight.refusals.turned_off");
+        else if (!_tracker.IsFightRunning(scene)) reason = Texts.Get("join_fight.refusals.no_fight");
+        else if (IsCarrying(player.Id)) reason = Texts.Get("join_fight.refusals.carrying");
+        else if (_isLockedOut(player.Id, scene)) reason = Texts.Get("join_fight.refusals.fell");
+        else if (_isOut(player.Id) || _tracker.IsFallen(scene, player.Id)) reason = Texts.Get("join_fight.refusals.already_in");
 
         if (reason != null) {
             Refuse(player, scene, reason);
@@ -160,8 +160,8 @@ internal class ServerBossJoinManager {
         Refuse(
             player, scene,
             IsAlone(scene, player.Id)
-                ? "nobody else is alive in the fight, you can walk in"
-                : "nobody is at the boss right now, try again"
+                ? Texts.Get("join_fight.refusals.nobody_alive")
+                : Texts.Get("join_fight.refusals.nobody_at_boss")
         );
     }
 

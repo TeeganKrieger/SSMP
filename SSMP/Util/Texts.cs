@@ -27,6 +27,11 @@ internal static class Texts {
 
     private static Dictionary<string, string>? _texts;
 
+    /// <summary>"Ann", "Ann and Ben" or "Ann, Ben and Cat".</summary>
+    public static string JoinNames(IReadOnlyList<string> names) => names.Count == 1
+        ? names[0]
+        : Get("lists.last", ("list", string.Join(", ", names.Take(names.Count - 1))), ("last", names[names.Count - 1]));
+
     /// <summary>
     /// The texts of one section by their keys, for a list that is looked up by the game's names. Made anew each time.
     /// </summary>

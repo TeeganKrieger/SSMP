@@ -1295,7 +1295,7 @@ internal class BossJoinManager {
             var prompt = text == null ? null : JoinPrompt.Get();
             if (prompt != null) {
                 _prompt = prompt;
-                prompt.Show(offer == null ? "" : "Double tap", offer ?? text!, offer != null, small);
+                prompt.Show(offer == null ? "" : Texts.Get("join_fight.double_tap"), offer ?? text!, offer != null, small);
                 _textGroup?.SetActive(false);
                 _smallGroup?.SetActive(false);
                 return;

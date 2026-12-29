@@ -106,7 +106,7 @@ internal class WishCredit {
                 // pressed, while this player goes on playing somewhere else
                 Credited?.Invoke(wish.Quest);
                 quest.TryEndQuest(null, false, true, false);
-                UiManager.InternalChatBox.AddMessage($"Wish granted: {quest.GetPopupName()}");
+                UiManager.InternalChatBox.AddMessage(Texts.Get("quests.wish_granted", ("wish", quest.GetPopupName())));
                 TestEventLog.Log("wish_credited", ("quest", wish.Quest), ("scene", scene));
                 continue;
             }

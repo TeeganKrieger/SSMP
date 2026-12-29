@@ -55,9 +55,7 @@ internal partial class EndingSync {
         if (_actThreeNewsAt is { } due && Time.unscaledTime >= due) {
             _actThreeNewsAt = null;
             var names = _snarers.ToArray();
-            var players = names.Length == 0 ? "" :
-                names.Length == 1 ? names[0] :
-                string.Join(", ", names.Take(names.Length - 1)) + " and " + names[^1];
+            var players = names.Length == 0 ? "" : Texts.JoinNames(names);
 
             var line = players.Length == 0
                 ? Texts.Get("ending.act_three")

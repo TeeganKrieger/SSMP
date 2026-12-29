@@ -64,7 +64,7 @@ internal class CatchUpApplier {
     /// <summary>A command of an admin.</summary>
     public void Handle(PersonalRequest request, Action<string> reply) {
         if (!_netClient.IsConnected || !IsSessionCharacter(out var pd)) {
-            reply("Their character is not loaded yet, try again");
+            reply(Texts.Get("commands.give.not_loaded"));
             return;
         }
 
@@ -73,14 +73,14 @@ internal class CatchUpApplier {
                 _waiting.Add((request.Grants, reply, request.By));
             } else if (request.Get != null) {
                 reply(Field(request.Get) is { } field
-                    ? $"PlayerData {field.Name} = {Text(field.GetValue(pd))}"
-                    : $"There is no PlayerData field '{request.Get}'");
+                    ? Texts.Get("commands.give.field_value", ("field", field.Name), ("value", Text(field.GetValue(pd))))
+                    : Texts.Get("commands.give.no_field", ("field", request.Get)));
             } else if (request.Set != null) {
                 reply(Write(pd, request.Set, request.Value, request.By));
             }
         } catch (Exception e) {
             Logger.Warn($"Could not carry out the command of {request.By}: {e}");
-            reply($"It did not work: {e.Message}");
+            reply(Texts.Get("commands.give.did_not_work", ("error", e.Message)));
         }
     }
 
@@ -327,7 +327,7 @@ internal class CatchUpApplier {
 
     private string Write(PlayerData pd, string name, string text, string by) {
         var field = Field(name);
-        if (field == null) return $"There is no PlayerData field '{name}'";
+        if (field == null) return Texts.Get("commands.give.no_field", ("field", name));
 
         object? value = null;
         if (field.FieldType == typeof(bool) && bool.TryParse(text, out var on)) value = on;
@@ -337,13 +337,13 @@ internal class CatchUpApplier {
                  float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real)) value = real;
         else if (field.FieldType == typeof(string)) value = text;
 
-        if (value == null) return $"Cannot set {field.Name} ({field.FieldType.Name}) to '{text}'";
+        if (value == null) return Texts.Get("commands.give.cannot_set", ("field", field.Name), ("type", field.FieldType.Name), ("text", text));
 
         var previous = Text(field.GetValue(pd));
         field.SetValue(pd, value);
         Changed?.Invoke(null);
-        UiManager.InternalChatBox.AddMessage($"{by} set {field.Name} to {Text(value)} for your character");
+        UiManager.InternalChatBox.AddMessage(Texts.Get("commands.give.set_for_you", ("by", by), ("field", field.Name), ("value", Text(value))));
         TestEventLog.Log("personal_set", ("name", field.Name), ("value", Text(value)), ("previous", previous), ("by", by));
-        return $"Set PlayerData {field.Name} to {Text(value)} (was {previous})";
+        return Texts.Get("commands.give.field_set", ("field", field.Name), ("value", Text(value)), ("previous", previous));
     }
 }

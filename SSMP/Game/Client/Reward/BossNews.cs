@@ -132,11 +132,7 @@ internal class BossNews {
 
     private static string Marked(string name) => Game.History.NewsTables.Marked(name, ChatBox.IconMarker);
 
-    private static string Join(List<string> names) =>
-        names.Count == 1
-            ? names[0]
-            : Texts.Get("items.last_of_list",
-                ("list", string.Join(", ", names.Take(names.Count - 1))), ("last", names[names.Count - 1]));
+    private static string Join(List<string> names) => Texts.JoinNames(names);
 
     /// <summary>The boss's small picture in the journal's list, else the journal's sign.</summary>
     private static Sprite? BossPicture(string record) {

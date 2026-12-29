@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json;
 using SSMP.Networking.Packet;
+using SSMP.Util;
 
 namespace SSMP.Game.Settings;
 
@@ -133,12 +134,12 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
     /// <summary>
     /// The names of the individually settable settings, with a short description of each.
     /// </summary>
-    public static readonly IReadOnlyList<(string Name, string Description)> SettingDescriptions = [
-        ("damagetaken", "damage taken in % (10-400, or 0.1x-4x; rounded down, min 1 mask)"),
-        ("maxhit", "max masks of damage per hit (0-10, 0 = no cap)"),
-        ("damagedealt", "damage dealt to enemies in % (10-1000, or 0.1x-10x)"),
-        ("hazardprotection", "hazards respawn without damage (true/false)"),
-        ("invuln", "invulnerability time after a hit in % (50-1000, or 0.5x-10x)")
+    public static IReadOnlyList<(string Name, string Description)> SettingDescriptions => [
+        ("damagetaken", Texts.Get("commands.difficulty_values.damage_taken")),
+        ("maxhit", Texts.Get("commands.difficulty_values.max_hit")),
+        ("damagedealt", Texts.Get("commands.difficulty_values.damage_dealt")),
+        ("hazardprotection", Texts.Get("commands.difficulty_values.hazard_protection")),
+        ("invuln", Texts.Get("commands.difficulty_values.invulnerability"))
     ];
 
     /// <summary>Values offered by the UI for <see cref="DamageTakenMultiplier"/>.</summary>
@@ -305,9 +306,9 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
             return false;
         }
 
-        message = $"{settingName} set to {applied}";
+        message = Texts.Get("commands.difficulty_values.set_to", ("name", settingName), ("value", applied));
         if (requested != null) {
-            message += $" (requested {requested}, clamped to the allowed range)";
+            message += Texts.Get("commands.difficulty_values.clamped", ("requested", requested));
         }
 
         UpdatePresetName();
@@ -354,14 +355,14 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
             case "maxdamage":
             case "maxdamageperhit":
                 if (!byte.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var maxHit)) {
-                    error = "Please provide a whole number between 0 and 10";
+                    error = Texts.Get("commands.difficulty_values.whole_number");
                     return false;
                 }
 
                 settingName = "maxhit";
                 MaxDamagePerHit = System.Math.Min(maxHit, MaxMaxDamagePerHit);
                 requested = maxHit == MaxDamagePerHit ? null : maxHit.ToString(CultureInfo.InvariantCulture);
-                applied = MaxDamagePerHit == 0 ? "no cap" : $"{MaxDamagePerHit} mask(s)";
+                applied = MaxDamagePerHit == 0 ? Texts.Get("commands.difficulty_values.no_cap") : Texts.Get("commands.difficulty_values.masks", ("masks", MaxDamagePerHit));
                 break;
             case "damagedealt":
             case "damagedealtmultiplier":
@@ -590,7 +591,7 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
 
         if (!float.TryParse(toParse.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out result) ||
             float.IsNaN(result) || float.IsInfinity(result)) {
-            error = "Please provide a percentage such as 50 or 50%, or a multiplier such as 0.5x";
+            error = Texts.Get("commands.difficulty_values.percentage");
             return false;
         }
 
@@ -621,7 +622,7 @@ internal class DifficultyProfile : IEquatable<DifficultyProfile> {
                 return true;
             default:
                 result = false;
-                error = "Please provide a boolean value (true/false)";
+                error = Texts.Get("commands.difficulty_values.boolean");
                 return false;
         }
     }

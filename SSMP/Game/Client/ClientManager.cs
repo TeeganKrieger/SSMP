@@ -1081,8 +1081,8 @@ internal partial class ClientManager : IClientManager {
                 ConnectionFailedReason.SocketException or ConnectionFailedReason.IOException or
                 ConnectionFailedReason.Other) {
             var detail = result is ConnectionFailedMessageResult rejected ? rejected.Message : result.Reason.ToString();
-            _uiManager.ShowSessionMessage($"Could not connect: {detail}");
-            _uiManager.ShowTitleNotice($"Could not connect: {detail}");
+            _uiManager.ShowSessionMessage(Texts.Get("errors.session.could_not_connect", ("detail", detail)));
+            _uiManager.ShowTitleNotice(Texts.Get("errors.session.could_not_connect", ("detail", detail)));
         }
 
         if (result.Reason == ConnectionFailedReason.UsernameTaken) {

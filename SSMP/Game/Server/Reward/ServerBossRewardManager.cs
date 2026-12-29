@@ -141,8 +141,7 @@ internal class ServerBossRewardManager {
     /// </summary>
     public void AnnounceWin(ushort id, string boss, string record) => AnnounceDefeat("boss:" + boss, RoomOf(id), record);
 
-    private static string JoinNames(List<string> names) =>
-        names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];
+    private static string JoinNames(List<string> names) => Texts.JoinNames(names);
 
     /// <summary>
     /// The players that are in the same scene as the given player, with that player.

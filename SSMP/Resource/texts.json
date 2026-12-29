@@ -146,7 +146,9 @@
       "version_mismatch": "Could not connect: version mismatch. Server runs SSMP {server}, you run SSMP {you}",
       "addon_disabled": "{addon} (disabled)",
       "addon_installed": "{addon} (installed)",
-      "addon_missing": "{addon} (missing)"
+      "addon_missing": "{addon} (missing)",
+      "could_not_connect": "Could not connect: {detail}",
+      "retrying": "{again} ({attempt} of {attempts})..."
     },
     "server": {
       "banned": "You are banned from this server.",
@@ -311,7 +313,8 @@
     "damaged_loaded_backup": "The world file was damaged, so an older version was loaded. Recent progress may be missing.",
     "saved_again": "The world is saved again.",
     "not_saved": "Warning: the world is not being saved! Tell whoever runs the server.",
-    "room_differs": "This room is different in the host's world. If you are stuck here, stand up and use /return force"
+    "room_differs": "This room is different in the host's world. If you are stuck here, stand up and use /return force",
+    "not_saved_server": "Warning: the world is not being saved! Check the server's disk space; its log says why."
   },
   "server_settings": {
     "groups": {
@@ -618,7 +621,8 @@
       "teams_off": "Teams are no longer enabled",
       "skins_on": "Skins are now enabled",
       "skins_off": "Skins are no longer enabled"
-    }
+    },
+    "needs": "{help} Needs \"{setting}\"."
   },
   "difficulty": {
     "preset_row": "Preset",
@@ -1180,7 +1184,8 @@
       "already_runs": "The match runs already.",
       "too_few": "A match needs at least two players.",
       "no_runner": "Somebody has to be a runner.",
-      "no_hunter": "Somebody has to be a hunter."
+      "no_hunter": "Somebody has to be a hunter.",
+      "no_manhunt_world": "No Manhunt world is open."
     },
     "notices": {
       "paused_by": "{player} paused the match.",
@@ -1319,7 +1324,18 @@
     "started_double_tap": "{name} has started. Double tap {button} to join",
     "double_tap_gauntlet": "Double tap {button}: join the gauntlet",
     "double_tap_fight": "Double tap {button}: join the boss fight",
-    "left_room": "you left the room"
+    "left_room": "you left the room",
+    "double_tap": "Double tap",
+    "refusals": {
+      "not_in_room": "you are not in that room",
+      "turned_off": "joining is turned off",
+      "no_fight": "no boss fight runs here",
+      "carrying": "you carry a cocoon",
+      "fell": "you fell in this fight",
+      "already_in": "you are in the fight already",
+      "nobody_alive": "nobody else is alive in the fight, you can walk in",
+      "nobody_at_boss": "nobody is at the boss right now, try again"
+    }
   },
   "ending": {
     "act_three": "Mother Silk is snared. Act 3 has begun.",
@@ -1331,10 +1347,12 @@
     "busy": "Cannot return right now (loading or in a menu)",
     "at_bench": "You are already at a bench",
     "returning": "Returning to your last bench ({room})",
-    "disabled": "disabled",
-    "respawning": "respawning",
-    "transition": "transition",
-    "wait": "Please wait {seconds}s before using /return again"
+    "disabled": "/return is disabled on this server",
+    "respawning": "You are already respawning. If it never finishes use /return force",
+    "transition": "Cannot return during a scene transition (try /unstick if it never ends)",
+    "wait": "Please wait {seconds}s before using /return again",
+    "boss_fight": "Cannot return during a boss fight. If you are stuck in the arena use /return force",
+    "busy_stuck": "Cannot return right now (cutscene, dialogue or paused). If you are stuck use /return force"
   },
   "teleport": {
     "already": "A teleport is already in progress",
@@ -1353,7 +1371,19 @@
     "scene_timeout": "Timed out while changing scene",
     "cannot": "Cannot teleport: {reason}",
     "no_transition": "Game did not start the scene transition",
-    "failed": "Teleport failed: {reason}"
+    "failed": "Teleport failed: {reason}",
+    "server": {
+      "self": "Cannot teleport to yourself",
+      "during_match": "Teleporting is off during a match",
+      "disabled_in_world": "Teleporting is disabled in this world",
+      "carries_cocoon": "'{player}' carries a cocoon",
+      "dead": "The dead cannot teleport or be teleported to",
+      "not_in_scene": "'{player}' is not in a scene (loading or in a menu)",
+      "you_fell": "You fell in this boss fight, you can join again when it is over",
+      "target_in_fight": "'{player}' is in a boss fight, joining boss fights is not supported",
+      "you_in_memory": "'{player}' is in a memory, teleporting out of memories is not supported",
+      "target_in_memory": "'{player}' is in a memory, teleporting into memories is not supported"
+    }
   },
   "news": {
     "bell_places": {
@@ -1512,8 +1542,7 @@
     "many_crafting_kit": "{count} Crafting Kit upgrades",
     "one_tool_pouch": "a Tool Pouch upgrade",
     "many_tool_pouch": "{count} Tool Pouch upgrades",
-    "two_things": "{first} and {second}",
-    "last_of_list": "{list} and {last}"
+    "two_things": "{first} and {second}"
   },
   "rewards": {
     "received": "You received {items}.",
@@ -1535,7 +1564,14 @@
       "the_server": "The server",
       "unknown_item_see_list": "Unknown item '{wanted}', see {trigger} list {wanted}",
       "and_more_add_a_filter": "and {count} more, add a filter",
-      "also_tool_crest_item_by": "Also: tool:<name>, crest:<name>, item:<name> by the game's names, and catchup"
+      "also_tool_crest_item_by": "Also: tool:<name>, crest:<name>, item:<name> by the game's names, and catchup",
+      "not_loaded": "Their character is not loaded yet, try again",
+      "field_value": "PlayerData {field} = {value}",
+      "no_field": "There is no PlayerData field '{field}'",
+      "did_not_work": "It did not work: {error}",
+      "cannot_set": "Cannot set {field} ({type}) to '{text}'",
+      "set_for_you": "{by} set {field} to {value} for your character",
+      "field_set": "Set PlayerData {field} to {value} (was {previous})"
     },
     "name": {
       "rule": "Use up to 20 letters and digits.",
@@ -1791,6 +1827,20 @@
       "steel_soul": "Steel Soul",
       "mode_and_preset": "{mode}, preset {preset}",
       "run_over_row": "{row}, run over"
+    },
+    "difficulty_values": {
+      "damage_taken": "damage taken in % (10-400, or 0.1x-4x; rounded down, min 1 mask)",
+      "max_hit": "max masks of damage per hit (0-10, 0 = no cap)",
+      "damage_dealt": "damage dealt to enemies in % (10-1000, or 0.1x-10x)",
+      "hazard_protection": "hazards respawn without damage (true/false)",
+      "invulnerability": "invulnerability time after a hit in % (50-1000, or 0.5x-10x)",
+      "set_to": "{name} set to {value}",
+      "clamped": " (requested {requested}, clamped to the allowed range)",
+      "whole_number": "Please provide a whole number between 0 and 10",
+      "no_cap": "no cap",
+      "masks": "{masks} mask(s)",
+      "percentage": "Please provide a percentage such as 50 or 50%, or a multiplier such as 0.5x",
+      "boolean": "Please provide a boolean value (true/false)"
     }
   },
   "chat_news": {
@@ -1815,7 +1865,12 @@
     "word_silk_heart": "Silk Heart",
     "word_needle": "needle",
     "renamed": "{old} is now called {name}.",
-    "difficulty_set": "{by} set the difficulty of {character} to {preset}."
+    "difficulty_set": "{by} set the difficulty of {character} to {preset}.",
+    "connected": "Player '{name}' connected to the server",
+    "timed_out": "Player '{name}' timed out",
+    "disconnected": "Player '{name}' disconnected from the server",
+    "difficulty_of_character": "The difficulty of your character is now: {preset}",
+    "difficulty_now": "Your difficulty is now: {preset}"
   },
   "history": {
     "away": "while you were away",
@@ -1854,6 +1909,13 @@
     "completed_by": "{quest} was completed by {player}.",
     "nothing_taken": "{sentence} Nothing was taken from you.",
     "shards_returned": "{amount} shell shards of your donation were returned",
-    "rosaries_returned": "{amount} rosaries of your donation were returned"
+    "rosaries_returned": "{amount} rosaries of your donation were returned",
+    "wish_granted": "Wish granted: {wish}"
+  },
+  "prompts": {
+    "parry_now": "Parry now with the Quick Cast button!"
+  },
+  "lists": {
+    "last": "{list} and {last}"
   }
 }
