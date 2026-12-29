@@ -490,7 +490,9 @@ internal partial class BossDeathManager {
         } else if (_teleportManager.TryReloadScene()) {
             _reloadRoom = null;
             UiManager.InternalChatBox.AddMessage(
-                $"The {(_arenaSync.HasGauntlet ? "gauntlet" : "boss fight")} was lost, the room resets"
+                _arenaSync.HasGauntlet
+                ? Texts.Get("downed.gauntlet_lost")
+                : Texts.Get("downed.fight_lost")
             );
             TestEventLog.Log("boss_reset_reload", ("ok", true), ("scene", SceneUtil.GetCurrentSceneName()));
         } else if (_reloadLateAt > 0f && Time.unscaledTime > _reloadLateAt) {
@@ -519,7 +521,7 @@ internal partial class BossDeathManager {
             _insideSince = Time.unscaledTime;
         } else if (Time.unscaledTime - _insideSince >= BlockedInsideSeconds) {
             _insideSince = 0f;
-            UiManager.InternalChatBox.AddMessage("You fell in this fight and cannot rejoin it");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("downed.cannot_rejoin"));
             TestEventLog.Log(
                 "respawn_blocked_door", ("scene", SceneUtil.GetCurrentSceneName()), ("action", "returned")
             );

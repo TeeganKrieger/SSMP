@@ -228,11 +228,11 @@ internal partial class RunManager {
         if (_status is not { Over: false } || _mine?.Life != LifeState.Bound ||
             _status.Cocoons.FirstOrDefault(c => c.Character == _mine.Id) is not { } cocoon) return places;
 
-        if (cocoon.Carrier == null) places.Add(new WatchPlace(cocoon.Scene, cocoon.X, cocoon.Y, "Your cocoon"));
+        if (cocoon.Carrier == null) places.Add(new WatchPlace(cocoon.Scene, cocoon.X, cocoon.Y, Texts.Get("cocoons.your_cocoon")));
         if (cocoon.BodyScene.Length > 0 && !places.Any(p => p.Scene == cocoon.BodyScene && Vector2.Distance(
                 new Vector2(p.X, p.Y), new Vector2(cocoon.BodyX, cocoon.BodyY)
             ) < SamePlace)) {
-            places.Add(new WatchPlace(cocoon.BodyScene, cocoon.BodyX, cocoon.BodyY, "Your body", 1));
+            places.Add(new WatchPlace(cocoon.BodyScene, cocoon.BodyX, cocoon.BodyY, Texts.Get("cocoons.your_body"), 1));
         }
 
         return places;
@@ -494,11 +494,11 @@ internal partial class RunManager {
         // The one below the other
         Offer(
             ref _giveUpPrompt, CanGiveUp, HeroActionButton.DREAM_NAIL,
-            Time.unscaledTime <= _giveUpArmed ? "Hold again to give up for good" : "Give up", CanEndRun ? PromptStep : 0f
+            Time.unscaledTime <= _giveUpArmed ? Texts.Get("cocoons.hold_give_up") : Texts.Get("cocoons.give_up"), CanEndRun ? PromptStep : 0f
         );
         Offer(
             ref _endPrompt, CanEndRun, HeroActionButton.JUMP,
-            Time.unscaledTime <= _endArmed ? "Hold again to end the run" : "End the run", 0f
+            Time.unscaledTime <= _endArmed ? Texts.Get("cocoons.hold_end_run") : Texts.Get("cocoons.end_run"), 0f
         );
     }
 
@@ -518,7 +518,7 @@ internal partial class RunManager {
 
         prompt.Lift = lift;
         prompt.WithoutHud = true;
-        prompt.Show("Hold", text, true, true, button);
+        prompt.Show(Texts.Get("cocoons.hold"), text, true, true, button);
     }
 
     private void HidePrompts() {

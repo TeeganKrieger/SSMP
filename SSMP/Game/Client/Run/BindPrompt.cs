@@ -34,7 +34,7 @@ internal class BindPrompt {
             var marker = prefab.Spawn();
             // Its own words are from the game's sheet, which has none for this
             var label = Field<TMP_Text>(marker, "label");
-            if (label != null) label.text = "Bind";
+            if (label != null) label.text = Texts.Get("cocoons.bind_marker");
             marker.SetOwner(body.gameObject);
             marker.SetFollowing(body, Vector3.up * Height);
             marker.Show();

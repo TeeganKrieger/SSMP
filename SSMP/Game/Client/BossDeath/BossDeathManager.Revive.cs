@@ -318,10 +318,10 @@ internal partial class BossDeathManager {
             if (target is { } body) {
                 _closer = null;
                 _revivePrompt.Over = body.Body;
-                _revivePrompt.Show("", $"Revive {body.Name}", true, true, HeroActionButton.CAST);
+                _revivePrompt.Show("", Texts.Get("downed.revive", ("player", body.Name)), true, true, HeroActionButton.CAST);
             } else if (_closer is { } far) {
                 _revivePrompt.Over = far.Body;
-                _revivePrompt.Show("", $"Stand closer to revive {far.Name}", false, true);
+                _revivePrompt.Show("", Texts.Get("downed.stand_closer", ("player", far.Name)), false, true);
             }
         } catch (Exception e) {
             _revivePromptBroken = true;

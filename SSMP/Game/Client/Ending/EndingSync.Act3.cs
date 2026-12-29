@@ -60,8 +60,8 @@ internal partial class EndingSync {
                 string.Join(", ", names.Take(names.Length - 1)) + " and " + names[^1];
 
             var line = players.Length == 0
-                ? "Mother Silk is snared. Act 3 has begun."
-                : $"{players} snared Mother Silk. Act 3 has begun.";
+                ? Texts.Get("ending.act_three")
+                : Texts.Get("ending.act_three_by", ("players", players));
             UiManager.InternalChatBox.AddMessage(line);
             ActThreeNews?.Invoke(players);
             TestEventLog.Log("act3_message", ("text", line));

@@ -60,7 +60,7 @@ internal partial class RunManager {
             ShowBindPrompt(null);
             if (Time.unscaledTime >= _bossHintAt) {
                 _bossHintAt = Time.unscaledTime + 30f;
-                Reply("Not during a boss fight.");
+                Reply(Texts.Get("cocoons.not_in_boss_fight"));
                 TestEventLog.Log("bind_body", ("step", "refused"), ("reason", "boss_fight"));
             }
 
@@ -143,7 +143,7 @@ internal partial class RunManager {
         }
 
         if (_bindPrompt == null) _bindPrompt = JoinPrompt.Create();
-        if (_bindPrompt != null) _bindPrompt.Show("", "Bind", true, true, HeroActionButton.CAST);
+        if (_bindPrompt != null) _bindPrompt.Show("", Texts.Get("cocoons.bind_prompt"), true, true, HeroActionButton.CAST);
     }
 
     private void EndBinding(string why) {

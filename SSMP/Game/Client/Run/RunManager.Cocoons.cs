@@ -366,10 +366,7 @@ internal partial class RunManager {
             if (Time.unscaledTime >= _fullToldAt) {
                 _fullToldAt = Time.unscaledTime + FullToldSeconds;
                 UiManager.InternalChatBox.AddMessage(
-                    (Rules.CocoonsCarried == 1
-                        ? "You already carry a cocoon."
-                        : $"You can carry {Rules.CocoonsCarried} cocoons.") +
-                    (Rules.CanDropCocoon ? " Double tap Taunt to put one down." : " Bring its player back first.")
+                    FullText(Rules.CocoonsCarried, Rules.CanDropCocoon)
                 );
                 TestEventLog.Log("run_pickup_full", ("character", character), ("carried", Carried.Count));
             }
@@ -414,7 +411,7 @@ internal partial class RunManager {
         }
 
         if (_hint == null) _hint = JoinPrompt.Create();
-        if (_hint != null) _hint.Show("Double tap", "Put the cocoon down", true, true, HeroActionButton.TAUNT);
+        if (_hint != null) _hint.Show(Texts.Get("cocoons.double_tap"), Texts.Get("cocoons.put_down"), true, true, HeroActionButton.TAUNT);
     }
 
     private Transform? CarrierTransform(ushort player) {
@@ -474,4 +471,17 @@ internal partial class RunManager {
     }
 
     private void OnMapClosed(GameMap map) => _map.Clear();
+
+    /// <summary>What a player reads who cannot take another cocoon.</summary>
+    private static string FullText(int most, bool canDrop) {
+        if (most == 1) {
+            return canDrop
+                ? Texts.Get("cocoons.full_one_drop")
+                : Texts.Get("cocoons.full_one_return");
+        }
+
+        return canDrop
+            ? Texts.Get("cocoons.full_drop", ("count", most))
+            : Texts.Get("cocoons.full_return", ("count", most));
+    }
 }

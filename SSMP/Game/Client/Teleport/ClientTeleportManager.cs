@@ -227,7 +227,7 @@ internal class ClientTeleportManager {
         );
 
         if (_pending != null) {
-            Refuse(data, "A teleport is already in progress", null);
+            Refuse(data, Texts.Get("teleport.already"), null);
             return;
         }
 
@@ -239,7 +239,7 @@ internal class ClientTeleportManager {
         // Memory scenes are left through the game's own memory exit sequence; a plain scene load from or into one
         // leaves the game stuck in EXITING_LEVEL
         if (IsMemoryScene(data.SceneName) && SceneManager.GetActiveScene().name != data.SceneName) {
-            Refuse(data, "Cannot teleport into a memory", null);
+            Refuse(data, Texts.Get("teleport.into_memory"), null);
             return;
         }
 
@@ -254,7 +254,7 @@ internal class ClientTeleportManager {
 
             PlaceHero(target);
 
-            UiManager.InternalChatBox.AddMessage($"Teleported to '{data.TargetUsername}'");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("teleport.done", ("player", data.TargetUsername)));
             TestEventLog.Log(
                 "teleport",
                 ("requestId", data.RequestId),
@@ -276,7 +276,7 @@ internal class ClientTeleportManager {
     /// </summary>
     public bool TryJoinAt(Vector2 position, out string reason) {
         if (_pending != null) {
-            reason = "A teleport is already in progress";
+            reason = Texts.Get("teleport.already");
             return false;
         }
 
@@ -418,7 +418,7 @@ internal class ClientTeleportManager {
             ("to", TestEventLog.Position(data.SceneName, data.Position.X, data.Position.Y))
         );
         if (data.TargetUsername.Length > 0) {
-            UiManager.InternalChatBox.AddMessage($"Teleporting to '{data.TargetUsername}'...");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("teleport.going", ("player", data.TargetUsername)));
         }
 
         try {
@@ -458,32 +458,32 @@ internal class ClientTeleportManager {
         var gameManager = global::GameManager.SilentInstance;
 
         if (heroController == null || gameManager == null) {
-            reason = "Not in game";
+            reason = Texts.Get("teleport.not_in_game");
             return false;
         }
 
         var state = heroController.cState;
 
         if (Spectate.WorldSpectator.IsSpectating) {
-            reason = "Cannot teleport while spectating";
+            reason = Texts.Get("teleport.spectating");
         } else if (state.dead || state.hazardDeath || state.hazardRespawning) {
-            reason = "Cannot teleport while dead or respawning";
+            reason = Texts.Get("teleport.dead");
         } else if (gameManager.IsInSceneTransition ||
                    heroController.transitionState != HeroTransitionState.WAITING_TO_TRANSITION) {
-            reason = "Cannot teleport during a scene transition";
+            reason = Texts.Get("teleport.transition");
         } else if (gameManager.GameState != GameState.PLAYING || gameManager.IsGamePaused()) {
-            reason = "Cannot teleport right now (paused, cutscene or loading)";
+            reason = Texts.Get("teleport.busy");
         } else if (PlayerData.instance != null && PlayerData.instance.atBench) {
-            reason = "Cannot teleport while sitting at a bench";
+            reason = Texts.Get("teleport.bench");
         } else if (!heroController.acceptingInput ||
                    heroController.controlReqlinquished ||
                    state.isInCutsceneMovement) {
-            reason = "Cannot teleport right now (cutscene, dialogue or other interaction)";
+            reason = Texts.Get("teleport.no_control");
         } else if (state.recoiling || state.recoilFrozen) {
-            reason = "Cannot teleport while recoiling from a hit, try again";
+            reason = Texts.Get("teleport.recoiling");
         } else if (!withinScene && (gameManager.GetCurrentMapZoneEnum() == MapZone.MEMORY ||
                                     IsMemoryScene(SceneManager.GetActiveScene().name))) {
-            reason = "Cannot teleport out of a memory, leave it first";
+            reason = Texts.Get("teleport.memory");
         } else {
             reason = "";
             return true;
@@ -706,7 +706,7 @@ internal class ClientTeleportManager {
         }
 
         if (now - _pending.StartTime > TeleportTimeoutSeconds) {
-            Abort("timeout", "Timed out while changing scene");
+            Abort("timeout", Texts.Get("teleport.scene_timeout"));
             return;
         }
 
@@ -765,7 +765,7 @@ internal class ClientTeleportManager {
         _pending = null;
 
         if (pending.TargetUsername.Length > 0) {
-            UiManager.InternalChatBox.AddMessage($"Teleported to '{pending.TargetUsername}'");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("teleport.done", ("player", pending.TargetUsername)));
         }
         TestEventLog.Log(
             "teleport",
@@ -824,7 +824,7 @@ internal class ClientTeleportManager {
     /// </summary>
     private static void Refuse(TeleportData data, string reason, object? from) {
         Logger.Info($"Refused teleport {data.RequestId}: {reason}");
-        UiManager.InternalChatBox.AddMessage($"Cannot teleport: {reason}");
+        UiManager.InternalChatBox.AddMessage(Texts.Get("teleport.cannot", ("reason", reason)));
         TestEventLog.Log(
             "teleport",
             ("requestId", data.RequestId),
@@ -911,7 +911,7 @@ internal class ClientTeleportManager {
 
         var sinceStage = now - pending.StageTime;
         if (pending.Stage <= Stage.BeginCalled && sinceStage > NotStartedAbortSeconds) {
-            Abort("transition_not_started", "Game did not start the scene transition");
+            Abort("transition_not_started", Texts.Get("teleport.no_transition"));
         } else if (sinceStage > StallAbortSeconds) {
             Abort("stalled_" + pending.StageName, "Scene transition stalled at " + pending.StageName);
         } else if (now - pending.LastStallLog > StallLogIntervalSeconds) {
@@ -1005,7 +1005,7 @@ internal class ClientTeleportManager {
         _pending = null;
 
         Logger.Warn($"Teleport {pending.RequestId} failed: {reason}");
-        if (!pending.Unseen) UiManager.InternalChatBox.AddMessage($"Teleport failed: {reason}");
+        if (!pending.Unseen) UiManager.InternalChatBox.AddMessage(Texts.Get("teleport.failed", ("reason", reason)));
         TestEventLog.Log(
             "teleport",
             ("requestId", pending.RequestId),

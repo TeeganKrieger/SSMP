@@ -312,7 +312,7 @@ internal class BossJoinManager {
         _requestSentAt = 0f;
         // The room was left while the answer was on its way
         if (data.Scene != SceneUtil.GetCurrentSceneName()) {
-            Cancel("you left the room", false);
+            Cancel(Texts.Get("join_fight.left_room"), false);
             return;
         }
 
@@ -326,7 +326,9 @@ internal class BossJoinManager {
         Joined?.Invoke();
         TakePart();
         _arenaSync.JudgeNow();
-        UiManager.InternalChatBox.AddMessage($"Joined '{data.Text}' in the {(_arenaSync.GauntletRuns ? "gauntlet" : "boss fight")}");
+        UiManager.InternalChatBox.AddMessage(_arenaSync.GauntletRuns
+            ? Texts.Get("join_fight.joined_gauntlet", ("player", data.Text))
+            : Texts.Get("join_fight.joined_fight", ("player", data.Text)));
         TestEventLog.Log(
             "boss_joined", ("scene", data.Scene), ("target", data.Text),
             ("to", TestEventLog.Position(data.Scene, position.x, position.y))
@@ -1108,7 +1110,7 @@ internal class BossJoinManager {
 
             // Pressed just as the last other fighter fell: say what to do instead of dropping it silently
             if (_pending != Source.None && blocked == "nobody_alive") {
-                UiManager.InternalChatBox.AddMessage("Nobody else is alive in the fight, you can walk in");
+                UiManager.InternalChatBox.AddMessage(Texts.Get("join_fight.nobody_alive"));
             }
 
             _pending = Source.None;
@@ -1231,7 +1233,7 @@ internal class BossJoinManager {
     private void Cancel(string reason, bool tell) {
         _pending = Source.None;
         _requestSentAt = 0f;
-        if (tell) UiManager.InternalChatBox.AddMessage($"Cannot join the fight: {reason}");
+        if (tell) UiManager.InternalChatBox.AddMessage(Texts.Get("join_fight.cannot_join", ("reason", reason)));
 
         TestEventLog.Log("boss_join_cancelled", ("scene", _scene), ("reason", reason));
     }
@@ -1239,24 +1241,28 @@ internal class BossJoinManager {
     private void ShowOffer(float now, bool auto, float holdProgress, bool controllable, string why) {
         // The names stand inside a sentence, some with "the"
         var gauntlet = _bossName == null && _arenaSync.GauntletRuns;
-        var name = gauntlet ? "The gauntlet" :
-            _bossName == null ? "A boss fight" : char.ToUpper(_bossName[0]) + _bossName.Substring(1);
+        var name = gauntlet ? Texts.Get("join_fight.the_gauntlet") :
+            _bossName == null ? Texts.Get("join_fight.a_boss_fight") : char.ToUpper(_bossName[0]) + _bossName.Substring(1);
         var button = NeedolinButtonName();
         if (holdProgress > 0f) {
             var filled = (int) (holdProgress * 20);
-            var bar = $"Joining  [{new string('|', filled)}{new string('.', 20 - filled)}]";
+            var bar = Texts.Get("join_fight.joining_bar", ("bar", new string('|', filled)), ("string", new string('.', 20 - filled)));
             ShowText(bar, false);
         } else if (_pending != Source.None) {
-            ShowText(controllable ? "Joining..." : $"Joining when you can. {why}", false);
+            ShowText(controllable ? Texts.Get("join_fight.joining") : Texts.Get("join_fight.joining_later", ("why", why)), false);
         } else if (auto && !_autoDone) {
-            ShowText($"{name} has started. Joining in {Mathf.CeilToInt(AutoSeconds - (now - _offerSince))}", false);
+            var seconds = Mathf.CeilToInt(AutoSeconds - (now - _offerSince));
+            ShowText(Texts.Get("join_fight.started_auto", ("name", name), ("seconds", seconds)), false);
         } else if (now - _offerSince < FullTextSeconds) {
-            var fight = gauntlet ? "Join the gauntlet" :
-                _bossName == null ? "Join the boss fight" : $"Join the fight against {_bossName}";
-            ShowText($"{name} has started. Double tap {button} to join", false, fight);
+            var fight = gauntlet ? Texts.Get("join_fight.join_gauntlet") :
+                _bossName == null ? Texts.Get("join_fight.join_fight") : Texts.Get("join_fight.join_against", ("boss", _bossName));
+            ShowText(Texts.Get("join_fight.started_double_tap", ("name", name), ("button", button)), false, fight);
+        } else if (gauntlet) {
+            ShowText(Texts.Get("join_fight.double_tap_gauntlet", ("button", button)), true,
+                Texts.Get("join_fight.join_gauntlet"));
         } else {
-            var joins = gauntlet ? "Join the gauntlet" : "Join the boss fight";
-            ShowText($"Double tap {button}: {char.ToLower(joins[0])}{joins.Substring(1)}", true, joins);
+            ShowText(Texts.Get("join_fight.double_tap_fight", ("button", button)), true,
+                Texts.Get("join_fight.join_fight"));
         }
     }
 

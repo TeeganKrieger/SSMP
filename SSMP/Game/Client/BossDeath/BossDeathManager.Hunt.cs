@@ -150,9 +150,9 @@ internal partial class BossDeathManager {
             _huntWarnedAt = Time.unscaledTime;
             var status = HuntLink.Current.Status;
             UiManager.InternalChatBox.AddMessage(
-                status?.EarlyArenas.Contains(scene) == true ? "No runner is here yet." :
-                status?.FullArenas.Contains(scene) == true ? "Enough hunters are in there." :
-                "This boss room is shut for you now"
+                status?.EarlyArenas.Contains(scene) == true ? Texts.Get("downed.no_runner_yet") :
+                status?.FullArenas.Contains(scene) == true ? Texts.Get("downed.enough_hunters") :
+                Texts.Get("downed.room_shut")
             );
         } else if (Time.unscaledTime - _huntWarnedAt >= HuntWarnSeconds) {
             _huntWarnedAt = 0f;

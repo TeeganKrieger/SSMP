@@ -327,10 +327,10 @@ internal partial class RunManager : IRunMenu {
         // A match says itself who has won
         if (Match) return;
 
-        UiManager.InternalChatBox.AddMessage("The run is over.");
+        UiManager.InternalChatBox.AddMessage(Texts.Get("cocoons.run_over_chat"));
         if (!Active) return;
 
-        ShowTitle("The run is over");
+        ShowTitle(Texts.Get("cocoons.run_over_title"));
         _titleUntil = Time.unscaledTime + 15f;
     }
 

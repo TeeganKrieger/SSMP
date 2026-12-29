@@ -81,7 +81,7 @@ internal class ClientReturnManager {
         }
 
         if (!bySystem && !_isHost() && !_serverSettings.AllowReturn) {
-            Refuse("disabled", "/return is disabled on this server", from);
+            Refuse(Texts.Get("return.disabled"), "/return is disabled on this server", from);
             return;
         }
 
@@ -89,7 +89,7 @@ internal class ClientReturnManager {
         var gameManager = global::GameManager.SilentInstance;
         var playerData = PlayerData.instance;
         if (heroController == null || gameManager == null || playerData == null) {
-            Refuse("not_in_game", "You are not in a game", from);
+            Refuse("not_in_game", Texts.Get("return.not_in_game"), from);
             return;
         }
 
@@ -104,7 +104,7 @@ internal class ClientReturnManager {
         if (!bySystem && Time.unscaledTime < _nextAllowed) {
             Refuse(
                 "cooldown",
-                $"Please wait {Mathf.CeilToInt(_nextAllowed - Time.unscaledTime)}s before using /return again",
+                Texts.Get("return.wait", ("seconds", Mathf.CeilToInt(_nextAllowed - Time.unscaledTime))),
                 from
             );
             return;
@@ -112,28 +112,28 @@ internal class ClientReturnManager {
 
         if ((dead || gameManager.RespawningHero) && !force) {
             // The game is already respawning the hero
-            Refuse("respawning", "You are already respawning. If it never finishes use /return force", from);
+            Refuse(Texts.Get("return.respawning"), "You are already respawning. If it never finishes use /return force", from);
             return;
         }
 
         var scene = SceneManager.GetActiveScene().name;
         if (gameManager.IsInSceneTransition || heroController.transitionState != HeroTransitionState.WAITING_TO_TRANSITION) {
-            Refuse("transition", "Cannot return during a scene transition (try /unstick if it never ends)", from);
+            Refuse(Texts.Get("return.transition"), "Cannot return during a scene transition (try /unstick if it never ends)", from);
             return;
         }
 
         if (ClientTeleportManager.IsMemoryScene(scene) || gameManager.GetCurrentMapZoneEnum() == MapZone.MEMORY) {
-            Refuse("memory", "Cannot return out of a memory, leave it first", from);
+            Refuse("memory", Texts.Get("return.memory"), from);
             return;
         }
 
         if (gameManager.GameState != GameState.PLAYING) {
-            Refuse("not_playing", "Cannot return right now (loading or in a menu)", from);
+            Refuse("not_playing", Texts.Get("return.busy"), from);
             return;
         }
 
         if (playerData.atBench) {
-            Refuse("at_bench", "You are already at a bench", from);
+            Refuse("at_bench", Texts.Get("return.at_bench"), from);
             return;
         }
 
@@ -190,7 +190,7 @@ internal class ClientReturnManager {
             ("silk", playerData.silk),
             ("health", playerData.health)
         );
-        UiManager.InternalChatBox.AddMessage($"Returning to your last bench ({respawnScene})");
+        UiManager.InternalChatBox.AddMessage(Texts.Get("return.returning", ("room", respawnScene)));
 
         // Same call as the game's death sequence makes once the hero is dead: a regular scene transition to the
         // respawn point. The hero is alive, so nothing of the death handling (currency, shade) runs.

@@ -128,7 +128,7 @@ internal class DuelLossSync {
         _sentAt = 0f;
         TestEventLog.Log("duel_sitting_out", ("scene", scene));
         UiManager.InternalChatBox.AddMessage(
-            "You lost the duel. It goes on while somebody still fights: watch, or leave the room."
+            Texts.Get("downed.duel_lost")
         );
     }
 

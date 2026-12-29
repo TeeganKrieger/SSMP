@@ -790,7 +790,7 @@ internal class IntroTalkSync {
     }
 
     private static void SayGone(BossStarterTable.Duel duel) => UiManager.InternalChatBox.AddMessage(
-        $"The fight with {duel.Name} could not go on. It is over, {duel.Name} can be asked again."
+        Texts.Get("downed.fight_dropped", ("name", duel.Name))
     );
 
     /// <summary>

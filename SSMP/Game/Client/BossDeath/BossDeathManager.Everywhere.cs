@@ -146,7 +146,7 @@ internal partial class BossDeathManager {
             Logger.Debug($"No area for {scene}: {e.Message}");
         }
 
-        var line = area.Length > 0 ? $"{player.Username} is down in {area}" : $"{player.Username} is down";
+        var line = area.Length > 0 ? Texts.Get("downed.player_down_in", ("player", player.Username), ("area", area)) : Texts.Get("downed.player_down", ("player", player.Username));
         UiManager.InternalChatBox.AddMessage(line);
         TestEventLog.Log("downed_told", ("text", line), ("scene", scene));
     }
@@ -197,7 +197,7 @@ internal partial class BossDeathManager {
             if (_giveUpOffer == null) return;
 
             _giveUpOffer.WithoutHud = true;
-            _giveUpOffer.Show("Hold", "Give up", true, true, HeroActionButton.DREAM_NAIL);
+            _giveUpOffer.Show(Texts.Get("downed.hold"), Texts.Get("downed.give_up"), true, true, HeroActionButton.DREAM_NAIL);
         } catch (Exception e) {
             _giveUpOfferBroken = true;
             HideGiveUp();

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SSMP.Game.World;
+using SSMP.Util;
 
 namespace SSMP.Game.Client.Run;
 
@@ -76,11 +77,18 @@ internal static class RunRules {
     ) {
         if (before.Life == now.Life) return null;
 
-        var where = deathArea.Length > 0 ? $" in {deathArea}" : "";
+        var here = deathArea.Length > 0;
+        var back = revivalArea.Length > 0;
         return now.Life switch {
-            LifeState.Bound => $"{name} died{where}. They can still be brought back.",
-            LifeState.Fallen => $"{name} has fallen{where} for good.",
-            _ => revivalArea.Length > 0 ? $"{name} was revived in {revivalArea}." : $"{name} was revived."
+            LifeState.Bound => here
+                ? Texts.Get("cocoons.news_died_in", ("name", name), ("area", deathArea))
+                : Texts.Get("cocoons.news_died", ("name", name)),
+            LifeState.Fallen => here
+                ? Texts.Get("cocoons.news_fallen_in", ("name", name), ("area", deathArea))
+                : Texts.Get("cocoons.news_fallen", ("name", name)),
+            _ => back
+                ? Texts.Get("cocoons.news_revived_in", ("name", name), ("area", revivalArea))
+                : Texts.Get("cocoons.news_revived", ("name", name))
         };
     }
 }

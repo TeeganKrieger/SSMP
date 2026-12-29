@@ -223,7 +223,7 @@ internal partial class RunManager {
     private bool BlocksTravel(string way) {
         if (!Active || Carried.Count == 0) return false;
 
-        Reply("You cannot travel while you carry a cocoon.");
+        Reply(Texts.Get("cocoons.no_travel"));
         TestEventLog.Log("run_travel_blocked", ("way", way));
         return true;
     }
@@ -231,8 +231,8 @@ internal partial class RunManager {
     /// <summary>Why <c>/return</c> is not possible now, or null.</summary>
     public string? NoReturn() =>
         !Active ? null
-        : IsOut ? "The dead cannot return"
-        : Carried.Count > 0 ? "You cannot return while you carry a cocoon"
+        : IsOut ? Texts.Get("cocoons.dead_cannot_return")
+        : Carried.Count > 0 ? Texts.Get("cocoons.carrier_cannot_return")
         : null;
 
     #endregion
