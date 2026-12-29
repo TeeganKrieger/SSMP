@@ -28,6 +28,7 @@
 // 2026-12-27: The boss starter guard learns whether a boss fight runs
 // 2026-12-27: /door and /flags for admins
 // 2026-12-27: The own settings can be changed while connected, and a player can take another name
+// 2026-12-29: A room left by a ride is left too (no name of the old scene); logs an entry that ends in water
 
 using System;
 using System.Collections.Generic;
@@ -1761,9 +1762,11 @@ internal partial class ClientManager : IClientManager {
         }
 
         // If the old scene is a gameplay scene, we need to notify the server that we left
-        if (!SceneUtil.IsNonGameplayScene(oldScene.name) && oldScene.name == _lastScene) {
+        var leftScene = SceneLeave.LeftScene(_lastScene, oldScene.name, newScene.name);
+        if (leftScene != null) {
             Logger.Debug("Left scene, sending to server");
-            _netClient.UpdateManager.SetLeftScene(oldScene.name);
+            _netClient.UpdateManager.SetLeftScene(leftScene);
+            _lastScene = "";
         }
     }
 
@@ -1852,6 +1855,8 @@ internal partial class ClientManager : IClientManager {
             scale = transform.localScale;
             animationClipId = (ushort) AnimationManager.GetCurrentAnimationClip();
         }
+
+        HeroEntryCheck.OnEntered(sceneName);
 
         Logger.Debug($"Sending EnterScene packet");
 

@@ -1,3 +1,8 @@
+// Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+// Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// Changes:
+// 2026-12-29: Logs the state of the Steam connection (relayed or direct, what waits to be sent)
+
 using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -5,6 +10,7 @@ using System.Threading;
 using SSMP.Game;
 using SSMP.Logging;
 using SSMP.Networking.Transport.Common;
+using SSMP.Util;
 using Steamworks;
 
 namespace SSMP.Networking.Transport.SteamP2P;
@@ -25,6 +31,11 @@ internal sealed class SteamEncryptedTransport : IReliableTransport {
     /// 17.2ms achieves ~58Hz polling rate to balance responsiveness and CPU usage.
     /// </summary>
     private const double PollIntervalMS = 17.2;
+
+    /// <summary>
+    /// How often the state of the Steam connection is logged, in milliseconds.
+    /// </summary>
+    private const long StateLogIntervalMS = 30000;
 
     /// <summary>
     /// Maximum lag threshold before resetting timing to prevent spiral-of-death (ms).
@@ -270,6 +281,20 @@ internal sealed class SteamEncryptedTransport : IReliableTransport {
     }
 
     /// <summary>
+    /// Writes to the event log how Steam carries this connection: a long delay comes either from a relay or from
+    /// packets waiting to be sent. No addresses are written.
+    /// </summary>
+    private void LogSessionState() {
+        if (!SteamNetworking.GetP2PSessionState(_remoteSteamId, out var state)) return;
+
+        TestEventLog.Log(
+            "steam_p2p_state", ("relay", state.m_bUsingRelay != 0), ("queuedBytes", state.m_nBytesQueuedForSend),
+            ("queuedPackets", state.m_nPacketsQueuedForSend), ("connecting", state.m_bConnecting != 0),
+            ("error", (int) state.m_eP2PSessionError)
+        );
+    }
+
+    /// <summary>
     /// Continuously polls for incoming P2P packets with precise timing.
     /// Uses Stopwatch + hybrid spin/sleep for consistent ~58Hz polling rate.
     /// Steam API limitation: no blocking receive or callback available, must poll.
@@ -284,6 +309,7 @@ internal sealed class SteamEncryptedTransport : IReliableTransport {
         const long pollInterval = (long)PollIntervalMS;
 
         using var waitHandle = new ManualResetEventSlim(false);
+        long nextStateLogTime = 0;
 
         while (_isConnected) {
             try {
@@ -315,6 +341,11 @@ internal sealed class SteamEncryptedTransport : IReliableTransport {
 
                 // Poll for available packets (hot path)
                 ReceivePackets();
+
+                if (!_isLoopback && currentTime >= nextStateLogTime) {
+                    nextStateLogTime = currentTime + StateLogIntervalMS;
+                    LogSessionState();
+                }
 
                 // Schedule next poll
                 nextPollTime += pollInterval;
