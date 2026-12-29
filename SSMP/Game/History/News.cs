@@ -43,13 +43,13 @@ internal static class NewsTables {
     };
 
     /// <summary>Where the bell shrines are, by flag: each completes "... rang the bell shrine in ...".</summary>
-    public static IReadOnlyDictionary<string, string> BellPlaces => Texts.Table(
+    public static readonly IReadOnlyDictionary<string, string> BellPlaces = Texts.Table(
         "news.bell_places", "bellShrineBoneForest", "bellShrineGreymoor", "bellShrineShellwood", "bellShrineWilds",
         "bellShrineEnclave", "bellShrineBellhart"
     );
 
     /// <summary>The abilities by PlayerData flag; the silk skills are tools.</summary>
-    public static IReadOnlyDictionary<string, string> Abilities => Texts.Table(
+    public static readonly IReadOnlyDictionary<string, string> Abilities = Texts.Table(
         "news.abilities", "hasDash", "hasBrolly", "hasWalljump", "hasDoubleJump", "hasHarpoonDash", "hasChargeSlash",
         "hasSuperJump", "hasNeedolin", "hasNeedolinMemoryPowerup", "HasMelodyArchitect",
         "HasMelodyConductor", "HasMelodyLibrarian"
@@ -61,7 +61,7 @@ internal static class NewsTables {
         "Seafarer", "Seafarer_v2"
     ];
 
-    public static IReadOnlyDictionary<string, string> Acts => Texts.Table(
+    public static readonly IReadOnlyDictionary<string, string> Acts = Texts.Table(
         "news.acts", "act2Started", "blackThreadWorld"
     );
 
@@ -74,7 +74,7 @@ internal static class NewsTables {
     }
 
     /// <summary>Map zones of the game, as they stand in "won a gauntlet in ...".</summary>
-    public static IReadOnlyDictionary<string, string> Areas => Texts.Table(
+    public static readonly IReadOnlyDictionary<string, string> Areas = Texts.Table(
         "news.areas", "PATH_OF_BONE", "GREYMOOR", "SHELLWOOD_THICKET", "RED_CORAL_GORGE", "CITY_OF_SONG",
         "THE_SLAB", "DUSTPENS", "BELLTOWN", "HUNTERS_NEST", "BONETOWN", "MOSS_CAVE", "DOCKS",
         "WILDS", "WEAVER_SHRINE", "BONECHURCH", "MOSSTOWN", "LIBRARY", "CLOVER", "UNDERSTORE",

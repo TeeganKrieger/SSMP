@@ -16,15 +16,11 @@ internal static class WorldEvents {
     /// The fleas by the PlayerData flag that says they were saved: the room in which that happens, and its area.
     /// Each entry completes "{player} rescued a flea in ...". The Huge Flea has a boss entry of its own.
     /// </summary>
-    public static IReadOnlyDictionary<string, (string Scene, string Area)> Fleas =>
-        FleaRooms.ToDictionary(f => f.Key, f => (f.Value.Scene, Texts.Get(f.Value.AreaKey)));
-
-    /// <summary>Each flea's room, and the key of its area in texts.json.</summary>
-    private static readonly Dictionary<string, (string Scene, string AreaKey)> FleaRooms = FleaTable();
+    public static readonly IReadOnlyDictionary<string, (string Scene, string Area)> Fleas = FleaTable();
 
     private static Dictionary<string, (string, string)> FleaTable() {
         var fleas = new Dictionary<string, (string, string)> {
-            ["CaravanLechSaved"] = ("Greymoor_24", "news.areas.GREYMOOR")
+            ["CaravanLechSaved"] = ("Greymoor_24", Texts.Get("news.areas.GREYMOOR"))
         };
         In("news.areas.HUNTERS_NEST", "Ant_03");
         In("news.areas.PATH_OF_BONE", "Bone_06");
@@ -46,11 +42,11 @@ internal static class WorldEvents {
         return fleas;
 
         void In(string area, params string[] scenes) {
-            foreach (var scene in scenes) fleas["SavedFlea_" + scene] = (scene, area);
+            foreach (var scene in scenes) fleas["SavedFlea_" + scene] = (scene, Texts.Get(area));
         }
     }
 
-    public static IReadOnlyDictionary<string, string> Opened => Texts.Table(
+    public static readonly IReadOnlyDictionary<string, string> Opened = Texts.Table(
         "news.opened", "UnlockedDocksStation", "UnlockedBoneforestEastStation", "UnlockedGreymoorStation",
         "UnlockedBelltownStation", "UnlockedCoralTowerStation", "UnlockedCityStation",
         "UnlockedPeakStation", "UnlockedShellwoodStation", "UnlockedShadowStation",
