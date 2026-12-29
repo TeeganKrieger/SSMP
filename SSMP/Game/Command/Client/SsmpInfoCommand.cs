@@ -22,7 +22,7 @@ internal class SsmpInfoCommand : IClientCommand, ICommandWithDescription {
     public string[] Aliases => ["/instance"];
 
     /// <inheritdoc />
-    public string Description => "Show the SSMP instance slot, settings file and save folder of this game.";
+    public string Description => Texts.Get("commands.ssmp_info.description");
 
     /// <summary>
     /// The mod settings.
@@ -38,10 +38,13 @@ internal class SsmpInfoCommand : IClientCommand, ICommandWithDescription {
         var settingsFile = Path.Combine(FileUtil.GetConfigPath(), InstanceSlot.SettingsFileName);
         var active = MultiplayerSaveLocation.IsMultiplayerActive ? "multiplayer" : "default";
 
-        Reply($"SSMP instance slot: {InstanceSlot.Slot} ({InstanceSlot.Source})");
-        Reply($"Settings file: {settingsFile}");
-        Reply($"Username: {_modSettings.Username}");
-        Reply($"Active save folder ({active}): {MultiplayerSaveLocation.ActiveSaveDirPath ?? "unknown"}");
+        Reply(Texts.Get("commands.ssmp_info.ssmp_instance_slot", ("slot", InstanceSlot.Slot), ("source", InstanceSlot.Source)));
+        Reply(Texts.Get("commands.ssmp_info.settings_file", ("settingsFile", settingsFile)));
+        Reply(Texts.Get("commands.ssmp_info.username", ("username", _modSettings.Username)));
+        Reply(Texts.Get(
+            "commands.multiplayer_saves.active_save_folder", ("active", active),
+            ("activePath", MultiplayerSaveLocation.ActiveSaveDirPath ?? Texts.Get("commands.multiplayer_saves.unknown"))
+        ));
 
         TestEventLog.Log(
             "ssmp_info",

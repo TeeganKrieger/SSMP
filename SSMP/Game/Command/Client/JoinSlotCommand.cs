@@ -24,7 +24,7 @@ internal class JoinSlotCommand : IClientCommand, ICommandWithDescription {
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "Set the save slot (1-4) used when joining a server, or 'ask' to show the slot screen.";
+    public string Description => Texts.Get("commands.join_slot.description");
 
     private readonly ModSettings _modSettings;
 
@@ -41,7 +41,7 @@ internal class JoinSlotCommand : IClientCommand, ICommandWithDescription {
             } else if (int.TryParse(value, out var slot) && slot is >= 1 and <= 4) {
                 _modSettings.JoinSlot = slot;
             } else {
-                Reply($"Usage: {Trigger} <1-4|ask>");
+                Reply(Texts.Get("commands.join_slot.usage", ("trigger", Trigger)));
                 return;
             }
 
@@ -52,8 +52,8 @@ internal class JoinSlotCommand : IClientCommand, ICommandWithDescription {
 
         var (effective, source) = _modSettings.EffectiveJoinSlot;
         Reply(effective == null
-            ? "Join slot: ask (the slot screen is shown after connecting)"
-            : $"Join slot: {effective} ({source})");
+            ? Texts.Get("commands.join_slot.join_slot_ask_the_slot")
+            : Texts.Get("commands.join_slot.join_slot", ("effective", effective), ("source", source)));
         TestEventLog.Log(
             "join_slot_set",
             ("slot", effective),

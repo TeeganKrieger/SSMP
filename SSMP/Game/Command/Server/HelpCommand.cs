@@ -3,6 +3,7 @@ using System.Linq;
 using SSMP.Api.Command;
 using SSMP.Api.Command.Server;
 using SSMP.Game.Server;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Server;
 
@@ -17,7 +18,7 @@ internal class HelpCommand : IServerCommand, ICommandWithDescription {
     public string[] Aliases => ["/commands", "/?"];
 
     /// <inheritdoc />
-    public string Description => "Show the list of available commands.";
+    public string Description => Texts.Get("commands.help.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => false;
@@ -33,7 +34,7 @@ internal class HelpCommand : IServerCommand, ICommandWithDescription {
         var commands = GetAvailableCommands(commandSender);
 
         if (commands.Count == 0) {
-            commandSender.SendMessage("No commands available.");
+            commandSender.SendMessage(Texts.Get("commands.help.no_commands_available"));
             return;
         }
 
@@ -49,7 +50,7 @@ internal class HelpCommand : IServerCommand, ICommandWithDescription {
     }
 
     private static void SendCommandList(ICommandSender sender, List<IServerCommand> commands) {
-        sender.SendMessage($"&6Available commands &8(&f{commands.Count}&8)&r:");
+        sender.SendMessage(Texts.Get("commands.help.available_commands", ("count", commands.Count)));
 
         foreach (var command in commands) {
             var description = GetCommandDescription(command);

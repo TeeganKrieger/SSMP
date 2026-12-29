@@ -19,7 +19,7 @@ internal class KickCommand : IServerCommand, ICommandWithDescription {
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "Kick the player with the given authentication key, username or IP address.";
+    public string Description => Texts.Get("commands.kick.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => true;
@@ -36,7 +36,7 @@ internal class KickCommand : IServerCommand, ICommandWithDescription {
     /// <inheritdoc />
     public void Execute(ICommandSender commandSender, string[] args) {
         if (args.Length < 2) {
-            commandSender.SendMessage($"Invalid usage: {Trigger} <auth key|username|ip address>");
+            commandSender.SendMessage(Texts.Get("commands.kick.invalid_usage", ("trigger", Trigger)));
             return;
         }
 
@@ -49,30 +49,30 @@ internal class KickCommand : IServerCommand, ICommandWithDescription {
         // be a player name or IP address
         if (AuthUtil.IsValidAuthKey(identifier)) {
             if (!CommandUtil.TryGetPlayerByAuthKey(players, identifier, out var playerWithAuthKey)) {
-                commandSender.SendMessage("Could not find player with given auth key");
+                commandSender.SendMessage(Texts.Get("commands.kick.could_not_find_player_with"));
                 return;
             }
 
-            commandSender.SendMessage("Player with auth key has been kicked");
+            commandSender.SendMessage(Texts.Get("commands.kick.player_with_auth_key_has"));
             KickPlayer(playerWithAuthKey);
             return;
         }
 
         // Check if a player is connected that has the same IP as the given argument
         if (CommandUtil.TryGetPlayerByIpAddress(players, identifier, out var playerWithIp)) {
-            commandSender.SendMessage($"Player with IP '{identifier}' has been kicked");
+            commandSender.SendMessage(Texts.Get("commands.kick.player_with_ip_has_been", ("identifier", identifier)));
             KickPlayer(playerWithIp);
             return;
         }
 
         // Check if a player is connected with the same name as the given argument
         if (CommandUtil.TryGetPlayerByName(_serverManager.Players, identifier, out var playerWithName)) {
-            commandSender.SendMessage($"Player '{playerWithName.Username}' has been kicked");
+            commandSender.SendMessage(Texts.Get("commands.kick.player_has_been_kicked", ("player", playerWithName.Username)));
             KickPlayer(playerWithName);
             return;
         }
 
-        commandSender.SendMessage($"Could not find player with name, auth key or IP address '{identifier}'");
+        commandSender.SendMessage(Texts.Get("commands.kick.could_not_find_player_with_2", ("identifier", identifier)));
     }
 
     /// <summary>

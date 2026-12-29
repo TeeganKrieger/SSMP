@@ -26,7 +26,7 @@ internal class DifficultyCommand : IServerCommand, ICommandWithDescription {
     public string[] Aliases => ["/diff", "/assist"];
 
     /// <inheritdoc />
-    public string Description => "View the difficulty (assist) profile of players.";
+    public string Description => Texts.Get("commands.difficulty_of_others.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => false;
@@ -51,7 +51,7 @@ internal class DifficultyCommand : IServerCommand, ICommandWithDescription {
         if (args.Length < 2) {
             var players = _serverManager.Players.Cast<ServerPlayerData>().ToList();
             if (players.Count == 0) {
-                commandSender.SendMessage("No players are online");
+                commandSender.SendMessage(Texts.Get("commands.difficulty_of_others.no_players_are_online"));
                 return;
             }
 
@@ -72,7 +72,7 @@ internal class DifficultyCommand : IServerCommand, ICommandWithDescription {
         );
 
         if (target == null) {
-            commandSender.SendMessage($"Could not find online player '{args[1]}'.");
+            commandSender.SendMessage(Texts.Get("commands.difficulty_of_others.could_not_find_online_player", ("player", args[1])));
             return;
         }
 
@@ -97,7 +97,7 @@ internal class DifficultyCommand : IServerCommand, ICommandWithDescription {
     /// </summary>
     private static void SendProfile(ICommandSender commandSender, ServerPlayerData player) {
         var lines = player.Difficulty.ToDisplayString().Split('\n');
-        commandSender.SendMessage($"Difficulty of '{player.Username}': {lines[0]}");
+        commandSender.SendMessage(Texts.Get("commands.difficulty_of_others.difficulty_of", ("player", player.Username), ("profile", lines[0])));
         foreach (var line in lines.Skip(1)) {
             commandSender.SendMessage(line);
         }

@@ -1,6 +1,7 @@
 using SSMP.Api.Command;
 using SSMP.Api.Command.Client;
 using SSMP.Ui;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Client;
 
@@ -16,21 +17,21 @@ internal class InviteCommand : IClientCommand, ICommandWithDescription {
     public string[] Aliases => ["/inv"];
     
     /// <inheritdoc />
-    public string Description => "Open Steam's invite dialog to invite friends to your lobby.";
+    public string Description => Texts.Get("commands.invite.description");
 
     /// <inheritdoc />
     public void Execute(string[] arguments) {
         if (!SteamManager.IsInitialized) {
-            UiManager.InternalChatBox.AddMessage("Steam is not available.");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("commands.invite.steam_is_not_available"));
             return;
         }
 
         if (!SteamManager.IsHostingLobby) {
-            UiManager.InternalChatBox.AddMessage("You must be hosting a Steam lobby to invite players.");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("commands.invite.you_must_be_hosting_a"));
             return;
         }
 
         SteamManager.OpenInviteDialog();
-        UiManager.InternalChatBox.AddMessage("Opening Steam invite dialog...");
+        UiManager.InternalChatBox.AddMessage(Texts.Get("commands.invite.opening_steam_invite_dialog"));
     }
 }

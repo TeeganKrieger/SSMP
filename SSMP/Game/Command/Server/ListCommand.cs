@@ -2,6 +2,7 @@ using System.Linq;
 using SSMP.Api.Command.Server;
 using SSMP.Game.Server;
 using SSMP.Api.Command;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Server;
 
@@ -16,7 +17,7 @@ internal class ListCommand : IServerCommand, ICommandWithDescription {
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "List the names of the currently connected players.";
+    public string Description => Texts.Get("commands.list.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => false;
@@ -36,6 +37,6 @@ internal class ListCommand : IServerCommand, ICommandWithDescription {
 
         var playerNames = string.Join(", ", players.Select(p => p.Username));
 
-        commandSender.SendMessage($"Online players ({players.Count}): {playerNames}");
+        commandSender.SendMessage(Texts.Get("commands.list.online_players", ("count", players.Count), ("playerNames", playerNames)));
     }
 }

@@ -2,6 +2,7 @@ using System;
 using SSMP.Api.Command.Server;
 using SSMP.Game.Server;
 using SSMP.Api.Command;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Server;
 
@@ -16,7 +17,7 @@ internal class TeamCommand : IServerCommand, ICommandWithDescription {
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "Change the team that the player is on.";
+    public string Description => Texts.Get("commands.team.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => false;
@@ -33,25 +34,25 @@ internal class TeamCommand : IServerCommand, ICommandWithDescription {
     /// <inheritdoc />
     public void Execute(ICommandSender commandSender, string[] arguments) {
         if (commandSender.Type == CommandSenderType.Console) {
-            commandSender.SendMessage("Console cannot change teams.");
+            commandSender.SendMessage(Texts.Get("commands.team.console_cannot_change_teams"));
             return;
         }
 
         var sender = (PlayerCommandSender) commandSender;
 
         if (arguments.Length != 2) {
-            sender.SendMessage($"Usage: {Trigger} <None|Moss|Hive|Grimm|Lifeblood>");
+            sender.SendMessage(Texts.Get("commands.team.usage", ("trigger", Trigger)));
             return;
         }
 
         var teamName = arguments[1];
         if (!Enum.TryParse<Team>(teamName, true, out var team)) {
-            sender.SendMessage($"Unknown team name: '{teamName}'");
+            sender.SendMessage(Texts.Get("commands.team.unknown_team_name", ("teamName", teamName)));
             return;
         }
 
         if (_serverManager.TryUpdatePlayerTeam(sender.Id, team, out var reason)) {
-            sender.SendMessage($"Team changed to '{team}'");
+            sender.SendMessage(Texts.Get("commands.team.team_changed_to", ("team", team)));
         } else {
             sender.SendMessage(reason);
         }

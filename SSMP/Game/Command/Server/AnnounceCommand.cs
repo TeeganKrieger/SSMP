@@ -3,6 +3,7 @@ using SSMP.Api.Command;
 using SSMP.Api.Command.Server;
 using SSMP.Game.Server;
 using SSMP.Networking.Server;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Server;
 
@@ -17,7 +18,7 @@ internal class AnnounceCommand : IServerCommand, ICommandWithDescription {
     public string[] Aliases => [];
     
     /// <inheritdoc />
-    public string Description => "Broadcast a chat message to all connected players.";
+    public string Description => Texts.Get("commands.announce.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => true;
@@ -40,7 +41,7 @@ internal class AnnounceCommand : IServerCommand, ICommandWithDescription {
     /// <inheritdoc />
     public void Execute(ICommandSender commandSender, string[] args) {
         if (args.Length < 2) {
-            commandSender.SendMessage($"Invalid usage: {Trigger} <message>");
+            commandSender.SendMessage(Texts.Get("commands.announce.invalid_usage", ("trigger", Trigger)));
             return;
         }
 

@@ -17,7 +17,7 @@ internal class WhiteListCommand : IServerCommand, ICommandWithDescription {
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "Manage the whitelist: on/off, add/remove names or auth keys, list prelisted names, and clear entries.";
+    public string Description => Texts.Get("commands.white_list.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => true;
@@ -48,23 +48,23 @@ internal class WhiteListCommand : IServerCommand, ICommandWithDescription {
 
         if (action == "on") {
             if (_whiteList.IsEnabled) {
-                commandSender.SendMessage("Whitelist was already enabled");
+                commandSender.SendMessage(Texts.Get("commands.white_list.whitelist_was_already_enabled"));
                 return;
             }
 
             _whiteList.IsEnabled = true;
-            commandSender.SendMessage("Whitelist has been enabled");
+            commandSender.SendMessage(Texts.Get("commands.white_list.whitelist_has_been_enabled"));
         } else if (action == "off") {
             if (!_whiteList.IsEnabled) {
-                commandSender.SendMessage("Whitelist was already disabled");
+                commandSender.SendMessage(Texts.Get("commands.white_list.whitelist_was_already_disabled"));
                 return;
             }
 
             _whiteList.IsEnabled = false;
-            commandSender.SendMessage("Whitelist has been disabled");
+            commandSender.SendMessage(Texts.Get("commands.white_list.whitelist_has_been_disabled"));
         } else if (action == "add" || action == "remove") {
             if (args.Length < 3) {
-                commandSender.SendMessage($"Invalid usage: {Trigger} <add|remove> <auth key|username>");
+                commandSender.SendMessage(Texts.Get("commands.white_list.invalid_usage", ("trigger", Trigger)));
                 return;
             }
 
@@ -75,10 +75,10 @@ internal class WhiteListCommand : IServerCommand, ICommandWithDescription {
             if (AuthUtil.IsValidAuthKey(identifier)) {
                 if (addAction) {
                     _whiteList.Add(identifier);
-                    commandSender.SendMessage("Auth key has been added to whitelist");
+                    commandSender.SendMessage(Texts.Get("commands.white_list.auth_key_has_been_added"));
                 } else {
                     _whiteList.Remove(identifier);
-                    commandSender.SendMessage("Auth key has been removed from whitelist");
+                    commandSender.SendMessage(Texts.Get("commands.white_list.auth_key_has_been_removed"));
                 }
             } else {
                 // Since the given argument was not a valid auth key, we try player names instead
@@ -86,11 +86,11 @@ internal class WhiteListCommand : IServerCommand, ICommandWithDescription {
                     if (addAction) {
                         _whiteList.AddPreList(identifier);
                         commandSender.SendMessage(
-                            $"Added player name '{identifier}' to pre-list. The next player that logs in with that name will be whitelisted.");
+                            Texts.Get("commands.white_list.added_player_name_to_pre", ("identifier", identifier)));
                     } else {
                         _whiteList.RemovePreList(identifier);
                         commandSender.SendMessage(
-                            $"Removed player name '{identifier}' from pre-list. The next player that logs in with that name will no longer be whitelisted.");
+                            Texts.Get("commands.white_list.removed_player_name_from_pre", ("identifier", identifier)));
                     }
 
                     return;
@@ -101,27 +101,27 @@ internal class WhiteListCommand : IServerCommand, ICommandWithDescription {
                 if (addAction) {
                     _whiteList.Add(playerData.AuthKey);
                     commandSender.SendMessage(
-                        $"Auth key of player '{player.Username}' has been added to whitelist");
+                        Texts.Get("commands.white_list.auth_key_of_player_has", ("player", player.Username)));
                 } else {
                     _whiteList.Remove(playerData.AuthKey);
                     commandSender.SendMessage(
-                        $"Auth key of player '{player.Username}' has been removed from whitelist");
+                        Texts.Get("commands.white_list.auth_key_of_player_has_2", ("player", player.Username)));
                 }
             }
         } else if (action == "prelist") {
-            commandSender.SendMessage($"Pre-listed player names: {_whiteList.GetPreListed()}");
+            commandSender.SendMessage(Texts.Get("commands.white_list.pre_listed_player_names", ("names", _whiteList.GetPreListed())));
         } else if (action == "clear") {
             if (args.Length < 3) {
                 _whiteList.Clear();
-                commandSender.SendMessage("Cleared whitelist");
+                commandSender.SendMessage(Texts.Get("commands.white_list.cleared_whitelist"));
                 return;
             }
 
             if (args[2] == "prelist") {
                 _whiteList.ClearPreList();
-                commandSender.SendMessage("Clear pre-list of whitelist");
+                commandSender.SendMessage(Texts.Get("commands.white_list.clear_pre_list_of_whitelist"));
             } else {
-                commandSender.SendMessage($"Invalid usage: '{Trigger} clear prelist' to clear pre-list");
+                commandSender.SendMessage(Texts.Get("commands.white_list.invalid_usage_clear_prelist_to", ("trigger", Trigger)));
             }
         } else {
             SendUsage(commandSender);
@@ -133,6 +133,6 @@ internal class WhiteListCommand : IServerCommand, ICommandWithDescription {
     /// </summary>
     /// <param name="commandSender">The command sender to send to.</param>
     private void SendUsage(ICommandSender commandSender) {
-        commandSender.SendMessage($"Invalid usage: {Trigger} <on|off|add|remove|prelist|clear> [arguments]");
+        commandSender.SendMessage(Texts.Get("commands.white_list.invalid_usage_arguments", ("trigger", Trigger)));
     }
 }

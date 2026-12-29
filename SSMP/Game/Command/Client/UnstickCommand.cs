@@ -6,6 +6,7 @@ using SSMP.Api.Command;
 using SSMP.Api.Command.Client;
 using SSMP.Game.Client.Teleport;
 using SSMP.Ui;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Client;
 
@@ -21,7 +22,7 @@ internal class UnstickCommand : IClientCommand, ICommandWithDescription {
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "Recover from a scene transition that never finishes.";
+    public string Description => Texts.Get("commands.unstick.description");
 
     private readonly ClientReturnManager _returnManager;
 
@@ -39,8 +40,8 @@ internal class UnstickCommand : IClientCommand, ICommandWithDescription {
 
         UiManager.InternalChatBox.AddMessage(
             TeleportRecovery.Recover("command", "command")
-                ? "Scene transition reset"
-                : "No stuck scene transition"
+                ? Texts.Get("commands.unstick.scene_transition_reset")
+                : Texts.Get("commands.unstick.no_stuck_scene_transition")
         );
     }
 }

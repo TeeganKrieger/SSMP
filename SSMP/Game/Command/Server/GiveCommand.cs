@@ -26,7 +26,7 @@ internal class GiveCommand : IServerCommand, ICommandWithDescription {
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "Give a player an ability or item, or what most others have (catchup).";
+    public string Description => Texts.Get("commands.give.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => true;
@@ -51,18 +51,18 @@ internal class GiveCommand : IServerCommand, ICommandWithDescription {
         }
 
         if (args.Length < 3) {
-            commandSender.SendMessage($"Usage: {Trigger} <player> <item|catchup> or {Trigger} list [filter]");
+            commandSender.SendMessage(Texts.Get("commands.give.usage_or_list_filter", ("trigger", Trigger)));
             return;
         }
 
         if (!CommandUtil.TryGetPlayerByName(_serverManager.Players, args[1], out var player)) {
-            commandSender.SendMessage($"There is no online player named '{args[1]}'");
+            commandSender.SendMessage(Texts.Get("commands.give.there_is_no_online_player", ("player", args[1])));
             return;
         }
 
         var by = commandSender is IPlayerCommandSender playerSender
-            ? _serverManager.Players.FirstOrDefault(p => p.Id == playerSender.Id)?.Username ?? "An admin"
-            : "The server";
+            ? _serverManager.Players.FirstOrDefault(p => p.Id == playerSender.Id)?.Username ?? Texts.Get("commands.give.an_admin")
+            : Texts.Get("commands.give.the_server");
         var name = player.Username;
         void Reply(string text) => commandSender.SendMessage($"{name}: {text}");
 
@@ -73,7 +73,7 @@ internal class GiveCommand : IServerCommand, ICommandWithDescription {
         }
 
         if (GiveNames.Resolve(wanted, OwnBools()) is not { } grants) {
-            commandSender.SendMessage($"Unknown item '{wanted}', see {Trigger} list {wanted}");
+            commandSender.SendMessage(Texts.Get("commands.give.unknown_item_see_list", ("wanted", wanted), ("trigger", Trigger)));
             return;
         }
 
@@ -87,7 +87,7 @@ internal class GiveCommand : IServerCommand, ICommandWithDescription {
             commandSender.SendMessage(string.Join(", ", names.Skip(i).Take(System.Math.Min(PerLine, MostListed - i))));
         }
 
-        if (names.Count > MostListed) commandSender.SendMessage($"and {names.Count - MostListed} more, add a filter");
-        commandSender.SendMessage("Also: tool:<name>, crest:<name>, item:<name> by the game's names, and catchup");
+        if (names.Count > MostListed) commandSender.SendMessage(Texts.Get("commands.give.and_more_add_a_filter", ("count", names.Count - MostListed)));
+        commandSender.SendMessage(Texts.Get("commands.give.also_tool_crest_item_by"));
     }
 }

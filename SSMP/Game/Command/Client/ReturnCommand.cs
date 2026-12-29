@@ -4,6 +4,7 @@ using System;
 using SSMP.Api.Command;
 using SSMP.Api.Command.Client;
 using SSMP.Game.Client.Teleport;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Client;
 
@@ -19,7 +20,7 @@ internal class ReturnCommand : IClientCommand, ICommandWithDescription {
     public string[] Aliases => ["/home"];
 
     /// <inheritdoc />
-    public string Description => "Go back to your last bench when stuck (/return force skips the safety checks).";
+    public string Description => Texts.Get("commands.return.description");
 
     private readonly ClientReturnManager _returnManager;
 

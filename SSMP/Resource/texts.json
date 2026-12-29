@@ -1527,7 +1527,15 @@
       "nothing_new": "Nothing new for them",
       "given": "Given",
       "given_items": "Given: {items}",
-      "not_possible": "{answer}. Not possible: {items}"
+      "not_possible": "{answer}. Not possible: {items}",
+      "description": "Give a player an ability or item, or what most others have (catchup).",
+      "usage_or_list_filter": "Usage: {trigger} <player> <item|catchup> or {trigger} list [filter]",
+      "there_is_no_online_player": "There is no online player named '{player}'",
+      "an_admin": "An admin",
+      "the_server": "The server",
+      "unknown_item_see_list": "Unknown item '{wanted}', see {trigger} list {wanted}",
+      "and_more_add_a_filter": "and {count} more, add a filter",
+      "also_tool_crest_item_by": "Also: tool:<name>, crest:<name>, item:<name> by the game's names, and catchup"
     },
     "name": {
       "rule": "Use up to 20 letters and digits.",
@@ -1537,18 +1545,192 @@
     "team": {
       "no_player": "Could not find player",
       "off": "Teams are turned off on this server.",
-      "already": "You are already in that team."
+      "already": "You are already in that team.",
+      "description": "Change the team that the player is on.",
+      "console_cannot_change_teams": "Console cannot change teams.",
+      "usage": "Usage: {trigger} <None|Moss|Hive|Grimm|Lifeblood>",
+      "unknown_team_name": "Unknown team name: '{teamName}'",
+      "team_changed_to": "Team changed to '{team}'"
     },
     "skin": {
       "no_player": "Could not find player",
       "off": "Skins are turned off on this server.",
-      "already": "You are already using that skin."
+      "already": "You are already using that skin.",
+      "description": "Change the currently used skin ID for the player.",
+      "console_cannot_change_skins": "Console cannot change skins.",
+      "usage": "Usage: {trigger} <skin ID>",
+      "unknown_skin_id_please_provide": "Unknown skin ID '{skinIdArg}', please provide a value between 0-255",
+      "skin_id_changed_to": "Skin ID changed to '{skinId}'"
     },
     "catch_up": {
       "no_character": "That player has not picked a character of a world yet",
       "not_in_mode": "There is no catch-up in Steel Soul and Manhunt",
       "nothing": "There is nothing that most of the other characters have",
       "left_before": "The player left before their game answered"
+    },
+    "addon": {
+      "description": "Enable, disable, or list client addons.",
+      "no_addons_loaded": "No addons loaded.",
+      "loaded_addons": "Loaded addons: ",
+      "disabled": " (disabled)",
+      "cannot_toggle_addons_while_connecting": "Cannot toggle addons while connecting or connected to a server.",
+      "successfully_enabled": "Successfully enabled '{addonName}'",
+      "could_not_enable_addon": "Could not enable addon '{addonName}'",
+      "successfully_disabled": "Successfully disabled '{addonName}'",
+      "could_not_disable_addon": "Could not disable addon '{addonName}'",
+      "usage_addon_s": "Usage: {trigger} <enable|disable|list> [addon(s)]"
+    },
+    "difficulty_own": {
+      "description": "View or change your own difficulty (assist) profile.",
+      "usage_set": "Usage: {trigger} set <setting> <value>",
+      "unknown_preset_presets_viewing_other": "Unknown preset '{preset}'. Presets: {presets}. Viewing other players' profiles requires being connected.",
+      "the_difficulty_belongs_to_your": "The difficulty belongs to your character and cannot be changed here.",
+      "your_difficulty": "Your difficulty: {profile}",
+      "presets": "Presets: {presets}",
+      "usage_reset_set": "Usage: {trigger} <preset> | reset | set <setting> <value> | <player>"
+    },
+    "enemy_health": {
+      "description": "Show the enemy health scaling state of the current scene."
+    },
+    "invite": {
+      "description": "Open Steam's invite dialog to invite friends to your lobby.",
+      "steam_is_not_available": "Steam is not available.",
+      "you_must_be_hosting_a": "You must be hosting a Steam lobby to invite players.",
+      "opening_steam_invite_dialog": "Opening Steam invite dialog..."
+    },
+    "join_slot": {
+      "description": "Set the save slot (1-4) used when joining a server, or 'ask' to show the slot screen.",
+      "usage": "Usage: {trigger} <1-4|ask>",
+      "join_slot_ask_the_slot": "Join slot: ask (the slot screen is shown after connecting)",
+      "join_slot": "Join slot: {effective} ({source})"
+    },
+    "multiplayer_saves": {
+      "description": "Show the multiplayer save folder or import single-player saves into it.",
+      "usage_import": "Usage: {trigger} [import]",
+      "active_save_folder": "Active save folder ({active}): {activePath}",
+      "ssmp_instance_slot_settings": "SSMP instance slot: {slot} (settings: {settingsFileName})",
+      "imported": "Imported saves: {copied} file(s) copied, {skipped} already present",
+      "imported_with_errors": "Imported saves: {copied} file(s) copied, {skipped} already present, with errors (see log)",
+      "folder": "Multiplayer save folder: {path}",
+      "unsupported": "unsupported platform",
+      "unknown": "unknown"
+    },
+    "return": {
+      "description": "Go back to your last bench when stuck (/return force skips the safety checks)."
+    },
+    "ssmp_info": {
+      "description": "Show the SSMP instance slot, settings file and save folder of this game.",
+      "ssmp_instance_slot": "SSMP instance slot: {slot} ({source})",
+      "settings_file": "Settings file: {settingsFile}",
+      "username": "Username: {username}"
+    },
+    "unstick": {
+      "description": "Recover from a scene transition that never finishes.",
+      "scene_transition_reset": "Scene transition reset",
+      "no_stuck_scene_transition": "No stuck scene transition"
+    },
+    "announce": {
+      "description": "Broadcast a chat message to all connected players.",
+      "invalid_usage": "Invalid usage: {trigger} <message>"
+    },
+    "authorize": {
+      "description": "Authorize or de-authorize the online player with the given username or auth key.",
+      "auth_key_has_been_authorized": "Auth key has been authorized",
+      "auth_key_has_been_deauthorized": "Auth key has been deauthorized",
+      "could_not_find_player_with": "Could not find player with name '{identifier}'",
+      "auth_key_of_player_has": "Auth key of player '{player}' has been authorized",
+      "auth_key_of_player_has_2": "Auth key of player '{player}' has been de-authorized",
+      "invalid_usage": "Invalid usage: <{trigger}|{alias}> <auth key|username>"
+    },
+    "ban": {
+      "description": "Ban players by auth key or username. IP bans will ban the player's IP address (UDP clients) or Steam ID (Steam clients).",
+      "could_not_find_player_or": "Could not find player or valid AuthKey matching '{identifier}'",
+      "auth_key_has_been_banned": "Auth key '{identifier}' has been banned.",
+      "ip_address": "IP Address",
+      "identifier": "Identifier",
+      "is_already_banned": "{kind} '{identifier}' is already banned.",
+      "has_been_banned": "{kind} '{identifier}' has been banned",
+      "player_is_already_banned_authkey": "Player '{player}' is already banned (AuthKey).",
+      "player_has_been_banned_authkey": "Player '{player}' has been banned (AuthKey).",
+      "identifier_is_not_banned": "Identifier '{identifier}' is not banned.",
+      "identifier_has_been_unbanned": "Identifier '{identifier}' has been unbanned.",
+      "auth_key_is_not_banned": "Auth key '{authKey}' is not banned.",
+      "auth_key_has_been_unbanned": "Auth key '{authKey}' has been unbanned.",
+      "cleared_all_ip_addresses_from": "Cleared all IP addresses from ban list",
+      "cleared_all_auth_keys_from": "Cleared all auth keys from ban list"
+    },
+    "difficulty_of_others": {
+      "description": "View the difficulty (assist) profile of players.",
+      "no_players_are_online": "No players are online",
+      "could_not_find_online_player": "Could not find online player '{player}'.",
+      "difficulty_of": "Difficulty of '{player}': {profile}"
+    },
+    "help": {
+      "description": "Show the list of available commands.",
+      "no_commands_available": "No commands available.",
+      "available_commands": "&6Available commands &8(&f{count}&8)&r:"
+    },
+    "kick": {
+      "description": "Kick the player with the given authentication key, username or IP address.",
+      "invalid_usage": "Invalid usage: {trigger} <auth key|username|ip address>",
+      "could_not_find_player_with": "Could not find player with given auth key",
+      "player_with_auth_key_has": "Player with auth key has been kicked",
+      "player_with_ip_has_been": "Player with IP '{identifier}' has been kicked",
+      "player_has_been_kicked": "Player '{player}' has been kicked",
+      "could_not_find_player_with_2": "Could not find player with name, auth key or IP address '{identifier}'"
+    },
+    "list": {
+      "description": "List the names of the currently connected players.",
+      "online_players": "Online players ({count}): {playerNames}"
+    },
+    "manager": {
+      "you_are_not_authorized_to": "You are not authorized to execute this command"
+    },
+    "settings": {
+      "description": "Read or write a setting with the given name and optional value.",
+      "usage_value": "Usage: {trigger} <name> [value]",
+      "could_not_find_setting_with": "Could not find setting with name: {settingName}",
+      "setting_currently_has_value": "Setting '{propName}' currently has value: {currentValue}",
+      "could_not_change_value_of": "Could not change value of setting with name: {propName} (non-writable)",
+      "please_provide_a_boolean_value": "Please provide a boolean value (true/false) for this setting",
+      "please_provide_normal_downed_respawnoutside": "Please provide Normal, Downed, RespawnOutside or Spectate",
+      "please_provide_off_ask_or": "Please provide Off, Ask or Auto",
+      "please_provide_a_byte_value": "Please provide a byte value (>= 0 and <= 255) for this setting",
+      "please_provide_a_whole_number": "Please provide a whole number value (>= 0 and <= 65535) for this setting",
+      "please_provide_a_number_e": "Please provide a number (e.g. 1.5) for this setting",
+      "could_not_change_value_of_2": "Could not change value of setting with name: {propName} (unhandled type)",
+      "setting_already_has_value": "Setting '{propName}' already has value: {newValueObject}",
+      "changed_setting_to": "Changed setting '{propName}' to: {newValueObject}"
+    },
+    "teleport": {
+      "description": "Teleport to another player.",
+      "usage_or": "Usage: {trigger} <target> or {trigger} <player> <target>",
+      "you_are_not_authorized_to": "You are not authorized to teleport other players",
+      "cannot_teleport_there_is_no": "Cannot teleport: there is no online player named '{player}'",
+      "only_players_can_teleport_themselves": "Only players can teleport themselves, use: {trigger} <player> <target>",
+      "teleporting_is_disabled_on_this": "Teleporting is disabled on this server",
+      "cannot_teleport_there_is_no_2": "Cannot teleport: there is no online player named '{player}'",
+      "cannot_teleport": "Cannot teleport: {reason}",
+      "teleporting_to": "Teleporting '{player}' to '{target}'"
+    },
+    "white_list": {
+      "description": "Manage the whitelist: on/off, add/remove names or auth keys, list prelisted names, and clear entries.",
+      "whitelist_was_already_enabled": "Whitelist was already enabled",
+      "whitelist_has_been_enabled": "Whitelist has been enabled",
+      "whitelist_was_already_disabled": "Whitelist was already disabled",
+      "whitelist_has_been_disabled": "Whitelist has been disabled",
+      "invalid_usage": "Invalid usage: {trigger} <add|remove> <auth key|username>",
+      "auth_key_has_been_added": "Auth key has been added to whitelist",
+      "auth_key_has_been_removed": "Auth key has been removed from whitelist",
+      "added_player_name_to_pre": "Added player name '{identifier}' to pre-list. The next player that logs in with that name will be whitelisted.",
+      "removed_player_name_from_pre": "Removed player name '{identifier}' from pre-list. The next player that logs in with that name will no longer be whitelisted.",
+      "auth_key_of_player_has": "Auth key of player '{player}' has been added to whitelist",
+      "auth_key_of_player_has_2": "Auth key of player '{player}' has been removed from whitelist",
+      "pre_listed_player_names": "Pre-listed player names: {names}",
+      "cleared_whitelist": "Cleared whitelist",
+      "clear_pre_list_of_whitelist": "Clear pre-list of whitelist",
+      "invalid_usage_clear_prelist_to": "Invalid usage: '{trigger} clear prelist' to clear pre-list",
+      "invalid_usage_arguments": "Invalid usage: {trigger} <on|off|add|remove|prelist|clear> [arguments]"
     }
   },
   "chat_news": {

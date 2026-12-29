@@ -23,7 +23,7 @@ internal class BanCommand : IServerCommand, ICommandWithDescription {
 
     /// <inheritdoc />
     public string Description =>
-        "Ban players by auth key or username. IP bans will ban the player's IP address (UDP clients) or Steam ID (Steam clients).";
+        Texts.Get("commands.ban.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => true;
@@ -118,7 +118,7 @@ internal class BanCommand : IServerCommand, ICommandWithDescription {
                 return;
             }
 
-            sender.SendMessage($"Could not find player or valid AuthKey matching '{identifier}'");
+            sender.SendMessage(Texts.Get("commands.ban.could_not_find_player_or", ("identifier", identifier)));
         }
     }
 
@@ -170,12 +170,12 @@ internal class BanCommand : IServerCommand, ICommandWithDescription {
                 } else {
                     // Offline ban by key
                     _banList.Add(identifier);
-                    sender.SendMessage($"Auth key '{identifier}' has been banned.");
+                    sender.SendMessage(Texts.Get("commands.ban.auth_key_has_been_banned", ("identifier", identifier)));
                 }
                 return;
             }
              
-            sender.SendMessage($"Could not find player or valid AuthKey matching '{identifier}'");
+            sender.SendMessage(Texts.Get("commands.ban.could_not_find_player_or", ("identifier", identifier)));
         }
     }
 
@@ -184,14 +184,14 @@ internal class BanCommand : IServerCommand, ICommandWithDescription {
     /// </summary>
     private void BanIdentifier(ICommandSender sender, string identifier, IEnumerable<ServerPlayerData> players) {
         var isIp = IPAddress.TryParse(identifier, out _);
-        var idTypeMsg = isIp ? "IP Address" : "Identifier";
+        var idTypeMsg = isIp ? Texts.Get("commands.ban.ip_address") : Texts.Get("commands.ban.identifier");
         
         if (!_banList.AddIp(identifier)) {
-            sender.SendMessage($"{idTypeMsg} '{identifier}' is already banned.");
+            sender.SendMessage(Texts.Get("commands.ban.is_already_banned", ("kind", idTypeMsg), ("identifier", identifier)));
             return;
         }
 
-        sender.SendMessage($"{idTypeMsg} '{identifier}' has been banned");
+        sender.SendMessage(Texts.Get("commands.ban.has_been_banned", ("kind", idTypeMsg), ("identifier", identifier)));
 
         // Use CommandUtil to find and kick matching players
         if (isIp) {
@@ -214,13 +214,13 @@ internal class BanCommand : IServerCommand, ICommandWithDescription {
     /// </summary>
     private void BanAuthKey(ICommandSender sender, ServerPlayerData playerData) {
         if (!_banList.Add(playerData.AuthKey)) {
-            sender.SendMessage($"Player '{playerData.Username}' is already banned (AuthKey).");
+            sender.SendMessage(Texts.Get("commands.ban.player_is_already_banned_authkey", ("player", playerData.Username)));
             // Disconnect anyway
             DisconnectPlayer(playerData);
             return;
         }
          
-        sender.SendMessage($"Player '{playerData.Username}' has been banned (AuthKey).");
+        sender.SendMessage(Texts.Get("commands.ban.player_has_been_banned_authkey", ("player", playerData.Username)));
         DisconnectPlayer(playerData);
     }
 
@@ -229,10 +229,10 @@ internal class BanCommand : IServerCommand, ICommandWithDescription {
     /// </summary>
     private void UnbanIdentifier(ICommandSender sender, string identifier) {
         if (!_banList.RemoveIp(identifier)) {
-            sender.SendMessage($"Identifier '{identifier}' is not banned.");
+            sender.SendMessage(Texts.Get("commands.ban.identifier_is_not_banned", ("identifier", identifier)));
             return;
         }
-        sender.SendMessage($"Identifier '{identifier}' has been unbanned.");
+        sender.SendMessage(Texts.Get("commands.ban.identifier_has_been_unbanned", ("identifier", identifier)));
     }
 
     /// <summary>
@@ -240,10 +240,10 @@ internal class BanCommand : IServerCommand, ICommandWithDescription {
     /// </summary>
     private void UnbanAuthKey(ICommandSender sender, string authKey) {
         if (!_banList.Remove(authKey)) {
-            sender.SendMessage($"Auth key '{authKey}' is not banned.");
+            sender.SendMessage(Texts.Get("commands.ban.auth_key_is_not_banned", ("authKey", authKey)));
             return;
         }
-        sender.SendMessage($"Auth key '{authKey}' has been unbanned.");
+        sender.SendMessage(Texts.Get("commands.ban.auth_key_has_been_unbanned", ("authKey", authKey)));
     }
     
     /// <summary>
@@ -252,10 +252,10 @@ internal class BanCommand : IServerCommand, ICommandWithDescription {
     private void HandleClearAllBans(ICommandSender sender, bool isIpBan) {
         if (isIpBan) {
             _banList.ClearIps();
-            sender.SendMessage("Cleared all IP addresses from ban list");
+            sender.SendMessage(Texts.Get("commands.ban.cleared_all_ip_addresses_from"));
         } else {
             _banList.Clear();
-            sender.SendMessage("Cleared all auth keys from ban list");
+            sender.SendMessage(Texts.Get("commands.ban.cleared_all_auth_keys_from"));
         }
     }
 

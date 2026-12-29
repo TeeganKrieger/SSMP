@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using SSMP.Api.Command.Server;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Server;
 
@@ -24,7 +25,7 @@ internal class ServerCommandManager : CommandManager<IServerCommand>, IServerCom
         var commandString = arguments[0];
         if (Commands.TryGetValue(commandString, out var command)) {
             if (command.AuthorizedOnly && !commandSender.IsAuthorized) {
-                commandSender.SendMessage("You are not authorized to execute this command");
+                commandSender.SendMessage(Texts.Get("commands.manager.you_are_not_authorized_to"));
                 return true;
             }
 

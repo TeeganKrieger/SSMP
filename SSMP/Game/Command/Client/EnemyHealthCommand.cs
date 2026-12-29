@@ -3,6 +3,7 @@
 using System;
 using SSMP.Api.Command;
 using SSMP.Api.Command.Client;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Client;
 
@@ -18,7 +19,7 @@ internal class EnemyHealthCommand : IClientCommand, ICommandWithDescription {
     public string[] Aliases => ["/hpscale"];
 
     /// <inheritdoc />
-    public string Description => "Show the enemy health scaling state of the current scene.";
+    public string Description => Texts.Get("commands.enemy_health.description");
 
     /// <summary>
     /// The action that reports the state.

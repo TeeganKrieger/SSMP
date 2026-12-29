@@ -4,6 +4,7 @@ using SSMP.Api.Client;
 using SSMP.Api.Command.Client;
 using SSMP.Networking.Client;
 using SSMP.Ui;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Client;
 
@@ -18,7 +19,7 @@ internal class AddonCommand : IClientCommand, ICommandWithDescription {
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "Enable, disable, or list client addons.";
+    public string Description => Texts.Get("commands.addon.description");
 
     /// <summary>
     /// The client addon manager instance.
@@ -48,15 +49,15 @@ internal class AddonCommand : IClientCommand, ICommandWithDescription {
             string message;
             var addons = _addonManager.GetLoadedAddons();
             if (addons.Count == 0) {
-                message = "No addons loaded.";
+                message = Texts.Get("commands.addon.no_addons_loaded");
             } else {
-                message = "Loaded addons: ";
+                message = Texts.Get("commands.addon.loaded_addons");
                 message += string.Join(
                     ", ",
                     addons.Select(addon => {
                         var msg = $"{addon.GetName()} {addon.GetVersion()}";
                         if (addon is TogglableClientAddon { Disabled: true }) {
-                            msg += " (disabled)";
+                            msg += Texts.Get("commands.addon.disabled");
                         }
 
                         return msg;
@@ -74,7 +75,7 @@ internal class AddonCommand : IClientCommand, ICommandWithDescription {
         }
 
         if (_netClient.ConnectionStatus != ClientConnectionStatus.NotConnected) {
-            UiManager.InternalChatBox.AddMessage("Cannot toggle addons while connecting or connected to a server.");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("commands.addon.cannot_toggle_addons_while_connecting"));
             return;
         }
 
@@ -83,9 +84,9 @@ internal class AddonCommand : IClientCommand, ICommandWithDescription {
                 var addonName = arguments[i];
 
                 if (_addonManager.TryEnableAddon(addonName)) {
-                    UiManager.InternalChatBox.AddMessage($"Successfully enabled '{addonName}'");
+                    UiManager.InternalChatBox.AddMessage(Texts.Get("commands.addon.successfully_enabled", ("addonName", addonName)));
                 } else {
-                    UiManager.InternalChatBox.AddMessage($"Could not enable addon '{addonName}'");
+                    UiManager.InternalChatBox.AddMessage(Texts.Get("commands.addon.could_not_enable_addon", ("addonName", addonName)));
                 }
             }
         } else if (action == "disable") {
@@ -93,9 +94,9 @@ internal class AddonCommand : IClientCommand, ICommandWithDescription {
                 var addonName = arguments[i];
 
                 if (_addonManager.TryDisableAddon(addonName)) {
-                    UiManager.InternalChatBox.AddMessage($"Successfully disabled '{addonName}'");
+                    UiManager.InternalChatBox.AddMessage(Texts.Get("commands.addon.successfully_disabled", ("addonName", addonName)));
                 } else {
-                    UiManager.InternalChatBox.AddMessage($"Could not disable addon '{addonName}'");
+                    UiManager.InternalChatBox.AddMessage(Texts.Get("commands.addon.could_not_disable_addon", ("addonName", addonName)));
                 }
             }
         }
@@ -105,6 +106,6 @@ internal class AddonCommand : IClientCommand, ICommandWithDescription {
     /// Sends the command usage to the chat box.
     /// </summary>
     private void SendUsage() {
-        UiManager.InternalChatBox.AddMessage($"Usage: {Trigger} <enable|disable|list> [addon(s)]");
+        UiManager.InternalChatBox.AddMessage(Texts.Get("commands.addon.usage_addon_s", ("trigger", Trigger)));
     }
 }

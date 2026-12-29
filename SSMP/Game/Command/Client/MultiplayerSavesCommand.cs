@@ -23,27 +23,33 @@ internal class MultiplayerSavesCommand : IClientCommand, ICommandWithDescription
     public string[] Aliases => ["/mpsave"];
 
     /// <inheritdoc />
-    public string Description => "Show the multiplayer save folder or import single-player saves into it.";
+    public string Description => Texts.Get("commands.multiplayer_saves.description");
 
     /// <inheritdoc />
     public void Execute(string[] arguments) {
         if (arguments.Length >= 2 && arguments[1].ToLowerInvariant() == "import") {
             var ok = MultiplayerSaveLocation.ImportDefaultSaves("command", out var copied, out var skipped);
-            Reply($"Imported saves: {copied.Count} file(s) copied, {skipped.Count} already present{(ok ? "" : ", with errors (see log)")}");
+            Reply(Texts.Get(
+                ok ? "commands.multiplayer_saves.imported" : "commands.multiplayer_saves.imported_with_errors",
+                ("copied", copied.Count), ("skipped", skipped.Count)
+            ));
             return;
         }
 
         if (arguments.Length >= 2) {
-            Reply($"Usage: {Trigger} [import]");
+            Reply(Texts.Get("commands.multiplayer_saves.usage_import", ("trigger", Trigger)));
             return;
         }
 
         var active = MultiplayerSaveLocation.IsMultiplayerActive ? "multiplayer" : "default";
-        var activePath = MultiplayerSaveLocation.ActiveSaveDirPath ?? "unknown";
+        var activePath = MultiplayerSaveLocation.ActiveSaveDirPath ?? Texts.Get("commands.multiplayer_saves.unknown");
 
-        Reply($"Active save folder ({active}): {activePath}");
-        Reply($"Multiplayer save folder: {MultiplayerSaveLocation.MultiplayerSaveDirPath ?? "unsupported platform"}");
-        Reply($"SSMP instance slot: {InstanceSlot.Slot} (settings: {InstanceSlot.SettingsFileName})");
+        Reply(Texts.Get("commands.multiplayer_saves.active_save_folder", ("active", active), ("activePath", activePath)));
+        Reply(Texts.Get(
+            "commands.multiplayer_saves.folder",
+            ("path", MultiplayerSaveLocation.MultiplayerSaveDirPath ?? Texts.Get("commands.multiplayer_saves.unsupported"))
+        ));
+        Reply(Texts.Get("commands.multiplayer_saves.ssmp_instance_slot_settings", ("slot", InstanceSlot.Slot), ("settingsFileName", InstanceSlot.SettingsFileName)));
 
         TestEventLog.Log(
             "save_location",

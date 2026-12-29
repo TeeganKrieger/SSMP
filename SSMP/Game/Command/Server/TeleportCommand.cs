@@ -28,7 +28,7 @@ internal class TeleportCommand : IServerCommand, ICommandWithDescription {
     public string[] Aliases => ["/goto", "/teleport"];
 
     /// <inheritdoc />
-    public string Description => "Teleport to another player.";
+    public string Description => Texts.Get("commands.teleport.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => false;
@@ -51,7 +51,7 @@ internal class TeleportCommand : IServerCommand, ICommandWithDescription {
     /// <inheritdoc />
     public void Execute(ICommandSender commandSender, string[] args) {
         if (args.Length < 2 || args.Length > 3) {
-            commandSender.SendMessage($"Usage: {Trigger} <target> or {Trigger} <player> <target>");
+            commandSender.SendMessage(Texts.Get("commands.teleport.usage_or", ("trigger", Trigger)));
             return;
         }
 
@@ -67,7 +67,7 @@ internal class TeleportCommand : IServerCommand, ICommandWithDescription {
             if (!commandSender.IsAuthorized) {
                 Refuse(
                     commandSender, args[1], args[2], requestedBy, "not authorized",
-                    "You are not authorized to teleport other players"
+                    Texts.Get("commands.teleport.you_are_not_authorized_to")
                 );
                 return;
             }
@@ -75,7 +75,7 @@ internal class TeleportCommand : IServerCommand, ICommandWithDescription {
             if (!CommandUtil.TryGetPlayerByName(_serverManager.Players, args[1], out var otherPlayer)) {
                 Refuse(
                     commandSender, args[1], args[2], requestedBy, "player not found",
-                    $"Cannot teleport: there is no online player named '{args[1]}'"
+                    Texts.Get("commands.teleport.cannot_teleport_there_is_no", ("player", args[1]))
                 );
                 return;
             }
@@ -84,14 +84,14 @@ internal class TeleportCommand : IServerCommand, ICommandWithDescription {
             targetName = args[2];
         } else {
             if (senderPlayer == null) {
-                commandSender.SendMessage($"Only players can teleport themselves, use: {Trigger} <player> <target>");
+                commandSender.SendMessage(Texts.Get("commands.teleport.only_players_can_teleport_themselves", ("trigger", Trigger)));
                 return;
             }
 
             if (!_teleportManager.MayTeleport(senderPlayer)) {
                 Refuse(
                     commandSender, senderPlayer.Username, args[1], requestedBy,
-                    "Teleporting is disabled on this server", "Teleporting is disabled on this server"
+                    Texts.Get("commands.teleport.teleporting_is_disabled_on_this"), Texts.Get("commands.teleport.teleporting_is_disabled_on_this")
                 );
                 return;
             }
@@ -103,17 +103,17 @@ internal class TeleportCommand : IServerCommand, ICommandWithDescription {
         if (!CommandUtil.TryGetPlayerByName(_serverManager.Players, targetName, out var target)) {
             Refuse(
                 commandSender, player.Username, targetName, requestedBy, "player not found",
-                $"Cannot teleport: there is no online player named '{targetName}'"
+                Texts.Get("commands.teleport.cannot_teleport_there_is_no_2", ("player", targetName))
             );
             return;
         }
 
         if (!_teleportManager.TryTeleport(player, (ServerPlayerData) target, requestedBy, out var reason)) {
-            commandSender.SendMessage($"Cannot teleport: {reason}");
+            commandSender.SendMessage(Texts.Get("commands.teleport.cannot_teleport", ("reason", reason)));
             return;
         }
 
-        commandSender.SendMessage($"Teleporting '{player.Username}' to '{target.Username}'");
+        commandSender.SendMessage(Texts.Get("commands.teleport.teleporting_to", ("player", player.Username), ("target", target.Username)));
     }
 
     /// <summary>

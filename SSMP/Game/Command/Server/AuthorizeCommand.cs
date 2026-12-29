@@ -17,7 +17,7 @@ internal class AuthorizeCommand : IServerCommand, ICommandWithDescription {
     public string[] Aliases => ["/deauth", "/authorize", "/deauthorize"];
 
     /// <inheritdoc />
-    public string Description => "Authorize or de-authorize the online player with the given username or auth key.";
+    public string Description => Texts.Get("commands.authorize.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => true;
@@ -51,15 +51,15 @@ internal class AuthorizeCommand : IServerCommand, ICommandWithDescription {
         if (AuthUtil.IsValidAuthKey(identifier)) {
             if (authAction) {
                 _authorizedList.Add(identifier);
-                commandSender.SendMessage("Auth key has been authorized");
+                commandSender.SendMessage(Texts.Get("commands.authorize.auth_key_has_been_authorized"));
             } else {
                 _authorizedList.Remove(identifier);
-                commandSender.SendMessage("Auth key has been deauthorized");
+                commandSender.SendMessage(Texts.Get("commands.authorize.auth_key_has_been_deauthorized"));
             }
         } else {
             // Since the given argument was not a valid auth key, we try player names instead
             if (!CommandUtil.TryGetPlayerByName(_serverManager.Players, identifier, out var player)) {
-                commandSender.SendMessage($"Could not find player with name '{identifier}'");
+                commandSender.SendMessage(Texts.Get("commands.authorize.could_not_find_player_with", ("identifier", identifier)));
                 return;
             }
 
@@ -67,10 +67,10 @@ internal class AuthorizeCommand : IServerCommand, ICommandWithDescription {
 
             if (authAction) {
                 _authorizedList.Add(playerData.AuthKey);
-                commandSender.SendMessage($"Auth key of player '{player.Username}' has been authorized");
+                commandSender.SendMessage(Texts.Get("commands.authorize.auth_key_of_player_has", ("player", player.Username)));
             } else {
                 _authorizedList.Remove(playerData.AuthKey);
-                commandSender.SendMessage($"Auth key of player '{player.Username}' has been de-authorized");
+                commandSender.SendMessage(Texts.Get("commands.authorize.auth_key_of_player_has_2", ("player", player.Username)));
             }
         }
     }
@@ -80,6 +80,6 @@ internal class AuthorizeCommand : IServerCommand, ICommandWithDescription {
     /// </summary>
     /// <param name="commandSender">The command sender to send to.</param>
     private void SendUsage(ICommandSender commandSender) {
-        commandSender.SendMessage($"Invalid usage: <{Trigger}|{Aliases[0]}> <auth key|username>");
+        commandSender.SendMessage(Texts.Get("commands.authorize.invalid_usage", ("trigger", Trigger), ("alias", Aliases[0])));
     }
 }

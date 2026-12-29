@@ -14,6 +14,7 @@ using SSMP.Api.Command.Server;
 using SSMP.Game.Server;
 using SSMP.Game.Settings;
 using SSMP.Api.Command;
+using SSMP.Util;
 
 namespace SSMP.Game.Command.Server;
 
@@ -28,7 +29,7 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
     public string[] Aliases => [];
 
     /// <inheritdoc />
-    public string Description => "Read or write a setting with the given name and optional value.";
+    public string Description => Texts.Get("commands.settings.description");
 
     /// <inheritdoc />
     public bool AuthorizedOnly => true;
@@ -51,7 +52,7 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
     /// <inheritdoc />
     public virtual void Execute(ICommandSender commandSender, string[] args) {
         if (args.Length < 2) {
-            commandSender.SendMessage($"Usage: {Trigger} <name> [value]");
+            commandSender.SendMessage(Texts.Get("commands.settings.usage_value", ("trigger", Trigger)));
             return;
         }
 
@@ -78,7 +79,7 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
         }
 
         if (settingProperty == null || !settingProperty.CanRead) {
-            commandSender.SendMessage($"Could not find setting with name: {settingName}");
+            commandSender.SendMessage(Texts.Get("commands.settings.could_not_find_setting_with", ("settingName", settingName)));
             return;
         }
         
@@ -88,7 +89,7 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
             // The user only supplied the name of the setting, so we print its value
             var currentValue = settingProperty.GetValue(ServerSettings, null);
 
-            commandSender.SendMessage($"Setting '{propName}' currently has value: {currentValue}");
+            commandSender.SendMessage(Texts.Get("commands.settings.setting_currently_has_value", ("propName", propName), ("currentValue", currentValue)));
             return;
         }
 
@@ -100,7 +101,7 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
         }
 
         if (!settingProperty.CanWrite) {
-            commandSender.SendMessage($"Could not change value of setting with name: {propName} (non-writable)");
+            commandSender.SendMessage(Texts.Get("commands.settings.could_not_change_value_of", ("propName", propName)));
             return;
         }
 
@@ -108,7 +109,7 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
 
         if (settingProperty.PropertyType == typeof(bool)) {
             if (!bool.TryParse(newValueString, out var newValueBool)) {
-                commandSender.SendMessage("Please provide a boolean value (true/false) for this setting");
+                commandSender.SendMessage(Texts.Get("commands.settings.please_provide_a_boolean_value"));
                 return;
             }
 
@@ -116,7 +117,7 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
         } else if (propName == nameof(ServerSettings.BossDeathMode) &&
                    Enum.TryParse<BossDeathMode>(newValueString, true, out var deathMode)) {
             if (!Enum.IsDefined(typeof(BossDeathMode), deathMode)) {
-                commandSender.SendMessage("Please provide Normal, Downed, RespawnOutside or Spectate");
+                commandSender.SendMessage(Texts.Get("commands.settings.please_provide_normal_downed_respawnoutside"));
                 return;
             }
 
@@ -124,21 +125,21 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
         } else if (propName == nameof(ServerSettings.BossJoinMode) &&
                    Enum.TryParse<BossJoinMode>(newValueString, true, out var joinMode)) {
             if (!Enum.IsDefined(typeof(BossJoinMode), joinMode)) {
-                commandSender.SendMessage("Please provide Off, Ask or Auto");
+                commandSender.SendMessage(Texts.Get("commands.settings.please_provide_off_ask_or"));
                 return;
             }
 
             newValueObject = (byte) joinMode;
         } else if (settingProperty.PropertyType == typeof(byte)) {
             if (!byte.TryParse(newValueString, out var newValueByte)) {
-                commandSender.SendMessage("Please provide a byte value (>= 0 and <= 255) for this setting");
+                commandSender.SendMessage(Texts.Get("commands.settings.please_provide_a_byte_value"));
                 return;
             }
 
             newValueObject = newValueByte;
         } else if (settingProperty.PropertyType == typeof(ushort)) {
             if (!ushort.TryParse(newValueString, out var newValueUShort)) {
-                commandSender.SendMessage("Please provide a whole number value (>= 0 and <= 65535) for this setting");
+                commandSender.SendMessage(Texts.Get("commands.settings.please_provide_a_whole_number"));
                 return;
             }
 
@@ -148,19 +149,19 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
                     newValueString.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture,
                     out var newValueFloat
                 )) {
-                commandSender.SendMessage("Please provide a number (e.g. 1.5) for this setting");
+                commandSender.SendMessage(Texts.Get("commands.settings.please_provide_a_number_e"));
                 return;
             }
 
             newValueObject = newValueFloat;
         } else {
             commandSender.SendMessage(
-                $"Could not change value of setting with name: {propName} (unhandled type)");
+                Texts.Get("commands.settings.could_not_change_value_of_2", ("propName", propName)));
             return;
         }
 
         if (settingProperty.GetValue(ServerSettings).Equals(newValueObject)) {
-            commandSender.SendMessage($"Setting '{propName}' already has value: {newValueObject}");
+            commandSender.SendMessage(Texts.Get("commands.settings.setting_already_has_value", ("propName", propName), ("newValueObject", newValueObject)));
             return;
         }
 
@@ -169,7 +170,7 @@ internal class SettingsCommand : IServerCommand, ICommandWithDescription {
         // Setters may clamp the value, so report the value that was actually stored
         newValueObject = settingProperty.GetValue(ServerSettings);
 
-        commandSender.SendMessage($"Changed setting '{propName}' to: {newValueObject}");
+        commandSender.SendMessage(Texts.Get("commands.settings.changed_setting_to", ("propName", propName), ("newValueObject", newValueObject)));
 
         _serverManager.OnUpdateServerSettings();
     }

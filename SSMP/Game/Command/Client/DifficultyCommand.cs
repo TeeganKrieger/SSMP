@@ -32,7 +32,7 @@ internal class DifficultyCommand : IClientCommand, ICommandWithDescription {
     public string[] Aliases => ["/diff", "/assist"];
 
     /// <inheritdoc />
-    public string Description => "View or change your own difficulty (assist) profile.";
+    public string Description => Texts.Get("commands.difficulty_own.description");
 
     /// <summary>
     /// The mod settings that store the profile.
@@ -78,7 +78,7 @@ internal class DifficultyCommand : IClientCommand, ICommandWithDescription {
                 return;
             case "set":
                 if (arguments.Length < 4) {
-                    Reply($"Usage: {Trigger} set <setting> <value>");
+                    Reply(Texts.Get("commands.difficulty_own.usage_set", ("trigger", Trigger)));
                     return;
                 }
 
@@ -109,8 +109,7 @@ internal class DifficultyCommand : IClientCommand, ICommandWithDescription {
 
         if (!sent) {
             Reply(
-                $"Unknown preset '{arguments[1]}'. Presets: {string.Join(", ", DifficultyProfile.PresetNames)}. " +
-                "Viewing other players' profiles requires being connected."
+                Texts.Get("commands.difficulty_own.unknown_preset_presets_viewing_other", ("preset", arguments[1]), ("presets", string.Join(", ", DifficultyProfile.PresetNames)))
             );
         }
     }
@@ -124,7 +123,7 @@ internal class DifficultyCommand : IClientCommand, ICommandWithDescription {
         if (arguments.Length >= 2) {
             var first = arguments[1].ToLowerInvariant();
             if (first is "set" or "reset" || DifficultyProfile.TryCreateFromPreset(first, out _)) {
-                Reply("The difficulty belongs to your character and cannot be changed here.");
+                Reply(Texts.Get("commands.difficulty_own.the_difficulty_belongs_to_your"));
             } else if (first is "presets" or "list" or "help") {
                 ShowPresets();
                 return;
@@ -151,7 +150,7 @@ internal class DifficultyCommand : IClientCommand, ICommandWithDescription {
     /// </summary>
     private void ShowOwn() {
         var lines = _modSettings.Difficulty.ToDisplayString().Split('\n');
-        Reply($"Your difficulty: {lines[0]}");
+        Reply(Texts.Get("commands.difficulty_own.your_difficulty", ("profile", lines[0])));
         foreach (var line in lines.Skip(1)) {
             Reply(line);
         }
@@ -161,8 +160,8 @@ internal class DifficultyCommand : IClientCommand, ICommandWithDescription {
     /// Show the available presets and settings in chat.
     /// </summary>
     private void ShowPresets() {
-        Reply($"Presets: {string.Join(", ", DifficultyProfile.PresetNames)}");
-        Reply($"Usage: {Trigger} <preset> | reset | set <setting> <value> | <player>");
+        Reply(Texts.Get("commands.difficulty_own.presets", ("presets", string.Join(", ", DifficultyProfile.PresetNames))));
+        Reply(Texts.Get("commands.difficulty_own.usage_reset_set", ("trigger", Trigger)));
         foreach (var (name, description) in DifficultyProfile.SettingDescriptions) {
             Reply($"  {name}: {description}");
         }
