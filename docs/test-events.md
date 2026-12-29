@@ -3158,6 +3158,8 @@ the frames in flight outside room changes, with whatever the game did in them), 
 `others_opacity` (client: `faded` true, `percent`: the other players and their attacks start to fade for a boss fight;
 `faded` false, `sprites`: all are solid again and that many sprites were given their own alpha back),
 `others_opacity_set` (`percent`: the setting was changed), `others_opacity_failed` (`error`).
+`others_hit_faded` (`object` that was hit, `effects`: the effects of another player's hit that are shown with `factor`;
+the first few only, the enemy's flash is weaker by the same factor).
 
 `inventory_tab` (`direction` 1 next, -1 previous; `sent`: false while something in the inventory has the input; `state`
 of "Inventory Control"; `via` `key` or `call`): Tab in the open inventory. A test without a keyboard calls

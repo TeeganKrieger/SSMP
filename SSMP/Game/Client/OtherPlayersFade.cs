@@ -10,8 +10,9 @@ namespace SSMP.Game.Client;
 
 /// <summary>
 /// Makes the other players and their attacks see-through during a boss fight, as far as the own player wants it, so
-/// that he finds himself in the crowd. Only the alpha of their sprites is scaled, in <c>LateUpdate</c> after animations
-/// and effects have set it: materials, skins, flashes and name tags are not touched.
+/// that he finds himself in the crowd. Only the alpha of their sprites and new particles is scaled, in <c>LateUpdate</c>
+/// after animations and effects have set it: materials, skins and name tags are not touched. What their hits make at
+/// the enemy is <see cref="HitEffectFade"/>'s.
 /// </summary>
 internal class OtherPlayersFade : MonoBehaviour {
     /// <summary>Seconds for a fade from solid to gone.</summary>
@@ -26,14 +27,13 @@ internal class OtherPlayersFade : MonoBehaviour {
     private Func<ushort, bool> _keepSolid = null!;
     private Dictionary<ushort, ClientPlayerData> _players = null!;
 
-    /// <summary>The alpha each touched sprite has by itself, and the one that was last written to it.</summary>
-    private readonly Dictionary<Component, (float Own, float Written)> _touched = new();
+    /// <summary>How solid the effects of another player's hit are right now, 1 outside of fights and for the downed.</summary>
+    public static float HitFactor { get; private set; } = 1f;
+
+    private readonly AlphaFade _fade = new();
 
     /// <summary>How solid each player is shown right now.</summary>
     private readonly Dictionary<ushort, float> _shown = new();
-
-    private readonly List<tk2dBaseSprite> _sprites = [];
-    private readonly List<SpriteRenderer> _pictures = [];
 
     /// <summary>How solid the attacks are that are not part of a player object.</summary>
     private float _loose = 1f;
@@ -64,6 +64,7 @@ internal class OtherPlayersFade : MonoBehaviour {
         fade._inFight = inFight;
         fade._isDown = isDown;
         fade._keepSolid = keepSolid;
+        HitEffectFade.Register();
     }
 
     private void LateUpdate() {
@@ -76,7 +77,10 @@ internal class OtherPlayersFade : MonoBehaviour {
 
     private void Step() {
         var percent = _percent();
-        if (percent >= 100 && !_active) return;
+        if (percent >= 100 && !_active) {
+            HitFactor = 1f;
+            return;
+        }
 
         if (Time.unscaledTime >= _nextAsk) {
             _nextAsk = Time.unscaledTime + AskSeconds;
@@ -84,6 +88,7 @@ internal class OtherPlayersFade : MonoBehaviour {
         }
 
         var wanted = _fight && percent < 100 ? Mathf.Clamp(percent, 0, 100) / 100f : 1f;
+        HitFactor = _isDown() ? 1f : wanted;
         if (!_active) {
             if (wanted >= 1f) return;
 
@@ -100,7 +105,11 @@ internal class OtherPlayersFade : MonoBehaviour {
         _loose = Mathf.MoveTowards(_loose, loose, step);
         solid &= _loose >= 1f;
         foreach (var attack in RemoteAttackComponent.Live) {
-            if (attack != null) Apply(attack.gameObject, _loose);
+            if (attack == null) continue;
+
+            // With PvP an attack can hurt: what has to be dodged stays solid
+            var hurts = _loose < 1f && attack.GetComponentInChildren<DamageHero>(true) != null;
+            _fade.Apply(attack.gameObject, hurts ? 1f : _loose);
         }
 
         // After the attacks: what is part of a player object goes with that player
@@ -114,63 +123,19 @@ internal class OtherPlayersFade : MonoBehaviour {
             if (!_shown.TryGetValue(player.Id, out var shown)) shown = 1f;
             shown = Mathf.MoveTowards(shown, _keepSolid(player.Id) ? 1f : wanted, step);
             _shown[player.Id] = shown;
-            Apply(container, shown);
+            _fade.Apply(container, shown);
             solid &= shown >= 1f;
         }
 
         if (solid) Restore();
     }
 
-    private void Apply(GameObject root, float factor) {
-        root.GetComponentsInChildren(false, _sprites);
-        foreach (var sprite in _sprites) {
-            var color = sprite.color;
-            if (Scale(sprite, ref color.a, factor)) sprite.color = color;
-        }
-
-        root.GetComponentsInChildren(false, _pictures);
-        foreach (var picture in _pictures) {
-            var color = picture.color;
-            if (Scale(picture, ref color.a, factor)) picture.color = color;
-        }
-    }
-
-    /// <summary>
-    /// Scale the alpha of a sprite. An alpha that differs from the written one was set by the game and is its own.
-    /// </summary>
-    /// <returns>Whether the alpha has to be written.</returns>
-    private bool Scale(Component sprite, ref float alpha, float factor) {
-        var known = _touched.TryGetValue(sprite, out var state);
-        // Colours of tk2d sprites may be kept with 8 bits
-        var own = known && Mathf.Abs(alpha - state.Written) < 0.005f ? state.Own : alpha;
-        if (!known && factor >= 1f) return false;
-
-        var wanted = own * Mathf.Min(factor, 1f);
-        _touched[sprite] = (own, wanted);
-        if (Mathf.Approximately(alpha, wanted)) return false;
-
-        alpha = wanted;
-        return true;
-    }
-
     /// <summary>
     /// Give every touched sprite its own alpha again, also the ones that are inactive by now.
     /// </summary>
     private void Restore() {
-        foreach (var pair in _touched) {
-            var (own, written) = pair.Value;
-            switch (pair.Key) {
-                case tk2dBaseSprite sprite when sprite != null && Mathf.Abs(sprite.color.a - written) < 0.005f:
-                    sprite.color = new Color(sprite.color.r, sprite.color.g, sprite.color.b, own);
-                    break;
-                case SpriteRenderer picture when picture != null && Mathf.Abs(picture.color.a - written) < 0.005f:
-                    picture.color = new Color(picture.color.r, picture.color.g, picture.color.b, own);
-                    break;
-            }
-        }
-
-        TestEventLog.Log("others_opacity", ("faded", false), ("sprites", _touched.Count));
-        _touched.Clear();
+        TestEventLog.Log("others_opacity", ("faded", false), ("sprites", _fade.Count));
+        _fade.Restore();
         _shown.Clear();
         _loose = 1f;
         _active = false;
