@@ -3241,3 +3241,10 @@ Fields: `scene`, `objects`, `ms`. The positions of a loaded room's objects were 
 `kinematic`, FSM states). `entity_tint_carried`: the sprite colours of one object were taken over to the other at a
 change of the scene host. `entity_battle_wait_restored` (scene host): a hidden arena enemy was put back to
 "Battle Wait" (`ssmpId`, `object`). `arena_found` also has `unknownDoors` for a room without a known gate.
+
+### `entity_script_state_sent`, `entity_script_state_applied`
+
+The object variables that an entity's scripts reassigned (Last Judge's flame wheel) and the sprite colours that differ
+from the start. `entity_script_state_sent` (scene host, on a change): `ssmpId`, `object`, `variables`
+(`target=source`), `tints` (number of sprites). `entity_script_state_applied` (client): `ssmpId`, `object`, `onEntry`,
+`variables` (those that changed), `sprites` (recoloured), `missing` (variables without a value on the copy).

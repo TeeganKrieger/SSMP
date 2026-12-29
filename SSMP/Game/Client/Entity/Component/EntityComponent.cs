@@ -9,6 +9,7 @@
 // 2026-12-23: Added setup field, hit, audio, interactable and daze types
 // 2026-12-23: Each component data type is classed as state, difference or event for late or resent data
 // 2026-12-24: Added the reaction sound component type
+// 2026-12-29: Added the script state component type
 
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
@@ -192,7 +193,8 @@ internal enum EntityComponentType : ushort {
     Audio,
     Interactable,
     Daze,
-    ReactionSound
+    ReactionSound,
+    ScriptState
 }
 
 /// <summary>What the data of a component means when it arrives again or out of order (see ReceiveOrder).</summary>
@@ -221,7 +223,8 @@ internal static class ComponentDataKinds {
                 EntityComponentType.Body or EntityComponentType.SceneVariables or EntityComponentType.SilkBlades or
                 EntityComponentType.RootBody or EntityComponentType.BlackThread or
                 EntityComponentType.SetupFields or EntityComponentType.Audio or
-                EntityComponentType.Interactable or EntityComponentType.Daze => ComponentDataKind.State,
+                EntityComponentType.Interactable or EntityComponentType.Daze or
+                EntityComponentType.ScriptState => ComponentDataKind.State,
             EntityComponentType.Health => ComponentDataKind.Difference,
             // Climber sends nothing
             EntityComponentType.Fsm or EntityComponentType.Death or EntityComponentType.Climber or

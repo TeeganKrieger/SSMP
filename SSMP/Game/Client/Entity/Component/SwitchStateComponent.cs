@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-29: A takeover also switches off loose parts that the FSMs switch, whatever they hold at that moment
 
 using System.Collections.Generic;
 using HutongGames.PlayMaker;
@@ -179,10 +180,19 @@ internal class SwitchStateComponent : EntityComponent {
     ) {
         if (!_isBoss || root == null) return;
 
+        var switched = new HashSet<GameObject>();
+        foreach (var key in _values.Keys) {
+            if (key is { Outside: false, Kind: Kind.Active } && parts.TryGetValue(key.Path, out var known)) {
+                switched.Add(known);
+            }
+        }
+
         foreach (var part in parts.Values) {
             if (part == null || !part.activeSelf || part.transform.IsChildOf(root.transform) ||
                 held?.Contains(part) == true || EntityRegistry.TryGetEntry(part, out _) ||
-                part.GetComponentInChildren<DamageHero>() == null &&
+                // What the FSMs switch is switched on again when it is next used. A wheel can show with its hit box
+                // off at that moment
+                !switched.Contains(part) && part.GetComponentInChildren<DamageHero>() == null &&
                 part.GetComponentInChildren<ParticleSystem>() == null) {
                 continue;
             }
