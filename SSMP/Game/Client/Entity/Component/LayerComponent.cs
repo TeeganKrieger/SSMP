@@ -2,6 +2,7 @@
 
 using SSMP.Networking.Client;
 using SSMP.Networking.Packet.Data;
+using SSMP.Util;
 using UnityEngine;
 
 namespace SSMP.Game.Client.Entity.Component;
@@ -60,6 +61,26 @@ internal class LayerComponent : EntityComponent {
         if (GameObject.Client != null) {
             GameObject.Client.layer = layer;
         }
+    }
+
+    /// <inheritdoc />
+    protected override void InitializeHost() {
+        _lastLayer = -1;
+    }
+
+    /// <summary>
+    /// This player was the scene host and is a client now: the copy gets the layer of the original.
+    /// </summary>
+    public void ApplyToClientCopy() {
+        if (GameObject.Host == null || GameObject.Client == null || GameObject.Client.layer == GameObject.Host.layer) {
+            return;
+        }
+
+        TestEventLog.Log(
+            "entity_copy_state_taken", ("ssmpId", EntityId), ("what", "layer"),
+            ("was", GameObject.Client.layer), ("now", GameObject.Host.layer)
+        );
+        GameObject.Client.layer = GameObject.Host.layer;
     }
 
     /// <inheritdoc />

@@ -104,6 +104,14 @@ internal class SwitchStateComponent : EntityComponent {
 
     private readonly List<HutongGames.PlayMaker.Fsm> _switching = [];
 
+    /// <summary>
+    /// The children of the host object and of the client copy as they were at the start, by their path. FSMs take some
+    /// off later (Last Judge's flames and swing attack), which the path alone no longer finds.
+    /// </summary>
+    private readonly Dictionary<string, GameObject> _hostParts = new();
+
+    private readonly Dictionary<string, GameObject> _clientParts;
+
     private bool _dirty;
     private float _nextSample;
     private readonly bool _isBoss;
@@ -113,15 +121,18 @@ internal class SwitchStateComponent : EntityComponent {
         NetClient netClient,
         ushort entityId,
         HostClientPair<GameObject> gameObject,
-        bool isBoss
+        bool isBoss,
+        Dictionary<string, GameObject> clientParts
     ) : base(netClient, entityId, gameObject) {
         _isBoss = isBoss;
+        _clientParts = clientParts;
         var root = gameObject.Host.transform;
         foreach (var child in root.GetComponentsInChildren<Transform>(true)) {
             if (child != root) {
                 _childPaths[child] = child.parent == root
                     ? Segment(child)
                     : _childPaths[child.parent] + "\n" + Segment(child);
+                _hostParts[_childPaths[child]] = child.gameObject;
             }
         }
 
@@ -132,6 +143,54 @@ internal class SwitchStateComponent : EntityComponent {
             foreach (var transform in sceneRoot.GetComponentsInChildren<Transform>(true)) {
                 _loadedActive[transform.gameObject] = transform.gameObject.activeSelf;
             }
+        }
+    }
+
+    /// <summary>
+    /// The objects below the given root by their path, to be taken before anything is taken off it.
+    /// </summary>
+    public static Dictionary<string, GameObject> PartsOf(Transform root) {
+        var parts = new Dictionary<string, GameObject>();
+        foreach (var child in root.GetComponentsInChildren<Transform>(true)) {
+            if (child != root) parts[ChildPath(child, root)] = child.gameObject;
+        }
+
+        return parts;
+    }
+
+    /// <summary>
+    /// This player takes over as scene host: what the copy had taken off itself stays in the room when the copy is put
+    /// away, and nothing would end it (Last Judge's flame wheel stayed for good, and hurt). Switch off what shows or
+    /// hurts, unless the original works with it.
+    /// </summary>
+    public void SwitchOffLooseCopyParts(IEnumerable<PlayMakerFSM> hostFsms) {
+        var held = new HashSet<GameObject>();
+        foreach (var fsm in hostFsms) {
+            foreach (var variable in fsm.FsmVariables.GameObjectVariables) {
+                if (variable.Value != null) held.Add(variable.Value);
+            }
+        }
+
+        SwitchOffLoose(_clientParts, GameObject.Client, held, "copy");
+    }
+
+    private void SwitchOffLoose(
+        Dictionary<string, GameObject> parts, GameObject? root, HashSet<GameObject>? held, string side
+    ) {
+        if (!_isBoss || root == null) return;
+
+        foreach (var part in parts.Values) {
+            if (part == null || !part.activeSelf || part.transform.IsChildOf(root.transform) ||
+                held?.Contains(part) == true || EntityRegistry.TryGetEntry(part, out _) ||
+                part.GetComponentInChildren<DamageHero>() == null &&
+                part.GetComponentInChildren<ParticleSystem>() == null) {
+                continue;
+            }
+
+            part.SetActive(false);
+            TestEventLog.Log(
+                "entity_loose_part_switched_off", ("ssmpId", EntityId), ("part", part.name), ("side", side)
+            );
         }
     }
 
@@ -543,6 +602,8 @@ internal class SwitchStateComponent : EntityComponent {
         _targets.Clear();
         _unchanged.Clear();
         _dirty = false;
+        // The original is put away now: its loose parts would stay as they are on this screen only
+        SwitchOffLoose(_hostParts, GameObject.Host, null, "original");
     }
 
     /// <summary>
@@ -558,6 +619,12 @@ internal class SwitchStateComponent : EntityComponent {
             }
 
             _targets[key] = target;
+            // A part that is off the original already is not switched by the record: the next sample tells the others
+            // what it really is, instead of a value of the previous host staying for good
+            if (!key.Outside && GameObject.Host != null && !target.transform.IsChildOf(GameObject.Host.transform)) {
+                continue;
+            }
+
             if (Write(target, key.Kind, value)) {
                 applied[key] = value;
             }
@@ -721,6 +788,12 @@ internal class SwitchStateComponent : EntityComponent {
 
         if (!key.Outside && key.Path.Length == 0) {
             return entityObject;
+        }
+
+        // The object itself, wherever it is by now
+        if (!key.Outside) {
+            var parts = entityObject == GameObject.Host ? _hostParts : _clientParts;
+            if (parts.TryGetValue(key.Path, out var part) && part != null) return part;
         }
 
         var segments = key.Path.Split('\n');

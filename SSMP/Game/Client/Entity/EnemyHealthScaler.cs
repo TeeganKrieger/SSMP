@@ -272,7 +272,13 @@ internal class EnemyHealthScaler {
             return GetTargetFactor(players, record.IsBoss);
         }
 
-        if (firstPass && players > 1) {
+        // Not when the HP is still the full unscaled one: in a room that was just loaded for everybody at once, the
+        // others count as present before anyone has scaled anything (Last Judge then had 1338 HP for four players
+        // instead of 2340 and began in her second phase)
+        var healthManager = record.HostHealthManager;
+        var untouched = healthManager != null && record.BaseInitHpHost > 0 &&
+                        healthManager.hp == record.BaseInitHpHost;
+        if (firstPass && players > 1 && !untouched) {
             return GetTargetFactor(players - 1, record.IsBoss);
         }
 

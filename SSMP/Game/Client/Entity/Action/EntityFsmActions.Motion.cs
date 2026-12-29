@@ -4,11 +4,14 @@
 // Changes:
 // 2026-12-22: Local positions are read and set through helpers for copies with a different parent
 // 2026-12-24: Collider switching now applies to all colliders on the object, not only the first
+// 2026-12-29: A position written every frame from an ease (thrown censer) flies on the copies as well
 
 using System;
 using System.Collections;
+using HutongGames.PlayMaker;
 using HutongGames.PlayMaker.Actions;
 using SSMP.Networking.Packet.Data;
+using SSMP.Util;
 using UnityEngine;
 
 // ReSharper disable UnusedMember.Local
@@ -176,7 +179,84 @@ internal static partial class EntityFsmActions {
         data.Packet.Write(vector3.y);
         data.Packet.Write(vector3.z);
 
+        // Written every frame from a variable that an ease of the same state drives (Last Judge's thrown censer): the
+        // copy has neither, so it gets the ease itself and flies the object along it
+        var eased = action.everyFrame && gameObject != action.Fsm.GameObject;
+        WriteEase(data, eased ? EaseOf(action, action.x) : null);
+        WriteEase(data, eased ? EaseOf(action, action.y) : null);
+
         return true;
+    }
+
+    private static EaseFloat? EaseOf(FsmStateAction action, FsmFloat variable) {
+        if (variable.IsNone || action.State == null) return null;
+
+        foreach (var other in action.State.Actions) {
+            if (other is EaseFloat { Enabled: true } ease && ease.floatVariable == variable) return ease;
+        }
+
+        return null;
+    }
+
+    private static void WriteEase(EntityNetworkData data, EaseFloat? ease) {
+        data.Packet.Write(ease != null);
+        if (ease == null) return;
+
+        data.Packet.Write(ease.fromValue.Value);
+        data.Packet.Write(ease.toValue.Value);
+        data.Packet.Write(ease.time.Value);
+        data.Packet.Write((byte) ease.easeType);
+    }
+
+    private static (float From, float To, float Time, EaseFsmAction.EaseType Type)? ReadEase(EntityNetworkData data) {
+        if (!data.Packet.ReadBool()) return null;
+
+        return (data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat(),
+            (EaseFsmAction.EaseType) data.Packet.ReadByte());
+    }
+
+    private static float Eased((float From, float To, float Time, EaseFsmAction.EaseType Type) ease, float elapsed) {
+        var t = ease.Time > 0f ? Mathf.Clamp01(elapsed / ease.Time) : 1f;
+        t = ease.Type switch {
+            EaseFsmAction.EaseType.easeInSine => 1f - Mathf.Cos(t * Mathf.PI * 0.5f),
+            EaseFsmAction.EaseType.easeOutSine => Mathf.Sin(t * Mathf.PI * 0.5f),
+            _ => t
+        };
+        return Mathf.LerpUnclamped(ease.From, ease.To, t);
+    }
+
+    /// <summary>Move a copy's object along the eases of the scene host, until both are over or the state ends.</summary>
+    private static void FlyAlong(
+        SetPosition action, GameObject target,
+        (float From, float To, float Time, EaseFsmAction.EaseType Type)? x,
+        (float From, float To, float Time, EaseFsmAction.EaseType Type)? y
+    ) {
+        var token = new object();
+        Followers.Remove(target);
+        Followers.Add(target, token);
+        var duration = Mathf.Max(x?.Time ?? 0f, y?.Time ?? 0f);
+        var ended = false;
+        TrackEffect(action, true, MaxFollowTime, _ => ended = true);
+        MonoBehaviourUtil.Instance.StartCoroutine(Run());
+
+        IEnumerator Run() {
+            var start = Time.time;
+            while (!ended && target != null && Followers.TryGetValue(target, out var latest) && latest == token) {
+                var elapsed = Time.time - start;
+                var local = action.space != Space.World;
+                var position = local ? GetLocalPosition(target) : target.transform.position;
+                if (x != null) position.x = Eased(x.Value, elapsed);
+                if (y != null) position.y = Eased(y.Value, elapsed);
+                if (local) {
+                    SetLocalPosition(target, position);
+                } else {
+                    target.transform.position = position;
+                }
+
+                if (elapsed >= duration) break;
+                yield return null;
+            }
+        }
     }
 
     /// <summary>Applies network data to the FSM action.</summary>
@@ -216,7 +296,21 @@ internal static partial class EntityFsmActions {
                 data.Packet.ReadFloat()
             );
 
+            var x = ReadEase(data);
+            var y = ReadEase(data);
+
             if (gameObject == null) {
+                return;
+            }
+
+            if (x != null || y != null) {
+                if (action.space == Space.World) {
+                    gameObject.transform.position = vector3;
+                } else {
+                    SetLocalPosition(gameObject, vector3);
+                }
+
+                FlyAlong(action, gameObject, x, y);
                 return;
             }
         }

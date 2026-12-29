@@ -5,6 +5,7 @@
 // 2026-08-01: update run by the entity update loop, missing objects and empty data guarded
 // 2026-12-19: collider update logs lowered to debug level
 // 2026-12-24: all colliders of the object are synced instead of one; limited send and apply logs
+// 2026-12-29: colliders are copied to a demoted copy and sent again by a new scene host
 
 using System.Linq;
 using SSMP.Networking.Client;
@@ -82,6 +83,24 @@ internal class ColliderComponent : EntityComponent {
 
     /// <inheritdoc />
     protected override void InitializeHost() {
+        _lastEnabled = null;
+    }
+
+    /// <summary>
+    /// This player was the scene host and is a client now: the copy gets the colliders of the original.
+    /// </summary>
+    public void ApplyToClientCopy() {
+        for (var i = 0; i < _colliders.Host.Length && i < _colliders.Client.Length; i++) {
+            var host = _colliders.Host[i];
+            var client = _colliders.Client[i];
+            if (host == null || client == null || client.enabled == host.enabled) continue;
+
+            TestEventLog.Log(
+                "entity_copy_state_taken", ("ssmpId", EntityId), ("what", "collider " + i),
+                ("was", client.enabled), ("now", host.enabled)
+            );
+            client.enabled = host.enabled;
+        }
     }
 
     /// <inheritdoc />
