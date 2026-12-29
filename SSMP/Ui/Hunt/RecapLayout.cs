@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SSMP.Game.World;
+using SSMP.Util;
 
 namespace SSMP.Ui.Hunt;
 
@@ -199,8 +200,8 @@ internal class RecapLayout {
         foreach (var index in order) {
             var e = recap.Events[index];
             var label = e.Kind switch {
-                HuntEventKind.ActReached => int.TryParse(e.What, out var act) ? $"Act {act}" : "Goal",
-                HuntEventKind.Paused => "Pause",
+                HuntEventKind.ActReached => int.TryParse(e.What, out var act) ? Texts.Get("manhunt.recap.act_label", ("act", act)) : Texts.Get("manhunt.recap.goal_label"),
+                HuntEventKind.Paused => Texts.Get("manhunt.recap.pause_label"),
                 _ => null
             };
             if (label == null) continue;

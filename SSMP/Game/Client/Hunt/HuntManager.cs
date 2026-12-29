@@ -264,10 +264,10 @@ internal partial class HuntManager {
             _leaveAt = !over ? Time.unscaledTime + 3f
                 : _decidedAt > 0f ? _decidedAt + ResultSeconds
                 : Time.unscaledTime + QuietSeconds;
-            var line = !over ? "You are a hunter now."
-                : end?.Winner == HuntTeam.Runner ? "The runners have won."
-                : end?.Winner == HuntTeam.Hunter ? "The hunters have won."
-                : "The match is over.";
+            var line = !over ? Texts.Get("manhunt.leaving.turned")
+                : end?.Winner == HuntTeam.Runner ? Texts.Get("manhunt.leaving.runners_won")
+                : end?.Winner == HuntTeam.Hunter ? Texts.Get("manhunt.leaving.hunters_won")
+                : Texts.Get("manhunt.leaving.over");
             // The end has its own show; who turned has no other word of it
             if (!over) _text.Set(line);
             UiManager.InternalChatBox.AddMessage(line);

@@ -168,7 +168,7 @@ internal partial class ServerHuntManager {
         _world.SetRun(SteelSoul);
         ResetMatch();
         _pausedByManager = true;
-        _pauseReason = "The match was saved. The host can go on with it.";
+        _pauseReason = Texts.Get("manhunt.answers.saved");
         foreach (var (key, member) in State.Members) {
             if (member.Team == HuntTeam.Hunter && member.Role == HuntRole.Playing) Wait(member, 0);
             if (member.Team == HuntTeam.Runner && member.Role == HuntRole.Playing) member.Role = HuntRole.None;
@@ -264,22 +264,22 @@ internal partial class ServerHuntManager {
     public string? Manage(HuntAction action, string by) {
         if (action.Kind is not (HuntActionKind.SetTeam or HuntActionKind.SetRule or HuntActionKind.SetPreset or
             HuntActionKind.SetOrder or HuntActionKind.Start or HuntActionKind.Pause or HuntActionKind.Resume or
-            HuntActionKind.Abort)) return "Only a player of the match can do that.";
+            HuntActionKind.Abort)) return Texts.Get("manhunt.answers.only_players");
 
-        if (action.Kind == HuntActionKind.SetTeam && action.Player == null) return "Choose a player.";
+        if (action.Kind == HuntActionKind.SetTeam && action.Player == null) return Texts.Get("manhunt.answers.choose_player");
 
         var peer = new HuntPeer(ushort.MaxValue, "", by, false, true, true, null);
         var refusal = Handle(peer, new HuntMember(), action);
         TestEventLog.Log("hunt_action", ("by", by), ("kind", action.Kind.ToString()), ("refused", refusal));
         return refusal switch {
             null => null,
-            "match_runs" => "A match runs.",
-            "no_match" => "No match runs.",
-            "not_paused" => "The match is not paused.",
-            "team_missing" => "A team has nobody online.",
-            "unknown_player" => "This player is not online.",
-            "unknown_preset" or "unknown" => "Unknown choice.",
-            "locked" => "This cannot be changed.",
+            "match_runs" => Texts.Get("manhunt.answers.match_runs"),
+            "no_match" => Texts.Get("manhunt.answers.no_match"),
+            "not_paused" => Texts.Get("manhunt.answers.not_paused"),
+            "team_missing" => Texts.Get("manhunt.answers.team_missing"),
+            "unknown_player" => Texts.Get("manhunt.answers.player_offline"),
+            "unknown_preset" or "unknown" => Texts.Get("manhunt.answers.unknown_choice"),
+            "locked" => Texts.Get("manhunt.answers.locked"),
             _ => refusal
         };
     }
@@ -381,18 +381,18 @@ internal partial class ServerHuntManager {
 
     /// <summary>Why a match cannot be started now, null if it can.</summary>
     private string? StartRefusal() {
-        if (InMatch) return "The match runs already.";
+        if (InMatch) return Texts.Get("manhunt.answers.already_runs");
 
         var online = _world.Peers.Where(p => p.Ready && State.Members.ContainsKey(p.Key))
                            .Select(p => State.Members[p.Key]).ToList();
         if (Rules.HuntTeamPick == 2) {
-            return online.Count >= 2 ? null : "A match needs at least two players.";
+            return online.Count >= 2 ? null : Texts.Get("manhunt.answers.too_few");
         }
 
-        if (online.All(m => m.Team != HuntTeam.Runner)) return "Somebody has to be a runner.";
+        if (online.All(m => m.Team != HuntTeam.Runner)) return Texts.Get("manhunt.answers.no_runner");
 
         // Who has not chosen becomes a hunter
-        return online.Any(m => m.Team != HuntTeam.Runner) ? null : "Somebody has to be a hunter.";
+        return online.Any(m => m.Team != HuntTeam.Runner) ? null : Texts.Get("manhunt.answers.no_hunter");
     }
 
     private void Shuffle<T>(IList<T> list) {
@@ -506,7 +506,7 @@ internal partial class ServerHuntManager {
 
         _pausedByManager = true;
         _goneSince = null;
-        Pause($"{peer.Name} paused the match.");
+        Pause(Texts.Get("manhunt.notices.paused_by", ("player", peer.Name)));
         return Stored();
     }
 
@@ -541,10 +541,16 @@ internal partial class ServerHuntManager {
     private string WaitingFor(HuntTeam team) {
         var names = State.Members.Values.Where(m => m.TookPart && m.Team == team).Select(m => m.Name)
                          .ToList();
-        if (names.Count == 0) return team == HuntTeam.Runner ? "No runner is online." : "No hunter is online.";
+        if (names.Count == 0) {
+            return team == HuntTeam.Runner
+                ? Texts.Get("manhunt.waiting.no_runner")
+                : Texts.Get("manhunt.waiting.no_hunter");
+        }
 
-        var shown = string.Join(" or ", names.Take(NamesShown));
-        return names.Count > NamesShown ? $"Waiting for {shown} or others." : $"Waiting for {shown}.";
+        var shown = string.Join(Texts.Get("manhunt.waiting.or"), names.Take(NamesShown));
+        return names.Count > NamesShown
+            ? Texts.Get("manhunt.waiting.for_or_others", ("players", shown))
+            : Texts.Get("manhunt.waiting.for", ("players", shown));
     }
 
     /// <summary>Whether this player's game is on its way back right now.</summary>

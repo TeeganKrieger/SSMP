@@ -1024,7 +1024,12 @@
         "chase": "Chase",
         "kills": "Kills",
         "hits": "Hits"
-      }
+      },
+      "events_help": "Left and right: the events. Up and down: the players.",
+      "event_number": "{number} of {count}:  ",
+      "act_label": "Act {act}",
+      "goal_label": "Goal",
+      "pause_label": "Pause"
     },
     "match": {
       "choice_title": "Where to start?",
@@ -1099,6 +1104,65 @@
       "left": "{who} left",
       "ended": "The match ended",
       "in_area": "{event} ({area})"
+    },
+    "leaving": {
+      "turned": "You are a hunter now.",
+      "runners_won": "The runners have won.",
+      "hunters_won": "The hunters have won.",
+      "over": "The match is over."
+    },
+    "answers": {
+      "saved": "The match was saved. The host can go on with it.",
+      "only_players": "Only a player of the match can do that.",
+      "choose_player": "Choose a player.",
+      "match_runs": "A match runs.",
+      "no_match": "No match runs.",
+      "not_paused": "The match is not paused.",
+      "team_missing": "A team has nobody online.",
+      "player_offline": "This player is not online.",
+      "unknown_choice": "Unknown choice.",
+      "locked": "This cannot be changed.",
+      "already_runs": "The match runs already.",
+      "too_few": "A match needs at least two players.",
+      "no_runner": "Somebody has to be a runner.",
+      "no_hunter": "Somebody has to be a hunter."
+    },
+    "notices": {
+      "paused_by": "{player} paused the match.",
+      "on_the_hunt": "{player} is on the hunt.",
+      "died": "{player} died.",
+      "killed_by": "{by} killed {player}.",
+      "revived": "{player} was revived.",
+      "now_hunter": "{player} is a hunter now.",
+      "looking": "{player} is looking for the runners.",
+      "seen": "The hunters can see where you are.",
+      "gained": "{player} gained something new.",
+      "gained_in": "{player} gained something new in {area}.",
+      "beat_boss": "{players} beat a boss.",
+      "beat_boss_in": "{players} beat a boss in {area}.",
+      "opened": "{player} opened {what}.",
+      "opened_in": "{player} opened {what} in {area}.",
+      "bellway": "{player} rode the Bellway.",
+      "bellway_in": "{player} rode the Bellway in {area}.",
+      "waits_at_boss": "A hunter waits at a boss.",
+      "waits_at_boss_in": "A hunter waits at a boss in {area}.",
+      "at_boss": "A hunter is at a boss.",
+      "at_boss_in": "A hunter is at a boss in {area}."
+    },
+    "highlights": {
+      "first_blood": "First blood: {by} killed {player} after {time}",
+      "longest_chase": "Longest chase: {chase}, {time}",
+      "most_kills": "Most kills: {player}, {kills}",
+      "lasted_longest": "Lasted longest: {player}, {time}",
+      "chase": "{runner} by {hunters}",
+      "and": " and "
+    },
+    "waiting": {
+      "no_runner": "No runner is online.",
+      "no_hunter": "No hunter is online.",
+      "for": "Waiting for {players}.",
+      "for_or_others": "Waiting for {players} or others.",
+      "or": " or "
     }
   },
   "places": {

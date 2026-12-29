@@ -8,6 +8,7 @@ using SSMP.Ui.World;
 using UnityEngine;
 using UnityEngine.UI;
 using W = SSMP.Ui.World.WorldWidgets;
+using SSMP.Util;
 
 namespace SSMP.Ui.Hunt;
 
@@ -85,7 +86,7 @@ internal class RecapView : IPageBlock {
     /// <summary>Behind a death: the grey of the broken mask is lost on a dark disc.</summary>
     private static readonly Color Blood = new(0.45f, 0.08f, 0.08f, 0.96f);
 
-    public const string HelpText = "Left and right: the events. Up and down: the players.";
+    public static string HelpText => Texts.Get("manhunt.recap.events_help");
 
     public readonly int Match;
 
@@ -266,7 +267,7 @@ internal class RecapView : IPageBlock {
         var events = items[_item].Events;
         var at = System.Math.Max(0, System.Math.Min(_event, events.Count - 1));
         var e = _recap.Events[events[at]];
-        var of = events.Count > 1 ? $"{at + 1} of {events.Count}:  " : "";
+        var of = events.Count > 1 ? Texts.Get("manhunt.recap.event_number", ("number", at + 1), ("count", events.Count)) : "";
         return $"{of}{HuntTexts.Time(e.At)}  {HuntTexts.Sentence(e, _area)}";
     }
 

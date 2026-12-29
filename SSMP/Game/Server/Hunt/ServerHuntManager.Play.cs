@@ -115,10 +115,9 @@ internal partial class ServerHuntManager {
     private void Notify(HuntTeam? team, HuntEvent happened, string text) =>
         Notify(team, new HuntNotice { Event = happened, Text = text });
 
-    private static string In(string? area) {
-        var name = HuntPlaces.ZoneName(area);
-        return name.Length == 0 ? "" : $" in {name}";
-    }
+    /// <summary>The sentence with the place in it where the place has a name.</summary>
+    private static string InPlace(string without, string with, string? area) =>
+        HuntPlaces.ZoneName(area).Length == 0 ? without : with;
 
     /// <summary>A hunter asks for their station some seconds ahead, to load it before their time.</summary>
     private string? OnPrepare(HuntPeer peer, HuntMember member, HuntAction action) {
@@ -151,7 +150,7 @@ internal partial class ServerHuntManager {
         var happened = AddEvent(HuntEventKind.HunterSpawned, member.Name);
         Refresh();
         _world.Woke(peer.Id);
-        Notify(null, happened, $"{member.Name} is on the hunt.");
+        Notify(null, happened, Texts.Get("manhunt.notices.on_the_hunt", ("player", member.Name)));
         // Who was loading there is in the room already, and brings no news of a move
         if (prepared && _world.Locate(peer.Id)?.Scene is { Length: > 0 } scene) Warn(member, scene);
         return Stored();
@@ -249,7 +248,7 @@ internal partial class ServerHuntManager {
     }
 
     private static string DeathText(HuntEvent death) =>
-        death.By == null ? $"{death.Who} died." : $"{death.By} killed {death.Who}.";
+        death.By == null ? Texts.Get("manhunt.notices.died", ("player", death.Who)) : Texts.Get("manhunt.notices.killed_by", ("by", death.By), ("player", death.Who));
 
     /// <summary>
     /// Take the roles of the runners from their characters, and in a Steel Soul match the deaths and revivals that the
@@ -276,7 +275,7 @@ internal partial class ServerHuntManager {
             }
 
             if (character.Revivals > before.Revivals) {
-                Notify(null, AddEvent(HuntEventKind.Revived, member.Name), $"{member.Name} was revived.");
+                Notify(null, AddEvent(HuntEventKind.Revived, member.Name), Texts.Get("manhunt.notices.revived", ("player", member.Name)));
                 changed = true;
             }
 
@@ -340,7 +339,7 @@ internal partial class ServerHuntManager {
         member.RunnerStats = member.Stats;
         member.Stats = new HuntStats();
         _away.Remove(key);
-        Notify(null, AddEvent(HuntEventKind.Turned, member.Name), $"{member.Name} is a hunter now.");
+        Notify(null, AddEvent(HuntEventKind.Turned, member.Name), Texts.Get("manhunt.notices.now_hunter", ("player", member.Name)));
         if (peer == null) {
             // The character of a hunter is made when they are back
             member.Team = HuntTeam.None;
@@ -410,8 +409,8 @@ internal partial class ServerHuntManager {
         State.NextLifeline = State.Clock + Rules.HuntLifelineEvery;
         _lifelineUntil = State.Clock + Rules.HuntLifelineLasts;
         var happened = AddEvent(HuntEventKind.Lifeline, member.Name);
-        Notify(HuntTeam.Hunter, happened, $"{member.Name} is looking for the runners.");
-        Notify(HuntTeam.Runner, happened, "The hunters can see where you are.");
+        Notify(HuntTeam.Hunter, happened, Texts.Get("manhunt.notices.looking", ("player", member.Name)));
+        Notify(HuntTeam.Runner, happened, Texts.Get("manhunt.notices.seen"));
         SendSightings();
         return Stored();
     }
@@ -446,7 +445,7 @@ internal partial class ServerHuntManager {
         var happened = AddEvent(HuntEventKind.AbilityGained, member.Name, null, id, area);
         if (Rules.HuntShareAbilities && !State.Abilities.Contains(id)) State.Abilities.Add(id);
         if (Rules.HuntNoticeProgress) {
-            Notify(HuntTeam.Hunter, happened, $"{member.Name} gained something new{In(area)}.");
+            Notify(HuntTeam.Hunter, happened, InPlace(Texts.Get("manhunt.notices.gained", ("player", member.Name)), Texts.Get("manhunt.notices.gained_in", ("player", member.Name), ("area", HuntPlaces.ZoneName(area))), area));
         }
 
         return Stored();
@@ -508,7 +507,7 @@ internal partial class ServerHuntManager {
         var names = string.Join(", ", there.Select(m => m.Member.Name));
         var area = AreaOf(there[0].Peer.Id);
         var happened = AddEvent(HuntEventKind.BossBeaten, names, null, flag, area);
-        if (Rules.HuntNoticeBosses) Notify(HuntTeam.Hunter, happened, $"{names} beat a boss{In(area)}.");
+        if (Rules.HuntNoticeBosses) Notify(HuntTeam.Hunter, happened, InPlace(Texts.Get("manhunt.notices.beat_boss", ("players", names)), Texts.Get("manhunt.notices.beat_boss_in", ("players", names), ("area", HuntPlaces.ZoneName(area))), area));
         _world.Changed(true);
         UpdateArenas();
         if (Rules.HuntGoal == 0 && Act1Bosses.Contains(flag)) GoalReached(flag);
@@ -522,7 +521,7 @@ internal partial class ServerHuntManager {
         if (runner.Member == null) return;
 
         var area = AreaOf(id);
-        Notify(HuntTeam.Hunter, new HuntNotice { Text = $"{runner.Member.Name} opened {what}{In(area)}." });
+        Notify(HuntTeam.Hunter, new HuntNotice { Text = InPlace(Texts.Get("manhunt.notices.opened", ("player", runner.Member.Name), ("what", what)), Texts.Get("manhunt.notices.opened_in", ("player", runner.Member.Name), ("what", what), ("area", HuntPlaces.ZoneName(area))), area) });
     }
 
     /// <summary>A player changed rooms.</summary>
@@ -541,7 +540,7 @@ internal partial class ServerHuntManager {
             // From one station straight to another: a ride
             if (Rules.HuntNoticeTravel && before != scene && IsStation(before) && IsStation(scene)) {
                 Notify(HuntTeam.Hunter, new HuntNotice {
-                    Text = $"{member.Name} rode the Bellway{In(AreaOf(id))}."
+                    Text = InPlace(Texts.Get("manhunt.notices.bellway", ("player", member.Name)), Texts.Get("manhunt.notices.bellway_in", ("player", member.Name), ("area", HuntPlaces.ZoneName(AreaOf(id)))), AreaOf(id))
                 });
             }
         }
@@ -644,7 +643,9 @@ internal partial class ServerHuntManager {
             }
 
             if (length > State.ChaseSeconds) {
-                State.Chase = $"{member.Name} by {string.Join(" and ", near.Select(h => h.Name))}";
+                State.Chase = Texts.Get("manhunt.highlights.chase",
+                    ("runner", member.Name),
+                    ("hunters", string.Join(Texts.Get("manhunt.highlights.and"), near.Select(h => h.Name))));
                 State.ChaseSeconds = length;
             }
         }
@@ -658,7 +659,7 @@ internal partial class ServerHuntManager {
                 _hunterIn[peer.Key] = (scene, State.Clock, false);
             } else if (!stay.Reported && State.Clock - stay.Since >= LoiterSeconds) {
                 _hunterIn[peer.Key] = (scene, stay.Since, true);
-                Notify(HuntTeam.Runner, new HuntNotice { Text = $"A hunter waits at a boss{In(AreaOf(peer.Id))}." });
+                Notify(HuntTeam.Runner, new HuntNotice { Text = InPlace(Texts.Get("manhunt.notices.waits_at_boss"), Texts.Get("manhunt.notices.waits_at_boss_in", ("area", HuntPlaces.ZoneName(AreaOf(peer.Id)))), AreaOf(peer.Id)) });
             }
         }
     }
@@ -693,7 +694,7 @@ internal partial class ServerHuntManager {
         var (_, member) = Here().FirstOrDefault(m => m.Peer.Id == id);
         if (inside && member?.Team == HuntTeam.Hunter && member.Role == HuntRole.Playing &&
             Rules.HuntArenasBefore == 1 && UnbeatenBoss(scene) && !RunnerIn(scene)) {
-            Notify(HuntTeam.Runner, new HuntNotice { Text = $"A hunter is at a boss{In(AreaOf(id))}." });
+            Notify(HuntTeam.Runner, new HuntNotice { Text = InPlace(Texts.Get("manhunt.notices.at_boss"), Texts.Get("manhunt.notices.at_boss_in", ("area", HuntPlaces.ZoneName(AreaOf(id)))), AreaOf(id)) });
         }
 
         UpdateArenas();

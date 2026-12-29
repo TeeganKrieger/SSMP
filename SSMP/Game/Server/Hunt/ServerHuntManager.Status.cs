@@ -181,17 +181,17 @@ internal partial class ServerHuntManager {
         static string Time(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
 
         var first = recap.Events.FirstOrDefault(e => e.Kind == HuntEventKind.Kill);
-        if (first != null) lines.Add($"First blood: {first.By} killed {first.Who} after {Time(first.At)}");
+        if (first != null) lines.Add(Texts.Get("manhunt.highlights.first_blood", ("by", first.By), ("player", first.Who), ("time", Time(first.At))));
         if (State.ChaseSeconds > 0) {
-            lines.Add($"Longest chase: {State.Chase}, {Time(State.ChaseSeconds)}");
+            lines.Add(Texts.Get("manhunt.highlights.longest_chase", ("chase", State.Chase), ("time", Time(State.ChaseSeconds))));
         }
 
         var killer = recap.Players.OrderByDescending(p => p.AllKills).FirstOrDefault();
-        if (killer is { AllKills: > 0 }) lines.Add($"Most kills: {killer.Name}, {killer.AllKills}");
+        if (killer is { AllKills: > 0 }) lines.Add(Texts.Get("manhunt.highlights.most_kills", ("player", killer.Name), ("kills", killer.AllKills)));
 
         var runner = recap.Players.Where(p => p.Team == HuntTeam.Runner).OrderByDescending(p => p.AsRunner.Survived)
                           .FirstOrDefault();
-        if (runner != null) lines.Add($"Lasted longest: {runner.Name}, {Time(runner.AsRunner.Survived)}");
+        if (runner != null) lines.Add(Texts.Get("manhunt.highlights.lasted_longest", ("player", runner.Name), ("time", Time(runner.AsRunner.Survived))));
         return lines;
     }
 }
