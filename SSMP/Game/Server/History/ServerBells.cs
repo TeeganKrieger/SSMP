@@ -10,12 +10,27 @@ using SSMP.Util;
 namespace SSMP.Game.Server.History;
 
 /// <summary>
-/// The toll of a bell shrine for everybody: passed on once, at the moment it is rung. Told only live, so nobody who
-/// joins later hears it, and not for a shrine that was rung before. Contains no game code.
+/// The tolls of a bell shrine for everybody: the three small rings and the last one, each passed on once, at the moment
+/// it sounds. Told only live, so nobody who joins later hears it, and not for a shrine that was rung before. Contains no
+/// game code.
 /// </summary>
 internal class ServerBells {
     /// <summary>Seconds after its flag turned true in which the ring of a shrine still counts as its first.</summary>
     internal const double FreshSeconds = 60;
+
+    /// <summary>The rings before the last one.</summary>
+    internal const int SmallRings = 3;
+
+    /// <summary>What is sent for a ring: the flag alone for the last one, with its number for a small one.</summary>
+    internal static string Subject(string flag, int ring) => ring == 0 ? flag : $"{flag}#{ring}";
+
+    /// <summary>The reverse of <see cref="Subject"/>; false for what is no ring.</summary>
+    internal static bool TryParse(string subject, out string flag, out int ring) {
+        var at = subject.IndexOf('#');
+        flag = at < 0 ? subject : subject.Substring(0, at);
+        ring = 0;
+        return at < 0 || int.TryParse(subject.Substring(at + 1), out ring) && ring is >= 1 and <= SmallRings;
+    }
 
     private readonly Func<IEnumerable<ServerPlayerData>> _players;
     private readonly Action<ushort, NewsData> _send;
@@ -57,7 +72,9 @@ internal class ServerBells {
     }
 
     /// <summary>A player's game heard the bell of a shrine ring.</summary>
-    public void OnRing(ushort id, string flag) {
+    public void OnRing(ushort id, string subject) {
+        if (!TryParse(subject, out var flag, out var ring)) return;
+
         var scene = NewsTables.BellShrines.FirstOrDefault(s => s.Value == flag).Key;
         var player = _players().FirstOrDefault(p => p.Id == id);
         if (scene == null || player == null || player.CurrentScene != scene || IsOutsider(id)) return;
@@ -65,12 +82,12 @@ internal class ServerBells {
         lock (_lock) {
             var fresh = _set.TryGetValue(flag, out var at) && (Now() - at).TotalSeconds < FreshSeconds;
             // The others in the room hear it too and say so: the claim lets one of them through
-            if (IsRung(flag) && !fresh || !Claim("bell:" + flag)) return;
+            if (IsRung(flag) && !fresh || !Claim("bell:" + subject)) return;
         }
 
         var to = _players().Where(p => p.Id != id && MayHear(p, scene)).Select(p => p.Id).ToList();
-        foreach (var other in to) _send(other, new NewsData { Kind = NewsKind.Bell, Subject = flag });
+        foreach (var other in to) _send(other, new NewsData { Kind = NewsKind.Bell, Subject = subject });
 
-        TestEventLog.Log("bell_sent", ("flag", flag), ("player", player.Username), ("to", to.Count));
+        TestEventLog.Log("bell_sent", ("flag", flag), ("ring", ring), ("player", player.Username), ("to", to.Count));
     }
 }

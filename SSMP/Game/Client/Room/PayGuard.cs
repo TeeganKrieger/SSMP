@@ -287,6 +287,9 @@ internal class PayGuard {
         var toll = fsm.FsmVariables.FindFsmString("Unlocked PD Bool")?.Value;
         if (IsWorldFlag(toll)) keys.Add(FlagKey(toll!));
 
+        // Saves nothing and is shared all the same, see TollBenches
+        if (TollBenches.Is(fsm)) keys.Add(TollBenches.Key(fsm.transform));
+
         return keys.Distinct().ToArray();
     }
 
