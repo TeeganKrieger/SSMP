@@ -17,7 +17,7 @@ namespace SSMP.Game.Client.History;
 /// Any failure makes the pane unavailable and leaves the inventory as it was.
 /// </summary>
 internal class HistoryPane : InventoryPane {
-    public const string Title = "History";
+    public static string Title => Util.Texts.Get("history.title");
 
     private const int Rows = 9;
 
@@ -71,7 +71,7 @@ internal class HistoryPane : InventoryPane {
             throw new InvalidOperationException("no text to copy in the Tasks pane");
         }
 
-        var gameObject = new GameObject(Title);
+        var gameObject = new GameObject("History");
         try {
             gameObject.SetActive(false);
             gameObject.layer = tasks.gameObject.layer;
@@ -127,7 +127,7 @@ internal class HistoryPane : InventoryPane {
 
         _empty = MakeText(source, TextAlignmentOptions.Center);
         Place(_empty, CentreX, FirstRowY - 4 * RowHeight, 14f);
-        _empty.text = "Nothing has happened yet. Your deeds, and those of your friends, will be written here.";
+        _empty.text = Util.Texts.Get("history.nothing_yet");
 
         var triangle = MakeTriangle();
         _less = MakeSprite(source, triangle, new Vector2(CentreX, FirstRowY + 0.85f));

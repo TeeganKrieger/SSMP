@@ -100,7 +100,7 @@ internal static class HuntTexts {
 
     private static string Boss(string? flag) =>
         flag != null && BossNames.ByFlag.TryGetValue(flag, out var boss) && boss.Name.Length > 0
-            ? boss.Name
+            ? boss.Text
             : Texts.Get("manhunt.timeline.a_boss");
 
     /// <summary>A map zone as a name, for where the game's own names cannot be asked.</summary>

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using SSMP.Game.Settings;
 using SSMP.Game.World;
+using SSMP.Util;
 
 namespace SSMP.Game.History;
 
@@ -42,30 +43,17 @@ internal static class NewsTables {
     };
 
     /// <summary>Where the bell shrines are, by flag: each completes "... rang the bell shrine in ...".</summary>
-    public static readonly IReadOnlyDictionary<string, string> BellPlaces = new Dictionary<string, string> {
-        ["bellShrineBoneForest"] = "the Marrow",
-        ["bellShrineGreymoor"] = "Greymoor",
-        ["bellShrineShellwood"] = "Shellwood",
-        ["bellShrineWilds"] = "the Deep Docks",
-        ["bellShrineEnclave"] = "the Songclave",
-        ["bellShrineBellhart"] = "Bellhart"
-    };
+    public static IReadOnlyDictionary<string, string> BellPlaces => Texts.Table(
+        "news.bell_places", "bellShrineBoneForest", "bellShrineGreymoor", "bellShrineShellwood", "bellShrineWilds",
+        "bellShrineEnclave", "bellShrineBellhart"
+    );
 
     /// <summary>The abilities by PlayerData flag; the silk skills are tools.</summary>
-    public static readonly IReadOnlyDictionary<string, string> Abilities = new Dictionary<string, string> {
-        ["hasDash"] = "Swift Step",
-        ["hasBrolly"] = "the Drifter's Cloak",
-        ["hasWalljump"] = "Cling Grip",
-        ["hasDoubleJump"] = "the Faydown Cloak",
-        ["hasHarpoonDash"] = "Clawline",
-        ["hasChargeSlash"] = "Needle Strike",
-        ["hasSuperJump"] = "Silk Soar",
-        ["hasNeedolin"] = "the Needolin",
-        ["hasNeedolinMemoryPowerup"] = "the Elegy of the Deep",
-        ["HasMelodyArchitect"] = "the Architect's Melody",
-        ["HasMelodyConductor"] = "the Conductor's Melody",
-        ["HasMelodyLibrarian"] = "the Vaultkeeper's Melody"
-    };
+    public static IReadOnlyDictionary<string, string> Abilities => Texts.Table(
+        "news.abilities", "hasDash", "hasBrolly", "hasWalljump", "hasDoubleJump", "hasHarpoonDash", "hasChargeSlash",
+        "hasSuperJump", "hasNeedolin", "hasNeedolinMemoryPowerup", "HasMelodyArchitect",
+        "HasMelodyConductor", "HasMelodyLibrarian"
+    );
 
     /// <summary>The crests a player can come to have, by the game's name of them.</summary>
     public static readonly HashSet<string> Crests = [
@@ -73,10 +61,9 @@ internal static class NewsTables {
         "Seafarer", "Seafarer_v2"
     ];
 
-    public static readonly IReadOnlyDictionary<string, string> Acts = new Dictionary<string, string> {
-        ["act2Started"] = "Act 2 has begun.",
-        ["blackThreadWorld"] = "Act 3 has begun."
-    };
+    public static IReadOnlyDictionary<string, string> Acts => Texts.Table(
+        "news.acts", "act2Started", "blackThreadWorld"
+    );
 
     /// <summary>A name with the place of its picture: directly before it, after its article, so no line breaks between.</summary>
     public static string Marked(string name, char picture) {
@@ -87,44 +74,14 @@ internal static class NewsTables {
     }
 
     /// <summary>Map zones of the game, as they stand in "won a gauntlet in ...".</summary>
-    public static readonly IReadOnlyDictionary<string, string> Areas = new Dictionary<string, string> {
-        ["PATH_OF_BONE"] = "the Marrow",
-        ["GREYMOOR"] = "Greymoor",
-        ["SHELLWOOD_THICKET"] = "Shellwood",
-        ["RED_CORAL_GORGE"] = "the Sands of Karak",
-        ["CITY_OF_SONG"] = "the Citadel",
-        ["THE_SLAB"] = "the Slab",
-        ["DUSTPENS"] = "Sinner's Road",
-        ["BELLTOWN"] = "Bellhart",
-        ["HUNTERS_NEST"] = "Hunter's March",
-        ["BONETOWN"] = "Bone Bottom",
-        ["MOSS_CAVE"] = "the Moss Grotto",
-        ["DOCKS"] = "the Deep Docks",
-        ["WILDS"] = "the Far Fields",
-        ["WEAVER_SHRINE"] = "a Weaver shrine",
-        ["BONECHURCH"] = "the Chapel",
-        ["MOSSTOWN"] = "the Mosslands",
-        ["LIBRARY"] = "the Whispering Vaults",
-        ["CLOVER"] = "Verdania",
-        ["UNDERSTORE"] = "the Underworks",
-        ["COG_CORE"] = "the Cogwork Core",
-        ["PEAK"] = "Mount Fay",
-        ["DUST_MAZE"] = "the Mist",
-        ["WARD"] = "the Whiteward",
-        ["HANG"] = "the High Halls",
-        ["ARBORIUM"] = "the Memorium",
-        ["CRADLE"] = "the Cradle",
-        ["JUDGE_STEPS"] = "the Blasted Steps",
-        ["CRAWLSPACE"] = "the Wormways",
-        ["WISP"] = "the Wisp Thicket",
-        ["SWAMP"] = "Bilewater",
-        ["ABYSS"] = "the Abyss",
-        ["AQUEDUCT"] = "the Putrified Ducts",
-        ["SURFACE"] = "the Surface",
-        ["FRONT_GATE"] = "the Grand Gate",
-        ["CORAL_CAVERNS"] = "the Sands of Karak",
-        ["PHARLOOM_BAY"] = "Pharloom Bay"
-    };
+    public static IReadOnlyDictionary<string, string> Areas => Texts.Table(
+        "news.areas", "PATH_OF_BONE", "GREYMOOR", "SHELLWOOD_THICKET", "RED_CORAL_GORGE", "CITY_OF_SONG",
+        "THE_SLAB", "DUSTPENS", "BELLTOWN", "HUNTERS_NEST", "BONETOWN", "MOSS_CAVE", "DOCKS",
+        "WILDS", "WEAVER_SHRINE", "BONECHURCH", "MOSSTOWN", "LIBRARY", "CLOVER", "UNDERSTORE",
+        "COG_CORE", "PEAK", "DUST_MAZE", "WARD", "HANG", "ARBORIUM", "CRADLE", "JUDGE_STEPS",
+        "CRAWLSPACE", "WISP", "SWAMP", "ABYSS", "AQUEDUCT", "SURFACE", "FRONT_GATE", "CORAL_CAVERNS",
+        "PHARLOOM_BAY"
+    );
 
     private static readonly Regex Upgrade = new(@"^(masks|spool|heart|needle):\d{1,3}:\d{1,3}$");
 

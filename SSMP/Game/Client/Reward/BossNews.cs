@@ -104,7 +104,7 @@ internal class BossNews {
                     icons.Add(icon);
                 }
 
-                line = (line.Length > 0 ? line + " " : "") + $"You received {Join(names)}.";
+                line = (line.Length > 0 ? line + " " : "") + Texts.Get("rewards.received", ("items", Join(names)));
             }
 
             if (news.Defeat.Length > 0) {
@@ -133,7 +133,10 @@ internal class BossNews {
     private static string Marked(string name) => Game.History.NewsTables.Marked(name, ChatBox.IconMarker);
 
     private static string Join(List<string> names) =>
-        names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[names.Count - 1];
+        names.Count == 1
+            ? names[0]
+            : Texts.Get("items.last_of_list",
+                ("list", string.Join(", ", names.Take(names.Count - 1))), ("last", names[names.Count - 1]));
 
     /// <summary>The boss's small picture in the journal's list, else the journal's sign.</summary>
     private static Sprite? BossPicture(string record) {
@@ -225,27 +228,27 @@ internal class BossNews {
                 case "item":
                     return CollectableItemManager.GetItemByName(name).GetPopupName();
                 case "pdint" when id == SilkHearts.RewardId:
-                    return "a Silk Heart";
+                    return Texts.Get("items.silk_heart");
                 case "spool":
-                    return "a Spool Fragment";
+                    return Texts.Get("items.spool_fragment");
                 case "pd":
                     switch (name) {
                         case "BelltownHouseUnlocked":
-                            return "the key to the Bellhome";
+                            return Texts.Get("items.bellhome_key");
                         case "hasNeedolin":
-                            return "the Needolin";
+                            return Texts.Get("news.abilities.hasNeedolin");
                         case "hasChargeSlash":
-                            return "Needle Strike";
+                            return Texts.Get("news.abilities.hasChargeSlash");
                         case "hasSuperJump":
-                            return "Silk Soar";
+                            return Texts.Get("news.abilities.hasSuperJump");
                         case "hasNeedolinMemoryPowerup":
-                            return "the Elegy of the Deep";
+                            return Texts.Get("news.abilities.hasNeedolinMemoryPowerup");
                         case "HasMelodyArchitect":
-                            return "the Architect's Melody";
+                            return Texts.Get("news.abilities.HasMelodyArchitect");
                         case "HasMelodyConductor":
-                            return "the Conductor's Melody";
+                            return Texts.Get("news.abilities.HasMelodyConductor");
                         case "HasMelodyLibrarian":
-                            return "the Vaultkeeper's Melody";
+                            return Texts.Get("news.abilities.HasMelodyLibrarian");
                         // The skill tool of the same ability, so both count as one name
                         case "hasParry":
                             return ToolItemManager.GetToolByName("Parry").GetPopupName();

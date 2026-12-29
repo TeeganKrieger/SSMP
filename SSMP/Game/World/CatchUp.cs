@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
+using SSMP.Util;
 
 namespace SSMP.Game.World;
 
@@ -270,10 +271,10 @@ internal static class CatchUp {
 
         var list = names.Count switch {
             1 => names[0],
-            2 => $"{names[0]} and {names[1]}",
-            3 => $"{names[0]}, {names[1]} and {names[2]}",
-            _ => $"{names[0]}, {names[1]} and {names.Count - 2} more"
+            2 => Texts.Get("items.two_things", ("first", names[0]), ("second", names[1])),
+            3 => Texts.Get("rewards.three_things", ("first", names[0]), ("second", names[1]), ("third", names[2])),
+            _ => Texts.Get("rewards.and_more", ("first", names[0]), ("second", names[1]), ("count", names.Count - 2))
         };
-        return $"You caught up with the others: {list}";
+        return Texts.Get("rewards.caught_up", ("items", list));
     }
 }

@@ -27,6 +27,12 @@ internal static class Texts {
 
     private static Dictionary<string, string>? _texts;
 
+    /// <summary>
+    /// The texts of one section by their keys, for a list that is looked up by the game's names. Made anew each time.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> Table(string section, params string[] keys) =>
+        keys.ToDictionary(key => key, key => Get($"{section}.{key}"));
+
     /// <summary>The text of a key, with its placeholders filled in.</summary>
     /// <param name="key">The path of the entry in the file, with points.</param>
     /// <param name="values">What stands for each placeholder.</param>

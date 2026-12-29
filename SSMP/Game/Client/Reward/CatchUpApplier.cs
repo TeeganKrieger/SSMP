@@ -124,11 +124,13 @@ internal class CatchUpApplier {
 
             if (line != null) UiManager.InternalChatBox.AddMessage(line);
             if (reply != null) {
-                if (names.Count > 0) UiManager.InternalChatBox.AddMessage($"{by} gave you {string.Join(", ", names)}");
-                var answer = changed == 0 ? "Nothing new for them"
-                    : names.Count > 0 ? "Given: " + string.Join(", ", names)
-                    : "Given";
-                if (failed.Count > 0) answer += ". Not possible: " + string.Join(", ", failed);
+                if (names.Count > 0) UiManager.InternalChatBox.AddMessage(Texts.Get("commands.give.gave_you", ("by", by), ("items", string.Join(", ", names))));
+                var answer = changed == 0 ? Texts.Get("commands.give.nothing_new")
+                    : names.Count > 0 ? Texts.Get("commands.give.given_items", ("items", string.Join(", ", names)))
+                    : Texts.Get("commands.give.given");
+                if (failed.Count > 0) {
+                    answer = Texts.Get("commands.give.not_possible", ("answer", answer), ("items", string.Join(", ", failed)));
+                }
                 reply(answer);
             }
 
@@ -143,9 +145,10 @@ internal class CatchUpApplier {
     private static List<string> Merge(List<string> names) =>
         names.GroupBy(n => n)
              .OrderByDescending(g => NewsTables.Abilities.Values.Contains(g.Key))
+             // "+map" and the like name a sort of thing in texts.json, to be counted
              .Select(g => !g.Key.StartsWith("+", StringComparison.Ordinal) ? g.Key
-                 : g.Count() == 1 ? "a " + g.Key.Substring(1)
-                 : $"{g.Count()} {g.Key.Substring(1)}s")
+                 : g.Count() == 1 ? Texts.Get("items.one_" + g.Key.Substring(1))
+                 : Texts.Get("items.many_" + g.Key.Substring(1), ("count", g.Count())))
              .ToList();
 
     /// <returns>Whether the character has something it did not have, and what to call it, empty for nothing to say.</returns>
@@ -227,10 +230,10 @@ internal class CatchUpApplier {
         pd.InvPaneHasNew = true;
         if (name == nameof(PlayerData.nailUpgrades)) {
             pd.InvNailHasNew = true;
-            return (true, "a stronger needle");
+            return (true, Texts.Get("items.stronger_needle"));
         }
 
-        return (true, name == nameof(PlayerData.silkRegenMax) ? "a Silk Heart" : "");
+        return (true, name == nameof(PlayerData.silkRegenMax) ? Texts.Get("items.silk_heart") : "");
     }
 
     /// <summary>One single mask shard, spool fragment or tool upgrade, and its source marked as done.</summary>
@@ -270,22 +273,22 @@ internal class CatchUpApplier {
                     EventRegister.SendEvent("MAX HP UP");
                 }
 
-                return (true, "+Mask Shard");
+                return (true, "+mask_shard");
             case "spool":
                 if (pd.silkMax >= MaxSilk) return (source.Length > 0, "");
 
                 SpoolPiece.Give(pd);
-                return (true, "+Spool Fragment");
+                return (true, "+spool_piece");
             case "kit":
                 if (pd.ToolKitUpgrades >= MaxToolUpgrades) return (source.Length > 0, "");
 
                 pd.ToolKitUpgrades++;
-                return (true, "+Crafting Kit upgrade");
+                return (true, "+crafting_kit");
             default:
                 if (pd.ToolPouchUpgrades >= MaxToolUpgrades) return (source.Length > 0, "");
 
                 pd.ToolPouchUpgrades++;
-                return (true, "+Tool Pouch upgrade");
+                return (true, "+tool_pouch");
         }
     }
 
@@ -303,15 +306,15 @@ internal class CatchUpApplier {
             return "+map";
         }
 
-        if (name.StartsWith("hasPin", StringComparison.Ordinal)) return "map pins";
+        if (name.StartsWith("hasPin", StringComparison.Ordinal)) return Texts.Get("items.map_pins");
         if (name.StartsWith("HasSlabKey", StringComparison.Ordinal) || name.StartsWith("collected", StringComparison.Ordinal) ||
             name == nameof(PlayerData.CollectedDustCageKey)) {
             return "+key";
         }
 
         return name switch {
-            nameof(PlayerData.hasQuill) => "the Quill",
-            nameof(PlayerData.hasJournal) => "the Hunter's Journal",
+            nameof(PlayerData.hasQuill) => Texts.Get("items.quill"),
+            nameof(PlayerData.hasJournal) => Texts.Get("items.journal"),
             _ => ""
         };
     }

@@ -12,6 +12,7 @@ using SSMP.Game.History;
 using SSMP.Ui.Chat;
 using UnityEngine;
 using Logger = SSMP.Logging.Logger;
+using SSMP.Util;
 
 namespace SSMP.Game.Client.History;
 
@@ -77,8 +78,8 @@ internal static class HistoryText {
                 lastComing = coming ? entry.Players : null;
 
                 var note = coming ? "" : entry.Mark switch {
-                    HistoryMark.Away => " while you were away",
-                    HistoryMark.BeforeYouJoined => " before you joined",
+                    HistoryMark.Away => Texts.Get("history.away"),
+                    HistoryMark.BeforeYouJoined => Texts.Get("history.before_joined"),
                     _ => ""
                 };
                 // The text mesh takes the smaller alpha of the tag and the text, so the note fades with the page
@@ -116,18 +117,20 @@ internal static class HistoryText {
                     if (!WorldEvents.Fleas.TryGetValue(subject, out var flea)) return null;
 
                     var count = FleaCount(subject);
-                    var text = $"{players} rescued a {M("flea")} in {flea.Area}";
-                    text += count is { } c ? $" ({c.Saved} of {c.Total})." : ".";
-                    if (count is { } all && all.Saved >= all.Total) text += " That was the last flea!";
+                    var word = M(Texts.Get("chat_news.word_flea"));
+                    var text = count is not { } c
+                        ? Texts.Get("chat_news.flea", ("players", players), ("flea", word), ("area", flea.Area))
+                        : Texts.Get(c.Saved >= c.Total ? "chat_news.flea_last" : "chat_news.flea_count",
+                            ("players", players), ("flea", word), ("area", flea.Area), ("saved", c.Saved), ("total", c.Total));
                     icon.Kind = HistoryKind.Flea;
                     return (text, Icon(icon) ?? PaneSign(InventoryPaneList.PaneTypes.Inv));
                 }
                 case NewsKind.World when NewsTables.BellPlaces.TryGetValue(subject, out var shrine):
-                    return ($"{players} rang the {M("bell shrine")} in {shrine}.",
+                    return (Texts.Get("chat_news.bell", ("players", players), ("bell_shrine", M(Texts.Get("chat_news.word_bell_shrine"))), ("shrine", shrine)),
                         PaneSign(InventoryPaneList.PaneTypes.Map));
                 case NewsKind.World:
                     return WorldEvents.Opened.TryGetValue(subject, out var place)
-                        ? ($"{players} opened {M(place)}.", PaneSign(InventoryPaneList.PaneTypes.Map))
+                        ? (Texts.Get("chat_news.opened", ("players", players), ("place", M(place))), PaneSign(InventoryPaneList.PaneTypes.Map))
                         : null;
                 case NewsKind.Act:
                     return NewsTables.Acts.TryGetValue(subject, out var act)
@@ -135,20 +138,20 @@ internal static class HistoryText {
                         : null;
                 case NewsKind.Gauntlet:
                     return NewsTables.Areas.TryGetValue(subject.Substring(subject.IndexOf('|') + 1), out var area)
-                        ? ($"{players} won a {M("gauntlet")} in {area}.", PaneSign(InventoryPaneList.PaneTypes.Journal))
+                        ? (Texts.Get("chat_news.gauntlet", ("players", players), ("gauntlet", M(Texts.Get("chat_news.word_gauntlet"))), ("area", area)), PaneSign(InventoryPaneList.PaneTypes.Journal))
                         : null;
                 case NewsKind.Wish: {
                     string? name = Wish(subject)?.DisplayName;
                     if (string.IsNullOrEmpty(name)) return null;
 
                     icon.Kind = HistoryKind.Wish;
-                    return ($"{players} completed the wish {M($"\"{name}\"")}.",
+                    return (Texts.Get("chat_news.wish", ("players", players), ("wish", M($"\"{name}\""))),
                         Icon(icon) ?? PaneSign(InventoryPaneList.PaneTypes.Quests));
                 }
                 case NewsKind.Ability: {
                     if (!NewsTables.Abilities.TryGetValue(subject, out var ability)) return null;
 
-                    return ($"{players} got {M(ability)}.",
+                    return (Texts.Get("chat_news.got", ("players", players), ("thing", M(ability))),
                         RewardIcons.For("pd:" + subject) ?? PaneSign(InventoryPaneList.PaneTypes.Inv));
                 }
                 case NewsKind.Crest: {
@@ -156,7 +159,7 @@ internal static class HistoryText {
                     string? name = crest == null ? null : crest.DisplayName;
                     if (string.IsNullOrEmpty(name)) return null;
 
-                    return ($"{players} received the {M(name)} crest.",
+                    return (Texts.Get("chat_news.crest", ("players", players), ("crest", M(name))),
                         RewardIcons.For("crest:" + subject) ?? PaneSign(InventoryPaneList.PaneTypes.Tools));
                 }
                 case NewsKind.Tool: {
@@ -164,16 +167,16 @@ internal static class HistoryText {
                     string? name = tool == null ? null : tool.GetPopupName();
                     if (string.IsNullOrEmpty(name)) return null;
 
-                    return ($"{players} got {M(name)}.",
+                    return (Texts.Get("chat_news.got", ("players", players), ("thing", M(name))),
                         RewardIcons.For("tool:" + subject) ?? PaneSign(InventoryPaneList.PaneTypes.Tools));
                 }
                 case NewsKind.Upgrade: {
                     var what = subject.Split(':')[0];
                     var text = what switch {
-                        "masks" => $"{players} completed a {M("mask")}.",
-                        "spool" => $"{players} extended the {M("silk spool")}.",
-                        "heart" => $"{players} received a {M("Silk Heart")}.",
-                        "needle" => $"{players} upgraded the {M("needle")}.",
+                        "masks" => Texts.Get("chat_news.mask", ("players", players), ("mask", M(Texts.Get("chat_news.word_mask")))),
+                        "spool" => Texts.Get("chat_news.spool", ("players", players), ("silk_spool", M(Texts.Get("chat_news.word_silk_spool")))),
+                        "heart" => Texts.Get("chat_news.heart", ("players", players), ("silk_heart", M(Texts.Get("chat_news.word_silk_heart")))),
+                        "needle" => Texts.Get("chat_news.needle", ("players", players), ("needle", M(Texts.Get("chat_news.word_needle")))),
                         _ => null
                     };
                     if (text == null) return null;
@@ -214,8 +217,8 @@ internal static class HistoryText {
     }
 
     private static string Day(DateTime day, DateTime today) {
-        if (day == today) return "Today";
-        if (day == today.AddDays(-1)) return "Yesterday";
+        if (day == today) return Texts.Get("history.today");
+        if (day == today.AddDays(-1)) return Texts.Get("history.yesterday");
         return day.ToString(day.Year == today.Year ? "dddd d MMMM" : "d MMMM yyyy", CultureInfo.InvariantCulture);
     }
 
@@ -228,26 +231,30 @@ internal static class HistoryText {
                 if (!BossNames.ByFlag.TryGetValue(entry.Subject, out var boss)) return null;
 
                 var name = boss.Shown(JournalName?.Invoke(null, [entry.Record]) as string);
-                return name.Length == 0 ? null : $"{players} {(boss.Won ? "won against" : "defeated")} {name}.";
+                if (name.Length == 0) return null;
+
+                return boss.Won
+                    ? Texts.Get("history.won_against", ("players", players), ("boss", name))
+                    : Texts.Get("history.defeated", ("players", players), ("boss", name));
             }
             case HistoryKind.World when entry.Subject == World.Act3Personal.ActFlag:
-                return players.Length == 0 ? "Act 3 began." : $"{players} brought on Act 3.";
+                return players.Length == 0 ? Texts.Get("history.act_three") : Texts.Get("history.act_three_by", ("players", players));
             case HistoryKind.World when NewsTables.BellPlaces.TryGetValue(entry.Subject, out var shrine):
-                return $"{players} rang the bell shrine in {shrine}.";
+                return Texts.Get("history.bell", ("players", players), ("shrine", shrine));
             case HistoryKind.World:
                 return WorldEvents.Opened.TryGetValue(entry.Subject, out var place)
-                    ? $"{players} opened {place}."
+                    ? Texts.Get("history.opened", ("players", players), ("place", place))
                     : null;
             case HistoryKind.Flea:
                 return WorldEvents.Fleas.TryGetValue(entry.Subject, out var flea)
-                    ? $"{players} rescued a flea in {flea.Area}."
+                    ? Texts.Get("history.flea", ("players", players), ("area", flea.Area))
                     : null;
             case HistoryKind.CaughtUp:
                 return entry.Subject.Replace("<", "").Replace(">", "") + ".";
             case HistoryKind.Joined:
-                return $"{players} joined.";
+                return Texts.Get("history.joined", ("players", players));
             case HistoryKind.Left:
-                return $"{players} left.";
+                return Texts.Get("history.left", ("players", players));
             case HistoryKind.Tool: {
                 var tool = ToolItemManager.GetToolByName(entry.Subject);
                 return tool == null ? null : Received(tool.GetPopupName());
@@ -257,7 +264,7 @@ internal static class HistoryText {
                 if (crest == null) return null;
 
                 string name = crest.DisplayName;
-                return name.Length == 0 ? null : $"You received the {name} crest.";
+                return name.Length == 0 ? null : Texts.Get("history.crest", ("crest", name));
             }
             case HistoryKind.Item: {
                 var item = CollectableItemManager.GetItemByName(entry.Subject);
@@ -269,14 +276,14 @@ internal static class HistoryText {
                     : null;
             case HistoryKind.Upgrade:
                 return entry.Subject.Split(':')[0] switch {
-                    "masks" => "Your masks grew by one.",
-                    "shard" => "You found a Mask Shard.",
-                    "spool" => "Your silk spool grew.",
-                    "fragment" => "You found a Spool Fragment.",
-                    "heart" => Received("a Silk Heart"),
-                    "needle" => "Your needle grew stronger.",
-                    "pouch" => "Your tool pouch grew.",
-                    "kit" => "Your crafting kit got better.",
+                    "masks" => Texts.Get("history.masks"),
+                    "shard" => Texts.Get("history.shard"),
+                    "spool" => Texts.Get("history.spool"),
+                    "fragment" => Texts.Get("history.fragment"),
+                    "heart" => Received(Texts.Get("items.silk_heart")),
+                    "needle" => Texts.Get("history.needle"),
+                    "pouch" => Texts.Get("history.pouch"),
+                    "kit" => Texts.Get("history.kit"),
                     _ => null
                 };
             // Books written before have the offer of a wish beside the wish
@@ -287,15 +294,19 @@ internal static class HistoryText {
                 if (wish == null) return null;
 
                 string name = wish.DisplayName;
-                return name.Length == 0 ? null
-                    : $"{(players.Length == 0 ? "You" : players)} completed the wish \"{name}\".";
+                if (name.Length == 0) return null;
+
+                return players.Length == 0
+                    ? Texts.Get("history.your_wish", ("wish", name))
+                    : Texts.Get("history.wish", ("players", players), ("wish", name));
             }
             default:
                 return null;
         }
     }
 
-    private static string? Received(string name) => string.IsNullOrEmpty(name) ? null : $"You received {name}.";
+    private static string? Received(string name) =>
+        string.IsNullOrEmpty(name) ? null : Texts.Get("history.received", ("thing", name));
 
     private static FullQuestBase? Wish(string name) =>
         QuestManager.GetAllQuests().OfType<FullQuestBase>().FirstOrDefault(q => q != null && q.name == name);

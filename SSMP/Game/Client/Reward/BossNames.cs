@@ -6,6 +6,7 @@ using System.Linq;
 using SSMP.Game.Client.Entity;
 using TeamCherry.Localization;
 using Logger = SSMP.Logging.Logger;
+using SSMP.Util;
 
 namespace SSMP.Game.Client.Reward;
 
@@ -35,10 +36,10 @@ internal static class BossNames {
         /// <param name="journal">The name in the journal, null where the record is not known.</param>
         public string Shown(string? journal = null) {
             if (journal != null) {
-                return Name.Equals("the " + journal, StringComparison.OrdinalIgnoreCase) ? Name : journal;
+                return Name.Equals("the " + journal, StringComparison.OrdinalIgnoreCase) ? Text : journal;
             }
 
-            if (Title.Length == 0) return Name;
+            if (Title.Length == 0) return Text;
 
             var key = Title;
             try {
@@ -51,11 +52,11 @@ internal static class BossNames {
                 var own = Name.StartsWith("the ", StringComparison.OrdinalIgnoreCase) ? Name.Substring(4) : Name;
                 return title.Length == 0 || title.Equals(own, StringComparison.OrdinalIgnoreCase) ||
                        title.Equals(Name, StringComparison.OrdinalIgnoreCase)
-                    ? Name
+                    ? Text
                     : title;
             } catch (Exception e) {
                 Logger.Debug($"No title for {Title}: {e.Message}");
-                return Name;
+                return Text;
             }
         }
 
@@ -64,6 +65,14 @@ internal static class BossNames {
         /// the journal can name it.
         /// </summary>
         public string Name { get; }
+
+        /// <summary><see cref="Name"/> as texts.json words it; <see cref="Name"/> is what the code knows it by.</summary>
+        public string Text => Name.Length == 0 ? "" : Texts.Get("bosses." + Slug(Name));
+
+        private static string Slug(string name) {
+            if (name.StartsWith("the ", StringComparison.Ordinal)) name = name.Substring(4);
+            return name.ToLowerInvariant().Replace(' ', '_');
+        }
 
         /// <summary>A fight that does not end in a death.</summary>
         public bool Won { get; }
