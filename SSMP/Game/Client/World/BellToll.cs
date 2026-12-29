@@ -47,6 +47,7 @@ internal class BellToll {
 
     private const string RingFsm = "Sound Effects";
     private const string RingCount = "Rings";
+    private const string RingState = "Ring";
 
     private const string BellObject = "Physics Bell";
 
@@ -93,11 +94,11 @@ internal class BellToll {
     /// <summary>The bell of the room this player is in rang one of its small rings.</summary>
     private void OnOwnSmallRing() {
         // The bell's script counts after it has told of the ring, so whoever came in late numbers it right too
-        var bell = GameObject.Find(BellObject);
-        var count = bell == null
-            ? null
-            : bell.GetComponents<PlayMakerFSM>().FirstOrDefault(f => f.FsmName == RingFsm)?.FsmVariables
-                  .FindFsmInt(RingCount);
+        // A shrine has two bells: once the threads are cut it is the other one, "Physics Bell Return", that hangs there
+        var count = Object.FindObjectsByType<PlayMakerFSM>(FindObjectsSortMode.None)
+                          .FirstOrDefault(f => f.FsmName == RingFsm && f.ActiveStateName == RingState &&
+                                               f.gameObject.name.StartsWith(BellObject))
+                          ?.FsmVariables.FindFsmInt(RingCount);
         if (count == null) {
             TestEventLog.Log("bell_skipped", ("flag", SceneUtil.GetCurrentSceneName()), ("why", "no_count"));
             return;
