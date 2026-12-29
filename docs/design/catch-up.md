@@ -29,22 +29,29 @@ All fields below are class `personal` in `docs/design/save-field-classes.json`.
 | Slab keys, Ward keys, Fort cell key, Dust cage key | PlayerData bool | field class | the bool |
 | Other keys | `Collectables` with "Key" in the name and an amount | game's item list | `Get`, no popup |
 | Needle upgrades, Silk Hearts | `nailUpgrades`, `silkRegenMax` | decomp `HeroController.AddToMaxSilkRegen` | raised to what most have, max 4 and 3 |
-| Mask shards | 14 `Heart Piece` objects, 3 shop bools, wishes Beastfly Hunt and Ant Trapper | `save-item-classes.csv`, field list, `quest-audit.md` (wishes: audit only, not proven by code) | source marked done, one shard, at most 10 masks |
-| Spool fragments | 13 `Silk Spool` objects, 4 shop bools | decomp `PlayerDataFixer.FixSilkSpools` (complete) | source marked done, one fragment, at most 18 silk |
-| Crafting Kit upgrades | 3 shop bools, wish Crow Feathers | field list, `quest-audit.md` | source marked done, +1, max 4 |
-| Tool Pouch upgrades | shop bools Pilgrim's Rest and Bellhart | field list | source marked done, +1, max 4 |
+| Mask shards (all 20) | 14 `Heart Piece` objects; shop bools `PurchasedBonebottomHeartPiece`, `MerchantEnclaveShellFragment`; wishes Beastfly Hunt, Ant Trapper, Destroy Thread Cores, Sprintmaster Race | places and rewards: the pages below; flags: `save-item-classes.csv`, field list, quest names with their titles in `quests.json` | source marked done, one shard, at most 10 masks |
+| Spool fragments (all 18) | 13 `Silk Spool` objects, 4 shop bools; the 18th is the shared wish Save Sherma | decomp `PlayerDataFixer.FixSilkSpools`; the count agrees with the pages | source marked done, one fragment, at most 18 silk |
+| Crafting Kit upgrades (all 4) | shop bools `PurchasedForgeToolKit`, `purchasedGrindleToolKit`, `PurchasedArchitectToolKit`; wish Crow Feathers (Crawbug Clearing) | pages below; field list; `quests.json` | source marked done, +1, max 4 |
+| Tool Pouch upgrades | shop bools `PurchasedPilgrimsRestToolPouch`, `PurchasedBelltownToolPouch`; wish Journal (Bugs of Pharloom) | pages below; field list; `quests.json` | source marked done, +1, max 4 |
 
-"Abilities only" is the first row and the silk skill tools (tool type `Skill`).
+The four mask shard wishes and the two other wishes named here belong to each player (`quests.json` groups D and E),
+so the world hands their rewards to nobody else: they are given here, once.
 
 A source in the room the player stands in is skipped (the thing lies there). Marking a wish done also ends its other
 rewards for this player.
 
 ## Left out
 
-- One of the 20 mask shards and two Tool Pouch upgrades: their source is not known to us (no game assets here).
+- Two Tool Pouch upgrades that the pages name but whose mark in the save is not proven: Loddie's pin game (the field
+  list has `pinGalleriesCompleted` and several `PinGallery*` values, but nothing shows which of them means the pouch
+  was handed over) and the Fleamaster's reward for many rescued fleas (no field found). If Bellhart's shop entry is not
+  one of the four, the cap of 4 keeps a player from having more.
+- `PurchasedBelltownShellFragment`: a field of the game, but none of the pages names a mask shard in Bellhart's shop and
+  the 20 are complete without it.
 - Rosaries, shell shards, consumables, Craftmetal, Pale Oil, Memory Lockets (and the slots opened with them), relics,
   mementos, wish items and counters: currency, used up, or part of a wish.
-- Lures (`hasLavaLure`, `HasLocketLure`), Godfinder: what they open is not clear.
+- Lures (`hasLavaLure`, `HasLocketLure`): no code of the game reads them outside `PlayerData` and no page explains
+  them. `hasGodfinder`: only drives the icon of boss scenes (`GodfinderIcon.cs`), no progress of a world.
 - Melodies, Needle Strike's lesson, Dock Key, Everbloom, the Spool Fragment of Sherma and other story items and wish
   rewards: already shared (`boss-rewards.json`, `quests.json`).
 - Deaths, statistics, map exploration (visited rooms), dialogue state, everything of the world.
@@ -53,8 +60,21 @@ rewards for this player.
 ## Commands (host and admins)
 
 - `/give <player> <item>`: names of `/give list`, a personal PlayerData bool, or `tool:`, `crest:`, `item:` with the
-  game's name. `mask` is a whole mask, `shard` one shard, `spool` a whole spool notch, `fragment` one fragment.
+  game's name. Pale Nails has no name in the list: the game's name of its tool is not confirmed
+  (`hasSilkBossNeedle` gives the flag alone). `mask` is a whole mask, `shard` one shard, `spool` a whole spool notch, `fragment` one fragment.
 - `/give <player> catchup`: the rule above, now. Standard worlds only; with the setting Off it gives everything.
 - `/wd get|set pd <name> [value] <player>` for personal variables: carried out and answered by that player's game.
 - The receiving game does it only while connected with a loaded world character (never a single player save).
 - Wire: world messages `PersonalRequest` (12) and `PersonalAnswer` (13).
+
+## Pages read (29 Dec 2026)
+
+The Hollow Knight wiki refused automated reading, so these guides were compared. Nothing is copied from them.
+
+- Mask shards: <https://gamingbolt.com/hollow-knight-silksong-guide-all-20-mask-shard-locations>,
+  <https://allthings.how/hollow-knight-silksong-all-20-mask-shard-locations/>,
+  <https://www.nintendolife.com/guides/hollow-knight-silksong-mask-shard-locations>,
+  <https://pindrop.gg/hollow-knight-silksong/guides/mask-shards>
+- Tool Pouch and Crafting Kit: <https://www.noobfeed.com/articles/hollow-knight-silksong-all-8-tool-pouch-crafting-kit-upgrades>,
+  <https://patchcrazy.co.uk/?p=20160>, <https://pindrop.gg/hollow-knight-silksong/checklists>
+- Spool fragments: <https://gamingbolt.com/hollow-knight-silksong-guide-all-18-spool-fragment-locations>

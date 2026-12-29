@@ -32,7 +32,6 @@ internal static class GiveNames {
         Skill("crossstitch", "hasParry", "Parry");
         Skill("sharpdart", "hasSilkCharge", "Silk Charge");
         Skill("runerage", "hasSilkBomb", "Silk Bomb");
-        Skill("palenails", "hasSilkBossNeedle", "Silk Boss Needle");
 
         Add("shard", "shard:");
         Add("mask", "shard:", "shard:", "shard:", "shard:");

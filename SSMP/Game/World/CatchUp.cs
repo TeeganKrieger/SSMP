@@ -72,9 +72,10 @@ internal static class CatchUp {
                 "Shellwood_14", "Slab_17", "Song_09", "Weave_05b", "Wisp_07"
             }.Select(s => PieceScene + s + "|" + MaskObject),
             PieceScene + "Bone_East_LavaChallenge|" + MaskObject + " (1)",
-            PieceShop + "PurchasedBonebottomHeartPiece", PieceShop + "PurchasedBelltownShellFragment",
-            PieceShop + "MerchantEnclaveShellFragment",
-            PieceWish + "Beastfly Hunt", PieceWish + "Ant Trapper"
+            PieceShop + "PurchasedBonebottomHeartPiece", PieceShop + "MerchantEnclaveShellFragment",
+            // Savage Beastfly, The Hidden Hunter, Dark Hearts, Fastest in Pharloom
+            PieceWish + "Beastfly Hunt", PieceWish + "Ant Trapper", PieceWish + "Destroy Thread Cores",
+            PieceWish + "Sprintmaster Race"
         ],
         ["spool"] = [
             .. new[] {
@@ -89,7 +90,11 @@ internal static class CatchUp {
             PieceShop + "PurchasedForgeToolKit", PieceShop + "purchasedGrindleToolKit",
             PieceShop + "PurchasedArchitectToolKit", PieceWish + "Crow Feathers"
         ],
-        ["pouch"] = [PieceShop + "PurchasedPilgrimsRestToolPouch", PieceShop + "PurchasedBelltownToolPouch"]
+        ["pouch"] = [
+            PieceShop + "PurchasedPilgrimsRestToolPouch", PieceShop + "PurchasedBelltownToolPouch",
+            // Bugs of Pharloom
+            PieceWish + "Journal"
+        ]
     };
 
     /// <summary>Crests that are no progress: the curse passes, and Cloakless is a state of the story.</summary>
