@@ -1,6 +1,7 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // 2026-12-29: A takeover also switches off loose parts that the FSMs switch, whatever they hold at that moment
 // 2026-12-29: What was put away with a side comes back with it, unless the FSMs switch it themselves
+// 2026-12-29: Only parts that were on when the room was loaded are brought back
 
 using System.Collections.Generic;
 using HutongGames.PlayMaker;
@@ -205,7 +206,11 @@ internal class SwitchStateComponent : EntityComponent {
             }
 
             part.SetActive(false);
-            if (!switched.Contains(part)) _putAway.Add(part);
+            // Only what was on when the room was loaded: a hit box of a swing that is put away mid-swing stays off
+            // until the swing turns it on again
+            if (!switched.Contains(part) && (!_loadedActive.TryGetValue(part, out var loaded) || loaded)) {
+                _putAway.Add(part);
+            }
             TestEventLog.Log(
                 "entity_loose_part_switched_off", ("ssmpId", EntityId), ("part", part.name), ("side", side)
             );
