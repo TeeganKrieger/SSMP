@@ -61,8 +61,10 @@ Known limits:
 | Abilities and items that a boss gives directly | Difficulty |
 | Rescued fleas | Crumbling platforms and traps, unless the world [shares them](#world-and-server) |
 
-- **Late joiners** get the story, the boss rewards and the items that characters of the story hand out. What lies around in the world they
-  have to pick up themselves.
+- **Late joiners** get the story, the boss rewards and the items that characters of the story hand out.
+- **Catch-up**: in Standard worlds, whoever joins also gets the abilities, tools, crests, maps, keys and upgrades that more
+  than half of the other characters have. What they got this way counts as collected. The setting
+  [`CatchUpMode`](#bosses) can limit it to abilities or turn it off.
 - **Donations** are paid by all together: anybody can give something, and it adds up.
 - **Resting** at a bench brings the enemies back for everybody.
 
@@ -77,7 +79,10 @@ This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
 - **Gauntlets count too**: rooms that lock you in with waves of enemies work the same way, with the health of bosses.
 - **Get a friend up** (off by default): with the setting [`ReviveInBossFights`](#bosses), a Bind next to a downed player gets
   them up with 2 masks instead of healing you. Loose silk lifts them, sets them down on their knees, and they stand up.
-- **Less clutter**: show the other players see-through during boss fights, only on your own screen.
+- **Go down everywhere** (off by default): with the setting [`GoDownEverywhere`](#bosses) you also go down outside boss
+  fights, as long as another player is up. A friend gets you up with a Bind, or you hold the button on the screen to
+  give up and wake at your bench.
+- **Less clutter**: show the other players and the effects of their hits see-through during boss fights, only on your own screen.
 - **Rewards for all**: Needolin, Cross Stitch, Rune Rage, Silk Hearts and other things that a boss gives directly go to
   every player, even to those who were not there.
 - **Shared scenes**: endings and other scenes of the story are seen together by those who are there.
@@ -88,7 +93,7 @@ This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
 
 ### For each player
 - **Difficulty** of your own, from "normal" to "story", without changing it for the others.
-- **History**: a page in the inventory that lists the bosses you beat together, the fleas you rescued, and what you found.
+- **History**: a page in the inventory that lists the bosses you beat together, the bell shrines you rang, the fleas you rescued, and what you found.
 - **News in the chat**: who beat a boss or a gauntlet, rescued a flea, completed a wish, opened a station or got a new
   ability, crest, tool, Silk Heart, mask, spool or needle upgrade, with a small picture. You can turn it off under
   Multiplayer Settings, and the host chooses [what is told](#notifications).
@@ -239,7 +244,8 @@ a Manhunt match it is also a line of "Match". It has what "Multiplayer Settings"
 
 - **Your name**: the others see the new name at once. Not while a Manhunt match runs or during an ending, and not a name
   that somebody else has.
-- **Others in boss fights**: how solid you see the other players and their attacks during a boss fight. It counts at once.
+- **Others in boss fights**: how solid you see the other players, their attacks and the effects of their hits during a boss fight.
+  It counts at once.
 - **News in the chat**: on or off.
 
 All three are kept for the next time.
@@ -309,6 +315,8 @@ Type these in the chat. Aliases are in brackets.
   remember). Only in the game.
 - `/flags [filter] [page]`: The saved values that your room uses, each with whether it belongs to the world or to the
   player, and the `/worlddata` command that changes it. The full list is also written to the log. Only in the game.
+- `/give <player> <item>`: Give a player an ability, a tool, a crest, a mask, a spool and more; `/give list [filter]` shows the
+  names. `/give <player> catchup` gives them what most of the others have.
 - `/kick <auth key|name|IP address>`: Kick a player.
 - `/ban <auth key|name>`, `/unban <auth key|name|all>`: Ban a player, or take it back.
 - `/banip <auth key|name|IP address|Steam ID>`, `/unbanip <auth key|name|IP address|Steam ID|all>`: The same for the address or Steam account.
@@ -347,7 +355,9 @@ In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` ar
 | `BossDeathMode` | `Downed` | What happens when you die in a boss fight while others are still fighting. `Downed`: you stay down and get up if they win. `Normal`: back to your bench. `RespawnOutside`: back to your bench, and you sit the fight out. `Spectate`: you watch until it is over. | `bossdeath`, `deathmode` |
 | `BossJoinMode` | `Ask` | Joining a boss fight that is already running: `Off`, `Ask` or `Auto`. | `bossjoin`, `joinboss` |
 | `ReviveInBossFights` | `false` | Standard worlds with `BossDeathMode` `Downed`: a Bind next to a downed player gets them up instead of healing you. | `revive`, `bossrevive` |
-| `ReviveMasks` | `2` | How many masks a player revived like that gets up with. | `revivemasks`, `revivehealth` |
+| `ReviveMasks` | `2` | How many masks a player gets up with after a friend revived them. | `revivemasks`, `revivehealth` |
+| `GoDownEverywhere` | `false` | Standard worlds: go down outside boss fights too, and be revived with a Bind or give up. | `downeverywhere`, `godown` |
+| `CatchUpMode` | `2` | Standard worlds: what a joining player gets if more than half of the other characters have it. `0` nothing, `1` abilities only, `2` everything. | `catchup` |
 | `ShareBossRewards` | `true` | Abilities and items that a boss gives directly go to every player. | `bossrewards`, `sharerewards` |
 
 ### Enemies

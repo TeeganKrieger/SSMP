@@ -49,6 +49,13 @@ Playing together
 * 2026-12-28: a boss already awake is seen by who comes in late (Skull Tyrant); First Sinner, Pinstress, Phantom and
   Second Sentinel can be started by any player; a hit with the pause menu open no longer stops the game; a won fight
   always gets the downed players up; mini bosses count as boss fights only if they shut the players in
+* 2026-12-29: catch-up for who joins behind the others; `/give`, and `/worlddata` for values of one player
+* 2026-12-29: going down outside boss fights too, with a way to give up (off by default); effects of other players' hits
+  follow "Others in boss fights"; bell shrines in the history, all four rings heard everywhere
+* 2026-12-29: Last Judge: health for the number of players, fire and thrown censer the same for all; who runs a fight and
+  goes down no longer sees an outdated boss that cannot be hit
+* 2026-12-29: gauntlets: join offer outside the locked door in Craw Lake, colors of enemies, no early end or late wave, no
+  attacks on downed players; lift and paid benches of the Underworks shared; who leaves by Bellway is gone for the others
 
 Gamemodes
 
