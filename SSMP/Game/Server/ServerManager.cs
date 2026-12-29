@@ -2109,13 +2109,13 @@ internal abstract partial class ServerManager : IServerManager {
         var refusal = "";
         if (name != old) {
             if (name.Length == 0 || !IsValidUsername(name)) {
-                refusal = "Use up to 20 letters and digits.";
+                refusal = Texts.Get("commands.name.rule");
             } else if (_playerData.Values.Any(other =>
                            other.Id != id && other.Username.Equals(name, StringComparison.OrdinalIgnoreCase))) {
-                refusal = "Somebody else has this name.";
+                refusal = Texts.Get("commands.name.taken");
             } else if (Worlds.InMatch) {
                 // A match counts its players by name
-                refusal = "Names cannot be changed during a match.";
+                refusal = Texts.Get("commands.name.during_match");
             }
         }
 
@@ -2141,7 +2141,7 @@ internal abstract partial class ServerManager : IServerManager {
             }
         }
 
-        BroadcastMessage($"{old} is now called {name}.");
+        BroadcastMessage(Texts.Get("chat_news.renamed", ("old", old), ("name", name)));
     }
 
     /// <summary>
@@ -2153,7 +2153,7 @@ internal abstract partial class ServerManager : IServerManager {
     /// <returns>True if the player's team was updated, false otherwise.</returns>
     public bool TryUpdatePlayerTeam(ushort id, Team team, [MaybeNullWhen(true)] out string reason) {
         if (!TryGetPlayerData(id, "PlayerTeamUpdate data", out var playerData)) {
-            reason = "Could not find player";
+            reason = Texts.Get("commands.team.no_player");
             return false;
         }
 
@@ -2162,14 +2162,14 @@ internal abstract partial class ServerManager : IServerManager {
         if (!ServerSettings.TeamsEnabled) {
             Logger.Info("  Teams are not enabled, won't update team");
 
-            reason = "Teams are turned off on this server.";
+            reason = Texts.Get("commands.team.off");
             return false;
         }
 
         if (playerData.Team == team) {
             Logger.Info("  Team is the same as current, won't update team");
 
-            reason = "You are already in that team.";
+            reason = Texts.Get("commands.team.already");
             return false;
         }
 
@@ -2204,7 +2204,7 @@ internal abstract partial class ServerManager : IServerManager {
     /// <returns>True if the player's team was updated, false otherwise.</returns>
     public bool TryUpdatePlayerSkin(ushort id, byte skinId, [MaybeNullWhen(true)] out string reason) {
         if (!TryGetPlayerData(id, "PlayerSkinUpdate data", out var playerData)) {
-            reason = "Could not find player";
+            reason = Texts.Get("commands.skin.no_player");
             return false;
         }
 
@@ -2213,14 +2213,14 @@ internal abstract partial class ServerManager : IServerManager {
         if (!ServerSettings.AllowSkins) {
             Logger.Info("  Skins are not allowed, won't update skin");
 
-            reason = "Skins are turned off on this server.";
+            reason = Texts.Get("commands.skin.off");
             return false;
         }
 
         if (playerData.SkinId == skinId) {
             Logger.Info("  Skins is the same as current, won't update skin");
 
-            reason = "You are already using that skin.";
+            reason = Texts.Get("commands.skin.already");
             return false;
         }
 
@@ -2294,7 +2294,7 @@ internal abstract partial class ServerManager : IServerManager {
             Logger.Debug($"  Client is banned from the server ({displayType}), rejected connection");
 
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-            serverInfo.ConnectionRejectedMessage = "You are banned from this server.";
+            serverInfo.ConnectionRejectedMessage = Texts.Get("errors.server.banned");
             return;
         }
 
@@ -2302,7 +2302,7 @@ internal abstract partial class ServerManager : IServerManager {
             Logger.Debug("  Client is banned from the server (AuthKey), rejected connection");
 
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-            serverInfo.ConnectionRejectedMessage = "You are banned from this server.";
+            serverInfo.ConnectionRejectedMessage = Texts.Get("errors.server.banned");
             return;
         }
 
@@ -2312,7 +2312,7 @@ internal abstract partial class ServerManager : IServerManager {
                     Logger.Debug("  Client is not whitelisted on the server, rejected connection");
 
                     serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-                    serverInfo.ConnectionRejectedMessage = "You are not on this server's list of allowed players.";
+                    serverInfo.ConnectionRejectedMessage = Texts.Get("errors.server.not_allowed");
                     return;
                 }
 
@@ -2327,14 +2327,14 @@ internal abstract partial class ServerManager : IServerManager {
         if (InternalServerSettings.EnforceVersion) {
             var serverVersion = VersionInfo.Current;
             if (clientInfo.SsmpVersion != serverVersion) {
-                var clientVersion = clientInfo.SsmpVersion ?? "unknown (no version sent)";
+                var clientVersion = clientInfo.SsmpVersion ?? Texts.Get("errors.server.no_version");
                 Logger.Warn(
                     $"  Client {clientInfo.Username} runs SSMP {clientVersion}, server runs {serverVersion}, rejected connection"
                 );
 
                 serverInfo.ConnectionResult = ServerConnectionResult.InvalidVersion;
                 serverInfo.ConnectionRejectedMessage =
-                    $"Version mismatch: server runs SSMP {serverVersion}, you run {clientVersion}";
+                    Texts.Get("errors.server.version_mismatch", ("server", serverVersion), ("client", clientVersion));
                 serverInfo.ServerVersion = serverVersion;
                 TestEventLog.Log(
                     "login_version_mismatch",
@@ -2352,7 +2352,7 @@ internal abstract partial class ServerManager : IServerManager {
             Logger.Debug("  Client has a username that is too long or has invalid characters, rejected connection");
 
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-            serverInfo.ConnectionRejectedMessage = "This username cannot be used. Use up to 20 letters and digits.";
+            serverInfo.ConnectionRejectedMessage = Texts.Get("errors.server.bad_username");
             return;
         }
 
@@ -2365,7 +2365,7 @@ internal abstract partial class ServerManager : IServerManager {
                 Logger.Debug("  Client username is already in use, rejected connection");
 
                 serverInfo.ConnectionResult = ServerConnectionResult.UsernameTaken;
-                serverInfo.ConnectionRejectedMessage = "Username already in use";
+                serverInfo.ConnectionRejectedMessage = Texts.Get("errors.server.username_in_use");
                 TestEventLog.Log(
                     "connect_rejected",
                     ("reason", "username_taken"),
@@ -2381,7 +2381,7 @@ internal abstract partial class ServerManager : IServerManager {
             Logger.Warn("  Addon data was null for client");
 
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-            serverInfo.ConnectionRejectedMessage = "The server ran into a problem. Try again.";
+            serverInfo.ConnectionRejectedMessage = Texts.Get("errors.server.problem");
             return;
         }
 
@@ -2673,7 +2673,7 @@ internal abstract partial class ServerManager : IServerManager {
         if (!playerData.IsAuthorized) {
             Logger.Info("  Player is not authorized");
 
-            SendMessage(id, "You are not allowed to change the server settings.");
+            SendMessage(id, Texts.Get("server_settings.answers.not_allowed"));
             NetServer.GetUpdateManagerForClient(id)?.UpdateServerSettings(InternalServerSettings);
 
             return;
@@ -2717,14 +2717,14 @@ internal abstract partial class ServerManager : IServerManager {
 
         var info = SettingCatalog.Find(change.Id);
         var checkedSettings = InternalServerSettings.GetCopy();
-        var refusal = !playerData.IsAuthorized ? "You are not an admin."
-            : info == null ? "The server does not know this setting."
+        var refusal = !playerData.IsAuthorized ? Texts.Get("server_settings.answers.not_admin")
+            : info == null ? Texts.Get("server_settings.answers.unknown")
             : Worlds.SettingRefusal(info.Id) ?? info.Write(checkedSettings, change.Value);
 
         if (refusal == null && !TryProcessCommand(
                 new SettingsMenuSender(id), $"/set {info!.Id} {info.Read(checkedSettings)}"
             )) {
-            refusal = "The server cannot change settings.";
+            refusal = Texts.Get("server_settings.answers.cannot_change");
         }
 
         TestEventLog.Log("server_setting_change", ("by", playerData.Username), ("id", change.Id),

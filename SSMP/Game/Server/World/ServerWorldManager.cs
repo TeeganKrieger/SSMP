@@ -403,7 +403,7 @@ internal partial class ServerWorldManager : IDisposable {
 
         // Everybody is told: on a dedicated server there is no host who could pass it on
         if (_fromBackup && _toldBackup.Add(peer.Key)) {
-            _notify(id, "The world file was damaged, so an older version was loaded. Recent progress may be missing.");
+            _notify(id, Texts.Get("session.damaged_loaded_backup"));
         }
 
         if (_diskError != null) NotifyDiskError(peer);
@@ -596,7 +596,7 @@ internal partial class ServerWorldManager : IDisposable {
             TestEventLog.Log("world_save_recovered", ("folder", _folder));
             if (_diskWarned) {
                 _diskWarned = false;
-                foreach (var peer in _peers.Values.Where(p => p.Ready)) _notify(peer.Id, "The world is saved again.");
+                foreach (var peer in _peers.Values.Where(p => p.Ready)) _notify(peer.Id, Texts.Get("session.saved_again"));
             }
         }
 
@@ -621,7 +621,7 @@ internal partial class ServerWorldManager : IDisposable {
     private void NotifyDiskError(Peer peer) =>
         _notify(peer.Id, peer.IsHost || peer.IsAdmin?.Invoke() == true
             ? "Warning: the world is not being saved! Check the server's disk space; its log says why."
-            : "Warning: the world is not being saved! Tell whoever runs the server.");
+            : Texts.Get("session.not_saved"));
 
     /// <summary>Take the world of the running server into the file.</summary>
     private void CopyWorld() {

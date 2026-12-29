@@ -35,13 +35,13 @@ internal static class Watching {
         return candidates[index];
     }
 
-    public static string Label(string name, int choices) => WithHint($"Watching {name}", choices);
+    public static string Label(string name, int choices) => WithHint(Texts.Get("downed.watching", ("name", name)), choices);
 
     /// <summary>The line for a place, which is one of the choices too.</summary>
-    public static string PlaceLabel(string place, int choices) => WithHint($"Watching: {place}", choices);
+    public static string PlaceLabel(string place, int choices) => WithHint(Texts.Get("downed.watching_place", ("place", place)), choices);
 
     private static string WithHint(string line, int choices) =>
-        choices > 1 ? $"{line}  (left / right to switch)" : line;
+        choices > 1 ? Texts.Get("downed.switch_hint", ("line", line)) : line;
 
     /// <summary>
     /// Move the camera one frame towards the watched player, or right there.

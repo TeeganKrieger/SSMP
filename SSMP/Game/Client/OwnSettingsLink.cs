@@ -32,7 +32,7 @@ internal class OwnSettingsLink(
 
             // An ending counts its players by name
             if (inEnding()) {
-                _refusal = "Names cannot be changed during an ending.";
+                _refusal = Texts.Get("own_settings.name_during_ending");
                 return;
             }
 
@@ -60,7 +60,7 @@ internal class OwnSettingsLink(
     }
 
     public string NameStatus =>
-        _askedAt is { } asked && Time.unscaledTime - asked > AnswerWait ? "The server did not answer." : _refusal;
+        _askedAt is { } asked && Time.unscaledTime - asked > AnswerWait ? Texts.Get("own_settings.no_answer") : _refusal;
 
     public void ClearNameStatus() {
         _refusal = "";

@@ -271,9 +271,11 @@ internal partial class QuestSync {
         board.CloseBoard();
 
         if (_world.TryGetValue(quest.name, out var state) && QuestTable.ByName.TryGetValue(quest.name, out var data)) {
-            var by = state.By.Length == 0 ? "" : $" by {state.By}";
+            var completed = state.By.Length == 0
+                ? Texts.Get("quests.completed", ("quest", data.Title))
+                : Texts.Get("quests.completed_by", ("quest", data.Title), ("player", state.By));
             UiManager.InternalChatBox.AddMessage(
-                $"{data.Title} was completed{by}." + (confirming ? " Nothing was taken from you." : "")
+                confirming ? Texts.Get("quests.nothing_taken", ("sentence", completed)) : completed
             );
         }
 
@@ -383,11 +385,11 @@ internal partial class QuestSync {
         var amount = target.Count.ToString();
         if (price.text != amount) price.text = amount;
 
-        var pool = $"{given} of {full} given";
+        var pool = Texts.Get("quests.pool", ("given", given), ("full", full));
         // Without the word of the game the line under the price can only say one of the two
         var text = !line.Details || line.Label == null ? pool
-            : held > 0 ? $"You give {amount} now"
-            : "You have nothing to give";
+            : held > 0 ? Texts.Get("quests.you_give", ("amount", amount))
+            : Texts.Get("quests.nothing_to_give");
         var changed = line.Text.text != text || (line.Label != null && line.Pool != pool);
         line.Text.text = text;
         line.Pool = pool;

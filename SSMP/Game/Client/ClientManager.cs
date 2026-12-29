@@ -746,7 +746,7 @@ internal partial class ClientManager : IClientManager {
             () => _teleportManager.IsInBossFight
         ) {
             ReleaseHeldRespawn = () => _bossDeathManager.TryRelease("return_command"),
-            RunForbids = () => HuntLink.Current.InMatch ? "Not during a match" : _runManager.NoReturn()
+            RunForbids = () => HuntLink.Current.InMatch ? Texts.Get("errors.session.not_during_match") : _runManager.NoReturn()
         };
         _commandManager.RegisterCommand(new ReturnCommand(_returnManager));
         _commandManager.RegisterCommand(new UnstickCommand(_returnManager));
@@ -1072,7 +1072,7 @@ internal partial class ClientManager : IClientManager {
         if (_autoConnect) {
             // The host's save is already loading: it must not be played without the server
             _autoConnect = false;
-            _uiManager.FailHosting($"Could not start hosting: the game could not join its own server ({result.Reason}).");
+            _uiManager.FailHosting(Texts.Get("errors.session.own_server_failed", ("reason", result.Reason)));
             return;
         }
 
@@ -1087,11 +1087,11 @@ internal partial class ClientManager : IClientManager {
 
         if (result.Reason == ConnectionFailedReason.UsernameTaken) {
             if (!_uiManager.IsMultiplayerMenuOpen) {
-                _uiManager.ShowTitleNotice($"Could not connect: the username '{_username}' is already in use");
+                _uiManager.ShowTitleNotice(Texts.Get("errors.session.name_in_use", ("name", _username)));
             }
 
             UiManager.InternalChatBox.AddMessage(
-                $"Could not connect: the username '{_username}' is already in use by another connected player"
+                Texts.Get("errors.session.name_in_use_by_player", ("name", _username))
             );
             return;
         }
@@ -1100,7 +1100,7 @@ internal partial class ClientManager : IClientManager {
             // Where the refusal can be read, also when the join was started without the menu (e.g. a Steam invite)
             _uiManager.OpenMultiplayerMenuForMessage();
             var mismatch =
-                $"Could not connect: version mismatch. Server runs SSMP {((ConnectionVersionMismatchResult) result).ServerVersion}, you run SSMP {VersionInfo.Current}";
+                Texts.Get("errors.session.version_mismatch", ("server", ((ConnectionVersionMismatchResult) result).ServerVersion), ("you", VersionInfo.Current));
             UiManager.InternalChatBox.AddMessage(mismatch);
             _uiManager.ShowTitleNotice(mismatch);
             return;
@@ -1111,7 +1111,7 @@ internal partial class ClientManager : IClientManager {
         }
 
         // Inform the user of the correct addons that the server needs
-        UiManager.InternalChatBox.AddMessage("Server requires the following addons:");
+        UiManager.InternalChatBox.AddMessage(Texts.Get("errors.session.addons_required"));
 
         // Keep track of addons that the client has that the server does not, by removing all addons
         // that the server reports to have
@@ -1126,12 +1126,12 @@ internal partial class ClientManager : IClientManager {
 
             if (_addonManager.TryGetNetworkedAddon(addonName, addonVersion, out var addon)) {
                 if (addon is TogglableClientAddon { Disabled: true }) {
-                    message += " (disabled)";
+                    message = Texts.Get("errors.session.addon_disabled", ("addon", message));
                 } else {
-                    message += " (installed)";
+                    message = Texts.Get("errors.session.addon_installed", ("addon", message));
                 }
             } else {
-                message += " (missing)";
+                message = Texts.Get("errors.session.addon_missing", ("addon", message));
             }
 
             UiManager.InternalChatBox.AddMessage(message);
@@ -1141,7 +1141,7 @@ internal partial class ClientManager : IClientManager {
 
         // If the client has additional addons that the server does not, we list these as well
         if (clientAddonData.Count > 0) {
-            UiManager.InternalChatBox.AddMessage("Incompatible client addons:");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("errors.session.addons_incompatible"));
 
             foreach (var addonData in clientAddonData) {
                 UiManager.InternalChatBox.AddMessage($"  {addonData.Identifier} v{addonData.Version}");
@@ -1278,12 +1278,12 @@ internal partial class ClientManager : IClientManager {
         Logger.Info($"Received ServerClientDisconnect, reason: {disconnect.Reason}");
 
         var message = disconnect.Reason switch {
-            DisconnectReason.Banned => "You are banned from this server.",
-            DisconnectReason.Kicked => "You were kicked from the server.",
-            DisconnectReason.Shutdown => "The server was closed. You are disconnected.",
-            DisconnectReason.SaveCopy => "Disconnected from the server (save data copied, please reconnect)",
+            DisconnectReason.Banned => Texts.Get("errors.session.banned"),
+            DisconnectReason.Kicked => Texts.Get("errors.session.kicked"),
+            DisconnectReason.Shutdown => Texts.Get("errors.session.server_closed"),
+            DisconnectReason.SaveCopy => Texts.Get("errors.session.save_copied"),
             // Still leave: a reason added by a newer server must not keep the player in a dead session
-            _ => "You are disconnected from the server"
+            _ => Texts.Get("errors.session.disconnected")
         };
 
         _bossDeathManager.RiseBeforeLeaving();
@@ -1641,7 +1641,9 @@ internal partial class ClientManager : IClientManager {
 
         // Check whether the PvP state changed
         if (_serverSettings.IsPvpEnabled != newServerSettings.IsPvpEnabled) {
-            var message = $"PvP is now {(newServerSettings.IsPvpEnabled ? "enabled" : "disabled")}";
+            var message = newServerSettings.IsPvpEnabled
+                ? Texts.Get("server_settings.changed.pvp_on")
+                : Texts.Get("server_settings.changed.pvp_off");
 
             UiManager.InternalChatBox.AddMessage(message);
             Logger.Info(message);
@@ -1652,7 +1654,9 @@ internal partial class ClientManager : IClientManager {
             alwaysShowMapChanged = true;
 
             var message =
-                $"Map icons are now{(newServerSettings.AlwaysShowMapIcons ? "" : " not")} always visible";
+                newServerSettings.AlwaysShowMapIcons
+                ? Texts.Get("server_settings.changed.icons_on")
+                : Texts.Get("server_settings.changed.icons_off");
 
             UiManager.InternalChatBox.AddMessage(message);
             Logger.Info(message);
@@ -1664,7 +1668,9 @@ internal partial class ClientManager : IClientManager {
             onlyCompassChanged = true;
 
             var message =
-                $"Map icons are {(newServerSettings.OnlyBroadcastMapIconWithCompass ? "now only" : "not")} broadcast when wearing the Wayward Compass charm";
+                newServerSettings.OnlyBroadcastMapIconWithCompass
+                ? Texts.Get("server_settings.changed.compass_on")
+                : Texts.Get("server_settings.changed.compass_off");
 
             UiManager.InternalChatBox.AddMessage(message);
             Logger.Info(message);
@@ -1674,7 +1680,9 @@ internal partial class ClientManager : IClientManager {
         if (_serverSettings.DisplayNames != newServerSettings.DisplayNames) {
             displayNamesChanged = true;
 
-            var message = $"Names are {(newServerSettings.DisplayNames ? "now" : "no longer")} displayed";
+            var message = newServerSettings.DisplayNames
+                ? Texts.Get("server_settings.changed.names_on")
+                : Texts.Get("server_settings.changed.names_off");
 
             UiManager.InternalChatBox.AddMessage(message);
             Logger.Info(message);
@@ -1684,7 +1692,9 @@ internal partial class ClientManager : IClientManager {
         if (_serverSettings.TeamsEnabled != newServerSettings.TeamsEnabled) {
             teamsChanged = true;
 
-            var message = $"Teams are {(newServerSettings.TeamsEnabled ? "now" : "no longer")} enabled";
+            var message = newServerSettings.TeamsEnabled
+                ? Texts.Get("server_settings.changed.teams_on")
+                : Texts.Get("server_settings.changed.teams_off");
 
             UiManager.InternalChatBox.AddMessage(message);
             Logger.Info(message);
@@ -1694,7 +1704,9 @@ internal partial class ClientManager : IClientManager {
         if (_serverSettings.AllowSkins != newServerSettings.AllowSkins) {
             allowSkinsChanged = true;
 
-            var message = $"Skins are {(newServerSettings.AllowSkins ? "now" : "no longer")} enabled";
+            var message = newServerSettings.AllowSkins
+                ? Texts.Get("server_settings.changed.skins_on")
+                : Texts.Get("server_settings.changed.skins_off");
 
             UiManager.InternalChatBox.AddMessage(message);
             Logger.Info(message);
@@ -2019,7 +2031,7 @@ internal partial class ClientManager : IClientManager {
             _saveManager.EndSession("timeout");
         }
 
-        _uiManager.ReturnToMainMenuFromGame(true, "You are disconnected from the server (server timed out)");
+        _uiManager.ReturnToMainMenuFromGame(true, Texts.Get("errors.session.timed_out"));
 
         Disconnect();
     }

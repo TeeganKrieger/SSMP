@@ -1752,7 +1752,7 @@ internal partial class SaveManager {
             if (reason == "host_state_differs") {
                 // Most benches of a far save differ somewhere: she stays at hers, and is told the way out
                 Ui.UiManager.InternalChatBox.AddMessage(
-                    "This room is different in the host's world. If you are stuck here, stand up and use /return force"
+                    Texts.Get("session.room_differs")
                 );
                 TestEventLog.Log(
                     "safe_respawn",

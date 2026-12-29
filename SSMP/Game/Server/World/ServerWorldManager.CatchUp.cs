@@ -37,7 +37,7 @@ internal partial class ServerWorldManager {
     /// </summary>
     public void Ask(ushort player, PersonalRequest request, Action<string> reply) => Post(() => {
         if (_save == null || !_peers.TryGetValue(player, out var peer) || peer.Character == null) {
-            _effects.Enqueue(() => reply("That player has not picked a character of a world yet"));
+            _effects.Enqueue(() => reply(Texts.Get("commands.catch_up.no_character")));
             return;
         }
 
@@ -49,19 +49,19 @@ internal partial class ServerWorldManager {
     /// <summary>The catch-up for a player who is playing, on the word of an admin.</summary>
     public void CatchUpNow(ushort player, string by, Action<string> reply) => Post(() => {
         if (_save == null || !_peers.TryGetValue(player, out var peer) || peer.Character == null) {
-            _effects.Enqueue(() => reply("That player has not picked a character of a world yet"));
+            _effects.Enqueue(() => reply(Texts.Get("commands.catch_up.no_character")));
             return;
         }
 
         if (_save.Meta.Gamemode != Gamemode.Standard) {
-            _effects.Enqueue(() => reply("There is no catch-up in Steel Soul and Manhunt"));
+            _effects.Enqueue(() => reply(Texts.Get("commands.catch_up.not_in_mode")));
             return;
         }
 
         // The setting limits what joiners get by themselves; asked for by hand, "off" means everything
         var mode = Settings?.CatchUpMode == (byte) CatchUpMode.Abilities ? CatchUpMode.Abilities : CatchUpMode.Everything;
         if (CatchUpOf(peer.Character, mode) is not { } grants) {
-            _effects.Enqueue(() => reply("There is nothing that most of the other characters have"));
+            _effects.Enqueue(() => reply(Texts.Get("commands.catch_up.nothing")));
             return;
         }
 
@@ -80,7 +80,7 @@ internal partial class ServerWorldManager {
     private void ForgetAsked(ushort player) {
         foreach (var (number, asked) in _asked.Where(a => a.Value.Player == player).ToList()) {
             _asked.Remove(number);
-            _effects.Enqueue(() => asked.Reply("The player left before their game answered"));
+            _effects.Enqueue(() => asked.Reply(Texts.Get("commands.catch_up.left_before")));
         }
     }
 }

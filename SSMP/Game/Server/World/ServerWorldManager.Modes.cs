@@ -81,8 +81,8 @@ internal partial class ServerWorldManager : IRunWorld {
             if (_save == null) return null;
 
             return RuleCatalog.LockOf(_save.Meta.Gamemode, id, InLobby) switch {
-                SettingLock.Locked => "This was set when the world was created and cannot be changed.",
-                SettingLock.Fixed => "The gamemode of this world decides this setting.",
+                SettingLock.Locked => Texts.Get("server_settings.answers.set_at_creation"),
+                SettingLock.Fixed => Texts.Get("server_settings.answers.gamemode_decides"),
                 _ => null
             };
         }
@@ -267,7 +267,7 @@ internal partial class ServerWorldManager : IRunWorld {
             if (log.Count > DifficultyLogLength) log.RemoveRange(0, log.Count - DifficultyLogLength);
 
             foreach (var peer in _peers.Values.Where(p => p.Ready)) {
-                _notify(peer.Id, $"{change.By} set the difficulty of {character.Name} to {change.Profile.Preset}.");
+                _notify(peer.Id, Texts.Get("chat_news.difficulty_set", ("by", change.By), ("character", character.Name), ("preset", change.Profile.Preset)));
             }
 
             if (holder != null) {

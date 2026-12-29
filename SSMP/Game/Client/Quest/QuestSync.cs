@@ -181,7 +181,7 @@ internal partial class QuestSync {
 
         _donated.Remove(data.Name);
         if ((data.Flags & CompletedBits) == 0 && data.Count > 0 && data.Count != (before?.Count ?? 0)) {
-            UiManager.InternalChatBox.AddMessage($"{quest.Title}: {data.Count} of {PriceOf(quest)} given");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("quests.given", ("title", quest.Title), ("count", data.Count), ("price", PriceOf(quest))));
         }
     }
 
@@ -456,7 +456,9 @@ internal partial class QuestSync {
 
     private static void LogRefund(QuestRefundData refund) {
         UiManager.InternalChatBox.AddMessage(
-            $"{refund.Amount} {(refund.Currency == "Shard" ? "shell shards" : "rosaries")} of your donation were returned"
+            refund.Currency == "Shard"
+                ? Texts.Get("quests.shards_returned", ("amount", refund.Amount))
+                : Texts.Get("quests.rosaries_returned", ("amount", refund.Amount))
         );
         TestEventLog.Log("quest_refund_applied", ("quest", refund.Name), ("amount", refund.Amount));
     }

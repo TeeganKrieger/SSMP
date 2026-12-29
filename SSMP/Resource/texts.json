@@ -129,6 +129,33 @@
       "join_from_main_menu": "Return to the main menu to join multiplayer.",
       "save_folder": "Could not switch to the multiplayer save folder, please try again from the main menu.",
       "connection_lost": "The connection to the server is gone. Your progress is saved."
+    },
+    "session": {
+      "not_during_match": "Not during a match",
+      "own_server_failed": "Could not start hosting: the game could not join its own server ({reason}).",
+      "name_in_use": "Could not connect: the username '{name}' is already in use",
+      "name_in_use_by_player": "Could not connect: the username '{name}' is already in use by another connected player",
+      "addons_required": "Server requires the following addons:",
+      "addons_incompatible": "Incompatible client addons:",
+      "banned": "You are banned from this server.",
+      "kicked": "You were kicked from the server.",
+      "server_closed": "The server was closed. You are disconnected.",
+      "save_copied": "Disconnected from the server (save data copied, please reconnect)",
+      "disconnected": "You are disconnected from the server",
+      "timed_out": "You are disconnected from the server (server timed out)",
+      "version_mismatch": "Could not connect: version mismatch. Server runs SSMP {server}, you run SSMP {you}",
+      "addon_disabled": "{addon} (disabled)",
+      "addon_installed": "{addon} (installed)",
+      "addon_missing": "{addon} (missing)"
+    },
+    "server": {
+      "banned": "You are banned from this server.",
+      "not_allowed": "You are not on this server's list of allowed players.",
+      "no_version": "unknown (no version sent)",
+      "version_mismatch": "Version mismatch: server runs SSMP {server}, you run {client}",
+      "bad_username": "This username cannot be used. Use up to 20 letters and digits.",
+      "username_in_use": "Username already in use",
+      "problem": "The server ran into a problem. Try again."
     }
   },
   "worlds": {
@@ -280,7 +307,11 @@
     "character_not_loaded": "Their character is not loaded yet, try again",
     "character_load_failed": "Your character could not be loaded. Try again.",
     "character_unreadable": "This character cannot be read.",
-    "act_three": "This world is in Act 3. Your wishes, items and tools changed as they do at its start."
+    "act_three": "This world is in Act 3. Your wishes, items and tools changed as they do at its start.",
+    "damaged_loaded_backup": "The world file was damaged, so an older version was loaded. Recent progress may be missing.",
+    "saved_again": "The world is saved again.",
+    "not_saved": "Warning: the world is not being saved! Tell whoever runs the server.",
+    "room_differs": "This room is different in the host's world. If you are stuck here, stand up and use /return force"
   },
   "server_settings": {
     "groups": {
@@ -565,7 +596,29 @@
     "sent": "Sent to the server.",
     "no_longer_admin": "You are no longer a server admin.",
     "default": "Default: {value}.",
-    "set_at_creation": "Set when the world was created."
+    "set_at_creation": "Set when the world was created.",
+    "answers": {
+      "not_allowed": "You are not allowed to change the server settings.",
+      "not_admin": "You are not an admin.",
+      "unknown": "The server does not know this setting.",
+      "cannot_change": "The server cannot change settings.",
+      "set_at_creation": "This was set when the world was created and cannot be changed.",
+      "gamemode_decides": "The gamemode of this world decides this setting."
+    },
+    "changed": {
+      "pvp_on": "PvP is now enabled",
+      "pvp_off": "PvP is now disabled",
+      "icons_on": "Map icons are now always visible",
+      "icons_off": "Map icons are now not always visible",
+      "compass_on": "Map icons are now only broadcast when wearing the Wayward Compass charm",
+      "compass_off": "Map icons are not broadcast when wearing the Wayward Compass charm",
+      "names_on": "Names are now displayed",
+      "names_off": "Names are no longer displayed",
+      "teams_on": "Teams are now enabled",
+      "teams_off": "Teams are no longer enabled",
+      "skins_on": "Skins are now enabled",
+      "skins_off": "Skins are no longer enabled"
+    }
   },
   "difficulty": {
     "preset_row": "Preset",
@@ -621,7 +674,9 @@
     "news_row": "News in the chat",
     "name_help": "The others see this name.",
     "news_help": "Tells in the chat what players have done.",
-    "opacity_help": "How solid you see the others and their attacks during a boss fight."
+    "opacity_help": "How solid you see the others and their attacks during a boss fight.",
+    "name_during_ending": "Names cannot be changed during an ending.",
+    "no_answer": "The server did not answer."
   },
   "pause_menu": {
     "server_settings": "Server Settings",
@@ -1242,7 +1297,10 @@
     "duel_lost": "You lost the duel. It goes on while somebody still fights: watch, or leave the room.",
     "fight_dropped": "The fight with {name} could not go on. It is over, {name} can be asked again.",
     "gauntlet_lost": "The gauntlet was lost, the room resets",
-    "fight_lost": "The boss fight was lost, the room resets"
+    "fight_lost": "The boss fight was lost, the room resets",
+    "switch_hint": "{line}  (left / right to switch)",
+    "watching_place": "Watching: {place}",
+    "watching": "Watching {name}"
   },
   "join_fight": {
     "nobody_alive": "Nobody else is alive in the fight, you can walk in",
@@ -1470,6 +1528,27 @@
       "given": "Given",
       "given_items": "Given: {items}",
       "not_possible": "{answer}. Not possible: {items}"
+    },
+    "name": {
+      "rule": "Use up to 20 letters and digits.",
+      "taken": "Somebody else has this name.",
+      "during_match": "Names cannot be changed during a match."
+    },
+    "team": {
+      "no_player": "Could not find player",
+      "off": "Teams are turned off on this server.",
+      "already": "You are already in that team."
+    },
+    "skin": {
+      "no_player": "Could not find player",
+      "off": "Skins are turned off on this server.",
+      "already": "You are already using that skin."
+    },
+    "catch_up": {
+      "no_character": "That player has not picked a character of a world yet",
+      "not_in_mode": "There is no catch-up in Steel Soul and Manhunt",
+      "nothing": "There is nothing that most of the other characters have",
+      "left_before": "The player left before their game answered"
     }
   },
   "chat_news": {
@@ -1492,7 +1571,9 @@
     "word_mask": "mask",
     "word_silk_spool": "silk spool",
     "word_silk_heart": "Silk Heart",
-    "word_needle": "needle"
+    "word_needle": "needle",
+    "renamed": "{old} is now called {name}.",
+    "difficulty_set": "{by} set the difficulty of {character} to {preset}."
   },
   "history": {
     "away": "while you were away",
@@ -1521,5 +1602,16 @@
     "received": "You received {thing}.",
     "title": "History",
     "nothing_yet": "Nothing has happened yet. Your deeds, and those of your friends, will be written here."
+  },
+  "quests": {
+    "given": "{title}: {count} of {price} given",
+    "pool": "{given} of {full} given",
+    "you_give": "You give {amount} now",
+    "nothing_to_give": "You have nothing to give",
+    "completed": "{quest} was completed.",
+    "completed_by": "{quest} was completed by {player}.",
+    "nothing_taken": "{sentence} Nothing was taken from you.",
+    "shards_returned": "{amount} shell shards of your donation were returned",
+    "rosaries_returned": "{amount} rosaries of your donation were returned"
   }
 }
