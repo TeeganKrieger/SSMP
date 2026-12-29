@@ -74,7 +74,7 @@ internal sealed partial class WebApp : IDisposable {
         SetDifficulty = (id, profile, by) => new WorldAdmin(_server.Worlds).SetDifficulty(id, profile, by);
         Hunt = () => HuntAdmin?.AdminHuntStatus();
         HuntChange = (action, by) => HuntAdmin == null
-            ? "This server cannot run a match."
+            ? Texts.Get("web.this_server_cannot_run_a")
             : HuntAdmin.AdminHuntAction(action, by);
         _worldName = settings.World;
         if (settings.WebPageMap) {
@@ -216,7 +216,7 @@ internal sealed partial class WebApp : IDisposable {
     internal HttpResponse Handle(HttpRequest request) {
         var host = request.Header("Host");
         if (!IsOwnHost(host)) {
-            return Answer(403, "This name is not known to the server (see \"WebPageHostNames\" in the README).");
+            return Answer(403, Texts.Get("web.this_name_is_not_known"));
         }
 
         if (request.Method is "GET" or "HEAD") {
@@ -226,39 +226,39 @@ internal sealed partial class WebApp : IDisposable {
                 };
             }
 
-            if (request.Path is not ("/api/state" or "/api/worlds" or "/api/picture")) return Answer(404, "Nothing here.");
-            if (Auth.Find(Token(request)) is not { } reader) return Answer(401, "Please log in.");
+            if (request.Path is not ("/api/state" or "/api/worlds" or "/api/picture")) return Answer(404, Texts.Get("web.nothing_here"));
+            if (Auth.Find(Token(request)) is not { } reader) return Answer(401, Texts.Get("web.please_log_in"));
 
             if (request.Path == "/api/picture") {
                 return _server.Picture.Picture is { } picture
                     ? new HttpResponse(200, "image/png", picture.Bytes)
-                    : Answer(404, "There is no picture yet.");
+                    : Answer(404, Texts.Get("web.there_is_no_picture_yet"));
             }
 
             return request.Path == "/api/state" ? State(reader) : Worlds();
         }
 
         var origin = request.Header("Origin");
-        if (!IsOwnOrigin(origin, host)) return Answer(403, "Refused: the request did not come from this page.");
+        if (!IsOwnOrigin(origin, host)) return Answer(403, Texts.Get("web.refused_the_request_did_not"));
 
         if (!request.Header("Content-Type").Split(';')[0].Trim()
                 .Equals("application/json", StringComparison.OrdinalIgnoreCase)) {
-            return Answer(415, "JSON expected.");
+            return Answer(415, Texts.Get("web.json_expected"));
         }
 
-        if (Parse(request.Body) is not { } body) return Answer(400, "That is no valid request.");
+        if (Parse(request.Body) is not { } body) return Answer(400, Texts.Get("web.that_is_no_valid_request"));
 
         if (request.Path == "/api/login") return Login(request, body, origin.StartsWith("https:"));
 
         var token = Token(request);
-        if (Auth.Find(token) is not { } session) return Answer(401, "Please log in.");
+        if (Auth.Find(token) is not { } session) return Answer(401, Texts.Get("web.please_log_in"));
         if (!WebAuth.Same(request.Header("X-CSRF-Token"), session.Csrf)) {
-            return Answer(403, "Please reload the page and try again.");
+            return Answer(403, Texts.Get("web.please_reload_the_page_and"));
         }
 
         if (request.Path == "/api/logout") {
             Auth.Logout(token);
-            var response = Answer(200, "Logged out.");
+            var response = Answer(200, Texts.Get("web.logged_out"));
             response.Headers.Add(("Set-Cookie", Cookie("", 0, origin.StartsWith("https:"))));
             return response;
         }
@@ -274,14 +274,14 @@ internal sealed partial class WebApp : IDisposable {
             "/api/hunt" => () => ChangeHuntRule(body),
             _ => null
         };
-        if (change == null) return Answer(404, "Nothing here.");
+        if (change == null) return Answer(404, Texts.Get("web.nothing_here"));
 
         return Locked(change);
     }
 
     private HttpResponse Locked(Func<HttpResponse> action) {
         if (!Monitor.TryEnter(_server.ControlLock, TimeSpan.FromSeconds(5))) {
-            return Answer(503, "The server is busy, try again.");
+            return Answer(503, Texts.Get("web.the_server_is_busy_try"));
         }
 
         try {
@@ -333,18 +333,18 @@ internal sealed partial class WebApp : IDisposable {
         switch (result) {
             case LoginResult.Ok:
                 Logger.Info($"Web page: login from {request.Remote}");
-                var response = Answer(200, "Welcome.");
+                var response = Answer(200, Texts.Get("web.welcome"));
                 response.Headers.Add((
                     "Set-Cookie", Cookie(token, (int) WebAuth.SessionLifetime.TotalSeconds, secure)
                 ));
                 return response;
             case LoginResult.Wrong:
                 Logger.Warn($"Web page: wrong password from {request.Remote}");
-                return Answer(401, "Wrong password.");
+                return Answer(401, Texts.Get("web.wrong_password"));
             case LoginResult.TooMany:
-                return Answer(429, "Too many attempts. Please wait a few minutes.");
+                return Answer(429, Texts.Get("web.too_many_attempts_please_wait"));
             default:
-                return Answer(503, "The server is busy, try again.");
+                return Answer(503, Texts.Get("web.the_server_is_busy_try"));
         }
     }
 
@@ -387,7 +387,7 @@ internal sealed partial class WebApp : IDisposable {
         if (hidden) {
             return new {
                 id = player.Id, name = player.Username, team = player.Team.ToString(), admin = player.IsAuthorized,
-                area = "In a match", scene = "", seconds = 0, x = (double?) null, y = (double?) null, at = "undrawn"
+                area = Texts.Get("web.in_a_match"), scene = "", seconds = 0, x = (double?) null, y = (double?) null, at = "undrawn"
             };
         }
 
@@ -404,7 +404,7 @@ internal sealed partial class WebApp : IDisposable {
     }
 
     private HttpResponse ChangeSetting(JObject body, bool reset) {
-        if (SettingCatalog.Find(Text(body, "id")) is not { } info) return Answer(400, "No such setting.");
+        if (SettingCatalog.Find(Text(body, "id")) is not { } info) return Answer(400, Texts.Get("web.no_such_setting"));
 
         if (LockOf(info, InLobby) != SettingLock.Open) return Answer(400, LockedMessage);
 
@@ -420,7 +420,7 @@ internal sealed partial class WebApp : IDisposable {
             _server.OnUpdateServerSettings();
         }
 
-        return Object(200, new { ok = true, message = "Saved.", value = after });
+        return Object(200, new { ok = true, message = Texts.Get("web.saved"), value = after });
     }
 
     private HttpResponse ResetSettings() {
@@ -438,8 +438,8 @@ internal sealed partial class WebApp : IDisposable {
         }
 
         return Answer(200, Gamemode == Gamemode.Standard
-            ? "All settings are back to normal."
-            : "All settings that can change are back to normal.");
+            ? Texts.Get("web.all_settings_are_back_to")
+            : Texts.Get("web.all_settings_that_can_change"));
     }
 
     #endregion
@@ -452,21 +452,21 @@ internal sealed partial class WebApp : IDisposable {
         // The name too: the number of a player who left may belong to somebody else by now
         var player = _server.Players.Cast<ServerPlayerData>()
                             .FirstOrDefault(p => p.Id.ToString() == id && p.Username == name);
-        if (player == null) return Answer(400, "That player has left.");
+        if (player == null) return Answer(400, Texts.Get("web.that_player_has_left"));
 
         var (command, done) = Text(body, "action") switch {
-            "kick" => ("/kick", $"{name} was kicked."),
-            "ban" => ("/ban", $"{name} was banned."),
-            "admin" => ("/auth", $"{name} is now an admin."),
-            "unadmin" => ("/deauth", $"{name} is no longer an admin."),
+            "kick" => ("/kick", Texts.Get("web.was_kicked", ("name", name))),
+            "ban" => ("/ban", Texts.Get("web.was_banned", ("name", name))),
+            "admin" => ("/auth", Texts.Get("web.is_now_an_admin", ("name", name))),
+            "unadmin" => ("/deauth", Texts.Get("web.is_no_longer_an_admin", ("name", name))),
             _ => ("", "")
         };
-        if (command.Length == 0) return Answer(400, "No such action.");
+        if (command.Length == 0) return Answer(400, Texts.Get("web.no_such_action"));
 
         // The same commands as in the console, by the key of the player, which never leaves the server
         Logger.Info($"Web page: {command[1..]} of player {player.Id} ({name})");
         if (!_server.TryProcessCommand(new Sender(), $"{command} {player.AuthKey}")) {
-            return Answer(503, "The game server isn't running.");
+            return Answer(503, Texts.Get("web.the_game_server_isn_t"));
         }
 
         if (command is "/kick" or "/ban") _server.Picture.Distrust(player.AuthKey);
@@ -520,7 +520,7 @@ internal sealed partial class WebApp : IDisposable {
     private HttpResponse EditWorld(JObject body) {
         var folder = Text(body, "folder");
         var world = _server.Worlds.Store?.List().FirstOrDefault(w => w.Folder == folder);
-        if (world == null) return Answer(400, "No such world.");
+        if (world == null) return Answer(400, Texts.Get("web.no_such_world"));
 
         return Edit(body, world.Meta.Name, "World", newName =>
             new WorldAdmin(_server.Worlds).EditWorld(folder, newName, "web"));
@@ -529,7 +529,7 @@ internal sealed partial class WebApp : IDisposable {
     private HttpResponse EditCharacter(JObject body) {
         var id = Text(body, "id");
         var character = _server.Worlds.Characters()?.FirstOrDefault(c => c.Id == id);
-        if (character == null) return Answer(400, "No such character.");
+        if (character == null) return Answer(400, Texts.Get("web.no_such_character"));
 
         return Edit(body, character.Name, "Character", newName =>
             new WorldAdmin(_server.Worlds).EditCharacterById(id, newName, "web"));
@@ -543,13 +543,13 @@ internal sealed partial class WebApp : IDisposable {
                 break;
             case "delete":
                 if (Text(body, "confirm") != name) {
-                    return Answer(400, "That's not the same name, so nothing was deleted.");
+                    return Answer(400, Texts.Get("web.that_s_not_the_same"));
                 }
 
                 newName = null;
                 break;
             default:
-                return Answer(400, "No such action.");
+                return Answer(400, Texts.Get("web.no_such_action"));
         }
 
         var result = edit(newName);
@@ -557,7 +557,9 @@ internal sealed partial class WebApp : IDisposable {
 
         Logger.Info($"Web page: {(newName == null ? "delete" : "rename")} of a {what.ToLowerInvariant()}: {result}");
         var sender = new Sender();
-        CharactersCommand.Answer(sender, result, newName == null ? $"{what} deleted." : $"{what} renamed.");
+        CharactersCommand.Answer(sender, result, what == "World"
+            ? Texts.Get(newName == null ? "web.world_deleted" : "web.world_renamed")
+            : Texts.Get(newName == null ? "web.character_deleted" : "web.character_renamed"));
         return Answer(result == AdminResult.Ok ? 200 : 400, sender.Message);
     }
 

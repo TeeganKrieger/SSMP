@@ -4,6 +4,7 @@ using Newtonsoft.Json.Linq;
 using SSMP.Game.World;
 using SSMP.Logging;
 using SSMP.Ui.Hunt;
+using SSMP.Util;
 
 namespace SSMPServer.Web;
 
@@ -33,7 +34,7 @@ internal sealed partial class WebApp {
             phase = status.Phase.ToString().ToLowerInvariant(),
             editable = lobby,
             note = lobby
-                ? status.StartRefusal ?? "Ready to start in the game."
+                ? status.StartRefusal ?? Texts.Get("web.ready_to_start_in_the")
                 : status.Phase == HuntPhase.Paused ? status.PauseReason ?? "" : "",
             clock = lobby ? null : HuntTexts.Time(status.Clock),
             limit = lobby || status.TimeLimit is not { } limit ? null : HuntTexts.Time(limit),
@@ -105,18 +106,18 @@ internal sealed partial class WebApp {
 
     /// <summary>A rule or the preset of the next match, in the lobby.</summary>
     private HttpResponse ChangeHuntRule(JObject body) {
-        if (Hunt() is not { } status) return Answer(400, "This is no Manhunt world.");
-        if (status.Phase != HuntPhase.Lobby) return Answer(400, "The rules are locked until the match is over.");
+        if (Hunt() is not { } status) return Answer(400, Texts.Get("web.this_is_no_manhunt_world"));
+        if (status.Phase != HuntPhase.Lobby) return Answer(400, Texts.Get("web.the_rules_are_locked_until"));
 
         var id = Text(body, "id");
         var value = Text(body, "value");
         HuntAction action;
         if (id == PresetId) {
-            if (RuleCatalog.Presets(Gamemode.Manhunt).All(p => p.Id != value)) return Answer(400, "No such preset.");
+            if (RuleCatalog.Presets(Gamemode.Manhunt).All(p => p.Id != value)) return Answer(400, Texts.Get("web.no_such_preset"));
 
             action = new HuntAction { Kind = HuntActionKind.SetPreset, Id = value };
         } else {
-            if (RuleCatalog.Find(id) is not { Gamemode: Gamemode.Manhunt } rule) return Answer(400, "No such rule.");
+            if (RuleCatalog.Find(id) is not { Gamemode: Gamemode.Manhunt } rule) return Answer(400, Texts.Get("web.no_such_rule"));
             if (rule.Write(status.Rules.Clone(), value) is { } error) return Answer(400, error + ".");
 
             action = new HuntAction { Kind = HuntActionKind.SetRule, Id = rule.Id, Value = value };
@@ -125,6 +126,6 @@ internal sealed partial class WebApp {
         if (HuntChange(action, "web") is { } refusal) return Answer(400, refusal);
 
         Logger.Info($"Web page: changed '{(id == PresetId ? "preset" : action.Id)}' of the match to: {value}");
-        return Answer(200, "Saved.");
+        return Answer(200, Texts.Get("web.saved"));
     }
 }

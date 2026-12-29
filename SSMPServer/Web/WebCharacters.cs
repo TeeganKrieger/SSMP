@@ -5,7 +5,9 @@ using Newtonsoft.Json.Linq;
 using SSMP.Game.Server.World;
 using SSMP.Game.Settings;
 using SSMP.Game.World;
+using SSMP.Ui;
 using SSMP.Logging;
+using SSMP.Util;
 
 namespace SSMPServer.Web;
 
@@ -14,7 +16,7 @@ namespace SSMPServer.Web;
 /// can change in a Standard world.
 /// </summary>
 internal sealed partial class WebApp {
-    private const string LockedMessage = "Set when the world was created.";
+    private static string LockedMessage => Texts.Get("web.set_when_the_world_was");
 
     /// <summary>The characters of the open world. A field, so that a test can stand in for the server.</summary>
     internal Func<List<CharacterInfo>?> Characters;
@@ -61,8 +63,6 @@ internal sealed partial class WebApp {
 
     private static string Number(float value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static string Capitalize(string value) =>
-        value.Length == 0 ? value : char.ToUpperInvariant(value[0]) + value[1..];
 
     private static Dictionary<string, string> Values(DifficultyProfile profile) => new() {
         ["damageTaken"] = Number(profile.DamageTakenMultiplier),
@@ -76,7 +76,7 @@ internal sealed partial class WebApp {
         id = c.Id, name = c.Name, lastPlayedBy = c.LastPlayedBy, lastPlayed = c.LastPlayed, inUse = c.InUse,
         playTime = c.Summary.PlayTime, completion = c.Summary.Completion,
         life = c.Life.ToString().ToLowerInvariant(),
-        preset = c.Difficulty == null ? null : Capitalize(c.Difficulty.Preset),
+        preset = c.Difficulty == null ? null : DifficultyRows.Name(c.Difficulty),
         difficulty = c.Difficulty == null ? null : Values(c.Difficulty)
     };
 
@@ -92,19 +92,22 @@ internal sealed partial class WebApp {
             editable = Gamemode == Gamemode.Standard,
             presets = DifficultyProfile.PresetNames.Select(name => {
                 DifficultyProfile.TryCreateFromPreset(name, out var profile);
-                return new { id = name, name = Capitalize(name), values = Values(profile) };
+                return new { id = name, name = DifficultyRows.Name(new DifficultyProfile { Preset = name }), values = Values(profile) };
             }).ToArray(),
             settings = new[] {
-                Setting("damageTaken", "Damage taken", "How much damage each hit does.",
+                Setting("damageTaken", Texts.Get("difficulty.damage_taken.name"), Texts.Get("difficulty.damage_taken.help"),
                     DifficultyProfile.DamageTakenSteps, Percent),
-                Setting("maxHit", "Max damage per hit", "The most masks that one hit can take.",
+                Setting("maxHit", Texts.Get("difficulty.max_hit.name"), Texts.Get("difficulty.max_hit.help"),
                     DifficultyProfile.MaxDamagePerHitSteps,
-                    v => v == 0f ? "No limit" : v == 1f ? "1 mask" : Number(v) + " masks"),
-                Setting("damageDealt", "Damage dealt", "How much damage is done to enemies.",
+                    v => v == 0f ? Texts.Get("difficulty.no_limit")
+                        : v == 1f ? Texts.Get("difficulty.one_mask")
+                        : Texts.Get("difficulty.masks", ("masks", Number(v)))),
+                Setting("damageDealt", Texts.Get("difficulty.damage_dealt.name"), Texts.Get("difficulty.damage_dealt.help"),
                     DifficultyProfile.DamageDealtSteps, Percent),
-                new { id = "hazard", name = "Hazard protection", help = "Spikes, thorns and the like do no damage.",
-                    options = new[] { new { value = "false", label = "Off" }, new { value = "true", label = "On" } } },
-                Setting("invulnerability", "Invulnerability time", "How long nothing can hit after a hit.",
+                new { id = "hazard", name = Texts.Get("difficulty.hazard_protection.name"), help = Texts.Get("difficulty.hazard_protection.help"),
+                    options = new[] { new { value = "false", label = Texts.Get("buttons.off") },
+                        new { value = "true", label = Texts.Get("buttons.on") } } },
+                Setting("invulnerability", Texts.Get("difficulty.invulnerability.name"), Texts.Get("difficulty.invulnerability.help"),
                     DifficultyProfile.InvulnerabilitySteps, Percent)
             }
         };
@@ -135,24 +138,24 @@ internal sealed partial class WebApp {
     }
 
     private HttpResponse ChangeDifficulty(JObject body) {
-        if (Gamemode != Gamemode.Standard) return Answer(400, "Only a Standard world allows this.");
+        if (Gamemode != Gamemode.Standard) return Answer(400, Texts.Get("web.only_a_standard_world_allows"));
 
         var id = Text(body, "id");
         var character = Characters()?.FirstOrDefault(c => c.Id == id);
-        if (character == null) return Answer(400, "No such character.");
-        if (ReadDifficulty(body) is not { } profile) return Answer(400, "Those values are not possible.");
+        if (character == null) return Answer(400, Texts.Get("web.no_such_character"));
+        if (ReadDifficulty(body) is not { } profile) return Answer(400, Texts.Get("web.those_values_are_not_possible"));
 
         var result = SetDifficulty(id, profile, "web");
         lock (_worldCacheLock) _worldCache = null;
 
         Logger.Info($"Web page: difficulty of a character: {result}");
         return result switch {
-            AdminResult.Ok => Answer(200, "Saved."),
-            AdminResult.NotSaved => Answer(400, "Changed, but the world could NOT be written to disk. See the log."),
-            AdminResult.NoWorld => Answer(400, "This server plays no world."),
-            AdminResult.NotFound => Answer(400, "No such character."),
-            AdminResult.NotAllowed => Answer(400, "This world does not allow that."),
-            _ => Answer(400, "That did not work, see the log.")
+            AdminResult.Ok => Answer(200, Texts.Get("web.saved")),
+            AdminResult.NotSaved => Answer(400, Texts.Get("web.changed_but_the_world_could")),
+            AdminResult.NoWorld => Answer(400, Texts.Get("web.this_server_plays_no_world")),
+            AdminResult.NotFound => Answer(400, Texts.Get("web.no_such_character")),
+            AdminResult.NotAllowed => Answer(400, Texts.Get("web.this_world_does_not_allow")),
+            _ => Answer(400, Texts.Get("web.that_did_not_work_see"))
         };
     }
 }
