@@ -13,6 +13,7 @@
 // 2026-12-29: Setting for the catch-up of players
 // 2026-12-29: Added the setting for going down outside boss fights
 // 2026-12-29: Setting for who gets the catch-up
+// 2026-12-29: Falloff of the extra health per player, no player cap by default
 
 using Newtonsoft.Json;
 using System;
@@ -415,6 +416,44 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
     } = 75;
 
     /// <inheritdoc />
+    [SettingAlias("hpfalloff", "hpscalingfalloff")]
+    [ModMenuSetting("Health Falloff (%)", "How much less health each extra player adds than the one before (0 = always the same)")]
+    public byte HealthScalingFalloffPercent {
+        get;
+        set {
+            value = System.Math.Min(value, (byte) 100);
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(HealthScalingFalloffPercent));
+        }
+    } = 20;
+
+    /// <summary>
+    /// The health factor of an enemy or boss: 1 + percent * (1 + r + r^2 + ..) with one term per extra player and
+    /// r = 1 - falloff.
+    /// </summary>
+    internal float HealthFactor(int players, bool isBoss) {
+        if (EnemyHealthScalingMaxPlayers > 0) players = System.Math.Min(players, EnemyHealthScalingMaxPlayers);
+        var extra = System.Math.Max(0, players - 1);
+        var ratio = 1 - HealthScalingFalloffPercent / 100.0;
+        var shares = HealthScalingFalloffPercent == 0 ? extra : (1 - System.Math.Pow(ratio, extra)) / (1 - ratio);
+        var percent = isBoss ? BossHealthScalingPercent : EnemyHealthScalingPercent;
+        return (float) (1 + percent / 100.0 * shares);
+    }
+
+    /// <summary>The cap that was the default until the falloff came.</summary>
+    internal const byte OldDefaultHealthCap = 4;
+
+    /// <summary>The cap in files from before the falloff: only one that somebody chose is taken over.</summary>
+    [JsonProperty("EnemyHealthScalingMaxPlayers")]
+    private byte OldHealthCap {
+        set {
+            if (value != OldDefaultHealthCap) EnemyHealthScalingMaxPlayers = value;
+        }
+    }
+
+    /// <inheritdoc />
+    [JsonProperty("HealthScalingCap")]
     [SettingAlias("hpscalingmaxplayers", "hpscalingcap")]
     [ModMenuSetting("Health Scaling Player Cap", "Maximum number of players counted for health scaling (0 = no cap)")]
     public byte EnemyHealthScalingMaxPlayers {
@@ -424,7 +463,7 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
             field = value;
             ChangeEvent?.Invoke(nameof(EnemyHealthScalingMaxPlayers));
         }
-    } = 4;
+    }
 
     /// <inheritdoc />
     [SettingAlias("hpscaledown")]

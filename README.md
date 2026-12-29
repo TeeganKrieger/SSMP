@@ -88,7 +88,8 @@ This is how it works in Standard; see [Gamemodes](#gamemodes) for the others.
 - **Shared scenes**: endings and other scenes of the story are seen together by those who are there.
 
 ### Enemies and more players
-- **Health** grows with the number of players in the room: 75 % for bosses and gauntlets and 50 % for other enemies per extra player.
+- **Health** grows with the number of players in the room: the first extra player adds 75 % for
+  bosses and gauntlets and 50 % for other enemies, and each further one 20 % less than the one before.
 - **Targets**: enemies go after whoever hit them last, otherwise after the closest player.
 
 ### For each player
@@ -365,9 +366,10 @@ In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` ar
 | Setting | Default | Meaning | Also accepted |
 |---|---|---|---|
 | `EnemyHealthScaling` | `true` | Enemies and bosses get extra health for every extra player in the room. | `enemyhpscaling`, `hpscaling` |
-| `BossHealthScalingPercent` | `75` | Extra health of bosses per extra player, in percent (0 to 1000). | `bosshppercent`, `bosshpscale` |
-| `EnemyHealthScalingPercent` | `50` | Extra health of normal enemies per extra player, in percent (0 to 1000). | `enemyhppercent`, `enemyhpscale` |
-| `EnemyHealthScalingMaxPlayers` | `4` | The most players that count for the extra health (`0` = no limit). | `hpscalingmaxplayers`, `hpscalingcap` |
+| `BossHealthScalingPercent` | `75` | Extra health of bosses for the first extra player, in percent (0 to 1000). | `bosshppercent`, `bosshpscale` |
+| `EnemyHealthScalingPercent` | `50` | Extra health of normal enemies for the first extra player, in percent (0 to 1000). | `enemyhppercent`, `enemyhpscale` |
+| `HealthScalingFalloffPercent` | `20` | How much less health each extra player adds than the one before, in percent (0 to 100). Bosses with 2, 3, 4 and 5 players: 1.75, 2.35, 2.83 and 3.21 times the health. | `hpfalloff`, `hpscalingfalloff` |
+| `EnemyHealthScalingMaxPlayers` | `0` | The most players that count for the extra health (`0` = no limit). | `hpscalingmaxplayers`, `hpscalingcap` |
 | `EnemyHealthScaleDown` | `true` | The extra health goes away again when a player leaves the room. | `hpscaledown` |
 | `EnemyAggroMode` | `0` | Who enemies go after: `0` the last attacker, then the closest player; `1` the closest player; `2` the last attacker; `3` as in the original game. | `aggro`, `aggromode` |
 | `AggroLastHitSeconds` | `4` | How long they go after whoever hit them. Only matters for mode `0`. | `aggrolasthit`, `aggroseconds` |

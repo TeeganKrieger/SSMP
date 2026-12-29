@@ -80,7 +80,7 @@ The base gamemode: today's behaviour, with no new rules.
 
 * World shared and server-authoritative, characters personal (`world-bound-saves.md`), quests by `quest-audit.md`.
 * Boss fights: players go down and get up with 1 health when the boss is beaten (`downed.md`).
-* Boss health +75% and enemy health +50% per extra player, counted up to 4 players.
+* Boss health +75% and enemy health +50% for the first extra player, each further one 20% less than the one before.
 * All settings stay changeable while playing. Only the gamemode itself is locked.
 * Difficulty is the one thing that changes: it moves to the character, where only admins can adjust it (section 6).
 
