@@ -1627,6 +1627,12 @@ internal partial class ClientManager : IClientManager {
         _entityManager.LogSceneHostTransfer(hostTransfer.SceneName, !hostTransfer.Demote);
     }
 
+    /// <summary>The chat line for a setting with choices that has another value now.</summary>
+    private static string ChoiceChanged(string id, ServerSettings settings) => Texts.Get(
+        "server_settings.changed.choice",
+        ("setting", SettingCatalog.Find(id)?.Name ?? id), ("choice", SettingCatalog.Describe(id, settings))
+    );
+
     /// <summary>
     /// Callback method for when the server settings are updated by the server.
     /// </summary>
@@ -1714,14 +1720,14 @@ internal partial class ClientManager : IClientManager {
         }
 
         if (_serverSettings.BossDeathMode != newServerSettings.BossDeathMode) {
-            var message = $"If you die in a boss fight: {SettingCatalog.Describe(nameof(ServerSettings.BossDeathMode), newServerSettings)}";
+            var message = ChoiceChanged(nameof(ServerSettings.BossDeathMode), newServerSettings);
 
             UiManager.InternalChatBox.AddMessage(message);
             Logger.Info(message);
         }
 
         if (_serverSettings.BossJoinMode != newServerSettings.BossJoinMode) {
-            var message = $"Join a fight in progress: {SettingCatalog.Describe(nameof(ServerSettings.BossJoinMode), newServerSettings)}";
+            var message = ChoiceChanged(nameof(ServerSettings.BossJoinMode), newServerSettings);
 
             UiManager.InternalChatBox.AddMessage(message);
             Logger.Info(message);

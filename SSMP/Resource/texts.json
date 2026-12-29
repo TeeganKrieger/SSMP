@@ -566,7 +566,8 @@
       "teams_on": "Teams are now enabled",
       "teams_off": "Teams are no longer enabled",
       "skins_on": "Skins are now enabled",
-      "skins_off": "Skins are no longer enabled"
+      "skins_off": "Skins are no longer enabled",
+      "choice": "{setting}: {choice}"
     },
     "needs": "{help} Needs \"{setting}\"."
   },
@@ -1306,7 +1307,7 @@
       "dead": "The dead cannot teleport or be teleported to",
       "not_in_scene": "'{player}' is not in a scene (loading or in a menu)",
       "you_fell": "You fell in this boss fight, you can join again when it is over",
-      "target_in_fight": "'{player}' is in a boss fight, joining boss fights is not supported",
+      "target_in_fight": "'{player}' is in a boss fight, you cannot teleport into it",
       "you_in_memory": "'{player}' is in a memory, teleporting out of memories is not supported",
       "target_in_memory": "'{player}' is in a memory, teleporting into memories is not supported"
     }

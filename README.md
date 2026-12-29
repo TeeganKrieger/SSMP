@@ -346,6 +346,9 @@ Steel Soul worlds keep most settings as they were when the world was made; only 
 names, skins, the version check and the [notifications](#notifications) can change. In Manhunt the settings can be changed in the lobby, not during a match,
 and some are fixed.
 
+The wording of menus, messages and the web page can be changed with a `texts.json` beside the mod: see
+[docs/texts.md](docs/texts.md).
+
 The names below are for `/set` and for the file of the [standalone server](#standalone-server). For `/set`, upper and lower case do not matter.
 In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` are numbers from 0 in the order
 `Normal`, `Downed`, `RespawnOutside`, `Spectate` and `Off`, `Ask`, `Auto`.
