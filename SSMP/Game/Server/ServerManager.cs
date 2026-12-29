@@ -21,6 +21,7 @@
 // 2026-12-27: /door and /flags for admins
 // 2026-12-27: A connected player can ask for another name, which the server checks and tells everybody
 // 2026-12-27: Manhunt: a boss kill reaches the goal, a waiting hunter is in no boss area
+// 2026-12-29: A disconnect is told to the downed outside boss fights
 
 using System;
 using Newtonsoft.Json;
@@ -451,6 +452,7 @@ internal abstract partial class ServerManager : IServerManager {
         _bossDeathManager.WentDown += id => _lateWins.SetDown(id, true);
         _bossDeathManager.GotUp += id => _lateWins.SetDown(id, false);
         _bossDeathManager.Decided += OnBossDecided;
+        PlayerDisconnectEvent += player => _bossDeathManager.OnPlayerGone(player.Id);
         PlayerDisconnectEvent += player => _lateWins.SetDown(player.Id, false);
         ServerShutdownEvent += _lateWins.Reset;
         _bossJoinManager = new ServerBossJoinManager(

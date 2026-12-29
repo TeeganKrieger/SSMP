@@ -41,7 +41,8 @@ internal class CocoonMap {
         Add(map, places, template, null);
     }
 
-    private void Add(
+    /// <summary>Marks beside those that are there, in a colour.</summary>
+    internal void Add(
         GameMap map, IReadOnlyCollection<(string Scene, float X, float Y)> places, GameObject? template, Color? tint
     ) {
         try {

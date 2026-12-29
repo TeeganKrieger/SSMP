@@ -6,6 +6,7 @@
 // 2026-12-21 to 2026-12-24: Added settings for death in boss fights (downed by default) and joining them
 // 2026-12-27: Added the setting for reviving downed players
 // 2026-12-27: Setting for shared traps and platforms
+// 2026-12-29: Added the setting for going down outside boss fights
 
 using System;
 
@@ -221,6 +222,12 @@ public interface IServerSettings {
 
     /// <summary>The masks that a player who is revived in a boss fight gets up with.</summary>
     byte ReviveMasks { get; }
+
+    /// <summary>
+    /// Whether a deadly hit outside boss fights and gauntlets puts a player down too, while another is up
+    /// (docs/design/downed.md).
+    /// </summary>
+    bool GoDownEverywhere { get; }
 
     /// <summary>Notification "Bosses Beaten": say who defeated a boss. What you receive from it is always said.</summary>
     bool NotifyBosses { get; }

@@ -111,6 +111,9 @@ internal static class SettingCatalog {
             "Needs \"Stay down until it's over\"."),
         Number(nameof(ServerSettings.ReviveMasks), Bosses, "Masks after a revive",
             "How many masks a revived player gets up with.", 1, 10, 1, nameof(ServerSettings.ReviveInBossFights)),
+        Switch(nameof(ServerSettings.GoDownEverywhere), Bosses, "Go down everywhere",
+            "Outside boss fights and gauntlets you go down too: a friend revives you with a Bind, or you give up and " +
+            "go to your bench. Only while another player is up."),
 
         Switch(nameof(ServerSettings.EnemyHealthScaling), Enemies, "Tougher with more players",
             "Enemies and bosses get extra health for every extra player in the room."),

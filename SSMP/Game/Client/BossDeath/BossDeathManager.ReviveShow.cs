@@ -30,6 +30,10 @@ internal partial class BossDeathManager {
 
     /// <summary>Whether a player who was down is up again, as the server has said; null while they lie.</summary>
     private bool? FateOf(ushort id) {
+        // Somebody who lies or lay outside a fight has nothing to do with one
+        if (_lyingOut.ContainsKey(id)) return null;
+        if (_outFate.TryGetValue(id, out var up) && CurrentFight?.Downed.Contains(id) != true) return up;
+
         // Nothing heard of a fight here: no word either way
         if (CurrentFight is not { } fight) return null;
         if (fight.Phase is BossFightPhase.Wiped or BossFightPhase.None) return false;
@@ -110,7 +114,7 @@ internal partial class BossDeathManager {
     private bool? OwnFate() {
         if (_revivedWith > 0) return true;
 
-        return CurrentFight is { Phase: BossFightPhase.Running } ? null : false;
+        return IsOutsideDown || CurrentFight is { Phase: BossFightPhase.Running } ? null : false;
     }
 
     /// <summary>The camera while the own hero is lifted.</summary>

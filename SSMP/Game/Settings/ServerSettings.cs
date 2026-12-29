@@ -10,6 +10,7 @@
 // 2026-12-27: Added the setting for reviving downed players in boss fights
 // 2026-12-27: Setting for shared traps and platforms
 // 2026-12-27: A revived player gets up with 2 masks by default
+// 2026-12-29: Added the setting for going down outside boss fights
 
 using Newtonsoft.Json;
 using System;
@@ -522,6 +523,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
             ChangeEvent?.Invoke(nameof(ReviveMasks));
         }
     } = 2;
+
+    /// <inheritdoc />
+    [SettingAlias("downeverywhere", "godown")]
+    [ModMenuSetting("Go Down Everywhere", "A deadly hit outside boss fights puts a player down instead, to be revived or to give up")]
+    public bool GoDownEverywhere {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(GoDownEverywhere));
+        }
+    }
 
     /// <inheritdoc />
     [SettingAlias("enforceversion", "versioncheck")]

@@ -63,8 +63,22 @@ internal partial class BossDeathManager {
     private JoinPrompt? _revivePrompt;
     private bool _revivePromptBroken;
 
-    private bool ReviveOn => _netClient.IsConnected && _settings.ReviveInBossFights && Mode == BossDeathMode.Downed &&
-                             !IsSteel && !Arena.HuntFights.LocalIsHunter;
+    private bool ReviveOn => _netClient.IsConnected && (ReviveInFightOn || _settings.GoDownEverywhere) && !IsSteel &&
+                             !Arena.HuntFights.LocalIsHunter;
+
+    private bool ReviveInFightOn => _settings.ReviveInBossFights && Mode == BossDeathMode.Downed;
+
+    /// <summary>
+    /// Who can be got up by a Bind: those who lie outside fights (of this room or not, the body decides), and in a
+    /// running fight its downed where the world allows that.
+    /// </summary>
+    private List<ushort> Revivable() {
+        var found = _settings.GoDownEverywhere
+            ? _lyingOut.Where(p => p.Value == SceneUtil.GetCurrentSceneName()).Select(p => p.Key).ToList()
+            : [];
+        if (ReviveInFightOn && CurrentFight is { Phase: BossFightPhase.Running } fight) found.AddRange(fight.Downed);
+        return found;
+    }
 
     private void RegisterReviveHooks() {
         _reviver = this;
@@ -118,20 +132,18 @@ internal partial class BossDeathManager {
             return null;
         }
 
-        var fight = CurrentFight;
-        if (fight is not { Phase: BossFightPhase.Running }) return null;
-
+        var downed = Revivable();
         (ushort, string, Transform)? best = null;
         var bestTaken = true;
         var nearest = float.MaxValue;
-        foreach (var id in fight.Downed) {
+        foreach (var id in downed) {
             if (!_playerData.TryGetValue(id, out var player) ||
                 PlayerTargetRegistry.GetRemotePlayerObject(id) is not { activeInHierarchy: true } body) continue;
 
             var from = hero.transform.position - body.transform.position;
             if (Mathf.Abs(from.x) > beside || Mathf.Abs(from.y) > ReviveAbove) continue;
 
-            var taken = IsBeingRevived(id, fight.Downed);
+            var taken = IsBeingRevived(id, downed);
             if (best != null && (taken != bestTaken ? taken : from.sqrMagnitude >= nearest)) continue;
 
             bestTaken = taken;
@@ -210,7 +222,7 @@ internal partial class BossDeathManager {
             var variables = _bindScript.FsmVariables;
             if (!_reviveDecided) {
                 // Somebody else got them up, or the fight is over: an ordinary Bind then
-                if (CurrentFight is not { Phase: BossFightPhase.Running } fight || !fight.Downed.Contains(target)) {
+                if (!Revivable().Contains(target)) {
                     _reviving = null;
                     _lifting = null;
                     TestEventLog.Log("revive_bind", ("step", "normal"), ("reason", "not_downed"));
@@ -283,7 +295,7 @@ internal partial class BossDeathManager {
 
             // No longer to be said once it is over, or they are up
             if (_closer is { } old && (Time.unscaledTime > old.Until || old.Body == null ||
-                                       CurrentFight?.Downed.Contains(old.Id) != true)) {
+                                       !Revivable().Contains(old.Id))) {
                 _closer = null;
             }
 
