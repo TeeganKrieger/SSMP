@@ -186,7 +186,13 @@
     "help_last_player": "Last played by {player}",
     "help_last_played_by": "Last played {date} by {player}",
     "card_stats": "Health {health}\nSilk {silk}",
-    "card_rosaries": "\nRosaries {money}"
+    "card_rosaries": "\nRosaries {money}",
+    "name_title": "Your Name",
+    "changes_in_standard": "Admins can change this in a Standard world.",
+    "only_shown": "Set for good when the character was made.",
+    "no_difficulty": "None yet. Asked for when it is picked next.",
+    "none_in_world": "This world has no characters yet.",
+    "not_set": "Not set"
   },
   "dates": {
     "today_in_sentence": "today at {time}",
@@ -237,7 +243,9 @@
     "next": "Next",
     "continue": "Continue",
     "create": "Create",
-    "create_world": "Create World"
+    "create_world": "Create World",
+    "on": "On",
+    "off": "Off"
   },
   "import": {
     "button": "Import from\nMultiplayer",
@@ -273,5 +281,351 @@
     "character_load_failed": "Your character could not be loaded. Try again.",
     "character_unreadable": "This character cannot be read.",
     "act_three": "This world is in Act 3. Your wishes, items and tools changed as they do at its start."
+  },
+  "server_settings": {
+    "groups": {
+      "bosses": "Bosses",
+      "enemies": "Enemies",
+      "players": "Players",
+      "world": "World and server",
+      "notifications": "Notifications",
+      "pvp": "Player versus player"
+    },
+    "sections": {
+      "in_the_chat": {
+        "name": "In the Chat",
+        "help": "What everybody is told. In Manhunt it tells hunters what runners do."
+      },
+      "damage_modifiers": {
+        "name": "Damage Modifiers",
+        "help": "How many masks a player loses when another player hits them."
+      }
+    },
+    "settings": {
+      "BossDeathMode": {
+        "name": "If you die in a boss fight",
+        "help": "What happens when you die while others still fight. A rule of the world can say if you get up when they win.",
+        "choices": {
+          "0": "Go back to your bench",
+          "1": "Stay down until it's over",
+          "2": "Respawn and sit it out",
+          "3": "Watch the others fight"
+        }
+      },
+      "BossJoinMode": {
+        "name": "Join a fight in progress",
+        "help": "Players in the room can jump into a boss fight that started without them.",
+        "choices": {
+          "0": "Off",
+          "1": "Ask them first",
+          "2": "Bring everyone in"
+        }
+      },
+      "ShareBossRewards": {
+        "name": "Everyone gets boss rewards",
+        "help": "When a boss gives an ability or an item, every player gets it, even those who weren't there."
+      },
+      "CatchUpMode": {
+        "name": "Catch-up for players",
+        "help": "Players who join get what more than half of the other characters already have.",
+        "choices": {
+          "0": "Off",
+          "1": "Abilities only",
+          "2": "Everything"
+        }
+      },
+      "CatchUpWho": {
+        "name": "Who gets the catch-up",
+        "help": "All players, every time they join, or only a new character when it starts.",
+        "choices": {
+          "0": "All players",
+          "1": "New characters only"
+        }
+      },
+      "ReviveInBossFights": {
+        "name": "Revive in boss fights",
+        "help": "Bind next to a downed friend during a boss fight: they get up, and you don't heal. Needs \"Stay down until it's over\"."
+      },
+      "ReviveMasks": {
+        "name": "Masks after a revive",
+        "help": "How many masks a player gets up with after a friend revived them."
+      },
+      "GoDownEverywhere": {
+        "name": "Go down everywhere",
+        "help": "You go down outside boss fights too: a friend revives you with a Bind, or you give up."
+      },
+      "EnemyHealthScaling": {
+        "name": "Tougher with more players",
+        "help": "Enemies and bosses get extra health for every extra player in the room."
+      },
+      "BossHealthScalingPercent": {
+        "name": "Extra boss health (%)",
+        "help": "Health a boss gains for every extra player. At 100, it has twice the health against two players."
+      },
+      "EnemyHealthScalingPercent": {
+        "name": "Extra enemy health (%)",
+        "help": "Health a regular enemy gains for every extra player. At 100, it has twice the health against two players."
+      },
+      "EnemyHealthScalingMaxPlayers": {
+        "name": "Stop at this many players",
+        "help": "Enemies and bosses don't get any tougher beyond this many players. 0 means there is no limit."
+      },
+      "EnemyHealthScaleDown": {
+        "name": "Easier when someone leaves",
+        "help": "Enemies and bosses lose the extra health again when a player leaves the room."
+      },
+      "EnemyAggroMode": {
+        "name": "Who enemies go after",
+        "help": "How enemies and bosses pick a target when there are several players.",
+        "choices": {
+          "0": "Last attacker, then closest",
+          "1": "Closest player",
+          "2": "Last attacker",
+          "3": "Same as the original game"
+        }
+      },
+      "AggroLastHitSeconds": {
+        "name": "Seconds they chase an attacker",
+        "help": "How long they go after whoever hit them. Only matters for \"Last attacker, then closest\"."
+      },
+      "DisplayNames": {
+        "name": "Show player names",
+        "help": "Every player's name floats above their head."
+      },
+      "AllowSkins": {
+        "name": "Allow skins",
+        "help": "Players can change how they look. Skins aren't finished yet, so they may not work properly."
+      },
+      "AlwaysShowMapIcons": {
+        "name": "Show everyone on the map",
+        "help": "You can always see on your map where the other players are."
+      },
+      "OnlyBroadcastMapIconWithCompass": {
+        "name": "Compass shows you to others",
+        "help": "Others see you on their map while you wear the Compass. If \"Show everyone on the map\" is off too, nobody is shown."
+      },
+      "AllowTeleport": {
+        "name": "Teleport to other players",
+        "help": "Everyone can use /tp in the chat to jump to another player. In a Standard world admins always can."
+      },
+      "AllowReturn": {
+        "name": "Return to the bench",
+        "help": "Everyone can use /return in the chat to get back to their last bench. In a Standard world the host always can."
+      },
+      "DonationPriceMultiplier": {
+        "name": "Cost of donations",
+        "help": "How much wishes that ask for a donation cost. 2 is twice the normal price, 0.5 is half."
+      },
+      "SharedTraps": {
+        "name": "Shared traps and platforms",
+        "help": "A trap or crumbling platform one player sets off goes off for everyone in the room."
+      },
+      "EnforceVersion": {
+        "name": "Same mod version required",
+        "help": "Players can only join with exactly the same version of the mod as the server."
+      },
+      "NotifyBosses": {
+        "name": "Bosses Beaten",
+        "help": "Say who defeated a boss. What you receive from it is always said."
+      },
+      "NotifyGauntlets": {
+        "name": "Gauntlets Won",
+        "help": "Say who won a gauntlet."
+      },
+      "NotifyFleas": {
+        "name": "Fleas Rescued",
+        "help": "Say who rescued a flea, and how many are saved."
+      },
+      "NotifyWishes": {
+        "name": "Wishes Completed",
+        "help": "Say who completed a wish."
+      },
+      "NotifyStations": {
+        "name": "Stations Opened",
+        "help": "Say who opened a station or another way."
+      },
+      "NotifyActs": {
+        "name": "New Act",
+        "help": "Say that a new act has begun."
+      },
+      "NotifyAbilities": {
+        "name": "Abilities and Crests",
+        "help": "Say who got an ability or a crest."
+      },
+      "NotifyUpgrades": {
+        "name": "Upgrades",
+        "help": "Say who got more masks or silk, a Silk Heart or a better needle."
+      },
+      "NotifyTools": {
+        "name": "Tools",
+        "help": "Say who got a new tool or silk skill."
+      },
+      "IsPvpEnabled": {
+        "name": "Players can hurt each other",
+        "help": "Your attacks hurt other players, and theirs hurt you."
+      },
+      "TeamsEnabled": {
+        "name": "Allow teams",
+        "help": "Players can pick a team with /team in the chat. Teammates can't hurt each other."
+      },
+      "NeedleDamage": {
+        "name": "Needle",
+        "help": "Masks a player loses when hit by a normal needle attack."
+      },
+      "NeedleStrikeDamage": {
+        "name": "Needle Strike",
+        "help": "Masks a player loses when hit by Needle Strike."
+      },
+      "SilkSpearDamage": {
+        "name": "Silkspear",
+        "help": "Masks a player loses when hit by Silkspear."
+      },
+      "ThreadStormDamage": {
+        "name": "Thread Storm",
+        "help": "Masks a player loses when hit by Thread Storm."
+      },
+      "CrossStitchDamage": {
+        "name": "Cross Stitch",
+        "help": "Masks a player loses when hit by Cross Stitch."
+      },
+      "SharpDartDamage": {
+        "name": "Sharpdart",
+        "help": "Masks a player loses when hit by Sharpdart."
+      },
+      "RuneRageDamage": {
+        "name": "Rune Rage",
+        "help": "Masks a player loses when hit by Rune Rage."
+      },
+      "PaleNailsDamage": {
+        "name": "Pale Nails",
+        "help": "Masks a player loses when hit by Pale Nails."
+      },
+      "VoltFilamentDamage": {
+        "name": "Volt Filament bonus",
+        "help": "Half masks added to silk skills with the Volt Filament equipped. Only full masks count in the end."
+      },
+      "ShamanDamage": {
+        "name": "Shaman Crest bonus",
+        "help": "Half masks added to silk skills with the Shaman Crest equipped. Only full masks count in the end."
+      },
+      "StraightPinDamage": {
+        "name": "Straight Pin",
+        "help": "Masks a player loses when hit by a Straight Pin."
+      },
+      "ThreefoldPinDamage": {
+        "name": "Threefold Pin",
+        "help": "Masks a player loses when hit by a Threefold Pin."
+      },
+      "LongpinDamage": {
+        "name": "Longpin",
+        "help": "Masks a player loses when hit by a Longpin."
+      },
+      "TacksDamage": {
+        "name": "Tacks",
+        "help": "Masks a player loses when hit by Tacks."
+      },
+      "WardingBellDamage": {
+        "name": "Warding Bell",
+        "help": "Masks a player loses when hit by the burst of a Warding Bell."
+      },
+      "ClawMirrorDamage": {
+        "name": "Claw Mirror",
+        "help": "Masks a player loses when hit by the flash of a Claw Mirror."
+      },
+      "ClawMirrorUpgradedDamage": {
+        "name": "Claw Mirrors (upgraded)",
+        "help": "Masks a player loses when hit by the flash of the upgraded Claw Mirrors."
+      },
+      "SawtoothCircletDamage": {
+        "name": "Sawtooth Circlet",
+        "help": "Masks a player loses when hit by a Sawtooth Circlet."
+      },
+      "PoisonBrewDamage": {
+        "name": "Poisoned Flea Brew",
+        "help": "Masks a player loses when hit by a cloud of poisoned Flea Brew."
+      }
+    },
+    "tells_hunters": "{help} Tells hunters what runners do.",
+    "values": {
+      "true_or_false": "Must be true or false",
+      "number_range": "Must be a number from {min} to {max}",
+      "whole_number": "Must be a whole number"
+    },
+    "pages": {
+      "characters": "Characters",
+      "match": "Match",
+      "run": "Run"
+    },
+    "title": "Server Settings",
+    "reset_question": "Reset all server settings?",
+    "reset": "Reset",
+    "reset_all": "Reset all",
+    "no_answer": "No answer from the server.",
+    "save": "Save",
+    "sent": "Sent to the server.",
+    "no_longer_admin": "You are no longer a server admin.",
+    "default": "Default: {value}.",
+    "set_at_creation": "Set when the world was created."
+  },
+  "difficulty": {
+    "preset_row": "Preset",
+    "preset_help": "How hard the game is for this character.",
+    "presets": {
+      "normal": "Normal",
+      "easy": "Easy",
+      "assist": "Assist",
+      "story": "Story",
+      "custom": "Custom"
+    },
+    "damage_taken": {
+      "name": "Damage taken",
+      "help": "How much damage each hit does."
+    },
+    "max_hit": {
+      "name": "Max damage per hit",
+      "help": "The most masks that one hit can take."
+    },
+    "damage_dealt": {
+      "name": "Damage dealt",
+      "help": "How much damage is done to enemies."
+    },
+    "hazard_protection": {
+      "name": "Hazard protection",
+      "help": "Spikes, thorns and the like do no damage."
+    },
+    "invulnerability": {
+      "name": "Invulnerability time",
+      "help": "How long nothing can hit after a hit."
+    },
+    "no_limit": "No limit",
+    "one_mask": "1 mask",
+    "masks": "{masks} masks"
+  },
+  "match_menu": {
+    "give_up": "Give Up",
+    "give_up_question": "Nobody can bring you back after that.",
+    "end_run": "End the Run",
+    "end_run_question": "The run is over for everybody."
+  },
+  "gamemodes": {
+    "standard": "Standard",
+    "steel_soul": "Steel Soul",
+    "manhunt": "Manhunt",
+    "custom": "Custom"
+  },
+  "own_settings": {
+    "title": "Multiplayer Settings",
+    "name_row": "Your name",
+    "name_not_set": "Not set",
+    "opacity_row": "Others in boss fights",
+    "news_row": "News in the chat",
+    "name_help": "The others see this name.",
+    "news_help": "Tells in the chat what players have done.",
+    "opacity_help": "How solid you see the others and their attacks during a boss fight."
+  },
+  "pause_menu": {
+    "server_settings": "Server Settings",
+    "own_settings": "Your Settings",
+    "run": "Run"
   }
 }

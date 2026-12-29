@@ -372,7 +372,7 @@ internal sealed partial class WebApp : IDisposable {
             gamemode = WorldRulesOfPage(hunt != null),
             hunt = HuntOfPage(hunt),
             settings = SettingCatalog.All.Select(s => new {
-                id = s.Id, group = s.Group, name = s.Name, help = s.HelpFor(Gamemode), min = s.Min, max = s.Max, step = s.Step,
+                id = s.Id, group = SettingCatalog.GroupTitle(s.Group), name = s.Name, help = s.HelpFor(Gamemode), min = s.Min, max = s.Max, step = s.Step,
                 section = s.Section?.Name, sectionHelp = s.Section?.Help,
                 isSwitch = s.IsSwitch, choices = s.Choices, parent = s.Parent, def = s.DefaultFor(Gamemode),
                 value = s.Read(settings),

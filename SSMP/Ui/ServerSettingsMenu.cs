@@ -30,27 +30,27 @@ namespace SSMP.Ui;
 /// the player's own settings.
 /// </summary>
 internal class ServerSettingsMenu {
-    private const string Title = "Server Settings";
-    private const string Back = "Back";
-    private const string Reset = "Reset";
-    private const string ResetAll = "Reset all";
-    private const string ResetQuestion = "Reset all server settings?";
-    private const string NoAnswer = "No answer from the server.";
+    private static string Title => Texts.Get("server_settings.title");
+    private static string Back => Texts.Get("buttons.back");
+    private static string Reset => Texts.Get("server_settings.reset");
+    private static string ResetAll => Texts.Get("server_settings.reset_all");
+    private static string ResetQuestion => Texts.Get("server_settings.reset_question");
+    private static string NoAnswer => Texts.Get("server_settings.no_answer");
     private const string RulesGroup = "World Rules";
     private const string CharactersGroup = "Characters";
     private const string MatchGroup = "Match";
     private const string RunGroup = "Run";
-    private const string OwnGroup = PauseMenuEntry.OwnText;
-    private const string NameTitle = "Your Name";
-    private const string GiveUpEntry = "Give Up";
-    private const string GiveUpQuestion = "Nobody can bring you back after that.";
-    private const string EndRunEntry = "End the Run";
-    private const string EndRunQuestion = "The run is over for everybody.";
-    private const string Save = "Save";
-    private const string Sent = "Sent to the server.";
-    private const string ChangesInStandard = "Admins can change this in a Standard world.";
-    private const string OnlyShown = "Set for good when the character was made.";
-    private const string NoDifficulty = "None yet. Asked for when it is picked next.";
+    private const string OwnGroup = "Your Settings";
+    private static string NameTitle => Texts.Get("characters.name_title");
+    private static string GiveUpEntry => Texts.Get("match_menu.give_up");
+    private static string GiveUpQuestion => Texts.Get("match_menu.give_up_question");
+    private static string EndRunEntry => Texts.Get("match_menu.end_run");
+    private static string EndRunQuestion => Texts.Get("match_menu.end_run_question");
+    private static string Save => Texts.Get("server_settings.save");
+    private static string Sent => Texts.Get("server_settings.sent");
+    private static string ChangesInStandard => Texts.Get("characters.changes_in_standard");
+    private static string OnlyShown => Texts.Get("characters.only_shown");
+    private static string NoDifficulty => Texts.Get("characters.no_difficulty");
 
     /// <summary>A number or choice is sent this long after the last press.</summary>
     private const float SendDelay = 0.4f;
@@ -297,7 +297,7 @@ internal class ServerSettingsMenu {
         var source = Source;
         var allowed = source is { Connected: true, Allowed: true };
         if (_wasAllowed && !allowed && source is { Connected: true }) {
-            UiManager.InternalChatBox.AddMessage("You are no longer a server admin.");
+            UiManager.InternalChatBox.AddMessage(Texts.Get("server_settings.no_longer_admin"));
         }
 
         _wasAllowed = allowed;
@@ -486,13 +486,23 @@ internal class ServerSettingsMenu {
         Draw();
     }
 
+    /// <summary>What a group or page is called; the code knows them by their fixed names.</summary>
+    private static string GroupTitle(string group) => group switch {
+        RulesGroup => WorldUiTexts.WorldRulesTitle,
+        CharactersGroup => Util.Texts.Get("server_settings.pages.characters"),
+        MatchGroup => Util.Texts.Get("server_settings.pages.match"),
+        RunGroup => Util.Texts.Get("server_settings.pages.run"),
+        OwnGroup => PauseMenuEntry.OwnText,
+        _ => SettingCatalog.GroupTitle(group)
+    };
+
     private Page Groups(string? select) {
         var names = SettingCatalog.All.Select(s => s.Group).Distinct().ToList();
         if (_open!.Rules != null) names.Add(RulesGroup);
         if (_open.Characters != null) names.Add(CharactersGroup);
-        var rows = names.Select(group => new PageRow { Key = group, Title = group }).ToList();
+        var rows = names.Select(group => new PageRow { Key = group, Title = GroupTitle(group) }).ToList();
         // The player's own come first, apart from those of the server
-        if (Own != null) rows.Insert(0, new PageRow { Key = OwnGroup, Title = OwnGroup, SetApart = true });
+        if (Own != null) rows.Insert(0, new PageRow { Key = OwnGroup, Title = GroupTitle(OwnGroup), SetApart = true });
         return new Page {
             Id = "server_settings",
             Title = Title,
@@ -530,11 +540,11 @@ internal class ServerSettingsMenu {
         }
 
         if (CanGiveUp) rows.Add(new PageRow { Key = "giveup", Title = GiveUpEntry });
-        if (Own != null) rows.Add(new PageRow { Key = "own", Title = OwnGroup });
+        if (Own != null) rows.Add(new PageRow { Key = "own", Title = PauseMenuEntry.OwnText });
         if (_open!.Allowed) rows.Add(new PageRow { Key = "settings", Title = Title });
         return new Page {
             Id = "server_settings:" + MatchGroup,
-            Title = MatchGroup,
+            Title = GroupTitle(MatchGroup),
             Kind = PageKind.Entries,
             Rows = rows,
             Choose = row => {
@@ -581,7 +591,7 @@ internal class ServerSettingsMenu {
     private Page OwnPage() {
         var page = _ownPage.Build();
         page.Id = "server_settings:own";
-        page.Title = OwnGroup;
+        page.Title = PauseMenuEntry.OwnText;
         page.Error = Own!.NameStatus;
         return page;
     }
@@ -602,7 +612,7 @@ internal class ServerSettingsMenu {
         if (CanEndRun) rows.Add(new PageRow { Key = "endrun", Title = EndRunEntry });
         return new Page {
             Id = "server_settings:" + RunGroup,
-            Title = RunGroup,
+            Title = GroupTitle(RunGroup),
             Kind = PageKind.Entries,
             Rows = rows,
             Choose = row => {
@@ -634,7 +644,7 @@ internal class ServerSettingsMenu {
 
     private Page RulesPage(WorldRules rules) => new() {
         Id = "server_settings:" + RulesGroup,
-        Title = RulesGroup,
+        Title = GroupTitle(RulesGroup),
         Error = _status,
         Rows = WorldPageRows.Rules(_open!.Gamemode, rules),
         Notice = WorldPageRows.LockedHelp,
@@ -648,15 +658,15 @@ internal class ServerSettingsMenu {
 
     private Page CharactersPage(string? select) => new() {
         Id = "server_settings:" + CharactersGroup,
-        Title = CharactersGroup,
+        Title = GroupTitle(CharactersGroup),
         Status = _status,
         Select = select,
         OneClick = true,
-        Empty = "This world has no characters yet.",
+        Empty = Texts.Get("characters.none_in_world"),
         Rows = _open!.Characters!.Select(c => new PageRow {
             Key = c.Id,
             Title = c.Name,
-            Right = c.Difficulty is { } difficulty ? DifficultyRows.Name(difficulty) : "Not set"
+            Right = c.Difficulty is { } difficulty ? DifficultyRows.Name(difficulty) : Texts.Get("characters.not_set")
         }).ToList(),
         Help = row => Find(row.Key) is { } c ? WorldUiTexts.CharacterHelp(c) : "",
         Choose = row => ShowCharacter(row.Key),
@@ -734,7 +744,7 @@ internal class ServerSettingsMenu {
 
     private Page Group(string group) => new() {
         Id = "server_settings:" + group,
-        Title = group,
+        Title = GroupTitle(group),
         Error = _status,
         Rows = SettingCatalog.All.Where(s => s.Group == group).Select(info => new PageRow {
             Key = info.Id,
@@ -796,7 +806,9 @@ internal class ServerSettingsMenu {
     private string LockedHelp(SettingInfo info) => $"{info.HelpFor(_open!.Gamemode)} {WorldPageRows.LockedHelp}";
 
     private string DefaultHelp(SettingInfo info) =>
-        $"{info.HelpFor(_open!.Gamemode)} <color=#ffffff99>Default: {WorldPageRows.Display(info, Default(info))}.</color>";
+        $"{info.HelpFor(_open!.Gamemode)} <color=#ffffff99>{DefaultNote(WorldPageRows.Display(info, Default(info)))}</color>";
+
+    private static string DefaultNote(string value) => Texts.Get("server_settings.default", ("value", value));
 
     private static string NeedsHelp(SettingInfo info) =>
         $"{info.Help} Needs \"{SettingCatalog.Find(info.Parent!)!.Name}\".";

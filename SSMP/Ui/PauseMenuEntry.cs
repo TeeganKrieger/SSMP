@@ -22,13 +22,13 @@ namespace SSMP.Ui;
 internal class PauseMenuEntry {
     public const string TextKey = "SSMP_SERVER_SETTINGS";
     public const string TextSheet = "MainMenu";
-    public const string Text = "Server Settings";
+    public static string Text => Util.Texts.Get("pause_menu.server_settings");
     public const string MatchTextKey = "SSMP_MATCH";
-    public const string MatchText = Hunt.HuntUiTexts.MatchEntry;
+    public static string MatchText => Hunt.HuntUiTexts.MatchEntry;
     public const string RunTextKey = "SSMP_RUN";
-    public const string RunText = "Run";
+    public static string RunText => Util.Texts.Get("pause_menu.run");
     public const string OwnTextKey = "SSMP_OWN_SETTINGS";
-    public const string OwnText = "Your Settings";
+    public static string OwnText => Util.Texts.Get("pause_menu.own_settings");
 
     /// <summary>The entries there can be.</summary>
     public enum Kind {

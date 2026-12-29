@@ -337,7 +337,7 @@ internal partial class HuntUi {
                            Value(status, parent) != "false")
             .Select(info => new PageRow {
                 Key = info.Id, Title = info.Name, Right = WorldPageRows.Display(info, Value(status, info)),
-                Heading = info.Group, Arrows = status.CanManage
+                Heading = SettingCatalog.GroupTitle(info.Group), Arrows = status.CanManage
             }).ToList();
 
         return new Page {

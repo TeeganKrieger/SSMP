@@ -6,6 +6,7 @@ using System.Linq;
 using SSMP.Game.Settings;
 using SSMP.Game.World;
 using SSMP.Ui.World;
+using SSMP.Util;
 
 namespace SSMP.Ui;
 
@@ -13,16 +14,16 @@ namespace SSMP.Ui;
 /// Rows for server settings and world rules, shared by the pages that create a world and the server settings menu.
 /// </summary>
 internal static class WorldPageRows {
-    public const string LockedHelp = "Set when the world was created.";
+    public static string LockedHelp => Texts.Get("server_settings.set_at_creation");
 
     public static string ModeName(Gamemode mode) => mode switch {
-        Gamemode.SteelSoul => "Steel Soul",
-        Gamemode.Manhunt => "Manhunt",
-        _ => "Standard"
+        Gamemode.SteelSoul => Texts.Get("gamemodes.steel_soul"),
+        Gamemode.Manhunt => Texts.Get("gamemodes.manhunt"),
+        _ => Texts.Get("gamemodes.standard")
     };
 
     public static string PresetName(Gamemode mode, string? preset) =>
-        RuleCatalog.Presets(mode).FirstOrDefault(p => p.Id == preset)?.Name ?? "Custom";
+        RuleCatalog.Presets(mode).FirstOrDefault(p => p.Id == preset)?.Name ?? Texts.Get("gamemodes.custom");
 
     /// <summary>"Steel Soul, Brutal", or only the gamemode where it has no rules.</summary>
     public static string ModeLine(Gamemode mode, string? preset) =>
@@ -66,7 +67,7 @@ internal static class WorldPageRows {
     }
 
     public static string Display(SettingInfo info, string value) {
-        if (info.IsSwitch) return value == "true" ? "On" : "Off";
+        if (info.IsSwitch) return Texts.Get(value == "true" ? "buttons.on" : "buttons.off");
         if (info.Choices == null) return value;
 
         return int.TryParse(value, out var index) && index >= 0 && index < info.Choices.Count
@@ -104,7 +105,7 @@ internal static class WorldPageRows {
         .Select(info => {
             var open = RuleCatalog.LockOf(mode, info.Id) != SettingLock.Fixed;
             return new PageRow {
-                Key = info.Id, Title = info.Name, Right = Display(info, info.Read(settings)), Heading = info.Group,
+                Key = info.Id, Title = info.Name, Right = Display(info, info.Read(settings)), Heading = SettingCatalog.GroupTitle(info.Group),
                 Arrows = open, Enabled = open
             };
         }).ToList();

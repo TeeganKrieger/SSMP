@@ -2,6 +2,7 @@
 
 using System;
 using SSMP.Ui.World;
+using SSMP.Util;
 
 namespace SSMP.Ui;
 
@@ -20,23 +21,23 @@ internal class OwnSettingsPage(Func<IOwnSettingsSource> source, Action askName, 
     public Page Build() {
         var name = source().Name;
         return new Page {
-            Title = "Multiplayer Settings",
+            Title = Texts.Get("own_settings.title"),
             Short = true,
             OneClick = true,
             Rows = [
-                new PageRow { Key = NameKey, Title = "Your name", Right = name.Length > 0 ? name : "Not set" },
+                new PageRow { Key = NameKey, Title = Texts.Get("own_settings.name_row"), Right = name.Length > 0 ? name : Texts.Get("own_settings.name_not_set") },
                 new PageRow {
-                    Key = OpacityKey, Title = "Others in boss fights",
+                    Key = OpacityKey, Title = Texts.Get("own_settings.opacity_row"),
                     Right = $"{source().BossFightOpacity}%", Arrows = true
                 },
                 new PageRow {
-                    Key = NewsKey, Title = "News in the chat", Right = source().NewsInChat ? "On" : "Off", Arrows = true
+                    Key = NewsKey, Title = Texts.Get("own_settings.news_row"), Right = source().NewsInChat ? Texts.Get("buttons.on") : Texts.Get("buttons.off"), Arrows = true
                 }
             ],
             Help = row => row.Key switch {
-                NameKey => "The others see this name.",
-                NewsKey => "Tells in the chat what players have done.",
-                _ => "How solid you see the others and their attacks during a boss fight."
+                NameKey => Texts.Get("own_settings.name_help"),
+                NewsKey => Texts.Get("own_settings.news_help"),
+                _ => Texts.Get("own_settings.opacity_help")
             },
             Adjust = (row, direction) => {
                 if (row.Key == OpacityKey) Step(direction, false);
@@ -48,7 +49,7 @@ internal class OwnSettingsPage(Func<IOwnSettingsSource> source, Action askName, 
                 else Step(1, true);
             },
             Back = back,
-            Buttons = [new PageButton { Label = "Back" }]
+            Buttons = [new PageButton { Label = Texts.Get("buttons.back") }]
         };
     }
 
