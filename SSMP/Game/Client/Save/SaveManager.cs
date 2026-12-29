@@ -15,6 +15,7 @@
 // 2026-12-25: Nothing is sent while spectating, and what the server sends then is noted
 // 2026-12-27: Joining an older world does not take a character's rescued fleas away
 // 2026-12-27: /door and /flags for admins
+// 2026-12-29: The texts that players read come from texts.json
 
 using System;
 using System.Collections;

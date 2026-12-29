@@ -31,9 +31,9 @@ internal sealed partial class WebApp {
     private SettingLock LockOf(SettingInfo info, bool inLobby) => RuleCatalog.LockOf(Gamemode, info.Id, inLobby);
 
     private static string ModeName(Gamemode mode) => mode switch {
-        Gamemode.SteelSoul => "Steel Soul",
-        Gamemode.Manhunt => "Manhunt",
-        _ => "Standard"
+        Gamemode.SteelSoul => Texts.Get("gamemodes.steel_soul"),
+        Gamemode.Manhunt => Texts.Get("gamemodes.manhunt"),
+        _ => Texts.Get("gamemodes.standard")
     };
 
     /// <summary>"Steel Soul, Brutal", or only the gamemode where it has no rules.</summary>

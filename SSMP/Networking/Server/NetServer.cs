@@ -8,6 +8,7 @@
 // 2026-12-23: A client that restarts its handshake on a live connection replaces the old one
 // 2026-12-24: Added world messages and a client-registered event; plainer unknown-client error text
 // 2026-12-27: Steam gets more time to set a connection up; late packets are not taken for a new attempt
+// 2026-12-29: The texts that players read come from texts.json
 
 using System;
 using System.Collections.Concurrent;
@@ -531,7 +532,7 @@ internal class NetServer : INetServer {
         if (!_clientsById.TryGetValue(clientId, out var client)) {
             Logger.Error($"Connection request for client without known ID: {clientId}");
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-            serverInfo.ConnectionRejectedMessage = "The server ran into a problem. Try again.";
+            serverInfo.ConnectionRejectedMessage = Texts.Get("errors.server.problem");
 
             return;
         }

@@ -12,6 +12,7 @@
 // 2026-12-27: Holds the setting for how solid others are shown in boss fights
 // 2026-12-27: Chat news
 // 2026-12-27: Tells that joining over Steam can take a while
+// 2026-12-29: The texts that players read come from texts.json
 
 using System;
 using System.Collections;

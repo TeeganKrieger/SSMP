@@ -3,6 +3,7 @@
 // Changes:
 // 2026-12-20: Reads the client's version along with its client info
 // 2026-12-24: Added sending and receiving world messages; reworded the internal error message
+// 2026-12-29: The texts that players read come from texts.json
 
 using System;
 using System.Timers;
@@ -12,6 +13,7 @@ using SSMP.Networking.Chunk;
 using SSMP.Networking.Packet;
 using SSMP.Networking.Packet.Connection;
 using SSMP.Networking.Packet.Data;
+using SSMP.Util;
 
 namespace SSMP.Networking.Server;
 
@@ -127,7 +129,7 @@ internal class ServerConnectionManager : ConnectionManager {
         } catch (Exception e) {
             Logger.Error($"Exception occurred while executing the connection request event:\n{e}");
             serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
-            serverInfo.ConnectionRejectedMessage = "The server ran into a problem. Try again.";
+            serverInfo.ConnectionRejectedMessage = Texts.Get("errors.server.problem");
         }
 
         SendServerInfo(serverInfo);

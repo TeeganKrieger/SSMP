@@ -30,6 +30,7 @@
 // 2026-12-27: /door and /flags for admins
 // 2026-12-27: The own settings can be changed while connected, and a player can take another name
 // 2026-12-29: A room left by a ride is left too (no name of the old scene); logs an entry that ends in water
+// 2026-12-29: The texts that players read come from texts.json
 
 using System;
 using System.Collections.Generic;

@@ -4,6 +4,7 @@
 // 2026-12-19: Made quitting robust: releases time controls, logs the quit and catches shutdown errors
 // 2026-12-21: Starts the stalled clock watch and the FSM loop diagnostics
 // 2026-12-27: Starts the throttle of the hero search on the title screen
+// 2026-12-29: The texts that players read come from texts.json
 
 using BepInEx;
 using SSMP.Hooks;

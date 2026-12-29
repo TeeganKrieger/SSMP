@@ -5,6 +5,7 @@
 // 2026-12-21 to 2026-12-24: Accept boss death and boss join modes by name
 // 2026-12-24: Accept decimal number settings
 // 2026-12-25: Refuse settings that the world has locked
+// 2026-12-29: The texts that players read come from texts.json
 
 using System;
 using System.Globalization;

@@ -5,6 +5,7 @@
 // 2026-12-24: Starts the web page and its password command; console commands run under the control lock
 // 2026-12-24: Start message shows the full version and the UDP port
 // 2026-12-25: Pass the gamemode settings of a new world on
+// 2026-12-29: The texts that players read come from texts.json
 
 using SSMP.Game.Settings;
 using SSMP.Logging;

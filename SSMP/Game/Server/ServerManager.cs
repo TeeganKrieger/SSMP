@@ -24,6 +24,7 @@
 // 2026-12-27: Manhunt: a boss kill reaches the goal, a waiting hunter is in no boss area
 // 2026-12-29: A rung bell shrine goes into the history
 // 2026-12-29: A disconnect is told to the downed outside boss fights
+// 2026-12-29: The texts that players read come from texts.json
 
 using System;
 using Newtonsoft.Json;

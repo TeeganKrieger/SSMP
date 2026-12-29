@@ -19,6 +19,7 @@
 // 2026-12-27: Menus of the mod fade on the title screen; the title and the save screen wait for them
 // 2026-12-27: Text of the pause menu entry for the own settings
 // 2026-12-27: Manhunt: the show of a match knows of the cover of a way back
+// 2026-12-29: The texts that players read come from texts.json
 
 using System;
 using System.Collections;
