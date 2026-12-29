@@ -19,8 +19,7 @@ namespace SSMP.Game.Client.Entity;
 /// Scales enemy health by the number of players in the scene.
 /// <para>
 /// Every client tracks, per registered entity, the health factor that is currently applied to it:
-/// <c>factor = 1 + percent / 100 * (min(players, cap) - 1)</c>, with a separate percentage for bosses (see
-/// <see cref="BossRegistry"/>). Only the scene host changes HP: when the target factor for the current number of
+/// <see cref="ServerSettings.HealthFactor"/>, with a separate percentage for bosses (see <see cref="BossRegistry"/>). Only the scene host changes HP: when the target factor for the current number of
 /// players differs from the applied factor, the host sets <c>hp = round(hp * target / applied)</c> (so the
 /// current/max ratio is preserved) and scales <see cref="HealthManager.initHp"/> as well. The existing entity sync
 /// (<see cref="Component.HealthManagerComponent"/>) then propagates the HP change to the other clients as a normal
@@ -173,13 +172,7 @@ internal class EnemyHealthScaler {
                                          _playerData.Values.Count(p => Counts(p) && !Arena.HuntFights.IsHunter(p.Id)));
         }
 
-        var cap = _serverSettings.EnemyHealthScalingMaxPlayers;
-        if (cap > 0) {
-            players = System.Math.Min(players, cap);
-        }
-
-        var percent = isBoss ? _serverSettings.BossHealthScalingPercent : _serverSettings.EnemyHealthScalingPercent;
-        return 1f + percent / 100f * System.Math.Max(0, players - 1);
+        return _serverSettings.HealthFactor(players, isBoss);
     }
 
     /// <summary>

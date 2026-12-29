@@ -57,6 +57,7 @@ Playing together
 * 2026-12-29: gauntlets: join offer outside the locked door in Craw Lake, colors of enemies, no early end or late wave, no
   attacks on downed players; lift and paid benches of the Underworks shared; who leaves by Bellway is gone for the others
 * 2026-12-29: setting for who gets the catch-up: all players or new characters only
+* 2026-12-29: each extra player adds 20 % less health to enemies and bosses than the one before (a setting); no player cap
 
 Gamemodes
 

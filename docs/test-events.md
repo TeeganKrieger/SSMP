@@ -162,11 +162,11 @@ Requires full synchronisation (entity sync). Each client tracks the HP factor ap
 that has a `HealthManager` on both its host and client object (damage proxies with `sendDamageTo` are skipped):
 
 ```
-factor = 1 + percent / 100 * (min(playersInScene, cap) - 1)
+factor = 1 + percent / 100 * (1 - r^n) / (1 - r)     n = min(playersInScene, cap) - 1, r = 1 - falloff / 100; n shares if falloff is 0
 ```
 
 `percent` is `BossHealthScalingPercent` for entity types in `BossRegistry`, otherwise `EnemyHealthScalingPercent`;
-`cap` is `EnemyHealthScalingMaxPlayers` (0 = no cap). `playersInScene` counts the local player plus every remote
+`falloff` is `HealthScalingFalloffPercent`, `cap` is `EnemyHealthScalingMaxPlayers` (0 = no cap). `playersInScene` counts the local player plus every remote
 player currently in the local scene, as seen by that client.
 
 Only the scene host changes HP (`hp = max(1, round(hp * newFactor / oldFactor))`, so the current/max ratio is kept;
@@ -274,7 +274,8 @@ the standalone server writes them to `serversettings.json` after every `/set`; a
 | `EnemyHealthScaling` (`enemyhpscaling`, `hpscaling`) | bool | `true` | Scale enemy HP by the number of players in the scene. |
 | `EnemyHealthScalingPercent` (`enemyhppercent`, `enemyhpscale`) | ushort 0–1000 (changed, was byte) | `50` | Extra HP % per additional player for normal enemies. Larger values are clamped to 1000. |
 | `BossHealthScalingPercent` (`bosshppercent`, `bosshpscale`) | ushort 0–1000 (changed, was byte) | `75` | Extra HP % per additional player for bosses. Larger values are clamped to 1000. |
-| `EnemyHealthScalingMaxPlayers` (`hpscalingmaxplayers`, `hpscalingcap`) | byte | `4` | Max players counted (0 = no cap). With defaults the max factor is 2.5 (enemies) / 3.25 (bosses). |
+| `EnemyHealthScalingMaxPlayers` (`hpscalingmaxplayers`, `hpscalingcap`) | byte | `0` | Max players counted (0 = no cap). |
+| `HealthScalingFalloffPercent` (`hpfalloff`, `hpscalingfalloff`) | byte 0–100 | `20` | Each extra player adds this much less than the one before. |
 | `EnemyHealthScaleDown` (`hpscaledown`) | bool | `true` | Scale HP down again (ratio preserved) when players leave. |
 | `EnemyAggroMode` (`aggro`, `aggromode`) | byte | `0` | Enemy/boss targeting: `0` Hybrid, `1` Closest, `2` LastAttacker, `3` Vanilla. See `docs/design/aggro.md`. |
 | `AggroLastHitSeconds` (`aggrolasthit`, `aggroseconds`) | byte | `4` | Hybrid mode: seconds after a hit during which the enemy targets the last attacker. |

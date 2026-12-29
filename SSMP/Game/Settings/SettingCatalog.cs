@@ -125,6 +125,8 @@ internal static class SettingCatalog {
             0, ServerSettings.MaxHealthScalingPercent, 5, nameof(ServerSettings.EnemyHealthScaling)),
         Number(nameof(ServerSettings.EnemyHealthScalingPercent), Enemies,
             0, ServerSettings.MaxHealthScalingPercent, 5, nameof(ServerSettings.EnemyHealthScaling)),
+        Number(nameof(ServerSettings.HealthScalingFalloffPercent), Enemies,
+            0, 100, 5, nameof(ServerSettings.EnemyHealthScaling)),
         Number(nameof(ServerSettings.EnemyHealthScalingMaxPlayers), Enemies, 0, 255, 1,
             nameof(ServerSettings.EnemyHealthScaling)),
         Switch(nameof(ServerSettings.EnemyHealthScaleDown), Enemies,

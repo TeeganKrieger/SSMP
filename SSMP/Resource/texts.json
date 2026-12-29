@@ -336,11 +336,15 @@
       },
       "BossHealthScalingPercent": {
         "name": "Extra boss health (%)",
-        "help": "Health a boss gains for every extra player. At 100, it has twice the health against two players."
+        "help": "Health a boss gains for the first extra player. At 100, it has twice the health against two players."
       },
       "EnemyHealthScalingPercent": {
         "name": "Extra enemy health (%)",
-        "help": "Health a regular enemy gains for every extra player. At 100, it has twice the health against two players."
+        "help": "Health a regular enemy gains for the first extra player. At 100, it has twice the health against two players."
+      },
+      "HealthScalingFalloffPercent": {
+        "name": "Falloff per player (%)",
+        "help": "Each extra player adds this much less health than the one before. At 0, everyone adds the same."
       },
       "EnemyHealthScalingMaxPlayers": {
         "name": "Stop at this many players",

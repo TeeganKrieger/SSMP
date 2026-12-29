@@ -7,6 +7,7 @@
 // 2026-12-27: Added the setting for reviving downed players
 // 2026-12-27: Setting for shared traps and platforms
 // 2026-12-29: Added the setting for going down outside boss fights
+// 2026-12-29: Added the falloff of the extra health per player
 
 using System;
 
@@ -175,6 +176,11 @@ public interface IServerSettings {
     /// The percentage of extra health that bosses get per additional player in the scene (0-1000).
     /// </summary>
     ushort BossHealthScalingPercent { get; }
+
+    /// <summary>
+    /// How much less health each additional player adds than the one before, in percent (0-100). 0 adds the same for all.
+    /// </summary>
+    byte HealthScalingFalloffPercent { get; }
 
     /// <summary>
     /// The maximum number of players that is taken into account for enemy health scaling. 0 means no cap.

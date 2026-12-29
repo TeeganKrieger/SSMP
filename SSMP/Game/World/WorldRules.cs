@@ -461,6 +461,15 @@ internal static class RuleCatalog {
             else if (AlwaysOpen.Contains(setting.Id)) setting.Write(into, setting.DefaultFor(mode));
         }
 
+        // A world from before the falloff: Standard takes it, without the cap that was the default then. The rules of the
+        // others were made with the world and stay as they were
+        if (!stored.ContainsKey(nameof(ServerSettings.HealthScalingFalloffPercent))) {
+            if (mode != Gamemode.Standard) into.HealthScalingFalloffPercent = 0;
+            else if (into.EnemyHealthScalingMaxPlayers == ServerSettings.OldDefaultHealthCap) {
+                into.EnemyHealthScalingMaxPlayers = 0;
+            }
+        }
+
         ApplyFixed(mode, into);
     }
 
