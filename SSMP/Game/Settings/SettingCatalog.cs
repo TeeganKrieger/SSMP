@@ -115,8 +115,7 @@ internal static class SettingCatalog {
         Number(nameof(ServerSettings.ReviveMasks), Bosses, "Masks after a revive",
             "How many masks a player gets up with after a friend revived them.", 1, 10, 1),
         Switch(nameof(ServerSettings.GoDownEverywhere), Bosses, "Go down everywhere",
-            "Outside boss fights and gauntlets you go down too: a friend revives you with a Bind, or you give up and " +
-            "go to your bench. Only while another player is up."),
+            "You go down outside boss fights too: a friend revives you with a Bind, or you give up."),
 
         Switch(nameof(ServerSettings.EnemyHealthScaling), Enemies, "Tougher with more players",
             "Enemies and bosses get extra health for every extra player in the room."),
