@@ -40,6 +40,10 @@ internal partial class ArenaSync {
         public int Wave = -1;
     }
 
+    /// <summary>Where an enemy was last inside its arena, how far out it was at the last look and how often in a row it
+    /// had gone further.</summary>
+    internal readonly record struct Stray(Vector2? LastInside, float Outside, int Looks);
+
     /// <summary>How far outside the arena an enemy still counts as one that can be reached.</summary>
     private const float GauntletReach = 10f;
 
@@ -132,6 +136,7 @@ internal partial class ArenaSync {
         }
 
         Watch(arena, now);
+        ReturnRunaways(arena);
         var left = WaveEnemies(scene).Where(h => !IsDead(h)).ToList();
         // Nothing living: only a count that is behind, where the current wave had enemies that are gone now
         var miscounted = left.Count == 0 && scene.currentEnemies > scene.enemiesToNext &&
@@ -173,6 +178,57 @@ internal partial class ArenaSync {
         );
         // Counts again once the deaths are through, which also moves on a battle that only miscounted
         arena.RecountAt = Time.unscaledTime + TakeoverCheckDelay;
+    }
+
+    /// <summary>
+    /// A wave enemy on its way out of the room for good (a jump of a body that no gravity pulls back) is brought back
+    /// to where it was last inside, else to the middle of the arena, with a body that falls and lands.
+    /// </summary>
+    private void ReturnRunaways(BattleArena arena) {
+        if (arena.Inside is not { } inside) return;
+
+        foreach (var wave in arena.Scene.waves) {
+            if (wave == null) continue;
+
+            foreach (Transform child in wave.transform) {
+                var health = child.GetComponent<HealthManager>();
+                if (health == null || IsDead(health) || !child.gameObject.activeInHierarchy) continue;
+
+                var position = (Vector2) child.position;
+                var outside = ArenaFixes.Outside(
+                    inside.xMin, inside.yMin, inside.xMax, inside.yMax, position.x, position.y
+                );
+                arena.Strays.TryGetValue(health, out var stray);
+                if (outside <= 0f) {
+                    arena.Strays[health] = new Stray(position, 0f, 0);
+                    continue;
+                }
+
+                var looks = ArenaFixes.RunsAway(outside, stray.Outside) ? stray.Looks + 1 : 0;
+                arena.Strays[health] = stray with { Outside = outside, Looks = looks };
+                if (looks < 3) continue;
+
+                var back = stray.LastInside ?? inside.center;
+                var body = child.GetComponent<Rigidbody2D>();
+                TestEventLog.Log(
+                    "arena_runaway_returned", ("scene", CurrentScene), ("key", arena.Key), ("enemy", child.name),
+                    ("x", System.Math.Round(position.x, 1)), ("y", System.Math.Round(position.y, 1)),
+                    ("kinematic", body != null && body.isKinematic),
+                    ("states", string.Join(",", child.GetComponents<PlayMakerFSM>()
+                        .Select(fsm => $"{fsm.FsmName}:{fsm.ActiveStateName}")))
+                );
+
+                child.position = new Vector3(back.x, back.y, child.position.z);
+                if (body != null) {
+                    body.isKinematic = false;
+                    body.linearVelocity = Vector2.zero;
+                }
+
+                foreach (var collider in child.GetComponents<Collider2D>()) collider.enabled = true;
+                if (child.GetComponent<MeshRenderer>() is { } renderer) renderer.enabled = true;
+                arena.Strays[health] = new Stray(back, 0f, 0);
+            }
+        }
     }
 
     /// <summary>Once for each enemy: shown, solid, its FSMs on and told of the battle again.</summary>

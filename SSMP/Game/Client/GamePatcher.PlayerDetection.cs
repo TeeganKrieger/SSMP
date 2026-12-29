@@ -8,6 +8,7 @@
 // 2026-12-22 to 2026-12-23: Fixed when Shakra's and Garmond's duels end with several players
 // 2026-12-25: Duel losers and players outside a running arena are ignored by detection
 // 2026-12-25: Manhunt: hunters in fights, boss rooms and enemy targeting; who counts for health scaling
+// 2026-12-29: A downed or dead player is not picked as the target of an enemy
 
 using System;
 using System.Linq;
@@ -487,7 +488,8 @@ internal partial class GamePatcher {
         GameObject? nearest = null;
         var nearestDistance = float.PositiveInfinity;
         foreach (var player in PlayerTargetRegistry.GetTrackedPlayers()) {
-            if (player == null || !player.activeInHierarchy || Arena.ArenaSync.ShutsOut(enemy, player)) continue;
+            if (player == null || !player.activeInHierarchy || PlayerTargetRegistry.IsPlayerDead(player) ||
+                Arena.ArenaSync.ShutsOut(enemy, player)) continue;
 
             var distance = (position - (Vector2) player.transform.position).sqrMagnitude;
             if (distance >= nearestDistance) continue;
@@ -510,7 +512,7 @@ internal partial class GamePatcher {
 
         var players = PlayerTargetRegistry.GetTrackedPlayers();
         foreach (var player in players) {
-            if (player == null || PlayerTargetRegistry.SitsOut(player) ||
+            if (player == null || PlayerTargetRegistry.IsPlayerDead(player) ||
                 Arena.ArenaSync.ShutsOut(alertRange.gameObject, player)) {
                 continue;
             }

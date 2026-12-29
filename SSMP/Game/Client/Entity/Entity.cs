@@ -12,6 +12,8 @@
 // 2026-12-27: No second run of a start that parks an enemy far away; a takeover switches body and renderer on again
 // 2026-12-27: A child of a contact trigger is off as the room has it, not on as while the trigger wakes
 // 2026-12-29: A demoted copy takes hit, collider and layer state; loose attack parts are found and switched off
+// 2026-12-29: A change of the scene host keeps the colours of the sprites
+// 2026-12-29: A hidden arena enemy waits for the fight again after the registration
 
 using System;
 using System.Collections.Generic;
@@ -1890,6 +1892,7 @@ internal class Entity {
             Logger.Warn($"Host object of entity ({Id}, {Type}) was destroyed before the scene host was initialized");
         } else {
             ActivateObject(host, _originalIsActive);
+            WaitForBattleAgain();
 
             // Also update the last active variable to account for this potential change
             // Otherwise we might trigger the update sending of activity twice
@@ -1909,6 +1912,29 @@ internal class Entity {
         // Deregister the hook for updating the active value of the host object
         _activateGameObjectHook?.Dispose();
         _activateGameObjectHook = null;
+    }
+
+    /// <summary>
+    /// Switching the original off for the registration stops its FSMs, and switching it on starts them over. The
+    /// "Attack" FSM of an arena pilgrim goes to "Battle Wait" only the first time (it clears its "Battler" variable),
+    /// so it then walked around unseen with a body that nothing stops, attacked from there and flew out of the room.
+    /// The arena waited for it until the gauntlet's safety net killed it. A new scene host resumes "Battle Wait"
+    /// without the actions that hide it and hold its body, so the state is entered again there.
+    /// </summary>
+    private void WaitForBattleAgain() {
+        var host = Object.Host;
+        if (host.GetComponentInParent<BattleWave>(true) == null) return;
+        if (host.GetComponent<MeshRenderer>() is not { enabled: false }) return;
+
+        foreach (var fsm in _fsms.Host) {
+            if (fsm.GetStateOrNull("Battle Wait") == null) continue;
+            var startedOver = fsm.ActiveStateName == "Idle" &&
+                              fsm.FsmVariables.FindFsmBool("Battler") is { Value: false };
+            if (!startedOver && fsm.ActiveStateName != "Battle Wait") continue;
+
+            fsm.SetState("Battle Wait");
+            TestEventLog.Log("entity_battle_wait_restored", ("ssmpId", Id), ("object", host.name));
+        }
     }
 
     /// <summary>
@@ -2256,6 +2282,9 @@ internal class Entity {
         if (clientActive) ForgetOwnDeath();
         ActivateObject(Object.Host, clientActive);
         RestoreReloadedFsms(loaded, isBoss);
+        // The original never got the colours that were replayed on the copy
+        CarryTints(Object.Client, Object.Host);
+        WaitForBattleAgain();
 
         // shortcut: FSMs still inactive here keep RestartOnEnable off, so a later re-enable by the game won't reset
         // them; restore it on their enable if an enemy ever relies on that reset
@@ -2686,6 +2715,8 @@ internal class Entity {
             }
         }
 
+        CarryTints(Object.Host, Object.Client);
+
         _isControlled = true;
         foreach (var component in _components.Values) {
             component.IsControlled = true;
@@ -2718,6 +2749,31 @@ internal class Entity {
 
         ActivateObject(Object.Client, hostActive);
         _audio?.ApplyToClientCopy();
+    }
+
+    /// <summary>
+    /// Give the sprites of the object that takes over the colours of the one that was shown until now: an enemy that
+    /// waits dark in the background and turns white as it comes (crows) was white on one of the two only.
+    /// </summary>
+    private void CarryTints(GameObject from, GameObject to) {
+        var changed = 0;
+        foreach (var sprite in from.GetComponentsInChildren<tk2dBaseSprite>(true)) {
+            var path = "";
+            for (var t = sprite.transform; t != null && t != from.transform; t = t.parent) {
+                path = path.Length == 0 ? t.name : t.name + "/" + path;
+            }
+
+            var other = path.Length == 0 ? to.transform : to.transform.Find(path);
+            var target = other == null ? null : other.GetComponent<tk2dBaseSprite>();
+            if (target == null || target.color == sprite.color) continue;
+
+            target.color = sprite.color;
+            changed++;
+        }
+
+        if (changed > 0) {
+            TestEventLog.Log("entity_tint_carried", ("ssmpId", Id), ("object", to.name), ("sprites", changed));
+        }
     }
 
     /// <summary>

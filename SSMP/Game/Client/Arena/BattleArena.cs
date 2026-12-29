@@ -143,6 +143,10 @@ internal class BattleArena {
         if (Trigger != null) outer.Add(Trigger.Value);
 
         Inside = ArenaBounds.Compute(outer, Gates, enemies.Count > 0 ? sum / enemies.Count : Trigger?.center);
+        if (Inside is { } bounds) {
+            bounds.xMax = ArenaFixes.RightEnd(scene.gameObject.scene.name, bounds.xMin, bounds.xMax);
+            Inside = bounds;
+        }
         // Below the trapdoor is the way in, not the arena
         if (floor != null && Inside is { } above && above.yMin < floor.Value && above.yMax > floor.Value) {
             above.yMin = floor.Value;
@@ -220,6 +224,7 @@ internal class BattleArena {
     public int StuckWave = -1;
     public readonly Dictionary<HealthManager, ArenaSync.EnemyWatch> Watched = new();
     public readonly HashSet<HealthManager> Killed = [];
+    public readonly Dictionary<HealthManager, ArenaSync.Stray> Strays = new();
 
     /// <summary>The phase of the local BattleScene.</summary>
     public ArenaPhase Phase {

@@ -3233,3 +3233,11 @@ lies again).
 
 Fields: `scene`, `objects`, `ms`. The positions of a loaded room's objects were recorded before its scripts ran
 (the stable entity IDs are made from them). `ms` is the time that took in the frame the room loaded in.
+
+### `arena_wave_end_deferred`, `arena_runaway_returned`, `entity_tint_carried`, `entity_battle_wait_restored`
+
+`arena_wave_end_deferred` (scene host): a wave was about to end while a new host had not recounted its enemies yet.
+`arena_runaway_returned`: an enemy of a gauntlet that moved further out of the room was put back (`object`, `x`, `y`,
+`kinematic`, FSM states). `entity_tint_carried`: the sprite colours of one object were taken over to the other at a
+change of the scene host. `entity_battle_wait_restored` (scene host): a hidden arena enemy was put back to
+"Battle Wait" (`ssmpId`, `object`). `arena_found` also has `unknownDoors` for a room without a known gate.
