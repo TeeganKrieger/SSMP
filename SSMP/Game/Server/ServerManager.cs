@@ -3,6 +3,7 @@
 // Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
 // Changes:
 // 2026-12-27: the toll of a bell shrine is passed on to everybody
+// 2026-12-29: /give and /worlddata on a player's own values, carried out by that player's game
 // 2026-08-01: Scene host epochs and returning host, healing from non-hosts ignored
 // 2026-11-15 to 2026-11-19: Save data sync enabled with value validation; player lookup helper
 // 2026-12-18 to 2026-12-19: Difficulty, /tp, /worlddata, net stats, host handover fixes, duplicate name handling
@@ -248,6 +249,11 @@ internal abstract partial class ServerManager : IServerManager {
     private readonly IServerCommand _worldDataCommand;
 
     /// <summary>
+    /// The command that gives a player something for their character.
+    /// </summary>
+    private readonly IServerCommand _giveCommand;
+
+    /// <summary>
     /// The command for simulating a bad connection.
     /// </summary>
     private readonly IServerCommand _netSimCommand;
@@ -481,6 +487,7 @@ internal abstract partial class ServerManager : IServerManager {
         _bossRewardManager.IsOutsider = IsHuntOutsider;
         _teleportCommand = new TeleportCommand(this, _teleportManager);
         _worldDataCommand = new WorldDataCommand(this);
+        _giveCommand = new GiveCommand(this);
         _netSimCommand = new NetSimCommand();
         var roomAdmin = new RoomAdminLink(
             RoomOfAdmin,
@@ -651,6 +658,7 @@ internal abstract partial class ServerManager : IServerManager {
         CommandManager.RegisterCommand(_difficultyCommand);
         CommandManager.RegisterCommand(_teleportCommand);
         CommandManager.RegisterCommand(_worldDataCommand);
+        CommandManager.RegisterCommand(_giveCommand);
         CommandManager.RegisterCommand(_netSimCommand);
         CommandManager.RegisterCommand(_doorCommand);
         CommandManager.RegisterCommand(_flagsCommand);
@@ -672,6 +680,7 @@ internal abstract partial class ServerManager : IServerManager {
         CommandManager.DeregisterCommand(_difficultyCommand);
         CommandManager.DeregisterCommand(_teleportCommand);
         CommandManager.DeregisterCommand(_worldDataCommand);
+        CommandManager.DeregisterCommand(_giveCommand);
         CommandManager.DeregisterCommand(_netSimCommand);
         CommandManager.DeregisterCommand(_doorCommand);
         CommandManager.DeregisterCommand(_flagsCommand);
@@ -3239,6 +3248,44 @@ internal abstract partial class ServerManager : IServerManager {
     #endregion
 
     #region World data (test command)
+
+    /// <summary>
+    /// Whether a PlayerData variable is a player's own, so that only that player's game holds it. One the mapping does
+    /// not know counts as such when a player is named.
+    /// </summary>
+    internal static bool IsPersonalValue(string name, bool playerNamed) =>
+        SaveDataMapping.Instance.PlayerDataVarProperties.TryGetValue(name, out var properties)
+            ? properties.Class == SaveDataMapping.SaveClass.Personal
+            : playerNamed;
+
+    /// <summary>
+    /// Read (<paramref name="value"/> null) or set a personal PlayerData variable in the game of a player. The server
+    /// stores nothing; <paramref name="reply"/> gets what that game answers.
+    /// </summary>
+    internal void AskPersonalValue(string name, string? value, ServerPlayerData? player, string by, Action<string> reply) {
+        var op = value == null ? "get" : "set";
+        if (player == null) {
+            var message = $"PlayerData '{name}' is personal: name the player, /wd {op} pd {name}" +
+                          (value == null ? " <player>" : " <value> <player>");
+            LogWorldData(op, "playerData", null, name, value, null, null, by, false, message);
+            reply(message);
+            return;
+        }
+
+        var request = new PersonalRequest { By = by };
+        if (value == null) {
+            request.Get = name;
+        } else {
+            request.Set = name;
+            request.Value = value;
+        }
+
+        Worlds.Ask(player.Id, request, text => {
+            var message = $"{player.Username}: {text}";
+            LogWorldData(op, "playerData", null, name, value, null, "Personal", by, true, message, player.Id);
+            reply(message);
+        });
+    }
 
     /// <summary>
     /// Remove the entity state (hp, last known status) the server stores for a scene. The server normally keeps it

@@ -179,6 +179,9 @@ internal class BossRewardManager {
     /// </summary>
     public Func<string, bool> RewardWaitsAtHome { get; set; } = _ => false;
 
+    /// <summary>The mod changed the character: what it has now is no grant of this player's own fight.</summary>
+    public void Rebaseline() => _baselinePlayerData = null;
+
     /// <summary>
     /// Start watching and applying.
     /// </summary>

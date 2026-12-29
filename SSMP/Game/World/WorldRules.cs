@@ -423,7 +423,7 @@ internal static class RuleCatalog {
     private static readonly HashSet<string> FixedInManhunt = [
         nameof(ServerSettings.BossDeathMode), nameof(ServerSettings.IsPvpEnabled), nameof(ServerSettings.TeamsEnabled),
         nameof(ServerSettings.AlwaysShowMapIcons), nameof(ServerSettings.OnlyBroadcastMapIconWithCompass),
-        nameof(ServerSettings.ReviveInBossFights)
+        nameof(ServerSettings.ReviveInBossFights), nameof(ServerSettings.CatchUpMode)
     ];
 
     /// <summary>
@@ -439,7 +439,7 @@ internal static class RuleCatalog {
         Gamemode.Manhunt when FixedInManhunt.Contains(settingId) => SettingLock.Fixed,
         Gamemode.Manhunt when !inLobby => SettingLock.Locked,
         Gamemode.SteelSoul when settingId is nameof(ServerSettings.BossDeathMode)
-            or nameof(ServerSettings.ReviveInBossFights) => SettingLock.Fixed,
+            or nameof(ServerSettings.ReviveInBossFights) or nameof(ServerSettings.CatchUpMode) => SettingLock.Fixed,
         Gamemode.SteelSoul when !OpenInSteelSoul.Contains(settingId) => SettingLock.Locked,
         _ => SettingLock.Open
     };
@@ -450,6 +450,7 @@ internal static class RuleCatalog {
             settings.BossDeathMode = (byte) BossDeathMode.Downed;
             // Their own way of bringing somebody back, or none
             settings.ReviveInBossFights = false;
+            settings.CatchUpMode = (byte) CatchUpMode.Off;
         }
 
         if (mode != Gamemode.Manhunt) return;

@@ -236,6 +236,8 @@ internal static class HistoryText {
                 return WorldEvents.Fleas.TryGetValue(entry.Subject, out var flea)
                     ? $"{players} rescued a flea in {flea.Area}."
                     : null;
+            case HistoryKind.CaughtUp:
+                return entry.Subject.Replace("<", "").Replace(">", "") + ".";
             case HistoryKind.Joined:
                 return $"{players} joined.";
             case HistoryKind.Left:

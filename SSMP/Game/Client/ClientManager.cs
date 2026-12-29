@@ -3,6 +3,7 @@
 // Work dated 2026-12-16 or earlier comes from the original project's entity-sync branch.
 // Changes:
 // 2026-12-27: the toll of a bell shrine is heard everywhere
+// 2026-12-29: catch-up of players and admin commands on their own values
 // 2026-12-27: the room sync tells who has a hidden Hornet
 // 2026-12-27: no chat lines for the ways out and in of a Manhunt match
 // 2026-11-15 to 2026-12-04: Enabled entity and save sync; a stopped player sends its position once more
@@ -516,6 +517,17 @@ internal partial class ClientManager : IClientManager {
         _worldSession.CharacterPicked += result => _difficultyManager.SetCharacterProfile(result.Difficulty, false);
         _worldSession.DifficultyChanged += profile => _difficultyManager.SetCharacterProfile(profile, true);
 
+        _catchUp = new CatchUpApplier(netClient) {
+            OwnCharacter = () => _saveManager.HasSessionCharacter && !HuntLink.Current.IsHunter,
+            IsDown = isOut,
+            Changed = line => {
+                _bossRewardManager.Rebaseline();
+                _history.Absorb(line);
+            }
+        };
+        _worldSession.CatchUp = _catchUp.CatchUp;
+        _worldSession.Personal = _catchUp.Handle;
+
         _huntManager = new HuntManager(
             netClient, _playerData, _worldSession, _bossDeathManager, _runManager, _worldSpectator,
             () => _username ?? "", () => MonoBehaviourUtil.Instance.StartCoroutine(RejoinThroughMenu())
@@ -618,6 +630,7 @@ internal partial class ClientManager : IClientManager {
             _entityManager.RegisterHooks();
             _saveManager.RegisterHooks();
             _bossRewardManager.RegisterHooks();
+            _catchUp.RegisterHooks();
             _history.Connect();
             _bellToll.RegisterHooks();
             _questSync.RegisterHooks();
@@ -669,6 +682,7 @@ internal partial class ClientManager : IClientManager {
             _entityManager.DeregisterHooks();
             _saveManager.DeregisterHooks();
             _bossRewardManager.DeregisterHooks();
+            _catchUp.DeregisterHooks();
             _history.Disconnect();
             _chatNews.Reset();
             _bellToll.DeregisterHooks();
@@ -700,6 +714,8 @@ internal partial class ClientManager : IClientManager {
         // Deregister application quit handler
         // ModHooks.ApplicationQuitHook -= OnApplicationQuit;
     }
+
+    private readonly CatchUpApplier _catchUp;
 
     /// <summary>Worlds and characters: picking, loading, uploading, the import into single player.</summary>
     private readonly WorldSession _worldSession;

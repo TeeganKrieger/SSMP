@@ -106,6 +106,9 @@ internal static class SettingCatalog {
             "Off", "Ask them first", "Bring everyone in"),
         Switch(nameof(ServerSettings.ShareBossRewards), Bosses, "Everyone gets boss rewards",
             "When a boss gives an ability or an item, every player gets it, even those who weren't there."),
+        Choice(nameof(ServerSettings.CatchUpMode), Bosses, "Catch-up for players",
+            "Whoever picks a character gets what more than half of the other characters have.",
+            "Off", "Abilities only", "Everything"),
         Switch(nameof(ServerSettings.ReviveInBossFights), Bosses, "Revive in boss fights",
             "Bind next to a downed friend during a boss fight: they get up, and you don't heal. " +
             "Needs \"Stay down until it's over\"."),

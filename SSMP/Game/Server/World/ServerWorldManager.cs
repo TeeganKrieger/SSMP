@@ -337,6 +337,7 @@ internal partial class ServerWorldManager : IDisposable {
             ApplyHeldDifficulties(true);
             _peers.Clear();
             _pending.Clear();
+            _asked.Clear();
             if (_save == null) return;
 
             var saved = !IsDirty || Save();
@@ -413,6 +414,7 @@ internal partial class ServerWorldManager : IDisposable {
 
         _peers.Remove(id);
         _pending.RemoveAll(p => p.Id == id);
+        ForgetAsked(id);
         if (_hunt != null && _peers.Values.All(p => p.Key != peer.Key)) _hunt.OnLeft(KeyOf(peer));
         if (peer.Character == null) return;
 
@@ -442,6 +444,9 @@ internal partial class ServerWorldManager : IDisposable {
                 break;
             case WorldMessageKind.DifficultyEdit:
                 OnDifficultyEdit(peer, message.Read<DifficultyEdit>());
+                break;
+            case WorldMessageKind.PersonalAnswer:
+                OnPersonalAnswer(peer, message.Read<PersonalAnswer>());
                 break;
             case WorldMessageKind.ListRequest:
                 if (MayEdit(peer)) SendList(peer);
@@ -829,7 +834,8 @@ internal partial class ServerWorldManager : IDisposable {
             Id = id, Name = character.Name, Save = character.Save?.ToString(), SaveCounter = character.SavedAt,
             // The runners of a match play their run by the rules that hold for them
             Gamemode = _save.Meta.Gamemode, Rules = runs && _hunt != null ? _runnerRules : _save.Rules, Difficulty = own,
-            Run = runs ? _run!.Describe(id) : null
+            Run = runs ? _run!.Describe(id) : null,
+            CatchUp = CatchUpOf(id)
         });
         TestEventLog.Log(
             "world_character_picked",

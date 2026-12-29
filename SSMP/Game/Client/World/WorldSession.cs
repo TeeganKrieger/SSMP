@@ -104,6 +104,12 @@ internal partial class WorldSession {
     /// <summary>The data of the character, just before the game loads it (or just after it made a new one).</summary>
     public event Action<PlayerData>? CharacterLoading;
 
+    /// <summary>The character is loaded; what it gets to catch up with the others, or null.</summary>
+    public Action<System.Collections.Generic.List<string>?>? CatchUp { get; set; }
+
+    /// <summary>An admin command for the loaded character, with where its answer goes.</summary>
+    public Action<PersonalRequest, Action<string>>? Personal { get; set; }
+
     /// <summary>The player leaves while still connected, before the last save.</summary>
     public event Action? BeforeLeaving;
 
@@ -326,6 +332,9 @@ internal partial class WorldSession {
                 case WorldMessageKind.Mirror:
                     OnMirror(message);
                     break;
+                case WorldMessageKind.PersonalRequest:
+                    OnPersonalRequest(message.Read<PersonalRequest>());
+                    break;
                 case WorldMessageKind.Difficulty:
                     DifficultyChanged?.Invoke(message.Read<DifficultyProfile>());
                     break;
@@ -513,6 +522,20 @@ internal partial class WorldSession {
 
     #region Loading
 
+    private void OnPersonalRequest(PersonalRequest request) {
+        var session = _session;
+        void Answer(string text) {
+            if (session != _session) return;
+
+            _netClient.SendWorldMessage(WorldMessage.Of(
+                WorldMessageKind.PersonalAnswer, new PersonalAnswer { Number = request.Number, Text = text }
+            ));
+        }
+
+        if (_state != State.Playing || Personal == null) Answer("Their character is not loaded yet, try again");
+        else Personal.Invoke(request, Answer);
+    }
+
     private void Load(string? json) {
         _state = State.Loading;
         var session = _session;
@@ -584,6 +607,7 @@ internal partial class WorldSession {
                     );
                     _saveManager.OnJoinSlotLoaded(data == null);
                     _characterLoaded();
+                    CatchUp?.Invoke(_picked?.CatchUp);
                 }
             );
         }

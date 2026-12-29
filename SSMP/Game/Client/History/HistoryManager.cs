@@ -92,6 +92,18 @@ internal class HistoryManager {
         _book.ClearShared();
     }
 
+    /// <summary>
+    /// The mod changed the character (catch-up, admin command): none of it is this player's own gain.
+    /// </summary>
+    /// <param name="caughtUp">The line about the catch-up for the page, or null.</param>
+    public void Absorb(string? caughtUp) {
+        _tracker.Reset();
+        var gameManager = global::GameManager.SilentInstance;
+        if (caughtUp == null || gameManager == null) return;
+
+        _book.Add(HistoryKind.CaughtUp, caughtUp, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), gameManager.PlayTime);
+    }
+
     /// <summary>Act 3 began while the player was elsewhere. Noted once per save slot.</summary>
     public void NoteActThree(string players) {
         var gameManager = global::GameManager.SilentInstance;

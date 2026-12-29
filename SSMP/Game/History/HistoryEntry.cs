@@ -16,6 +16,8 @@ internal enum HistoryKind : byte {
     Upgrade = 8,
     Wish = 9,
     Flea = 10,
+    /// <summary>The mod gave the player what most others had; the subject is the whole line.</summary>
+    CaughtUp = 11,
 
     /// <summary>Only on the network: the shared entry with this ID is taken back.</summary>
     Removed = 255
