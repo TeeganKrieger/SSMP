@@ -41,7 +41,7 @@ internal sealed partial class WebApp {
         var presets = RuleCatalog.Presets(mode);
         return presets.Count == 0
             ? ModeName(mode)
-            : $"{ModeName(mode)}, {presets.FirstOrDefault(p => p.Id == preset)?.Name ?? "Custom"}";
+            : $"{ModeName(mode)}, {presets.FirstOrDefault(p => p.Id == preset)?.Name ?? Texts.Get("gamemodes.custom")}";
     }
 
     /// <summary>The gamemode and every rule of the open world, null without one.</summary>

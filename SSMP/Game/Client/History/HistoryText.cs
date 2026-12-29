@@ -126,7 +126,7 @@ internal static class HistoryText {
                     return (text, Icon(icon) ?? PaneSign(InventoryPaneList.PaneTypes.Inv));
                 }
                 case NewsKind.World when NewsTables.BellPlaces.TryGetValue(subject, out var shrine):
-                    return (Texts.Get("chat_news.bell", ("players", players), ("bell_shrine", M(Texts.Get("chat_news.word_bell_shrine"))), ("shrine", shrine)),
+                    return (Texts.Get("chat_news.bell", ("players", players), ("bellShrine", M(Texts.Get("chat_news.word_bell_shrine"))), ("shrine", shrine)),
                         PaneSign(InventoryPaneList.PaneTypes.Map));
                 case NewsKind.World:
                     return WorldEvents.Opened.TryGetValue(subject, out var place)
@@ -174,8 +174,8 @@ internal static class HistoryText {
                     var what = subject.Split(':')[0];
                     var text = what switch {
                         "masks" => Texts.Get("chat_news.mask", ("players", players), ("mask", M(Texts.Get("chat_news.word_mask")))),
-                        "spool" => Texts.Get("chat_news.spool", ("players", players), ("silk_spool", M(Texts.Get("chat_news.word_silk_spool")))),
-                        "heart" => Texts.Get("chat_news.heart", ("players", players), ("silk_heart", M(Texts.Get("chat_news.word_silk_heart")))),
+                        "spool" => Texts.Get("chat_news.spool", ("players", players), ("silkSpool", M(Texts.Get("chat_news.word_silk_spool")))),
+                        "heart" => Texts.Get("chat_news.heart", ("players", players), ("silkHeart", M(Texts.Get("chat_news.word_silk_heart")))),
                         "needle" => Texts.Get("chat_news.needle", ("players", players), ("needle", M(Texts.Get("chat_news.word_needle")))),
                         _ => null
                     };

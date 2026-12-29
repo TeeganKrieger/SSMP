@@ -1,6 +1,7 @@
 'use strict';
 
 // Names of players, characters and worlds are not to be trusted: they only ever go into textContent.
+// Every word of the page comes from the server's texts.json ("web_page", see docs/texts.md) and goes in as text too.
 
 const $ = id => document.getElementById(id);
 const rows = new Map();
@@ -17,6 +18,44 @@ let lastChange = null;    // the last one in the queue, if it is a value that ha
 
 // A section can handle a controller itself: controllers.map = { hints, press, frame }, see pad.js
 const controllers = {};
+
+let texts = {};
+let allTexts = false;     // those of the whole page, not only of the login screen
+
+const placeholder = /\{([A-Za-z][A-Za-z0-9]*)\}/;
+
+// A text by its key, with its {placeholders} filled in
+function t(key, values = {}) {
+    return (texts[key] ?? key).split(placeholder)
+        .map((part, index) => index % 2 === 0 ? part : Object.hasOwn(values, part) ? values[part] : `{${part}}`)
+        .join('');
+}
+
+// The words that stand in the page itself. A child with data-ph stays and goes to the placeholder of its name
+function fillPage() {
+    for (const element of document.querySelectorAll('[data-text]')) {
+        const text = texts[element.dataset.text];
+        if (text === undefined) continue;
+        const inside = new Map([...element.querySelectorAll(':scope > [data-ph]')].map(e => [e.dataset.ph, e]));
+        const parts = text.split(placeholder).map((part, index) => index % 2 ? inside.get(part) ?? `{${part}}` : part);
+        for (const node of [...element.childNodes]) if (node.nodeType === 3) node.remove();
+        for (const child of inside.values()) child.remove();
+        // Before the ornaments of a word to press, after a drawing that leads it
+        element.classList.contains('word') ? element.prepend(...parts) : element.append(...parts);
+    }
+    for (const element of document.querySelectorAll('[data-label]')) {
+        if (texts[element.dataset.label] !== undefined) element.setAttribute('aria-label', t(element.dataset.label));
+    }
+}
+
+async function loadTexts() {
+    const { status, data } = await request('/api/texts');
+    if (status !== 200 || !data.texts) return false;
+    texts = data.texts;
+    allTexts = data.all;
+    fillPage();
+    return true;
+}
 
 function make(tag, className, text) {
     const element = document.createElement(tag);
@@ -81,7 +120,7 @@ async function request(path, body) {
     try {
         response = await fetch(path, options);
     } catch {
-        return { status: 0, data: { message: 'The server isn\'t answering.' } };
+        return { status: 0, data: { message: t('login.no_answer') } };
     }
     let data = {};
     try { data = await response.json(); } catch { /* not ours */ }
@@ -97,8 +136,8 @@ function change(path, body, quiet) {
         if (lastChange === body) lastChange = null;
         const { status, data } = await request(path, body);
         pending--;
-        if (status === 401 && path !== '/api/login') showLogin('Please log in again.');
-        else if (status !== 200) toast(data.message || 'That did not work.', true);
+        if (status === 401 && path !== '/api/login') showLogin(t('login.log_in_again'));
+        else if (status !== 200) toast(data.message || t('login.did_not_work'), true);
         else if (!quiet) toast(data.message);
         shownWorlds = '';
         await refresh();
@@ -133,14 +172,15 @@ async function refresh() {
         return;
     }
 
-    if (status === 200) {
+    // The words of the page come before the page is seen
+    if (status === 200 && (allTexts || await loadTexts() && allTexts)) {
         csrf = data.csrf;
         $('login').hidden = true;
         $('app').hidden = false;
         if (before === changes && pending === 0) show(data);
         if ((tab === 'world' || tab === 'characters') && (shownWorlds === '' || ++polls % 5 === 0)) await loadWorlds();
     } else {
-        $('status').textContent = data.message || 'The server isn\'t answering.';
+        $('status').textContent = data.message || t('login.no_answer');
     }
     clearTimeout(timer);
     timer = setTimeout(refresh, 2000);
@@ -148,10 +188,12 @@ async function refresh() {
 
 function show(state) {
     const count = state.players.length;
-    $('status').textContent = $('status').title = `${count} ${count === 1 ? 'player' : 'players'} online`
-        + ` · ${state.world === null ? 'no world' : 'world ' + state.world} · SSMP Server ${state.version}`;
+    const many = count === 1 ? 'one' : 'many';
+    const where = state.world === null ? 'no_world' : 'world';
+    $('status').textContent = $('status').title =
+        t(`footer.${many}_${where}`, { count, world: state.world, version: state.version });
     $('warning').hidden = !state.diskError;
-    $('warning').textContent = state.diskError ? `The world is NOT being saved right now: ${state.diskError}` : '';
+    $('warning').textContent = state.diskError ? t('footer.not_saved', { error: state.diskError }) : '';
     if (rows.size === 0) buildSettings(state.settings);
     for (const setting of state.settings) updateRow(setting);
     showWorldRules(state.gamemode);
@@ -226,7 +268,7 @@ function selectRow(entry) {
     explain();
 }
 
-const shown = (setting, value) => setting.isSwitch ? (value === 'true' ? 'On' : 'Off')
+const shown = (setting, value) => setting.isSwitch ? (value === 'true' ? t('settings.on') : t('settings.off'))
     : setting.choices ? setting.choices[Number(value)] : value;
 
 function explain() {
@@ -241,8 +283,10 @@ function explain() {
     }
     const facts = make('dl');
     const fact = (name, value) => facts.append(make('dt', '', name), make('dd', '', value));
-    if (!setting.isSwitch && !setting.choices) fact('Allowed', `${setting.min} to ${setting.max}`);
-    fact('Default', shown(setting, setting.def));
+    if (!setting.isSwitch && !setting.choices) {
+        fact(t('settings.allowed'), t('settings.range', { min: setting.min, max: setting.max }));
+    }
+    fact(t('settings.default'), shown(setting, setting.def));
     parts.push(facts);
     $('setting-details').replaceChildren(...parts);
 }
@@ -253,7 +297,7 @@ function buildRow(setting) {
     const name = make('span', 'name', setting.name);
     name.id = id + '-name';
     // Read out with the control; to be seen in the details
-    const help = make('p', '', `${setting.help} Default: ${shown(setting, setting.def)}.`);
+    const help = make('p', '', t('settings.help_with_default', { help: setting.help, value: shown(setting, setting.def) }));
     help.id = id + '-help';
     const needs = make('p');
     needs.id = id + '-needs';
@@ -321,14 +365,14 @@ function buildRow(setting) {
         entry.step = press;
         // For the mouse and the finger; the keyboard has the arrow keys of the field itself
         const arrow = (direction, label) => {
-            const element = button('', () => press(direction), 'arrow', `${label}: ${setting.name}`);
+            const element = button('', () => press(direction), 'arrow', t(label, { name: setting.name }));
             element.tabIndex = -1;
             element.append(ink('arrow', 20, 24));
             return element;
         };
         entry.atEnd = () => [Number(entry.setting.value) <= min, Number(entry.setting.value) >= max];
-        entry.less = arrow(-1, setting.choices ? 'Previous' : 'Less');
-        entry.more = arrow(1, setting.choices ? 'Next' : 'More');
+        entry.less = arrow(-1, setting.choices ? 'settings.previous' : 'settings.less');
+        entry.more = arrow(1, setting.choices ? 'settings.next' : 'settings.more');
         control.append(entry.less, input, entry.more);
         row.classList.add(setting.choices ? 'choice' : 'number');
     }
@@ -340,8 +384,8 @@ function buildRow(setting) {
     entry.reset = button('', () => {
         input.focus();
         change('/api/setting/reset', { id: setting.id }, true);
-    }, 'reset', 'Reset ' + setting.name);
-    entry.reset.title = 'Back to the default: ' + shown(setting, setting.def);
+    }, 'reset', t('settings.reset', { name: setting.name }));
+    entry.reset.title = t('settings.back_to_default', { value: shown(setting, setting.def) });
     entry.reset.append(ink('e-reset', 24, 24));
     row.append(name, control, entry.reset, help, needs);
     row.addEventListener('focusin', () => selectRow(entry));
@@ -382,8 +426,8 @@ function showRow(entry) {
     entry.shown = true;
     entry.row.classList.toggle('off', off);
     entry.row.classList.toggle('locked', locked);
-    entry.needs.textContent = locked ? 'Set when the world was created.'
-        : off ? `Turn on "${rows.get(setting.parent).setting.name}" to use this.` : '';
+    entry.needs.textContent = locked ? t('settings.set_at_creation')
+        : off ? t('settings.needs', { name: rows.get(setting.parent).setting.name }) : '';
     entry.input.disabled = off;
     entry.reset.disabled = off || setting.value === setting.def;
     if (entry.word) entry.word.textContent = shown(setting, setting.value);
@@ -537,8 +581,9 @@ class Lists {
 const playerLists = new Lists($('player-details'), $('players'));
 const worldLists = new Lists($('world-details'), $('characters'), $('worlds'));
 
-function action(text, name, key, onClick, className, disabled) {
-    const element = button(text, onClick, 'word ' + (className || ''), `${text} ${name}`);
+// The word and, for a screen reader, the word with the name: "kick" and "kick_label" in the file
+function action(word, name, key, onClick, className, disabled) {
+    const element = button(t(word), onClick, 'word ' + (className || ''), t(word + '_label', { name }));
     element.dataset.key = key;
     element.disabled = !!disabled;
     return element;
@@ -555,25 +600,26 @@ function showPlayers(players) {
         const confirmed = async (what, title, text) => {
             if (await ask({ title, text, ok: title, danger: true }) !== null) act(what);
         };
-        const room = player.area || 'Not in the game yet';
-        const team = player.team !== 'None' ? 'Team ' + player.team : '';
+        const room = player.area || t('players.no_room');
+        const team = player.team === 'None' ? ''
+            : t('players.team', { team: t('players.team_' + player.team.toLowerCase()) });
         return {
             key: String(player.id), name: player.name, ring: playerColour(player),
-            kind: player.admin ? 'Admin' : 'Player', colour: player.admin ? 'ochre' : '',
-            line: [room, team].filter(Boolean).join(' · '), hint: player.scene && 'Room: ' + player.scene,
-            lines: [room, team, player.admin ? 'Is an admin on this server.' : ''].filter(Boolean),
+            kind: player.admin ? t('players.admin') : t('players.player'), colour: player.admin ? 'ochre' : '',
+            line: [room, team].filter(Boolean).join(' · '), hint: player.scene && t('players.room', { room: player.scene }),
+            lines: [room, team, player.admin ? t('players.is_admin') : ''].filter(Boolean),
             actions: [
-                action(player.admin ? 'Remove admin' : 'Make admin', player.name, 'admin' + player.id,
+                action(player.admin ? 'players.remove_admin' : 'players.make_admin', player.name, 'admin' + player.id,
                     () => act(player.admin ? 'unadmin' : 'admin')),
-                action('Kick', player.name, 'kick' + player.id,
-                    () => confirmed('kick', 'Kick', `Kick ${player.name} from the server? They can join again right away.`)),
-                action('Ban', player.name, 'ban' + player.id,
-                    () => confirmed('ban', 'Ban',
-                        `Ban ${player.name}? They can't come back until you type "unban" in the server's window.`),
+                action('players.kick', player.name, 'kick' + player.id,
+                    () => confirmed('kick', t('players.kick'), t('players.kick_ask', { name: player.name }))),
+                action('players.ban', player.name, 'ban' + player.id,
+                    () => confirmed('ban', t('players.ban'),
+                        t('players.ban_ask', { name: player.name, command: 'unban' })),
                     'danger')
             ]
         };
-    }), 'Nobody is online right now.']);
+    }), t('players.nobody')]);
 }
 
 /* The gamemode and rules of the world, to read */
@@ -605,8 +651,6 @@ const matchRows = new Map();
 let shownMatch = '';
 let shownRecap = '';
 
-const phases = { lobby: 'In the lobby', loading: 'Starting', running: 'Running', paused: 'Paused' };
-
 function matchRow(rule) {
     const row = make('div', 'row choice');
     const name = make('span', 'name', rule.name);
@@ -624,13 +668,13 @@ function matchRow(rule) {
         send();
     };
     const arrow = (direction, label) => {
-        const element = button('', () => step(direction), 'arrow', `${label}: ${rule.name}`);
+        const element = button('', () => step(direction), 'arrow', t(label, { name: rule.name }));
         element.tabIndex = -1;
         element.append(ink('arrow', 20, 24));
         return element;
     };
     const control = make('div', 'control');
-    control.append(arrow(-1, 'Previous'), input, arrow(1, 'Next'));
+    control.append(arrow(-1, 'match.previous'), input, arrow(1, 'match.next'));
     input.addEventListener('change', send);
     row.addEventListener('focusin', () => {
         for (const other of matchRows.values()) mark(other.row, other.row === row);
@@ -661,9 +705,10 @@ function showMatch(hunt) {
     shownMatch = json;
     if (!hunt) return;
 
-    $('match-title').textContent = phases[hunt.phase];
-    const time = hunt.clock && (hunt.limit ? `${hunt.clock} of ${hunt.limit}` : hunt.clock);
-    $('match-note').textContent = [`Goal: ${hunt.goal}`, time, hunt.note].filter(Boolean).join(' · ');
+    $('match-title').textContent = t('match.phase_' + hunt.phase);
+    const time = hunt.clock && (hunt.limit
+        ? t('match.clock_of_limit', { clock: hunt.clock, limit: hunt.limit }) : hunt.clock);
+    $('match-note').textContent = [t('match.goal', { goal: hunt.goal }), time, hunt.note].filter(Boolean).join(' · ');
 
     $('match-teams').replaceChildren(...hunt.teams.map(team => {
         const column = make('div', 'team ' + team.team);
@@ -671,17 +716,17 @@ function showMatch(hunt) {
         const list = make('ul');
         for (const player of team.players) {
             const item = make('li', '', (player.order ? player.order + '. ' : '') + player.name);
-            if (player.role) item.append(make('span', 'role', ' ' + player.role));
+            if (player.role) item.append(make('span', 'role', ' ' + t('match.role_' + player.role)));
             list.append(item);
         }
-        column.append(team.players.length ? list : make('p', 'empty', 'Nobody'));
+        column.append(team.players.length ? list : make('p', 'empty', t('match.nobody')));
         return column;
     }));
 
-    $('match-rules-note').textContent = hunt.editable ? 'Changes count for the next match.' : 'Locked during the match.';
-    const presets = [...hunt.presets.map(p => ({ value: p.id, label: p.name })), { value: 'custom', label: 'Custom' }];
+    $('match-rules-note').textContent = hunt.editable ? t('match.editable') : t('match.locked');
+    const presets = [...hunt.presets.map(p => ({ value: p.id, label: p.name })), { value: 'custom', label: t('match.custom') }];
     let refocus = '';
-    const rules = [{ id: 'preset', group: '', name: 'Preset', help: 'A set of rules.', options: presets, value: hunt.preset },
+    const rules = [{ id: 'preset', group: '', name: t('match.preset'), help: t('match.preset_help'), options: presets, value: hunt.preset },
         ...hunt.rules];
     // Some rules only show beside certain others
     if ([...matchRows.keys()].join() !== rules.map(r => r.id).join()) {
@@ -718,7 +763,7 @@ function showRecap(recap) {
         const body = make('tbody');
         for (const player of data.players) {
             const row = make('tr');
-            const name = make('th', data.team, player.name + (player.turned ? ' (turned)' : ''));
+            const name = make('th', data.team, player.turned ? t('match.turned', { name: player.name }) : player.name);
             name.scope = 'row';
             row.append(name, ...player.values.map(value => make('td', '', value)));
             body.append(row);
@@ -733,21 +778,23 @@ function showRecap(recap) {
     highlights.append(...recap.highlights.map(text => make('li', '', text)));
     const timeline = make('ol', 'timeline');
     timeline.tabIndex = 0;
-    timeline.setAttribute('aria-label', 'Timeline');
+    timeline.setAttribute('aria-label', t('match.timeline'));
     for (const event of recap.events) {
         const item = make('li');
         item.append(make('span', 'at', event.at), make('span', '', event.text));
         timeline.append(item);
     }
-    $('match-recap').replaceChildren(make('h2', '', 'Last match'), divider(),
-        make('p', 'winner', recap.winner), make('p', 'note', `${recap.how} Length ${recap.length}.`),
-        highlights, tables, make('h3', '', 'Timeline'), timeline);
+    $('match-recap').replaceChildren(make('h2', '', t('match.last_match')), divider(),
+        make('p', 'winner', recap.winner), make('p', 'note', t('match.how_and_length', { how: recap.how, length: recap.length })),
+        highlights, tables, make('h3', '', t('match.timeline')), timeline);
 }
 
 /* Characters: names on the left, the difficulty of the chosen one in the middle. Changes are sent with "Save", not
    with every press: each one is told to everybody and written down */
 
-const lives = { bound: 'Dead', fallen: 'Dead for good' };
+// The word for a character that is dead, in the section given; nothing for one that lives
+const deadWord = (life, section) => life === 'bound' ? t(section + '.dead')
+    : life === 'fallen' ? t(section + '.dead_for_good') : '';
 const day = text => new Date(text).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 let characterData = null;
 let characterId = null;
@@ -806,8 +853,9 @@ function difficultyChanged(id, value) {
 }
 
 function buildDifficulty(choices) {
-    const preset = { id: 'preset', name: 'Preset', help: 'How hard the game is for this character.',
-        options: [...choices.presets.map(p => ({ value: p.id, label: p.name })), { value: 'custom', label: 'Custom' }] };
+    const preset = { id: 'preset', name: t('characters.preset'), help: t('characters.preset_help'),
+        options: [...choices.presets.map(p => ({ value: p.id, label: p.name })),
+            { value: 'custom', label: t('characters.custom') }] };
     for (const setting of [preset, ...choices.settings]) {
         const row = make('div', 'row choice');
         const name = make('span', 'name', setting.name);
@@ -824,13 +872,13 @@ function buildDifficulty(choices) {
             difficultyChanged(setting.id, next.value);
         };
         const arrow = (direction, label) => {
-            const element = button('', () => step(direction), 'arrow', `${label}: ${setting.name}`);
+            const element = button('', () => step(direction), 'arrow', t(label, { name: setting.name }));
             element.tabIndex = -1;
             element.append(ink('arrow', 20, 24));
             return element;
         };
         const control = make('div', 'control');
-        control.append(arrow(-1, 'Previous'), input, arrow(1, 'Next'));
+        control.append(arrow(-1, 'characters.previous'), input, arrow(1, 'characters.next'));
         input.addEventListener('change', () => difficultyChanged(setting.id, input.value));
         row.append(name, control);
         $('difficulty').append(row);
@@ -843,8 +891,8 @@ function showDifficulty() {
     const editable = !!characterData?.difficulty.editable;
     $('no-characters').hidden = !!character;
     $('difficulty').hidden = $('difficulty-save').hidden = $('character-details').hidden = !character;
-    $('difficulty-note').textContent = editable ? 'Admins can change the difficulty in a Standard world.'
-        : 'Set for good when the character was made.';
+    $('difficulty-note').textContent = editable ? t('characters.admins_can_change')
+        : t('characters.set_for_good');
     if (!character) return;
 
     const values = shownValues(character);
@@ -873,12 +921,17 @@ function showDifficulty() {
     $('difficulty-save').disabled = !(draft || !character.difficulty);
 
     const parts = [make('h3', '', character.name), divider()];
-    if (lives[character.life]) parts.push(make('p', 'needs', lives[character.life]));
-    parts.push(make('p', '', `Last played by ${character.lastPlayedBy || 'nobody'}, ${day(character.lastPlayed)}`));
-    if (!character.difficulty) parts.push(make('p', 'needs', 'No difficulty yet. Asked for when it is picked next.'));
-    if (editable) parts.push(make('p', '', 'In a boss fight a change counts after the fight.'));
+    const dead = deadWord(character.life, 'characters');
+    if (dead) parts.push(make('p', 'needs', dead));
+    parts.push(make('p', '', lastPlayed(character, 'characters')));
+    if (!character.difficulty) parts.push(make('p', 'needs', t('characters.no_difficulty')));
+    if (editable) parts.push(make('p', '', t('characters.in_boss_fight')));
     $('character-details').replaceChildren(...parts);
 }
+
+const lastPlayed = (character, section) => character.lastPlayedBy
+    ? t(section + '.last_played_by', { name: character.lastPlayedBy, date: day(character.lastPlayed) })
+    : t(section + '.last_played_by_nobody', { date: day(character.lastPlayed) });
 
 async function loadWorlds() {
     const { status, data } = await request('/api/worlds');
@@ -892,65 +945,75 @@ async function loadWorlds() {
     $('world-content').hidden = !data.playing;
     if (!data.playing) return;
 
+    // "what" is character or world, as the keys of the file say it
     const rename = async (path, ids, name, what) => {
-        const next = await ask({ title: 'Rename ' + what, text: `What should ${name} be called?`, label: 'New name', value: name, ok: 'Rename' });
+        const next = await ask({
+            title: t('world.rename_' + what), text: t('world.rename_ask', { name }), label: t('world.new_name'),
+            value: name, ok: t('world.rename')
+        });
         if (next !== null) change(path, { ...ids, action: 'rename', name: next });
     };
-    const remove = async (path, ids, name, what, text) => {
+    const remove = async (path, ids, name, what) => {
         const typed = await ask({
-            title: 'Delete ' + what, text, label: `To make sure, type the name: ${name}`, match: name, ok: 'Delete', danger: true
+            title: t('world.delete_' + what), text: t(`world.delete_${what}_ask`),
+            label: t('world.type_the_name', { name }), match: name, ok: t('world.delete'), danger: true
         });
         if (typed !== null) change(path, { ...ids, action: 'delete', confirm: typed });
     };
 
     const characters = data.characters.map(c => {
         const ids = { id: c.id };
-        const played = `${(c.playTime / 3600).toFixed(1)} hours`;
-        const complete = `${Math.round(c.completion)}% complete`;
-        const dead = lives[c.life];
+        const played = { hours: (c.playTime / 3600).toFixed(1), percent: Math.round(c.completion) };
+        const dead = deadWord(c.life, 'world');
         return {
             key: 'c' + c.id, name: c.name,
-            kind: dead || (c.inUse ? 'Playing now' : 'Character'), colour: dead ? 'red' : c.inUse ? 'green' : '',
-            line: `${played} · ${complete}`,
-            lines: [`Last played by ${c.lastPlayedBy || 'nobody'}, ${day(c.lastPlayed)}`, `${played}, ${complete}`,
-                c.preset ? 'Difficulty: ' + c.preset : ''].filter(Boolean),
+            kind: dead || (c.inUse ? t('world.playing_now') : t('world.character')),
+            colour: dead ? 'red' : c.inUse ? 'green' : '',
+            line: t('world.hours_and_complete', played),
+            lines: [lastPlayed(c, 'world'), t('world.hours_complete_line', played),
+                c.preset ? t('world.difficulty', { preset: c.preset }) : ''].filter(Boolean),
             actions: [
-                action('Rename', c.name, 'cr' + c.id, () => rename('/api/character', ids, c.name, 'character'), '', c.inUse),
-                action('Delete', c.name, 'cd' + c.id, () => remove('/api/character', ids, c.name, 'character',
-                    'The character is gone for good. There is no way to get it back.'), 'danger', c.inUse)
+                action('world.rename', c.name, 'cr' + c.id, () => rename('/api/character', ids, c.name, 'character'), '',
+                    c.inUse),
+                action('world.delete', c.name, 'cd' + c.id, () => remove('/api/character', ids, c.name, 'character'),
+                    'danger', c.inUse)
             ]
         };
     });
 
     const worlds = data.worlds.map(w => {
         const ids = { folder: w.folder };
+        const about = { mode: w.mode, act: w.act, date: day(w.lastPlayed) };
         const lines = [
-            w.runOver ? `${w.mode}. The run is over.` : w.mode,
-            `Act ${w.act}, last played ${day(w.lastPlayed)}`,
-            w.characters.length ? 'Characters: ' + w.characters.join(', ') : 'No characters',
-            'Folder: ' + w.folder
+            w.runOver ? t('world.run_over', about) : w.mode,
+            t('world.act_and_last_played', about),
+            w.characters.length ? t('world.with_characters', { names: w.characters.join(', ') })
+                : t('world.no_characters_here'),
+            t('world.folder', { folder: w.folder })
         ];
-        if (w.damaged) lines.push('The save was damaged, so this is from a backup.');
+        if (w.damaged) lines.push(t('world.damaged_note'));
         return {
             key: 'w' + w.folder, name: w.name, emblem: 'e-world',
-            kind: w.damaged ? 'Damaged: from a backup' : w.open ? 'Being played' : w.inUse ? 'In use' : 'World',
+            kind: w.damaged ? t('world.damaged') : w.open ? t('world.being_played')
+                : w.inUse ? t('world.in_use') : t('world.world'),
             colour: w.damaged ? 'red' : w.open || w.inUse ? 'green' : '',
-            line: `${w.mode === 'Standard' ? '' : w.mode + ' · '}Act ${w.act} · ${day(w.lastPlayed)}`,
+            line: t(w.standard ? 'world.line' : 'world.line_with_mode', about),
             lines,
             actions: [
-                action('Rename', w.name, 'wr' + w.folder, () => rename('/api/world', ids, w.name, 'world'), '', w.inUse),
-                action('Delete', w.name, 'wd' + w.folder, () => remove('/api/world', ids, w.name, 'world',
-                    'The world goes to the folder of deleted worlds. You can move it back by hand.'), 'danger', w.inUse)
+                action('world.rename', w.name, 'wr' + w.folder, () => rename('/api/world', ids, w.name, 'world'), '',
+                    w.inUse),
+                action('world.delete', w.name, 'wd' + w.folder, () => remove('/api/world', ids, w.name, 'world'),
+                    'danger', w.inUse)
             ]
         };
     });
     for (const folder of data.unreadable) {
         worlds.push({
-            key: 'u' + folder, name: folder, emblem: 'e-world', kind: 'Can\'t be read', colour: 'red',
-            lines: ['The save of this world can\'t be read.'], actions: []
+            key: 'u' + folder, name: folder, emblem: 'e-world', kind: t('world.unreadable'), colour: 'red',
+            lines: [t('world.unreadable_note')], actions: []
         });
     }
-    worldLists.fill([$('characters'), characters, 'Nobody has made a character in this world yet.'], [$('worlds'), worlds, 'There are no worlds yet.']);
+    worldLists.fill([$('characters'), characters, t('world.no_characters')], [$('worlds'), worlds, t('world.no_worlds')]);
 }
 
 /* Sections, login */
@@ -1001,7 +1064,7 @@ $('login-form').addEventListener('submit', async event => {
     submit.disabled = true;
     const { status, data } = await request('/api/login', { password: $('password').value });
     submit.disabled = false;
-    $('login-error').textContent = status === 200 ? '' : data.message || 'That did not work.';
+    $('login-error').textContent = status === 200 ? '' : data.message || t('login.did_not_work');
     if (status !== 200) return $('password').select();
     $('password').value = '';
     shownPlayers = shownWorlds = '';
@@ -1029,13 +1092,18 @@ $('difficulty-save').addEventListener('click', () => {
 
 $('reset-all').addEventListener('click', async () => {
     const yes = await ask({
-        title: 'Reset all', text: 'Set everything back to normal? This changes right away for everyone playing.'
-            + ([...rows.values()].some(e => isLocked(e.setting)) ? ' What was set with the world stays.' : ''),
-        ok: 'Reset all', danger: true
+        title: t('settings.reset_all'),
+        text: t([...rows.values()].some(e => isLocked(e.setting))
+            ? 'settings.reset_all_ask_world' : 'settings.reset_all_ask'),
+        ok: t('settings.reset_all'), danger: true
     });
     if (yes !== null) change('/api/settings/reset', {});
 });
 
 document.querySelectorAll('button.word').forEach(dress);
-select('settings');
-refresh();
+(async () => {
+    // Nothing is to be seen before there are words for it
+    while (!await loadTexts()) await new Promise(resolve => setTimeout(resolve, 2000));
+    select('settings');
+    refresh();
+})();

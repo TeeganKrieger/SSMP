@@ -3,6 +3,7 @@
 using System.Text.RegularExpressions;
 using SSMP.Game.Server;
 using SSMP.Logging;
+using SSMP.Util;
 
 namespace SSMPServer.Web;
 
@@ -54,43 +55,44 @@ internal sealed class SketchMap {
     /// one of <see cref="Main"/>, each with a clear match.
     /// </summary>
     private static readonly (string Rooms, string Area, SketchPlace Place)[] Apart = [
-        ("Bay_Island_Twins", "Twin Isles", new SketchPlace(19.1, 178.3, 764.2)),
-        ("Bay_Island_Tavern", "The Salty Shell", new SketchPlace(19.2, 162.6, 649.7)),
-        ("Bay_Island_Pillars", "The Pillars", new SketchPlace(19.2, 148.4, 586.1)),
-        ("Bay_Island_Clam", "Clambite Cove", new SketchPlace(19.3, 228.0, 685.5)),
-        ("Bay_Island_Test", "Sharpshoal Reef", new SketchPlace(19.3, 264.2, 816.9)),
-        ("Bay_Island", "Gamorga", new SketchPlace(19.3, 275.1, 522.6)),
-        ("Bay_Mansion", "Saltbreak Manor", new SketchPlace(19.2, 603.6, 662.2)),
-        ("Bay_Fort", "Scourer’s Fort", new SketchPlace(19.3, 504.8, 832.8)),
-        ("Bay_Cave", "Drowned Depths", new SketchPlace(19.3, 396.4, 570.1)),
-        ("Bay_Ship", "The Dauntilus", new SketchPlace(20.7, 229.4, 770.4)),
+        ("Bay_Island_Twins", "twin_isles", new SketchPlace(19.1, 178.3, 764.2)),
+        ("Bay_Island_Tavern", "salty_shell", new SketchPlace(19.2, 162.6, 649.7)),
+        ("Bay_Island_Pillars", "pillars", new SketchPlace(19.2, 148.4, 586.1)),
+        ("Bay_Island_Clam", "clambite_cove", new SketchPlace(19.3, 228.0, 685.5)),
+        ("Bay_Island_Test", "sharpshoal_reef", new SketchPlace(19.3, 264.2, 816.9)),
+        ("Bay_Island", "gamorga", new SketchPlace(19.3, 275.1, 522.6)),
+        ("Bay_Mansion", "saltbreak_manor", new SketchPlace(19.2, 603.6, 662.2)),
+        ("Bay_Fort", "scourers_fort", new SketchPlace(19.3, 504.8, 832.8)),
+        ("Bay_Cave", "drowned_depths", new SketchPlace(19.3, 396.4, 570.1)),
+        ("Bay_Ship", "dauntilus", new SketchPlace(20.7, 229.4, 770.4)),
         // Not on the picture
-        ("Bay_Treasure_Island", "Hatchery Rock", new SketchPlace(null, 0, 0)),
-        ("Bay_Armada", "Hatchery Rock", new SketchPlace(null, 0, 0)),
-        ("Bay_Raft", "The open sea", new SketchPlace(null, 0, 0)),
-        ("Bay_Open_Sea", "The open sea", new SketchPlace(null, 0, 0)),
-        ("Abandoned_Town", "Surface", new SketchPlace(null, 0, 0)),
-        ("Cradle_Destroyed_Challenge", "Surface", new SketchPlace(null, 0, 0))
+        ("Bay_Treasure_Island", "hatchery_rock", new SketchPlace(null, 0, 0)),
+        ("Bay_Armada", "hatchery_rock", new SketchPlace(null, 0, 0)),
+        ("Bay_Raft", "open_sea", new SketchPlace(null, 0, 0)),
+        ("Bay_Open_Sea", "open_sea", new SketchPlace(null, 0, 0)),
+        ("Abandoned_Town", "surface", new SketchPlace(null, 0, 0)),
+        ("Cradle_Destroyed_Challenge", "surface", new SketchPlace(null, 0, 0))
     ];
 
     /// <summary>
-    /// The zones of the game with the names it gives them in English. Those without a name there are made readable by
-    /// <see cref="Readable"/>.
+    /// The zones of the game and their names in "map_areas" of texts.json, as the game calls them in English. Those
+    /// without a name there are made readable by <see cref="Readable"/>. The areas of <see cref="Apart"/> are names of
+    /// "map_areas" too.
     /// </summary>
     private static readonly Dictionary<string, string> Zones = new() {
-        ["PATH_OF_BONE"] = "The Marrow", ["GREYMOOR"] = "Greymoor", ["SHELLWOOD_THICKET"] = "Shellwood",
-        ["RED_CORAL_GORGE"] = "Sands of Karak", ["CITY_OF_SONG"] = "Choral Chambers", ["THE_SLAB"] = "The Slab",
-        ["DUSTPENS"] = "Sinner’s Road", ["BELLTOWN"] = "Bellhart", ["HUNTERS_NEST"] = "Hunter’s March",
-        ["BONETOWN"] = "Bone Bottom", ["MOSS_CAVE"] = "Moss Grotto", ["PHARLOOM_BAY"] = "Pharloom Bay",
-        ["DOCKS"] = "Deep Docks", ["WILDS"] = "Far Fields", ["WEAVER_SHRINE"] = "Weavenest Atla",
-        ["BONECHURCH"] = "Ruined Chapel", ["MOSSTOWN"] = "Mosshome", ["LIBRARY"] = "Whispering Vaults",
-        ["CLOVER"] = "Verdania", ["UNDERSTORE"] = "Underworks", ["COG_CORE"] = "Cogwork Core", ["PEAK"] = "Mount Fay",
-        ["DUST_MAZE"] = "The Mist", ["WARD"] = "Whiteward", ["HANG"] = "High Halls", ["ARBORIUM"] = "Memorium",
-        ["CRADLE"] = "The Cradle", ["PILGRIMS_REST"] = "Pilgrim’s Rest", ["HALFWAY_HOUSE"] = "Halfway Home",
-        ["JUDGE_STEPS"] = "Blasted Steps", ["MEMORY"] = "Memory", ["CRAWLSPACE"] = "Wormways",
-        ["WISP"] = "Wisp Thicket", ["SWAMP"] = "Bilewater", ["ABYSS"] = "The Abyss", ["AQUEDUCT"] = "Putrified Ducts",
-        ["SURFACE"] = "Surface", ["FRONT_GATE"] = "Grand Gate", ["KELP_FOREST"] = "Drowned Depths",
-        ["BAY_FORT"] = "Scourer’s Fort", ["UNDERSEA"] = "Undersea"
+        ["PATH_OF_BONE"] = "marrow", ["GREYMOOR"] = "greymoor", ["SHELLWOOD_THICKET"] = "shellwood",
+        ["RED_CORAL_GORGE"] = "sands_of_karak", ["CITY_OF_SONG"] = "choral_chambers", ["THE_SLAB"] = "slab",
+        ["DUSTPENS"] = "sinners_road", ["BELLTOWN"] = "bellhart", ["HUNTERS_NEST"] = "hunters_march",
+        ["BONETOWN"] = "bone_bottom", ["MOSS_CAVE"] = "moss_grotto", ["PHARLOOM_BAY"] = "pharloom_bay",
+        ["DOCKS"] = "deep_docks", ["WILDS"] = "far_fields", ["WEAVER_SHRINE"] = "weavenest_atla",
+        ["BONECHURCH"] = "ruined_chapel", ["MOSSTOWN"] = "mosshome", ["LIBRARY"] = "whispering_vaults",
+        ["CLOVER"] = "verdania", ["UNDERSTORE"] = "underworks", ["COG_CORE"] = "cogwork_core", ["PEAK"] = "mount_fay",
+        ["DUST_MAZE"] = "mist", ["WARD"] = "whiteward", ["HANG"] = "high_halls", ["ARBORIUM"] = "memorium",
+        ["CRADLE"] = "cradle", ["PILGRIMS_REST"] = "pilgrims_rest", ["HALFWAY_HOUSE"] = "halfway_home",
+        ["JUDGE_STEPS"] = "blasted_steps", ["MEMORY"] = "memory", ["CRAWLSPACE"] = "wormways",
+        ["WISP"] = "wisp_thicket", ["SWAMP"] = "bilewater", ["ABYSS"] = "abyss", ["AQUEDUCT"] = "putrified_ducts",
+        ["SURFACE"] = "surface", ["FRONT_GATE"] = "grand_gate", ["KELP_FOREST"] = "drowned_depths",
+        ["BAY_FORT"] = "scourers_fort", ["UNDERSEA"] = "undersea"
     };
 
     /// <summary>The zone of the whole Citadel, also given to rooms that the map has in one of its parts.</summary>
@@ -149,17 +151,21 @@ internal sealed class SketchMap {
     /// The name of the area a player is in. The name of a room is never shown.
     /// </summary>
     public static string Area(ServerPlayerData player) {
-        if (player.Whereabouts is not { } at) return player.Room.Name.Length == 0 ? "" : "Unknown area";
+        if (player.Whereabouts is not { } at) return player.Room.Name.Length == 0 ? "" : AreaName("unknown");
 
         foreach (var (rooms, area, _) in Apart) {
-            if (IsRoom(at.MapRoom, rooms) || IsRoom(at.Scene, rooms)) return area;
+            if (IsRoom(at.MapRoom, rooms) || IsRoom(at.Scene, rooms)) return AreaName(area);
         }
 
         var zone = at.Zone is "" or "NONE" || at.Zone == Citadel && at.MapZone is not ("" or "NONE")
             ? at.MapZone
             : at.Zone;
-        return zone is "" or "NONE" ? "Unknown area" : Zones.GetValueOrDefault(zone) ?? Readable(zone);
+        if (zone is "" or "NONE") return AreaName("unknown");
+
+        return Zones.TryGetValue(zone, out var known) ? AreaName(known) : Readable(zone);
     }
+
+    private static string AreaName(string name) => Texts.Get($"map_areas.{name}");
 
     /// <summary>
     /// Where the player is on the picture, or was last: null if never on it. Current is false for a last place, and

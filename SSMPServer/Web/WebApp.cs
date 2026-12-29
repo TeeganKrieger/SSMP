@@ -190,6 +190,27 @@ internal sealed partial class WebApp : IDisposable {
         return memory.ToArray();
     }
 
+    #region Texts
+
+    private const string PagePrefix = "web_page.";
+
+    /// <summary>
+    /// The texts of the page from texts.json, their keys without "web_page.". The page puts them in as text, never as
+    /// HTML.
+    /// </summary>
+    private static HttpResponse PageTexts(bool loggedIn) => Object(200, new {
+        all = loggedIn,
+        texts = Texts.Section(loggedIn ? PagePrefix : "web_page.login.")
+            .ToDictionary(entry => entry.Key[PagePrefix.Length..], entry => entry.Value)
+    });
+
+    /// <summary>The two texts that must be there without JavaScript, written into the HTML as text.</summary>
+    private static byte[] FrontPage(byte[] page) => Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(page)
+        .Replace("{{title}}", WebUtility.HtmlEncode(Texts.Get("web_page.login.title")))
+        .Replace("{{no_script}}", WebUtility.HtmlEncode(Texts.Get("web_page.login.no_script"))));
+
+    #endregion
+
     #region Requests
 
     /// <summary>
@@ -220,8 +241,11 @@ internal sealed partial class WebApp : IDisposable {
         }
 
         if (request.Method is "GET" or "HEAD") {
+            // Before the login only what the login screen says, nothing about the server
+            if (request.Path == "/api/texts") return PageTexts(Auth.Find(Token(request)) != null);
+
             if (Files.TryGetValue(request.Path, out var file)) {
-                return new HttpResponse(200, file.Type, file.Content) {
+                return new HttpResponse(200, file.Type, request.Path == "/" ? FrontPage(file.Content) : file.Content) {
                     PictureHost = request.Path == "/" ? _map?.Host : null
                 };
             }
@@ -508,7 +532,9 @@ internal sealed partial class WebApp : IDisposable {
             worlds = worlds.Select(w => new {
                 folder = w.Folder, name = w.Meta.Name, act = w.Meta.Act, lastPlayed = w.Meta.LastPlayed,
                 characters = w.Characters.Select(c => c.Name), open = w.Folder == open,
-                mode = ModeLine(w.Meta.Gamemode, w.Meta.Preset), runOver = w.Meta.RunOver,
+                mode = ModeLine(w.Meta.Gamemode, w.Meta.Preset),
+                // The page cannot tell by the name of the gamemode, which may be worded anew
+                standard = w.Meta.Gamemode == Gamemode.Standard, runOver = w.Meta.RunOver,
                 inUse = w.Folder == open || store.IsHeld(w.Folder), damaged = w.FromBackup
             }),
             unreadable,

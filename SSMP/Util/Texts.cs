@@ -38,6 +38,10 @@ internal static class Texts {
     public static IReadOnlyDictionary<string, string> Table(string section, params string[] keys) =>
         keys.ToDictionary(key => key, key => Get($"{section}.{key}"));
 
+    /// <summary>Every text whose key starts so, by key, for the web page that fills them in itself.</summary>
+    public static IEnumerable<KeyValuePair<string, string>> Section(string prefix) =>
+        (_texts ?? Load()).Where(entry => entry.Key.StartsWith(prefix, StringComparison.Ordinal));
+
     /// <summary>The text of a key, with its placeholders filled in.</summary>
     /// <param name="key">The path of the entry in the file, with points.</param>
     /// <param name="values">What stands for each placeholder.</param>

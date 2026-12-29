@@ -381,23 +381,23 @@
         const text = isText(active());
         const row = !asking && !login && tab === 'settings' && selected?.row.contains(active());
         let list;
-        if (text) list = [['pad-right', 'Leave the field']];
+        if (text) list = [['pad-right', t('login.hint_leave_field')]];
         else if (own) list = [...typeof own === 'function' ? own() : own];
-        else if (row) list = [['pad-move', 'Change'], ['pad-up', 'Reset'], ['pad-right', 'Back']];
-        else if (asking) list = [['pad-down', 'Select'], ['pad-right', 'Cancel']];
-        else if (login) list = [['pad-down', 'Select']];
+        else if (row) list = [['pad-move', t('controller.change')], ['pad-up', t('controller.reset')], ['pad-right', t('controller.back')]];
+        else if (asking) list = [['pad-down', t('login.hint_select')], ['pad-right', t('controller.cancel')]];
+        else if (login) list = [['pad-down', t('login.hint_select')]];
         else {
-            list = [['pad-down', 'Select']];
-            if (lists()?.details.contains(active()) || active() === $('logout')) list.push(['pad-right', 'Back']);
+            list = [['pad-down', t('login.hint_select')]];
+            if (lists()?.details.contains(active()) || active() === $('logout')) list.push(['pad-right', t('controller.back')]);
         }
-        if (!asking && !login) list.push(['pad-shoulders', 'Section']);
+        if (!asking && !login) list.push(['pad-shoulders', t('controller.section')]);
 
         const host = asking ? $('ask').querySelector('form') : login ? $('login').querySelector('.gate') : $('app');
         const key = JSON.stringify(list) + text;
         if (hints.parentElement !== host) host.append(hints);
         else if (key === shownHints) return;
         shownHints = key;
-        hints.replaceChildren(...text ? [make('p', '', 'Use a keyboard to type here.')] : [], ...list.map(([name, words]) => {
+        hints.replaceChildren(...text ? [make('p', '', t('login.hint_type'))] : [], ...list.map(([name, words]) => {
             const wide = name === 'pad-shoulders' || name === 'pad-triggers';
             const element = make('span', '');
             element.append(ink(name, wide ? 48 : 32, 32, wide ? 'wide' : ''), words);

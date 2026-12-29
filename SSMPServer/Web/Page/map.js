@@ -54,8 +54,9 @@ class SketchMap {
             return element;
         };
         $('map-tools').append(
-            tool('−', 'Zoom out', () => this.zoomBy(1 / 1.5), 'sign'), tool('+', 'Zoom in', () => this.zoomBy(1.5), 'sign'),
-            tool('All players', 'Show all players', () => this.showAll())
+            tool('−', t('map.zoom_out'), () => this.zoomBy(1 / 1.5), 'sign'),
+            tool('+', t('map.zoom_in'), () => this.zoomBy(1.5), 'sign'),
+            tool(t('map.all_players'), t('map.show_all'), () => this.showAll())
         );
     }
 
@@ -64,7 +65,9 @@ class SketchMap {
         link.href = this.picture.page;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        $('map-credit').append('Sketch map from ', link, ', artwork by Team Cherry');
+        // The link stands where the text says {site}
+        const [before, after = ''] = t('map.credit').split('{site}');
+        $('map-credit').append(before, link, after);
     }
 
     listen() {
@@ -322,8 +325,8 @@ class SketchMap {
         this.stage.hidden = $('map-tools').hidden = true;
         const box = $('map-failed');
         box.replaceChildren(
-            make('p', '', `The map cannot be loaded from ${this.picture.site} right now. The list still says where everybody is.`),
-            button('Try again', () => this.retry(), 'word')
+            make('p', '', t('map.failed', { site: this.picture.site })),
+            button(t('map.try_again'), () => this.retry(), 'word')
         );
         box.hidden = false;
         this.list();
@@ -430,7 +433,8 @@ class SketchMap {
         }
         pin.style.setProperty('--player', playerColour(player));
         pin.lastChild.textContent = player.name;
-        pin.title = player.at === 'last' ? `${player.name} was here last` : `${player.name}, ${player.area}`;
+        pin.title = player.at === 'last' ? t('map.was_here', { name: player.name })
+            : t('map.pin', { name: player.name, area: player.area });
         pin.setAttribute('aria-label', pin.title);
         pin.classList.toggle('last', player.at === 'last');
         pin.classList.toggle('chosen', player.id === this.followed);
@@ -440,14 +444,15 @@ class SketchMap {
     /* The list beside the map */
 
     list() {
-        const time = seconds => seconds < 60 ? 'just arrived' : seconds < 3600 ? `for ${Math.floor(seconds / 60)} min`
-            : `for ${Math.floor(seconds / 3600)} h ${Math.floor(seconds % 3600 / 60)} min`;
+        const stay = (area, seconds) => seconds < 60 ? t('map.just_arrived', { area })
+            : seconds < 3600 ? t('map.for_minutes', { area, minutes: Math.floor(seconds / 60) })
+            : t('map.for_hours', { area, hours: Math.floor(seconds / 3600), minutes: Math.floor(seconds % 3600 / 60) });
         const rows = this.players.map(player => ({
             player,
-            where: player.area ? `${player.area}, ${time(player.seconds)}` : 'Not in the game yet',
+            where: player.area ? stay(player.area, player.seconds) : t('map.no_room'),
             note: !player.area || player.at === 'here' ? ''
-                : player.at === 'undrawn' ? 'This place is not on the map'
-                : player.x !== null ? 'Not on the map; shown where they were last' : 'Exact place not known'
+                : player.at === 'undrawn' ? t('map.not_drawn')
+                : player.x !== null ? t('map.last_place') : t('map.unknown_place')
         }));
         const json = JSON.stringify([rows.map(r => [r.player.id, r.player.name, r.player.scene, r.where, r.note]), this.followed, this.failed]);
         if (json === this.listed) return;
@@ -473,14 +478,15 @@ class SketchMap {
             element.append(portrait(), text);
             element.style.setProperty('--player', playerColour(player));
             element.dataset.key = player.id;
-            element.title = [place && (this.followed === player.id ? 'Stop following' : 'Follow'), player.scene && 'Room: ' + player.scene]
+            element.title = [place && (this.followed === player.id ? t('map.stop_following') : t('map.follow')),
+                player.scene && t('map.room', { room: player.scene })]
                 .filter(Boolean).join(' · ');
             if (place) element.setAttribute('aria-pressed', String(this.followed === player.id));
             else element.setAttribute('aria-disabled', 'true');
             return element;
         });
-        box.replaceChildren(make('h3', '', 'Players'), divider(),
-            ...entries.length ? entries : [make('p', 'empty', 'Nobody is online.')]);
+        box.replaceChildren(make('h3', '', t('map.players')), divider(),
+            ...entries.length ? entries : [make('p', 'empty', t('map.nobody'))]);
         if (focused !== null) entries.find(e => e.dataset.key === focused)?.focus();
     }
 }
@@ -491,8 +497,9 @@ class SketchMap {
     let step = null;
     addEventListener('DOMContentLoaded', () => {
         controllers.map = {
-            hints: () => theMap?.failed ? [['pad-down', 'Try again']] : [['pad-stick', 'Move the map'],
-                ['pad-triggers', 'Zoom'], ['pad-down', 'Next player'], ['pad-up', 'All players']],
+            hints: () => theMap?.failed ? [['pad-down', t('controller.try_again')]] : [['pad-stick', t('controller.move_map')],
+                ['pad-triggers', t('controller.zoom')], ['pad-down', t('controller.next_player')],
+                ['pad-up', t('controller.all_players')]],
             press(button) {
                 if (!theMap) return false;
                 if (theMap.failed) {

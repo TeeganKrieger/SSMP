@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>SSMP Server</title>
+<title>{{title}}</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/garamond.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
@@ -14,22 +14,22 @@
 <script src="/pad.js" defer></script>
 </head>
 <body>
-<noscript><p class="no-script">This page needs JavaScript.</p></noscript>
+<noscript><p class="no-script">{{no_script}}</p></noscript>
 
 <main id="login" hidden>
 <svg class="bells left" viewBox="0 0 620 640" aria-hidden="true"><use href="/ink.svg#bells"/></svg>
 <svg class="bells right" viewBox="0 0 620 640" aria-hidden="true"><use href="/ink.svg#bells"/></svg>
 <div class="gate">
 <svg class="head" viewBox="0 0 230 54" aria-hidden="true"><use href="/ink.svg#head"/></svg>
-<h1>SSMP Server</h1>
+<h1 data-text="login.title"></h1>
 <svg class="foot" viewBox="0 0 200 40" aria-hidden="true"><use href="/ink.svg#foot"/></svg>
 <form id="login-form" method="post">
-<label for="password">Password</label>
+<label for="password" data-text="login.password"></label>
 <input id="password" class="line" name="password" type="password" autocomplete="current-password" required maxlength="200">
 <p id="login-error" class="error" role="alert"></p>
-<button type="submit" class="word">Enter</button>
+<button type="submit" class="word" data-text="login.enter"></button>
 </form>
-<p class="note">The server showed the password in its window when it first started. Lost it? Type <code>webpassword</code> there to get a new one.</p>
+<p class="note" data-text="login.lost"><code data-ph="command">webpassword</code></p>
 </div>
 </main>
 
@@ -40,18 +40,18 @@
 <h1 id="page-name"></h1>
 <svg class="sprig" viewBox="0 0 240 64" aria-hidden="true"><use href="/ink.svg#sprig"/></svg>
 <svg class="taper out" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><use href="/ink.svg#taper"/></svg>
-<nav aria-label="Sections">
-<button type="button" id="previous" class="arrow" tabindex="-1" aria-label="Previous section"><svg viewBox="0 0 20 24" aria-hidden="true"><use href="/ink.svg#arrow"/></svg></button>
+<nav data-label="header.sections">
+<button type="button" id="previous" class="arrow" tabindex="-1" data-label="header.previous"><svg viewBox="0 0 20 24" aria-hidden="true"><use href="/ink.svg#arrow"/></svg></button>
 <!-- A further section: one tab here, one panel below, its emblem in ink.svg -->
-<div class="tabs" role="tablist" aria-label="Sections">
-<button type="button" role="tab" id="tab-settings" aria-controls="panel-settings"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-settings"/></svg><span>Settings</span></button>
-<button type="button" role="tab" id="tab-players" aria-controls="panel-players"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-players"/></svg><span>Players</span></button>
-<button type="button" role="tab" id="tab-world" aria-controls="panel-world"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-world"/></svg><span>World</span></button>
-<button type="button" role="tab" id="tab-match" aria-controls="panel-match" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-match"/></svg><span>Match</span></button>
-<button type="button" role="tab" id="tab-characters" aria-controls="panel-characters" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-one"/></svg><span>Characters</span></button>
-<button type="button" role="tab" id="tab-map" aria-controls="panel-map" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-map"/></svg><span>Map</span></button>
+<div class="tabs" role="tablist" data-label="header.sections">
+<button type="button" role="tab" id="tab-settings" aria-controls="panel-settings"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-settings"/></svg><span data-text="header.settings"></span></button>
+<button type="button" role="tab" id="tab-players" aria-controls="panel-players"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-players"/></svg><span data-text="header.players"></span></button>
+<button type="button" role="tab" id="tab-world" aria-controls="panel-world"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-world"/></svg><span data-text="header.world"></span></button>
+<button type="button" role="tab" id="tab-match" aria-controls="panel-match" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-match"/></svg><span data-text="header.match"></span></button>
+<button type="button" role="tab" id="tab-characters" aria-controls="panel-characters" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-one"/></svg><span data-text="header.characters"></span></button>
+<button type="button" role="tab" id="tab-map" aria-controls="panel-map" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><use href="/ink.svg#e-map"/></svg><span data-text="header.map"></span></button>
 </div>
-<button type="button" id="next" class="arrow" tabindex="-1" aria-label="Next section"><svg viewBox="0 0 20 24" aria-hidden="true"><use href="/ink.svg#arrow"/></svg></button>
+<button type="button" id="next" class="arrow" tabindex="-1" data-label="header.next"><svg viewBox="0 0 20 24" aria-hidden="true"><use href="/ink.svg#arrow"/></svg></button>
 </nav>
 <svg class="taper in" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><use href="/ink.svg#taper"/></svg>
 </header>
@@ -62,45 +62,45 @@
 <section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings">
 <div class="menu">
 <svg class="head" viewBox="0 0 230 54" aria-hidden="true"><use href="/ink.svg#head"/></svg>
-<div id="group-menu" class="group-menu" role="group" aria-label="Groups of settings"></div>
+<div id="group-menu" class="group-menu" role="group" data-label="settings.groups"></div>
 <svg class="foot" viewBox="0 0 200 40" aria-hidden="true"><use href="/ink.svg#foot"/></svg>
-<p class="note">Changes work right away and are saved.</p>
-<button type="button" id="reset-all" class="quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/ink.svg#e-reset"/></svg>Reset all</button>
+<p class="note" data-text="settings.saved_note"></p>
+<button type="button" id="reset-all" class="quiet" data-text="settings.reset_all"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="/ink.svg#e-reset"/></svg></button>
 </div>
 <div class="scroll"><div id="groups"></div></div>
 <svg class="crest" viewBox="0 0 500 400" aria-hidden="true"><use href="/ink.svg#crest"/></svg>
-<aside id="setting-details" class="details" aria-label="Details"></aside>
+<aside id="setting-details" class="details" data-label="settings.details"></aside>
 </section>
 
 <section id="panel-players" class="panel lists" role="tabpanel" aria-labelledby="tab-players" hidden>
 <div class="scroll">
-<h2 id="players-title">Online</h2>
+<h2 id="players-title" data-text="players.online"></h2>
 <svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
 <div id="players" class="entries" aria-labelledby="players-title"></div>
 </div>
 <svg class="crest" viewBox="0 0 500 400" aria-hidden="true"><use href="/ink.svg#crest"/></svg>
-<aside id="player-details" class="details" aria-label="Details"></aside>
+<aside id="player-details" class="details" data-label="players.details"></aside>
 </section>
 
 <section id="panel-world" class="panel lists" role="tabpanel" aria-labelledby="tab-world" hidden>
 <div class="scroll">
-<p id="no-world" hidden>This server isn't running a world. You can set one with "World" in consolesettings.json.</p>
+<p id="no-world" hidden data-text="world.no_world"></p>
 <div id="world-content">
 <h2 id="mode-title"></h2>
 <svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
-<p class="note" id="mode-note">Set when the world was created.</p>
+<p class="note" id="mode-note" data-text="world.set_at_creation"></p>
 <dl id="world-rules" aria-labelledby="mode-title"></dl>
-<h2 id="characters-title">Characters</h2>
+<h2 id="characters-title" data-text="world.characters"></h2>
 <svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
-<p class="note">Everyone's characters in the world you're playing.</p>
+<p class="note" data-text="world.characters_note"></p>
 <div id="characters" class="entries" aria-labelledby="characters-title"></div>
-<h2 id="worlds-title">Worlds</h2>
+<h2 id="worlds-title" data-text="world.worlds"></h2>
 <svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
-<p class="note">You can't rename or delete the world you're playing. Deleted worlds go to the folder <code>worlds/deleted</code>.</p>
+<p class="note" data-text="world.worlds_note"><code data-ph="folder">worlds/deleted</code></p>
 <div id="worlds" class="entries" aria-labelledby="worlds-title"></div>
 </div>
 </div>
-<aside id="world-details" class="details" aria-label="Details"></aside>
+<aside id="world-details" class="details" data-label="world.details"></aside>
 </section>
 
 <section id="panel-match" class="panel full" role="tabpanel" aria-labelledby="tab-match" hidden>
@@ -109,7 +109,7 @@
 <svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
 <p class="note" id="match-note"></p>
 <div id="match-teams"></div>
-<h2 id="match-rules-title">Rules</h2>
+<h2 id="match-rules-title" data-text="match.rules"></h2>
 <svg class="divider" viewBox="0 0 240 20" aria-hidden="true"><use href="/ink.svg#divider"/></svg>
 <p class="note" id="match-rules-note"></p>
 <div id="match-rules" class="rows" role="group" aria-labelledby="match-rules-title"></div>
@@ -120,27 +120,27 @@
 <section id="panel-characters" class="panel" role="tabpanel" aria-labelledby="tab-characters" hidden>
 <div class="menu">
 <svg class="head" viewBox="0 0 230 54" aria-hidden="true"><use href="/ink.svg#head"/></svg>
-<div id="character-menu" class="group-menu" role="group" aria-label="Characters"></div>
+<div id="character-menu" class="group-menu" role="group" data-label="characters.menu"></div>
 <svg class="foot" viewBox="0 0 200 40" aria-hidden="true"><use href="/ink.svg#foot"/></svg>
 <p class="note" id="difficulty-note"></p>
 </div>
 <div class="scroll">
-<p id="no-characters" class="empty" hidden>Nobody has made a character in this world yet.</p>
-<div id="difficulty" class="rows" role="group" aria-label="Difficulty"></div>
-<button type="button" id="difficulty-save" class="word">Save</button>
+<p id="no-characters" class="empty" hidden data-text="characters.nobody"></p>
+<div id="difficulty" class="rows" role="group" data-label="characters.difficulty"></div>
+<button type="button" id="difficulty-save" class="word" data-text="characters.save"></button>
 </div>
-<aside id="character-details" class="details" aria-label="Details"></aside>
+<aside id="character-details" class="details" data-label="characters.details"></aside>
 </section>
 
 <section id="panel-map" class="panel full" role="tabpanel" aria-labelledby="tab-map" hidden>
 <div id="map-sheet">
-<div id="map-stage" tabindex="0" role="application" aria-label="Map" aria-describedby="map-keys"></div>
-<p id="map-keys" hidden>Arrow keys move the map, plus and minus zoom, 0 shows all players.</p>
-<div id="map-tools" role="group" aria-label="View"></div>
+<div id="map-stage" tabindex="0" role="application" data-label="map.label" aria-describedby="map-keys"></div>
+<p id="map-keys" hidden data-text="map.keys"></p>
+<div id="map-tools" role="group" data-label="map.view"></div>
 <div id="map-failed" role="status" hidden></div>
 <p id="map-credit" class="note"></p>
 </div>
-<aside id="map-players" class="details" aria-label="Players on the map"></aside>
+<aside id="map-players" class="details" data-label="map.players_on_map"></aside>
 </section>
 </main>
 
@@ -149,7 +149,7 @@
 <svg class="corner br" viewBox="0 0 380 244" aria-hidden="true"><use href="/ink.svg#corner-br"/></svg>
 <p id="status"></p>
 <p id="toast" role="status" aria-live="polite"></p>
-<button type="button" id="logout" class="quiet">Log out</button>
+<button type="button" id="logout" class="quiet" data-text="footer.log_out"></button>
 <svg class="taper in" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><use href="/ink.svg#taper"/></svg>
 </footer>
 </div>
@@ -164,7 +164,7 @@
 <input id="ask-input" class="line" type="text" autocomplete="off" spellcheck="false" maxlength="64">
 </div>
 <div class="answers">
-<button type="submit" value="cancel" class="word" formnovalidate>Cancel</button>
+<button type="submit" value="cancel" class="word" formnovalidate data-text="question.cancel"></button>
 <button type="submit" value="ok" id="ask-ok"></button>
 </div>
 <svg class="foot" viewBox="0 0 200 40" aria-hidden="true"><use href="/ink.svg#foot"/></svg>
