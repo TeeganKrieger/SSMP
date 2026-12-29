@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-29: The texts are in texts.json
 
 using System;
 using System.Collections.Generic;
@@ -6,6 +7,7 @@ using System.Globalization;
 using System.Linq;
 using SSMP.Game.Client.Reward;
 using SSMP.Game.World;
+using SSMP.Util;
 
 namespace SSMP.Ui.Hunt;
 
@@ -23,12 +25,16 @@ internal static class HuntTexts {
     public const string HunterColor = "#FF9A3C";
 
     public static string Team(HuntTeam team) => team switch {
-        HuntTeam.Runner => "Runner",
-        HuntTeam.Hunter => "Hunter",
-        _ => "Undecided"
+        HuntTeam.Runner => Texts.Get("manhunt.teams.runner"),
+        HuntTeam.Hunter => Texts.Get("manhunt.teams.hunter"),
+        _ => Texts.Get("manhunt.teams.undecided")
     };
 
-    public static string Teams(HuntTeam team) => team == HuntTeam.None ? "Undecided" : Team(team) + "s";
+    public static string Teams(HuntTeam team) => team switch {
+        HuntTeam.Runner => Texts.Get("manhunt.teams.runners"),
+        HuntTeam.Hunter => Texts.Get("manhunt.teams.hunters"),
+        _ => Texts.Get("manhunt.teams.undecided")
+    };
 
     /// <summary>"3:07", or "1:02:09" from an hour on.</summary>
     public static string Time(double seconds) {
@@ -45,28 +51,28 @@ internal static class HuntTexts {
         RuleCatalog.Find(nameof(WorldRules.HuntGoal))?.Describe(rules) ?? "";
 
     public static string Winner(HuntRecap recap) => recap.Winner switch {
-        HuntTeam.Runner => "The runners have won",
-        HuntTeam.Hunter => "The hunters have won",
-        _ => "No winner"
+        HuntTeam.Runner => Texts.Get("manhunt.recap.runners_won"),
+        HuntTeam.Hunter => Texts.Get("manhunt.recap.hunters_won"),
+        _ => Texts.Get("manhunt.recap.no_winner")
     };
 
     public static string How(HuntEnd end) => end switch {
-        HuntEnd.GoalReached => "The goal was reached.",
-        HuntEnd.RunnersDead => "No runner is left.",
-        HuntEnd.TimeUp => "The time is up.",
-        HuntEnd.TeamGone => "A team was gone for too long.",
-        HuntEnd.Aborted => "The match was ended early.",
+        HuntEnd.GoalReached => Texts.Get("manhunt.recap.how_goal"),
+        HuntEnd.RunnersDead => Texts.Get("manhunt.recap.how_runners"),
+        HuntEnd.TimeUp => Texts.Get("manhunt.recap.how_time"),
+        HuntEnd.TeamGone => Texts.Get("manhunt.recap.how_team_gone"),
+        HuntEnd.Aborted => Texts.Get("manhunt.recap.how_aborted"),
         _ => ""
     };
 
     /// <summary>The line under the title of a recap: who won, why and after how long.</summary>
     public static string Verdict(HuntRecap recap) {
         var why = recap.End switch {
-            HuntEnd.GoalReached => "the goal was reached",
-            HuntEnd.RunnersDead => "all runners fell",
-            HuntEnd.TimeUp => "the time is up",
-            HuntEnd.TeamGone => "a team was gone for too long",
-            HuntEnd.Aborted => "the match was ended early",
+            HuntEnd.GoalReached => Texts.Get("manhunt.recap.why_goal"),
+            HuntEnd.RunnersDead => Texts.Get("manhunt.recap.why_runners"),
+            HuntEnd.TimeUp => Texts.Get("manhunt.recap.why_time"),
+            HuntEnd.TeamGone => Texts.Get("manhunt.recap.why_team_gone"),
+            HuntEnd.Aborted => Texts.Get("manhunt.recap.why_aborted"),
             _ => ""
         };
         return string.Join(" - ", new[] { Winner(recap), why, Time(recap.Length) }.Where(p => p.Length > 0));
@@ -81,27 +87,21 @@ internal static class HuntTexts {
         if (recap.Winner == HuntTeam.None || own == null || own.Team == HuntTeam.None) return Winner(recap);
 
         var side = own.Turned ? HuntTeam.Hunter : own.Team;
-        return side == recap.Winner ? "VICTORY" : "DEFEAT";
+        return side == recap.Winner ? Texts.Get("manhunt.match.victory") : Texts.Get("manhunt.match.defeat");
     }
 
-    private static readonly Dictionary<string, string> Abilities = new() {
-        ["hasDash"] = "Swift Step",
-        ["hasBrolly"] = "Drifter's Cloak",
-        ["hasWalljump"] = "Cling Grip",
-        ["hasHarpoonDash"] = "Clawline",
-        ["hasDoubleJump"] = "Faydown Cloak",
-        ["hasSuperJump"] = "Silk Soar",
-        ["hasNeedolin"] = "Needolin",
-        ["hasChargeSlash"] = "Needle Strike"
-    };
+    private static readonly HashSet<string> Abilities = [
+        "hasDash", "hasBrolly", "hasWalljump", "hasHarpoonDash", "hasDoubleJump", "hasSuperJump", "hasNeedolin", "hasChargeSlash"
+    ];
 
-    private static string Ability(string? field) =>
-        field != null && Abilities.TryGetValue(field, out var name) ? name : "a new ability";
+    private static string Ability(string? field) => field != null && Abilities.Contains(field)
+        ? Texts.Get($"manhunt.abilities.{field}")
+        : Texts.Get("manhunt.timeline.new_ability");
 
     private static string Boss(string? flag) =>
         flag != null && BossNames.ByFlag.TryGetValue(flag, out var boss) && boss.Name.Length > 0
             ? boss.Name
-            : "a boss";
+            : Texts.Get("manhunt.timeline.a_boss");
 
     /// <summary>A map zone as a name, for where the game's own names cannot be asked.</summary>
     public static string PlainArea(string zone) =>
@@ -113,38 +113,51 @@ internal static class HuntTexts {
     public static string Sentence(HuntEvent e, Func<string, string>? area = null) {
         var who = e.Who;
         var text = e.Kind switch {
-            HuntEventKind.Started => "The match started",
-            HuntEventKind.HunterSpawned => $"{who} started hunting",
-            HuntEventKind.Kill => string.IsNullOrEmpty(e.By) ? $"{who} was killed" : $"{e.By} killed {who}",
-            HuntEventKind.Death => $"{who} died",
-            HuntEventKind.Revived => string.IsNullOrEmpty(e.By) ? $"{who} was revived" : $"{e.By} revived {who}",
-            HuntEventKind.Turned => $"{who} became a hunter",
-            HuntEventKind.BossBeaten => $"{who} beat {Boss(e.What)}",
-            HuntEventKind.AbilityGained => $"{who} got {Ability(e.What)}",
-            HuntEventKind.ActReached => (int.TryParse(e.What, out var act) ? $"Act {act} completed" : "Goal reached") +
-                                        (who.Length == 0 ? "" : $" by {who}"),
-            HuntEventKind.Paused => "Paused",
-            HuntEventKind.Resumed => "Resumed",
-            HuntEventKind.Lifeline => "The hunters looked for the runners",
-            HuntEventKind.Left => $"{who} left",
-            HuntEventKind.Ended => "The match ended",
+            HuntEventKind.Started => Texts.Get("manhunt.timeline.started"),
+            HuntEventKind.HunterSpawned => Texts.Get("manhunt.timeline.hunter_started", ("who", who)),
+            HuntEventKind.Kill => string.IsNullOrEmpty(e.By)
+                ? Texts.Get("manhunt.timeline.was_killed", ("who", who))
+                : Texts.Get("manhunt.timeline.killed_by", ("by", e.By), ("who", who)),
+            HuntEventKind.Death => Texts.Get("manhunt.timeline.died", ("who", who)),
+            HuntEventKind.Revived => string.IsNullOrEmpty(e.By)
+                ? Texts.Get("manhunt.timeline.was_revived", ("who", who))
+                : Texts.Get("manhunt.timeline.revived_by", ("by", e.By), ("who", who)),
+            HuntEventKind.Turned => Texts.Get("manhunt.timeline.turned", ("who", who)),
+            HuntEventKind.BossBeaten => Texts.Get("manhunt.timeline.boss_beaten", ("who", who), ("boss", Boss(e.What))),
+            HuntEventKind.AbilityGained => Texts.Get("manhunt.timeline.ability", ("who", who), ("ability", Ability(e.What))),
+            HuntEventKind.ActReached => ActReached(e.What, who),
+            HuntEventKind.Paused => Texts.Get("manhunt.timeline.paused"),
+            HuntEventKind.Resumed => Texts.Get("manhunt.timeline.resumed"),
+            HuntEventKind.Lifeline => Texts.Get("manhunt.timeline.lifeline"),
+            HuntEventKind.Left => Texts.Get("manhunt.timeline.left", ("who", who)),
+            HuntEventKind.Ended => Texts.Get("manhunt.timeline.ended"),
             _ => who
         };
-        return string.IsNullOrEmpty(e.Area) ? text : $"{text} ({(area ?? PlainArea)(e.Area!)})";
+        return string.IsNullOrEmpty(e.Area)
+            ? text
+            : Texts.Get("manhunt.timeline.in_area", ("event", text), ("area", (area ?? PlainArea)(e.Area!)));
     }
 
+    private static string ActReached(string? what, string who) => int.TryParse(what, out var act)
+        ? who.Length == 0
+            ? Texts.Get("manhunt.timeline.act", ("act", act))
+            : Texts.Get("manhunt.timeline.act_by", ("act", act), ("who", who))
+        : who.Length == 0
+            ? Texts.Get("manhunt.timeline.goal")
+            : Texts.Get("manhunt.timeline.goal_by", ("who", who));
+
     /// <summary>What the short heads of the recap's tables stand for, where it is not plain.</summary>
-    public const string Legend = "Near: time beside the other team. Chase: longest chase.";
+    public static string Legend => Texts.Get("manhunt.recap.legend");
 
     private static readonly (string Head, Func<HuntStats, string> Value)[] RunnerColumns = [
-        ("Alive", s => Time(s.Survived)), ("Deaths", s => Number(s.Deaths)), ("Taken", s => Number(s.HitsTaken)),
-        ("Bosses", s => Number(s.Bosses)), ("Skills", s => Number(s.Abilities)), ("Rooms", s => Number(s.Rooms)),
-        ("Near", s => Time(s.Chase)), ("Chase", s => Time(s.LongestChase))
+        ("alive", s => Time(s.Survived)), ("deaths", s => Number(s.Deaths)), ("taken", s => Number(s.HitsTaken)),
+        ("bosses", s => Number(s.Bosses)), ("skills", s => Number(s.Abilities)), ("rooms", s => Number(s.Rooms)),
+        ("near", s => Time(s.Chase)), ("chase", s => Time(s.LongestChase))
     ];
 
     private static readonly (string Head, Func<HuntStats, string> Value)[] HunterColumns = [
-        ("Kills", s => Number(s.Kills)), ("Deaths", s => Number(s.Deaths)), ("Hits", s => Number(s.HitsLanded)),
-        ("Near", s => Time(s.Chase)), ("Chase", s => Time(s.LongestChase))
+        ("kills", s => Number(s.Kills)), ("deaths", s => Number(s.Deaths)), ("hits", s => Number(s.HitsLanded)),
+        ("near", s => Time(s.Chase)), ("chase", s => Time(s.LongestChase))
     ];
 
     /// <summary>The teams that a recap has a table for.</summary>
@@ -152,7 +165,8 @@ internal static class HuntTexts {
 
     /// <summary>The heads of the table of a team: only what applies to it.</summary>
     public static string[] Heads(HuntTeam team) =>
-        (team == HuntTeam.Runner ? RunnerColumns : HunterColumns).Select(c => c.Head).ToArray();
+        (team == HuntTeam.Runner ? RunnerColumns : HunterColumns)
+        .Select(c => Texts.Get("manhunt.recap.columns." + c.Head)).ToArray();
 
     /// <summary>A player's line of that table.</summary>
     public static string[] Values(HuntTeam team, HuntRecapPlayer player) =>

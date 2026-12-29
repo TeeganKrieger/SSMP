@@ -1,7 +1,9 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-29: The names of the places are in texts.json
 
 using System.Collections.Generic;
 using System.Globalization;
+using SSMP.Util;
 
 namespace SSMP.Game.Server.Hunt;
 
@@ -25,23 +27,18 @@ internal static class HuntPlaces {
         ("UnlockedAqueductStation", "Bellway_Aqueduct", "AQUEDUCT")
     ];
 
-    private static readonly Dictionary<string, string> Zones = new() {
-        ["PATH_OF_BONE"] = "The Marrow", ["GREYMOOR"] = "Greymoor", ["SHELLWOOD_THICKET"] = "Shellwood",
-        ["RED_CORAL_GORGE"] = "Sands of Karak", ["CITY_OF_SONG"] = "Choral Chambers", ["THE_SLAB"] = "The Slab",
-        ["DUSTPENS"] = "Sinner's Road", ["BELLTOWN"] = "Bellhart", ["HUNTERS_NEST"] = "Hunter's March",
-        ["BONETOWN"] = "Bone Bottom", ["MOSS_CAVE"] = "Moss Grotto", ["DOCKS"] = "Deep Docks",
-        ["WILDS"] = "Far Fields", ["LIBRARY"] = "Whispering Vaults", ["CLOVER"] = "Verdania",
-        ["UNDERSTORE"] = "Underworks", ["COG_CORE"] = "Cogwork Core", ["PEAK"] = "Mount Fay",
-        ["DUST_MAZE"] = "The Mist", ["WARD"] = "Whiteward", ["HANG"] = "High Halls", ["ARBORIUM"] = "Memorium",
-        ["CRADLE"] = "The Cradle", ["JUDGE_STEPS"] = "Blasted Steps", ["CRAWLSPACE"] = "Wormways",
-        ["SWAMP"] = "Bilewater", ["ABYSS"] = "The Abyss", ["AQUEDUCT"] = "Putrified Ducts",
-        ["BAY_FORT"] = "Scourer's Fort", ["MOSSTOWN"] = "Mosshome", ["BONECHURCH"] = "Ruined Chapel"
-    };
+    /// <summary>The zones that have a name in texts.json.</summary>
+    private static readonly HashSet<string> Zones = [
+        "PATH_OF_BONE", "GREYMOOR", "SHELLWOOD_THICKET", "RED_CORAL_GORGE", "CITY_OF_SONG", "THE_SLAB",
+        "DUSTPENS", "BELLTOWN", "HUNTERS_NEST", "BONETOWN", "MOSS_CAVE", "DOCKS", "WILDS", "LIBRARY",
+        "CLOVER", "UNDERSTORE", "COG_CORE", "PEAK", "DUST_MAZE", "WARD", "HANG", "ARBORIUM", "CRADLE",
+        "JUDGE_STEPS", "CRAWLSPACE", "SWAMP", "ABYSS", "AQUEDUCT", "BAY_FORT", "MOSSTOWN", "BONECHURCH"
+    ];
 
     /// <summary>A map zone as people read it, empty without one.</summary>
     public static string ZoneName(string? zone) {
         if (zone is null or "" or "NONE") return "";
-        if (Zones.TryGetValue(zone, out var name)) return name;
+        if (Zones.Contains(zone)) return Texts.Get("places." + zone);
 
         return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(zone.Replace('_', ' ').ToLowerInvariant());
     }
