@@ -136,6 +136,41 @@ internal static partial class EntityFsmActions {
             ("object", action.Fsm.GameObject != null ? action.Fsm.GameObject.name : null),
             ("target", target != null ? target.name : null)
         );
+
+        if (target != null && action.State?.Name == "Throw Rise" && target.name == "Censer Throw") {
+            MonoBehaviourUtil.Instance.StartCoroutine(TraceMotion(target));
+        }
+    }
+
+    /// <summary>
+    /// How an attack object of a copy moves for the next two seconds, and what on it could move it: Last Judge's far
+    /// throw looked choppy to the other players, and nothing yet says why.
+    /// </summary>
+    private static IEnumerator TraceMotion(GameObject target) {
+        var end = Time.time + 2f;
+        var last = target.transform.position;
+        int frames = 0, moved = 0;
+        var largest = 0f;
+        while (Time.time < end && target != null) {
+            yield return null;
+            if (target == null) break;
+
+            var position = target.transform.position;
+            var step = Vector3.Distance(position, last);
+            frames++;
+            if (step > 0.001f) moved++;
+            largest = Mathf.Max(largest, step);
+            last = position;
+        }
+
+        if (target == null) yield break;
+
+        TestEventLog.Log(
+            "entity_attack_object_motion", ("target", target.name), ("frames", frames), ("framesMoved", moved),
+            ("largestStep", largest),
+            ("components", string.Join(",", System.Linq.Enumerable.Select(
+                target.GetComponents<UnityEngine.Component>(), c => c.GetType().Name)))
+        );
     }
 
     #region Translate

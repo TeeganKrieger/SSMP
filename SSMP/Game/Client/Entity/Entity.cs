@@ -11,6 +11,7 @@
 // 2026-12-22 to 2026-12-24: Special cases for Widow, Garmond, Shakra, Blueblood, the whale and hunt targets
 // 2026-12-27: No second run of a start that parks an enemy far away; a takeover switches body and renderer on again
 // 2026-12-27: A child of a contact trigger is off as the room has it, not on as while the trigger wakes
+// 2026-12-29: A demoted copy takes hit, collider and layer state; loose attack parts are found and switched off
 
 using System;
 using System.Collections.Generic;
@@ -191,6 +192,9 @@ internal class Entity {
     /// Record of what those actions switched, or null without such actions.
     /// </summary>
     private SwitchStateComponent? _switches;
+
+    /// <summary>The children of the client copy as it was made, see <see cref="SwitchStateComponent.PartsOf"/>.</summary>
+    private readonly Dictionary<string, GameObject> _clientParts;
 
     /// <summary>Bosses only: their sound sources.</summary>
     private AudioComponent? _audio;
@@ -407,6 +411,9 @@ internal class Entity {
 
         // Before the client FSMs are initialised: they unparent children, and the two lists have to stay in step
         var clientDamageHeroes = Object.Client.GetComponentsInChildren<DamageHero>(true);
+
+        // Also before they are initialised, for the switched children
+        _clientParts = SwitchStateComponent.PartsOf(Object.Client.transform);
 
         foreach (var fsm in _fsms.Client) {
             ProcessClientFsm(fsm);
@@ -948,7 +955,8 @@ internal class Entity {
         }
 
         if (!_localFsm && _switchActions.Count > 0) {
-            _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(_netClient, Id, Object, BossRegistry.IsBoss(Type));
+            _components[EntityComponentType.SwitchState] = _switches = new SwitchStateComponent(
+                _netClient, Id, Object, BossRegistry.IsBoss(Type), _clientParts);
         }
 
         // Bosses and NPC-like enemies with a talk before their fight. Entities that run their own scripts need none
@@ -2190,6 +2198,9 @@ internal class Entity {
 
         bodyState.Restore(Id);
         _detachedParts.Restore();
+        for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count && fsmIndex < _fsms.Client.Count; fsmIndex++) {
+            CarryReassignedObjects(_fsms.Client[fsmIndex], _fsms.Host[fsmIndex]);
+        }
 
         // Before any state is resumed: its actions may already use the folder of the original
         if (EntityInitializer.GetOriginalParent(Object.Client) is { } folder) {
@@ -2280,6 +2291,9 @@ internal class Entity {
                 healthComponent.FallGuard = _fallGuard;
             }
         }
+
+        // After the components: what the original works with is in its variables now
+        _switches?.SwitchOffLooseCopyParts(_fsms.Host);
 
         SwitchOffFinishedTalker();
         _endedTalk = null;
@@ -2682,6 +2696,26 @@ internal class Entity {
         }
 
         _switches?.ApplyToClientCopy();
+        for (var fsmIndex = 0; fsmIndex < _fsms.Host.Count && fsmIndex < _fsms.Client.Count; fsmIndex++) {
+            CarryReassignedObjects(_fsms.Host[fsmIndex], _fsms.Client[fsmIndex]);
+        }
+
+        // What only updates of the scene host set on a copy is as old as when this player was last a client: a boss
+        // could not be hit by who had been its scene host and was downed
+        foreach (var component in _components.Values) {
+            switch (component) {
+                case HealthManagerComponent health:
+                    health.ApplyToClientCopy();
+                    break;
+                case ColliderComponent collider:
+                    collider.ApplyToClientCopy();
+                    break;
+                case LayerComponent layer:
+                    layer.ApplyToClientCopy();
+                    break;
+            }
+        }
+
         ActivateObject(Object.Client, hostActive);
         _audio?.ApplyToClientCopy();
     }
@@ -3345,6 +3379,36 @@ internal class Entity {
                 return;
             } catch (Exception e) {
                 Logger.Warn($"Another action of '{state.Name}' of entity ({Id}, {Type}) failed: {e.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Object variables that the fight reassigned (Last Judge's "Swing Attack" is its flame from the second phase on)
+    /// are reassigned on the other entity object as well, each to its own object. Without this the next scene host
+    /// swung the plain censer again and nothing ended the flame.
+    /// </summary>
+    private void CarryReassignedObjects(PlayMakerFSM from, PlayMakerFSM to) {
+        foreach (var state in to.FsmStates) {
+            foreach (var action in state.Actions) {
+                if (action is not SetGameObject { variable: { IsNone: false }, gameObject: { UseVariable: true, IsNone: false } } set) {
+                    continue;
+                }
+
+                var name = set.variable.Name;
+                var sourceName = set.gameObject.Name;
+                var assigned = from.FsmVariables.FindFsmGameObject(name)?.Value;
+                if (assigned == null || assigned != from.FsmVariables.FindFsmGameObject(sourceName)?.Value) continue;
+
+                var variable = to.FsmVariables.FindFsmGameObject(name);
+                var source = to.FsmVariables.FindFsmGameObject(sourceName)?.Value;
+                if (variable == null || source == null || variable.Value == source) continue;
+
+                variable.Value = source;
+                TestEventLog.Log(
+                    "entity_variable_reassigned", ("ssmpId", Id), ("object", to.gameObject.name), ("variable", name),
+                    ("value", source.name)
+                );
             }
         }
     }

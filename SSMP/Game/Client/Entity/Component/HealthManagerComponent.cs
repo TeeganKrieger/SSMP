@@ -10,6 +10,7 @@
 // 2026-12-23: Corpse effects and body variant synced, no husk corpses, enemy damage cannot kill a copy, heal fix
 // 2026-12-24: Endings that wait for the player are not forced at once; a late forced death keeps the win flags
 // 2026-12-27: Another player's kill of the flea carrier is noted for the history
+// 2026-12-29: Invincibility is copied to a demoted copy and sent again by a new scene host
 
 using System;
 using System.Collections.Generic;
@@ -1596,6 +1597,8 @@ internal class HealthManagerComponent : EntityComponent {
 
     /// <inheritdoc />
     public override void InitializeHost(uint sceneHostEpoch) {
+        // The others may have older values than the ones this player sent when it was scene host before
+        _invincibilitySent = false;
         _deathSent = false;
         ThawFollowedCorpse();
         BossDeathTracker.EndBlocking();
@@ -1618,6 +1621,34 @@ internal class HealthManagerComponent : EntityComponent {
 
             Logger.Debug($"Sent initial host HP {currentHp} (client object had {clientHp.Value}) for {GameObject.Host.name}");
         }
+    }
+
+    /// <summary>
+    /// This player was the scene host and is a client now: the copy gets whether it can be hit from the original.
+    /// </summary>
+    public void ApplyToClientCopy() {
+        var host = _healthManager.Host;
+        var client = _healthManager.Client;
+        if (host != null && client != null && host.hp > 0 && !host.isDead && client.hp != host.hp) {
+            TestEventLog.Log(
+                "entity_copy_state_taken", ("ssmpId", EntityId), ("what", "hp"), ("was", client.hp), ("now", host.hp)
+            );
+            client.hp = host.hp;
+            _lastHp = host.hp;
+        }
+
+        if (host == null || client == null || client.IsInvincible == host.IsInvincible &&
+            client.InvincibleFromDirection == host.InvincibleFromDirection) {
+            return;
+        }
+
+        TestEventLog.Log(
+            "entity_copy_state_taken", ("ssmpId", EntityId), ("what", "invincible"),
+            ("was", $"{client.IsInvincible}/{client.InvincibleFromDirection}"),
+            ("now", $"{host.IsInvincible}/{host.InvincibleFromDirection}")
+        );
+        client.IsInvincible = host.IsInvincible;
+        client.InvincibleFromDirection = host.InvincibleFromDirection;
     }
 
     /// <inheritdoc />
