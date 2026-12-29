@@ -1,5 +1,6 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
 // 2026-12-29: A takeover also switches off loose parts that the FSMs switch, whatever they hold at that moment
+// 2026-12-29: What was put away with a side comes back with it, unless the FSMs switch it themselves
 
 using System.Collections.Generic;
 using HutongGames.PlayMaker;
@@ -113,6 +114,12 @@ internal class SwitchStateComponent : EntityComponent {
 
     private readonly Dictionary<string, GameObject> _clientParts;
 
+    /// <summary>
+    /// The loose parts switched off with an object that was put away, which no switch brings back (particles that are
+    /// only told to emit). They are switched on again when their object is used again.
+    /// </summary>
+    private readonly HashSet<GameObject> _putAway = [];
+
     private bool _dirty;
     private float _nextSample;
     private readonly bool _isBoss;
@@ -198,8 +205,25 @@ internal class SwitchStateComponent : EntityComponent {
             }
 
             part.SetActive(false);
+            if (!switched.Contains(part)) _putAway.Add(part);
             TestEventLog.Log(
                 "entity_loose_part_switched_off", ("ssmpId", EntityId), ("part", part.name), ("side", side)
+            );
+        }
+    }
+
+    /// <summary>
+    /// Switch on again what was put away with one side's object, now that it is used again.
+    /// </summary>
+    private void BringBack(Dictionary<string, GameObject> parts, string side) {
+        if (_putAway.Count == 0) return;
+
+        foreach (var part in parts.Values) {
+            if (part == null || !_putAway.Remove(part)) continue;
+
+            part.SetActive(true);
+            TestEventLog.Log(
+                "entity_loose_part_brought_back", ("ssmpId", EntityId), ("part", part.name), ("side", side)
             );
         }
     }
@@ -602,6 +626,8 @@ internal class SwitchStateComponent : EntityComponent {
     /// This player was the scene host and is a client now: the client copy gets what was switched meanwhile.
     /// </summary>
     public void ApplyToClientCopy() {
+        // Before the record, which has the last word
+        BringBack(_clientParts, "copy");
         foreach (var (key, value) in _values) {
             var target = Resolve(key, GameObject.Client);
             if (target != null) {
@@ -621,6 +647,7 @@ internal class SwitchStateComponent : EntityComponent {
     /// and the record has to continue with the same targets.
     /// </summary>
     protected override void InitializeHost() {
+        BringBack(_hostParts, "original");
         var applied = new Dictionary<Key, bool>();
         foreach (var (key, value) in _values) {
             var target = Resolve(key, GameObject.Host);

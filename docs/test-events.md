@@ -3248,3 +3248,8 @@ The object variables that an entity's scripts reassigned (Last Judge's flame whe
 from the start. `entity_script_state_sent` (scene host, on a change): `ssmpId`, `object`, `variables`
 (`target=source`), `tints` (number of sprites). `entity_script_state_applied` (client): `ssmpId`, `object`, `onEntry`,
 `variables` (those that changed), `sprites` (recoloured), `missing` (variables without a value on the copy).
+
+### `entity_loose_part_brought_back`
+
+A loose part that was switched off when its object was put away is on again, because the object is used again.
+`ssmpId`, `part`, `side` (`original` or `copy`).
