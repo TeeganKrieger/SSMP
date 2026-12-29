@@ -64,7 +64,7 @@ Known limits:
 - **Late joiners** get the story, the boss rewards and the items that characters of the story hand out.
 - **Catch-up**: in Standard worlds, whoever joins also gets the abilities, tools, crests, maps, keys and upgrades that more
   than half of the other characters have. What they got this way counts as collected. The setting
-  [`CatchUpMode`](#bosses) can limit it to abilities or turn it off.
+  [`CatchUpMode`](#bosses) can limit it to abilities or turn it off, and `CatchUpWho` limits it to new characters.
 - **Donations** are paid by all together: anybody can give something, and it adds up.
 - **Resting** at a bench brings the enemies back for everybody.
 
@@ -358,6 +358,7 @@ In the file, `BossDeathMode` is called `BossDeath`, and it and `BossJoinMode` ar
 | `ReviveMasks` | `2` | How many masks a player gets up with after a friend revived them. | `revivemasks`, `revivehealth` |
 | `GoDownEverywhere` | `false` | Standard worlds: go down outside boss fights too, and be revived with a Bind or give up. | `downeverywhere`, `godown` |
 | `CatchUpMode` | `2` | Standard worlds: what a joining player gets if more than half of the other characters have it. `0` nothing, `1` abilities only, `2` everything. | `catchup` |
+| `CatchUpWho` | `0` | Who gets the catch-up: `0` all players whenever they join, `1` only a new character when it starts. | `catchupwho`, `catchupfor` |
 | `ShareBossRewards` | `true` | Abilities and items that a boss gives directly go to every player. | `bossrewards`, `sharerewards` |
 
 ### Enemies

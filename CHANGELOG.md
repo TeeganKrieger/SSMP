@@ -56,6 +56,7 @@ Playing together
   goes down no longer sees an outdated boss that cannot be hit
 * 2026-12-29: gauntlets: join offer outside the locked door in Craw Lake, colors of enemies, no early end or late wave, no
   attacks on downed players; lift and paid benches of the Underworks shared; who leaves by Bellway is gone for the others
+* 2026-12-29: setting for who gets the catch-up: all players or new characters only
 
 Gamemodes
 

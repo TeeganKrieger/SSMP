@@ -12,6 +12,7 @@
 // 2026-12-27: A revived player gets up with 2 masks by default
 // 2026-12-29: Setting for the catch-up of players
 // 2026-12-29: Added the setting for going down outside boss fights
+// 2026-12-29: Setting for who gets the catch-up
 
 using Newtonsoft.Json;
 using System;
@@ -512,6 +513,18 @@ public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
             ChangeEvent?.Invoke(nameof(CatchUpMode));
         }
     } = 2;
+
+    /// <summary>Who gets the catch-up: 0 every character that is picked, 1 only one that was never played.</summary>
+    [SettingAlias("catchupwho", "catchupfor")]
+    [ModMenuSetting("Catch-up For", "Who gets the catch-up: 0 all players when they join, 1 new characters only")]
+    public byte CatchUpWho {
+        get;
+        set {
+            if (field == value) return;
+            field = value;
+            ChangeEvent?.Invoke(nameof(CatchUpWho));
+        }
+    }
 
     /// <inheritdoc />
     [SettingAlias("revive", "bossrevive")]

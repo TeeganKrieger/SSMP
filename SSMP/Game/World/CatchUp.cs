@@ -10,6 +10,9 @@ namespace SSMP.Game.World;
 /// <summary>The server setting "Catch-up for players".</summary>
 internal enum CatchUpMode : byte { Off = 0, Abilities = 1, Everything = 2 }
 
+/// <summary>Who gets it by joining.</summary>
+internal enum CatchUpWho : byte { Everyone = 0, NewCharacters = 1 }
+
 /// <summary>
 /// What a player gets who joins behind the others (docs/design/catch-up.md): everything that more than half of the
 /// other characters of the world have. Works on the saved JSON, so it runs in any server.

@@ -13,6 +13,8 @@ or gotten the item; commands for this and for setting personal flags (admin requ
   client gives it once the character is loaded and free to move (`Game/Client/Reward/CatchUpApplier.cs`). Nothing is
   stored about it: what the character has already is skipped, so a lost grant comes again at the next pick.
 - Setting "Catch-up for players": Off / Abilities only / Everything (default). Fixed Off in Steel Soul and Manhunt.
+- Setting "Who gets the catch-up": All players (default) / New characters only, which is a character without a save.
+  Crests are given in both (owner, 29 Dec). `/give NAME catchup` works whatever this says.
 
 ## What is given
 

@@ -835,7 +835,7 @@ internal partial class ServerWorldManager : IDisposable {
             // The runners of a match play their run by the rules that hold for them
             Gamemode = _save.Meta.Gamemode, Rules = runs && _hunt != null ? _runnerRules : _save.Rules, Difficulty = own,
             Run = runs ? _run!.Describe(id) : null,
-            CatchUp = CatchUpOf(id)
+            CatchUp = CatchUpOnPick(id, character)
         });
         TestEventLog.Log(
             "world_character_picked",

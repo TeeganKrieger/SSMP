@@ -17,6 +17,11 @@ internal partial class ServerWorldManager {
     private int _askNumber;
 
     /// <summary>What the character gets when it is picked, null for nothing.</summary>
+    private List<string>? CatchUpOnPick(string id, WorldCharacter character) =>
+        // A character without a save was never played
+        Settings?.CatchUpWho == (byte) CatchUpWho.NewCharacters && character.Save != null ? null : CatchUpOf(id);
+
+    /// <summary>What most of the others have, null for nothing.</summary>
     private List<string>? CatchUpOf(string id, CatchUpMode? mode = null) {
         if (_save == null || _save.Meta.Gamemode != Gamemode.Standard) return null;
 

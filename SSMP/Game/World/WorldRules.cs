@@ -424,7 +424,7 @@ internal static class RuleCatalog {
         nameof(ServerSettings.BossDeathMode), nameof(ServerSettings.IsPvpEnabled), nameof(ServerSettings.TeamsEnabled),
         nameof(ServerSettings.AlwaysShowMapIcons), nameof(ServerSettings.OnlyBroadcastMapIconWithCompass),
         nameof(ServerSettings.ReviveInBossFights), nameof(ServerSettings.CatchUpMode),
-        nameof(ServerSettings.GoDownEverywhere)
+        nameof(ServerSettings.CatchUpWho), nameof(ServerSettings.GoDownEverywhere)
     ];
 
     /// <summary>
@@ -441,7 +441,7 @@ internal static class RuleCatalog {
         Gamemode.Manhunt when !inLobby => SettingLock.Locked,
         Gamemode.SteelSoul when settingId is nameof(ServerSettings.BossDeathMode)
             or nameof(ServerSettings.ReviveInBossFights) or nameof(ServerSettings.CatchUpMode)
-            or nameof(ServerSettings.GoDownEverywhere) => SettingLock.Fixed,
+            or nameof(ServerSettings.CatchUpWho) or nameof(ServerSettings.GoDownEverywhere) => SettingLock.Fixed,
         Gamemode.SteelSoul when !OpenInSteelSoul.Contains(settingId) => SettingLock.Locked,
         _ => SettingLock.Open
     };
