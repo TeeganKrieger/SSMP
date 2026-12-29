@@ -165,7 +165,9 @@ internal class ScriptStateComponent : EntityComponent {
             if (sprite == null || tints.Count >= MaxTints) continue;
 
             Color32 color = sprite.color;
-            if (!Same(color, _hostColors[path])) tints[path] = color;
+            // Once told, a colour stays in the state: a copy starts with its own, which the initialisation of its FSMs
+            // may have made black (Craw Lake), and would take that one back when the original returns to its start
+            if (!Same(color, _hostColors[path]) || _sentTints.ContainsKey(path)) tints[path] = color;
         }
 
         if (Unchanged(assignments, tints)) return;
