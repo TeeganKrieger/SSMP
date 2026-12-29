@@ -54,7 +54,7 @@ internal sealed partial class WebApp {
             rules = rules == null || hunt
                 ? []
                 : RuleCatalog.Of(mode, rules).Select(r => (object) new {
-                    group = r.Group, name = r.Name, help = r.Help, value = r.Describe(rules)
+                    group = r.GroupTitle, name = r.Name, help = r.Help, value = r.Describe(rules)
                 }).ToArray()
         };
     }

@@ -1,4 +1,5 @@
 // Part of the SSMP fork. Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+// 2026-12-29: The texts are in texts.json
 
 using System;
 using System.Collections.Generic;
@@ -7,6 +8,7 @@ using System.Linq;
 using System.Reflection;
 using Newtonsoft.Json;
 using SSMP.Game.Settings;
+using SSMP.Util;
 
 namespace SSMP.Game.World;
 
@@ -159,9 +161,29 @@ internal class WorldRules {
 
 /// <summary>One rule, described for people as <see cref="SettingInfo"/> does for settings.</summary>
 internal sealed record RuleInfo(
-    string Id, Gamemode Gamemode, string Group, string Name, string Help, int Min, int Max, int Step,
-    IReadOnlyList<string>? Choices
+    string Id, Gamemode Gamemode, string Group, int Min, int Max, int Step, int ChoiceCount
 ) {
+    /// <summary>Whether texts.json has no sentence on it.</summary>
+    private bool NoHelp { get; }
+
+    public RuleInfo(
+        string id, Gamemode gamemode, string group, bool noHelp, int min, int max, int step, int choiceCount
+    ) : this(id, gamemode, group, min, max, step, choiceCount) => NoHelp = noHelp;
+
+    public string Name => Texts.Get($"world_rules.rules.{Id}.name");
+
+    public string Help => NoHelp
+        ? ""
+        : Texts.Get($"world_rules.rules.{Id}.help", ("masks", WorldRules.LeastMasks));
+
+    /// <summary>The names of the values 0, 1, 2.. of a choice, otherwise null.</summary>
+    public IReadOnlyList<string>? Choices => ChoiceCount == 0
+        ? null
+        : Enumerable.Range(0, ChoiceCount).Select(i => Texts.Get($"world_rules.rules.{Id}.choices.{i}")).ToList();
+
+    /// <summary>The heading as the menus show it; <see cref="Group"/> is its fixed name.</summary>
+    public string GroupTitle => Texts.Get("world_rules.groups." + Group.ToLowerInvariant().Replace(' ', '_'));
+
     private PropertyInfo Property { get; } = typeof(WorldRules).GetProperty(Id) ?? throw new ArgumentException($"No rule '{Id}'");
 
     /// <summary>A number of seconds, shown as minutes and seconds.</summary>
@@ -179,10 +201,10 @@ internal sealed record RuleInfo(
 
     /// <summary>The value as the menus show it.</summary>
     public string Describe(WorldRules rules) => Property.GetValue(rules) switch {
-        bool on => on ? "On" : "Off",
+        bool on => Texts.Get(on ? "world_rules.values.on" : "world_rules.values.off"),
         int index when Choices != null => index >= 0 && index < Choices.Count ? Choices[index] : "?",
-        WorldRules.NoLimit => "No limit",
-        0 when Id == nameof(WorldRules.HuntTimeLimit) => "Off",
+        WorldRules.NoLimit => Texts.Get("world_rules.values.no_limit"),
+        0 when Id == nameof(WorldRules.HuntTimeLimit) => Texts.Get("world_rules.values.off"),
         int seconds when IsTime => $"{seconds / 60}:{seconds % 60:00}",
         var value => value!.ToString()!
     };
@@ -191,13 +213,14 @@ internal sealed record RuleInfo(
     /// <returns>Null, or a sentence on what is allowed.</returns>
     public string? Write(WorldRules rules, string? text) {
         if (IsSwitch) {
-            if (!bool.TryParse(text?.Trim(), out var on)) return "Must be true or false";
+            if (!bool.TryParse(text?.Trim(), out var on)) return Texts.Get("world_rules.values.true_or_false");
             Property.SetValue(rules, on);
             return null;
         }
 
         if (!int.TryParse(text?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ||
-            number < Min || number > Max) return $"Must be a whole number from {Min} to {Max}";
+            number < Min || number > Max)
+            return Texts.Get("world_rules.values.whole_number_range", ("min", Min), ("max", Max));
 
         Property.SetValue(rules, number);
         return null;
@@ -205,7 +228,10 @@ internal sealed record RuleInfo(
 }
 
 /// <summary>A named set of rules.</summary>
-internal sealed record RulePreset(string Id, string Name, string Help, Func<WorldRules> Create);
+internal sealed record RulePreset(string Mode, string Id, Func<WorldRules> Create) {
+    public string Name => Texts.Get($"world_rules.presets.{Mode}.{Id}.name");
+    public string Help => Texts.Get($"world_rules.presets.{Mode}.{Id}.help");
+}
 
 /// <summary>All rules, presets and locks. The menus, the web page and the server share it.</summary>
 internal static class RuleCatalog {
@@ -219,151 +245,96 @@ internal static class RuleCatalog {
     public static readonly IReadOnlyList<string> Difficulties = ["any", "assist", "easy", "normal"];
 
     public static readonly IReadOnlyList<RuleInfo> All = [
-        Number(nameof(WorldRules.SilkBase), Reviving, "Silk for a revival",
-            "Silk that somebody has to put into a cocoon after a player's first death. One needle hit gives one.", 0, 500, 5),
-        Number(nameof(WorldRules.SilkPerDeath), Reviving, "More silk per further death",
-            "Added for every time that player has died before.", 0, 500, 5),
-        Number(nameof(WorldRules.SilkSpilledPerHit), Reviving, "Silk lost when hit",
-            "What the cocoon loses when the one who carries it is hit.", 0, 50, 1),
-        Number(nameof(WorldRules.SilkSpilledByRest), Reviving, "Silk lost by resting (%)",
-            "What a cocoon that is not full loses when its carrier rests at a bench.", 0, 100, 10),
-        Switch(nameof(WorldRules.CarrierCanBind), Reviving, "Carrier can heal",
-            "Off: a cocoon takes over your silk. You hold no more than 3 and cannot use Bind until its player is back."),
-        Number(nameof(WorldRules.CocoonsCarried), Reviving, "Cocoons carried at once",
-            "How many one player can carry. They fill one after another.", 1, 8, 1),
-        Switch(nameof(WorldRules.CanDropCocoon), Reviving, "Allow dropping cocoon",
-            "Off: whoever takes a cocoon keeps it until its player is revived. On: double tap Taunt puts it down.")
+        Number(nameof(WorldRules.SilkBase), Reviving, 0, 500, 5),
+        Number(nameof(WorldRules.SilkPerDeath), Reviving, 0, 500, 5),
+        Number(nameof(WorldRules.SilkSpilledPerHit), Reviving, 0, 50, 1),
+        Number(nameof(WorldRules.SilkSpilledByRest), Reviving, 0, 100, 10),
+        Switch(nameof(WorldRules.CarrierCanBind), Reviving),
+        Number(nameof(WorldRules.CocoonsCarried), Reviving, 1, 8, 1),
+        Switch(nameof(WorldRules.CanDropCocoon), Reviving)
             with { Applies = rules => rules.Revivals != 0 },
-        Number(nameof(WorldRules.SilkLostByDrop), Reviving, "Silk lost when dropping (%)",
-            "What a cocoon loses when its carrier puts it down. A full one keeps its silk.", 0, 100, 10)
+        Number(nameof(WorldRules.SilkLostByDrop), Reviving, 0, 100, 10)
             with { Applies = rules => rules.Revivals != 0 && rules.CanDropCocoon },
-        Switch(nameof(WorldRules.BenchRevives), Reviving, "Benches revive too",
-            "Off: a full cocoon has to be brought back to the body of its player. On: resting at any bench does it as well.")
+        Switch(nameof(WorldRules.BenchRevives), Reviving)
             with { Applies = rules => rules.Revivals != 0 },
-        Switch(nameof(WorldRules.SilkOnlyInArea), Reviving, "Only silk from the same area",
-            "Only hits in the area where the player died fill the cocoon."),
+        Switch(nameof(WorldRules.SilkOnlyInArea), Reviving),
 
-        Number(nameof(WorldRules.Revivals), Cost, "Revivals per player",
-            "After that, a death is final. 0 is the original Steel Soul.", WorldRules.NoLimit, 20, 1),
-        Number(nameof(WorldRules.MasksLost), Cost, "Masks lost per revival",
-            $"Lost for good. Nobody ever drops below {WorldRules.LeastMasks} masks.", 0, 5, 1),
-        Switch(nameof(WorldRules.BindPenalty), Cost, "Weaker healing from the second revival",
-            "Bind heals one mask less for a player who was revived twice or more."),
+        Number(nameof(WorldRules.Revivals), Cost, WorldRules.NoLimit, 20, 1),
+        Number(nameof(WorldRules.MasksLost), Cost, 0, 5, 1),
+        Switch(nameof(WorldRules.BindPenalty), Cost),
 
-        Switch(nameof(WorldRules.GetUpAfterBoss), Fights, "Get up after a won boss fight",
-            "On: whoever went down gets up with 1 health when the boss is beaten. Off: it was a death, and they have to be revived."),
-        new(nameof(WorldRules.EasiestDifficulty), Gamemode.SteelSoul, Fights, "Easiest difficulty allowed",
-            "Characters cannot be created with an easier difficulty than this.", 0, 3, 1, ["Any", "Assist", "Easy", "Normal"]),
+        Switch(nameof(WorldRules.GetUpAfterBoss), Fights),
+        new(nameof(WorldRules.EasiestDifficulty), Gamemode.SteelSoul, Fights, 0, 3, 1, 4),
 
         // Manhunt
-        new(nameof(WorldRules.HuntGoal), Gamemode.Manhunt, "Match", "Goal",
-            "What the runners have to do.", 0, 2, 1, ["Reach the Citadel (act 1)", "Finish act 2", "Finish act 3"]),
-        new(nameof(WorldRules.HuntLoseBy), Gamemode.Manhunt, "Match", "Runners lose by",
-            "Steel Soul: when no runner is alive. Lives: when none has a life left. Clock: only when the time is up.", 0, 2, 1, ["Steel Soul", "Lives", "Clock"]),
-        new(nameof(WorldRules.HuntTimeLimit), Gamemode.Manhunt, "Match", "Time limit (minutes)",
-            "The hunters win when it is over. 0 is no limit; with \"Clock\" that means 120.", 0, 600, 10, null),
-        new(nameof(WorldRules.HuntTimeLostPerDeath), Gamemode.Manhunt, "Match", "Time lost per runner death",
-            "Taken from what is left. Only with \"Clock\".", 0, 1800, 30, null) { IsTime = true },
-        new(nameof(WorldRules.HuntTeamPick), Gamemode.Manhunt, "Teams", "How teams are picked",
-            "Whether players choose, only the host does, or the start draws them.", 0, 2, 1, ["Players choose", "Host decides", "Random"]),
-        new(nameof(WorldRules.HuntRandomRunners), Gamemode.Manhunt, "Teams", "Runners, for random teams",
-            "", 1, 20, 1, null),
-        new(nameof(WorldRules.HuntFirstHunter), Gamemode.Manhunt, "Teams", "First hunter after",
-            "The head start of the runners.", 0, 600, 15, null) { IsTime = true },
-        new(nameof(WorldRules.HuntNextHunters), Gamemode.Manhunt, "Teams", "Next hunters after",
-            "0: all hunters start together. Otherwise one after another with this much time between them.", 0, 300, 15, null) { IsTime = true },
-        new(nameof(WorldRules.HuntOrder), Gamemode.Manhunt, "Teams", "Order of the hunters",
-            "", 0, 1, 1, ["Random", "Host decides"]),
-        new(nameof(WorldRules.HuntLives), Gamemode.Manhunt, "Runners", "Lives per runner",
-            "Only with \"Lives\".", 1, 10, 1, null),
-        new(nameof(WorldRules.HuntRevivals), Gamemode.Manhunt, "Runners", "Revivals per runner",
-            "How often the others can bring a runner back. Only with \"Steel Soul\".", -1, 20, 1, null),
-        new(nameof(WorldRules.HuntSilkBase), Gamemode.Manhunt, "Runners", "Silk for a revival",
-            "Silk that a runner has to put into the cocoon.", 0, 500, 5, null),
-        new(nameof(WorldRules.HuntSilkPerDeath), Gamemode.Manhunt, "Runners", "More silk per further death",
-            "", 0, 500, 5, null),
-        new(nameof(WorldRules.HuntCocoonsCarried), Gamemode.Manhunt, "Runners", "Cocoons carried at once",
-            "How many one runner can carry. They fill one after another.", 1, 8, 1, null),
-        new(nameof(WorldRules.HuntCanDropCocoon), Gamemode.Manhunt, "Runners", "Allow dropping cocoon",
-            "Off: a runner who takes a cocoon keeps it until its player is revived. On: double tap Taunt puts it down.", 0, 1, 1, null) {
+        new(nameof(WorldRules.HuntGoal), Gamemode.Manhunt, "Match", 0, 2, 1, 3),
+        new(nameof(WorldRules.HuntLoseBy), Gamemode.Manhunt, "Match", 0, 2, 1, 3),
+        new(nameof(WorldRules.HuntTimeLimit), Gamemode.Manhunt, "Match", 0, 600, 10, 0),
+        new(nameof(WorldRules.HuntTimeLostPerDeath), Gamemode.Manhunt, "Match", 0, 1800, 30, 0) { IsTime = true },
+        new(nameof(WorldRules.HuntTeamPick), Gamemode.Manhunt, "Teams", 0, 2, 1, 3),
+        new(nameof(WorldRules.HuntRandomRunners), Gamemode.Manhunt, "Teams", noHelp: true, 1, 20, 1, 0),
+        new(nameof(WorldRules.HuntFirstHunter), Gamemode.Manhunt, "Teams", 0, 600, 15, 0) { IsTime = true },
+        new(nameof(WorldRules.HuntNextHunters), Gamemode.Manhunt, "Teams", 0, 300, 15, 0) { IsTime = true },
+        new(nameof(WorldRules.HuntOrder), Gamemode.Manhunt, "Teams", noHelp: true, 0, 1, 1, 2),
+        new(nameof(WorldRules.HuntLives), Gamemode.Manhunt, "Runners", 1, 10, 1, 0),
+        new(nameof(WorldRules.HuntRevivals), Gamemode.Manhunt, "Runners", -1, 20, 1, 0),
+        new(nameof(WorldRules.HuntSilkBase), Gamemode.Manhunt, "Runners", 0, 500, 5, 0),
+        new(nameof(WorldRules.HuntSilkPerDeath), Gamemode.Manhunt, "Runners", noHelp: true, 0, 500, 5, 0),
+        new(nameof(WorldRules.HuntCocoonsCarried), Gamemode.Manhunt, "Runners", 1, 8, 1, 0),
+        new(nameof(WorldRules.HuntCanDropCocoon), Gamemode.Manhunt, "Runners", 0, 1, 1, 0) {
             Applies = rules => rules.ForRunners().Revivals != 0
         },
-        new(nameof(WorldRules.HuntSilkLostByDrop), Gamemode.Manhunt, "Runners", "Silk lost when dropping (%)",
-            "What a cocoon loses when a runner puts it down. A full one keeps its silk.", 0, 100, 10, null) {
+        new(nameof(WorldRules.HuntSilkLostByDrop), Gamemode.Manhunt, "Runners", 0, 100, 10, 0) {
             Applies = rules => rules.ForRunners() is { Revivals: not 0, CanDropCocoon: true }
         },
-        new(nameof(WorldRules.HuntBenchRevives), Gamemode.Manhunt, "Runners", "Benches revive too",
-            "Off: a full cocoon has to be brought back to the body of its runner. On: resting at any bench does it as well.", 0, 1, 1, null) {
+        new(nameof(WorldRules.HuntBenchRevives), Gamemode.Manhunt, "Runners", 0, 1, 1, 0) {
             Applies = rules => rules.ForRunners().Revivals != 0
         },
-        new(nameof(WorldRules.HuntGetUpAfterBoss), Gamemode.Manhunt, "Runners", "Get up after a won boss fight",
-            "A runner who falls in a boss fight gets up if the other runners win it. Only with \"Steel Soul\".", 0, 1, 1, null),
-        new(nameof(WorldRules.HuntOutRunners), Gamemode.Manhunt, "Runners", "Runners who are out",
-            "They watch the rest, or become hunters.", 0, 1, 1, ["Spectate", "Infection"]),
-        new(nameof(WorldRules.HuntTurnAfter), Gamemode.Manhunt, "Runners", "Infection: time to be revived",
-            "A runner who is not revived by then becomes a hunter.", 0, 600, 15, null) { IsTime = true },
-        new(nameof(WorldRules.HuntRespawnPerTurned), Gamemode.Manhunt, "Runners", "Infection: longer respawn per turned runner",
-            "Added to the respawn time of all hunters.", 0, 60, 5, null) { IsTime = true },
-        new(nameof(WorldRules.HuntCurrencyPercent), Gamemode.Manhunt, "Runners", "Runners' rosaries and shards (%)",
-            "", 100, 500, 50, null),
-        new(nameof(WorldRules.HuntRunnerDifficulty), Gamemode.Manhunt, "Runners", "Difficulty of the runners",
-            "", 0, 3, 1, ["Normal", "Easy", "Assist", "Story"]),
-        new(nameof(WorldRules.HuntRespawnTime), Gamemode.Manhunt, "Hunters", "Hunter respawn time",
-            "", 0, 300, 15, null) { IsTime = true },
-        new(nameof(WorldRules.HuntHunterMasks), Gamemode.Manhunt, "Hunters", "Hunter starting masks",
-            "", 1, 10, 1, null),
-        new(nameof(WorldRules.HuntShareAbilities), Gamemode.Manhunt, "Hunters", "Hunters gain the runners' abilities",
-            "Every ability a runner gains goes to all hunters.", 0, 1, 1, null),
-        new(nameof(WorldRules.HuntHunterDifficulty), Gamemode.Manhunt, "Hunters", "Difficulty of the hunters",
-            "", 0, 3, 1, ["Normal", "Easy", "Assist", "Story"]),
-        new(nameof(WorldRules.HuntFriendlyFire), Gamemode.Manhunt, "Hunters", "Hunters can hurt each other",
-            "", 0, 1, 1, null),
-        new(nameof(WorldRules.HuntEnemiesIgnoreHunters), Gamemode.Manhunt, "Hunters", "Enemies ignore hunters",
-            "", 0, 1, 1, null),
-        new(nameof(WorldRules.HuntHuntersPerFight), Gamemode.Manhunt, "Boss rooms", "Hunters in one boss fight",
-            "How many may be inside at once.", -1, 7, 1, null),
-        new(nameof(WorldRules.HuntArenasBefore), Gamemode.Manhunt, "Boss rooms", "Boss rooms before a runner arrives",
-            "Closed: hunters cannot go in. Report: the runners are told. Open: no limit.", 0, 2, 1, ["Closed", "Report", "Open"]),
-        new(nameof(WorldRules.HuntFollowDelay), Gamemode.Manhunt, "Boss rooms", "Hunters may follow into an arena after",
-            "", 0, 30, 5, null) { IsTime = true },
-        new(nameof(WorldRules.HuntBossesAimAtHunters), Gamemode.Manhunt, "Boss rooms", "Bosses aim at hunters",
-            "", 0, 1, 1, null),
-        new(nameof(WorldRules.HuntNoticeBosses), Gamemode.Manhunt, "Notices", "Notices of beaten bosses",
-            "", 0, 1, 1, null),
-        new(nameof(WorldRules.HuntNoticeTravel), Gamemode.Manhunt, "Notices", "Notices of travel",
-            "Bellway and Ventrica rides, with the area.", 0, 1, 1, null),
-        new(nameof(WorldRules.HuntNoticeProgress), Gamemode.Manhunt, "Notices", "Notices of progress",
-            "Abilities, purchases, levers, bell shrines and fleas.", 0, 1, 1, null),
-        new(nameof(WorldRules.HuntLifelineEvery), Gamemode.Manhunt, "Notices", "Hunters can look for the runners every",
-            "The map shows where they are. 0 is never.", 0, 3600, 60, null) { IsTime = true },
-        new(nameof(WorldRules.HuntLifelineLasts), Gamemode.Manhunt, "Notices", "How long they see them",
-            "", 5, 60, 5, null) { IsTime = true },
-        new(nameof(WorldRules.HuntBenchesHeal), Gamemode.Manhunt, "Fair play", "Benches heal",
-            "", 0, 2, 1, ["Everyone", "Runners", "Nobody"]),
-        new(nameof(WorldRules.HuntMostDamage), Gamemode.Manhunt, "Fair play", "Most masks one hit between players takes",
-            "", -1, 5, 1, null)
+        new(nameof(WorldRules.HuntGetUpAfterBoss), Gamemode.Manhunt, "Runners", 0, 1, 1, 0),
+        new(nameof(WorldRules.HuntOutRunners), Gamemode.Manhunt, "Runners", 0, 1, 1, 2),
+        new(nameof(WorldRules.HuntTurnAfter), Gamemode.Manhunt, "Runners", 0, 600, 15, 0) { IsTime = true },
+        new(nameof(WorldRules.HuntRespawnPerTurned), Gamemode.Manhunt, "Runners", 0, 60, 5, 0) { IsTime = true },
+        new(nameof(WorldRules.HuntCurrencyPercent), Gamemode.Manhunt, "Runners", noHelp: true, 100, 500, 50, 0),
+        new(nameof(WorldRules.HuntRunnerDifficulty), Gamemode.Manhunt, "Runners", noHelp: true, 0, 3, 1, 4),
+        new(nameof(WorldRules.HuntRespawnTime), Gamemode.Manhunt, "Hunters", noHelp: true, 0, 300, 15, 0) { IsTime = true },
+        new(nameof(WorldRules.HuntHunterMasks), Gamemode.Manhunt, "Hunters", noHelp: true, 1, 10, 1, 0),
+        new(nameof(WorldRules.HuntShareAbilities), Gamemode.Manhunt, "Hunters", 0, 1, 1, 0),
+        new(nameof(WorldRules.HuntHunterDifficulty), Gamemode.Manhunt, "Hunters", noHelp: true, 0, 3, 1, 4),
+        new(nameof(WorldRules.HuntFriendlyFire), Gamemode.Manhunt, "Hunters", noHelp: true, 0, 1, 1, 0),
+        new(nameof(WorldRules.HuntEnemiesIgnoreHunters), Gamemode.Manhunt, "Hunters", noHelp: true, 0, 1, 1, 0),
+        new(nameof(WorldRules.HuntHuntersPerFight), Gamemode.Manhunt, "Boss rooms", -1, 7, 1, 0),
+        new(nameof(WorldRules.HuntArenasBefore), Gamemode.Manhunt, "Boss rooms", 0, 2, 1, 3),
+        new(nameof(WorldRules.HuntFollowDelay), Gamemode.Manhunt, "Boss rooms", noHelp: true, 0, 30, 5, 0) { IsTime = true },
+        new(nameof(WorldRules.HuntBossesAimAtHunters), Gamemode.Manhunt, "Boss rooms", noHelp: true, 0, 1, 1, 0),
+        new(nameof(WorldRules.HuntNoticeBosses), Gamemode.Manhunt, "Notices", noHelp: true, 0, 1, 1, 0),
+        new(nameof(WorldRules.HuntNoticeTravel), Gamemode.Manhunt, "Notices", 0, 1, 1, 0),
+        new(nameof(WorldRules.HuntNoticeProgress), Gamemode.Manhunt, "Notices", 0, 1, 1, 0),
+        new(nameof(WorldRules.HuntLifelineEvery), Gamemode.Manhunt, "Notices", 0, 3600, 60, 0) { IsTime = true },
+        new(nameof(WorldRules.HuntLifelineLasts), Gamemode.Manhunt, "Notices", noHelp: true, 5, 60, 5, 0) { IsTime = true },
+        new(nameof(WorldRules.HuntBenchesHeal), Gamemode.Manhunt, "Fair play", noHelp: true, 0, 2, 1, 3),
+        new(nameof(WorldRules.HuntMostDamage), Gamemode.Manhunt, "Fair play", noHelp: true, -1, 5, 1, 0)
     ];
 
     private static readonly RulePreset[] SteelSoulPresets = [
-        new("standard", "Balanced", "Two revivals per player. Each one costs a mask for good.", () => new WorldRules()),
-        new("forgiving", "Forgiving", "Any number of revivals, and a beaten boss gets everyone back up.", () => new WorldRules {
+        new("steel_soul", "standard", () => new WorldRules()),
+        new("steel_soul", "forgiving", () => new WorldRules {
             SilkBase = 20, SilkPerDeath = 10, SilkSpilledPerHit = 1, SilkSpilledByRest = 0, CarrierCanBind = true,
             Revivals = WorldRules.NoLimit, BindPenalty = false, GetUpAfterBoss = true
         }),
-        new("brutal", "Brutal", "One revival per player, for a lot of silk. No easy difficulties.", () => new WorldRules {
+        new("steel_soul", "brutal", () => new WorldRules {
             SilkBase = 45, SilkPerDeath = 45, SilkSpilledPerHit = 6, SilkSpilledByRest = 100, Revivals = 1,
             EasiestDifficulty = 3
         }),
-        new("original", "Original", "One death and you are out, as in the original game.", () => new WorldRules { Revivals = 0 })
+        new("steel_soul", "original", () => new WorldRules { Revivals = 0 })
     ];
 
     private static readonly RulePreset[] ManhuntPresets = [
-        new("standard", "Classic", "Each runner can be revived once. The hunters win when no runner is alive.", () => new WorldRules()),
-        new("staggered", "One by one", "As Classic, but the hunters start one after another.", () => new WorldRules { HuntNextHunters = 90 }),
-        new("infection", "Infection", "No revivals: a runner who dies becomes a hunter.", () => new WorldRules {
+        new("manhunt", "standard", () => new WorldRules()),
+        new("manhunt", "staggered", () => new WorldRules { HuntNextHunters = 90 }),
+        new("manhunt", "infection", () => new WorldRules {
             HuntRevivals = 0, HuntOutRunners = 1, HuntTurnAfter = 0
         }),
-        new("clock", "Against the clock", "Runners always come back, but every death costs them seven minutes of two hours.", () => new WorldRules {
+        new("manhunt", "clock", () => new WorldRules {
             HuntLoseBy = 2, HuntTimeLimit = 120
         })
     ];
@@ -409,7 +380,10 @@ internal static class RuleCatalog {
                      profile.DamageDealtMultiplier > limit.DamageDealtMultiplier + 0.0001f ||
                      profile.HazardProtection && !limit.HazardProtection ||
                      profile.InvulnerabilityMultiplier > limit.InvulnerabilityMultiplier + 0.0001f;
-        return easier ? $"This world does not allow anything easier than {Find(nameof(WorldRules.EasiestDifficulty))!.Describe(rules)}." : null;
+        return easier
+            ? Texts.Get("world_rules.values.too_easy",
+                ("difficulty", Find(nameof(WorldRules.EasiestDifficulty))!.Describe(rules)))
+            : null;
     }
 
     /// <summary>What stays open in Steel Soul. Everything else is locked, also a setting that is added later.</summary>
@@ -490,9 +464,9 @@ internal static class RuleCatalog {
         ApplyFixed(mode, into);
     }
 
-    private static RuleInfo Switch(string id, string group, string name, string help) =>
-        new(id, Gamemode.SteelSoul, group, name, help, 0, 1, 1, null);
+    private static RuleInfo Switch(string id, string group) =>
+        new(id, Gamemode.SteelSoul, group, 0, 1, 1, 0);
 
-    private static RuleInfo Number(string id, string group, string name, string help, int min, int max, int step) =>
-        new(id, Gamemode.SteelSoul, group, name, help, min, max, step, null);
+    private static RuleInfo Number(string id, string group, int min, int max, int step) =>
+        new(id, Gamemode.SteelSoul, group, min, max, step, 0);
 }

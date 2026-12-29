@@ -627,5 +627,322 @@
     "server_settings": "Server Settings",
     "own_settings": "Your Settings",
     "run": "Run"
+  },
+  "world_rules": {
+    "values": {
+      "on": "On",
+      "off": "Off",
+      "no_limit": "No limit",
+      "true_or_false": "Must be true or false",
+      "whole_number_range": "Must be a whole number from {min} to {max}",
+      "too_easy": "This world does not allow anything easier than {difficulty}."
+    },
+    "groups": {
+      "reviving": "Reviving",
+      "what_a_revival_costs": "What a revival costs",
+      "fights_and_difficulty": "Fights and difficulty",
+      "match": "Match",
+      "teams": "Teams",
+      "runners": "Runners",
+      "hunters": "Hunters",
+      "boss_rooms": "Boss rooms",
+      "notices": "Notices",
+      "fair_play": "Fair play"
+    },
+    "rules": {
+      "SilkBase": {
+        "name": "Silk for a revival",
+        "help": "Silk that somebody has to put into a cocoon after a player's first death. One needle hit gives one."
+      },
+      "SilkPerDeath": {
+        "name": "More silk per further death",
+        "help": "Added for every time that player has died before."
+      },
+      "SilkSpilledPerHit": {
+        "name": "Silk lost when hit",
+        "help": "What the cocoon loses when the one who carries it is hit."
+      },
+      "SilkSpilledByRest": {
+        "name": "Silk lost by resting (%)",
+        "help": "What a cocoon that is not full loses when its carrier rests at a bench."
+      },
+      "CarrierCanBind": {
+        "name": "Carrier can heal",
+        "help": "Off: a cocoon takes over your silk. You hold no more than 3 and cannot use Bind until its player is back."
+      },
+      "CocoonsCarried": {
+        "name": "Cocoons carried at once",
+        "help": "How many one player can carry. They fill one after another."
+      },
+      "CanDropCocoon": {
+        "name": "Allow dropping cocoon",
+        "help": "Off: whoever takes a cocoon keeps it until its player is revived. On: double tap Taunt puts it down."
+      },
+      "SilkLostByDrop": {
+        "name": "Silk lost when dropping (%)",
+        "help": "What a cocoon loses when its carrier puts it down. A full one keeps its silk."
+      },
+      "BenchRevives": {
+        "name": "Benches revive too",
+        "help": "Off: a full cocoon has to be brought back to the body of its player. On: resting at any bench does it as well."
+      },
+      "SilkOnlyInArea": {
+        "name": "Only silk from the same area",
+        "help": "Only hits in the area where the player died fill the cocoon."
+      },
+      "Revivals": {
+        "name": "Revivals per player",
+        "help": "After that, a death is final. 0 is the original Steel Soul."
+      },
+      "MasksLost": {
+        "name": "Masks lost per revival",
+        "help": "Lost for good. Nobody ever drops below {masks} masks."
+      },
+      "BindPenalty": {
+        "name": "Weaker healing from the second revival",
+        "help": "Bind heals one mask less for a player who was revived twice or more."
+      },
+      "GetUpAfterBoss": {
+        "name": "Get up after a won boss fight",
+        "help": "On: whoever went down gets up with 1 health when the boss is beaten. Off: it was a death, and they have to be revived."
+      },
+      "EasiestDifficulty": {
+        "name": "Easiest difficulty allowed",
+        "help": "Characters cannot be created with an easier difficulty than this.",
+        "choices": {
+          "0": "Any",
+          "1": "Assist",
+          "2": "Easy",
+          "3": "Normal"
+        }
+      },
+      "HuntGoal": {
+        "name": "Goal",
+        "help": "What the runners have to do.",
+        "choices": {
+          "0": "Reach the Citadel (act 1)",
+          "1": "Finish act 2",
+          "2": "Finish act 3"
+        }
+      },
+      "HuntLoseBy": {
+        "name": "Runners lose by",
+        "help": "Steel Soul: when no runner is alive. Lives: when none has a life left. Clock: only when the time is up.",
+        "choices": {
+          "0": "Steel Soul",
+          "1": "Lives",
+          "2": "Clock"
+        }
+      },
+      "HuntTimeLimit": {
+        "name": "Time limit (minutes)",
+        "help": "The hunters win when it is over. 0 is no limit; with \"Clock\" that means 120."
+      },
+      "HuntTimeLostPerDeath": {
+        "name": "Time lost per runner death",
+        "help": "Taken from what is left. Only with \"Clock\"."
+      },
+      "HuntTeamPick": {
+        "name": "How teams are picked",
+        "help": "Whether players choose, only the host does, or the start draws them.",
+        "choices": {
+          "0": "Players choose",
+          "1": "Host decides",
+          "2": "Random"
+        }
+      },
+      "HuntRandomRunners": {
+        "name": "Runners, for random teams"
+      },
+      "HuntFirstHunter": {
+        "name": "First hunter after",
+        "help": "The head start of the runners."
+      },
+      "HuntNextHunters": {
+        "name": "Next hunters after",
+        "help": "0: all hunters start together. Otherwise one after another with this much time between them."
+      },
+      "HuntOrder": {
+        "name": "Order of the hunters",
+        "choices": {
+          "0": "Random",
+          "1": "Host decides"
+        }
+      },
+      "HuntLives": {
+        "name": "Lives per runner",
+        "help": "Only with \"Lives\"."
+      },
+      "HuntRevivals": {
+        "name": "Revivals per runner",
+        "help": "How often the others can bring a runner back. Only with \"Steel Soul\"."
+      },
+      "HuntSilkBase": {
+        "name": "Silk for a revival",
+        "help": "Silk that a runner has to put into the cocoon."
+      },
+      "HuntSilkPerDeath": {
+        "name": "More silk per further death"
+      },
+      "HuntCocoonsCarried": {
+        "name": "Cocoons carried at once",
+        "help": "How many one runner can carry. They fill one after another."
+      },
+      "HuntCanDropCocoon": {
+        "name": "Allow dropping cocoon",
+        "help": "Off: a runner who takes a cocoon keeps it until its player is revived. On: double tap Taunt puts it down."
+      },
+      "HuntSilkLostByDrop": {
+        "name": "Silk lost when dropping (%)",
+        "help": "What a cocoon loses when a runner puts it down. A full one keeps its silk."
+      },
+      "HuntBenchRevives": {
+        "name": "Benches revive too",
+        "help": "Off: a full cocoon has to be brought back to the body of its runner. On: resting at any bench does it as well."
+      },
+      "HuntGetUpAfterBoss": {
+        "name": "Get up after a won boss fight",
+        "help": "A runner who falls in a boss fight gets up if the other runners win it. Only with \"Steel Soul\"."
+      },
+      "HuntOutRunners": {
+        "name": "Runners who are out",
+        "help": "They watch the rest, or become hunters.",
+        "choices": {
+          "0": "Spectate",
+          "1": "Infection"
+        }
+      },
+      "HuntTurnAfter": {
+        "name": "Infection: time to be revived",
+        "help": "A runner who is not revived by then becomes a hunter."
+      },
+      "HuntRespawnPerTurned": {
+        "name": "Infection: longer respawn per turned runner",
+        "help": "Added to the respawn time of all hunters."
+      },
+      "HuntCurrencyPercent": {
+        "name": "Runners' rosaries and shards (%)"
+      },
+      "HuntRunnerDifficulty": {
+        "name": "Difficulty of the runners",
+        "choices": {
+          "0": "Normal",
+          "1": "Easy",
+          "2": "Assist",
+          "3": "Story"
+        }
+      },
+      "HuntRespawnTime": {
+        "name": "Hunter respawn time"
+      },
+      "HuntHunterMasks": {
+        "name": "Hunter starting masks"
+      },
+      "HuntShareAbilities": {
+        "name": "Hunters gain the runners' abilities",
+        "help": "Every ability a runner gains goes to all hunters."
+      },
+      "HuntHunterDifficulty": {
+        "name": "Difficulty of the hunters",
+        "choices": {
+          "0": "Normal",
+          "1": "Easy",
+          "2": "Assist",
+          "3": "Story"
+        }
+      },
+      "HuntFriendlyFire": {
+        "name": "Hunters can hurt each other"
+      },
+      "HuntEnemiesIgnoreHunters": {
+        "name": "Enemies ignore hunters"
+      },
+      "HuntHuntersPerFight": {
+        "name": "Hunters in one boss fight",
+        "help": "How many may be inside at once."
+      },
+      "HuntArenasBefore": {
+        "name": "Boss rooms before a runner arrives",
+        "help": "Closed: hunters cannot go in. Report: the runners are told. Open: no limit.",
+        "choices": {
+          "0": "Closed",
+          "1": "Report",
+          "2": "Open"
+        }
+      },
+      "HuntFollowDelay": {
+        "name": "Hunters may follow into an arena after"
+      },
+      "HuntBossesAimAtHunters": {
+        "name": "Bosses aim at hunters"
+      },
+      "HuntNoticeBosses": {
+        "name": "Notices of beaten bosses"
+      },
+      "HuntNoticeTravel": {
+        "name": "Notices of travel",
+        "help": "Bellway and Ventrica rides, with the area."
+      },
+      "HuntNoticeProgress": {
+        "name": "Notices of progress",
+        "help": "Abilities, purchases, levers, bell shrines and fleas."
+      },
+      "HuntLifelineEvery": {
+        "name": "Hunters can look for the runners every",
+        "help": "The map shows where they are. 0 is never."
+      },
+      "HuntLifelineLasts": {
+        "name": "How long they see them"
+      },
+      "HuntBenchesHeal": {
+        "name": "Benches heal",
+        "choices": {
+          "0": "Everyone",
+          "1": "Runners",
+          "2": "Nobody"
+        }
+      },
+      "HuntMostDamage": {
+        "name": "Most masks one hit between players takes"
+      }
+    },
+    "presets": {
+      "steel_soul": {
+        "standard": {
+          "name": "Balanced",
+          "help": "Two revivals per player. Each one costs a mask for good."
+        },
+        "forgiving": {
+          "name": "Forgiving",
+          "help": "Any number of revivals, and a beaten boss gets everyone back up."
+        },
+        "brutal": {
+          "name": "Brutal",
+          "help": "One revival per player, for a lot of silk. No easy difficulties."
+        },
+        "original": {
+          "name": "Original",
+          "help": "One death and you are out, as in the original game."
+        }
+      },
+      "manhunt": {
+        "standard": {
+          "name": "Classic",
+          "help": "Each runner can be revived once. The hunters win when no runner is alive."
+        },
+        "staggered": {
+          "name": "One by one",
+          "help": "As Classic, but the hunters start one after another."
+        },
+        "infection": {
+          "name": "Infection",
+          "help": "No revivals: a runner who dies becomes a hunter."
+        },
+        "clock": {
+          "name": "Against the clock",
+          "help": "Runners always come back, but every death costs them seven minutes of two hours."
+        }
+      }
+    }
   }
 }

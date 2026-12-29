@@ -31,7 +31,7 @@ internal static class WorldPageRows {
 
     /// <summary>All rules of a world, to read only.</summary>
     public static List<PageRow> Rules(Gamemode mode, WorldRules rules) => RuleCatalog.Of(mode, rules).Select(rule => new PageRow {
-        Key = rule.Id, Title = rule.Name, Right = rule.Describe(rules), Heading = rule.Group
+        Key = rule.Id, Title = rule.Name, Right = rule.Describe(rules), Heading = rule.GroupTitle
     }).ToList();
 
     /// <summary>The rules with arrows, to choose them.</summary>

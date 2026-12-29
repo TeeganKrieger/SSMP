@@ -75,7 +75,7 @@ internal sealed partial class WebApp {
 
         var shown = rules.Clone();
         return new {
-            id = rule.Id, group = rule.Group, name = rule.Name, help = rule.Help, value = now,
+            id = rule.Id, group = rule.GroupTitle, name = rule.Name, help = rule.Help, value = now,
             options = values.Select(value => {
                 rule.Write(shown, value);
                 return new { value, label = rule.Describe(shown) };
