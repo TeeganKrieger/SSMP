@@ -168,6 +168,7 @@ internal partial class ServerBossDeathManager {
             _fights.Clear();
             _spectators.Clear();
             _lying.Clear();
+            _out.Clear();
         }
     }
 
@@ -176,7 +177,7 @@ internal partial class ServerBossDeathManager {
     /// </summary>
     public bool IsOut(ushort id) {
         lock (_lock) {
-            return _spectators.Contains(id) || _fights.Values.Any(f =>
+            return _spectators.Contains(id) || _out.ContainsKey(id) || _fights.Values.Any(f =>
                 f.Phase == BossFightPhase.Running && f.Members.TryGetValue(id, out var m) && m.Died
             );
         }
@@ -194,6 +195,7 @@ internal partial class ServerBossDeathManager {
 
     public void OnSettingsChanged() {
         lock (_lock) {
+            DropOutside();
             var mode = Mode;
             if (mode == _lastMode) {
                 return;
@@ -230,6 +232,7 @@ internal partial class ServerBossDeathManager {
     /// </summary>
     public void OnPlayerDeath(ushort id, string scene) {
         lock (_lock) {
+            if (_out.Remove(id)) TellOutside(id, scene, false, false);
             if (!_fights.TryGetValue(scene, out var fight) || fight.Phase != BossFightPhase.Running ||
                 !fight.Members.TryGetValue(id, out var member) || !member.Alive) {
                 // Also a player who left the fight and died outside: a normal death
@@ -250,6 +253,7 @@ internal partial class ServerBossDeathManager {
 
     public void OnPlayerEnterScene(ServerPlayerData player) {
         lock (_lock) {
+            SendOutside(player);
             if (_fights.TryGetValue(player.CurrentScene, out var fight)) {
                 Send(player, player.CurrentScene, fight);
             }
@@ -263,6 +267,7 @@ internal partial class ServerBossDeathManager {
         lock (_lock) {
             var spectated = _spectators.Remove(id);
             _lying.Remove(id);
+            if (_out.Remove(id)) TellOutside(id, scene, false, false);
             if (_fights.TryGetValue(scene, out var left)) left.Downed.Remove(id);
             Evaluate(scene);
             if (_fights.TryGetValue(scene, out var fight)) {
@@ -312,6 +317,11 @@ internal partial class ServerBossDeathManager {
 
         if (data.Kind == BossDeathKind.Revive) {
             Revive(id, data.Scene, data.Target, data.Health);
+            return;
+        }
+
+        if (data.Kind == BossDeathKind.Everywhere) {
+            OnFellForGood(id);
             return;
         }
 
@@ -404,8 +414,9 @@ internal partial class ServerBossDeathManager {
                 }
 
                 if (pair.Value == ArenaMemberState.Inside) {
+                    // Who went down here before the fight began is no fighter of it
                     if (fight.Locked.Contains(pair.Key) || _spectators.Contains(pair.Key) || _isDead(pair.Key) ||
-                        member is { DeathPending: true }) {
+                        _out.ContainsKey(pair.Key) || member is { DeathPending: true }) {
                         continue;
                     }
 

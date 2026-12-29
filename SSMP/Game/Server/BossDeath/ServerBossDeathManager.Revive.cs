@@ -29,6 +29,8 @@ internal partial class ServerBossDeathManager {
     /// cannot be found lost while their game gets them up, and a second Bind on the same body finds nobody lying.
     /// </summary>
     private void Revive(ushort id, string scene, ushort targetId, byte health) {
+        if (ReviveOutside(id, scene, targetId, health)) return;
+
         string? why;
         // A rule of the world, whatever the Bind would have healed
         var masks = System.Math.Max((byte) 1, _settings.ReviveMasks);

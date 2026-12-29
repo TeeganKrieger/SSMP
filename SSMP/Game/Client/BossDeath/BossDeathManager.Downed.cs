@@ -88,10 +88,11 @@ internal partial class BossDeathManager {
     }
 
     private bool ShouldGoDown(bool nonLethal) {
+        _outsideTry = false;
         try {
             var gameManager = global::GameManager.instance;
             // A hunter of Manhunt dies the game's way and comes back by the match's rules
-            if (!_netClient.IsConnected || Mode != BossDeathMode.Downed || gameManager == null ||
+            if (!_netClient.IsConnected || Mode != BossDeathMode.Downed && !EverywhereOn || gameManager == null ||
                 Arena.HuntFights.LocalIsHunter) return false;
 
             var playerData = PlayerData.instance;
@@ -101,7 +102,8 @@ internal partial class BossDeathManager {
             var fight = CurrentFight;
             var others = _playerData.Values.Any(p => p.IsInLocalScene && !Arena.HuntFights.IsHunter(p.Id));
             string? why = null;
-            if (memory ? scene == "Memory_Red" : nonLethal) why = "non_lethal";
+            if (Mode != BossDeathMode.Downed) why = "mode";
+            else if (memory ? scene == "Memory_Red" : nonLethal) why = "non_lethal";
             // Steel Soul without a world of it (a player's own save) keeps the game's death
             else if (playerData == null || playerData.permadeathMode != PermadeathModes.Off && !IsSteel) why = "steel_soul";
             else if (!others) why = "alone";
@@ -110,8 +112,15 @@ internal partial class BossDeathManager {
             // The blow that kills can be the first one of the fight: the server knows better in a moment
             else if (memory || !_teleportManager.IsInBossFight) why = "no_boss_fight";
 
+            // Outside a fight the rules of one do not apply, and the world's own setting says
+            if (why != null && GoesDownEverywhere(nonLethal)) {
+                _outsideTry = true;
+                return true;
+            }
+
             if (why != null) {
                 TestEventLog.Log("downed_skipped", ("scene", scene), ("reason", why));
+                TellFell(nonLethal);
             }
 
             return why == null;
@@ -131,6 +140,8 @@ internal partial class BossDeathManager {
         _downScene = scene;
         _releaseRequest = null;
         _accepted = _refused = false;
+        _outside = _gaveUp = false;
+        _giveUpHeld = 0f;
         _revivedWith = 0;
         _raising = _lifted = false;
         _heldFrame = Time.frameCount;
@@ -206,10 +217,19 @@ internal partial class BossDeathManager {
                 // Lifted, she is let out of the threads first
                 else if (_revivedWith > 0) getUp = _raising ? null : "revived";
                 else if (_refused) die = "refused";
-                else if (Mode != BossDeathMode.Downed) getUp = "mode_changed";
                 else if (!_accepted) {
-                    if (Time.unscaledTime - start > AnswerSeconds) die = "no_answer";
-                } else if (fight?.Phase == BossFightPhase.Wiped) die = "wipe";
+                    if (Mode != BossDeathMode.Downed && !_outsideTry) getUp = "mode_changed";
+                    else if (Time.unscaledTime - start > AnswerSeconds) die = "no_answer";
+                }
+                // Outside a fight there is no win, no loss and no limit of time
+                else if (_outside) {
+                    if (!_settings.GoDownEverywhere) getUp = "mode_changed";
+                    else if (!here) {
+                        if (!SceneUtil.IsNonGameplayScene(SceneUtil.GetCurrentSceneName())) getUp = "scene_changed";
+                    } else if (_gaveUp) die = "gave_up";
+                }
+                else if (Mode != BossDeathMode.Downed) getUp = "mode_changed";
+                else if (fight?.Phase == BossFightPhase.Wiped) die = "wipe";
                 // Taken elsewhere by an ending or the room's own way on: get up there
                 else if (!here) {
                     if (!SceneUtil.IsNonGameplayScene(SceneUtil.GetCurrentSceneName())) getUp = "scene_changed";
@@ -238,6 +258,11 @@ internal partial class BossDeathManager {
                     if (_raising && HeroController.SilentInstance is { } lifted) {
                         WatchSelf(gameManager, lifted);
                         targetSeen = Time.unscaledTime;
+                    } else if (_watchNow && IsOutsideDown && UpInRoom().Count == 0 &&
+                               HeroController.SilentInstance is { } own) {
+                        // Nobody in the room to watch: the own body
+                        WatchSelf(gameManager, own);
+                        targetSeen = Time.unscaledTime;
                     } else if (_watchNow) {
                         Watch(scene, gameManager, ref target, ref targetSeen);
                     }
@@ -258,6 +283,7 @@ internal partial class BossDeathManager {
         if (_raising && HeroController.SilentInstance is { } held) ReviveRaise.Cancel(held.gameObject);
         SetText(null);
         EndDisplay();
+        HideGiveUp();
         // Without the rule for it, a fight that ends leaves their cocoon
         var place = _steelDown;
         if (steel && getUp != null &&
@@ -327,6 +353,8 @@ internal partial class BossDeathManager {
             if (place != null) SteelDied?.Invoke(place, die);
         } else if (die != null) {
             Lighten();
+            // Outside a fight nothing else tells the server that they lie no more: a bench can be in this room
+            if (_outside) SendDown(false);
             Die(body, nonLethal, deathType, die);
         } else {
             yield return GetUp(body, getUp!, stands);
@@ -334,7 +362,7 @@ internal partial class BossDeathManager {
     }
 
     private bool IsBeaten(BossDeathData? fight) =>
-        _accepted && fight != null && (fight.Beaten || fight.Phase == BossFightPhase.Won);
+        _accepted && !_outside && fight != null && (fight.Beaten || fight.Phase == BossFightPhase.Won);
 
     /// <summary>
     /// The session is about to end by no doing of this player (the server closed, the connection is gone). With the

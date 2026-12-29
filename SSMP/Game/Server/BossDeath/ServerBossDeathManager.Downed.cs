@@ -36,39 +36,43 @@ internal partial class ServerBossDeathManager {
             var fight = _fights.TryGetValue(scene, out var found) && found.Phase == BossFightPhase.Running
                 ? found
                 : null;
-            if (Mode == BossDeathMode.Downed && fight == null && mayWait) {
+            if ((Mode == BossDeathMode.Downed || _settings.GoDownEverywhere) && fight == null && mayWait) {
                 Task.Delay(TimeSpan.FromSeconds(FightWaitSeconds)).ContinueWith(_ => GoDown(id, scene, false));
                 return;
             }
 
-            if (Mode != BossDeathMode.Downed || fight == null) {
+            if (fight == null && _settings.GoDownEverywhere && !_fightSource.IsRunning(scene)) {
+                accepted = GoDownOutside(player, scene);
+            } else if (Mode != BossDeathMode.Downed || fight == null) {
                 TestEventLog.Log("downed_refused", ("scene", scene), ("player", player.Username), ("reason", "no_fight"));
                 Refuse(id, scene);
                 return;
-            }
-
-            if (!fight.Members.TryGetValue(id, out var member)) {
-                fight.Members[id] = member = new Member();
-                fight.Names[id] = player.Username;
-            }
-
-            accepted = fight.Members.Any(p => p.Key != id && p.Value.Alive && !_fightSource.IsShutOut(scene, p.Key));
-            Die(fight, id, member);
-            member.DeathPending = true;
-            if (accepted) {
-                fight.Downed.Add(id);
-                TestEventLog.Log("downed_accepted", ("scene", scene), ("player", player.Username));
-                Broadcast(scene, fight);
-                // Down after the win, to what was still flying
-                ArmBeatenLimit(scene, fight);
-                ArmQuietLimit(scene, fight);
-                Watch(id, scene);
             } else {
-                lost = true;
-                TestEventLog.Log(
-                    "downed_refused", ("scene", scene), ("player", player.Username), ("reason", "nobody_left")
-                );
-                Refuse(id, scene);
+                if (!fight.Members.TryGetValue(id, out var member)) {
+                    fight.Members[id] = member = new Member();
+                    fight.Names[id] = player.Username;
+                }
+
+                accepted = fight.Members.Any(p => p.Key != id && p.Value.Alive && !_fightSource.IsShutOut(scene, p.Key));
+                Die(fight, id, member);
+                member.DeathPending = true;
+                if (accepted) {
+                    fight.Downed.Add(id);
+                    TestEventLog.Log("downed_accepted", ("scene", scene), ("player", player.Username));
+                    Broadcast(scene, fight);
+                    // Down after the win, to what was still flying
+                    ArmBeatenLimit(scene, fight);
+                    ArmQuietLimit(scene, fight);
+                    Watch(id, scene);
+                } else {
+                    lost = true;
+                    TestEventLog.Log(
+                        "downed_refused", ("scene", scene), ("player", player.Username), ("reason", "nobody_left")
+                    );
+                    Refuse(id, scene);
+                    // The last one up fell: nobody is left for who lies outside either
+                    WipeOutside();
+                }
             }
         }
 
@@ -83,6 +87,7 @@ internal partial class ServerBossDeathManager {
             if (player == null) return;
 
             _lying.Remove(id);
+            if (_out.Remove(id, out var outScene)) TellOutside(id, outScene, false, true);
             foreach (var pair in _fights) {
                 if (!pair.Value.Downed.Remove(id)) continue;
 

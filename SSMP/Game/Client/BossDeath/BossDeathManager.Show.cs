@@ -174,8 +174,10 @@ internal partial class BossDeathManager {
         for (var time = 0f; time < LyingSeconds && GoOn(); time += Time.deltaTime) yield return null;
 
         // With nobody to watch (all down at once) the picture stays as it is, unless the hero has to be moved
-        var watch = GoOn() && _fights.TryGetValue(scene, out var fight) &&
-                    fight.Phase == BossFightPhase.Running && fight.Alive.Count > 0;
+        var watch = GoOn() && (IsOutsideDown
+            ? UpInRoom().Count > 0
+            : _fights.TryGetValue(scene, out var fight) && fight.Phase == BossFightPhase.Running &&
+              fight.Alive.Count > 0);
         if (run != _show) yield break;
 
         var fade = watch || away;

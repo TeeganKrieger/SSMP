@@ -122,7 +122,7 @@ internal partial class BossDeathManager {
 
     /// <summary>Whether a player must be seen well: watched while down, or lying down in this fight.</summary>
     internal bool MustBeSeen(ushort id) =>
-        IsDown && _displayOf == id || CurrentFight?.Downed.Contains(id) == true;
+        IsDown && _displayOf == id || CurrentFight?.Downed.Contains(id) == true || _lyingOut.ContainsKey(id);
 
     /// <summary>What a spectator hears.</summary>
     private readonly WatchSound _watchSound = new();
@@ -199,6 +199,7 @@ internal partial class BossDeathManager {
         _watchSound.RegisterHooks();
         RegisterHuntHooks();
         RegisterReviveHooks();
+        RegisterEverywhereHooks();
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
 
         try {
@@ -229,6 +230,7 @@ internal partial class BossDeathManager {
     /// </summary>
     public void DeregisterHooks() {
         DeregisterReviveHooks();
+        DeregisterEverywhereHooks();
         EventHooks.HeroControllerDie -= OnDie;
         EventHooks.InterceptsDeath = null;
         EventHooks.SparesDeath.Remove(SparesPinstressDeath);
@@ -276,6 +278,11 @@ internal partial class BossDeathManager {
     private void OnData(BossDeathData data) {
         if (data.Kind is BossDeathKind.Revive or BossDeathKind.ReviveAnswer) {
             OnReviveData(data);
+            return;
+        }
+
+        if (data.Kind == BossDeathKind.Everywhere) {
+            OnEverywhereData(data);
             return;
         }
 
@@ -344,6 +351,7 @@ internal partial class BossDeathManager {
     private void OnUpdate() {
         UpdateHunt();
         UpdateRevivePrompt();
+        UpdateGiveUp();
         // Every frame in a match: who has just come into the room is not to flash up
         if (HuntLink.Current.InMatch) UpdateHidden();
         if (Time.unscaledTime < _nextTick) return;
@@ -398,6 +406,7 @@ internal partial class BossDeathManager {
         if (!_netClient.IsConnected || WorldSpectator.IsSpectating) return;
 
         NoteSafeSpot();
+        UpdateOutside();
         if (CurrentFight is not { Phase: BossFightPhase.Running } fight) return;
 
         foreach (var id in fight.Downed) {
@@ -737,8 +746,10 @@ internal partial class BossDeathManager {
         }
 
         var forced = SpectateTarget?.Invoke();
-        var candidates = _fights.TryGetValue(scene, out var fight) || forced != null
-            ? (forced != null ? [forced.Value] : fight!.Alive)
+        // Outside a fight it is whoever stands in the room
+        var outside = IsOutsideDown;
+        var candidates = _fights.TryGetValue(scene, out var fight) || forced != null || outside
+            ? (forced != null ? [forced.Value] : outside ? UpInRoom() : fight!.Alive)
                 .Where(id => PlayerTargetRegistry.GetRemotePlayerObject(id) is { activeInHierarchy: true })
                 .OrderBy(id => id)
                 .ToList()

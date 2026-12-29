@@ -34,7 +34,14 @@ internal enum BossDeathKind : byte {
     /// </summary>
     Revive = 7,
     /// <summary>Whether the receiver's revive was taken, see <see cref="BossDeathData.Spectating"/>.</summary>
-    ReviveAnswer = 8
+    ReviveAnswer = 8,
+    /// <summary>
+    /// Going down outside boss fights. Server to client: <see cref="BossDeathData.Target"/> lies there now
+    /// (<see cref="BossDeathData.Spectating"/>) or no more, then <see cref="BossDeathData.Health"/> is 1 for up and 0
+    /// for dead or gone; <see cref="BossDeathData.Down"/> says that the receiver is meant. Client to server: the sender
+    /// died for good, with nobody left to help them.
+    /// </summary>
+    Everywhere = 9
 }
 
 /// <summary>
@@ -89,13 +96,13 @@ internal class BossDeathData : IPacketData {
 
     public uint Sequence { get; set; }
 
-    /// <summary>Kind Revive and ReviveAnswer: who is to get up.</summary>
+    /// <summary>Kind Revive and ReviveAnswer: who is to get up. Kind Everywhere: who lies.</summary>
     public ushort Target { get; set; }
 
     /// <summary>Kind Revive and ReviveAnswer: the masks of the Bind.</summary>
     public byte Health { get; set; }
 
-    private bool IsRevive => Kind is BossDeathKind.Revive or BossDeathKind.ReviveAnswer;
+    private bool HasTarget => Kind is BossDeathKind.Revive or BossDeathKind.ReviveAnswer or BossDeathKind.Everywhere;
 
     /// <inheritdoc />
     public void WriteData(IPacket packet) {
@@ -111,7 +118,7 @@ internal class BossDeathData : IPacketData {
         packet.Write(Down);
         WriteIds(packet, Downed);
         packet.Write(Sequence);
-        if (!IsRevive) return;
+        if (!HasTarget) return;
 
         packet.Write(Target);
         packet.Write(Health);
@@ -131,7 +138,7 @@ internal class BossDeathData : IPacketData {
         Down = packet.ReadBool();
         Downed = ReadIds(packet);
         Sequence = packet.ReadUInt();
-        if (!IsRevive) return;
+        if (!HasTarget) return;
 
         Target = packet.ReadUShort();
         Health = packet.ReadByte();

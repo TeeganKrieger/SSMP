@@ -105,3 +105,43 @@ and no wave enemy lives, for a battle that never completes must keep nobody down
 anew. The scene host reports the wave enemies while somebody lies there. Not ended by this: an ending that everybody
 watches.
 Not covered: a crash of the hosting game itself (the server goes with it), and wins that still need an input.
+
+## Go down everywhere (2026-12-29)
+
+Asked by two players, chosen by the owner. World rule "Go down everywhere" (`GoDownEverywhere`), Standard only, off by
+default; fixed to off in Steel Soul and Manhunt. It does not depend on "If you die in a boss fight": boss fights and
+gauntlets keep whatever that says.
+
+**When.** A deadly hit while no boss fight and no gauntlet runs in the room, and at least one other player is
+connected and not down. Otherwise the game's death at once. A mini-boss that does not lock you in and has no fight
+counts as outside.
+
+**Never** for a death the game scripts (non-lethal: duels, story rooms) or any death in a memory or dream. Those are
+the game's own.
+
+**While down.** As in a boss fight: lying on safe ground (spikes, lava and pits put you at the last safe ground), no
+time limit. "Hold [Dream Nail] Give up" for 1.5 seconds is the game's normal death: cocoon with the rosaries where you
+lie, then the bench. The others get one chat line "X is down in <area>", and a mark on their map. You watch the others
+in the room (left and right switches), or your own body if nobody is there.
+
+**Revive.** The same Bind, reach, Lift look, masks ("Masks after a revive") and protection as in a boss fight, also
+with "Revive in boss fights" off.
+
+**Everybody down or gone.** Everybody who lies dies the normal death: the last one up falls (anywhere, also in a boss
+fight) or leaves the server. Giving up does not count as gone: who gave up is at their bench and can come.
+Disconnecting while down is a death, as in a boss fight. The setting switched off gets everybody up.
+
+**What happens around the body.**
+- The others leave the room: the body stays, the downed player keeps the room.
+- The scene host: a downed host hands over to another player of the room, as in boss fights. Alone in the room they
+  stay host, also for who enters later.
+- A boss fight or gauntlet starts in the room: who lay down before is no member of it. They stay down under these
+  rules (revive, give up), the fight does not wait for them, and winning or losing it does not get them up or kill
+  them. If the lost fight resets the room, their game loads it again once they are up. An intro that moves the hero
+  or shuts doors may leave the body out of reach until the fight is over.
+- Scene changes of others, benches the others rest at: nothing for the one who lies.
+- Taken to another room by an ending or a cutscene: up there, as in a boss fight.
+- Enemies: a downed player is no target (marked as the dead are).
+
+The server keeps these players apart from the fights (`ServerBossDeathManager.Everywhere.cs`); the client asks as for
+a boss fight and the server says which of the two it is, so that a first blow that starts a fight stays a boss death.
