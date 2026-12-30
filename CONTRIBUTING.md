@@ -1,3 +1,9 @@
+<!--
+Part of SSMP. Modified in this fork from the original by Extremelyd1 and contributors.
+Licensed under the GNU LGPL, version 2.1 or later (see LICENSE).
+Changes:
+2026-12-29: branches of this fork
+-->
 # Contributing to this repository
 ## Issues
 If you come across a bug or have an idea of a feature you want to see, feel free to open an issue.
@@ -11,6 +17,11 @@ Your issue can take a few different forms:
 In any of these cases it is best if you provide as much detail as possible about your issue.  
 In case of a bug report this could include logs, steps to reproduce and an explanation of what is happening and what you expected to happen.  
 In case of an enhancement you could think about what underlying systems need to change/be implemented to accomodate the feature.
+
+## Branches
+Make a `feature/...` or `fix/...` branch from `dev` and open the pull request against `dev`. `main` holds what is published;
+a push to it can publish a new version. See [Branches and releases](docs/releasing.md).
+If you change a file that comes from the original project, add a dated line to the list of changes at its top.
 
 ## Pull requests
 Contributions in the form of pull requests are accepted, but keep in mind that the quality and maintainability of the project is the most important.

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The sources of the dedicated server are compiled into the test, so that it can reach their insides -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net9.0</TargetFramework><AssemblyName>SSMPServer</AssemblyName>
+    <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><LangVersion>latest</LangVersion>
+    <StartupObject>WebTest.Program</StartupObject>
+    <Tree>$(MSBuildThisFileDirectory)../..</Tree>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Tree)/SSMPServer/**/*.cs" Exclude="$(Tree)/SSMPServer/obj/**;$(Tree)/SSMPServer/bin/**"/>
+    <EmbeddedResource Include="$(Tree)/SSMPServer/Web/Page/*" LogicalName="SSMPServer.Web.%(Filename)%(Extension)"/>
+    <ProjectReference Include="$(Tree)/SSMP/SSMP.csproj"/>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4"/>
+  </ItemGroup>
+</Project>

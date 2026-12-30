@@ -61,6 +61,9 @@ Playing together
 * 2026-12-29: every text players read is in `SSMP/Resource/texts.json`; a `texts.json` beside the mod or the server replaces
   single texts (docs/texts.md)
 * 2026-12-29: menus, settings and messages reworded throughout; some settings have new names (the names for `/set` stay)
+* 2026-12-29: no lobby codes and public lobbies, as their server belongs to the original project; nothing is sent there
+* 2026-12-29: own plugin ID (`ssmp_resynced`), does not load beside the original; add-ons made for the original are refused;
+  version numbers of its own from 0.4.0; packages for Thunderstore and GitHub, checks in `tests/`
 
 Gamemodes
 

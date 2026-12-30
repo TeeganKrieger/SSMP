@@ -8,19 +8,24 @@ Changes:
 2026-12-26: described the game modes, corrected what they changed
 2026-12-27: what hunters see of bodies and cocoons
 2026-12-27: /door and /flags for admins
+2026-12-29: fork, differences and credits explained, pictures, downloads; no lobby codes, add-ons refused
 -->
-# SSMP-Resynced <img src="res/round_icon.svg" width="52" align="right">
+# SSMP-Resynced <img src="res/logo.svg" width="72" align="right" alt="">
 
 SSMP-Resynced is a multiplayer mod for Hollow Knight: Silksong. You host one of your worlds, others join it, and you play
 through the game together: the same enemies, bosses, doors, quests and story for everybody.
 
-It is a modified version of [SSMP (Silksong Multiplayer)](https://github.com/Extremelyd1/SSMP) by Extremelyd1 and
-contributors, with its own worlds and saves, shared progress and boss fights made for groups.
-It is not made or supported by the original project.
+![Two players in a boss fight](docs/images/boss-fight.jpg)
 
-**The two do not work together.** Everybody in a game needs SSMP-Resynced, in exactly the same version.
-Inside the game and in file names the mod is still called SSMP.
+> **This is a fork.** It is built on [SSMP (Silksong Multiplayer)](https://github.com/Extremelyd1/SSMP) by
+> **[Extremelyd1](https://github.com/Extremelyd1)** and contributors, who made multiplayer in Silksong possible: see
+> [Credits](#credits). It is a project of its own, not made or supported by them. Please
+> [bring problems with it here](#contributing), not to them.
 
+**The two mods do not work together.** Everybody in a game needs SSMP-Resynced, in exactly the same version. Remove the original
+before you install it. Files and the mod's log are still called SSMP.
+
+- [What is different from the original](#what-is-different-from-the-original)
 - [Status](#status)
 - [Features](#features)
 - [Game modes](#game-modes)
@@ -32,10 +37,45 @@ Inside the game and in file names the mod is still called SSMP.
 - [Contributing](#contributing)
 - [License and origin](#license-and-origin)
 
+## What is different from the original
+This compares with version 0.3.2 of SSMP, the one this fork started from. The original goes on being developed, so look at
+[its page](https://github.com/Extremelyd1/SSMP) for what it does today.
+
+| | SSMP 0.3.2 | SSMP-Resynced |
+|---|---|---|
+| Progress | Everybody uses a save file of their own, which is not synchronized | [One shared world](#one-world-for-everybody) with everybody's characters, separate from your single-player saves |
+| Enemies and bosses | Being worked on in a branch, which this fork continued | Synchronized, with more health for more players |
+| Dying in a boss fight | As in the game | [Down instead of dead](#boss-fights-for-groups) while a friend still fights; join a running fight |
+| Quests and story | Each player's own | [Shared](#one-world-for-everybody), with catch-up for who joins late |
+| Game modes | One | Standard, [Steel Soul](#steel-soul) and [Manhunt](#manhunt) |
+| Settings | Commands and files | Also in the pause menu, and in a [web page](#managing-the-server-in-a-browser) of the standalone server |
+| Lobby codes, public lobbies | Yes | No. They run on the original project's server, which is for its players |
+| Add-ons | Yes | Those made for the original are not loaded |
+
+**Worlds and characters**: pick a world, then a character in it. Multiplayer does not use your single-player saves.
+
+![List of worlds in the multiplayer menu](docs/images/worlds.jpg)
+
+**Game modes**: choose one, with its rules, when you make a world.
+
+![Choosing the game mode of a new world](docs/images/game-mode.jpg)
+
+**Steel Soul**: carry a friend's cocoon back to their body and bind them to life.
+
+![A cocoon above a dead player's body](docs/images/steel-soul.jpg)
+
+**Manhunt**: runners race to a goal while hunters try to stop them.
+
+![Runners and hunters picking teams in the lobby](docs/images/manhunt.jpg)
+
+**Settings while you play**: for the host and admins, in the style of the game.
+
+![Server settings in the pause menu](docs/images/server-settings.jpg)
+
 ## Status
-SSMP-Resynced is in development and has no release yet; it has to be [built from source](#install).
-It was tested with version 1.1.33502 of the game, mostly with scripted tests of two or three players on one computer, and in a first longer session of three people.
-Expect problems, and keep a copy of your saves.
+SSMP-Resynced is an early version. It was tested with version 1.1.33502 of the game: mostly with scripted tests of two to eight
+players on one computer, and in a few long sessions of up to four friends over the internet.
+Expect problems, and keep a copy of your saves. Much of its code was written with an AI assistant (Claude).
 
 Known limits:
 - The [game modes](#game-modes) Steel Soul and Manhunt are new and [little tested](#little-tested).
@@ -208,22 +248,24 @@ The game modes are new. They were mostly tested with scripts and several copies 
 particular not tried: a real session over Steam, deaths in lava or pits, and a Manhunt over a whole act.
 
 ## Install
-There is no download yet. The releases and the Thunderstore package of the original project are a different mod.
+**With a mod manager** (Gale, r2modman): remove the original SSMP and its add-ons, then install `SSMP_Resynced` by `Saltymate8`
+from [Thunderstore](https://thunderstore.io/c/hollow-knight-silksong/).
 
-1. Install the [BepInExPack for Silksong](https://thunderstore.io/c/hollow-knight-silksong/p/BepInEx/BepInExPack_Silksong/)
+**By hand**:
+1. Install the [BepInExPack for Silksong](https://thunderstore.io/c/hollow-knight-silksong/p/silksong_modding/BepInExPack_Silksong/)
    and follow its instructions.
-2. Remove the original SSMP if you have it. Only one of the two can be installed.
-3. Install the [.NET 9.0 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/9.0), get the source from the branch `dev` with git and build it:
-   ```
-   git clone -b dev https://github.com/TeeganKrieger/SSMP.git
-   cd SSMP
-   dotnet build SSMP -c Release
-   ```
-4. Make a folder named `SSMP` in the plugins folder of BepInEx (`Hollow Knight Silksong\BepInEx\plugins\`) and copy everything from
-   `bin/Release/netstandard2.1` into it, without further folders.
+2. Remove the original SSMP and its add-ons if you have them.
+3. Download `SSMP_Resynced-….zip` from the [releases](https://github.com/TeeganKrieger/SSMP/releases). "Pre-release" marks test
+   builds of the newest changes.
+4. Make a folder named `SSMP` in the plugins folder of BepInEx (`Hollow Knight Silksong\BepInEx\plugins\`) and copy the content of
+   the zip's `plugins` folder into it.
 
-The version contains the commit it was built from. The simplest way to have the same version is to build once and
-give the same files to everybody.
+If the original mod is there too, SSMP-Resynced stays off and says so on the title screen. A mod manager installs the original
+along with any of its add-ons, so that is the first thing to look for. Add-ons that are refused are named there as well.
+
+**From source**: install the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0), get the source with git, run
+`dotnet build SSMP -c Release` and copy `SSMP.dll` and `BouncyCastle.Cryptography.dll` from `bin/Release/netstandard2.1`. The
+version contains the commit it was built from, so build once and give the same files to everybody.
 
 ## Playing
 Choose "Multiplayer" in the main menu. Under "Multiplayer Settings" you set your name and your own difficulty.
@@ -253,10 +295,7 @@ All three are kept for the next time.
 
 ### Ways to connect
 - **Steam Friends**: needs no open ports. Your friends join through their friends list or an invite, which you send in
-  the Steam overlay or with `/invite`. You choose whether friends, everybody or only invited players can join.
-- **Lobby Code**: works without Steam. You get a code in the chat that the others enter. The game can also be put in the
-  list under "Public Lobbies". In most cases no port has to be opened, as the matchmaking service connects the players directly.
-  The service (`mms.ssmp.gg`) is run by the original project, so public lobbies may be games of the original mod, which you cannot join.
+  the Steam overlay or with `/invite`. You choose whether all your friends or only invited players can join.
 - **Direct Connection**: for the same network, a [standalone server](#standalone-server) or an open port. The port is UDP `26960`
   unless you change it; over the internet it has to be forwarded to the host's computer.
 
@@ -304,7 +343,7 @@ Type these in the chat. Aliases are in brackets.
 - `/invite` (`/inv`): Open Steam's invite window. Only while you host through Steam.
 - `/team <None|Moss|Hive|Grimm|Lifeblood>`: Choose a team, if the server allows teams.
 - `/skin <skin ID>`: Change your skin, see [Skins](#skins).
-- `/addon <enable|disable|list> [addon(s)]`: Manage addons.
+- `/addon <enable|disable|list> [addon(s)]`: Manage add-ons. Those made for the original mod are not loaded.
 
 **Host and admins**
 - `/set <setting> [value]`: Show or change a [setting](#settings).
@@ -454,12 +493,9 @@ It is possible to run a standalone server on Windows, Linux and Mac.
 The server must be built from the same version of SSMP-Resynced as the one the players use.
 The server downloads of the original project do not fit.
 
-To build it, install the .NET 9.0 SDK and run `dotnet publish SSMPServer -o server` in the folder of this repository.
-The finished server is then in the folder `server`. The program file made this way runs on the kind of system it was built on;
-`dotnet SSMPServer.dll` works on Windows, Linux and Mac.
-
-The standalone server can be run using .NET 9.0.
-On a machine that only runs a finished server, the [.NET 9.0 runtime](https://dotnet.microsoft.com/en-us/download/dotnet/9.0) is enough.
+Download `SSMP_Resynced_Server-….zip` from the same [release](https://github.com/TeeganKrieger/SSMP/releases) as the mod. It runs on
+Windows, Linux and Mac and needs the [.NET 9.0 runtime](https://dotnet.microsoft.com/en-us/download/dotnet/9.0).
+To build it yourself, run `dotnet publish SSMPServer -c Release -o server` in the folder of this repository.
 
 Start it from a terminal in its folder with `dotnet SSMPServer.dll [port]`.
 Without a port it uses the one in `consolesettings.json`, which is `26960` until you change it.
@@ -561,12 +597,22 @@ Admins see "Rename" and "Delete" in the list of characters (join again after bei
 and can use `/characters` in the game's chat. Worlds can only be renamed or deleted in the server's window.
 
 ## Contributing
-Please read the [contributing guide](CONTRIBUTING.md), which comes from the original project.
+Please read the [contributing guide](CONTRIBUTING.md), and [how branches and releases work](docs/releasing.md).
 How the parts of this version work is described in [docs](docs), and the changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Please do not report problems with SSMP-Resynced to the original project. This repository has no issue page yet.
 
 ## License and origin
+### Credits
+SSMP was created by **[Extremelyd1](https://github.com/Extremelyd1)**, who also made [HKMP](https://github.com/Extremelyd1/HKMP), the
+multiplayer mod for Hollow Knight. Players that see each other, networking, Steam, the chat, teams, the standalone server, and
+the first synchronization of enemies all come from that project. Its history also has work by Panayiotis Stylianopoulos,
+Liparakis, BobbyTheCatfish, fireb0rngg, Michael Harvey and bsendpacket. If you like this fork, please support the
+original: [Patreon](https://www.patreon.com/Extremelyd1), [Discord](https://discord.gg/KbgxvDyzHP).
+
+Hollow Knight: Silksong is by Team Cherry. This mod is not made or endorsed by them.
+
+### License
 SSMP-Resynced is a modified version of [SSMP](https://github.com/Extremelyd1/SSMP) by Extremelyd1 and contributors, licensed
 under the [GNU Lesser General Public License, version 2.1](LICENSE) or later.
 It also contains the original project's `entity-sync` branch, on which the synchronization of enemies is based.
@@ -574,9 +620,6 @@ What was changed, when, and from which version of the original is listed in [CHA
 of the modified files. The source code of this version is at <https://github.com/TeeganKrieger/SSMP>; the version a
 build shows ends in the commit it was made from.
 The licenses of the libraries that go along with it are in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
-
-To support the original project, see its [Patreon](https://www.patreon.com/Extremelyd1) and
-[Discord server](https://discord.gg/KbgxvDyzHP).
 
 SSMP is a game modification for Hollow Knight: Silksong that adds multiplayer.  
 Copyright (C) 2026  Extremelyd1
